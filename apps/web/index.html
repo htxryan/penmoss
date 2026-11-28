@@ -9,6 +9,13 @@
     <meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#161a17" media="(prefers-color-scheme: dark)" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!-- Add to Home Screen (PEN-204): opens the app on its own, with the Moss Pen. The manifest is
+         asked for with the session's cookie, as a relay's /app answers only its owner. -->
+    <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Penmoss" />
     <title>Penmoss</title>
     <script src="/theme-boot.js"></script>
     <style>

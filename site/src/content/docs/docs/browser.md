@@ -17,6 +17,16 @@ The first time, Penmoss asks **Is This Your Computer?**:
 
 The sidebar lists the notebooks your relay serves, the same ones Claude reaches. If it serves none yet, Penmoss offers **Add Notebook…**, which adds one to the relay.
 
+## Add it to your home screen
+
+Penmoss opens on its own, like an app, with the Moss Pen on your home screen. On a phone it has the phone's layout: the app bar, the drawer, the tabs sheet and the formatting bar above the keyboard.
+
+- **iPhone and iPad:** open `/app` in Safari, tap **Share**, then **Add to Home Screen**.
+- **Android:** open `/app` in Chrome, tap **⋮**, then **Add to Home Screen** (or **Install App**).
+- **A computer:** in Chrome or Edge, click the install button at the end of the address bar.
+
+It is the same page, so it needs the network as the browser does, and it stays signed in as the browser does.
+
 ## What works
 
 The editor, folders and tags, daily and weekly notes, links and the graph, search by words, History and Trash, comments, attachments, themes and the rest of Settings work as they do in the Mac app.

@@ -49,8 +49,11 @@
   color: var(--pm-muted);
 }
 
+/* Two equal answers (All Notes, This Note): each as wide as the wider. */
 .pm-graph-scope {
-  display: inline-flex;
+  display: inline-grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
   border: 1px solid var(--pm-border);
   border-radius: 0;
   overflow: hidden;

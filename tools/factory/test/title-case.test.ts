@@ -51,4 +51,12 @@ describe("the app's Title Case (A938, A1649)", () => {
     ).toBe(false);
     expect(titleCaseProblem('Sent only with your consent.')).toBeNull();
   });
+
+  it('reads a template’s token and a measure’s unit as data, not words (PEN-204)', () => {
+    expect(titleCaseProblem('{{title}}')).toBeNull();
+    expect(titleCaseProblem('Insert {{tags}}')).toBeNull();
+    expect(titleCaseProblem('The Theme’s (52 rem)')).toBeNull();
+    expect(titleCaseProblem('Width 40 px')).toBeNull();
+    expect(titleCaseProblem('the {{title}}')?.suggestion).toBe('The {{title}}');
+  });
 });

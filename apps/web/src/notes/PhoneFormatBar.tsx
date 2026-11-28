@@ -9,7 +9,9 @@ const keepFocus = (event: PointerEvent) => event.preventDefault();
 /**
  * The phone's formatting bar (T36, after the prototype): fixed to the bottom
  * of the screen, which the on-screen keyboard shrinks
- * (`interactive-widget=resizes-content`), so it sits just above the keys.
+ * (`interactive-widget=resizes-content`), so it sits just above the keys; on an
+ * iPhone, which lays the keyboard over the page, it moves up by
+ * `--keyboard-inset` (shell/keyboard-inset.ts).
  * Each button runs the editor command the shortcuts and the palette run, and
  * is named by that command's title.
  */

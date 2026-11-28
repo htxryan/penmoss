@@ -405,7 +405,7 @@ test('a tab’s tooltip names its notebook and folders, and a notebook removed i
   const left = strip.getByRole('tab', { selected: true });
   await expect(left).toHaveAccessibleName(new RegExp(`^Groceries ${RUN}`));
   await expect(page.getByTestId('note-title')).toHaveValue(`Groceries ${RUN}`);
-  await expect(page.getByText('Note not found')).toHaveCount(0);
+  await expect(page.getByText('Note Not Found')).toHaveCount(0);
   await page.waitForTimeout(2_000);
   await expect(left).toBeVisible();
   expect(errors).toEqual([]);

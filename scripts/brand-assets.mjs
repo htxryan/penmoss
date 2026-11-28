@@ -68,6 +68,21 @@ function tile(colours, fit = FIT) {
   );
 }
 
+/**
+ * The tile to its edges, for a home screen that cuts its own shape (PEN-204): iOS rounds an
+ * `apple-touch-icon` itself, and Android masks a `maskable` icon to its launcher's shape. The
+ * mark keeps the canvas fit, which already sits inside a maskable icon's safe circle (its corners
+ * reach 368 of the 410 px a 1024 px icon keeps).
+ * @param {Colours} colours
+ */
+function fullBleed(colours) {
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${TILE} ${TILE}">` +
+    `<rect width="${TILE}" height="${TILE}" fill="${colours.tile}"/>` +
+    `${mark(colours)}</svg>\n`
+  );
+}
+
 /** The favicon (small cut): the light tile, and the dark one when the browser is dark. */
 function favicon() {
   const { light, dark } = PALETTE;
@@ -240,6 +255,7 @@ const files = {
   'docs/brand/moss-pen-dark.svg': tile(PALETTE.dark),
   'docs/brand/moss-pen-mono.svg': tile(PALETTE.mono),
   'docs/brand/moss-pen-small-light.svg': tile(PALETTE.light, SMALL_FIT),
+  'docs/brand/moss-pen-full-bleed.svg': fullBleed(PALETTE.light),
   [`${res}/drawable/ic_launcher_foreground.xml`]: launcherLayer(
     'The launcher icon: the mark on the brand paper (the background colour).',
     PALETTE.light.fence,

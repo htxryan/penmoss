@@ -42,7 +42,7 @@ export function NoteRoute(props: ComponentProps<typeof NoteView>) {
         <AppBar title="Penmoss" brand />
         {bar}
         <div className="empty-state" data-testid="note-not-found">
-          <h2>Note not found</h2>
+          <h2>Note Not Found</h2>
           <p>
             No note has this address: it may have been deleted for good, or the link is mistyped.{' '}
             <a href="/" data-command="app.home" onClick={linkHandler('/')}>
