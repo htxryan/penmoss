@@ -15,6 +15,7 @@ import {
 } from './sync-words';
 import { counted } from '@penmoss/core/words';
 import { type Answer, when } from './notebook-settings-shared';
+import { hostWords } from './host-words';
 
 /** Sync: the cadence as menus in words, the sync's state, and the diagnostics under Details. */
 export function SyncTab({
@@ -137,10 +138,10 @@ export function SyncTab({
               <dd data-testid="git-storage">
                 <span role="status">
                   {status.cleared === 'lost'
-                    ? 'This Mac’s storage for the notebook was cleared since it last synced here (macOS or the app’s data was cleared). The notes were fetched again from git; changes not pushed before then could not be kept.'
+                    ? hostWords().storageLost
                     : status.cleared === 'kept'
-                      ? 'This Mac’s engine storage for the notebook was cleared since it last synced here; the windows’ copies were still here and were taken in again, so nothing was lost.'
-                      : 'The Mac may clear this notebook’s storage when space runs low; push often.'}
+                      ? hostWords().storageKept
+                      : hostWords().storageMay}
                 </span>
               </dd>
             </>
@@ -151,8 +152,8 @@ export function SyncTab({
               <dd data-testid="git-unreadable">
                 <span role="status">
                   {status.unreadable.length === 1
-                    ? '1 copy of a note in this Mac’s windows couldn’t be read, so it was not taken in. It is left as it is; the rest of the notebook syncs.'
-                    : `${status.unreadable.length} copies of notes in this Mac’s windows couldn’t be read, so they were not taken in. They are left as they are; the rest of the notebook syncs.`}
+                    ? `1 copy of a note in ${hostWords().windows} couldn’t be read, so it was not taken in. It is left as it is; the rest of the notebook syncs.`
+                    : `${status.unreadable.length} copies of notes in ${hostWords().windows} couldn’t be read, so they were not taken in. They are left as they are; the rest of the notebook syncs.`}
                 </span>
               </dd>
             </>

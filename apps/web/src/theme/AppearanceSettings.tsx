@@ -23,6 +23,7 @@ import { GroupHead, SettingRow } from './look-rows';
 import { ThemeEditor } from './ThemeEditor';
 import { SettingsHeader } from '../pages/SettingsHeader';
 import { Segmented } from '../shell/Segmented';
+import { thisDevice } from './device-only';
 
 const MODES: ReadonlyArray<{ mode: ThemeMode; label: string; icon: IconName }> = [
   { mode: 'light', label: 'Light', icon: 'sun' },
@@ -52,7 +53,7 @@ export function AppearanceSettings() {
   const [sizeDraft, setSizeDraft] = useState<number | null>(null);
   const builtIn = Boolean(builtInTheme(state.theme.id));
   const mac = Boolean(desktop()?.macWindow);
-  const device = desktop() ? 'this Mac' : 'this device';
+  const device = thisDevice();
 
   if (editing !== null && editing === state.theme.id && !builtIn) {
     return (

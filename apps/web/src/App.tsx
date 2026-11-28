@@ -18,6 +18,7 @@ import { CommandOverlays, CommandsProvider } from './commands/CommandsRoot';
 import { useCommand, useCommands, useKeys } from './commands/hooks';
 import { graphPath } from './graph/path';
 import { useNotes } from './notes/hooks';
+import { onRelay } from './desktop/bridge';
 import { lastOpenedNote, readOpened } from './notes/recent';
 import { NoteRoute } from './notes/NoteRoute';
 import { SyncAnnouncer } from './notes/SyncAnnouncer';
@@ -279,6 +280,8 @@ function NotesShell({
   }
   const drawerOpen = phone && drawerShown && drawerScreen === screen;
   // The sidebar's Send Feedback: after Settings in its bottom row, above it on the rail (finding 18).
+  // None in a browser (PEN-20, v1).
+  const feedbackShown = !onRelay();
   const feedbackButton = (
     <button
       type="button"
@@ -485,7 +488,7 @@ function NotesShell({
               the order shown, so Tab follows it. */}
           <footer className="sb-foot">
             {phone ? null : <SidebarUpdateNotice notice={updateNotice} rail={rail} />}
-            {rail ? feedbackButton : null}
+            {rail && feedbackShown ? feedbackButton : null}
             <a
               className="icon-btn"
               href="/settings"
@@ -498,7 +501,7 @@ function NotesShell({
             >
               <Icon name="gear" size={18} />
             </a>
-            {rail ? null : feedbackButton}
+            {rail || !feedbackShown ? null : feedbackButton}
           </footer>
           {rail || phone ? null : (
             <PaneResizer

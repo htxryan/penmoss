@@ -7,7 +7,7 @@ import {
 } from '@penmoss/editor/keys';
 import { Icon } from '@penmoss/ui/icons';
 import { useId, useRef, useState, useSyncExternalStore } from 'react';
-import { desktop } from '../desktop/bridge';
+import { onMac } from '../desktop/bridge';
 import { GroupHead, ScopeMarker } from '../theme/look-rows';
 import '../journal/writing.css';
 import { settingId } from '../pages/settings-index';
@@ -445,7 +445,7 @@ export function ShortcutsSettings() {
       ))}
       <div className="kb-foot">
         {resetToDefaults('foot')}
-        {desktop() ? (
+        {onMac() ? (
           <span className="muted">
             The capture shortcut from any app is on{' '}
             <a

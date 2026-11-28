@@ -7,22 +7,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { contentSecurityPolicy } from '../../../web/csp';
 import { appFiles } from '../../src/app-route';
 import { call, forgetApp, keepTestApp, signInToPages } from './support';
-import { ownHeaders, signedIn } from './browser-support';
+import { fakeSignIn, ownHeaders, signedIn } from './browser-support';
 
 beforeEach(async () => {
-  const real = globalThis.fetch;
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-    const url = new URL(
-      typeof input === 'string' ? input : input instanceof URL ? input.href : input.url,
-    );
-    if (url.origin === 'https://github.test' && url.pathname === '/login/oauth/access_token') {
-      return Response.json({ access_token: 'ghu_fake', token_type: 'bearer', scope: '' });
-    }
-    if (url.origin === 'https://api.github.test' && url.pathname === '/user') {
-      return Response.json({ login: 'htxryan', id: 77, name: 'Ryan Henderson' });
-    }
-    return real(input, init);
-  });
+  fakeSignIn();
   await keepTestApp();
 });
 

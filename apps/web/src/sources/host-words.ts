@@ -24,6 +24,16 @@ export interface HostWords {
   readonly otherAccount: string;
   /** Send Feedback files with the first account (the Mac's); a relay sends none. */
   readonly feedback: boolean;
+  /** Where an added notebook is, in a title: "This Mac". */
+  readonly hereTitle: string;
+  /** Under Remove from This Mac…: what removing does. */
+  readonly removes: string;
+  /** Where the notebook's copy is kept in the page's storage, in a sentence's start. */
+  readonly storageLost: string;
+  readonly storageKept: string;
+  readonly storageMay: string;
+  /** The copies in other windows (the Mac's) or tabs (a browser's). */
+  readonly windows: string;
 }
 
 export const MAC_WORDS: HostWords = {
@@ -39,6 +49,14 @@ export const MAC_WORDS: HostWords = {
   accountsCantKeep: 'This Mac’s Keychain is not available, so no sign-in can be kept.',
   otherAccount: 'Signed in on this Mac',
   feedback: true,
+  hereTitle: 'This Mac',
+  removes: 'Removes this Mac’s copy, after Touch ID. The repository keeps everything pushed.',
+  storageLost:
+    'This Mac’s storage for the notebook was cleared since it last synced here (macOS or the app’s data was cleared). The notes were fetched again from git; changes not pushed before then could not be kept.',
+  storageKept:
+    'This Mac’s engine storage for the notebook was cleared since it last synced here; the windows’ copies were still here and were taken in again, so nothing was lost.',
+  storageMay: 'The Mac may clear this notebook’s storage when space runs low; push often.',
+  windows: 'this Mac’s windows',
 };
 
 export const RELAY_WORDS: HostWords = {
@@ -54,6 +72,15 @@ export const RELAY_WORDS: HostWords = {
   accountsCantKeep: 'This relay can’t keep a sign-in.',
   otherAccount: 'Kept by this relay',
   feedback: false,
+  hereTitle: 'This Relay',
+  removes:
+    'Removes it from this relay, for Claude too, and this browser’s copy. The repository keeps everything pushed.',
+  storageLost:
+    'This browser’s storage for the notebook was cleared since it last synced here (its site data was cleared). The notes were fetched again from GitHub; changes not pushed before then could not be kept.',
+  storageKept:
+    'This browser’s engine storage for the notebook was cleared since it last synced here; the tabs’ copies were still here and were taken in again, so nothing was lost.',
+  storageMay: 'The browser may clear this notebook’s storage when space runs low; push often.',
+  windows: 'this browser’s tabs',
 };
 
 let words = MAC_WORDS;

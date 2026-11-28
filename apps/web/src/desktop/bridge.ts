@@ -24,6 +24,7 @@ import type {
   RepoFolders,
   RepoList,
 } from '@penmoss/git-notebook/github-browse';
+import type { WriterRecord } from '@penmoss/git-notebook';
 
 export type {
   BrowseError,
@@ -257,6 +258,16 @@ export interface DesktopGit {
     also?: readonly string[],
   ): Promise<GitAnswer<readonly GitPendingPurge[]> | null>;
   writerSecret(localId: string, value?: string): Promise<GitAnswer<string | null> | null>;
+  /**
+   * Where a host keeps the writer's record too (PEN-201, A1709): a browser's page keeps nothing
+   * of its own between visits, so the relay keeps its writer, which each visit resumes. `label`
+   * names the writer in History ("Chrome on Windows"). The Mac keeps them in the profile.
+   */
+  readonly writers?: {
+    readonly label: string;
+    resume(localId: string): Promise<WriterRecord | null>;
+    keep(localId: string, record: WriterRecord): Promise<void>;
+  };
   /** One transport call for the engine (A836): main checks its arguments first. */
   op(localId: string, op: string, args: readonly unknown[]): Promise<GitAnswer<unknown> | null>;
   /** Stops every git of the notebook now (a sync out of time, A852); resolves once stopped. */
@@ -786,6 +797,14 @@ export interface DesktopMeaning {
 export function desktop(): PenmossDesktop | null {
   return typeof window === 'undefined' ? null : (window.penmossDesktop ?? null);
 }
+
+/** The app in a browser, served by a relay at `/app` (PEN-201, A1711). */
+export const onRelay = (bridge: PenmossDesktop | null = desktop()): boolean =>
+  bridge?.platform === 'relay';
+
+/** The Mac app: a bridge, and not a relay's. Mac-only words and rows ask this, never `desktop()`. */
+export const onMac = (bridge: PenmossDesktop | null = desktop()): boolean =>
+  bridge !== null && bridge.platform !== 'relay';
 
 /**
  * The note and folder a session detail event names (PEN-177), by their real ids: main swaps them

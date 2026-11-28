@@ -1,0 +1,292 @@
+/**
+ * The whole app in a browser, served by a relay at `/app` (PEN-201, A1711): `window.penmossDesktop`
+ * over the relay, so the app runs as it does in the Mac app.
+ *
+ * - The notebook list, Add Notebook, Remove… and Replace Token… are the relay's own (the bridge of
+ *   its Notebooks page, `/notebooks/add/call`, bridge.ts).
+ * - Git is one call to `/app/git/<notebook>` per transport call (A1708), and a writer's secret and
+ *   record are the relay's (`/app/writer`, A1709). A kept browser names itself by an id kept in
+ *   this browser; a shared computer is its session.
+ * - What another tab stored reaches this one over a BroadcastChannel, as the Mac's windows hear
+ *   each other through main.
+ * - What needs the Mac is left off: Send Feedback, search by meaning, AI Descriptions, agents and
+ *   the CLI, updates, the menu bar, the capture window (A1037). `menu` and `capture` answer nothing.
+ */
+import { decodeWire, encodeWire, placeKey, type WriterRecord } from '@penmoss/git-notebook';
+import type { DesktopGit, GitAnswer, GitNotebookInfo, PenmossDesktop } from '../desktop/bridge';
+import { relayCall, relayDesktop, type RelayCall, type RelayNotebook } from './bridge';
+import { browserLabel } from './browser-label';
+
+/** What `/app/session` tells the page. */
+export interface AppSession {
+  readonly login: string;
+  readonly csrf: string;
+  readonly relay: string;
+  readonly version: string;
+  readonly app: string | null;
+}
+
+/** How often a browser pushes after edits settle, and pulls (minutes). */
+const CADENCE = { pushDelayS: 5, pullEveryMin: 1 } as const;
+
+/** The notebook's key on the relay (its `placeKey`): its git's address there. */
+export const notebookKey = (each: Pick<RelayNotebook, 'repository' | 'branch' | 'dir'>): string =>
+  placeKey({
+    repository: each.repository.replace(/^github\.com\//, ''),
+    branch: each.branch,
+    root: each.dir ? `${each.dir}/` : '',
+  });
+
+/** Push After and Pull Every, per notebook, as this browser keeps them (Settings → Sync). */
+type Cadence = Partial<Record<'pushDelayS' | 'pullEveryMin', number>>;
+const CADENCE_KEY = 'penmoss.relayCadence';
+
+function readCadence(): Record<string, Cadence> {
+  try {
+    const kept = JSON.parse(window.localStorage.getItem(CADENCE_KEY) ?? '{}') as unknown;
+    return kept && typeof kept === 'object' ? (kept as Record<string, Cadence>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function keepCadence(localId: string, patch: Cadence): void {
+  try {
+    const all = readCadence();
+    all[localId] = { ...all[localId], ...patch };
+    window.localStorage.setItem(CADENCE_KEY, JSON.stringify(all));
+  } catch {
+    // Private mode: the default stays.
+  }
+}
+
+/** The relay's notebook as the app's list has one: its local id is its key on the relay. */
+function appNotebook(each: RelayNotebook): GitNotebookInfo {
+  const key = notebookKey(each);
+  return {
+    localId: key,
+    notebookId: each.notebookId,
+    name: each.name,
+    create: false,
+    remote: each.remote,
+    repository: each.repository,
+    host: 'github.com',
+    branch: each.branch,
+    dir: each.dir,
+    ...CADENCE,
+    ...readCadence()[key],
+    sign: false,
+    author: null,
+    hasToken: each.hasToken,
+    filterIgnored: false,
+  };
+}
+
+const refusal = (code: string, message: string) =>
+  ({ ok: false, error: { code, message } }) as const;
+
+const OFFLINE = refusal('network', 'The relay can’t be reached. Check your connection.');
+
+interface Options {
+  readonly session: AppSession;
+  /** This browser's id when it keeps its notebooks (T5); null on a shared computer. */
+  readonly browser: string | null;
+  readonly fetch?: typeof fetch;
+  readonly userAgent?: string;
+  readonly touchPoints?: number;
+}
+
+/** `window.penmossDesktop` for the app at a relay's `/app`. */
+export function appDesktop(options: Options): PenmossDesktop {
+  const { session, browser } = options;
+  const http = options.fetch ?? ((input, init) => fetch(input, init));
+  const call: RelayCall = relayCall(session.csrf, http);
+  const relay = relayDesktop(call);
+  const label = browser
+    ? browserLabel(options.userAgent ?? navigator.userAgent, options.touchPoints ?? 0)
+    : 'Shared Computer';
+  const own = { 'x-penmoss-csrf': session.csrf };
+  const inFlight = new Map<string, Set<AbortController>>();
+
+  const op = async (localId: string, name: string, args: readonly unknown[]) => {
+    const controller = new AbortController();
+    const running = inFlight.get(localId) ?? new Set();
+    inFlight.set(localId, running.add(controller));
+    try {
+      const response = await http(`/app/git/${encodeURIComponent(localId)}`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { ...own, 'content-type': 'application/octet-stream' },
+        body: encodeWire({ op: name, args }),
+        signal: controller.signal,
+      });
+      return decodeWire(new Uint8Array(await response.arrayBuffer())) as GitAnswer<unknown>;
+    } catch {
+      return controller.signal.aborted ? refusal('cancelled', 'Stopped.') : OFFLINE;
+    } finally {
+      running.delete(controller);
+    }
+  };
+
+  const writer = async <T>(localId: string, request: Record<string, unknown>) => {
+    try {
+      const response = await http('/app/writer', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { ...own, 'content-type': 'application/json' },
+        body: JSON.stringify({ notebook: localId, browser, call: request }),
+      });
+      return (await response.json()) as GitAnswer<T>;
+    } catch {
+      return OFFLINE;
+    }
+  };
+
+  const changed = new Set<() => void>();
+  const listChanged = () => {
+    for (const listener of [...changed]) listener();
+    tabs.postMessage({ kind: 'list' });
+  };
+
+  // Another tab stored records, or changed the list.
+  const tabs = new BroadcastChannel('penmoss-app');
+  const storeListeners = new Set<(ids?: readonly string[]) => void>();
+  tabs.onmessage = (event: MessageEvent<{ kind: string; ids?: readonly string[] | null }>) => {
+    if (event.data.kind === 'stored') {
+      for (const listener of [...storeListeners]) listener(event.data.ids ?? undefined);
+    } else if (event.data.kind === 'list') {
+      for (const listener of [...changed]) listener();
+    }
+  };
+  // Another browser or the relay's page may have changed the list meanwhile.
+  window.addEventListener('focus', () => {
+    for (const listener of [...changed]) listener();
+  });
+
+  const git: DesktopGit = {
+    ...relay.git,
+    list: async () => (await relay.notebooks()).map(appNotebook),
+    add: async (input) => {
+      const answer = await relay.git.add(input);
+      const added = answer?.ok ? answer.value : null;
+      if (added?.kind === 'added') {
+        listChanged();
+        const found = (await relay.notebooks()).find(
+          (each) => each.notebookId === added.notebook.notebookId,
+        );
+        if (found) return { ok: true, value: { ...added, notebook: appNotebook(found) } };
+      }
+      return answer;
+    },
+    onChange: (listener) => {
+      changed.add(listener);
+      return () => changed.delete(listener);
+    },
+    remove: async (localId) => {
+      const answer = await call<GitAnswer<{ readonly notebookId: string }>>('removeNotebook', [
+        localId,
+      ]);
+      if (answer?.ok) listChanged();
+      return answer ?? OFFLINE;
+    },
+    // This browser keeps Push After and Pull Every; the rest is the relay's.
+    update: async (localId, patch) => {
+      const cadence: Cadence = {};
+      if (typeof patch.pushDelayS === 'number') cadence.pushDelayS = patch.pushDelayS;
+      if (typeof patch.pullEveryMin === 'number') cadence.pullEveryMin = patch.pullEveryMin;
+      if (Object.keys(cadence).length > 0) {
+        keepCadence(localId, cadence);
+        listChanged();
+      }
+      const found = (await git.list()).find((each) => each.localId === localId);
+      return found ? { ok: true, value: found } : refusal('not_found', 'Not on this relay.');
+    },
+    setToken: async (localId, token) => {
+      const answer = await call<GitAnswer<null>>('setToken', [localId, token]);
+      if (answer?.ok) listChanged();
+      return answer ?? OFFLINE;
+    },
+    // The page is the owner's own, with no Touch ID to ask: Delete for Good asks in the page.
+    purgeCheck: () => Promise.resolve({ ok: true, value: null }),
+    restoreCheck: () => Promise.resolve({ ok: true, value: null }),
+    purgesToConfirm: () => Promise.resolve({ ok: true, value: [] }),
+    writerSecret: (localId, value) =>
+      value === undefined
+        ? writer<string | null>(localId, { action: 'get' })
+        : writer<null>(localId, { action: 'set', secret: value }),
+    writers: {
+      label,
+      resume: async (localId) => {
+        const answer = await writer<WriterRecord | null>(localId, { action: 'resume' });
+        return answer.ok ? answer.value : null;
+      },
+      keep: async (localId, record) => {
+        await writer<null>(localId, { action: 'keep', record });
+      },
+    },
+    op,
+    cancel: (localId) => {
+      for (const controller of inFlight.get(localId) ?? []) controller.abort();
+      return Promise.resolve(null);
+    },
+    identity: () => Promise.resolve(null),
+  };
+
+  return {
+    platform: 'relay',
+    version: session.version,
+    window: 'main',
+    menu: {
+      set: () => undefined,
+      onCommand: () => () => undefined,
+      takePending: () => Promise.resolve(null),
+    },
+    theme: { set: () => undefined },
+    git,
+    ...(relay.desktop.githubToken ? { githubToken: relay.desktop.githubToken } : {}),
+    clipboard: {
+      write: async (data) => {
+        try {
+          if (data.html && typeof ClipboardItem !== 'undefined') {
+            await navigator.clipboard.write([
+              new ClipboardItem({
+                'text/plain': new Blob([data.text], { type: 'text/plain' }),
+                'text/html': new Blob([data.html], { type: 'text/html' }),
+              }),
+            ]);
+          } else {
+            await navigator.clipboard.writeText(data.text);
+          }
+          return true;
+        } catch {
+          return false;
+        }
+      },
+    },
+    onBeforeClose: (save) => {
+      // A tab going away: what is typed is stored, and pushed if the browser lets it finish.
+      const flush = () => {
+        if (document.visibilityState === 'hidden') void save('flush');
+      };
+      const close = () => void save('close');
+      document.addEventListener('visibilitychange', flush);
+      window.addEventListener('pagehide', close);
+      return () => {
+        document.removeEventListener('visibilitychange', flush);
+        window.removeEventListener('pagehide', close);
+      };
+    },
+    onStoreChanged: (listener) => {
+      storeListeners.add(listener);
+      return () => storeListeners.delete(listener);
+    },
+    stored: (ids) => tabs.postMessage({ kind: 'stored', ids }),
+    onOpenPath: () => () => undefined,
+    capture: {
+      done: () => undefined,
+      onShow: () => () => undefined,
+      hotkey: () => Promise.resolve(null),
+      setHotkey: () => Promise.resolve(null),
+    },
+  };
+}

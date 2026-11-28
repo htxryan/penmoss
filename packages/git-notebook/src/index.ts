@@ -22,3 +22,4 @@ export { isUpdate } from './yjs';
 export * from './ops';
 export * from './op-transport';
 export * from './wire';
+export * from './place';
