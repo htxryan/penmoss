@@ -9,6 +9,10 @@
  * Durable Object's one alarm, set for the earliest push due), and `save_version` pushes at once.
  * Public and private repositories sync alike (D61). One notebook failing to sync leaves the
  * others serving.
+ *
+ * Each copy lists the relay as an agent session, claude.ai, in its notebook (PEN-197): Send to…
+ * offers it, and the comment tools answer what was sent. The entry is refreshed on use, at most
+ * every HEARTBEAT_MS, and by the alarm once a SESSION_BEAT_MS, so it is never taken for gone.
  */
 import {
   GitNotebookEngine,
@@ -21,8 +25,9 @@ import { GitHubTransport } from '@penmoss/git-notebook/github';
 import {
   LocalMcpServer,
   LocalNotebook,
+  HEARTBEAT_MS,
+  keepSession,
   NotebookBusy,
-  RELAY_ABSENT_TOOLS,
   type NotebookSet,
   type ServedNotebook,
 } from '@penmoss/git-notebook/local';
@@ -43,6 +48,11 @@ const RETRY_AFTER_MS = 60_000;
  */
 const STALE_COPY: ReadonlySet<NotebookErrorCode> = new Set(['branch_gone', 'other_notebook']);
 
+/** The relay's agent session, as Send to… lists it beside the label (PEN-197). */
+export const SESSION_NAME = 'Penmoss relay';
+/** The alarm refreshes the relay's session this often, used or not (PEN-197). */
+export const SESSION_BEAT_MS = 24 * 60 * 60_000;
+
 /** What `initialize` tells claude.ai: whose notebooks these are, and which. */
 export function relayInstructions(
   owner: string,
@@ -56,7 +66,7 @@ export function relayInstructions(
     : 'none yet';
   return `These are the Penmoss notebooks of the user (${owner} on GitHub), reached through their relay: ${names}. Each notebook's notes are kept in its own git repository. Markdown with a title, tags (nested with /), headings, [[wikilinks]] between notes, folders, and a daily and weekly journal.
 - A note's id or short id finds its notebook, so tools that take one need no notebook argument. A folder id finds its notebook too.
-- search_notes, list_recent, list_folder, list_tags, describe_tags and get_settings cover every notebook unless you pass notebook; each result names its notebook.
+- search_notes, list_recent, list_folder, list_tags, describe_tags, list_comment_threads and get_settings cover every notebook unless you pass notebook; each result names its notebook.
 - With more than one notebook, pass notebook (its name) to create_note without a folderId, get_daily_note, create_folder without a parentId, set_settings, rename_tag, and set_folder_sort for the top level.
 - Notes and folders never move between notebooks: to move one, make it in the other notebook and trash it here.
 - Find notes with search_notes (words only here), list_recent, list_folder or list_tags; read one with read_note.
@@ -66,7 +76,8 @@ export function relayInstructions(
 - An edit refused with a conflict means the part changed since you read it: call read_note again and redo the edit on the current text. Never retry blindly.
 - For today's journal call get_daily_note with the notebook (it creates the day's note from that notebook's template, in its time zone), then append_to_note, optionally under one of its headings.
 - Your edits are committed to each notebook's repository a few seconds after they settle, as an agent named "${agentLabel}", and the user sees them in Penmoss's History, where they can revert them.
-- trash_note moves a note to Trash; nothing deletes a note for good.`;
+- trash_note moves a note to Trash; nothing deletes a note for good.
+- The user comments on passages of notes, and can send a thread to you with Send To… in Penmoss, where you are "${agentLabel}". Nothing tells you when one arrives: when the user asks about their comments, call list_comment_threads (sentToMe: true for the threads sent to you), read_comment_thread, then do what it asks with the edit tools and say so with reply_to_comment_thread, or resolve_comment_thread. create_comment_thread starts a thread of your own on a quoted passage. Comments are committed and pushed like edits.`;
 }
 
 export interface RelayHost {
@@ -123,6 +134,8 @@ class Copy {
   problem: string | null = null;
   /** When its push is due, or null for none. */
   due: number | null = null;
+  /** When its agent session is next refreshed by the alarm; null until the copy has opened. */
+  beatDue: number | null = null;
   readonly blobs: PrefixedBlobs;
 
   constructor(
@@ -134,6 +147,7 @@ class Copy {
       readonly clock: () => number;
       readonly log: (text: string) => void;
       readonly keepName?: (key: string, id: string, name: string) => void;
+      readonly host: string;
       schedule(copy: Copy, at: number | null): Promise<void>;
     },
   ) {
@@ -168,6 +182,51 @@ class Copy {
     if (said === this.kept || `${this.place.id}\n${this.place.name}` === said) return;
     this.kept = said;
     this.relay.keepName?.(placeKey(this.place), info.id, info.name);
+  }
+
+  /**
+   * Lists the relay as this notebook's claude.ai session when its entry is `every` old (PEN-197),
+   * and sets when the alarm next refreshes it. True when it wrote the entry: a change to push.
+   */
+  private async listed(open: Open, every: number): Promise<boolean> {
+    if (!open.engine.info) return false;
+    const kept = await keepSession(
+      open.notebook,
+      { label: this.relay.agentLabel, name: SESSION_NAME, host: this.relay.host },
+      this.relay.clock(),
+      every,
+    );
+    if (!kept) return false;
+    this.beatDue = kept.lastSeen + SESSION_BEAT_MS;
+    return kept.written;
+  }
+
+  /** The alarm's refresh of its session (PEN-197): pull, write the entry, and push it. */
+  beat(): Promise<void> {
+    return this.exclusive(async () => {
+      const now = this.relay.clock();
+      try {
+        const open = await this.opened();
+        if (!open.engine.info) {
+          this.beatDue = now + SESSION_BEAT_MS;
+          return;
+        }
+        // A relay built again learns when its entry was last seen (and lists one it lacks).
+        if (this.beatDue === null && (await this.listed(open, Infinity))) {
+          await open.engine.save();
+          await this.syncNow(open.engine);
+        }
+        if (this.beatDue !== null && this.beatDue > now) return;
+        const { engine } = await this.synced();
+        if (await this.listed(open, HEARTBEAT_MS)) {
+          await engine.save();
+          await this.syncNow(engine);
+        }
+      } catch (error) {
+        this.log(`its session couldn't be refreshed, trying again in an hour: ${message(error)}`);
+        this.beatDue = now + HEARTBEAT_MS;
+      }
+    });
   }
 
   /** One thing at a time, on this copy. With `waitMs`, a queue not free in time is busy. */
@@ -256,6 +315,16 @@ class Copy {
     }
   }
 
+  /** `listed` on use (at most every HEARTBEAT_MS), saved, and its push scheduled. */
+  private async listedAndSaved(open: Open): Promise<void> {
+    const wrote = await this.listed(open, HEARTBEAT_MS);
+    if (wrote) await open.engine.save();
+    await this.relay.schedule(
+      this,
+      wrote || this.dirty(open.engine) ? this.relay.clock() + PUSH_AFTER_MS : this.due,
+    );
+  }
+
   private dirty(engine: GitNotebookEngine): boolean {
     const meta = engine.replica.state;
     return Object.keys(meta.dirty).length > 0 || meta.workspaceDirty;
@@ -268,11 +337,16 @@ class Copy {
   ready(): Promise<void> {
     if (this.first === null && this.relay.clock() - this.failedAt >= PULL_AFTER_MS) {
       this.first = this.exclusive(async () => {
-        const { engine } = await this.opened();
-        if (engine.info) return this.keepName();
+        const open = await this.opened();
+        if (open.engine.info) {
+          this.keepName();
+          await this.listedAndSaved(open);
+          return;
+        }
         try {
           await this.synced();
           this.keepName();
+          await this.listedAndSaved(open);
         } catch (error) {
           this.log(`the first sync failed: ${message(error)}`);
           this.failedAt = this.relay.clock();
@@ -308,8 +382,10 @@ class Copy {
           this.log(`sync failed, serving the copy: ${message(error)}`);
         }
       }
-      const { engine, notebook } = await this.opened();
+      const open = await this.opened();
+      const { engine, notebook } = open;
       const out = await run(notebook);
+      await this.listed(open, HEARTBEAT_MS);
       await engine.save();
       if (write || this.dirty(engine)) {
         await this.relay.schedule(this, this.relay.clock() + PUSH_AFTER_MS);
@@ -377,6 +453,7 @@ export class Relay {
       agentLabel: config.agentLabel,
       clock: this.clock,
       log: host.log,
+      host: '',
       ...(host.keepName ? { keepName: host.keepName } : {}),
       schedule: (copy: Copy, at: number | null) => this.schedule(copy, at),
     };
@@ -418,8 +495,6 @@ export class Relay {
       title: 'Penmoss',
       icons: SERVER_ICONS,
       instructions: (served) => relayInstructions(config.owner, config.agentLabel, served),
-      // Comments to an agent are the local MCP's only (D50, A1064).
-      absent: RELAY_ABSENT_TOOLS,
     });
   }
 
@@ -518,8 +593,15 @@ export class Relay {
   /** Sets a copy's push, and the alarm for the earliest push due. */
   private async schedule(copy: Copy, at: number | null): Promise<void> {
     copy.due = at;
-    const next = Math.min(...this.copies.map((each) => each.due ?? Infinity));
+    const next = this.nextAlarm();
     if (next !== Infinity) await this.host.scheduleSync(next);
+  }
+
+  /** The earliest push or session refresh due, of every copy. */
+  private nextAlarm(): number {
+    return Math.min(
+      ...this.copies.map((each) => Math.min(each.due ?? Infinity, each.beatDue ?? Infinity)),
+    );
   }
 
   /** The Durable Object's alarm: each notebook whose push is due pushes (and pulls), apart. */
@@ -529,10 +611,11 @@ export class Relay {
       this.copies.map(async (copy) => {
         const due = copy.due === null ? await copy.pending() : copy.due <= now;
         if (due) await copy.push();
+        if (copy.beatDue === null || copy.beatDue <= now) await copy.beat();
       }),
     );
-    // An alarm early for every copy still leaves the next push due.
-    const next = Math.min(...this.copies.map((each) => each.due ?? Infinity));
+    // An alarm early for every copy still leaves the next push or refresh due.
+    const next = this.nextAlarm();
     if (next !== Infinity) await this.host.scheduleSync(next);
   }
 

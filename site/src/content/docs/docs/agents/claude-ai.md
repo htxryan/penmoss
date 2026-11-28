@@ -53,7 +53,7 @@ Claude's edits are committed to your notebook's repository, named **claude.ai** 
 
 ## What Claude can do through the relay
 
-Claude can search your notes by their words, read them, make and edit notes and folders, tag them, and use your daily journal, in every notebook you added. Each result names its notebook. It can't use comments, and search by meaning works only on your Mac.
+Claude can search your notes by their words, read them, make and edit notes and folders, tag them, and use your daily journal, in every notebook you added. Each result names its notebook. It reads and answers your comments too, and **claude.ai** is in Penmoss's **Send To…**: see [Comments to agents](/docs/agents/comments/#to-claude-on-the-web-and-your-phone). Search by meaning works only on your Mac.
 
 ## Update your relay
 

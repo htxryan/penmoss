@@ -27,6 +27,10 @@ To stop, choose **Stop Sending** in the thread's **Send To…** menu. If the ses
 
 An agent without a channel still has the tools. Ask it to look: `list_comment_threads` with `sentToMe: true` lists the threads sent to it, and it can answer them with `reply_to_comment_thread`. See [MCP tools](/docs/reference/mcp/#comments).
 
+## To Claude on the web and your phone
+
+If you [use Penmoss in Claude](/docs/agents/claude-ai/), your relay is in **Send To…** as **claude.ai**, in every notebook it serves. It's under **Not running**, since nothing runs until you ask: Claude isn't told when a thread arrives, so the thread says **Waiting for claude.ai**. In any Claude conversation with the Penmoss connector on, ask, for example, "Answer my Penmoss comments". Claude finds the threads sent to it, does what they ask, and replies, and the thread says **Seen**, then **Replied**.
+
 ## On Android
 
 You can comment on Android too, and threads sent from the Mac show their state there. Sending a thread to an agent is on the Mac.
