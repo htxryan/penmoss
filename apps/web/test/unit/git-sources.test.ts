@@ -13,7 +13,7 @@ import type { NoteRecord } from '@penmoss/model/record';
 import { readTitle, setTitle } from '@penmoss/model/note';
 import { readWorkspace } from '@penmoss/model/workspace';
 import { appendMarkdown } from '@penmoss/model/capture';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { testNotebook } from '../../../../packages/git-notebook/test/support/notebooks';
 import type { DesktopGit, GitAnswer, GitNotebookInfo } from '../../src/desktop/bridge';
 import { NoteDirectory } from '../../src/notes/directory';
@@ -395,6 +395,12 @@ describe('a store that is not a close (#174 review: Quick capture, a title bar c
 describe('Agent activity in a git notebook on the Mac (#172, A920)', () => {
   it("lists an agent's folder change from the branch, and Undo pushes the person's own change", async () => {
     const { nb, cli, window } = await world();
+    // The list covers the last 30 days by the real clock; the notebook's commits are on its own.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(nb.clock());
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     const a = window('A');
     a.start();
     await vi.waitFor(() => expect(a.hostsEngine).toBe(true));
