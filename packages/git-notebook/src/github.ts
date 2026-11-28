@@ -17,6 +17,7 @@ import { readTar } from './tarball';
 import {
   GitTransportError,
   type CommitInfo,
+  type DirSnapshots,
   type GitErrorCode,
   type GitTransport,
   type PushOutcome,
@@ -311,6 +312,57 @@ export class GitHubTransport implements GitTransport {
   }
 
   /**
+   * History's reads (PEN-198): the files directly in `dir` at each commit, from the contents API
+   * (one call per commit, never a whole tree), and each blob once, however many commits share it.
+   */
+  async readDir(commits: readonly string[], dir: string): Promise<DirSnapshots> {
+    if (!dir.endsWith('/') || !dir.startsWith(this.root) || dir.split('/').includes('..')) {
+      throw new GitTransportError('git', `Not a directory of this notebook: ${dir}`);
+    }
+    const files = new Map<string, Map<string, string>>();
+    const wanted = new Set<string>();
+    let next = 0;
+    const lister = async () => {
+      while (next < commits.length) {
+        const commit = commits[next++]!;
+        const response = await this.request(
+          `/contents/${encodePath(dir.slice(0, -1))}?ref=${commit}`,
+          {},
+          [200, 404],
+        );
+        const listed = new Map<string, string>();
+        if (response.status === 200) {
+          const entries = (await response.json()) as unknown;
+          for (const entry of Array.isArray(entries)
+            ? (entries as { type?: string; path?: string; sha?: string }[])
+            : []) {
+            if (entry.type === 'file' && entry.path && entry.sha) {
+              listed.set(entry.path, entry.sha);
+              wanted.add(entry.sha);
+            }
+          }
+        } else {
+          await response.body?.cancel();
+        }
+        files.set(commit, listed);
+      }
+    };
+    const width = this.options.concurrency ?? 8;
+    await Promise.all(Array.from({ length: Math.min(width, commits.length) }, lister));
+    const blobs = new Map<string, Uint8Array>();
+    const ids = [...wanted];
+    next = 0;
+    const reader = async () => {
+      while (next < ids.length) {
+        const sha = ids[next++]!;
+        blobs.set(sha, await this.blob(sha));
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(width, ids.length) }, reader));
+    return { files, blobs };
+  }
+
+  /**
    * Holds the files of `head`'s tarball (PEN-196): every one `asked` for, and others under the
    * notebook's directory while they fit, so the reads that follow need no call. A file is kept only
    * when its bytes are its blob, so an export filter or a missing file costs only its own call. A
@@ -465,7 +517,8 @@ export class GitHubTransport implements GitTransport {
           per_page: String(Math.min(PAGE, limit)),
           page: String(page),
         });
-        if (path) query.set('path', path);
+        // A folder without its slash: GitHub matches `path` as a file or folder name.
+        if (path) query.set('path', path.replace(/\/+$/, ''));
         const commits = await this.json<
           {
             sha: string;

@@ -131,6 +131,23 @@ export function fakeGitHub(remote: MemoryRemote, options: Options = {}) {
         })),
       });
     }
+    if ((match = /^\/contents\/(.+)$/.exec(path)) && method === 'GET') {
+      // A directory's own entries at `ref`: its files, and a folder for each subfolder.
+      const commit = remote.commits.get(url.searchParams.get('ref') ?? '');
+      if (!commit) return problem(404, 'No commit found for the ref');
+      const dir = `${decodeURIComponent(match[1]!)}/`;
+      const entries: { type: string; path: string; sha: string; size: number }[] = [];
+      const folders = new Set<string>();
+      for (const [p, sha] of commit.tree) {
+        if (!p.startsWith(dir)) continue;
+        const rest = p.slice(dir.length);
+        if (rest.includes('/')) folders.add(`${dir}${rest.split('/')[0]}`);
+        else entries.push({ type: 'file', path: p, sha, size: remote.blobs.get(sha)!.byteLength });
+      }
+      for (const folder of folders) entries.push({ type: 'dir', path: folder, sha: '0', size: 0 });
+      if (entries.length === 0) return problem(404, 'Not Found');
+      return json(200, entries);
+    }
     if ((match = /^\/tarball\/([0-9a-f]+)$/.exec(path)) && method === 'GET') {
       const commit = remote.commits.get(match[1]!);
       if (!commit || !settings.tarball) return problem(404, 'Not Found');
