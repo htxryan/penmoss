@@ -9,13 +9,24 @@
  *   this browser; a shared computer is its session.
  * - What another tab stored reaches this one over a BroadcastChannel, as the Mac's windows hear
  *   each other through main.
+ * - A kept browser's usage record is the relay's (`/app/analytics`, A1713): the Mac's own host and
+ *   store, in an object of the browser's own, so the consent question and Settings → Privacy work
+ *   as on a Mac. A shared computer has none, and records nothing.
  * - What needs the Mac is left off: Send Feedback, search by meaning, AI Descriptions, agents and
  *   the CLI, updates, the menu bar, the capture window (A1037). `menu` and `capture` answer nothing.
  */
 import { decodeWire, encodeWire, placeKey, type WriterRecord } from '@penmoss/git-notebook';
-import type { DesktopGit, GitAnswer, GitNotebookInfo, PenmossDesktop } from '../desktop/bridge';
+import type {
+  DesktopAnalytics,
+  DesktopAnalyticsStatus,
+  DesktopGit,
+  GitAnswer,
+  GitNotebookInfo,
+  PageEvent,
+  PenmossDesktop,
+} from '../desktop/bridge';
 import { relayCall, relayDesktop, type RelayCall, type RelayNotebook } from './bridge';
-import { browserLabel } from './browser-label';
+import { analyticsOs, browserLabel } from './browser-label';
 import { keepSaving } from './this-browser';
 
 /** What `/app/session` tells the page. */
@@ -155,8 +166,13 @@ export function appDesktop(options: Options): PenmossDesktop {
   // Another tab stored records, or changed the list.
   const tabs = new BroadcastChannel('penmoss-app');
   const storeListeners = new Set<(ids?: readonly string[]) => void>();
-  tabs.onmessage = (event: MessageEvent<{ kind: string; ids?: readonly string[] | null }>) => {
-    if (event.data.kind === 'stored') {
+  const analyticsListeners = new Set<(status: DesktopAnalyticsStatus) => void>();
+  tabs.onmessage = (
+    event: MessageEvent<{ kind: string; ids?: readonly string[] | null; status?: unknown }>,
+  ) => {
+    if (event.data.kind === 'analytics') {
+      for (const listener of [...analyticsListeners]) listener(event.data.status as never);
+    } else if (event.data.kind === 'stored') {
       for (const listener of [...storeListeners]) listener(event.data.ids ?? undefined);
     } else if (event.data.kind === 'list') {
       for (const listener of [...changed]) listener();
@@ -238,6 +254,32 @@ export function appDesktop(options: Options): PenmossDesktop {
     identity: () => Promise.resolve(null),
   };
 
+  const analytics = browser
+    ? browserAnalytics({
+        call: async <T>(request: Record<string, unknown>, keepalive = false) => {
+          const response = await http('/app/analytics', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { ...own, 'content-type': 'application/json' },
+            body: JSON.stringify({
+              browser,
+              os: analyticsOs(
+                options.userAgent ?? navigator.userAgent,
+                options.touchPoints ?? navigator.maxTouchPoints,
+              ),
+              call: request,
+            }),
+            keepalive,
+          });
+          const answer = (await response.json()) as { ok: boolean; value?: T };
+          if (!answer.ok) throw new Error('The relay keeps no record for this browser.');
+          return answer.value as T;
+        },
+        tabs,
+        listeners: analyticsListeners,
+      })
+    : null;
+
   return {
     platform: 'relay',
     version: session.version,
@@ -249,6 +291,7 @@ export function appDesktop(options: Options): PenmossDesktop {
     },
     theme: { set: () => undefined },
     git,
+    ...(analytics ? { analytics } : {}),
     ...(relay.desktop.githubToken ? { githubToken: relay.desktop.githubToken } : {}),
     clipboard: {
       write: async (data) => {
@@ -297,5 +340,72 @@ export function appDesktop(options: Options): PenmossDesktop {
       hotkey: () => Promise.resolve(null),
       setHotkey: () => Promise.resolve(null),
     },
+  };
+}
+
+/** How long the page's events wait to go to the relay together, and how many go at once. */
+const RECORD_EVERY_MS = 2000;
+const RECORD_AT = 50;
+
+interface AnalyticsPort {
+  call<T>(request: Record<string, unknown>, keepalive?: boolean): Promise<T>;
+  readonly tabs: BroadcastChannel;
+  readonly listeners: Set<(status: DesktopAnalyticsStatus) => void>;
+}
+
+/**
+ * Usage analytics for a kept browser: the bridge Settings → Privacy and the consent question use
+ * on a Mac, over its record on the relay. Events go in small batches, and at once (asking the
+ * relay to send what waits) when the tab is hidden, as a Mac sends when the app goes to the
+ * background. There is no log file to show or attach.
+ */
+function browserAnalytics(port: AnalyticsPort): DesktopAnalytics {
+  let queue: PageEvent[] = [];
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const flush = (background = false) => {
+    if (timer) clearTimeout(timer);
+    timer = null;
+    const events = queue;
+    queue = [];
+    if (events.length === 0 && !background) return;
+    void port.call({ op: 'record', events, background }, background).catch(() => undefined);
+  };
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') flush(true);
+  });
+  const changed = (status: DesktopAnalyticsStatus) => {
+    for (const listener of [...port.listeners]) listener(status);
+    port.tabs.postMessage({ kind: 'analytics', status });
+    return status;
+  };
+  const status = (request: Record<string, unknown>) =>
+    port.call<DesktopAnalyticsStatus>(request).then(changed);
+  return {
+    record: (events) => {
+      queue.push(...events);
+      if (queue.length >= RECORD_AT) flush();
+      else timer ??= setTimeout(() => flush(), RECORD_EVERY_MS);
+    },
+    log: () => undefined,
+    status: () => port.call({ op: 'status' }),
+    onChange: (listener) => {
+      port.listeners.add(listener);
+      return () => port.listeners.delete(listener);
+    },
+    answer: (consent) => status({ op: 'answer', consent }),
+    setSharing: (on) => status({ op: 'setSharing', on }),
+    resetId: () => status({ op: 'resetId' }),
+    forget: async () => {
+      const result = await port.call<Awaited<ReturnType<DesktopAnalytics['forget']>>>({
+        op: 'forget',
+      });
+      void port.call<DesktopAnalyticsStatus>({ op: 'status' }).then(changed, () => undefined);
+      return result;
+    },
+    page: (query) => port.call({ op: 'page', query }),
+    preview: (changes) => port.call({ op: 'preview', changes }),
+    setLimits: (changes) => status({ op: 'setLimits', changes }),
+    showLogFile: () => Promise.resolve(false),
+    reportLogs: () => Promise.resolve({ lines: [], bytes: 0 }),
   };
 }

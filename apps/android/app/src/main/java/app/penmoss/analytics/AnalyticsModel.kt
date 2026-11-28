@@ -53,7 +53,7 @@ object AnalyticsFormat {
     const val SEND_TIMEOUT_MS = 10_000L
     const val MAX_BACKOFF_MS = 60 * 60_000L
 
-    val CLIENTS = listOf("mac", "android", "cli", "mcp")
+    val CLIENTS = listOf("mac", "android", "cli", "mcp", "browser")
     val ACTORS = listOf("person", "agent", "script")
     val CHANNELS = listOf("stable", "alpha", "dev")
     val OSES = listOf("macos", "android", "linux", "windows", "other")

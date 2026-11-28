@@ -2,21 +2,33 @@
  * Usage analytics' state in the page (PEN-137): the Mac's main process answers it over the
  * bridge (`DesktopAnalytics`), and says when it changes (an answer, the CLI turning sharing off,
  * a limit set in a terminal), so Settings → Privacy, the viewer and the consent question show it
- * as it is. Every string comes from core's copy (`analyticsCopy`), with "Mac" for `{device}`.
+ * as it is. Every string comes from core's copy (`analyticsCopy`), with "Mac" for `{device}`;
+ * at a relay's `/app` a browser's (A1713), whose record its relay keeps.
  */
-import { analyticsCopy, type CopyKey } from '@penmoss/core/analytics';
+import { analyticsCopy, type CopyKey, type CopyPlatform } from '@penmoss/core/analytics';
 import { useEffect, useState } from 'react';
-import { desktop, type DesktopAnalytics, type DesktopAnalyticsStatus } from '../desktop/bridge';
+import {
+  desktop,
+  onRelay,
+  type DesktopAnalytics,
+  type DesktopAnalyticsStatus,
+} from '../desktop/bridge';
 
 /** The Mac's analytics bridge, or null (the web build, a Mac app before PEN-137). */
 export function analyticsBridge(): DesktopAnalytics | null {
   return desktop()?.analytics ?? null;
 }
 
-/** A string of the analytics screens, as the Mac says it. */
+/** Whose words the analytics screens use: the Mac's, or a browser's at a relay's `/app`. */
+const platform = (): CopyPlatform => (onRelay() ? 'browser' : 'mac');
+
+/** A string of the analytics screens, as this host says it. */
 export function copy(key: CopyKey, vars?: Readonly<Record<string, string | number>>): string {
-  return analyticsCopy(key, 'mac', vars);
+  return analyticsCopy(key, platform(), vars);
 }
+
+/** Whether this host keeps logs (a Mac does; a browser has no log file, and no bug reports). */
+export const keepsLogs = (): boolean => !onRelay();
 
 /** The status, read once and again on each change; null until main answers (or with no bridge). */
 export function useAnalyticsStatus(): DesktopAnalyticsStatus | null {

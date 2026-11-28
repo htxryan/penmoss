@@ -22,6 +22,7 @@ The relay lets Claude on the web, desktop and mobile apps use [git notebooks](ht
 - **Git for the app in a browser** (A1708): `POST /app/git/<notebook>` runs one `GitTransport` call for the owner's signed-in page (`OpTransport` over `encodeWire`), checked by `runTransportOp` and run on a GitHub transport kept per notebook for browsers, apart from claude.ai's copy. The page never holds a token.
 - **Writers for the app in a browser** (A1709): `POST /app/writer` keeps a kept browser's writer secret and record per notebook, by the browser's own id, and lends a shared computer's sessions writers from a pool per notebook (leased to the session, back when it ends).
 - **The whole app at `/app`** (A1710): the web app, built for the relay, served as static assets to the owner signed in (`src/app-route.ts`), with the app's CSP. Signed out, a visit goes to the sign-in and back. `/app/session` gives the page its call token. `scripts/build.mjs` builds it into `app-dist/app` before `deploy` and `template`.
+- **Usage analytics for a kept browser** (A1713): `POST /app/analytics` reaches the browser's own Durable Object (`analytics:<browser id>`), which runs core's analytics host and store over its SQLite and sends to t.penmoss.app only with the browser's Yes. A shared computer's session is refused; Sign Out clears the record.
 - **One copy per notebook, one call at a time on each**: one Durable Object holds every notebook's copy, each with its own queue and sync, so one notebook failing leaves the others serving (A996, A1695).
 
 ## Set it up

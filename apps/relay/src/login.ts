@@ -21,6 +21,12 @@ import {
   type RelaySettings,
 } from './config';
 import { notebooksRoute, type NotebooksStore } from './notebooks';
+import {
+  analyticsCall,
+  osNamed,
+  type AnalyticsCall,
+  type BrowserContext,
+} from './browser-analytics';
 import { MAX_CALL_BYTES, type BrowserGitAnswer } from './browser-git';
 import {
   isBrowserId,
@@ -83,6 +89,15 @@ const ID = /^[0-9a-f]{48}$/;
 /** The one Durable Object: the notebooks, and the relay's settings. */
 export const storeOf = (env: LoginEnv) =>
   env.NOTEBOOK.get(env.NOTEBOOK.idFromName('notebook')) as unknown as RelayStore;
+
+/** A kept browser's usage record (PEN-203, A1713): an object of its own. */
+interface BrowserRecord {
+  analyticsCall(call: AnalyticsCall, context: BrowserContext): Promise<unknown>;
+  forgetAnalytics(): Promise<void>;
+}
+
+const recordOf = (env: LoginEnv, browser: string) =>
+  env.NOTEBOOK.get(env.NOTEBOOK.idFromName(`analytics:${browser}`)) as unknown as BrowserRecord;
 
 /** Where a sign-in started: claude.ai's grant, or the owner's pages. */
 type Started =
@@ -229,6 +244,48 @@ async function writerRoute(
   return json(answer.ok ? 200 : 404, answer);
 }
 
+/**
+ * `/app/analytics`: a kept browser's usage record (PEN-203, A1713), `{ browser, os, call }`. A
+ * shared computer records nothing, so it has none to ask.
+ */
+async function analyticsRoute(
+  request: Request,
+  env: LoginEnv,
+  basics: RelayBasics,
+): Promise<Response> {
+  const session = await readSession(env.OAUTH_KV, request);
+  const json = (status: number, body: unknown) =>
+    Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
+  if (!session || !sameLogin(session.login, basics.owner)) {
+    return json(401, { ok: false, error: { code: 'signed_out', message: 'Sign in again.' } });
+  }
+  if (!callIsOwn(request, session)) {
+    return json(403, { ok: false, error: { code: 'not_own', message: 'Not from this page.' } });
+  }
+  if (session.mode !== 'kept') {
+    return json(403, {
+      ok: false,
+      error: { code: 'shared', message: 'A shared computer keeps no usage record.' },
+    });
+  }
+  const body = (await request.json().catch(() => null)) as {
+    browser?: unknown;
+    os?: unknown;
+    call?: unknown;
+  } | null;
+  const call = analyticsCall(body?.call);
+  if (!call || !isBrowserId(body?.browser)) {
+    return json(400, { ok: false, error: { code: 'invalid_request', message: 'Not a call.' } });
+  }
+  // Global Privacy Control or Do Not Track keeps the record here, as DO_NOT_TRACK on a Mac.
+  const optedOut = request.headers.get('sec-gpc') === '1' || request.headers.get('dnt') === '1';
+  const value = await recordOf(env, body.browser).analyticsCall(call, {
+    os: osNamed(body.os),
+    optedOut,
+  });
+  return json(200, { ok: true, value });
+}
+
 const APP_SESSION_CALLS = new Set(['/app/session', '/app/session/away', '/app/sign-out']);
 
 /**
@@ -278,6 +335,7 @@ async function appSessionCall(
   }
   const browser = isBrowserId(body?.browser) ? body.browser : null;
   await storeOf(env).signedOut(session.id, browser);
+  if (browser) await recordOf(env, browser).forgetAnalytics();
   await endSession(env.OAUTH_KV, session);
   return json(200, { ok: true }, clearSessionCookie());
 }
@@ -303,6 +361,9 @@ async function appRoute(
   }
   if (url.pathname === '/app/writer') {
     return request.method === 'POST' ? writerRoute(request, env, basics) : null;
+  }
+  if (url.pathname === '/app/analytics') {
+    return request.method === 'POST' ? analyticsRoute(request, env, basics) : null;
   }
   if (request.method === 'POST' && APP_SESSION_CALLS.has(url.pathname)) {
     return appSessionCall(request, url, env, basics);

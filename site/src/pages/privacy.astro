@@ -18,7 +18,7 @@ import { REPOSITORY } from '../site';
 >
   <article class="wrap prose">
     <h1>Privacy policy</h1>
-    <p class="meta">Effective 20 November 2026</p>
+    <p class="meta">Effective 28 November 2026</p>
 
     <p>
       Penmoss is a free, open source notes app for the Mac, Android and the command line. It is made
@@ -138,13 +138,24 @@ import { REPOSITORY } from '../site';
       <code>PENMOSS_ANALYTICS=off</code> keeps their record on the device.
     </p>
     <p>
+      <strong>In a browser.</strong> Penmoss in a browser, at your own relay&rsquo;s
+      <code>/app</code>, records the same things, except CLI commands and MCP calls. Its record is
+      kept on your relay, in your own Cloudflare account, one for each browser you keep your
+      notebooks in, never in the browser itself. That browser is asked the same question on its first
+      visit; with Share Usage Data, your relay sends its record to t.penmoss.app under that
+      browser&rsquo;s own analytics ID, marked as from a browser, with its system (such as Windows),
+      never which browser it is or your relay&rsquo;s address. Global Privacy Control or Do Not Track
+      in the browser keeps the record on your relay. On a shared computer nothing is recorded or
+      asked, and signing out of a browser deletes its record from your relay.
+    </p>
+    <p>
       <strong>Never recorded:</strong> note titles, text or excerpts; file, folder, tag, attachment,
       notebook or repository names, paths, branches and links; the words of a search (only its
       length); GitHub usernames, email addresses, tokens and keys; command-line arguments; what agents
       ask for or read; the words you type, only how many characters.
     </p>
     <p>
-      <strong>Your choices.</strong> In Settings &rarr; Privacy, on the Mac and Android, or with
+      <strong>Your choices.</strong> In Settings &rarr; Privacy, on the Mac, Android and in a browser, or with
       <code>penmoss analytics</code>: turn sharing off (anything not yet sent stays on your device);
       reset your analytics ID, which also makes a new key for the keyed IDs; Delete My Shared Data,
       which deletes everything your device shared from the developer&rsquo;s server and gives it a new

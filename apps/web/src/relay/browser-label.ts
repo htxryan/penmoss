@@ -1,3 +1,5 @@
+import type { AnalyticsOs } from '@penmoss/core/analytics';
+
 /**
  * A browser's writer label (PEN-201, A1709): the browser and the system it runs on, as History
  * names the writer, such as "Chrome on Windows" or "Safari on iPhone". Read from the user agent,
@@ -5,6 +7,7 @@
  */
 export function browserLabel(userAgent: string, touchPoints = 0): string {
   const ua = userAgent;
+  const system = systemOf(ua, touchPoints);
   const browser = /Edg\//.test(ua)
     ? 'Edge'
     : /OPR\/|Opera/.test(ua)
@@ -16,8 +19,13 @@ export function browserLabel(userAgent: string, touchPoints = 0): string {
           : /Safari\//.test(ua)
             ? 'Safari'
             : 'Browser';
+  return system ? `${browser} on ${system}` : browser;
+}
+
+/** The system a browser runs on, as a person names it; null when the user agent doesn't say. */
+function systemOf(ua: string, touchPoints: number): string | null {
   // iPadOS asks for the desktop site: a "Macintosh" with a touch screen is an iPad.
-  const system = /iPhone/.test(ua)
+  return /iPhone/.test(ua)
     ? 'iPhone'
     : /iPad/.test(ua) || (/Macintosh/.test(ua) && touchPoints > 1)
       ? 'iPad'
@@ -32,5 +40,20 @@ export function browserLabel(userAgent: string, touchPoints = 0): string {
               : /Linux/.test(ua)
                 ? 'Linux'
                 : null;
-  return system ? `${browser} on ${system}` : browser;
+}
+
+/** The system as usage events name it (A1713): an iPhone's or an iPad's is `other`. */
+export function analyticsOs(userAgent: string, touchPoints = 0): AnalyticsOs {
+  switch (systemOf(userAgent, touchPoints)) {
+    case 'Mac':
+      return 'macos';
+    case 'Windows':
+      return 'windows';
+    case 'Linux':
+      return 'linux';
+    case 'Android':
+      return 'android';
+    default:
+      return 'other';
+  }
 }

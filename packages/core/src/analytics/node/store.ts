@@ -12,7 +12,6 @@
  */
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
-import type { DatabaseSync, StatementSync } from 'node:sqlite';
 import {
   STATES,
   STATE_NAMES,
@@ -214,12 +213,45 @@ export function wireEvent(event: StoredEvent): AnalyticsEvent {
 
 const DAY = 86_400_000;
 
-export class AnalyticsStore {
-  private readonly db: DatabaseSync;
-  private readonly statements = new Map<string, StatementSync>();
+type SqlValue = string | number | bigint | null | Uint8Array;
 
-  private constructor(db: DatabaseSync) {
+/** A prepared statement: `node:sqlite`'s `StatementSync`, or the like over another SQLite. */
+export interface StoreStatement {
+  run(...params: SqlValue[]): { readonly changes: number | bigint };
+  get(...params: SqlValue[]): unknown;
+  all(...params: SqlValue[]): unknown[];
+}
+
+/**
+ * The slice of `node:sqlite`'s `DatabaseSync` the store uses, so it runs over another SQLite too
+ * (a relay's Durable Object, for a browser's record, A1713): PRAGMAs and the transaction's
+ * statements may be no-ops there.
+ */
+export interface StoreDatabase {
+  exec(sql: string): void;
+  prepare(sql: string): StoreStatement;
+  close(): void;
+}
+
+export class AnalyticsStore {
+  private readonly db: StoreDatabase;
+  private readonly statements = new Map<string, StoreStatement>();
+
+  private constructor(
+    db: StoreDatabase,
+    private readonly atomic?: <T>(work: () => T) => T,
+  ) {
     this.db = db;
+  }
+
+  /**
+   * The store over a database opened elsewhere, its own way: its tables made if need be.
+   * `atomic` runs one transaction there, in place of BEGIN and COMMIT.
+   */
+  static over(db: StoreDatabase, atomic?: <T>(work: () => T) => T): AnalyticsStore {
+    db.exec(SCHEMA);
+    db.prepare("INSERT OR IGNORE INTO meta (key, value) VALUES ('schema', ?)").run(SCHEMA_VERSION);
+    return new AnalyticsStore(db, atomic);
   }
 
   /** Opens (and makes) the database at `path`; `:memory:` for tests. */
@@ -242,7 +274,7 @@ export class AnalyticsStore {
     return new AnalyticsStore(db);
   }
 
-  private statement(sql: string): StatementSync {
+  private statement(sql: string): StoreStatement {
     let statement = this.statements.get(sql);
     if (!statement) {
       statement = this.db.prepare(sql);
@@ -252,6 +284,7 @@ export class AnalyticsStore {
   }
 
   private transaction<T>(work: () => T): T {
+    if (this.atomic) return this.atomic(work);
     this.db.exec('BEGIN IMMEDIATE');
     try {
       const result = work();
@@ -378,7 +411,7 @@ export class AnalyticsStore {
       args.push(STATES[query.state]);
     }
     const client = query.client ?? 'all';
-    if (client === 'app') where.push("client IN ('mac', 'android')");
+    if (client === 'app') where.push("client IN ('mac', 'android', 'browser')");
     else if (client !== 'all') {
       where.push('client = ?');
       args.push(client);
@@ -641,6 +674,14 @@ export class AnalyticsStore {
 
   setMeta(key: string, value: string): void {
     this.statement('INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)').run(key, value);
+  }
+
+  /** Every event, and the record's own notes, gone (a browser signed out, A1713). */
+  clear(): void {
+    this.transaction(() => {
+      this.statement('DELETE FROM events').run();
+      this.statement("DELETE FROM meta WHERE key <> 'schema'").run();
+    });
   }
 
   close(): void {

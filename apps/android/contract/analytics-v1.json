@@ -19,7 +19,7 @@
     "input",
     "tree"
   ],
-  "clients": ["mac", "android", "cli", "mcp"],
+  "clients": ["mac", "android", "cli", "mcp", "browser"],
   "actors": ["person", "agent", "script"],
   "channels": ["stable", "alpha", "dev"],
   "oses": ["macos", "android", "linux", "windows", "other"],
@@ -600,10 +600,10 @@
     }
   },
   "kindClients": {
-    "scroll": ["mac", "android"],
-    "note": ["mac", "android"],
-    "input": ["mac", "android"],
-    "tree": ["mac", "android"]
+    "scroll": ["mac", "android", "browser"],
+    "note": ["mac", "android", "browser"],
+    "input": ["mac", "android", "browser"],
+    "tree": ["mac", "android", "browser"]
   },
   "scroll": {
     "settleMs": 300,

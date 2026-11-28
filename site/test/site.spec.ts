@@ -806,6 +806,8 @@ test.describe('Usage data in the policy (PEN-137)', () => {
       /the shape of your notes and how much you type, never\s+the words/,
     );
     await expect(policy).toContainText(/at most 200,000\s+events/);
-    await expect(policy).toContainText('Effective 20 November 2026');
+    await expect(policy).toContainText('Effective 28 November 2026');
+    // PEN-203: a kept browser's record, on the relay, and what it sends.
+    await expect(policy).toContainText(/marked\s+as\s+from\s+a\s+browser,\s+with\s+its\s+system/);
   });
 });

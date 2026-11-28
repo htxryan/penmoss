@@ -684,9 +684,10 @@ describe('scroll events (PEN-175)', () => {
     ).toBe('prop position');
   });
 
-  it('come only from the apps: the CLI and the MCP server never send one', () => {
-    expect(KIND_CLIENTS.scroll).toEqual(['mac', 'android']);
+  it('come only from the apps (a browser’s too): the CLI and the MCP server never send one', () => {
+    expect(KIND_CLIENTS.scroll).toEqual(['mac', 'android', 'browser']);
     expect(eventProblem(scroll({ position: 0.4 }, { client: 'android' }))).toBeNull();
+    expect(eventProblem(scroll({ position: 0.4 }, { client: 'browser' }))).toBeNull();
     for (const client of ['cli', 'mcp']) {
       expect(
         eventProblem(scroll({ position: 0.4 }, { client, sizeClass: undefined })),

@@ -23,7 +23,7 @@ import { useId, useRef, useState } from 'react';
 import type { DesktopAnalytics, LimitsPreview } from '../desktop/bridge';
 import { ConfirmBlock } from '../shell/ConfirmBlock';
 import { record } from './record';
-import { copy } from './status';
+import { copy, keepsLogs } from './status';
 
 /** Each limit's row id for Search Settings: its label's, but the two At Most fields' own. */
 const LIMIT_SETTING_IDS: Readonly<Record<LimitKey, string>> = {
@@ -181,7 +181,7 @@ export function AdvancedLimits({
       </summary>
       <p className="privacy-advanced-intro">{copy('privacy.advanced.intro')}</p>
       <div className="privacy-limits">
-        {GROUPS.map((group) => (
+        {GROUPS.filter((group) => group.id === 'usage' || keepsLogs()).map((group) => (
           <section
             key={group.id}
             className="privacy-limit-group"
@@ -390,7 +390,7 @@ function ResetLimits({
         >
           {copy('limits.reset.button')}
         </button>
-        {at === -1 ? (
+        {!hint ? null : at === -1 ? (
           <span className="privacy-limits-hint">{hint}</span>
         ) : (
           <span className="privacy-limits-hint">

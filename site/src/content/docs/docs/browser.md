@@ -32,6 +32,17 @@ The editor, folders and tags, daily and weekly notes, links and the graph, searc
 - **Keep Notebooks Here** is the answer to Is This Your Computer?. Turning it off asks first, pushes what isn't on GitHub yet, and forgets the notebooks here.
 - **Sign Out…** asks first, pushes what isn't on GitHub yet, then forgets your notebooks in this browser and signs you out. They stay in their repositories and on your other devices.
 
+## Usage data
+
+A browser you keep your notebooks in asks **Share How You Use Penmoss?** on its first visit, as the Mac asks at the end of setting up, and Settings → Privacy works as on the Mac. Each such browser is an install of its own, with its own analytics ID.
+
+- Its record is kept on your relay, in your own Cloudflare account, never in the browser. **Share Usage Data** has your relay send it to Penmoss's server, marked as from a browser, with its system (such as Windows) but not which browser it is.
+- Global Privacy Control or Do Not Track in the browser keeps the record on your relay, as if you had chosen **Don't Share**.
+- On a shared computer nothing is recorded, and nothing is asked.
+- **Sign Out…** deletes this browser's record from your relay. What it already shared stays until **Delete My Shared Data**, so use that first if you want it gone.
+
+A browser keeps no log file, so Privacy has no Logs row there. [Usage data](/docs/help/usage-data/) says what is recorded and what is never recorded.
+
 ## What needs the Mac
 
 Search by meaning, AI Descriptions, Send Feedback, connecting agents and the `penmoss` command, updates, Quick Capture's hotkey and the menu bar icon are only in the [Mac app](/docs/install/mac/). A note's description you write yourself shows and syncs here too.

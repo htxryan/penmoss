@@ -17,7 +17,7 @@ import { SettingRow, Switch } from '../theme/look-rows';
 import { PrivacyPolicyLink } from './Consent';
 import { AdvancedLimits } from './Limits';
 import { flushRecorded, record } from './record';
-import { analyticsBridge, copy, shortId, useAnalyticsStatus } from './status';
+import { analyticsBridge, copy, keepsLogs, shortId, useAnalyticsStatus } from './status';
 import './privacy.css';
 import { addressOf } from '../address';
 
@@ -221,25 +221,27 @@ function PrivacyRows({
             </ConfirmBlock>
           ) : null}
         </div>
-        <SettingRow
-          setting="logs"
-          label={copy('privacy.logs.label')}
-          labelId={`${id}-logs`}
-          help={copy('privacy.logs.hint', { days: status.limits['logs.days'] })}
-          helpId={`${id}-logs-help`}
-        >
-          <button
-            type="button"
-            className="btn"
-            data-ui="item"
-            data-event="privacy.show-log-file"
-            data-testid="privacy-show-log"
-            aria-describedby={`${id}-logs-help`}
-            onClick={() => void analytics.showLogFile().catch(() => false)}
+        {keepsLogs() ? (
+          <SettingRow
+            setting="logs"
+            label={copy('privacy.logs.label')}
+            labelId={`${id}-logs`}
+            help={copy('privacy.logs.hint', { days: status.limits['logs.days'] })}
+            helpId={`${id}-logs-help`}
           >
-            {copy('privacy.logs.button')}
-          </button>
-        </SettingRow>
+            <button
+              type="button"
+              className="btn"
+              data-ui="item"
+              data-event="privacy.show-log-file"
+              data-testid="privacy-show-log"
+              aria-describedby={`${id}-logs-help`}
+              onClick={() => void analytics.showLogFile().catch(() => false)}
+            >
+              {copy('privacy.logs.button')}
+            </button>
+          </SettingRow>
+        ) : null}
       </div>
       <AdvancedLimits analytics={analytics} limits={status.limits} />
     </>

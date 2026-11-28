@@ -23,7 +23,7 @@ import { STATE_LABELS, STATE_NAMES } from '../src/analytics/events';
 import { titleCaseProblem } from '../src/title-case';
 
 const KEYS = Object.keys(ANALYTICS_COPY) as CopyKey[];
-const PLATFORMS: readonly CopyPlatform[] = ['mac', 'android'];
+const PLATFORMS: readonly CopyPlatform[] = ['mac', 'android', 'browser'];
 
 /** The plan's differences between the Mac and the phone, beyond "Mac" and "phone". */
 const PLANNED_DIFFERENCES: readonly CopyKey[] = [
@@ -74,6 +74,23 @@ describe('ANALYTICS_COPY', () => {
     expect(analyticsCopy('limits.reset.hint', 'android')).toBe('');
     expect(analyticsCopy('privacy.logs.button', 'mac')).toBe('Show Log File');
     expect(analyticsCopy('privacy.logs.button', 'android')).toBe('Share Log File');
+  });
+
+  it('says a browser’s record is on its relay, and names the browser as an install of its own', () => {
+    expect(analyticsCopy('consent.body', 'browser')).toBe(
+      'Penmoss keeps a record of what you do in it, by name, on your relay, and Settings → Privacy shows it. Share Usage Data sends it, this setup included, to Penmoss’s developer. Don’t Share keeps it on your relay.',
+    );
+    expect(analyticsCopy('consent.recorded.4', 'browser')).toBe('');
+    expect(analyticsCopy('privacy.share.hint', 'browser')).toBe(
+      'Sends the record to Penmoss’s developer from now on. Off, it stays on your relay.',
+    );
+    expect(analyticsCopy('forget.body', 'browser', { id: '5c0e8f6a…7a96' })).toBe(
+      'Penmoss’s server deletes everything this browser shared under ID 5c0e8f6a…7a96, and this browser gets a new ID. The record on your relay stays.',
+    );
+    expect(analyticsCopy('viewer.summary', 'browser', { days: 90, id: 'X', sharing: '' })).toMatch(
+      /^On your relay, kept 90 days\./,
+    );
+    for (const key of KEYS) expect(analyticsCopy(key, 'browser')).not.toMatch(/\bMac\b|\{device\}/);
   });
 
   it('names the device and fills in values, numbers in en-US', () => {
