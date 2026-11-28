@@ -77,7 +77,7 @@ describe('App', () => {
   it('says when no note has the id, and waits until it can tell (B12)', () => {
     const id = '/notes/01JB7Q3V6M8K2T9RZ4XN5C1HPD';
     const missing = render(id, { knows: false });
-    expect(missing).toContain('Note not found');
+    expect(missing).toContain('Note Not Found');
     expect(missing).not.toContain('data-testid="note-title"');
     const loading = render(id, { knows: null });
     expect(loading).toContain('Opening the note');

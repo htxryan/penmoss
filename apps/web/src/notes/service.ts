@@ -385,7 +385,7 @@ export class Notes {
   /**
    * Whether `id` is a note of this source: on this device (trashed included) or made here this
    * session. Null while the local list is still being read. Opening an id nobody has would make
-   * a new, empty note under it, so a link to one shows "Note not found" instead.
+   * a new, empty note under it, so a link to one shows "Note Not Found" instead.
    */
   knows = (id: string): boolean | null => {
     if (this.local.has(id) || this.live.has(id)) return true;

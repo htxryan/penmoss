@@ -285,7 +285,7 @@ test('opens penmoss://note links in the running app', async () => {
     electron.emit('open-url', { preventDefault: () => undefined }, link);
   }, `penmoss://note/${unknown}`);
   await expect(page).toHaveURL(`app://penmoss/notes/${unknown}`);
-  await expect(page.getByTestId('note-not-found')).toContainText('Note not found');
+  await expect(page.getByTestId('note-not-found')).toContainText('Note Not Found');
   await expect(page.getByTestId('note-view')).toHaveCount(0);
   await page.waitForTimeout(500);
   await expect(page.locator(`[data-note-id="${unknown}"]`)).toHaveCount(0);

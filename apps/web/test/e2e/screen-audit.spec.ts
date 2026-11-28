@@ -73,6 +73,12 @@ for (const [size, viewport] of Object.entries(SIZES)) {
         const found: string[] = [];
         for (const path of [...screens, ...sections]) {
           await visit(page, path);
+          // A seeded note arrives with the first sync, which a slow runner may not have finished.
+          if (path.startsWith('/notes/')) {
+            await expect(page.getByTestId('note-view')).toHaveAttribute('data-ready', 'true', {
+              timeout: 40_000,
+            });
+          }
           const { findings } = await audit(page);
           found.push(
             ...findings.map((each) => `${path} · ${each.kind}: ${each.where} ${each.detail}`),
