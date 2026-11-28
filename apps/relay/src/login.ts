@@ -22,6 +22,13 @@ import {
 } from './config';
 import { notebooksRoute, type NotebooksStore } from './notebooks';
 import { MAX_CALL_BYTES, type BrowserGitAnswer } from './browser-git';
+import {
+  isBrowserId,
+  writerCall,
+  type Borrower,
+  type WriterAnswer,
+  type WriterCall,
+} from './browser-writers';
 import { buttonForm, escape, linkButton, page, para } from './pages';
 import { encodeWire } from '@penmoss/git-notebook';
 import {
@@ -48,6 +55,8 @@ export interface RelayStore extends NotebooksStore {
   keepApp(app: StoredApp): Promise<'kept' | 'exists'>;
   /** One git call from the app in a browser (PEN-198). */
   gitCall(key: string, body: Uint8Array): Promise<BrowserGitAnswer>;
+  /** A writer call from the app in a browser (PEN-199). */
+  writerCall(key: string, who: Borrower, call: WriterCall): Promise<WriterAnswer>;
 }
 
 export interface LoginEnv extends RelaySettings {
@@ -160,6 +169,55 @@ async function gitCall(
   }
   const answer = await storeOf(env).gitCall(key, body);
   return new Response(answer.body, { status: answer.status, headers: GIT_HEADERS });
+}
+
+/**
+ * `/app/writer`: a browser's writer secret and record (PEN-199), as the Mac keeps them in the
+ * Keychain. `{ notebook, browser?, call }`: a kept browser names itself; a shared computer is its
+ * session.
+ */
+async function writerRoute(
+  request: Request,
+  env: LoginEnv,
+  basics: RelayBasics,
+): Promise<Response> {
+  const session = await readSession(env.OAUTH_KV, request);
+  const json = (status: number, body: WriterAnswer) =>
+    Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
+  if (!session || !sameLogin(session.login, basics.owner)) {
+    return json(401, {
+      ok: false,
+      error: { code: 'signed_out', message: 'Sign in to this relay again.' },
+    });
+  }
+  if (!callIsOwn(request, session)) {
+    return json(403, {
+      ok: false,
+      error: { code: 'not_own', message: 'This call isn’t from this relay’s page.' },
+    });
+  }
+  const body = (await request.json().catch(() => null)) as {
+    notebook?: unknown;
+    browser?: unknown;
+    call?: unknown;
+  } | null;
+  const call = writerCall(body?.call);
+  const browser = body?.browser;
+  if (
+    !call ||
+    typeof body?.notebook !== 'string' ||
+    (browser !== undefined && browser !== null && !isBrowserId(browser))
+  ) {
+    return json(400, {
+      ok: false,
+      error: { code: 'invalid_request', message: 'Not a writer call.' },
+    });
+  }
+  const who: Borrower = isBrowserId(browser)
+    ? { kind: 'kept', browser }
+    : { kind: 'shared', session: session.id };
+  const answer = await storeOf(env).writerCall(body.notebook, who, call);
+  return json(answer.ok ? 200 : 404, answer);
 }
 
 export const loginHandler = {
@@ -319,6 +377,9 @@ export const loginHandler = {
 
     if (url.pathname.startsWith('/app/git/') && request.method === 'POST') {
       return gitCall(request, url, env, basics);
+    }
+    if (url.pathname === '/app/writer' && request.method === 'POST') {
+      return writerRoute(request, env, basics);
     }
 
     if (url.pathname === '/sign-out' || url.pathname.startsWith('/notebooks')) {

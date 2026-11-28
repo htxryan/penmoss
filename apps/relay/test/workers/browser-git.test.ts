@@ -6,84 +6,39 @@
  * doesn't serve is refused.
  */
 import { readTitle } from '@penmoss/model/note';
-import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   GitNotebookEngine,
   MemorySecrets,
   MemoryStorage,
   NotebookOps,
-  OpTransport,
   decodeWire,
   encodeWire,
-  type OpAnswer,
 } from '@penmoss/git-notebook';
-import { fakeGitHub } from '../../../../packages/git-notebook/test/support/fake-github';
 import { testNotebook, titles } from '../../../../packages/git-notebook/test/support/notebooks';
-import { call, keepTestApp, keepTestNotebooks, signInToPages } from './support';
-
-const TOKEN = 'github_pat_quanta0042';
-const PLACE = { repository: 'quanta/scratch', branch: 'dev', root: 'penmoss/', token: TOKEN };
-const KEY = encodeURIComponent('quanta/scratch#dev:penmoss/');
+import {
+  NOTEBOOK_KEY,
+  TOKEN,
+  ownHeaders,
+  relayOver,
+  relayTransport,
+  signedIn,
+} from './browser-support';
+import { call } from './support';
 
 let nb: ReturnType<typeof testNotebook>;
-let github: ReturnType<typeof fakeGitHub>;
+let github: Awaited<ReturnType<typeof relayOver>>;
 
 beforeEach(async () => {
   nb = testNotebook({ dir: 'penmoss', branch: 'dev' });
-  github = fakeGitHub(nb.remote, { repository: 'quanta/scratch', token: TOKEN });
-  const real = globalThis.fetch;
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-    const url = new URL(
-      typeof input === 'string' ? input : input instanceof URL ? input.href : input.url,
-    );
-    if (url.origin === 'https://github.test' && url.pathname === '/login/oauth/access_token') {
-      return Response.json({ access_token: 'ghu_fake', token_type: 'bearer', scope: '' });
-    }
-    if (url.origin === 'https://api.github.test' && url.pathname === '/user') {
-      return Response.json({ login: 'htxryan', id: 77, name: 'Ryan Henderson' });
-    }
-    if (url.origin === 'https://api.github.test') return github.fetch(input, init);
-    return real(input, init);
-  });
-  await keepTestApp();
-  await keepTestNotebooks([PLACE]);
+  github = await relayOver(nb);
 });
 
 afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** The owner's session cookie and its call token, as the app's page holds them. */
-async function signedIn(): Promise<{ cookie: string; csrf: string }> {
-  const back = await signInToPages();
-  const cookie = back.headers
-    .getSetCookie()
-    .find((each) => each.startsWith('penmoss_relay_session='))!
-    .split(';')[0]!;
-  const id = cookie.split('=')[1]!;
-  const stored = JSON.parse((await env.OAUTH_KV.get(`session:${id}`))!) as { csrf: string };
-  return { cookie, csrf: stored.csrf };
-}
-
-/** The page's side: each call to the relay, as the browser's bridge makes it. */
-function relayTransport(session: { cookie: string; csrf: string }, bodies: string[]) {
-  return new OpTransport(async (op, args) => {
-    const response = await call(`/app/git/${KEY}`, {
-      method: 'POST',
-      headers: {
-        cookie: session.cookie,
-        'x-penmoss-csrf': session.csrf,
-        'sec-fetch-site': 'same-origin',
-        'content-type': 'application/octet-stream',
-      },
-      body: encodeWire({ op, args }),
-    });
-    const bytes = new Uint8Array(await response.arrayBuffer());
-    bodies.push(new TextDecoder().decode(bytes));
-    return decodeWire(bytes) as OpAnswer;
-  }, 'penmoss/');
-}
+const KEY = encodeURIComponent(NOTEBOOK_KEY);
 
 describe('git through the relay', () => {
   it('opens, edits, pushes and pulls a notebook a Mac also writes', async () => {
@@ -143,11 +98,7 @@ describe('git through the relay', () => {
     const body = encodeWire({ op: 'fetch', args: [] });
     const post = (path: string, headers: Record<string, string>) =>
       call(path, { method: 'POST', headers, body });
-    const own = {
-      cookie: session.cookie,
-      'x-penmoss-csrf': session.csrf,
-      'sec-fetch-site': 'same-origin',
-    };
+    const own = ownHeaders(session);
 
     const signedOut = await post(`/app/git/${KEY}`, { 'sec-fetch-site': 'same-origin' });
     expect(signedOut.status).toBe(401);

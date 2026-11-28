@@ -11,6 +11,12 @@ import { OAuthProvider } from '@cloudflare/workers-oauth-provider';
 import { GitHubBrowse } from '@penmoss/git-notebook/github-browse';
 import { AddBridge, keepOwnerToken } from './add-bridge';
 import { BrowserGit, type BrowserGitAnswer } from './browser-git';
+import {
+  BrowserWriters,
+  type Borrower,
+  type WriterAnswer,
+  type WriterCall,
+} from './browser-writers';
 import { DurableObject } from 'cloudflare:workers';
 import { credentialsOf, keepApp, readApp, summaryOf, type AppSummary, type StoredApp } from './app';
 import { placeKey, readBasics, readConfig, sameLogin, type RelaySettings } from './config';
@@ -205,6 +211,31 @@ export class RelayNotebook extends DurableObject<Env> implements RelayStore {
     return this.browserGit.call(key, body);
   }
 
+  private writers(): BrowserWriters {
+    return new BrowserWriters(this.blobs, async (session) =>
+      Boolean(await this.env.OAUTH_KV.get(`session:${session}`)),
+    );
+  }
+
+  /** A writer call from the app in a browser (PEN-199), for a notebook the relay serves. */
+  writerCall(key: string, who: Borrower, call: WriterCall): Promise<WriterAnswer> {
+    if (!readNotebookList(this.blobs).some((each) => placeKey(each) === key)) {
+      return Promise.resolve({
+        ok: false,
+        error: { code: 'not_found', message: 'This relay doesn’t serve that notebook.' },
+      });
+    }
+    return this.writers().call(key, who, call);
+  }
+
+  /** A browser signed out (PEN-199): a shared computer's writers go back, a kept one's go. */
+  signedOut(session: string, browser: string | null): Promise<void> {
+    const writers = this.writers();
+    writers.release(session);
+    if (browser) writers.forget(browser);
+    return Promise.resolve();
+  }
+
   /** The owner's sign-in to the relay, kept for Create New Repo (A1701). */
   keepOwnerToken(token: OwnerToken): Promise<void> {
     keepOwnerToken(this.blobs, token);
@@ -230,6 +261,7 @@ export class RelayNotebook extends DurableObject<Env> implements RelayStore {
       list.filter((each) => each !== gone),
     );
     new PrefixedBlobs(this.blobs, prefixOf(gone)).clear();
+    this.writers().dropNotebook(key);
     this.built = null;
     return { name: gone.repository };
   }
