@@ -90,6 +90,7 @@ interface Account {
 
 const ACCOUNTS = 'settings:accounts';
 const OWNER_TOKEN = 'settings:owner-token';
+const OWNER_IDENTITY = 'settings:owner-identity';
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
@@ -463,6 +464,44 @@ export class AddBridge {
         },
       };
     }
+  }
+
+  /**
+   * Who a browser's commits are by (PEN-198), as the Mac's `identity()` answers with git's: the
+   * owner's GitHub name and no-reply address, read once with their sign-in and kept. Before the
+   * owner has signed in, their login.
+   */
+  async identity(): Promise<{ readonly name: string; readonly email: string }> {
+    const kept = this.options.blobs.get(OWNER_IDENTITY);
+    if (kept) return JSON.parse(decoder.decode(kept)) as { name: string; email: string };
+    const fallback = {
+      name: this.options.owner,
+      email: `${this.options.owner}@users.noreply.github.com`,
+    };
+    const token = await this.ownerToken();
+    if (!token) return fallback;
+    const response = await this.options
+      .fetch(`${this.options.api}/user`, {
+        headers: {
+          authorization: `Bearer ${token}`,
+          accept: 'application/vnd.github+json',
+          'user-agent': 'penmoss-relay',
+        },
+      })
+      .catch(() => null);
+    if (!response?.ok) return fallback;
+    const user = (await response.json().catch(() => ({}))) as {
+      id?: unknown;
+      login?: unknown;
+      name?: unknown;
+    };
+    if (typeof user.login !== 'string' || typeof user.id !== 'number') return fallback;
+    const identity = {
+      name: typeof user.name === 'string' && user.name.trim() ? user.name.trim() : user.login,
+      email: `${user.id}+${user.login}@users.noreply.github.com`,
+    };
+    this.options.blobs.put(OWNER_IDENTITY, encoder.encode(JSON.stringify(identity)));
+    return identity;
   }
 
   /** The owner's sign-in to the relay, refreshed when it ran out; null without one. */

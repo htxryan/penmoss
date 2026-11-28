@@ -19,6 +19,7 @@ The relay lets Claude on the web, desktop and mobile apps use [git notebooks](ht
 - **A write** is saved at once and pushed to GitHub 5 seconds after writes settle. `save_version` pushes right away. A failed push is tried again every minute.
 - **Edits are an agent's**: the writer `claude.ai`, shown in History and agent activity, where they can be reverted.
 - **Any repository**: public and private repositories sync alike; the relay asks GitHub nothing about privacy (D61, A1530).
+- **Git for the app in a browser** (A1708): `POST /app/git/<notebook>` runs one `GitTransport` call for the owner's signed-in page (`OpTransport` over `encodeWire`), checked by `runTransportOp` and run on a GitHub transport kept per notebook for browsers, apart from claude.ai's copy. The page never holds a token.
 - **One copy per notebook, one call at a time on each**: one Durable Object holds every notebook's copy, each with its own queue and sync, so one notebook failing leaves the others serving (A996, A1695).
 
 ## Set it up

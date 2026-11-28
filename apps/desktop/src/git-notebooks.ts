@@ -19,7 +19,7 @@
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { ulid } from '@penmoss/core/ids';
-import type { GitTransport } from '@penmoss/git-notebook';
+import { isTransportOp, runTransportOp, type TransportOp } from '@penmoss/git-notebook';
 import {
   GitTransportError,
   gitRunner,
@@ -85,29 +85,6 @@ export interface GitRefusal {
 
 export type GitAnswer<T> =
   { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: GitRefusal };
-
-/**
- * The transport calls the page's engine makes (GitTransport, A836): every GitTransport method
- * but `remoteHead`, which only the CLI's sync asks. A method added to GitTransport fails to
- * compile here until it is listed, or named as one the page never calls.
- */
-const TRANSPORT_OPS = [
-  'fetch',
-  'list',
-  'sizes',
-  'changed',
-  'read',
-  'commit',
-  'push',
-  'log',
-  'readDir',
-  'maintain',
-] as const satisfies readonly TransportMethod[];
-type TransportOp = (typeof TRANSPORT_OPS)[number];
-type TransportMethod = Exclude<keyof GitTransport, 'root' | 'remoteHead'>;
-const EVERY_METHOD_LISTED: Exclude<TransportMethod, TransportOp> extends never ? true : never =
-  true;
-void EVERY_METHOD_LISTED;
 
 export interface OwnerCheck {
   /** Asks the Mac's owner (Touch ID, or the password) with these words (main's own). */
@@ -891,10 +868,11 @@ export class GitNotebooks {
   async op(localId: unknown, op: unknown, args: unknown): Promise<GitAnswer<unknown>> {
     const entry = await this.store.entry(localId);
     if (!entry) return { ok: false, error: refuse('not_found', 'No such git notebook.') };
-    if (typeof op !== 'string' || !(TRANSPORT_OPS as readonly string[]).includes(op)) {
+    // Every GitTransport call but `remoteHead`, which only the CLI's sync asks (A836).
+    if (!isTransportOp(op)) {
       return { ok: false, error: refuse('invalid_request', 'Unknown git call.') };
     }
-    const call = op as TransportOp;
+    const call = op;
     const list = Array.isArray(args) ? (args as unknown[]) : [];
     if (remoteParts(entry.remote)?.credentials !== false) {
       return {
@@ -911,32 +889,15 @@ export class GitNotebooks {
     }
   }
 
-  private async run(
+  private run(
     transport: NodeGitTransport,
     op: TransportOp,
     args: readonly unknown[],
     entry: GitNotebookEntry,
   ): Promise<unknown> {
-    const sha = (value: unknown) => {
-      if (typeof value !== 'string' || !/^[0-9a-f]{40}([0-9a-f]{24})?$/.test(value)) {
-        throw new GitTransportError('git', 'Not a commit id.');
-      }
-      return value;
-    };
-    const paths = (value: unknown) => {
-      if (!Array.isArray(value) || value.length > 100_000) {
-        throw new GitTransportError('git', 'Not a list of paths.');
-      }
-      return value.map((path) => {
-        if (typeof path !== 'string' || path.length > 4096) {
-          throw new GitTransportError('git', 'Not a path.');
-        }
-        return path;
-      });
-    };
-    switch (op) {
-      case 'fetch': {
-        const head = await transport.fetch();
+    // The arguments are checked in `runTransportOp`, the same checks the relay makes (PEN-198).
+    return runTransportOp(transport, op, args, {
+      afterFetch: async () => {
         if (transport.notes.filterIgnored && entry.filterIgnored !== true) {
           await this.store.change((registry) => ({
             version: 1,
@@ -945,32 +906,9 @@ export class GitNotebooks {
             ),
           }));
         }
-        return head;
-      }
-      case 'list':
-        return [...(await transport.list(sha(args[0])))];
-      case 'sizes':
-        return [...(await transport.sizes(sha(args[0]), paths(args[1])))];
-      case 'changed':
-        return transport.changed(sha(args[0]), sha(args[1]));
-      case 'read':
-        return [...(await transport.read(sha(args[0]), paths(args[1])))];
-      case 'commit': {
-        const head = args[0] === null ? null : sha(args[0]);
-        const raw = args[1];
-        if (!Array.isArray(raw)) throw new GitTransportError('git', 'Not a list of changes.');
-        const changes = new Map<string, Uint8Array | null>();
-        for (const item of raw as unknown[]) {
-          if (!Array.isArray(item)) throw new GitTransportError('git', 'Not a change.');
-          const [path, bytes] = item as unknown[];
-          if (typeof path !== 'string') throw new GitTransportError('git', 'Not a change.');
-          if (bytes !== null && !(bytes instanceof Uint8Array)) {
-            throw new GitTransportError('git', 'Not file bytes.');
-          }
-          changes.set(path, bytes);
-        }
-        const message = typeof args[2] === 'string' ? args[2].slice(0, 10_000) : 'Penmoss';
-        // Delete for good only for notes the owner confirmed here (A855).
+      },
+      // Delete for good only for notes the owner confirmed here (A855).
+      beforeCommit: async (head, changes, message) => {
         const purges = await commitPurges(
           transport,
           entry.dir ? `${entry.dir}/` : '',
@@ -978,13 +916,16 @@ export class GitNotebooks {
           changes,
         );
         this.guard.check(entry.localId, purges, entry.purges ?? [], message);
-        const commit = await transport.commit(head, changes, message);
-        this.guard.committed(entry.localId, commit, purges.added);
-        return commit;
-      }
-      case 'push': {
-        const commit = sha(args[0]);
-        const pushed = await transport.push(commit);
+        return purges;
+      },
+      afterCommit: (commit, purges) => {
+        this.guard.committed(
+          entry.localId,
+          commit,
+          (purges as Awaited<ReturnType<typeof commitPurges>>).added,
+        );
+      },
+      afterPush: async (commit, pushed) => {
         // Those purges are on the branch: their confirmations are spent.
         const spent = this.guard.pushed(entry.localId, commit, pushed);
         if (spent) {
@@ -1000,39 +941,8 @@ export class GitNotebooks {
             }),
           }));
         }
-        return pushed;
-      }
-      case 'log': {
-        const options = (typeof args[0] === 'object' && args[0] !== null ? args[0] : {}) as {
-          paths?: unknown;
-          limit?: unknown;
-        };
-        return transport.log({
-          ...(options.paths !== undefined ? { paths: paths(options.paths) } : {}),
-          ...(typeof options.limit === 'number' &&
-          Number.isInteger(options.limit) &&
-          options.limit > 0
-            ? { limit: Math.min(options.limit, 10_000) }
-            : {}),
-        });
-      }
-      case 'readDir': {
-        // History's reads: a note's directory at many commits (Ryan's review of #192). The
-        // transport refuses a directory outside the notebook.
-        if (!Array.isArray(args[0]) || args[0].length > 2_000) {
-          throw new GitTransportError('git', 'Not a list of commits.');
-        }
-        const [dir] = paths([args[1]]);
-        const read = await transport.readDir(args[0].map(sha), dir!);
-        return {
-          files: [...read.files].map(([commit, listed]) => [commit, [...listed]]),
-          blobs: [...read.blobs],
-        };
-      }
-      case 'maintain':
-        await transport.maintain();
-        return null;
-    }
+      },
+    });
   }
 
   /** Stops every git of a notebook now (Sync now while one hangs; quitting). */

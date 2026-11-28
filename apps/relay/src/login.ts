@@ -21,8 +21,11 @@ import {
   type RelaySettings,
 } from './config';
 import { notebooksRoute, type NotebooksStore } from './notebooks';
+import { MAX_CALL_BYTES, type BrowserGitAnswer } from './browser-git';
 import { buttonForm, escape, linkButton, page, para } from './pages';
+import { encodeWire } from '@penmoss/git-notebook';
 import {
+  callIsOwn,
   clearSessionCookie,
   cookie,
   endSession,
@@ -43,6 +46,8 @@ export interface RelayStore extends NotebooksStore {
   /** The App's client id and secret, for a sign-in; null before setup. */
   signIn(): Promise<{ readonly clientId: string; readonly clientSecret: string } | null>;
   keepApp(app: StoredApp): Promise<'kept' | 'exists'>;
+  /** One git call from the app in a browser (PEN-198). */
+  gitCall(key: string, body: Uint8Array): Promise<BrowserGitAnswer>;
 }
 
 export interface LoginEnv extends RelaySettings {
@@ -109,6 +114,52 @@ async function toGitHub(
       'set-cookie': setCookie(STATE_COOKIE, state, '/callback', PENDING_TTL_S),
     },
   });
+}
+
+/** A body for the app's git calls: the refusal in the wire's shape, so the page reads it alike. */
+const gitRefusal = (status: number, code: string, message: string) =>
+  new Response(encodeWire({ ok: false, error: { code, message } }), {
+    status,
+    headers: GIT_HEADERS,
+  });
+
+const GIT_HEADERS = {
+  'content-type': 'application/octet-stream',
+  'cache-control': 'no-store',
+  'x-content-type-options': 'nosniff',
+};
+
+/**
+ * `/app/git/<notebook>`: one transport call from the app in a browser (PEN-198), only for the
+ * owner, signed in, from the relay's own page (the session's call token).
+ */
+async function gitCall(
+  request: Request,
+  url: URL,
+  env: LoginEnv,
+  basics: RelayBasics,
+): Promise<Response> {
+  const session = await readSession(env.OAUTH_KV, request);
+  if (!session || !sameLogin(session.login, basics.owner)) {
+    return gitRefusal(401, 'signed_out', 'Sign in to this relay again.');
+  }
+  if (!callIsOwn(request, session)) {
+    return gitRefusal(403, 'not_own', 'This call isn’t from this relay’s page.');
+  }
+  const length = Number(request.headers.get('content-length') ?? '0');
+  if (length > MAX_CALL_BYTES) return gitRefusal(413, 'too_large', 'That change is too big.');
+  let key: string;
+  try {
+    key = decodeURIComponent(url.pathname.slice('/app/git/'.length));
+  } catch {
+    return gitRefusal(404, 'not_found', 'This relay doesn’t serve that notebook.');
+  }
+  const body = new Uint8Array(await request.arrayBuffer());
+  if (body.byteLength > MAX_CALL_BYTES) {
+    return gitRefusal(413, 'too_large', 'That change is too big.');
+  }
+  const answer = await storeOf(env).gitCall(key, body);
+  return new Response(answer.body, { status: answer.status, headers: GIT_HEADERS });
 }
 
 export const loginHandler = {
@@ -264,6 +315,10 @@ export const loginHandler = {
         status: 302,
         headers: { location: redirectTo, 'set-cookie': clearState },
       });
+    }
+
+    if (url.pathname.startsWith('/app/git/') && request.method === 'POST') {
+      return gitCall(request, url, env, basics);
     }
 
     if (url.pathname === '/sign-out' || url.pathname.startsWith('/notebooks')) {

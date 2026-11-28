@@ -10,6 +10,7 @@
 import { OAuthProvider } from '@cloudflare/workers-oauth-provider';
 import { GitHubBrowse } from '@penmoss/git-notebook/github-browse';
 import { AddBridge, keepOwnerToken } from './add-bridge';
+import { BrowserGit, type BrowserGitAnswer } from './browser-git';
 import { DurableObject } from 'cloudflare:workers';
 import { credentialsOf, keepApp, readApp, summaryOf, type AppSummary, type StoredApp } from './app';
 import { placeKey, readBasics, readConfig, sameLogin, type RelaySettings } from './config';
@@ -47,6 +48,7 @@ const ADD_CALLS = new Set([
 export class RelayNotebook extends DurableObject<Env> implements RelayStore {
   private readonly blobs: SqlBlobs;
   private built: Relay | { readonly problem: string } | null = null;
+  private browserGit: BrowserGit | null = null;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -189,6 +191,18 @@ export class RelayNotebook extends DurableObject<Env> implements RelayStore {
     if (!ADD_CALLS.has(name)) return null;
     const bridge = this.bridge() as unknown as Record<string, (...each: unknown[]) => unknown>;
     return (await bridge[name]!.apply(bridge, args as unknown[])) ?? null;
+  }
+
+  /** One git call from the app in a browser (PEN-198), for the notebook at `key`. */
+  gitCall(key: string, body: Uint8Array): Promise<BrowserGitAnswer> {
+    this.browserGit ??= new BrowserGit({
+      api: this.basics().api,
+      notebooks: () => readNotebookList(this.blobs),
+      app: () => this.appTokens(),
+      author: () => this.bridge().identity(),
+      fetch: (input, init) => fetch(input, init),
+    });
+    return this.browserGit.call(key, body);
   }
 
   /** The owner's sign-in to the relay, kept for Create New Repo (A1701). */
