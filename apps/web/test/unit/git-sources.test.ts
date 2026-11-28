@@ -9,25 +9,21 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { AgentActivity, type MemoryTransport } from '@penmoss/git-notebook';
-import type { NoteRecord } from '@penmoss/model/record';
 import { readTitle, setTitle } from '@penmoss/model/note';
 import { readWorkspace } from '@penmoss/model/workspace';
 import { appendMarkdown } from '@penmoss/model/capture';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { testNotebook } from '../../../../packages/git-notebook/test/support/notebooks';
 import type { DesktopGit, GitAnswer, GitNotebookInfo } from '../../src/desktop/bridge';
-import { NoteDirectory } from '../../src/notes/directory';
-import type { LocalNotes } from '../../src/notes/service-types';
-import type { Notes } from '../../src/notes/service';
 import { memoryEngineKv } from '@penmoss/git-notebook/host';
 import { describeMacFailure as describeFailure } from '../../src/sources/engine-host';
 import { GitSource, type EngineLocks, type StatusChannel } from '../../src/sources/git-source';
 import { gitHistory } from '../../src/history/source';
 import { isOpen, JOURNAL_KEY, routeChanged, Sources } from '../../src/sources/registry';
-import type { Workspace } from '../../src/workspace/service';
 import { GitRefused, GitTransportError } from '@penmoss/git-notebook';
 import { fitWords, GitNotebooks } from '../../../desktop/src/git-notebooks';
-import { memoryNotes } from './support/memory-notes';
+import { directory } from './support/directory';
+import { connection, memoryNotes } from './support/memory-notes';
 import { memoryStorage } from './support/memory-storage';
 
 const NOTEBOOK = '01JBNOTEBOOK00000000000001';
@@ -38,34 +34,6 @@ afterEach(async () => {
   for (const stop of stops.splice(0).reverse()) await stop();
   vi.useRealTimers();
 });
-
-/** One window's connection to the shared notes store: its own `onWrite`, as NoteStore's is. */
-function connection(shared: ReturnType<typeof memoryNotes>): LocalNotes {
-  const listeners = new Set<(ids: readonly string[]) => void>();
-  const wrote = (ids: readonly string[]) => {
-    for (const listener of listeners) listener(ids);
-  };
-  return {
-    ...shared,
-    put: async (record: NoteRecord) => {
-      await shared.put(record);
-      wrote([record.noteId]);
-    },
-    update: async (id, fn) => {
-      const next = await shared.update(id, fn);
-      if (next) wrote([id]);
-      return next;
-    },
-    delete: async (id) => {
-      await shared.delete!(id);
-      wrote([id]);
-    },
-    onWrite: (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-  };
-}
 
 /** Web Locks: one holder per name, the rest wait in line; an aborted wait leaves it. */
 function fifoLocks(): EngineLocks & { holder(name: string): number | null } {
@@ -232,15 +200,6 @@ const info = (overrides: Partial<GitNotebookInfo> = {}): GitNotebookInfo => ({
   filterIgnored: false,
   ...overrides,
 });
-
-const directory = (notes: Notes, workspace: Workspace) =>
-  new NoteDirectory({
-    notes,
-    folderOf: () => null,
-    folderName: () => null,
-    register: (id, folderId) => workspace.registerNote(id, folderId),
-    navigate: () => undefined,
-  });
 
 /** A notebook made by another device (the CLI) on a memory remote, and the Mac's windows on it. */
 async function world() {

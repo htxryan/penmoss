@@ -5,7 +5,7 @@ import {
 } from '@penmoss/core/settings';
 import { Icon } from '@penmoss/ui/icons';
 import { useContext, useId, useSyncExternalStore } from 'react';
-import { desktop } from '../desktop/bridge';
+import { onMac } from '../desktop/bridge';
 import { CaptureHotkeySetting } from '../desktop/CaptureHotkeySetting';
 import { MenuBarIconSetting } from '../desktop/MenuBarIconSetting';
 import { gitNotebookPath, linkHandler } from '../router';
@@ -99,7 +99,7 @@ export function QuickCaptureSettings() {
       </div>
       <p className="lf-help">The capture window can choose the other place for a single capture.</p>
       <PrimaryNotebookRow />
-      {desktop() ? (
+      {onMac() ? (
         <>
           <GroupHead>This Mac</GroupHead>
           <div className="lf-group" data-testid="capture-this-mac">

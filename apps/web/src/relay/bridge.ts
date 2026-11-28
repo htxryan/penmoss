@@ -40,10 +40,13 @@ export interface RelayNotebook {
 /** One bridge call to the relay, with the page's form token; null when it fails. */
 export type RelayCall = <T>(name: string, args: readonly unknown[]) => Promise<T | null>;
 
-export function relayCall(csrf: string): RelayCall {
+export function relayCall(
+  csrf: string,
+  http: typeof fetch = (input, init) => fetch(input, init),
+): RelayCall {
   return async <T>(name: string, args: readonly unknown[]) => {
     try {
-      const response = await fetch('/notebooks/add/call', {
+      const response = await http('/notebooks/add/call', {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'content-type': 'application/json', 'x-penmoss-csrf': csrf },

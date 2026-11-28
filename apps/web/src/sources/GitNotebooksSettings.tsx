@@ -26,7 +26,7 @@
  */
 import { Icon } from '@penmoss/ui/icons';
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
-import { desktop, type DesktopGit } from '../desktop/bridge';
+import { desktop, onRelay, type DesktopGit } from '../desktop/bridge';
 import { AddNotebook } from './FirstRun';
 import { gitNotebookPath, linkHandler, navigate, useLocation } from '../router';
 import { NotebookBadge } from './NotebookBadge';
@@ -59,6 +59,7 @@ import { ReconfirmPurges } from './ReconfirmPurges';
 import { OverviewTab } from './NotebookOverviewTab';
 import { SyncTab } from './NotebookSyncTab';
 import { GitTab } from './NotebookGitTab';
+import { hostWords } from './host-words';
 
 /**
  * Git's own name and email on this Mac, read again whenever Penmoss comes to the front or a
@@ -108,7 +109,7 @@ export function GitNotebooksSettings({ item }: { item?: string | undefined }) {
           <>
             <SettingsHeader id={`${id}-h`} title="Notebook" />
             <p className="muted" data-testid="git-notebook-missing">
-              That notebook isn’t on this Mac.{' '}
+              That notebook isn’t on {hostWords().here}.{' '}
               <a
                 href="/settings/git-notebooks"
                 data-command="app.gitNotebooks"
@@ -164,7 +165,7 @@ function AllNotebooks({
         }
       />
       {sources.length === 0 ? (
-        <p className="muted">No notebooks on this Mac yet.</p>
+        <p className="muted">No notebooks on {hostWords().here} yet.</p>
       ) : (
         <ul className="git-notebook-list" data-testid="git-notebook-list">
           {sources.map((source) => (
@@ -177,19 +178,23 @@ function AllNotebooks({
       {sources.length > 0 ? (
         <>
           <BetweenNotebooks />
-          <GroupHead scope>Commit Identity</GroupHead>
-          <div className="lf-group">
-            <SettingRow
-              setting="commit-identity"
-              testId="git-identity"
-              label={identity ? identity.name : 'No Name Set'}
-              help={
-                identity
-                  ? `${identity.email} · from git’s own configuration. A notebook can have its own on its Git tab.`
-                  : 'Git on this Mac has no user.name and user.email yet: set them with git config --global.'
-              }
-            />
-          </div>
+          {onRelay() ? null : (
+            <>
+              <GroupHead scope>Commit Identity</GroupHead>
+              <div className="lf-group">
+                <SettingRow
+                  setting="commit-identity"
+                  testId="git-identity"
+                  label={identity ? identity.name : 'No Name Set'}
+                  help={
+                    identity
+                      ? `${identity.email} · from git’s own configuration. A notebook can have its own on its Git tab.`
+                      : 'Git on this Mac has no user.name and user.email yet: set them with git config --global.'
+                  }
+                />
+              </div>
+            </>
+          )}
         </>
       ) : null}
     </section>
@@ -257,7 +262,9 @@ function GitNotebookCard({
   const status = useGitStatus(source);
   const info = useGitInfo(source);
   const location = useLocation();
-  const tab = notebookTab(location.search);
+  const asked = notebookTab(location.search);
+  // No Git tab in a browser: its address shows the Overview.
+  const tab = asked === 'git' && onRelay() ? 'overview' : asked;
   const now = useNow(TICK_MS);
   const card = useRef<HTMLElement>(null);
   /** The control a command asked for, focused once its tab shows. */
@@ -310,19 +317,22 @@ function GitNotebookCard({
     }
   };
 
+  // A browser's notebook commits as the relay's owner, through its App or token (PEN-201): no
+  // Git tab.
+  const tabs = onRelay() ? TABS.filter((each) => each.id !== 'git') : TABS;
   const choose = (next: NotebookTab) =>
     navigate(notebookTabPath(source.id, next), { replace: true });
   /** Arrow keys move between the tabs, as a tab list's do. */
   const onTabKey = (event: KeyboardEvent<HTMLDivElement>) => {
-    const at = TABS.findIndex((each) => each.id === tab);
+    const at = tabs.findIndex((each) => each.id === tab);
     const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
     const next =
       event.key === 'Home'
-        ? TABS[0]
+        ? tabs[0]
         : event.key === 'End'
-          ? TABS[TABS.length - 1]
+          ? tabs[tabs.length - 1]
           : step
-            ? TABS[(at + step + TABS.length) % TABS.length]
+            ? tabs[(at + step + tabs.length) % tabs.length]
             : undefined;
     if (!next) return;
     event.preventDefault();
@@ -413,7 +423,7 @@ function GitNotebookCard({
         aria-label={`${info.name} Settings`}
         onKeyDown={onTabKey}
       >
-        {TABS.map((each) => (
+        {tabs.map((each) => (
           <button
             data-event="settings.git-notebooks.tab"
             key={each.id}

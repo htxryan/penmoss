@@ -2,7 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { CaptureWindow } from './capture/CaptureWindow';
-import { desktop } from './desktop/bridge';
+import { desktop, onRelay } from './desktop/bridge';
 import { startTitleBar } from './desktop/mac-window';
 import { NoteDirectory } from './notes/directory';
 import type { Notes } from './notes/service';
@@ -59,6 +59,11 @@ startTitleBar(document.documentElement);
 const container = document.getElementById('root');
 if (!container) {
   throw new Error('Missing #root element in index.html');
+}
+
+// In a browser at a relay's /app (PEN-201): the relay's bridge, before anything reads it.
+if (import.meta.env['VITE_PENMOSS_HOST'] === 'relay') {
+  await (await import('./relay/app-start')).startOnRelay();
 }
 
 const bridge = desktop();
@@ -142,22 +147,25 @@ if (bridge) {
 // Send feedback (T49): its outbox sends what waits, here and when back online. Its sync facts
 // are the Journal notebook's (the app's own, A827).
 const rootNotes = () => sources.getState().journal?.notes ?? null;
-const feedback = new FeedbackService({
-  syncState: () => rootNotes()?.syncState() ?? { phase: 'syncing', pending: 0, detail: null },
-  subscribeSync: (listener) => {
-    let offNotes = rootNotes()?.subscribeSync(listener) ?? null;
-    const offSources = sources.subscribe(() => {
-      offNotes?.();
-      offNotes = rootNotes()?.subscribeSync(listener) ?? null;
-      listener();
+// Not in a browser (PEN-20): no Send Feedback there in v1, so none of its buttons show.
+const feedback = onRelay(bridge)
+  ? null
+  : new FeedbackService({
+      syncState: () => rootNotes()?.syncState() ?? { phase: 'syncing', pending: 0, detail: null },
+      subscribeSync: (listener) => {
+        let offNotes = rootNotes()?.subscribeSync(listener) ?? null;
+        const offSources = sources.subscribe(() => {
+          offNotes?.();
+          offNotes = rootNotes()?.subscribeSync(listener) ?? null;
+          listener();
+        });
+        return () => {
+          offSources();
+          offNotes?.();
+        };
+      },
     });
-    return () => {
-      offSources();
-      offNotes?.();
-    };
-  },
-});
-if (bridge?.window !== 'capture') feedback.start(window);
+if (bridge?.window !== 'capture') feedback?.start(window);
 
 const capture = bridge?.window === 'capture';
 // AI Descriptions (PEN-161): one window describes changed notes on its own; any answers Describe

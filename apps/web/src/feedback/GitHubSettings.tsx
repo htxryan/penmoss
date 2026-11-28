@@ -12,6 +12,7 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useCommands } from '../commands/hooks';
 import {
   desktop,
+  onRelay,
   type DesktopGitHubSignIn,
   type DesktopGitHubToken,
   type DesktopGitHubTokenStatus,
@@ -265,7 +266,7 @@ function GitHubSection({
               label="Adding Notebooks"
               help="Lists each account’s repositories. A notebook keeps a copy of its account’s token and syncs as that account."
             />
-            <FeedbackUse />
+            {onRelay() ? null : <FeedbackUse />}
           </div>
         </>
       )}

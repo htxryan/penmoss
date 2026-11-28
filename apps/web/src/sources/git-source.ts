@@ -5,7 +5,13 @@
  * announcements, and show the engine's status from a BroadcastChannel; when the engine's window
  * closes, the next window in line takes the lock and runs it, picking up everything stored.
  */
-import { AgentActivity, Layout, type ActivityEntry, type UndoResult } from '@penmoss/git-notebook';
+import {
+  AgentActivity,
+  Layout,
+  type ActivityEntry,
+  type UndoResult,
+  type WriterRecord,
+} from '@penmoss/git-notebook';
 import type { AttachmentsElsewhere } from '../store/attachments';
 import { NoteStore } from '../store/idb';
 import { WORKSPACE_RECORD_KEY } from '@penmoss/model/workspace';
@@ -339,7 +345,11 @@ export class GitSource {
 
   /** Undoes one of them as this Mac's own change, which the next sync pushes; or says why not. */
   async undoAgentActivity(id: number): Promise<UndoResult> {
-    const result = await this.activity().undo(this.workspace.doc, id, MAC_WRITER_LABEL);
+    const result = await this.activity().undo(
+      this.workspace.doc,
+      id,
+      this.deps.git.writers?.label ?? MAC_WRITER_LABEL,
+    );
     if (result.ok && !result.alreadyUndone) {
       // Stored, then pushed soon (Android asks a sync too).
       await this.workspace.flush();
@@ -443,6 +453,7 @@ export class GitSource {
 
   private async runEngine(): Promise<void> {
     const info = this.infoNow;
+    const writers = this.deps.git.writers;
     const kv = await (this.deps.engineKv ?? idbEngineKv)(engineDbName(this.id));
     const host = new GitEngineHost({
       notebookId: this.id,
@@ -459,7 +470,15 @@ export class GitSource {
         set: async (secret) => {
           await this.deps.git.writerSecret(info.localId, secret);
         },
+        // A browser's writer is kept on the relay, and resumed each visit (A1709).
+        ...(writers
+          ? {
+              resume: () => writers.resume(info.localId),
+              keep: (record: WriterRecord) => writers.keep(info.localId, record),
+            }
+          : {}),
       },
+      ...(writers ? { label: writers.label } : {}),
       kv,
       store: () => this.notes.openLocal(),
       written: async (ids) => {

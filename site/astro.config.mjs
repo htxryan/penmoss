@@ -57,6 +57,7 @@ export default defineConfig({
             { label: 'Introduction', link: '/docs/' },
             { label: 'The Mac App', slug: 'docs/install/mac' },
             { label: 'The Android App', slug: 'docs/install/android' },
+            { label: 'Penmoss in a Browser', slug: 'docs/browser' },
             { label: 'Your First Notebook', slug: 'docs/first-notebook' },
             { label: 'More Devices', slug: 'docs/more-devices' },
           ],

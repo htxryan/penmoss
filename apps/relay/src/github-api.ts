@@ -3,6 +3,7 @@
  * branches (the default first), and the notebook's own `.penmoss/notebook.json` there. Each answer
  * is a value or a sentence the page shows.
  */
+import { readJson } from './read-json';
 import { encodeNotebookInfo, RENDER_VERSION } from '@penmoss/git-notebook';
 import { Layout } from '@penmoss/git-notebook/layout';
 import type { Place } from './config';
@@ -77,10 +78,12 @@ export async function branchesOf(
     await repo.body?.cancel();
     return { problem: `GitHub answered ${repo.status} for ${repository}. Try again in a moment.` };
   }
-  const { default_branch: main } = await repo.json<{ default_branch: string }>();
+  const { default_branch: main } = await readJson<{ default_branch: string }>(repo);
   const listed = await get(call, `/repos/${repository}/branches?per_page=100`);
   if ('problem' in listed) return listed;
-  const names = listed.ok ? (await listed.json<{ name: string }[]>()).map((each) => each.name) : [];
+  const names = listed.ok
+    ? (await readJson<{ name: string }[]>(listed)).map((each) => each.name)
+    : [];
   return [main, ...names.filter((name) => name !== main)];
 }
 
@@ -105,7 +108,7 @@ export async function notebookFileOf(
     await file.body?.cancel();
     return { problem: `GitHub answered ${file.status} for ${where}. Try again in a moment.` };
   }
-  const { content } = await file.json<{ content?: string }>();
+  const { content } = await readJson<{ content?: string }>(file);
   try {
     const text = new TextDecoder().decode(
       Uint8Array.from(atob((content ?? '').replace(/\s/g, '')), (c) => c.charCodeAt(0)),

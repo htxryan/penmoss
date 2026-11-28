@@ -16,6 +16,7 @@ import { ConfirmBlock } from '../shell/ConfirmBlock';
 import { counted } from '@penmoss/core/words';
 import { ALL_OTHERS, type Answer } from './notebook-settings-shared';
 import { CopySettingsPanel } from './BetweenNotebooks';
+import { hostWords } from './host-words';
 
 /** “3 notes have changes”, “The folders have changes”, “2 notes and the folders have changes”. */
 function unpushedWords(notes: number, folders: boolean): string {
@@ -66,8 +67,8 @@ export function OverviewTab({
       () => git.remove(info.localId, lost ? lost.notes + (lost.folders ? 1 : 0) : null),
       () =>
         lost && lost.notes === 0 && !lost.folders
-          ? `Removed “${info.name}” from this Mac. Everything was pushed: the repository keeps it all.`
-          : `Removed “${info.name}” from this Mac. Changes that were not pushed are gone; the repository keeps everything pushed before.`,
+          ? `Removed “${info.name}” from ${hostWords().here}. Everything was pushed: the repository keeps it all.`
+          : `Removed “${info.name}” from ${hostWords().here}. Changes that were not pushed are gone; the repository keeps everything pushed before.`,
     ).then(() => {
       setRemoving(null);
       // Its source has stopped (the list was read again): its local data goes too, and its page.
@@ -168,7 +169,7 @@ export function OverviewTab({
           onClick={() => void remove()}
         >
           <Icon name="trash" size={14} />
-          Remove from This Mac…
+          Remove from {hostWords().hereTitle}…
         </button>
         {removing ? (
           <ConfirmBlock
@@ -224,9 +225,7 @@ export function OverviewTab({
             </div>
           </ConfirmBlock>
         ) : (
-          <p className="muted nset-foot-note">
-            Removes this Mac’s copy, after Touch ID. The repository keeps everything pushed.
-          </p>
+          <p className="muted nset-foot-note">{hostWords().removes}</p>
         )}
       </div>
     </>

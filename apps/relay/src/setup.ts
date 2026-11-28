@@ -5,6 +5,7 @@
  * secrets. The App is kept only when GitHub says the owner made it, and only once: a relay that
  * has its App shows what is done and can't make a second one.
  */
+import { readJson } from './read-json';
 import { manifest, type AppSummary, type StoredApp } from './app';
 import { sameLogin, type RelayBasics } from './config';
 import { escape, group, linkButton, page, para, problem, row } from './pages';
@@ -154,7 +155,7 @@ async function finish(
       { headers: clear },
     );
   }
-  const made = await response.json<{
+  const made = await readJson<{
     id: number;
     slug: string;
     name: string;
@@ -163,7 +164,7 @@ async function finish(
     client_id: string;
     client_secret: string;
     pem: string;
-  }>();
+  }>(response);
   const maker = made.owner?.login ?? 'another account';
   if (!sameLogin(made.owner?.login, basics.owner)) {
     return page(

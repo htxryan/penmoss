@@ -4,6 +4,7 @@
  * that notebook's repository. Installation tokens last an hour; one is kept until five minutes
  * before it ends.
  */
+import { readJson } from './read-json';
 import type { AppCredentials, GitHubAccess } from './config';
 
 const REFRESH_BEFORE_MS = 5 * 60_000;
@@ -27,7 +28,7 @@ function derLength(length: number): number[] {
  * A PKCS#1 RSA key (`BEGIN RSA PRIVATE KEY`, what GitHub hands out) wrapped as PKCS#8, which
  * WebCrypto imports: SEQUENCE { 0, SEQUENCE { rsaEncryption, NULL }, OCTET STRING { key } }.
  */
-function pkcs1ToPkcs8(pkcs1: Uint8Array): Uint8Array {
+function pkcs1ToPkcs8(pkcs1: Uint8Array): Uint8Array<ArrayBuffer> {
   const version = [0x02, 0x01, 0x00];
   const algorithm = [
     0x30, 0x0d, 0x06, 0x09, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x01, 0x05, 0x00,
@@ -165,7 +166,7 @@ export class AppTokens {
         `GitHub would not say where the App is installed on ${repository} (${response.status}): ${text.slice(0, 300)}`,
       );
     }
-    const id = String((await response.json<{ id: number | string }>()).id);
+    const id = String((await readJson<{ id: number | string }>(response)).id);
     this.installations.set(repository, id);
     return id;
   }
@@ -192,7 +193,7 @@ export class AppTokens {
         `GitHub refused the App's installation token for ${repository} (${response.status}): ${text.slice(0, 300)}`,
       );
     }
-    const data = await response.json<{ token: string; expires_at: string }>();
+    const data = await readJson<{ token: string; expires_at: string }>(response);
     this.held.set(repository, {
       token: data.token,
       until: Date.parse(data.expires_at) - REFRESH_BEFORE_MS,
@@ -214,7 +215,7 @@ export class AppTokens {
       return [];
     }
     const out: string[] = [];
-    for (const installation of await listed.json<{ id: number }[]>()) {
+    for (const installation of await readJson<{ id: number }[]>(listed)) {
       const minted = await this.options.fetch(
         `${this.options.api}/app/installations/${installation.id}/access_tokens`,
         {
@@ -227,7 +228,7 @@ export class AppTokens {
         await minted.body?.cancel();
         continue;
       }
-      out.push((await minted.json<{ token: string }>()).token);
+      out.push((await readJson<{ token: string }>(minted)).token);
     }
     return out;
   }

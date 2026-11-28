@@ -27,11 +27,11 @@ const PLACE = {
 export const NOTEBOOK_KEY = 'quanta/scratch#dev:penmoss/';
 const KEY = encodeURIComponent(NOTEBOOK_KEY);
 
-/** GitHub, faked over `nb`'s remote, with the owner's sign-in; the relay serving that notebook. */
-export async function relayOver(
-  nb: ReturnType<typeof testNotebook>,
-): Promise<ReturnType<typeof fakeGitHub>> {
-  const github = fakeGitHub(nb.remote, { repository: 'quanta/scratch', token: TOKEN });
+/**
+ * GitHub's sign-in, faked: the owner signs in as htxryan; `api` answers the rest of GitHub's API
+ * (a notebook's fake), else the call goes through.
+ */
+export function fakeSignIn(api?: typeof fetch): void {
   const real = globalThis.fetch;
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const url = new URL(
@@ -43,9 +43,17 @@ export async function relayOver(
     if (url.origin === 'https://api.github.test' && url.pathname === '/user') {
       return Response.json({ login: 'htxryan', id: 77, name: 'Ryan Henderson' });
     }
-    if (url.origin === 'https://api.github.test') return github.fetch(input, init);
+    if (api && url.origin === 'https://api.github.test') return api(input, init);
     return real(input, init);
   });
+}
+
+/** GitHub, faked over `nb`'s remote, with the owner's sign-in; the relay serving that notebook. */
+export async function relayOver(
+  nb: ReturnType<typeof testNotebook>,
+): Promise<ReturnType<typeof fakeGitHub>> {
+  const github = fakeGitHub(nb.remote, { repository: 'quanta/scratch', token: TOKEN });
+  fakeSignIn((input, init) => github.fetch(input, init));
   await keepTestApp();
   await keepTestNotebooks([PLACE]);
   // Each test's GitHub is a new fake: the transports kept from the last one would ask it for

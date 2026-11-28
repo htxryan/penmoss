@@ -2,7 +2,7 @@ import { Icon } from '@penmoss/ui/icons';
 import { deviceStorage } from '../shell/device-pref';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ShortcutsSettings } from '../commands/ShortcutsSettings';
-import { desktop } from '../desktop/bridge';
+import { desktop, onRelay } from '../desktop/bridge';
 import { JournalSettings } from '../journal/JournalSettings';
 import { QuickCaptureSettings } from '../journal/QuickCaptureSettings';
 import { GitNotebooksSettings } from '../sources/GitNotebooksSettings';
@@ -72,9 +72,10 @@ const NAV: Readonly<Record<SettingsSection, { readonly command?: string }>> = {
 function availableSections(): SettingsSection[] {
   const bridge = desktop();
   return SETTINGS_PAGES.map((page) => page.id).filter((id) => {
-    if (id === 'git-notebooks' || id === 'agents' || id === 'agent-activity') {
-      return Boolean(bridge?.git);
-    }
+    if (id === 'git-notebooks' || id === 'agent-activity') return Boolean(bridge?.git);
+    // A browser runs no agents and no AI of its own: they need the Mac (PEN-201, A1711).
+    if (id === 'agents') return Boolean(bridge?.git) && !onRelay(bridge);
+    if (id === 'ai-descriptions') return !onRelay(bridge);
     if (id === 'updates') return Boolean(bridge?.updates);
     if (id === 'meaning') return Boolean(bridge?.meaning);
     if (id === 'github') return Boolean(bridge?.githubToken);
@@ -187,7 +188,7 @@ export function SettingsPage({
                     data-group={group.id}
                   >
                     <p id={headingId} className="settings-nav-heading">
-                      {group.label}
+                      {group.id === 'mac' && onRelay() ? 'This Browser' : group.label}
                       {group.scope ? (
                         <span className="settings-nav-scope"> · {group.scope}</span>
                       ) : null}

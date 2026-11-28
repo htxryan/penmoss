@@ -64,3 +64,34 @@ export function memoryNotes(): LocalNotes & {
   };
   return store;
 }
+
+/**
+ * One window's connection to a shared notes store, with its own `onWrite`, as NoteStore's is:
+ * the engine hears what the window wrote.
+ */
+export function connection(shared: ReturnType<typeof memoryNotes>): LocalNotes {
+  const listeners = new Set<(ids: readonly string[]) => void>();
+  const wrote = (ids: readonly string[]) => {
+    for (const listener of listeners) listener(ids);
+  };
+  return {
+    ...shared,
+    put: async (record: NoteRecord) => {
+      await shared.put(record);
+      wrote([record.noteId]);
+    },
+    update: async (id, fn) => {
+      const next = await shared.update(id, fn);
+      if (next) wrote([id]);
+      return next;
+    },
+    delete: async (id) => {
+      await shared.delete!(id);
+      wrote([id]);
+    },
+    onWrite: (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+}

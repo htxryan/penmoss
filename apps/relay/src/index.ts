@@ -194,9 +194,33 @@ export class RelayNotebook extends DurableObject<Env> implements RelayStore {
    * in the bridge's shape, or null for a call it may not make.
    */
   async addCall(name: string, args: readonly unknown[]): Promise<unknown> {
+    // The app in a browser's Remove… and Replace Token… (PEN-201): the Notebooks page's own.
+    if (name === 'removeNotebook' || name === 'setToken') return this.appListCall(name, args);
     if (!ADD_CALLS.has(name)) return null;
     const bridge = this.bridge() as unknown as Record<string, (...each: unknown[]) => unknown>;
     return (await bridge[name]!.apply(bridge, args as unknown[])) ?? null;
+  }
+
+  /** Remove… and Replace Token… from the app in a browser, in the Mac bridge's answers. */
+  private async appListCall(
+    name: 'removeNotebook' | 'setToken',
+    args: readonly unknown[],
+  ): Promise<unknown> {
+    const [key, token] = args;
+    if (typeof key !== 'string') return null;
+    const refused = (message: string) => ({ ok: false, error: { code: 'relay', message } });
+    if (name === 'removeNotebook') {
+      const id = (await this.notebooks()).find((each) => each.key === key)?.id ?? key;
+      const removed = await this.remove(key);
+      return 'problem' in removed
+        ? refused(removed.problem)
+        : { ok: true, value: { notebookId: id } };
+    }
+    if (typeof token !== 'string' || !token.trim()) {
+      return refused('A notebook on this relay needs a token, or the relay’s GitHub App.');
+    }
+    const replaced = await this.replaceToken(key, token.trim());
+    return 'problem' in replaced ? refused(replaced.problem) : { ok: true, value: null };
   }
 
   /** One git call from the app in a browser (PEN-198), for the notebook at `key`. */

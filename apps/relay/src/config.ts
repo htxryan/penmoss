@@ -5,6 +5,7 @@
  * GitHub App setup made, and the notebooks it serves, each a repository, branch and directory
  * reached through the App or a fine-grained token of its own.
  */
+import type { Place } from '@penmoss/git-notebook';
 
 /** What the relay reads from its environment. */
 export interface RelaySettings {
@@ -27,12 +28,8 @@ export interface AppCredentials {
 export type GitHubAccess =
   { readonly kind: 'token'; readonly token: string } | { readonly kind: 'app' };
 
-/** Where a notebook is: its repository (`owner/name`), branch and directory ('' or `dir/`). */
-export interface Place {
-  readonly repository: string;
-  readonly branch: string;
-  readonly root: string;
-}
+// Where a notebook is, and its key, are shared with the app in a browser (PEN-201).
+export { placeKey, type Place } from '@penmoss/git-notebook';
 
 /** One notebook the relay serves: where it is, and how the relay reaches it. */
 export interface NotebookPlace extends Place {
@@ -61,9 +58,6 @@ export interface RelayConfig extends RelayBasics {
 const REPOSITORY = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 const BRANCH = /^[^\s~^:?*[\\]+$/;
 const LOGIN = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
-
-/** A place's key: the same repository, branch and directory are the same notebook. */
-export const placeKey = (place: Place) => `${place.repository}#${place.branch}:${place.root}`;
 
 /**
  * A place as typed on the Notebooks page, checked: the place (the folder as `dir/` or ''), or a

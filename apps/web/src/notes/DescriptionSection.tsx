@@ -30,6 +30,7 @@ import { windowDescriber, type DescribeStatus } from './describer';
 import './ai-descriptions.css';
 import { Segmented } from '../shell/Segmented';
 import { addressOf } from '../address';
+import { onRelay } from '../desktop/bridge';
 
 const MODES: readonly { readonly value: AiSetting; readonly label: string }[] = [
   { value: 'inherit', label: 'Inherit' },
@@ -189,73 +190,78 @@ export function DescriptionSection({
           </div>
         </ConfirmBlock>
       ) : null}
-      <h4 className="info-subsub" id={`${id}-ai`}>
-        AI Description
-      </h4>
-      <div className="ai-row" data-testid="ai-control">
-        <Segmented
-          name={`${id}-mode`}
-          labelledBy={`${id}-ai`}
-          value={own}
-          options={MODES}
-          event="note.ai.mode"
-          onChange={(mode) => setAiSetting(doc, mode)}
-        />
-        <span className="ai-eff" data-testid="ai-effective">
-          <span className="ai-res">
-            <span className={effective.on ? 'ai-dot' : 'ai-dot off'} aria-hidden="true" />
-            {effective.on ? 'On' : 'Off'}
-          </span>
-          {own === 'inherit' ? <SourceChip effective={effective} sourceId={source.id} /> : null}
-        </span>
-        <span
-          className={failed ? 'ai-status ai-warn' : 'ai-status'}
-          role={failed ? 'alert' : 'status'}
-          data-testid="ai-status"
-        >
-          {statusText(status, { on: effective.on, provider, has: description !== '', by })}
-        </span>
-        <div className="ai-actions">
-          {!provider || (failed && /Settings/.test(status.message)) ? (
-            <a
-              data-ui="submit"
-              data-event="note.ai.open-settings"
-              className="btn primary"
-              href={addressOf(settingsPath('ai-descriptions'))}
-              onClick={linkHandler(settingsPath('ai-descriptions'))}
+      {/* AI Descriptions need the Mac (PEN-201): a browser keeps the description written here. */}
+      {onRelay() ? null : (
+        <>
+          <h4 className="info-subsub" id={`${id}-ai`}>
+            AI Description
+          </h4>
+          <div className="ai-row" data-testid="ai-control">
+            <Segmented
+              name={`${id}-mode`}
+              labelledBy={`${id}-ai`}
+              value={own}
+              options={MODES}
+              event="note.ai.mode"
+              onChange={(mode) => setAiSetting(doc, mode)}
+            />
+            <span className="ai-eff" data-testid="ai-effective">
+              <span className="ai-res">
+                <span className={effective.on ? 'ai-dot' : 'ai-dot off'} aria-hidden="true" />
+                {effective.on ? 'On' : 'Off'}
+              </span>
+              {own === 'inherit' ? <SourceChip effective={effective} sourceId={source.id} /> : null}
+            </span>
+            <span
+              className={failed ? 'ai-status ai-warn' : 'ai-status'}
+              role={failed ? 'alert' : 'status'}
+              data-testid="ai-status"
             >
-              <Icon name="gear" size={14} />
-              Open Settings
-            </a>
-          ) : null}
-          <button
-            data-ui="submit"
-            type="button"
-            className="btn"
-            data-testid="ai-describe-now"
-            data-event="note.ai.describe-now"
-            disabled={!describer || !provider || !effective.on || status.state === 'describing'}
-            onClick={() => {
-              if (describer) void describer.describeNow(source, noteId);
-            }}
-          >
-            <Icon name={failed ? 'refresh' : 'sparkle'} size={14} />
-            {failed ? 'Try Again' : 'Describe Now'}
-          </button>
-          <button
-            data-ui="submit"
-            type="button"
-            className="btn"
-            data-testid="ai-clear"
-            data-event="note.ai.clear"
-            disabled={description === ''}
-            onClick={() => clearDescription(doc)}
-          >
-            <Icon name="close" size={14} />
-            Clear
-          </button>
-        </div>
-      </div>
+              {statusText(status, { on: effective.on, provider, has: description !== '', by })}
+            </span>
+            <div className="ai-actions">
+              {!provider || (failed && /Settings/.test(status.message)) ? (
+                <a
+                  data-ui="submit"
+                  data-event="note.ai.open-settings"
+                  className="btn primary"
+                  href={addressOf(settingsPath('ai-descriptions'))}
+                  onClick={linkHandler(settingsPath('ai-descriptions'))}
+                >
+                  <Icon name="gear" size={14} />
+                  Open Settings
+                </a>
+              ) : null}
+              <button
+                data-ui="submit"
+                type="button"
+                className="btn"
+                data-testid="ai-describe-now"
+                data-event="note.ai.describe-now"
+                disabled={!describer || !provider || !effective.on || status.state === 'describing'}
+                onClick={() => {
+                  if (describer) void describer.describeNow(source, noteId);
+                }}
+              >
+                <Icon name={failed ? 'refresh' : 'sparkle'} size={14} />
+                {failed ? 'Try Again' : 'Describe Now'}
+              </button>
+              <button
+                data-ui="submit"
+                type="button"
+                className="btn"
+                data-testid="ai-clear"
+                data-event="note.ai.clear"
+                disabled={description === ''}
+                onClick={() => clearDescription(doc)}
+              >
+                <Icon name="close" size={14} />
+                Clear
+              </button>
+            </div>
+          </div>
+        </>
+      )}
     </>
   );
 }
