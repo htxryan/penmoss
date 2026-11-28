@@ -29,7 +29,7 @@ import { loginHandler, storeOf, type GrantProps, type LoginEnv, type RelayStore 
 import type { NotebookRow } from './notebooks';
 import { prefixOf, Relay } from './relay';
 import { PrefixedBlobs, SqlBlobs } from './storage';
-import { relayVersion } from './version';
+import { appRelease, relayVersion } from './version';
 
 export interface Env extends LoginEnv, RelaySettings {
   /** The relay's public origin, its OAuth resource; unset, the origin it was reached at. */
@@ -281,7 +281,8 @@ export class RelayNotebook extends DurableObject<Env> implements RelayStore {
       storage: this.ctx.storage,
       blobs: this.blobs,
       env: { PENMOSS_ANALYTICS_URL: this.env.PENMOSS_ANALYTICS_URL },
-      channel: relayVersion === 'development' ? 'dev' : 'stable',
+      deployed: relayVersion !== 'development',
+      version: appRelease,
     });
     return this.browserAnalytics;
   }

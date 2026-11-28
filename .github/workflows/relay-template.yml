@@ -46,6 +46,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # The build-N and v* tags: a browser's usage events carry the Mac build's version (A1715).
+          fetch-depth: 0
 
       - uses: ./.github/actions/setup
 

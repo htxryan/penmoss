@@ -23,3 +23,16 @@ export const appBuild: string | null =
   typeof PENMOSS_APP === 'string' && PENMOSS_APP.startsWith('penmoss-app:')
     ? PENMOSS_APP.slice('penmoss-app:'.length)
     : null;
+
+/**
+ * The Mac build's version this relay goes with (A1715), such as `0.2.1-alpha.1653`, which a
+ * browser's usage events carry; put in by the build (scripts/build.mjs). `0.0.0` under
+ * `wrangler dev`, the tests, and a build without the release tags.
+ */
+declare const PENMOSS_RELEASE: string | undefined;
+
+export const appRelease: string =
+  typeof PENMOSS_RELEASE === 'string' &&
+  /^\d{1,4}\.\d{1,4}\.\d{1,4}(?:-[a-z0-9.]{1,20})?$/.test(PENMOSS_RELEASE)
+    ? PENMOSS_RELEASE
+    : '0.0.0';

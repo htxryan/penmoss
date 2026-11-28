@@ -14,6 +14,7 @@
  *   what waits when the object sleeps goes at the next visit.
  */
 import {
+  channelOf,
   newConsentFile,
   OSES,
   parseConsentFile,
@@ -192,8 +193,10 @@ export interface BrowserAnalyticsOptions {
   readonly blobs: Blobs;
   /** The Worker's environment: `PENMOSS_ANALYTICS_URL` points the tests at a fake ingest. */
   readonly env: Readonly<Record<string, string | undefined>>;
-  /** `stable` for a deployed relay, `dev` under `wrangler dev` and the tests. */
-  readonly channel: 'stable' | 'dev';
+  /** False under `wrangler dev` and the tests, whose events are `dev`. */
+  readonly deployed: boolean;
+  /** The Mac build's version this relay goes with (A1715); `0.0.0` without one. */
+  readonly version: string;
   readonly fetch?: typeof fetch;
   readonly now?: () => number;
 }
@@ -222,9 +225,10 @@ export class BrowserAnalytics {
       fields: {
         client: 'browser',
         actor: 'person',
-        // The app in a browser is the relay's build of main, with no release number of its own.
-        version: '0.0.0',
-        channel: this.options.channel,
+        // The app in a browser is the relay's build of main: the Mac build's version that goes
+        // with it, and its channel by the Mac's rule (an Alpha build's version is `alpha`).
+        version: this.options.version,
+        channel: channelOf(this.options.version, this.options.deployed),
         os: context.os,
         osVersion: '0',
       },

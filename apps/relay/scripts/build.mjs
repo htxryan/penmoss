@@ -13,6 +13,9 @@
  *
  * The version is the source commit and its date, with "+ changes" when the relay or a package
  * it bundles has uncommitted edits. The relay's pages show it (src/version.ts).
+ *
+ * A browser's usage events carry the Mac build's version that goes with it (A1715): the newest
+ * `build-N` tag at or before this commit, versioned as CI versions a Mac build of it.
  */
 import { execFileSync, spawnSync } from 'node:child_process';
 import {
@@ -28,6 +31,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'jsonc-parser';
+import { appVersion } from '../../../.github/scripts/release-versions.mjs';
 import { appId, wantedId } from './fetch-app.mjs';
 
 const here = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -50,6 +54,20 @@ function version() {
   });
   const edited = git('status', '--porcelain', '--', ...SOURCES) !== '';
   return `${commit} (${day})${edited ? ' + changes' : ''}`;
+}
+
+/**
+ * The Mac app's version for the newest build at or before this commit (A1715), by the release
+ * scripts' own rule (`X.Y.(Z+1)-alpha.<build>`), or `0.0.0` without the tags (a shallow checkout).
+ */
+function appRelease() {
+  try {
+    const tag = git('describe', '--tags', '--match', 'build-*', '--abbrev=0', 'HEAD');
+    const tags = git('tag', '--list', 'v*').split('\n').filter(Boolean);
+    return appVersion(tags, Number(tag.slice('build-'.length)));
+  } catch {
+    return '0.0.0';
+  }
 }
 
 function run(cmd, args, cwd, env = {}) {
@@ -87,6 +105,8 @@ const define = (app) => [
   `RELAY_VERSION:${JSON.stringify(version())}`,
   '--define',
   `PENMOSS_APP:${JSON.stringify(`penmoss-app:${app}`)}`,
+  '--define',
+  `PENMOSS_RELEASE:${JSON.stringify(appRelease())}`,
 ];
 
 /** The button reads these: what each setting is for, on the deploy form. */
