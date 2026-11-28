@@ -5,9 +5,15 @@
  * `commit`, and a ref update without force for `push`. GitHub refuses a non-fast-forward, which is
  * exactly `rejected`, and the engine fetches and builds again (A822).
  *
- * Platform-free: only `fetch`, `atob` and `btoa`. Blobs are content-addressed, so what one call
- * read is kept by id for the next.
+ * Platform-free: only `fetch`, web streams, `atob` and `btoa`. Blobs are content-addressed, so
+ * what one call read is kept by id for the next.
+ *
+ * A read of many files at once (a first sync) takes them from one tarball of the commit, not one
+ * call per file, so a notebook of a thousand notes costs a few calls, not a thousand (PEN-196).
+ * Each file is checked against its blob id, and any the tarball lacks are read one by one.
  */
+import { gitBlobSha } from '@penmoss/core/mirror';
+import { readTar } from './tarball';
 import {
   GitTransportError,
   type CommitInfo,
@@ -39,6 +45,12 @@ export interface GitHubTransportOptions {
   readonly concurrency?: number;
   readonly clock?: () => number;
 }
+
+/** A read of at least this many files not yet held takes them from the commit's tarball. */
+export const TARBALL_AT = 25;
+/** From a tarball, files no one asked for yet are kept up to this size each, and this much in all. */
+const TARBALL_SPARE_FILE = 1024 * 1024;
+const TARBALL_SPARE_BYTES = 32 * 1024 * 1024;
 
 /** GitHub's compare lists at most this many files; at it, the list may be cut short. */
 export const COMPARE_FILE_LIMIT = 300;
@@ -84,7 +96,9 @@ export class GitHubTransport implements GitTransport {
   private readonly blobs = new Map<string, Uint8Array>();
   private listed: Listed | null = null;
   private readonly trees = new Map<string, string>();
-  readonly stats = { requests: 0, blobReads: 0 };
+  /** Commits whose tarball has been read, or tried: never twice. */
+  private readonly tarred = new Set<string>();
+  readonly stats = { requests: 0, blobReads: 0, tarballs: 0 };
 
   constructor(private readonly options: GitHubTransportOptions) {
     if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(options.repository)) {
@@ -144,15 +158,25 @@ export class GitHubTransport implements GitTransport {
       // Not JSON: keep the text.
     }
     const said = message.slice(0, 500);
+    const limited =
+      (response.status === 403 || response.status === 429) &&
+      (response.headers.get('x-ratelimit-remaining') === '0' || /rate limit/i.test(message));
+    if (limited) {
+      const reset = Number(response.headers.get('x-ratelimit-reset'));
+      return new GitTransportError('network', limitWords(reset, this.now()), said);
+    }
     let code: GitErrorCode = 'git';
     if (response.status === 401) code = 'auth';
-    else if (response.status === 403 && /rate limit/i.test(message)) code = 'network';
     else if (response.status === 403) code = 'auth';
     else if (response.status === 404) code = 'not_found';
     else if (response.status >= 500) code = 'network';
     else if (/protected branch/i.test(message)) code = 'protected';
     else if (/rule|secret/i.test(message)) code = 'rules';
     return new GitTransportError(code, `GitHub answered ${response.status}: ${said}`, said);
+  }
+
+  private now(): number {
+    return (this.options.clock ?? Date.now)();
   }
 
   private async json<T>(path: string): Promise<T> {
@@ -268,6 +292,10 @@ export class GitHubTransport implements GitTransport {
       const file = files.get(path);
       return file ? [[path, file.sha] as const] : [];
     });
+    const unheld = wanted.filter(([, sha]) => !this.blobs.has(sha));
+    if (unheld.length >= TARBALL_AT && !this.tarred.has(head)) {
+      await this.tarball(head, files, new Set(unheld.map(([path]) => path)));
+    }
     const out = new Map<string, Uint8Array>();
     let next = 0;
     const worker = async () => {
@@ -280,6 +308,56 @@ export class GitHubTransport implements GitTransport {
       Array.from({ length: Math.min(this.options.concurrency ?? 8, wanted.length) }, worker),
     );
     return out;
+  }
+
+  /**
+   * Holds the files of `head`'s tarball (PEN-196): every one `asked` for, and others under the
+   * notebook's directory while they fit, so the reads that follow need no call. A file is kept only
+   * when its bytes are its blob, so an export filter or a missing file costs only its own call. A
+   * tarball GitHub won't give, or can't be read, leaves every file to be read one by one; a rate
+   * limit or a refusal is thrown, as the one-by-one reads would meet it too.
+   */
+  private async tarball(
+    head: string,
+    files: Listed['files'],
+    asked: ReadonlySet<string>,
+  ): Promise<void> {
+    this.tarred.add(head);
+    let spare = TARBALL_SPARE_BYTES;
+    let got: Map<string, Uint8Array>;
+    try {
+      const response = await this.request(`/tarball/${head}`);
+      if (!response.body) return;
+      const tar = response.body.pipeThrough(
+        new DecompressionStream('gzip'),
+      ) as ReadableStream<Uint8Array>;
+      got = await readTar(
+        tar,
+        ({ path, size }) => {
+          const file = files.get(path);
+          if (!file || file.size !== size || this.blobs.has(file.sha)) return false;
+          if (asked.has(path)) return true;
+          if (size > TARBALL_SPARE_FILE || size > spare) return false;
+          spare -= size;
+          return true;
+        },
+        // GitHub's tarball holds the repository in one folder, `owner-repo-sha/`.
+        { strip: 1 },
+      );
+    } catch (error) {
+      if (
+        error instanceof GitTransportError &&
+        (error.code === 'network' || error.code === 'auth')
+      ) {
+        throw error;
+      }
+      return;
+    }
+    this.stats.tarballs++;
+    for (const [path, bytes] of got) {
+      const sha = files.get(path)!.sha;
+      if ((await gitBlobSha(bytes)) === sha) this.blobs.set(sha, bytes);
+    }
   }
 
   async commit(
@@ -334,7 +412,7 @@ export class GitHubTransport implements GitTransport {
           author: {
             name: author.name,
             email: author.email,
-            date: new Date((this.options.clock ?? Date.now)()).toISOString(),
+            date: new Date(this.now()).toISOString(),
           },
         },
       })
@@ -409,4 +487,12 @@ export class GitHubTransport implements GitTransport {
     }
     return [...seen.values()].sort((a, b) => b.at - a.at).slice(0, limit);
   }
+}
+
+/** What a used-up GitHub rate limit means, and when it ends (`reset`: GitHub's epoch seconds). */
+export function limitWords(reset: number, now: number): string {
+  const said = "GitHub's limit on this relay's requests is used up for now.";
+  if (!(reset > 0)) return `${said} Try again in a few minutes.`;
+  const minutes = Math.max(1, Math.ceil((reset * 1000 - now) / 60_000));
+  return `${said} It resets in ${minutes === 1 ? 'a minute' : `${minutes} minutes`}.`;
 }

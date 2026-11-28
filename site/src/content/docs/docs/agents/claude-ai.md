@@ -78,4 +78,5 @@ To stop it, delete the Worker in Cloudflare's dashboard, and the App under your 
 - **The wrong owner:** the relay's first page shows its owner at the top right. To change it, open the Worker in Cloudflare's dashboard, choose **Settings → Variables and Secrets**, and edit **OWNER_GITHUB_LOGIN**.
 - **"This Relay Isn't Set Up":** setup didn't finish. Open the relay's address and start again from **Create GitHub App…**.
 - **A notebook says it can't reach its repository:** install the App on that repository, or give the notebook a token with **Replace Token…**.
+- **"GitHub's limit on this relay's requests is used up":** GitHub allows each App only so many requests an hour. The relay reads a whole notebook in a few, but many notebooks added at once, or a very busy hour, can use them up. Wait the minutes it names, then try again (**Retry** if Add Notebook stopped).
 - **Claude says the connector failed:** remove the connector in Claude and add it again with the address from the **Notebooks** page.
