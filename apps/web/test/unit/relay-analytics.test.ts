@@ -61,13 +61,15 @@ afterEach(() => {
 });
 
 /** The relay's record for one browser, and the page's calls to it. */
-function relay() {
+function relay(
+  build: { deployed: boolean; version: string } = { deployed: false, version: '0.0.0' },
+) {
   const batches: AnalyticsBatch[] = [];
   const record = new BrowserAnalytics({
     storage: objectStorage(),
     blobs: new MemoryBlobs(),
     env: { PENMOSS_ANALYTICS_URL: 'https://t.penmoss.test' },
-    channel: 'dev',
+    ...build,
     fetch: (_input, init) => {
       batches.push(JSON.parse(init?.body as string) as AnalyticsBatch);
       return Promise.resolve(Response.json({ refused: [] }, { status: 202 }));
@@ -134,6 +136,27 @@ describe('usage analytics in a kept browser', () => {
     const page = await analytics.page({ state: 'all' });
     expect(page.events).toHaveLength(1);
     expect(await analytics.showLogFile()).toBe(false);
+  });
+
+  // A1715: a deployed relay's events carry the Mac build's version that goes with it, and its
+  // channel by the Mac's rule.
+  it('sends a deployed relay’s events with the Mac build’s version and channel', async () => {
+    const { batches, fetch } = relay({ deployed: true, version: '0.2.1-alpha.1653' });
+    const analytics = appDesktop({
+      session: SESSION,
+      browser: BROWSER,
+      fetch,
+      userAgent: CHROME_ON_WINDOWS,
+    }).analytics!;
+    await analytics.answer('yes');
+    analytics.record([
+      { kind: 'click', name: 'browser.this-computer.mine', at: Date.now(), sizeClass: 'expanded' },
+    ]);
+    hide();
+    await vi.waitFor(() => expect(batches.flatMap((batch) => batch.events)).not.toEqual([]));
+    expect(batches.flatMap((batch) => batch.events)).toContainEqual(
+      expect.objectContaining({ client: 'browser', version: '0.2.1-alpha.1653', channel: 'alpha' }),
+    );
   });
 
   it('has no record on a shared computer', () => {

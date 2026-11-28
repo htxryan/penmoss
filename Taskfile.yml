@@ -213,6 +213,8 @@ tasks:
     dir: apps/relay
     cmds:
       - sh ../../scripts/no-factory-deploy.sh
+      # The newest build-N and v* tags, for the Mac build's version a browser's events carry (A1715).
+      - git fetch --quiet --tags origin
       - node scripts/build.mjs deploy {{.CLI_ARGS}}
 
   relay:template:
