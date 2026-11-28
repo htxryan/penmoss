@@ -1,0 +1,4 @@
+# The app, built by scripts/build.mjs (A1710).
+*
+!.gitignore
+!.assetsignore

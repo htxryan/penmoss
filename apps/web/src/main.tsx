@@ -35,6 +35,7 @@ import { ThemeProvider } from './theme/ThemeProvider';
 import type { Workspace } from './workspace/service';
 import { aiBridge } from './notes/ai-bridge';
 import { Describer, installDescriber } from './notes/describer';
+import { appLocation, appPath } from './address';
 
 // Before anything renders: the theme this device last showed (T28); the notebook's choice
 // replaces it once its workspace has been read.
@@ -65,7 +66,7 @@ const bridge = desktop();
 errorRing.install(window);
 // The capture window and note windows (T45) show no folder notice, so they leave one to the
 // main window (A676).
-const noteWindow = bridge?.window === 'note' || isNoteWindowPath(window.location.pathname);
+const noteWindow = bridge?.window === 'note' || isNoteWindowPath(appPath());
 // What another window stores shows here at once, offline too: a capture saved in the Mac app's
 // capture window (T30), an edit in a note window (T45, A711).
 const windows = storeSync(bridge);
@@ -179,7 +180,7 @@ const tabs =
     ? null
     : installMainTabs({
         storage: deviceStorage(),
-        location: window.location.pathname + window.location.search,
+        location: appLocation(),
       });
 // The kept editors favour the notes in tabs (A1500).
 if (tabs) setTabNotes(() => shownNotes(tabs.getState()));

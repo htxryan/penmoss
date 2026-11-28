@@ -29,6 +29,7 @@ import { useAppWorkspace, useSource } from '../sources/hooks';
 import { windowDescriber, type DescribeStatus } from './describer';
 import './ai-descriptions.css';
 import { Segmented } from '../shell/Segmented';
+import { addressOf } from '../address';
 
 const MODES: readonly { readonly value: AiSetting; readonly label: string }[] = [
   { value: 'inherit', label: 'Inherit' },
@@ -74,7 +75,7 @@ function SourceChip({ effective, sourceId }: { effective: AiEffective; sourceId:
       data-event="note.ai.source"
       className="ai-src-chip"
       data-testid="ai-source"
-      href={path}
+      href={addressOf(path)}
       onClick={linkHandler(path)}
       title={notebook ? `Inherited from the notebook ${source.name}` : 'Inherited from Settings'}
     >
@@ -220,7 +221,7 @@ export function DescriptionSection({
               data-ui="submit"
               data-event="note.ai.open-settings"
               className="btn primary"
-              href={settingsPath('ai-descriptions')}
+              href={addressOf(settingsPath('ai-descriptions'))}
               onClick={linkHandler(settingsPath('ai-descriptions'))}
             >
               <Icon name="gear" size={14} />

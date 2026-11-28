@@ -15,6 +15,7 @@ import { useWorkspace, useWorkspaceState } from '../workspace/hooks';
 import { GroupHead, SettingRow } from '../theme/look-rows';
 import './writing.css';
 import { SettingsHeader } from '../pages/SettingsHeader';
+import { addressOf } from '../address';
 
 /** Where Quick Capture saves (T51 item 19, A947), in the order Settings offers them. */
 const DESTINATIONS: ReadonlyArray<{
@@ -134,7 +135,7 @@ function PrimaryNotebookRow() {
             className="btn quiet wr-go"
             data-ui="item"
             data-event="settings.quick-capture.notebook-link"
-            href={gitNotebookPath(journal.id)}
+            href={addressOf(gitNotebookPath(journal.id))}
             onClick={linkHandler(gitNotebookPath(journal.id))}
           >
             {journal.name}

@@ -20,8 +20,11 @@ export interface DrawingStore {
   addFile(bytes: Uint8Array<ArrayBuffer>, name: string): Promise<{ readonly path: string }>;
 }
 
-/** Where the bundle keeps Excalidraw's fonts (vite.config.ts, `excalidrawAssets`). */
-const EXCALIDRAW_ASSETS = '/excalidraw/';
+/**
+ * Where the bundle keeps Excalidraw's fonts (vite.config.ts, `excalidrawAssets`), under the
+ * page's base: `/` in the Mac app, `/app/` on a relay (PEN-200).
+ */
+const EXCALIDRAW_ASSETS = `${import.meta.env.BASE_URL}excalidraw/`;
 
 type DrawingEditorModule = typeof import('./editor');
 

@@ -4,6 +4,10 @@
 # (apps/relay/scripts/build.mjs) and commits it to htxryan/penmoss-relay, which the button and the
 # user docs point at. The commit names the source commit and this build. Nothing is pushed when
 # the template didn't change.
+#
+# The template holds the whole app the relay serves at /app too (app-dist/, A1710), and the tag
+# `app-<id>` names the commit holding each app: a copy updated by uploading index.js alone fetches
+# the app its index.js names from that tag (fetch-app.mjs).
 name: Relay template
 
 on:
@@ -11,10 +15,9 @@ on:
     branches: [main]
     paths:
       - 'apps/relay/**'
-      - 'packages/core/**'
-      - 'packages/git-notebook/**'
-      - 'packages/model/**'
-      - 'packages/ui/**'
+      # The whole app the relay serves at /app (PEN-200, A1710).
+      - 'apps/web/**'
+      - 'packages/**'
       - 'pnpm-lock.yaml'
       - '.github/workflows/relay-template.yml'
       - '.github/actions/setup/**'
@@ -71,9 +74,14 @@ jobs:
           find "$repo" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
           cp -R "$RUNNER_TEMP/relay-template/." "$repo/"
           cd "$repo"
+          app="app-$(cat app-id)"
           git add -A
           if git diff --cached --quiet; then
             echo 'The template is unchanged: nothing to publish.'
+            if ! git ls-remote --exit-code --tags origin "refs/tags/$app" >/dev/null; then
+              git tag "$app"
+              git push origin "refs/tags/$app"
+            fi
             exit 0
           fi
           version="$(sed -n 's/^This is version \(.*\)\. It is built.*/\1/p' README.md)"
@@ -81,4 +89,9 @@ jobs:
             commit -q -m "Penmoss Relay $version" \
             -m "Built from htxryan/penmoss@$SHA (apps/relay), build $BUILD: $RUN"
           git push origin HEAD:main
+          # The commit holding this app, unless an earlier one already holds the same files.
+          if ! git ls-remote --exit-code --tags origin "refs/tags/$app" >/dev/null; then
+            git tag "$app"
+            git push origin "refs/tags/$app"
+          fi
           rm -f "$key"

@@ -10,3 +10,16 @@ export const relayVersion: string =
 
 /** The user docs' page on keeping a relay up to date. */
 export const UPDATE_DOCS = 'https://penmoss.app/docs/agents/claude-ai/#update-your-relay';
+
+/**
+ * Which app this relay serves at `/app` (PEN-200, A1710): `penmoss-app:<id>`, the id of the
+ * built app's files (scripts/fetch-app.mjs, `appId`), put in by the build. A copy of the template
+ * reads it from `index.js` to fetch the matching app (fetch-app.mjs). Null under `wrangler dev`
+ * and the tests.
+ */
+declare const PENMOSS_APP: string | undefined;
+
+export const appBuild: string | null =
+  typeof PENMOSS_APP === 'string' && PENMOSS_APP.startsWith('penmoss-app:')
+    ? PENMOSS_APP.slice('penmoss-app:'.length)
+    : null;

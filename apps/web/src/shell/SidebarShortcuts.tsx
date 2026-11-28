@@ -10,6 +10,7 @@ import { useSidebarDisplay } from './display';
 import { withKeys } from './drawer';
 import { useSidebarLayout } from './sidebar-layout-state';
 import { SHORTCUTS, type Shortcut } from './sidebar-shortcuts';
+import { addressOf } from '../address';
 
 /**
  * The sidebar's top row (T36; the icon rail's items, T41, A508): New Note, filled with the
@@ -133,7 +134,7 @@ function GraphLink({ openNote, open }: { openNote: string | null; open: boolean 
   return (
     <a
       className="icon-btn sb-shortcut sb-graph"
-      href={href}
+      href={addressOf(href)}
       data-command="app.graph"
       onClick={linkHandler(href)}
       aria-label="Graph"

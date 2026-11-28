@@ -64,7 +64,9 @@ Your copy doesn't follow it by itself. To update:
 1. Download [`index.js`](https://github.com/htxryan/penmoss-relay/raw/main/index.js) from htxryan/penmoss-relay.
 2. In your copy on GitHub, choose **Add file → Upload files**, drop `index.js` in, and choose **Commit changes**.
 
-Cloudflare deploys the new version in a minute or two. Your App, notebooks and connector stay as they are.
+Cloudflare deploys the new version in a minute or two, with the Penmoss app that goes with it. Your App, notebooks and connector stay as they are.
+
+If your relay doesn't open the app at `/app` yet, it was made before the relay served it. Upload [`wrangler.jsonc`](https://github.com/htxryan/penmoss-relay/raw/main/wrangler.jsonc) and [`fetch-app.mjs`](https://github.com/htxryan/penmoss-relay/raw/main/fetch-app.mjs) with `index.js` that once.
 
 ## Your notes and keys
 

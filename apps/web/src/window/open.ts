@@ -5,6 +5,7 @@
  * opener; an app path that is not a note window goes to the main window, which it makes again
  * if it was closed.
  */
+import { addressOf } from '../address';
 
 /** A note's window (T45, A710), at a heading when given. */
 export function noteWindowPath(id: string, heading: string | null = null): string {
@@ -35,7 +36,7 @@ export function openNoteWindow(id: string, heading: string | null = null): void 
   const path = noteWindowPath(id, heading);
   const store = storeFirst;
   if (!store) {
-    window.open(path, '_blank');
+    window.open(addressOf(path), '_blank');
     return;
   }
   let opened = false;
@@ -43,7 +44,7 @@ export function openNoteWindow(id: string, heading: string | null = null): void 
     if (opened) return;
     opened = true;
     clearTimeout(timer);
-    window.open(path, '_blank');
+    window.open(addressOf(path), '_blank');
   };
   const timer = setTimeout(open, STORE_BEFORE_OPEN_MS);
   void store().then(open, open);
@@ -54,5 +55,5 @@ export function openNoteWindow(id: string, heading: string | null = null): void 
  * window again if it was closed (A224, A712).
  */
 export function openInMain(path: string): void {
-  window.open(path, '_blank');
+  window.open(addressOf(path), '_blank');
 }

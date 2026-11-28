@@ -73,6 +73,7 @@ import { useLayoutPart } from './analytics/layout';
 import { useFullWidth } from './notes/width';
 import { useThemeState } from './theme/hooks';
 import { shownTabCount } from './tabs/state';
+import { appPath } from './address';
 
 // The graph (T17) loads with d3-force on first use, never with the shell.
 const GraphPage = lazy(() => import('./graph/GraphPage').then((m) => ({ default: m.GraphPage })));
@@ -330,7 +331,7 @@ function NotesShell({
   const createNote = useCallback(
     (newTab?: 'background' | 'foreground') => {
       // The address now, not this render's: the second click can come before React renders.
-      const open = parseRoute(window.location.pathname);
+      const open = parseRoute(appPath());
       const openNote =
         open.name === 'note'
           ? {

@@ -13,6 +13,7 @@ import { generateAllWords, generateGroups } from './generate';
 import { linkHandler, settingsPath } from '../router';
 import { ConfirmDialog } from '../shell/ConfirmDialog';
 import { counted } from '@penmoss/core/words';
+import { addressOf } from '../address';
 
 /** Generate All Tag Descriptions? over every notebook on the page. */
 export function GenerateTagsDialog({
@@ -121,7 +122,7 @@ export function ChooseAiProviderDialog({ onClose }: { readonly onClose: () => vo
           className="btn primary"
           data-ui="submit"
           data-event="tags.generate.open-settings"
-          href={path}
+          href={addressOf(path)}
           onClick={(event) => {
             onClose();
             linkHandler(path)(event);

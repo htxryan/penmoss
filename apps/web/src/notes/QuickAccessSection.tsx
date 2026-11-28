@@ -12,6 +12,7 @@ import { displayTitle } from './list';
 import { NOTE_DRAG_TYPE } from './note-drag';
 import { useQuickAccess, useQuickAccessNotes } from './quick-access';
 import { SectionHead } from '../shell/SectionHead';
+import { addressOf } from '../address';
 
 /** Whether Quick Access is collapsed on this device (T51, A946). */
 export const QUICK_ACCESS_COLLAPSED_KEY = 'penmoss.sidebar.quickAccess';
@@ -183,7 +184,7 @@ export function QuickAccessSection({
                 className="sb-item"
                 data-ui="item"
                 data-event="sidebar.quick-access.note"
-                href={notePath(note.id)}
+                href={addressOf(notePath(note.id))}
                 draggable={quickAccess.canChange}
                 aria-current={note.id === activeId ? 'page' : undefined}
                 aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"

@@ -27,3 +27,6 @@ packages/core/data/characters.json
 # The app's stylesheets as the relay carries them (scripts/app-css.mjs).
 apps/relay/src/app-css.gen.ts
 apps/relay/src/add-flow.gen.ts
+
+# The app built for a relay (A1710).
+apps/relay/app-dist/
