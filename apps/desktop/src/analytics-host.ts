@@ -10,16 +10,11 @@
  * Pure Node, no Electron: `analytics-worker.ts` runs it on the worker's `parentPort`, and the
  * tests run it in-process over a `MessageChannel`.
  */
-import type { AnalyticsEvent, Limits, PageQuery, StateCode } from '@penmoss/core/analytics';
+import type { PageQuery } from '@penmoss/core/analytics';
+import type { EventLimits, Inserted } from '@penmoss/core/analytics/host';
 import { PRUNE_BATCH, type AnalyticsStore } from '@penmoss/core/analytics/node';
 
-/** An event to insert, with the state it was recorded in. */
-export interface Inserted {
-  readonly event: AnalyticsEvent;
-  readonly state: StateCode;
-}
-
-export type EventLimits = Pick<Limits, 'events.days' | 'events.max'>;
+export type { EventLimits, Inserted } from '@penmoss/core/analytics/host';
 
 /** Main's questions, each answered by its `id`. */
 export type HostCall =

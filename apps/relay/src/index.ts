@@ -10,6 +10,7 @@
 import { OAuthProvider } from '@cloudflare/workers-oauth-provider';
 import { GitHubBrowse } from '@penmoss/git-notebook/github-browse';
 import { AddBridge, keepOwnerToken } from './add-bridge';
+import { BrowserAnalytics, type AnalyticsCall, type BrowserContext } from './browser-analytics';
 import { BrowserGit, type BrowserGitAnswer } from './browser-git';
 import {
   BrowserWriters,
@@ -28,10 +29,13 @@ import { loginHandler, storeOf, type GrantProps, type LoginEnv, type RelayStore 
 import type { NotebookRow } from './notebooks';
 import { prefixOf, Relay } from './relay';
 import { PrefixedBlobs, SqlBlobs } from './storage';
+import { relayVersion } from './version';
 
 export interface Env extends LoginEnv, RelaySettings {
   /** The relay's public origin, its OAuth resource; unset, the origin it was reached at. */
   readonly RELAY_ORIGIN?: string;
+  /** Where a browser's usage events go (tests: a fake ingest); unset, t.penmoss.app. */
+  readonly PENMOSS_ANALYTICS_URL?: string;
 }
 
 type Answer<T> = T | { readonly problem: string };
@@ -55,6 +59,8 @@ export class RelayNotebook extends DurableObject<Env> implements RelayStore {
   private readonly blobs: SqlBlobs;
   private built: Relay | { readonly problem: string } | null = null;
   private browserGit: BrowserGit | null = null;
+  /** A kept browser's usage record, in its own object (`analytics:<browser>`, A1713). */
+  private browserAnalytics: BrowserAnalytics | null = null;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -258,6 +264,26 @@ export class RelayNotebook extends DurableObject<Env> implements RelayStore {
     writers.release(session);
     if (browser) writers.forget(browser);
     return Promise.resolve();
+  }
+
+  /** A call from a kept browser's page to its usage record (PEN-203), in its own object. */
+  analyticsCall(call: AnalyticsCall, context: BrowserContext): Promise<unknown> {
+    return this.analytics().call(call, context);
+  }
+
+  /** The browser signed out: its usage record goes (what it sent stays until Delete My Shared Data). */
+  forgetAnalytics(): Promise<void> {
+    return this.analytics().forget();
+  }
+
+  private analytics(): BrowserAnalytics {
+    this.browserAnalytics ??= new BrowserAnalytics({
+      storage: this.ctx.storage,
+      blobs: this.blobs,
+      env: { PENMOSS_ANALYTICS_URL: this.env.PENMOSS_ANALYTICS_URL },
+      channel: relayVersion === 'development' ? 'dev' : 'stable',
+    });
+    return this.browserAnalytics;
   }
 
   /** The owner's sign-in to the relay, kept for Create New Repo (A1701). */

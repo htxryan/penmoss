@@ -172,10 +172,10 @@ class AnalyticsCatalogue(
 
         /** Core's KIND_CLIENTS: the clients that may send a kind; a kind not listed comes from any. */
         val KIND_CLIENTS: Map<String, Set<String>> = mapOf(
-            "scroll" to setOf("mac", "android"),
-            "note" to setOf("mac", "android"),
-            "input" to setOf("mac", "android"),
-            "tree" to setOf("mac", "android"),
+            "scroll" to setOf("mac", "android", "browser"),
+            "note" to setOf("mac", "android", "browser"),
+            "input" to setOf("mac", "android", "browser"),
+            "tree" to setOf("mac", "android", "browser"),
         )
 
         val WINDOWS = listOf("main", "note", "capture")

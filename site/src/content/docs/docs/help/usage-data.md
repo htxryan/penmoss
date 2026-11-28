@@ -41,6 +41,7 @@ On your device, from the first launch, whatever you answer:
 
 - **Mac:** `~/.penmoss/analytics/events.db`, shared by the app, the CLI and the MCP server. Your answer and the analytics ID are in `~/.penmoss/analytics.json`, and the key the keyed IDs are made with in `~/.penmoss/analytics-key`.
 - **Android:** in the app's private storage, the key included, kept out of Android's backups and device transfer.
+- **A browser:** on your relay, in your own Cloudflare account, one record for each browser you keep your notebooks in ([Penmoss in a browser](/docs/browser/#usage-data)). The browser itself keeps none. On a shared computer nothing is recorded.
 
 It is kept for 7 days, at most 200,000 events, unless you change that (below). It is never put in your notebooks or synced.
 
@@ -127,7 +128,7 @@ This is what one batch looks like:
 
 ## Changing your mind
 
-In **Settings → Privacy** on the Mac and Android:
+In **Settings → Privacy** on the Mac, Android and in a browser:
 
 - **Share Usage Data** turns sharing on or off. On sends from then on; off keeps anything not yet sent on your device.
 - **Reset My Analytics ID** gives this device a new random ID and a new key for its keyed IDs. Events not yet sent stay on the device.

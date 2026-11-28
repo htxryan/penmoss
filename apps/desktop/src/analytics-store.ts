@@ -5,35 +5,14 @@
  * (no `node:sqlite`, a database it cannot open), every question answers as if the record were
  * empty and nothing is kept: recording never takes the app down.
  */
+import { NO_COUNTS, type StoreApi } from '@penmoss/core/analytics/host';
 import {
-  STATE_NAMES,
   type Page,
   type PageQuery,
   type StateName,
   type StoredEvent,
 } from '@penmoss/core/analytics';
 import type { EventLimits, HostCall, HostMessage, HostReply, Inserted } from './analytics-host';
-
-/** What main asks of the record. */
-export interface StoreApi {
-  insert(events: readonly Inserted[]): void;
-  markSent(ids: readonly number[], at: number): void;
-  markRefused(ids: readonly number[]): void;
-  setMeta(key: string, value: string): void;
-  /** The limits the hourly prune uses. */
-  setLimits(limits: EventLimits): void;
-  counts(): Promise<Record<StateName, number>>;
-  page(query: PageQuery): Promise<Page>;
-  outside(limits: EventLimits, now: number): Promise<number>;
-  nextBatch(limit: number): Promise<StoredEvent[]>;
-  meta(key: string): Promise<string | null>;
-  applyAnswer(consent: 'yes' | 'no'): Promise<number>;
-  sharingOff(): Promise<number>;
-  unsentToLocal(): Promise<number>;
-  prune(limits: EventLimits, now: number): Promise<number>;
-  /** Inserts what waits and closes the database (the app quits). */
-  close(): Promise<void>;
-}
 
 /** A worker, or one end of a MessageChannel in the tests. */
 export interface StorePort {
@@ -42,10 +21,6 @@ export interface StorePort {
   on(event: 'error', listener: (error: Error) => void): unknown;
   on(event: 'exit', listener: (code: number) => void): unknown;
 }
-
-export const NO_COUNTS: Readonly<Record<StateName, number>> = Object.fromEntries(
-  STATE_NAMES.map((name) => [name, 0]),
-) as Record<StateName, number>;
 
 const EMPTY_PAGE: Page = { events: [], total: 0, newer: 0 };
 

@@ -11,8 +11,11 @@
  */
 import { STATE_LABELS } from './events';
 
-export type CopyPlatform = 'mac' | 'android';
-export type CopyText = string | { readonly mac: string; readonly android: string };
+/** `browser`: the app at a relay's `/app` (PEN-203, A1713), whose record its relay keeps. */
+export type CopyPlatform = 'mac' | 'android' | 'browser';
+/** A planned difference: the Mac's and Android's words, and a browser's where not the Mac's. */
+export type CopyText =
+  string | { readonly mac: string; readonly android: string; readonly browser?: string };
 
 export const ANALYTICS_COPY = {
   'consent.title': 'Share How You Use Penmoss?',
@@ -27,6 +30,7 @@ export const ANALYTICS_COPY = {
   'consent.recorded.4': {
     mac: 'CLI commands and agents’ MCP calls, by name',
     android: '',
+    browser: '',
   },
   // PEN-177: session detail, in the standard set (no second switch).
   'consent.recorded.5': 'The shape of your notes and how much you type, never the words',
@@ -41,8 +45,14 @@ export const ANALYTICS_COPY = {
     'You can change this at any time in Settings → Privacy, and see what is recorded there.',
 
   'privacy.title': 'Privacy',
-  'privacy.lead':
-    'Penmoss records what you do in it, by name, on this {device}, and never anything you write or name.',
+  'privacy.lead': {
+    mac: 'Penmoss records what you do in it, by name, on this Mac, and never anything you write or name.',
+    android:
+      'Penmoss records what you do in it, by name, on this phone, and never anything you write or name.',
+    // What a browser sends, and from where (PEN-203).
+    browser:
+      'Penmoss records what you do in it, by name, on your relay, and never anything you write or name. Shared, your relay sends it under this browser’s own ID, with its system but not which browser it is.',
+  },
   'privacy.share.label': 'Share Usage Data',
   'privacy.share.hint':
     'Sends the record to Penmoss’s developer from now on. Off, it stays on this {device}.',
@@ -53,11 +63,13 @@ export const ANALYTICS_COPY = {
   'privacy.resetId.done': 'A new ID is in use. Events not yet sent stay on this {device}.',
   'privacy.forget.button': 'Delete My Shared Data',
   'privacy.logs.label': 'Logs',
-  'privacy.logs.button': { mac: 'Show Log File', android: 'Share Log File' },
+  // A browser has no log file, and no terminal: its Privacy page leaves these rows out.
+  'privacy.logs.button': { mac: 'Show Log File', android: 'Share Log File', browser: '' },
   'privacy.logs.hint': {
     mac: 'The last {days} days, on this Mac. They leave only when you attach them to a bug report.',
     android:
       'The last {days} days, on this phone. They leave only when you attach them to a bug report or share them.',
+    browser: '',
   },
   'privacy.advanced.label': 'Advanced',
   'privacy.advanced.hint': 'How long and how much Penmoss keeps on this {device}',
@@ -83,7 +95,11 @@ export const ANALYTICS_COPY = {
   'limits.report.space':
     'A bug report attaches the last {hours} hours, at most {lines} lines and {kb} KB.',
   'limits.reset.button': 'Reset to Defaults',
-  'limits.reset.hint': { mac: 'Or run penmoss analytics limits in a terminal.', android: '' },
+  'limits.reset.hint': {
+    mac: 'Or run penmoss analytics limits in a terminal.',
+    android: '',
+    browser: '',
+  },
 
   'confirm.cancel.button': 'Cancel',
   'confirm.delete.button': 'Delete',
@@ -139,7 +155,22 @@ export const ANALYTICS_COPY = {
 
 export type CopyKey = keyof typeof ANALYTICS_COPY;
 
-const DEVICE: Readonly<Record<CopyPlatform, string>> = { mac: 'Mac', android: 'phone' };
+const DEVICE: Readonly<Record<CopyPlatform, string>> = {
+  mac: 'Mac',
+  android: 'phone',
+  browser: 'browser',
+};
+
+/**
+ * A browser's record is kept by its relay, not in the browser: where a string says where the
+ * record is ("on this Mac", "from this Mac"), a browser's says "your relay"; the rest ("this
+ * browser shared", "this browser has a new ID") name the browser, an install of its own.
+ */
+const browserPlace = (text: string) =>
+  text.replace(
+    /\b(on|On|from|From) this \{device\}/g,
+    (_match, word: string) => `${word} your relay`,
+  );
 
 /** A string for `platform`, with `{device}` and `vars` filled in. */
 export function analyticsCopy(
@@ -148,7 +179,13 @@ export function analyticsCopy(
   vars: Readonly<Record<string, string | number>> = {},
 ): string {
   const entry: CopyText = ANALYTICS_COPY[key];
-  const text = typeof entry === 'string' ? entry : entry[platform];
+  const chosen =
+    typeof entry === 'string'
+      ? entry
+      : platform === 'browser'
+        ? (entry.browser ?? entry.mac)
+        : entry[platform];
+  const text = platform === 'browser' ? browserPlace(chosen) : chosen;
   return text.replace(/\{(\w+)\}/g, (match, name: string) => {
     if (name === 'device') return DEVICE[platform];
     const value = vars[name];

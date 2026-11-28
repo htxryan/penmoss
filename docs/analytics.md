@@ -28,7 +28,9 @@ How Penmoss records usage, sends it with consent, and keeps scrubbed logs (PEN-1
 | `detail.ts`    | Session detail (PEN-177): block tokens, the shape's caps, `clampUsage`, `TypingGate`, `replayShape`                                         |
 | `viewer.ts`    | The viewers' types, and `propsLine`: props as `key: value`, a list cut after 12 items with `… +N`                                           |
 
-`packages/core/src/analytics/node/` (Node only): the SQLite store (`store.ts`, through `node:sqlite`), the consent file in `~/.penmoss/analytics.json` (`consent-file.ts`), the sender (`sender.ts`) and the ref key in `~/.penmoss/analytics-key` (`ref-key.ts`, PEN-177). `PENMOSS_HOME` moves `~/.penmoss` and `PENMOSS_ANALYTICS_URL` the endpoint, for tests.
+`packages/core/src/analytics/host.ts` (`@penmoss/core/analytics/host`): the host, `Analytics`, the answer, the stamper and the sender, which the Mac's main process and a kept browser's record on its relay share (A1713). Where the answer and the ref key are kept is the host's (`AnalyticsKeeping`), and so is its store (`StoreApi`).
+
+`packages/core/src/analytics/node/` (Node, and the relay's Worker under `nodejs_compat`): the SQLite store (`store.ts`, through `node:sqlite`, or over another SQLite with `AnalyticsStore.over`), the consent file in `~/.penmoss/analytics.json` (`consent-file.ts`), the sender (`sender.ts`) and the ref key in `~/.penmoss/analytics-key` (`ref-key.ts`, PEN-177). `PENMOSS_HOME` moves `~/.penmoss` and `PENMOSS_ANALYTICS_URL` the endpoint, for tests.
 
 Android follows the same contracts in `apps/android/contract/`: `analytics-v1.json` (format, catalogue, limits), `analytics-copy-v1.json` (strings), `scrub-v1.json` (scrubber cases) and `scroll-v1.json` (the scroll gate's cases). Core's tests write them with `PENMOSS_WRITE_CONTRACTS=1` and check them otherwise.
 
@@ -90,9 +92,13 @@ A control that isn't one (a drag handle, a preview's shield) says why, in at lea
 
 ## The Mac app
 
-- `apps/desktop/src/analytics.ts`: the consent file (watched, so a CLI change shows in Settings), the stamper for the page's events, the sender (every 60 s, at 25 waiting, and at quit), and the IPC behind `window.penmossDesktop.analytics`. A worker thread owns `~/.penmoss/analytics/events.db`, so no SQLite call runs on the main thread.
+- `apps/desktop/src/analytics.ts`: core's host over the consent file (watched, so a CLI change shows in Settings) and the ref key's file; the host stamps the page's events and sends (every 60 s, at 25 waiting, and at quit), and `services.ts` puts the IPC behind `window.penmossDesktop.analytics`. A worker thread owns `~/.penmoss/analytics/events.db`, so no SQLite call runs on the main thread.
 - `apps/desktop/src/log-file.ts`: `~/Library/Logs/Penmoss/penmoss.log`, scrubbed as written, rotated by size and count, trimmed by age hourly; a backwards tail reader for bug reports. `PENMOSS_LOG_DIR` moves it for tests.
 - The page records through `apps/web/src/analytics/record.ts`; outside the Mac app it fills `window.__penmossAnalytics`, which the web suite reads.
+
+## A browser
+
+At a relay's `/app` (A1713), a kept browser's `window.penmossDesktop.analytics` is `apps/web/src/relay/app-bridge.ts`'s, over `POST /app/analytics`. The relay runs core's host and store for each kept browser in a Durable Object of its own (`analytics:<browser id>`, `apps/relay/src/browser-analytics.ts`), over that object's SQLite, with the answer and the ref key in its blobs. Its events carry `client: browser`. A shared computer has no record (the route refuses it, and the page has no bridge), Global Privacy Control or Do Not Track keeps the record local, and Sign Out clears it. There is no log file, so Privacy has no Logs row and Advanced only the usage record's limits; the copy says "on your relay" (`copy.ts`, the `browser` platform).
 
 ## The Workers
 

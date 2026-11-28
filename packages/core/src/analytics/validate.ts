@@ -271,12 +271,12 @@ export const NAME_PROP_SPECS: Readonly<Record<string, Readonly<Record<string, Pr
 };
 
 /**
- * The clients that may send a name NAME_PROP_SPECS lists: the apps, which have windows. The CLI
+ * The clients that may send a name NAME_PROP_SPECS lists: the apps (a browser's included), which have windows. The CLI
  * and the MCP server never record a window or a layout (PEN-174), so the check refuses one from them.
  */
 const NAME_CLIENTS: Readonly<Record<string, readonly string[]>> = {
-  'app.window': ['mac', 'android'],
-  'app.layout': ['mac', 'android'],
+  'app.window': ['mac', 'android', 'browser'],
+  'app.layout': ['mac', 'android', 'browser'],
 };
 
 /**
@@ -284,11 +284,11 @@ const NAME_CLIENTS: Readonly<Record<string, readonly string[]>> = {
  * areas to scroll. A kind not listed may come from any client.
  */
 export const KIND_CLIENTS: Readonly<Partial<Record<EventKind, readonly string[]>>> = {
-  scroll: ['mac', 'android'],
+  scroll: ['mac', 'android', 'browser'],
   // PEN-177: session detail comes from the apps, which have notes open, fields and a tree.
-  note: ['mac', 'android'],
-  input: ['mac', 'android'],
-  tree: ['mac', 'android'],
+  note: ['mac', 'android', 'browser'],
+  input: ['mac', 'android', 'browser'],
+  tree: ['mac', 'android', 'browser'],
 };
 
 function checkOf(spec: PropSpec): Check {

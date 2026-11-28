@@ -16,6 +16,7 @@ export default defineConfig({
           OWNER_GITHUB_LOGIN: 'htxryan',
           GITHUB_API: 'https://api.github.test',
           GITHUB_WEB: 'https://github.test',
+          PENMOSS_ANALYTICS_URL: 'https://t.penmoss.test',
         },
       },
     }),
