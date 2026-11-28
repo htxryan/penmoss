@@ -19,6 +19,7 @@ import { AdvancedLimits } from './Limits';
 import { flushRecorded, record } from './record';
 import { analyticsBridge, copy, shortId, useAnalyticsStatus } from './status';
 import './privacy.css';
+import { addressOf } from '../address';
 
 export function PrivacySettings() {
   const analytics = analyticsBridge();
@@ -98,7 +99,7 @@ function PrivacyRows({
         </SettingRow>
         <div className="privacy-row-link" data-setting="view-analytics-data">
           <a
-            href={PRIVACY_DATA_PATH}
+            href={addressOf(PRIVACY_DATA_PATH)}
             className="lf-row"
             data-ui="item"
             data-event="privacy.view-data"

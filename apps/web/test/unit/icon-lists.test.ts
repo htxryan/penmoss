@@ -29,6 +29,7 @@ describe('the app icon lists', () => {
       github: 'key',
       updates: 'refresh',
       privacy: 'shield',
+      'this-browser': 'globe',
     });
     expect(PRIVACY_DATA_ICON).toBe('checklist');
   });

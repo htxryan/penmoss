@@ -91,7 +91,14 @@ function relayOver(nb: ReturnType<typeof testNotebook>) {
 /** One visit: the relay's bridge, and a GitSource with a store and engine of its own. */
 async function visit(fetch: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>) {
   const desktop = appDesktop({
-    session: { login: 'htxryan', csrf: 'c'.repeat(48), relay: '', version: 'test', app: null },
+    session: {
+      login: 'htxryan',
+      csrf: 'c'.repeat(48),
+      mode: 'kept',
+      relay: '',
+      version: 'test',
+      app: null,
+    },
     browser: BROWSER,
     fetch,
     userAgent: CHROME_ON_WINDOWS,

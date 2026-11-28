@@ -60,6 +60,7 @@ import { OverviewTab } from './NotebookOverviewTab';
 import { SyncTab } from './NotebookSyncTab';
 import { GitTab } from './NotebookGitTab';
 import { hostWords } from './host-words';
+import { addressOf } from '../address';
 
 /**
  * Git's own name and email on this Mac, read again whenever Penmoss comes to the front or a
@@ -213,7 +214,7 @@ function GitNotebookRow({ source }: { source: GitSource }) {
     <li>
       <a
         data-event="settings.git-notebooks.row.open"
-        href={path}
+        href={addressOf(path)}
         data-ui="item"
         className="git-notebook-row"
         data-testid="git-notebook-row"

@@ -37,6 +37,7 @@ import {
   cookie,
   endSession,
   formIsOwn,
+  keepSession,
   randomId,
   readSession,
   sessionCookie,
@@ -58,6 +59,8 @@ export interface RelayStore extends NotebooksStore {
   gitCall(key: string, body: Uint8Array): Promise<BrowserGitAnswer>;
   /** A writer call from the app in a browser (PEN-199). */
   writerCall(key: string, who: Borrower, call: WriterCall): Promise<WriterAnswer>;
+  /** A browser signed out (PEN-199): its session's writers go back, a kept browser's go. */
+  signedOut(session: string, browser: string | null): Promise<void>;
 }
 
 export interface LoginEnv extends RelaySettings {
@@ -226,6 +229,65 @@ async function writerRoute(
   return json(answer.ok ? 200 : 404, answer);
 }
 
+const APP_SESSION_CALLS = new Set(['/app/session', '/app/session/away', '/app/sign-out']);
+
+/**
+ * The app in a browser's session (PEN-202, A1712):
+ *
+ * - `POST /app/session` `{ mode }`: Is This Your Computer?'s answer, `kept` or `shared`.
+ * - `POST /app/session/away`, a beacon as a shared computer's tab goes (its body the call token,
+ *   which a beacon can't send as a header): the session lasts a minute more, for a reload.
+ * - `POST /app/sign-out` `{ browser? }`: Sign Out…, which forgets the browser's writers too.
+ */
+async function appSessionCall(
+  request: Request,
+  url: URL,
+  env: LoginEnv,
+  basics: RelayBasics,
+): Promise<Response> {
+  const json = (status: number, body: unknown, cookie?: string) =>
+    Response.json(body, {
+      status,
+      headers: { 'cache-control': 'no-store', ...(cookie ? { 'set-cookie': cookie } : {}) },
+    });
+  const session = await readSession(env.OAUTH_KV, request);
+  if (!session || !sameLogin(session.login, basics.owner)) {
+    return json(401, { ok: false, error: { code: 'signed_out', message: 'Sign in again.' } });
+  }
+  if (url.pathname === '/app/session/away') {
+    const token = await request.text();
+    if (session.mode !== 'shared' || token !== session.csrf || !sameSite(request)) {
+      return json(403, { ok: false });
+    }
+    await keepSession(env.OAUTH_KV, session, 'shared', true);
+    return json(200, { ok: true });
+  }
+  if (!callIsOwn(request, session)) {
+    return json(403, { ok: false, error: { code: 'not_own', message: 'Not from this page.' } });
+  }
+  const body = (await request.json().catch(() => null)) as {
+    mode?: unknown;
+    browser?: unknown;
+  } | null;
+  if (url.pathname === '/app/session') {
+    const mode = body?.mode;
+    if (mode !== 'kept' && mode !== 'shared') {
+      return json(400, { ok: false, error: { code: 'invalid_request', message: 'No mode.' } });
+    }
+    return json(200, { ok: true }, await keepSession(env.OAUTH_KV, session, mode));
+  }
+  const browser = isBrowserId(body?.browser) ? body.browser : null;
+  await storeOf(env).signedOut(session.id, browser);
+  await endSession(env.OAUTH_KV, session);
+  return json(200, { ok: true }, clearSessionCookie());
+}
+
+/** A beacon from this relay's page: no other site's (`Sec-Fetch-Site`, when the browser says). */
+const sameSite = (request: Request) => {
+  const site = request.headers.get('sec-fetch-site');
+  return site === null || site === 'same-origin';
+};
+
 /**
  * Everything under `/app` (PEN-200): the app's files and its calls, only for the owner, signed in.
  * Null for a method the path doesn't take.
@@ -242,6 +304,9 @@ async function appRoute(
   if (url.pathname === '/app/writer') {
     return request.method === 'POST' ? writerRoute(request, env, basics) : null;
   }
+  if (request.method === 'POST' && APP_SESSION_CALLS.has(url.pathname)) {
+    return appSessionCall(request, url, env, basics);
+  }
   if (request.method !== 'GET' && request.method !== 'HEAD') return null;
   if (url.pathname === '/app') {
     return new Response(null, { status: 301, headers: { location: APP_HOME + url.search } });
@@ -255,7 +320,9 @@ async function appRoute(
         { status: 401, headers: { 'cache-control': 'no-store' } },
       );
     }
-    return sessionAnswer(owner, url.origin);
+    // Each visit renews it: a kept browser's for 30 days, a shared one's for 5 minutes (A1712).
+    const renewed = owner.mode ? await keepSession(env.OAUTH_KV, owner, owner.mode) : null;
+    return sessionAnswer(owner, url.origin, renewed);
   }
   if (!owner) {
     if (!(await storeOf(env).summary())) return notSetUp();

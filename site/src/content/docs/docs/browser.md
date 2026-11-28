@@ -10,6 +10,11 @@ This page shows you how to use Penmoss in a browser: on a computer that isn't yo
 1. Open your relay's address with `/app` after it, such as `https://penmoss-relay.you.workers.dev/app`.
 2. Sign in with GitHub as the relay's owner.
 
+The first time, Penmoss asks **Is This Your Computer?**:
+
+- **My Computer** keeps your notebooks in this browser, so they open at once next time, and keeps you signed in for 30 days from your last visit.
+- **Shared Computer** keeps nothing past the tab. Your notes are read again each time, every edit is pushed at once, and closing the tab signs you out (or 5 minutes without the page). If you close it while an edit is still on its way, the browser asks first.
+
 The sidebar lists the notebooks your relay serves, the same ones Claude reaches. If it serves none yet, Penmoss offers **Add Notebook…**, which adds one to the relay.
 
 ## What works
@@ -19,6 +24,13 @@ The editor, folders and tags, daily and weekly notes, links and the graph, searc
 - **Your edits sync through GitHub.** An edit here reaches your Mac at its next sync, and the Mac's reach the browser within a minute. History names this browser beside each change, such as "Chrome on Windows".
 - **Notebooks are your relay's.** **Add Notebook…**, **Remove from This Relay…** and **Replace Token…** change the relay's list, the one its Notebooks page shows and Claude uses.
 - **Push After and Pull Every** on a notebook's **Sync** tab are kept by this browser.
+
+## This browser in Settings
+
+**Settings → This Browser** shows the browser and your relay.
+
+- **Keep Notebooks Here** is the answer to Is This Your Computer?. Turning it off asks first, pushes what isn't on GitHub yet, and forgets the notebooks here.
+- **Sign Out…** asks first, pushes what isn't on GitHub yet, then forgets your notebooks in this browser and signs you out. They stay in their repositories and on your other devices.
 
 ## What needs the Mac
 

@@ -12,6 +12,7 @@ import type { SettingsSearchState } from './settings-search';
 import { SettingsHeader } from './SettingsHeader';
 import { useTypedLength } from '../analytics/typed';
 import { counted } from '@penmoss/core/words';
+import { addressOf } from '../address';
 
 export function SettingsSearch({
   search,
@@ -106,7 +107,7 @@ export function SettingsSearchResults({
           {results.map(({ entry, marks, place }) => (
             <li key={`${entry.section}/${entry.group ?? ''}/${entry.id}`}>
               <a
-                href={settingsPath(entry.section)}
+                href={addressOf(settingsPath(entry.section))}
                 data-ui="item"
                 data-testid="settings-search-result"
                 data-setting-result={entry.id}

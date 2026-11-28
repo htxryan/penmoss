@@ -3,6 +3,8 @@ import { deviceStorage } from '../shell/device-pref';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ShortcutsSettings } from '../commands/ShortcutsSettings';
 import { desktop, onRelay } from '../desktop/bridge';
+import { ThisBrowserSettings } from '../relay/ThisBrowserSettings';
+import { addressOf } from '../address';
 import { JournalSettings } from '../journal/JournalSettings';
 import { QuickCaptureSettings } from '../journal/QuickCaptureSettings';
 import { GitNotebooksSettings } from '../sources/GitNotebooksSettings';
@@ -63,6 +65,7 @@ const NAV: Readonly<Record<SettingsSection, { readonly command?: string }>> = {
   github: { command: 'app.status' },
   updates: { command: 'app.checkForUpdates' },
   privacy: { command: 'app.privacy' },
+  'this-browser': {},
 };
 
 /**
@@ -76,6 +79,7 @@ function availableSections(): SettingsSection[] {
     // A browser runs no agents and no AI of its own: they need the Mac (PEN-201, A1711).
     if (id === 'agents') return Boolean(bridge?.git) && !onRelay(bridge);
     if (id === 'ai-descriptions') return !onRelay(bridge);
+    if (id === 'this-browser') return onRelay(bridge);
     if (id === 'updates') return Boolean(bridge?.updates);
     if (id === 'meaning') return Boolean(bridge?.meaning);
     if (id === 'github') return Boolean(bridge?.githubToken);
@@ -152,7 +156,7 @@ export function SettingsPage({
         {/* Back and Forward, at the start of the window's first row as on every page (A943). */}
         <HistoryNav testIdPrefix="app" />
         <a
-          href={back}
+          href={addressOf(back)}
           className="back-link"
           data-command={back === '/' ? 'app.home' : undefined}
           onClick={(event) => {
@@ -203,7 +207,7 @@ export function SettingsPage({
                       return (
                         <Fragment key={page.id}>
                           <a
-                            href={path}
+                            href={addressOf(path)}
                             data-command={NAV[page.id].command}
                             // A page with no command of its own records the id Android's list
                             // records (PEN-175).
@@ -291,5 +295,7 @@ function SectionContent({
       return <UpdatesSettings />;
     case 'privacy':
       return item === 'data' ? <AnalyticsData /> : <PrivacySettings />;
+    case 'this-browser':
+      return <ThisBrowserSettings />;
   }
 }

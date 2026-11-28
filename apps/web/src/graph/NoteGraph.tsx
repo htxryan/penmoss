@@ -19,6 +19,7 @@ import { GraphInputCache } from './data';
 import { graphPath } from './path';
 import './graph.css';
 import { counted } from '@penmoss/core/words';
+import { addressOf } from '../address';
 
 const DEPTHS = [1, 2, 3] as const;
 const DEPTH_KEY = 'penmoss.noteGraphDepth';
@@ -103,7 +104,7 @@ export function NoteGraph({ noteId }: { readonly noteId: string }) {
             centre={noteId}
             groupName={(group) => names.get(group) ?? null}
             onOpen={(id, newTab) => {
-              if (newTab) window.open(notePath(id), '_blank', 'noopener');
+              if (newTab) window.open(addressOf(notePath(id)), '_blank', 'noopener');
               else navigate(notePath(id));
             }}
             label={`Local graph: ${counted(others, 'note')} within ${counted(depth, 'link')} of ${title}`}

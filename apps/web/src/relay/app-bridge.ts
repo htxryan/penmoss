@@ -16,11 +16,14 @@ import { decodeWire, encodeWire, placeKey, type WriterRecord } from '@penmoss/gi
 import type { DesktopGit, GitAnswer, GitNotebookInfo, PenmossDesktop } from '../desktop/bridge';
 import { relayCall, relayDesktop, type RelayCall, type RelayNotebook } from './bridge';
 import { browserLabel } from './browser-label';
+import { keepSaving } from './this-browser';
 
 /** What `/app/session` tells the page. */
 export interface AppSession {
   readonly login: string;
   readonly csrf: string;
+  /** Is This Your Computer?'s answer (A1712), null until it is asked. */
+  readonly mode: 'kept' | 'shared' | null;
   readonly relay: string;
   readonly version: string;
   readonly app: string | null;
@@ -28,6 +31,8 @@ export interface AppSession {
 
 /** How often a browser pushes after edits settle, and pulls (minutes). */
 const CADENCE = { pushDelayS: 5, pullEveryMin: 1 } as const;
+/** A shared computer keeps nothing past the tab: it pushes at once (A1712). */
+const SHARED_CADENCE = { pushDelayS: 1, pullEveryMin: 1 } as const;
 
 /** The notebook's key on the relay (its `placeKey`): its git's address there. */
 export const notebookKey = (each: Pick<RelayNotebook, 'repository' | 'branch' | 'dir'>): string =>
@@ -61,7 +66,7 @@ function keepCadence(localId: string, patch: Cadence): void {
 }
 
 /** The relay's notebook as the app's list has one: its local id is its key on the relay. */
-function appNotebook(each: RelayNotebook): GitNotebookInfo {
+function appNotebook(each: RelayNotebook, shared: boolean): GitNotebookInfo {
   const key = notebookKey(each);
   return {
     localId: key,
@@ -73,8 +78,7 @@ function appNotebook(each: RelayNotebook): GitNotebookInfo {
     host: 'github.com',
     branch: each.branch,
     dir: each.dir,
-    ...CADENCE,
-    ...readCadence()[key],
+    ...(shared ? SHARED_CADENCE : { ...CADENCE, ...readCadence()[key] }),
     sign: false,
     author: null,
     hasToken: each.hasToken,
@@ -165,7 +169,7 @@ export function appDesktop(options: Options): PenmossDesktop {
 
   const git: DesktopGit = {
     ...relay.git,
-    list: async () => (await relay.notebooks()).map(appNotebook),
+    list: async () => (await relay.notebooks()).map((each) => appNotebook(each, !browser)),
     add: async (input) => {
       const answer = await relay.git.add(input);
       const added = answer?.ok ? answer.value : null;
@@ -174,7 +178,9 @@ export function appDesktop(options: Options): PenmossDesktop {
         const found = (await relay.notebooks()).find(
           (each) => each.notebookId === added.notebook.notebookId,
         );
-        if (found) return { ok: true, value: { ...added, notebook: appNotebook(found) } };
+        if (found) {
+          return { ok: true, value: { ...added, notebook: appNotebook(found, !browser) } };
+        }
       }
       return answer;
     },
@@ -264,6 +270,8 @@ export function appDesktop(options: Options): PenmossDesktop {
       },
     },
     onBeforeClose: (save) => {
+      // Sign Out… and Keep Notebooks Here save the same way first (this-browser.ts).
+      const offSave = keepSaving(save);
       // A tab going away: what is typed is stored, and pushed if the browser lets it finish.
       const flush = () => {
         if (document.visibilityState === 'hidden') void save('flush');
@@ -272,6 +280,7 @@ export function appDesktop(options: Options): PenmossDesktop {
       document.addEventListener('visibilitychange', flush);
       window.addEventListener('pagehide', close);
       return () => {
+        offSave();
         document.removeEventListener('visibilitychange', flush);
         window.removeEventListener('pagehide', close);
       };

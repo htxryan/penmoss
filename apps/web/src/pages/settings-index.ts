@@ -52,6 +52,8 @@ export const SETTINGS_PAGES: ReadonlyArray<{
   // The agents that reach them, and the penmoss command (Ryan's feedback, 5 Nov 2026; A1098).
   { id: 'agents', label: 'Agents', group: 'agents', icon: 'agentRef' },
   { id: 'agent-activity', label: 'Agent Activity', group: 'agents', icon: 'history' },
+  // The browser at a relay's /app (PEN-202, A1712): its storage and its sign-in.
+  { id: 'this-browser', label: 'This Browser', group: 'mac', icon: 'globe' },
   // Search by meaning on this Mac (T78, A1158): the Mac app's.
   { id: 'meaning', label: 'Semantic Search', group: 'mac', icon: 'search' },
   // Status became GitHub (PEN-146): the sign-in Send Feedback and Add Notebook use.
@@ -310,6 +312,15 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
       'vectors',
       'disk space',
     ],
+  }),
+  // This Browser (PEN-202), at a relay's /app only.
+  at('this-browser')('Keep Notebooks Here', {
+    help: 'Keep your notebooks in this browser, or nothing past the tab',
+    aliases: ['shared computer', 'my computer', 'public computer', 'forget'],
+  }),
+  at('this-browser')('Sign Out', {
+    help: 'Signs out of this browser and forgets its notebooks',
+    aliases: ['log out', 'logout'],
   }),
   // GitHub.
   at('github')('GitHub Account', {

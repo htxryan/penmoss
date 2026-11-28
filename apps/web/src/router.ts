@@ -54,7 +54,9 @@ export const SETTINGS_SECTIONS = [
   'agents',
   'agent-activity',
   // This Mac: search by meaning (T78, A1158), the GitHub sign-in (T57, T82), Auto-Update
-  // (T64 item 2, A1112) and Privacy, usage analytics and the logs (PEN-137).
+  // (T64 item 2, A1112) and Privacy, usage analytics and the logs (PEN-137). In a browser at a
+  // relay's /app, This Browser (PEN-202) heads the group.
+  'this-browser',
   'meaning',
   'github',
   'updates',

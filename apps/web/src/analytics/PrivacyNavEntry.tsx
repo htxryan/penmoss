@@ -8,12 +8,13 @@ import { PRIVACY_DATA_ICON } from '../pages/settings-index';
 import { linkHandler, PRIVACY_DATA_PATH } from '../router';
 import { copy } from './status';
 import './privacy.css';
+import { addressOf } from '../address';
 
 export function PrivacyNavEntry({ current }: { readonly current: boolean }) {
   const label = copy('viewer.title');
   return (
     <a
-      href={PRIVACY_DATA_PATH}
+      href={addressOf(PRIVACY_DATA_PATH)}
       data-ui="item"
       data-event="privacy.view-data"
       data-testid="settings-privacy-data-entry"

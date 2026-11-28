@@ -21,6 +21,7 @@ import { Kbd } from './Kbd';
 import { searchesByKeys, useKeyRecorder } from './recorder';
 import { SettingsHeader } from '../pages/SettingsHeader';
 import { Segmented } from '../shell/Segmented';
+import { addressOf } from '../address';
 
 type Notice =
   | {
@@ -451,7 +452,7 @@ export function ShortcutsSettings() {
             <a
               data-ui="item"
               data-event="settings.shortcuts.quick-capture-link"
-              href={settingsPath('quick-capture')}
+              href={addressOf(settingsPath('quick-capture'))}
               onClick={linkHandler(settingsPath('quick-capture'))}
             >
               Quick Capture
