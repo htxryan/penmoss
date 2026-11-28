@@ -48,6 +48,24 @@ test('finds overflow, unequal answers and labels out of Title Case', async ({ pa
   expect(kinds('unequal-choices')[0]!.where).toContain('Share Usage Data');
 });
 
+test('reads a label’s first line, and leaves scrolled strips, tabs and steppers alone', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 400, height: 600 });
+  await page.setContent(`<!doctype html><body style="margin:0;font:14px system-ui">
+    <label style="display:block">Penmoss<span style="display:block">Moss on warm paper</span></label>
+    <nav style="width:300px;overflow-x:auto"><div role="group" style="display:flex;width:300px">
+      <a style="flex:none;width:200px">Appearance</a><a style="flex:none;width:200px">Sidebar</a>
+    </div></nav>
+    <div role="tablist"><button role="tab">Overview</button><button role="tab">Sync and Git</button></div>
+    <div><button>Smaller</button><button>Larger</button><button>Reset to Default</button></div>
+    <div><button aria-pressed="true">All Notes</button><button aria-pressed="false">This Note Only</button></div>
+  </body>`);
+  const { findings } = await audit(page);
+  expect(findings.map((f) => f.kind)).toEqual(['unequal-choices']);
+  expect(findings[0]!.where).toContain('All Notes');
+});
+
 test('finds nothing on a screen that keeps the conventions', async ({ page }) => {
   await page.setContent(`<!doctype html><body><fieldset style="border:1px solid #ccc;width:400px">
     <legend>Analytics ID</legend><div style="display:flex;gap:8px">

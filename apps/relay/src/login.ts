@@ -51,7 +51,7 @@ import {
   startSession,
 } from './session';
 import { setupPage } from './setup';
-import { APP_HOME, appFiles, isAppPath, sessionAnswer } from './app-route';
+import { APP_HOME, appFiles, isAppPath, isInstallFile, sessionAnswer } from './app-route';
 import { ownerTokenFrom, type OwnerToken } from './github-auth';
 
 /** What the Worker asks of the relay's Durable Object. */
@@ -385,6 +385,7 @@ async function appRoute(
     const renewed = owner.mode ? await keepSession(env.OAUTH_KV, owner, owner.mode) : null;
     return sessionAnswer(owner, url.origin, renewed);
   }
+  if (!owner && isInstallFile(url.pathname)) return appFiles(request, env.ASSETS, basics.owner);
   if (!owner) {
     if (!(await storeOf(env).summary())) return notSetUp();
     // A file the page asks for, signed out: nothing to come back to.

@@ -440,10 +440,12 @@ tasks:
       - pnpm --filter @penmoss/desktop exec electron-builder --config electron-builder.config.cjs --publish never {{.CLI_ARGS}}
 
   brand:
-    desc: "Logo files (A402, docs/brand.md): write every icon from scripts/brand-assets.mjs, then render the Mac icon's and menu bar icon's PNGs"
+    desc: "Logo files (A402, docs/brand.md): write every icon from scripts/brand-assets.mjs, then render the Mac icon's and menu bar icon's PNGs, and the web app's home screen icons"
     cmds:
       - node scripts/brand-assets.mjs
       - '{{if eq OS "linux"}}xvfb-run -a {{end}}pnpm --filter @penmoss/desktop exec electron scripts/render-icons.mjs'
+      # The web app's home screen icons need macOS's sips (PEN-204).
+      - '{{if eq OS "darwin"}}node scripts/web-icons.mjs{{else}}echo "brand: the web icons are made on a Mac (sips)"{{end}}'
 
   design-system:
     desc: 'The design system in Claude (PEN-138, docs/brand.md): write its tokens.json, bundle.css and themes.md from the real CSS and themes into dist/design-system, to publish to the artifact'

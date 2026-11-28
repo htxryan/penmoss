@@ -1,0 +1,85 @@
+import { createRequire } from 'node:module';
+import { expect, seeded, test, type Page } from './fixtures';
+
+// PEN-204: every screen at a phone's size (375 × 812) and a laptop's (1280 × 800), light and dark,
+// through the factory's UI audit (tools/factory/sandbox/ui-audit.cjs): no Title Case misses,
+// nothing sticking out of its box, no sideways scrolling, and equal answers equal. The screens
+// are the app's own, as a browser at a relay's /app shows them too.
+
+const { audit } = createRequire(import.meta.url)(
+  '../../../../tools/factory/sandbox/ui-audit.cjs',
+) as {
+  audit: (
+    page: Page,
+  ) => Promise<{ findings: Array<{ kind: string; where: string; detail: string }> }>;
+};
+
+const SIZES = {
+  phone: { width: 375, height: 812 },
+  laptop: { width: 1280, height: 800 },
+} as const;
+
+test.use({
+  seed: {
+    name: 'Notes',
+    folders: ['Projects'],
+    notes: [
+      {
+        title: 'Audit Note',
+        markdown:
+          '# A Heading\n\nA paragraph with **bold** and a [[Second Note]] link.\n\n- One\n- Two\n',
+        folder: 'Projects',
+      },
+      { title: 'Second Note', markdown: 'The second note.' },
+    ],
+  },
+});
+
+/** A screen, once it has settled. */
+async function visit(page: Page, path: string): Promise<void> {
+  await page.goto(path);
+  await expect(page.locator('#root')).not.toBeEmpty();
+  await page.waitForLoadState('networkidle');
+}
+
+for (const [size, viewport] of Object.entries(SIZES)) {
+  for (const colorScheme of ['light', 'dark'] as const) {
+    test.describe(`${size}, ${colorScheme}`, () => {
+      test.use({ viewport, colorScheme });
+
+      test('every screen passes the UI audit', async ({ page, notebook }) => {
+        test.setTimeout(240_000);
+        const { noteIds, info } = seeded(notebook);
+        const screens = [
+          '/',
+          `/notes/${noteIds[0]}`,
+          '/tags',
+          '/trash',
+          '/graph',
+          `/settings/git-notebooks/${info.notebookId}`,
+          '/settings/privacy/data',
+        ];
+        // Every Settings section this host shows, as its nav lists them.
+        await visit(page, '/settings');
+        const sections = await page
+          .getByRole('navigation', { name: 'Settings Sections' })
+          .getByRole('link')
+          .evaluateAll((links) =>
+            links
+              .map((link) => link.getAttribute('href') ?? '')
+              .filter((href) => /^\/settings\/[a-z-]+$/.test(href)),
+          );
+        expect(sections.length).toBeGreaterThanOrEqual(10);
+        const found: string[] = [];
+        for (const path of [...screens, ...sections]) {
+          await visit(page, path);
+          const { findings } = await audit(page);
+          found.push(
+            ...findings.map((each) => `${path} · ${each.kind}: ${each.where} ${each.detail}`),
+          );
+        }
+        expect(found).toEqual([]);
+      });
+    });
+  }
+}

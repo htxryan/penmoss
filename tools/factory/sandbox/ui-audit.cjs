@@ -10,8 +10,12 @@
  * - `overflow`: something that sticks out of the box it sits in (a dialog, a fieldset, a group,
  *   a card with a border or its own background) by more than a pixel, or a page wider than its
  *   window.
- * - `unequal-choices`: two or three buttons side by side in one row whose widths differ, where
- *   the design usually wants equal answers. The reviewer decides with the plan whether it matters.
+ * - `unequal-choices`: two or three answers side by side in one row whose widths differ: the
+ *   buttons of a dialog, or a set of toggles (`aria-pressed`) or radios. Tabs, steppers and a
+ *   row's own actions aren't answers. The reviewer decides with the plan whether it matters.
+ *
+ * Content inside something that scrolls sideways (a phone's strip of Settings sections) is never
+ * overflow: it is there to be scrolled to.
  *
  * Usage in a validator's test (the factory stages this file in the worktree's `.factory/`):
  *
@@ -62,15 +66,19 @@ function collect(selector) {
     const role = el.getAttribute('role');
     return `${el.tagName.toLowerCase()}${role ? `[role=${role}]` : ''}${id ? `#${id}` : ''}${label ? ` "${label}"` : ''}`;
   };
-  // The text a person reads as the label: the element's own first line, without what a nested
-  // control (a switch inside a label, a badge) adds.
+  // The text a person reads as the label: the element's own first line as laid out (so a hint
+  // under a title isn't read with it), without what a nested control (a switch inside a label, a
+  // badge) adds. Those are hidden while the line is read, then shown again.
   const ownText = (el) => {
-    const clone = el.cloneNode(true);
-    for (const n of clone.querySelectorAll(
-      'input, select, textarea, [role=switch], [aria-hidden=true], .badge, kbd, code, svg',
-    ))
-      n.remove();
-    return (clone.innerText ?? clone.textContent ?? '').split('\n')[0].replace(/\s+/g, ' ').trim();
+    const hidden = [
+      ...el.querySelectorAll(
+        'input, select, textarea, [role=switch], [aria-hidden=true], .badge, kbd, code, svg',
+      ),
+    ].map((n) => [n, n.style.display]);
+    for (const [n] of hidden) n.style.display = 'none';
+    const text = (el.innerText ?? el.textContent ?? '').split('\n').find((line) => line.trim());
+    for (const [n, display] of hidden) n.style.display = display;
+    return (text ?? '').replace(/\s+/g, ' ').trim();
   };
   const labels = [];
   for (const el of document.querySelectorAll(selector)) {
@@ -101,12 +109,17 @@ function collect(selector) {
     return border || (ownBg && parseFloat(s.borderTopLeftRadius) > 0);
   };
   const scrolls = (el) => /(auto|scroll)/.test(getComputedStyle(el).overflowX);
+  const inScroller = (el) => {
+    for (let a = el.parentElement; a && a !== document.body; a = a.parentElement)
+      if (scrolls(a)) return true;
+    return false;
+  };
   const overflow = [];
   for (const el of document.body.querySelectorAll('*')) {
     if (!visible(el) || getComputedStyle(el).position === 'fixed') continue;
     let box = el.parentElement;
     while (box && !isBox(box)) box = box.parentElement;
-    if (!box || scrolls(box)) continue;
+    if (!box || scrolls(box) || inScroller(el)) continue;
     const r = el.getBoundingClientRect();
     const b = box.getBoundingClientRect();
     const out = Math.max(b.left - r.left, r.right - b.right);
@@ -133,6 +146,11 @@ function collect(selector) {
       (c) => visible(c) && (c.tagName === 'BUTTON' || c.getAttribute('role') === 'button'),
     );
     if (buttons.length < 2 || buttons.length > 3) continue;
+    // Answers: a dialog's buttons, or a set of toggles or radios.
+    const answers =
+      parent.closest('dialog, [role=dialog], [role=alertdialog], [role=radiogroup]') ||
+      buttons.every((b) => b.hasAttribute('aria-pressed') || b.getAttribute('role') === 'radio');
+    if (!answers) continue;
     const rects = buttons.map((b) => b.getBoundingClientRect());
     if (rects.some((r) => Math.abs(r.top - rects[0].top) > 4)) continue;
     const widths = rects.map((r) => Math.round(r.width));

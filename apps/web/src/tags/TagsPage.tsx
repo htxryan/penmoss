@@ -106,7 +106,7 @@ export function TagsPage({ onShowTag }: { readonly onShowTag: ShowTag }) {
             <span className="empty-icon" aria-hidden="true">
               <Icon name="hash" size={28} />
             </span>
-            <h3>No tags yet</h3>
+            <h3>No Tags Yet</h3>
             <p>Tag a note, with #name in its text or under its title, and the tag shows here.</p>
           </div>
         ) : (

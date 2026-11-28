@@ -17,6 +17,16 @@ import { appBuild, relayVersion } from './version';
 /** Where a signed-out visit to the app goes, to come back after signing in. */
 export const APP_HOME = '/app/';
 
+/**
+ * What a home screen asks for to add the app (PEN-204): the manifest and the Moss Pen. They hold
+ * nothing of the owner's, and a browser may ask for them without the session's cookie, so they
+ * are served signed out too.
+ */
+export const isInstallFile = (pathname: string): boolean =>
+  pathname === '/app/manifest.webmanifest' ||
+  pathname === '/app/apple-touch-icon.png' ||
+  /^\/app\/icons\/[a-z0-9-]+\.png$/.test(pathname);
+
 /** Whether `next`, from a sign-in, is a place in the app to come back to. */
 export const isAppPath = (next: unknown): next is string =>
   typeof next === 'string' && /^\/app\/[A-Za-z0-9/_.-]*$/.test(next) && !next.includes('..');

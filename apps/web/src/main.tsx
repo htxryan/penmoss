@@ -15,6 +15,7 @@ import { errorRing } from './feedback/errors';
 import { FeedbackContext, FeedbackService } from './feedback/service';
 import { deviceStorage } from './shell/device-pref';
 import { installModalFocusTrap } from './shell/focus-trap';
+import { followKeyboard } from './shell/keyboard-inset';
 import { installClickTracking } from './analytics/track';
 import { installTypedTracking } from './analytics/typed';
 import { installMainTabs } from './tabs/controller';
@@ -51,6 +52,8 @@ theme.start();
 
 // Tab stays inside an open modal dialog (T39).
 installModalFocusTrap(document);
+// The phone's formatting bar stays above an iPhone's keyboard (PEN-204).
+followKeyboard();
 
 // Tracked controls' clicks, by their `data-event` ids (PEN-137).
 installClickTracking(document);

@@ -191,9 +191,11 @@
     --doc-gutter: 1.25rem;
   }
 
-  /* Clear of the formatting bar fixed at the bottom (3.25rem), then the same 2.5rem (T52 item 7). */
+  /* Clear of the formatting bar fixed at the bottom (3.25rem), then the same 2.5rem (T52 item 7),
+     and of an iPhone's keyboard over the page (keyboard-inset.ts). */
   .doc {
-    padding: 1.25rem var(--doc-gutter) calc(5.75rem + env(safe-area-inset-bottom));
+    padding: 1.25rem var(--doc-gutter)
+      calc(5.75rem + env(safe-area-inset-bottom) + var(--keyboard-inset, 0px));
   }
 
   .menu[data-sheet] {
@@ -240,7 +242,7 @@
     position: fixed;
     z-index: 15;
     right: 0;
-    bottom: 0;
+    bottom: var(--keyboard-inset, 0px);
     left: 0;
     display: flex;
     align-items: center;

@@ -423,6 +423,6 @@ test.describe('with no tags', () => {
   test('the Tags page says when there are none', async ({ page }) => {
     await page.goto('/tags');
     await expect(page.getByTestId('tags-page')).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByTestId('tags-page-empty')).toContainText('No tags yet');
+    await expect(page.getByTestId('tags-page-empty')).toContainText('No Tags Yet');
   });
 });

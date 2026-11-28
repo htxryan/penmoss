@@ -273,6 +273,8 @@
   color: var(--pm-muted);
   font-size: var(--pm-text-help);
   line-height: var(--pm-leading-help);
+  /* A path or an address in the help breaks rather than widening the page on a phone. */
+  overflow-wrap: anywhere;
 }
 
 .lf-row-control {

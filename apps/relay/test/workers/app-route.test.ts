@@ -5,7 +5,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { contentSecurityPolicy } from '../../../web/csp';
-import { appFiles } from '../../src/app-route';
+import { appFiles, isInstallFile } from '../../src/app-route';
 import { call, forgetApp, keepTestApp, signInToPages } from './support';
 import { fakeSignIn, ownHeaders, signedIn, type PageSession } from './browser-support';
 
@@ -59,6 +59,22 @@ describe('the app at /app', () => {
     expect(elsewhere.headers.get('location')).toBe('/notebooks');
     const climbing = await signInToPages('/sign-in?next=%2Fapp%2F..%2Fsetup');
     expect(climbing.headers.get('location')).toBe('/notebooks');
+  });
+
+  it('gives a home screen the manifest and the icon signed out, and nothing else', async () => {
+    for (const path of [
+      '/app/manifest.webmanifest',
+      '/app/apple-touch-icon.png',
+      '/app/icons/icon-192.png',
+      '/app/icons/maskable-512.png',
+    ]) {
+      expect(isInstallFile(path), path).toBe(true);
+      expect((await call(path)).status, path).not.toBe(302);
+    }
+    for (const path of ['/app/icons/../index.html', '/app/icons/a.js', '/app/index.html']) {
+      expect(isInstallFile(path), path).toBe(false);
+    }
+    expect((await call('/app/index.html')).status).toBe(302);
   });
 
   it('says it isn’t set up before the relay has its App', async () => {

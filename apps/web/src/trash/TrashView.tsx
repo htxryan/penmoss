@@ -101,7 +101,7 @@ export function TrashView() {
           <span className="empty-icon" aria-hidden="true">
             <Icon name="trash" size={28} />
           </span>
-          <h3>Trash is empty</h3>
+          <h3>Trash Is Empty</h3>
           <p>Nothing has been deleted lately.</p>
         </div>
       ) : (

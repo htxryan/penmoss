@@ -48,11 +48,16 @@ function isTitleLike(text) {
 
 /** Splits a title into its words, keeping what isn't one (numbers, code, paths) out. */
 function words(text) {
-  return String(text)
-    .replace(/[“”"()[\]{}]/g, ' ')
-    .split(/\s+/)
-    .map((w) => w.replace(/^[‘'¿¡]+|[’'?!,…]+$|\.{3}$/g, ''))
-    .filter(Boolean);
+  return (
+    String(text)
+      // A template's token ("{{title}}") and a measure's unit ("52 rem") are data, not words.
+      .replace(/\{\{[^}]*\}\}/g, ' ')
+      .replace(/\d(?:[\d.,]*)\s*(?:px|rem|em|pt|dp|ms|kb|mb|gb)\b/gi, ' ')
+      .replace(/[“”"()[\]{}]/g, ' ')
+      .split(/\s+/)
+      .map((w) => w.replace(/^[‘'¿¡]+|[’'?!,…]+$|\.{3}$/g, ''))
+      .filter(Boolean)
+  );
 }
 
 /** A word that isn't prose: has a digit, a symbol inside it, or is a code name. */
