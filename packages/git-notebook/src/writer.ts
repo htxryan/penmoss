@@ -34,6 +34,15 @@ export interface WriterRecord {
 export interface WriterSecrets {
   get(): Promise<string | null>;
   set(secret: string): Promise<void>;
+  /**
+   * A writer to go on with when the profile has none (PEN-199): a browser that keeps nothing
+   * past its tab is a new profile each visit, and the relay lends it a writer it kept, so the
+   * repository doesn't gain a writer's files per visit. It is taken only when the secret here
+   * matches; its own content arriving from the branch then moves it to a new client id (A821).
+   */
+  resume?(): Promise<WriterRecord | null>;
+  /** Keeps a writer this profile made, for `resume` (PEN-199). */
+  keep?(writer: WriterRecord): Promise<void>;
 }
 
 export class MemorySecrets implements WriterSecrets {
@@ -63,23 +72,23 @@ export async function ensureWriter(
   newId: () => string = ulid,
 ): Promise<{ writer: WriterRecord; fresh: boolean; previous: string | null }> {
   const secret = await secrets.get();
-  if (current && secret && current.secretHash === (await sha256HexText(secret))) {
+  const known = current ?? (secrets.resume ? await secrets.resume() : null);
+  if (known && secret && known.secretHash === (await sha256HexText(secret))) {
     const writer =
-      current.label === who.label && current.kind === who.kind
-        ? current
-        : { ...current, kind: who.kind, label: who.label };
+      known.label === who.label && known.kind === who.kind
+        ? known
+        : { ...known, kind: who.kind, label: who.label };
+    if (writer !== current && secrets.keep && writer !== known) await secrets.keep(writer);
     return { writer, fresh: false, previous: null };
   }
   const next = newSecret();
   await secrets.set(next);
-  return {
-    writer: {
-      id: newId(),
-      secretHash: await sha256HexText(next),
-      kind: who.kind,
-      label: who.label,
-    },
-    fresh: true,
-    previous: current?.id ?? null,
+  const writer: WriterRecord = {
+    id: newId(),
+    secretHash: await sha256HexText(next),
+    kind: who.kind,
+    label: who.label,
   };
+  await secrets.keep?.(writer);
+  return { writer, fresh: true, previous: current?.id ?? null };
 }
