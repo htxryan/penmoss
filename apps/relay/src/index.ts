@@ -16,7 +16,7 @@ import { placeKey, readBasics, readConfig, sameLogin, type RelaySettings } from 
 import { iconResponse } from './icon';
 import { AppTokens, type OwnerToken } from './github-auth';
 import { branchesOf, type GitHubCall } from './github-api';
-import { placesOf, readNotebookList, writeNotebookList } from './notebook-list';
+import { namedIn, placesOf, readNotebookList, writeNotebookList } from './notebook-list';
 import { loginHandler, storeOf, type GrantProps, type LoginEnv, type RelayStore } from './login';
 import type { NotebookRow } from './notebooks';
 import { prefixOf, Relay } from './relay';
@@ -69,6 +69,11 @@ export class RelayNotebook extends DurableObject<Env> implements RelayStore {
             blobs: this.blobs,
             scheduleSync: (at) => this.ctx.storage.setAlarm(at),
             log: (text) => console.log(text),
+            // Kept for the next build; this one names it from its copy already.
+            keepName: (key, id, name) => {
+              const named = namedIn(readNotebookList(this.blobs), key, id, name);
+              if (named) writeNotebookList(this.blobs, named);
+            },
           });
     return this.built;
   }

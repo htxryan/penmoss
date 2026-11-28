@@ -26,6 +26,7 @@ import {
   fakeGitHub,
 } from '../../../packages/git-notebook/test/support/fake-github';
 import { readConfig, type RelayConfig } from '../src/config';
+import { namedIn } from '../src/notebook-list';
 import { PULL_AFTER_MS, PUSH_AFTER_MS, Relay, relayInstructions } from '../src/relay';
 import { BlobStorage, MemoryBlobs, PrefixedBlobs } from '../src/storage';
 
@@ -482,6 +483,8 @@ describe('several notebooks in one relay (PEN-192)', () => {
     const blobs = new MemoryBlobs();
     const alarms: number[] = [];
     const logs: string[] = [];
+    /** What the relay asked the notebook list to keep: key, id and name (A1706). */
+    const named: [string, string, string][] = [];
     const relay = new Relay(
       read,
       {
@@ -491,6 +494,7 @@ describe('several notebooks in one relay (PEN-192)', () => {
           return Promise.resolve();
         },
         log: (text) => logs.push(text),
+        keepName: (key, id, name) => named.push([key, id, name]),
       },
       { fetch: answer, clock },
     );
@@ -520,6 +524,7 @@ describe('several notebooks in one relay (PEN-192)', () => {
       blobs,
       alarms,
       logs,
+      named,
       calls,
       down,
       stalled,
@@ -709,6 +714,38 @@ describe('several notebooks in one relay (PEN-192)', () => {
       const rows = await relay.rows();
       expect(rows.every((row) => typeof row.syncedAt === 'number' && row.syncedAt > 0)).toBe(true);
     });
+  });
+
+  it('keeps each notebook’s name in the list once its copy knows it, and only then', async () => {
+    const { relay, named } = await two({ kept: true });
+    const first = await relay.rows();
+    // Personal was served before names were kept: its repository names it until it opens.
+    expect(first.find((row) => row.repository === FAKE_REPO)?.name).toBe(FAKE_REPO);
+    await vi.waitFor(async () => {
+      const rows = await relay.rows();
+      expect(rows.every((row) => typeof row.syncedAt === 'number' && row.syncedAt > 0)).toBe(true);
+    });
+    // Quanta's list entry had its name already; Personal's is kept now, once.
+    await relay.rows();
+    expect(named).toEqual([[`${FAKE_REPO}#main:`, PERSONAL.id, PERSONAL.name]]);
+    expect((await relay.rows()).map((row) => row.name)).toEqual([PERSONAL.name, QUANTA.name]);
+  });
+
+  it('gives the stored list a notebook’s name, and changes nothing it has', () => {
+    const list = [
+      { repository: 'a/b', branch: 'main', root: '' },
+      { repository: 'c/d', branch: 'dev', root: 'n/', token: 't', id: 'q', name: 'Quanta' },
+    ];
+    expect(namedIn(list, 'a/b#main:', 'p', 'Personal')).toEqual([
+      { ...list[0], id: 'p', name: 'Personal' },
+      list[1],
+    ]);
+    expect(namedIn(list, 'c/d#dev:n/', 'q', 'Quanta')).toBeNull();
+    expect(namedIn(list, 'c/d#dev:n/', 'q', 'Work')?.[1]).toMatchObject({
+      name: 'Work',
+      token: 't',
+    });
+    expect(namedIn(list, 'x/y#main:', 'p', 'Personal')).toBeNull();
   });
 
   it('names each notebook from its notebook.json, adding its repository on a clash', async () => {

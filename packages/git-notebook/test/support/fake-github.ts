@@ -2,10 +2,11 @@
  * A fake GitHub REST API over a `MemoryRemote` (T55): the Git Data endpoints `GitHubTransport`
  * calls, with GitHub's answers where the transport depends on them (409 for an empty repository,
  * 422 for a push that is not a fast-forward or a branch that exists, compare's status and its
- * file cap). A `MemoryTransport` clone of the same remote is another writer, as a Mac would be.
+ * file cap), a commit's tarball (PEN-196) and a used-up rate limit. A `MemoryTransport` clone of the same remote is another writer, as a Mac would be.
  */
 import { fromBase64, toBase64 } from '../../src/github';
 import type { MemoryRemote } from '../../src';
+import { gzip, tar } from './tar';
 
 export const FAKE_API = 'https://api.github.test';
 export const FAKE_REPO = 'ryan/notes';
@@ -25,7 +26,22 @@ interface Options {
 export function fakeGitHub(remote: MemoryRemote, options: Options = {}) {
   const trees = new Map<string, ReadonlyMap<string, string>>();
   const calls: string[] = [];
-  const settings = { private: options.private ?? true, token: options.token ?? FAKE_TOKEN };
+  const settings: {
+    private: boolean;
+    token: string;
+    /** Whether `GET /tarball/:ref` answers (GitHub may not, for a repository too large). */
+    tarball: boolean;
+    /** Changes a file's bytes in the tarball, as an export filter would. */
+    tamper: ((path: string, bytes: Uint8Array) => Uint8Array) | null;
+    /** Answers every call 403, the rate limit used up until this time (epoch seconds). */
+    limitedUntil: number | null;
+  } = {
+    private: options.private ?? true,
+    token: options.token ?? FAKE_TOKEN,
+    tarball: true,
+    tamper: null,
+    limitedUntil: null,
+  };
 
   async function treeId(tree: ReadonlyMap<string, string>): Promise<string> {
     const text = JSON.stringify([...tree].sort());
@@ -70,6 +86,19 @@ export function fakeGitHub(remote: MemoryRemote, options: Options = {}) {
     calls.push(`${method} ${url.pathname}${url.search}`);
     const auth = new Headers(init.headers).get('authorization');
     if (auth !== `Bearer ${settings.token}`) return problem(401, 'Bad credentials');
+    if (settings.limitedUntil !== null) {
+      return new Response(
+        JSON.stringify({ message: 'API rate limit exceeded for installation ID 1.' }),
+        {
+          status: 403,
+          headers: {
+            'content-type': 'application/json',
+            'x-ratelimit-remaining': '0',
+            'x-ratelimit-reset': String(settings.limitedUntil),
+          },
+        },
+      );
+    }
     const prefix = `/repos/${options.repository ?? FAKE_REPO}`;
     if (!url.pathname.startsWith(prefix)) return problem(404, 'Not Found');
     const path = url.pathname.slice(prefix.length);
@@ -101,6 +130,28 @@ export function fakeGitHub(remote: MemoryRemote, options: Options = {}) {
           size: remote.blobs.get(sha)!.byteLength,
         })),
       });
+    }
+    if ((match = /^\/tarball\/([0-9a-f]+)$/.exec(path)) && method === 'GET') {
+      const commit = remote.commits.get(match[1]!);
+      if (!commit || !settings.tarball) return problem(404, 'Not Found');
+      const top = `${(options.repository ?? FAKE_REPO).replace('/', '-')}-${commit.id.slice(0, 7)}`;
+      const folders = new Set<string>();
+      const files = [...commit.tree].sort().flatMap(([file, sha]) => {
+        const parts = file.split('/');
+        const made = parts.slice(0, -1).flatMap((_, i) => {
+          const folder = `${top}/${parts.slice(0, i + 1).join('/')}/`;
+          if (folders.has(folder)) return [];
+          folders.add(folder);
+          return [{ path: folder, bytes: null }];
+        });
+        const bytes = remote.blobs.get(sha)!;
+        return [
+          ...made,
+          { path: `${top}/${file}`, bytes: settings.tamper ? settings.tamper(file, bytes) : bytes },
+        ];
+      });
+      const body = await gzip(tar([{ path: `${top}/`, bytes: null }, ...files], commit.id));
+      return new Response(body, { status: 200, headers: { 'content-type': 'application/x-gzip' } });
     }
     if ((match = /^\/git\/blobs\/([0-9a-f]+)$/.exec(path)) && method === 'GET') {
       const bytes = remote.blobs.get(match[1]!);

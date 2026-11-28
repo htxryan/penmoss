@@ -14,7 +14,7 @@ import {
   MemoryStorage,
   NotebookOps,
 } from '../src';
-import { COMPARE_FILE_LIMIT, GitHubTransport } from '../src/github';
+import { COMPARE_FILE_LIMIT, GitHubTransport, TARBALL_AT, limitWords } from '../src/github';
 import { FAKE_API, FAKE_REPO, FAKE_TOKEN, fakeGitHub } from './support/fake-github';
 import { NOTEBOOK_ID, testNotebook, titles } from './support/notebooks';
 
@@ -178,6 +178,101 @@ describe('GitHubTransport', () => {
       fetch: fakeGitHub(remote).fetch,
     });
     await expect(missing.fetch()).rejects.toMatchObject({ code: 'not_found' });
+  });
+});
+
+describe('a first sync from one tarball (PEN-196)', () => {
+  async function many(count: number, root = '') {
+    const remote = new MemoryRemote();
+    const files: Record<string, string> = { 'README.md': '# Code\n' };
+    for (let i = 0; i < count; i++) files[`${root}n${i}.md`] = `note ${i}\n`;
+    await remote.commitAs('main', files);
+    return remote;
+  }
+
+  it('reads many files in one call, each checked against its blob', async () => {
+    const remote = await many(200, 'docs/notes/');
+    const { transport: a, fake } = github(remote, { root: 'docs/notes/' });
+    const head = (await a.fetch())!;
+    const paths = [...(await a.list(head)).keys()];
+    const read = await a.read(head, paths);
+    expect(read.size).toBe(200);
+    expect(decoder.decode(read.get('docs/notes/n7.md'))).toBe('note 7\n');
+    expect(a.stats).toMatchObject({ tarballs: 1, blobReads: 0 });
+    expect(fake.calls.filter((call) => call.includes('/tarball/'))).toHaveLength(1);
+    // The reads that follow are held: no call at all.
+    const before = a.stats.requests;
+    await a.read(head, paths.slice(0, 50));
+    expect(a.stats.requests).toBe(before);
+  });
+
+  it('reads a few files one by one, as before', async () => {
+    const remote = await many(TARBALL_AT - 1);
+    const { transport: a } = github(remote);
+    const head = (await a.fetch())!;
+    const paths = [...(await a.list(head)).keys()].filter((path) => path !== 'README.md');
+    await a.read(head, paths);
+    expect(a.stats).toMatchObject({ tarballs: 0, blobReads: TARBALL_AT - 1 });
+  });
+
+  it('reads one by one what the tarball changed or GitHub would not give', async () => {
+    const remote = await many(60);
+    const { transport: a, fake } = github(remote);
+    fake.settings.tamper = (path, bytes) => (path === 'n3.md' ? encoder.encode('filtered') : bytes);
+    const head = (await a.fetch())!;
+    const paths = [...(await a.list(head)).keys()];
+    const read = await a.read(head, paths);
+    expect(decoder.decode(read.get('n3.md'))).toBe('note 3\n');
+    expect(a.stats).toMatchObject({ tarballs: 1, blobReads: 1 });
+
+    const { transport: b, fake: refusing } = github(remote);
+    refusing.settings.tarball = false;
+    const at = (await b.fetch())!;
+    expect((await b.read(at, paths)).size).toBe(61);
+    expect(b.stats).toMatchObject({ tarballs: 0, blobReads: 61 });
+    // Tried once for a commit, never again.
+    await b.read(at, paths);
+    expect(refusing.calls.filter((call) => call.includes('/tarball/'))).toHaveLength(1);
+  });
+
+  it('says when a used-up rate limit resets', async () => {
+    const remote = await many(30);
+    const { transport: a, fake } = github(remote);
+    const head = (await a.fetch())!;
+    const paths = [...(await a.list(head)).keys()];
+    fake.settings.limitedUntil = Math.floor(Date.UTC(2026, 10, 4, 9, 23, 0) / 1000);
+    await expect(a.read(head, paths)).rejects.toMatchObject({
+      code: 'network',
+      message:
+        "GitHub's limit on this relay's requests is used up for now. It resets in 23 minutes.",
+    });
+    expect(limitWords(0, 0)).toBe(
+      "GitHub's limit on this relay's requests is used up for now. Try again in a few minutes.",
+    );
+    expect(limitWords(60, 30_000)).toMatch(/resets in a minute\.$/);
+  });
+
+  it('opens a notebook of 300 notes in a handful of calls', async () => {
+    const nb = testNotebook({ dir: 'notes' });
+    const mac = await nb.open('Mac', { create: true });
+    for (let i = 0; i < 300; i++) mac.ops.createNote({ title: `Note ${i}`, markdown: `body ${i}` });
+    await mac.engine.sync();
+
+    const { transport } = github(nb.remote, { root: 'notes/' });
+    const relayEngine = await GitNotebookEngine.open({
+      transport,
+      storage: new MemoryStorage(),
+      secrets: new MemorySecrets(),
+      writer: { kind: 'agent', label: 'claude.ai' },
+      clock: nb.clock,
+      newId: nb.newId,
+    });
+    await relayEngine.sync();
+    expect(titles({ engine: relayEngine } as unknown as Parameters<typeof titles>[0])).toHaveLength(
+      300,
+    );
+    expect(transport.stats.tarballs).toBe(1);
+    expect(transport.stats.requests).toBeLessThan(20);
   });
 });
 

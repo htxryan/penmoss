@@ -74,6 +74,12 @@ export interface RelayHost {
   /** Run `alarm()` at this time (replacing an earlier one). */
   scheduleSync(at: number): Promise<void>;
   readonly log: (text: string) => void;
+  /**
+   * Keeps a notebook's `notebook.json` id and name in the notebook list once its copy knows them
+   * (A1706), so a relay built again names it before it opens: one added before names were kept,
+   * or renamed since.
+   */
+  readonly keepName?: (key: string, id: string, name: string) => void;
 }
 
 export interface RelayOptions {
@@ -127,6 +133,7 @@ class Copy {
       readonly agentLabel: string;
       readonly clock: () => number;
       readonly log: (text: string) => void;
+      readonly keepName?: (key: string, id: string, name: string) => void;
       schedule(copy: Copy, at: number | null): Promise<void>;
     },
   ) {
@@ -148,6 +155,19 @@ class Copy {
 
   private log(text: string) {
     this.relay.log(`relay: ${this.place.repository}: ${text}`);
+  }
+
+  /** The name and id it was kept under, once told to the host. */
+  private kept: string | null = null;
+
+  /** Tells the host the notebook's id and name when the list doesn't have them yet (A1706). */
+  keepName(): void {
+    const info = this.info;
+    if (!info) return;
+    const said = `${info.id}\n${info.name}`;
+    if (said === this.kept || `${this.place.id}\n${this.place.name}` === said) return;
+    this.kept = said;
+    this.relay.keepName?.(placeKey(this.place), info.id, info.name);
   }
 
   /** One thing at a time, on this copy. With `waitMs`, a queue not free in time is busy. */
@@ -249,9 +269,10 @@ class Copy {
     if (this.first === null && this.relay.clock() - this.failedAt >= PULL_AFTER_MS) {
       this.first = this.exclusive(async () => {
         const { engine } = await this.opened();
-        if (engine.info) return;
+        if (engine.info) return this.keepName();
         try {
           await this.synced();
+          this.keepName();
         } catch (error) {
           this.log(`the first sync failed: ${message(error)}`);
           this.failedAt = this.relay.clock();
@@ -356,6 +377,7 @@ export class Relay {
       agentLabel: config.agentLabel,
       clock: this.clock,
       log: host.log,
+      ...(host.keepName ? { keepName: host.keepName } : {}),
       schedule: (copy: Copy, at: number | null) => this.schedule(copy, at),
     };
     this.copies = config.notebooks.map(
@@ -462,7 +484,10 @@ export class Relay {
    * Notebook's Setting Up asks again until then).
    */
   async rows(): Promise<NotebookRow[]> {
-    for (const copy of this.copies) void copy.ready();
+    for (const copy of this.copies) {
+      copy.keepName();
+      void copy.ready();
+    }
     return [...(await this.named(false))].map(([name, copy]) => ({
       name,
       id: copy.info?.id ?? copy.place.id ?? null,
