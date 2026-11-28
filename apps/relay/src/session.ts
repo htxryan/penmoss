@@ -13,7 +13,18 @@ export interface Session {
   readonly login: string;
   /** The form token. */
   readonly csrf: string;
+  /**
+   * How the app in a browser keeps it (PEN-202, A1712): `kept` on the owner's own computer (30
+   * days, renewed each visit), `shared` on someone else's (5 minutes without the page); null
+   * until the page asks, and for the relay's own pages.
+   */
+  readonly mode?: SessionMode | null;
 }
+
+export type SessionMode = 'kept' | 'shared';
+
+/** How long a session lasts without a visit: kept, shared, and a shared tab just closed. */
+const SESSION_LIFETIME_S = { kept: 30 * 24 * 60 * 60, shared: 5 * 60, away: 60 } as const;
 
 export const randomId = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) =>
@@ -52,8 +63,34 @@ export async function readSession(kv: KVNamespace, request: Request): Promise<Se
   if (!id || !ID.test(id)) return null;
   const stored = await kv.get(`session:${id}`);
   if (!stored) return null;
-  const { login, csrf } = JSON.parse(stored) as { login: string; csrf: string };
-  return { id, login, csrf };
+  const { login, csrf, mode } = JSON.parse(stored) as {
+    login: string;
+    csrf: string;
+    mode?: SessionMode;
+  };
+  return { id, login, csrf, mode: mode ?? null };
+}
+
+/**
+ * Keeps the session as the app in a browser asked (A1712), for its lifetime from now: `away`
+ * when a shared computer's tab went. Returns its cookie: a kept one lasts as long, a shared one
+ * only while the browser is open.
+ */
+export async function keepSession(
+  kv: KVNamespace,
+  session: Session,
+  mode: SessionMode,
+  away = false,
+): Promise<string> {
+  const ttl = SESSION_LIFETIME_S[mode === 'shared' && away ? 'away' : mode];
+  await kv.put(
+    `session:${session.id}`,
+    JSON.stringify({ login: session.login, csrf: session.csrf, mode }),
+    { expirationTtl: ttl },
+  );
+  return mode === 'kept'
+    ? setCookie(SESSION_COOKIE, session.id, '/', ttl)
+    : `${SESSION_COOKIE}=${session.id}; HttpOnly; Secure; SameSite=Lax; Path=/`;
 }
 
 export async function endSession(kv: KVNamespace, session: Session): Promise<void> {

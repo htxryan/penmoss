@@ -14,6 +14,7 @@ import { useTooltipDelay } from '../shell/tooltip-state';
 import { usePopover } from '../shell/popover';
 import { useSourcesState } from '../sources/hooks';
 import { thesePlatforms, thisDevice } from '../theme/device-only';
+import { addressOf } from '../address';
 
 /**
  * Every Settings page's header (Ryan's chosen design, A1560): a small "Settings" with an (i) that
@@ -257,7 +258,7 @@ function SettingsInfo() {
           <>
             ,{' '}
             <a
-              href={home.path}
+              href={addressOf(home.path)}
               data-ui="item"
               // Named apart from "← Notes" when the notebook is called Notes.
               aria-label={`${home.name}, your primary notebook`}

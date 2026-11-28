@@ -71,15 +71,26 @@ export async function appFiles(
 }
 
 /** `/app/session`: who is signed in, and the session's call token, for the page's calls. */
-export function sessionAnswer(session: Session, origin: string): Response {
+export function sessionAnswer(
+  session: Session,
+  origin: string,
+  cookie: string | null = null,
+): Response {
   return Response.json(
     {
       login: session.login,
       csrf: session.csrf,
+      mode: session.mode ?? null,
       relay: origin,
       version: relayVersion,
       app: appBuild,
     },
-    { headers: { 'cache-control': 'no-store', ...HEADERS } },
+    {
+      headers: {
+        'cache-control': 'no-store',
+        ...HEADERS,
+        ...(cookie ? { 'set-cookie': cookie } : {}),
+      },
+    },
   );
 }

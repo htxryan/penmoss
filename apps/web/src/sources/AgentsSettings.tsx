@@ -24,6 +24,7 @@ import type { GitSource } from './git-source';
 import './sources.css';
 import './notebook-settings.css';
 import { counted } from '@penmoss/core/words';
+import { addressOf } from '../address';
 
 const ACTIVITY_PATH = '/settings/agent-activity';
 
@@ -97,7 +98,7 @@ export function AgentsSettings({ item }: { item?: string | undefined }) {
         What agents changed, in every notebook, is on{' '}
         <a
           data-event="settings.agents.activity-link"
-          href={ACTIVITY_PATH}
+          href={addressOf(ACTIVITY_PATH)}
           data-ui="item"
           data-testid="agents-activity-link"
           onClick={linkHandler(ACTIVITY_PATH)}

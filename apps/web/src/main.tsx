@@ -35,7 +35,14 @@ import { ThemeProvider } from './theme/ThemeProvider';
 import type { Workspace } from './workspace/service';
 import { aiBridge } from './notes/ai-bridge';
 import { Describer, installDescriber } from './notes/describer';
-import { appLocation, appPath } from './address';
+import { guardLeaving } from './relay/this-browser';
+import { addressOf, appLocation, appPath } from './address';
+
+// In a browser at a relay's /app (PEN-201): Is This Your Computer?, this browser's storage, and
+// the relay's bridge, before anything opens a store or reads the bridge.
+if (import.meta.env['VITE_PENMOSS_HOST'] === 'relay') {
+  await (await import('./relay/app-start')).startOnRelay();
+}
 
 // Before anything renders: the theme this device last showed (T28); the notebook's choice
 // replaces it once its workspace has been read.
@@ -59,11 +66,6 @@ startTitleBar(document.documentElement);
 const container = document.getElementById('root');
 if (!container) {
   throw new Error('Missing #root element in index.html');
-}
-
-// In a browser at a relay's /app (PEN-201): the relay's bridge, before anything reads it.
-if (import.meta.env['VITE_PENMOSS_HOST'] === 'relay') {
-  await (await import('./relay/app-start')).startOnRelay();
 }
 
 const bridge = desktop();
@@ -92,7 +94,7 @@ const makeDirectory = (notes: Notes, workspace: Workspace) =>
     // browser's own new tab.
     openTab: (path) => {
       if (hasTabs()) openPath(path, 'background');
-      else window.open(path, '_blank', 'noopener');
+      else window.open(addressOf(path), '_blank', 'noopener');
     },
     // ⌥-click (T45, A710).
     openWindow: (id, heading) => openNoteWindow(id, heading),
@@ -117,6 +119,12 @@ const sources = new Sources({
   storage: deviceStorage(),
 });
 await sources.load().catch((error: unknown) => console.warn('[git] could not list', error));
+// A shared computer keeps nothing past the tab: closing it with an edit on its way asks (A1712).
+guardLeaving(() =>
+  sources
+    .getState()
+    .all.some((source) => source.kind === 'git' && source.feed.status.pending.length > 0),
+);
 // Another window's stored records (`<notebook>/<id>`) go to their notebook.
 const puller = new StorePuller((ids) => sources.storedElsewhere(ids));
 windows.onChanged((ids) => puller.changed(ids));

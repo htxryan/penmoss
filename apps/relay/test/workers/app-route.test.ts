@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { contentSecurityPolicy } from '../../../web/csp';
 import { appFiles } from '../../src/app-route';
 import { call, forgetApp, keepTestApp, signInToPages } from './support';
-import { fakeSignIn, ownHeaders, signedIn } from './browser-support';
+import { fakeSignIn, ownHeaders, signedIn, type PageSession } from './browser-support';
 
 beforeEach(async () => {
   fakeSignIn();
@@ -78,6 +78,58 @@ describe('the app at /app', () => {
     expect((await call('/app/session')).status).toBe(401);
     // Its calls take only POST.
     expect((await call('/app/writer', { headers: ownHeaders(session) })).status).toBe(404);
+  });
+});
+
+describe('a browser’s session', () => {
+  const post = (session: PageSession, path: string, body: unknown) =>
+    call(path, {
+      method: 'POST',
+      headers: { ...ownHeaders(session), 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+
+  it('lasts 30 days on the owner’s own computer, renewed by each visit', async () => {
+    const session = await signedIn();
+    const before = await call('/app/session', { headers: { cookie: session.cookie } });
+    expect(await before.json()).toMatchObject({ mode: null });
+    const kept = await post(session, '/app/session', { mode: 'kept' });
+    expect(kept.status).toBe(200);
+    expect(kept.headers.get('set-cookie')).toContain(`Max-Age=${30 * 24 * 60 * 60}`);
+    const visit = await call('/app/session', { headers: { cookie: session.cookie } });
+    expect(await visit.json()).toMatchObject({ mode: 'kept' });
+    expect(visit.headers.get('set-cookie')).toContain(`Max-Age=${30 * 24 * 60 * 60}`);
+    expect((await post(session, '/app/session', { mode: 'forever' })).status).toBe(400);
+  });
+
+  it('lasts only while the browser is open on a shared one, and a minute after its tab goes', async () => {
+    const session = await signedIn();
+    const shared = await post(session, '/app/session', { mode: 'shared' });
+    expect(shared.headers.get('set-cookie')).not.toContain('Max-Age');
+    const away = (token: string) =>
+      call('/app/session/away', {
+        method: 'POST',
+        headers: { cookie: session.cookie, 'sec-fetch-site': 'same-origin' },
+        body: token,
+      });
+    expect((await away('x'.repeat(48))).status).toBe(403);
+    expect((await away(session.csrf)).status).toBe(200);
+    // Still there for a reload within the minute.
+    expect((await call('/app/session', { headers: { cookie: session.cookie } })).status).toBe(200);
+  });
+
+  it('ends at Sign Out, which only the page itself can ask', async () => {
+    const session = await signedIn();
+    const elsewhere = await call('/app/sign-out', {
+      method: 'POST',
+      headers: { ...ownHeaders(session), 'sec-fetch-site': 'cross-site' },
+      body: '{}',
+    });
+    expect(elsewhere.status).toBe(403);
+    const out = await post(session, '/app/sign-out', { browser: 'a1'.repeat(16) });
+    expect(out.status).toBe(200);
+    expect(out.headers.get('set-cookie')).toContain('Max-Age=0');
+    expect((await call('/app/session', { headers: { cookie: session.cookie } })).status).toBe(401);
   });
 });
 

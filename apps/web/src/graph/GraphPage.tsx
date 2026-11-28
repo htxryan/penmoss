@@ -12,6 +12,7 @@ import { useWorkspaceState } from '../workspace/hooks';
 import { GraphInputCache } from './data';
 import { graphPath } from './path';
 import './graph.css';
+import { addressOf } from '../address';
 
 export interface GraphPageProps {
   readonly note: string | null;
@@ -52,7 +53,7 @@ export function GraphPage({ note, local }: GraphPageProps) {
         onOpen={(id, newTab) => {
           // ⌘-click: a tab behind this one in the main window (PEN-140), else the browser's.
           if (newTab && hasTabs()) openPath(notePath(id), 'background');
-          else if (newTab) window.open(notePath(id), '_blank', 'noopener');
+          else if (newTab) window.open(addressOf(notePath(id)), '_blank', 'noopener');
           else navigate(notePath(id));
         }}
       />
