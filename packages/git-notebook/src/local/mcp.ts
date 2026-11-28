@@ -20,7 +20,6 @@ import { MAX_ATTACHMENT_BYTES } from '@penmoss/core/attachments';
 import { ulid } from '@penmoss/core/ids';
 import {
   checkArguments,
-  COMMENT_TOOL_NAMES,
   commentToolDefinitions,
   describeRefusal,
   toolDefinitions,
@@ -58,14 +57,6 @@ const NO_VERSION = 'Call get_history without versionId to list the note’s vers
  * T60: the comment tools are here (A1064). A host leaves out more with `absent`.
  */
 export const ABSENT_TOOLS: ReadonlyMap<string, string> = new Map();
-
-/** What the relay leaves out (D50, A1064): comments to an agent are the local MCP's only. */
-export const RELAY_ABSENT_TOOLS: ReadonlyMap<string, string> = new Map(
-  COMMENT_TOOL_NAMES.map((name) => [
-    name,
-    'Comments are read and answered from Claude Code, through penmoss mcp on the user’s Mac.',
-  ]),
-);
 
 /** Tools that may write although they are not edits: their writes are saved and synced. */
 const WRITES_TOO: ReadonlySet<string> = new Set([
@@ -676,7 +667,7 @@ export interface LocalServerPresentation {
    * notebooks served at that moment (the relay's, PEN-192).
    */
   readonly instructions?: string | ((served: readonly ServedNotebook[]) => string);
-  /** Tools this host leaves out, and why (the relay's `RELAY_ABSENT_TOOLS`). */
+  /** Tools this host leaves out, and why (none today: the relay serves comments too, PEN-197). */
   readonly absent?: ReadonlyMap<string, string>;
   /**
    * The notebook searches by meaning (A1156): search_notes says so, and the default instructions

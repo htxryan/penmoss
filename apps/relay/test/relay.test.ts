@@ -13,7 +13,9 @@ import {
   commitWriter,
 } from '@penmoss/git-notebook';
 import { COMMENT_TOOL_NAMES } from '@penmoss/git-notebook/local';
-import { localTools, RELAY_ABSENT_TOOLS } from '@penmoss/git-notebook/local';
+import { localTools } from '@penmoss/git-notebook/local';
+import { offeredSessions, readAgentSessions } from '@penmoss/model/agent-sessions';
+import { createNoteThread, readThread, setThreadDelivery } from '@penmoss/model/comments';
 import { notebookTag, shortNoteRef } from '@penmoss/core/note-ref';
 import { readTitle } from '@penmoss/model/note';
 import { generateKeyPairSync } from 'node:crypto';
@@ -27,7 +29,14 @@ import {
 } from '../../../packages/git-notebook/test/support/fake-github';
 import { readConfig, type RelayConfig } from '../src/config';
 import { namedIn } from '../src/notebook-list';
-import { PULL_AFTER_MS, PUSH_AFTER_MS, Relay, relayInstructions } from '../src/relay';
+import {
+  PULL_AFTER_MS,
+  PUSH_AFTER_MS,
+  Relay,
+  relayInstructions,
+  SESSION_BEAT_MS,
+  SESSION_NAME,
+} from '../src/relay';
 import { BlobStorage, MemoryBlobs, PrefixedBlobs } from '../src/storage';
 
 const NOTEBOOK = { id: '01JBNOTEBOOK00000000000001', name: 'Personal' };
@@ -162,25 +171,99 @@ describe('the relay over MCP', () => {
     expect(names).toEqual(expect.arrayContaining(['search_notes', 'read_note', 'create_note']));
   });
 
-  it('has no comment tools: they are the local MCP’s only (D50, A1064)', async () => {
-    const { rpc, tool, garden } = await setup();
+  it('serves the comment tools, and says how comments reach it (PEN-197)', async () => {
+    const { rpc } = await setup();
     const list = await rpc('tools/list');
     const names = (list.result!['tools'] as { name: string }[]).map((t) => t.name);
-    expect(names).toEqual(localTools(RELAY_ABSENT_TOOLS).map((t) => t.name));
-    expect(names.filter((name) => name.includes('comment'))).toEqual([]);
-    expect(
-      localTools()
-        .filter((t) => t.name.includes('comment'))
-        .map((t) => t.name),
-    ).toEqual([...COMMENT_TOOL_NAMES]);
-    for (const name of COMMENT_TOOL_NAMES) {
-      const called = await tool(name, { id: garden, threadId: 'x', body: 'hi' });
-      expect(called.isError).toBe(true);
-      expect(called.content[0]!.text).toMatch(/not available here/);
-    }
+    expect(names).toEqual(localTools().map((t) => t.name));
+    expect(names).toEqual(expect.arrayContaining([...COMMENT_TOOL_NAMES]));
     const init = await rpc('initialize', { protocolVersion: '2025-06-18' });
+    // No channel: nothing is pushed to claude.ai.
     expect(init.result!['capabilities']).not.toHaveProperty('experimental');
-    expect(init.result!['instructions']).not.toMatch(/comment/i);
+    const instructions = String(init.result!['instructions']);
+    expect(instructions).toContain('Send To… in Penmoss, where you are "claude.ai"');
+    expect(instructions).toContain('Nothing tells you when one arrives');
+    expect(instructions).toContain('list_comment_threads (sentToMe: true');
+  });
+
+  it('is claude.ai in Send To…, and a thread sent to it turns Seen, then Replied (PEN-197)', async () => {
+    const { tool, macOps, mac, relay, tick, garden } = await setup();
+    const read = await tool('list_recent', {});
+    expect(read.isError).toBeFalsy();
+    tick(PUSH_AFTER_MS);
+    await relay.alarm();
+    await mac.sync();
+
+    const now = Date.UTC(2026, 10, 4, 9, 0, 0) + PUSH_AFTER_MS;
+    const offered = offeredSessions(macOps.workspace, now);
+    expect(offered).toHaveLength(1);
+    const session = offered[0]!;
+    expect(session).toMatchObject({ label: 'claude.ai', name: SESSION_NAME });
+
+    // The Mac sends a thread to it, as Send to… does.
+    const noteId = garden;
+    const note = macOps.requireNote(noteId);
+    createNoteThread(note, {
+      id: 'thread-1',
+      author: { id: 'mac', kind: 'device', label: 'Mac' },
+      at: now,
+      comment: { id: 'comment-1', body: 'Add peppers to this plan.' },
+      target: { writer: session.writer, session: session.key, label: session.label },
+    });
+    setThreadDelivery(note, 'thread-1', {
+      state: 'waiting',
+      commentId: 'comment-1',
+      session: session.key,
+      at: now,
+    });
+    await mac.sync();
+
+    tick(PULL_AFTER_MS);
+    const mine = await tool('list_comment_threads', { sentToMe: true });
+    expect(mine.isError).toBeFalsy();
+    expect(mine.structuredContent).toMatchObject({
+      threads: [{ threadId: 'thread-1', sentTo: 'claude.ai', delivery: 'waiting' }],
+    });
+    const opened = await tool('read_comment_thread', { id: noteId, threadId: 'thread-1' });
+    expect(JSON.stringify(opened.structuredContent)).toContain('Add peppers to this plan.');
+    const replied = await tool('reply_to_comment_thread', {
+      id: noteId,
+      threadId: 'thread-1',
+      body: 'Added peppers.',
+    });
+    expect(replied.isError).toBeFalsy();
+    tick(PUSH_AFTER_MS);
+    await relay.alarm();
+    await mac.sync();
+    const thread = readThread(macOps.requireNote(noteId), 'thread-1')!;
+    expect(thread.delivery?.state).toBe('replied');
+    expect(thread.comments.at(-1)).toMatchObject({ body: 'Added peppers.' });
+  });
+
+  it('refreshes its session once a day by the alarm, used or not (PEN-197)', async () => {
+    const { tool, macOps, mac, relay, tick, alarms } = await setup();
+    await tool('list_recent', {});
+    tick(PUSH_AFTER_MS);
+    await relay.alarm();
+    await mac.sync();
+    const first = readAgentSessions(macOps.workspace)[0]!.lastSeen;
+    // The alarm is set for the next refresh, a day on.
+    expect(alarms.at(-1)).toBe(first + SESSION_BEAT_MS);
+
+    tick(SESSION_BEAT_MS);
+    await relay.alarm();
+    await mac.sync();
+    const next = readAgentSessions(macOps.workspace)[0]!.lastSeen;
+    expect(next).toBeGreaterThanOrEqual(first + SESSION_BEAT_MS);
+    expect(alarms.at(-1)).toBe(next + SESSION_BEAT_MS);
+    // Still offered a week on, as long as the alarm keeps running.
+    for (let day = 0; day < 8; day++) {
+      tick(SESSION_BEAT_MS);
+      await relay.alarm();
+    }
+    await mac.sync();
+    const at = readAgentSessions(macOps.workspace)[0]!.lastSeen;
+    expect(offeredSessions(macOps.workspace, at + 60_000)).toHaveLength(1);
   });
 
   it("reads the Mac's notes, and a write reaches the Mac after the alarm", async () => {
@@ -596,8 +679,10 @@ describe('several notebooks in one relay (PEN-192)', () => {
     tick(PUSH_AFTER_MS);
     await relay.alarm();
     expect(quantaRemote.branches.get('dev')).not.toBe(quantaHead);
-    // Personal had nothing to push, so nothing was pushed there.
-    expect(personalRemote.branches.get('main')).toBe(personalHead);
+    // Personal had no edit to push: only its claude.ai session entry went (PEN-197), no note.
+    const notes = (head: string | undefined) =>
+      [...personalRemote.commits.get(head!)!.tree].filter(([path]) => path.endsWith('.md'));
+    expect(notes(personalRemote.branches.get('main'))).toEqual(notes(personalHead));
 
     // Quanta's GitHub goes down: Personal keeps serving, and pushes on its own.
     down.add(WORK_REPO);

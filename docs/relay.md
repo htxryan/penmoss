@@ -2,17 +2,18 @@
 
 The relay lets Claude on the web, desktop and mobile apps use [git notebooks](https://penmoss.app/docs/first-notebook/) (T55, D48). It is one Cloudflare Worker that serves the notebooks' MCP tools over HTTP and reads and writes each notebook's repository through GitHub's API. It stores no notes: each copy is a cache of its repository, rebuilt from GitHub whenever needed.
 
-|               | Relay                                                                 |
-| ------------- | --------------------------------------------------------------------- |
-| Where it runs | `https://mcp.penmoss.app/mcp`                                         |
-| Notes         | Several git notebooks, each in a GitHub repository (A1695)            |
-| Sign-in       | OAuth: GitHub, as the owner, through the relay's own App (A1697)      |
-| Tools         | The local MCP server's (A830), without the comment tools (D50, A1064) |
-| Search        | By words (#192 adds search by meaning)                                |
-| Code          | `apps/relay`; decisions A996–A1001, A1695–A1700                       |
+|               | Relay                                                                      |
+| ------------- | -------------------------------------------------------------------------- |
+| Where it runs | `https://mcp.penmoss.app/mcp`                                              |
+| Notes         | Several git notebooks, each in a GitHub repository (A1695)                 |
+| Sign-in       | OAuth: GitHub, as the owner, through the relay's own App (A1697)           |
+| Tools         | The local MCP server's (A830), comments too; claude.ai in Send To… (A1707) |
+| Search        | By words (#192 adds search by meaning)                                     |
+| Code          | `apps/relay`; decisions A996–A1001, A1695–A1700                            |
 
 ## How it behaves
 
+- **Comments** (A1707): the five comment tools, and each copy lists the relay as the claude.ai session in its notebook's `agentSessions`, so Send To… offers it. It has no channel: a thread waits until the user asks Claude. The entry is refreshed on use (hourly at most) and by the alarm daily.
 - **Several notebooks**: the tools are `penmoss mcp`'s for several notebooks (A1584). An id finds its notebook, searches and lists span them all, a new note names its `notebook`, and nothing moves between notebooks. Each notebook is named by its own `notebook.json`, with its repository added when two share a name (A1696).
 - **Before a call** it pulls that notebook, when its last sync is 15 seconds old or more, so Claude sees what the Mac pushed (A998).
 - **A write** is saved at once and pushed to GitHub 5 seconds after writes settle. `save_version` pushes right away. A failed push is tried again every minute.
