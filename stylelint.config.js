@@ -66,6 +66,8 @@ export default {
   ignoreFiles: [
     '**/node_modules/**',
     '**/dist/**',
+    // The app built for a relay (A1710).
+    'apps/relay/app-dist/**',
     '**/.wrangler/**',
     'apps/android/**/build/**',
     'apps/android/app/src/main/assets/editor/**',

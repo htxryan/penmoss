@@ -63,6 +63,7 @@ import {
   type PanelState,
   type TabsState,
 } from './state';
+import { appLocation } from '../address';
 
 /** How long after a change the tabs are saved (and at once as the page goes, A228). */
 const SAVE_MS = 300;
@@ -255,7 +256,7 @@ export class TabsController implements HistoryDriver {
     if (!marked) {
       // An entry the app did not make (a script's `pushState`, then `popstate`): a page opened
       // in the active tab, as `navigate` would.
-      const path = window.location.pathname + window.location.search;
+      const path = appLocation();
       this.browserIndex++;
       const next = settle(navigateActive(this.state, path, { ids: this.ids }), this.ids);
       this.state = next;

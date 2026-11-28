@@ -14,6 +14,7 @@ import { NameClash } from './NameClash';
 import { useNotebookRename } from './notebook-names';
 import type { Source } from './registry';
 import './sources.css';
+import { addressOf } from '../address';
 
 /** Which sections are collapsed on this device (A862). */
 const COLLAPSED_SECTIONS_KEY = 'penmoss.sidebar.sections.collapsed';
@@ -64,7 +65,7 @@ function GitSectionStatus({ source, status }: { source: GitSource; status: GitSy
       data-event="sidebar.notebook.sync-status"
       className="sync-dot"
       data-ui="item"
-      href={gitNotebookPath(source.id)}
+      href={addressOf(gitNotebookPath(source.id))}
       data-testid="section-sync"
       data-state={status.phase}
       data-pending={waiting}

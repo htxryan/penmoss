@@ -40,6 +40,7 @@ import { SETTINGS_GROUPS, SETTINGS_PAGES, type SettingEntry } from './settings-i
 import { SettingsHomeProvider } from './SettingsHeader';
 import { SettingsSearch, SettingsSearchResults } from './SettingsSearch';
 import { revealSetting, useSettingsSearch } from './settings-search';
+import { appPath } from '../address';
 
 /**
  * Each section's command, when it has one (its icon is in SETTINGS_PAGES, one per section, A902).
@@ -100,7 +101,7 @@ export function SettingsPage({
   const shown = availableSections();
   // A renamed section's old address (/settings/display, /settings/status) shows the new one's.
   useLayoutEffect(() => {
-    const to = settingsRedirect(window.location.pathname);
+    const to = settingsRedirect(appPath());
     if (to) navigate(to, { replace: true });
   }, [section]);
   const search = useSettingsSearch(shown);

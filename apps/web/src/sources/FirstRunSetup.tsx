@@ -14,6 +14,7 @@ import type { GitSource } from './git-source';
 import { useSourcesRegistry } from './hooks';
 import { addWelcomeNote } from './welcome-note';
 import { hostWords } from './host-words';
+import { appPath } from '../address';
 
 type Phase =
   | { readonly at: 'adding' }
@@ -67,7 +68,7 @@ export function SettingUp({
         void addWelcomeNote(source)
           .then((id) => {
             // Only while the app is still at its start: a note opened meanwhile stays open.
-            if (id && window.location.pathname === '/') navigate(notePath(id));
+            if (id && appPath() === '/') navigate(notePath(id));
           })
           .catch((error: unknown) =>
             console.warn('[first run] could not write the welcome note', error),

@@ -11,6 +11,7 @@ import { NotebookBadge } from './NotebookBadge';
 import { useAllSources, useGitInfo, useShownGitStatus } from './hooks';
 import { dotState, syncLine } from './sync-words';
 import './notebook-settings.css';
+import { addressOf } from '../address';
 
 export function NotebookNavEntries({ current }: { readonly current?: string | undefined }) {
   const state = useAllSources();
@@ -36,7 +37,7 @@ function NotebookNavEntry({ source, current }: { source: GitSource; current: boo
     <>
       <a
         data-event="settings.nav.notebook"
-        href={path}
+        href={addressOf(path)}
         className="nset-nav-entry"
         data-ui="item"
         data-testid="settings-notebook-entry"

@@ -12,6 +12,8 @@ export default defineConfig(
   globalIgnores([
     '**/node_modules/',
     '**/dist/',
+    // The app built for a relay (A1710).
+    'apps/relay/app-dist/',
     '**/.wrangler/',
     // Astro's generated types (site/).
     '**/.astro/',

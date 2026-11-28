@@ -14,6 +14,7 @@ import { readOpened, recentNotes } from '../notes/recent';
 import { linkHandler, notePath } from '../router';
 import { useWorkspace, useWorkspaceState } from '../workspace/hooks';
 import { counted } from '@penmoss/core/words';
+import { addressOf } from '../address';
 
 const RECENT_ON_PHONE = 6;
 
@@ -102,7 +103,7 @@ export function Home({ phone }: { readonly phone: boolean }) {
                   <li key={note.id}>
                     <a
                       className="ph-li"
-                      href={notePath(note.id)}
+                      href={addressOf(notePath(note.id))}
                       data-ui="item"
                       data-event="home.recent-note"
                       onClick={linkHandler(notePath(note.id))}

@@ -44,6 +44,7 @@ import {
   startSession,
 } from './session';
 import { setupPage } from './setup';
+import { APP_HOME, appFiles, isAppPath, sessionAnswer } from './app-route';
 import { ownerTokenFrom, type OwnerToken } from './github-auth';
 
 /** What the Worker asks of the relay's Durable Object. */
@@ -63,6 +64,8 @@ export interface LoginEnv extends RelaySettings {
   readonly OAUTH_KV: KVNamespace;
   readonly OAUTH_PROVIDER: OAuthHelpers;
   readonly NOTEBOOK: DurableObjectNamespace;
+  /** The app's files (PEN-200, A1710): Workers static assets, absent in a relay built without. */
+  readonly ASSETS?: Fetcher;
 }
 
 /** What a grant carries to the MCP endpoint. */
@@ -79,7 +82,10 @@ export const storeOf = (env: LoginEnv) =>
   env.NOTEBOOK.get(env.NOTEBOOK.idFromName('notebook')) as unknown as RelayStore;
 
 /** Where a sign-in started: claude.ai's grant, or the owner's pages. */
-type Started = { readonly kind: 'grant'; readonly auth: AuthRequest } | { readonly kind: 'pages' };
+type Started =
+  | { readonly kind: 'grant'; readonly auth: AuthRequest }
+  /** `next`: a place in the app to come back to (PEN-200), else the Notebooks page. */
+  | { readonly kind: 'pages'; readonly next?: string };
 
 const notSetUp = () =>
   page(
@@ -220,6 +226,50 @@ async function writerRoute(
   return json(answer.ok ? 200 : 404, answer);
 }
 
+/**
+ * Everything under `/app` (PEN-200): the app's files and its calls, only for the owner, signed in.
+ * Null for a method the path doesn't take.
+ */
+async function appRoute(
+  request: Request,
+  url: URL,
+  env: LoginEnv,
+  basics: RelayBasics,
+): Promise<Response | null> {
+  if (url.pathname.startsWith('/app/git/')) {
+    return request.method === 'POST' ? gitCall(request, url, env, basics) : null;
+  }
+  if (url.pathname === '/app/writer') {
+    return request.method === 'POST' ? writerRoute(request, env, basics) : null;
+  }
+  if (request.method !== 'GET' && request.method !== 'HEAD') return null;
+  if (url.pathname === '/app') {
+    return new Response(null, { status: 301, headers: { location: APP_HOME + url.search } });
+  }
+  const session = await readSession(env.OAUTH_KV, request);
+  const owner = session && sameLogin(session.login, basics.owner) ? session : null;
+  if (url.pathname === '/app/session') {
+    if (!owner) {
+      return Response.json(
+        { ok: false, error: { code: 'signed_out', message: 'Sign in to this relay again.' } },
+        { status: 401, headers: { 'cache-control': 'no-store' } },
+      );
+    }
+    return sessionAnswer(owner, url.origin);
+  }
+  if (!owner) {
+    if (!(await storeOf(env).summary())) return notSetUp();
+    // A file the page asks for, signed out: nothing to come back to.
+    const back = isAppPath(url.pathname) && !url.pathname.startsWith('/app/assets/');
+    const location = `/sign-in?next=${encodeURIComponent(back ? url.pathname : APP_HOME)}`;
+    return new Response(null, {
+      status: 302,
+      headers: { location, 'cache-control': 'no-store' },
+    });
+  }
+  return appFiles(request, env.ASSETS, basics.owner);
+}
+
 export const loginHandler = {
   async fetch(request: Request, env: LoginEnv): Promise<Response> {
     const url = new URL(request.url);
@@ -312,7 +362,11 @@ export const loginHandler = {
     if (url.pathname === '/sign-in' && request.method === 'GET') {
       const signIn = await store.signIn();
       if (!signIn) return notSetUp();
-      return toGitHub(env, basics, url.origin, signIn.clientId, { kind: 'pages' });
+      const next = url.searchParams.get('next');
+      return toGitHub(env, basics, url.origin, signIn.clientId, {
+        kind: 'pages',
+        ...(isAppPath(next) ? { next } : {}),
+      });
     }
 
     if (url.pathname === '/callback' && request.method === 'GET') {
@@ -357,7 +411,8 @@ export const loginHandler = {
         // Kept for Add Notebook's Create New Repo, made as the owner (A1701).
         await store.keepOwnerToken(answer);
         const session = await startSession(env.OAUTH_KV, login!);
-        const headers = new Headers({ location: '/notebooks' });
+        const back = isAppPath(started.next) ? started.next : '/notebooks';
+        const headers = new Headers({ location: back });
         headers.append('set-cookie', clearState);
         headers.append('set-cookie', sessionCookie(session));
         return new Response(null, { status: 302, headers });
@@ -375,11 +430,9 @@ export const loginHandler = {
       });
     }
 
-    if (url.pathname.startsWith('/app/git/') && request.method === 'POST') {
-      return gitCall(request, url, env, basics);
-    }
-    if (url.pathname === '/app/writer' && request.method === 'POST') {
-      return writerRoute(request, env, basics);
+    if (url.pathname === '/app' || url.pathname.startsWith('/app/')) {
+      const answered = await appRoute(request, url, env, basics);
+      if (answered) return answered;
     }
 
     if (url.pathname === '/sign-out' || url.pathname.startsWith('/notebooks')) {

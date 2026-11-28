@@ -18,6 +18,16 @@
     "bindings": [{ "name": "NOTEBOOK", "class_name": "RelayNotebook" }],
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RelayNotebook"] }],
+  // The whole Penmoss app at /app (PEN-200, A1710), built into app-dist/app by scripts/build.mjs.
+  // The Worker runs first for every request, so the app reaches only the owner, signed in
+  // (src/app-route.ts); a path is a file or nothing, as the Worker asks.
+  "assets": {
+    "directory": "./app-dist",
+    "binding": "ASSETS",
+    "run_worker_first": true,
+    "html_handling": "none",
+    "not_found_handling": "none",
+  },
   // OAuth grants and clients (workers-oauth-provider), sessions and sign-ins in progress. No id:
   // Wrangler, or the Deploy to Cloudflare button, makes the namespace on the first deploy.
   "kv_namespaces": [{ "binding": "OAUTH_KV" }],

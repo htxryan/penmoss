@@ -70,8 +70,17 @@ export function openWhere(event: {
   return event.metaKey || event.ctrlKey ? 'tab' : 'here';
 }
 
-/** The path a link's anchor points at (for a middle click or Copy link). */
-export const notePath = (noteId: string) => `/notes/${encodeURIComponent(noteId)}`;
+/**
+ * The page's base: `/` in the Mac app and on the phone, `/app/` on a relay (PEN-200), where Vite
+ * builds the page with that base. Outside Vite (the editor's own tests) there is none.
+ */
+const BASE = ((import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/').replace(
+  /\/+$/,
+  '',
+);
+
+/** The address a link's anchor points at (for a middle click or Copy link), under the base. */
+export const notePath = (noteId: string) => `${BASE}/notes/${encodeURIComponent(noteId)}`;
 
 const data = (name: string): Attributes[string] => ({
   parseHTML: (element: HTMLElement) => element.getAttribute(`data-${name}`) || null,

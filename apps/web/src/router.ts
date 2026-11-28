@@ -12,6 +12,7 @@ import { isUlid } from '@penmoss/core/ids';
 import { isShortNoteRef } from '@penmoss/core/note-ref';
 import { useLayoutEffect, useReducer, useSyncExternalStore, type MouseEvent } from 'react';
 import { noteWindowPath, openInMain, openNoteWindow } from './window/open';
+import { addressOf, appLocation, appPath } from './address';
 
 export type Route =
   | { readonly name: 'home' }
@@ -255,14 +256,14 @@ export const browserEntryIndex = (state?: unknown): number =>
  * place of the current one, and tells whoever follows the location (the driver's way out).
  */
 export function writeAddress(path: string, mode: 'push' | 'replace', index: number): void {
-  const current = window.location.pathname + window.location.search;
+  const current = appLocation();
   if (path !== current || mode === 'push') {
-    if (mode === 'push') window.history.pushState({ [INDEX_KEY]: index }, '', path);
+    if (mode === 'push') window.history.pushState({ [INDEX_KEY]: index }, '', addressOf(path));
     else
       window.history.replaceState(
         { ...asRecord(window.history.state), [INDEX_KEY]: index },
         '',
-        path,
+        addressOf(path),
       );
   }
   notifyNavigated();
@@ -296,11 +297,11 @@ export function goForward(): void {
 }
 
 export function navigate(path: string, options: { readonly replace?: boolean } = {}): void {
-  if (driver && !isNoteWindowPath(window.location.pathname)) {
+  if (driver && !isNoteWindowPath(appPath())) {
     driver.navigate(path, options.replace === true);
     return;
   }
-  if (isNoteWindowPath(window.location.pathname)) {
+  if (isNoteWindowPath(appPath())) {
     // A note window shows notes; anything else opens in the main window (T45, A710).
     const inWindow = inWindowPath(path);
     if (inWindow === null) {
@@ -309,14 +310,14 @@ export function navigate(path: string, options: { readonly replace?: boolean } =
     }
     path = inWindow;
   }
-  const current = window.location.pathname + window.location.search;
+  const current = appLocation();
   if (path === current) return;
   const index = entryIndex();
   if (options.replace) {
-    window.history.replaceState({ [INDEX_KEY]: index }, '', path);
+    window.history.replaceState({ [INDEX_KEY]: index }, '', addressOf(path));
   } else {
     // A new entry drops the ones ahead of it, as the browser does.
-    window.history.pushState({ [INDEX_KEY]: index + 1 }, '', path);
+    window.history.pushState({ [INDEX_KEY]: index + 1 }, '', addressOf(path));
     writeLast(index + 1);
   }
   notifyNavigated();
@@ -363,7 +364,8 @@ const ROOT: RouteLocation = { pathname: '/', search: '' };
 let cached: RouteLocation = ROOT;
 
 function snapshot(): RouteLocation {
-  const { pathname, search } = window.location;
+  const { search } = window.location;
+  const pathname = appPath();
   if (cached.pathname !== pathname || cached.search !== search) cached = { pathname, search };
   return cached;
 }
@@ -467,7 +469,7 @@ export function openIntent(
 
 /** Whether this window has tabs (the main window, PEN-140). */
 export const hasTabs = (): boolean =>
-  driver !== null && typeof window !== 'undefined' && !isNoteWindowPath(window.location.pathname);
+  driver !== null && typeof window !== 'undefined' && !isNoteWindowPath(appPath());
 
 /** The sidebar's notes: a note already open in a tab is gone to there (A1574). */
 export const REVEAL: OpenOptions = { existing: 'reveal' };

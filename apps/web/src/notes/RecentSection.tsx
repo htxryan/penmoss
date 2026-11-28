@@ -8,6 +8,7 @@ import { displayTitle } from './list';
 import { NOTE_DRAG_TYPE } from './note-drag';
 import { readOpened, recentNotes } from './recent';
 import { SectionHead } from '../shell/SectionHead';
+import { addressOf } from '../address';
 
 /** Whether Recent Notes is collapsed on this device (T53 item 8). */
 const RECENT_COLLAPSED_KEY = 'penmoss.sidebar.recent';
@@ -66,7 +67,7 @@ export function RecentSection({
                 className="sb-item"
                 data-ui="item"
                 data-event="sidebar.recent.note"
-                href={notePath(note.id)}
+                href={addressOf(notePath(note.id))}
                 aria-current={note.id === activeId ? 'page' : undefined}
                 data-testid="recent-note"
                 data-note-id={note.id}

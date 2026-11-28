@@ -7,6 +7,7 @@ import { Icon } from '@penmoss/ui/icons';
 import { useRef, type CSSProperties } from 'react';
 import { notePath } from '../router';
 import { SORT_LABELS, type DropZone, type FolderRow, type NoteRow, type Row } from './model';
+import { addressOf } from '../address';
 
 const depth = (level: number) => ({ '--depth': level - 1 }) as CSSProperties;
 
@@ -153,7 +154,7 @@ export function NoteTreeRow({
       ) : (
         <a
           className="tree-link"
-          href={notePath(row.id)}
+          href={addressOf(notePath(row.id))}
           tabIndex={-1}
           draggable={false}
           aria-current={open ? 'page' : undefined}

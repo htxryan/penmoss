@@ -10,6 +10,7 @@ import type { Workspace } from '../workspace/service';
 import type { ContextFacts } from './context';
 import { gatherContext, panelsOn, sidebarOn, type GatherDeps } from './gather';
 import type { FeedbackService } from './service';
+import { appPath } from '../address';
 
 /** How long the Mac's capture of the window may take before the form opens without it. */
 const CAPTURE_TIMEOUT_MS = 1500;
@@ -24,7 +25,7 @@ export function appVersion(bridge: PenmossDesktop | null = desktop()): string {
 /** What the window is, in the context's words. */
 function windowKind(bridge: PenmossDesktop | null): string {
   if (bridge) return bridge.window === 'note' ? 'note window' : bridge.window;
-  if (window.location.pathname.startsWith('/window/')) return 'note window (popup)';
+  if (appPath().startsWith('/window/')) return 'note window (popup)';
   return 'browser tab';
 }
 
@@ -79,7 +80,7 @@ export function openingFacts(options: OpeningOptions): ContextFacts {
     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     theme: { name: shown.theme.name, variant: shown.variant, mode: shown.mode },
     mac: mac ? { titleBar: mac.titleBar, keepOnTop: mac.get().keepOnTop } : null,
-    pathname: window.location.pathname,
+    pathname: appPath(),
     openedFrom: options.openedFrom,
     panels: panelsOn(document),
     sidebar: sidebarOn(document),

@@ -52,8 +52,8 @@ export async function keepTestApp(): Promise<void> {
 }
 
 /** Signs in to the relay's pages as whoever GitHub (faked) says: the response to its return. */
-export async function signInToPages(): Promise<Response> {
-  const start = await call('/sign-in');
+export async function signInToPages(from = '/sign-in'): Promise<Response> {
+  const start = await call(from);
   const github = new URL(start.headers.get('location')!);
   const state = github.searchParams.get('state')!;
   const stateCookie = start.headers.get('set-cookie')!.split(';')[0]!;

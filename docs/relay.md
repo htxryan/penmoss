@@ -21,6 +21,7 @@ The relay lets Claude on the web, desktop and mobile apps use [git notebooks](ht
 - **Any repository**: public and private repositories sync alike; the relay asks GitHub nothing about privacy (D61, A1530).
 - **Git for the app in a browser** (A1708): `POST /app/git/<notebook>` runs one `GitTransport` call for the owner's signed-in page (`OpTransport` over `encodeWire`), checked by `runTransportOp` and run on a GitHub transport kept per notebook for browsers, apart from claude.ai's copy. The page never holds a token.
 - **Writers for the app in a browser** (A1709): `POST /app/writer` keeps a kept browser's writer secret and record per notebook, by the browser's own id, and lends a shared computer's sessions writers from a pool per notebook (leased to the session, back when it ends).
+- **The whole app at `/app`** (A1710): the web app, built for the relay, served as static assets to the owner signed in (`src/app-route.ts`), with the app's CSP. Signed out, a visit goes to the sign-in and back. `/app/session` gives the page its call token. `scripts/build.mjs` builds it into `app-dist/app` before `deploy` and `template`.
 - **One copy per notebook, one call at a time on each**: one Durable Object holds every notebook's copy, each with its own queue and sync, so one notebook failing leaves the others serving (A996, A1695).
 
 ## Set it up
@@ -79,6 +80,8 @@ The Deploy to Cloudflare button builds one public folder by itself, and the rela
 - `wrangler.jsonc`: the top level of `apps/relay/wrangler.jsonc`, named `penmoss-relay`. Its KV namespace has no id, so Cloudflare makes one on the first deploy.
 - `package.json`: Wrangler, and `cloudflare.bindings`, the deploy form's words for each setting.
 - `.dev.vars.example`: `OWNER_GITHUB_LOGIN`, a secret there so the form asks for it.
+- `app-dist/`: the whole app the relay serves at `/app` (A1710), and `app-id`, the id of its files.
+- `fetch-app.mjs`, the config's `build.command`: when `app-dist/` isn't the app `index.js` names (`penmoss-app:<id>`), it downloads the tag `app-<id>` of htxryan/penmoss-relay and checks it. The workflow pushes that tag with each new app.
 - `README.md` with the button, `LICENSE` and `.gitignore`.
 
 `task relay:template -- <dir>` builds it into a folder, then runs `wrangler deploy --dry-run` on a copy in an empty folder, as the button would. CI's Check job runs that on every pull request. On main, the **Relay template** workflow (`.github/workflows/relay-template.yml`) builds it again whenever the relay or a package it bundles changes, and commits it to htxryan/penmoss-relay, naming the source commit and the build. Nothing is pushed when the template is unchanged.

@@ -34,6 +34,7 @@ import { gitNotebookPath, linkHandler } from '../router';
 import { charactersLabel, readingLabel, wordsLabel } from '@penmoss/model/stats';
 import { tokensLabel } from './tokens';
 import { DescriptionSection } from './DescriptionSection';
+import { addressOf } from '../address';
 
 function SaveStatusLabel({ status }: { status: SaveStatus | null }) {
   const source = useSource();
@@ -48,7 +49,7 @@ function SaveStatusLabel({ status }: { status: SaveStatus | null }) {
         data-state={status.state}
         data-ui="item"
         data-event="note.status.save-status"
-        href={path}
+        href={addressOf(path)}
         title={status.hint}
         aria-label={`${status.label}: ${status.hint}`}
         onClick={linkHandler(path)}
