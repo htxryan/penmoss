@@ -367,8 +367,20 @@ export function noteScreen(draw: Draw, navInTitleBar: boolean, strip: boolean): 
     ? h(
         'div',
         { class: 'phone-format', role: 'toolbar', 'aria-label': 'Formatting' },
-        ...PHONE_FORMAT_BUTTONS.map(({ command, icon: name }) =>
-          iconButton(draw, name, displayName('command', command), {}, 20),
+        // The table's buttons show only in a table, which a frame does not record.
+        ...PHONE_FORMAT_BUTTONS.flatMap((button) =>
+          button.kind === 'command' && button.table
+            ? []
+            : [
+                iconButton(
+                  draw,
+                  button.icon,
+                  button.label ??
+                    (button.kind === 'command' ? displayName('command', button.command) : ''),
+                  {},
+                  20,
+                ),
+              ],
         ),
       )
     : '';

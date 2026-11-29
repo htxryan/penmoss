@@ -224,7 +224,8 @@ describe('the other screens', () => {
     const root = draw(android.frameAt(10_000));
     expect(root.querySelector('.tab-strip')).toBeNull();
     expect(root.querySelector('article.note .app-bar')).not.toBeNull();
-    expect(root.querySelectorAll('.phone-format button')).toHaveLength(8);
+    // Android's bar, the table's four buttons aside (A1721).
+    expect(root.querySelectorAll('.phone-format button')).toHaveLength(17);
     expect(root.querySelector('.notes-app')?.hasAttribute('data-drawer')).toBe(false);
     const drawer = draw(android.frameAt(3000));
     expect(drawer.querySelector('.notes-app')?.getAttribute('data-drawer')).toBe('open');

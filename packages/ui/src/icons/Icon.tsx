@@ -340,6 +340,26 @@ const PATHS = {
   week: (
     <path d="M5.5 5h13a2 2 0 0 1 2 2v11.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM3.5 9.5h17M8 3v4M16 3v4M7.5 13.5h9M7.5 16.8h5" />
   ),
+  // The phones' formatting bar (A301, A483): Android's bar icons (EditorIcons.kt), drawn the same.
+  heading: <path d="M6 5v14M16 5v14M6 12h10M19.5 19v-5l-1.5 1" />,
+  numberedList: (
+    <path d="M10 6.5h10M10 12h10M10 17.5h10M4.5 5.5 6 4.5v4M4.5 14.5a1.2 1.2 0 1 1 1.8 1L4.5 18.5h2.2" />
+  ),
+  indent: <path d="M11 6.5h9M11 12h9M11 17.5h9M4 9l3 3-3 3" />,
+  outdent: <path d="M11 6.5h9M11 12h9M11 17.5h9M7 9l-3 3 3 3" />,
+  picture: (
+    <>
+      <path d="M5.5 4.5h13a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2zM3.5 16l4.5-4.5 4 4 2.5-2.5 6 6" />
+      {dot(15.5, 9, 1.1)}
+    </>
+  ),
+  attach: (
+    <path d="M20 11.5l-7.8 7.8a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8" />
+  ),
+  nextCell: <path d="M4 12h11M11 8l4 4-4 4M19.5 5v14" />,
+  previousCell: <path d="M20 12H9M13 8l-4 4 4 4M4.5 5v14" />,
+  addRow: <path d="M4.5 4.5h15v9h-15zM4.5 9h15M12 4.5v9M12 16v5M9.5 18.5h5" />,
+  addColumn: <path d="M4.5 4.5h9v15h-9zM9 4.5v15M4.5 12h9M16 12h5M18.5 9.5v5" />,
   widthFull: <path d="M3.5 5v14M20.5 5v14M7 12h10M9.5 9.5 7 12l2.5 2.5M14.5 9.5 17 12l-2.5 2.5" />,
 } satisfies Record<string, ReactNode>;
 

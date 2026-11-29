@@ -61,6 +61,7 @@ export interface BindingStore {
 export interface ActiveEditor {
   readonly editor: CollabEditor['editor'];
   readonly images?: EditorCommandContext['images'];
+  readonly files?: EditorCommandContext['files'];
 }
 
 /** In memory only (tests, and before sign-in). */
@@ -251,7 +252,9 @@ export class CommandCenter {
     if (definition.scope === 'editor') {
       const command = this.editorCommands.get(id);
       if (!command || !this.active) return false;
-      return !(id === 'editor.insert.image' && !this.active.images);
+      if (id === 'editor.insert.image') return this.active.images !== undefined;
+      if (id === 'editor.insert.file') return this.active.files !== undefined;
+      return true;
     }
     const handler = this.handlerOf(id);
     return handler !== undefined && (handler.enabled?.() ?? true);
@@ -298,7 +301,12 @@ export class CommandCenter {
     if (definition.scope === 'editor') {
       const command = this.editorCommands.get(id)!;
       const active = this.active!;
-      return command.run({ editor: active.editor, images: active.images, source: context.source });
+      return command.run({
+        editor: active.editor,
+        images: active.images,
+        files: active.files,
+        source: context.source,
+      });
     }
     const result = this.handlerOf(id)!.run(context);
     return result !== false;

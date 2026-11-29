@@ -4,17 +4,14 @@
  * the Block menu, Delete block's Undo and the toggles kept per note.
  */
 import {
-  activeSymbols,
   availableBlockItems,
-  canHaveSymbols,
   canTurnInto,
   closeSymbolPicker,
   EDITOR_COMMANDS,
+  formatBarState,
   filterBlockItems,
   hasPendingUpdates,
   latestUndoStep,
-  indentCode,
-  moveSelectedBlock,
   selectedTopLevelBlock,
   LINK_REFUSED,
   normaliseHref,
@@ -29,7 +26,6 @@ import {
 import { noteFields } from '@penmoss/model/note-fields';
 import type { LinkResolver } from '@penmoss/core';
 import type { Editor } from '@tiptap/core';
-import { redoCommand, undoCommand } from '@y/prosemirror';
 import {
   BRIDGE_VERSION,
   MAX_FOLD_KEY,
@@ -43,7 +39,7 @@ import {
   type FormatCommand,
 } from './protocol';
 import {
-  ACTIVE_CHECKS,
+  BAR_COMMANDS,
   BLOCK_COMMANDS,
   BLOCK_NAMES,
   blockEntry,
@@ -73,27 +69,6 @@ export abstract class HostEditing extends HostServices {
     const shared = SHARED_COMMANDS[command];
     if (shared) {
       EDITOR_COMMANDS.find((each) => each.id === shared)?.run({ editor });
-    } else if ((command === 'indent' || command === 'outdent') && editor.isActive('codeBlock')) {
-      // In code, Tab and Shift+Tab: the soft keyboard has neither (T40 P8, ED7).
-      editor.commands.focus();
-      indentCode(command === 'indent' ? 'in' : 'out')(editor.state, editor.view.dispatch);
-    } else if (command === 'nextCell' || command === 'previousCell') {
-      // Tab and Shift+Tab between cells (T40 P8, ED6); Next cell in the last cell adds a row.
-      const chain = editor.chain().focus();
-      if (command === 'previousCell') chain.goToPreviousCell().run();
-      else if (!editor.can().goToNextCell()) chain.addRowAfter().goToNextCell().run();
-      else chain.goToNextCell().run();
-    } else if (command === 'addRow') {
-      editor.chain().focus().addRowAfter().run();
-    } else if (command === 'addColumn') {
-      editor.chain().focus().addColumnAfter().run();
-    } else if (command === 'indent' || command === 'outdent') {
-      const chain = () => editor.chain().focus();
-      const ok =
-        command === 'indent'
-          ? chain().sinkListItem('listItem').run() || chain().sinkListItem('taskItem').run()
-          : chain().liftListItem('listItem').run() || chain().liftListItem('taskItem').run();
-      if (!ok) editor.commands.focus();
     } else if (command === 'link') {
       this.setLink(editor, href ?? '');
     }
@@ -180,43 +155,25 @@ export abstract class HostEditing extends HostServices {
     const open = this.current;
     const editor = open?.collab?.editor;
     if (!open || !editor || editor.isDestroyed) return;
-    const { state } = editor;
-    const inCode = editor.isActive('codeBlock');
-    const can = (run: () => boolean) => {
-      try {
-        return editor.isEditable && run();
-      } catch {
-        return false;
-      }
-    };
+    const bar = formatBarState(editor);
     const current: EditorState = {
-      active: ACTIVE_CHECKS.filter(([, name, attrs]) => editor.isActive(name, attrs)).map(
-        ([command]) => command,
-      ),
-      canUndo: can(() => undoCommand(state)),
-      canRedo: can(() => redoCommand(state)),
-      canIndent: can(
-        () =>
-          inCode || editor.can().sinkListItem('listItem') || editor.can().sinkListItem('taskItem'),
-      ),
-      canOutdent: can(
-        () =>
-          (inCode && indentCode('out')(state)) ||
-          editor.can().liftListItem('listItem') ||
-          editor.can().liftListItem('taskItem'),
-      ),
+      active: bar.active.flatMap((id) => BAR_COMMANDS.get(id) ?? []),
+      canUndo: bar.canUndo,
+      canRedo: bar.canRedo,
+      canIndent: bar.canIndent,
+      canOutdent: bar.canOutdent,
       href: editor.isActive('link')
         ? ((editor.getAttributes('link')['href'] as string | undefined) ?? null)
         : null,
       menu: this.menuOpen(),
-      inTable: editor.isActive('table'),
-      inCode,
-      canMoveUp: can(() => moveSelectedBlock(-1)(state)),
-      canMoveDown: can(() => moveSelectedBlock(1)(state)),
-      canTurnInto: can(() => canTurnInto(editor)),
+      inTable: bar.inTable,
+      inCode: bar.inCode,
+      canMoveUp: bar.canMoveUp,
+      canMoveDown: bar.canMoveDown,
+      canTurnInto: bar.canTurnInto,
       inTitle: this.elements.root.ownerDocument.activeElement === this.elements.title,
-      symbols: activeSymbols(state),
-      canSymbol: can(() => canHaveSymbols(state)),
+      symbols: [...bar.symbols],
+      canSymbol: bar.canSymbol,
     };
     const text = JSON.stringify(current);
     if (text === this.lastState) return;

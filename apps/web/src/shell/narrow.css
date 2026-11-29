@@ -246,7 +246,10 @@
     left: 0;
     display: flex;
     align-items: center;
-    justify-content: space-around;
+    /* Android's buttons (A301): more than a phone's width, so the bar scrolls sideways. */
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
     height: calc(3.25rem + env(safe-area-inset-bottom));
     padding: 0 max(0.25rem, env(safe-area-inset-right)) env(safe-area-inset-bottom)
       max(0.25rem, env(safe-area-inset-left));
@@ -254,11 +257,22 @@
     background: var(--pm-raised);
   }
 
+  /* Its menus open as sheets inside it: over the app bar too, with their scrim, while open. */
+  .phone-format:has(.menu[data-sheet]) {
+    z-index: 70;
+  }
+
   .phone-format .icon-btn {
+    flex: none;
     width: var(--pm-hit);
     height: var(--pm-hit);
     border-radius: 0;
     color: var(--pm-fg);
+  }
+
+  .phone-format .icon-btn[aria-pressed='true'] {
+    background: var(--pm-option-active);
+    color: var(--pm-accent);
   }
 
   .phone-format .icon-btn .i {

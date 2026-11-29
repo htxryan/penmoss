@@ -205,30 +205,19 @@ export const SHARED_COMMANDS: Partial<Record<FormatCommand, string>> = {
   codeBlock: 'editor.codeBlock',
   undo: 'editor.undo',
   redo: 'editor.redo',
+  indent: 'editor.indent',
+  outdent: 'editor.outdent',
+  previousCell: 'editor.previousCell',
+  nextCell: 'editor.nextCell',
+  addRow: 'editor.addRow',
+  addColumn: 'editor.addColumn',
 };
 
-/** Formatting the bar shows as on: a mark, a block type, or a list at the selection. */
-export const ACTIVE_CHECKS: ReadonlyArray<
-  readonly [FormatCommand, string, Record<string, unknown> | undefined]
-> = [
-  ['bold', 'bold', undefined],
-  ['italic', 'italic', undefined],
-  ['strike', 'strike', undefined],
-  ['code', 'code', undefined],
-  ['highlight', 'highlight', undefined],
-  ['link', 'link', undefined],
-  ['heading1', 'heading', { level: 1 }],
-  ['heading2', 'heading', { level: 2 }],
-  ['heading3', 'heading', { level: 3 }],
-  ['heading4', 'heading', { level: 4 }],
-  ['heading5', 'heading', { level: 5 }],
-  ['heading6', 'heading', { level: 6 }],
-  ['bulletList', 'bulletList', undefined],
-  ['orderedList', 'orderedList', undefined],
-  ['taskList', 'taskList', undefined],
-  ['blockquote', 'blockquote', undefined],
-  ['codeBlock', 'codeBlock', undefined],
-];
+/** The bar's commands by the shared command's id, for the state's `active` list (A301). */
+export const BAR_COMMANDS: ReadonlyMap<string, FormatCommand> = new Map([
+  ...Object.entries(SHARED_COMMANDS).map(([bar, id]) => [id, bar as FormatCommand] as const),
+  ['editor.link', 'link'],
+]);
 
 export function hex(buffer: ArrayBuffer): string {
   return [...new Uint8Array(buffer)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
