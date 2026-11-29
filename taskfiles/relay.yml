@@ -1,0 +1,30 @@
+# The relay. Check builds its template and the Browser app job runs its suite, so a change here runs both (.github/scripts/changed-parts.sh).
+# Included by Taskfile.yml, flattened: the task names are the same as if they were there.
+version: '3'
+
+tasks:
+  relay:deploy:
+    desc: "Ryan's relay on mcp.penmoss.app (PEN-195, A1700): wrangler deploy --env penmoss, with its version on its pages (refused inside a factory run, FD24). Needs wrangler signed in"
+    dir: apps/relay
+    cmds:
+      - sh ../../scripts/no-factory-deploy.sh
+      # The newest build-N and v* tags, for the Mac build's version a browser's events carry (A1715).
+      - git fetch --quiet origin '+refs/tags/build-*:refs/tags/build-*' '+refs/tags/v*:refs/tags/v*'
+      - node scripts/build.mjs deploy {{.CLI_ARGS}}
+
+  relay:template:
+    desc: 'The relay anyone deploys (PEN-195, A1700): build the template htxryan/penmoss-relay holds into a folder, then dry-run wrangler deploy there alone: `task relay:template -- /tmp/relay-template`'
+    dir: apps/relay
+    cmds:
+      - node scripts/build.mjs template {{.CLI_ARGS}}
+      - node scripts/build.mjs check {{.CLI_ARGS}}
+
+  relay:e2e:
+    desc: "The browser app end to end (PEN-20, A1718): the relay under wrangler dev, set up and signed in through a fake GitHub, its /app in headless Chromium at a phone's size and a laptop's, every screen through the UI audit; one spec with `task relay:e2e -- browser-app.spec.ts`. Waits for a free heavy-job slot"
+    cmds:
+      - sh scripts/heavy.sh relay-e2e {{.TASK_EXE}} relay:e2e:run -- {{.CLI_ARGS}}
+
+  relay:e2e:run:
+    dir: apps/relay
+    cmds:
+      - pnpm exec playwright test --config test/e2e/playwright.config.ts {{.CLI_ARGS}}

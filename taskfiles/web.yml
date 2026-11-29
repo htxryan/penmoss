@@ -1,0 +1,39 @@
+# The web app's Playwright suites and budgets. CI's E2E smoke and Performance budgets jobs run these, so a change here runs them (.github/scripts/changed-parts.sh).
+# Included by Taskfile.yml, flattened: the task names are the same as if they were there.
+version: '3'
+
+tasks:
+  e2e:
+    desc: 'Playwright web suite on git notebooks behind a stand-in for the Mac app; one spec with `task e2e -- smoke.spec.ts`. Waits for a free heavy-job slot'
+    cmds:
+      - sh scripts/heavy.sh e2e {{.TASK_EXE}} e2e:run -- {{.CLI_ARGS}}
+
+  e2e:run:
+    # Two passes (A1139): every spec but the timed ones, several at once, then the timed ones
+    # (@perf, @budget) alone, so the others' load never skews their numbers. A pass with
+    # nothing to run passes. The usage dashboard's spec (PEN-137) runs as its own pass in a
+    # whole run, and must find its tests; `task dashboard:e2e -- …` runs it alone.
+    cmds:
+      - pnpm --filter @penmoss/web exec playwright test --project=chromium --pass-with-no-tests {{.CLI_ARGS}}
+      - '[ -n "{{.CLI_ARGS}}" ] || pnpm --filter @penmoss/web exec playwright test --project=dashboard'
+      - pnpm --filter @penmoss/web exec playwright test --project=timed --pass-with-no-tests {{.CLI_ARGS}}
+
+  budgets:
+    desc: "Wall-clock budgets (A1244): every package's *.budget.test.ts, one package and one file at a time, then the offline search budget. Never part of `task check`; CI's budgets job runs them. Waits for a free heavy-job slot"
+    cmds:
+      - sh scripts/heavy.sh budgets {{.TASK_EXE}} budgets:run
+
+  budgets:run:
+    cmds:
+      - pnpm -r --workspace-concurrency=1 --if-present budgets
+      - pnpm --filter @penmoss/model perf
+
+  proof:web:
+    desc: "The software factory's web proof (F5): the given specs recorded on video with a final screenshot, `task proof:web -- comments.spec.ts`"
+    cmds:
+      - PENMOSS_PROOF=1 pnpm --filter @penmoss/web exec playwright test --project=chromium --project=timed --project=dashboard --project=site {{.CLI_ARGS}}
+
+  e2e:install:
+    desc: Install the Chromium build Playwright needs (add `-- --with-deps` on a fresh Linux machine)
+    cmds:
+      - pnpm --filter @penmoss/web exec playwright install chromium {{.CLI_ARGS}}

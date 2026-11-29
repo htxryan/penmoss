@@ -32,11 +32,15 @@ const ROOT_CONFIG = new Set([
   'pnpm-lock.yaml',
   'pnpm-workspace.yaml',
   'tsconfig.base.json',
-  'eslint.config.js',
-  'stylelint.config.js',
-  'Taskfile.yml',
   '.npmrc',
   '.node-version',
+]);
+
+/** Root tooling: the Taskfiles and the lint and format configuration, which no app is built from. */
+const ROOT_TOOLING = new Set([
+  'Taskfile.yml',
+  'eslint.config.js',
+  'stylelint.config.js',
   '.prettierrc',
   '.prettierignore',
 ]);
@@ -65,6 +69,8 @@ export function ruleFor(path: string): Rule {
   // A test, a fixture or a spec ships in no app: CI and the gate run it, with no product proof.
   if (TEST_ONLY.test(p)) return 'ci';
   if (ROOT_CONFIG.has(p) || under(p, 'packages')) return 'all';
+  // The commands and the lint rules: Check tests them, and no app ships them (A1727).
+  if (ROOT_TOOLING.has(p) || under(p, 'taskfiles')) return 'ci';
   // The Mac app bundles the web build, and the Android editor imports the web app's styles.
   if (under(p, 'apps/web')) return 'all';
   // Every client syncs through the relay, so each is proved; CI only tests it, in Check (A1483).
@@ -121,7 +127,7 @@ export const SCOPE_RULES: readonly {
 }[] = [
   {
     paths:
-      '`packages/`, `apps/web/`, `apps/relay/`, root config (`package.json`, `pnpm-lock.yaml`, `Taskfile.yml`…), `scripts/ports.mjs` (the web build reads it) and any path no rule knows',
+      '`packages/`, `apps/web/`, `apps/relay/`, root config (`package.json`, `pnpm-lock.yaml`, `tsconfig.base.json`…), `scripts/ports.mjs` (the web build reads it) and any path no rule knows',
     example: 'packages/core/src/settings.ts',
     platforms: ['web', 'mac', 'android'],
     gate: 'web, Mac and Android',
@@ -139,7 +145,8 @@ export const SCOPE_RULES: readonly {
     gate: 'Android',
   },
   {
-    paths: '`site/`, `.github/`, `tools/factory/`, the rest of the root `scripts/`',
+    paths:
+      '`site/`, `.github/`, `tools/factory/`, the Taskfiles and the lint and format configs, the rest of the root `scripts/`',
     example: 'tools/factory/src/run.ts',
     platforms: [],
     gate: 'no product proof (the gate runs `task check`)',

@@ -12,7 +12,8 @@ describe('classify (Platform scope table)', () => {
     [['pnpm-lock.yaml'], 'product', ALL],
     [['package.json'], 'product', ALL],
     [['tsconfig.base.json'], 'product', ALL],
-    [['Taskfile.yml'], 'product', ALL],
+    [['Taskfile.yml'], 'ci-only', []],
+    [['taskfiles/android.yml'], 'ci-only', []],
     // Row: apps/web/** → all three (Mac bundles the web build; Android imports its styles)
     [['apps/web/src/editor.tsx'], 'product', ALL],
     // The relay stands where apps/server stood: every client syncs through it
@@ -153,14 +154,23 @@ describe("the factory's classifier and CI's agree", { timeout: 30_000 }, () => {
     ['pnpm-lock.yaml'],
     ['package.json'],
     ['pnpm-workspace.yaml'],
-    ['Taskfile.yml'],
     ['tsconfig.base.json'],
-    ['eslint.config.js'],
     ['.node-version'],
-    ['.prettierrc'],
   ])('shared config %s puts every platform in scope, and CI runs every job', (path) => {
     expect(classify([path])).toEqual({ kind: 'product', platforms: ALL });
     expect(ciPlatforms(ciParts([path]))).toEqual(ALL);
+  });
+
+  it.each([
+    ['Taskfile.yml'],
+    ['eslint.config.js'],
+    ['stylelint.config.js'],
+    ['.prettierrc'],
+    ['taskfiles/factory.yml'],
+  ])('tooling %s needs no product proof, and CI runs Check alone (A1727)', (path) => {
+    expect(classify([path]).kind).toBe('ci-only');
+    const parts = ciParts([path]);
+    expect(Object.entries(parts).filter(([, on]) => on)).toEqual([['check', true]]);
   });
 
   it.each([['docs/ci.md'], ['README.md'], ['apps/web/README.md'], ['docs/architecture.md']])(
