@@ -1056,6 +1056,60 @@
       }
     },
     {
+      "id": "editor.indent",
+      "title": "Indent",
+      "area": "Editor",
+      "scope": "editor",
+      "android": {
+        "elsewhere": "The note's formatting bar: Indent (A301, A483)"
+      }
+    },
+    {
+      "id": "editor.outdent",
+      "title": "Outdent",
+      "area": "Editor",
+      "scope": "editor",
+      "android": {
+        "elsewhere": "The note's formatting bar: Outdent (A301, A483)"
+      }
+    },
+    {
+      "id": "editor.previousCell",
+      "title": "Previous Cell",
+      "area": "Editor",
+      "scope": "editor",
+      "android": {
+        "elsewhere": "The note's formatting bar in a table: Previous Cell (A483)"
+      }
+    },
+    {
+      "id": "editor.nextCell",
+      "title": "Next Cell",
+      "area": "Editor",
+      "scope": "editor",
+      "android": {
+        "elsewhere": "The note's formatting bar in a table: Next Cell (A483)"
+      }
+    },
+    {
+      "id": "editor.addRow",
+      "title": "Add Row",
+      "area": "Editor",
+      "scope": "editor",
+      "android": {
+        "elsewhere": "The note's formatting bar in a table: Add Row (A483)"
+      }
+    },
+    {
+      "id": "editor.addColumn",
+      "title": "Add Column",
+      "area": "Editor",
+      "scope": "editor",
+      "android": {
+        "elsewhere": "The note's formatting bar in a table: Add Column (A483)"
+      }
+    },
+    {
       "id": "editor.symbol1",
       "title": "Toggle Symbol 1",
       "area": "Symbols",
@@ -1161,6 +1215,15 @@
       "scope": "editor",
       "android": {
         "elsewhere": "The selection's menu: Copy as rich text (ED9)"
+      }
+    },
+    {
+      "id": "editor.insertBlock",
+      "title": "Insert a Block…",
+      "area": "Insert",
+      "scope": "editor",
+      "android": {
+        "elsewhere": "The note's formatting bar: + opens the blocks as a sheet (A482)"
       }
     },
     {

@@ -12,6 +12,8 @@ import type { Editor } from '@tiptap/core';
 import { redoCommand, undoCommand } from '@y/prosemirror';
 import { asOwnChange } from './collab/binding';
 import { blockTypeKey, codeBlockKey } from './block-keys';
+import { indentCode } from './extensions/code-block';
+import { openBlockMenu } from './extensions/slash-menu';
 import { CLIPBOARD_COMMANDS, defaultKeys } from './clipboard/commands';
 import { BLOCK_ITEMS, type BlockItem } from './extensions/block-items';
 import {
@@ -22,6 +24,7 @@ import {
 import type { SelectionToolbarStorage } from './extensions/bubble-toolbar';
 import { selectionToolbarKey, wantsToolbar } from './extensions/bubble-toolbar';
 import type { ImageServices } from './extensions/image';
+import type { FileServices } from './extensions/attachment';
 import { commentsEnabled, requestComment } from './extensions/comments';
 import { openSymbolPicker, readDOMSelection, toggleSymbolIn } from './extensions/line-symbols';
 import { comboFromKeymapName } from './keys';
@@ -32,6 +35,8 @@ export interface EditorCommandContext {
   readonly editor: Editor;
   /** Image storage for the Image block (absent: that command is unavailable). */
   readonly images?: ImageServices | undefined;
+  /** File storage for the File block (absent: that command is unavailable). */
+  readonly files?: FileServices | undefined;
   /** What ran it: a key reads the browser's selection first (T44, line symbols). */
   readonly source?: 'key' | 'palette' | 'button' | 'menu' | undefined;
 }
@@ -237,7 +242,72 @@ const FORMATTING: readonly EditorCommand[] = [
     area: 'Editor',
     run: ({ editor }) => deleteSelectedBlock()(editor.state, editor.view.dispatch, editor.view),
   },
+  // The phones' formatting bars (A301, A483): what Tab, Shift+Tab and the table's keys do, for a
+  // soft keyboard that has none of them. No default keys: Tab stays text editing.
+  {
+    id: 'editor.indent',
+    title: 'Indent',
+    keys: [],
+    area: 'Editor',
+    run: ({ editor }) => indent(editor, 'in'),
+  },
+  {
+    id: 'editor.outdent',
+    title: 'Outdent',
+    keys: [],
+    area: 'Editor',
+    run: ({ editor }) => indent(editor, 'out'),
+  },
+  {
+    id: 'editor.previousCell',
+    title: 'Previous Cell',
+    keys: [],
+    area: 'Editor',
+    run: ({ editor }) => editor.isActive('table') && chain(editor).goToPreviousCell().run(),
+  },
+  {
+    // In the last cell it adds a row first, as Tab does.
+    id: 'editor.nextCell',
+    title: 'Next Cell',
+    keys: [],
+    area: 'Editor',
+    run: ({ editor }) => {
+      if (!editor.isActive('table')) return false;
+      if (!editor.can().goToNextCell()) return chain(editor).addRowAfter().goToNextCell().run();
+      return chain(editor).goToNextCell().run();
+    },
+  },
+  {
+    id: 'editor.addRow',
+    title: 'Add Row',
+    keys: [],
+    area: 'Editor',
+    run: ({ editor }) => editor.isActive('table') && chain(editor).addRowAfter().run(),
+  },
+  {
+    id: 'editor.addColumn',
+    title: 'Add Column',
+    keys: [],
+    area: 'Editor',
+    run: ({ editor }) => editor.isActive('table') && chain(editor).addColumnAfter().run(),
+  },
 ];
+
+/**
+ * Indent or outdent (A301, A483): in code, Tab's and Shift+Tab's two spaces; in a list, the item
+ * sinks into the one above or lifts out of its list.
+ */
+function indent(editor: Editor, direction: 'in' | 'out'): boolean {
+  if (editor.isActive('codeBlock')) {
+    if (!editor.view.hasFocus()) editor.view.focus();
+    return indentCode(direction)(editor.state, editor.view.dispatch);
+  }
+  const item = (type: string) =>
+    direction === 'in'
+      ? chain(editor).sinkListItem(type).run()
+      : chain(editor).liftListItem(type).run();
+  return item('listItem') || item('taskItem');
+}
 
 /**
  * Line symbols (T44, A744): one command per slot of the person's list, toggling that symbol on
@@ -293,12 +363,21 @@ const INSERTS: readonly EditorCommand[] = BLOCK_ITEMS.map((item) => ({
   title: `Insert: ${item.label}`,
   keys: [],
   area: 'Insert',
-  run: ({ editor, images }) => {
-    if (item.needsImages && !images) return false;
+  run: ({ editor, images, files }) => {
+    if ((item.needsImages && !images) || (item.needsFiles && !files)) return false;
     const { from } = editor.state.selection;
-    return item.insert({ editor, range: { from, to: from }, images });
+    return item.insert({ editor, range: { from, to: from }, images, files });
   },
 }));
+
+/** The slash menu's blocks, opened from a button or the palette (the phone's +, A482). */
+const INSERT_BLOCK: EditorCommand = {
+  id: 'editor.insertBlock',
+  title: 'Insert a Block…',
+  keys: [],
+  area: 'Insert',
+  run: ({ editor }) => openBlockMenu(editor),
+};
 
 /**
  * T15's Copy as Markdown and Copy as rich text, registered under T15's own ids
@@ -321,6 +400,7 @@ export const EDITOR_COMMANDS: readonly EditorCommand[] = [
   ...FORMATTING,
   ...SYMBOL_COMMANDS,
   ...CLIPBOARD,
+  INSERT_BLOCK,
   ...INSERTS,
 ];
 

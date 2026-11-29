@@ -39,6 +39,14 @@ describe('calendar keys', () => {
     expect(key(day('2026-01-15'), 'PageUp')).toBe('d:2025-12-15');
   });
 
+  it('moves a week to the next or previous month as weeks are counted, by their Thursday', () => {
+    // The week of Monday 30 November 2026 is December's; a month on is January's first week.
+    expect(key(weekCell(plainDate(2026, 11, 30)), 'PageDown')).toBe('w:2027-01-04');
+    expect(key(weekCell(plainDate(2026, 11, 30)), 'PageUp')).toBe('w:2026-11-02');
+    expect(key(weekCell(plainDate(2026, 10, 19)), 'PageDown')).toBe('w:2026-11-16');
+    expect(key(weekCell(plainDate(2026, 10, 19)), 'PageUp')).toBe('w:2026-09-21');
+  });
+
   it('leaves other keys alone', () => {
     expect(moveCell(day('2026-10-24'), 'Enter')).toBeNull();
     expect(moveCell(day('2026-10-24'), 'a')).toBeNull();

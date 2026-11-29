@@ -33,6 +33,7 @@ export function Menu({
   disabled = false,
   setting,
   'data-event': event,
+  onOpenChange,
   children,
 }: {
   /** The button's accessible name and the menu's. */
@@ -55,9 +56,15 @@ export function Menu({
   readonly setting?: string;
   /** Its opener's own tracked id (PEN-137, PEN-175), a literal at the caller. */
   readonly 'data-event': string;
+  /** Told when its button opens or closes the menu (the phone's Block Actions starts afresh). */
+  readonly onOpenChange?: (open: boolean) => void;
   readonly children: ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpenState] = useState(false);
+  const setOpen = (next: boolean) => {
+    setOpenState(next);
+    onOpenChange?.(next);
+  };
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const id = useId();
@@ -68,7 +75,7 @@ export function Menu({
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target as Node;
       if (!menuRef.current?.contains(target) && !buttonRef.current?.contains(target)) {
-        setOpen(false);
+        setOpenState(false);
       }
     };
     document.addEventListener('pointerdown', onPointerDown);
@@ -104,7 +111,7 @@ export function Menu({
         data-testid={testId}
         disabled={disabled}
         data-setting={setting}
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => setOpen(!open)}
         onKeyDown={(event) => {
           if (event.key === 'ArrowDown') {
             event.preventDefault();
@@ -154,7 +161,8 @@ export function MenuItem({
   'data-command': command,
   ...button
 }: {
-  readonly icon: IconName;
+  /** Absent: the label alone (a menu of text styles, as Android's). */
+  readonly icon?: IconName;
   readonly danger?: boolean;
   readonly hint?: ReactNode;
   readonly children: ReactNode;
@@ -184,7 +192,7 @@ export function MenuItem({
       data-command={command}
       {...button}
     >
-      <Icon name={icon} />
+      {icon ? <Icon name={icon} /> : null}
       <span className="menu-label">{children}</span>
       {hint}
     </button>

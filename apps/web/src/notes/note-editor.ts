@@ -142,7 +142,7 @@ export function useNoteEditor({
       shownRef.current = shown;
       editorRef.current = collab;
       // Editor commands (formatting, inserts) act on this note while it is open (T20).
-      const active = { editor: collab.editor, images: files };
+      const active = { editor: collab.editor, images: files, files };
       commands.setEditor(active);
       // The selection toolbar shows the user's bindings, not only the defaults.
       const toolbar = (

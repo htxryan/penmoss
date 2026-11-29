@@ -45,6 +45,23 @@ function addMonths(date: PlainDate, months: number): PlainDate {
   return plainDate(year, month, Math.min(date.day, 28));
 }
 
+/**
+ * The week a month away from `cell`, in the next or previous month as weeks are counted (by
+ * their Thursday): the week of the same Thursday a month on, stepped a week further when that
+ * week still counts in the month before, as the week of 30 November 2026 to 31 December does.
+ */
+function weekMonthAway(cell: CalendarCell & { kind: 'week' }, months: -1 | 1): CalendarCell {
+  const from = cellMonth(cell);
+  const index = from.year * 12 + from.month - 1 + months;
+  let week = weekCell(addMonths(addDays(cell.monday, 3), months));
+  for (;;) {
+    const { year, month } = cellMonth(week);
+    const at = year * 12 + month - 1;
+    if (at === index) return week;
+    week = weekCell(addDays((week as { monday: PlainDate }).monday, at < index ? 7 : -7));
+  }
+}
+
 /** Where `key` moves focus from `cell`; null for a key the calendar does not handle. */
 export function moveCell(cell: CalendarCell, key: string): CalendarCell | null {
   if (cell.kind === 'week') {
@@ -59,9 +76,9 @@ export function moveCell(cell: CalendarCell, key: string): CalendarCell | null {
       case 'ArrowDown':
         return weekCell(addDays(cell.monday, 7));
       case 'PageUp':
-        return weekCell(addMonths(cell.monday, -1));
+        return weekMonthAway(cell, -1);
       case 'PageDown':
-        return weekCell(addMonths(cell.monday, 1));
+        return weekMonthAway(cell, 1);
       case 'ArrowLeft':
         return cell; // The first column: nothing further left.
       default:

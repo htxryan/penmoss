@@ -64,6 +64,20 @@ Select text to show the formatting toolbar: **Bold**, **Italic**, **Strikethroug
 
 The keys for each are on the [keyboard shortcuts](/docs/shortcuts/#formatting) page.
 
+### On a phone
+
+On a phone, in the Android app or in a [browser](/docs/browser/), a formatting bar sits above the keyboard. Swipe it sideways for the rest of its buttons:
+
+- **+** opens the slash menu's blocks at the caret, without typing `/`.
+- **Bold**, **Italic**, **Inline Code** and **Link**.
+- **Text Style** turns the line into Text, a heading, a quote or a code block, or adds strikethrough or a highlight.
+- **Block Actions** moves the block up or down, turns it into another kind of block, duplicates it or deletes it.
+- **Bulleted List**, **Numbered List** and **Checklist**.
+- **Symbol** toggles a line symbol.
+- **Outdent** and **Indent** move a list item, or the lines of a code block, as Shift+Tab and Tab do.
+- **Previous Cell**, **Next Cell**, **Add Row** and **Add Column**, while the caret is in a table.
+- **Add a Picture**, **Attach a File**, **Undo** and **Redo**.
+
 **Link** takes a web address, an email address or a phone link, on the Mac and on Android alike. An address without `https://` gets it (`penmoss.app`), an email address becomes a mail link, and a phone link starts with `tel:`. Plain words and other kinds of link are refused.
 
 ## Blocks
@@ -184,7 +198,7 @@ If ⌃ and a digit switch Spaces on your Mac, rebind the symbols in **Settings �
 
 ## Moving blocks
 
-Hover over a block to show its handle (⠿). Drag the handle to move the block, or click it to select the block. **Move Block Up** and **Move Block Down** are ⌥⇧↑ and ⌥⇧↓ (Alt+Shift+↑ and ↓ elsewhere). **Duplicate Block** and **Delete Block** are in the command palette.
+Hover over a block to show its handle (⠿). Drag the handle to move the block, or click it to select the block. **Move Block Up** and **Move Block Down** are ⌥⇧↑ and ⌥⇧↓ (Alt+Shift+↑ and ↓ elsewhere). **Duplicate Block** and **Delete Block** are in the command palette, and on a phone all four are in the formatting bar's **Block Actions**.
 
 ## The markdown source
 

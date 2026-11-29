@@ -218,3 +218,89 @@ test('opening a note leaves its edit time as it was', async ({ page }, info) => 
   // Pushed by the other device on 29 October; nothing here has changed it.
   await expect(page.getByTestId('info-edited')).toHaveText(/^Oct 29\b/);
 });
+
+test("a phone's formatting bar has Android's buttons, and + opens the blocks", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== 'phone', 'The formatting bar is the phone layout’s');
+  await openApp(page);
+  const id = await noteId(page, TITLES.tasks);
+  await visit(page, `/notes/${id}`);
+  await expect(page.getByTestId('note-view')).toHaveAttribute('data-ready', 'true', {
+    timeout: 40_000,
+  });
+  await page
+    .locator('[data-testid="note-body"] .ProseMirror')
+    .getByText('A task', { exact: true })
+    .click();
+  const bar = page.getByRole('toolbar', { name: 'Formatting' });
+  // Android's bar, in its order (A301, A482, A483, A747); the table's only in a table.
+  const names = await bar
+    .locator(':scope > button, :scope > .menu-anchor > button')
+    .evaluateAll((buttons) => buttons.map((each) => each.getAttribute('aria-label')));
+  expect(names).toEqual([
+    'Insert a Block',
+    'Bold',
+    'Italic',
+    'Inline Code',
+    'Link',
+    'Text Style',
+    'Block Actions',
+    'Bulleted List',
+    'Numbered List',
+    'Checklist',
+    'Symbol',
+    'Outdent',
+    'Indent',
+    'Add a Picture',
+    'Attach a File',
+    'Undo',
+    'Redo',
+  ]);
+  await expect(bar.getByRole('button', { name: 'Checklist' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await page.screenshot({ path: info.outputPath('bar.png') });
+
+  // + opens the slash menu's blocks at the caret, as a right-click does on the Mac.
+  await bar.getByRole('button', { name: 'Insert a Block' }).click();
+  const blocks = page.getByTestId('slash-menu');
+  await expect(blocks).toBeVisible();
+  await expect(blocks.getByRole('option', { name: /Heading 1/ })).toBeVisible();
+  await page.screenshot({ path: info.outputPath('insert.png') });
+  // A checklist's item can become a numbered list's, as `/` there does.
+  await blocks.getByRole('option', { name: 'Numbered List', exact: true }).click();
+  await expect(page.locator('[data-testid="note-body"] .ProseMirror ol')).toHaveCount(1);
+  await expect(bar.getByRole('button', { name: 'Numbered List' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await bar.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.locator('[data-testid="note-body"] .ProseMirror ol')).toHaveCount(0);
+
+  // Indent and Outdent: the second task goes under the first, and back.
+  await page
+    .locator('[data-testid="note-body"] .ProseMirror')
+    .getByText('Done', { exact: true })
+    .click();
+  await bar.getByRole('button', { name: 'Indent' }).click();
+  await expect(page.locator('[data-testid="note-body"] .ProseMirror li li')).toHaveCount(1);
+  await bar.getByRole('button', { name: 'Outdent' }).click();
+  await expect(page.locator('[data-testid="note-body"] .ProseMirror li li')).toHaveCount(0);
+
+  // Text Style and Block Actions are the app's menus, as sheets.
+  await bar.getByRole('button', { name: 'Text Style' }).click();
+  const styles = page.getByRole('menu', { name: 'Text Style' });
+  await expect(styles.getByRole('menuitem', { name: 'Heading 6' })).toBeVisible();
+  await page.screenshot({ path: info.outputPath('style.png') });
+  await page.keyboard.press('Escape');
+  await bar.getByRole('button', { name: 'Block Actions' }).click();
+  const actions = page.getByRole('menu', { name: 'Block Actions' });
+  await expect(actions.getByRole('menuitem', { name: 'Delete Block' })).toBeVisible();
+  await actions.getByRole('menuitem', { name: 'Turn Into…' }).click();
+  await expect(actions.getByRole('menuitem', { name: /Heading 1/ })).toBeVisible();
+  await page.screenshot({ path: info.outputPath('turn-into.png') });
+  await page.keyboard.press('Escape');
+  await expect(actions).toHaveCount(0);
+});

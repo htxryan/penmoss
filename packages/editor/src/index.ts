@@ -9,13 +9,7 @@ export { openLightbox, openLightboxNow, setLightboxHooks } from './lightbox';
 export { type FoldState } from './extensions/callout';
 export { LINK_REFUSED, normaliseHref } from './extensions/bubble-toolbar';
 export { copyText } from './clipboard/copy';
-export { indentCode } from './extensions/code-block';
-export {
-  hasPendingUpdates,
-  latestUndoStep,
-  moveSelectedBlock,
-  selectedTopLevelBlock,
-} from './extensions/block-move';
+export { hasPendingUpdates, latestUndoStep, selectedTopLevelBlock } from './extensions/block-move';
 export {
   availableBlockItems,
   canTurnInto,
@@ -29,9 +23,8 @@ export { type OpenWhere, type LinkServices, type NoteCandidate } from './extensi
 export { type FileServices } from './extensions/attachment';
 export { renderBlocks } from './extensions/embed';
 export { EDITOR_COMMANDS } from './commands';
+export { formatBarState, type FormatBarState } from './format-bar';
 export {
-  activeSymbols,
-  canHaveSymbols,
   closeSymbolPicker,
   openSymbolPicker,
   symbolPickerOpen,

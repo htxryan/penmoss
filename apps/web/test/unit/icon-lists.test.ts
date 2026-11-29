@@ -55,13 +55,28 @@ describe('the app icon lists', () => {
       ['app.graph', 'Graph', 'graph'],
       ['app.palette', 'Commands', 'command'],
     ]);
-    expect(PHONE_FORMAT_BUTTONS.map((b) => [b.command, b.icon])).toEqual([
+    expect(
+      PHONE_FORMAT_BUTTONS.map((b) => [b.kind === 'command' ? b.command : b.menu, b.icon]),
+    ).toEqual([
+      ['editor.insertBlock', 'plus'],
       ['editor.bold', 'bold'],
       ['editor.italic', 'italic'],
-      ['editor.bulletList', 'list'],
-      ['editor.taskList', 'checklist'],
       ['editor.code', 'code'],
       ['editor.link', 'link'],
+      ['style', 'heading'],
+      ['block', 'grip'],
+      ['editor.bulletList', 'list'],
+      ['editor.orderedList', 'numberedList'],
+      ['editor.taskList', 'checklist'],
+      ['editor.symbolPicker', 'star'],
+      ['editor.outdent', 'outdent'],
+      ['editor.indent', 'indent'],
+      ['editor.previousCell', 'previousCell'],
+      ['editor.nextCell', 'nextCell'],
+      ['editor.addRow', 'addRow'],
+      ['editor.addColumn', 'addColumn'],
+      ['editor.insert.image', 'picture'],
+      ['editor.insert.file', 'attach'],
       ['editor.undo', 'undo'],
       ['editor.redo', 'redo'],
     ]);

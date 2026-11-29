@@ -836,6 +836,48 @@
       "keys": []
     },
     {
+      "id": "editor.indent",
+      "title": "Indent",
+      "area": "Editor",
+      "scope": "editor",
+      "keys": []
+    },
+    {
+      "id": "editor.outdent",
+      "title": "Outdent",
+      "area": "Editor",
+      "scope": "editor",
+      "keys": []
+    },
+    {
+      "id": "editor.previousCell",
+      "title": "Previous Cell",
+      "area": "Editor",
+      "scope": "editor",
+      "keys": []
+    },
+    {
+      "id": "editor.nextCell",
+      "title": "Next Cell",
+      "area": "Editor",
+      "scope": "editor",
+      "keys": []
+    },
+    {
+      "id": "editor.addRow",
+      "title": "Add Row",
+      "area": "Editor",
+      "scope": "editor",
+      "keys": []
+    },
+    {
+      "id": "editor.addColumn",
+      "title": "Add Column",
+      "area": "Editor",
+      "scope": "editor",
+      "keys": []
+    },
+    {
       "id": "editor.symbol1",
       "title": "Toggle Symbol 1",
       "area": "Symbols",
@@ -916,6 +958,13 @@
       "id": "copy-rich-text",
       "title": "Copy as Rich Text",
       "area": "Editor",
+      "scope": "editor",
+      "keys": []
+    },
+    {
+      "id": "editor.insertBlock",
+      "title": "Insert a Block…",
+      "area": "Insert",
       "scope": "editor",
       "keys": []
     },

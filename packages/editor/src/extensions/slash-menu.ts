@@ -375,6 +375,17 @@ export interface SlashMenuOptions {
 
 export interface SlashMenuStorage {
   menu: SlashMenu | null;
+  /** Opens the menu at `pos` with no `/` typed, where a block may go; false otherwise. */
+  openAt: ((pos: number) => boolean) | null;
+}
+
+/**
+ * Opens the slash menu's blocks at the caret with no `/` typed (A482's + on a phone; the palette's
+ * Insert a Block…): the menu a right-click opens on the Mac. False where no block can go.
+ */
+export function openBlockMenu(editor: Editor): boolean {
+  const storage = (editor.storage as unknown as { slashMenu?: SlashMenuStorage }).slashMenu;
+  return storage?.openAt?.(editor.state.selection.from) ?? false;
 }
 
 export const SlashMenuExtension = Extension.create<SlashMenuOptions, SlashMenuStorage>({
@@ -387,7 +398,7 @@ export const SlashMenuExtension = Extension.create<SlashMenuOptions, SlashMenuSt
   },
 
   addStorage() {
-    return { menu: null };
+    return { menu: null, openAt: null };
   },
 
   addProseMirrorPlugins() {
@@ -416,6 +427,11 @@ export const SlashMenuExtension = Extension.create<SlashMenuOptions, SlashMenuSt
      * selection by then.
      */
     let pressed: number | null = null;
+    storage.openAt = (pos) =>
+      editor.view.editable &&
+      storage.menu?.isOpen !== true &&
+      blockMenuAllowedAt(editor.state, pos) &&
+      menu().openAt(pos);
     const contextMenu = new Plugin({
       key: new PluginKey('penmossBlockContextMenu'),
       props: {
