@@ -1,5 +1,6 @@
 // The parts of a workflow the checks read (runner-policy.mjs, android-emulator.test.mjs): its
-// triggers, default permissions, and each job's runs-on, if: and permissions (A1481).
+// triggers, default permissions, and each job's name, runs-on, if:, needs and permissions
+// (A1481; the name and needs for required-checks.mjs).
 //
 // The workflows are Prettier-formatted YAML, so this reads them line by line (two-space indents)
 // rather than adding a YAML parser to the root of the workspace.
@@ -12,7 +13,8 @@ export const FORK_GUARD =
 const GITHUB_HOSTED = /^(ubuntu|macos|windows)-[\w.-]+$/;
 
 /**
- * @typedef {{ name: string, runsOn: string, if: string | null, permissions: string | null }} Job
+ * @typedef {{ name: string, title: string, runsOn: string, if: string | null, needs: string[], permissions: string | null }} Job
+ *   `name` is the job's key; `title` its `name:` (the check's name on a pull request), or the key.
  * @typedef {{ file: string, triggers: string[], permissions: string | null, jobs: Job[] }} Workflow
  */
 
@@ -52,6 +54,12 @@ function stripComment(line) {
   return line;
 }
 
+/** A scalar without its surrounding quotes. @param {string} value */
+function unquote(value) {
+  const m = /^(['"])(.*)\1$/.exec(value);
+  return m ? (m[2] ?? '') : value;
+}
+
 /**
  * Reads the parts of a workflow the fork guard depends on.
  * @param {string} text
@@ -89,7 +97,14 @@ export function parseWorkflow(text, file = '<workflow>') {
     if (second?.[1] && section === 'on') workflow.triggers.push(second[1]);
     if (second?.[1] && section === 'jobs') {
       /** @type {Job} */
-      const created = { name: second[1], runsOn: '', if: null, permissions: null };
+      const created = {
+        name: second[1],
+        title: second[1],
+        runsOn: '',
+        if: null,
+        needs: [],
+        permissions: null,
+      };
       job = created;
       workflow.jobs.push(created);
       continue;
@@ -99,6 +114,13 @@ export function parseWorkflow(text, file = '<workflow>') {
       if (third[1] === 'runs-on') job.runsOn = valueAt(lines, i, 4);
       if (third[1] === 'if') job.if = valueAt(lines, i, 4);
       if (third[1] === 'permissions') job.permissions = valueAt(lines, i, 4);
+      if (third[1] === 'name') job.title = unquote(valueAt(lines, i, 4));
+      if (third[1] === 'needs') {
+        job.needs = valueAt(lines, i, 4)
+          .replace(/[[\]]/g, ' ')
+          .split(/[\s,]+/)
+          .filter(Boolean);
+      }
     }
   }
   return workflow;

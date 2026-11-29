@@ -15,9 +15,9 @@ CI is `.github/workflows/ci.yml`; stable releases are `.github/workflows/release
 | `e2e-shard` (Playwright smoke, ×3)        | `ubuntu-latest`                         | Headless Chromium, in three shards (A1482); its system libraries come from apt only when the image lacks one (A1308).                                                                                                                                                                    |
 | `e2e` (`E2E smoke`)                       | `ubuntu-latest`                         | The required check (A1181): passes only when all three shards passed. A failed shard's report is its `playwright-report-<n>` artifact.                                                                                                                                                   |
 | `site` (penmoss.app, A1201)               | `ubuntu-latest`                         | Builds the site and runs `site/test` under `wrangler dev` on a free port. Only when `site/` or a shared file changed.                                                                                                                                                                    |
-| `desktop` (Electron under xvfb)           | `ubuntu-latest`                         | Back on (off from A702 to A1235). xvfb gives Electron a screen, and xdotool presses the global hotkey; xdotool's packages are cached, and the libraries come from apt only when the image lacks one (A1326). Not a required check yet. On a Mac the suite runs only in the Tart VM (§8). |
+| `desktop` (Electron under xvfb)           | `ubuntu-latest`                         | Back on (off from A702 to A1235). xvfb gives Electron a screen, and xdotool presses the global hotkey; xdotool's packages are cached, and the libraries come from apt only when the image lacks one (A1326). Required on main (A1723). On a Mac the suite runs only in the Tart VM (§8). |
 | `android` (JVM, Robolectric, debug APK)   | `ubuntu-latest`                         | The tests and the debug APK in one Gradle run, for every event; Gradle's build cache is saved by every run (A1524).                                                                                                                                                                      |
-| `android-emulator` (instrumented tests)   | `ubuntu-latest`                         | A headless API 37 emulator with KVM, on the x86_64 image (A1227, A1235, below). Not a required check yet.                                                                                                                                                                                |
+| `android-emulator` (instrumented tests)   | `ubuntu-latest`                         | A headless API 37 emulator with KVM, on the x86_64 image (A1227, A1235, below). Required on main (A1723).                                                                                                                                                                                |
 | `budgets` (T22 and T31 performance)       | `ubuntu-latest`                         | Calibrated on Ryan's Mac (A1160, section 6); Ubuntu meets the budgets, the hosted Mac (3 CPUs) does not (typing p95 18 ms of 16, A1348). The runner is the job's own, so the e2e ports are free. Runs for a fork's pull request too.                                                     |
 | `android-sideload` (the public APK, main) | `ubuntu-latest`                         | Calls `build-apk.yml` (A1481): signs the release build with the sideload key (A400, A1187), checked by `apk-check.sh`, once `android` has passed. Main pushes only.                                                                                                                      |
 | `mac` (the Mac app's dmg, A403)           | `macos-latest`                          | Calls `build-mac.yml` (A1481). Packaging and signing need macOS, and main's build is signed with the Developer ID (A406). Main pushes and dispatches only. Universal (P7).                                                                                                               |
@@ -151,28 +151,35 @@ The Mac app's Electron suite opens real windows, and has no headless mode on mac
 - **In CI.** CI runs the suite on hosted Ubuntu runners under xvfb (A1235), in two `desktop-shard` jobs (Playwright's `--shard`); the `desktop` job, `Mac app (Electron under xvfb)`, passes only when both did (A1521). So the VM is for local runs and the factory's Mac proofs. A self-hosted runner in the VM (label `penmoss-mac-vm`, #252) would only be needed for macOS-only behaviour CI can't see on Linux.
 - **`task vm:test` runs only on macOS**, since `desktop-test.sh` drives Tart and `lockf`; on Linux (CI's Check job) it says it is skipped. It runs in every `task check` on a Mac.
 
-## Required checks and auto-merge (A1181, A1340)
+## Required checks and auto-merge (A1181, A1340, A1723)
 
-`main` requires six checks, set by the repository ruleset "main: CI checks":
+**Every check a pull request runs is required on `main` (A1723).** A check that isn't required lets auto-merge merge with it failing, as #294 did with Site's. The ruleset "main: CI checks" requires eleven:
 
 - `Pick runners (the Mac if one is idle)`
 - `Check`
+- `Site (penmoss.app and its docs)`
+- `Factory UI (headless Chromium)`
+- `Browser app (the relay's /app, headless Chromium)`
 - `E2E smoke`
 - `Performance budgets`
+- `Mac app (Electron under xvfb)`
 - `Android app (JVM and Robolectric tests, debug APK)`
+- `Android app on an emulator (instrumented tests)`
 - `Release note`, from its own workflow, `release-note.yml` (A1294, A1340): the description's `## Release note` section
 
-A job that `pick` turns off for a change it doesn't touch reports as skipped, which GitHub counts as passing. If `pick` itself fails, its own check fails, so the skipped jobs behind it can't pass a pull request.
+A job that `pick` turns off for a change it doesn't touch reports as skipped, which GitHub counts as passing, so requiring a check costs a pull request nothing it doesn't touch. If `pick` itself fails, its own check fails, so the skipped jobs behind it can't pass a pull request.
+
+`.github/scripts/required-checks.mjs` holds the rule (`task ci:lint`, and a step of the Check job, with its token). It reads main's rules from GitHub and fails when a job that runs on pull requests isn't required, when a required check has no job (a rename), or when a matrix job isn't needed by a required one. **A new job on pull requests is added to the ruleset in the same change** (repository settings → Rules → "main: CI checks", or `gh api -X PUT repos/htxryan/penmoss/rulesets/26788648`). Add it to the ruleset once the job's pull request has run, so its check has reported.
 
 `pick` no longer picks runners (A1218, A1235), but its check keeps the old name, which the ruleset names. To rename it, change the job's `name:` and the ruleset's required check in the same step, or every open pull request waits for a check that never reports.
 
-A pull request merges, and GitHub's auto-merge (`gh pr merge --auto --squash`) arms, only once all six are green. All six run on hosted runners (A1348).
+A pull request merges, and GitHub's auto-merge (`gh pr merge --auto --squash`) arms, only once all of them are green. All run on hosted runners (A1348).
 
 `E2E smoke` is a small job, `e2e`, that needs the three `e2e-shard` jobs (`E2E smoke (shard n of 3)`, Playwright's `--shard`) and passes only when all three passed: it fails when any shard failed or was cancelled, and is skipped with them when `pick` turns the web suite off (A1482). The shards aren't required by name, so their number can change without touching the ruleset. Repository admins can bypass the rule, for an emergency only.
 
-`Site (penmoss.app and its docs)` (A1201), `Factory UI (headless Chromium)` (A1519), `Browser app (the relay's /app, headless Chromium)` (A1718), `Android app on an emulator (instrumented tests)` (A1227) and `Mac app (Electron under xvfb)` (back on with A1235) run on pull requests but are not required. The emulator and Electron jobs are new on hosted runners: each joins the ruleset once it has passed steadily for a while (add it there under that name).
+`Mac app (Electron under xvfb)` works the same way: `desktop` needs the two `desktop-shard` jobs (A1521).
 
-The first five replace A1178's single `CI result` job. That job only summed the others, but it needed a Mac runner of its own. So a pull request whose tests had passed queued again for it, behind every other run's tests.
+A1181's first five checks replaced A1178's single `CI result` job. That job only summed the others, but it needed a Mac runner of its own. So a pull request whose tests had passed queued again for it, behind every other run's tests.
 
 ## 9. Pull requests from forks
 
