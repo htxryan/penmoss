@@ -33,7 +33,13 @@ The apps send no crash reports by themselves. This website, penmoss.app, counts 
 
 ## Usage data
 
-The apps, the CLI and the MCP server keep a record of what you do in Penmoss, by name (`command note.new`, `screen settings.privacy`), on your device. It is sent to Penmoss's own server only if you choose **Share Usage Data**, and never holds anything you wrote or named. [Usage data](/docs/help/usage-data/) shows exactly what is recorded and how to read, limit or delete it.
+The apps, the CLI and the MCP server keep a record of what you do in Penmoss, by name (`command note.new`, `screen settings.privacy`), on your device, at most 200,000 events for 7 days by default. It is sent to Penmoss's own server only if you choose **Share Usage Data**.
+
+- **What it holds:** the commands, screens, buttons and settings you use; the window's size and layout; how far you scroll; and the shape of your notes and how much you type, never the words.
+- **What it never holds:** anything you write or name. Notes and folders are named by keyed IDs that can't be turned back into them.
+- **Your choices:** **Share Usage Data** on or off, **Reset My Analytics ID** (a new ID, and a new key for its keyed IDs) and **Delete My Shared Data**, in **Settings → Privacy**.
+
+[Usage data](/docs/help/usage-data/) shows exactly what is recorded and how to read, limit or delete it.
 
 ## Tokens and sign-ins
 

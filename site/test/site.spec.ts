@@ -522,15 +522,17 @@ test.describe('the docs', () => {
 
   // A1351: a short sidebar. Only Get Started is open on the docs home; a folded section opens
   // when it holds the page you are on. Release Notes, Privacy and Send Feedback are in the foot.
+  // A1722 added the folded Your Relay section, with Penmoss in a Browser moved into it.
   test('the sidebar starts short, and opens the section holding the page', async ({ page }) => {
     await page.goto('/docs/');
     const nav = page.getByRole('navigation', { name: 'Main' });
     const groups = nav.locator('details');
-    await expect(groups).toHaveCount(5);
+    await expect(groups).toHaveCount(6);
     await expect(nav.locator('summary')).toHaveText([
       'Get Started',
       'Write and Organise',
       'Agents',
+      'Your Relay',
       'Reference',
       'Help',
     ]);
@@ -538,14 +540,14 @@ test.describe('the docs', () => {
     await expect(nav.locator('details[open] summary')).toHaveText('Get Started');
     // 29 pages in all (34 before A1351, 26 before Time Machine, 27 before AI Descriptions, 28
     // before the Time Machine went, PEN-190, 27 before Use Penmoss in Claude, PEN-195, 28 before
-    // Penmoss in a Browser, PEN-201), but what shows is five section rows and Get Started's six
-    // pages.
-    await expect(nav.locator('a[href^="/docs/"]')).toHaveCount(29);
+    // Penmoss in a Browser, PEN-201; 31 since A1722 joined Comments to Agents into Comments and
+    // added Set Up Your Relay, Manage Your Relay and Git Sign-In and Tokens), but what shows is
+    // six section rows and Get Started's five pages.
+    await expect(nav.locator('a[href^="/docs/"]')).toHaveCount(31);
     await expect(nav.getByRole('link')).toHaveText([
       'Introduction',
       'The Mac App',
       'The Android App',
-      'Penmoss in a Browser',
       'Your First Notebook',
       'More Devices',
     ]);
