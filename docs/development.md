@@ -92,6 +92,7 @@ Text takes its size, weight and line height from the role it plays, never from a
 | ----------------- | ------------------------------------------------------------------- | ------------------------------------------------------ |
 | Unit and property | Codec round-trips, merge cases, the engine, sorting, periodic notes | `packages/*/test`, `apps/*/test` (Vitest, fast-check)  |
 | End to end        | User flows on git notebooks, offline and online, clipboard, axe     | `apps/web/test/e2e` (Playwright)                       |
+| Browser app       | The relay's /app signed in, every screen audited, phone and laptop  | `apps/relay/test/e2e` (Playwright, `task relay:e2e`)   |
 | Mac app           | Launch, edit, capture, menus, git notebooks, local agents           | `apps/desktop/test` (Playwright for Electron, in a VM) |
 | Android           | The sync engine, the bridge, Room and Compose UI                    | `apps/android` (JVM and Robolectric)                   |
 | Manual            | The running app on the Mac and the Pixel                            | Evidence in the issue or pull request                  |

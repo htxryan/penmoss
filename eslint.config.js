@@ -61,6 +61,7 @@ export default defineConfig(
     files: [
       '**/*.config.{js,mjs,ts}',
       'apps/relay/src/index.ts',
+      'apps/relay/test/e2e/global-setup.ts',
       'apps/telemetry/src/index.ts',
       'apps/telemetry-dashboard/src/index.ts',
     ],

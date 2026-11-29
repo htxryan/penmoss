@@ -123,6 +123,7 @@ describe('what ships', () => {
       desktop: true,
       site: true,
       factory: true,
+      browser: true,
       ships: true,
     });
   });
@@ -140,6 +141,7 @@ describe('what ships', () => {
       desktop: false,
       site: false,
       factory: false,
+      browser: false,
       ships: true,
     });
     assert.deepEqual(parts(['site/src/pages/index.astro']), {
@@ -149,6 +151,7 @@ describe('what ships', () => {
       desktop: false,
       site: true,
       factory: false,
+      browser: false,
       ships: false,
     });
     // The model (A1537), like core, is in the web app, Android's page and the Mac app.
@@ -159,6 +162,7 @@ describe('what ships', () => {
       desktop: true,
       site: false,
       factory: false,
+      browser: true,
       ships: true,
     });
     assert.deepEqual(parts(['packages/cli/src/cli.ts']), {
@@ -168,6 +172,7 @@ describe('what ships', () => {
       desktop: true,
       site: false,
       factory: false,
+      browser: false,
       ships: true,
     });
     // The factory: Check and the Factory UI's page check, and nothing ships (A1519).
@@ -178,6 +183,7 @@ describe('what ships', () => {
       desktop: false,
       site: false,
       factory: true,
+      browser: false,
       ships: false,
     });
     // What every job builds from runs the Factory UI too; an app's source doesn't.
@@ -185,6 +191,24 @@ describe('what ships', () => {
       assert.equal(parts([file]).factory, true, file);
     for (const file of ['apps/web/src/App.tsx', 'packages/core/src/ids.ts', 'scripts/ports.mjs'])
       assert.equal(parts([file]).factory, false, file);
+
+    // The browser app end to end (A1718): the web app's part, the relay, and the UI audit.
+    for (const file of [
+      'apps/web/src/App.tsx',
+      'packages/core/src/ids.ts',
+      'apps/relay/src/index.ts',
+      'apps/relay/test/e2e/browser-app.spec.ts',
+      'tools/factory/sandbox/ui-audit.cjs',
+      'Taskfile.yml',
+    ])
+      assert.equal(parts([file]).browser, true, file);
+    for (const file of [
+      'apps/android/app/src/main/java/A.kt',
+      'tools/factory/src/run.ts',
+      'site/src/pages/index.astro',
+    ])
+      assert.equal(parts([file]).browser, false, file);
+    assert.equal(parts(['apps/relay/src/index.ts']).web, false);
   });
 });
 
@@ -211,6 +235,15 @@ describe('ci.yml', () => {
     assert.match(ui, /\n {4}runs-on: ubuntu-latest\n/);
     assert.match(ui, /package: '@penmoss\/factory'/);
     assert.match(ui, /run: pnpm --filter @penmoss\/factory e2e\n/);
+  });
+
+  it('runs the browser app end to end, headless on a hosted runner, when it changed (A1718)', () => {
+    assert.match(job('pick'), /browser: \$\{\{ steps\.changes\.outputs\.browser \}\}/);
+    const app = job('browser-app');
+    assert.match(app, /\n {4}if: needs\.pick\.outputs\.browser == 'true'\n/);
+    assert.match(app, /\n {4}runs-on: ubuntu-latest\n/);
+    assert.match(app, /package: '@penmoss\/relay'/);
+    assert.match(app, /run: task relay:e2e:run\n/);
   });
 
   it('main publishes a build only when it ships', () => {

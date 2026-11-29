@@ -12,5 +12,7 @@
     "test",
     "vitest.config.ts",
     "vitest.workers.config.ts"
-  ]
+  ],
+  // The browser app's suite runs in Node, with its own tsconfig (A1718).
+  "exclude": ["test/e2e"]
 }

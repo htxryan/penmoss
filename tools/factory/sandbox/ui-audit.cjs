@@ -6,7 +6,9 @@
  * judgement, the kinds of problem a person reviewing the evidence found by eye on PEN-137:
  *
  * - `title-case`: a button, tab, menu item, heading, legend, summary, table heading, field label
- *   or dialog title not in the app's Title Case (title-case.cjs).
+ *   or dialog title not in the app's Title Case (title-case.cjs). Text a person can edit (a
+ *   note's body, where a checklist item's label carries its words) is never checked, nor a
+ *   person's words the app shows in a label of its own, marked `data-user-text` (a tag's name).
  * - `overflow`: something that sticks out of the box it sits in (a dialog, a fieldset, a group,
  *   a card with a border or its own background) by more than a pixel, or a page wider than its
  *   window.
@@ -75,7 +77,7 @@ function collect(selector) {
   const ownText = (el) => {
     const hidden = [
       ...el.querySelectorAll(
-        'input, select, textarea, [role=switch], [aria-hidden=true], .badge, kbd, code, svg',
+        'input, select, textarea, [role=switch], [aria-hidden=true], .badge, kbd, code, svg, [data-user-text]',
       ),
     ].map((n) => [n, n.style.display]);
     for (const [n] of hidden) n.style.display = 'none';
@@ -85,7 +87,8 @@ function collect(selector) {
   };
   const labels = [];
   for (const el of document.querySelectorAll(selector)) {
-    if (!visible(el)) continue;
+    // What a person wrote (a note's text, a checklist item's label) is theirs, not the app's.
+    if (!visible(el) || el.closest('[contenteditable="true"]')) continue;
     const text = ownText(el);
     if (text) labels.push({ text, where: name(el) });
   }

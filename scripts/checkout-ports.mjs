@@ -78,3 +78,18 @@ export function desktopFakeGitHubPort() {
 export function sitePort() {
   return pick('PENMOSS_SITE_PORT', 3, 'site');
 }
+
+/** The relay under `wrangler dev` for the browser app's suite (apps/relay/playwright.config.ts). */
+export function relayE2ePort() {
+  return pick('PENMOSS_RELAY_E2E_PORT', 6, 'worker');
+}
+
+/** That relay's wrangler inspector. */
+export function relayE2eInspectorPort() {
+  return pick('PENMOSS_RELAY_E2E_INSPECTOR_PORT', 7, 'inspector');
+}
+
+/** The fake GitHub that relay signs in with and reads notebooks from. */
+export function relayE2eGitHubPort() {
+  return pick('PENMOSS_RELAY_E2E_GITHUB_PORT', 8, 'fakeGithub');
+}

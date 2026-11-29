@@ -224,6 +224,16 @@ tasks:
       - node scripts/build.mjs template {{.CLI_ARGS}}
       - node scripts/build.mjs check {{.CLI_ARGS}}
 
+  relay:e2e:
+    desc: "The browser app end to end (PEN-20, A1718): the relay under wrangler dev, set up and signed in through a fake GitHub, its /app in headless Chromium at a phone's size and a laptop's, every screen through the UI audit; one spec with `task relay:e2e -- browser-app.spec.ts`. Waits for a free heavy-job slot"
+    cmds:
+      - sh scripts/heavy.sh relay-e2e {{.TASK_EXE}} relay:e2e:run -- {{.CLI_ARGS}}
+
+  relay:e2e:run:
+    dir: apps/relay
+    cmds:
+      - pnpm exec playwright test --config test/e2e/playwright.config.ts {{.CLI_ARGS}}
+
   telemetry:query:
     desc: "Usage analytics (PEN-137): run a named query, apps/telemetry/queries/<name>.sql, against the production D1 and print a table: `task telemetry:query -- active --days 90 --client mac` (`--start command:app.palette` for next, `--json`, `--local` for wrangler dev's database). Needs wrangler signed in"
     dir: apps/telemetry

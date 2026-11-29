@@ -696,6 +696,25 @@
   .symbol-list.lf-group > .symbol-row {
     flex-wrap: wrap;
   }
+
+  /* A phone: the colour (or a list item's name) takes what is left of the first line, so
+     Remove stays on it; the row's note, if any, goes under the whole row. */
+  .symbol-row > .colour-anchor,
+  .symbol-row .symbol-kind-name {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+  }
+
+  .symbol-row .colour-trigger {
+    width: 100%;
+  }
+
+  .symbol-row .symbol-kind-does,
+  .symbol-row .symbol-colour-note {
+    flex-basis: 100%;
+    order: 1;
+  }
 }
 
 @media (max-width: 700px), (pointer: coarse) {

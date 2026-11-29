@@ -4,10 +4,11 @@
 # compare) and pipes them here, one per line; each test job runs only for its part.
 #
 #   changed-parts.sh [--all] < files     prints check=, web=, android=, desktop=, site=, factory=,
-#                                        ships=
+#                                        browser=, ships=
 #
 # `factory` is the software factory (tools/factory), whose Factory UI job runs its page check in
-# headless Chromium (A1519). `--all` (a list GitHub couldn't give or truncated) turns every part
+# headless Chromium (A1519). `browser` is the browser app end to end, the relay serving the web
+# app at /app (A1718): the web app's part, the relay, and the UI audit it runs. `--all` (a list GitHub couldn't give or truncated) turns every part
 # on. `ships` says whether the Mac app or the APK is built from something that changed: app and
 # package source, their build configuration, or the lockfile. CI, Taskfile and lint changes,
 # tests and docs never ship, so a merge of only those builds and tests but publishes no new
@@ -17,9 +18,9 @@ set -euo pipefail
 all=false
 [ "${1:-}" = --all ] && all=true
 
-check=false web=false android=false desktop=false site=false factory=false ships=false
+check=false web=false android=false desktop=false site=false factory=false browser=false ships=false
 if [ "$all" = true ]; then
-  check=true web=true android=true desktop=true site=true factory=true ships=true
+  check=true web=true android=true desktop=true site=true factory=true browser=true ships=true
 else
   while IFS= read -r f; do
     [ -n "$f" ] || continue
@@ -54,8 +55,12 @@ else
       apps/android/editor/* | apps/android/play/*) check=true android=true ;;
       # Kotlin and Gradle: only the Android job.
       apps/android/*) android=true ;;
+      # The UI audit the browser app's suite runs on every screen, and the factory's (A1718).
+      tools/factory/sandbox/ui-audit.cjs) check=true factory=true browser=true ;;
       # The software factory: Check, and the Factory UI's page check (A1519).
       tools/factory/*) check=true factory=true ;;
+      # The relay: Check, and the browser app it serves (A1718).
+      apps/relay/*) check=true browser=true ;;
       # The relay, scripts and anything else: Check alone.
       *) check=true ;;
     esac
@@ -78,4 +83,7 @@ echo "android=$android"
 echo "desktop=$desktop"
 echo "site=$site"
 echo "factory=$factory"
+# Whatever the web app's part runs, the browser app's suite runs too.
+if [ "$web" = true ]; then browser=true; fi
+echo "browser=$browser"
 echo "ships=$ships"

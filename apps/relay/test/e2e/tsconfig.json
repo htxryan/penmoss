@@ -1,0 +1,9 @@
+{
+  // The browser app's suite (A1718): the config, its setup, the fake GitHub and the spec, in Node.
+  "extends": "../../../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2024", "DOM"],
+    "types": ["node"]
+  },
+  "include": ["."]
+}

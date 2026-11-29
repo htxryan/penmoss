@@ -63,6 +63,10 @@ Then choose **Install on GitHub…**, pick **Only select repositories**, and cho
 3. Choose **Connect**. The relay shows what Claude is asking for. Choose **Continue with GitHub** and sign in as the owner.
 4. Turn the connector on in a conversation (**+ → Connectors**). Connectors added on the web are also available in Claude's mobile apps.
 
+## Testing the browser app
+
+`task relay:e2e` tests the browser app as a browser gets it from a relay (A1718), headless, so it opens no window. `apps/relay/test/e2e/global-setup.ts` pushes a notebook from a test Mac a month back, fakes GitHub over it (`fake-github.ts`: the manifest flow, sign-in, the App's installation and tokens, browsing and git), builds `/app`, starts the relay under `wrangler dev --local` pointed at that GitHub with `GITHUB_API` and `GITHUB_WEB`, and sets it up through `/setup`. `browser-app.spec.ts` then signs in as the owner and, at a phone's size and a laptop's, runs the factory's UI audit on every screen and each Settings section, and checks that the Tags page lists its tags and that opening a note leaves its Edited time alone. `PENMOSS_RELAY_E2E_LOG=1` prints every call to the fake GitHub and the relay's output; `PENMOSS_RELAY_E2E_SKIP_BUILD=1` reuses the last build of `/app`. CI's `browser-app` job runs it.
+
 ## When something is wrong
 
 - **“This Relay Isn’t Yours”**: you signed in to GitHub as another account than `OWNER_GITHUB_LOGIN`.

@@ -592,7 +592,7 @@ function NotesShell({
                 <>
                   <AppBar title="Penmoss" brand />
                   <div className="empty-state">
-                    <h2>Nothing here</h2>
+                    <h2>Nothing Here</h2>
                     <p>
                       This address is not a note.{' '}
                       <a href="/" data-command="app.home" onClick={linkHandler('/')}>
@@ -604,7 +604,7 @@ function NotesShell({
               ) : (
                 <>
                   <AppBar title="Penmoss" brand />
-                  <Home phone={phone} />
+                  <Home />
                   {phone ? (
                     <button
                       type="button"
