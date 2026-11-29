@@ -72,6 +72,15 @@ sh scripts/no-plan-files.sh
 existing="$(echo "$changed" | while IFS= read -r f; do [ -f "$f" ] && echo "$f"; done)"
 scripts="$(echo "$existing" | grep -E '\.(ts|tsx|js|mjs|cjs|jsx)$' || true)"
 styles="$(echo "$existing" | grep -E '\.css$' || true)"
+docs="$(echo "$existing" | grep -E '^site/src/content/docs/docs/.*\.mdx?$' || true)"
+
+# The user docs' style (docs/user-docs.md, A1725).
+if [ -n "$docs" ]; then
+  echo "$docs" | tr '\n' '\0' | xargs -0 node scripts/docs-style.mjs
+fi
+if echo "$changed" | grep -q '^scripts/docs-style'; then
+  node --test scripts/docs-style.test.mjs
+fi
 
 if [ -n "$scripts" ]; then
   # astro:content's types for the site's content config (see Taskfile.yml's lint).
