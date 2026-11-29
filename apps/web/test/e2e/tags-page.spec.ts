@@ -144,7 +144,7 @@ test('the Tags page describes each tag, per notebook, and agents read the descri
   await page.goto('/tags');
   await (await description(section(page, 'Work'), 'project')).fill('');
   await page.keyboard.press('Escape');
-  await expect(shownDescription(section(page, 'Work'), 'project')).toHaveText('Add a description');
+  await expect(shownDescription(section(page, 'Work'), 'project')).toHaveText('Add a Description');
 
   // A tag's name opens Search on its notes, as the sidebar's tag does, on its notebook (finding 9
   // of the #192 review); so does Show Notes in its ⋯ menu.

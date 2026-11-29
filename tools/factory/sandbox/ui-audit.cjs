@@ -13,6 +13,9 @@
  * - `unequal-choices`: two or three answers side by side in one row whose widths differ: the
  *   buttons of a dialog, or a set of toggles (`aria-pressed`) or radios. Tabs, steppers and a
  *   row's own actions aren't answers. The reviewer decides with the plan whether it matters.
+ * - `collapsed`: a region that scrolls up and down squeezed to a sliver (under 120 px) with its
+ *   content cut off, while the window has room under it: a list that shows a row or none
+ *   (the Tags page on a phone, PEN-20).
  *
  * Content inside something that scrolls sideways (a phone's strip of Settings sections) is never
  * overflow: it is there to be scrolled to.
@@ -134,6 +137,19 @@ function collect(selector) {
   }
   const pageWider = document.documentElement.scrollWidth - window.innerWidth;
 
+  const collapsed = [];
+  for (const el of document.querySelectorAll('body *')) {
+    const s = getComputedStyle(el);
+    if (!/(auto|scroll)/.test(s.overflowY) || s.display === 'none' || s.visibility === 'hidden')
+      continue;
+    // Its height may be none at all: only its width says it is laid out.
+    const r = el.getBoundingClientRect();
+    if (r.width < 1) continue;
+    const cut = el.scrollHeight - el.clientHeight;
+    if (el.clientHeight < 120 && cut > 40 && window.innerHeight - r.bottom > 120)
+      collapsed.push({ where: name(el), height: Math.round(el.clientHeight), cut });
+  }
+
   const rows = [];
   const parents = new Set(
     [...document.querySelectorAll('button, [role=button]')]
@@ -158,7 +174,7 @@ function collect(selector) {
     if (spread > 4 && spread / Math.max(...widths) > 0.05)
       rows.push({ buttons: buttons.map(name), widths });
   }
-  return { labels, overflow, pageWider, rows };
+  return { labels, overflow, pageWider, rows, collapsed };
 }
 /* c8 ignore stop */
 
@@ -177,6 +193,12 @@ async function audit(page) {
       kind: 'overflow',
       where: 'the page',
       detail: `is ${found.pageWider} px wider than the window (sideways scrolling)`,
+    });
+  for (const c of found.collapsed)
+    findings.push({
+      kind: 'collapsed',
+      where: c.where,
+      detail: `scrolls in ${c.height} px with ${c.cut} px of content cut off and room below it`,
     });
   const titled = new Set();
   for (const l of found.labels) {

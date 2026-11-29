@@ -43,8 +43,10 @@
  * together, in one region; each notebook's heading row (its name, count and the selection's
  * buttons) and its table's header row stick at the region's top while its rows pass under them,
  * and the next notebook's push them off. Both parts span the pane, their content in the column.
+ * Without the tab strip (a phone, a narrow window) the tab panel is no box of its own, and the
+ * page is the panel's child: the column is still a flex column, or the tables' region has no height.
  */
-.note-main:has(> .tags-page) {
+.note-main:has(> .tags-page, > .tab-panel > .tags-page) {
   display: flex;
   flex-direction: column;
   overflow: hidden;
