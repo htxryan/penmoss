@@ -3,7 +3,9 @@ package app.penmoss.git
 import app.penmoss.data.SettingsStore
 import app.penmoss.engine.settings.LocalSettings
 import app.penmoss.engine.settings.SettingKeys
-import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -34,19 +36,31 @@ class JournalDeviceSettings(
     /** Changes being written: the map they will land in is not laid over them meanwhile. */
     private val writing = AtomicInteger(0)
 
+    /** Counts changes begun, so a lay that read during one is dropped. */
+    private val begun = AtomicInteger(0)
+
+    /** One lay at a time: [follow]'s, or [change]'s once it has landed. */
+    private val laying = Mutex()
+
     /**
      * Lays the Journal's device map over the device's settings whenever either changes (a sign-out
      * clearing them, a pull bringing another device's change). Runs until cancelled.
      */
     suspend fun follow() {
-        combine(journal.observeDeviceMap(), device.observeLocalSettings(), device.observeSyncedSettings()) { map, local, shown ->
-            Triple(map, local, shown)
-        }.collect { (map, local, shown) ->
-            // Not read from the notebook yet: nothing to show (the screens wait, as before a first sync).
-            map ?: return@collect
-            val wanted = shownOf(map, local)
-            if (writing.get() == 0 && wanted != shown) device.useDeviceSettings(wanted)
+        // Each emission is only a signal; what is laid is read now. An emission can be older than a
+        // change that has since landed (its map from before the write, its look from after), and
+        // laying it would show a theme chosen with its custom theme without it, as the default.
+        merge(journal.observeDeviceMap(), device.observeLocalSettings(), device.observeSyncedSettings()).collect {
+            if (writing.get() == 0) laying.withLock { layIfStill(begun.get()) }
         }
+    }
+
+    /** Lays the Journal's map with this phone's look over it, unless a change began after [began]. */
+    private suspend fun layIfStill(began: Int) {
+        // Not read from the notebook yet: nothing to show (the screens wait, as before a first sync).
+        val map = journal.deviceMapNow() ?: return
+        val wanted = shownOf(map, device.localSettingsNow())
+        if (writing.get() == 0 && begun.get() == began && wanted != device.syncedSettingsNow()) device.useDeviceSettings(wanted)
     }
 
     /**
@@ -56,6 +70,7 @@ class JournalDeviceSettings(
      */
     suspend fun change(changes: Map<String, JsonElement?>): Boolean {
         writing.incrementAndGet()
+        begun.incrementAndGet()
         try {
             device.showSettingChanges(changes)
             val (local, synced) = changes.entries.partition { LocalSettings.isLocal(it.key) }
@@ -68,10 +83,7 @@ class JournalDeviceSettings(
         } finally {
             writing.decrementAndGet()
             // What the notebook holds now, the change in it or not.
-            journal.deviceMapNow()?.let { map ->
-                val wanted = shownOf(map, device.localSettingsNow())
-                if (wanted != device.syncedSettingsNow()) device.useDeviceSettings(wanted)
-            }
+            laying.withLock { layIfStill(begun.get()) }
         }
     }
 

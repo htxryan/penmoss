@@ -214,7 +214,7 @@ class JournalDeviceSettingsTest {
         assertTrue(settings.change(mapOf(key to deletion, SettingKeys.THEME to deletion["base"])))
         assertEquals(deletion, notebook[key])
         assertFalse(notebook.containsKey(SettingKeys.THEME))
-        // Shown once both have landed: a pass in between may briefly show the map from before.
+        // Shown once both have landed.
         shows { it.themeId == "nord" && it.customThemes.none { theme -> (theme["id"] as? JsonPrimitive)?.content == "custom-abc" } }
     }
 
