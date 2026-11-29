@@ -9,7 +9,7 @@ export const relayVersion: string =
   typeof RELAY_VERSION === 'string' && RELAY_VERSION ? RELAY_VERSION : 'development';
 
 /** The user docs' page on keeping a relay up to date. */
-export const UPDATE_DOCS = 'https://penmoss.app/docs/agents/claude-ai/#update-your-relay';
+export const UPDATE_DOCS = 'https://penmoss.app/docs/relay/manage/#update-your-relay';
 
 /**
  * Which app this relay serves at `/app` (PEN-200, A1710): `penmoss-app:<id>`, the id of the

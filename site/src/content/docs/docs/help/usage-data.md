@@ -3,7 +3,7 @@ title: Usage data
 description: What Penmoss records about how you use it, where it is kept, what is sent if you agree, and how to see, limit, stop or delete it.
 ---
 
-This page explains the record Penmoss keeps of how you use it: what it holds, where it is kept, what is sent if you agree, and how to change any of it. In short, it is kept on your device always, sent only if you choose **Share Usage Data**, and never holds anything you write or name.
+Penmoss keeps a record of how you use it. It is kept on your device always, sent only if you choose **Share Usage Data**, and never holds anything you write or name.
 
 ## What is recorded
 
@@ -25,11 +25,19 @@ The Mac app, the `penmoss` CLI, the MCP server agents use, and the Android app r
 | Input    | `palette`: 7 characters typed in its search field, never the characters themselves; the same for search, Quick Open, Search Settings, the text fields of dialogs and a link's address                                                              |
 | Tree     | `expand` and `collapse` of a folder in the sidebar, 2 deep, by a click, a key or to show the open note; `open` of a note from it; on Android, a folder's page opened from your notes, then left                                                    |
 
-Each event also says whether a person, an agent or a script did it, the app's version and channel, your system and its version (such as macOS 15.1), the window's size class (its size and layout are their own events), and a random analytics ID. Counts are rounded into ranges ("10–49 notes"), except the lengths of note blocks and of what you type, which are exact (never the words); window sizes to the nearest 10 pixels; and times into durations ("2–5 s"). Nothing about where a window is or which screen it is on is recorded.
+Each event also carries:
 
-A scroll is recorded once the area has stopped moving for a moment, at most once a second for each area, as how far down it is: from 0 at the top to 1 at the bottom, rounded to hundredths. It says nothing about what is there: no note, heading or length. Scrolling adds events, about one every few seconds while you read a long note; with **Don't Share** that means the record on your device covers fewer days, and **Keep at Most** (200,000 by default) can be raised under [Limits](#limits).
+- whether a person, an agent or a script did it;
+- the app's version and channel, your system and its version (such as macOS 15.1), and the window's size class;
+- a random analytics ID.
 
-A note's shape is its blocks in order, each one's kind and length in characters: `p:182` is a paragraph of 182 characters, `h2:18` a heading, `li.t.2:31` an item of a checklist nested one deep, `table.4x3:96` a table of 4 rows and 3 columns, and `hr` a divider. It is recorded when a note opens or you switch to it, and as you type: about once a second, how many characters you typed and deleted in which block, and which block the cursor is in. No word, title, code language, link or picture is ever part of it. A note and a folder are named by a keyed ID: 16 characters made from its own ID with a key that never leaves your device, so the same note always has the same keyed ID on that device, but nobody can turn it back into the note, its title or its path. **Reset My Analytics ID** and **Delete My Shared Data** make a new key, so from then on the same note has a different keyed ID. Writing for a couple of hours makes about 15,000–20,000 events a day.
+Counts are rounded into ranges ("10–49 notes"), window sizes to the nearest 10 pixels, and times into durations ("2–5 s"). Where a window is, or on which screen, is never recorded.
+
+- **A scroll** is how far down an area is, from 0 to 1 in hundredths, once it stops moving, at most once a second. It says nothing about what is there.
+- **A note's shape** is its blocks in order, each one's kind and exact length in characters: `p:182` a paragraph, `h2:18` a heading, `li.t.2:31` a checklist item nested one deep, `table.4x3:96` a table of 4 rows and 3 columns, `hr` a divider. No word, title, code language, link or picture is part of it.
+- **A note or folder** is named by a keyed ID: 16 characters made from its own ID with a key that never leaves your device. The same note keeps the same keyed ID on that device, but nobody can turn it back into the note, its title or its path. **Reset My Analytics ID** and **Delete My Shared Data** make a new key.
+
+A couple of hours' writing makes about 15,000–20,000 events a day, so with **Don't Share** the record covers fewer days; raise **Keep at Most** under [Limits](#limits) to keep more.
 
 ### Never recorded
 
@@ -41,7 +49,7 @@ On your device, from the first launch, whatever you answer:
 
 - **Mac:** `~/.penmoss/analytics/events.db`, shared by the app, the CLI and the MCP server. Your answer and the analytics ID are in `~/.penmoss/analytics.json`, and the key the keyed IDs are made with in `~/.penmoss/analytics-key`.
 - **Android:** in the app's private storage, the key included, kept out of Android's backups and device transfer.
-- **A browser:** on your relay, in your own Cloudflare account, one record for each browser you keep your notebooks in ([Penmoss in a browser](/docs/browser/#usage-data)). The browser itself keeps none. On a shared computer nothing is recorded.
+- **A browser:** on your relay, in your own Cloudflare account ([below](#in-a-browser)).
 
 It is kept for 7 days, at most 200,000 events, unless you change that (below). It is never put in your notebooks or synced.
 
@@ -134,18 +142,31 @@ In **Settings → Privacy** on the Mac, Android and in a browser:
 - **Reset My Analytics ID** gives this device a new random ID and a new key for its keyed IDs. Events not yet sent stay on the device.
 - **Delete My Shared Data** asks Penmoss's server to delete everything this device shared, note, input and tree events included, then gives it a new ID and a new key. It asks first; the record on your device stays.
 
-With the CLI:
+### From the terminal
 
-| Command                        | What it does                                      |
-| ------------------------------ | ------------------------------------------------- |
-| `penmoss analytics status`     | Your answer, the ID, the counts and the limits    |
-| `penmoss analytics on` / `off` | Turns sharing on or off, as the switch does       |
-| `penmoss analytics reset`      | A new analytics ID and key                        |
-| `penmoss analytics forget`     | Deletes your shared data, then a new ID and key   |
-| `penmoss analytics show`       | The record, newest first                          |
-| `penmoss analytics limits`     | The limits below; `limits set` and `limits reset` |
+Each run of `penmoss` records one event: the command, the names of its options (never their values or other arguments), the exit code, how long it took, and whether a person, an agent or a script ran it. The MCP server records each tool call by name, with the agent and whether it worked. Both go in the Mac's record, and the Mac app sends them, so they never wait on the network.
 
-The CLI and the MCP server follow the app's answer, never ask, and never send anything themselves; the app sends their events. `DO_NOT_TRACK=1` or `PENMOSS_ANALYTICS=off` in their environment keeps their events on your device.
+| Command                        | What it does                                                                                                                                          |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `penmoss analytics status`     | Your answer, the ID, the counts and the limits                                                                                                        |
+| `penmoss analytics on` / `off` | Turns sharing on or off, as the switch does                                                                                                           |
+| `penmoss analytics reset`      | A new analytics ID and key                                                                                                                            |
+| `penmoss analytics forget`     | Deletes your shared data, then a new ID and key                                                                                                       |
+| `penmoss analytics show`       | The record, newest first, 100 at a time; `--client app\|cli\|mcp`, `--state` and `--before <id>` filter and page it; `--json` prints one event a line |
+| `penmoss analytics limits`     | The limits below; `limits set` and `limits reset`                                                                                                     |
+
+- The CLI follows the app's answer and never asks. As your first answer, `on` also shares what was recorded before it.
+- `forget` needs Penmoss's server: offline, or if it refuses, it exits 1 and nothing changes.
+- `DO_NOT_TRACK=1` or `PENMOSS_ANALYTICS=off` in a shell keeps what it records on your device.
+
+## In a browser
+
+A browser you keep notebooks in is an install of its own, with its own analytics ID. It asks **Share How You Use Penmoss?** on its first visit, and **Settings → Privacy** works as on the Mac, without a log.
+
+- Its record is kept on your relay, never in the browser. **Share Usage Data** has the relay send it on, marked as from a browser, with its system but not which browser.
+- Global Privacy Control or Do Not Track keeps the record on your relay, as **Don't Share** does.
+- On a shared computer nothing is recorded or asked.
+- **Sign Out…** deletes the browser's record from your relay. Use **Delete My Shared Data** first to delete what it shared.
 
 ## Limits
 

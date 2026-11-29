@@ -3,11 +3,9 @@ title: FAQ
 description: Short answers to common questions about Penmoss, git, agents, devices and costs.
 ---
 
-This page answers the questions people ask most about Penmoss.
-
 ## Is Penmoss free?
 
-Yes. It is open source under the MIT licence, with no account and no subscription. Your git host may charge for its own plans; GitHub's free plan includes private repositories. It includes [Lucide](https://lucide.dev)'s icons (ISC licence) and emoji names from [emojibase](https://emojibase.dev) and Unicode's CLDR; their licences ship with the app, in `third-party-notices.txt`.
+Yes. It is open source under the MIT licence, with no account and no subscription. Your git host may charge for its own plans; GitHub's free plan includes private repositories. A [relay](/docs/relay/) runs on Cloudflare's free plan. The open source software Penmoss includes is listed under **Open Source Notices** in **Settings → Updates**.
 
 ## Do I need GitHub?
 
@@ -15,7 +13,7 @@ No. On the Mac, any host that `git push` on your Mac can reach works: GitLab, Bi
 
 ## Do I need to know git?
 
-No. Penmoss commits and syncs for you. You need git on your Mac signed in to your host, or [Sign in with GitHub](/docs/first-notebook/#sign-in-with-github).
+No. Penmoss commits and syncs for you. It needs a [sign-in](/docs/git/) to your host: Sign in with GitHub, git's own, or a token.
 
 ## Can I read my notes without Penmoss?
 
@@ -35,11 +33,11 @@ Both edits are kept, with no conflict copies. See [Merging](/docs/help/sync/#mer
 
 ## Is there an iPhone app, or Windows or Linux?
 
-Not yet. Penmoss is for Mac and Android. The `penmoss` CLI can be built from source for other systems.
+Not as an app yet. On an iPhone, iPad, Windows or Linux, use [Penmoss in a browser](/docs/browser/), served by your [relay](/docs/relay/); it can be added to the home screen. The `penmoss` CLI can be built from source for other systems.
 
 ## Which agents work with Penmoss?
 
-Any agent on your Mac that can run a local MCP server, or run shell commands: Claude Code, Codex, OpenCode and others. See [Connect an agent](/docs/agents/connect/).
+On your Mac, any agent that runs a local MCP server or shell commands: Claude Code, Codex, OpenCode, Cursor and others ([Connect an agent](/docs/agents/connect/)). Anywhere else, Claude on the web and on your phone, through your [relay](/docs/agents/claude-ai/).
 
 ## Can an agent delete my notes?
 
@@ -59,4 +57,4 @@ Set the notebook's time zone in **Settings → Daily Notes**. A new notebook sta
 
 ## How do I report a bug or ask for a feature?
 
-**Help → Send Feedback** in the app. See [Send feedback](/docs/help/feedback/).
+**Send Feedback** in the app ([Send feedback](/docs/help/feedback/)), or an issue on [GitHub](https://github.com/htxryan/penmoss/issues).

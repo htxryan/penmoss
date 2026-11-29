@@ -3,8 +3,6 @@ title: Notebooks on disk
 description: What Penmoss writes in your repository, how notes are stored as markdown, and what it does with files it did not write.
 ---
 
-This page shows you what a notebook looks like in your repository: the markdown files you can read anywhere, the files Penmoss keeps beside them, and what happens to files you add or edit yourself.
-
 ## What is in the repository
 
 A notebook lives at the top of its branch, or in the folder you gave as its **Directory**. Penmoss writes only inside that folder.
@@ -39,11 +37,14 @@ id: 01JC4Z8Q6V3M2N7K5T1R9XWB4D
 title: Garden plan
 created: 2026-11-07T09:14:03-06:00
 updated: 2026-11-07T10:02:41-06:00
+description: Which beds get what, and when to sow them.
 tags: [garden, home/outside]
 ---
 ```
 
-`tags` lists the tags set on the note; tags written in the text, such as `#ideas`, stay in the text. Daily and weekly notes also have `type: daily` or `type: weekly`.
+- `tags` lists the tags set on the note; tags written in the text, such as `#ideas`, stay in the text.
+- `description` is there when the note has one ([AI Descriptions](/docs/ai-descriptions/)).
+- Daily and weekly notes also have `type: daily` or `type: weekly`.
 
 Links between notes are written by file name, as `[[Garden plan]]`, or `[[File name|Title]]` when the file name differs from the title, so other markdown tools can follow them. Comments are not in the markdown: see below.
 
