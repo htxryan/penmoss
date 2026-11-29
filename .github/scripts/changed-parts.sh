@@ -12,7 +12,8 @@
 # on. `ships` says whether the Mac app or the APK is built from something that changed: app and
 # package source, their build configuration, or the lockfile. CI, Taskfile and lint changes,
 # tests and docs never ship, so a merge of only those builds and tests but publishes no new
-# Alpha build (PEN-128).
+# Alpha build (PEN-128). Each file runs only the jobs that use it (A1727): the Taskfile is split
+# by area in taskfiles/, and only ci.yml and the setup every job runs turn on every job.
 set -euo pipefail
 
 all=false
@@ -39,10 +40,27 @@ else
       # Shared: everything builds from these. Only the lockfile changes what ships.
       pnpm-lock.yaml)
         check=true web=true android=true desktop=true site=true factory=true ships=true ;;
-      .github/* | package.json | pnpm-workspace.yaml | Taskfile.yml | \
-        tsconfig.base.json | .node-version | .npmrc | eslint.config.js | stylelint.config.js | \
-        .prettierrc* | .prettierignore)
+      .github/workflows/ci.yml | .github/actions/setup/* | package.json | pnpm-workspace.yaml | \
+        tsconfig.base.json | .node-version | .npmrc)
         check=true web=true android=true desktop=true site=true factory=true ;;
+      # The Taskfile, by area (A1727): each job runs only the tasks in its own file, and Check
+      # reads them all (`task check`), so a broken one fails there. The root file is the checks.
+      taskfiles/web.yml) check=true web=true ;;
+      taskfiles/desktop.yml) check=true desktop=true ;;
+      taskfiles/android.yml) check=true android=true ;;
+      taskfiles/site.yml) check=true site=true ;;
+      taskfiles/relay.yml) check=true browser=true ;;
+      # The Playwright setup the web, site, factory and browser app jobs share.
+      .github/actions/playwright/*) check=true web=true site=true factory=true ;;
+      # The Android SDK and toolchain, and the emulator's script: the Android jobs.
+      .github/actions/android-* | .github/scripts/android-emulator.*) check=true android=true ;;
+      # The test ports every Playwright suite takes (scripts/ports.mjs, A1129).
+      scripts/ports.* | scripts/checkout-ports.*) check=true web=true desktop=true site=true factory=true ;;
+      # The Android app's Lucide icons, written by android:editor.
+      scripts/lucide-android.mjs) check=true android=true ;;
+      # The other workflows, CI's scripts and the release actions, the root Taskfile and the
+      # other Taskfiles, lint and format configuration, and the repository's scripts: Check
+      # alone, below.
       # Packages the web app, the Android editor and the Mac app all bundle.
       packages/core/* | packages/editor/* | packages/git-notebook/* | packages/model/* | packages/ui/*)
         check=true web=true android=true desktop=true ;;

@@ -82,8 +82,9 @@ jobs:
         # Each job runs only when a file it builds or tests changed. The file list comes from
         # GitHub's API: the pull request's files, or the push's compare. Anything that can't be
         # listed (a dispatch, a new branch, an API error, a list GitHub truncates) runs
-        # everything. Shared files (the lockfile, the Taskfile, root configs, this workflow and
-        # its actions) run everything too. `ships` is true only when the Mac app or the APK is
+        # everything. Shared files (the lockfile, package.json, the workspace and TypeScript
+        # configs, this workflow and the setup action) run everything too; a Taskfile in
+        # taskfiles/, an action or a script runs only the jobs that use it (A1727). `ships` is true only when the Mac app or the APK is
         # built from something that changed; main publishes a build only then (PEN-128).
         env:
           GH_TOKEN: ${{ github.token }}

@@ -1,0 +1,51 @@
+# penmoss.app and its docs. CI's Site job runs these, so a change here runs it (.github/scripts/changed-parts.sh).
+# Included by Taskfile.yml, flattened: the task names are the same as if they were there.
+version: '3'
+
+tasks:
+  site:dev:
+    desc: 'penmoss.app: astro dev, the brochure and the docs at /docs with live reload'
+    dir: site
+    cmds:
+      - pnpm exec astro dev {{.CLI_ARGS}}
+
+  site:build:
+    desc: 'penmoss.app: astro build into site/dist, then the CSP hashes of the docs into dist/_headers (P14)'
+    dir: site
+    cmds:
+      - node build.mjs
+
+  site:preview:
+    desc: 'penmoss.app: wrangler dev over site/dist with the real headers, on http://localhost:8788, or the site port of PENMOSS_PORT_BLOCK (scripts/ports.mjs)'
+    deps: [site:build]
+    dir: site
+    cmds:
+      - pnpm exec wrangler dev --local --port $(node ../scripts/ports.mjs site)
+
+  site:test:
+    desc: 'penmoss.app: build it, check the screenshots are there and within budget (A1210), then Playwright checks of the built site under wrangler dev (site/test)'
+    deps: [site:build]
+    dir: site
+    cmds:
+      - node --test scripts/images.test.mjs
+      - pnpm exec playwright test {{.CLI_ARGS}}
+
+  site:screenshots:
+    desc: 'penmoss.app: regenerate site/public/img from the demo notebook, headless (A1210); `-- --check` regenerates into a temp folder and fails unless the images are identical. Waits for a heavy-job slot'
+    cmds:
+      - sh scripts/heavy.sh site:screenshots node site/scripts/screenshots.mjs {{.CLI_ARGS}}
+
+  site:social:
+    desc: 'penmoss.app: redraw the 1200×630 social card, site/public/img/social.png, with headless Chromium (T80.11)'
+    dir: site
+    cmds:
+      - node scripts/social-image.mjs
+
+  site:deploy:
+    desc: 'penmoss.app: build it, then wrangler deploy of site/dist (refused inside a factory run, FD24)'
+    dir: site
+    cmds:
+      # First, before the build: deps would run ahead of it.
+      - sh ../scripts/no-factory-deploy.sh
+      - task: site:build
+      - pnpm exec wrangler deploy {{.CLI_ARGS}}

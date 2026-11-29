@@ -3,7 +3,7 @@
 // `task workflows:test`.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -29,12 +29,13 @@ function parts(files, args = []) {
 }
 
 describe('what ships', () => {
-  it("a merge of CI, the Taskfile or the lint configs builds everything, and ships nothing (build-1292's #171)", () => {
+  it("a merge of CI, the Taskfile or the lint configs ships nothing (build-1292's #171)", () => {
     const p = parts([
       '.github/workflows/ci.yml',
       '.github/scripts/runner-policy.mjs',
       '.github/actions/setup/action.yml',
       'Taskfile.yml',
+      'taskfiles/android.yml',
       'docs/ci.md',
       'docs/decisions.md',
     ]);
@@ -187,9 +188,9 @@ describe('what ships', () => {
       ships: false,
     });
     // What every job builds from runs the Factory UI too; an app's source doesn't.
-    for (const file of ['pnpm-lock.yaml', '.github/workflows/ci.yml', 'Taskfile.yml'])
+    for (const file of ['pnpm-lock.yaml', '.github/workflows/ci.yml', 'scripts/ports.mjs'])
       assert.equal(parts([file]).factory, true, file);
-    for (const file of ['apps/web/src/App.tsx', 'packages/core/src/ids.ts', 'scripts/ports.mjs'])
+    for (const file of ['apps/web/src/App.tsx', 'packages/core/src/ids.ts', 'Taskfile.yml'])
       assert.equal(parts([file]).factory, false, file);
 
     // The browser app end to end (A1718): the web app's part, the relay, and the UI audit.
@@ -199,7 +200,7 @@ describe('what ships', () => {
       'apps/relay/src/index.ts',
       'apps/relay/test/e2e/browser-app.spec.ts',
       'tools/factory/sandbox/ui-audit.cjs',
-      'Taskfile.yml',
+      'taskfiles/relay.yml',
     ])
       assert.equal(parts([file]).browser, true, file);
     for (const file of [
@@ -209,6 +210,91 @@ describe('what ships', () => {
     ])
       assert.equal(parts([file]).browser, false, file);
     assert.equal(parts(['apps/relay/src/index.ts']).web, false);
+  });
+});
+
+describe('path filters (A1727)', () => {
+  const on = (file) =>
+    Object.entries(parts([file]))
+      .filter(([k, v]) => v && k !== 'ships')
+      .map(([k]) => k)
+      .sort()
+      .join(' ');
+  const ALL = 'android browser check desktop factory site web';
+
+  it('runs only the jobs a shared file is used by', () => {
+    for (const [file, jobs] of [
+      // #298 changed the root Taskfile's lint task and ran the Android emulator for it.
+      ['Taskfile.yml', 'check'],
+      ['taskfiles/web.yml', 'browser check web'],
+      ['taskfiles/desktop.yml', 'check desktop'],
+      ['taskfiles/android.yml', 'android check'],
+      ['taskfiles/site.yml', 'check site'],
+      ['taskfiles/relay.yml', 'browser check'],
+      ['taskfiles/factory.yml', 'check'],
+      ['taskfiles/telemetry.yml', 'check'],
+      ['taskfiles/brand.yml', 'check'],
+      ['.github/workflows/ci.yml', ALL],
+      ['.github/actions/setup/action.yml', ALL],
+      ['tsconfig.base.json', ALL],
+      ['package.json', ALL],
+      ['.github/workflows/release.yml', 'check'],
+      ['.github/workflows/site.yml', 'check'],
+      ['.github/scripts/runner-policy.mjs', 'check'],
+      ['.github/scripts/required-checks.mjs', 'check'],
+      ['.github/actions/release-setup/action.yml', 'check'],
+      ['.github/actions/playwright/action.yml', 'browser check factory site web'],
+      ['.github/actions/android-toolchain/action.yml', 'android check'],
+      ['.github/scripts/android-emulator.sh', 'android check'],
+      ['eslint.config.js', 'check'],
+      ['stylelint.config.js', 'check'],
+      ['.prettierrc.json', 'check'],
+      ['scripts/docs-style.mjs', 'check'],
+      ['scripts/ports.mjs', 'browser check desktop factory site web'],
+      ['scripts/lucide-android.mjs', 'android check'],
+    ])
+      assert.equal(on(file), jobs, file);
+  });
+
+  const root = path.join(here, '..', '..');
+  /** The Taskfile that defines each task, by name. */
+  const definedIn = new Map();
+  for (const file of [
+    'Taskfile.yml',
+    ...readdirSync(path.join(root, 'taskfiles')).map((f) => `taskfiles/${f}`),
+  ]) {
+    for (const m of readFileSync(path.join(root, file), 'utf8').matchAll(/^ {2}([a-z][\w:-]*):$/gm))
+      definedIn.set(m[1], file);
+  }
+
+  it('turns on each job when the Taskfile its tasks are in changes', () => {
+    const ci = readFileSync(CI, 'utf8');
+    const output = { 'android-app': 'android' };
+    let checked = 0;
+    for (const block of ci.split(/\n(?= {2}[a-z][\w-]*:\n)/)) {
+      const gate = /\n {4}if: .*?needs\.pick\.outputs\.([\w-]+) == 'true'/.exec(block)?.[1];
+      if (!gate) continue;
+      for (const [, task] of block.matchAll(/\btask ([a-z][\w:-]*)/g)) {
+        const file = definedIn.get(task);
+        if (!file) continue;
+        assert.equal(parts([file])[output[gate] ?? gate], true, `${task} (${file}) for ${gate}`);
+        checked++;
+      }
+    }
+    assert.ok(checked >= 6, `${checked} tasks checked`);
+  });
+
+  it('knows every Taskfile in taskfiles/', () => {
+    assert.deepEqual(readdirSync(path.join(root, 'taskfiles')).sort(), [
+      'android.yml',
+      'brand.yml',
+      'desktop.yml',
+      'factory.yml',
+      'relay.yml',
+      'site.yml',
+      'telemetry.yml',
+      'web.yml',
+    ]);
   });
 });
 
