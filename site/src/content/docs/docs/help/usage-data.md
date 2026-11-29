@@ -31,9 +31,9 @@ Each event also carries:
 - the app's version and channel, your system and its version (such as macOS 15.1), and the window's size class;
 - a random analytics ID.
 
-Counts are rounded into ranges ("10–49 notes"), window sizes to the nearest 10 pixels, and times into durations ("2–5 s"). Where a window is, or on which screen, is never recorded.
+Counts are rounded into ranges ("10–49 notes"), except the lengths of note blocks and of what you type, which are exact (never the words); window sizes to the nearest 10 pixels, and times into durations ("2–5 s"). Where a window is, or on which screen, is never recorded.
 
-- **A scroll** is how far down an area is, from 0 to 1 in hundredths, once it stops moving, at most once a second. It says nothing about what is there.
+- **A scroll** is how far down an area is, from 0 to 1, rounded to hundredths, once it stops moving, at most once a second. It says nothing about what is there.
 - **A note's shape** is its blocks in order, each one's kind and exact length in characters: `p:182` a paragraph, `h2:18` a heading, `li.t.2:31` a checklist item nested one deep, `table.4x3:96` a table of 4 rows and 3 columns, `hr` a divider. No word, title, code language, link or picture is part of it.
 - **A note or folder** is named by a keyed ID: 16 characters made from its own ID with a key that never leaves your device. The same note keeps the same keyed ID on that device, but nobody can turn it back into the note, its title or its path. **Reset My Analytics ID** and **Delete My Shared Data** make a new key.
 
