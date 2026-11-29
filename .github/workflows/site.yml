@@ -11,6 +11,8 @@ on:
     branches: [main]
     paths:
       - 'site/**'
+      # The site's tasks, which the deploy runs (A1727).
+      - 'taskfiles/site.yml'
       - '.github/workflows/site.yml'
       - '.github/actions/setup/**'
       - 'pnpm-lock.yaml'
