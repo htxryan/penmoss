@@ -15,5 +15,4 @@ Every agent edit names the app and session that made it, such as **Claude Code Â
 
 **Settings â†’ Agent Activity** lists what agents changed outside notes' text in the last 30 days, newest first, across every notebook. Each entry names the agent, the notebook and when, with **Undo**.
 
-- **Filter** by notebook or agent with the menus by the title (on Android, also by kind of change).
 - **Undo** changes nothing if the same thing changed again since, and says so.

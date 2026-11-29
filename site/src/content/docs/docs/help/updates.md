@@ -10,25 +10,15 @@ description: How Penmoss updates on the Mac, on Android and in a browser, what's
 
 ## On the Mac
 
-| Setting or action (**Settings → Updates**) | What it does                                                                                       |
-| ------------------------------------------ | -------------------------------------------------------------------------------------------------- |
-| The card                                   | Your version, **Up to Date** or the build on offer, the channel, and the last check                |
-| **Check Now**                              | Checks at once; so does **Penmoss → Check for Updates…**                                           |
-| **Update Automatically**                   | Checks when Penmoss starts and every hour. Off by default                                          |
-| **Update Channel**                         | **Stable** (the default) or **Alpha**                                                              |
-| **Install and Restart**                    | Downloads the newest build and restarts into it. A notice at the foot of the sidebar offers it too |
+**Update Automatically**, in **Settings → Updates**, checks when Penmoss starts and every hour (off by default); **Penmoss → Check for Updates…** checks now. **Update Channel** is **Stable** (the default) or **Alpha**.
 
 To update by hand, download the newest [Penmoss.dmg](https://github.com/htxryan/penmoss/releases/latest/download/Penmoss.dmg) and replace the app ([The Mac app](/docs/install/mac/)).
 
-### What's new
-
-**What's New**, in **Settings → Updates**, lists each version's changes as **New**, **Improved** and **Fixed**: the build on offer, **In This Version**, and **Earlier Versions**. The same notes are in [Release notes](/docs/releases/).
+**What's New**, in **Settings → Updates**, has each version's changes, as do the [Release notes](/docs/releases/).
 
 ## On Android
 
 The Android app doesn't update itself. Download the newest [Penmoss.apk](https://github.com/htxryan/penmoss/releases/latest/download/Penmoss.apk) and open it.
-
-After an update, the app says so once; **Settings → What's New** shows each version's changes.
 
 ## In a browser
 

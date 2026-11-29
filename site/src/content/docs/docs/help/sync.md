@@ -17,7 +17,6 @@ Each device keeps a full copy of its notebooks and syncs it with a git pull and 
 
 - **Sync Now**, on the notebook's page in Settings or in the command palette, syncs at once.
 - **Change the timing** on the notebook's **Sync** tab: **Push Changes** (12 seconds to 10 minutes) and **Pull Changes** (every minute to every hour).
-- **The dot** by each notebook in the sidebar shows its state; its tooltip says **Synced**, **Offline**, **Pushing…** or why it stopped.
 - **Quitting the Mac app** pushes what's waiting.
 
 ## Offline

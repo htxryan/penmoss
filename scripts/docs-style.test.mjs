@@ -29,6 +29,14 @@ test('fails on history, reassurance and filler', () => {
   }
 });
 
+test('fails on a tour of the screen and on links into the app', () => {
+  const tour =
+    '- The ⋮ menu has **Comments**, **Version History**, **Local Graph**, **Word Count** and **Move to Trash**.';
+  assert.match(problems(page(tour))[0] ?? '', /tour of the screen/);
+  assert.deepEqual(problems(page('Pick **Light**, **Dark** or **System**.')), []);
+  assert.match(problems(page('`penmoss://capture` opens Quick capture.'))[0] ?? '', /power-user/);
+});
+
 test('names the file and line, in a bullet too', () => {
   assert.deepEqual(problems(page('Intro.\n\n- Nothing is lost.'), 'x.md'), [
     'x.md:7: "Nothing is lost" is reassurance: delete it',

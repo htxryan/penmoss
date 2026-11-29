@@ -1,6 +1,6 @@
 ---
 title: Manage your relay
-description: Update your relay, change its settings or domain, control who reaches your notebooks, delete it, read its logs and fix problems.
+description: Update your relay, change its settings or domain, control who reaches your notebooks, delete it and fix problems.
 ---
 
 ## Update your relay
@@ -43,10 +43,6 @@ Cloudflare deploys it in a minute or two, with the matching Penmoss app for `/ap
 2. In Claude, remove the connector.
 3. In Cloudflare's dashboard, delete the Worker, and the KV namespace made with it.
 4. On GitHub, delete the App (**Settings → Developer settings → GitHub Apps**, the App, **Advanced**), and the relay's repository if you like.
-
-## Logs
-
-Open the Worker in Cloudflare's dashboard and choose **Observability** for its logs, or stream them with `npx wrangler tail <worker name>`.
 
 ## Limits
 
