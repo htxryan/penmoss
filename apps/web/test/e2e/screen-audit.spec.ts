@@ -30,7 +30,11 @@ test.use({
           '# A Heading\n\nA paragraph with **bold** and a [[Second Note]] link.\n\n- One\n- Two\n',
         folder: 'Projects',
       },
-      { title: 'Second Note', markdown: 'The second note.' },
+      // Enough tags that the Tags page's list has to scroll at both sizes.
+      {
+        title: 'Second Note',
+        markdown: `The second note. ${Array.from({ length: 40 }, (_, i) => `#topic${i}`).join(' ')}`,
+      },
     ],
   },
 });

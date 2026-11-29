@@ -135,7 +135,7 @@ export function DescriptionField({
           onClick={() => setDraft(value)}
         >
           <span className="tags-desc-line">
-            {value ? `${firstLine}${more ? ' …' : ''}` : 'Add a description'}
+            {value ? `${firstLine}${more ? ' …' : ''}` : 'Add a Description'}
           </span>
         </button>
       )}

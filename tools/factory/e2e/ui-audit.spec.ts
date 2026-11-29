@@ -66,6 +66,22 @@ test('reads a label’s first line, and leaves scrolled strips, tabs and stepper
   expect(findings[0]!.where).toContain('All Notes');
 });
 
+test('finds a list squeezed to a sliver with the window empty below it', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  const rows = Array.from({ length: 40 }, (_, i) => `<div style="height:30px">#tag${i}</div>`);
+  await page.setContent(`<!doctype html><body style="margin:0;font:14px system-ui">
+    <main style="display:block;height:812px"><section style="display:flex;flex-direction:column">
+      <h2>Tags</h2>
+      <div data-testid="tags-page-scroll" style="flex:1 1 0;min-height:0;overflow-y:auto">${rows.join('')}</div>
+    </section>
+    <nav style="height:300px;overflow-y:auto">${rows.join('')}</nav></main></body>`);
+  const { findings } = await audit(page);
+  // The squeezed list, never the full-height one beside it that simply scrolls.
+  expect(findings.filter((f) => f.kind === 'collapsed')).toEqual([
+    expect.objectContaining({ where: expect.stringContaining('tags-page-scroll') }),
+  ]);
+});
+
 test('finds nothing on a screen that keeps the conventions', async ({ page }) => {
   await page.setContent(`<!doctype html><body><fieldset style="border:1px solid #ccc;width:400px">
     <legend>Analytics ID</legend><div style="display:flex;gap:8px">
