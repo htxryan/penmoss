@@ -7,14 +7,12 @@ Open Settings with ⌘, on the Mac, or from **☰** on Android. **Search Setting
 
 ## Where settings are kept
 
-| Kept                                                                                 | Settings                                                                                               | Marked               |
-| ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ | -------------------- |
-| In your [Primary Notebook](/docs/organise/#the-primary-notebook), so on every device | Most: custom themes, Quick Access, symbols, Daily Notes, Quick Capture, AI prompts and the rest        |                      |
-| On each device                                                                       | Appearance, Sidebar (Home), Note, the AI provider and key, and everything under This Mac or This Phone | A laptop             |
-| Once for your Macs, once for your phones                                             | Keyboard shortcuts                                                                                     | A monitor or a phone |
-| In the notebook itself                                                               | Its time zone and templates, its name and badge: the same for every device and agent                   |                      |
+- **In your [Primary Notebook](/docs/organise/#the-primary-notebook)**, so on every device: most settings, such as custom themes, Quick Access, symbols, Daily Notes, Quick Capture and the AI prompts. **Copy Settings…** and **Keep Settings in Step** copy these to another notebook.
+- **On each device**, marked with a laptop: Appearance, Sidebar (Home), Note, the AI provider and key, and everything under This Mac or This Phone.
+- **Once for your Macs and once for your phones**, marked with a monitor or a phone: keyboard shortcuts.
+- **In each notebook**, the same for every device and agent: its time zone, templates, name and badge.
 
-Point at the mark, or the ⓘ by a page's title, for which notebook your settings sync through. **Copy Settings…** and **Keep Settings in Step** copy only the first row.
+The ⓘ by a page's title names the notebook your settings sync through.
 
 ## On the Mac
 

@@ -5,13 +5,11 @@ description: How AI agents such as Claude Code read and edit your notes through 
 
 An AI agent reaches your notebooks in one of three ways:
 
-| Way in                            | For                                                                                                                                | Set it up                                                  |
-| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| **The MCP server**, `penmoss mcp` | Agents on your Mac that speak [MCP](https://modelcontextprotocol.io): Claude Code, Codex, OpenCode, Cursor, the Claude desktop app | [Connect an agent](/docs/agents/connect/)                  |
-| **The CLI**, `penmoss`            | Agents that run shell commands, and scripts                                                                                        | [The penmoss CLI](/docs/reference/cli/#agents-and-the-cli) |
-| **Your relay**                    | Claude on the web and on your phone, which can't run anything on your Mac                                                          | [Use Penmoss in Claude](/docs/agents/claude-ai/)           |
+- **The MCP server**, `penmoss mcp`, for agents on your Mac that speak [MCP](https://modelcontextprotocol.io): Claude Code, Codex, OpenCode, Cursor, the Claude desktop app. See [Connect an agent](/docs/agents/connect/).
+- **The CLI**, `penmoss`, for agents that run shell commands, and scripts. See [The penmoss CLI](/docs/reference/cli/#agents-and-the-cli).
+- **Your relay**, for Claude on the web and on your phone, which can't run anything on your Mac. See [Use Penmoss in Claude](/docs/agents/claude-ai/).
 
-All three offer the same [MCP tools](/docs/reference/mcp/). The server and the CLI run from the Penmoss app on your Mac and need no account, token or extra install.
+The server and your relay offer the same [MCP tools](/docs/reference/mcp/), and the CLI most of them as commands. The server and the CLI run from the Penmoss app on your Mac and need no account, token or extra install.
 
 ## One server, every notebook
 
