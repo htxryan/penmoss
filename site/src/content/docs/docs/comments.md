@@ -7,28 +7,21 @@ Comments sync with the notebook but stay out of the note's markdown.
 
 ## Comment on a note
 
-- **On a passage:** select text and choose **Comment** in the formatting toolbar (⌘⌥⇧M). Type, then send with ⌘Enter. The passage stays highlighted; click it to open its thread.
-- **At a point:** with nothing selected, **Comment** anchors the thread where the caret is.
-- **On the whole note:** choose **Add Note Comment** in the Comments tab.
-- **On Android:** **Comment** is in the selection menu, and the note's ⋮ menu has **Comments**. Tap a highlighted passage to open its thread.
-
-## The Comments tab
-
-**Show or Hide Comments** (⌘⌥⇧A) opens the note panel's **Comments** tab: the note's threads in the order of the note, filtered by **Open** or **Resolved**. A thread has **Reply**, **Resolve** (or **Reopen**), **Show in the Note** and **Delete Thread**; you can edit or delete your own comments.
+- **On a passage:** select text and choose **Comment** (⌘⌥⇧M), type, then send with ⌘Enter. Click the highlighted passage later to open its thread.
+- **On the whole note:** **Add Note Comment** in the note panel's **Comments** tab (⌘⌥⇧A).
+- **On Android:** **Comment** is in the selection menu, and **Comments** in the note's ⋮ menu.
 
 ## Send a thread to an agent
 
 Ask an agent to work on a passage: it reads the thread, edits the note and replies in the thread.
 
 1. Comment on the passage with what you want, such as "Make this shorter".
-2. In the thread, open **Send To…** and choose a session, under **Running** or **Not running**.
-
-**Stop Sending**, in the same menu, takes it back. If the session has ended, the thread says **Not sent: the session is gone**, with **Send Again**.
+2. In the thread, open **Send To…** and choose a session.
 
 ### Who you can send to
 
-| Agent                             | How it gets the thread                                                                                                                                                                                                                    |
-| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Claude Code, with its channel     | Arrives in the running session at once ([set it up](/docs/agents/connect/#receive-comments-from-your-notes)). The session is named by its folder, such as **Claude Code · garden**, and is offered for seven days after it was last seen. |
-| **claude.ai**, through your relay | Waits (**Waiting for claude.ai**) until you ask Claude, in a conversation with the connector on, to "Answer my Penmoss comments" ([Use Penmoss in Claude](/docs/agents/claude-ai/)).                                                      |
-| Any other agent in **Send To…**   | Waits until you ask the agent to check its comments. It finds them with `list_comment_threads` and `sentToMe: true` ([MCP tools](/docs/reference/mcp/#comments)).                                                                         |
+| Agent                             | How it gets the thread                                                                                                                                                    |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Claude Code, with its channel     | Arrives in the running session at once ([set it up](/docs/agents/connect/#receive-comments-from-your-notes)). A session is offered for seven days after it was last seen. |
+| **claude.ai**, through your relay | Waits until you ask Claude, with the connector on, to "Answer my Penmoss comments" ([Use Penmoss in Claude](/docs/agents/claude-ai/)).                                    |
+| Any other agent in **Send To…**   | Waits until you ask the agent to check its comments. It finds them with `list_comment_threads` and `sentToMe: true` ([MCP tools](/docs/reference/mcp/#comments)).         |

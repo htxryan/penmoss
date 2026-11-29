@@ -15,7 +15,7 @@ With no git sign-in for GitHub, Penmoss offers its own:
 2. Enter the code there (**Copy Code** copies it) and approve Penmoss.
 3. Back in Penmoss, choose **Continue**.
 
-Penmoss keeps the sign-in in the Keychain, and uses it to list your repositories, sync notebooks it added from GitHub over HTTPS, and [send feedback](/docs/help/feedback/). **Settings → GitHub** shows whose it is, with **Sign Out**.
+Penmoss keeps the sign-in in the Keychain, and uses it to list your repositories, sync notebooks it added from GitHub over HTTPS, and [send feedback](/docs/help/feedback/).
 
 To use git's sign-in instead, install the GitHub CLI, run `gh auth login`, then `gh auth setup-git`, and choose **Try Again**. If git itself is missing, run `xcode-select --install` in Terminal.
 
@@ -45,7 +45,7 @@ Use a token for a host or repository your sign-in can't reach, or for a notebook
 | Listing and adding any repository | Classic, with the **repo** scope                                 |
 | Send Feedback only                | Classic, with the **public_repo** scope                          |
 
-Save a notebook's token on the **Git** tab of its page in Settings: **Sign-In** on the Mac, **Personal Access Token** on Android, then **Save Token**. It is kept encrypted on the device. **Forget Token** removes it.
+Save a notebook's token on the **Git** tab of its page in Settings: **Sign-In** on the Mac, **Personal Access Token** on Android, then **Save Token**. It is kept encrypted on the device.
 
 When a token expires, the notebook says **Sync Stopped**: save a new one the same way.
 

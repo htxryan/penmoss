@@ -15,30 +15,12 @@ Type `[[` and part of a note's title, then pick it, or choose **Create "…"** t
 | `![[Garden plan]]`       | The note [embedded](/docs/editor/#embedded-notes) |
 
 - **Open a link:** click it, or move into it and press Enter. Clicking a link to a missing note makes the note.
-- **On the Mac:** ⌘-click opens it in a [new tab](/docs/install/mac/#tabs) behind, ⌘⇧-click in front, and ⌥-click in a [window of its own](/docs/install/mac/#note-windows).
-- **Links stay inside one notebook.**
+- **On the Mac:** ⌘-click opens it in a [new tab](/docs/install/mac/#tabs), and ⌥-click in a [window of its own](/docs/install/mac/#note-windows).
 
 ## Backlinks
 
-The note panel's **Metadata** tab (⌘⌥⇧I) lists the notes that refer to this one:
-
-- **Linked Mentions:** notes that link to it or embed it (marked **Embeds**).
-- **Unlinked Mentions:** notes that mention its title without a link.
-
-## The local graph
-
-The note panel's **Local Graph** tab shows the note, the notes it links to and the notes linking to it. **Depth** reaches 1 to 3 links out. Click a note to open it, or choose **Open Full Graph**.
+The note panel's **Metadata** tab (⌘⌥⇧I) lists the notes that link to this one, and under **Unlinked Mentions** the notes that name it without a link.
 
 ## The graph
 
-**Graph** (⌘⇧G, or **Graph** in the sidebar) draws each note as a dot and each link as a line, coloured by top-level folder, with a legend. Click a note to open it.
-
-| Control             | What it does                                      |
-| ------------------- | ------------------------------------------------- |
-| **All Notes**       | Every note, or only the notes around the open one |
-| **Depth**           | How many links out from the open note             |
-| **Folder**, **Tag** | Only the notes in one folder or with one tag      |
-| **Tags as Nodes**   | Draws each tag as a dot, joined to its notes      |
-| **Unlinked Notes**  | Shows or hides notes with no links                |
-
-On Android, the **Find a note** field brings a note to the middle. A notebook of more than 1,500 notes opens around the newest note; **Show Everything** draws the rest.
+**Graph** (⌘⇧G) draws your notes and the links between them; click a note to open it. The note panel's **Local Graph** tab draws only the notes around this one.

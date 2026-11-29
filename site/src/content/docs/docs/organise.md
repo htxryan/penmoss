@@ -7,79 +7,47 @@ description: Organise notes in notebooks, folders and nested tags, and keep the 
 
 Add a notebook with **Settings → All Notebooks → Add Notebook…** ([Your first notebook](/docs/first-notebook/#more-notebooks)).
 
-- **Search** covers every notebook and labels each result with its notebook.
-- **Links, embeds, tags and the graph** stay inside one notebook.
+- **Search** covers every notebook; **links, embeds, tags and the graph** stay inside one.
 - **New notes** go where you last clicked: a notebook's top level, or a folder.
-- **Move to Notebook…** and **Copy to Notebook…**, in a note's or folder's right-click menu, take it to another notebook. A copy keeps the tags you added to its notes if **Copy Tags** is ticked; tags written in the text always go with it.
-
-### Rename a notebook
-
-Right-click its row in the sidebar and choose **Rename Notebook**, or use **Rename…** in the row's ⋯ menu.
-
-### Notebook badges
-
-To change a notebook's badge, open the notebook's page in **Settings → All Notebooks**, and on **Overview** use the **Badge** rows:
-
-- **Colour:** one of ten, or **Custom…**.
-- **Shows:** a **Letter**, a **Number** (0 to 99) or an **Icon**. **Choose Icon…** opens a picker: type to search about 2,000 icons.
-- **Reset to Default** brings back the first letter and its colour.
+- **Move to Notebook…** and **Copy to Notebook…**, in a note's or folder's right-click menu, take it to another notebook.
 
 ### The Primary Notebook
 
-Your **Primary Notebook** holds Today's and This Week's notes, the calendar, the Inbox and captures, and your app settings. Choose it with **Primary Notebook** in **Settings → All Notebooks**; each device chooses its own.
+Your **Primary Notebook** holds Today's and This Week's notes, the Inbox and captures, and your app settings. Choose it with **Primary Notebook** in **Settings → All Notebooks**; each device chooses its own.
 
-To give another notebook the same settings, choose **Copy Settings…** under **Between Notebooks**, pick **From** and **To**, and choose **Copy Settings**. **Keep Settings in Step** copies every change from then on.
+To give another notebook the same settings, use **Copy Settings…** there; **Keep Settings in Step** copies every change from then on.
 
 ## Folders
 
-| To             | Do this                                                                                                       |
-| -------------- | ------------------------------------------------------------------------------------------------------------- |
-| Make a folder  | **New Folder** (⌘⌥⇧N), or right-click a folder and choose **New Folder Here**.                                |
-| Rename it      | Right-click it and choose **Rename**, or press F2 on it.                                                      |
-| Move it        | Drag it, or press ⌥↑ or ⌥↓ on it.                                                                             |
-| Delete it      | Right-click it and choose **Delete Folder…**. Its notes move up a level; the folder goes to Trash.            |
-| Sort its notes | **Sort Order…** in the notebook's ⋯ menu: **Manual** (drag to reorder, the default), **A–Z** or **Modified**. |
+- **F2** renames a folder, and **⌥↑** and **⌥↓** move it.
+- **Delete Folder…** moves its notes up a level and the folder to Trash.
+- **Sort Order…**, in the notebook's ⋯ menu, is **Manual** (drag to reorder, the default), **A–Z** or **Modified**.
 
 ## Moving notes
 
-- **One note:** drag it to a folder, or choose **Move to Folder…** in its ⋯ menu.
-- **Several:** Shift-click a range, ⌘-click to add or remove one, then right-click for **Move N Notes…** or **Move N Notes to Trash**.
-- **Rename or duplicate one:** right-click it in the sidebar for **Rename** or **Duplicate**.
-
-Every move can be undone from the message that follows it.
+Drag a note to a folder, or choose **Move to Folder…** in its ⋯ menu. To move several, Shift-click a range or ⌘-click each, then right-click.
 
 ## Tags
 
 A tag is a word after `#` in a note, such as `#ideas`, or an entry in the note's tags. Tags nest with `/`: `#work/plans` is inside `#work`. They ignore case, and need a letter: `#2026` isn't a tag.
 
-- **Tag a note:** **Add a Tag to This Note**, or the tag field in the note panel's **Metadata** tab.
-- **See a tag's notes:** choose it in the sidebar's **Tags** section, in a note's tags, or ⌘-click it in the text. [Search](/docs/search/) opens with that tag, newest first.
+⌘-click a tag in the text to [search](/docs/search/) for its notes.
 
 ### The Tags page
 
-The **Tags** page (the **#** in the sidebar's top row) lists each notebook's tags, with how many notes have each and what it means. Type in the filter to find a tag by name or description.
+The **Tags** page (**#** in the sidebar) lists each notebook's tags, with their counts and descriptions.
 
-| To                       | Do this                                                                                                                                   |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| Describe a tag           | Choose its description (or **Add a Description**) and type.                                                                               |
-| Rename it                | **Rename…** in its ⋯ menu, or F2. It changes in every note, Trash included; a tag inside it can be renamed with it.                       |
-| Merge tags               | Tick them and choose **Merge…**, or **Merge Into…** in one's ⋯ menu. Renaming a tag to one that exists merges them too.                   |
-| Delete tags              | Tick them and choose **Delete…**. They leave every note; a tag in the text keeps its word without the #.                                  |
-| Write descriptions by AI | **Generate AI Description**, or **Generate All…** for every tag without one ([AI Descriptions](/docs/ai-descriptions/#tag-descriptions)). |
-| Undo                     | **Undo** in the message after a rename, merge or delete.                                                                                  |
+- **Rename…** changes the tag in every note, Trash included. Renaming a tag to one that exists merges them.
+- **Delete…** takes tags off every note; a tag in the text keeps its word without the #.
+- Describe a tag so agents choose it well, or let [AI Descriptions](/docs/ai-descriptions/#tag-descriptions) write it.
 
-On Android, **Tags** (on Home) lists tags with their descriptions; long-press one to rename, merge (rename it to a tag that exists) or describe it. Delete tags on the Mac.
+On Android, long-press a tag on the **Tags** page to rename or describe it. Delete tags on the Mac.
 
 ## Quick Access
 
-Quick Access holds up to 20 notes you want at hand, on every device.
-
-- **Pin a note:** **Pin to Quick Access** in its ⋯ menu, or drag it, or its tab, onto the section.
-- **Unpin it:** right-click it and choose **Remove from Quick Access**.
-
-On Android, Quick Access is a page in the menu (☰).
+Quick Access holds up to 20 notes you want at hand, on every device. Choose **Pin to Quick Access** in a note's ⋯ menu, or drag the note or its tab onto the section.
 
 ## Recent Notes and the Inbox
 
-- **Recent Notes** lists the notes opened on this device or changed anywhere, newest first. **Switch to a Recent Note** (⌘E) steps through them.
+- **Switch to a Recent Note** (⌘E) steps through the notes you opened or changed, newest first.
 - **Inbox** is the top-level folder [quick capture](/docs/quick-capture/) files new notes in.

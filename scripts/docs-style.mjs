@@ -6,6 +6,8 @@
 //   works", "no longer", "used to", "legacy";
 // - reassurance and filler: "nothing is lost", "stays as it is", "is fine", "you can always",
 //   "don't worry", "this page shows", "simply", "in order to", "note that", "basically";
+// - a tour of the screen (A1726): five or more bold names in a row, listing what a menu or page holds;
+// - a `penmoss://` link outside the CLI reference's tables;
 // - a paragraph or bullet of more than 4 sentences or 80 words.
 //
 // Frontmatter, code, inline code, bold names, tables, headings, imports and HTML are skipped.
@@ -42,6 +44,10 @@ const BANNED = [
   [/\bbasically\b/i, 'filler: delete it'],
 ];
 
+// Five or more bold names in a row, "**A**, **B**, **C**, **D** and **E**": a tour of a menu,
+// toolbar or Settings page, which the screen already shows. Checked before bold names are blanked.
+const TOUR = /(\*\*[^*]+\*\*,\s+){3,}\*\*[^*]+\*\*,?\s+(and|or)\s+\*\*[^*]+\*\*/;
+
 const MAX_WORDS = 80;
 const MAX_SENTENCES = 4;
 
@@ -51,7 +57,7 @@ const MAX_SENTENCES = 4;
  */
 function prose(text) {
   const lines = text.split('\n');
-  /** @type {{ line: number, text: string }[]} */
+  /** @type {{ line: number, text: string, tour: boolean, link: boolean }[]} */
   const out = [];
   let fence = false;
   let front = lines[0] === '---';
@@ -66,11 +72,9 @@ function prose(text) {
       continue;
     }
     if (fence || t === '' || /^(\||#|<|:::|import |export |\{|\})/.test(t)) continue;
-    const plain = t
-      .replace(/^([-*]|\d+\.)\s+/, '')
-      .replace(/`[^`]*`/g, '`…`')
-      .replace(/\*\*[^*]+\*\*/g, (b) => (/[.!?]$/.test(b) ? '**…**.' : '**…**'));
-    out.push({ line: i + 1, text: plain });
+    const line = t.replace(/^([-*]|\d+\.)\s+/, '').replace(/`[^`]*`/g, '`…`');
+    const plain = line.replace(/\*\*[^*]+\*\*/g, (b) => (/[.!?]$/.test(b) ? '**…**.' : '**…**'));
+    out.push({ line: i + 1, text: plain, tour: TOUR.test(line), link: /penmoss:\/\//.test(t) });
   }
   return out;
 }
@@ -84,7 +88,17 @@ function prose(text) {
 export function problems(text, file = '<page>') {
   /** @type {string[]} */
   const found = [];
-  for (const { line, text: t } of prose(text)) {
+  for (const { line, text: t, tour, link } of prose(text)) {
+    if (link) {
+      found.push(
+        `${file}:${line}: a \`penmoss://\` link is a power-user extra: leave it to the CLI reference's table`,
+      );
+    }
+    if (tour) {
+      found.push(
+        `${file}:${line}: five or more bold names in a row is a tour of the screen: say only what it doesn't show`,
+      );
+    }
     for (const [re, why] of BANNED) {
       const m = re.exec(t);
       if (m) found.push(`${file}:${line}: "${m[0]}" is ${why}`);

@@ -27,7 +27,7 @@ One MCP server serves every notebook on your Mac, through an **agent copy** of e
 Reference note via Penmoss MCP tool read_note {"id":"K7QD-9HTF2CXA"}
 ```
 
-`K7QD-9HTF2CXA` is the note's **short id**: four characters for its notebook, then eight for the note. Every MCP tool, `penmoss` command and `penmoss://note/` link takes a short id or the full 26-character id.
+`K7QD-9HTF2CXA` is the note's **short id**. Every MCP tool and `penmoss` command takes it, or the full 26-character id.
 
 ## Note and tag descriptions
 
