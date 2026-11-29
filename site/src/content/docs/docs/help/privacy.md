@@ -12,7 +12,7 @@ The full policy is the [privacy policy](/privacy).
 - **On your relay**, if you run one: a copy of each notebook you added, in your own Cloudflare account ([What the relay keeps](/docs/relay/#what-the-relay-keeps)).
 - **In a browser**, in the tab, or kept in the browser if you chose **Keep Notebooks Here** ([Penmoss in a browser](/docs/browser/#is-this-your-computer)).
 
-No Penmoss server holds your notes, and there is no Penmoss account. We never receive your notes.
+No Penmoss server holds your notes, and there is no Penmoss account.
 
 :::caution
 Penmoss does not check who can read your repository. Keep it **private** to keep your notes private.
@@ -24,7 +24,7 @@ Penmoss does not check who can read your repository. Keep it **private** to keep
 - **Send feedback**, only when you send it: an issue on Penmoss's GitHub repository, with what you wrote, the screenshots you chose and a description of the screen, never a note's text. See [Send feedback](/docs/help/feedback/).
 - **Agents you connect**, and Claude through your relay, read and change your notebooks. Their providers handle what they read under their own terms. Penmoss never sends your notes to an AI service by itself.
 - **The search model** is downloaded once from Hugging Face on the Mac. Semantic search then runs on your Mac; your notes are not sent anywhere.
-- **Pictures from the web** in a note are downloaded from their websites, which see your IP address. On Android, **Settings → Storage → Load Pictures from the Web** sets it to **Always**, **On Wi-Fi** or **Never**.
+- **Pictures from the web** in a note are downloaded from their websites, which see your IP address ([on Android](/docs/install/android/#storage) you can turn this off).
 - **Updates**: the Mac app asks GitHub for the newest build when it checks.
 - **Usage data**, only if you choose **Share Usage Data**: the names of the commands, shortcuts, buttons, screens and settings you use, and the shape of your notes and how much you type, never the words, sent to Penmoss's own server. See [Usage data](#usage-data) below.
 - **Logs**, only when you attach them to a bug report (or, on Android, share them with **Share Log File**), after names, paths, IDs and secrets are replaced.
@@ -43,7 +43,7 @@ The apps, the CLI and the MCP server keep a record of what you do in Penmoss, by
 
 ## Tokens and sign-ins
 
-- **On the Mac**, tokens for git and GitHub are encrypted with a key kept in the Keychain, and never shown again once saved. Penmoss hands a token to git only while it syncs.
+- **On the Mac**, tokens for git and GitHub are encrypted with a key kept in the Keychain, and never shown again once saved.
 - **On Android**, tokens and the commit signing key are encrypted with a key in the Android Keystore, and stay out of Android's backups.
 - **The CLI** keeps tokens in the system keychain, or in `~/.penmoss/credentials.json` readable only by you.
 - **Your relay** keeps its GitHub App's key, your GitHub sign-in and notebook tokens in its storage, encrypted at rest, and never shows them.
@@ -53,7 +53,7 @@ Use a token that can reach only the notebook's repository, such as a fine-graine
 ## What protects your notes
 
 - **History.** Every change is a commit, named after the device or agent that made it, and can be restored or reverted. See [History and Trash](/docs/history/).
-- **The [owner check](/docs/history/#the-owner-check).** Actions that lose or rewrite notes ask for Touch ID, your password, fingerprint, face or screen lock first. It runs on the device; Penmoss never sees it.
+- **The [owner check](/docs/history/#the-owner-check).** Actions that lose or rewrite notes ask for Touch ID, your password, fingerprint, face or screen lock first, on the device.
 - **Your relay answers only you.** It lets in only the GitHub account it was set up for ([Who can reach your notebooks](/docs/relay/manage/#who-can-reach-your-notebooks)).
 - **Only you delete for good.** No agent, script or command can delete a note for good.
 - **Agents' edits are checked** against what they read, and each agent writes as itself. See [Safe edits](/docs/agents/#safe-edits).

@@ -5,7 +5,7 @@ description: Run any command from the palette, use the default shortcuts on a Ma
 
 ## The command palette
 
-**⌘K** opens the command palette: type part of a command or a note's title, then press Enter. With nothing typed it lists your five most recent notes, then every command by area. Everything in Penmoss's menus is a command, so it is here too, with its shortcut.
+**⌘K** opens the command palette: type part of a command or a note's title, then press Enter. With nothing typed it lists your recent notes, then every command.
 
 - **Quick Open Note…** (⌘P) opens a note by its title.
 - **Switch to a Recent Note** (⌘E): hold ⌘ and press E to step through recent notes, add ⇧ to step back, and let go to open one.
@@ -19,23 +19,23 @@ On Android, the palette is **Actions** in Search: **Commands** on Home, or Ctrl+
 2. Click a command's shortcut, or **Add Shortcut** for one with none, and press the keys you want. Escape cancels.
 3. If another command has those keys, Penmoss names it; **Use It Here Instead** moves them.
 
-| To                | Do this                                                                                |
-| ----------------- | -------------------------------------------------------------------------------------- |
-| Put one back      | **Reset** on its row. A changed shortcut says what it was, such as "Changed from ⌘⌥N". |
-| Take one away     | **Remove**, when you point at its row.                                                 |
-| Put them all back | **Reset to Defaults…**, at the top and the foot of the page.                           |
-| Find a command    | Type part of its name, its area or its keys in the search field.                       |
-| See what keys do  | With the search field selected, press them, such as ⌘⌥M. Escape clears them.           |
-| Filter the list   | **All**, **Changed** (with how many) or **None Set**.                                  |
+| To                | Do this                                                                      |
+| ----------------- | ---------------------------------------------------------------------------- |
+| Put one back      | **Reset** on its row.                                                        |
+| Take one away     | **Remove**, when you point at its row.                                       |
+| Put them all back | **Reset to Defaults…**                                                       |
+| Find a command    | Type part of its name, its area or its keys in the search field.             |
+| See what keys do  | With the search field selected, press them, such as ⌘⌥M. Escape clears them. |
+| Filter the list   | **All**, **Changed** (with how many) or **None Set**.                        |
 
-- A shortcut needs ⌘, Ctrl or ⌥, and on a Mac not ⌥ alone with a letter, which types a character.
+- A shortcut needs ⌘, Ctrl or ⌥, and on a Mac not ⌥ alone with a letter.
 - Keys kept for the system and for editing, such as ⌘C, ⌘V, ⌘Z, ⌘F, ⌘W and ⌘Q, can't be taken.
 - Your shortcuts sync between your Macs, and separately between your phones and other devices ([Settings](/docs/reference/settings/#where-settings-are-kept)).
 - The [quick capture hotkey](/docs/quick-capture/#change-the-hotkey) is set in **Settings → Quick Capture**.
 
 ## On Android, Windows and Linux
 
-With a hardware keyboard on Android, or in a [browser](/docs/browser/) on Windows or Linux, Ctrl takes the place of ⌘, and many shortcuts that use ⌘⌥ on a Mac use Alt instead. The tables below give both. In a browser, the browser keeps ⌘T, ⌘W, ⌘N, ⌘Q, ⌘⇧T, ⌘⇧N and ⌘Tab (Ctrl on Windows and Linux) for itself.
+With a hardware keyboard on Android, or in a [browser](/docs/browser/) on Windows or Linux, Ctrl takes the place of ⌘, and many ⌘⌥ shortcuts use Alt. In a browser, the browser keeps ⌘T, ⌘W, ⌘N, ⌘Q, ⌘⇧T, ⌘⇧N and ⌘Tab (Ctrl on Windows and Linux) for itself.
 
 ## Default shortcuts
 
@@ -116,5 +116,3 @@ In the Mac app's main window ([Tabs](/docs/install/mac/#tabs)).
 ### In the sidebar
 
 With a folder focused, F2 renames it, Delete deletes it, and ⌥↑ and ⌥↓ (Alt+↑ and Alt+↓) move it.
-
-Many commands have no shortcut until you give one, such as **Keep on Top**, **Move to Folder…**, **Send Feedback** and every **Insert: …** block.

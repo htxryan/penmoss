@@ -3,7 +3,7 @@ title: Git sign-in and tokens
 description: How Penmoss signs in to your git host on the Mac, Android and the command line, GitHub accounts and tokens, and the name, email and signature on its commits.
 ---
 
-Penmoss has no account of its own. Each device syncs with its own sign-in to your git host, the way `git` does.
+Each device signs in to your git host itself.
 
 ## On the Mac
 
@@ -30,11 +30,9 @@ A notebook on another host signs in with a token of its own, given when you add 
 
 ## Several GitHub accounts
 
-The Mac and the phone can each keep several GitHub accounts, such as a personal one and a work one.
-
 - **Add one:** **Add Account** in **Settings → GitHub**, or **Add Another Account…** in Add Notebook. GitHub signs in the account its page shows at the top right, so switch to the other account there before you enter the code.
-- **Pick one when adding a notebook:** the repositories list shows the account in use at the top. Tap or click it to switch accounts, add one, manage them or refresh the list.
-- **Each notebook syncs as the account you added it with**, and keeps working if you later sign out of that account.
+- **Pick one when adding a notebook:** the account in use is at the top of the repositories list; choose it to switch.
+- **Each notebook syncs as the account you added it with.**
 - **The first account sends feedback.** **Use for Send Feedback** on another makes it the first.
 
 ## Tokens
@@ -47,7 +45,7 @@ Use a token for a host or repository your sign-in can't reach, or for a notebook
 | Listing and adding any repository | Classic, with the **repo** scope                                 |
 | Send Feedback only                | Classic, with the **public_repo** scope                          |
 
-Save a notebook's token on the **Git** tab of its page in Settings: **Sign-In** on the Mac, **Personal Access Token** on Android, then **Save Token**. Penmoss keeps it in the Keychain (encrypted on Android), hands it to git only when it syncs, and never shows it again. **Forget Token** removes it.
+Save a notebook's token on the **Git** tab of its page in Settings: **Sign-In** on the Mac, **Personal Access Token** on Android, then **Save Token**. It is kept encrypted on the device. **Forget Token** removes it.
 
 When a token expires, the notebook says **Sync Stopped**: save a new one the same way.
 

@@ -3,7 +3,7 @@ title: More devices
 description: Open a notebook you already have on another Mac, an Android phone, the command line or a browser.
 ---
 
-Every device that can reach a notebook's repository can open it. Each keeps its own copy, works offline and syncs through the repository, and edits made on two devices at once are merged ([Sync](/docs/help/sync/)).
+Every device that can reach a notebook's repository can open it. See [Sync](/docs/help/sync/).
 
 ## Another Mac
 
@@ -18,7 +18,7 @@ With a notebook open already, use **Settings → All Notebooks → Add Notebook�
 1. [Install Penmoss](/docs/install/android/) and open it.
 2. Tap **Get Started**, choose **Open an Existing Notebook** and tap **Continue**.
 3. Sign in to GitHub, or use a token ([Git sign-in](/docs/git/#on-android)).
-4. Tap **Open** beside the notebook. Penmoss clones it and opens it after the first sync.
+4. Tap **Open** beside the notebook. It opens after the first sync.
 
 For another host, choose **Paste a URL**: its HTTPS address, a token, and under **More Options** the **Branch** and **Folder**.
 

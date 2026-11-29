@@ -3,7 +3,7 @@ title: Comments
 description: Comment on a passage or a whole note, reply and resolve, and send a thread to an agent to act on.
 ---
 
-Comments are kept with the note in your notebook, outside its markdown, so they sync to your other devices without changing the `.md` file.
+Comments sync with the notebook but stay out of the note's markdown.
 
 ## Comment on a note
 
@@ -14,7 +14,7 @@ Comments are kept with the note in your notebook, outside its markdown, so they 
 
 ## The Comments tab
 
-**Show or Hide Comments** (⌘⌥⇧A) opens the note panel's **Comments** tab: the note's threads in the order of the note, filtered by **Open** or **Resolved**. In a thread you can **Reply**, **Resolve** (or **Reopen**), **Show in the Note** and **Delete Thread**, and edit or delete a comment of your own (**Edit Comment**, **Delete Comment**). A thread whose passage was deleted is listed last.
+**Show or Hide Comments** (⌘⌥⇧A) opens the note panel's **Comments** tab: the note's threads in the order of the note, filtered by **Open** or **Resolved**. A thread has **Reply**, **Resolve** (or **Reopen**), **Show in the Note** and **Delete Thread**; you can edit or delete your own comments.
 
 ## Send a thread to an agent
 
@@ -22,7 +22,6 @@ Ask an agent to work on a passage: it reads the thread, edits the note and repli
 
 1. Comment on the passage with what you want, such as "Make this shorter".
 2. In the thread, open **Send To…** and choose a session, under **Running** or **Not running**.
-3. The thread shows **Sending to …**, **Sent to …**, **Seen**, then **Replied**. Expect 5 to 15 seconds each way.
 
 **Stop Sending**, in the same menu, takes it back. If the session has ended, the thread says **Not sent: the session is gone**, with **Send Again**.
 

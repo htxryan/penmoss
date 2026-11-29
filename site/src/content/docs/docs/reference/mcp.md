@@ -6,7 +6,6 @@ description: The 35 tools Penmoss's local MCP server gives an agent, with their 
 `penmoss mcp` is a stdio MCP server for every notebook on your Mac with an agent copy; `penmoss mcp --notebook <name>` serves one. To connect an agent, see [Connect an agent](/docs/agents/connect/). Your [relay](/docs/agents/claude-ai/) offers the same tools to Claude on the web.
 
 - **35 tools**, no resources and no prompts. Required arguments are marked \*.
-- **Instructions** tell the client how to use them: search first, pass `baseVersion` to edits, and read again after a conflict.
 - **MCP versions** 2024-11-05 to 2025-11-25.
 
 ## More than one notebook
@@ -17,8 +16,7 @@ Without `--notebook`, the server reaches every notebook at once, and each tool a
 - **Searches and lists cover every notebook.** `search_notes`, `list_recent`, `list_folder`, `list_tags`, `describe_tags`, `list_comment_threads` and `get_settings` give results from every notebook, and each result names its `notebook`. Pass `notebook` to look in one. A notebook that stays busy syncing for 5 seconds is left out and listed under `skipped`.
 - **A new note, folder or daily note needs `notebook`** when there's more than one: `create_note` without a `folderId`, `get_daily_note`, `create_folder` without a `parentId`, `set_settings`, `rename_tag`, and `set_folder_sort` for the top level. Without it, the server says which notebooks there are.
 - **Nothing moves between notebooks.** Moving a note or folder into another notebook's folder is refused with `cross_notebook`. Make it in the other notebook and trash this one.
-- **Each notebook syncs on its own.** It syncs when it's first used, pushes a minute after its edits settle, and is pulled every two minutes while it's in use. A notebook added while the server runs is served from the next call.
-- **Semantic search covers every notebook** when it's on in Settings → Semantic Search. The model opens once for the whole server. While no other Penmoss process is indexing, the server indexes every notebook it serves, a little at a time, each in turn, and `coverage` says how far each notebook has got.
+- **Semantic search covers every notebook** when it's on in Settings → Semantic Search; `coverage` says how far each notebook's index has got.
 - **One channel for every notebook.** With `--channel`, the session is listed in every notebook, so **Send To…** offers it in each one. A thread arrives naming its notebook (`notebook`), and the agent's reply goes back to that notebook at once.
 
 ## Search and read
@@ -27,7 +25,7 @@ Without `--notebook`, the server reaches every notebook at once, and each tool a
 
 Searches the notebook. Arguments: `query`\*, `mode` (`hybrid`, `full-text` or `semantic`), `folderId`, `tag`, `updatedAfter`, `updatedBefore`, `limit` (1 to 50, 10 by default).
 
-- **`hybrid`** (the default) finds notes by their words and by their meaning. Each result says how it was found (`foundBy`) and, when found by meaning, the heading of the passage that matched. While Penmoss is still reading the notes, results say how many notes meaning covers.
+- **`hybrid`** (the default) finds notes by their words and by their meaning. Each result says how it was found (`foundBy`) and, when found by meaning, the heading of the passage that matched.
 - **`full-text`** finds notes by their words.
 - **`semantic`** finds notes by meaning alone.
 
@@ -37,7 +35,7 @@ Meaning needs the model on this Mac, and **Settings → Semantic Search** on whe
 
 - A tool's `id` is a note's 26-character id or its short id, such as `K7QD-9HTF2CXA`, in any case ([Point an agent at a note](/docs/agents/#point-an-agent-at-a-note)).
 - `search_notes`, `list_recent` and `list_folder` give each note's `shortId` beside its `id`.
-- Without `--notebook`, a short id finds its notebook. With it, a short id from another notebook is refused, with the command that reads it.
+- Without `--notebook`, a short id finds its notebook. With it, a short id from another notebook is refused.
 
 ### Reading
 
@@ -59,7 +57,7 @@ Meaning needs the model on this Mac, and **Settings → Semantic Search** on whe
 
 ### What tags mean
 
-`describe_tags` gives each tag's [description](/docs/organise/#the-tags-page) (`null` if none), how many `notes` have it or a tag inside it, and its parents' descriptions (`ancestors`, outermost first), so an agent reading `#project/penmoss` learns what `#project` means too.
+`describe_tags` gives each tag's [description](/docs/organise/#the-tags-page) (`null` if none), how many `notes` have it or a tag inside it, and its parents' descriptions (`ancestors`, outermost first).
 
 - With no `tags`, it gives every tag; with `tags`, those and the tags nested in each.
 - Agents read tag descriptions but can't change them.
@@ -85,15 +83,6 @@ Meaning needs the model on this Mac, and **Settings → Semantic Search** on whe
 1. `read_note` returns a `baseVersion`; pass it to an edit.
 2. The edit goes ahead only if that part of the note is as it was read. Otherwise nothing changes, and the result shows the text as it was and as it is now.
 3. Read the note again and redo the edit on the new text; never resend the old edit.
-
-The server remembers the last 8 versions it read of each note.
-
-### Notes from a newer Penmoss
-
-A note can hold content only a newer Penmoss knows, such as a new kind of block.
-
-- Reading it gives its text only, with a `notice`, and no headings to edit by.
-- An edit to its body (`append_to_note`, `update_section`, `replace_text`, `attach_file`, `revert_edit`) is refused with `unsupported_content`. Its title and tags can still change.
 
 ## Folders
 
@@ -135,6 +124,4 @@ With `--channel`, the server is also a Claude Code channel: a thread you send to
 
 ## Syncing
 
-- The server syncs when it starts, pushes a minute after edits settle, and pulls every two minutes.
 - With `--channel`, it checks the repository every 10 seconds and pushes its own writes at once.
-- When it stops with edits not pushed, it pushes them in the background.

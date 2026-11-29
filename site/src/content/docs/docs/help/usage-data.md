@@ -37,8 +37,6 @@ Counts are rounded into ranges ("10–49 notes"), except the lengths of note blo
 - **A note's shape** is its blocks in order, each one's kind and exact length in characters: `p:182` a paragraph, `h2:18` a heading, `li.t.2:31` a checklist item nested one deep, `table.4x3:96` a table of 4 rows and 3 columns, `hr` a divider. No word, title, code language, link or picture is part of it.
 - **A note or folder** is named by a keyed ID: 16 characters made from its own ID with a key that never leaves your device. The same note keeps the same keyed ID on that device, but nobody can turn it back into the note, its title or its path. **Reset My Analytics ID** and **Delete My Shared Data** make a new key.
 
-A couple of hours' writing makes about 15,000–20,000 events a day, so with **Don't Share** the record covers fewer days; raise **Keep at Most** under [Limits](#limits) to keep more.
-
 ### Never recorded
 
 Anything you write or name: note titles, text or excerpts; file, folder, tag, attachment, notebook and repository names, paths, branches and links; the words of a search (only its length); your GitHub account, email address and tokens; the values you pass to the CLI; what agents ask for or read. A Penmoss event has no place for text: each name comes from a fixed list in the app, and Penmoss's server drops any event that doesn't match it.
@@ -70,7 +68,7 @@ At the end of setting up, or once after the update that added it, Penmoss asks *
 - **Share Usage Data** sends the record, this setup included, to Penmoss's own server at t.penmoss.app, on Cloudflare. It keeps the events for 13 months, and note, input and tree events for 90 days, and never your IP address, and only Penmoss's developer reads them, through a private dashboard, to see which features are used and where people get stuck.
 - **Don't Share** keeps everything on your device. Nothing is ever sent.
 
-Events go in small batches about once a minute, in the background. Offline, they wait and are sent later; nothing you do waits for them.
+Events go in small batches about once a minute; offline, they wait.
 
 This is what one batch looks like:
 
@@ -144,7 +142,7 @@ In **Settings → Privacy** on the Mac, Android and in a browser:
 
 ### From the terminal
 
-Each run of `penmoss` records one event: the command, the names of its options (never their values or other arguments), the exit code, how long it took, and whether a person, an agent or a script ran it. The MCP server records each tool call by name, with the agent and whether it worked. Both go in the Mac's record, and the Mac app sends them, so they never wait on the network.
+Each run of `penmoss` records one event: the command, the names of its options (never their values or other arguments), the exit code, how long it took, and whether a person, an agent or a script ran it. The MCP server records each tool call by name, with the agent and whether it worked. Both go in the Mac's record, and the Mac app sends them.
 
 | Command                        | What it does                                                                                                                                          |
 | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -183,8 +181,8 @@ A browser you keep notebooks in is an install of its own, with its own analytics
 | At Most (lines)           | `report.lines` | 300      | 50–2,000      |
 | At Most (KB)              | `report.kb`    | 16 KB    | 4–40 KB       |
 
-A KB is 1,000 bytes and an MB 1,000 KB, as Finder and Android count them. Lowering a limit that would delete events or logs asks first and says how much; **Cancel** keeps the old value. Raising a limit never brings back what was deleted. **Reset to Defaults** puts every limit back.
+Lowering a limit that would delete events or logs asks first. **Reset to Defaults** puts every limit back.
 
 ## Logs
 
-The apps also keep a log on the device, with names, paths, IDs and secrets replaced as each line is written. It leaves only when you attach it to a bug report ([Send feedback](/docs/help/feedback/#anonymised-logs)), or on Android when you share it with **Settings → Privacy → Share Log File**. On the Mac, **Show Log File** shows it in Finder.
+The apps also keep an anonymised log on the device. It leaves only in a bug report, or when you share it yourself ([Anonymised logs](/docs/help/feedback/#anonymised-logs)).

@@ -11,7 +11,7 @@ Your [relay](/docs/relay/) serves the whole Penmoss app to any browser: on Windo
 2. Sign in with GitHub, as the relay's owner.
 3. Answer **Is This Your Computer?** (below).
 
-The sidebar lists the notebooks your relay serves. If there are none yet, choose **Add Notebook…**.
+If the sidebar has no notebooks, choose **Add Notebook…**.
 
 ## Is this your computer?
 
@@ -34,7 +34,7 @@ It then opens like an app, in its own window, with the phone layout on a phone.
 
 ## How it differs from the Mac app
 
-It works like the Mac app, with the same editor, sidebar and Settings. [What works where](/docs/#what-works-where) lists what it leaves out.
+[What works where](/docs/#what-works-where) lists what it leaves out.
 
 - **Notebooks are your relay's.** **Add Notebook…**, **Remove from This Relay…** and **Replace Token…** change the relay's list, the one Claude uses too.
 - **Edits sync through GitHub.** Your Mac gets them at its next sync. History names the browser, such as "Chrome on Windows".
@@ -42,4 +42,4 @@ It works like the Mac app, with the same editor, sidebar and Settings. [What wor
 
 ## Sign out
 
-**Settings → This Browser → Sign Out…** pushes anything not yet on GitHub, then forgets your notebooks in this browser and signs you out. Your notebooks stay in their repositories and on your other devices.
+**Settings → This Browser → Sign Out…** pushes anything not yet on GitHub, then forgets your notebooks in this browser and signs you out.

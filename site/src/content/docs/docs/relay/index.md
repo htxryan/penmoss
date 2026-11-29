@@ -32,24 +32,22 @@ You don't need a relay for agents on your Mac, such as Claude Code: they use the
 
 4. Choose **Deploy**. When it finishes, Cloudflare shows the relay's address, ending in `workers.dev`.
 
-The Worker's name becomes part of your GitHub App's name. To use your own domain, add it now, before the next step: see [Use your own domain](/docs/relay/manage/#use-your-own-domain).
+To use your own domain, add it now, before the next step: see [Use your own domain](/docs/relay/manage/#use-your-own-domain).
 
 ## 2. Give it a GitHub App
 
 The relay reaches your repositories through a GitHub App of its own, made on your account.
 
 1. Open the relay's address and choose **Set Up This Relay**.
-2. Choose **Create GitHub App…**. GitHub opens with the App filled in. It asks to read and write your repositories' contents, and to make repositories (for Add Notebook's **Create New Repo**). Choose **Create GitHub App**, and you come back to the relay.
-3. Choose **Install on GitHub…** and pick the repositories that hold your notebooks. **Only select repositories** is fine: you can add more later in the App's settings on GitHub.
+2. Choose **Create GitHub App…**. GitHub opens with the App filled in (it reads and writes contents, and can make repositories). Choose **Create GitHub App**.
+3. Choose **Install on GitHub…** and pick the repositories that hold your notebooks. You can add more later in the App's settings.
 4. Choose **Sign In with GitHub**, as the owner. The **Notebooks** page opens.
 
 The App is private to your account, so GitHub installs it only on your own repositories. For a notebook in an organisation, use a token ([below](#a-notebook-the-app-cant-reach)).
 
 ## 3. Add your notebooks
 
-On the **Notebooks** page, choose **Add Notebook…** for each notebook the relay should serve. It runs the same steps as in the app ([Your first notebook](/docs/first-notebook/#make-the-notebook)), listing the repositories the App is installed on. **Create New Repo** makes a new private repository for a new notebook.
-
-Each notebook's row shows its repository, branch and folder, how it signs in (**GitHub App** or **Token ending …**), and when it last synced or what went wrong.
+On the **Notebooks** page, choose **Add Notebook…** for each notebook the relay should serve. It runs the same steps as in the app ([Your first notebook](/docs/first-notebook/#make-the-notebook)).
 
 ### A notebook the App can't reach
 
@@ -70,4 +68,4 @@ Everything stays in your Cloudflare account, in the relay's own storage, encrypt
 - your GitHub App's key and secret, your GitHub sign-in, and any notebook tokens;
 - the usage record of each browser you keep notebooks in ([Usage data](/docs/help/usage-data/)).
 
-It never shows a key or token on a page; a token shows only its last four characters. The relay connects to GitHub and to the sites in `ALLOWED_REDIRECT_HOSTS`. A browser that chose **Share Usage Data** has the relay pass its usage on to Penmoss.
+It never shows a key or token. The relay connects to GitHub and to the sites in `ALLOWED_REDIRECT_HOSTS`. A browser that chose **Share Usage Data** has the relay pass its usage on to Penmoss.

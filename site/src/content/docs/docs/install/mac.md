@@ -3,15 +3,14 @@ title: The Mac app
 description: Install Penmoss on the Mac, then find your way around its window, tabs, note windows, Keep on Top and the menu bar icon.
 ---
 
-Penmoss runs on macOS 12 or later, on Apple Silicon and Intel Macs. It is signed with a Developer ID and notarised by Apple.
+Penmoss runs on macOS 12 or later, on Apple Silicon and Intel Macs.
 
 ## Download and install
 
 1. Download [Penmoss.dmg](https://github.com/htxryan/penmoss/releases/latest/download/Penmoss.dmg) from the latest release on GitHub.
 2. Open it and drag **Penmoss** to **Applications**.
-3. Open Penmoss. If it asks to use the keychain item "Penmoss Safe Storage", choose **Always Allow**: that key protects your git tokens.
-
-Penmoss opens on **Welcome to Penmoss**. Go on to [Your first notebook](/docs/first-notebook/).
+3. Open Penmoss. If it asks to use the keychain item "Penmoss Safe Storage", choose **Always Allow**: it encrypts your git tokens.
+4. Go on to [Your first notebook](/docs/first-notebook/).
 
 ### Check the download
 
@@ -21,11 +20,11 @@ Each release lists every file's SHA-256 in `SHA256SUMS.txt`. Download it beside 
 shasum -a 256 -c SHA256SUMS.txt --ignore-missing
 ```
 
-It prints `Penmoss.dmg: OK` when the file matches. To update the app later, see [Updates](/docs/help/updates/).
+It prints `Penmoss.dmg: OK` when the file matches.
 
 ## The window
 
-The main window has three panes. Drag the edge between two to resize them.
+The main window has three panes:
 
 | Pane           | What it holds                                                                                                                                                                                                      |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -33,13 +32,9 @@ The main window has three panes. Drag the edge between two to resize them.
 | The note       | The [tab strip](#tabs), the note, and the **status bar**: whether the note is **Saved Locally** or **Saved Remotely**, **Sync Now**, and its word count.                                                           |
 | The note panel | Four tabs: **Metadata** (folder, dates, tags, frontmatter, [backlinks](/docs/links/#backlinks)), **Comments**, **History** and **Local Graph**. **Note Panel** at the end of the tab strip shows or hides it.      |
 
-The note's other actions are in the ⋯ menu at the end of the tab strip. A notebook's row in the sidebar has **New Note**, **New Folder** and a ⋯ menu with **Rename…**, **Sort Order…** and **Trash**. What the sidebar, status bar and tab strip show is up to you: see [Appearance and layout](/docs/themes/#layout).
-
-Every command is also in the menu bar, with its shortcut.
+The note's other actions are in the ⋯ menu at the end of the tab strip. A notebook's row in the sidebar has **New Note**, **New Folder** and a ⋯ menu with **Rename…**, **Sort Order…** and **Trash**. To choose what the sidebar, status bar and tab strip show, see [Appearance and layout](/docs/themes/#layout).
 
 ## Tabs
-
-The main window keeps several notes open as tabs. Each tab has its own Back and Forward, and Penmoss reopens your tabs when you relaunch.
 
 | To                      | Do this                                                                                                          |
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------- |
@@ -53,19 +48,19 @@ The main window keeps several notes open as tabs. Each tab has its own Back and 
 
 A note already open in a tab switches to that tab rather than opening twice; **Duplicate Tab** opens a second. Right-click a tab for the rest: **Close Other Tabs**, **Close Tabs to the Right**, **Move to New Window**, **Pin to Quick Access** and **Reveal in Sidebar**.
 
-With no tab open, the window shows a dad joke and where to start. In a window 700 points wide or narrower, the strip becomes a **Tabs** button listing them.
+In a window 700 points wide or narrower, the strip becomes a **Tabs** button.
 
 ## Note windows
 
-**Open in New Window** (⌘⌥O, or ⌥-click a note or link) gives a note a window of its own, with its own Back and Forward (⌘[ and ⌘]) but no sidebar or tabs. Typing in one window shows at once in any other showing the same note. Note windows are not reopened after you quit.
+**Open in New Window** (⌘⌥O, or ⌥-click a note or link) gives a note a window of its own, with Back and Forward (⌘[ and ⌘]) but no sidebar or tabs. Note windows don't reopen after you quit.
 
 ## Keep on top
 
-**Keep on Top** keeps a window above other apps' windows, on every Space, so a note stays in view while you work elsewhere. Turn it on with the pin in the sidebar's header (or a note window's top bar), **View → Keep on Top**, or the command palette. The main window stays pinned after a relaunch.
+**Keep on Top** keeps a window above other apps' windows, on every Space. Turn it on with the pin in the sidebar's header (or a note window's top bar), **View → Keep on Top**, or the command palette.
 
 ## The compact title bar
 
-By default the window's red, yellow and green buttons sit in Penmoss's own top row, beside the tabs. To use macOS's title bar instead, turn off **Settings → Appearance → Compact Title Bar**; Penmoss reopens its windows.
+To use macOS's own title bar, turn off **Settings → Appearance → Compact Title Bar**.
 
 ## The menu bar icon
 
