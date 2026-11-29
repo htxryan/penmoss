@@ -10,11 +10,25 @@ export const LOCAL_SETTINGS_KEY = 'penmoss.localSettings';
 type Values = Record<string, unknown>;
 
 export class LocalSettings {
-  private values: Values;
+  private cached: Values | null = null;
   private readonly listeners = new Set<() => void>();
 
-  constructor(private readonly storage: Storage | null) {
-    this.values = this.read();
+  /**
+   * `storage` may be a function, asked on first use rather than now: the app's copy is made as
+   * its module loads, before a relay's start chooses a shared computer's storage (A1720).
+   */
+  constructor(private readonly storageOf: Storage | null | (() => Storage | null)) {}
+
+  private get storage(): Storage | null {
+    return typeof this.storageOf === 'function' ? this.storageOf() : this.storageOf;
+  }
+
+  private get values(): Values {
+    return (this.cached ??= this.read());
+  }
+
+  private set values(values: Values) {
+    this.cached = values;
   }
 
   /** `settings` with this device's own values over them: a value replaces, a null removes. */
@@ -74,7 +88,7 @@ function pageStorage(): Storage | null {
 }
 
 /** This device's one copy, followed across the app's windows. */
-export const localSettings = new LocalSettings(pageStorage());
+export const localSettings = new LocalSettings(pageStorage);
 
 if (typeof window !== 'undefined') {
   window.addEventListener('storage', (event) => {

@@ -1,5 +1,6 @@
 import { createRequire } from 'node:module';
 import { expect, test, type Page } from '@playwright/test';
+import { relayE2eGitHubPort } from '../../../../scripts/checkout-ports.mjs';
 import { TAG_COUNT, TITLES } from './seed';
 
 /**
@@ -23,9 +24,12 @@ const { audit } = createRequire(import.meta.url)(
  * it comes straight back), Is This Your Computer?, and, the first time, Welcome to Penmoss's
  * steps to open the notebook in the repository and the usage question.
  */
-async function openApp(page: Page): Promise<void> {
+async function openApp(
+  page: Page,
+  computer: 'My Computer' | 'Shared Computer' = 'My Computer',
+): Promise<void> {
   await page.goto('/app/');
-  await page.getByRole('button', { name: 'My Computer' }).click();
+  await page.getByRole('button', { name: computer }).click();
   const welcome = page.getByRole('button', { name: 'Get Started' });
   // The app: its sidebar's Search on a laptop, its bar's on a phone.
   const app = page.getByRole('button', { name: /^Search( Notes)?$/ }).first();
@@ -131,6 +135,71 @@ test('with no note open, a phone and a laptop show what the Mac shows: a dad jok
   await expect(page.getByTestId('empty-joke')).not.toHaveText('');
   await expect(page.getByTestId('empty-hint').first()).toBeVisible();
   await expect(page.getByTestId('phone-home')).toHaveCount(0);
+});
+
+test('a reload shows the notes kept in this browser, in their theme, before the sync ends', async ({
+  page,
+}) => {
+  await openApp(page);
+  await visit(page, '/settings/appearance');
+  // The card around the theme's radio, as a person clicks it.
+  await page
+    .getByRole('radio', { name: /^Nord\b/ })
+    .locator('xpath=..')
+    .click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'nord');
+  // GitHub slow from now on, as on a phone's network: the first sync takes many seconds.
+  const github = `http://127.0.0.1:${relayE2eGitHubPort()}`;
+  await fetch(`${github}/__e2e/slow?ms=5000`, { method: 'POST' });
+  try {
+    await page.goto('/app/tags');
+    // As the Mac shows its own copy at once (A1720): the tags, while the sync still runs.
+    await expect(page.getByTestId('tags-count')).toContainText(`${TAG_COUNT + 1} Tags`, {
+      timeout: 3000,
+    });
+    // The theme chosen stays from the first paint; it never falls back to the default.
+    const themes = await page.evaluate(async () => {
+      const seen = new Set<string>();
+      for (let i = 0; i < 30; i++) {
+        seen.add(document.documentElement.dataset['theme'] ?? '');
+        await new Promise((done) => setTimeout(done, 100));
+      }
+      return [...seen];
+    });
+    expect(themes).toEqual(['nord']);
+  } finally {
+    await fetch(`${github}/__e2e/slow?ms=0`, { method: 'POST' });
+  }
+});
+
+test('on a shared computer, a reload keeps the theme, and nothing outlives the tab', async ({
+  page,
+  context,
+}) => {
+  await openApp(page, 'Shared Computer');
+  await visit(page, '/settings/appearance');
+  await page
+    .getByRole('radio', { name: /^Nord\b/ })
+    .locator('xpath=..')
+    .click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'nord');
+  // Each reload syncs the notebook again here (A1712): the theme chosen stays all the while.
+  await page.reload();
+  const themes = await page.evaluate(async () => {
+    const seen = new Set<string>();
+    for (let i = 0; i < 30; i++) {
+      seen.add(document.documentElement.dataset['theme'] ?? '');
+      await new Promise((done) => setTimeout(done, 100));
+    }
+    return [...seen];
+  });
+  expect(themes).toEqual(['nord']);
+  // The browser's own storage, as another page of the relay sees it, holds none of the app's
+  // settings (A1720): they were in the tab's storage only.
+  const other = await context.newPage();
+  await other.goto('/notebooks');
+  const kept = await other.evaluate(() => Object.keys(window.localStorage));
+  expect(kept.filter((key) => key.startsWith('penmoss.'))).toEqual([]);
 });
 
 test('opening a note leaves its edit time as it was', async ({ page }, info) => {
