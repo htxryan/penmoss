@@ -23,7 +23,7 @@ The roadmap is the open issues in Linear's **Penmoss** team (`PEN`), which agent
 - `task check` and the E2E suite are green, with no new suppressions or skipped tests.
 - The manual check is done and its evidence is linked from the issue or the pull request.
 - The change stays within the task; lint and format pass.
-- A user-facing change updates its page in the user docs (`site/src/content/docs/docs/`, served at penmoss.app/docs) in the same pull request, and `task site:build` passes (W9, A1215).
+- A user-facing change updates its page in the user docs (`site/src/content/docs/docs/`, served at penmoss.app/docs) in the same pull request, written to [`user-docs.md`](user-docs.md) and reviewed with the `penmoss-docs-review` skill, and `task site:build` passes (W9, A1215, A1725).
 
 **Every feature:**
 

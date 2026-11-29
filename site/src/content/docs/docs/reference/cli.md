@@ -75,7 +75,7 @@ Every note command accepts `--json`, `--notebook <name>` and `--no-sync`.
 
 ### Naming notes and folders
 
-- **A note** is its id (26 characters), its short id (such as `K7QD-9HTF2CXA`, from **Copy Agent Reference**) or its exact title. Titles match ignoring the case of A–Z only. No match exits 4; several exit 6 and list their ids. A short id or a full id names its notebook too, so `--notebook` can be left out: `penmoss cat K7QD-9HTF2CXA` finds the notebook on this Mac. Pass `--notebook` for an id two notebooks here both hold.
+- **A note** is its id (26 characters), its short id (such as `K7QD-9HTF2CXA`, from **Copy Agent Reference**) or its exact title, ignoring the case of A–Z. No match exits 4; several exit 6 and list their ids. An id names its notebook, so `penmoss cat K7QD-9HTF2CXA` needs no `--notebook` unless two notebooks here hold that id.
 - **A folder** is its path from the top, such as `Journal/2026` (ignoring case), its id, or `/` for the top level.
 
 ### Input

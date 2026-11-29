@@ -36,7 +36,7 @@ Go through every check for every screen and criterion the change touches. Each o
 7. **Data on screen** (Data on screen). Counts, lists and empty states follow the store as it changes, on every client; nothing on a screen contradicts the rest of it or what was just done. In code, look for a value read once and never observed (a `remember` without a flow on Android, a `useMemo` without the store in its dependencies).
 8. **Interaction** (Interaction). Esc and focus return, the shared ×, hover and focus showing the same affordance, Reduce Motion.
 9. **Proof** (`docs/development.md`, Definition of Done). For each acceptance criterion someone sees, on each platform it is about, a proof spec brings that state on screen and holds it: the panel scrolled to, the dialog or preview open, the rows visible. A spec that only passes near it is thin. Budget tests (`*.budget.test.ts`) assert on medians or percentiles, never the slowest sample.
-10. **Decisions, docs and notes** (`AGENTS.md`). A changed decision recorded in `docs/decisions.md` in the same change; the user docs in `site/src/content/docs/docs/` updated for anything a person sees; a `## Release note` that says what changed for them.
+10. **Decisions, docs and notes** (`AGENTS.md`). A changed decision recorded in `docs/decisions.md` in the same change; the user docs in `site/src/content/docs/docs/` updated for anything a person sees, and reviewed with the `penmoss-docs-review` skill (`.claude/skills/penmoss-docs-review/SKILL.md`); a `## Release note` that says what changed for them.
 
 ## Tools that check for you
 

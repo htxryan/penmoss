@@ -26,7 +26,7 @@ To update by hand, download the newest [Penmoss.dmg](https://github.com/htxryan/
 
 ## On Android
 
-The Android app doesn't update itself. Download the newest [Penmoss.apk](https://github.com/htxryan/penmoss/releases/latest/download/Penmoss.apk) and open it and open it.
+The Android app doesn't update itself. Download the newest [Penmoss.apk](https://github.com/htxryan/penmoss/releases/latest/download/Penmoss.apk) and open it.
 
 After an update, the app says so once; **Settings → What's New** shows each version's changes.
 
