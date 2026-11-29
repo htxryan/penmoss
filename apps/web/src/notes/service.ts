@@ -57,6 +57,8 @@ const SNAPSHOT_SOURCE = 'snapshot';
 
 /** How often another window's edits (text and time only) re-sort this window's list (T45). */
 const LIST_REFRESH_MS = 1000;
+/** How often typing in a note's body moves its edit time in the lists (PEN-205). */
+const EDITED_DELAY_MS = 1000;
 
 export class Notes {
   /** Images in notes (T10): stored here, shown from local bytes. */
@@ -85,6 +87,9 @@ export class Notes {
   private opened: LocalNotes | null = null;
   private local = new Map<string, NoteMeta>();
   private readonly live = new Map<string, LiveNote>();
+  /** Edit times held back from the list for up to a second (`noteChanged`). */
+  private readonly editedAt = new Map<string, number>();
+  private editedTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly open = new Set<OpenNote>();
   /** Notes deleted here, hidden at once (their records follow). */
   private readonly deleted = new Set<string>();
@@ -202,6 +207,8 @@ export class Notes {
     this.stopped = null;
     if (this.listTimer) clearTimeout(this.listTimer);
     this.listTimer = null;
+    if (this.editedTimer) clearTimeout(this.editedTimer);
+    this.editedTimer = null;
   }
 
   /**
@@ -662,12 +669,32 @@ export class Notes {
     return true;
   }
 
-  /** @internal Called by OpenNote on every change. */
+  /**
+   * @internal Called by OpenNote on every change. A new title shows at once; a change that only
+   * moves the note's edit time (typing in its body) reaches the list at most once a second, so a keystroke never re-renders every list and panel that reads it (PEN-205).
+   */
   noteChanged(id: string, title: string): void {
     const previous = this.live.get(id);
-    const updatedAt = Date.now();
-    if (previous && previous.title === title && previous.updatedAt === updatedAt) return;
-    this.setLive(id, { ...previous, title, updatedAt });
+    if (previous && previous.title === title) {
+      this.editedAt.set(id, Date.now());
+      this.editedTimer ??= setTimeout(() => this.flushEdited(), EDITED_DELAY_MS);
+      return;
+    }
+    this.editedAt.delete(id);
+    this.setLive(id, { ...previous, title, updatedAt: Date.now() });
+  }
+
+  /** The edit times that `noteChanged` held back, into the list. */
+  private flushEdited(): void {
+    if (this.editedTimer) clearTimeout(this.editedTimer);
+    this.editedTimer = null;
+    const edited = [...this.editedAt];
+    this.editedAt.clear();
+    for (const [id, updatedAt] of edited) {
+      const previous = this.live.get(id);
+      if (previous && previous.updatedAt !== updatedAt)
+        this.setLive(id, { ...previous, updatedAt });
+    }
   }
 
   /** @internal Called by OpenNote a moment after changes, with the note's tags (T18). */
@@ -719,6 +746,7 @@ export class Notes {
   /** @internal */
   noteClosed(note: OpenNote, written: Promise<void>, snapshot: ReplicaSnapshot | null): void {
     this.open.delete(note);
+    if (this.editedAt.has(note.id)) this.flushEdited();
     if (snapshot) this.trackWrite(note.id, written, snapshot);
     // Once the closing write lands, the stored record is current: drop the live override.
     void written

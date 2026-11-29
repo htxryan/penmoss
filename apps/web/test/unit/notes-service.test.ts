@@ -182,6 +182,39 @@ describe('Notes', () => {
     }
   });
 
+  // PEN-205: a keystroke in the body never redraws every list and panel; its time follows.
+  it('moves an open note’s edit time for typing at most once a second; a new title at once', async () => {
+    const { notes } = setup();
+    await notes.start();
+    const id = notes.create();
+    const open = notes.openNote(id);
+    await open.ready;
+    setTitle(open.replica.doc, 'Typed into');
+    const titled = notes.list().find((entry) => entry.id === id)!.updatedAt;
+    let changes = 0;
+    const off = notes.subscribe(() => changes++);
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(titled + 5000);
+      for (const word of ['one', 'two', 'three']) appendParagraph(open.replica, word);
+      expect(changes).toBe(0);
+      expect(notes.list().find((entry) => entry.id === id)!.updatedAt).toBe(titled);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(notes.list().find((entry) => entry.id === id)!.updatedAt).toBe(titled + 5000);
+      // A title shows at once.
+      setTitle(open.replica.doc, 'Renamed');
+      expect(notes.list().find((entry) => entry.id === id)?.title).toBe('Renamed');
+      // Typing just before the note closes still moves its time.
+      vi.setSystemTime(titled + 9000);
+      appendParagraph(open.replica, 'last');
+      open.close();
+      expect(notes.list().find((entry) => entry.id === id)!.updatedAt).toBe(titled + 9000);
+    } finally {
+      vi.useRealTimers();
+      off();
+    }
+  });
+
   // T45 (A711): two windows on one store; one reads what the other wrote, as it is told.
   it('reads what another window stored: the named notes, open ones too, not the whole list', async () => {
     const { notes: mine, store } = setup();
