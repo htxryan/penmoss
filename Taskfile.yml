@@ -75,10 +75,11 @@ tasks:
       # exist only there. CI's Check job runs on Linux, so these run in `task check` on a Mac.
       - '{{if eq OS "darwin"}}node --test scripts/vm/desktop-test.test.mjs{{else}}echo "vm:test: skipped on {{OS}}: the test VM runs only on macOS"{{end}}'
   ci:lint:
-    desc: "Where CI's jobs run (A1235, A1348): every runs-on is ubuntu-latest, ubuntu-24.04, macos-latest or the self-hosted Mac labels, never a larger runner or an expression; no fork's pull request reaches a Mac job (P10, A1183); no pull_request_target or workflow_run, and read-only default permissions; then actionlint, pinned (scripts/pinned-tool.sh)"
+    desc: "Where CI's jobs run (A1235, A1348): every runs-on is ubuntu-latest, ubuntu-24.04, macos-latest or the self-hosted Mac labels, never a larger runner or an expression; no fork's pull request reaches a Mac job (P10, A1183); no pull_request_target or workflow_run, and read-only default permissions; every check a pull request runs is required on main (A1723); then actionlint, pinned (scripts/pinned-tool.sh)"
     cmds:
-      - node --test .github/scripts/runner-policy.test.mjs
+      - node --test .github/scripts/runner-policy.test.mjs .github/scripts/required-checks.test.mjs
       - node .github/scripts/runner-policy.mjs
+      - node .github/scripts/required-checks.mjs
       - bash scripts/pinned-tool.sh actionlint
 
   releases:test:

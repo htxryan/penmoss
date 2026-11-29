@@ -154,6 +154,13 @@ jobs:
       - name: Lint, typecheck and unit tests
         run: task check
 
+      # A1723: every check a pull request runs is one ruleset "main: CI checks" requires. With the
+      # job's read-only token, so reading main's rules isn't rate-limited.
+      - name: Every check pull requests run is required
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node .github/scripts/required-checks.mjs
+
       # PEN-195: the relay's template (what htxryan/penmoss-relay holds) builds, and deploys from
       # a folder holding only its own files, as the Deploy to Cloudflare button does (a dry run).
       - name: The relay's template deploys alone (dry run)
@@ -193,7 +200,7 @@ jobs:
     if: needs.pick.outputs.factory == 'true'
     # A1519 (amends A1234): the Factory UI's page check, tools/factory/e2e, against a fake state
     # folder on the UI's own server and a free port. No daemon, no Linear. Its own job, so Check
-    # installs no browser. Not a required check (A1181).
+    # installs no browser. Required on main (A1723).
     needs: pick
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -231,7 +238,7 @@ jobs:
     if: needs.pick.outputs.browser == 'true'
     # A1718: the browser app end to end. The relay under `wrangler dev`, set up and signed in
     # through a fake GitHub holding one notebook, serves the web app at /app; every screen passes
-    # the UI audit at a phone's size and a laptop's. Not a required check (A1181).
+    # the UI audit at a phone's size and a laptop's. Required on main (A1723).
     needs: pick
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -464,8 +471,8 @@ jobs:
   desktop:
     name: Mac app (Electron under xvfb)
     # The Mac app's check, by the name it always had (A1521): it passes only when both shards
-    # passed, and is skipped with them when the change can't affect the Mac app (A1095). Not a
-    # required check (A1181) until it has passed steadily for a while.
+    # passed, and is skipped with them when the change can't affect the Mac app (A1095). Required
+    # on main, as every check a pull request runs is (A1723).
     needs: [pick, desktop-shard]
     if: always() && needs.pick.outputs.desktop == 'true'
     runs-on: ubuntu-latest
@@ -559,8 +566,8 @@ jobs:
     name: Android app on an emulator (instrumented tests)
     # F9 (A1227): the instrumented tests (apps/android/app/src/androidTest) on a headless API 37
     # emulator, which the android job only compiles. Every instrumented test but NoteListJankTest,
-    # a frame-rate measurement for the Pixel (A285). Not a required check (A1181): it is new; it
-    # joins the ruleset once it has proved steady. A1235: on a hosted runner with KVM, so the
+    # a frame-rate measurement for the Pixel (A285). Required on main (A1723). A1235: on a
+    # hosted runner with KVM, so the
     # x86_64 image of A1227's API 37 Google APIs image (the factory slots' is arm64-v8a, which an
     # x86_64 machine can't run natively). .github/scripts/android-emulator.sh still uses
     # emulator-5580 and adb's server on 5050.
