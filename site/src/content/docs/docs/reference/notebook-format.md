@@ -5,7 +5,7 @@ description: What Penmoss writes in your repository, how notes are stored as mar
 
 ## What is in the repository
 
-A notebook lives at the top of its branch, or in the folder you gave as its **Directory**. Penmoss writes only inside that folder.
+A notebook lives at the top of its branch, or in the **Folder** you gave it. Penmoss writes only inside it.
 
 ```
 notes/                       the notebook's folder (or the top of the repository)
@@ -18,16 +18,12 @@ notes/                       the notebook's folder (or the top of the repository
 │       └── Weekly/2026-W45.md a weekly note
 ├── attachments/
 │   └── 3f2a…c9.png          pictures and files
-└── .penmoss/
-    ├── notebook.json        the notebook's id, name and format
-    ├── actors/              one file per device or agent that writes
-    ├── workspace/           the folder tree, Trash, tag descriptions and settings
-    └── notes/               each note's edit history
+└── .penmoss/                the notebook's history, folders and settings
 ```
 
 ## Notes are markdown
 
-Each note is a `.md` file named after its title, in the folder it is filed in. A note with no title is `Untitled.md`. Two notes whose titles would give the same file name get the end of their id added, such as `Meeting (7KQ2MXH).md`. A file keeps its name until the note is renamed.
+Each note is a `.md` file named after its title, in the folder it is filed in. A note with no title is `Untitled.md`. Two notes whose titles would give the same file name get the end of their id added, such as `Meeting (7KQ2MXH).md`.
 
 The file starts with frontmatter that Penmoss writes:
 
@@ -46,26 +42,19 @@ tags: [garden, home/outside]
 - `description` is there when the note has one ([AI Descriptions](/docs/ai-descriptions/)).
 - Daily and weekly notes also have `type: daily` or `type: weekly`.
 
-Links between notes are written by file name, as `[[Garden plan]]`, or `[[File name|Title]]` when the file name differs from the title, so other markdown tools can follow them. Comments are not in the markdown: see below.
+Links between notes are written by file name, as `[[Garden plan]]`, or `[[File name|Title]]` when the file name differs from the title, so other markdown tools can follow them.
 
 ### Attachments
 
-Pictures and files go in `attachments/`, named by the SHA-256 of their content, so the same picture added twice is stored once. Notes link to them by a relative path, such as `![Seedlings](../attachments/3f2a…c9.png)`. A [drawing](/docs/editor/#excalidraw-diagrams) is two of them, its Excalidraw scene and an SVG picture of it, written as the picture linked to the scene: `[![Drawing](../attachments/9c1e…b2.svg)](../attachments/41d7…0a.excalidraw)`.
+Pictures and files go in `attachments/`. Notes link to them by a relative path, such as `![Seedlings](../attachments/3f2a…c9.png)`.
 
 ## The `.penmoss` folder
 
-The markdown files are what you read; the `.penmoss` folder is what Penmoss syncs. Each device and agent keeps a log of its own edits there, which is how edits made offline on two devices merge with no git conflict: each writer only adds to its own files. Penmoss then writes the markdown from the merged result.
-
-- `notebook.json` holds the notebook's id, name and format version.
-- `actors/` names each writer: a device such as your Mac, or an agent such as Claude Code.
-- `workspace/` holds the folder tree, sort orders, Trash, what each tag means, the notebook's settings (time zone and templates), your app settings and agents' sessions.
-- `notes/<id>/` holds each note's history of edits and its comment threads.
-
-Leave the `.penmoss` folder as it is: it is the notebook.
+The `.penmoss` folder holds the notebook itself: its history, folders, Trash, comments and settings. Leave it as it is.
 
 ## Files you did not write
 
-- **Editing a note's `.md` file by hand does not change the note.** Penmoss writes the markdown from its own history, so the next sync puts the file back as it was and says so. Edit notes in Penmoss, with the CLI, or through an agent.
+- **Editing a note's `.md` file by hand does not change the note.** The next sync puts the file back as it was, and says so. Edit notes in Penmoss, with the CLI, or through an agent.
 - **A copy of a note's file** (the same `id` in its frontmatter, somewhere else) is left alone and reported.
 - **Other files** in the folder, such as a README or your own markdown, are never touched or deleted. Penmoss does not show them as notes.
 - **Outside the notebook's folder**, in a code repository for example, Penmoss writes nothing.
@@ -78,8 +67,8 @@ Each sync makes one commit, such as `Penmoss: 2 notes [skip ci]`, with your git 
 Penmoss-Writer: 01JC4Z… (device "Penmoss for Mac")
 ```
 
-An agent's commits say `(agent "Claude Code")`. `[skip ci]` keeps CI from running on a code repository for note changes. Commits are signed when your git configuration signs commits.
+An agent's commits say `(agent "Claude Code")`. `[skip ci]` keeps a code repository's CI from running for note changes.
 
 ## Notes in Trash
 
-A note in Trash has no `.md` file. Its history stays in `.penmoss`, so you can restore it. **Delete for Good** removes the note from the notebook; the repository's git history still has it, as it has every version.
+A note in Trash has no `.md` file until you restore it. **Delete for Good** removes the note from the notebook; the repository's git history still has it.

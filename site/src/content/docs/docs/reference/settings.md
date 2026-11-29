@@ -3,7 +3,7 @@ title: Settings
 description: Every page of Settings on the Mac, on Android and in a browser, what each setting does, and where it is kept.
 ---
 
-Open Settings with ⌘, on the Mac, or from **☰** on Android. **Search Settings**, at the top, finds a setting by its name, its help or another word for it ("typeface" for the fonts), and opens its page with it marked.
+Open Settings with ⌘, on the Mac, or from **☰** on Android. **Search Settings**, at the top, finds a setting by its name, its help or another word for it.
 
 ## Where settings are kept
 
@@ -11,8 +11,6 @@ Open Settings with ⌘, on the Mac, or from **☰** on Android. **Search Setting
 - **On each device**, marked with a laptop: Appearance, Sidebar (Home), Note, the AI provider and key, and everything under This Mac or This Phone.
 - **Once for your Macs and once for your phones**, marked with a monitor or a phone: keyboard shortcuts.
 - **In each notebook**, the same for every device and agent: its time zone, templates, name and badge.
-
-The ⓘ by a page's title names the notebook your settings sync through.
 
 ## On the Mac
 

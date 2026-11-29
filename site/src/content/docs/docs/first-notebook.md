@@ -3,12 +3,12 @@ title: Your first notebook
 description: Make a notebook in a private git repository, on the Mac or your phone.
 ---
 
-A **notebook** is a git repository, or a folder in one, that Penmoss keeps your notes in, as markdown files you can read without Penmoss. Every device syncs it through the repository.
+A **notebook** is a git repository, or a folder in one, that Penmoss keeps your notes in, as markdown files you can read without Penmoss.
 
 ## Before you start
 
 - **A git host.** GitHub works best: Penmoss lists your repositories and can make one for you. Any host your Mac's `git push` reaches works too.
-- **A sign-in to it.** If `git push` works in Terminal, Penmoss can sync. If not, it signs you in to GitHub itself. See [Git sign-in](/docs/git/).
+- **A sign-in to it.** See [Git sign-in](/docs/git/).
 
 :::caution[Keep it private]
 Penmoss doesn't check who can read your repository. Make it **private**.
@@ -22,24 +22,23 @@ Penmoss doesn't check who can read your repository. Make it **private**.
    - **Create New Repo** (recommended): Penmoss makes a private, empty repository on GitHub. Give the notebook a name, and choose **Change** to put it under an organisation instead of your account.
    - **Use Existing Repo:** pick one of your GitHub repositories. If it has several branches, pick one; if it holds other files, such as code, pick the folder the notebook goes in, or make one.
    - **Paste a URL:** for another host. Make an empty private repository there, and paste its SSH or HTTPS address.
-4. Name the notebook (you can rename it later) and choose **Make Notebook**.
+4. Name the notebook and choose **Make Notebook**.
 
-Penmoss sets it up, runs its first sync and opens it on a **Welcome to Penmoss** note you can delete. On the Mac it also offers to [describe your notes for agents](/docs/ai-descriptions/); **Not Now** is fine.
+Penmoss runs the first sync and opens a **Welcome to Penmoss** note. On the Mac it also offers [AI Descriptions](/docs/ai-descriptions/).
 
-If the first sync fails, the notebook is on your device already: **Retry**, or **Open Anyway** and let it sync later.
-
-If the repository already holds a notebook, Penmoss offers to open that one instead.
+- **The first sync fails:** **Retry**, or **Open Anyway** and let it sync later.
+- **The repository already holds a notebook:** Penmoss offers to open it instead.
 
 ### More options
 
 With an empty repository or a pasted URL, **More Options** sets:
 
-- **Branch:** `main` unless you say otherwise. A branch that doesn't exist yet is made by the first push.
+- **Branch:** `main` unless you say otherwise.
 - **Folder:** a folder in the repository to keep the notebook in, such as `docs/notes`. Penmoss writes only inside it.
 
 ## More notebooks
 
-Add another with **Settings → All Notebooks → Add Notebook…** (**+ Add Notebook** on Android). It runs the same steps. A notebook already on this device is marked **Already Added**.
+**Settings → All Notebooks → Add Notebook…** (**+ Add Notebook** on Android) runs the same steps.
 
 ## Next
 

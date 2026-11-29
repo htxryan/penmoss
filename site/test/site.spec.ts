@@ -401,7 +401,7 @@ test.describe('the docs', () => {
       await page.goto('/docs/');
       await page.getByRole('button', { name: 'Search' }).click();
       const dialog = page.getByRole('dialog');
-      await dialog.getByRole('textbox', { name: 'Search' }).fill('notarised');
+      await dialog.getByRole('textbox', { name: 'Search' }).fill('Safe Storage');
       const result = dialog.getByRole('link', { name: /The Mac app/ }).first();
       await expect(result).toBeVisible();
       await result.click();

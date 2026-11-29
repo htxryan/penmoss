@@ -3,7 +3,7 @@ title: Appearance and layout
 description: Light or dark, themes and your own, fonts and text size, and what the sidebar, note and status bar show.
 ---
 
-**Settings → Appearance**, **Settings → Sidebar** (**Home** on Android) and **Settings → Note** each have two tabs: **Settings**, and **Preview**, which shows the result at full size as you change it. These choices are kept on each device ([Where settings are kept](/docs/reference/settings/#where-settings-are-kept)); your own themes are on every device.
+Appearance, Sidebar (Home on Android) and Note settings are kept on each device ([Where settings are kept](/docs/reference/settings/#where-settings-are-kept)); your own themes are on every device.
 
 ## Light and dark
 
@@ -16,7 +16,7 @@ Penmoss has eight themes, each light and dark: **Penmoss** (the default), **Pape
 ### Your own theme
 
 1. Pick a theme and choose **Customize…** under the themes. A built-in theme is copied first, as "… copy".
-2. In the **Theme Editor**, change its name, its light and dark colours, and under **Type and Layout** its fonts and note width (32 to 72 rem). Changes save as you go; the editor warns when two colours are too close to read comfortably.
+2. In the **Theme Editor**, change its name, its light and dark colours, and under **Type and Layout** its fonts and note width (32 to 72 rem).
 3. Choose **← Appearance** to go back.
 
 **Delete This Theme** deletes it on every device.
@@ -28,12 +28,12 @@ Penmoss has eight themes, each light and dark: **Penmoss** (the default), **Pape
 | Interface Font, Note Font | Theme Default, System, Serif, Rounded, Humanist, Monospace, or **Custom…** with any font installed on the device |
 | Note Font Size            | 12 to 28 px; 16 on a Mac and 18 on Android by default                                                            |
 
-Code always uses the theme's monospace font. The **Preview** tab's **Fonts at Real Size** shows each kind of text at the size Penmoss draws it.
+Code always uses the theme's monospace font.
 
 ## Tooltips and dad jokes
 
-- **Show Tooltips After:** how long the pointer rests on a button before its name shows, from 0.5 to 2 seconds (1 by default), or **Never**.
-- **Dad Jokes:** a dad joke where no note is open (on Android, at the top of Home). Turn it off for **Welcome to Penmoss** instead.
+- **Show Tooltips After:** 0.5 to 2 seconds (1 by default), or **Never**.
+- **Dad Jokes:** a dad joke where no note is open (on Android, at the top of Home).
 
 ## Layout
 
