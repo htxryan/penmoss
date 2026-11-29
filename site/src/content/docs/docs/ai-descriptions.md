@@ -3,7 +3,7 @@ title: AI Descriptions
 description: Have AI write a short description of each note and tag, so agents can tell what a note holds before they open it.
 ---
 
-A description is a sentence or two in a note's frontmatter, as `description:`. [Agents](/docs/agents/#note-and-tag-descriptions) see it wherever the note is named, so they open only the notes that matter. You can always write one yourself; AI Descriptions writes the rest, on the Mac and on Android.
+A description is a sentence or two in a note's frontmatter, as `description:`. [Agents](/docs/agents/#note-and-tag-descriptions) see it wherever the note is named, so they open only the notes that matter. Write one yourself, or let AI Descriptions write it, on the Mac and on Android.
 
 ## Turn it on
 
@@ -19,11 +19,11 @@ Nothing is sent until you pick a provider.
 
 The provider is set on each device and doesn't sync.
 
-| Provider                    | How it works                                                                                                                                                                                                  |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Anthropic (API Key)**     | Calls Anthropic's API, billed to your key. Paste it and choose **Save**; Penmoss checks it first. It stays on the device, encrypted (Keychain, or Android's keystore). **Test Key** and **Remove** manage it. |
-| **Claude Code on This Mac** | Runs `claude -p` with Claude Code's sign-in, so your Claude plan covers it. **Check Claude Code** says whether it's installed and signed in. Mac only.                                                        |
-| **Not Set Up** (Android)    | The phone leaves its notes to your Mac, which describes them once they sync.                                                                                                                                  |
+| Provider                    | How it works                                                                                                                                                                         |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Anthropic (API Key)**     | Calls Anthropic's API, billed to your key. Paste it and choose **Save**. It stays on the device, encrypted (Keychain, or Android's keystore). **Test Key** and **Remove** manage it. |
+| **Claude Code on This Mac** | Runs `claude -p` with Claude Code's sign-in, so your Claude plan covers it. **Check Claude Code** says whether it's installed and signed in. Mac only.                               |
+| **Not Set Up** (Android)    | The phone leaves its notes to your Mac, which describes them once they sync.                                                                                                         |
 
 **Model** picks the model; Claude Haiku, the fastest, is the default.
 
@@ -36,8 +36,6 @@ Each note, folder and notebook is **Inherit**, **On** or **Off**, and the neares
 3. the notebook's, on its page in **Settings → All Notebooks**;
 4. **Describe Notes** in **Settings → AI Descriptions**.
 
-The Metadata tab shows what a note comes to, such as **● On**, and which level set it.
-
 ## When
 
 A note is described once you stop changing it, if its title, tags or text changed since its last description: after a pause (2 minutes by default), or with **At Sync**, once the notebook has synced.
@@ -48,7 +46,7 @@ A note is described once you stop changing it, if its title, tags or text change
 | A folder or notebook | **Describe Notes Now…** in the folder's menu or on the notebook's page |
 | Every notebook       | **Describe Notes Now…** under **Describe All Notes** in Settings       |
 
-The last two count the notes first and ask, skip notes set to Off, and stop with **Stop**. On Android they run in the background.
+The last two ask first, and skip notes set to Off.
 
 ## Your own description
 
@@ -61,11 +59,11 @@ An agent setting a description with `set_properties` counts as you. To show desc
 
 ## Tag descriptions
 
-A tag's description says what it's for, so agents choose tags well. On the [Tags page](/docs/organise/#the-tags-page), **Generate AI Description** in a tag's menu writes one, and **Generate All…** describes every tag without one, after asking. This runs only when you ask, and needs only a provider: **Describe Notes** can stay Off.
+A tag's description says what it's for, so agents choose tags well. On the [Tags page](/docs/organise/#the-tags-page), **Generate AI Description** in a tag's menu writes one, and **Generate All…** describes every tag without one. It needs only a provider: **Describe Notes** can stay Off.
 
 ## The prompts
 
-**Note Prompt** and **Tag Prompt**, in **Settings → AI Descriptions**, are what is sent. Click a token to insert it; a prompt without `{{body}}` or `{{notes}}` gets a warning. **Reset to Default** brings back Penmoss's. Both sync.
+**Note Prompt** and **Tag Prompt**, in **Settings → AI Descriptions**, are what is sent; click a token to insert it. **Reset to Default** brings back Penmoss's. Both sync.
 
 | Token             | In the note prompt               | In the tag prompt                                                                                      |
 | ----------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------ |
@@ -82,4 +80,4 @@ A tag's description says what it's for, so agents choose tags well. On the [Tags
 
 ## What is sent
 
-Only the prompt, filled in, goes to your provider: straight to Anthropic, or through Claude Code on your Mac to Anthropic. Nothing is sent for a note set to Off, though its title can be among a tag prompt's `{{notes}}`. The description comes back into the note and syncs as any change does.
+Only the prompt, filled in, goes to your provider: straight to Anthropic, or through Claude Code on your Mac to Anthropic. Nothing is sent for a note set to Off, though its title can be among a tag prompt's `{{notes}}`.

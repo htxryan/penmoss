@@ -14,11 +14,9 @@ Type `[[` and part of a note's title, then pick it, or choose **Create "…"** t
 | `[[Garden plan\|plans]]` | A link that reads "plans"                         |
 | `![[Garden plan]]`       | The note [embedded](/docs/editor/#embedded-notes) |
 
-- **Open a link:** click it, or move into it and press Enter. A link to a note that doesn't exist yet looks different; clicking it makes the note.
-- **On the Mac:** ⌘-click opens it in a [new tab](/docs/install/mac/#tabs) behind, ⌘⇧-click in front, and ⌥-click in a [window of its own](/docs/install/mac/#note-windows). Backlinks and the graph open notes the same ways.
+- **Open a link:** click it, or move into it and press Enter. Clicking a link to a missing note makes the note.
+- **On the Mac:** ⌘-click opens it in a [new tab](/docs/install/mac/#tabs) behind, ⌘⇧-click in front, and ⌥-click in a [window of its own](/docs/install/mac/#note-windows).
 - **Links stay inside one notebook.**
-
-Renaming a note keeps its links: they point to the note, not its title, so they show the new title at once, and the markdown of the notes linking to it is rewritten at the next sync.
 
 ## Backlinks
 

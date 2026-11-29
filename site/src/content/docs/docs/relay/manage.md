@@ -10,10 +10,7 @@ Every relay page ends with its version, such as **Penmoss Relay c8ab2a16 (26 Nov
 1. Download [`index.js`](https://github.com/htxryan/penmoss-relay/raw/main/index.js) from htxryan/penmoss-relay.
 2. In your copy on GitHub, choose **Add file → Upload files**, drop `index.js` in, and choose **Commit changes**.
 
-Cloudflare deploys it in a minute or two, with the matching Penmoss app for `/app`. Your App, notebooks and connector stay as they are.
-
-- **No app at `/app` after updating:** your copy predates the browser app. Upload [`wrangler.jsonc`](https://github.com/htxryan/penmoss-relay/raw/main/wrangler.jsonc) and [`fetch-app.mjs`](https://github.com/htxryan/penmoss-relay/raw/main/fetch-app.mjs) with `index.js`, once.
-- **Create New Repo is refused:** your App predates it. On GitHub, open the App's settings, set **Administration** to **Read and write**, save, then accept the new permission where the App is installed.
+Cloudflare deploys it in a minute or two, with the matching Penmoss app for `/app`.
 
 ## Change its settings
 
@@ -26,7 +23,7 @@ Cloudflare deploys it in a minute or two, with the matching Penmoss app for `/ap
 
 - A change to `wrangler.jsonc` deploys itself. A variable changed only in the dashboard is replaced at the next deploy.
 - **Fix the owner before setup.** The GitHub App is made on the owner's account, so after setup a different owner needs a new relay.
-- **Leave `AGENT_LABEL` alone once Claude has edited.** Changing it makes the relay read every notebook again from GitHub, losing any edit Claude made in the last few seconds.
+- **Leave `AGENT_LABEL` alone once Claude has edited:** changing it can lose Claude's last few seconds of edits.
 
 ## Use your own domain
 
@@ -34,13 +31,11 @@ Cloudflare deploys it in a minute or two, with the matching Penmoss app for `/ap
 2. If you set the relay up already, open your App's settings on GitHub. Add `https://your.domain/callback` as another **Callback URL**, and save.
 3. In Claude, remove the connector and add it again with the new **Connector Address** from the Notebooks page.
 
-The `workers.dev` address keeps working beside it.
-
 ## Who can reach your notebooks
 
-- **The owner** signs in with GitHub. A session on the relay's pages lasts 12 hours; **Sign Out** is beside your name on the Notebooks page. Browser sessions are described in [Penmoss in a browser](/docs/browser/#is-this-your-computer).
-- **Claude** reaches every notebook on the Notebooks page. To stop it, remove the connector in Claude (**Settings → Connectors**). The relay keeps no list of connections, and revoking it on GitHub doesn't end them: to cut off every connection at once, delete the relay.
-- **One notebook:** **Remove…** beside it on the Notebooks page. The relay pushes Claude's last edits first, then forgets its copy. The notes stay in the repository, and the App stays installed on it.
+- **The owner** signs in with GitHub. A session on the relay's pages lasts 12 hours; **Sign Out** is beside your name on the Notebooks page.
+- **Claude** reaches every notebook on the Notebooks page. To stop it, remove the connector in Claude (**Settings → Connectors**). To cut off every connection at once, delete the relay.
+- **One notebook:** **Remove…** beside it on the Notebooks page. The relay pushes Claude's last edits, then forgets its copy.
 
 ## Delete your relay
 
@@ -49,16 +44,13 @@ The `workers.dev` address keeps working beside it.
 3. In Cloudflare's dashboard, delete the Worker, and the KV namespace made with it.
 4. On GitHub, delete the App (**Settings → Developer settings → GitHub Apps**, the App, **Advanced**), and the relay's repository if you like.
 
-Your notebooks' repositories are not touched.
-
 ## Logs
 
-Open the Worker in Cloudflare's dashboard and choose **Observability** for its logs, or stream them in a terminal with `npx wrangler tail` and the Worker's name. They name repositories and the errors GitHub gave.
+Open the Worker in Cloudflare's dashboard and choose **Observability** for its logs, or stream them with `npx wrangler tail <worker name>`.
 
 ## Limits
 
 - **One owner.** A relay serves one GitHub account.
-- **Search by words.** Semantic Search runs only on a Mac.
 - **Connectors over the web.** A client whose sign-in returns to a `https` address in `ALLOWED_REDIRECT_HOSTS` can connect. Clients that sign in through `localhost`, such as Claude Code or Cursor, can't: [connect them on your Mac](/docs/agents/connect/).
 - **100 MB per sync** from a browser.
 - **GitHub's hourly limit** on each App's requests. Adding many notebooks at once can use it up for a while.
@@ -76,6 +68,6 @@ Open the Worker in Cloudflare's dashboard and choose **Observability** for its l
 | **This Sign-In Expired**                               | Sign in again.                                                                                                                             |
 | A notebook can't reach its repository                  | Install the App on that repository, or give the notebook a token with **Replace Token…**.                                                  |
 | **GitHub's limit on this relay's requests is used up** | Wait the minutes it names, then try again (**Retry** in Add Notebook).                                                                     |
-| **The App Isn't in This Relay** (at `/app`)            | [Update the relay](#update-your-relay), with the one-time files.                                                                           |
+| **The App Isn't in This Relay** (at `/app`)            | [Update the relay](#update-your-relay).                                                                                                    |
 | **That change is too big**                             | An edit from a browser was over 100 MB. Add large files from the Mac or phone.                                                             |
 | Claude says the connector failed                       | Remove the connector in Claude, and add it again with the address from the Notebooks page.                                                 |

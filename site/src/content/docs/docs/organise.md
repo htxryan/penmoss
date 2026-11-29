@@ -5,7 +5,7 @@ description: Organise notes in notebooks, folders and nested tags, and keep the 
 
 ## Notebooks
 
-Each notebook has its own section in the sidebar, with its folders, its sync state and its own Trash. Add one with **Settings → All Notebooks → Add Notebook…** ([Your first notebook](/docs/first-notebook/#more-notebooks)).
+Add a notebook with **Settings → All Notebooks → Add Notebook…** ([Your first notebook](/docs/first-notebook/#more-notebooks)).
 
 - **Search** covers every notebook and labels each result with its notebook.
 - **Links, embeds, tags and the graph** stay inside one notebook.
@@ -14,25 +14,21 @@ Each notebook has its own section in the sidebar, with its folders, its sync sta
 
 ### Rename a notebook
 
-Right-click its row in the sidebar and choose **Rename Notebook**, or use **Rename…** in the row's ⋯ menu. The name is kept in the repository, so every device and agent copy gets it.
+Right-click its row in the sidebar and choose **Rename Notebook**, or use **Rename…** in the row's ⋯ menu.
 
 ### Notebook badges
 
-A badge is a small coloured square with a letter, number or icon. It marks a notebook in the sidebar, its notes' tabs and Settings. By default it shows the notebook's first letter.
-
-To change it, open the notebook's page in **Settings → All Notebooks**, and on **Overview** use the **Badge** rows:
+To change a notebook's badge, open the notebook's page in **Settings → All Notebooks**, and on **Overview** use the **Badge** rows:
 
 - **Colour:** one of ten, or **Custom…**.
 - **Shows:** a **Letter**, a **Number** (0 to 99) or an **Icon**. **Choose Icon…** opens a picker: type to search about 2,000 icons.
 - **Reset to Default** brings back the first letter and its colour.
 
-The badge syncs with the notebook to your other devices.
-
 ### The Primary Notebook
 
 Your **Primary Notebook** holds Today's and This Week's notes, the calendar, the Inbox and captures, and your app settings. Choose it with **Primary Notebook** in **Settings → All Notebooks**; each device chooses its own.
 
-To give another notebook the same settings, choose **Copy Settings…** under **Between Notebooks**, pick **From** and **To**, and choose **Copy Settings**. **Keep Settings in Step** copies every change from then on. Neither touches Quick Access or the settings each device keeps for itself.
+To give another notebook the same settings, choose **Copy Settings…** under **Between Notebooks**, pick **From** and **To**, and choose **Copy Settings**. **Keep Settings in Step** copies every change from then on.
 
 ## Folders
 
@@ -47,10 +43,10 @@ To give another notebook the same settings, choose **Copy Settings…** under **
 ## Moving notes
 
 - **One note:** drag it to a folder, or choose **Move to Folder…** in its ⋯ menu.
-- **Several:** Shift-click a range, ⌘-click to add or remove one, then right-click for **Move N Notes…** or **Move N Notes to Trash**. One Undo puts them back.
-- **Rename or duplicate one:** right-click it in the sidebar for **Rename** or **Duplicate**, which puts "… (copy)" just after it and opens it.
+- **Several:** Shift-click a range, ⌘-click to add or remove one, then right-click for **Move N Notes…** or **Move N Notes to Trash**.
+- **Rename or duplicate one:** right-click it in the sidebar for **Rename** or **Duplicate**.
 
-A message at the foot of the window says what moved, with **Undo**.
+Every move can be undone from the message that follows it.
 
 ## Tags
 
@@ -65,7 +61,7 @@ The **Tags** page (the **#** in the sidebar's top row) lists each notebook's tag
 
 | To                       | Do this                                                                                                                                   |
 | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| Describe a tag           | Choose its description (or **Add a Description**) and type. It saves as you go. Agents read descriptions to choose tags.                  |
+| Describe a tag           | Choose its description (or **Add a Description**) and type.                                                                               |
 | Rename it                | **Rename…** in its ⋯ menu, or F2. It changes in every note, Trash included; a tag inside it can be renamed with it.                       |
 | Merge tags               | Tick them and choose **Merge…**, or **Merge Into…** in one's ⋯ menu. Renaming a tag to one that exists merges them too.                   |
 | Delete tags              | Tick them and choose **Delete…**. They leave every note; a tag in the text keeps its word without the #.                                  |
@@ -86,4 +82,4 @@ On Android, Quick Access is a page in the menu (☰).
 ## Recent Notes and the Inbox
 
 - **Recent Notes** lists the notes opened on this device or changed anywhere, newest first. **Switch to a Recent Note** (⌘E) steps through them.
-- **Inbox** is the top-level folder [quick capture](/docs/quick-capture/) files new notes in. Penmoss makes it if you have none.
+- **Inbox** is the top-level folder [quick capture](/docs/quick-capture/) files new notes in.

@@ -12,17 +12,17 @@ Penmoss runs on Android 17 or later. It isn't in Google Play yet: you install th
 3. If Google Play Protect says it doesn't know the developer, choose **Install anyway**.
 4. Open **Penmoss** and choose **Get Started**: see [More devices](/docs/more-devices/#android) to open your notebook, or [Your first notebook](/docs/first-notebook/) to make one.
 
-You can also install it from a computer with `adb install Penmoss.apk`. To update it later, see [Updates](/docs/help/updates/#on-android).
+From a computer: `adb install Penmoss.apk`. To update it later, see [Updates](/docs/help/updates/#on-android).
 
 ### Check the download
 
-Every release is signed with the same certificate, and Android refuses an update signed with any other. To check an APK before you install it, on a computer with the Android SDK:
+To check the APK's signature, on a computer with the Android SDK:
 
 ```sh
 apksigner verify --print-certs Penmoss.apk
 ```
 
-Compare the SHA-256 digest it prints with that of a copy you trust. To check the file itself, download `SHA256SUMS.txt` from the release beside it and run `shasum -a 256 -c SHA256SUMS.txt --ignore-missing`.
+Compare the SHA-256 digest it prints with a copy you trust. To check the file itself, download `SHA256SUMS.txt` from the release beside it and run `shasum -a 256 -c SHA256SUMS.txt --ignore-missing`.
 
 ## Find your way around
 
@@ -34,17 +34,14 @@ Compare the SHA-256 digest it prints with that of a copy you trust. To check the
 - **The formatting bar** above the keyboard has every block and format: see [On a phone](/docs/editor/#on-a-phone). Select text for **Comment**, the copy commands and **Paste as Plain Text**.
 - **A hardware keyboard** works with the [shortcuts](/docs/shortcuts/#on-android-windows-and-linux). Ctrl+K opens **Actions**, Android's command palette, in Search.
 
-Penmoss reopens where you left it. Each notebook's page in **Settings → All Notebooks** has its sync, badge and git settings ([Settings](/docs/reference/settings/#on-android)).
-
 `penmoss://note/<id>` and `penmoss://capture` links open in the app, as on the Mac. A long press on the app icon offers **Quick Capture**, **New Note**, **Today's Note**, **Search Notes** and your two most recent notes.
 
 ## Syncing in the background
 
-With the app open, a notebook syncs as on the Mac ([Sync](/docs/help/sync/)). With it closed, Android syncs your notebooks about every 15 minutes, the shortest interval it allows, and waits longer:
+With the app closed, Android syncs your notebooks about every 15 minutes, and waits longer:
 
 - while the battery is low or battery saver is on;
 - on mobile data with Data Saver on (and a notebook set to **Wi-Fi Only** waits for Wi-Fi);
-- in Doze, when the phone has been still for a while.
 
 **Settings → All Notebooks → Background Sync** shows the last run and the next.
 
@@ -54,4 +51,4 @@ With the app open, a notebook syncs as on the Mac ([Sync](/docs/help/sync/)). Wi
 
 ## Uninstall
 
-Uninstall Penmoss as any app. Your notes stay in your repositories; the phone's copies, tokens and signing key go with it.
+Uninstalling removes the phone's copies, tokens and signing key.

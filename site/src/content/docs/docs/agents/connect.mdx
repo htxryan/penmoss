@@ -5,13 +5,13 @@ description: Give Claude Code, Codex, OpenCode or any other MCP client every Pen
 
 import { TabItem, Tabs } from '@astrojs/starlight/components';
 
-One MCP server gives an agent on your Mac every notebook on it. You need Penmoss on the Mac with your notebooks added, and the agent installed: [Claude Code](https://docs.claude.com/en/docs/claude-code/overview), the [Codex CLI](https://github.com/openai/codex), [OpenCode](https://opencode.ai), or any client that runs local MCP servers, such as the Claude desktop app or Cursor. Pick your agent in the tabs.
+One MCP server gives an agent on your Mac every notebook on it. You need Penmoss on the Mac with your notebooks added, and the agent installed: [Claude Code](https://docs.claude.com/en/docs/claude-code/overview), the [Codex CLI](https://github.com/openai/codex), [OpenCode](https://opencode.ai), or any client that runs local MCP servers, such as the Claude desktop app or Cursor.
 
 For Claude on the web or on your phone, see [Use Penmoss in Claude](/docs/agents/claude-ai/) instead.
 
 ## Connect it
 
-**Settings → Agents → The MCP Server** has the lines to add the server to each agent, with **Copy** buttons. Add it once per agent; it covers every notebook, and History names each edit by the app and session that made it.
+**Settings → Agents → The MCP Server** has the lines to add the server to each agent, with **Copy** buttons. Add it once per agent; it covers every notebook.
 
 <Tabs syncKey="agent">
 <TabItem label="Claude Code">
@@ -35,7 +35,7 @@ command = "/Applications/Penmoss.app/Contents/Helpers/Penmoss CLI.app/Contents/M
 args = ["--penmoss-cli", "mcp"]
 ```
 
-Start a new Codex session, and run `/mcp` to check that the Penmoss tools are there. Then ask, for example: "Find my Penmoss note about the release checklist and tick off the first item."
+Start a new Codex session, and run `/mcp` to check that the Penmoss tools are there.
 
 </TabItem>
 <TabItem label="OpenCode">
@@ -59,7 +59,7 @@ Add the server to OpenCode's configuration: `~/.config/opencode/opencode.json` f
 }
 ```
 
-If the file already has an `mcp` section, add the `penmoss` entry to it. Start OpenCode again to read it. Then ask, for example: "Append a summary of this session to today's note in Penmoss."
+If the file already has an `mcp` section, add the `penmoss` entry to it. Then restart OpenCode.
 
 </TabItem>
 <TabItem label="Other MCP clients">
@@ -89,18 +89,6 @@ Restart the client after you change it.
 </TabItem>
 </Tabs>
 
-The server's command also runs the [CLI](/docs/reference/cli/) without installing it: **Without the Command → Run the CLI As**, in **Settings → Agents → The penmoss Command**, has it to copy.
-
-### Agents connected by name
-
-Before November 2026, each agent had its own copy of a notebook and its own server, such as `penmoss-notes-claude-code`. They keep working. To move one to the shared server:
-
-1. Connect the agent as above.
-2. In **Settings → Agents**, open the notebook, and choose **Remove** by the older copy. If it has changes it hasn't pushed, **Disconnect Anyway?** offers **Remove Anyway** (with the [owner check](/docs/history/#the-owner-check)) or **Keep It**.
-3. Remove its server from the agent: `claude mcp remove penmoss-notes-claude-code`, or delete its lines from `config.toml`.
-
-Commands copied before November 2026 name `/Applications/Penmoss.app/Contents/MacOS/Penmoss` and still work, but opening Penmoss while one runs can take longer. Copy the new command once and add the server again.
-
 ## Receive comments from your notes
 
 Claude Code can also receive the [comments](/docs/comments/) you send it from a note, read the thread, edit the note and reply. This uses Claude Code's channels, a research preview.
@@ -119,12 +107,9 @@ Now **Send To…** offers the session in every notebook ([Comments](/docs/commen
 
 An agent that runs shell commands can use the [`penmoss` command](/docs/reference/cli/) instead. [Install it](/docs/reference/cli/#install), then paste the block in [Agents and the CLI](/docs/reference/cli/#agents-and-the-cli) into your project's `CLAUDE.md` or `AGENTS.md`.
 
-- **Claude Code:** allow the commands, so it does not ask each time: add `Bash(penmoss:*)` to `permissions.allow` in `.claude/settings.json`.
-- **Codex** runs shell commands in a sandbox. The CLI writes to `~/.penmoss` and reaches your repository's host, so allow both in Codex's sandbox settings, or use the MCP server above.
-
 ## If it does not work
 
-- **The agent shows no Penmoss tools, or says the server failed.** Run the server's command with its arguments in Terminal by itself. It should wait quietly for input; ⌃C stops it. If it prints an error, fix that first. `penmoss notebook ls` lists the notebooks and copies on this Mac.
+- **The agent shows no Penmoss tools, or says the server failed.** Run the server's command in Terminal. It should wait silently (⌃C stops it); otherwise it prints the error.
 - **Claude Code: the server is missing.** `claude mcp list` shows what Claude Code has, for this folder. Add it again with `--scope user` to have it everywhere.
 - **Codex or OpenCode: no Penmoss tools.** Check that `config.toml` or `opencode.json` has the lines exactly as copied (valid TOML or JSON), and start a new session.
-- **Its edits do not show in the app.** The server pushes a minute after edits settle. Choose **Sync Now** in the app to pull them at once.
+- **Its edits don't show in the app.** The server pushes a minute after edits settle; **Sync Now** pulls them.

@@ -5,7 +5,7 @@ description: Short answers to common questions about Penmoss, git, agents, devic
 
 ## Is Penmoss free?
 
-Yes. It is open source under the MIT licence, with no account and no subscription. Your git host may charge for its own plans; GitHub's free plan includes private repositories. A [relay](/docs/relay/) runs on Cloudflare's free plan. The open source software Penmoss includes is listed under **Open Source Notices** in **Settings → Updates**.
+Yes. It is open source under the MIT licence, with no account and no subscription. Your git host may charge for its own plans; GitHub's free plan includes private repositories. A [relay](/docs/relay/) runs on Cloudflare's free plan.
 
 ## Do I need GitHub?
 
@@ -21,11 +21,11 @@ Yes. Each note is a markdown file in your repository, readable on your host's we
 
 ## Can I edit the markdown files directly?
 
-Not usefully: Penmoss writes the files from its own history, and the next sync puts a hand-edited file back. Edit in Penmoss, with the [CLI](/docs/reference/cli/), or through an agent.
+No: the next sync puts a hand-edited file back. Edit in Penmoss, with the [CLI](/docs/reference/cli/), or through an agent.
 
 ## Can I keep notes in a code repository?
 
-Yes. Give the notebook a **Directory**, such as `docs/notes`, and Penmoss writes only there. Its commits say `[skip ci]`.
+Yes. Give the notebook a **Folder**, such as `docs/notes`, and Penmoss writes only there. Its commits say `[skip ci]`.
 
 ## What happens if I edit the same note on two devices?
 
@@ -33,7 +33,7 @@ Both edits are kept, with no conflict copies. See [Merging](/docs/help/sync/#mer
 
 ## Is there an iPhone app, or Windows or Linux?
 
-Not as an app yet. On an iPhone, iPad, Windows or Linux, use [Penmoss in a browser](/docs/browser/), served by your [relay](/docs/relay/); it can be added to the home screen. The `penmoss` CLI can be built from source for other systems.
+Not as an app yet. On an iPhone, iPad, Windows or Linux, use [Penmoss in a browser](/docs/browser/), served by your [relay](/docs/relay/).
 
 ## Which agents work with Penmoss?
 
@@ -49,7 +49,7 @@ They are not end-to-end encrypted: your git host can read the files in your repo
 
 ## Why does semantic search download a model?
 
-The model runs on your Mac so that your notes never leave it. It is downloaded once, about 219 MB. You can turn it off in **Settings → Semantic Search**, and **Delete Model…** there deletes it to free the space.
+So your notes never leave your Mac. It is downloaded once, about 219 MB; **Settings → Semantic Search** turns it off or deletes it.
 
 ## My daily note has the wrong date
 
