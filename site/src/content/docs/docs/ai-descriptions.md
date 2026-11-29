@@ -63,7 +63,7 @@ A tag's description says what it's for, so agents choose tags well. On the [Tags
 
 ## The prompts
 
-**Note Prompt** and **Tag Prompt**, in **Settings → AI Descriptions**, are what is sent; click a token to insert it. **Reset to Default** brings back Penmoss's. Both sync.
+**Note Prompt** and **Tag Prompt**, in **Settings → AI Descriptions**, are what is sent. **Reset to Default** brings back Penmoss's. Both sync.
 
 | Token             | In the note prompt               | In the tag prompt                                                                                      |
 | ----------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------ |

@@ -415,7 +415,7 @@ test.describe('the docs', () => {
   for (const { section, query, title, path } of [
     {
       section: 'Get started',
-      query: 'apksigner',
+      query: 'Play Protect',
       title: /The Android app/,
       path: '/docs/install/android/',
     },

@@ -24,10 +24,7 @@ Penmoss doesn't check who can read your repository. Make it **private**.
    - **Paste a URL:** for another host. Make an empty private repository there, and paste its SSH or HTTPS address.
 4. Name the notebook and choose **Make Notebook**.
 
-Penmoss runs the first sync and opens a **Welcome to Penmoss** note. On the Mac it also offers [AI Descriptions](/docs/ai-descriptions/).
-
-- **The first sync fails:** **Retry**, or **Open Anyway** and let it sync later.
-- **The repository already holds a notebook:** Penmoss offers to open it instead.
+Penmoss runs the first sync and opens a **Welcome to Penmoss** note.
 
 ### More options
 

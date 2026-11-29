@@ -5,7 +5,7 @@ description: Run any command from the palette, use the default shortcuts on a Ma
 
 ## The command palette
 
-**⌘K** opens the command palette: type part of a command or a note's title, then press Enter. With nothing typed it lists your recent notes, then every command.
+**⌘K** opens the command palette: type part of a command or a note's title, then press Enter.
 
 - **Quick Open Note…** (⌘P) opens a note by its title.
 - **Switch to a Recent Note** (⌘E): hold ⌘ and press E to step through recent notes, add ⇧ to step back, and let go to open one.
@@ -19,14 +19,7 @@ On Android, the palette is **Actions** in Search: **Commands** on Home, or Ctrl+
 2. Click a command's shortcut, or **Add Shortcut** for one with none, and press the keys you want. Escape cancels.
 3. If another command has those keys, Penmoss names it; **Use It Here Instead** moves them.
 
-| To                | Do this                                                                      |
-| ----------------- | ---------------------------------------------------------------------------- |
-| Put one back      | **Reset** on its row.                                                        |
-| Take one away     | **Remove**, when you point at its row.                                       |
-| Put them all back | **Reset to Defaults…**                                                       |
-| Find a command    | Type part of its name, its area or its keys in the search field.             |
-| See what keys do  | With the search field selected, press them, such as ⌘⌥M. Escape clears them. |
-| Filter the list   | **All**, **Changed** (with how many) or **None Set**.                        |
+To see what keys do, select the search field and press them, such as ⌘⌥M.
 
 - A shortcut needs ⌘, Ctrl or ⌥, and on a Mac not ⌥ alone with a letter.
 - Keys kept for the system and for editing, such as ⌘C, ⌘V, ⌘Z, ⌘F, ⌘W and ⌘Q, can't be taken.

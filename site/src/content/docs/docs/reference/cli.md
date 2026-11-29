@@ -13,9 +13,7 @@ description: Every penmoss command and option, its output and exit codes, git no
 
 The Mac app is the CLI. In **Settings → Agents → The penmoss Command**, choose **Install Command**: it writes `~/.local/bin/penmoss`, a short script that runs the app.
 
-- If `~/.local/bin` is not on your terminal's PATH, the card gives the line to add to your shell's profile, such as `export PATH="$HOME/.local/bin:$PATH"` in `~/.zshrc`.
-- If you move or rename the app, the card says so, and **Update Command** rewrites the script.
-- It never overwrites a `penmoss` it did not write. **Remove Command** removes it.
+If `~/.local/bin` is not on your terminal's PATH, add it to your shell's profile, such as `export PATH="$HOME/.local/bin:$PATH"` in `~/.zshrc`.
 
 Without the script, run the app's CLI directly: `'/Applications/Penmoss.app/Contents/Helpers/Penmoss CLI.app/Contents/MacOS/Penmoss' --penmoss-cli <command> …`.
 
@@ -68,10 +66,7 @@ Every note command accepts `--json`, `--notebook <name>` and `--no-sync`.
 
 ### History
 
-`history <note>` lists the note's versions, numbered from 1 (the oldest), each with its authors and what changed.
-
-- Changes not pushed yet show as "not saved as a version yet".
-- A note in Trash is refused (exit 5): restore it first.
+`history <note>` lists the note's versions, numbered from 1 (the oldest). A note in Trash is refused (exit 5): restore it first.
 
 ### Naming notes and folders
 
