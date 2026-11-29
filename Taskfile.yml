@@ -5,6 +5,42 @@ version: '3'
 env:
   COREPACK_ENABLE_DOWNLOAD_PROMPT: '0'
 
+# Each area's tasks are in taskfiles/, so CI can tell from the file a change touches which jobs
+# it needs (.github/scripts/changed-parts.sh). This file holds the checks every change runs.
+includes:
+  web:
+    taskfile: taskfiles/web.yml
+    flatten: true
+    dir: .
+  desktop:
+    taskfile: taskfiles/desktop.yml
+    flatten: true
+    dir: .
+  android:
+    taskfile: taskfiles/android.yml
+    flatten: true
+    dir: .
+  site:
+    taskfile: taskfiles/site.yml
+    flatten: true
+    dir: .
+  relay:
+    taskfile: taskfiles/relay.yml
+    flatten: true
+    dir: .
+  factory:
+    taskfile: taskfiles/factory.yml
+    flatten: true
+    dir: .
+  telemetry:
+    taskfile: taskfiles/telemetry.yml
+    flatten: true
+    dir: .
+  brand:
+    taskfile: taskfiles/brand.yml
+    flatten: true
+    dir: .
+
 tasks:
   default:
     cmds:
@@ -51,18 +87,22 @@ tasks:
     desc: 'Port blocks (#260): scripts/ports.mjs, which PENMOSS_PORT_BLOCK=n moves every dev and test port with'
     cmds:
       - node --test scripts/ports.test.mjs
+
   budgets:test:
     desc: 'Wall-clock budgets stay out of the unit run (A1244): only a *.budget.test.ts file times itself, and each package with one runs it in `budgets`; and the shared vitest config they start from (A1513)'
     cmds:
       - node --test scripts/budgets.test.mjs scripts/vitest-shared.test.mjs
+
   check-changed:test:
     desc: 'What `task check:changed` checks (A1224): the change about to be committed, or the last commit, never the whole branch'
     cmds:
       - node --test scripts/check-changed.test.mjs
+
   design-system:test:
     desc: "The design system's files (PEN-138): every token in the app's and the site's CSS reaches tokens.json or the bundle's stylesheet"
     cmds:
       - node --test scripts/design-system.test.mjs
+
   stylelint:test:
     desc: 'The type rule (A1561): a raw font size, weight or line height fails stylelint outside apps/web/src/shell/type.css'
     cmds:
@@ -74,6 +114,7 @@ tasks:
       # macOS only (A1235): desktop-test.sh drives Tart and takes its lock with lockf, which
       # exist only there. CI's Check job runs on Linux, so these run in `task check` on a Mac.
       - '{{if eq OS "darwin"}}node --test scripts/vm/desktop-test.test.mjs{{else}}echo "vm:test: skipped on {{OS}}: the test VM runs only on macOS"{{end}}'
+
   ci:lint:
     desc: "Where CI's jobs run (A1235, A1348): every runs-on is ubuntu-latest, ubuntu-24.04, macos-latest or the self-hosted Mac labels, never a larger runner or an expression; no fork's pull request reaches a Mac job (P10, A1183); no pull_request_target or workflow_run, and read-only default permissions; every check a pull request runs is required on main (A1723); then actionlint, pinned (scripts/pinned-tool.sh)"
     cmds:
@@ -165,378 +206,10 @@ tasks:
     cmds:
       - '{{if .CLI_ARGS}}pnpm --filter "@penmoss/{{.CLI_ARGS}}" test{{else}}pnpm -r --workspace-concurrency=1 test{{end}}'
 
-  site:dev:
-    desc: 'penmoss.app: astro dev, the brochure and the docs at /docs with live reload'
-    dir: site
-    cmds:
-      - pnpm exec astro dev {{.CLI_ARGS}}
-
-  site:build:
-    desc: 'penmoss.app: astro build into site/dist, then the CSP hashes of the docs into dist/_headers (P14)'
-    dir: site
-    cmds:
-      - node build.mjs
-
-  site:preview:
-    desc: 'penmoss.app: wrangler dev over site/dist with the real headers, on http://localhost:8788, or the site port of PENMOSS_PORT_BLOCK (scripts/ports.mjs)'
-    deps: [site:build]
-    dir: site
-    cmds:
-      - pnpm exec wrangler dev --local --port $(node ../scripts/ports.mjs site)
-
-  site:test:
-    desc: 'penmoss.app: build it, check the screenshots are there and within budget (A1210), then Playwright checks of the built site under wrangler dev (site/test)'
-    deps: [site:build]
-    dir: site
-    cmds:
-      - node --test scripts/images.test.mjs
-      - pnpm exec playwright test {{.CLI_ARGS}}
-
-  site:screenshots:
-    desc: 'penmoss.app: regenerate site/public/img from the demo notebook, headless (A1210); `-- --check` regenerates into a temp folder and fails unless the images are identical. Waits for a heavy-job slot'
-    cmds:
-      - sh scripts/heavy.sh site:screenshots node site/scripts/screenshots.mjs {{.CLI_ARGS}}
-
-  site:social:
-    desc: 'penmoss.app: redraw the 1200×630 social card, site/public/img/social.png, with headless Chromium (T80.11)'
-    dir: site
-    cmds:
-      - node scripts/social-image.mjs
-
-  site:deploy:
-    desc: 'penmoss.app: build it, then wrangler deploy of site/dist (refused inside a factory run, FD24)'
-    dir: site
-    cmds:
-      # First, before the build: deps would run ahead of it.
-      - sh ../scripts/no-factory-deploy.sh
-      - task: site:build
-      - pnpm exec wrangler deploy {{.CLI_ARGS}}
-
-  relay:deploy:
-    desc: "Ryan's relay on mcp.penmoss.app (PEN-195, A1700): wrangler deploy --env penmoss, with its version on its pages (refused inside a factory run, FD24). Needs wrangler signed in"
-    dir: apps/relay
-    cmds:
-      - sh ../../scripts/no-factory-deploy.sh
-      # The newest build-N and v* tags, for the Mac build's version a browser's events carry (A1715).
-      - git fetch --quiet origin '+refs/tags/build-*:refs/tags/build-*' '+refs/tags/v*:refs/tags/v*'
-      - node scripts/build.mjs deploy {{.CLI_ARGS}}
-
-  relay:template:
-    desc: 'The relay anyone deploys (PEN-195, A1700): build the template htxryan/penmoss-relay holds into a folder, then dry-run wrangler deploy there alone: `task relay:template -- /tmp/relay-template`'
-    dir: apps/relay
-    cmds:
-      - node scripts/build.mjs template {{.CLI_ARGS}}
-      - node scripts/build.mjs check {{.CLI_ARGS}}
-
-  relay:e2e:
-    desc: "The browser app end to end (PEN-20, A1718): the relay under wrangler dev, set up and signed in through a fake GitHub, its /app in headless Chromium at a phone's size and a laptop's, every screen through the UI audit; one spec with `task relay:e2e -- browser-app.spec.ts`. Waits for a free heavy-job slot"
-    cmds:
-      - sh scripts/heavy.sh relay-e2e {{.TASK_EXE}} relay:e2e:run -- {{.CLI_ARGS}}
-
-  relay:e2e:run:
-    dir: apps/relay
-    cmds:
-      - pnpm exec playwright test --config test/e2e/playwright.config.ts {{.CLI_ARGS}}
-
-  telemetry:query:
-    desc: "Usage analytics (PEN-137): run a named query, apps/telemetry/queries/<name>.sql, against the production D1 and print a table: `task telemetry:query -- active --days 90 --client mac` (`--start command:app.palette` for next, `--json`, `--local` for wrangler dev's database). Needs wrangler signed in"
-    dir: apps/telemetry
-    cmds:
-      - node scripts/query.mjs {{.CLI_ARGS}}
-
-  telemetry:sql:
-    desc: 'Usage analytics (PEN-137): run any SQL against the production D1 and print a table: `task telemetry:sql -- "SELECT COUNT(*) AS events FROM events"`. Needs wrangler signed in'
-    dir: apps/telemetry
-    cmds:
-      - node scripts/query.mjs --sql {{.CLI_ARGS}}
-
-  telemetry:deploy:
-    desc: "Usage analytics' ingest Worker on t.penmoss.app (PEN-137): apply D1's migrations, then wrangler deploy (refused inside a factory run, FD24). Deploy it before an app that records new names: the catalogue only grows"
-    dir: apps/telemetry
-    cmds:
-      - pnpm run deploy
-
-  dashboard:deploy:
-    desc: "Usage analytics' dashboard on stats.penmoss.app (PEN-137): build the page, then wrangler deploy (refused inside a factory run, FD24). Behind Cloudflare Access: set ACCESS_TEAM and ACCESS_AUD in apps/telemetry-dashboard/wrangler.jsonc first"
-    dir: apps/telemetry-dashboard
-    cmds:
-      - pnpm run deploy
-
-  dashboard:e2e:
-    desc: "Usage analytics' dashboard in headless Chromium (PEN-137): every view over a fixture D1 behind a stand-in for Access; a whole `task e2e` and `task proof:web` run the same spec as apps/web's dashboard project"
-    dir: apps/telemetry-dashboard
-    cmds:
-      - pnpm exec playwright test --config test/e2e/playwright.config.ts {{.CLI_ARGS}}
-
   decision:next:
     desc: 'The next decision number for a row you add to docs/decisions.md by hand, reserved from the factory counter so an open run never takes it too (A1253): `task decision:next` (`-- --count 2` for two)'
     cmds:
       - node tools/factory/src/cli.ts decision-number {{.CLI_ARGS}}
-
-  factory:next:
-    desc: 'The software factory (#253): print the Todo card it would start next, and why (read-only)'
-    cmds:
-      - node tools/factory/src/cli.ts next {{.CLI_ARGS}}
-
-  factory:linear:check:
-    desc: "The software factory (L2): check Linear's Penmoss team has its states and labels. `-- --me` prints your Linear user ID; `-- --fix` creates what's missing, as you"
-    cmds:
-      - node tools/factory/src/cli.ts linear-check {{.CLI_ARGS}}
-
-  factory:run:
-    desc: 'The software factory (F4): run one Todo issue now, in the foreground: `task factory:run -- 123`'
-    cmds:
-      - node tools/factory/src/cli.ts run {{.CLI_ARGS}}
-
-  factory:chat:
-    desc: "The software factory (F15): give a card's planning chat in the Claude app, then join the session in this terminal (claude attach): `task factory:chat -- 41` (`-- 41 --print` only prints the link and the command)"
-    cmds:
-      - node tools/factory/src/cli.ts chat {{.CLI_ARGS}}
-
-  factory:install:
-    desc: 'The software factory (F10): clone its own code under the state folder (once), then install and start the LaunchAgents that run it (start at login, restart if they exit; A1226)'
-    cmds:
-      - node tools/factory/src/cli.ts install {{.CLI_ARGS}}
-
-  factory:update:
-    desc: 'The software factory (A1226): move its code to origin/main, reinstall and restart the LaunchAgents. Refuses while a run or merge is active; `-- --wait` holds new work and waits'
-    cmds:
-      - node tools/factory/src/cli.ts update {{.CLI_ARGS}}
-
-  factory:start:
-    desc: 'The software factory: start the daemon and the UI now (after `factory:stop` or a failed update, or if they are loaded but not running)'
-    cmds:
-      # Loads a LaunchAgent that was booted out (retrying launchd's I/O error 5), kickstarts one
-      # that is loaded but not running, and leaves a running one alone.
-      - node tools/factory/src/cli.ts start {{.CLI_ARGS}}
-
-  factory:stop:
-    desc: 'The software factory: stop the daemon (runs in progress restart next time, R12)'
-    cmds:
-      - node tools/factory/src/cli.ts stop {{.CLI_ARGS}}
-
-  factory:status:
-    desc: 'The software factory: what the daemon is running (and at which commit) and waiting on'
-    cmds:
-      - node tools/factory/src/cli.ts status {{.CLI_ARGS}}
-
-  factory:logs:
-    desc: 'The software factory: follow the daemon log'
-    cmds:
-      - node tools/factory/src/cli.ts logs {{.CLI_ARGS}}
-
-  factory:report:
-    desc: 'The software factory (F14): throughput, rounds, time to In review and the share Blocked: `task factory:report -- --from 2026-11-01 --to 2026-11-08`'
-    cmds:
-      - node tools/factory/src/cli.ts report {{.CLI_ARGS}}
-
-  factory:ui:
-    desc: 'The Factory UI (F20) in the foreground on 127.0.0.1:7878, if its LaunchAgent is not running it already'
-    cmds:
-      - node tools/factory/src/cli.ts ui {{.CLI_ARGS}}
-
-  factory:ui:open:
-    desc: 'Open the Factory UI in the browser (the link, with its token, that the running UI wrote)'
-    cmds:
-      - node tools/factory/src/cli.ts ui-open {{.CLI_ARGS}}
-
-  factory:ui:tailnet:
-    desc: 'Serve the Factory UI on your tailnet (https://<this Mac>.<tailnet>.ts.net:8443, never Funnel), then restart the UI so it accepts that name (A1246)'
-    cmds:
-      - node tools/factory/src/cli.ts ui-tailnet {{.CLI_ARGS}}
-
-  factory:doctor:
-    desc: "The software factory (F17): check a slot's sandbox (`-- --slot 2`, `-- --full` for task check, e2e and Android)"
-    cmds:
-      - node tools/factory/src/cli.ts doctor {{.CLI_ARGS}}
-
-  dev:
-    desc: 'Run the Mac app from this checkout (the web app runs only inside it, D48)'
-    cmds:
-      - task: desktop:dev
-
-  e2e:
-    desc: 'Playwright web suite on git notebooks behind a stand-in for the Mac app; one spec with `task e2e -- smoke.spec.ts`. Waits for a free heavy-job slot'
-    cmds:
-      - sh scripts/heavy.sh e2e {{.TASK_EXE}} e2e:run -- {{.CLI_ARGS}}
-
-  e2e:run:
-    # Two passes (A1139): every spec but the timed ones, several at once, then the timed ones
-    # (@perf, @budget) alone, so the others' load never skews their numbers. A pass with
-    # nothing to run passes. The usage dashboard's spec (PEN-137) runs as its own pass in a
-    # whole run, and must find its tests; `task dashboard:e2e -- …` runs it alone.
-    cmds:
-      - pnpm --filter @penmoss/web exec playwright test --project=chromium --pass-with-no-tests {{.CLI_ARGS}}
-      - '[ -n "{{.CLI_ARGS}}" ] || pnpm --filter @penmoss/web exec playwright test --project=dashboard'
-      - pnpm --filter @penmoss/web exec playwright test --project=timed --pass-with-no-tests {{.CLI_ARGS}}
-
-  budgets:
-    desc: "Wall-clock budgets (A1244): every package's *.budget.test.ts, one package and one file at a time, then the offline search budget. Never part of `task check`; CI's budgets job runs them. Waits for a free heavy-job slot"
-    cmds:
-      - sh scripts/heavy.sh budgets {{.TASK_EXE}} budgets:run
-
-  budgets:run:
-    cmds:
-      - pnpm -r --workspace-concurrency=1 --if-present budgets
-      - pnpm --filter @penmoss/model perf
-
-  proof:web:
-    desc: "The software factory's web proof (F5): the given specs recorded on video with a final screenshot, `task proof:web -- comments.spec.ts`"
-    cmds:
-      - PENMOSS_PROOF=1 pnpm --filter @penmoss/web exec playwright test --project=chromium --project=timed --project=dashboard --project=site {{.CLI_ARGS}}
-
-  e2e:install:
-    desc: Install the Chromium build Playwright needs (add `-- --with-deps` on a fresh Linux machine)
-    cmds:
-      - pnpm --filter @penmoss/web exec playwright install chromium {{.CLI_ARGS}}
-
-  cli:build:
-    desc: Build the penmoss CLI into packages/cli/dist/penmoss.js (docs/cli.md)
-    cmds:
-      - pnpm --silent --filter @penmoss/cli build
-    sources:
-      - packages/cli/src/**/*.ts
-      - packages/cli/build.js
-      - packages/cli/package.json
-    generates:
-      - packages/cli/dist/penmoss.js
-      - packages/cli/dist/penmoss-cli.js
-
-  cli:
-    desc: 'Run the penmoss CLI from this checkout, built first: `task cli -- search "garden plan"`'
-    deps: [cli:build]
-    silent: true
-    cmds:
-      - node packages/cli/dist/penmoss.js {{.CLI_ARGS}}
-
-  desktop:build:
-    desc: 'Mac app (T29): the web bundle into apps/desktop/dist/web, then the main process and preload'
-    cmds:
-      - PENMOSS_BUILD=desktop pnpm --filter @penmoss/web exec vite build --outDir ../desktop/dist/web --emptyOutDir --logLevel warn
-      - pnpm --filter @penmoss/desktop build
-
-  desktop:dev:
-    desc: 'Run the Mac app from this checkout; rebuilds first'
-    deps: [desktop:build]
-    cmds:
-      - pnpm --filter @penmoss/desktop exec electron . {{.CLI_ARGS}}
-
-  desktop:test:
-    desc: "Mac app: Playwright for Electron (its unit tests are `task test`'s). On a Mac it runs in the test VM, never on this screen (W10); xvfb on Linux"
-    vars:
-      IN_VM:
-        sh: sysctl -n kern.hv_vmm_present 2>/dev/null || echo 0
-    cmds:
-      - '{{if and (eq OS "darwin") (ne .IN_VM "1")}}sh scripts/vm/desktop-test.sh {{.CLI_ARGS}}{{else}}task desktop:test:here -- {{.CLI_ARGS}}{{end}}'
-
-  proof:mac:
-    desc: 'Mac app proof for the software factory (F7): the named specs in the test VM with every window recorded; the report lands in test-results/vm/test-results/proof'
-    cmds:
-      - PENMOSS_PROOF=1 sh scripts/vm/desktop-test.sh {{.CLI_ARGS}}
-
-  desktop:test:vm:
-    desc: 'Mac app tests in the macOS test VM (Tart), the same as `task desktop:test` on a Mac; log in test-results/vm (docs/ci.md §8)'
-    cmds:
-      - sh scripts/vm/desktop-test.sh {{.CLI_ARGS}}
-
-  # Where the windows can open: inside the test VM, or Linux under xvfb. The suite refuses to
-  # start on a Mac's own screen (apps/desktop/test/e2e/host-guard.ts).
-  desktop:test:here:
-    deps: [desktop:build]
-    cmds:
-      # The unit tests run once, in `task test` (CI's Check job), not again here.
-      # The VM's screen size (docs/ci.md §8), larger than the windows the suite asks for; xvfb-run's
-      # own default is 1280 × 1024.
-      - '{{if eq OS "linux"}}xvfb-run -a -s "-screen 0 1920x1200x24" {{end}}pnpm --filter @penmoss/desktop exec playwright test {{.CLI_ARGS}}'
-
-  desktop:package:
-    desc: 'Mac app .dmg and .zip in apps/desktop/release (signed and notarised only with CSC_LINK and APPLE_* set; docs/desktop.md)'
-    deps: [desktop:build]
-    cmds:
-      - pnpm --filter @penmoss/desktop exec electron-builder --config electron-builder.config.cjs --publish never {{.CLI_ARGS}}
-
-  brand:
-    desc: "Logo files (A402, docs/brand.md): write every icon from scripts/brand-assets.mjs, then render the Mac icon's and menu bar icon's PNGs, and the web app's home screen icons"
-    cmds:
-      - node scripts/brand-assets.mjs
-      - '{{if eq OS "linux"}}xvfb-run -a {{end}}pnpm --filter @penmoss/desktop exec electron scripts/render-icons.mjs'
-      # The web app's home screen icons need macOS's sips (PEN-204).
-      - '{{if eq OS "darwin"}}node scripts/web-icons.mjs{{else}}echo "brand: the web icons are made on a Mac (sips)"{{end}}'
-
-  design-system:
-    desc: 'The design system in Claude (PEN-138, docs/brand.md): write its tokens.json, bundle.css and themes.md from the real CSS and themes into dist/design-system, to publish to the artifact'
-    cmds:
-      - node scripts/design-system.mjs {{.CLI_ARGS}}
-
-  characters:
-    desc: "The icon picker's Characters (A1568): write packages/core/data/characters.json from scripts/characters.mjs and emojibase-data"
-    cmds:
-      - node scripts/characters.mjs
-
-  android:editor:
-    desc: "Android: build the editor page (Vite) into the app assets (apps/android/app/src/main/assets/editor), and write the badges' Lucide icons beside it (assets/lucide, A1579)"
-    cmds:
-      - pnpm --filter @penmoss/android-editor build
-      - node scripts/lucide-android.mjs
-
-  android:build:
-    desc: 'Android: the debug APK, app.penmoss.debug, for local and pull-request builds (apps/android/app/build/outputs/apk/debug/app-debug.apk; docs/android.md)'
-    deps: [android:editor]
-    dir: apps/android
-    env: &android-env # Usual paths per OS; CI sets its own.
-      ANDROID_HOME: '{{.ANDROID_HOME | default (print .HOME (ternary "/Library/Android/sdk" "/Android/sdk" (eq OS "darwin")))}}'
-      JAVA_HOME: '{{.JAVA_HOME | default (ternary "/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home" (print .HOME "/opt/jdk-21") (eq OS "darwin"))}}'
-    cmds:
-      - ./gradlew --console=plain :app:assembleDebug {{.CLI_ARGS}}
-
-  android:apk:sideload:
-    desc: 'Android: the public APK (P8): the release build of app.penmoss signed with the sideload key (PENMOSS_SIDELOAD_KEYSTORE, PENMOSS_SIDELOAD_PASSWORD; PENMOSS_VERSION_CODE, PENMOSS_VERSION_NAME) in apps/android/app/build/outputs/apk/release/app-release.apk; docs/android.md'
-    deps: [android:editor]
-    dir: apps/android
-    env: *android-env
-    cmds:
-      - PENMOSS_RELEASE_SIGNING=sideload ./gradlew --console=plain :app:assembleRelease {{.CLI_ARGS}}
-
-  proof:android:
-    desc: "Android proof for the software factory (F8): in a slot's sandbox, the named instrumented tests on the slot's own headless emulator, recorded; apps/android/build/proof"
-    deps: [android:editor]
-    dir: apps/android
-    env: *android-env
-    cmds:
-      - sh scripts/proof.sh {{.CLI_ARGS}}
-
-  android:test:
-    desc: 'Android: JVM tests of the sync engine and bridge and of the git engine, and Robolectric tests of the app (Room, Compose UI)'
-    deps: [android:editor]
-    dir: apps/android
-    env: *android-env
-    cmds:
-      - ./gradlew --console=plain :engine-bridge:test :engine-git:test :app:testDebugUnitTest :app:assembleDebugAndroidTest {{.CLI_ARGS}}
-
-  android:budgets:
-    desc: 'Android: the wall-clock budgets (*BudgetTest, A1244, A1539) alone, in one fork, never in `android:test`'
-    deps: [android:editor]
-    dir: apps/android
-    env: *android-env
-    cmds:
-      - PENMOSS_BUDGETS=1 ./gradlew --console=plain :app:testDebugUnitTest {{.CLI_ARGS}}
-
-  android:release:
-    desc: 'Android: the signed App Bundle for Play internal testing (needs the PENMOSS_KEY* signing settings; docs/android.md)'
-    deps: [android:editor]
-    dir: apps/android
-    env: *android-env
-    cmds:
-      # versionCode (A595): PENMOSS_VERSION_CODE if set, else minutes since 2026-01-01 UTC, which
-      # rises with every build and stays far above the sideload builds' CI run numbers (A400).
-      # versionName (PEN-109, RN15): PENMOSS_VERSION_NAME if set, else the newest main build's
-      # alpha-style version, so the app places itself in the release notes.
-      - PENMOSS_VERSION_NAME="${PENMOSS_VERSION_NAME:-$(REPO="${REPO:-htxryan/penmoss}" node ../../.github/scripts/releases.mjs play-version)}" PENMOSS_VERSION_CODE="${PENMOSS_VERSION_CODE:-$(( ($(date -u +%s) - 1767225600) / 60 ))}" ./gradlew --console=plain :app:bundleRelease {{.CLI_ARGS}}
-
-  android:publish-internal:
-    desc: 'Android: upload the release bundle to Play internal testing (needs ~/.config/penmoss/play-service-account.json; `-- --dry-run` validates, then deletes the edit; docs/android.md)'
-    cmds:
-      - uv run --script apps/android/play/publish_internal.py {{.CLI_ARGS}}
 
   android:publish:test:
     desc: 'Unit tests of the Play upload script: arguments, refusals, the API calls in order (a fake client; no network)'

@@ -15,7 +15,7 @@ const SCRIPT = join(root, 'scripts', 'no-factory-deploy.sh');
 /** The guard, run so that a refusal stops the command: first, then `&&` or its own command. */
 const GUARD = /\bsh (\.\.\/)+scripts\/no-factory-deploy\.sh(\s*&&|\s*$)/;
 
-/** Each task in the Taskfile, as its own block of lines. */
+/** Each task in a Taskfile, as its own block of lines. */
 function taskBlocks(taskfile: string): { name: string; lines: string[] }[] {
   const blocks: { name: string; lines: string[] }[] = [];
   for (const line of taskfile.split('\n')) {
@@ -50,9 +50,13 @@ describe('no production deploy from a factory run (F17, FD24)', () => {
   );
 
   it('guards every Taskfile task that runs wrangler deploy, before anything else runs', () => {
-    const blocks = taskBlocks(readFileSync(join(root, 'Taskfile.yml'), 'utf8')).filter((b) =>
-      b.lines.some((l) => DEPLOY.test(l) && !/^\s*desc:/.test(l)),
-    );
+    const taskfiles = [
+      'Taskfile.yml',
+      ...readdirSync(join(root, 'taskfiles')).map((f) => join('taskfiles', f)),
+    ];
+    const blocks = taskfiles
+      .flatMap((f) => taskBlocks(readFileSync(join(root, f), 'utf8')))
+      .filter((b) => b.lines.some((l) => DEPLOY.test(l) && !/^\s*desc:/.test(l)));
     expect(blocks.map((b) => b.name)).toContain('site:deploy');
     for (const { name, lines } of blocks) {
       // deps run before cmds, so a guarded task has none: it calls its build after the guard.
