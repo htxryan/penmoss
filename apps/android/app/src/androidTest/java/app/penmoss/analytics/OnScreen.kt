@@ -11,6 +11,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import app.penmoss.ScreenTree
+import kotlinx.coroutines.cancelAndJoin
 
 /**
  * The analytics specs' view of the screen (PEN-137): Compose's semantics tree read through
@@ -279,8 +280,13 @@ class TestAnalytics : AutoCloseable {
         events.chunked(500).forEach { chunk -> store.insert(chunk.map { it to state }) }
     }
 
+    /**
+     * Cancelling doesn't stop a store write already under way (a flush inside its insert), so the
+     * close waits for the scope's work before it closes the database. Closing first failed the
+     * next test with "connection is closed" (AnalyticsCloseTest).
+     */
     override fun close() {
-        scope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
+        kotlinx.coroutines.runBlocking { scope.coroutineContext[kotlinx.coroutines.Job]?.cancelAndJoin() }
         database.close()
         dir.deleteRecursively()
     }

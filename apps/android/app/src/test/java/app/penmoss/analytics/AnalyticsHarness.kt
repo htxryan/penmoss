@@ -4,7 +4,9 @@ import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.job
+import kotlinx.coroutines.runBlocking
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -61,9 +63,13 @@ class AnalyticsHarness(
         service.flush()
     }
 
+    /**
+     * Cancelling doesn't stop a store write already under way, so the close waits for the scope's
+     * work before it closes the database; a write after that would fail a later test.
+     */
     override fun close() {
         server.close()
-        scope.cancel()
+        runBlocking { scope.coroutineContext.job.cancelAndJoin() }
         database.close()
         dir.deleteRecursively()
     }
