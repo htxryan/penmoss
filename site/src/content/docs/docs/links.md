@@ -3,11 +3,9 @@ title: Links and the graph
 description: Link notes with wikilinks, see what links to a note, and explore your notes as a graph.
 ---
 
-This page shows you how to link notes to each other, find what links to a note, and see your notes and their links as a graph.
-
 ## Link to a note
 
-Type `[[` and start typing a note's title. Pick it from the list, or choose **Create "…"** to make a new note with that title. Type `#` after the title to link to a heading in it.
+Type `[[` and part of a note's title, then pick it, or choose **Create "…"** to make a note with that title. Type `#` after the title to link to one of its headings.
 
 | You type                 | You get                                           |
 | ------------------------ | ------------------------------------------------- |
@@ -16,25 +14,33 @@ Type `[[` and start typing a note's title. Pick it from the list, or choose **Cr
 | `[[Garden plan\|plans]]` | A link that reads "plans"                         |
 | `![[Garden plan]]`       | The note [embedded](/docs/editor/#embedded-notes) |
 
-Click a link, or move into it and press Enter, to open the note. On the Mac, ⌘-click opens it in a [new tab](/docs/install/mac/#tabs) behind the one you are in, ⇧⌘-click in a new tab in front, and ⌥-click in a [window of its own](/docs/install/mac/#note-windows). Backlinks and the graph's notes open the same ways. A link to a note that does not exist yet is shown as such, and clicking it makes the note.
+- **Open a link:** click it, or move into it and press Enter. A link to a note that doesn't exist yet looks different; clicking it makes the note.
+- **On the Mac:** ⌘-click opens it in a [new tab](/docs/install/mac/#tabs) behind, ⌘⇧-click in front, and ⌥-click in a [window of its own](/docs/install/mac/#note-windows). Backlinks and the graph open notes the same ways.
+- **Links stay inside one notebook.**
 
-Links stay inside one notebook.
-
-### Renaming
-
-Penmoss keeps track of the note a link points to, not just its title. When you rename a note, every link to it shows the new title, and the markdown of the notes that link to it is rewritten on the next sync.
+Renaming a note keeps its links: they point to the note, not its title, so they show the new title at once, and the markdown of the notes linking to it is rewritten at the next sync.
 
 ## Backlinks
 
-The note panel's **Metadata** tab (⌘⌥⇧I) lists the notes that link to this one:
+The note panel's **Metadata** tab (⌘⌥⇧I) lists the notes that refer to this one:
 
-- **Linked Mentions:** notes with a link or an embed of this note; embeds are marked **Embeds**.
+- **Linked Mentions:** notes that link to it or embed it (marked **Embeds**).
 - **Unlinked Mentions:** notes that mention its title without a link.
 
 ## The local graph
 
-The note panel's **Local Graph** tab shows this note, the notes it links to and the notes that link to it. **Depth** goes from 1 to 3 steps. Click a note to open it, or **Open Full Graph** for the whole notebook.
+The note panel's **Local Graph** tab shows the note, the notes it links to and the notes linking to it. **Depth** reaches 1 to 3 links out. Click a note to open it, or choose **Open Full Graph**.
 
 ## The graph
 
-**Graph** (⌘⇧G, or **Graph** in the sidebar) shows every note as a dot and every link as a line. You can show **All Notes** or only the notes around the open one, limit it by **Depth**, **Folder** or **Tag**, show **Tags as Nodes**, and show or hide **Unlinked Notes**. Click a note to open it.
+**Graph** (⌘⇧G, or **Graph** in the sidebar) draws each note as a dot and each link as a line, coloured by top-level folder, with a legend. Click a note to open it.
+
+| Control             | What it does                                      |
+| ------------------- | ------------------------------------------------- |
+| **All Notes**       | Every note, or only the notes around the open one |
+| **Depth**           | How many links out from the open note             |
+| **Folder**, **Tag** | Only the notes in one folder or with one tag      |
+| **Tags as Nodes**   | Draws each tag as a dot, joined to its notes      |
+| **Unlinked Notes**  | Shows or hides notes with no links                |
+
+On Android, the **Find a note** field brings a note to the middle. A notebook of more than 1,500 notes opens around the newest note; **Show Everything** draws the rest.

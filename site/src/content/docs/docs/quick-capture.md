@@ -1,39 +1,46 @@
 ---
 title: Quick capture
-description: Jot something down from anywhere on the Mac or the phone, into today's note or a new note in the Inbox.
+description: Jot something down from any app on the Mac or the phone, into today's note or a new note in the Inbox.
 ---
 
-This page shows you how to capture a thought without opening a note: from any app on the Mac with a hotkey, and from the share sheet, a tile or a widget on Android.
+A capture goes to one of two places in your [Primary Notebook](/docs/organise/#the-primary-notebook):
 
-A capture goes to one of two places:
+| Place                 | What it makes                                                                                               |
+| --------------------- | ----------------------------------------------------------------------------------------------------------- |
+| **Today's Note**      | A line under a `## Captures` heading in [today's note](/docs/journal/), timed: `**14:32** Call the plumber` |
+| **New Note in Inbox** | A note in the [Inbox](/docs/organise/#recent-notes-and-the-inbox) folder, titled from its first line        |
 
-- **Today's Note:** added under a `## Captures` heading in [today's note](/docs/journal/), with the time in bold, such as `**14:32** Call the plumber`.
-- **New Note in Inbox:** a new note in the Inbox folder, titled from its first line.
-
-Choose the default in **Settings → Quick Capture → Saves To**. The capture form lets you pick the other one for a single capture. Captures go into your [Primary Notebook](/docs/organise/#the-primary-notebook), which the **Notebook** row on the same page names, with a link to it; with several notebooks, **Into** in the form chooses another.
-
-Captures are saved on the device at once, offline too, and synced later.
+- **Settings → Quick Capture → Saves To** sets the default; the capture form can pick the other for one capture.
+- The **Notebook** row there names the notebook captures go to. With several notebooks, **Into** in the form chooses another.
+- A capture is saved on the device at once, offline too, and syncs later.
 
 ## On the Mac
 
 Press **⌃⌥⌘N** in any app. A small capture window opens over it, even over a full-screen app.
 
-- Type, paste or drop a picture, then **Save** (⌘Enter).
+- Type, paste or drop a picture, then choose **Save** (⌘↩).
 - Escape cancels. Clicking elsewhere hides the window and keeps what you typed for next time.
 
-Inside Penmoss, **Quick Capture…** (⌘⇧K) opens the same form. The [menu bar icon](/docs/install/mac/#the-menu-bar-icon) has **Quick Capture** too.
+The same form opens from **Quick Capture…** (⌘⇧K) inside Penmoss, the [menu bar icon](/docs/install/mac/#the-menu-bar-icon), the Dock icon's menu, and a `penmoss://capture` link (for Shortcuts, Raycast or Alfred).
 
 ### Change the hotkey
 
-In **Settings → Quick Capture → Shortcut from Any App**, click **Change**, then press the keys you want, as you would for any other [shortcut](/docs/shortcuts/#change-a-shortcut). Escape cancels. It needs two modifiers or more, one of them ⌘ or ⌃, and not a combination that copies, pastes, undoes or edits text; if Penmoss can't use the keys you pressed, the row says why and keeps the old ones. macOS cannot tell Penmoss whether another app takes the keys first, so if the hotkey does nothing, choose another.
+1. In **Settings → Quick Capture → Shortcut from Any App**, choose **Change**.
+2. Press the keys you want. Escape cancels.
 
-**Show in the Menu Bar**, under it, turns the [menu bar icon](/docs/install/mac/#the-menu-bar-icon) on or off. Both are this Mac's own: they don't sync.
+It needs two modifiers or more, one of them ⌘ or ⌃, and can't be a combination that copies, pastes, undoes or edits text; the row says why it refused one. macOS can't tell Penmoss whether another app takes the keys first, so if the hotkey does nothing, choose another.
+
+**Show in the Menu Bar**, below it, turns the menu bar icon on or off. Both rows are kept on this Mac.
 
 ## On Android
 
-- **Share sheet:** share text, a link or pictures from any app to **Penmoss**. A shared web page becomes its title and address.
-- **Quick Settings tile:** add the **Capture** tile, and tap it to open the capture sheet with the keyboard up.
-- **Home-screen widget:** add the **Capture** widget.
-- **Launcher shortcut:** long-press the Penmoss icon and choose **Quick Capture**.
+| From                  | How                                                                                         |
+| --------------------- | ------------------------------------------------------------------------------------------- |
+| Any app's share sheet | Share text, a link or pictures to **Penmoss**. A web page arrives as its title and address. |
+| Quick Settings        | Add the **Capture** tile; a tap opens the capture sheet with the keyboard up.               |
+| The home screen       | Add the **Capture** widget, or long-press the Penmoss icon and choose **Quick Capture**.    |
+| Inside Penmoss        | **Capture** on Home.                                                                        |
 
-The sheet, **Capture to Penmoss**, has the same two places. With no notebook yet, it says to add one first.
+The sheet, **Capture to Penmoss**, offers the same two places. With no notebook yet, it says to add one first.
+
+If a capture can't be added as it is, for instance a picture that won't upload, Home says so. Its **Captures Not Added** page lists each one with **Copy**, **Try Again**, **Send Without Them** (the pictures) and **Discard**, which asks first because the phone holds the only copy.

@@ -144,7 +144,7 @@ describe('the relay Worker', () => {
     for (const path of ['/', '/setup', '/nowhere']) {
       const text = await (await call(path)).text();
       expect(text).toContain('Penmoss Relay development');
-      expect(text).toContain('href="https://penmoss.app/docs/agents/claude-ai/#update-your-relay"');
+      expect(text).toContain('href="https://penmoss.app/docs/relay/manage/#update-your-relay"');
     }
   });
 

@@ -57,7 +57,6 @@ export default defineConfig({
             { label: 'Introduction', link: '/docs/' },
             { label: 'The Mac App', slug: 'docs/install/mac' },
             { label: 'The Android App', slug: 'docs/install/android' },
-            { label: 'Penmoss in a Browser', slug: 'docs/browser' },
             { label: 'Your First Notebook', slug: 'docs/first-notebook' },
             { label: 'More Devices', slug: 'docs/more-devices' },
           ],
@@ -74,7 +73,7 @@ export default defineConfig({
             { label: 'Search', slug: 'docs/search' },
             { label: 'History and Trash', slug: 'docs/history' },
             { label: 'Comments', slug: 'docs/comments' },
-            { label: 'Themes and Fonts', slug: 'docs/themes' },
+            { label: 'Appearance and Layout', slug: 'docs/themes' },
             { label: 'Keyboard Shortcuts', slug: 'docs/shortcuts' },
           ],
         },
@@ -84,10 +83,18 @@ export default defineConfig({
           items: [
             { label: 'How Agents Work', slug: 'docs/agents' },
             { label: 'Connect an Agent', slug: 'docs/agents/connect' },
-            { label: 'Use Penmoss in Claude', slug: 'docs/agents/claude-ai' },
-            { label: 'Comments to Agents', slug: 'docs/agents/comments' },
             { label: 'Agent Activity', slug: 'docs/agents/activity' },
             { label: 'AI Descriptions', slug: 'docs/ai-descriptions' },
+          ],
+        },
+        {
+          label: 'Your Relay',
+          collapsed: true,
+          items: [
+            { label: 'Set Up Your Relay', slug: 'docs/relay' },
+            { label: 'Use Penmoss in Claude', slug: 'docs/agents/claude-ai' },
+            { label: 'Penmoss in a Browser', slug: 'docs/browser' },
+            { label: 'Manage Your Relay', slug: 'docs/relay/manage' },
           ],
         },
         {
@@ -106,6 +113,7 @@ export default defineConfig({
           items: [
             { label: 'Updates and the Alpha Channel', slug: 'docs/help/updates' },
             { label: 'Sync', slug: 'docs/help/sync' },
+            { label: 'Git Sign-In and Tokens', slug: 'docs/git' },
             { label: 'FAQ', slug: 'docs/help/faq' },
           ],
         },

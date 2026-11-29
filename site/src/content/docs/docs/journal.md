@@ -1,44 +1,47 @@
 ---
 title: Daily and weekly notes
-description: Keep a journal with a note for each day and each week, made from your own templates.
+description: Keep a journal with a note for each day and each week, made from your own templates, in your time zone.
 ---
 
-This page shows you how to keep a journal in Penmoss: a note for each day and each week, made from templates you choose, in the time zone you choose.
-
-Daily and weekly notes go in your [Primary Notebook](/docs/organise/#the-primary-notebook).
+Daily and weekly notes live in your [Primary Notebook](/docs/organise/#the-primary-notebook).
 
 ## Today and this week
 
-- **Today's Note:** ⌘D, **Today** in the sidebar, or a day in the calendar.
-- **This Week's Note:** ⌘⇧W, or **This Week** in the sidebar. Weeks start on Monday and are numbered as ISO weeks.
+| Note                 | Open it with                                                                |
+| -------------------- | --------------------------------------------------------------------------- |
+| **Today's Note**     | ⌘D, **Today** in the sidebar (on Home on Android), or a day in the calendar |
+| **This Week's Note** | ⌘⌥W, or **This Week** in the sidebar (on Home on Android)                   |
 
-If the note does not exist yet, Penmoss makes it from the template. So does any other device, or an agent, that asks for the same day: every device makes the same note, and they merge into one.
+Weeks start on Monday and are numbered as ISO weeks. A note that doesn't exist yet is made from its template. Every device and agent makes the same note for the same day, so copies made apart merge into one.
 
-Above a daily note are the previous and next day, the date, and a **Week** button for its week. Above a weekly note are the previous and next week and its seven days. Choosing a day that has no note makes it. The commands **Previous Day or Week**, **Next Day or Week** and **The Week of This Daily Note** do the same from the keyboard.
+- **Above a daily note:** the previous and next day, and **Week** for its week.
+- **Above a weekly note:** the previous and next week, and its seven days.
+- **From the keyboard:** **Previous Day or Week**, **Next Day or Week** and **The Week of This Daily Note** in the command palette.
+
+Choosing a day or week with no note makes it.
 
 ## The calendar
 
-The sidebar's **Calendar** shows the month, with the days that have a note marked and a **Wk** column for weekly notes. **Previous Month** and **Next Month** move it. **Show the Calendar** opens it from the command palette.
+The sidebar's **Calendar** shows the month: days with a note are marked, and the **Wk** column opens weekly notes. **Previous Month** and **Next Month** move it; **Show the Calendar** in the command palette brings it into view. Its keys: the arrows move by a day, Home and End go to the week's ends, and Page Up and Page Down a month.
 
-## Where they are kept
-
-Daily notes are `Journal/2026/11/2026-11-07.md` and weekly notes `Journal/2026/Weekly/2026-W45.md`, inside the notebook. Each note's title is its date or week.
+On Android, **Journal** on Home is the same calendar, with **Today**.
 
 ## Time zone
 
-"Today" is the day in the notebook's time zone, so a note made on a trip, or by an agent on a server, still lands on the right day. Set it in **Settings → Daily Notes → Time Zone**: click the zone, then type part of a city's name or an offset, such as `Chicago` or `UTC+1`, and press Return. **Use This Mac's Zone** at the top of the list picks the zone your Mac is set to. The row says which day today is in the zone you chose.
+"Today" is the day in the notebook's time zone, so a note made while travelling, or by an agent on a server, lands on the right day. A notebook starts on America/Chicago:
 
-:::caution
-A new notebook starts on the America/Chicago time zone. Set your own in **Settings → Daily Notes** before you start your journal.
-:::
+1. Open **Settings → Daily Notes** and click **Time Zone**.
+2. Type part of a city or an offset, such as `Chicago` or `UTC+1`, and press Return. **Use This Mac's Zone** (**Use This Phone's Zone**) picks the device's zone.
+
+The row shows which day it is in the zone you chose.
 
 ## Templates
 
-**Settings → Daily Notes** has a **Daily Template** and a **Weekly Template** tab: the markdown a new note starts with. Beside the template is a preview of today's note, or this week's, with the placeholders filled in, so you can see what the next note will look like. On Android the preview has its own tab: **Write** edits the template and **Preview** shows today's note as it will read, with its headings and lists drawn. The editor fills the screen.
+**Settings → Daily Notes** has a **Daily Template** and a **Weekly Template**: the markdown each new note starts with, with a preview of today's or this week's note. On Android, **Write** and **Preview** are tabs.
 
-Changes save as you type, and **Saved** shows under the template. **Reset to Default** goes back to the default (`## Plan` and `## Notes` for a day, `## Goals` and `## Review` for a week). A change applies to the notes made after it; notes that exist already keep what they have.
-
-Templates can use these placeholders. **+ Placeholder** over the template puts one where the cursor is, or type it yourself:
+- Changes save as you type, and apply to notes made after them.
+- **Reset to Default** (**Use the Default** on Android) brings back `## Plan` and `## Notes` for a day, `## Goals` and `## Review` for a week.
+- **+ Placeholder** inserts a placeholder at the cursor, or type one:
 
 | Placeholder    | Becomes                     |
 | -------------- | --------------------------- |
@@ -49,6 +52,8 @@ Templates can use these placeholders. **+ Placeholder** over the template puts o
 | `{{year}}`     | The year                    |
 | `{{month}}`    | The month                   |
 
-A placeholder Penmoss does not know is left as you typed it.
+An unknown placeholder stays as typed. The time zone and templates belong to the notebook, so every device and agent uses the same ones.
 
-The time zone and the templates belong to the notebook, so every device and agent that opens it uses the same ones.
+## Where they are kept
+
+Daily notes are `Journal/2026/11/2026-11-07.md` and weekly notes `Journal/2026/Weekly/2026-W45.md`; each note's title is its date or week.

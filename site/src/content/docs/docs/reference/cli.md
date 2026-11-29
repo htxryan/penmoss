@@ -3,9 +3,9 @@ title: The penmoss CLI
 description: Every penmoss command and option, its output and exit codes, git notebooks from the terminal, and agents that use the CLI.
 ---
 
-This page lists everything the `penmoss` command does: search, read and edit notes from a terminal, a script or an agent, and add and sync notebooks.
+`penmoss` searches, reads and edits notes from a terminal, a script or an agent, and adds and syncs notebooks. Each command works on this machine's copy (clone) of a notebook and syncs it with the repository; every change is a version in the note's [History](/docs/history/), named after the clone's writer.
 
-Each note command works on this machine's copy (clone) of a notebook and syncs it with the repository. Every change is a version in the note's History, named after the clone's writer, and can be reverted there. `penmoss --help` and `penmoss <command> --help` (or `penmoss help <command>`) print the same help in the terminal.
+`penmoss --help` (`-h`) and `penmoss <command> --help` print this help in the terminal; `penmoss --version` (`-V`) the version.
 
 ## Install
 
@@ -27,7 +27,7 @@ On a machine without the app, build the CLI from the [repository](https://github
 
 ## Which notebook
 
-Add a notebook once with `penmoss notebook add <remote>` ([below](#git-notebooks)), or let the Mac app add yours. Then every note command runs on a notebook:
+Add a notebook once with `penmoss notebook add <remote>` ([below](#notebooks-and-credentials)), or let the Mac app add yours. Then every note command runs on a notebook:
 
 - **`--notebook <name>`** names it: a clone's own name, or the notebook's name as the Mac app shows it (`--notebook "Notes"`), ignoring case. A notebook that was renamed is still found by its old names, unless another notebook has that name now. Of several clones of one notebook, `penmoss mcp` picks an agent's and the other commands a person's.
 - **Without `--notebook`**, it runs on the notebook that holds the note you name by its id or short id, else on the only notebook on this machine.
@@ -60,17 +60,21 @@ Add a notebook once with `penmoss notebook add <remote>` ([below](#git-notebooks
 | `history <note> [--limit]`, `history <note> --version <id>`                                                         | Lists the note's versions with their authors (agents marked ✦), or shows the lines one version changed.                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `history <note> --save`, `--restore <id>`, `--revert <id>`                                                          | Saves a version now, brings back a version as a new change, or undoes what one version changed while keeping later edits.                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `settings [<key>] [<value>] [--reset]`                                                                              | Shows or changes the notebook's settings: `timeZone`, `template.daily`, `template.weekly`.                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `notebook …`                                                                                                        | Adds, lists, syncs and removes notebooks on this machine ([below](#git-notebooks)).                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `notebook …`                                                                                                        | Adds, lists, syncs and removes notebooks on this machine ([below](#notebooks-and-credentials)).                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `mcp [--notebook <name>] [--channel [--name <name>]]`                                                               | Runs the MCP server on every notebook with an agent copy, or on that one notebook ([MCP tools](/docs/reference/mcp/)).                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `models status`, `models fetch`, `models remove`                                                                    | The model for semantic search: whether it is here and turned on, download it into `~/.penmoss/models`, or delete it and its index. Only the Mac app's `penmoss` has these.                                                                                                                                                                                                                                                                                                                                                         |
-| `analytics [status\|on\|off\|reset\|forget]`, `analytics show [--client] [--state] [--limit] [--before <id>]`       | Shows or changes [usage data](/docs/help/usage-data/), as **Settings → Privacy** does: whether it is shared, the analytics ID, the record on this Mac (newest first, 100 at a time) and its `limits`. It never asks. See [Usage analytics](#usage-analytics).                                                                                                                                                                                                                                                                      |
+| `analytics [status\|on\|off\|reset\|forget]`, `analytics show [--client] [--state] [--limit] [--before <id>]`       | Shows or changes [usage data](/docs/help/usage-data/#from-the-terminal), as **Settings → Privacy** does: whether it is shared, the analytics ID, the record on this Mac and its `limits`. It never asks.                                                                                                                                                                                                                                                                                                                           |
 | `analytics limits [set <key> <value> \| reset [<key>]]`                                                             | Lists the limits on what is kept, with their defaults and ranges; `set` changes one (out of range exits 2) and `reset` puts one, or all, back.                                                                                                                                                                                                                                                                                                                                                                                     |
 
-Every note command accepts `--json`, `--notebook <name>` and `--no-sync`. `penmoss --version` prints the version. An option that takes a value never takes another option as it: `--text --json` is an error, and `--text=--json` passes the text `--json`.
+Every note command accepts `--json`, `--notebook <name>` and `--no-sync`. An option that takes a value never takes another option as it: `--text --json` is an error, and `--text=--json` passes the text `--json`.
 
 ### History
 
-`history <note>` lists the note's versions: the commits that touched it, numbered from 1 (the oldest), each with its authors and what changed. Changes not pushed yet show as "not saved as a version yet". `--restore` and `--revert` make new changes, pushed by the next sync. A note in Trash is refused (exit 5): restore it first.
+`history <note>` lists the note's versions, numbered from 1 (the oldest), each with its authors and what changed.
+
+- Changes not pushed yet show as "not saved as a version yet".
+- `--restore` and `--revert` make new changes, pushed by the next sync.
+- A note in Trash is refused (exit 5): restore it first.
 
 ### Naming notes and folders
 
@@ -97,11 +101,13 @@ git log --oneline -5 | penmoss append "Release notes" - --heading "This week"
 
 `append` and `daily --append` send no base: adding at the end never conflicts.
 
-A note holding content only a newer Penmoss knows, such as a new kind of block, prints its text only, with a line on stderr that says so (`notice` in `--json`). An edit to its body (`append`, `edit`, `attach`, `history --revert`) is refused with `unsupported_content`, nothing changes, and the CLI exits 5. Its title and tags can still be set. Update Penmoss to edit it.
+A note holding content only a newer Penmoss knows prints its text only, with a notice on stderr (`notice` in `--json`). Edits to its body (`append`, `edit`, `attach`, `history --revert`) are refused with `unsupported_content` (exit 5); its title and tags can still be set.
 
 ### Syncing
 
-`search`, `cat`, `ls` and `open` sync first; the others sync before and after their change. `--no-sync` skips it. A failed sync only warns: the change is kept on this machine, and the next sync pushes it. Each sync waits at most 15 seconds for the host (`PENMOSS_NOTEBOOK_SYNC_TIMEOUT=<seconds>` changes it); after that the change is made here and pushed in the background.
+- `search`, `cat`, `ls` and `open` sync first; the others sync before and after their change. `--no-sync` skips it.
+- A failed sync only warns: the change stays on this machine for the next sync.
+- Each sync waits at most 15 seconds for the host (`PENMOSS_NOTEBOOK_SYNC_TIMEOUT=<seconds>`), then pushes in the background.
 
 ## Output and exit codes
 
@@ -118,7 +124,7 @@ The CLI prints short lines for people. With `--json` it prints one JSON document
 | 6    | Ambiguous: a title, heading or text matches more than once                                                                                                                 |
 | 7    | Refused for another reason, or by the repository's host: a refused push (branch protection, a hook, GitHub's GH007), a git rewrite of the remote, or a branch that is gone |
 
-## Git notebooks
+## Notebooks and credentials
 
 ```sh
 penmoss notebook add https://github.com/you/notes.git --name notes
@@ -127,7 +133,7 @@ penmoss notebook add https://github.com/you/notes.git --name notes-agent --agent
 penmoss notebook sync
 ```
 
-- **`notebook add <remote> [--branch <b>] [--dir <dir>] [--name <name>] [--agent <label>] [--token -] [--token-user <user>] [--no-sign] [--author-name <name>] [--author-email <email>]`** clones the repository and makes a notebook there if the branch has none, or opens the one it has. It writes only inside `--dir`. The clone writes as this device, or as the agent `--agent` names: give each agent its own clone. A branch that does not exist yet is made by the first push. If the first push is refused, nothing is added.
+- **`notebook add <remote> [--branch <b>] [--dir <dir>] [--name <name>] [--agent <label>] [--token -] [--token-user <user>] [--no-sign] [--author-name <name>] [--author-email <email>]`** clones the repository and makes a notebook there if the branch has none, or opens the one it has. It writes only inside `--dir`. The clone writes as this device, or with `--agent` as that agent: use it for an agent on a machine without the Mac app. A branch that does not exist yet is made by the first push. If the first push is refused, nothing is added.
 - **`notebook ls`** lists them; **`notebook status <name>`** shows its writer, unpushed changes, last synced commit, sizes and signing.
 - **`notebook sync [<name>] [--full] [--wait <seconds>]`** syncs now.
 - **`notebook remove <name> [--force]`** removes the clone and its saved token, never the repository. It refuses while changes are unpushed (exit 5), unless `--force`.
@@ -136,9 +142,12 @@ penmoss notebook sync
 
 ### Credentials
 
-git's own credential helpers and SSH keys are used. For HTTPS with a personal access token, pass it on stdin with `--token -`, never on the command line, or set `PENMOSS_GIT_TOKEN`, which is sent only to `PENMOSS_GIT_TOKEN_HOST` (default `github.com`). The token's user name is `x-access-token` unless `--token-user` says otherwise (Bitbucket: `x-token-auth`). A remote with a user name or password in it is refused.
+- git's own credential helpers and SSH keys are used.
+- For HTTPS with a token, pass it on stdin with `--token -`, never on the command line, or set `PENMOSS_GIT_TOKEN`, sent only to `PENMOSS_GIT_TOKEN_HOST` (`github.com` by default).
+- The token's user name is `x-access-token` unless `--token-user` says otherwise (Bitbucket: `x-token-auth`).
+- A remote with a user name or password in it is refused.
 
-A saved token goes in the keychain (macOS, or libsecret on Linux), else in `~/.penmoss/credentials.json` with mode 600. It reaches git only through a one-off helper, never the command line, a URL or the clone's config.
+A saved token goes in the keychain (macOS, or libsecret on Linux), else in `~/.penmoss/credentials.json` with mode 600, and reaches git only through a one-off helper.
 
 ### Commits
 
@@ -148,34 +157,17 @@ Commits carry your git identity (read for each commit), or the notebook's own (`
 
 `~/.penmoss/notebooks.json` lists the notebooks, and `~/.penmoss/git/<id>/` holds each clone. One `penmoss` uses a clone at a time; another waits up to 10 seconds, then exits 5. `PENMOSS_HOME` moves the whole folder.
 
-## Usage analytics
-
-Each run of `penmoss` records one event on this machine: the command's name, the names of the options given (never their values or any other argument), the exit code, how long it took, and whether it ran in a terminal, by a person, an agent or a script. The MCP server records each tool call by name, with the agent and whether it worked, never what it was asked or answered. They go in `~/.penmoss/analytics/events.db`, the record the Mac app keeps, and leave the machine only if you share it: the Mac app sends them, so the CLI never waits on the network. See [Usage data](/docs/help/usage-data/).
-
-```sh
-penmoss analytics                  # sharing, the ID, what is recorded, the limits
-penmoss analytics off              # stop sharing: what waits to be sent stays here
-penmoss analytics show --client cli
-penmoss analytics limits set events.days 30
-```
-
-- **`on`** and **`off`** answer as **Share Usage Data** and **Don't Share** do. As your first answer, `on` shares what was recorded before it and `off` keeps it here; later, `on` shares from then on. The CLI never asks.
-- **`reset`** gives this machine a new analytics ID and a new key for the keyed IDs that name notes and folders; what was not sent yet stays here. **`forget`** asks Penmoss's server to delete everything shared under your ID, then gives a new one and a new key. Offline, or if the server refuses, it exits 1 and nothing changes.
-- **`show`** lists the record newest first, 100 events at a time. Its last line gives the command for the earlier ones (`--before <id>`). `--client app|cli|mcp` and `--state pending|waiting|sent|local|refused` filter it, and `--json` prints one event a line.
-- **`limits`** lists `events.days`, `events.max`, `logs.fileKb`, `logs.files`, `logs.days`, `report.hours`, `report.lines` and `report.kb` with their values, defaults and ranges, the same as **Settings → Privacy → Advanced**. `limits set <key> <value>` refuses a value out of range ("Between 1 and 360", exit 2). Lowering `events.days` or `events.max` deletes the events outside the new limit at once.
-- **`DO_NOT_TRACK=1`** or **`PENMOSS_ANALYTICS=off`** keeps what that shell records on this machine, whatever your answer.
-
 ## Agents and the CLI
 
-The CLI suits agents that run shell commands. For most agents the [MCP server](/docs/agents/) is simpler.
+For most agents the [MCP server](/docs/agents/connect/) is simpler. For an agent that runs shell commands:
 
-1. **Give the agent its own clone** with `penmoss notebook add <remote> --name notes-<agent> --agent "<Agent name>"`, and have it pass `--notebook` with that name, so its edits are never named as yours.
+1. **Find its agent copy.** In **Settings → Agents**, open the notebook: its agent copy's row shows `penmoss … --notebook <name>`. `penmoss notebook ls` lists the copies too. Edits through it are named as an agent's, never as yours.
 2. **Tell the agent how to use it**, for example in the project's `CLAUDE.md` or `AGENTS.md`:
 
    ```md
    ## Penmoss notes
 
-   Use the `penmoss` CLI with `--json` and `--notebook notes-claude-code` (`penmoss --help` lists the commands).
+   Use the `penmoss` CLI with `--json` and `--notebook <agent copy name>` (`penmoss --help` lists the commands).
 
    - Find notes: `penmoss search "<query>" --json`, then read one: `penmoss cat <id> --json`.
    - Today's journal: `echo "<markdown>" | penmoss daily --append - [--heading Notes]`.
@@ -185,4 +177,4 @@ The CLI suits agents that run shell commands. For most agents the [MCP server](/
    - Use `penmoss open <id> --print`, never plain `open`, which would bring up the Mac app.
    ```
 
-3. **Allow the commands**, so the agent does not ask for each one. In Claude Code, add `Bash(penmoss:*)` to `permissions.allow` in `.claude/settings.json`. Codex needs its sandbox to allow writing `~/.penmoss` and reaching the repository's host.
+3. **Allow the commands**, so the agent doesn't ask each time. In Claude Code, add `Bash(penmoss:*)` to `permissions.allow` in `.claude/settings.json`. Codex's sandbox must allow writing `~/.penmoss` and reaching the repository's host.

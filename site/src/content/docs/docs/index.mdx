@@ -36,13 +36,33 @@ import StartCard from '../../../components/docs/StartCard.astro';
     description="Give Claude Code, Codex or OpenCode every notebook through one local MCP server."
   />
   <StartCard
-    href="/docs/reference/cli/"
-    title="The penmoss CLI"
+    href="/docs/relay/"
+    title="Set Up Your Relay"
     icon="terminal"
-    description="Every command, for you and for agents in a shell."
+    description="Reach your notebooks from Claude on any device, and from any browser."
   />
 </div>
 
 ## How Penmoss fits together
 
-Penmoss is an app on your Mac and your Android phone. Each notebook is a private git repository you choose, and the apps sync through it. Your agents reach the same notebooks through the local MCP server or the `penmoss` CLI. There is no Penmoss server and no account.
+- **The apps.** Penmoss is an app for the Mac and for Android phones.
+- **Your notebooks.** Each notebook is a private git repository you choose. Every device keeps a copy and syncs through it, so nothing depends on a Penmoss server or account.
+- **Your agents.** Agents on your Mac, such as Claude Code, reach the same notebooks through the local MCP server or the `penmoss` command.
+- **Your relay (optional).** A small server you run on your own Cloudflare account gives Claude on the web and your phone your notebooks, and serves the whole app to any browser.
+
+## What works where
+
+Everything is on the Mac. The other places leave out a few things:
+
+| Feature                                     | Mac | Android | Browser | Claude via relay |
+| ------------------------------------------- | :-: | :-----: | :-----: | :--------------: |
+| Write, organise, search by words, History   |  ✓  |    ✓    |    ✓    |        ✓         |
+| Comments, and sending a thread to an agent  |  ✓  |    ✓    |    ✓    |   Answers them   |
+| Semantic Search                             |  ✓  |         |         |                  |
+| AI Descriptions                             |  ✓  |    ✓    |         |                  |
+| Quick capture from any app                  |  ✓  |    ✓    |         |                  |
+| Note windows, Keep on Top, menu bar icon    |  ✓  |         |         |                  |
+| Delete tags                                 |  ✓  |         |    ✓    |                  |
+| Connect local agents, the `penmoss` command |  ✓  |         |         |                  |
+| Send Feedback                               |  ✓  |    ✓    |         |                  |
+| SSH remotes                                 |  ✓  |         |         |                  |

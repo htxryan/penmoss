@@ -5,15 +5,13 @@ description: Give Claude Code, Codex, OpenCode or any other MCP client every Pen
 
 import { TabItem, Tabs } from '@astrojs/starlight/components';
 
-This page shows you how to let an AI agent on your Mac search, read and edit your notebooks through Penmoss's MCP server. One server reaches every notebook on your Mac. Pick your agent in the tabs; the choice holds for the whole page.
+One MCP server gives an agent on your Mac every notebook on it. You need Penmoss on the Mac with your notebooks added, and the agent installed: [Claude Code](https://docs.claude.com/en/docs/claude-code/overview), the [Codex CLI](https://github.com/openai/codex), [OpenCode](https://opencode.ai), or any client that runs local MCP servers, such as the Claude desktop app or Cursor. Pick your agent in the tabs.
 
-You need Penmoss on your Mac with your notebooks added, and the agent installed: [Claude Code](https://docs.claude.com/en/docs/claude-code/overview), the [Codex CLI](https://github.com/openai/codex), [OpenCode](https://opencode.ai), or any client that runs local MCP servers, such as the Claude desktop app or Cursor.
-
-To use your notebooks in Claude on the web or on your phone, which can't run anything on your Mac, see [Use Penmoss in Claude](/docs/agents/claude-ai/) instead.
+For Claude on the web or on your phone, see [Use Penmoss in Claude](/docs/agents/claude-ai/) instead.
 
 ## Connect it
 
-In Penmoss, open **Settings → Agents**. **The MCP Server** shows how to add the server to each agent, with **Copy** buttons. You add it once per agent, and it covers every notebook. You don't name the agent: each edit is named in History by the app and session that made it, such as **Claude Code · 7736c5e9**.
+**Settings → Agents → The MCP Server** has the lines to add the server to each agent, with **Copy** buttons. Add it once per agent; it covers every notebook, and History names each edit by the app and session that made it.
 
 <Tabs syncKey="agent">
 <TabItem label="Claude Code">
@@ -24,9 +22,7 @@ Under **Claude Code: Run in a Terminal**, choose **Copy**, then paste the comman
 claude mcp add penmoss -- '/Applications/Penmoss.app/Contents/Helpers/Penmoss CLI.app/Contents/MacOS/Penmoss' --penmoss-cli mcp
 ```
 
-This adds the server for the folder you run it in. To have it in every project, add `--scope user` after `add`.
-
-Start a new Claude Code session in that folder. Run `/mcp` to check that `penmoss` is connected. Then ask, for example: "Search my Penmoss notes for the garden plan and add today's watering to it."
+This adds the server for the folder you run it in; add `--scope user` after `add` to have it in every project. Start a new Claude Code session there, and run `/mcp` to check that `penmoss` is connected. Then ask, for example: "Search my Penmoss notes for the garden plan and add today's watering to it."
 
 </TabItem>
 <TabItem label="Codex">
@@ -39,7 +35,7 @@ command = "/Applications/Penmoss.app/Contents/Helpers/Penmoss CLI.app/Contents/M
 args = ["--penmoss-cli", "mcp"]
 ```
 
-Start a new Codex session. Run `/mcp` to check that the Penmoss tools are there. Then ask, for example: "Find my Penmoss note about the release checklist and tick off the first item."
+Start a new Codex session, and run `/mcp` to check that the Penmoss tools are there. Then ask, for example: "Find my Penmoss note about the release checklist and tick off the first item."
 
 </TabItem>
 <TabItem label="OpenCode">
@@ -63,14 +59,12 @@ Add the server to OpenCode's configuration: `~/.config/opencode/opencode.json` f
 }
 ```
 
-If the file already has an `mcp` section, add the `penmoss` entry to it. Penmoss's settings show ready-made lines for Claude Code and Codex only; for OpenCode the command is the same as Codex's.
-
-Start OpenCode again, so it reads the new configuration. Then ask, for example: "Append a summary of this session to today's note in Penmoss."
+If the file already has an `mcp` section, add the `penmoss` entry to it. Start OpenCode again to read it. Then ask, for example: "Append a summary of this session to today's note in Penmoss."
 
 </TabItem>
 <TabItem label="Other MCP clients">
 
-Penmoss's MCP server is a local server over stdio: the client starts it as a program and talks to it on its standard input and output. Give the client this program and these arguments:
+The server is a local stdio server: the client starts it as a program. Give the client:
 
 - **Command:** `/Applications/Penmoss.app/Contents/Helpers/Penmoss CLI.app/Contents/MacOS/Penmoss`
 - **Arguments:** `--penmoss-cli`, `mcp`
@@ -95,9 +89,17 @@ Restart the client after you change it.
 </TabItem>
 </Tabs>
 
-### Agents connected by name before
+The server's command also runs the [CLI](/docs/reference/cli/) without installing it: **Without the Command → Run the CLI As**, in **Settings → Agents → The penmoss Command**, has it to copy.
 
-Earlier versions of Penmoss gave each agent its own copy of a notebook and its own server, such as `penmoss-notes-claude-code`. Those keep working. In **Settings → Agents**, open the notebook to see them, marked as older copies, and choose **Remove** once the agent uses the one server. Remove it from the agent too: `claude mcp remove penmoss-notes-claude-code`, or delete its lines from `config.toml`. If the copy has changes it hasn't pushed, Penmoss says so before removing it.
+### Agents connected by name
+
+Before November 2026, each agent had its own copy of a notebook and its own server, such as `penmoss-notes-claude-code`. They keep working. To move one to the shared server:
+
+1. Connect the agent as above.
+2. In **Settings → Agents**, open the notebook, and choose **Remove** by the older copy. If it has changes it hasn't pushed, **Disconnect Anyway?** offers **Remove Anyway** (with the [owner check](/docs/history/#the-owner-check)) or **Keep It**.
+3. Remove its server from the agent: `claude mcp remove penmoss-notes-claude-code`, or delete its lines from `config.toml`.
+
+Commands copied before November 2026 name `/Applications/Penmoss.app/Contents/MacOS/Penmoss` and still work, but opening Penmoss while one runs can take longer. Copy the new command once and add the server again.
 
 ## Receive comments from your notes
 
@@ -111,21 +113,14 @@ Claude Code can also receive the [comments](/docs/comments/) you send it from a 
    claude --dangerously-load-development-channels server:penmoss
    ```
 
-Now **Send to** offers the session in every notebook, and a thread you send to it arrives naming its notebook. See [Comments to agents](/docs/agents/comments/).
+Now **Send To…** offers the session in every notebook ([Comments](/docs/comments/#send-a-thread-to-an-agent)).
 
 ## With the CLI instead
 
-An agent that runs shell commands can also use the [`penmoss` command](/docs/reference/cli/). [Install the command](/docs/reference/cli/#install), then tell the agent how to use it in your project's `CLAUDE.md` or `AGENTS.md`: see [Agents and the CLI](/docs/reference/cli/#agents-and-the-cli) for a block to paste.
+An agent that runs shell commands can use the [`penmoss` command](/docs/reference/cli/) instead. [Install it](/docs/reference/cli/#install), then paste the block in [Agents and the CLI](/docs/reference/cli/#agents-and-the-cli) into your project's `CLAUDE.md` or `AGENTS.md`.
 
 - **Claude Code:** allow the commands, so it does not ask each time: add `Bash(penmoss:*)` to `permissions.allow` in `.claude/settings.json`.
 - **Codex** runs shell commands in a sandbox. The CLI writes to `~/.penmoss` and reaches your repository's host, so allow both in Codex's sandbox settings, or use the MCP server above.
-
-## What the server offers
-
-- **Tools only.** It has the [35 tools](/docs/reference/mcp/) and no resources or prompts.
-- **Every notebook, one server.** A note's id finds its notebook; searches and lists cover every notebook; a new note takes `notebook`, its name, when there are several. See [More than one notebook](/docs/reference/mcp/#more-than-one-notebook).
-- **Instructions.** The server tells the client how to use its tools: search first, pass `baseVersion` to edits, and read again after a conflict.
-- **MCP versions** from 2024-11-05 to 2025-11-25.
 
 ## If it does not work
 

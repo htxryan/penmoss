@@ -13,3 +13,6 @@
 /docs/mac/ /docs/install/mac/ 301
 /docs/android /docs/install/android/ 301
 /docs/android/ /docs/install/android/ 301
+# The docs rewrite (A1722): comments to agents are part of Comments.
+/docs/agents/comments /docs/comments/#send-a-thread-to-an-agent 301
+/docs/agents/comments/ /docs/comments/#send-a-thread-to-an-agent 301
