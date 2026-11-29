@@ -5,7 +5,7 @@ description: Update your relay, change its settings or domain, control who reach
 
 ## Update your relay
 
-Every relay page ends with its version, such as **Penmoss Relay c8ab2a16 (26 Nov 2026)**. The [htxryan/penmoss-relay](https://github.com/htxryan/penmoss-relay) README shows the newest. Your copy doesn't update itself:
+Your relay doesn't update itself. Its version is at the foot of every page, and the [htxryan/penmoss-relay](https://github.com/htxryan/penmoss-relay) README shows the newest. To update:
 
 1. Download [`index.js`](https://github.com/htxryan/penmoss-relay/raw/main/index.js) from htxryan/penmoss-relay.
 2. In your copy on GitHub, choose **Add file → Upload files**, drop `index.js` in, and choose **Commit changes**.
@@ -33,9 +33,8 @@ Cloudflare deploys it in a minute or two, with the matching Penmoss app for `/ap
 
 ## Who can reach your notebooks
 
-- **The owner** signs in with GitHub. A session on the relay's pages lasts 12 hours; **Sign Out** is beside your name on the Notebooks page.
+- **Only the owner** signs in, with GitHub.
 - **Claude** reaches every notebook on the Notebooks page. To stop it, remove the connector in Claude (**Settings → Connectors**). To cut off every connection at once, delete the relay.
-- **One notebook:** **Remove…** beside it on the Notebooks page. The relay pushes Claude's last edits, then forgets its copy.
 
 ## Delete your relay
 

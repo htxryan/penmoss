@@ -3,30 +3,19 @@ title: Updates and the Alpha channel
 description: How Penmoss updates on the Mac, on Android and in a browser, what's new in each version, and how to try Alpha builds.
 ---
 
-| Channel    | What it is                                                                                                                                                                                                                                                         |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Stable** | Numbered releases, such as 0.2.0, which these docs describe.                                                                                                                                                                                                       |
-| **Alpha**  | A build of every change merged into Penmoss: the newest features, and sometimes breakage. On the [alpha release](https://github.com/htxryan/penmoss/releases/tag/alpha) and each a prerelease on the [Releases page](https://github.com/htxryan/penmoss/releases). |
+| Channel    | What it is                                                                                                                                                              |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Stable** | Numbered releases, which these docs describe ([Release notes](/docs/releases/))                                                                                         |
+| **Alpha**  | A build of every change merged into Penmoss, on the [alpha release](https://github.com/htxryan/penmoss/releases/tag/alpha): the newest features, and sometimes breakage |
 
 ## On the Mac
 
-**Update Automatically**, in **Settings → Updates**, checks when Penmoss starts and every hour (off by default); **Penmoss → Check for Updates…** checks now. **Update Channel** is **Stable** (the default) or **Alpha**.
-
-To update by hand, download the newest [Penmoss.dmg](https://github.com/htxryan/penmoss/releases/latest/download/Penmoss.dmg) and replace the app ([The Mac app](/docs/install/mac/)).
-
-**What's New**, in **Settings → Updates**, has each version's changes, as do the [Release notes](/docs/releases/).
+Turn on **Update Automatically**, and pick the **Update Channel**, in **Settings → Updates**.
 
 ## On Android
 
-The Android app doesn't update itself. Download the newest [Penmoss.apk](https://github.com/htxryan/penmoss/releases/latest/download/Penmoss.apk) and open it.
+Download the newest [Penmoss.apk](https://github.com/htxryan/penmoss/releases/latest/download/Penmoss.apk) and open it; the app doesn't update itself.
 
 ## In a browser
 
-The [browser app](/docs/browser/) is the version your relay serves. [Update your relay](/docs/relay/manage/#update-your-relay) to update it.
-
-## Trying Alpha
-
-- **Mac:** set **Update Channel** to **Alpha**. Penmoss offers the newest Alpha build at once.
-- **Android:** install `Penmoss.apk` from the [alpha release](https://github.com/htxryan/penmoss/releases/tag/alpha) over the app you have.
-
-Penmoss never installs an older version, so going back to **Stable** leaves you on your Alpha build until a stable release is newer.
+[Update your relay](/docs/relay/manage/#update-your-relay).

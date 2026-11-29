@@ -7,37 +7,21 @@ Each device signs in to your git host itself.
 
 ## On the Mac
 
-Penmoss uses git's own sign-in first: if `git push` works in Terminal for your repository (an SSH key, or a credential helper such as the macOS Keychain or GitHub Desktop's), Penmoss can sync it. Any host works, such as GitHub, GitLab, Bitbucket or your own server.
+If `git push` works in Terminal for your repository (an SSH key, or a credential helper), Penmoss syncs it, on any host. With no git sign-in for GitHub, choose **Sign In with GitHub** and approve Penmoss with the code it shows.
 
-With no git sign-in for GitHub, Penmoss offers its own:
-
-1. Choose **Sign In with GitHub**. Penmoss shows a code and opens github.com.
-2. Enter the code there and approve Penmoss.
-3. Back in Penmoss, choose **Continue**.
-
-Penmoss keeps the sign-in in the Keychain, and uses it to list your repositories, sync notebooks it added from GitHub over HTTPS, and [send feedback](/docs/help/feedback/).
-
-To use git's sign-in instead, install the GitHub CLI, run `gh auth login`, then `gh auth setup-git`, and choose **Try Again**. If git itself is missing, run `xcode-select --install` in Terminal.
+If git itself is missing, run `xcode-select --install` in Terminal.
 
 ## On Android
 
-The phone syncs over HTTPS only (no SSH), with its own GitHub sign-in or a token, in **Settings → GitHub**:
-
-- **Sign In with GitHub** shows a code: **Copy Code and Open GitHub**, paste it at github.com/login/device and approve.
-- **Use a Token Instead…** takes a personal access token. **Open GitHub** makes one with the right permissions ticked; paste it and choose **Add Account**.
-
-A notebook on another host signs in with a token of its own, given when you add it.
+The phone syncs over HTTPS only. In **Settings → GitHub**, choose **Sign In with GitHub**, or **Use a Token Instead…**. A notebook on another host takes a token of its own when you add it.
 
 ## Several GitHub accounts
 
-- **Add one:** **Add Account** in **Settings → GitHub**, or **Add Another Account…** in Add Notebook. GitHub signs in the account its page shows at the top right, so switch to the other account there before you enter the code.
-- **Pick one when adding a notebook:** the account in use is at the top of the repositories list; choose it to switch.
-- **Each notebook syncs as the account you added it with.**
-- **The first account sends feedback.** **Use for Send Feedback** on another makes it the first.
+GitHub signs in the account its page shows at the top right: switch to the other account there before you enter the code. Each notebook syncs as the account you added it with.
 
 ## Tokens
 
-Use a token for a host or repository your sign-in can't reach, or for a notebook in a GitHub organisation that hasn't approved Penmoss.
+Use a token for a host or repository your sign-in can't reach, or for a GitHub organisation that hasn't approved Penmoss. Save it on the **Git** tab of the notebook's page in Settings.
 
 | Token for                         | GitHub permissions                                               |
 | --------------------------------- | ---------------------------------------------------------------- |
@@ -45,21 +29,15 @@ Use a token for a host or repository your sign-in can't reach, or for a notebook
 | Listing and adding any repository | Classic, with the **repo** scope                                 |
 | Send Feedback only                | Classic, with the **public_repo** scope                          |
 
-Save a notebook's token on the **Git** tab of its page in Settings: **Sign-In** on the Mac, **Personal Access Token** on Android, then **Save Token**. It is kept encrypted on the device.
-
-When a token expires, the notebook says **Sync Stopped**: save a new one the same way.
-
-On the command line, see [Notebooks and credentials](/docs/reference/cli/#notebooks-and-credentials).
+For the command line, see [Notebooks and credentials](/docs/reference/cli/#notebooks-and-credentials).
 
 ## Your name and email on commits
 
-Penmoss commits as git's `user.name` and `user.email` on the Mac, and as the phone's **Commit Identity** (**Settings → All Notebooks**) on Android. Give one notebook its own under **Commit Name and Email** on its **Git** tab.
+Penmoss commits as git's `user.name` and `user.email` on the Mac, and as **Commit Identity** (**Settings → All Notebooks**) on Android.
 
-If GitHub keeps your email private, it refuses pushes that show it, with the error **GH007**. Set the notebook's **Commit Email** to your no-reply address, `…@users.noreply.github.com`, from GitHub's **Settings → Emails**.
+If GitHub keeps your email private, it refuses the push with **GH007**. Set the notebook's **Commit Email**, on its **Git** tab, to your `…@users.noreply.github.com` address from GitHub's **Settings → Emails**.
 
 ## Signed commits
 
-If your branch requires signed commits:
-
-- **On the Mac:** Penmoss signs as git is configured to (`commit.gpgsign` and your key). **Sign Commits** on a notebook's **Git** tab turns signing off for that notebook.
-- **On Android:** turn on **Sign Commits** on the notebook's **Git** tab. Copy the phone's **Signing Key** and add it on GitHub as an SSH key of type **Signing Key**. The commit email must be a verified email of that account. **Make a New Key** replaces the key.
+- **On the Mac,** Penmoss signs as git is configured to (`commit.gpgsign` and your key).
+- **On Android,** turn on **Sign Commits** on the notebook's **Git** tab, and add the phone's **Signing Key** on GitHub as an SSH key of type **Signing Key**. The commit email must be a verified email of that account.
