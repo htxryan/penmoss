@@ -24,8 +24,6 @@ Change it later with **Keep Notebooks Here** in **Settings → This Browser**.
 
 ## Add it to your home screen
 
-It then opens like an app, in its own window, with the phone layout on a phone.
-
 - **iPhone and iPad:** in Safari, tap **Share**, then **Add to Home Screen**.
 - **Android:** in Chrome, tap **⋮**, then **Add to Home Screen** (or **Install App**).
 - **A computer:** in Chrome or Edge, click the install button at the end of the address bar.
@@ -34,8 +32,7 @@ It then opens like an app, in its own window, with the phone layout on a phone.
 
 [What works where](/docs/#what-works-where) lists what it leaves out.
 
-- **Notebooks are your relay's.** **Add Notebook…**, **Remove from This Relay…** and **Replace Token…** change the relay's list, the one Claude uses too.
-- **Edits sync through GitHub.** Your Mac gets them at its next sync.
+- **Notebooks are your relay's.** Adding or removing one changes the list Claude uses too.
 - **Updates come with the relay.** [Update your relay](/docs/relay/manage/#update-your-relay), and the browser gets the new app next time it opens.
 
 ## Sign out

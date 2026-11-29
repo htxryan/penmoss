@@ -15,7 +15,6 @@ Type `[[` and part of a note's title, then pick it, or choose **Create "…"** t
 | `![[Garden plan]]`       | The note [embedded](/docs/editor/#embedded-notes) |
 
 - **Open a link:** click it, or move into it and press Enter. Clicking a link to a missing note makes the note.
-- **On the Mac:** ⌘-click opens it in a [new tab](/docs/install/mac/#tabs), and ⌥-click in a [window of its own](/docs/install/mac/#note-windows).
 
 ## Backlinks
 

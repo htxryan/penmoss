@@ -13,9 +13,8 @@ Select a version to see its changes, then:
 | ----------- | ----------------------------------------------------------------------------------- |
 | **Restore** | Brings back the whole note as it was then, as a new change.                         |
 | **Revert**  | Undoes only that version's change, yours or an agent's, and keeps every edit since. |
-| **View**    | Shows that version beside the note as it is now.                                    |
 
-Restore and Revert first ask for the [owner check](#the-owner-check). From a terminal: [`penmoss history`](/docs/reference/cli/#history).
+Restore and Revert first ask for the [owner check](#the-owner-check). Moving a note to Trash is undone in Trash, not by Revert. From a terminal: [`penmoss history`](/docs/reference/cli/#history).
 
 ## Trash
 

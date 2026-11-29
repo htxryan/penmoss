@@ -14,9 +14,11 @@ Penmoss runs on Android 17 or later. It isn't in Google Play yet: you install th
 
 To update it later, see [Updates](/docs/help/updates/#on-android).
 
+Long-press a note or folder for its actions; swipe from the left edge for the menu.
+
 ## Syncing in the background
 
-With the app closed, Android syncs your notebooks about every 15 minutes, and waits longer while the battery is low or Data Saver is on. A notebook set to **Wi-Fi Only** waits for Wi-Fi.
+With the app closed, Android syncs your notebooks about every 15 minutes, and waits longer while the battery is low or Data Saver is on. A notebook set to **Wi-Fi Only** waits for Wi-Fi, and files over 10 MB always upload on Wi-Fi only.
 
 ## Uninstall
 

@@ -5,7 +5,7 @@ description: Run any command from the palette, use the default shortcuts on a Ma
 
 ## The command palette
 
-**⌘K** opens the command palette: type part of a command or a note's title, then press Enter. With nothing typed it lists your recent notes, then every command.
+**⌘K** opens the command palette: type part of a command or a note's title, then press Enter.
 
 - **Quick Open Note…** (⌘P) opens a note by its title.
 - **Switch to a Recent Note** (⌘E): hold ⌘ and press E to step through recent notes, add ⇧ to step back, and let go to open one.

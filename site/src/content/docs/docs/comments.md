@@ -24,4 +24,4 @@ Ask an agent to work on a passage: it reads the thread, edits the note and repli
 | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Claude Code, with its channel     | Arrives in the running session at once ([set it up](/docs/agents/connect/#receive-comments-from-your-notes)). A session is offered for seven days after it was last seen. |
 | **claude.ai**, through your relay | Waits until you ask Claude, with the connector on, to "Answer my Penmoss comments" ([Use Penmoss in Claude](/docs/agents/claude-ai/)).                                    |
-| Any other agent in **Send To…**   | Waits until you ask the agent to check its comments. It finds them with `list_comment_threads` and `sentToMe: true` ([MCP tools](/docs/reference/mcp/#comments)).         |
+| Any other agent in **Send To…**   | Waits until you ask the agent to check its comments. ([MCP tools](/docs/reference/mcp/#comments))                                                                         |

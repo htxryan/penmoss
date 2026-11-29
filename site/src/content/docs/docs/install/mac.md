@@ -15,11 +15,8 @@ Penmoss runs on macOS 12 or later, on Apple Silicon and Intel Macs.
 ## Tabs
 
 - **⌘-click** a note or link (or middle-click) to open it in a new tab; **⌘⇧-click** opens it in front.
-- **A note already open** in a tab switches to that tab rather than opening twice.
 - **Pin Tab**, in a tab's right-click menu, keeps it at the start with its note.
 - **Reopen Closed Tab** (⌘⇧T) brings back the last 20.
-
-The other keys are in [Keyboard shortcuts](/docs/shortcuts/#tabs).
 
 ## Note windows
 
@@ -27,7 +24,7 @@ The other keys are in [Keyboard shortcuts](/docs/shortcuts/#tabs).
 
 ## Keep on top
 
-**Keep on Top** keeps a window above other apps' windows, on every Space. Turn it on with the pin in the sidebar's header (or a note window's top bar), **View → Keep on Top**, or the command palette.
+**Keep on Top** keeps a window above other apps' windows, on every Space. Turn it on with **View → Keep on Top**, or the pin in the sidebar's header.
 
 ## Where it keeps things
 

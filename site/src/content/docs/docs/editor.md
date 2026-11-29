@@ -33,7 +33,7 @@ The formatting bar above the keyboard scrolls sideways for more. **+** opens the
 - **Callouts:** `> [!type] Title`, such as `> [!warning]`; type `/warning` for **Warning Callout**.
 - **Toggles:** a callout that folds: `> [!note]-` starts folded, `> [!note]+` open.
 - **Code blocks:** Tab indents by two spaces. A code block in the `mermaid` language is drawn as a diagram; click it to edit the source.
-- **Math:** LaTeX. `$x^2$` is inline (select it and press Enter to edit); `$$` on its own line starts a block (⌘Enter saves, Escape cancels).
+- **Math:** LaTeX. Select inline math and press Enter to edit it; in a block, ⌘Enter saves and Escape cancels.
 
 ## Pictures and files
 
@@ -66,7 +66,7 @@ In **Settings → Symbols**, pick up to nine. A symbol's key follows its place i
 
 ## Moving blocks
 
-Drag a block by its handle (⠿), or press ⌥⇧↑ or ⌥⇧↓ (Alt+Shift+↑ or ↓).
+Point at a block and drag its handle (⠿) to move it.
 
 ## The markdown source
 

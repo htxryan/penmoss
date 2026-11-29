@@ -5,10 +5,9 @@ description: Report a bug or ask for a feature from inside Penmoss, with screens
 
 **Send Feedback** files your report as an issue on [Penmoss's GitHub repository](https://github.com/htxryan/penmoss/issues), with your own GitHub account. It never includes the text of your notes.
 
-- **On the Mac:** **Help → Send Feedback**, the button at the foot of the sidebar, or the command palette.
-- **On Android:** **Send Feedback** in the **☰** menu, or in **Settings → GitHub**.
+Open it with **Help → Send Feedback** (**☰ → Send Feedback** on Android).
 
-It files with the first GitHub account in **Settings → GitHub**; sign in there first. With several accounts, **Use for Send Feedback** picks another ([Several GitHub accounts](/docs/git/#several-github-accounts)). Without one, a report waits until you sign in.
+It files as your first GitHub account ([Several GitHub accounts](/docs/git/#several-github-accounts)); without one, it waits until you sign in.
 
 ## What the context holds
 
@@ -28,4 +27,4 @@ A bug report attaches the last 24 hours, at most 300 lines and 16 KB; change tha
 
 ## Offline
 
-A report sent offline goes when the device is back online.
+A report sent offline goes when the device is back online. One GitHub refuses waits under **Waiting to Send** (in **Settings → GitHub** on Android).

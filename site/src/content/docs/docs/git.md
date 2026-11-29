@@ -12,7 +12,7 @@ Penmoss uses git's own sign-in first: if `git push` works in Terminal for your r
 With no git sign-in for GitHub, Penmoss offers its own:
 
 1. Choose **Sign In with GitHub**. Penmoss shows a code and opens github.com.
-2. Enter the code there (**Copy Code** copies it) and approve Penmoss.
+2. Enter the code there and approve Penmoss.
 3. Back in Penmoss, choose **Continue**.
 
 Penmoss keeps the sign-in in the Keychain, and uses it to list your repositories, sync notebooks it added from GitHub over HTTPS, and [send feedback](/docs/help/feedback/).

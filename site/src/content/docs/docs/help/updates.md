@@ -10,12 +10,7 @@ description: How Penmoss updates on the Mac, on Android and in a browser, what's
 
 ## On the Mac
 
-| Setting or action (**Settings → Updates**) | What it does                                              |
-| ------------------------------------------ | --------------------------------------------------------- |
-| **Check Now**                              | Checks at once; so does **Penmoss → Check for Updates…**  |
-| **Update Automatically**                   | Checks when Penmoss starts and every hour. Off by default |
-| **Update Channel**                         | **Stable** (the default) or **Alpha**                     |
-| **Install and Restart**                    | Downloads the newest build and restarts into it           |
+**Update Automatically**, in **Settings → Updates**, checks when Penmoss starts and every hour (off by default); **Penmoss → Check for Updates…** checks now. **Update Channel** is **Stable** (the default) or **Alpha**.
 
 To update by hand, download the newest [Penmoss.dmg](https://github.com/htxryan/penmoss/releases/latest/download/Penmoss.dmg) and replace the app ([The Mac app](/docs/install/mac/)).
 

@@ -21,7 +21,7 @@ One MCP server serves every notebook on your Mac, through an **agent copy** of e
 
 ## Point an agent at a note
 
-**Copy Agent Reference**, in a note's ⋯ menu (⋮ on Android), its title bar or its right-click menu in the sidebar, copies a line to paste into an agent's conversation:
+**Copy Agent Reference**, in a note's ⋯ menu (⋮ on Android), copies a line to paste into an agent's conversation:
 
 ```text
 Reference note via Penmoss MCP tool read_note {"id":"K7QD-9HTF2CXA"}

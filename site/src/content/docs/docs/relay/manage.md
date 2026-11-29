@@ -1,6 +1,6 @@
 ---
 title: Manage your relay
-description: Update your relay, change its settings or domain, control who reaches your notebooks, delete it, read its logs and fix problems.
+description: Update your relay, change its settings or domain, control who reaches your notebooks, delete it and fix problems.
 ---
 
 ## Update your relay

@@ -5,8 +5,6 @@ description: Organise notes in notebooks, folders and nested tags, and keep the 
 
 ## Notebooks
 
-Add a notebook with **Settings → All Notebooks → Add Notebook…** ([Your first notebook](/docs/first-notebook/#more-notebooks)).
-
 - **Search** covers every notebook; **links, embeds, tags and the graph** stay inside one.
 - **New notes** go where you last clicked: a notebook's top level, or a folder.
 - **Move to Notebook…** and **Copy to Notebook…**, in a note's or folder's right-click menu, take it to another notebook.
@@ -19,9 +17,8 @@ To give another notebook the same settings, use **Copy Settings…** there; **Ke
 
 ## Folders
 
-- **F2** renames a folder, and **⌥↑** and **⌥↓** move it.
 - **Delete Folder…** moves its notes up a level and the folder to Trash.
-- **Sort Order…**, in the notebook's ⋯ menu, is **Manual** (drag to reorder, the default), **A–Z** or **Modified**.
+- **Sort Order…**, in the notebook's ⋯ menu: with **Manual**, the default, drag notes to reorder them.
 
 ## Moving notes
 
@@ -35,7 +32,7 @@ A tag is a word after `#` in a note, such as `#ideas`, or an entry in the note's
 
 ### The Tags page
 
-The **Tags** page (**#** in the sidebar) lists each notebook's tags, with their counts and descriptions.
+On the **Tags** page (**#** in the sidebar):
 
 - **Rename…** changes the tag in every note, Trash included. Renaming a tag to one that exists merges them.
 - **Delete…** takes tags off every note; a tag in the text keeps its word without the #.
@@ -49,5 +46,4 @@ Quick Access holds up to 20 notes you want at hand, on every device. Choose **Pi
 
 ## Recent Notes and the Inbox
 
-- **Switch to a Recent Note** (⌘E) steps through the notes you opened or changed, newest first.
 - **Inbox** is the top-level folder [quick capture](/docs/quick-capture/) files new notes in.
