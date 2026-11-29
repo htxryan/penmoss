@@ -3,7 +3,7 @@ title: Sync, offline and merging
 description: How Penmoss syncs through your repository, works offline, merges edits from several devices, and what to do when sync stops.
 ---
 
-Each device keeps a full copy of its notebooks and syncs it with a git pull and push to the notebook's repository, using its own [sign-in](/docs/git/). No Penmoss server is in between.
+Each device keeps a full copy of its notebooks and syncs it with the notebook's repository, using its own [sign-in](/docs/git/). No Penmoss server is in between.
 
 ## When each device syncs
 
@@ -15,21 +15,19 @@ Each device keeps a full copy of its notebooks and syncs it with a git pull and 
 | Agents on your Mac  | A minute after their edits settle, and when they stop | Every two minutes                                                                            |
 | Your relay          | A few seconds after Claude's edits settle             | Before Claude reads or edits                                                                 |
 
-- **Sync Now**, on the notebook's page in Settings or in the command palette, syncs at once.
-- **Change the timing** on the notebook's **Sync** tab: **Push Changes** (12 seconds to 10 minutes) and **Pull Changes** (every minute to every hour).
-- **Quitting the Mac app** pushes what's waiting.
+**Sync Now**, in the command palette, syncs at once; the notebook's **Sync** tab in Settings changes the timing.
 
 ## Offline
 
-Everything works offline: writing, search, capture and the history you already have. A device that loses its network says **Offline** and syncs when it's back.
+Everything works offline, and syncs when the network is back.
 
 ## Merging
 
-Edit the same note on two devices, both offline, and when they sync the note has both edits: no conflict copies, nothing to resolve. If both changed the same words, both versions are kept side by side for you to tidy.
+Edits to the same note on two devices are merged when they sync, with no conflict copies. If both changed the same words, both versions are kept side by side for you to tidy.
 
 ## When sync stops
 
-If the host refuses a push, the notebook shows **Sync Stopped** with the host's reason; click it for details.
+If the host refuses a push, the notebook says **Sync Stopped** with the reason:
 
 | Reason                                          | Fix                                                                                                 |
 | ----------------------------------------------- | --------------------------------------------------------------------------------------------------- |

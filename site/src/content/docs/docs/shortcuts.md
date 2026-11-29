@@ -3,32 +3,9 @@ title: Keyboard shortcuts and the command palette
 description: Run any command from the palette, use the default shortcuts on a Mac and elsewhere, and change them.
 ---
 
-## The command palette
+**⌘K** opens the command palette, which finds any command or note, and **⌘/** shows every shortcut. Change them in **Settings → Keyboard Shortcuts**.
 
-**⌘K** opens the command palette: type part of a command or a note's title, then press Enter.
-
-- **Quick Open Note…** (⌘P) opens a note by its title.
-- **Switch to a Recent Note** (⌘E): hold ⌘ and press E to step through recent notes, add ⇧ to step back, and let go to open one.
-- **Keyboard Shortcuts** (⌘/) shows every shortcut on one sheet.
-
-On Android, the palette is **Actions** in Search: **Commands** on Home, or Ctrl+K on a hardware keyboard.
-
-## Change a shortcut
-
-1. Open **Settings → Keyboard Shortcuts**, or **Customise** on the shortcut sheet.
-2. Click a command's shortcut, or **Add Shortcut** for one with none, and press the keys you want. Escape cancels.
-3. If another command has those keys, Penmoss names it; **Use It Here Instead** moves them.
-
-To see what keys do, select the search field and press them, such as ⌘⌥M.
-
-- A shortcut needs ⌘, Ctrl or ⌥, and on a Mac not ⌥ alone with a letter.
-- Keys kept for the system and for editing, such as ⌘C, ⌘V, ⌘Z, ⌘F, ⌘W and ⌘Q, can't be taken.
-- Your shortcuts sync between your Macs, and separately between your phones and other devices ([Settings](/docs/reference/settings/#where-settings-are-kept)).
-- The [quick capture hotkey](/docs/quick-capture/#change-the-hotkey) is set in **Settings → Quick Capture**.
-
-## On Android, Windows and Linux
-
-With a hardware keyboard on Android, or in a [browser](/docs/browser/) on Windows or Linux, Ctrl takes the place of ⌘, and many ⌘⌥ shortcuts use Alt. In a browser, the browser keeps ⌘T, ⌘W, ⌘N, ⌘Q, ⌘⇧T, ⌘⇧N and ⌘Tab (Ctrl on Windows and Linux) for itself.
+With a hardware keyboard on Android, or in a [browser](/docs/browser/) on Windows or Linux, Ctrl takes the place of ⌘. A browser keeps ⌘T, ⌘W, ⌘N, ⌘Q, ⌘⇧T, ⌘⇧N and ⌘Tab for itself.
 
 ## Default shortcuts
 
@@ -49,8 +26,6 @@ With a hardware keyboard on Android, or in a [browser](/docs/browser/) on Window
 | Settings                       | ⌘,      | Ctrl+,                  |
 
 ### Tabs
-
-In the Mac app's main window ([Tabs](/docs/install/mac/#tabs)).
 
 | Action                     | Mac           |
 | -------------------------- | ------------- |

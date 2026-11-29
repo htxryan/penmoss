@@ -5,13 +5,11 @@ description: Give Claude Code, Codex, OpenCode or any other MCP client every Pen
 
 import { TabItem, Tabs } from '@astrojs/starlight/components';
 
-One MCP server gives an agent on your Mac every notebook on it. You need Penmoss on the Mac with your notebooks added, and the agent installed: [Claude Code](https://docs.claude.com/en/docs/claude-code/overview), the [Codex CLI](https://github.com/openai/codex), [OpenCode](https://opencode.ai), or any client that runs local MCP servers, such as the Claude desktop app or Cursor.
-
-For Claude on the web or on your phone, see [Use Penmoss in Claude](/docs/agents/claude-ai/) instead.
+One MCP server gives an agent on your Mac every notebook on it. For Claude on the web or your phone, see [Use Penmoss in Claude](/docs/agents/claude-ai/) instead.
 
 ## Connect it
 
-**Settings → Agents → The MCP Server** has the lines to add the server to each agent, with **Copy** buttons. Add it once per agent; it covers every notebook.
+**Settings → Agents → The MCP Server** has the lines to copy for each agent.
 
 <Tabs syncKey="agent">
 <TabItem label="Claude Code">
@@ -22,7 +20,7 @@ Under **Claude Code: Run in a Terminal**, choose **Copy**, then paste the comman
 claude mcp add penmoss -- '/Applications/Penmoss.app/Contents/Helpers/Penmoss CLI.app/Contents/MacOS/Penmoss' --penmoss-cli mcp
 ```
 
-This adds the server for the folder you run it in; add `--scope user` after `add` to have it in every project. Start a new Claude Code session there, and run `/mcp` to check that `penmoss` is connected. Then ask, for example: "Search my Penmoss notes for the garden plan and add today's watering to it."
+This adds the server for the folder you run it in; add `--scope user` after `add` to have it in every project. Start a new Claude Code session there, and run `/mcp` to check that `penmoss` is connected.
 
 </TabItem>
 <TabItem label="Codex">
