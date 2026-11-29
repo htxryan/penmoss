@@ -5,31 +5,15 @@ description: See every version of a note and who made it, bring back an old one,
 
 ## Version history
 
-**Version History** (⌘⌥⇧H, or the note panel's **History** tab; the ⋮ menu on Android) lists the note's versions, newest first, each with who made it: this Mac, your phone or an agent (✦). Each sync makes a version; **Sync Now** makes one at once.
+Every sync makes a version of each note it changed, named after the device or agent (✦) that made it. Open **Version History** (⌘⌥⇧H) and select a version:
 
-Select a version to see its changes, then:
-
-| Button      | What it does                                                                        |
-| ----------- | ----------------------------------------------------------------------------------- |
-| **Restore** | Brings back the whole note as it was then, as a new change.                         |
-| **Revert**  | Undoes only that version's change, yours or an agent's, and keeps every edit since. |
-
-Restore and Revert first ask for the [owner check](#the-owner-check). Moving a note to Trash is undone in Trash, not by Revert. From a terminal: [`penmoss history`](/docs/reference/cli/#history).
+- **Restore** brings back the whole note as it was then.
+- **Revert** undoes only that version's change, and keeps every edit since.
 
 ## Trash
 
-**Move to Trash**, in a note's ⋯ menu, moves it to its notebook's Trash. Open Trash from the ⋯ menu on the notebook's row in the sidebar.
-
-- **Notes** stay until you delete them for good; **folders** stay 30 days, on the device that deleted them.
-- **Restore** puts a note back in its folder, or at the top level if the folder has gone.
-- **Delete for Good** removes the note from the notebook; git history still has it. No agent, script or command can do this: only you, in the app.
+Trashed notes stay in their notebook's Trash, in the notebook's ⋯ menu, until you choose **Delete for Good**. Only you can do that, in the app: no agent, script or command can.
 
 ## The owner check
 
-Before an action that loses or rewrites what's in a notebook, the Mac asks for Touch ID or its password, and Android for your fingerprint, face or screen lock:
-
-- **Restore** and **Revert** a version;
-- **Delete for Good**;
-- removing a notebook from the device.
-
-In a [browser](/docs/browser/), signing in to your relay as its owner stands in for it.
+Before **Restore**, **Revert**, **Delete for Good** or removing a notebook, the Mac asks for Touch ID or its password, and Android for your fingerprint, face or screen lock. In a [browser](/docs/browser/), signing in to your relay as its owner stands in for it.

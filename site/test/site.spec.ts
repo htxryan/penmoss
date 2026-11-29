@@ -421,7 +421,7 @@ test.describe('the docs', () => {
     },
     {
       section: 'Write and organise',
-      query: 'lightbox',
+      query: 'AVIF',
       title: /The editor/,
       path: '/docs/editor/',
     },
