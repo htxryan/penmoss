@@ -9,7 +9,11 @@
     // Any script's letters, as a custom font's family may have (T51 review): built here, in the
     // try, so a browser without Unicode property escapes keeps the stylesheet's defaults.
     var plain = new RegExp('^[\\p{L}\\p{N}\\s#,\'"._-]{1,200}$', 'u');
-    var cached = JSON.parse(localStorage.getItem('penmoss.theme') || 'null');
+    // A shared computer's tab keeps its theme in the tab's own storage, as the whole app does
+    // there (A1712, A1720): the browser's lasting storage is never read or written.
+    var shared = sessionStorage.getItem('penmoss.sharedComputer') === '1';
+    var storage = shared ? sessionStorage : localStorage;
+    var cached = JSON.parse(storage.getItem('penmoss.theme') || 'null');
     if (!cached || typeof cached.vars !== 'object' || cached.vars === null) return;
     var dark =
       cached.mode === 'dark' ||

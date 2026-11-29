@@ -36,13 +36,18 @@ function page() {
   return { document, root, vars, attributes, metas };
 }
 
-function boot(cache: string | null, systemDark = false) {
+function boot(cache: string | null, systemDark = false, tab: Record<string, string> = {}) {
   const target = page();
   const storage = memoryStorage(cache === null ? {} : { [THEME_CACHE_KEY]: cache });
   const matchMedia = (query: string) => ({
     matches: systemDark && query === '(prefers-color-scheme: dark)',
   });
-  runInNewContext(SCRIPT, { localStorage: storage, matchMedia, document: target.document });
+  runInNewContext(SCRIPT, {
+    localStorage: storage,
+    sessionStorage: memoryStorage(tab),
+    matchMedia,
+    document: target.document,
+  });
   return target;
 }
 
@@ -78,6 +83,19 @@ describe('the theme before the app loads (T28, A251)', () => {
     expect(shown.attributes.get('data-mode')).toBe('dark');
     expect(shown.root.style.colorScheme).toBe('dark');
     expect(shown.metas.map((meta) => meta.content)).toEqual([NORD.dark.bg, NORD.dark.bg]);
+  });
+
+  it('on a shared computer, applies the tab’s theme and never the browser’s (A1720)', () => {
+    const browsers = remembered({ 'theme.id': 'solarized', 'theme.mode': 'dark' });
+    const tabs = remembered({ 'theme.id': 'nord', 'theme.mode': 'dark' });
+    const shared = { 'penmoss.sharedComputer': '1', [THEME_CACHE_KEY]: tabs };
+    expect(boot(browsers, false, shared).attributes.get('data-theme')).toBe('nord');
+    // Nothing chosen in the tab yet: the stylesheet's defaults, not the browser's owner's theme.
+    expect(boot(browsers, false, { 'penmoss.sharedComputer': '1' }).attributes.size).toBe(0);
+    // Not shared: the browser's, as ever.
+    expect(boot(browsers, false, { [THEME_CACHE_KEY]: tabs }).attributes.get('data-theme')).toBe(
+      'solarized',
+    );
   });
 
   it('follows the system in System mode', () => {

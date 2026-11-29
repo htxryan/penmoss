@@ -43,6 +43,8 @@ export class FakeGitHubServer {
   private server: Server | null = null;
   /** Every request, as `METHOD /path`, never a token. */
   readonly calls: string[] = [];
+  /** How long each git request waits first: a slow network, set by the tests (`/__e2e/slow`). */
+  private slowMs = 0;
 
   constructor(
     private readonly remote: MemoryRemote,
@@ -81,6 +83,11 @@ export class FakeGitHubServer {
     origin: string,
   ): Promise<Answer> {
     const path = url.pathname;
+    // The tests' switch: git answers this much later from now on, as over a slow network.
+    if (method === 'POST' && path === '/__e2e/slow') {
+      this.slowMs = Number(url.searchParams.get('ms') ?? '0');
+      return json(200, { slowMs: this.slowMs });
+    }
     // Setup: GitHub makes the App from the manifest and sends the browser back with a code.
     if (method === 'POST' && path === '/settings/apps/new') {
       const manifest = JSON.parse(new URLSearchParams(body).get('manifest') ?? '{}') as {
@@ -182,6 +189,7 @@ export class FakeGitHubServer {
       const answer = this.browse.handle(method, url.href, auth, body);
       return { status: answer.status, headers: answer.headers, body: answer.body };
     }
+    if (this.slowMs > 0) await new Promise((done) => setTimeout(done, this.slowMs));
     const response = await this.git.fetch(url.href, {
       method,
       headers: auth ? { authorization: auth } : {},
