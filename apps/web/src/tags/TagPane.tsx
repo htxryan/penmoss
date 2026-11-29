@@ -84,7 +84,10 @@ export function TagPane({ tools }: { readonly tools?: ReactNode } = {}) {
             <span className="tag-hash" aria-hidden="true">
               #
             </span>
-            <span className="tag-label">{node.name}</span>
+            {/* A tag is the person's word, as they typed it: never Title Cased (the UI audit). */}
+            <span className="tag-label" data-user-text="">
+              {node.name}
+            </span>
             <span className="count">{node.count}</span>
           </button>
           <button

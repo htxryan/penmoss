@@ -244,11 +244,14 @@ const [command, ...rest] = process.argv.slice(2);
 if (command === 'deploy') {
   const app = buildApp();
   run(wrangler, ['deploy', '--env', 'penmoss', ...define(app), ...rest], here);
+} else if (command === 'app') {
+  // The app alone, for the browser app's end-to-end suite under `wrangler dev` (PEN-20).
+  buildApp();
 } else if (command === 'template' && rest[0]) {
   template(resolve(rest[0]));
 } else if (command === 'check' && rest[0]) {
   check(rest[0]);
 } else {
-  console.error('Usage: node scripts/build.mjs deploy | template <dir> | check <dir>');
+  console.error('Usage: node scripts/build.mjs deploy | app | template <dir> | check <dir>');
   process.exit(2);
 }

@@ -5,3 +5,6 @@ export declare function webE2ePort(): number;
 export declare function webPreviewPort(): number;
 export declare function desktopFakeGitHubPort(): number;
 export declare function sitePort(): number;
+export declare function relayE2ePort(): number;
+export declare function relayE2eInspectorPort(): number;
+export declare function relayE2eGitHubPort(): number;

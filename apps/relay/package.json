@@ -9,12 +9,13 @@
     "dev": "wrangler dev --local --port $(node ../../scripts/ports.mjs worker) --inspector-port $(node ../../scripts/ports.mjs inspector)",
     "types": "wrangler types --include-runtime=false --env-file /dev/null && wrangler types --include-env=false ../../types/workers-runtime.d.ts",
     "types:check": "wrangler types --include-runtime=false --env-file /dev/null --check && wrangler types --include-env=false --check ../../types/workers-runtime.d.ts",
-    "typecheck": "pnpm run types:check && tsc --noEmit -p .",
+    "typecheck": "pnpm run types:check && tsc --noEmit -p . && tsc --noEmit -p test/e2e",
     "css": "node scripts/app-css.mjs",
     "test": "vitest run && vitest run --config vitest.workers.config.ts",
     "deploy": "sh ../../scripts/no-factory-deploy.sh && node scripts/build.mjs deploy",
     "template": "node scripts/build.mjs template",
-    "template:check": "node scripts/build.mjs check"
+    "template:check": "node scripts/build.mjs check",
+    "e2e": "playwright test --config test/e2e/playwright.config.ts"
   },
   "dependencies": {
     "@cloudflare/workers-oauth-provider": "1.2.4",
@@ -25,6 +26,7 @@
   "devDependencies": {
     "@cloudflare/vitest-plugin": "1.4.6",
     "@penmoss/model": "workspace:*",
+    "@playwright/test": "1.64.1",
     "@types/node": "24.19.2",
     "jsonc-parser": "3.3.1",
     "vitest": "5.0.5",

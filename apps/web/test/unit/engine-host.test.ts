@@ -311,6 +311,26 @@ describe('Rename (Ryan’s review of PR #192)', () => {
   });
 });
 
+// PEN-20: a new browser, or a Mac's first clone, takes in every note at once. Each keeps the time
+// it was last edited, which lists sort by and show, not the time it arrived here.
+describe('a note the repository brings keeps its edit time', () => {
+  it('as its writers stamped it, on the first sync and after another device edits it', async () => {
+    const { nb, cli, host, store } = await setup();
+    const id = cli.engine.replica.noteIds()[0]!;
+    await host.start();
+    await vi.waitFor(() => expect(host.status.phase).toBe('synced'), { timeout: 3000 });
+    const pushedAt = nb.clock();
+    expect((await store.get(id))?.updatedAt).toBe(pushedAt);
+    expect(pushedAt).toBeLessThan(Date.now() - 86_400_000);
+    // Edited on the other device an hour later.
+    nb.tick(3_600_000);
+    setTitle(cli.engine.replica.note(id)!, 'Edited on the CLI');
+    await cli.engine.sync();
+    await host.syncNow('now');
+    expect((await store.get(id))?.updatedAt).toBe(nb.clock());
+  });
+});
+
 describe('the default cadence: 12 s after edits settle, every minute while shown (A1013)', () => {
   afterEach(() => {
     vi.useRealTimers();

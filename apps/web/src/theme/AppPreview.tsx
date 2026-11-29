@@ -100,7 +100,7 @@ export function AppPreview({
             ) : (
               // No note yet: the app's own page for no note open.
               <JournalScope>
-                <Home phone={phone} />
+                <Home />
               </JournalScope>
             )}
           </main>

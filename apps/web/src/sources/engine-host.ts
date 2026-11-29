@@ -19,6 +19,7 @@ import { WORKSPACE_RECORD_KEY } from '@penmoss/model/workspace';
 import { recordFromDoc } from '@penmoss/model/records';
 import type { NoteRecord } from '@penmoss/model/record';
 import {
+  changedAtOf,
   GitNotebookEngine,
   isLocalRemote,
   isPurged,
@@ -764,7 +765,7 @@ export class GitEngineHost {
         if (current && this.unreadable.has(id)) return null;
         wrote = recordFromDoc(id, doc, {
           unsynced: current?.unsynced ?? false,
-          updatedAt: this.now(),
+          updatedAt: editedAt(id, doc, current) ?? this.now(),
         });
         return wrote;
       });
@@ -898,6 +899,22 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** A record's version as the engine remembers it (records from before `rev` by their time). */
 const revOf = (record: NoteRecord) => record.rev ?? `t${record.updatedAt}`;
+
+/**
+ * When a note the repository brought was last edited (PEN-20): its writers' `changedAt` stamps
+ * (A823), as the CLI's list reads them, never moved back past what this device stored. Not when
+ * it arrived here: a new browser, or a Mac's first clone, would show every note edited now.
+ * Null for the WorkspaceDoc and for a note no writer stamped yet.
+ */
+function editedAt(
+  id: string,
+  doc: Parameters<typeof changedAtOf>[0],
+  current: NoteRecord | null | undefined,
+): number | null {
+  if (id === WORKSPACE_RECORD_KEY) return null;
+  const at = Math.max(changedAtOf(doc), current?.updatedAt ?? 0);
+  return at > 0 ? at : null;
+}
 
 /** Every record in the store (notes, trashed ones, and the WorkspaceDoc). */
 async function allRecordIds(store: LocalNotes): Promise<string[]> {

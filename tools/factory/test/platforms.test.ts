@@ -194,7 +194,7 @@ describe("the factory's classifier and CI's agree", { timeout: 30_000 }, () => {
     expect(parts['ships']).toBe(true);
   });
 
-  it('differs on the relay on purpose: proof on every client, CI tests it in Check alone', () => {
+  it('differs on the relay on purpose: proof on every client, CI tests it in Check and the browser app (A1718)', () => {
     expect(classify(['apps/relay/src/index.ts'])).toEqual({ kind: 'product', platforms: ALL });
     expect(ciParts(['apps/relay/src/index.ts'])).toEqual({
       check: true,
@@ -203,6 +203,7 @@ describe("the factory's classifier and CI's agree", { timeout: 30_000 }, () => {
       desktop: false,
       site: false,
       factory: false,
+      browser: true,
       ships: false,
     });
   });
