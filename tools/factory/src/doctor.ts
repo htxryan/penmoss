@@ -41,7 +41,7 @@ export interface Check {
   readonly agent?: AgentName;
 }
 
-/** What the repo's deploy commands say inside a run (FD24): `Taskfile.yml`, `apps/relay`. */
+/** What the repo's deploy commands say inside a run (FD24): the Taskfiles, `apps/relay`. */
 const DEPLOY_REFUSED = 'No production deploys from a factory run';
 
 /** One shell word. */

@@ -418,6 +418,9 @@ class SettingsSyncTest {
         assertTrue(change(SettingKeys.TIME_ZONE, "Asia/Tokyo"))
         sync.requestSync()
         assertTrue("the change is sent", within(5_000) { penmoss.settings[SettingKeys.TIME_ZONE] == "Asia/Tokyo" && shown().unsent.isEmpty() })
+        // A request that came during that pass is taken while still watched, and its pass would
+        // send the next change: let it run before Settings closes.
+        runBlocking { sync.syncNow() }
 
         // Settings closed: out of front, requests wait for a background run again.
         release()

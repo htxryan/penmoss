@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { COMMANDS } from '../src/usage.ts';
 
-const TASKFILE = join(import.meta.dirname, '../../../Taskfile.yml');
+const TASKFILE = join(import.meta.dirname, '../../../taskfiles/factory.yml');
 
 /** Only `for`, `case`, `echo` of fixed text and `exit 0`, so running it alone is harmless. */
 const GUARD =

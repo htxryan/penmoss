@@ -1,0 +1,81 @@
+# The software factory (docs/factory.md). No CI job runs these; a change here runs Check, which reads every Taskfile.
+# Included by Taskfile.yml, flattened: the task names are the same as if they were there.
+version: '3'
+
+tasks:
+  factory:next:
+    desc: 'The software factory (#253): print the Todo card it would start next, and why (read-only)'
+    cmds:
+      - node tools/factory/src/cli.ts next {{.CLI_ARGS}}
+
+  factory:linear:check:
+    desc: "The software factory (L2): check Linear's Penmoss team has its states and labels. `-- --me` prints your Linear user ID; `-- --fix` creates what's missing, as you"
+    cmds:
+      - node tools/factory/src/cli.ts linear-check {{.CLI_ARGS}}
+
+  factory:run:
+    desc: 'The software factory (F4): run one Todo issue now, in the foreground: `task factory:run -- 123`'
+    cmds:
+      - node tools/factory/src/cli.ts run {{.CLI_ARGS}}
+
+  factory:chat:
+    desc: "The software factory (F15): give a card's planning chat in the Claude app, then join the session in this terminal (claude attach): `task factory:chat -- 41` (`-- 41 --print` only prints the link and the command)"
+    cmds:
+      - node tools/factory/src/cli.ts chat {{.CLI_ARGS}}
+
+  factory:install:
+    desc: 'The software factory (F10): clone its own code under the state folder (once), then install and start the LaunchAgents that run it (start at login, restart if they exit; A1226)'
+    cmds:
+      - node tools/factory/src/cli.ts install {{.CLI_ARGS}}
+
+  factory:update:
+    desc: 'The software factory (A1226): move its code to origin/main, reinstall and restart the LaunchAgents. Refuses while a run or merge is active; `-- --wait` holds new work and waits'
+    cmds:
+      - node tools/factory/src/cli.ts update {{.CLI_ARGS}}
+
+  factory:start:
+    desc: 'The software factory: start the daemon and the UI now (after `factory:stop` or a failed update, or if they are loaded but not running)'
+    cmds:
+      # Loads a LaunchAgent that was booted out (retrying launchd's I/O error 5), kickstarts one
+      # that is loaded but not running, and leaves a running one alone.
+      - node tools/factory/src/cli.ts start {{.CLI_ARGS}}
+
+  factory:stop:
+    desc: 'The software factory: stop the daemon (runs in progress restart next time, R12)'
+    cmds:
+      - node tools/factory/src/cli.ts stop {{.CLI_ARGS}}
+
+  factory:status:
+    desc: 'The software factory: what the daemon is running (and at which commit) and waiting on'
+    cmds:
+      - node tools/factory/src/cli.ts status {{.CLI_ARGS}}
+
+  factory:logs:
+    desc: 'The software factory: follow the daemon log'
+    cmds:
+      - node tools/factory/src/cli.ts logs {{.CLI_ARGS}}
+
+  factory:report:
+    desc: 'The software factory (F14): throughput, rounds, time to In review and the share Blocked: `task factory:report -- --from 2026-11-01 --to 2026-11-08`'
+    cmds:
+      - node tools/factory/src/cli.ts report {{.CLI_ARGS}}
+
+  factory:ui:
+    desc: 'The Factory UI (F20) in the foreground on 127.0.0.1:7878, if its LaunchAgent is not running it already'
+    cmds:
+      - node tools/factory/src/cli.ts ui {{.CLI_ARGS}}
+
+  factory:ui:open:
+    desc: 'Open the Factory UI in the browser (the link, with its token, that the running UI wrote)'
+    cmds:
+      - node tools/factory/src/cli.ts ui-open {{.CLI_ARGS}}
+
+  factory:ui:tailnet:
+    desc: 'Serve the Factory UI on your tailnet (https://<this Mac>.<tailnet>.ts.net:8443, never Funnel), then restart the UI so it accepts that name (A1246)'
+    cmds:
+      - node tools/factory/src/cli.ts ui-tailnet {{.CLI_ARGS}}
+
+  factory:doctor:
+    desc: "The software factory (F17): check a slot's sandbox (`-- --slot 2`, `-- --full` for task check, e2e and Android)"
+    cmds:
+      - node tools/factory/src/cli.ts doctor {{.CLI_ARGS}}

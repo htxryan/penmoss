@@ -5,55 +5,23 @@ description: Short answers to common questions about Penmoss, git, agents, devic
 
 ## Is Penmoss free?
 
-Yes. It is open source under the MIT licence, with no account and no subscription. Your git host may charge for its own plans; GitHub's free plan includes private repositories. A [relay](/docs/relay/) runs on Cloudflare's free plan.
+Yes. It is open source under the MIT licence, with no account and no subscription. GitHub's free plan includes private repositories, and a [relay](/docs/relay/) runs on Cloudflare's free plan.
 
 ## Do I need GitHub?
 
-No. On the Mac, any host that `git push` on your Mac can reach works: GitLab, Bitbucket, your own server. GitHub adds a few conveniences: Penmoss can list your repositories, make a private one, and sign you in. On Android, the host must accept HTTPS with a personal access token.
-
-## Do I need to know git?
-
-No. Penmoss commits and syncs for you. It needs a [sign-in](/docs/git/) to your host: Sign in with GitHub, git's own, or a token.
-
-## Can I read my notes without Penmoss?
-
-Yes. Each note is a markdown file in your repository, readable on your host's website, in any editor, or in another markdown app. See [Notebooks on disk](/docs/reference/notebook-format/).
+No. On the Mac, any host your `git push` reaches works. On Android, the host must accept HTTPS with a personal access token. GitHub adds conveniences: Penmoss lists your repositories, makes one, and signs you in.
 
 ## Can I edit the markdown files directly?
 
-No: the next sync puts a hand-edited file back. Edit in Penmoss, with the [CLI](/docs/reference/cli/), or through an agent.
-
-## Can I keep notes in a code repository?
-
-Yes. Give the notebook a **Folder**, such as `docs/notes`, and Penmoss writes only there. Its commits say `[skip ci]`.
-
-## What happens if I edit the same note on two devices?
-
-Both edits are kept, with no conflict copies. See [Merging](/docs/help/sync/#merging).
+No: the next sync puts a hand-edited file back. Edit in Penmoss, with the [CLI](/docs/reference/cli/), or through an agent. You can read them anywhere ([Notebooks on disk](/docs/reference/notebook-format/)).
 
 ## Is there an iPhone app, or Windows or Linux?
 
-Not as an app yet. On an iPhone, iPad, Windows or Linux, use [Penmoss in a browser](/docs/browser/), served by your [relay](/docs/relay/).
-
-## Which agents work with Penmoss?
-
-On your Mac, any agent that runs a local MCP server or shell commands: Claude Code, Codex, OpenCode, Cursor and others ([Connect an agent](/docs/agents/connect/)). Anywhere else, Claude on the web and on your phone, through your [relay](/docs/agents/claude-ai/).
-
-## Can an agent delete my notes?
-
-An agent can move a note to Trash, which you can undo. Only you can delete a note for good, in the app. Every agent edit is in History, where you can revert it.
+Not yet. Use [Penmoss in a browser](/docs/browser/), served by your [relay](/docs/relay/).
 
 ## Are my notes encrypted?
 
-They are not end-to-end encrypted: your git host can read the files in your repository, as it can any file there. Keep the repository private. See [Privacy and security](/docs/help/privacy/).
-
-## Why does semantic search download a model?
-
-So your notes never leave your Mac. It is downloaded once, about 219 MB; **Settings → Semantic Search** turns it off or deletes it.
-
-## My daily note has the wrong date
-
-Set the notebook's time zone in **Settings → Daily Notes**. A new notebook starts on America/Chicago.
+Not end to end: your git host can read the files in your repository. Keep it private. See [Privacy and security](/docs/help/privacy/).
 
 ## How do I report a bug or ask for a feature?
 

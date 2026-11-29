@@ -1,0 +1,69 @@
+# The Android app. CI's Android jobs run these, so a change here runs them (.github/scripts/changed-parts.sh).
+# Included by Taskfile.yml, flattened: the task names are the same as if they were there.
+version: '3'
+
+tasks:
+  android:editor:
+    desc: "Android: build the editor page (Vite) into the app assets (apps/android/app/src/main/assets/editor), and write the badges' Lucide icons beside it (assets/lucide, A1579)"
+    cmds:
+      - pnpm --filter @penmoss/android-editor build
+      - node scripts/lucide-android.mjs
+
+  android:build:
+    desc: 'Android: the debug APK, app.penmoss.debug, for local and pull-request builds (apps/android/app/build/outputs/apk/debug/app-debug.apk; docs/android.md)'
+    deps: [android:editor]
+    dir: apps/android
+    env: &android-env # Usual paths per OS; CI sets its own.
+      ANDROID_HOME: '{{.ANDROID_HOME | default (print .HOME (ternary "/Library/Android/sdk" "/Android/sdk" (eq OS "darwin")))}}'
+      JAVA_HOME: '{{.JAVA_HOME | default (ternary "/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home" (print .HOME "/opt/jdk-21") (eq OS "darwin"))}}'
+    cmds:
+      - ./gradlew --console=plain :app:assembleDebug {{.CLI_ARGS}}
+
+  android:apk:sideload:
+    desc: 'Android: the public APK (P8): the release build of app.penmoss signed with the sideload key (PENMOSS_SIDELOAD_KEYSTORE, PENMOSS_SIDELOAD_PASSWORD; PENMOSS_VERSION_CODE, PENMOSS_VERSION_NAME) in apps/android/app/build/outputs/apk/release/app-release.apk; docs/android.md'
+    deps: [android:editor]
+    dir: apps/android
+    env: *android-env
+    cmds:
+      - PENMOSS_RELEASE_SIGNING=sideload ./gradlew --console=plain :app:assembleRelease {{.CLI_ARGS}}
+
+  proof:android:
+    desc: "Android proof for the software factory (F8): in a slot's sandbox, the named instrumented tests on the slot's own headless emulator, recorded; apps/android/build/proof"
+    deps: [android:editor]
+    dir: apps/android
+    env: *android-env
+    cmds:
+      - sh scripts/proof.sh {{.CLI_ARGS}}
+
+  android:test:
+    desc: 'Android: JVM tests of the sync engine and bridge and of the git engine, and Robolectric tests of the app (Room, Compose UI)'
+    deps: [android:editor]
+    dir: apps/android
+    env: *android-env
+    cmds:
+      - ./gradlew --console=plain :engine-bridge:test :engine-git:test :app:testDebugUnitTest :app:assembleDebugAndroidTest {{.CLI_ARGS}}
+
+  android:budgets:
+    desc: 'Android: the wall-clock budgets (*BudgetTest, A1244, A1539) alone, in one fork, never in `android:test`'
+    deps: [android:editor]
+    dir: apps/android
+    env: *android-env
+    cmds:
+      - PENMOSS_BUDGETS=1 ./gradlew --console=plain :app:testDebugUnitTest {{.CLI_ARGS}}
+
+  android:release:
+    desc: 'Android: the signed App Bundle for Play internal testing (needs the PENMOSS_KEY* signing settings; docs/android.md)'
+    deps: [android:editor]
+    dir: apps/android
+    env: *android-env
+    cmds:
+      # versionCode (A595): PENMOSS_VERSION_CODE if set, else minutes since 2026-01-01 UTC, which
+      # rises with every build and stays far above the sideload builds' CI run numbers (A400).
+      # versionName (PEN-109, RN15): PENMOSS_VERSION_NAME if set, else the newest main build's
+      # alpha-style version, so the app places itself in the release notes.
+      - PENMOSS_VERSION_NAME="${PENMOSS_VERSION_NAME:-$(REPO="${REPO:-htxryan/penmoss}" node ../../.github/scripts/releases.mjs play-version)}" PENMOSS_VERSION_CODE="${PENMOSS_VERSION_CODE:-$(( ($(date -u +%s) - 1767225600) / 60 ))}" ./gradlew --console=plain :app:bundleRelease {{.CLI_ARGS}}
+
+  android:publish-internal:
+    desc: 'Android: upload the release bundle to Play internal testing (needs ~/.config/penmoss/play-service-account.json; `-- --dry-run` validates, then deletes the edit; docs/android.md)'
+    cmds:
+      - uv run --script apps/android/play/publish_internal.py {{.CLI_ARGS}}

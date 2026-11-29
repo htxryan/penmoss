@@ -10,7 +10,7 @@ The full policy is the [privacy policy](/privacy).
 - **On your devices**, in each app's own storage, so they open offline.
 - **In your repository**, on the git host you chose, under its terms. Your notes are files there that your host can read: Penmoss does not encrypt them.
 - **On your relay**, if you run one: a copy of each notebook you added, in your own Cloudflare account ([What the relay keeps](/docs/relay/#what-the-relay-keeps)).
-- **In a browser**, in the tab, or kept in the browser if you chose **Keep Notebooks Here** ([Penmoss in a browser](/docs/browser/#is-this-your-computer)).
+- **In a browser**, in the tab, or kept in the browser if you chose **Keep Notebooks Here** ([Penmoss in a browser](/docs/browser/#open-it)).
 
 No Penmoss server holds your notes, and there is no Penmoss account.
 
