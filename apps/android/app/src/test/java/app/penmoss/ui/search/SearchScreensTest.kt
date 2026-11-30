@@ -162,27 +162,27 @@ class SearchScreensTest {
                 )
             }
         }
-        compose.onNodeWithText("All folders").performClick()
+        compose.onNodeWithText("All Folders").performClick()
         compose.onNodeWithText("Penmoss").performClick()
         assertEquals("pm", filters.folderId)
         compose.onNodeWithTag("folderFilter").assertIsSelected()
         compose.onNodeWithText("Penmoss").assertIsDisplayed()
 
-        compose.onNodeWithText("Any tag").performClick()
+        compose.onNodeWithText("Any Tag").performClick()
         // Parents are offered with their nested tags, as the web's tree.
         compose.onNodeWithText("#area").assertIsDisplayed()
         compose.onNodeWithText("#area/cooking").performClick()
         assertEquals("area/cooking", filters.tag)
 
-        compose.onNodeWithText("Any time").performClick()
-        compose.onNodeWithText("Past week").performClick()
+        compose.onNodeWithText("Any Time").performClick()
+        compose.onNodeWithText("Past Week").performClick()
         assertEquals(2, filters.range)
         assertEquals(3 * 86_400_000L, filters.updatedAfter)
         assertEquals(app.penmoss.engine.api.SearchFilters("pm", "area/cooking", 3 * 86_400_000L), filters.filters())
 
         // Back to everything.
         compose.onNodeWithText("Penmoss").performClick()
-        compose.onNodeWithText("All folders").performClick()
+        compose.onNodeWithText("All Folders").performClick()
         assertNull(filters.folderId)
     }
 

@@ -3,7 +3,7 @@ title: Search
 description: Find notes by their words, and on the Mac by their meaning, with filters for notebook, folder, tag and date.
 ---
 
-**Search Notes…** (⌘⇧F) searches every notebook, offline.
+**Search Notes…** (⌘⇧F) searches every notebook, offline. **Notebook** narrows it to one.
 
 ## Search by words
 

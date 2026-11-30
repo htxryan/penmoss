@@ -19,10 +19,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * PEN-71's Android proof (AC7): the web and Mac search dialog's Folder list now groups every
- * notebook's folders under All Notebooks. Android's search has no Notebook filter, and its Folder
- * sheet already lists every folder it has, so it is unchanged: the Folder chip opens "Search in"
- * with "All folders" and the folders. Run with
+ * PEN-71's Android proof (AC7): the Folder chip opens "Search in" with "All Folders" and the
+ * folders. With several notebooks on the phone, Search's Notebook filter and its grouped Folder
+ * list are PEN-218's ([SearchNotebooksInstrumentedTest]). Run with
  * `task proof:android -- app.penmoss.ui.search.SearchFolderFilterInstrumentedTest`.
  *
  * The sheet is a window of its own, so this reads the screen through the accessibility tree
@@ -56,13 +55,13 @@ class SearchFolderFilterInstrumentedTest {
                     }
                 }
             }
-            // The Folder chip reads "All folders" until a folder is picked.
-            val chip = waitFor("the Folder chip") { find("All folders").firstOrNull() }
+            // The Folder chip reads "All Folders" until a folder is picked.
+            val chip = waitFor("the Folder chip") { find("All Folders").firstOrNull() }
             assertTrue("the Folder chip could not be clicked", clickable(chip)?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true)
 
-            // The sheet: "Search in", then "All folders" and every folder.
+            // The sheet: "Search in", then "All Folders" and every folder.
             waitFor("the Search in sheet") { find("Search in").firstOrNull() }
-            for (name in listOf("All folders", "Projects", "Parser", "Archive")) {
+            for (name in listOf("All Folders", "Projects", "Parser", "Archive")) {
                 assertNotNull("no $name in the sheet", waitFor(name) { find(name).firstOrNull() })
             }
             // Held before the shot: proof.sh ends the video 0.5 s after ProofShot (A1279).

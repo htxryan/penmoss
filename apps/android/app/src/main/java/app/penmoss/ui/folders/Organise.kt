@@ -74,6 +74,8 @@ fun FolderPickerSheet(
     current: String?,
     onPick: (String?) -> Unit,
     onDismiss: () -> Unit,
+    /** Rows drawn as a top level, with the home icon (Search's notebooks, PEN-218). */
+    isTop: (FolderChoice) -> Boolean = { it.id == null },
 ) {
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val tracked = rememberTrackedDialog("folderPicker")
@@ -82,7 +84,7 @@ fun FolderPickerSheet(
         LazyColumn(Modifier.fillMaxWidth().testTag("folderPicker"), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp)) {
             for (choice in choices) {
                 item(key = choice.id ?: "", contentType = "choice") {
-                    FolderChoiceRow(choice, chosen = choice.id == current, onPick = { tracked.done(); onPick(it) })
+                    FolderChoiceRow(choice, chosen = choice.id == current, onPick = { tracked.done(); onPick(it) }, top = isTop(choice))
                 }
             }
         }
