@@ -3,6 +3,7 @@ package app.penmoss.git
 import android.app.Activity
 import android.content.Intent
 import android.os.SystemClock
+import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebView
@@ -71,8 +72,8 @@ class SampleNotesInstrumentedTest {
             SystemClock.sleep(2_500)
             ProofShot.take()
 
-            // Back to the notebook's notes: both sample notes are listed.
-            instrumentation.runOnMainSync { GitNotebookActivity.open(inFront()!!, localId) }
+            // Back to the notebook's home, from the guide: both sample notes are listed.
+            instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
             val notes = OnScreen.inFront()
             notes.waitFor("the sample notes listed") {
                 notes.texts().takeIf { it.contains("Welcome to Penmoss") && it.contains("Garden Plan") }
