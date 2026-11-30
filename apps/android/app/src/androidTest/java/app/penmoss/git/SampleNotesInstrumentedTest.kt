@@ -56,10 +56,14 @@ class SampleNotesInstrumentedTest {
             until("the guide open in the page") {
                 text(page).takeIf { it.contains("Your notes live in this notebook") }
             }
+            // The link names Garden Plan once the sync's pass lists it: the tree files each note
+            // first, untitled, then its changes bring the title, and links follow the list (A303).
+            until("the link to Garden Plan named") {
+                text(page).takeIf { it.contains("Open Garden Plan, a note with a drawing.") }
+            }
             val shown = text(page)
             assertTrue(shown, shown.contains("synced by this phone"))
             assertTrue(shown, shown.contains("Read the comment on this line, then reply to it or resolve it."))
-            assertTrue(shown, shown.contains("Garden Plan"))
             assertTrue("no Mac keys on the phone: $shown", shown.none { it in "⌘⌥⇧" })
             assertEquals("4", js(page, "String(document.querySelectorAll('li[data-checked=\"false\"]').length)"))
             assertEquals("1", js(page, "String(document.querySelectorAll('.pm-comment').length)"))
