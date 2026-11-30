@@ -23,6 +23,7 @@
     "./revert": "./src/revert.ts",
     "./capture": "./src/capture.ts",
     "./periodic": "./src/periodic.ts",
+    "./sample-notes": "./src/sample-notes.ts",
     "./title": "./src/title.ts",
     "./stats": "./src/stats.ts",
     "./note-fields": "./src/note-fields.ts",

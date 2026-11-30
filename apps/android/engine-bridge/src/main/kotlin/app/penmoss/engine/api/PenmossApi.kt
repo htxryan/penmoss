@@ -243,6 +243,13 @@ interface PenmossApi {
     suspend fun capture(request: CaptureRequest): CaptureReply
 
     /**
+     * The sample notes the first run's new git notebook starts with (`POST /api/sample-notes`,
+     * PEN-211): the notebook page writes them as the Mac does. The guide's id, or null when the
+     * notebook had notes already and nothing was written.
+     */
+    suspend fun sampleNotes(): String?
+
+    /**
      * Changes the user's synced settings (`PUT /api/settings`, T40 P1, A410), as the web's
      * Settings does in the WorkspaceDoc. Refused with 409 `setting_changed` when one was
      * changed elsewhere since its base, naming those in [ApiException.keys].
@@ -329,6 +336,9 @@ class HttpPenmossApi(
 
     override suspend fun capture(request: CaptureRequest): CaptureReply =
         send("POST", url("api/capture"), json(CaptureRequest.serializer(), request), CaptureReply.serializer())
+
+    override suspend fun sampleNotes(): String? =
+        send("POST", url("api/sample-notes"), "{}".toRequestBody(JSON_TYPE), SampleNotesRef.serializer()).id
 
     override suspend fun tags(): List<TagCount> = get(url("api/tags"), TagList.serializer()).tags
 

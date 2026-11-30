@@ -94,30 +94,3 @@ export function periodicNote(
   const content = part((doc) => doc.get(NOTE_ROOT).applyDelta(delta));
   return { id, kind, period, body, update: Y.mergeUpdates([head, content]) };
 }
-
-/**
- * A note written from markdown as one Yjs update (T69: the welcome note a new notebook starts
- * with, A1146): identity, title and the parsed body, under this device's own client id.
- */
-export function markdownNote(
-  codec: Pick<typeof Core, 'parseMarkdown'>,
-  note: {
-    readonly id: string;
-    readonly created: string;
-    readonly title: string;
-    readonly markdown: string;
-  },
-): Uint8Array {
-  const parsed = codec.parseMarkdown(note.markdown).doc;
-  parsed.check();
-  const doc = new Y.Doc();
-  try {
-    doc.transact(() => {
-      initNote(doc, { id: note.id, created: note.created, kind: 'note' }, note.title);
-      doc.get(NOTE_ROOT).applyDelta(docToDelta(parsed));
-    });
-    return Y.encodeStateAsUpdate(doc);
-  } finally {
-    doc.destroy();
-  }
-}

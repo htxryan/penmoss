@@ -42,6 +42,7 @@ import {
   setDeleted,
 } from '@penmoss/model/note';
 import { NOTE_ROOT } from '@penmoss/model/replica';
+import { SAMPLE_DRAWING_SCENE, SAMPLE_DRAWING_SVG, sampleNotes } from '@penmoss/model/sample-notes';
 import { isActive, offeredSessions, readAgentSessions } from '@penmoss/model/agent-sessions';
 import { ulid } from '@penmoss/core/ids';
 import {
@@ -379,6 +380,9 @@ export class LocalServer {
     }
     if (path === '/sync/batch' && method === 'POST') return this.batch(body);
     if (path === '/api/capture' && method === 'POST') return json(200, await this.capture(body));
+    if (path === '/api/sample-notes' && method === 'POST') {
+      return json(200, await this.sampleNotes());
+    }
     if (path === '/api/daily' && method === 'POST') {
       const reply = await this.write(() =>
         this.notebook.daily({
@@ -1470,6 +1474,41 @@ export class LocalServer {
     this.state = { ...this.state, captures: Object.fromEntries(captures) };
     await this.saveState(this.state);
     return { id, noteId, destination, changed: true };
+  }
+
+  /**
+   * `POST /api/sample-notes` (PEN-211): the sample notes the first run's new notebook starts with,
+   * as the Mac's first run writes them (`@penmoss/model/sample-notes`): the drawing's two files
+   * kept as attachments, then the guide and the garden note, at the top. Only into a notebook with
+   * no notes yet; `id` is the guide's, null when nothing was written.
+   */
+  private async sampleNotes(): Promise<{ id: string | null }> {
+    return this.engine.exclusive(async () => {
+      if (readWorkspace(this.workspace).notes.length > 0) return { id: null };
+      const encoder = new TextEncoder();
+      const scene = await this.ops.keepAttachment(
+        encoder.encode(SAMPLE_DRAWING_SCENE),
+        'excalidraw',
+      );
+      const svg = await this.ops.keepAttachment(encoder.encode(SAMPLE_DRAWING_SVG), 'svg');
+      const at = this.hooks.now();
+      const notes = sampleNotes(
+        { parseMarkdown },
+        {
+          platform: 'android',
+          created: isoWithOffset(new Date(at)),
+          at,
+          ids: { guide: ulid(at), garden: ulid(at), thread: ulid(at), comment: ulid(at) },
+          drawing: { svg: svg.path, scene: scene.path },
+        },
+      );
+      for (const note of notes) {
+        this.engine.replica.adopt(note.id, note.update);
+        registerNote(this.workspace, { id: note.id, folderId: null });
+      }
+      await this.hooks.changed();
+      return { id: notes[0]!.id };
+    });
   }
 
   /** The Inbox that captures filed as new notes go to: the notebook's own, else a derived one. */
