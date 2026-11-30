@@ -84,6 +84,8 @@ import app.penmoss.search.SearchActions
 import app.penmoss.search.SearchRequest
 import app.penmoss.search.SearchResult
 import app.penmoss.search.SearchService
+import app.penmoss.search.NotebookSearch
+import app.penmoss.search.searchNotebooks
 import app.penmoss.ui.common.roles
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -109,14 +111,17 @@ import app.penmoss.ui.common.SheetTitle
 
 /** The Updated filter's choices, in the web's words (T40 P6, FD3): a label and its days back. */
 internal val DATE_RANGES: List<Pair<String, Int?>> = listOf(
-    "Any time" to null,
-    "Past day" to 1,
-    "Past week" to 7,
-    "Past month" to 30,
-    "Past year" to 365,
+    "Any Time" to null,
+    "Past Day" to 1,
+    "Past Week" to 7,
+    "Past Month" to 30,
+    "Past Year" to 365,
 )
 
 private const val DAY_MS = 86_400_000L
+
+/** The Notebook filter's first choice, in the Mac's words (PEN-218). */
+internal const val ALL_NOTEBOOKS = "All Notebooks"
 
 /** The search's filters as the screen shows them: the folder's and tag's names, and the range chosen. */
 @Immutable
@@ -127,14 +132,18 @@ data class SearchFilterUi(
     val range: Int = 0,
     /** Epoch ms, from when the range was chosen (as the web does). */
     val updatedAfter: Long? = null,
+    /** The Notebook filter (PEN-218): one notebook's local id and name, or null for All Notebooks. */
+    val notebookId: String? = null,
+    val notebookName: String? = null,
 ) {
     fun filters() = SearchFilters(folderId, tag, updatedAfter)
 
     companion object {
-        private fun parts(value: SearchFilterUi): List<Any?> = listOf(value.folderId, value.folderName, value.tag, value.range, value.updatedAfter)
+        private fun parts(value: SearchFilterUi): List<Any?> =
+            listOf(value.folderId, value.folderName, value.tag, value.range, value.updatedAfter, value.notebookId, value.notebookName)
 
         private fun of(saved: List<Any?>): SearchFilterUi =
-            SearchFilterUi(saved[0] as String?, saved[1] as String?, saved[2] as String?, saved[3] as Int, saved[4] as Long?)
+            SearchFilterUi(saved[0] as String?, saved[1] as String?, saved[2] as String?, saved[3] as Int, saved[4] as Long?, saved[5] as String?, saved[6] as String?)
 
         /** Kept across a rotation (review nit): the chips stay as chosen. */
         val Saver: Saver<SearchFilterUi, Any> = listSaver(save = { parts(it) }, restore = { of(it) })
@@ -173,9 +182,9 @@ internal fun tagOptions(tags: Collection<String>): List<String> {
 }
 
 /**
- * Search (T32; T40 P6, FD1–FD4): the field is the bar; under it the filters (Folder, Tag,
- * Updated) as chips, a status line, then the results with the matched words painted as the web
- * marks them. One keyword search (A101): no mode to pick.
+ * Search (T32; T40 P6, FD1–FD4): the field is the bar; under it the filters (Notebook when the
+ * phone has several, PEN-218; Folder, Tag, Updated) as chips, a status line, then the results
+ * with the matched words painted as the web marks them. One keyword search (A101): no mode to pick.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -189,7 +198,17 @@ fun SearchScreen(
     onFilters: (SearchFilterUi) -> Unit = {},
     folderChoices: List<FolderChoice> = emptyList(),
     tags: List<String> = emptyList(),
+    /** Every notebook on the phone, by local id and name (PEN-218): Notebook shows with several. */
+    notebooks: List<Pair<String, String>> = emptyList(),
+    /** Folder's row picked: the filters it makes (by default, a folder of this notebook). */
+    onPickFolder: (String?) -> SearchFilterUi = { id -> filters.copy(folderId = id, folderName = folderChoices.firstOrNull { it.id == id && id != null }?.name) },
+    /** Notebook picked (null: All Notebooks): the filters it makes. */
+    onPickNotebook: (String?) -> SearchFilterUi = { id -> filters.copy(notebookId = id, notebookName = notebooks.firstOrNull { it.first == id }?.second) },
     onNoteLongPress: ((NoteItem) -> Unit)? = null,
+    /** Opens a result in its notebook (PEN-218); by default [onOpen] with its id. */
+    onOpenResult: ((SearchResult) -> Unit)? = null,
+    /** Whether a result's long press offers the note's actions: only this notebook's notes (PEN-218). */
+    actsOn: (SearchResult) -> Boolean = { true },
     dateOf: (Long) -> String = { "" },
     now: () -> Long = System::currentTimeMillis,
     /** The Actions section above the notes (T40 P6, FD6): the commands the query finds. */
@@ -239,8 +258,25 @@ fun SearchScreen(
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                FilterMenuChip(filters.folderName ?: "All folders", filters.folderId != null, "folderFilter", event = "search.filter.folder") { picking = "folder" }
-                FilterMenuChip(filters.tag?.let { "#$it" } ?: "Any tag", filters.tag != null, "tagFilter", event = "search.filter.tag") { picking = "tag" }
+                if (notebooks.size > 1) {
+                    Box {
+                        FilterMenuChip(filters.notebookName ?: ALL_NOTEBOOKS, filters.notebookId != null, "notebookFilter", event = "search.filter.notebook") { picking = "notebook" }
+                        DropdownMenu(expanded = picking == "notebook", onDismissRequest = { picking = null }) {
+                            (listOf<Pair<String?, String>>(null to ALL_NOTEBOOKS) + notebooks).forEach { (id, name) ->
+                                DropdownMenuItem(
+                                    text = { Text(name, fontWeight = if (id == filters.notebookId) FontWeight.SemiBold else null) },
+                                    onClick = trackedClick("search.filter.notebook.choose") {
+                                        picking = null
+                                        onFilters(onPickNotebook(id))
+                                    },
+                                    modifier = Modifier.testTag("notebook-${id ?: "all"}"),
+                                )
+                            }
+                        }
+                    }
+                }
+                FilterMenuChip(filters.folderName ?: "All Folders", filters.folderId != null, "folderFilter", event = "search.filter.folder") { picking = "folder" }
+                FilterMenuChip(filters.tag?.let { "#$it" } ?: "Any Tag", filters.tag != null, "tagFilter", event = "search.filter.tag") { picking = "tag" }
                 Box {
                     FilterMenuChip(DATE_RANGES[filters.range].first, filters.range != 0, "dateFilter", event = "search.filter.date") { picking = "date" }
                     DropdownMenu(expanded = picking == "date", onDismissRequest = { picking = null }) {
@@ -290,7 +326,7 @@ fun SearchScreen(
                     if (view.results.isNotEmpty()) item(key = "notes", contentType = "heading") { SearchHeading("Notes") }
                 }
                 items(view.results, key = { it.id }, contentType = { "result" }) { result ->
-                    SearchResultRow(result, onOpen, onNoteLongPress, dateOf)
+                    SearchResultRow(result, { onOpenResult?.invoke(result) ?: onOpen(result.id) }, onNoteLongPress?.takeIf { actsOn(result) }, dateOf)
                 }
             }
         }
@@ -299,13 +335,14 @@ fun SearchScreen(
         "folder" -> FolderPickerSheet(
             title = "Search in",
             // The first choice is the whole vault here, not the top level alone.
-            choices = folderChoices.map { if (it.id == null) it.copy(name = "All folders") else it },
+            choices = folderChoices.map { if (it.id == null && it.name == app.penmoss.ui.common.Items.TOP_LEVEL) it.copy(name = "All Folders") else it },
             current = filters.folderId,
             onPick = { id ->
                 picking = null
-                onFilters(filters.copy(folderId = id, folderName = folderChoices.firstOrNull { it.id == id && id != null }?.name))
+                onFilters(onPickFolder(id))
             },
             onDismiss = { picking = null },
+            isTop = ::isScopeRow,
         )
         "tag" -> TagFilterSheet(tags, filters.tag, onPick = { tag ->
             picking = null
@@ -339,13 +376,13 @@ private fun TagFilterSheet(tags: List<String>, current: String?, onPick: (String
                 DropdownMenuItem(
                     text = {
                         Text(
-                            tag?.let { "#$it" } ?: "Any tag",
+                            tag?.let { "#$it" } ?: "Any Tag",
                             Modifier.padding(start = (depth * 16).dp),
                             fontWeight = if (tag == current) FontWeight.SemiBold else null,
                         )
                     },
                     onClick = trackedClick("search.filter.tag.choose", tracked.done { onPick(tag) }),
-                    modifier = Modifier.semantics { if (tag == current) contentDescription = "${tag?.let { "#$it" } ?: "Any tag"}, chosen" },
+                    modifier = Modifier.semantics { if (tag == current) contentDescription = "${tag?.let { "#$it" } ?: "Any Tag"}, chosen" },
                 )
             }
         }
@@ -385,7 +422,7 @@ private fun SearchHeading(text: String) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun SearchResultRow(result: SearchResult, onOpen: (String) -> Unit, onLongPress: ((NoteItem) -> Unit)?, dateOf: (Long) -> String) {
+private fun SearchResultRow(result: SearchResult, onOpen: () -> Unit, onLongPress: ((NoteItem) -> Unit)?, dateOf: (Long) -> String) {
     val haptics = LocalHapticFeedback.current
     val mark = SpanStyle(background = LocalSearchMatch.current, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
     val title = result.title.ifBlank { Items.UNTITLED }
@@ -402,7 +439,7 @@ private fun SearchResultRow(result: SearchResult, onOpen: (String) -> Unit, onLo
                         press(item)
                     }
                 },
-                onClick = trackedClick("search.result") { onOpen(result.id) },
+                onClick = trackedClick("search.result", onOpen),
             )
             .padding(horizontal = 16.dp, vertical = 10.dp)
             .testTag("result-${result.id}"),
@@ -415,6 +452,8 @@ private fun SearchResultRow(result: SearchResult, onOpen: (String) -> Unit, onLo
             overflow = TextOverflow.Ellipsis,
         )
         val meta = listOfNotNull(
+            // Its notebook first, as the Mac's results name it (PEN-218).
+            result.notebook,
             result.tags.takeIf { it.isNotEmpty() }?.joinToString(" ") { "#$it" },
             item.date.takeIf { it.isNotEmpty() },
         )
@@ -441,8 +480,9 @@ private fun SearchResultRow(result: SearchResult, onOpen: (String) -> Unit, onLo
 }
 
 /**
- * Search's route (T40 P6): the phone's index answers as soon as typing pauses (A111), offline
- * too, with the filters chosen (kept across a rotation).
+ * Search's route (T40 P6; PEN-218): every notebook's index on the phone answers as soon as typing
+ * pauses (A111), offline too, with the filters chosen (kept across a rotation). A result from
+ * another notebook opens there ([onOpenElsewhere]).
  */
 @Composable
 internal fun SearchRoute(
@@ -453,21 +493,50 @@ internal fun SearchRoute(
     /** Opened by Ctrl+K (FD6): every action listed before anything is typed, and all that match after. */
     actionsFirst: Boolean = false,
     onAction: (SearchAction) -> Unit = {},
+    /** Opens a note of another notebook, by its local id, in that notebook (PEN-218). */
+    onOpenElsewhere: (localId: String, noteId: String) -> Unit = { _, id -> onOpen(id) },
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var filters by rememberSaveable(stateSaver = SearchFilterUi.Saver) { mutableStateOf(SearchFilterUi()) }
-    val service = remember(graph) { SearchService(graph.offlineSearch) }
-    val choices by remember {
-        combine(graph.store.observeRootSortMode(), graph.store.observeFolders()) { sort, folders -> Items.folderChoices(sort, folders) }
-            .distinctUntilChanged()
+    val hub = remember(graph) { runCatching { graph.git }.getOrNull() }
+    val views by remember(hub) { hub?.list ?: kotlinx.coroutines.flow.MutableStateFlow(emptyList()) }.collectAsStateWithLifecycle()
+    // Every notebook on the phone, in Settings' order; this one alone until the list is read.
+    val listed = remember(views, graph) { views.map { it.localId to it.name }.ifEmpty { listOf(graph.localId to graph.name) } }
+    // Each notebook's graph: its database is read off the main thread.
+    val graphs by produceState(mapOf(graph.localId to graph), listed) {
+        value = kotlinx.coroutines.withContext(Dispatchers.IO) {
+            listed.mapNotNull { (id, _) ->
+                val each = if (id == graph.localId) graph else runCatching { hub?.graph(id) }.getOrNull()
+                each?.let { id to it }
+            }.toMap()
+        }
+    }
+    val known by remember(graphs, listed) {
+        val parts = listed.mapNotNull { (id, name) ->
+            graphs[id]?.let { each ->
+                // Coalesced while a first fill writes notes many times a second (review nit).
+                combine(
+                    each.store.observeRootSortMode(),
+                    each.store.observeFolders(),
+                    each.store.observeTagCounts().conflate(),
+                    each.store.observeTagList(),
+                ) { sort, folders, local, tags ->
+                    NotebookFolders(id, name, Items.folderChoices(sort, folders), tagOptions(local.map { it.tag } + tags.map { it.name }))
+                }
+            }
+        }
+        if (parts.isEmpty()) kotlinx.coroutines.flow.flowOf(emptyList()) else combine(parts) { it.toList() }
+            .conflate().distinctUntilChanged().flowOn(Dispatchers.Default)
     }.collectAsStateWithLifecycle(emptyList())
-    val tags by remember {
-        // Coalesced while a first fill writes notes many times a second (review nit).
-        combine(graph.store.observeTagCounts().conflate(), graph.store.observeTagList()) { local, known ->
-            tagOptions(local.map { it.tag } + known.map { it.name })
-        }.conflate().distinctUntilChanged().flowOn(Dispatchers.Default)
-    }.collectAsStateWithLifecycle(emptyList())
-    val key = query to filters
+    val searches = remember(graphs, listed) {
+        listed.mapNotNull { (id, name) ->
+            graphs[id]?.let { each ->
+                val service = SearchService(each.offlineSearch)
+                NotebookSearch(id, name) { service.search(it) }
+            }
+        }
+    }
+    val key = Triple(query, filters, searches)
     val view by produceState(SearchView(), key) {
         if (query.isBlank()) {
             value = SearchView()
@@ -475,9 +544,11 @@ internal fun SearchRoute(
         }
         value = value.copy(searching = true)
         delay(SearchService.TYPING_MS)
-        value = SearchView(service.search(SearchRequest(query, filters.filters())), searching = false, answered = true)
+        val results = searchNotebooks(searches, SearchRequest(query, filters.filters()), filters.notebookId)
+        value = SearchView(results, searching = false, answered = true)
     }
     val dates = remember { DateLabels(System.currentTimeMillis(), java.time.ZoneId.systemDefault()) }
+    val here = { result: SearchResult -> result.notebookId == null || result.notebookId == graph.localId }
     SearchScreen(
         query = query,
         onQuery = { query = it },
@@ -486,9 +557,14 @@ internal fun SearchRoute(
         onOpen = onOpen,
         filters = filters,
         onFilters = { filters = it },
-        folderChoices = choices,
-        tags = tags,
+        folderChoices = searchFolderChoices(known, filters.notebookId),
+        tags = searchTags(known, filters.notebookId),
+        notebooks = listed,
+        onPickFolder = { pickFolder(filters, known, it) },
+        onPickNotebook = { chooseNotebook(filters, known, it) },
         onNoteLongPress = onLongPress,
+        onOpenResult = { result -> if (here(result)) onOpen(result.id) else onOpenElsewhere(result.notebookId!!, result.id) },
+        actsOn = here,
         dateOf = { if (it > 0) dates.label(it) else "" },
         actions = searchActionsFor(query, actionsFirst),
         onAction = onAction,
@@ -516,6 +592,7 @@ internal fun NavGraphBuilder.searchRoutes(root: RootUi, targets: ActionTargets) 
             { root.acting = it },
             actionsFirst = entry.arguments?.getBoolean("actions") == true,
             onAction = { runSearchAction(it.id, targets) },
+            onOpenElsewhere = { localId, id -> app.penmoss.git.GitNotebookActivity.open(root.context, localId, note = id) },
         )
     }
 }

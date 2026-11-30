@@ -990,6 +990,8 @@ export const CLICK_NAMES: readonly string[] = [
   'search.filter.date',
   'search.filter.date.choose',
   'search.filter.folder',
+  // Android's Notebook chip lists the notebooks; picking one (PEN-218).
+  'search.filter.notebook.choose',
   'search.filter.tag',
   'search.filter.tag.choose',
   'search.result',
