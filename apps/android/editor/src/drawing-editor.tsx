@@ -35,6 +35,9 @@ export function openDrawingEditor(scene: string | null, title: string): OpenDraw
   host.setAttribute('aria-label', title);
   host.dataset['testid'] = 'drawing-editor';
   host.dataset['shapes'] = String(initial?.elements?.length ?? 0);
+  // The tool Excalidraw has chosen, once its state has it: a toolbar tap is a React update, so
+  // a touch sent before it lands meets the tool before (the instrumented test waits for it).
+  host.dataset['tool'] = 'selection';
   const canvas = document.createElement('div');
   canvas.className = 'drawing-editor-canvas';
   host.append(canvas);
@@ -44,7 +47,13 @@ export function openDrawingEditor(scene: string | null, title: string): OpenDraw
   root.render(
     <DrawingCanvas
       initial={initial}
-      onApi={(instance) => (api = instance)}
+      onApi={(instance) => {
+        api = instance;
+        instance.onChange((_elements, state) => {
+          if (host.dataset['tool'] !== state.activeTool.type)
+            host.dataset['tool'] = state.activeTool.type;
+        });
+      }}
       onShapes={(count) => (host.dataset['shapes'] = String(count))}
       saving={false}
     />,
