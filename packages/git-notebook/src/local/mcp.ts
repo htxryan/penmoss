@@ -604,6 +604,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
       merge: args['merge'] === true,
     }),
   }),
+  delete_tag: (notebook, args) => ({ data: notebook.deleteTag({ tag: args['tag'] as string }) }),
   ...COMMENT_HANDLERS,
 };
 

@@ -838,6 +838,59 @@ describe('tag descriptions on the phone (A1677)', () => {
   });
 });
 
+describe('deleting and merging tags on the phone (PEN-216)', () => {
+  it('deletes a tag and merges another, with the descriptions, and each Undo puts them back', async () => {
+    const remote = new MemoryRemote();
+    const phone = fakeApp({ remote });
+    await phone.app.call('open', { notebookId: NOTEBOOK, name: 'Work', create: true });
+    await settle(phone.app);
+    const note = (id: string, title: string, markdown: string) => {
+      const doc = new Y.Doc();
+      initNote(doc, { id, created: '2026-10-29T10:00:00-05:00', kind: 'note' }, title);
+      setBody(doc, docToDelta(parseMarkdown(markdown).doc));
+      return { id, update: [toBase64(Y.encodeStateAsUpdate(doc))], folderId: null, text: true };
+    };
+    await phone.http('POST', '/sync/batch', {
+      notes: [
+        note(NOTE, 'Beds', 'Raised #garden beds, #summer only'),
+        note(SECOND_NOTE, 'Seeds', 'Order #garden/seeds'),
+      ],
+    });
+    await phone.http('PUT', '/api/tags/description', { tag: 'garden', description: 'The plot.' });
+    const tree = async () => (await phone.http('GET', '/sync/tree')).json;
+
+    const deleted = await phone.http('POST', '/api/tags/change', {
+      changes: [{ from: 'garden' }],
+    });
+    expect(deleted.status).toBe(200);
+    expect((deleted.json?.['notes'] as string[]).sort()).toEqual([NOTE, SECOND_NOTE].sort());
+    expect(deleted.json?.['descriptions']).toEqual({ garden: '' });
+    expect((await tree())?.['tagDescriptions']).toEqual({});
+
+    const undone = await phone.http('POST', '/api/tags/undo', { undo: deleted.json?.['undo'] });
+    expect((undone.json?.['notes'] as string[]).sort()).toEqual([NOTE, SECOND_NOTE].sort());
+    expect(undone.json?.['descriptions']).toEqual({ garden: 'The plot.' });
+    expect((await tree())?.['tagDescriptions']).toEqual({ garden: 'The plot.' });
+    expect(
+      (await phone.http('POST', '/api/tags/undo', { undo: deleted.json?.['undo'] })).status,
+    ).toBe(404);
+
+    const merged = await phone.http('POST', '/api/tags/change', {
+      changes: [{ from: 'garden', to: 'summer' }],
+    });
+    expect((merged.json?.['notes'] as string[]).sort()).toEqual([NOTE, SECOND_NOTE].sort());
+    expect(merged.json?.['descriptions']).toEqual({ garden: '', summer: 'The plot.' });
+    expect((await phone.http('POST', '/api/tags/change', { changes: [] })).status).toBe(400);
+    expect(
+      (
+        await phone.http('POST', '/api/tags/change', {
+          changes: [{ from: 'summer', to: 'summer/x' }],
+        })
+      ).status,
+    ).toBe(400);
+  });
+});
+
 describe('the guard (A876)', () => {
   it('names the notes a commit deletes for good from the head the app reads, never the page', async () => {
     const remote = new MemoryRemote();

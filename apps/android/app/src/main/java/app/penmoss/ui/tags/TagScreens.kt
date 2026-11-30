@@ -74,6 +74,8 @@ import androidx.compose.material3.SnackbarResult
 import app.penmoss.ai.AiDescriptionCopy
 import app.penmoss.ai.TAG_DESCRIPTION_MAX
 import app.penmoss.engine.api.TagsToDescribe
+import app.penmoss.engine.api.TagChange
+import app.penmoss.engine.api.TagChangeReply
 import app.penmoss.ui.common.PenmossSnackbar
 import app.penmoss.ui.common.SheetAction
 import app.penmoss.ui.common.SnackbarTone
@@ -226,9 +228,9 @@ fun TagsScreen(
 }
 
 /**
- * What a long press on a tag offers (A1677): Rename… (TG3), then its description beside it as
- * the Mac's row has it: Add or Edit Description…, Generate AI Description, and Clear Description
- * once it has one.
+ * What a long press on a tag offers (A1677, PEN-216), in the Mac row menu's order: Rename… (TG3)
+ * and Merge Into…, then its description as the Mac's row has it (Add or Edit Description…,
+ * Generate AI Description, and Clear Description once it has one), then Delete… last.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -240,6 +242,9 @@ fun TagMenuSheet(
     onGenerate: () -> Unit,
     onClear: () -> Unit,
     onDismiss: () -> Unit,
+    /** Merge Into… and Delete… (PEN-216); none offered when null. */
+    onMerge: (() -> Unit)? = null,
+    onDelete: (() -> Unit)? = null,
 ) {
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val tracked = rememberTrackedDialog("tagMenu")
@@ -247,9 +252,11 @@ fun TagMenuSheet(
         SheetTitle("#$tag")
         Column(Modifier.fillMaxWidth().padding(bottom = 24.dp).testTag("tagMenu")) {
             SheetAction("Rename…", "tagAction-rename", "tags.pane.rename", tracked.done(onRename))
+            onMerge?.let { SheetAction("Merge Into…", "tagAction-merge", "tags.row.merge", tracked.done(it)) }
             SheetAction(if (described) "Edit Description…" else "Add Description…", "tagAction-describe", "tags.description.edit", tracked.done(onEditDescription))
             SheetAction("Generate AI Description", "tagAction-generate", "tags.row.generate", tracked.done(onGenerate))
             if (described) SheetAction("Clear Description", "tagAction-clear", "tags.row.clear-description", tracked.done(onClear))
+            onDelete?.let { SheetAction("Delete…", "tagAction-delete", "tags.row.delete", tracked.done(it)) }
         }
     }
 }
@@ -485,11 +492,21 @@ internal interface TagRenamer {
 
     /** After a rename: a sync now, and one more a few seconds on, once the server has rewritten the notes (review S5). */
     fun syncAfterRename()
+
+    /** Delete… and Merge Into… (PEN-216): the changes in every note, with an undo id. */
+    suspend fun change(changes: List<TagChange>): TagChangeReply = throw UnsupportedOperationException("change")
+
+    /** Their Undo, while the notebook's page is open. */
+    suspend fun undo(undo: String): TagChangeReply = throw UnsupportedOperationException("undo")
 }
 
 private class GraphTagRenamer(private val graph: NotebookGraph) : TagRenamer {
     override suspend fun rename(from: String, to: String, noteIds: List<String>): List<String> =
         graph.api.renameTag(from, to, noteIds).notes
+
+    override suspend fun change(changes: List<TagChange>): TagChangeReply = graph.api.changeTags(changes)
+
+    override suspend fun undo(undo: String): TagChangeReply = graph.api.undoTagChange(undo)
 
     override fun syncNow() {
         // Outlives the screen: a sync the person asked for.
@@ -584,6 +601,8 @@ internal fun TagsRoute(
     val snackbar = remember { SnackbarHostState() }
     var menu by rememberSaveable { mutableStateOf<String?>(null) }
     var renaming by rememberSaveable { mutableStateOf<String?>(null) }
+    var merging by rememberSaveable { mutableStateOf<String?>(null) }
+    var deleting by rememberSaveable { mutableStateOf<String?>(null) }
     var describing by rememberSaveable { mutableStateOf<String?>(null) }
     var askingAll by remember { mutableStateOf<TagsToDescribe?>(null) }
     var noProvider by rememberSaveable { mutableStateOf(false) }
@@ -695,6 +714,8 @@ internal fun TagsRoute(
                 scope.launch { if (write(tag, "")) say("Cleared the description of #$tag.", SnackbarTone.Done, undoTo(tag, before)) }
             },
             onDismiss = { menu = null },
+            onMerge = { menu = null; merging = tag },
+            onDelete = { menu = null; deleting = tag },
         )
     }
     describing?.let { tag ->
@@ -758,7 +779,73 @@ internal fun TagsRoute(
             onDone = { renaming = null },
         )
     }
+    val notesTags = noteTags
+    merging?.let { from ->
+        MergeTagDialog(
+            from = from,
+            tree = tree,
+            notes = notesTags,
+            descriptions = descriptions,
+            unsent = unsent,
+            onMerge = { target ->
+                changeTag(store, renamer, TagChange(from, target), { text, tone, undo -> say(text, tone, undo) }) { n -> TagChangeWords.merged(from, target, n) }
+                    .also { if (it == null) merging = null }
+            },
+            onSyncNow = renamer::syncNow,
+            onDismiss = { merging = null },
+        )
+    }
+    deleting?.let { tag ->
+        DeleteTagDialog(
+            tag = tag,
+            notes = notesTags,
+            unsent = unsent,
+            onDelete = {
+                changeTag(store, renamer, TagChange(tag, null), { text, tone, undo -> say(text, tone, undo) }) { n -> TagChangeWords.deleted(tag, n) }
+                    .also { if (it == null) deleting = null }
+            },
+            onSyncNow = renamer::syncNow,
+            onDismiss = { deleting = null },
+        )
+    }
 }
+
+/**
+ * Makes [change] in every note through the notebook's page (PEN-216) and shows it here at once:
+ * the notes' tags and the moved descriptions. Says [text] with the Mac's Undo, which puts them
+ * back. Null once done, or why it failed.
+ */
+private suspend fun changeTag(
+    store: NoteStore,
+    renamer: TagRenamer,
+    change: TagChange,
+    say: (String, SnackbarTone, (suspend () -> String?)?) -> Unit,
+    text: (notes: Int) -> String,
+): String? =
+    try {
+        val done = renamer.change(listOf(change))
+        store.changeTagLocally(change.from, change.to, done.notes)
+        for ((tag, description) in done.descriptions) store.setTagDescriptionLocally(tag, description.ifBlank { null })
+        renamer.syncAfterRename()
+        val undo = done.undo
+        say(text(done.notes.size), SnackbarTone.Done, undo?.let { id ->
+            suspend {
+                try {
+                    val back = renamer.undo(id)
+                    for ((tag, description) in back.descriptions) store.setTagDescriptionLocally(tag, description.ifBlank { null })
+                    renamer.syncAfterRename()
+                    TagChangeWords.undone(back.notes.size)
+                } catch (error: Exception) {
+                    if (error is kotlinx.coroutines.CancellationException) throw error
+                    "Could not undo: ${error.message ?: "the notebook didn’t answer"}"
+                }
+            }
+        })
+        null
+    } catch (error: Exception) {
+        if (error is kotlinx.coroutines.CancellationException) throw error
+        TagChangeWords.failed(error)
+    }
 
 /** What Generate All says when the engine page could not start it. */
 private const val GENERATE_ALL_FAILED = "Couldn’t start generating. Try again once the notebook is open."

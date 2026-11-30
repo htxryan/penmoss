@@ -269,6 +269,21 @@ data class TagList(val tags: List<TagCount> = emptyList())
 @Serializable
 data class TagRenameReply(val from: String, val to: String, val notes: List<String> = emptyList())
 
+/** One change on the Tags screen (PEN-216): [from] renamed or merged into [to], or deleted when [to] is null. */
+@Serializable
+data class TagChange(val from: String, val to: String?)
+
+/** `POST /api/tags/change`'s body. */
+@Serializable
+data class TagChanges(val changes: List<TagChange>)
+
+/**
+ * What a tag change or its Undo did (PEN-216): the notes it changed, each touched tag's
+ * description now ('' for none), and the change's undo id (none for an Undo).
+ */
+@Serializable
+data class TagChangeReply(val notes: List<String> = emptyList(), val descriptions: Map<String, String> = emptyMap(), val undo: String? = null)
+
 /** What `POST /api/notes/:id/trash` answers (T40 P3a): the folder it was in (null: the top level) and when. */
 @Serializable
 data class TrashedNote(

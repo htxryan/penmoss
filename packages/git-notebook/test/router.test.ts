@@ -102,17 +102,26 @@ describe('one MCP server over several notebooks (PEN-150)', () => {
     expect(text(refused)).toContain('create_note needs notebook here');
     expect(text(refused)).toContain(`“Personal” (short ids ${tag('Personal')}-…)`);
     expect(text(refused)).toContain('“Work”');
-    for (const name of ['get_daily_note', 'create_folder', 'set_settings', 'rename_tag']) {
+    for (const name of [
+      'get_daily_note',
+      'create_folder',
+      'set_settings',
+      'rename_tag',
+      'delete_tag',
+    ]) {
       const args: Record<string, Record<string, unknown>> = {
         get_daily_note: {},
         create_folder: { name: 'Inbox' },
         set_settings: { set: { timeZone: 'UTC' } },
         rename_tag: { from: 'a', to: 'b' },
+        delete_tag: { tag: 'a' },
       };
       const answer = await tool(name, args[name]!);
       expect(answer.isError, name).toBe(true);
       expect(text(answer), name).toContain(`${name} needs notebook here`);
     }
+    const untagged = await tool('delete_tag', { notebook: 'Work', tag: 'a' });
+    expect(untagged.structuredContent).toEqual({ notebook: 'Work', tag: 'a', notes: [] });
     const made = await tool('create_note', { notebook: 'work', title: 'Standup' });
     expect(made.isError).toBeUndefined();
     expect(made.structuredContent).toMatchObject({ notebook: 'Work', created: true });

@@ -801,6 +801,20 @@ export function toolDefinitions(options: ToolOptions): readonly ToolDefinition[]
       annotations: { ...WRITE, destructiveHint: true, title: 'Rename or merge a tag' },
     },
     {
+      name: 'delete_tag',
+      title: 'Delete a tag',
+      description:
+        'Delete a tag from every note that has it, with the tags nested under it (deleting projects deletes projects/garden), as Delete on the app’s Tags page does. ' +
+        'No note is deleted: a tag in a note’s properties goes, and a #tag in its text keeps its word without the #. Its description goes too. ' +
+        'Notes in Trash lose it as well, so restoring one never brings it back. Ask the user first unless they asked for it. Returns the notes it changed.',
+      inputSchema: object(
+        { tag: { type: 'string', maxLength: 200, description: 'The tag, without #.' } },
+        ['tag'],
+      ),
+      write: true,
+      annotations: { ...WRITE, destructiveHint: true, idempotentHint: true, title: 'Delete a tag' },
+    },
+    {
       name: 'tag_note',
       title: 'Tag a note',
       description:

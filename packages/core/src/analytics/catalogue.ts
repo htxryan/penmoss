@@ -1082,6 +1082,9 @@ export const CLICK_NAMES: readonly string[] = [
   'tags.note.add',
   'tags.note.suggestion',
   'tags.pane.rename.sync-now',
+  // Android's Delete… and Merge Into… ask to sync first, as Rename does (PEN-216).
+  'tags.delete.sync-now',
+  'tags.merge.sync-now',
   'theme-editor.colour',
   'theme-editor.colour.cancel',
   'theme-editor.colour.quick-pick',
@@ -1513,6 +1516,7 @@ export const TOOL_NAMES: readonly string[] = [
   'get_settings',
   'set_settings',
   'rename_tag',
+  'delete_tag',
   'tag_note',
   'list_comment_threads',
   'read_comment_thread',

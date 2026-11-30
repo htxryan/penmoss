@@ -82,14 +82,20 @@ class NoteIndex(
      * under it too (`a/x` becomes `b/x`), on [noteIds] (the notes the server named). The rows a
      * later `/sync/changes` lands correct it.
      */
-    suspend fun renameTagLocally(from: String, to: String, noteIds: List<String>) = db.withTransaction {
+    suspend fun renameTagLocally(from: String, to: String, noteIds: List<String>) = changeTagLocally(from, to, noteIds)
+
+    /**
+     * A tag changed on the Tags screen (PEN-216): renamed or merged into [to], or deleted when [to]
+     * is null, the tags under it too, on [noteIds] here at once. The next pass's rows correct it.
+     */
+    suspend fun changeTagLocally(from: String, to: String?, noteIds: List<String>) = db.withTransaction {
         if (noteIds.isEmpty()) return@withTransaction
         val byNote = search.tagsOfNotes(noteIds).groupBy({ it.noteId }, { it.tag })
         for ((noteId, tags) in byNote) {
-            val renamed = tags.map { tag ->
+            val renamed = tags.mapNotNull { tag ->
                 when {
                     tag == from -> to
-                    tag.startsWith("$from/") -> to + tag.substring(from.length)
+                    tag.startsWith("$from/") -> to?.let { it + tag.substring(from.length) }
                     else -> tag
                 }
             }.distinct().sorted()

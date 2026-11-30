@@ -451,6 +451,29 @@ export class LocalServer {
       );
       return json(202, done);
     }
+    // Delete… and Merge Into… on the Tags screen (PEN-216), as the Mac's Tags page: the change in
+    // every note that has the tag, the descriptions moved, and an undo id for the snackbar's Undo.
+    if (path === '/api/tags/change' && method === 'POST') {
+      const raw = Array.isArray(body['changes']) ? (body['changes'] as unknown[]) : [];
+      const changes = raw.map((each) => {
+        const change = (typeof each === 'object' && each !== null ? each : {}) as Record<
+          string,
+          unknown
+        >;
+        return {
+          from: textOf(change['from']),
+          // Kotlin leaves a null out (explicitNulls = false): no `to` deletes.
+          to: typeof change['to'] === 'string' ? change['to'] : null,
+        };
+      });
+      if (changes.length === 0) return refusal(400, 'invalid_request', 'No tag changes');
+      const done = await this.write(() => this.notebook.changeTags(changes));
+      return json(200, done);
+    }
+    if (path === '/api/tags/undo' && method === 'POST') {
+      const done = await this.write(() => this.notebook.undoTagChange(textOf(body['undo'])));
+      return json(200, done);
+    }
     // What a tag means (PEN-68, A1677): the Tags screen writes it here, as the Mac's Tags page
     // writes the WorkspaceDoc; blank text clears it.
     if (path === '/api/tags/description' && method === 'PUT') {

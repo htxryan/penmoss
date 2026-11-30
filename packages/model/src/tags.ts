@@ -152,6 +152,43 @@ export interface TagChange {
 }
 
 /**
+ * What the descriptions become after `changes` (each tag the description was for, and the new
+ * text, '' for none): a renamed tag's goes with it, unless the tag it becomes has one of its own,
+ * which is kept (so a merge keeps the target's, or takes the first merged tag's that has one);
+ * a deleted tag's goes. The tags nested under a changed tag go along as the change says.
+ */
+export function describedAfter(
+  descriptions: Readonly<Record<string, string>>,
+  changes: readonly TagChange[],
+): Record<string, string> {
+  const now = new Map(Object.entries(descriptions).filter(([, text]) => text.trim() !== ''));
+  const touched = new Set<string>();
+  for (const change of changes) {
+    const nested = change.nested ?? true;
+    const moved = [...now.keys()].filter(
+      (tag) => tag === change.from || (nested && tag.startsWith(`${change.from}/`)),
+    );
+    for (const tag of moved) {
+      const text = now.get(tag)!;
+      now.delete(tag);
+      touched.add(tag);
+      if (change.to === null) continue;
+      const renamed = change.to + tag.slice(change.from.length);
+      if (!now.has(renamed)) {
+        now.set(renamed, text);
+        touched.add(renamed);
+      }
+    }
+  }
+  const out: Record<string, string> = {};
+  for (const tag of touched) {
+    const text = now.get(tag) ?? '';
+    if (text !== (descriptions[tag] ?? '')) out[tag] = text;
+  }
+  return out;
+}
+
+/**
  * One inline edit a tag change made, enough to put it back (Undo on the Tags page): where the
  * text it left starts (a relative position, so it holds through edits elsewhere), what is there
  * now (`now`, which must still be there to undo), how many of those characters go, and what goes

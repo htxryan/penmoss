@@ -17,7 +17,7 @@ A tag is a word after `#`, such as `#ideas`. Tags nest with `/`: `#work/plans` i
 
 ### The Tags page
 
-Renaming a tag on the **Tags** page changes it in every note; renaming it to a tag that exists merges the two.
+**Rename…**, **Merge Into…** and **Delete…** on the **Tags** page change a tag in every note; on Android, long-press the tag. Renaming it to a tag that exists merges the two.
 
 ## Quick Access
 

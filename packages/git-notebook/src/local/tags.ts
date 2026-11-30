@@ -5,13 +5,33 @@
 import type { TagPromptNote } from '@penmoss/core/ai-description';
 import { describeTags, normaliseTag, tagMatches, type DescribedTag } from '@penmoss/core/tags';
 import type { EditOp } from '@penmoss/model/edit-engine';
-import { readTagDescriptions } from '@penmoss/model/workspace';
+import {
+  changeTagInDoc,
+  describedAfter,
+  revertTagEdit,
+  type TagChange,
+  type TagEditLog,
+} from '@penmoss/model/tags';
+import { readTagDescriptions, setTagDescription } from '@penmoss/model/workspace';
 import { LocalError, type NoteCatalog } from './catalog';
 
 /** The most notes one tag listing returns. */
 const MAX_LISTED = 200;
 
+/** How many of the app's tag changes keep their Undo (the latest; the toast offers it briefly). */
+const UNDOS_KEPT = 20;
+
+/** What one of the app's tag changes did, enough to undo it: each note's logs and the descriptions before. */
+interface DoneTagChange {
+  readonly logs: ReadonlyMap<string, readonly TagEditLog[]>;
+  readonly descriptions: Readonly<Record<string, string>>;
+}
+
 export class LocalTags {
+  /** The app's latest tag changes, by their undo id, oldest first. */
+  private readonly done = new Map<string, DoneTagChange>();
+  private undoCount = 0;
+
   constructor(
     private readonly notes: NoteCatalog,
     /** The notebook's edit, which renames and deletes a tag in one note. */
@@ -99,6 +119,7 @@ export class LocalTags {
       .filter((note) => note.tags.some((tag) => tagMatches(tag, from)))
       .map((n) => n.id);
     for (const id of notes) this.edit(id, { op: 'rename-tag', from, to });
+    this.moveDescriptions([{ from, to }]);
     return { from, to, notes };
   }
 
@@ -110,6 +131,98 @@ export class LocalTags {
       .filter((note) => note.tags.some((each) => tagMatches(each, tag)))
       .map((n) => n.id);
     for (const id of notes) this.edit(id, { op: 'delete-tag', tag });
+    this.moveDescriptions([{ from: tag, to: null }]);
     return { tag, notes };
+  }
+
+  /**
+   * The app's tag changes (Android's Tags screen, as the Mac's Tags page, A1508): renames, merges
+   * (a rename to a tag that exists) and deletes (`to` null), with the tags nested under each, in
+   * every note that has it, Trash included. The descriptions move as the Mac's do. Returns the
+   * notes changed, the descriptions as they are now for each tag it touched ('' for none), and an
+   * undo id for `undoTagChange`, kept while this notebook is open.
+   */
+  changeTags(changes: readonly TagChange[]): {
+    notes: string[];
+    descriptions: Record<string, string>;
+    undo: string;
+  } {
+    const valid = changes.map((change) => {
+      const from = normaliseTag(change.from);
+      const to = change.to === null ? null : normaliseTag(change.to);
+      if (!from || to === '' || (change.to !== null && !to)) {
+        throw new LocalError(400, 'invalid_request', 'Not a valid tag');
+      }
+      if (to !== null && (to === from || to.startsWith(`${from}/`))) {
+        throw new LocalError(400, 'invalid_request', `#${from} cannot move inside itself`);
+      }
+      return { from, to, ...(change.nested === false ? { nested: false } : {}) };
+    });
+    const workspace = this.notes.workspace;
+    const before = readTagDescriptions(workspace);
+    const logs = new Map<string, TagEditLog[]>();
+    for (const change of valid) {
+      for (const note of this.notes.all()) {
+        if (!note.tags.some((tag) => tagMatches(tag, change.from))) continue;
+        const { doc } = this.notes.require(note.id);
+        const log = changeTagInDoc(doc, change);
+        if (!log) continue;
+        const kept = logs.get(note.id);
+        if (kept) kept.push(log);
+        else logs.set(note.id, [log]);
+      }
+    }
+    const moved = describedAfter(before, valid);
+    for (const [tag, text] of Object.entries(moved)) setTagDescription(workspace, tag, text);
+    const undo = String(++this.undoCount);
+    this.done.set(undo, {
+      logs,
+      descriptions: Object.fromEntries(Object.keys(moved).map((tag) => [tag, before[tag] ?? ''])),
+    });
+    while (this.done.size > UNDOS_KEPT) this.done.delete(this.done.keys().next().value!);
+    return { notes: [...logs.keys()], descriptions: moved, undo };
+  }
+
+  /**
+   * Undo for `changeTags` (the Mac's toast Undo): each note's changes put back, the latest first,
+   * where its text is still as the change left it, and the descriptions as they were. Returns the
+   * notes it changed and the descriptions put back; refused once the undo is gone.
+   */
+  undoTagChange(undo: string): { notes: string[]; descriptions: Record<string, string> } {
+    const done = this.done.get(undo);
+    if (!done) throw new LocalError(404, 'not_found', 'That change can no longer be undone');
+    this.done.delete(undo);
+    const notes: string[] = [];
+    for (const [id, logs] of done.logs) {
+      const doc = this.notesDoc(id);
+      if (!doc) continue;
+      let reverted = false;
+      for (const log of [...logs].reverse()) reverted = revertTagEdit(doc, log) || reverted;
+      if (reverted) notes.push(id);
+    }
+    const workspace = this.notes.workspace;
+    for (const [tag, text] of Object.entries(done.descriptions)) {
+      setTagDescription(workspace, tag, text);
+    }
+    return { notes, descriptions: { ...done.descriptions } };
+  }
+
+  /** A note's document, or null when it is gone (deleted for good since). */
+  private notesDoc(id: string) {
+    try {
+      return this.notes.require(id).doc;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * The descriptions follow a change as the Tags page moves them (`describedAfter`): a renamed
+   * tag's goes with it unless the new name has its own, and a deleted tag's goes, nested ones too.
+   */
+  private moveDescriptions(changes: readonly TagChange[]): void {
+    const workspace = this.notes.workspace;
+    const moved = describedAfter(readTagDescriptions(workspace), changes);
+    for (const [tag, text] of Object.entries(moved)) setTagDescription(workspace, tag, text);
   }
 }

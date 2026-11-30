@@ -3,6 +3,7 @@
  * into a tag that exists (a merge), and deleting a tag from every note, Trash included.
  */
 import { describe, expect, it } from 'vitest';
+import { setTagDescription } from '@penmoss/model/workspace';
 import { LocalNotebook, propertiesOp } from '../src/local';
 import { testNotebook } from './support/notebooks';
 
@@ -97,5 +98,71 @@ describe('tags in a git notebook', () => {
     // Nothing left to delete: no note changes.
     expect(notebook.deleteTag({ tag: 'garden' }).notes).toEqual([]);
     expect(() => notebook.deleteTag({ tag: 'not a tag' })).toThrow(/valid tag/);
+  });
+
+  it('takes a deleted tag’s description, and its nested tags’, with it (PEN-216)', async () => {
+    const { notebook, create } = await setup();
+    create('Beds', 'Raised #garden beds and #garden/herbs, with #tools');
+    const workspace = notebook.ops.workspace;
+    setTagDescription(workspace, 'garden', 'The allotment.');
+    setTagDescription(workspace, 'garden/herbs', 'What grows by the door.');
+    setTagDescription(workspace, 'tools', 'What is in the shed.');
+
+    notebook.deleteTag({ tag: 'garden' });
+    expect(notebook.describeTags().tags.map((tag) => [tag.name, tag.description ?? null])).toEqual([
+      ['tools', 'What is in the shed.'],
+    ]);
+  });
+
+  it('moves a renamed tag’s description with it, keeping the new name’s own (PEN-216)', async () => {
+    const { notebook, create } = await setup();
+    create('Beds', 'Raised #garden beds and #yard');
+    const workspace = notebook.ops.workspace;
+    setTagDescription(workspace, 'garden', 'The allotment.');
+    notebook.renameTag({ from: 'garden', to: 'plot' });
+    expect(notebook.tags().tags).toContainEqual({
+      name: 'plot',
+      notes: 1,
+      description: 'The allotment.',
+    });
+
+    setTagDescription(workspace, 'yard', 'Behind the house.');
+    notebook.renameTag({ from: 'plot', to: 'yard', merge: true });
+    expect(notebook.tags().tags).toEqual([
+      { name: 'yard', notes: 1, description: 'Behind the house.' },
+    ]);
+  });
+
+  it('changes tags for the app with an Undo that puts back the notes and descriptions (PEN-216)', async () => {
+    const { notebook, create } = await setup();
+    const beds = create('Beds', 'Raised #garden beds and #garden/herbs', ['tools']);
+    const seeds = create('Seeds', 'Order seeds', ['garden']);
+    const workspace = notebook.ops.workspace;
+    setTagDescription(workspace, 'garden', 'The allotment.');
+
+    const deleted = notebook.changeTags([{ from: 'garden', to: null }]);
+    expect(deleted.notes.sort()).toEqual([beds, seeds].sort());
+    expect(deleted.descriptions).toEqual({ garden: '' });
+    expect(notebook.content(beds).body).toContain('Raised garden beds and garden/herbs');
+    expect(notebook.tags().tags.map((tag) => tag.name)).toEqual(['tools']);
+
+    const undone = notebook.undoTagChange(deleted.undo);
+    expect(undone.notes.sort()).toEqual([beds, seeds].sort());
+    expect(undone.descriptions).toEqual({ garden: 'The allotment.' });
+    expect(notebook.content(beds).body).toContain('Raised #garden beds and #garden/herbs');
+    expect(notebook.tags().tags).toContainEqual({
+      name: 'garden',
+      notes: 2,
+      description: 'The allotment.',
+    });
+    // Once only.
+    expect(() => notebook.undoTagChange(deleted.undo)).toThrow(/no longer be undone/);
+
+    const merged = notebook.changeTags([{ from: 'garden', to: 'tools' }]);
+    expect(merged.notes.sort()).toEqual([beds, seeds].sort());
+    expect(notebook.content(seeds).tags).toEqual(['tools']);
+    expect(() => notebook.changeTags([{ from: 'garden', to: 'garden/x' }])).toThrow(
+      /inside itself/,
+    );
   });
 });
