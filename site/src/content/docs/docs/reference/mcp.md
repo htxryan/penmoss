@@ -1,11 +1,11 @@
 ---
 title: MCP tools
-description: The 36 tools Penmoss's local MCP server gives an agent, with their arguments, and how search, edits and conflicts work.
+description: The 39 tools Penmoss's local MCP server gives an agent, with their arguments, and how search, edits and conflicts work.
 ---
 
 `penmoss mcp` is a stdio MCP server for every notebook on your Mac with an agent copy; `penmoss mcp --notebook <name>` serves one. To connect an agent, see [Connect an agent](/docs/agents/connect/). Your [relay](/docs/agents/claude-ai/) offers the same tools to Claude on the web.
 
-- **36 tools**, no resources and no prompts. Required arguments are marked \*.
+- **39 tools**, no resources and no prompts. Required arguments are marked \*.
 - **MCP versions** 2024-11-05 to 2025-11-25.
 
 ## More than one notebook
@@ -15,7 +15,7 @@ Without `--notebook`, the server reaches every notebook at once, and each tool a
 - **A note or folder id finds its notebook.** Tools that take an `id` or a folder id need no `notebook`. A `notebook` that doesn't match the id is refused.
 - **Searches and lists cover every notebook.** `search_notes`, `list_recent`, `list_folder`, `list_tags`, `describe_tags`, `list_comment_threads` and `get_settings` give results from every notebook, and each result names its `notebook`. Pass `notebook` to look in one. A notebook that stays busy syncing for 5 seconds is left out and listed under `skipped`.
 - **A new note, folder or daily note needs `notebook`** when there's more than one: `create_note` without a `folderId`, `get_daily_note`, `create_folder` without a `parentId`, `set_settings`, `rename_tag`, `delete_tag`, and `set_folder_sort` for the top level. Without it, the server says which notebooks there are.
-- **Nothing moves between notebooks.** Moving a note or folder into another notebook's folder is refused with `cross_notebook`. Make it in the other notebook and trash this one.
+- **Moving or copying into another notebook.** `move_note`, `copy_note`, `move_folder` and `copy_folder` also take `toNotebook`, or a folder id of the other notebook. There it's a new note or folder with new ids, its pictures and files copied, and a move puts the original in Trash.
 - **Semantic search covers every notebook** when it's on in Settings → Semantic Search; `coverage` says how far each notebook's index has got.
 - **One channel for every notebook.** With `--channel`, the session is listed in every notebook, so **Send To…** offers it in each one. A thread arrives naming its notebook (`notebook`), and the agent's reply goes back to that notebook at once.
 
@@ -75,6 +75,8 @@ Meaning needs the model on this Mac, and **Settings → Semantic Search** on whe
 | `rename_tag`     | Renames a tag in every note, or merges it into another              | `from`\*, `to`\*, `merge`                                                                     |
 | `delete_tag`     | Deletes a tag, and the tags inside it, from every note              | `tag`\*                                                                                       |
 | `move_note`      | Moves a note to a folder, or the top level (`null`)                 | `id`\*, `folderId`\*                                                                          |
+| `copy_note`      | Copies a note to a folder, or the top level, under a new id         | `id`\*, `folderId`, `tags` (`false` leaves its tags behind)                                   |
+| `duplicate_note` | Copies a note just after itself, titled "(copy)"                    | `id`\*                                                                                        |
 | `trash_note`     | Moves a note to Trash                                               | `id`\*                                                                                        |
 | `restore_note`   | Takes a note out of Trash                                           | `id`\*                                                                                        |
 | `attach_file`    | Adds a file of at most 50 MB, sent as base64                        | `id`\*, `name`\*, `data`\*, `alt`, `heading`                                                  |
@@ -92,6 +94,7 @@ Meaning needs the model on this Mac, and **Settings → Semantic Search** on whe
 | `create_folder`   | Makes a folder                                           | `name`\*, `parentId`, `parentPath`                              |
 | `rename_folder`   | Renames a folder                                         | `folderId`\*, `name`\*, `expectedName`                          |
 | `move_folder`     | Moves a folder, or reorders it                           | `folderId`\*, `parentId`, `expectedParentId`, `before`, `after` |
+| `copy_folder`     | Copies a folder and everything in it                     | `folderId`\*, `parentId`, `tags`                                |
 | `set_folder_sort` | Sets a folder's sort order                               | `folderId`\*, `sortMode`\* (`manual`, `alpha` or `modified`)    |
 | `delete_folder`   | Moves a folder to Trash; its notes move up to its parent | `folderId`\*                                                    |
 

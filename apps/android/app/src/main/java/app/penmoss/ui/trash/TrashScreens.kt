@@ -51,6 +51,7 @@ import app.penmoss.ui.common.ConfirmDialog
 import app.penmoss.ui.common.SheetTitle
 import app.penmoss.ui.common.SectionTitle
 import app.penmoss.ui.common.roles
+import app.penmoss.ui.folders.TransferWords
 
 /** One note in Trash as the screen shows it (NT13). */
 data class TrashEntryUi(
@@ -224,7 +225,8 @@ private fun TrashRowView(entry: TrashEntryUi, enabled: Boolean, onRestore: () ->
 
 /**
  * What a long press on a note in a list offers (T40 P3a, NT10, NT12): Move to folder… first, as
- * the long press did before, then Rename, then Move to Trash.
+ * the long press did before, then Move to Notebook… and Copy to Notebook… (PEN-217), Rename,
+ * Duplicate, then Move to Trash.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -239,6 +241,10 @@ fun NoteActionsSheet(
     /** A new note or folder beside the note, in its folder (T53 item 12), first; none when null. */
     onNewNoteHere: (() -> Unit)? = null,
     onNewFolderHere: (() -> Unit)? = null,
+    /** Duplicate (PEN-217), after Rename as on the Mac; none offered when null. */
+    onDuplicate: (() -> Unit)? = null,
+    /** Move to Notebook… and Copy to Notebook… (PEN-217): none offered with no other notebook. */
+    onTransfer: ((move: Boolean) -> Unit)? = null,
 ) {
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val tracked = rememberTrackedDialog("noteMenu")
@@ -249,7 +255,12 @@ fun NoteActionsSheet(
                 onNewNoteHere?.let { SheetAction("New Note Here", "noteAction-newNote", event = "tree.note-menu.new-note", tracked.done(it)) }
                 onNewFolderHere?.let { SheetAction("New Folder Here", "noteAction-newFolder", event = "tree.note-menu.new-folder", tracked.done(it)) }
                 SheetAction("Move to Folder…", "noteAction-move", event = "tree.note-menu.move", tracked.done(onMove))
+                onTransfer?.let { transfer ->
+                    SheetAction(TransferWords.menu(move = true), "noteAction-moveToNotebook", event = "tree.transfer.move", tracked.done { transfer(true) })
+                    SheetAction(TransferWords.menu(move = false), "noteAction-copyToNotebook", event = "tree.transfer.copy", tracked.done { transfer(false) })
+                }
                 SheetAction("Rename", "noteAction-rename", event = "tree.note-menu.rename", tracked.done(onRename))
+                onDuplicate?.let { SheetAction(TransferWords.DUPLICATE, "noteAction-duplicate", event = "tree.note-menu.duplicate", tracked.done(it)) }
                 onCopyAgentReference?.let { SheetAction("Copy Agent Reference", "noteAction-copyAgentReference", event = "tree.note-menu.copy-agent-reference", tracked.done(it)) }
                 SheetAction("Move to Trash", "noteAction-trash", event = "tree.note-menu.trash", tracked.done(onTrash))
             }

@@ -67,6 +67,25 @@ interface PenmossApi {
     suspend fun renameTag(from: String, to: String, noteIds: List<String>): TagRenameReply
 
     /**
+     * Duplicate (PEN-217): a copy of the note just after it in its folder, titled "<title> (copy)",
+     * with its tags, as the Mac's Duplicate (`POST /api/notes/:id/duplicate`, the engine page's).
+     */
+    suspend fun duplicateNote(noteId: String): DuplicatedNote = throw UnsupportedOperationException("duplicateNote")
+
+    /**
+     * Move to Notebook… and Copy to Notebook… (PEN-217), in three steps on two notebooks' engine
+     * pages: what crosses from this notebook (`POST /api/transfer/bundle`: the notes, folders with
+     * everything in them, and the files they show), passed as it is to the other's [transferTake].
+     */
+    suspend fun transferBundle(notes: List<String>, folders: List<String>): JsonObject = throw UnsupportedOperationException("transferBundle")
+
+    /** Takes a bundle in, into [folderId] (null: the top level), as new notes and folders; [tags] false leaves the notes' tags behind. */
+    suspend fun transferTake(bundle: JsonObject, folderId: String?, tags: Boolean): TakenBundle = throw UnsupportedOperationException("transferTake")
+
+    /** After a move: the originals to Trash, each note, then each folder. */
+    suspend fun transferRemove(notes: List<String>, folders: List<String>): RemovedItems = throw UnsupportedOperationException("transferRemove")
+
+    /**
      * Files a note in a folder (null: the top level): a note made on the phone (a link's
      * new note, a conflict copy) joins the workspace's tree once it is uploaded (A303). With
      * [from], only if the note is still in that folder (or already in [folderId]): one moved
@@ -359,6 +378,29 @@ class HttpPenmossApi(
             put("noteIds", JsonArray(noteIds.map(::JsonPrimitive)))
         }
         return send("POST", url("api/tags/rename"), body.toString().toRequestBody(JSON_TYPE), TagRenameReply.serializer())
+    }
+
+    override suspend fun duplicateNote(noteId: String): DuplicatedNote =
+        send("POST", url("api/notes/$noteId/duplicate"), "{}".toRequestBody(JSON_TYPE), DuplicatedNote.serializer())
+
+    override suspend fun transferBundle(notes: List<String>, folders: List<String>): JsonObject =
+        send("POST", url("api/transfer/bundle"), transferItems(notes, folders).toString().toRequestBody(JSON_TYPE), TransferBundleReply.serializer()).bundle
+
+    override suspend fun transferTake(bundle: JsonObject, folderId: String?, tags: Boolean): TakenBundle {
+        val body = buildJsonObject {
+            put("bundle", bundle)
+            put("folderId", folderId?.let(::JsonPrimitive) ?: JsonNull)
+            put("tags", tags)
+        }
+        return send("POST", url("api/transfer/take"), body.toString().toRequestBody(JSON_TYPE), TakenBundle.serializer())
+    }
+
+    override suspend fun transferRemove(notes: List<String>, folders: List<String>): RemovedItems =
+        send("POST", url("api/transfer/remove"), transferItems(notes, folders).toString().toRequestBody(JSON_TYPE), RemovedItems.serializer())
+
+    private fun transferItems(notes: List<String>, folders: List<String>) = buildJsonObject {
+        put("notes", JsonArray(notes.map(::JsonPrimitive)))
+        put("folders", JsonArray(folders.map(::JsonPrimitive)))
     }
 
     override suspend fun putSettings(change: SettingsChange): SettingsReply =

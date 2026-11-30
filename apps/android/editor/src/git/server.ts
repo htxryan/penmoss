@@ -29,7 +29,14 @@ import {
   type GitNotebookEngine,
   type NotebookOps,
 } from '@penmoss/git-notebook';
-import { LocalError, localFetch, type LocalNotebook } from '@penmoss/git-notebook/local';
+import {
+  bundleFromJson,
+  bundleToJson,
+  LocalError,
+  localFetch,
+  type LocalNotebook,
+  type TransferItems,
+} from '@penmoss/git-notebook/local';
 import { effectiveParents, keyBetween, compareOrder } from '@penmoss/core/workspace';
 import { textHash } from '@penmoss/core/mirror';
 import { isTimeZone, todayIn } from '@penmoss/core/periodic';
@@ -404,6 +411,28 @@ export class LocalServer {
       );
     }
     if (path.startsWith('/api/ai/')) return this.ai(method, path, body);
+    // Move to Notebook… and Copy to Notebook… (PEN-217): the app takes a bundle from this
+    // notebook's page, gives it to the other notebook's, then for a move removes the originals.
+    if (path === '/api/transfer/bundle' && method === 'POST') {
+      const items = transferItems(body);
+      const bundle = await this.engine.exclusive(() => this.notebook.transferBundle(items));
+      return json(200, { bundle: bundleToJson(bundle) });
+    }
+    if (path === '/api/transfer/take' && method === 'POST') {
+      const bundle = bundleFromJson(body['bundle']);
+      const folderId = body['folderId'] ?? null;
+      if (folderId !== null && (typeof folderId !== 'string' || !FOLDER_ID.test(folderId))) {
+        return refusal(400, 'invalid_request', 'folderId must be a folder id or null');
+      }
+      const taken = await this.write(() =>
+        this.notebook.takeBundle(bundle, folderId, { tags: body['tags'] !== false }),
+      );
+      return json(200, taken);
+    }
+    if (path === '/api/transfer/remove' && method === 'POST') {
+      const items = transferItems(body);
+      return json(200, await this.write(() => this.notebook.removeTransferred(items)));
+    }
     const folderRestore = /^\/api\/folders\/([0-9A-Z]{26})\/restore$/.exec(path);
     if (folderRestore && method === 'POST')
       return json(200, await this.restoreFolder(folderRestore[1]!));
@@ -418,6 +447,10 @@ export class LocalServer {
       const action = note[2];
       if (action === undefined && method === 'DELETE') return this.purge(id);
       if (action === 'move' && method === 'POST') return this.move(id, body);
+      // Duplicate (PEN-217): the copy just after it, as the Mac's Duplicate.
+      if (action === 'duplicate' && method === 'POST') {
+        return json(200, await this.write(() => this.notebook.duplicateNote(id)));
+      }
       if (action === 'trash' && method === 'POST') return json(200, await this.trash(id));
       if (action === 'restore' && method === 'POST') return json(200, await this.restore(id, body));
       if (action === 'backlinks' && method === 'GET') return json(200, this.notebook.backlinks(id));
@@ -1588,4 +1621,21 @@ function bodyOf(doc: Y.Doc | null): string {
 async function sha256Of(bytes: Uint8Array): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', bytes as Uint8Array<ArrayBuffer>);
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** The notes and folders a transfer names (PEN-217): `{ notes?: ids, folders?: ids }`. */
+function transferItems(body: Body): TransferItems {
+  const ids = (value: unknown, test: RegExp): string[] => {
+    if (value === undefined) return [];
+    if (!Array.isArray(value) || value.some((id) => typeof id !== 'string' || !test.test(id))) {
+      throw new LocalError(400, 'invalid_request', 'notes and folders must be lists of ids');
+    }
+    return value as string[];
+  };
+  const notes = ids(body['notes'], NOTE_ID);
+  const folders = ids(body['folders'], FOLDER_ID);
+  if (notes.length + folders.length === 0) {
+    throw new LocalError(400, 'invalid_request', 'Name at least one note or folder');
+  }
+  return { notes, folders };
 }

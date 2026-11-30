@@ -526,7 +526,8 @@ export function toolDefinitions(options: ToolOptions): readonly ToolDefinition[]
       name: 'move_note',
       title: 'Move a note',
       description:
-        'Move a note into a folder (folderId from list_folder), or to the top level with folderId null. The note keeps its id and links.',
+        'Move a note into a folder (folderId from list_folder), or to the top level with folderId null. The note keeps its id and links. ' +
+        'Where the server serves several notebooks, a folder of another notebook, or toNotebook, moves it there: it becomes a new note with a new id (returned, with movedFrom), its pictures and files go too, and the original goes to Trash.',
       inputSchema: object(
         {
           id: ID,
@@ -539,6 +540,35 @@ export function toolDefinitions(options: ToolOptions): readonly ToolDefinition[]
       ),
       write: true,
       annotations: { ...WRITE, idempotentHint: true, title: 'Move a note' },
+    },
+    {
+      name: 'duplicate_note',
+      title: 'Duplicate a note',
+      description:
+        'Make a copy of a note just after it in its folder, titled "<title> (copy)" (then "(copy 2)" and on), with its text and tags, as Duplicate in the app does. Comments stay with the original. Returns the copy’s id.',
+      inputSchema: object({ id: ID }, ['id']),
+      write: true,
+      annotations: { ...WRITE, title: 'Duplicate a note' },
+    },
+    {
+      name: 'copy_note',
+      title: 'Copy a note',
+      description:
+        'Copy a note into a folder (folderId from list_folder), or to the top level with folderId null or left out, as a new note with its own id: its text, title, tags and the pictures and files it shows. Comments stay with the original. ' +
+        'Pass tags: false to leave its tags behind (a #tag in its text stays). Returns the copy’s id.',
+      inputSchema: object(
+        {
+          id: ID,
+          folderId: {
+            type: ['string', 'null'],
+            description: 'The folder to copy it into; null or left out for the top level.',
+          },
+          tags: { type: 'boolean', description: 'Copy its tags too (default true).' },
+        },
+        ['id'],
+      ),
+      write: true,
+      annotations: { ...WRITE, title: 'Copy a note' },
     },
     {
       name: 'trash_note',
@@ -612,7 +642,8 @@ export function toolDefinitions(options: ToolOptions): readonly ToolDefinition[]
       title: 'Move or reorder a folder',
       description:
         'Move a folder (with everything in it) into parentId, or to the top level with parentId null; or reorder it among its siblings with before or after (a sibling folder’s id). ' +
-        'Pass expectedParentId (where you saw it) to be refused with folder_moved if it moved since. A folder cannot move into itself or one of its subfolders.',
+        'Pass expectedParentId (where you saw it) to be refused with folder_moved if it moved since. A folder cannot move into itself or one of its subfolders. ' +
+        'Where the server serves several notebooks, a parentId of another notebook, or toNotebook, moves it there with everything in it: its notes become new notes with new ids, and the originals go to Trash.',
       inputSchema: object(
         {
           folderId: FOLDER_ID,
@@ -639,6 +670,26 @@ export function toolDefinitions(options: ToolOptions): readonly ToolDefinition[]
       ),
       write: true,
       annotations: { ...WRITE, idempotentHint: true, title: 'Move or reorder a folder' },
+    },
+    {
+      name: 'copy_folder',
+      title: 'Copy a folder',
+      description:
+        'Copy a folder with everything in it into parentId, or to the top level with parentId null or left out: its subfolders, and each note as a new note with its own id, links between the copied notes pointing at the copies. Notes in Trash stay behind. ' +
+        'Pass tags: false to leave the notes’ tags behind. Returns the copy’s folderId and how many notes and folders were copied.',
+      inputSchema: object(
+        {
+          folderId: FOLDER_ID,
+          parentId: {
+            type: ['string', 'null'],
+            description: 'The folder to copy it into; null or left out for the top level.',
+          },
+          tags: { type: 'boolean', description: 'Copy the notes’ tags too (default true).' },
+        },
+        ['folderId'],
+      ),
+      write: true,
+      annotations: { ...WRITE, title: 'Copy a folder' },
     },
     {
       name: 'set_folder_sort',

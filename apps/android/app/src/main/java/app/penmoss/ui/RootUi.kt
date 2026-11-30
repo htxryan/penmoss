@@ -67,9 +67,15 @@ import app.penmoss.ui.folders.renameFolderAndSay
 import app.penmoss.ui.folders.reorderFolderAndSay
 import app.penmoss.ui.folders.reorderNoteAndSay
 import app.penmoss.ui.folders.sortFolderAndSay
+import app.penmoss.ui.folders.TransferJob
+import app.penmoss.ui.folders.TransferPickerFor
+import app.penmoss.ui.folders.TransferWords
+import app.penmoss.ui.folders.duplicateNote
+import app.penmoss.ui.folders.transferAndSay
 import app.penmoss.ui.trash.NoteActionsSheet
 import app.penmoss.ui.trash.moveToTrashWithUndo
 import app.penmoss.ui.trash.trashRefusedMessage
+import app.penmoss.ui.trash.titleOf
 import app.penmoss.ui.settings.SettingsRoutes
 
 /**
@@ -111,6 +117,9 @@ internal class RootUi(
 
     /** Deleting a folder (T40 P4, NT4): counts what moves up. */
     var folderDeleting by mutableStateOf<FolderItem?>(null)
+
+    /** Moving or copying to another notebook (PEN-217): what goes, while its picker shows. */
+    var transferring by mutableStateOf<TransferJob?>(null)
 
     /** Reordering the top level's folders (T40 P4, NT7). */
     var homeReordering by mutableStateOf(false)
@@ -267,6 +276,49 @@ internal class RootUi(
     fun deleteFolder(folder: FolderItem) {
         // Outlives the screen: a delete the person confirmed.
         keep { say(deleteFolderAndSay(graph, folder.id, folder.name)) }
+    }
+
+    /** Duplicate (PEN-217): the copy just after the note, opened, as the Mac's. */
+    fun duplicate(noteId: String) {
+        // Outlives the screen: a copy the person asked for.
+        keep {
+            try {
+                val copy = duplicateNote(graph, noteId)
+                selection.clear()
+                openNote(copy)
+            } catch (error: Exception) {
+                if (error is kotlinx.coroutines.CancellationException) throw error
+                say(Said(TransferWords.duplicateFailed(error), SnackbarTone.Error))
+            }
+        }
+    }
+
+    /** Opens Move to Notebook…'s or Copy to Notebook…'s picker for one note (PEN-217). */
+    fun transferNote(note: NoteItem, move: Boolean) {
+        transferring = TransferJob(listOf(note.id), emptyList(), move, "“${titleOf(note.title)}”")
+    }
+
+    /** The same for the notes chosen in selection mode: one by its title, several by how many. */
+    fun transferSelected(picked: List<Picked>, move: Boolean) {
+        val what = picked.singleOrNull()?.let { "“${titleOf(it.title)}”" } ?: "${picked.size} Notes"
+        transferring = TransferJob(picked.map { it.id }, emptyList(), move, what)
+    }
+
+    /** The same for a folder, with everything in it. */
+    fun transferFolder(folder: FolderItem, move: Boolean) {
+        transferring = TransferJob(emptyList(), listOf(folder.id), move, "“${folder.name.ifBlank { "Untitled folder" }}”")
+    }
+
+    /** Moves or copies [job] to another notebook's [folder] (null: its top level), and says so. */
+    fun transfer(job: TransferJob, toLocalId: String, folder: String?, tags: Boolean) {
+        val hub = graph.git
+        val toName = hub.list.value.firstOrNull { it.localId == toLocalId }?.name ?: "the other notebook"
+        if (job.move) selection.clear()
+        // Outlives the screen: a move or copy the person asked for.
+        keep {
+            val to = kotlinx.coroutines.withContext(Dispatchers.IO) { hub.graph(toLocalId) }
+            say(transferAndSay(graph, to, toName, job, folder, tags))
+        }
     }
 
     /** Moves one note to [folder] (null: the top level), and says so. */
@@ -445,13 +497,27 @@ internal fun RootSelectionBar(root: RootUi, modifier: Modifier = Modifier) {
             selection.clear()
             root.copyAgentReference(note.id)
         },
+        onDuplicate = { root.duplicate(selection.picked.single().id) },
+        onTransfer = transferOffer(root)?.let { { move -> root.transferSelected(selection.picked, move) } },
     )
+}
+
+/**
+ * Whether Move to Notebook… and Copy to Notebook… are offered (PEN-217): only with another
+ * notebook on this phone, as the Mac offers them only with another notebook open. Null: not.
+ */
+@Composable
+internal fun transferOffer(root: RootUi): List<app.penmoss.engine.git.GitNotebookView>? {
+    val hub = remember(root.graph) { runCatching { root.graph.git }.getOrNull() } ?: return null
+    val notebooks by hub.list.collectAsStateWithLifecycle()
+    return notebooks.filter { it.localId != root.graph.localId }.takeIf { it.isNotEmpty() }
 }
 
 /** The dialogs over every screen (A6): a note's and a folder's actions, naming, deleting and the folder picker. */
 @Composable
 internal fun RootDialogs(root: RootUi) {
     val graph = root.graph
+    val others = transferOffer(root)
     root.acting?.let { note ->
         NoteActionsSheet(
             note.title,
@@ -481,6 +547,16 @@ internal fun RootDialogs(root: RootUi) {
                 root.acting = null
                 root.newFolderBeside(note.id)
             },
+            onDuplicate = {
+                root.acting = null
+                root.duplicate(note.id)
+            },
+            onTransfer = others?.let {
+                { move ->
+                    root.acting = null
+                    root.transferNote(note, move)
+                }
+            },
         )
     }
 
@@ -508,6 +584,12 @@ internal fun RootDialogs(root: RootUi) {
             onNewNoteHere = {
                 root.folderActing = null
                 root.newNote(folder.id)
+            },
+            onTransfer = others?.let {
+                { move ->
+                    root.folderActing = null
+                    root.transferFolder(folder, move)
+                }
             },
             ai = run {
                 var value by remember(folder.id) { mutableStateOf<String?>(null) }
@@ -546,6 +628,22 @@ internal fun RootDialogs(root: RootUi) {
                 onDismiss = { root.folderNaming = null },
             )
         }
+    }
+
+    root.transferring?.let { job ->
+        val device = graph.device
+        val settings by device.settings.collectAsStateWithLifecycle()
+        TransferPickerFor(
+            others = others.orEmpty(),
+            graphOf = { graph.git.graph(it) },
+            job = job,
+            copyTagsDefault = settings.settings.values[app.penmoss.git.COPY_TAGS_SETTING] != kotlinx.serialization.json.JsonPrimitive(false),
+            onPick = { localId, folder, tags ->
+                root.transferring = null
+                root.transfer(job, localId, folder, tags)
+            },
+            onDismiss = { root.transferring = null },
+        )
     }
 
     root.folderDeleting?.let { folder ->

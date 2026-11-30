@@ -265,6 +265,29 @@ data class TagCount(val name: String, val notes: Int = 0)
 @Serializable
 data class TagList(val tags: List<TagCount> = emptyList())
 
+/** `POST /api/notes/:id/duplicate`'s answer (PEN-217): the copy, just after the note in its folder. */
+@Serializable
+data class DuplicatedNote(val id: String, val title: String = "", val folderId: String? = null)
+
+/**
+ * `POST /api/transfer/take`'s answer (PEN-217): each note's and folder's copy by its original's
+ * id, and the files neither notebook had, so not copied.
+ */
+@Serializable
+data class TakenBundle(
+    val notes: Map<String, String> = emptyMap(),
+    val folders: Map<String, String> = emptyMap(),
+    val missingFiles: Int = 0,
+)
+
+/** `POST /api/transfer/remove`'s answer (PEN-217): the originals put in Trash after a move. */
+@Serializable
+data class RemovedItems(val notes: List<String> = emptyList(), val folders: List<String> = emptyList())
+
+/** `POST /api/transfer/bundle`'s answer (PEN-217): what crosses, passed on to the other notebook as it is. */
+@Serializable
+data class TransferBundleReply(val bundle: kotlinx.serialization.json.JsonObject)
+
 /** `POST /api/tags/rename`'s answer (T24; T40 P6, TG3): the rename started, and the notes it covers. */
 @Serializable
 data class TagRenameReply(val from: String, val to: String, val notes: List<String> = emptyList())

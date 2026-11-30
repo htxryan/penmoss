@@ -7,8 +7,10 @@
  *   id is looked up among the served notebooks, on this machine.
  * - A read that names neither spans every notebook (`SPANS`), and each result names its notebook.
  * - A write that names neither needs `notebook` when more than one notebook is served.
- * - Nothing moves between notebooks: a note or folder moved into another notebook's folder is
- *   refused (`cross_notebook`).
+ * - `move_note`, `move_folder`, `copy_note` and `copy_folder` go into another notebook when
+ *   `toNotebook` or the folder they go into names it (PEN-217): the notebook it leaves gives a
+ *   bundle, the other takes it in as new notes and folders, and a move then puts the originals
+ *   in Trash where they were. Each step runs on its notebook as the one-notebook server would.
  *
  * The router runs each tool exactly as the one-notebook server does (`RunOn`), so a tool's
  * behaviour on one notebook never differs between the two servers.
@@ -18,6 +20,49 @@ import { parseNoteRef } from '@penmoss/core/note-ref';
 import { reciprocalRankFusion } from '@penmoss/core/search';
 import type { ToolDefinition } from './tools';
 import type { LocalNotebook } from './notebook';
+import type { TakenBundle, TransferBundle } from './transfer';
+
+/** The internal steps of a move or copy between notebooks (PEN-217): never listed or called by name. */
+export const TRANSFER_BUNDLE = '__transfer_bundle';
+export const TRANSFER_TAKE = '__transfer_take';
+export const TRANSFER_REMOVE = '__transfer_remove';
+
+/** An internal step as the one-notebook server runs it: `id` there is a note's, short or full. */
+const step = (name: string, write: boolean): ToolDefinition => ({
+  name,
+  title: name,
+  description: '',
+  inputSchema: {
+    type: 'object',
+    // `run` reads `id` as a note's (short or full); the arguments are never checked.
+    properties: name === TRANSFER_BUNDLE ? { id: { type: 'string' } } : {},
+    additionalProperties: false,
+  },
+  write,
+  annotations: { readOnlyHint: !write, openWorldHint: false },
+});
+
+/**
+ * The tools that move or copy into a place, which may be another notebook's (PEN-217): what they
+ * move (a note by `id`, or a folder by `folderId`), the argument naming where, and whether the
+ * original goes.
+ */
+const TRANSFERS: Readonly<
+  Record<
+    string,
+    { readonly what: 'note' | 'folder'; readonly into: string; readonly move: boolean }
+  >
+> = {
+  move_note: { what: 'note', into: 'folderId', move: true },
+  copy_note: { what: 'note', into: 'folderId', move: false },
+  move_folder: { what: 'folder', into: 'parentId', move: true },
+  copy_folder: { what: 'folder', into: 'parentId', move: false },
+};
+
+/** What `toNotebook` is, in the schema of the tools that move or copy. */
+const TO_NOTEBOOK_ARGUMENT =
+  'Another notebook to put it in, by its name or the 4 characters its short ids start with: its top level, or the folder you name there. ' +
+  'A folder id of another notebook finds it too. In another notebook it becomes a new note or folder with new ids.';
 
 /** A notebook the server serves: its name, as the app shows it, and its short ids' first part. */
 export interface ServedNotebook {
@@ -83,6 +128,8 @@ const NOTE_TOOLS: ReadonlySet<string> = new Set([
   'set_properties',
   'tag_note',
   'move_note',
+  'duplicate_note',
+  'copy_note',
   'trash_note',
   'restore_note',
   'save_version',
@@ -105,14 +152,14 @@ const FOLDER_TOOLS: Readonly<Record<string, string>> = {
   create_folder: 'parentId',
   rename_folder: 'folderId',
   move_folder: 'folderId',
+  copy_folder: 'folderId',
   set_folder_sort: 'folderId',
   delete_folder: 'folderId',
 };
 
 /** Other folders a call names: they must be in the notebook it runs on (`cross_notebook`). */
 const SAME_NOTEBOOK_FOLDERS: Readonly<Record<string, readonly string[]>> = {
-  move_note: ['folderId'],
-  move_folder: ['parentId', 'before', 'after'],
+  move_folder: ['before', 'after'],
 };
 
 /** Reads that cover every notebook when they name no note, folder or notebook. */
@@ -149,6 +196,9 @@ export function withNotebookArgument(tool: ToolDefinition): ToolDefinition {
       properties: {
         ...tool.inputSchema.properties,
         notebook: { type: 'string', description: NOTEBOOK_ARGUMENT },
+        ...(Object.hasOwn(TRANSFERS, tool.name)
+          ? { toNotebook: { type: 'string', description: TO_NOTEBOOK_ARGUMENT } }
+          : {}),
       },
     },
   };
@@ -269,6 +319,14 @@ export class NotebookRouter {
         target = candidates[0]!;
       }
     }
+    if (target && Object.hasOwn(TRANSFERS, tool.name)) {
+      const into = await this.destination(tool.name, args, target, served);
+      if ('error' in into) return into;
+      delete args['toNotebook'];
+      if (into.notebook.name !== target.name) {
+        return this.across(tool.name, args, target, into.notebook, session);
+      }
+    }
     if (target) {
       const refused = await this.crossNotebook(tool.name, args, target, served);
       if (refused) return { error: refused, result: 'invalid' };
@@ -359,10 +417,132 @@ export class NotebookRouter {
         (notebook) => notebook.holdsFolder(folder),
       );
       if (others.length === 0) continue; // Not found anywhere: the tool says so.
-      const moving = name === 'move_note' ? 'note' : 'folder';
-      return `${arg} ${folder} is a folder of the notebook “${others[0]!.name}”, and this ${moving} is in “${target.name}” (cross_notebook). Nothing moves between notebooks: make the ${moving} in “${others[0]!.name}” and trash this one.`;
+      return `${arg} ${folder} is a folder of the notebook “${others[0]!.name}”, and this folder is in “${target.name}” (cross_notebook): before and after reorder a folder among its own siblings. Move it with parentId first.`;
     }
     return null;
+  }
+
+  /**
+   * Where a move or copy goes (PEN-217): `toNotebook`, the notebook holding the folder named, or
+   * the one the call runs on. A folder that `toNotebook` does not hold is refused.
+   */
+  private async destination(
+    name: string,
+    args: Args,
+    from: ServedNotebook,
+    served: readonly ServedNotebook[],
+  ): Promise<
+    | { readonly notebook: ServedNotebook }
+    | { readonly error: string; readonly result: 'invalid' | 'notFound' }
+  > {
+    const asked = args['toNotebook'];
+    let to: ServedNotebook | null = null;
+    if (typeof asked === 'string') {
+      to = pickNotebook(asked, served);
+      if (!to) {
+        return {
+          error: `No notebook here is called “${asked}”. ${listing(served)}`,
+          result: 'notFound',
+        };
+      }
+    }
+    const folder = args[TRANSFERS[name]!.into];
+    if (typeof folder !== 'string') return { notebook: to ?? from };
+    const holders = await this.holding(to ? [to] : served, (notebook) =>
+      notebook.holdsFolder(folder),
+    );
+    if (holders.length === 0) {
+      if (to && to.name !== from.name) {
+        return {
+          error: `No folder ${folder} in “${to.name}”. Find its folder ids with list_folder and notebook "${to.name}".`,
+          result: 'notFound',
+        };
+      }
+      // Not found anywhere: the tool says so, where it runs.
+      return { notebook: from };
+    }
+    return { notebook: holders.find((each) => each.name === from.name) ?? holders[0]! };
+  }
+
+  /**
+   * A move or copy into another notebook (PEN-217), as the Mac's Move to Notebook… and Copy to
+   * Notebook…: the bundle from `from`, taken in by `to`, then for a move the originals to Trash
+   * in `from`. Each step runs on its notebook as the one-notebook server would, as `session`.
+   */
+  private async across(
+    name: string,
+    args: Args,
+    from: ServedNotebook,
+    to: ServedNotebook,
+    session: AgentSession | null,
+  ): Promise<Outcome> {
+    const spec = TRANSFERS[name]!;
+    if (
+      name === 'move_folder' &&
+      (args['before'] !== undefined || args['after'] !== undefined || 'expectedParentId' in args)
+    ) {
+      return {
+        error: `before, after and expectedParentId belong to a move within one notebook; leave them out to move the folder into “${to.name}”.`,
+        result: 'invalid',
+      };
+    }
+    const what = spec.what === 'note' ? { id: args['id'] } : { folderId: args['folderId'] };
+    const out = await this.one(from, step(TRANSFER_BUNDLE, false), what, session, false);
+    if ('error' in out) return out;
+    const bundle = out.data['bundle'] as TransferBundle;
+    const place = (args[spec.into] as string | null | undefined) ?? null;
+    const taken = await this.one(
+      to,
+      step(TRANSFER_TAKE, true),
+      { bundle, folderId: place, tags: spec.move || args['tags'] !== false },
+      session,
+      false,
+    );
+    if ('error' in taken) return taken;
+    const made = taken.data as unknown as TakenBundle & { shortIds: Record<string, string> };
+    if (spec.move) {
+      const items = {
+        notes: bundle.notes.map((note) => note.id),
+        folders: bundle.folders
+          .filter((folder) => folder.parent === null)
+          .map((folder) => folder.id),
+      };
+      const removed = await this.one(from, step(TRANSFER_REMOVE, true), { items }, session, false);
+      if ('error' in removed) {
+        return {
+          error: `Copied into “${to.name}”, but the originals could not go to Trash in “${from.name}”: ${removed.error}`,
+        };
+      }
+    }
+    const missing = made.missingFiles > 0 ? { missingFiles: made.missingFiles } : {};
+    const origin = spec.move ? { movedFrom: from.name } : { copiedFrom: from.name };
+    if (spec.what === 'note') {
+      const original = bundle.notes[0]!.id;
+      const copy = made.notes[original]!;
+      return {
+        data: {
+          notebook: to.name,
+          id: copy,
+          shortId: made.shortIds[copy] ?? copy,
+          folderId: place,
+          ...origin,
+          [spec.move ? 'movedFromId' : 'copiedFromId']: original,
+          ...missing,
+        },
+      };
+    }
+    const original = bundle.folders[0]!.id;
+    return {
+      data: {
+        notebook: to.name,
+        folderId: made.folders[original],
+        parentId: place,
+        notes: Object.keys(made.notes).length,
+        folders: Object.keys(made.folders).length,
+        ...origin,
+        ...missing,
+      },
+    };
   }
 
   private async one(
@@ -370,9 +550,12 @@ export class NotebookRouter {
     tool: ToolDefinition,
     args: Args,
     session: AgentSession | null,
+    /** Names the notebook on the answer (false for an internal step's). */
+    name = true,
   ): Promise<Outcome> {
     try {
-      return onNotebook(await this.runOn(target.name, tool, args, undefined, session), target.name);
+      const outcome = await this.runOn(target.name, tool, args, undefined, session);
+      return name ? onNotebook(outcome, target.name) : outcome;
     } catch (error) {
       if (error instanceof NotebookBusy) {
         return { error: `“${target.name}” is busy syncing. Try again in a moment.` };
@@ -557,7 +740,7 @@ export function notebooksInstructions(served: readonly ServedNotebook[], meaning
 - A note's id or short id finds its notebook, so tools that take one need no notebook argument. A folder id finds its notebook too.
 - search_notes, list_recent, list_folder, list_tags, describe_tags, list_comment_threads and get_settings cover every notebook unless you pass notebook; each result names its notebook.
 - With more than one notebook, pass notebook (its name) to create_note without a folderId, get_daily_note, create_folder without a parentId, set_settings, rename_tag, delete_tag, and set_folder_sort for the top level.
-- Notes and folders never move between notebooks: to move one, make it in the other notebook and trash it here.
+- move_note, move_folder, copy_note and copy_folder put a note or folder in another notebook when you pass toNotebook, or a folder of that notebook: there it is a new note or folder with new ids, its pictures and files copied, and a move puts the original in Trash where it was.
 - Find notes with search_notes (${meaning ? 'by their words and their meaning: describe what you are looking for in your own words' : 'words only here'}), list_recent, list_folder or list_tags; read one with read_note.
 - Many notes have a description: a sentence or two on what the note is about, written by the user or by AI Descriptions. search_notes, list_recent, list_folder and get_backlinks give it, and read_note gives the description of each note it links to (links). Read descriptions to choose which notes to open before reading their whole text.
 - The user describes what some tags mean: describe_tags gives each tag's description, and its parents'. Read them before choosing tags for a note or to know what a tag is for.

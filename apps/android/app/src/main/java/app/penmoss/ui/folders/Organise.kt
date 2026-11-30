@@ -93,8 +93,13 @@ fun FolderPickerSheet(
 private const val MAX_INDENT_LEVELS = 6
 
 @Composable
-private fun FolderChoiceRow(choice: FolderChoice, chosen: Boolean, onPick: (String?) -> Unit) {
-    val top = choice.id == null
+internal fun FolderChoiceRow(
+    choice: FolderChoice,
+    chosen: Boolean,
+    onPick: (String?) -> Unit,
+    /** The top level (a notebook's, in Move to Notebook…'s picker, PEN-217). */
+    top: Boolean = choice.id == null,
+) {
     val indent = if (top) 0 else minOf(choice.depth + 1, MAX_INDENT_LEVELS)
     Row(
         Modifier
@@ -107,7 +112,7 @@ private fun FolderChoiceRow(choice: FolderChoice, chosen: Boolean, onPick: (Stri
             }
             .clickable(role = Role.Button, onClickLabel = "Choose", onClick = trackedClick("folder-picker.choose") { onPick(choice.id) })
             .padding(start = 24.dp + 20.dp * indent, end = 24.dp)
-            .testTag("folderChoice:${choice.id ?: "top"}"),
+            .testTag("folderChoice:${(choice.id ?: "top").replace('\u0000', ':')}"),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {

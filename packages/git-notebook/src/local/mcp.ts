@@ -33,6 +33,9 @@ import { COMMENT_HANDLERS } from './comment-tools';
 import {
   NotebookBusy,
   NotebookRouter,
+  TRANSFER_BUNDLE,
+  TRANSFER_REMOVE,
+  TRANSFER_TAKE,
   notebooksInstructions,
   withNotebookArgument,
   type NotebookSet,
@@ -45,6 +48,7 @@ import {
   propertiesOp,
   type LocalNotebook,
 } from './notebook';
+import type { TransferBundle, TransferItems } from './transfer';
 import { formatBytes } from '@penmoss/core/words';
 
 const LOCAL_PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
@@ -279,6 +283,23 @@ const edit =
 
 /** At most this many changed lines in get_history's version detail. */
 const MAX_CHANGES = 200;
+
+/** What copy_folder and a move or copy of a folder between notebooks answer. */
+function transferredFolder(
+  taken: { readonly notes: Record<string, string>; readonly folders: Record<string, string> },
+  id: string,
+  parentId: string | null,
+): Record<string, unknown> {
+  return {
+    folderId: taken.folders[id],
+    parentId,
+    notes: Object.keys(taken.notes).length,
+    folders: Object.keys(taken.folders).length,
+    ...('missingFiles' in taken && typeof taken.missingFiles === 'number' && taken.missingFiles > 0
+      ? { missingFiles: taken.missingFiles }
+      : {}),
+  };
+}
 
 const HANDLERS: Readonly<Record<string, Handler>> = {
   // --- History (G6), from the git log ---
@@ -517,6 +538,64 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
   })),
   move_note: (notebook, args) => ({
     data: notebook.move(args['id'] as string, args['folderId'] as string | null),
+  }),
+  duplicate_note: (notebook, args) => {
+    const made = notebook.duplicateNote(args['id'] as string);
+    return { data: { ...made, shortId: notebook.refNamer()(made.id) } };
+  },
+  copy_note: async (notebook, args) => {
+    const id = args['id'] as string;
+    const folderId = (args['folderId'] as string | null | undefined) ?? null;
+    const copied = await notebook.copyItems({ notes: [id] }, folderId, {
+      tags: args['tags'] !== false,
+    });
+    const copy = copied.notes[id]!;
+    return {
+      data: {
+        id: copy,
+        shortId: notebook.refNamer()(copy),
+        copiedFromId: id,
+        folderId,
+        ...(copied.missingFiles > 0 ? { missingFiles: copied.missingFiles } : {}),
+      },
+    };
+  },
+  copy_folder: async (notebook, args) => {
+    const id = args['folderId'] as string;
+    const parentId = (args['parentId'] as string | null | undefined) ?? null;
+    const copied = await notebook.copyItems({ folders: [id] }, parentId, {
+      tags: args['tags'] !== false,
+    });
+    return { data: transferredFolder(copied, id, parentId) };
+  },
+  // Internal steps of a move or copy between two notebooks (PEN-217): the router runs each on
+  // its notebook, under its lock and as the calling session. Never listed.
+  [TRANSFER_BUNDLE]: async (notebook, args) => {
+    const id = args['id'];
+    return {
+      data: {
+        bundle: await notebook.transferBundle(
+          typeof id === 'string' ? { notes: [id] } : { folders: [args['folderId'] as string] },
+        ),
+      },
+    };
+  },
+  [TRANSFER_TAKE]: async (notebook, args) => {
+    const taken = await notebook.takeBundle(
+      args['bundle'] as TransferBundle,
+      (args['folderId'] as string | null | undefined) ?? null,
+      { tags: args['tags'] !== false },
+    );
+    const named = notebook.refNamer();
+    return {
+      data: {
+        ...taken,
+        shortIds: Object.fromEntries(Object.values(taken.notes).map((id) => [id, named(id)])),
+      },
+    };
+  },
+  [TRANSFER_REMOVE]: (notebook, args) => ({
+    data: notebook.removeTransferred(args['items'] as TransferItems),
   }),
   trash_note: (notebook, args) => ({ data: notebook.trash(args['id'] as string) }),
   restore_note: (notebook, args) => ({ data: notebook.restore(args['id'] as string) }),

@@ -38,6 +38,7 @@ import app.penmoss.data.NoteStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import app.penmoss.ui.folders.TransferWords
 import app.penmoss.ui.trash.UNDO_MS
 import app.penmoss.ui.trash.titleOf
 
@@ -122,7 +123,8 @@ internal fun moveTitle(picked: List<Picked>): String =
 /**
  * The contextual bar over the screen while notes are chosen: ✕, the count, Move, Move to Trash,
  * and, for one note, New Note Here and New Folder Here (beside it, in its folder: T53 item 12),
- * Rename and Copy Agent Reference (T52 item 4) in its ⋮ menu.
+ * Rename, Duplicate and Copy Agent Reference (T52 item 4) in its ⋮ menu, with Move to Notebook…
+ * and Copy to Notebook… for one note or several when there is another notebook (PEN-217).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -138,6 +140,10 @@ fun SelectionBar(
     /** A new note or folder beside the one note chosen, in its folder (T53 item 12); none when null. */
     onNewNoteHere: (() -> Unit)? = null,
     onNewFolderHere: (() -> Unit)? = null,
+    /** Duplicate the one note chosen (PEN-217); none offered when null. */
+    onDuplicate: (() -> Unit)? = null,
+    /** Move or copy the notes chosen to another notebook (PEN-217): none with no other notebook. */
+    onTransfer: ((move: Boolean) -> Unit)? = null,
 ) {
     val name = selectionName(picked)
     TopAppBar(
@@ -152,11 +158,12 @@ fun SelectionBar(
         actions = {
             IconButton(onClick = trackedClick("selection.move", onMove), modifier = Modifier.testTag("selectionMove")) { Icon(FolderIcon, contentDescription = "Move $name to a folder") }
             IconButton(onClick = trackedClick("selection.trash", onTrash), modifier = Modifier.testTag("selectionTrash")) { Icon(Icons.Default.Delete, contentDescription = "Move $name to Trash") }
-            if (picked.size == 1) {
+            if (picked.size == 1 || onTransfer != null) {
+                val one = picked.size == 1
                 var more by remember { mutableStateOf(false) }
                 IconButton(onClick = trackedClick("selection.more") { more = true }, modifier = Modifier.testTag("selectionMore")) { Icon(Icons.Default.MoreVert, contentDescription = "More Actions") }
                 DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
-                    if (onNewNoteHere != null) {
+                    if (one && onNewNoteHere != null) {
                         DropdownMenuItem(
                             text = { Text("New Note Here") },
                             onClick = trackedClick("selection.more.new-note") {
@@ -166,7 +173,7 @@ fun SelectionBar(
                             modifier = Modifier.testTag("selectionNewNote"),
                         )
                     }
-                    if (onNewFolderHere != null) {
+                    if (one && onNewFolderHere != null) {
                         DropdownMenuItem(
                             text = { Text("New Folder Here") },
                             onClick = trackedClick("selection.more.new-folder") {
@@ -176,16 +183,48 @@ fun SelectionBar(
                             modifier = Modifier.testTag("selectionNewFolder"),
                         )
                     }
-                    if (onNewNoteHere != null || onNewFolderHere != null) HorizontalDivider()
-                    DropdownMenuItem(
-                        text = { Text("Rename") },
-                        onClick = trackedClick("selection.more.rename") {
-                            more = false
-                            onRename()
-                        },
-                        modifier = Modifier.testTag("selectionRename"),
-                    )
-                    if (onCopyAgentReference != null) {
+                    if (one && (onNewNoteHere != null || onNewFolderHere != null)) HorizontalDivider()
+                    if (one) {
+                        DropdownMenuItem(
+                            text = { Text("Rename") },
+                            onClick = trackedClick("selection.more.rename") {
+                                more = false
+                                onRename()
+                            },
+                            modifier = Modifier.testTag("selectionRename"),
+                        )
+                    }
+                    if (one && onDuplicate != null) {
+                        DropdownMenuItem(
+                            text = { Text(TransferWords.DUPLICATE) },
+                            onClick = trackedClick("tree.note-menu.duplicate") {
+                                more = false
+                                onDuplicate()
+                            },
+                            modifier = Modifier.testTag("selectionDuplicate"),
+                        )
+                    }
+                    // Move to Notebook… and Copy to Notebook…, after Move to Folder… as on the Mac (PEN-217).
+                    if (onTransfer != null) {
+                        val noun = if (one) null else "${picked.size} Notes"
+                        DropdownMenuItem(
+                            text = { Text(TransferWords.menu(move = true, noun)) },
+                            onClick = trackedClick("tree.transfer.move") {
+                                more = false
+                                onTransfer(true)
+                            },
+                            modifier = Modifier.testTag("selectionMoveToNotebook"),
+                        )
+                        DropdownMenuItem(
+                            text = { Text(TransferWords.menu(move = false, noun)) },
+                            onClick = trackedClick("tree.transfer.copy") {
+                                more = false
+                                onTransfer(false)
+                            },
+                            modifier = Modifier.testTag("selectionCopyToNotebook"),
+                        )
+                    }
+                    if (one && onCopyAgentReference != null) {
                         DropdownMenuItem(
                             text = { Text("Copy Agent Reference") },
                             onClick = trackedClick("selection.more.copy-agent-reference") {

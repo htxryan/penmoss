@@ -9,7 +9,10 @@
 import { mainTabs } from '../tabs/controller';
 import { ulid } from '@penmoss/core/ids';
 import type { FolderNode, WorkspaceTree } from '@penmoss/core/workspace';
-import { copyNote, noteAttachmentPaths } from '@penmoss/model/records';
+import { copyNote, copyTitle, noteAttachmentPaths } from '@penmoss/model/records';
+
+/** Shared with the notebook engine, which duplicates for Android and agents too (PEN-217). */
+export { copyTitle } from '@penmoss/model/records';
 import type { Notes } from '../notes/service';
 import { childrenOf, planDrop, type ItemRef } from './model';
 import type { Workspace } from './service';
@@ -22,25 +25,6 @@ export interface NotebookServices {
     Workspace,
     'createFolder' | 'registerNote' | 'setSortMode' | 'deleteFolder' | 'apply'
   >;
-}
-
-const COPY = / \(copy(?: (\d+))?\)$/;
-
-/**
- * Duplicate's title (#227): `<title> (copy)`, then `(copy 2)`, `(copy 3)` for later copies of
- * the same note. A copy of a copy counts from the same base, so copying "Plan (copy)" makes the
- * next free number of "Plan".
- */
-export function copyTitle(title: string, titles: Iterable<string>): string {
-  const base = (title.trim() || 'Untitled').replace(COPY, '');
-  let highest = 0;
-  for (const other of titles) {
-    if (!other.startsWith(`${base} (copy`)) continue;
-    const match = COPY.exec(other);
-    if (!match || other.slice(0, match.index) !== base) continue;
-    highest = Math.max(highest, match[1] ? Number(match[1]) : 1);
-  }
-  return highest === 0 ? `${base} (copy)` : `${base} (copy ${highest + 1})`;
 }
 
 /**
