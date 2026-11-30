@@ -4,11 +4,12 @@
  * and stores everything before it lets go.
  */
 import 'fake-indexeddb/auto';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NoteStore } from '../../../src/store/idb';
 import { ReplicaKeeper } from '../../../src/store/keeper';
 import { recordFromDoc } from '@penmoss/model/records';
 import { appendParagraph, createReplica } from '../../../../../packages/model/test/support/editing';
+import { MemoryStorage } from './support/storage';
 
 let dbCount = 0;
 const openStore = () => NoteStore.open(`penmoss-keeper-${++dbCount}`);
@@ -91,5 +92,64 @@ describe('ReplicaKeeper', () => {
     await keeper.flush();
     expect((await store.get('n4'))?.text).not.toContain('ignored');
     store.close();
+  });
+  describe('as the page goes (A626, A711)', () => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    /** What the browser tells the other windows of one origin when local storage changes. */
+    const storageEvent = (key: string, newValue: string | null) =>
+      Object.assign(new Event('storage'), { key, newValue });
+
+    it('lets another window read the last keystrokes when the write in flight lands after the page went', async () => {
+      const storage = new MemoryStorage();
+      vi.stubGlobal('localStorage', storage);
+      const name = `penmoss-keeper-${++dbCount}`;
+      const main = await NoteStore.open(name);
+      const closing = await NoteStore.open(name);
+      const replica = createReplica();
+      const keeper = new ReplicaKeeper({ noteId: 'n5', replica, store: closing });
+      await keeper.load();
+      appendParagraph(replica, 'first');
+      await keeper.flush();
+      const merged: string[][] = [];
+      const target = new EventTarget();
+      main.watchUnloadWrites((ids) => merged.push([...ids]), target);
+
+      // Typed as the window closes: its write is in flight when the page goes, and lands after.
+      // That write's own word to the other windows goes with the window (the Mac app gathers
+      // them for 30 ms), so the entry kept as it went is how they hear of it.
+      appendParagraph(replica, 'last words');
+      const inFlight = keeper.flush();
+      keeper.saveOnUnload();
+      const [key] = storage.keys();
+      const value = storage.getItem(key!);
+      await inFlight;
+      target.dispatchEvent(storageEvent(key!, value));
+
+      await vi.waitFor(() => expect(merged).toEqual([['n5']]));
+      expect((await main.get('n5'))?.text).toBe('first\nlast words');
+      expect(storage.keys()).toEqual([]); // Merged once.
+      main.close();
+      closing.close();
+    });
+
+    it('forgets what it kept once a later change is stored, when the page stayed', async () => {
+      const storage = new MemoryStorage();
+      vi.stubGlobal('localStorage', storage);
+      const store = await openStore();
+      const replica = createReplica();
+      const keeper = new ReplicaKeeper({ noteId: 'n6', replica, store });
+      await keeper.load();
+      appendParagraph(replica, 'kept');
+      keeper.saveOnUnload();
+      expect(storage.keys()).toHaveLength(1);
+      // Back from the back-forward cache: the scheduled write stores it.
+      await keeper.flush();
+      appendParagraph(replica, 'stayed');
+      await keeper.flush();
+      expect(storage.keys()).toEqual([]);
+      await keeper.destroy();
+      store.close();
+    });
   });
 });

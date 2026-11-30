@@ -420,6 +420,9 @@ export class NoteStore implements ReplicaStore, AttachmentStore {
               write(transaction, record);
               written.add(record.noteId);
             }
+            // The record had it already: the page's own write landed as it went, and that
+            // write's word to the other windows may have gone with it. They read it now.
+            if (outcome === 'unchanged') written.add(next.noteId);
             counts[outcome]++;
             if (outcome === 'dropped') dropped(next.noteId, next.unsynced);
             adopt(i + 1);

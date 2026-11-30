@@ -536,7 +536,7 @@ internal fun NavGraphBuilder.settingsRoutes(host: SettingsHost) {
             app.penmoss.git.firstrun.rememberFirstRunDeps(device),
             firstRun = false,
             onCancel = { nav.popBackStack() },
-            onDone = { localId ->
+            onDone = { localId, _ ->
                 nav.popBackStack()
                 if (localId != null) {
                     if (home) host.openNotebook(localId) else nav.open(SettingsRoutes.notebook(localId))

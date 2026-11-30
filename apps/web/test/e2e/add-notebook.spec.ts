@@ -126,7 +126,7 @@ test.describe('Settings', () => {
     await sheet.getByTestId('first-run-name-input').fill('Code Notes');
     await sheet.getByTestId('first-run-make').click();
 
-    // Set up (its first sync), it closes on the notebook's page; no welcome note in it.
+    // Set up (its first sync), it closes on the notebook's page; no sample notes in it.
     await expect(page).toHaveURL(/\/settings\/git-notebooks\/[0-9A-Z]{26}$/, { timeout: 30_000 });
     await expect(sheet).toHaveCount(0);
     const card = page.getByTestId('git-notebook');

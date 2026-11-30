@@ -94,7 +94,7 @@ export class ReplicaKeeper {
   private savedSeq = 0;
   /** Newest change a write of this keeper put in the store (older writes then skip). */
   private storedSeq = 0;
-  /** The change `saveOnUnload` last kept (A626); -1 when a later write stored it. */
+  /** The change `saveOnUnload` last kept (A626); -1 once a later change's write stored it. */
   private unloadSeq = -1;
   /** The state vector of what the store holds of this replica: null when unknown. */
   private storedVector: Uint8Array | null = null;
@@ -422,7 +422,10 @@ export class ReplicaKeeper {
   private stored(record: NoteRecord, seq: number): void {
     if (seq >= this.storedSeq) this.storedVector = record.stateVector;
     this.storedSeq = Math.max(this.storedSeq, seq);
-    if (this.unloadSeq !== -1 && seq >= this.unloadSeq) {
+    // Only a later change's write: one of the kept change itself may land after the page went,
+    // and other windows learn of it from the entry, not that write's own word (which goes with
+    // the window). Kept, it merges in as `unchanged` and they read the record.
+    if (this.unloadSeq !== -1 && seq > this.unloadSeq) {
       // The record holds what was kept as the page went (it stayed): nothing to merge in.
       this.unloadSeq = -1;
       this.options.store?.forgetUnload?.(this.options.noteId, this.unloadSource);

@@ -212,15 +212,15 @@ test('Settings → Semantic Search: Off keeps the model, and Delete Model remove
   // Settings needs a notebook (with none, the app shows its first-run screen).
   await gitNotebook(launched);
   await send(app, NOTES);
-  // A notebook made on the first run starts with the welcome note (T69), which the page feeds
+  // A notebook made on the first run starts with the two sample notes (PEN-211), which the page feeds
   // the service a few seconds after the notebook opens (T77): wait for it too, or a fast machine
-  // reads 3 and a slow one 4.
-  await untilReady(app, 1, NOTES.length + 1);
+  // reads 3 and a slow one 5.
+  await untilReady(app, 1, NOTES.length + 2);
   // T78: the row says what meaning is doing; its switch turns it off.
   await go(page, '/settings/meaning');
   const row = page.getByTestId('meaning-settings');
   await expect(row.getByTestId('meaning-status')).toHaveText(
-    'Ready: EmbeddingGemma 300M (219 MB), on this Mac. All 4 notes are indexed.',
+    'Ready: EmbeddingGemma 300M (219 MB), on this Mac. All 5 notes are indexed.',
   );
   // PEN-146, A1566: the switch is Semantic Search, the progress a real bar. Off stops it at once,
   // and search goes by words; the model stays.
@@ -265,7 +265,7 @@ test('Settings → Semantic Search: Recreate Index rebuilds the vectors while on
   expect(await inPage(app, 'window.penmossDesktop.meaning.removeIndex()')).toBeNull();
   await gitNotebook(launched);
   await send(app, NOTES);
-  await untilReady(app, 1, NOTES.length + 1);
+  await untilReady(app, 1, NOTES.length + 2);
   const vectors = vectorsDir(home, modelId(EMBEDDING_GEMMA));
   const segment = join(vectors, 'seg-app.bin');
   expect(existsSync(segment)).toBe(true);
@@ -284,14 +284,14 @@ test('Settings → Semantic Search: Recreate Index rebuilds the vectors while on
   await ask.getByTestId('meaning-index-confirm').click();
   // The vectors are deleted and written again from the notes, the model kept.
   await expect.poll(async () => (await status(app))?.state, { timeout: 30_000 }).toBe('ready');
-  await untilReady(app, 1, NOTES.length + 1);
+  await untilReady(app, 1, NOTES.length + 2);
   expect(existsSync(segment)).toBe(true);
   expect(statSync(segment).birthtimeMs).toBeGreaterThan(born);
   expect(
     (await search(app, 'keep the computers running during a blackout')).answer?.hits[0]?.id,
   ).toBe('ups');
   await expect(row.getByTestId('meaning-status')).toHaveText(
-    'Ready: EmbeddingGemma 300M (219 MB), on this Mac. All 4 notes are indexed.',
+    'Ready: EmbeddingGemma 300M (219 MB), on this Mac. All 5 notes are indexed.',
   );
   await expect(state).toHaveText(/ on this Mac, from your notes$/);
 
@@ -317,16 +317,16 @@ test('Settings → Semantic Search: a removed notebook leaves its count (A1373)'
   const launched = await start(meaningHome());
   const { app, page } = launched;
   await untilStarted(app);
-  // Notes, made on the first run, starts with the welcome note; Recipes, made after, is empty and
+  // Notes, made on the first run, starts with the sample notes; Recipes, made after, is empty and
   // keeps the app open once Notes goes. Three more notes stand for a notebook fed from elsewhere.
   await gitNotebook(launched, 'Notes');
   await gitNotebook(launched, 'Recipes');
   await send(app, NOTES);
-  await untilReady(app, 1, NOTES.length + 1);
+  await untilReady(app, 1, NOTES.length + 2);
   await go(page, '/settings/meaning');
   const row = page.getByTestId('meaning-settings');
   await expect(row.getByTestId('meaning-status')).toHaveText(
-    'Ready: EmbeddingGemma 300M (219 MB), on this Mac. All 4 notes are indexed.',
+    'Ready: EmbeddingGemma 300M (219 MB), on this Mac. All 5 notes are indexed.',
   );
   await page.waitForTimeout(1_500);
 
@@ -340,7 +340,7 @@ test('Settings → Semantic Search: a removed notebook leaves its count (A1373)'
   const card = page.getByTestId('git-notebook');
   await expect(card.getByTestId('settings-title')).toHaveText('Notes');
   await card.getByTestId('git-remove').click();
-  // Should the welcome note not be pushed yet, it says so: push first, then remove.
+  // Should the sample notes not be pushed yet, it says so: push first, then remove.
   const confirm = card.getByTestId('git-remove-confirm');
   await expect
     .poll(async () => (await confirm.isVisible()) || (await rows.count()) === 1, {
@@ -357,7 +357,7 @@ test('Settings → Semantic Search: a removed notebook leaves its count (A1373)'
   await expect(rows).toHaveCount(1, { timeout: 30_000 });
   await expect(rows.locator('.git-notebook-row-name')).toHaveText(/^Recipes/);
 
-  // The service forgot it: its note leaves the count, in the service and on the page.
+  // The service forgot it: its notes leave the count, in the service and on the page.
   await expect.poll(async () => (await status(app))?.total, { timeout: 30_000 }).toBe(3);
   await go(page, '/settings/meaning');
   await expect(row.getByTestId('meaning-status')).toHaveText(

@@ -1,9 +1,9 @@
 /**
  * The first run's last screen (First Run C, 7.1 and 7.3): the notebook is added (or made), then
  * its first sync runs while the screen says so, step by step. Once it syncs the app opens on it
- * (7.2: a new notebook on its welcome note). A failed first sync says why, with Retry and Open
+ * (7.2: a new notebook on its sample guide, PEN-211). A failed first sync says why, with Retry and Open
  * Anyway: the notebook is on this Mac already, and nothing is lost. Add Notebook in Settings
- * (A1562) ends on this screen too, with no welcome note.
+ * (A1562) ends on this screen too, with no sample notes.
  */
 import { Icon } from '@penmoss/ui/icons';
 import { useEffect, useRef, useState } from 'react';
@@ -12,7 +12,7 @@ import { refusalWords, type AddNotebook, type Place, type Setup } from './first-
 import { Action, Frame } from './FirstRunFrame';
 import type { GitSource } from './git-source';
 import { useSourcesRegistry } from './hooks';
-import { addWelcomeNote } from './welcome-note';
+import { addSampleNotes } from './sample-notes';
 import { hostWords } from './host-words';
 import { appPath } from '../address';
 
@@ -30,15 +30,15 @@ const SLOW_MS = 15_000;
 export function SettingUp({
   setup,
   add,
-  welcomeNote,
+  sampleNotes,
   onDone,
   onNeedsName,
   back,
 }: {
   setup: Setup;
   add: AddNotebook;
-  /** A notebook made here starts with the welcome note: the first run's, not a later one's. */
-  welcomeNote: boolean;
+  /** A notebook made here starts with the sample notes: the first run's, not a later one's. */
+  sampleNotes: boolean;
   /** The notebook is set up (or opened anyway): the flow ends on it (null: it went meanwhile). */
   onDone: (notebookId: string | null) => void;
   /** The folder held no notebook after all: name the new one. */
@@ -63,15 +63,15 @@ export function SettingUp({
       added.current = notebookId;
       await registry.refresh();
       const source = registry.gitSource(notebookId);
-      if (created && source && welcomeNote) {
-        // A notebook made here starts with the welcome note, which opens with the app (T69).
-        void addWelcomeNote(source)
+      if (created && source && sampleNotes) {
+        // A notebook made here starts with the sample notes; the guide opens with the app (PEN-211).
+        void addSampleNotes(source)
           .then((id) => {
             // Only while the app is still at its start: a note opened meanwhile stays open.
             if (id && appPath() === '/') navigate(notePath(id));
           })
           .catch((error: unknown) =>
-            console.warn('[first run] could not write the welcome note', error),
+            console.warn('[first run] could not write the sample notes', error),
           );
       }
       // Not listed after all (removed meanwhile): nothing to wait for.

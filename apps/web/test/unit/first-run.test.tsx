@@ -24,12 +24,12 @@ import { nameFromRepo, repoNameOf } from '../../src/sources/first-run-flow';
 import { SourcesProvider } from '../../src/sources/context';
 import { useSourcesState } from '../../src/sources/hooks';
 import { Sources, type Source } from '../../src/sources/registry';
-import { addWelcomeNote } from '../../src/sources/welcome-note';
+import { addSampleNotes } from '../../src/sources/sample-notes';
 
-// The welcome note, watched: the first run writes it, Add Notebook (A1562) never does.
-vi.mock(import('../../src/sources/welcome-note'), async (original) => {
+// The sample notes, watched: the first run writes them, Add Notebook (A1562) never does.
+vi.mock(import('../../src/sources/sample-notes'), async (original) => {
   const real = await original();
-  return { ...real, addWelcomeNote: vi.fn(real.addWelcomeNote) };
+  return { ...real, addSampleNotes: vi.fn(real.addSampleNotes) };
 });
 
 const info = (notebookId: string): GitNotebookInfo => ({
@@ -260,7 +260,7 @@ let root: Root;
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   near = () => true;
-  vi.mocked(addWelcomeNote).mockClear();
+  vi.mocked(addSampleNotes).mockClear();
   vi.stubGlobal('IntersectionObserver', SeeingObserver);
   host = document.createElement('div');
   document.body.append(host);
@@ -381,8 +381,8 @@ describe('the first run (A1030, First Run C)', () => {
     expect($('first-run')).toBeNull();
     expect(add).toHaveBeenLastCalledWith(
       expect.objectContaining({ remote: 'git@github.com:me/field-notes.git', name: 'Journal' }),
-    ); // A notebook made on the first run starts with the welcome note.
-    expect(addWelcomeNote).toHaveBeenCalledTimes(1);
+    ); // A notebook made on the first run starts with the sample notes.
+    expect(addSampleNotes).toHaveBeenCalledTimes(1);
   });
 
   it('says what git refused, in place, and Try Again asks again', async () => {
@@ -1083,7 +1083,7 @@ describe('Add Notebook from Settings: the same screens (A1562)', () => {
     expect(onClose).toHaveBeenCalledTimes(2);
   });
 
-  it('ends on the new notebook’s page in Settings, with no welcome note', async () => {
+  it('ends on the new notebook’s page in Settings, with no sample notes', async () => {
     const { add, onClose } = await openAdd();
     window.history.replaceState(null, '', '/settings/git-notebooks');
     await press('first-run-continue');
@@ -1098,7 +1098,7 @@ describe('Add Notebook from Settings: the same screens (A1562)', () => {
       expect.objectContaining({ remote: 'git@github.com:me/field-notes.git', name: 'Field Notes' }),
     );
     expect(window.location.pathname).toBe('/settings/git-notebooks/NB1');
-    expect(addWelcomeNote).not.toHaveBeenCalled();
+    expect(addSampleNotes).not.toHaveBeenCalled();
   });
 
   it('marks the notebooks on this Mac Already Added, in the list and in a picked repository', async () => {

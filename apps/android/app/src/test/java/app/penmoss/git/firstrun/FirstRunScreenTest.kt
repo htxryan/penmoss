@@ -69,6 +69,9 @@ class FirstRunScreenTest {
     private val adds = mutableListOf<Added>()
     private val holds = mutableListOf<Boolean>()
     private var done: String? = "none"
+    /** The note the flow ended on (PEN-211: the sample guide), and the notebooks given sample notes. */
+    private var endedOn: String? = "none"
+    private val samples = mutableListOf<String>()
 
     private fun repoJson(name: String, size: Int) =
         """{"full_name":"ryan/$name","name":"$name","owner":{"login":"ryan"},"private":true,"default_branch":"main",
@@ -109,6 +112,10 @@ class FirstRunScreenTest {
             adds += Added(place, name)
             answer(place, name)
         },
+        sampleNotes = { id ->
+            samples += id
+            "GUIDE"
+        },
         added = { emptySet() },
         statuses = statuses,
         syncNow = {},
@@ -129,7 +136,7 @@ class FirstRunScreenTest {
     private fun show(deps: FirstRunDeps, firstRun: Boolean = true) {
         compose.setContent {
             PenmossTheme {
-                NotebookSteps(deps, firstRun, onDone = { done = it }, onHold = { holds += it }, onCancel = if (firstRun) null else ({ done = "cancelled" }))
+                NotebookSteps(deps, firstRun, onDone = { id, note -> done = id; endedOn = note }, onHold = { holds += it }, onCancel = if (firstRun) null else ({ done = "cancelled" }))
             }
         }
     }
@@ -186,6 +193,9 @@ class FirstRunScreenTest {
         compose.waitUntil(5_000) { done != "none" }
         assertEquals(localId, done)
         assertEquals(listOf(true, false), holds)
+        // The notebook it made starts with the sample notes, and the flow ends on their guide (PEN-211).
+        assertEquals(listOf(localId), samples)
+        assertEquals("GUIDE", endedOn)
     }
 
     /** Welcome to the first sync, as the test above walks it. */
@@ -325,6 +335,11 @@ class FirstRunScreenTest {
         tap("first-run-make")
         compose.waitUntil(5_000) { adds.isNotEmpty() }
         assertEquals("tok-work", adds.last().place.token)
+        // Add Notebook makes it with no sample notes: only the first run's notebook gets them (PEN-211).
+        statuses.value = mapOf(localId to GitEngineStatus(phase = "synced", lastSyncAt = 1L))
+        compose.waitUntil(5_000) { done != "none" }
+        assertEquals(emptyList<String>(), samples)
+        assertEquals(null, endedOn)
     }
 
     /** With one account, the switcher is above the list; an account added in Manage GitHub Accounts is in it after, not asked for. */

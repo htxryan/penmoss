@@ -1084,7 +1084,9 @@ test('the Tags page: its title and filter drag the window, and its tables scroll
   const tags = Array.from({ length: 30 }, (_, n) => `#topic${String(n).padStart(2, '0')}`);
   await newNote(page, `Tagged ${RUN}`, `${tags.join(' ')} `);
   await go(page, '/tags');
-  await expect(page.locator('.tags-row[data-tag]')).toHaveCount(30, { timeout: 30_000 });
+  // This note's 30, and the sample Garden Plan's #garden the first run's notebook starts with (PEN-211).
+  await expect(page.locator('.tags-row[data-tag^="topic"]')).toHaveCount(30, { timeout: 30_000 });
+  await expect(page.locator('.tags-row[data-tag]')).toHaveCount(31);
 
   // The page's top drags, as a page's title bar does, beside the sidebar and clear of its
   // resize strip (A1147); the filter in it still types.

@@ -12,12 +12,13 @@ const SHOTS = process.env['PENMOSS_EVIDENCE'];
 // T69 (D58, #228, A1146) as First Run C (Ryan's review of #192, findings 2–4): the first run with
 // no git notebook is one step per screen. A short welcome, Create or Open Notebook, Pick
 // Repository, then Name Your Notebook when a new one is made, each with the "Step n of 3" bar and
-// Back. Branch and folder wait under More Options. A notebook made here starts with a welcome
-// note, which opens; one that exists opens with no name asked.
+// Back. Branch and folder wait under More Options. A notebook made here starts with the sample
+// notes (PEN-211): the guide, which opens, and the garden note it links to; one that exists opens
+// with no name asked.
 
 test.use({ seed: null });
 
-test('the welcome, then a new notebook made in an empty repository, with its welcome note', async ({
+test('the welcome, then a new notebook made in an empty repository, with its sample notes', async ({
   page,
   host,
 }) => {
@@ -79,23 +80,48 @@ test('the welcome, then a new notebook made in an empty repository, with its wel
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/name.png` });
   await firstRun.getByTestId('first-run-make').click();
 
-  // The app opens on the new notebook's welcome note, once the first sync is done.
+  // The app opens on the new notebook's sample guide, once the first sync is done (PEN-211).
   await expect(page.getByTestId('first-run')).toHaveCount(0, { timeout: 30_000 });
   await expect(page.getByTestId('note-title')).toHaveValue('Welcome to Penmoss', {
     timeout: 20_000,
   });
-  await expect(page.getByTestId('note-view').locator('.ProseMirror')).toContainText(
-    'Your notes live in this notebook',
-  );
-  await expect(
-    page
-      .getByRole('tree', { name: 'Folders and notes' })
-      .getByRole('treeitem', { name: 'Welcome to Penmoss', exact: true }),
-  ).toBeVisible();
+  const view = page.getByTestId('note-view').locator('.ProseMirror');
+  await expect(view).toContainText('Your notes live in this notebook');
+  const tree = page.getByRole('tree', { name: 'Folders and notes' });
+  for (const title of ['Welcome to Penmoss', 'Garden Plan']) {
+    await expect(tree.getByRole('treeitem', { name: title, exact: true })).toBeVisible();
+  }
   // Its tag examples are code, not tags.
   await expect(page.getByTestId('note-view').locator('code', { hasText: '#ideas' })).toBeVisible();
-  if (SHOTS) await page.screenshot({ path: `${SHOTS}/welcome-note.png` });
+  // A checklist to tick, and a comment thread from Penmoss on its comment line.
+  await expect(view.locator('li[data-checked="false"]')).toHaveCount(4);
+  await expect(view.locator('.pm-comment')).toHaveText(
+    'Read the comment on this line, then reply to it or resolve it.',
+  );
+  await expect(page.getByTestId('comments-count')).toHaveText('1');
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/sample-guide.png` });
   expect((await host.notebooks.list()).map((notebook) => notebook.name)).toEqual(['Field Notes']);
+
+  // Its link opens the garden note, with its drawing.
+  await view.locator('a.pm-wikilink', { hasText: 'Garden Plan' }).click();
+  await expect(page.getByTestId('note-title')).toHaveValue('Garden Plan');
+  const drawing = view.getByTestId('drawing');
+  await expect(drawing).toHaveAttribute('data-state', 'ready', { timeout: 20_000 });
+  expect(
+    await drawing.locator('img').evaluate((img: HTMLImageElement) => img.naturalWidth),
+  ).toBeGreaterThan(100);
+  await expect(view.locator('a.pm-wikilink', { hasText: 'Welcome to Penmoss' })).toBeVisible();
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/sample-garden.png` });
+
+  // Both notes and the drawing's two files reach the repository.
+  const pushed = remote.replace('file://', '');
+  await pushedUntil(page, () => {
+    const files = host.git(pushed, ['ls-tree', '-r', '--name-only', 'main']);
+    expect(files).toContain('Welcome to Penmoss.md');
+    expect(files).toContain('Garden Plan.md');
+    expect(files).toMatch(/attachments\/[0-9a-f]{64}\.svg/);
+    expect(files).toMatch(/attachments\/[0-9a-f]{64}\.excalidraw/);
+  });
 
   // A note made in it reaches the repository.
   await page.keyboard.press(NEW_NOTE);
@@ -108,7 +134,7 @@ test('the welcome, then a new notebook made in an empty repository, with its wel
   expect(errors).toEqual([]);
 });
 
-test('opening a notebook that exists asks for no name, and adds no welcome note', async ({
+test('opening a notebook that exists asks for no name, and adds no sample notes', async ({
   page,
   host,
 }) => {

@@ -82,7 +82,7 @@ const refOf = (key: string, noteId: string) =>
 
 /**
  * Every `note open` the record holds now (ref, how, shape, at), logged and attached to the report:
- * the evidence of which open the test reads. The welcome note the first run opens is one of them.
+ * the evidence of which open the test reads. The sample guide the first run opens is one of them.
  */
 async function logOpens(page: Page, testInfo: TestInfo, label: string): Promise<void> {
   const opens = (await noteEvents(page, 'open')).map(({ id, at, props }) => ({
@@ -164,7 +164,7 @@ test('a note’s shape and typing are recorded by ref, shown in Analytics Data; 
   opened.push(launched);
   const { app, page, home } = launched;
   await mainBounds(app, { x: 0, y: 0, width: 1280, height: 720 });
-  // A new notebook's first run ends on its welcome note: that note's open is in the record too,
+  // A new notebook's first run ends on its sample guide: that note's open is in the record too,
   // under its own ref, before this test's note is made.
   await gitNotebook(launched);
 
@@ -193,7 +193,7 @@ test('a note’s shape and typing are recorded by ref, shown in Analytics Data; 
   await logOpens(page, testInfo, 'before-reopen');
 
   // Opened again: a note open with the same ref, its 16 blocks in its shape (AC2, AC5). The open
-  // recorded by this showing, not an earlier one: the record already holds the welcome note's
+  // recorded by this showing, not an earlier one: the record already holds the sample guide's
   // and this note's own first open (`p:0`, before a line was typed), and the page sends its
   // events a moment after it records them.
   await go(page, '/');
@@ -214,7 +214,7 @@ test('a note’s shape and typing are recorded by ref, shown in Analytics Data; 
   expect(last!.props['titleChars']).toBe(TITLE.length);
 
   // Refs, never the note's id, title or words; this note's ref throughout (AC1, AC2): every
-  // event the writing made names it, and the opens before it name only it and the welcome note.
+  // event the writing made names it, and the opens before it name only it and the sample guide.
   const events = await noteEvents(page);
   for (const event of events) expect(event.props['note']).toMatch(/^[0-9a-f]{16}$/);
   const written = events.filter((event) => event.name === 'typing' || event.name === 'blocks');

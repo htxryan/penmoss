@@ -211,6 +211,10 @@ data class SearchFilters(
 @Serializable
 data class NoteRef(val id: String, val title: String? = null)
 
+/** The sample notes `POST /api/sample-notes` wrote (PEN-211): the guide's id, null for none. */
+@Serializable
+data class SampleNotesRef(val id: String? = null)
+
 /** A daily or weekly note `POST /api/daily` filed in the Journal (T40 P5): its id. */
 @Serializable
 data class DailyNoteRef(val id: String, val created: Boolean = false)

@@ -514,6 +514,12 @@ class GitNotebookHub(
     }
 
     /**
+     * The sample notes the first run's new notebook starts with (PEN-211), written by its page as
+     * the Mac writes them; Room gets them by sync. The guide's id, null when none were written.
+     */
+    suspend fun sampleNotes(localId: String): String? = graph(localId).api.sampleNotes()
+
+    /**
      * Remove (A856): the owner check names how many changes are lost (A855's "Remove warns about
      * unpushed edits"); the clone, the page's store, the notebook's database and secrets go.
      */

@@ -15,6 +15,7 @@ import {
   type GitTransport,
 } from '@penmoss/git-notebook';
 import { readTitle, initNote, setTitle } from '@penmoss/model/note';
+import { readThreads } from '@penmoss/model/comments';
 import {
   mergedSettings,
   readSettings,
@@ -547,6 +548,45 @@ describe('the notes server (A874)', () => {
     expect(await captureNoteId(uuid)).toBe(noteId);
     expect(await captureNoteId('01JBN0000000000000000000P1')).toBe('01JBN0000000000000000000P1');
     expect((await phone.http('POST', '/api/capture', { ...capture, id: '../x' })).status).toBe(400);
+  });
+
+  it('the first run’s sample notes: the guide and the garden note, its drawing, pushed; once (PEN-211)', async () => {
+    const remote = new MemoryRemote();
+    const phone = fakeApp({ remote });
+    await phone.app.call('open', { notebookId: NOTEBOOK, name: 'Work', create: true });
+    await settle(phone.app);
+    const wrote = await phone.http('POST', '/api/sample-notes', {});
+    expect(wrote.status).toBe(200);
+    const guide = String(wrote.json?.['id']);
+    expect(guide).toMatch(/^[0-9A-HJKMNP-TV-Z]{26}$/);
+    // Room gets them by sync, as any note.
+    const changes = await phone.http('GET', '/sync/changes?since=0');
+    const titles = (changes.json?.['notes'] as Array<Record<string, unknown>>)
+      .map((row) => row['title'])
+      .sort();
+    expect(titles).toEqual(['Garden Plan', 'Welcome to Penmoss']);
+    // Once only: a notebook with notes gets none.
+    expect((await phone.http('POST', '/api/sample-notes', {})).json).toEqual({ id: null });
+    await settle(phone.app);
+    // The Mac reads the guide, in the phone's words, with its comment, and the drawing's files.
+    const mac = await GitNotebookEngine.open({
+      transport: new MemoryTransport({
+        remote,
+        branch: 'main',
+        root: '',
+        author: { name: 'Mac', email: 'mac@example.invalid' },
+      }),
+      storage: new MemoryStorage(),
+      secrets: new MemorySecrets(),
+      writer: { kind: 'device', label: 'Penmoss for Mac' },
+    });
+    await mac.sync();
+    const doc = mac.replica.note(guide)!;
+    expect(readTitle(doc)).toBe('Welcome to Penmoss');
+    expect(readThreads(doc).map((thread) => thread.author.label)).toEqual(['Penmoss']);
+    const tree = remote.commits.get(remote.branches.get('main')!)!.tree;
+    const kept = [...tree.keys()].filter((path) => path.startsWith('attachments/'));
+    expect(kept.map((path) => path.split('.').pop()).sort()).toEqual(['excalidraw', 'svg']);
   });
 
   it('a push that fails still delivers what its fetch brought, and says when it tries again', async () => {

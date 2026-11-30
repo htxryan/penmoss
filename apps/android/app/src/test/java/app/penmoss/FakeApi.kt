@@ -86,6 +86,14 @@ open class FakeApi : PenmossApi {
         return onCapture(request)
     }
 
+    /** How many times the sample notes were asked for (PEN-211). */
+    var sampleNotesAsked = 0
+
+    override suspend fun sampleNotes(): String? {
+        sampleNotesAsked++
+        return null
+    }
+
     /** Settings changes sent (T40 P1), in order; [onSettings] answers each (offline by default). */
     val settingsChanges = CopyOnWriteArrayList<SettingsChange>()
     var onSettings: (SettingsChange) -> SettingsReply = { throw java.io.IOException("offline") }

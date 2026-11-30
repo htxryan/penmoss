@@ -10,7 +10,7 @@
  *
  * Settings → All Notebooks → Add Notebook… (A1562) is this same flow, its screens and their state,
  * in a sheet over Settings (`AddNotebook`): it starts at Create or Open Notebook with Cancel in
- * Back's place, writes no welcome note, and ends on the notebook's page in Settings.
+ * Back's place, writes no sample notes, and ends on the notebook's page in Settings.
  *
  * The first run ends with the consent question (PEN-137), "Last Step", when this Mac has no answer
  * yet: the app opens once it is answered. Add Notebook never asks it. Each step the first run
@@ -191,7 +191,7 @@ function NotebookSteps({
   onDone,
 }: {
   git: DesktopGit;
-  /** The first run: the welcome, the welcome note, and the first notebook's words. */
+  /** The first run: the welcome, the sample notes, and the first notebook's words. */
   firstRun: boolean;
   onHold?: ((hold: boolean) => void) | undefined;
   onCancel?: (() => void) | undefined;
@@ -633,7 +633,7 @@ function NotebookSteps({
         <SettingUp
           setup={screen.setup}
           add={add}
-          welcomeNote={firstRun}
+          sampleNotes={firstRun}
           onDone={(notebookId) => finish(notebookId)}
           onNeedsName={(place) => replace({ at: 'name', place })}
           back={back}

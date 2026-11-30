@@ -54,9 +54,10 @@ fun NotebooksHome(
                         app.penmoss.git.firstrun.rememberFirstRunDeps(graph),
                         firstRun = true,
                         onHold = { held = it },
-                        onDone = { localId ->
+                        onDone = { localId, guide ->
                             held = false
-                            if (localId != null) GitNotebookActivity.open(context, localId)
+                            // A notebook the first run made opens on its sample guide (PEN-211).
+                            if (localId != null) GitNotebookActivity.open(context, localId, note = guide)
                         },
                     )
                     // A phone with notebooks from before the usage question is asked it once, before Home (PEN-137, AC9).

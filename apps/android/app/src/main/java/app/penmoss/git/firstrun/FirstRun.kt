@@ -60,6 +60,8 @@ class FirstRunDeps(
     val signIn: GitHubDeviceSignIn?,
     /** Adds the notebook at [Place] (made when [name] is given and the place holds none). */
     val add: suspend (place: Place, name: String?) -> AddResult,
+    /** Writes the sample notes into a notebook the first run made (PEN-211): the guide's id. */
+    val sampleNotes: suspend (localId: String) -> String? = { null },
     /** The notebook ids on this phone already: shown Already Added. */
     val added: () -> Set<String>,
     val statuses: StateFlow<Map<String, GitEngineStatus>>,
@@ -110,6 +112,7 @@ class FirstRunDeps(
                 ),
                 signIn = graph.githubSignIn.takeIf { it.available },
                 add = { place, name -> hub.add(place.remote, place.branch, place.dir, name, place.token) },
+                sampleNotes = hub::sampleNotes,
                 added = { hub.list.value.map { it.notebookId }.toSet() },
                 statuses = hub.statuses,
                 syncNow = { hub.syncNow(it) },
@@ -144,13 +147,14 @@ class FirstRunDeps(
  * one flow, as a stack of screens. Each step goes on to the next, Back goes to the one before.
  * The first run starts at the welcome; Add Notebook at Create or Open Notebook, with Cancel in
  * Back's place. [onHold] keeps the first run on screen while a notebook is set up, past the moment
- * the list has it, until its first sync; [onDone] ends the flow on the notebook (null: it went).
+ * the list has it, until its first sync; [onDone] ends the flow on the notebook (null: it went),
+ * and on the first run's sample guide when it made the notebook and wrote the sample notes (PEN-211).
  */
 @Composable
 fun NotebookSteps(
     deps: FirstRunDeps,
     firstRun: Boolean,
-    onDone: (localId: String?) -> Unit,
+    onDone: (localId: String?, note: String?) -> Unit,
     onHold: (Boolean) -> Unit = {},
     onCancel: (() -> Unit)? = null,
 ) {
@@ -162,6 +166,8 @@ fun NotebookSteps(
     val added = remember { deps.added() }
     val scope = rememberCoroutineScope()
     val screen = stack.last()
+    /** The sample guide the first run's new notebook opens on (PEN-211). */
+    var guide by remember { mutableStateOf<String?>(null) }
     fun go(next: Screen) {
         stack = stack + next
     }
@@ -178,7 +184,7 @@ fun NotebookSteps(
             replace(Screen.Consent(localId))
         } else {
             onHold(false)
-            onDone(localId)
+            onDone(localId, guide)
         }
     }
     // The notebook is made by then: Back never goes behind Setting Up or the questions after it.
@@ -398,6 +404,8 @@ fun NotebookSteps(
                 deps,
                 screen.setup,
                 add,
+                sampleNotes = firstRun,
+                onGuide = { guide = it },
                 onDone = { localId ->
                     // AI Descriptions first, once per phone (PEN-161); then the usage question.
                     if (firstRun && deps.ai?.pending() == true) replace(Screen.AiQuestion(localId)) else lastStep(localId)
@@ -429,7 +437,7 @@ fun NotebookSteps(
                         scope.launch {
                             runCatching { deps.answerConsent(answer) }
                             onHold(false)
-                            onDone(screen.localId)
+                            onDone(screen.localId, guide)
                         }
                     },
                     openUrl = deps.openUrl,
@@ -455,7 +463,17 @@ private sealed interface Phase {
  * Retry and Open Anyway; Open Now shows after 15 s so a slow sync never traps anyone.
  */
 @Composable
-private fun SettingUp(deps: FirstRunDeps, setup: Setup, add: suspend (Place, String?) -> AddResult, onDone: (String?) -> Unit, onNeedsName: (Place) -> Unit, back: () -> Unit) {
+private fun SettingUp(
+    deps: FirstRunDeps,
+    setup: Setup,
+    add: suspend (Place, String?) -> AddResult,
+    /** The first run: a notebook made here starts with the sample notes (PEN-211). */
+    sampleNotes: Boolean,
+    onGuide: (String) -> Unit,
+    onDone: (String?) -> Unit,
+    onNeedsName: (Place) -> Unit,
+    back: () -> Unit,
+) {
     var phase by remember { mutableStateOf<Phase>(Phase.Adding) }
     var attempt by remember { mutableIntStateOf(0) }
     var slow by remember { mutableStateOf(false) }
@@ -470,7 +488,20 @@ private fun SettingUp(deps: FirstRunDeps, setup: Setup, add: suspend (Place, Str
         try {
             when (val result = add(place, if (setup is Setup.Open) null else setup.name)) {
                 AddResult.NeedsName -> onNeedsName(place)
-                is AddResult.Added -> phase = Phase.Syncing(result.notebook.localId)
+                is AddResult.Added -> {
+                    val localId = result.notebook.localId
+                    // A notebook made here starts with the sample notes, its guide opened at the end
+                    // (PEN-211). Without them the notebook is still made: they are a start, not a step.
+                    if (sampleNotes && result.created) {
+                        runCatching { deps.sampleNotes(localId) }
+                            .onSuccess { id -> if (id != null) onGuide(id) }
+                            .onFailure { error ->
+                                if (error is CancellationException) throw error
+                                app.penmoss.log.PenmossLog.warn("FirstRun", "Could not write the sample notes: ${error.message}")
+                            }
+                    }
+                    phase = Phase.Syncing(localId)
+                }
             }
         } catch (error: CancellationException) {
             throw error
