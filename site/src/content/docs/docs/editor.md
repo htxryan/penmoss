@@ -34,6 +34,10 @@ Paste or drop any file, up to 50 MB. Pictures can be PNG, JPEG, GIF, WebP or AVI
 
 `![[Title]]` on a line of its own shows another note inside this one, read-only; `![[Title#Heading]]` shows one section.
 
+## Drawings
+
+Type `/` and choose **Diagram: Excalidraw** to draw.
+
 ## Line symbols
 
 Line symbols are marks at the start of a line, such as ★ or ?, set in **Settings → Symbols**.

@@ -43,7 +43,7 @@ A fact lives on one page; the others link to it.
 | What is recorded, and how to see or stop it   | `help/usage-data.md`; `help/privacy.md` summarises it |
 | Updating the relay                            | `relay/manage.md` (Update your relay)                 |
 | The CLI for agents, and allowing its commands | `reference/cli.md` (Agents and the CLI)               |
-| What works where                              | `index.mdx` (What works where)                        |
+| Features, and where each works                | `index.mdx` (Features)                                |
 | Every shortcut                                | `shortcuts.md`                                        |
 
 ## Shape
