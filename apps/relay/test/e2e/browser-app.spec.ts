@@ -28,6 +28,14 @@ async function openApp(
   page: Page,
   computer: 'My Computer' | 'Shared Computer' = 'My Computer',
 ): Promise<void> {
+  // The usage question's dialog over the app (ExistingInstallConsent) opens once the analytics
+  // status says to ask, which can come after the app is on screen: then over a later page, in
+  // front of what the test clicks. Answered whenever it shows.
+  const consent = page.getByTestId('consent-dialog');
+  await page.addLocatorHandler(consent, async () => {
+    await consent.getByRole('button', { name: 'Don’t Share' }).click();
+    await expect(consent).toHaveCount(0);
+  });
   await page.goto('/app/');
   await page.getByRole('button', { name: computer }).click();
   const welcome = page.getByRole('button', { name: 'Get Started' });
