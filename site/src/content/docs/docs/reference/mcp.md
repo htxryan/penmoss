@@ -1,11 +1,11 @@
 ---
 title: MCP tools
-description: The 35 tools Penmoss's local MCP server gives an agent, with their arguments, and how search, edits and conflicts work.
+description: The 36 tools Penmoss's local MCP server gives an agent, with their arguments, and how search, edits and conflicts work.
 ---
 
 `penmoss mcp` is a stdio MCP server for every notebook on your Mac with an agent copy; `penmoss mcp --notebook <name>` serves one. To connect an agent, see [Connect an agent](/docs/agents/connect/). Your [relay](/docs/agents/claude-ai/) offers the same tools to Claude on the web.
 
-- **35 tools**, no resources and no prompts. Required arguments are marked \*.
+- **36 tools**, no resources and no prompts. Required arguments are marked \*.
 - **MCP versions** 2024-11-05 to 2025-11-25.
 
 ## More than one notebook
@@ -14,7 +14,7 @@ Without `--notebook`, the server reaches every notebook at once, and each tool a
 
 - **A note or folder id finds its notebook.** Tools that take an `id` or a folder id need no `notebook`. A `notebook` that doesn't match the id is refused.
 - **Searches and lists cover every notebook.** `search_notes`, `list_recent`, `list_folder`, `list_tags`, `describe_tags`, `list_comment_threads` and `get_settings` give results from every notebook, and each result names its `notebook`. Pass `notebook` to look in one. A notebook that stays busy syncing for 5 seconds is left out and listed under `skipped`.
-- **A new note, folder or daily note needs `notebook`** when there's more than one: `create_note` without a `folderId`, `get_daily_note`, `create_folder` without a `parentId`, `set_settings`, `rename_tag`, and `set_folder_sort` for the top level. Without it, the server says which notebooks there are.
+- **A new note, folder or daily note needs `notebook`** when there's more than one: `create_note` without a `folderId`, `get_daily_note`, `create_folder` without a `parentId`, `set_settings`, `rename_tag`, `delete_tag`, and `set_folder_sort` for the top level. Without it, the server says which notebooks there are.
 - **Nothing moves between notebooks.** Moving a note or folder into another notebook's folder is refused with `cross_notebook`. Make it in the other notebook and trash this one.
 - **Semantic search covers every notebook** when it's on in Settings → Semantic Search; `coverage` says how far each notebook's index has got.
 - **One channel for every notebook.** With `--channel`, the session is listed in every notebook, so **Send To…** offers it in each one. A thread arrives naming its notebook (`notebook`), and the agent's reply goes back to that notebook at once.
@@ -73,6 +73,7 @@ Meaning needs the model on this Mac, and **Settings → Semantic Search** on whe
 | `set_properties` | Changes the title, the tags or the description                      | `id`\*, `title`, `tags`, `description`, `baseVersion`                                         |
 | `tag_note`       | Adds and removes tags                                               | `id`\*, `add`, `remove`, `baseVersion`                                                        |
 | `rename_tag`     | Renames a tag in every note, or merges it into another              | `from`\*, `to`\*, `merge`                                                                     |
+| `delete_tag`     | Deletes a tag, and the tags inside it, from every note              | `tag`\*                                                                                       |
 | `move_note`      | Moves a note to a folder, or the top level (`null`)                 | `id`\*, `folderId`\*                                                                          |
 | `trash_note`     | Moves a note to Trash                                               | `id`\*                                                                                        |
 | `restore_note`   | Takes a note out of Trash                                           | `id`\*                                                                                        |

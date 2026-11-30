@@ -47,7 +47,7 @@ import {
 import { bodyDelta, readNoteState, renderNote, versionMarkdown } from '@penmoss/model/markdown';
 import type { CommentChange, StatusFilter } from '@penmoss/model/comment-delivery';
 import { setBody } from '@penmoss/model/history';
-import { setFrontmatterTag } from '@penmoss/model/tags';
+import { setFrontmatterTag, type TagChange } from '@penmoss/model/tags';
 import { readWorkspace } from '@penmoss/model/workspace';
 import * as Y from '@y/y';
 import type { ActivityEntry } from '../agent-activity';
@@ -645,6 +645,19 @@ export class LocalNotebook {
    */
   deleteTag(input: { readonly tag: string }) {
     return this.tagger.deleteTag(input);
+  }
+
+  /**
+   * The app's tag changes (Android's Tags screen, PEN-216): renames, merges and deletes with the
+   * Mac's Undo. See `LocalTags.changeTags`.
+   */
+  changeTags(changes: readonly TagChange[]) {
+    return this.tagger.changeTags(changes);
+  }
+
+  /** Undo for `changeTags`, while this notebook is open. */
+  undoTagChange(undo: string) {
+    return this.tagger.undoTagChange(undo);
   }
 
   /** `get_backlinks`: the notes linking to a note, and those naming its title without a link. */

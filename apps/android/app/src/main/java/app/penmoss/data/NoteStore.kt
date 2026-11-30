@@ -90,6 +90,7 @@ class NoteStore private constructor(
     // NoteIndex
     suspend fun savePageText(noteId: String, text: String, headings: String = "", tags: List<String> = emptyList()) = index.savePageText(noteId, text, headings, tags)
     suspend fun renameTagLocally(from: String, to: String, noteIds: List<String>) = index.renameTagLocally(from, to, noteIds)
+    suspend fun changeTagLocally(from: String, to: String?, noteIds: List<String>) = index.changeTagLocally(from, to, noteIds)
     fun observeTagCounts(): Flow<List<TagCountRow>> = index.observeTagCounts()
     fun observeTagsOf(noteId: String): Flow<List<String>> = index.observeTagsOf(noteId)
     fun observeNoteTags(): Flow<List<List<String>>> = index.observeNoteTags()

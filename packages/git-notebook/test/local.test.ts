@@ -480,8 +480,8 @@ describe('the local MCP server', () => {
         .sort(),
     ).toEqual([]);
     // G6 (A858): the four history tools are here now; T60 (A1064): the five comment tools too.
-    // PEN-68: describe_tags.
-    expect(localTools().length).toBe(35);
+    // PEN-68: describe_tags. PEN-216: delete_tag.
+    expect(localTools().length).toBe(36);
     expect(ABSENT_TOOLS.size).toBe(0);
     expect((await rpc('nope/nope')).error!.code).toBe(-32601);
     for (const name of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) {
@@ -573,6 +573,38 @@ describe('the local MCP server', () => {
     expect((await tool('read_note', { id })).content[1]!.text).toBe(
       `## Sketch\n\n${drawing}\n\n## Notes\n\nFinal\n`,
     );
+  });
+
+  it('deletes a tag and its nested tags from every note, with its description (PEN-216)', async () => {
+    const { tool, saves } = await server();
+    const beds = (
+      await tool('create_note', {
+        title: 'Beds',
+        markdown: 'Raised #garden beds and #garden/herbs',
+      })
+    ).structuredContent.id as string;
+    const seeds = (await tool('create_note', { title: 'Seeds', tags: ['garden', 'shopping'] }))
+      .structuredContent.id as string;
+    const before = saves();
+    const deleted = await tool('delete_tag', { tag: '#garden' });
+    expect(deleted.isError).toBeUndefined();
+    expect(deleted.structuredContent).toMatchObject({ tag: 'garden' });
+    expect((deleted.structuredContent.notes as string[]).sort()).toEqual([beds, seeds].sort());
+    expect(saves()).toBe(before + 1);
+    expect((await tool('read_note', { id: beds })).content[1]!.text).toContain(
+      'Raised garden beds and garden/herbs',
+    );
+    expect((await tool('list_tags', {})).structuredContent).toEqual({
+      tags: [{ name: 'shopping', notes: 1 }],
+    });
+    // Again: nothing to delete, nothing refused.
+    expect((await tool('delete_tag', { tag: 'garden' })).structuredContent).toEqual({
+      tag: 'garden',
+      notes: [],
+    });
+    const invalid = await tool('delete_tag', { tag: 'not a tag' });
+    expect(invalid.isError).toBe(true);
+    expect(invalid.content[0]!.text).toContain('Not a valid tag');
   });
 
   it('creates, searches, reads and edits notes, and refuses what it cannot do', async () => {

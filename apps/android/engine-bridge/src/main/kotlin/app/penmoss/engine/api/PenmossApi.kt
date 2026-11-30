@@ -125,6 +125,16 @@ interface PenmossApi {
      */
     suspend fun setTagDescription(tag: String, description: String): String? = throw UnsupportedOperationException("setTagDescription")
 
+    /**
+     * Delete… and Merge Into… on the Tags screen (PEN-216; `POST /api/tags/change`): each change
+     * (a [TagChange.to] of null deletes) in every note that has the tag, the descriptions moved as
+     * the Mac's, with an undo id for [undoTagChange] while the notebook's page stays open.
+     */
+    suspend fun changeTags(changes: List<TagChange>): TagChangeReply = throw UnsupportedOperationException("changeTags")
+
+    /** The Undo of a [changeTags] (`POST /api/tags/undo`): the notes and descriptions put back. */
+    suspend fun undoTagChange(undo: String): TagChangeReply = throw UnsupportedOperationException("undoTagChange")
+
     /** Generate AI Description for a tag (`POST /api/ai/tags/describe`): what came of it, written when it worked. */
     suspend fun describeTag(tag: String): AiNowAnswer = throw UnsupportedOperationException("describeTag")
 
@@ -455,6 +465,14 @@ class HttpPenmossApi(
             put("description", description)
         }
         return send("PUT", url("api/tags/description"), body.toString().toRequestBody(JSON_TYPE), TagDescribed.serializer()).description
+    }
+
+    override suspend fun changeTags(changes: List<TagChange>): TagChangeReply =
+        send("POST", url("api/tags/change"), json(TagChanges.serializer(), TagChanges(changes)), TagChangeReply.serializer())
+
+    override suspend fun undoTagChange(undo: String): TagChangeReply {
+        val body = buildJsonObject { put("undo", undo) }
+        return send("POST", url("api/tags/undo"), body.toString().toRequestBody(JSON_TYPE), TagChangeReply.serializer())
     }
 
     override suspend fun describeTag(tag: String): AiNowAnswer {
