@@ -354,9 +354,16 @@ class DrawingInstrumentedTest {
         instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_ESCAPE)
     }
 
-    /** Picks one of Excalidraw's tools from its toolbar. */
+    /**
+     * Picks one of Excalidraw's tools from its toolbar, and waits until Excalidraw's state has it:
+     * the click is a React update, and a touch sent before it lands meets the tool before (the
+     * text box then never opened, once on CI after #306).
+     */
     private fun tool(name: String) {
         js("document.querySelector('[data-testid=\"drawing-editor\"] [data-testid=\"toolbar-$name\"]').click(), true")
+        waitUntil("the $name tool chosen", 5_000) {
+            decode(js("document.querySelector('[data-testid=\"drawing-editor\"]').dataset.tool")) == name
+        }
     }
 
     /** A point on Excalidraw's canvas, given in CSS pixels from its top left, as screen pixels. */
