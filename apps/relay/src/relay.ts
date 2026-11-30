@@ -68,7 +68,7 @@ export function relayInstructions(
 - A note's id or short id finds its notebook, so tools that take one need no notebook argument. A folder id finds its notebook too.
 - search_notes, list_recent, list_folder, list_tags, describe_tags, list_comment_threads and get_settings cover every notebook unless you pass notebook; each result names its notebook.
 - With more than one notebook, pass notebook (its name) to create_note without a folderId, get_daily_note, create_folder without a parentId, set_settings, rename_tag, delete_tag, and set_folder_sort for the top level.
-- Notes and folders never move between notebooks: to move one, make it in the other notebook and trash it here.
+- move_note, move_folder, copy_note and copy_folder put a note or folder in another notebook when you pass toNotebook, or a folder of that notebook: there it is a new note or folder with new ids, its pictures and files copied, and a move puts the original in Trash where it was.
 - Find notes with search_notes (words only here), list_recent, list_folder or list_tags; read one with read_note.
 - Many notes have a description: a sentence or two on what the note is about. search_notes, list_recent, list_folder and get_backlinks give it, and read_note gives the description of each note it links to (links). Read descriptions to choose which notes to open before reading their whole text.
 - The user describes what some tags mean: describe_tags gives each tag's description, and its parents'. Read them before choosing tags for a note or to know what a tag is for.

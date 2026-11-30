@@ -163,6 +163,25 @@ export interface NoteCopyOptions {
   readonly tags?: boolean;
 }
 
+const COPY = / \(copy(?: (\d+))?\)$/;
+
+/**
+ * Duplicate's title (#227): `<title> (copy)`, then `(copy 2)`, `(copy 3)` for later copies of
+ * the same note. A copy of a copy counts from the same base, so copying "Plan (copy)" makes the
+ * next free number of "Plan".
+ */
+export function copyTitle(title: string, titles: Iterable<string>): string {
+  const base = (title.trim() || 'Untitled').replace(COPY, '');
+  let highest = 0;
+  for (const other of titles) {
+    if (!other.startsWith(`${base} (copy`)) continue;
+    const match = COPY.exec(other);
+    if (!match || other.slice(0, match.index) !== base) continue;
+    highest = Math.max(highest, match[1] ? Number(match[1]) : 1);
+  }
+  return highest === 0 ? `${base} (copy)` : `${base} (copy ${highest + 1})`;
+}
+
 /** The node types that point at another note by `noteId` (wikilinks and embeds). */
 const LINK_NODES = new Set(['wikilink', 'embed']);
 

@@ -263,25 +263,159 @@ describe('one MCP server over several notebooks (PEN-150)', () => {
     expect(inFolder.structuredContent).toMatchObject({ notebook: 'Personal' });
   });
 
-  it('refuses to move a note or folder into another notebook', async () => {
-    const { tool, make } = await served(['Personal', 'Work']);
-    const note = await make('Personal', 'Recipe');
+  it('moves a note into another notebook as a new note, with its files and tags, the original to Trash (PEN-217)', async () => {
+    const { tool, make, books, tag } = await served(['Personal', 'Work']);
+    const note = await make('Personal', 'Recipe', 'Bake it.');
+    await tool('tag_note', { id: note, add: ['kitchen'] });
+    const png = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex').toString('base64');
+    const attached = await tool('attach_file', { id: note, name: 'cake.png', data: png });
+    expect(attached.isError).toBeUndefined();
+    const path = (attached.structuredContent as { path: string }).path;
     const work = await tool('create_folder', { notebook: 'Work', name: 'Archive' });
     const workFolder = (work.structuredContent as { id: string }).id;
+    // The folder names the notebook: no toNotebook needed.
     const moved = await tool('move_note', { id: note, folderId: workFolder });
-    expect(moved.isError).toBe(true);
-    expect(text(moved)).toContain('cross_notebook');
-    expect(text(moved)).toContain(
-      'a folder of the notebook “Work”, and this note is in “Personal”',
-    );
+    expect(moved.isError).toBeUndefined();
+    const copy = moved.structuredContent;
+    expect(copy).toMatchObject({
+      notebook: 'Work',
+      folderId: workFolder,
+      movedFrom: 'Personal',
+      movedFromId: note,
+    });
+    expect(copy['id']).not.toBe(note);
+    expect(copy['shortId']).toMatch(new RegExp(`^${tag('Work')}-`));
+    const read = await tool('read_note', { id: copy['id'] });
+    expect(read.structuredContent).toMatchObject({ notebook: 'Work', title: 'Recipe' });
+    expect(read.structuredContent['body']).toContain('Bake it.');
+    expect(read.structuredContent['tags']).toEqual(['kitchen']);
+    expect(await books.get('Work')!.attachmentAt(path)).not.toBeNull();
+    // The original is in Trash in Personal, where it can be restored.
+    const original = await tool('read_note', { id: note });
+    expect(original.structuredContent).toMatchObject({ notebook: 'Personal', deleted: true });
+  });
+
+  it('copies a note or a folder into another notebook by toNotebook, links pointing at the copies (PEN-217)', async () => {
+    const { tool, make } = await served(['Personal', 'Work']);
     const home = await tool('create_folder', { notebook: 'Personal', name: 'Home' });
     const homeId = (home.structuredContent as { id: string }).id;
-    const folderMove = await tool('move_folder', { folderId: homeId, parentId: workFolder });
-    expect(text(folderMove)).toContain('cross_notebook');
-    // Within its own notebook it moves.
+    const inner = await tool('create_folder', {
+      notebook: 'Personal',
+      name: 'Rooms',
+      parentId: homeId,
+    });
+    const innerId = (inner.structuredContent as { id: string }).id;
+    const plan = await tool('create_note', {
+      title: 'Plan',
+      folderId: homeId,
+      markdown: 'See [[Kitchen]].',
+    });
+    const planId = (plan.structuredContent as { id: string }).id;
+    const kitchen = await tool('create_note', {
+      title: 'Kitchen',
+      folderId: innerId,
+      markdown: 'Tiles.',
+    });
+    const kitchenId = (kitchen.structuredContent as { id: string }).id;
+    await tool('tag_note', { id: kitchenId, add: ['reno'] });
+
+    const copied = await tool('copy_folder', { folderId: homeId, toNotebook: 'Work', tags: false });
+    expect(copied.isError).toBeUndefined();
+    expect(copied.structuredContent).toMatchObject({
+      notebook: 'Work',
+      parentId: null,
+      notes: 2,
+      folders: 2,
+      copiedFrom: 'Personal',
+    });
+    const folderId = copied.structuredContent['folderId'] as string;
+    const listed = await tool('list_folder', { folderId });
+    expect(listed.structuredContent).toMatchObject({ notebook: 'Work' });
+    expect(JSON.stringify(listed.structuredContent)).toContain('Rooms');
+    // The originals stay, untouched.
+    expect((await tool('read_note', { id: planId })).structuredContent).not.toHaveProperty(
+      'trashed',
+      true,
+    );
+    const found = await tool('search_notes', { query: 'Kitchen', notebook: 'Work' });
+    const copyOfKitchen = (
+      found.structuredContent['results'] as Array<{ id: string; title: string }>
+    ).find((each) => each.title === 'Kitchen')!;
+    expect(copyOfKitchen.id).not.toBe(kitchenId);
+    const kitchenCopy = await tool('read_note', { id: copyOfKitchen.id });
+    // tags: false leaves the tags behind.
+    expect(kitchenCopy.structuredContent['tags'] ?? []).toEqual([]);
+
+    const single = await make('Personal', 'Groceries', 'Eggs.');
+    const one = await tool('copy_note', { id: single, toNotebook: 'Work' });
+    expect(one.structuredContent).toMatchObject({
+      notebook: 'Work',
+      folderId: null,
+      copiedFrom: 'Personal',
+      copiedFromId: single,
+    });
+    expect((await tool('read_note', { id: single })).structuredContent).toMatchObject({
+      notebook: 'Personal',
+    });
+  });
+
+  it('moves a folder into another notebook, and refuses what cannot cross (PEN-217)', async () => {
+    const { tool, make } = await served(['Personal', 'Work']);
+    const home = await tool('create_folder', { notebook: 'Personal', name: 'Home' });
+    const homeId = (home.structuredContent as { id: string }).id;
+    const note = await tool('create_note', {
+      title: 'Boiler',
+      folderId: homeId,
+      markdown: 'Service.',
+    });
+    const noteId = (note.structuredContent as { id: string }).id;
+    const work = await tool('create_folder', { notebook: 'Work', name: 'Archive' });
+    const workFolder = (work.structuredContent as { id: string }).id;
+
+    // before/after only reorder among siblings in one notebook.
+    const reordered = await tool('move_folder', {
+      folderId: homeId,
+      parentId: workFolder,
+      after: workFolder,
+    });
+    expect(reordered.isError).toBe(true);
+    // A folder that toNotebook does not hold.
+    const personalFolder = await tool('create_folder', { notebook: 'Personal', name: 'Other' });
+    const otherId = (personalFolder.structuredContent as { id: string }).id;
+    const wrong = await tool('copy_note', { id: noteId, toNotebook: 'Work', folderId: otherId });
+    expect(wrong.isError).toBe(true);
+    expect(text(wrong)).toContain(`No folder ${otherId} in “Work”`);
+    const nowhere = await tool('copy_note', { id: noteId, toNotebook: 'Nowhere' });
+    expect(text(nowhere)).toContain('No notebook here is called “Nowhere”');
+
+    const moved = await tool('move_folder', { folderId: homeId, parentId: workFolder });
+    expect(moved.isError).toBeUndefined();
+    expect(moved.structuredContent).toMatchObject({
+      notebook: 'Work',
+      parentId: workFolder,
+      notes: 1,
+      folders: 1,
+      movedFrom: 'Personal',
+    });
+    expect((await tool('read_note', { id: noteId })).structuredContent).toMatchObject({
+      deleted: true,
+    });
+    const top = await tool('list_folder', { notebook: 'Personal' });
+    expect(JSON.stringify(top.structuredContent)).not.toContain('"Home"');
+
+    // Within its own notebook a move stays a move: the same note, the same id.
+    const recipe = await make('Personal', 'Recipe');
     const kitchen = await tool('create_folder', { notebook: 'Personal', name: 'Kitchen' });
     const kitchenId = (kitchen.structuredContent as { id: string }).id;
-    expect((await tool('move_note', { id: note, folderId: kitchenId })).isError).toBeUndefined();
+    const local = await tool('move_note', { id: recipe, folderId: kitchenId });
+    expect(local.isError).toBeUndefined();
+    expect(local.structuredContent).toMatchObject({ notebook: 'Personal' });
+    const duplicated = await tool('duplicate_note', { id: recipe });
+    expect(duplicated.structuredContent).toMatchObject({
+      notebook: 'Personal',
+      title: 'Recipe (copy)',
+      folderId: kitchenId,
+    });
   });
 
   it('leaves out a notebook that stays busy, and says so', async () => {

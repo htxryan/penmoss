@@ -11,3 +11,4 @@ export * from './comment-tools';
 export * from './channel';
 export * from './session';
 export { COMMENT_TOOL_NAMES } from './tools';
+export * from './transfer';

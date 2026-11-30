@@ -480,8 +480,8 @@ describe('the local MCP server', () => {
         .sort(),
     ).toEqual([]);
     // G6 (A858): the four history tools are here now; T60 (A1064): the five comment tools too.
-    // PEN-68: describe_tags. PEN-216: delete_tag.
-    expect(localTools().length).toBe(36);
+    // PEN-68: describe_tags. PEN-216: delete_tag. PEN-217: duplicate_note, copy_note, copy_folder.
+    expect(localTools().length).toBe(39);
     expect(ABSENT_TOOLS.size).toBe(0);
     expect((await rpc('nope/nope')).error!.code).toBe(-32601);
     for (const name of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) {
@@ -678,6 +678,60 @@ describe('the local MCP server', () => {
     const backlinks = await tool('get_backlinks', { id });
     expect(backlinks.structuredContent).toMatchObject({ id, title: 'Standup', linked: [] });
     expect(saves()).toBeGreaterThanOrEqual(4);
+  });
+
+  it('duplicates and copies notes and folders, as the app does (PEN-217)', async () => {
+    const { tool } = await server();
+    const made = async (args: Record<string, unknown>) => {
+      const result = await tool('create_note', args);
+      expect(result.isError).toBeUndefined();
+      return result.structuredContent.id as string;
+    };
+    const folder = async (args: Record<string, unknown>) =>
+      (await tool('create_folder', args)).structuredContent.id as string;
+    const home = await folder({ name: 'Home' });
+    const rooms = await folder({ name: 'Rooms', parentId: home });
+    const kitchen = await made({ title: 'Kitchen', folderId: rooms, markdown: 'Tiles.' });
+    const plan = await made({ title: 'Plan', folderId: home, markdown: 'See [[Kitchen]].' });
+    await tool('tag_note', { id: kitchen, add: ['reno'] });
+
+    // Duplicate: just after it in its folder, "(copy)" then "(copy 2)", with its tags.
+    const first = await tool('duplicate_note', { id: kitchen });
+    expect(first.isError).toBeUndefined();
+    expect(first.structuredContent).toMatchObject({ title: 'Kitchen (copy)', folderId: rooms });
+    const second = await tool('duplicate_note', { id: kitchen });
+    expect(second.structuredContent).toMatchObject({ title: 'Kitchen (copy 2)' });
+    const copyOf = await tool('read_note', { id: first.structuredContent.id });
+    expect(copyOf.structuredContent).toMatchObject({ title: 'Kitchen (copy)', tags: ['reno'] });
+
+    // Copy a note to the top level, its tags left behind.
+    const loose = await tool('copy_note', { id: kitchen, tags: false });
+    expect(loose.isError).toBeUndefined();
+    expect(loose.structuredContent).toMatchObject({ folderId: null, copiedFromId: kitchen });
+    const looseNote = await tool('read_note', { id: loose.structuredContent.id });
+    expect(looseNote.structuredContent['tags'] ?? []).toEqual([]);
+    expect(looseNote.structuredContent['body']).toContain('Tiles.');
+
+    // Copy a folder: its subfolders and notes, links pointing at the copies.
+    const copied = await tool('copy_folder', { folderId: home, parentId: rooms });
+    expect(copied.isError).toBeUndefined();
+    expect(copied.structuredContent).toMatchObject({ parentId: rooms, notes: 4, folders: 2 });
+    const listed = await tool('list_folder', { folderId: copied.structuredContent.folderId });
+    const notes = listed.structuredContent['notes'] as Array<{ id: string; title: string }>;
+    const planCopy = notes.find((each) => each.title === 'Plan')!;
+    expect(planCopy.id).not.toBe(plan);
+    const planRead = await tool('read_note', { id: planCopy.id });
+    const links = planRead.structuredContent['links'] as Array<{ id: string; title: string }>;
+    expect(links).toEqual([expect.objectContaining({ title: 'Kitchen' })]);
+    expect(links[0]!.id).not.toBe(kitchen);
+    // The original's link still points at the original Kitchen; the copy's at the copy.
+    const originalLinks = await tool('get_backlinks', { id: kitchen });
+    expect(JSON.stringify(originalLinks.structuredContent)).toContain(plan);
+    expect(JSON.stringify(originalLinks.structuredContent)).not.toContain(planCopy.id);
+
+    // Into itself, refused.
+    const into = await tool('copy_folder', { folderId: 'nope' });
+    expect(into.isError).toBe(true);
   });
 
   it('attach_file takes a file of 50 MB, as the app does, and refuses one byte more (A1533)', async () => {

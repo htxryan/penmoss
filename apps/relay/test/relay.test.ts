@@ -664,11 +664,22 @@ describe('several notebooks in one relay (PEN-192)', () => {
     expect(there.structuredContent).toMatchObject({ notebook: 'Quanta' });
   });
 
-  it('refuses to move a note into the other notebook’s folder', async () => {
+  it('moves a note into the other notebook’s folder as a new note, the original to Trash (PEN-217)', async () => {
     const { tool, garden, quantaFolder } = await two();
     const moved = await tool('move_note', { id: garden, folderId: quantaFolder });
-    expect(moved.isError).toBe(true);
-    expect(moved.content[0]!.text).toMatch(/cross_notebook/);
+    expect(moved.isError).toBeFalsy();
+    expect(moved.structuredContent).toMatchObject({
+      notebook: 'Quanta',
+      folderId: quantaFolder,
+      movedFrom: 'Personal',
+      movedFromId: garden,
+    });
+    const copy = await tool('read_note', { id: moved.structuredContent!['id'] });
+    expect(copy.structuredContent).toMatchObject({ notebook: 'Quanta', title: 'Garden plan' });
+    expect((await tool('read_note', { id: garden })).structuredContent).toMatchObject({
+      notebook: 'Personal',
+      deleted: true,
+    });
   });
 
   it('pushes each notebook on its own timing, and one failing leaves the other serving', async () => {

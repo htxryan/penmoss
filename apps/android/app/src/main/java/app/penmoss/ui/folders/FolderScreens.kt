@@ -116,6 +116,8 @@ fun FolderSheet(
     onNewNoteHere: (() -> Unit)? = null,
     /** AI Descriptions for this folder (PEN-161): its setting, and Describe Notes Now. */
     ai: FolderAi? = null,
+    /** Move to Notebook… and Copy to Notebook… (PEN-217): none offered with no other notebook. */
+    onTransfer: ((move: Boolean) -> Unit)? = null,
 ) {
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val tracked = rememberTrackedDialog("folderMenu")
@@ -129,6 +131,10 @@ fun FolderSheet(
                 SheetAction("New Folder Here", "folderAction-subfolder", event = "tree.folder-menu.new-folder", tracked.done(onNewSubfolder))
                 SheetAction("Rename", "folderAction-rename", event = "tree.folder-menu.rename", tracked.done(onRename))
                 SheetAction("Move To…", "folderAction-move", event = "tree.folder-menu.move", tracked.done(onMove))
+                onTransfer?.let { transfer ->
+                    SheetAction(TransferWords.menu(move = true), "folderAction-moveToNotebook", event = "tree.transfer.move", tracked.done { transfer(true) })
+                    SheetAction(TransferWords.menu(move = false), "folderAction-copyToNotebook", event = "tree.transfer.copy", tracked.done { transfer(false) })
+                }
                 // The web's names, with "…" for what asks first (T39 pass 3, A891).
                 SheetAction("Delete Folder…", "folderAction-delete", event = "tree.folder-menu.delete", tracked.done(onDelete))
                 ai?.let { FolderAiSection(it, tracked.done(it.onDescribeAll)) }

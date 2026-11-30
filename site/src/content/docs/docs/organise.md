@@ -7,6 +7,8 @@ description: Organise notes in notebooks, folders and nested tags, and keep the 
 
 Search covers every notebook. Links, embeds, tags and the graph stay inside one.
 
+**Move to Notebook…** and **Copy to Notebook…** put notes and folders in another notebook as new notes, with their pictures and files. A move puts the originals in Trash. On Android, long-press the note or folder.
+
 ### The Primary Notebook
 
 Your **Primary Notebook** holds your daily and weekly notes, captures and app settings. Each device chooses its own in **Settings → All Notebooks**.

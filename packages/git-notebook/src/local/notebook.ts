@@ -67,8 +67,15 @@ import {
   type LocalSearchInput,
 } from './search';
 import { LocalTags } from './tags';
+import {
+  LocalTransfer,
+  type TakenBundle,
+  type TransferBundle,
+  type TransferItems,
+} from './transfer';
 import { LocalVersions, type ServedTo } from './versions';
 import { formatBytes } from '@penmoss/core/words';
+import { ulid } from '@penmoss/core/ids';
 
 export { LocalError, type NoteInfo } from './catalog';
 export type { FolderPatch, LocalFolder } from './folders';
@@ -153,6 +160,7 @@ export class LocalNotebook {
   private readonly folderer: LocalFolders;
   private readonly versioner: LocalVersions;
   private readonly comments: LocalComments;
+  private readonly transfer: LocalTransfer;
   /** Idempotency keys of creates this process made (A135): key → note id, when. */
   private readonly creates = new Map<string, { id: string; at: number; ttl: number | null }>();
 
@@ -177,6 +185,69 @@ export class LocalNotebook {
     this.folderer = new LocalFolders(this.notes);
     this.versioner = new LocalVersions(this.notes, clock, commitNow, served);
     this.comments = new LocalComments(this.notes, clock);
+    this.transfer = new LocalTransfer(
+      this.notes,
+      ops,
+      (path) => this.attachmentAt(path),
+      clock,
+      () => ulid(clock()),
+    );
+  }
+
+  /**
+   * An attachment's bytes by its path (`attachments/<sha256>.<ext>`): kept on this device, else
+   * read from the branch's head (another writer's), as a note shows it. Null when neither has it.
+   */
+  async attachmentAt(path: string): Promise<Uint8Array | null> {
+    const name = path.startsWith('attachments/') ? path.slice('attachments/'.length) : path;
+    if (!/^[0-9a-f]{64}\.[a-z0-9]{1,10}$/.test(name)) return null;
+    const engine = this.engine;
+    const local = await engine.storage.readAttachment(name).catch(() => null);
+    if (local) return local;
+    const head = engine.replica.state.lastHead;
+    if (!head) return null;
+    const file = `${engine.transport.root}attachments/${name}`;
+    try {
+      return (await engine.transport.read(head, [file])).get(file) ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  // --- duplicate, move and copy (PEN-217) ---
+
+  /** Duplicate: a copy just after the note, "<title> (copy)". */
+  duplicateNote(id: string) {
+    return this.transfer.duplicate(id);
+  }
+
+  /** What crosses for these notes and folders, to take in here or in another notebook. */
+  transferBundle(items: TransferItems): Promise<TransferBundle> {
+    return this.transfer.bundle(items);
+  }
+
+  /** Takes a bundle in, into `folderId` (null: the top level), as new notes and folders. */
+  takeBundle(
+    bundle: TransferBundle,
+    folderId: string | null,
+    options: { readonly tags?: boolean } = {},
+  ): Promise<TakenBundle> {
+    return this.transfer.take(bundle, folderId, options);
+  }
+
+  /** After a move into another notebook: the originals to Trash here. */
+  removeTransferred(items: TransferItems) {
+    return this.transfer.remove(items);
+  }
+
+  /** Copies notes and folders within this notebook, into `folderId`. */
+  async copyItems(
+    items: TransferItems,
+    folderId: string | null,
+    options: { readonly tags?: boolean } = {},
+  ): Promise<TakenBundle & { bundle: TransferBundle }> {
+    const bundle = await this.transfer.bundle(items);
+    return { ...(await this.transfer.take(bundle, folderId, options)), bundle };
   }
 
   get engine(): GitNotebookEngine {

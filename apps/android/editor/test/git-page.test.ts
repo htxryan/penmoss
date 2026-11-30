@@ -891,6 +891,70 @@ describe('deleting and merging tags on the phone (PEN-216)', () => {
   });
 });
 
+describe('duplicate, and moving or copying between notebooks on the phone (PEN-217)', () => {
+  it('duplicates a note, and carries a folder from one notebook’s page to another’s', async () => {
+    const work = fakeApp({ remote: new MemoryRemote() });
+    await work.app.call('open', { notebookId: NOTEBOOK, name: 'Work', create: true });
+    await settle(work.app);
+    const home = fakeApp({ remote: new MemoryRemote() });
+    await home.app.call('open', {
+      notebookId: '01JBNOTEBOOK00000000000002',
+      name: 'Home',
+      create: true,
+    });
+    await settle(home.app);
+    const note = (id: string, title: string, markdown: string, folderId: string | null) => {
+      const doc = new Y.Doc();
+      initNote(doc, { id, created: '2026-10-29T10:00:00-05:00', kind: 'note' }, title);
+      setBody(doc, docToDelta(parseMarkdown(markdown).doc));
+      return { id, update: [toBase64(Y.encodeStateAsUpdate(doc))], folderId, text: true };
+    };
+    await work.http('POST', '/api/folders', { id: FOLDER, name: 'Plans', parentId: null });
+    await work.http('POST', '/sync/batch', {
+      notes: [
+        note(NOTE, 'Beds', 'Raised #garden beds', null),
+        note(SECOND_NOTE, 'Seeds', 'Order #garden/seeds', FOLDER),
+      ],
+    });
+
+    // Duplicate: just after it, "(copy)".
+    const duplicated = await work.http('POST', `/api/notes/${NOTE}/duplicate`);
+    expect(duplicated.status).toBe(200);
+    expect(duplicated.json).toMatchObject({ title: 'Beds (copy)', folderId: null });
+
+    // Copy the folder to Home, its notes' tags left behind.
+    expect((await work.http('POST', '/api/transfer/bundle', {})).status).toBe(400);
+    const bundled = await work.http('POST', '/api/transfer/bundle', { folders: [FOLDER] });
+    expect(bundled.status).toBe(200);
+    const bundle = bundled.json!['bundle'] as { notes: Array<{ id: string }> };
+    expect(bundle.notes.map((each) => each.id)).toEqual([SECOND_NOTE]);
+    const taken = await home.http('POST', '/api/transfer/take', {
+      bundle,
+      folderId: null,
+      tags: false,
+    });
+    expect(taken.status).toBe(200);
+    const made = taken.json as { notes: Record<string, string>; folders: Record<string, string> };
+    const copyId = made.notes[SECOND_NOTE]!;
+    expect(copyId).not.toBe(SECOND_NOTE);
+    const tree = (await home.http('GET', '/sync/tree')).json as {
+      folders: Array<{ id: string; name: string }>;
+    };
+    expect(tree.folders).toEqual([
+      expect.objectContaining({ id: made.folders[FOLDER], name: 'Plans' }),
+    ]);
+
+    // A move then puts the originals in Trash where they were.
+    const removed = await work.http('POST', '/api/transfer/remove', {
+      notes: [SECOND_NOTE],
+      folders: [FOLDER],
+    });
+    expect(removed.json).toEqual({ notes: [SECOND_NOTE], folders: [FOLDER] });
+    const trash = (await work.http('GET', '/api/trash')).json as { notes: Array<{ id: string }> };
+    expect(trash.notes.map((each) => each.id)).toContain(SECOND_NOTE);
+  });
+});
+
 describe('the guard (A876)', () => {
   it('names the notes a commit deletes for good from the head the app reads, never the page', async () => {
     const remote = new MemoryRemote();
