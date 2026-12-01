@@ -208,7 +208,7 @@ export abstract class HostServices extends HostBase {
   }
 
   /**
-   * Edits kept apart from a note become a copy of it (A5, A306): what they
+   * Edits kept apart from a note become a copy of it (A1735, A306): what they
    * were made on with the edits applied, as a new note with fresh Yjs items,
    * exactly as the web app saves one. It fails closed (A309): edits that build
    * on something they were not sent are never copied without it, since the

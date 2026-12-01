@@ -319,7 +319,7 @@ export const INVOKE = {
     gesture: { refused: NEEDS_A_PERSON },
   },
   githubSignInCancel: { channel: 'penmoss:github:sign-in-cancel', from: 'main' },
-  // Auto-Update (T64 item 2, A1112, A1196): anyone may read and check; the switch, the channel
+  // Auto-Update (T64 item 2, A1196): anyone may read and check; the switch, the channel
   // and Install and Restart are the person's, in the main window.
   updatesState: { channel: 'penmoss:updates:state', from: 'window' },
   updatesCheck: { channel: 'penmoss:updates:check', from: 'window' },

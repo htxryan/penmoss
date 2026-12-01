@@ -28,6 +28,11 @@ fun timeAgo(at: Long, now: Long = System.currentTimeMillis(), zone: ZoneId = Zon
     if (minutes < 60) return "$minutes min ago"
     val hours = minutes / 60
     if (hours < 24) return "$hours h ago"
+    return shortDay(at, now, zone)
+}
+
+/** A day: "Nov 7", with its year when that is not this year, "Nov 7, 2024" (core's `shortDay`). */
+fun shortDay(at: Long, now: Long = System.currentTimeMillis(), zone: ZoneId = ZoneId.systemDefault()): String {
     val day = Instant.ofEpochMilli(at).atZone(zone)
     val thisYear = day.year == Instant.ofEpochMilli(now).atZone(zone).year
     return (if (thisYear) DAY else DAY_AND_YEAR).format(day)

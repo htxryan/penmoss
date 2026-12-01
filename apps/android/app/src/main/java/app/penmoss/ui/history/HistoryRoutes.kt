@@ -17,6 +17,7 @@ import app.penmoss.engine.api.PenmossApi
 import app.penmoss.engine.api.PenmossJson
 import app.penmoss.engine.api.RevertConflict
 import app.penmoss.engine.sync.ExchangeResult
+import app.penmoss.ui.common.dayLabel
 import app.penmoss.ui.common.shortWhen
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -118,45 +119,28 @@ fun authorName(author: app.penmoss.engine.api.HistoryAuthor): String {
     return if (author.kind == "agent" && !label.equals("Agent", ignoreCase = true)) "Agent · $label" else label
 }
 
+/** Core's `splitFrontmatter` fence: `---`, the YAML, `---` on its own line and one blank line. */
+private val FRONTMATTER = Regex("^---\\r?\\n(?:[\\s\\S]*?\\r?\\n)?---(?:\\r?\\n|$)(?:\\r?\\n)?")
+
 /** A version's markdown without its frontmatter (the title and tags): what Copy copies, as the web's `bodyOf`. */
-fun bodyOf(markdown: String): String {
-    if (!markdown.startsWith("---\n")) return markdown
-    val end = markdown.indexOf("\n---", 4)
-    return if (end < 0) markdown else markdown.substring(end + 4).trimStart('\n')
-}
+fun bodyOf(markdown: String): String = FRONTMATTER.find(markdown)?.let { markdown.substring(it.range.last + 1) } ?: markdown
 
 /** One day's versions, newest first, under its heading. */
 data class VersionDay(val key: java.time.LocalDate, val label: String, val versions: List<NoteVersion>)
 
-/**
- * The versions by day (finding 13): Today, Yesterday, 13 Nov, or 13 Nov 2025 in another year, as
- * the web's `dayLabel`, in the phone's date style (`shortWhen`).
- */
+/** The versions by day (finding 13): each under its [dayLabel], as the Mac's. */
 fun versionDays(
     versions: List<NoteVersion>,
     now: Long = System.currentTimeMillis(),
     zone: java.time.ZoneId = java.time.ZoneId.systemDefault(),
-    locale: java.util.Locale = java.util.Locale.getDefault(),
-): List<VersionDay> {
-    val today = java.time.Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
-    return versions.groupBy { java.time.Instant.ofEpochMilli(it.createdAt).atZone(zone).toLocalDate() }.map { (day, inDay) ->
-        val date = java.time.format.DateTimeFormatter.ofPattern(if (day.year == today.year) "d MMM" else "d MMM yyyy", locale).format(day)
-        val label = when (day) {
-            today -> "Today"
-            today.minusDays(1) -> "Yesterday, $date"
-            else -> date
-        }
-        VersionDay(day, label, inDay)
+): List<VersionDay> =
+    versions.groupBy { java.time.Instant.ofEpochMilli(it.createdAt).atZone(zone).toLocalDate() }.map { (day, inDay) ->
+        VersionDay(day, dayLabel(inDay.first().createdAt, now, zone), inDay)
     }
-}
-
-/** A row's time: its day is its group's heading. */
-fun clock(time: Long, zone: java.time.ZoneId = java.time.ZoneId.systemDefault(), locale: java.util.Locale = java.util.Locale.getDefault()): String =
-    java.time.format.DateTimeFormatter.ofPattern("h:mm a", locale).format(java.time.Instant.ofEpochMilli(time).atZone(zone))
 
 data class HistoryUi(
     val loading: Boolean = false,
-    /** Offline, or the server's answer could not be read: the cached list below, or nothing. */
+    /** Offline, or the notebook's history could not be read: the cached list below, or nothing. */
     val problem: String? = null,
     val history: NoteHistory? = null,
     val selected: Long? = null,

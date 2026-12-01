@@ -20,7 +20,7 @@ import type {
 } from '../../src/desktop/bridge';
 import type { GitSyncStatus } from '../../src/sources/engine-host';
 import { AddNotebook, FirstRunGate } from '../../src/sources/FirstRun';
-import { nameFromRepo, repoNameOf } from '../../src/sources/first-run-flow';
+import { nameFromRepo, repoNameOf } from '@penmoss/core/repo-names';
 import { SourcesProvider } from '../../src/sources/context';
 import { useSourcesState } from '../../src/sources/hooks';
 import { Sources, type Source } from '../../src/sources/registry';

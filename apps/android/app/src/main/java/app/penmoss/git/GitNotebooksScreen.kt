@@ -14,6 +14,7 @@ import androidx.compose.material3.MaterialTheme
 import app.penmoss.ui.common.OutlinedTextField
 import androidx.compose.material3.Text
 import app.penmoss.ui.common.TextButton
+import app.penmoss.ui.common.clockTime
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -51,10 +52,7 @@ import app.penmoss.ui.settings.Help
 import app.penmoss.ui.settings.SectionScreen
 import app.penmoss.ui.settings.settingRow
 import kotlinx.coroutines.launch
-import java.time.Instant
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 import app.penmoss.ui.common.Toggle
 import app.penmoss.ui.common.rememberNow
 import app.penmoss.ui.common.timeAgo
@@ -77,10 +75,6 @@ fun dotOf(status: GitEngineStatus?): DotState = when (status?.phase) {
     else -> DotState.IDLE
 }
 
-private val TIME = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
-
-internal fun clock(at: Long, zone: ZoneId = ZoneId.systemDefault()) = TIME.format(Instant.ofEpochMilli(at).atZone(zone))
-
 /**
  * A notebook's sync as its row says it (A859): synced and how long ago ("Synced 2 min ago", as the
  * Mac's row says it, [timeAgo]), waiting for the host once a sync
@@ -93,7 +87,7 @@ fun gitStatusLine(status: GitEngineStatus?, host: String, now: Long = System.cur
     return when (status.phase) {
         "synced" -> (status.lastSyncAt?.let { "Synced ${timeAgo(it, now, zone)}" } ?: "Synced") + waiting
         "syncing" -> status.since.let { since -> if (since != null && now - since > WAITING_AFTER_MS) "Waiting for $host…$waiting" else "Syncing…$waiting" }
-        "offline" -> "Offline: changes stay on this phone" + (status.nextRetryAt?.let { ". Tries again at ${clock(it, zone)}" } ?: "") + waiting
+        "offline" -> "Offline: changes stay on this phone" + (status.nextRetryAt?.let { ". Tries again at ${clockTime(it, zone)}" } ?: "") + waiting
         "stopped" -> status.detail ?: "Sync Stopped"
         else -> "Not Synced Yet$waiting"
     }
@@ -292,8 +286,8 @@ fun GitNotebooksScreen(
             Help(
                 "Notebooks sync about every 15 minutes while the app is closed (Android's least; it may wait longer in Doze or battery saver), " +
                     "and soon after you leave the app with changes not pushed." +
-                    (ui.lastRun?.let { " Last run at ${clock(it)}." } ?: "") +
-                    (ui.nextRun?.let { " Next at about ${clock(it)}." } ?: ""),
+                    (ui.lastRun?.let { " Last run at ${clockTime(it)}." } ?: "") +
+                    (ui.nextRun?.let { " Next at about ${clockTime(it)}." } ?: ""),
                 Modifier.testTag("gitBackground"),
             )
         }

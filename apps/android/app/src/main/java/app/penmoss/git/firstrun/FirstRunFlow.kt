@@ -107,6 +107,9 @@ suspend fun readHub(github: GitHubBrowse, token: String, login: String?): Pair<H
     return Hub((answer as BrowseResult.Ok).value, who, owners, token) to null
 }
 
+// Names in Add Notebook: core's rules (`@penmoss/core/repo-names`), held to them by
+// `RepoNamesContractTest`.
+
 /** `field-notes` → `Field Notes`: a repository's name as a notebook's. */
 fun nameFromRepo(name: String): String = name
     .removeSuffix(".git")

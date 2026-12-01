@@ -15,7 +15,7 @@
  *   with the shapes the phone reads. Delete for good and History's restore ask the phone's
  *   owner first, in the app's own words (A877).
  *
- * The epoch (A5) is the engine store's own: a store made afresh (its data lost) has a new one,
+ * The epoch (A1735) is the engine store's own: a store made afresh (its data lost) has a new one,
  * so every copy on the phone is replaced from git instead of being merged into nothing.
  */
 import { isNotebookSetting, type SettingsPlatform } from '@penmoss/core/settings';
@@ -121,7 +121,7 @@ export interface ServerHooks {
 
 /** The server's bookkeeping, saved with the engine's store (`android:server`). */
 export interface ServerState {
-  /** The engine store's epoch (A5): new when the store is made afresh. */
+  /** The engine store's epoch (A1735): new when the store is made afresh. */
   readonly epoch: string;
   /** The latest clock given to a change. */
   readonly clock: number;
@@ -816,7 +816,7 @@ export class LocalServer {
     }
     const existing = replica.note(id);
     if (epoch !== null && epoch !== this.state.epoch) {
-      // The engine's store was made afresh (A5): the phone's copy is replaced by git's, and its
+      // The engine's store was made afresh (A1735): the phone's copy is replaced by git's, and its
       // unsent edits are kept apart, never merged into a note they were not made on.
       if (!existing) return { id, epoch: null, update: '', error: GONE };
       return {

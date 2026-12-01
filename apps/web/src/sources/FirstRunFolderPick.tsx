@@ -20,7 +20,7 @@ import {
   treeRows,
   type FolderNotebook,
 } from './folder-tree';
-import { folderNameProblem } from './repo-words';
+import { folderNameProblem } from '@penmoss/core/repo-names';
 
 /**
  * Pick Folder (4.8; A1620, A1703), drawn as Android draws it. Under the lead, Filter Folders and

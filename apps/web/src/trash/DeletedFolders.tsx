@@ -5,10 +5,7 @@ import { useWorkspace, useWorkspaceState } from '../workspace/hooks';
 import { folderContents, restoredMessage } from './deleted-folders';
 import { DeletedByChip } from './DeletedByChip';
 import { trashDaysLeft } from './days-left';
-import { counted } from '@penmoss/core/words';
-
-const deletedOn = (ms: number) =>
-  new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+import { counted, shortWhen } from '@penmoss/core/words';
 
 /**
  * The deleted folders in Trash (T42, A560): each with what it held, who deleted it (an agent by
@@ -39,7 +36,7 @@ export function DeletedFolderList({
               <Icon name="folder" />
               <span className="trash-title">{folder.name}</span>
               <span className="muted">
-                {folderContents(folder)} · Deleted {deletedOn(folder.deletedAt)} from{' '}
+                {folderContents(folder)} · Deleted {shortWhen(folder.deletedAt)} from{' '}
                 {folderName(folder.parentId)}
                 {folder.deletedBy ? (
                   <>

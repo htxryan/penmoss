@@ -215,7 +215,7 @@ const appWindow = {
     removeIndex: () => invoke('meaningRemoveIndex'),
     onChange: (listener) => on('meaningChanged', (status) => listener(status)),
   },
-  // Auto-Update (T64 item 2, A1112, A1196): the switch, the channel and Install and Restart
+  // Auto-Update (T64 item 2, A1196): the switch, the channel and Install and Restart
   // carry the gesture.
   updates: {
     state: () => invoke('updatesState'),

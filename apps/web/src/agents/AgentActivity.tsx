@@ -1,5 +1,5 @@
 import { Icon } from '@penmoss/ui/icons';
-import { shortWhen } from '../shell/when';
+import { shortWhen } from '@penmoss/core/words';
 import type { NotebookActivity } from '../sources/agent-activity-list';
 
 /**

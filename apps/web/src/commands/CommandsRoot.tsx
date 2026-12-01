@@ -25,7 +25,17 @@ import { RESERVED_KEYS } from '../notes/service-types';
 import { readOpened, recentNotes } from '../notes/recent';
 import { NoScrollRecording } from '../analytics/scroll';
 import { desktop } from '../desktop/bridge';
-import { REVEAL, hasTabs, navigate, notePath, openPath, useLocation } from '../router';
+import {
+  REVEAL,
+  hasTabs,
+  navigate,
+  notePath,
+  openPath,
+  settingsPath,
+  useLocation,
+  type SettingsSection,
+} from '../router';
+import { SettingsCommands } from '../pages/SettingsCommands';
 import { SearchOverlay } from '../search/SearchOverlay';
 import { NotebookMeaning } from '../search/meaning';
 import { SearchService } from '../search/service';
@@ -371,69 +381,22 @@ export function CommandOverlays({ currentNoteId }: { currentNoteId: string | nul
     if (overlay) close(false);
     navigate('/tags');
   });
-  useCommand('journal.settings', () => {
-    if (overlay) close(false);
-    navigate('/settings/journal');
-  });
-  useCommand('app.shortcuts', () => {
-    if (overlay) close(false);
-    navigate('/settings/shortcuts');
-  });
-  useCommand(
-    'app.gitNotebooks',
-    () => {
-      if (overlay) close(false);
-      navigate('/settings/git-notebooks');
-    },
-    // The Mac app's git only (D48).
-    () => desktop() !== null,
-  );
-  useCommand(
-    'app.checkForUpdates',
-    () => {
-      if (overlay) close(false);
-      navigate('/settings/updates');
-      void desktop()
-        ?.updates?.check()
-        .catch(() => null);
-    },
-    // The Mac app's (A1112).
-    () => Boolean(desktop()?.updates),
-  );
-  useCommand(
-    'app.privacy',
-    () => {
-      if (overlay) close(false);
-      navigate('/settings/privacy');
-    },
-    // The Mac app's usage analytics (PEN-137).
-    () => Boolean(desktop()?.analytics),
-  );
   useGitNotebookCommands(currentNoteId, (text, ok) => setMoved({ text, ok }));
-  // Settings → GitHub, which was Status (PEN-146): the id stays, so keys bound to it still work.
-  useCommand('app.status', () => {
-    if (overlay) close(false);
-    navigate('/settings/github');
-  });
-  useCommand('app.appearance', () => {
-    if (overlay) close(false);
-    navigate('/settings/appearance');
-  });
-  // Settings → Sidebar, which was Display (PEN-146): the id stays for the keys bound to it.
-  useCommand('app.display', () => {
-    if (overlay) close(false);
-    navigate('/settings/sidebar');
-  });
-  useCommand('app.symbols', () => {
-    if (overlay) close(false);
-    navigate('/settings/symbols');
-  });
   useCommand('theme.switch', () => {
     if (overlay?.kind === 'themes') close();
     else open({ kind: 'themes' });
   });
   useCommand('theme.toggleDark', () => toggleDarkMode(settingsWorkspace, theme.getState().variant));
   useCommand('app.home', () => navigate('/'));
+  /** A Settings section's command: the section, and Updates checks for one too (A1196). */
+  const openSection = (section: SettingsSection) => {
+    if (overlay) close(false);
+    navigate(settingsPath(section));
+    if (section === 'updates')
+      void desktop()
+        ?.updates?.check()
+        .catch(() => null);
+  };
   // T39. The open note, to the end of a folder chosen from a list: the keyboard's and the
   // phone's way to do what dragging in the tree does.
   useCommand(
@@ -510,6 +473,7 @@ export function CommandOverlays({ currentNoteId }: { currentNoteId: string | nul
 
   return (
     <>
+      <SettingsCommands open={openSection} />
       <TrashedToast />
       <FeedbackToasts />
       {renderOverlay()}

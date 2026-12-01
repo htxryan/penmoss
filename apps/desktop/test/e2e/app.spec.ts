@@ -91,7 +91,7 @@ test('edits a note in a git notebook, opens it again with the network blocked, a
       'platform',
       'stored',
       'theme',
-      // Auto-Update's switch and Install and Restart (T64, A1112).
+      // Auto-Update's switch and Install and Restart (T64, A1196).
       'updates',
       'version',
       'window',

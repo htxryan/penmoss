@@ -1,5 +1,5 @@
 /**
- * Auto-Update (T64 item 2, A1112, A1196): electron-updater's generic provider reads GitHub
+ * Auto-Update (T64 item 2, A1196): electron-updater's generic provider reads GitHub
  * Releases, public, so no token and no account. Two channels (P6 of the public-release plan):
  *
  * - Stable (the default): `latest-mac.yml` on the latest release,
@@ -8,8 +8,8 @@
  *   https://github.com/htxryan/penmoss/releases/download/alpha/.
  *
  * The zip a feed names is fetched from beside it. Before A1196 the feed was
- * https://downloads.penmoss.app/mac (R2, A1112), and GitHub with the person's token before that
- * (A1015). Updates never go to an older version: setting electron-updater's `channel` turns on
+ * https://downloads.penmoss.app/mac (R2, A1112, retired by A1206), and GitHub with the person's
+ * token before that (A1015). Updates never go to an older version: setting electron-updater's `channel` turns on
  * `allowDowngrade`, so `point` turns it off again. An Alpha build switched to Stable stays on its
  * build until a stable release is newer.
  *

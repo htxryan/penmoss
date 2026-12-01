@@ -19,7 +19,7 @@ import type { Yjs14Replica } from '@penmoss/model/yjs14';
 import type { MetadataField } from '@penmoss/core/note-metadata';
 import { Icon } from '@penmoss/ui/icons';
 import { useEffect, useId, useState } from 'react';
-import { shortWhen } from '../shell/when';
+import { shortWhen } from '@penmoss/core/words';
 import { NoteTags } from '../tags/NoteTags';
 import { BacklinksPanel } from './BacklinksPanel';
 import { useAllSources, useSource } from '../sources/hooks';

@@ -130,8 +130,8 @@ class HistoryModelTest {
         val now = java.time.ZonedDateTime.of(2026, 11, 15, 12, 0, 0, 0, zone).toInstant().toEpochMilli()
         val hour = 3_600_000L
         fun at(id: Long, ms: Long) = app.penmoss.engine.api.NoteVersion(id, createdAt = ms)
-        val days = versionDays(listOf(at(5, now - hour), at(4, now - 2 * hour), at(3, now - 24 * hour), at(2, now - 72 * hour), at(1, now - 400 * 24 * hour)), now, zone, java.util.Locale.UK)
-        assertEquals(listOf("Today", "Yesterday, 14 Nov", "12 Nov", "11 Oct 2025"), days.map { it.label })
+        val days = versionDays(listOf(at(5, now - hour), at(4, now - 2 * hour), at(3, now - 24 * hour), at(2, now - 72 * hour), at(1, now - 400 * 24 * hour)), now, zone)
+        assertEquals(listOf("Today", "Yesterday, Nov 14", "Nov 12", "Oct 11, 2025"), days.map { it.label })
         assertEquals(listOf(5L, 4L), days[0].versions.map { it.id })
         assertEquals("---\ntitle: x\n---\n\nbody".let(::bodyOf), "body")
     }

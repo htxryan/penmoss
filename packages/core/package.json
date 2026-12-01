@@ -31,6 +31,8 @@
     "./tags": "./src/tags.ts",
     "./periodic": "./src/periodic.ts",
     "./diff": "./src/diff.ts",
+    "./frontmatter-fence": "./src/frontmatter-fence.ts",
+    "./repo-names": "./src/repo-names.ts",
     "./copy-to-notebook": "./src/copy-to-notebook.ts",
     "./display": "./src/display.ts",
     "./fonts": "./src/fonts.ts",

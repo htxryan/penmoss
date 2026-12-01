@@ -82,6 +82,7 @@ import app.penmoss.ui.common.OutlinedButton
 import app.penmoss.ui.common.PenmossSnackbar
 import app.penmoss.ui.common.TextButton
 import app.penmoss.ui.common.roles
+import app.penmoss.ui.common.clockTime
 import app.penmoss.ui.common.shortWhen
 import app.penmoss.ui.settings.SettingsIcons
 import kotlinx.coroutines.launch
@@ -309,7 +310,7 @@ private fun VersionRow(entry: NoteVersion, selected: Boolean, onOpen: () -> Unit
     ) {
         WhoMark(entry.authors)
         Text(
-            clock(entry.createdAt),
+            clockTime(entry.createdAt),
             Modifier.widthIn(min = 64.dp),
             style = MaterialTheme.roles.body,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -5,7 +5,6 @@
  * `workspace-tree.ts`) before they moved; the same corpus over `@penmoss/core/mirror` and
  * `@penmoss/model/markdown` must give every path, name, id and byte again. The mirror's own
  * render (`mirrorMarkdown`, which the NoteDoc and git notebooks both call) must agree too.
- * (The workerd suite's `mirror-default-paths.test.ts` runs the real mirror against its fixture.)
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

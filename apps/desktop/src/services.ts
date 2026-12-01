@@ -106,7 +106,7 @@ export const releaseNotes = new ReleaseNotes({
   log,
   onChange: (file) => broadcast('updatesNotesChanged', file),
 });
-/** Auto-Update from GitHub Releases, Stable or Alpha (T64 item 2, A1112, A1196): no token. */
+/** Auto-Update from GitHub Releases, Stable or Alpha (T64 item 2, A1196): no token. */
 export const updates = new Updates({
   mode: () => updateMode(app.isPackaged, process.resourcesPath),
   version: () => config.testVersion ?? app.getVersion(),
@@ -156,7 +156,7 @@ export const meaning =
       });
 /**
  * The person's own GitHub token (T57, A1010–A1012): Send feedback is filed with it from here.
- * Sealed like the git tokens. Updates no longer need it (A1112).
+ * Sealed like the git tokens. Updates no longer need it (A1196).
  */
 export const githubToken = new GitHubToken({
   dir: app.getPath('userData'),

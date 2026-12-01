@@ -11,8 +11,7 @@ import {
   withSectionHidden,
   type SidebarSection,
 } from '@penmoss/core/sidebar-layout';
-import { useSyncExternalStore } from 'react';
-import { useAppWorkspace } from '../sources/hooks';
+import { useAppSettings } from '../sources/hooks';
 
 export interface SidebarLayout {
   /** Every section in the order shown, hidden ones included. */
@@ -37,14 +36,7 @@ export interface SidebarLayout {
  * Quick Access's are).
  */
 export function useSidebarLayout(): SidebarLayout {
-  const workspace = useAppWorkspace();
-  // Re-renders when the settings change, here or by sync.
-  const { loaded } = useSyncExternalStore(
-    workspace.subscribe,
-    workspace.getState,
-    workspace.getState,
-  );
-  const settings = workspace.settings();
+  const { workspace, settings, loaded } = useAppSettings();
   const order = sectionOrderOf(settings);
   const hidden = hiddenSectionsOf(settings);
   // The settings now, not this render's: two quick changes must not undo each other.

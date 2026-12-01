@@ -1011,7 +1011,7 @@ class NoteEditorController(
                     opened -> send(BridgeProtocol.encode(ToEditor.Remote(noteId, update)))
                 }
             }
-            // The server was restored (A5): the page reopens on its copy; this device's
+            // The server was restored (A1735): the page reopens on its copy; this device's
             // edits since are kept apart, not merged.
             ExchangeResult.Kind.RESET -> {
                 _state.update { it.copy(message = "Penmoss restored this note in its notebook; your recent edits here are kept apart.") }

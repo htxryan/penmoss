@@ -220,7 +220,7 @@ export class AndroidGitHost {
     const notebook = new LocalNotebook(ops, this.now, () => this.syncNow('now'));
     const saved = (await this.options.kv.get(SERVER_STATE_KEY)) as ServerState | undefined;
     // A store without the server's bookkeeping is a new one: a new epoch, so the phone's copies
-    // are replaced from git, never merged into nothing (A5).
+    // are replaced from git, never merged into nothing (A1735).
     const fresh = !(saved && typeof saved.epoch === 'string');
     const state = saved && typeof saved.epoch === 'string' ? saved : emptyState();
     if (!saved) await this.options.kv.write([[SERVER_STATE_KEY, state]]);

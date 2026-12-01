@@ -230,7 +230,7 @@ export type ToEditor =
       readonly paths: readonly string[];
     }
   /**
-   * Edits kept apart from a note (A5, A291) and everything they may build on:
+   * Edits kept apart from a note (A1735, A291) and everything they may build on:
    * the page builds a conflict copy of them (A306), or merges them into
    * `into`, the copy already made of earlier edits of the same copy (A309),
    * and answers `conflictCopy`, or `copyFailed` when no copy can be made.

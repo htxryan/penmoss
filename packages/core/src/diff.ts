@@ -6,6 +6,7 @@
  * `diffLines` is Myers' O((N+M)·D) algorithm after the common prefix and
  * suffix are trimmed, so an edit to a long note costs little.
  */
+import { splitFrontmatter } from './frontmatter-fence';
 
 export type DiffOp =
   | { readonly op: 'same'; readonly line: string }
@@ -239,21 +240,18 @@ export function summarise(before: string, after: string): string {
 
 /** A version's markdown as its title and tags lines and its body's non-blank lines. */
 function versionParts(markdown: string): { title: string; tags: string; body: string[] } {
-  const lines = splitLines(markdown);
-  let start = 0;
+  const { frontmatter, body } = splitFrontmatter(markdown);
   const title: string[] = [];
   const tags: string[] = [];
-  if (lines[0] === '---') {
-    const end = lines.indexOf('---', 1);
-    if (end > 0) {
-      for (const line of lines.slice(1, end)) (line.startsWith('title:') ? title : tags).push(line);
-      start = end + 1;
-    }
+  for (const line of splitLines(frontmatter)
+    .slice(1)
+    .filter((each) => each !== '---' && each !== '')) {
+    (line.startsWith('title:') ? title : tags).push(line);
   }
   return {
     title: title.join('\n'),
     tags: tags.join('\n'),
-    body: lines.slice(start).filter((line) => line.trim() !== ''),
+    body: splitLines(body).filter((line) => line.trim() !== ''),
   };
 }
 

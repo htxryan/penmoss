@@ -6,7 +6,7 @@
  * what they are writing; once they leave the text it shows the note again, as stored.
  */
 import { useEffect, useLayoutEffect, useRef } from 'react';
-import { splitMarkdown } from './markdown';
+import { splitFrontmatter } from '@penmoss/core/frontmatter-fence';
 
 /** How long a pause in typing is before the body is applied to the note. */
 const APPLY_AFTER_MS = 400;
@@ -22,7 +22,8 @@ export function MarkdownSource({
   /** Applies an edited body to the note. */
   onEdit: (body: string) => void;
 }) {
-  const { frontmatter, body } = splitMarkdown(markdown);
+  // The frontmatter is read-only; the body is edited (Quanta feedback 3, item 4; A1133).
+  const { frontmatter, body } = splitFrontmatter(markdown);
   const bodyRef = useRef<HTMLPreElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const edited = useRef(false);

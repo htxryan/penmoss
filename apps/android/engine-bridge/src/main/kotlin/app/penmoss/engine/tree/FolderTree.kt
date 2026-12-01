@@ -120,30 +120,59 @@ object FolderTree {
     private const val UNTITLED = "Untitled"
     private val collator: Collator = Collator.getInstance(Locale.ROOT).apply { strength = Collator.PRIMARY }
 
-    /** Like `Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })`: digit runs compare as numbers. */
+    /**
+     * The marks between words in ICU's root order (punctuation, then symbols), which core's
+     * `Intl.Collator` compares and Java's collator ignores: a tab, a space, `_`, `-`, `,` and on.
+     * Marks in one group sort as equals; any other mark sorts after these, by its code.
+     */
+    private val MARKS = listOf(
+        "\t", " \u00a0", "_", "-", "–", "—", ",", ";", ":", "!", "?", "…", ".", "·", "'‘’", "\"“”", "«", "»",
+        "(", ")", "[", "]", "{", "}", "@", "*", "/", "\\", "&", "#", "%", "•", "`", "^", "+", "<", "=", ">",
+        "|", "~", "$",
+    )
+
+    /** What a run of a name is; marks sort before digits, and digits before letters, as in ICU. */
+    private enum class Run { MARK, DIGITS, LETTERS }
+
+    private fun runOf(c: Char): Run = when {
+        c.isDigit() -> Run.DIGITS
+        c.isLetter() || Character.getType(c) == Character.NON_SPACING_MARK.toInt() -> Run.LETTERS
+        else -> Run.MARK
+    }
+
+    private fun markRank(c: Char): Int = MARKS.indexOfFirst { c in it }.takeIf { it >= 0 } ?: (MARKS.size + c.code)
+
+    /**
+     * Core's `compareNames` (`Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })`):
+     * case and accents aside, digit runs as numbers, and the marks between words in ICU's order.
+     * `FolderTreeTest` replays `contract/tree-sort-v1.json`.
+     */
     fun natural(a: String, b: String): Int {
         val left = chunks(a)
         val right = chunks(b)
         for (i in 0 until minOf(left.size, right.size)) {
             val x = left[i]
             val y = right[i]
-            val result = if (x.first().isDigit() && y.first().isDigit()) {
-                x.trimStart('0').length.compareTo(y.trimStart('0').length).takeIf { it != 0 }
-                    ?: x.trimStart('0').compareTo(y.trimStart('0'))
-            } else {
-                collator.compare(x, y)
+            val kinds = runOf(x.first()).compareTo(runOf(y.first()))
+            val result = when {
+                kinds != 0 -> kinds
+                runOf(x.first()) == Run.DIGITS ->
+                    x.trimStart('0').length.compareTo(y.trimStart('0').length).takeIf { it != 0 }
+                        ?: x.trimStart('0').compareTo(y.trimStart('0'))
+                runOf(x.first()) == Run.MARK -> markRank(x.first()).compareTo(markRank(y.first()))
+                else -> collator.compare(x, y)
             }
             if (result != 0) return result
         }
         return left.size.compareTo(right.size)
     }
 
+    /** A name's runs of digits and of letters, and each mark on its own. */
     private fun chunks(text: String): List<String> {
-        if (text.isEmpty()) return emptyList()
         val out = mutableListOf<String>()
         var start = 0
         for (i in 1..text.length) {
-            if (i == text.length || text[i].isDigit() != text[start].isDigit()) {
+            if (i == text.length || runOf(text[i]) != runOf(text[start]) || runOf(text[start]) == Run.MARK) {
                 out += text.substring(start, i)
                 start = i
             }

@@ -220,7 +220,7 @@ internal class FakePenmoss : Dispatcher() {
         note.clock = ++clock
     }
 
-    /** A restore on the web (A5): a new epoch whose note is the older version. */
+    /** A restore on the web (A1735): a new epoch whose note is the older version. */
     @Synchronized
     fun restore(id: String, update: String) {
         val note = notes.getValue(id)

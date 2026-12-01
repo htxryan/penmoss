@@ -1,13 +1,7 @@
 /** The first run's Paste a URL screen (5.x; FirstRunRepos.tsx has the others). */
 import { useId, useState, type FormEvent } from 'react';
-import {
-  nameFromRepo,
-  refusalWords,
-  repoNameOf,
-  type AddNotebook,
-  type Place,
-  type Setup,
-} from './first-run-flow';
+import { nameFromRepo, repoNameOf } from '@penmoss/core/repo-names';
+import { refusalWords, type AddNotebook, type Place, type Setup } from './first-run-flow';
 import { Action, Frame, MoreOptions, Problem, Working } from './FirstRunFrame';
 import { hostWords } from './host-words';
 

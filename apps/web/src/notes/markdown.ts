@@ -22,20 +22,6 @@ export async function noteMarkdown(
   return noteSourceMarkdown(await import('@penmoss/core'), noteId, replica, body, links);
 }
 
-/** The source view's two parts: the frontmatter, read-only, and the body, which is edited. */
-export interface MarkdownParts {
-  /** `---` fences and YAML, and the blank line after them. */
-  frontmatter: string;
-  body: string;
-}
-
-/** The note's markdown cut where the frontmatter ends (Quanta feedback 3, item 4; A1133). */
-export function splitMarkdown(markdown: string): MarkdownParts {
-  const fence = /^---\n[\s\S]*?\n?---\n\n?/.exec(markdown);
-  if (!fence) return { frontmatter: '', body: markdown };
-  return { frontmatter: fence[0], body: markdown.slice(fence[0].length) };
-}
-
 /**
  * The editor document (JSON, as `editor.getJSON()`) a body of markdown reads as. It is read
  * after a frontmatter, so a leading `---` stays a rule, as it is written in the file.

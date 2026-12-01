@@ -1,7 +1,7 @@
 /**
  * Building and merging stored note records (A7) for Yjs 14 notes, without an
  * editor: used by the replica keeper when another writer changed a record
- * (multi-window safety), by the git engine (A860) and for conflict copies (A5).
+ * (multi-window safety), by the git engine (A860) and for conflict copies (A1735).
  */
 import { ulid } from '@penmoss/core/ids';
 import { extractLinks, type DocJson } from '@penmoss/core/links';
@@ -27,7 +27,7 @@ import { bodyJson, createYjs14Replica } from './yjs14';
 import { noteExcerpt } from '@penmoss/core/note-text';
 import { displayTitle } from '@penmoss/core/titles';
 
-/** Appended to a conflict copy's title (A5). */
+/** Appended to a conflict copy's title (A1735). */
 export const CONFLICT_SUFFIX = ' (conflict copy)';
 
 /** The record with its links computed from its document (nothing else changes but `rev`). */

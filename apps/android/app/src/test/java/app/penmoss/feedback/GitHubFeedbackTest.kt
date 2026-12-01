@@ -33,7 +33,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * Send feedback filed from the phone with the person's own GitHub token (T57, A1010–A1012),
- * against a fake GitHub as strict as the Worker's (apps/server/test/support/fake-github-feedback.ts):
+ * against a fake GitHub as strict as core's (packages/core/test/support/fake-github-feedback.ts):
  * attachments with their own type and length, the issue's body, labels and footer, no token in
  * what is posted, a retry that never files twice, plain refusals and the outbox waiting for a token.
  */

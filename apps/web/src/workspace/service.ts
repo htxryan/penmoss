@@ -273,7 +273,7 @@ export class Workspace {
     registerNote(this.doc, { id, folderId: 'folderId' in place ? place.folderId : folderId });
   }
 
-  /** Files a conflict copy (A5) beside its original: the same folder. */
+  /** Files a conflict copy (A1735) beside its original: the same folder. */
   registerCopy(id: string, originalId: string | undefined): void {
     const original = originalId
       ? this.state.snapshot.notes.find((note) => note.id === originalId)

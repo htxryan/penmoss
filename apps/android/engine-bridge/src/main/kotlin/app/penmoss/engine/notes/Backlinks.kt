@@ -37,7 +37,7 @@ data class UnlinkedNote(val id: String, val title: String, val snippet: List<Sni
 data class BacklinkLists(val linked: List<LinkedNote>, val unlinked: List<UnlinkedNote>)
 
 object Backlinks {
-    /** The server's snippet markers (`apps/server/src/routes/backlinks.ts`). */
+    /** The snippet markers core's search writes (`MATCH_START`, `MATCH_END` in `@penmoss/core/search`). */
     private const val MATCH_START = '\u0002'
     private const val MATCH_END = '\u0003'
     private val SPACES = Regex("\\s+")

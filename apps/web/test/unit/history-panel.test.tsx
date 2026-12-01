@@ -3,7 +3,7 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CommandsProvider } from '../../src/commands/CommandsRoot';
-import { dayLabel } from '../../src/history/format';
+import { dayLabel } from '@penmoss/core/words';
 import { HistoryPanel } from '../../src/history/HistoryPanel';
 import type {
   HistoryDetail,

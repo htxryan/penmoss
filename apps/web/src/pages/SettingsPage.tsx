@@ -3,6 +3,7 @@ import { deviceStorage } from '../shell/device-pref';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ShortcutsSettings } from '../commands/ShortcutsSettings';
 import { desktop, onRelay } from '../desktop/bridge';
+import { availableSections } from './settings-sections';
 import { ThisBrowserSettings } from '../relay/ThisBrowserSettings';
 import { addressOf } from '../address';
 import { JournalSettings } from '../journal/JournalSettings';
@@ -43,50 +44,6 @@ import { SettingsHomeProvider } from './SettingsHeader';
 import { SettingsSearch, SettingsSearchResults } from './SettingsSearch';
 import { revealSetting, useSettingsSearch } from './settings-search';
 import { appPath } from '../address';
-
-/**
- * Each section's command, when it has one (its icon is in SETTINGS_PAGES, one per section, A902).
- * Display became Sidebar (PEN-146), and `app.display` opens it; Status became GitHub, opened by
- * `app.status`.
- */
-const NAV: Readonly<Record<SettingsSection, { readonly command?: string }>> = {
-  appearance: { command: 'app.appearance' },
-  sidebar: { command: 'app.display' },
-  note: {},
-  symbols: { command: 'app.symbols' },
-  journal: { command: 'journal.settings' },
-  'quick-capture': {},
-  shortcuts: { command: 'app.shortcuts' },
-  'ai-descriptions': {},
-  'git-notebooks': { command: 'app.gitNotebooks' },
-  agents: {},
-  'agent-activity': {},
-  meaning: {},
-  github: { command: 'app.status' },
-  updates: { command: 'app.checkForUpdates' },
-  privacy: { command: 'app.privacy' },
-  'this-browser': {},
-};
-
-/**
- * The sections this build shows: git, agents, updates, meaning and privacy need the Mac app's
- * bridges.
- */
-function availableSections(): SettingsSection[] {
-  const bridge = desktop();
-  return SETTINGS_PAGES.map((page) => page.id).filter((id) => {
-    if (id === 'git-notebooks' || id === 'agent-activity') return Boolean(bridge?.git);
-    // A browser runs no agents and no AI of its own: they need the Mac (PEN-201, A1711).
-    if (id === 'agents') return Boolean(bridge?.git) && !onRelay(bridge);
-    if (id === 'ai-descriptions') return !onRelay(bridge);
-    if (id === 'this-browser') return onRelay(bridge);
-    if (id === 'updates') return Boolean(bridge?.updates);
-    if (id === 'meaning') return Boolean(bridge?.meaning);
-    if (id === 'github') return Boolean(bridge?.githubToken);
-    if (id === 'privacy') return Boolean(bridge?.analytics);
-    return true;
-  });
-}
 
 /**
  * Settings (T20 onwards, T36 layout; PEN-146): a bar with the way back to the notes, Search
@@ -208,10 +165,10 @@ export function SettingsPage({
                         <Fragment key={page.id}>
                           <a
                             href={addressOf(path)}
-                            data-command={NAV[page.id].command}
+                            data-command={page.command}
                             // A page with no command of its own records the id Android's list
                             // records (PEN-175).
-                            data-event={NAV[page.id].command ? undefined : 'settings.nav.section'}
+                            data-event={page.command ? undefined : 'settings.nav.section'}
                             aria-current={current ? 'page' : undefined}
                             onClick={linkHandler(path)}
                           >

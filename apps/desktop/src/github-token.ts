@@ -13,7 +13,7 @@
  * - **Filing** runs core's `fileFeedback` (the Worker's checks, body, labels and footer) with
  *   this token, and a ledger in `feedback-ledger.json` so a retry never files twice (A1010).
  *   Screenshots are uploaded from here to GitHub's issue attachments (A1011).
- * Updates do not use it: they come from public GitHub Releases with no token (A1112, A1196).
+ * Updates do not use it: they come from public GitHub Releases with no token (A1196).
  */
 import { mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';

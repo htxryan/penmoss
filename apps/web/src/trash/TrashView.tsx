@@ -12,9 +12,7 @@ import { useFolderTree } from '../workspace/tree';
 import { DeletedFolders } from './DeletedFolders';
 import { deletedForGoodText } from './trashed';
 import { displayTitle } from '@penmoss/core/titles';
-
-const deletedOn = (ms: number) =>
-  new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+import { shortWhen } from '@penmoss/core/words';
 
 /**
  * Trash (T21): deleted notes, newest first, from this device's copies, kept until deleted for
@@ -108,7 +106,7 @@ export function TrashView() {
                   <Icon name="file" />
                   <span className="trash-title">{title}</span>
                   <span className="muted">
-                    Deleted {deletedOn(entry.deletedAt)}
+                    Deleted {shortWhen(entry.deletedAt)}
                     {from ? ` from ${from}` : ''}
                     {' · kept until deleted for good'}
                   </span>

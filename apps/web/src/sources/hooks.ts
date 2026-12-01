@@ -52,6 +52,25 @@ export function useAppWorkspace(): Workspace {
   return useSourcesState().journal.workspace;
 }
 
+/**
+ * The app's own settings (A827) and their workspace, re-rendering when they change here or by
+ * sync. `loaded` once this device's copy is read: until then the values are only defaults, so a
+ * control that changes one would flip back.
+ */
+export function useAppSettings(): {
+  readonly workspace: Workspace;
+  readonly settings: Record<string, unknown>;
+  readonly loaded: boolean;
+} {
+  const workspace = useAppWorkspace();
+  const { loaded } = useSyncExternalStore(
+    workspace.subscribe,
+    workspace.getState,
+    workspace.getState,
+  );
+  return { workspace, settings: workspace.settings(), loaded };
+}
+
 /** The source of the view in context (null outside any scope: `main.tsx` puts the app in one). */
 export function useSource(): Source | null {
   return useContext(SourceContext);

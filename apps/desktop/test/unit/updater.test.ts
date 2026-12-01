@@ -15,7 +15,7 @@ import {
   type UpdateState,
 } from '../../src/updater';
 
-// Auto-Update (T64 item 2, A1112, A1196): public feeds on GitHub Releases, Stable (the default)
+// Auto-Update (T64 item 2, A1196): public feeds on GitHub Releases, Stable (the default)
 // or Alpha, a switch that is off until turned on, hourly checks while it is on, and a newer build
 // only offered until Install and Restart. Never an older one.
 
@@ -150,7 +150,7 @@ class RealUpdater extends AppUpdater {
   }
 }
 
-describe('Auto-Update (A1112, A1196)', () => {
+describe('Auto-Update (A1196)', () => {
   it("reads each channel's public feed on GitHub Releases, with no token", () => {
     expect(genericFeed('stable')).toEqual({
       provider: 'generic',

@@ -4,8 +4,7 @@ import {
   tooltipDelayChoice,
   type TooltipDelayChoice,
 } from '@penmoss/core/tooltips';
-import { useSyncExternalStore } from 'react';
-import { useAppWorkspace } from '../sources/hooks';
+import { useAppSettings } from '../sources/hooks';
 
 /**
  * Show Tooltips After (PEN-70, A1247): how long the mouse rests on a control before its
@@ -22,14 +21,7 @@ export function useTooltipDelay(): {
   /** Settings can change now: this device's copy is read (until then they are only defaults). */
   readonly canChange: boolean;
 } {
-  const workspace = useAppWorkspace();
-  // Re-renders when the settings change, here or by sync.
-  const { loaded } = useSyncExternalStore(
-    workspace.subscribe,
-    workspace.getState,
-    workspace.getState,
-  );
-  const settings = workspace.settings();
+  const { workspace, settings, loaded } = useAppSettings();
   return {
     delay: tooltipDelay(settings),
     choice: tooltipDelayChoice(settings),

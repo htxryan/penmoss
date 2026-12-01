@@ -1,7 +1,8 @@
 /**
  * Sizes and times on Android (PEN-188): `apps/android/contract/words-v1.json` holds sizes and
- * times and what core's `formatBytes` and `timeAgo` write for each. Android's `formatBytes`
- * (`ui/common/Sizes.kt`) and `timeAgo` (`ui/common/TimeAgo.kt`) replay every case
+ * times and what core's `formatBytes`, `timeAgo` and `shortWhen` write for each. Android's
+ * `formatBytes` (`ui/common/Sizes.kt`), `timeAgo` (`ui/common/TimeAgo.kt`) and `shortWhen`
+ * (`ui/common/ShortWhen.kt`) replay every case
  * (`WordsContractTest`), so the phone writes a size and how long ago as the Mac does.
  *
  * After changing the rules or the cases, write the contract again:
@@ -11,7 +12,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { formatBytes, timeAgo } from '../src/words';
+import { clockTime, dayLabel, formatBytes, shortWhen, timeAgo } from '../src/words';
 
 const FILE = fileURLToPath(
   new URL('../../../apps/android/contract/words-v1.json', import.meta.url),
@@ -55,12 +56,15 @@ const AGES = [
 function contract() {
   return {
     $comment:
-      'Sizes and how long ago, as core writes them (PEN-188): `sizes` pairs bytes with packages/core/src/words.ts formatBytes(); `ago` pairs a time (epoch ms) with timeAgo(at, now, zone). Written and checked by packages/core/test/words-contract.test.ts; Android’s Sizes.kt and TimeAgo.kt replay every case (WordsContractTest).',
+      'Sizes and how long ago, as core writes them (PEN-188): `sizes` pairs bytes with packages/core/src/words.ts formatBytes(); `ago` pairs a time (epoch ms) with timeAgo(at, now, zone); `when` pairs one with shortWhen(at, now, zone), 0 for none; `days` with dayLabel(at, now, zone); `clock` with clockTime(at, zone). Written and checked by packages/core/test/words-contract.test.ts; Android’s Sizes.kt, TimeAgo.kt and ShortWhen.kt replay every case (WordsContractTest).',
     version: 1,
     sizes: SIZES.map((bytes) => [bytes, formatBytes(bytes)]),
     now: NOW,
     zone: ZONE,
     ago: AGES.map((age) => [NOW - age, timeAgo(NOW - age, NOW, ZONE)]),
+    when: [0, ...AGES.map((age) => NOW - age)].map((at) => [at, shortWhen(at, NOW, ZONE)]),
+    days: AGES.map((age) => [NOW - age, dayLabel(NOW - age, NOW, ZONE)]),
+    clock: AGES.map((age) => [NOW - age, clockTime(NOW - age, ZONE)]),
   };
 }
 

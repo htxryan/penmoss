@@ -136,18 +136,6 @@ export function branchNameOk(branch: string): boolean {
   return !branch.split('/').some((part) => part.endsWith('.lock'));
 }
 
-/**
- * A new repository's name from the notebook's (D62): kebab case plus `-notes` ("Work Log" gives
- * `work-log-notes`); no name yet gives `notes`.
- */
-export function defaultRepoName(notebookName: string): string {
-  const kebab = notebookName
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-  return kebab ? `${kebab}-notes`.slice(0, 100) : 'notes';
-}
-
 interface ApiRepo {
   full_name?: unknown;
   name?: unknown;

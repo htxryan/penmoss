@@ -5,7 +5,7 @@
  * Discard. Discard waits while a report is being sent. Nothing shows when nothing waits.
  */
 import { useId, useState } from 'react';
-import { shortWhen } from '../shell/when';
+import { shortWhen } from '@penmoss/core/words';
 import { useOutbox, type EditResult, type FeedbackService } from './service';
 
 export function FeedbackOutbox({

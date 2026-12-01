@@ -1,5 +1,5 @@
 /**
- * Auto-Update's IPC (A1112, A1196): anyone may read the state and check; the switch, the channel
+ * Auto-Update's IPC (A1196): anyone may read the state and check; the switch, the channel
  * and Install and Restart are the person's, after a click or key press (main window only).
  */
 import type { IpcHandlers } from '../ipc';

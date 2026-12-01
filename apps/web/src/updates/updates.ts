@@ -1,5 +1,5 @@
 /**
- * Auto-Update in the page (T64 item 2, A1112, A1196): main's state, kept current, and how it
+ * Auto-Update in the page (T64 item 2, A1196): main's state, kept current, and how it
  * reads. Main does the work (apps/desktop/src/updater.ts); UpdatesSettings.tsx shows it.
  */
 import { useEffect, useState } from 'react';

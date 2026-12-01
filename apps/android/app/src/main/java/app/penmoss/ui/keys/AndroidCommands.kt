@@ -47,7 +47,7 @@ object AndroidCommands {
         "app.status" to Coverage.Native(ANYWHERE),
         // Settings → Privacy (PEN-137): usage data, the record, the ID and the logs.
         "app.privacy" to Coverage.Native(ANYWHERE),
-        // T64 (A1112): the Mac app updates itself; a phone updates from where it was installed.
+        // T64 (A1196): the Mac app updates itself; a phone updates from where it was installed.
         "app.checkForUpdates" to Coverage.NotHere("The Mac app updates itself from GitHub Releases; the phone updates from where it was installed."),
         // In-app feedback (T49, D41): the screen behind is captured, then the form opens.
         "app.sendFeedback" to Coverage.Native(ANYWHERE),

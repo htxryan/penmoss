@@ -43,11 +43,11 @@ import {
   type ReadNote,
 } from './compare';
 import { useFit } from './fit';
-import { authorName, time } from './format';
+import { authorName } from './format';
 import { AuthorMark } from './parts';
 import type { HistoryDetail, HistorySource, HistoryVersion } from './source';
 import { useTrackedDialog } from '../analytics/dialog';
-import { pluralise } from '@penmoss/core/words';
+import { pluralise, shortWhen } from '@penmoss/core/words';
 
 type Side = 'left' | 'right';
 
@@ -364,7 +364,7 @@ export function VersionView({
         : null,
     [then, now, version.id],
   );
-  const when = time(version.createdAt);
+  const when = shortWhen(version.createdAt);
   const different = rows ? differs(rows) : false;
   /** Read, and the same as now: one placeholder, in Diff and Full File alike (Ryan's review of #210). */
   const same = rows !== null && rows !== undefined && !different;
