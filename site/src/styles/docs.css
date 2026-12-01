@@ -461,6 +461,23 @@ h1#_top {
   min-width: min(220px, 45vw);
 }
 
+/*
+ * On a phone the table scrolls sideways (Starlight makes it a scroll box): the feature names,
+ * and each group's title, stay at the left so the ticks beside them keep their labels.
+ */
+.sl-markdown-content .pm-features thead th:first-child,
+.sl-markdown-content .pm-features tbody th[scope='row'] {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--sl-color-bg);
+}
+
+.pm-features-group-title {
+  position: sticky;
+  left: 0;
+}
+
 .pm-features-body {
   display: block;
   margin-top: 2px;
