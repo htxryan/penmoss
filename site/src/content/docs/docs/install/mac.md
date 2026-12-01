@@ -19,10 +19,6 @@ Penmoss runs on macOS 12 or later.
 
 **View → Keep on Top** keeps a window above other apps' windows, on every Space.
 
-## Menu bar
-
-Penmoss's menu bar icon opens Quick Capture, today's note and your [Quick Access](/docs/organise/#quick-access) notes. Turn it off in **Settings → Quick Capture**.
-
 ## Uninstall
 
 Quit Penmoss and move it to the Trash. To remove this Mac's copies of your notebooks too, delete `~/Library/Application Support/Penmoss` and `~/.penmoss`.

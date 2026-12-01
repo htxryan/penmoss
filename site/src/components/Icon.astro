@@ -1,0 +1,25 @@
+---
+/** One of the site's stroke icons (src/icons.ts), in the forest green, hidden from screen readers. */
+import { ICONS, type IconName } from '../icons';
+
+interface Props {
+  name: IconName;
+  size: number;
+  strokeWidth: number;
+}
+
+const { name, size, strokeWidth } = Astro.props;
+---
+
+<svg
+  width={size}
+  height={size}
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="#2E5A3A"
+  stroke-width={strokeWidth}
+  stroke-linecap="round"
+  stroke-linejoin="round"
+  aria-hidden="true"
+  set:html={ICONS[name]}
+/>

@@ -7,6 +7,7 @@ head:
     content: Penmoss Docs
 ---
 
+import FeaturesGrid from '../../../components/docs/FeaturesGrid.astro';
 import StartCard from '../../../components/docs/StartCard.astro';
 
 <div class="lede">
@@ -52,63 +53,4 @@ import StartCard from '../../../components/docs/StartCard.astro';
 
 ## Features
 
-Words in a cell say what part works there; – means it doesn’t apply.
-
-| Feature                                                                      |   Mac    |          Android           |           Browser            |   Claude via relay    |
-| ---------------------------------------------------------------------------- | :------: | :------------------------: | :--------------------------: | :-------------------: |
-| **Write**                                                                    |          |                            |                              |                       |
-| [Markdown as you type](/docs/editor/#markdown-as-you-type)                   |    ✓     |             ✓              |              ✓               |           ✓           |
-| [Callouts and toggles](/docs/editor/#blocks)                                 |    ✓     |             ✓              |              ✓               |      As markdown      |
-| [Math and Mermaid diagrams](/docs/editor/#markdown-as-you-type)              |    ✓     |             ✓              |              ✓               |      As markdown      |
-| [Drawings](/docs/editor/#drawings)                                           |    ✓     |             ✓              |              ✓               |                       |
-| [Pictures and files](/docs/editor/#pictures-and-files)                       |    ✓     |             ✓              |              ✓               |    Attaches files     |
-| [Embedded notes](/docs/editor/#embedded-notes)                               |    ✓     |             ✓              |              ✓               |      As markdown      |
-| [Line symbols](/docs/editor/#line-symbols)                                   |    ✓     |             ✓              |              ✓               |           –           |
-| [Markdown source](/docs/editor/#the-markdown-source)                         |    ✓     |             ✓              |              ✓               |           –           |
-| [Copy as rich text or markdown](/docs/editor/#copy-and-paste)                |    ✓     |             ✓              |              ✓               |           –           |
-| **Comments**                                                                 |          |                            |                              |                       |
-| [Comment, reply and resolve](/docs/comments/)                                |    ✓     |             ✓              |              ✓               |           ✓           |
-| [Send a thread to an agent](/docs/comments/#send-a-thread-to-an-agent)       |    ✓     |             ✓              |              ✓               |  Answers when asked   |
-| **Organise**                                                                 |          |                            |                              |                       |
-| [Several notebooks](/docs/organise/#notebooks)                               |    ✓     |             ✓              |              ✓               |           ✓           |
-| [Folders](/docs/organise/#folders)                                           |    ✓     |             ✓              |              ✓               |           ✓           |
-| [Tags](/docs/organise/#tags)                                                 |    ✓     |             ✓              |              ✓               |           ✓           |
-| [Rename and merge tags](/docs/organise/#the-tags-page)                       |    ✓     |             ✓              |              ✓               |           ✓           |
-| [Delete tags](/docs/organise/#the-tags-page)                                 |    ✓     |                            |              ✓               |                       |
-| [Tag descriptions](/docs/ai-descriptions/#tag-descriptions)                  |    ✓     |             ✓              |              ✓               |      Reads them       |
-| [Quick Access](/docs/organise/#quick-access)                                 |    ✓     |             ✓              |              ✓               |                       |
-| **Links and journal**                                                        |          |                            |                              |                       |
-| [Links and backlinks](/docs/links/)                                          |    ✓     |             ✓              |              ✓               |           ✓           |
-| [Graph](/docs/links/#the-graph)                                              |    ✓     |             ✓              |              ✓               |                       |
-| [Daily and weekly notes](/docs/journal/)                                     |    ✓     |             ✓              |              ✓               |           ✓           |
-| [Templates and time zone](/docs/journal/#templates)                          |    ✓     |             ✓              |              ✓               |           ✓           |
-| **Find**                                                                     |          |                            |                              |                       |
-| [Search by words](/docs/search/#search-by-words)                             |    ✓     |             ✓              |              ✓               |           ✓           |
-| [Semantic search](/docs/search/#semantic-search)                             |    ✓     |                            |                              |                       |
-| [Command palette](/docs/shortcuts/)                                          |    ✓     |         In Search          |              ✓               |           –           |
-| [Keyboard shortcuts](/docs/shortcuts/)                                       |    ✓     |      With a keyboard       | Some keys stay the browser’s |           –           |
-| [Tabs](/docs/shortcuts/#tabs)                                                |    ✓     |                            |              ✓               |           –           |
-| **Agents and AI**                                                            |          |                            |                              |                       |
-| [AI Descriptions](/docs/ai-descriptions/)                                    |    ✓     |             ✓              |       Written by hand        | Reads and writes them |
-| [Local agents and the `penmoss` command](/docs/agents/connect/)              |    ✓     |                            |                              |           –           |
-| [Agent activity and undo](/docs/agents/activity/)                            |    ✓     |             ✓              |              ✓               |   Undoes note edits   |
-| **History and safety**                                                       |          |                            |                              |                       |
-| [Version history: Restore and Revert](/docs/history/#version-history)        |    ✓     |             ✓              |              ✓               |           ✓           |
-| [Trash](/docs/history/#trash)                                                |    ✓     |             ✓              |              ✓               |           ✓           |
-| [Delete for Good](/docs/history/#trash)                                      |    ✓     |             ✓              |              ✓               |                       |
-| [Owner check](/docs/history/#the-owner-check)                                | Touch ID | Fingerprint or screen lock |        Relay sign-in         |           –           |
-| **Capture and windows**                                                      |          |                            |                              |                       |
-| [Quick capture from any app](/docs/quick-capture/)                           |    ✓     |             ✓              |                              |                       |
-| [Share to Penmoss, Capture tile and widget](/docs/quick-capture/#on-android) |          |             ✓              |                              |           –           |
-| [Launcher shortcuts](/docs/install/android/#launcher-shortcuts)              |          |             ✓              |                              |           –           |
-| [Note windows](/docs/install/mac/#note-windows)                              |    ✓     |                            |                              |           –           |
-| [Keep on Top](/docs/install/mac/#keep-on-top)                                |    ✓     |                            |                              |           –           |
-| [Menu bar icon](/docs/install/mac/#menu-bar)                                 |    ✓     |                            |                              |           –           |
-| **Sync and git**                                                             |          |                            |                              |                       |
-| [Works offline](/docs/help/sync/#offline)                                    |    ✓     |             ✓              |  On My Computer, once open   |           –           |
-| [Git hosts other than GitHub](/docs/git/)                                    |    ✓     |        With a token        |                              |                       |
-| [SSH remotes](/docs/git/#on-the-mac)                                         |    ✓     |                            |                              |                       |
-| **Look and help**                                                            |          |                            |                              |                       |
-| [Themes, fonts and your own themes](/docs/themes/)                           |    ✓     |             ✓              |              ✓               |           –           |
-| [Send Feedback](/docs/help/feedback/)                                        |    ✓     |             ✓              |                              |           –           |
-| [Usage data](/docs/help/usage-data/)                                         |    ✓     |             ✓              |        On My Computer        |           –           |
+<FeaturesGrid />

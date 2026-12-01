@@ -1,354 +1,14 @@
 ---
 /**
  * All Features (T80.10), drawn as on the "Penmoss public release UX" design canvas
- * (Features.dc.html): every shipped feature, in groups, each linking to the docs page or heading
- * that explains it. Every claim is checked against the shipped app; search by meaning is claimed
- * for the Mac only, where it shipped (D59, #192). The lede and bodies are trusted HTML written
- * here (a few hold <code>); the icons are the canvas's 24×24 strokes.
+ * (Features.dc.html): every feature in src/data/features.ts, in its groups, each linking to the
+ * docs page or heading that explains it and saying where it works when that isn't everywhere. The
+ * docs home's Features table draws the same list.
  */
 import Arrow from '../components/Arrow.astro';
+import Icon from '../components/Icon.astro';
 import SiteLayout from '../components/SiteLayout.astro';
-
-interface Group {
-  id: string;
-  title: string;
-  lede: string;
-  icon: string;
-  items: { title: string; href: string; body: string }[];
-}
-
-const groups: Group[] = [
-  {
-    id: 'agents',
-    title: "Agents",
-    lede: "Your AI agents work in your notes through a local MCP server or the <code>penmoss</code> CLI.",
-    icon: "<path d=\"M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9z\"></path><path d=\"M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z\"></path>",
-    items: [
-      {
-        title: "Any MCP agent",
-        href: '/docs/agents/',
-        body: "Claude Code, Codex, OpenCode, or any client that speaks MCP. The CLI works from any shell.",
-      },
-      {
-        title: "Search, read and write",
-        href: '/docs/reference/mcp/',
-        body: "Agents search your notes, read them, edit sections, append to today's journal and manage tags and folders.",
-      },
-      {
-        title: "Comments your agent answers",
-        href: '/docs/comments/#send-a-thread-to-an-agent',
-        body: "Comment on any part of a note and send it to an agent session. Its reply lands in the same thread.",
-      },
-      {
-        title: "Agents never overwrite you",
-        href: '/docs/agents/#safe-edits',
-        body: "Edits are made against the version the agent read. If you changed that part since, the edit is refused.",
-      },
-      {
-        title: "Agent activity, one click to undo",
-        href: '/docs/agents/activity/',
-        body: "Everything an agent changed in a notebook, in one list, each with Undo.",
-      },
-      {
-        title: "Every edit attributed",
-        href: '/docs/history/#version-history',
-        body: "History marks agents' changes apart from yours, and each agent can commit as its own writer.",
-      },
-    ],
-  },
-  {
-    id: 'git',
-    title: "Your notes, your git repo",
-    lede: "No Penmoss server and no account. Notes live in a private git repository you choose.",
-    icon: "<circle cx=\"6\" cy=\"5\" r=\"2\"></circle><circle cx=\"6\" cy=\"19\" r=\"2\"></circle><circle cx=\"18\" cy=\"9\" r=\"2\"></circle><path d=\"M6 7v10M18 11c0 4-6 3-11.5 6.5\"></path>",
-    items: [
-      {
-        title: "Plain markdown files",
-        href: '/docs/reference/notebook-format/',
-        body: "Every note is a markdown file with frontmatter, readable and editable without Penmoss.",
-      },
-      {
-        title: "Any git host",
-        href: '/docs/first-notebook/#before-you-start',
-        body: "GitHub, GitLab, Bitbucket or your own server, over HTTPS or SSH. Your git identity and signing settings are used.",
-      },
-      {
-        title: "Offline first",
-        href: '/docs/help/sync/#offline',
-        body: "Write with no connection on any device. Changes sync through git when you are back online.",
-      },
-      {
-        title: "No sync conflicts",
-        href: '/docs/help/sync/#merging',
-        body: "Edit the same note on two devices offline; Penmoss merges both sets of changes, with no conflict copies.",
-      },
-      {
-        title: "History for every note",
-        href: '/docs/history/',
-        body: "Every version and who made it: you, another device or an agent. Restore a version or revert one change.",
-      },
-      {
-        title: "Trash",
-        href: '/docs/history/#trash',
-        body: "Deleted notes and folders go to Trash and can be restored to where they were.",
-      },
-    ],
-  },
-  {
-    id: 'editor',
-    title: "Writing",
-    lede: "A block editor with markdown underneath.",
-    icon: "<path d=\"M4 20h13\" stroke=\"#6E9A47\"></path><path d=\"M16 3.5l3.5 3.5-8.5 8.5H7.5V12z\"></path>",
-    items: [
-      {
-        title: "Slash menu and markdown shortcuts",
-        href: '/docs/editor/',
-        body: "Type / for any block, or write markdown and watch it format. A drag handle and selection toolbar.",
-      },
-      {
-        title: "Tables, checklists, callouts, toggles",
-        href: '/docs/editor/#blocks',
-        body: "Plus headings, quotes, outline lists and code blocks with syntax highlighting.",
-      },
-      {
-        title: "Mermaid diagrams and math",
-        href: '/docs/editor/#blocks',
-        body: "Diagrams and equations written as text, rendered in place.",
-      },
-      {
-        title: "Inline images and embedded files",
-        href: '/docs/editor/#pictures-and-files',
-        body: "Paste or drop images; attach PDFs and other files, with a PDF preview.",
-      },
-      {
-        title: "Embedded notes",
-        href: '/docs/editor/#embedded-notes',
-        body: "Show another note, or one of its sections, inside a note. It updates when the source changes.",
-      },
-      {
-        title: "Line symbols",
-        href: '/docs/editor/#line-symbols',
-        body: "Mark any line as important, a question, a follow-up, an idea or next, with one key.",
-      },
-      {
-        title: "Markdown source",
-        href: '/docs/editor/#the-markdown-source',
-        body: "Switch a note to its markdown source and edit it directly.",
-      },
-      {
-        title: "Copy and paste that keeps formatting",
-        href: '/docs/editor/#copy-and-paste',
-        body: "Between notes, and to and from other apps.",
-      },
-    ],
-  },
-  {
-    id: 'organise',
-    title: "Organising",
-    lede: "Several notebooks, folders and tags, kept the way you like.",
-    icon: "<path d=\"M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"></path>",
-    items: [
-      {
-        title: "Many notebooks",
-        href: '/docs/organise/#notebooks',
-        body: "Each notebook is its own repository, all open side by side. Choose a primary notebook for your journal.",
-      },
-      {
-        title: "Nested folders",
-        href: '/docs/organise/',
-        body: "Folders inside folders, each sorted by hand, by name or by date edited.",
-      },
-      {
-        title: "Nested tags",
-        href: '/docs/organise/#tags',
-        body: "Tags like <code>work/clients</code>, with a tag list in the sidebar.",
-      },
-      {
-        title: "Quick Access",
-        href: '/docs/organise/#quick-access',
-        body: "Pin the notes you open most to the top of the sidebar.",
-      },
-      {
-        title: "Move, copy and duplicate",
-        href: '/docs/organise/',
-        body: "Move or copy notes and folders, even between notebooks, or duplicate a note.",
-      },
-      {
-        title: "Note details",
-        href: '/docs/themes/',
-        body: "Folder, dates, word and character counts, reading time, token count, tags and frontmatter.",
-      },
-    ],
-  },
-  {
-    id: 'find',
-    title: "Finding and connecting",
-    lede: "Get back to anything, and see how it fits together.",
-    icon: "<circle cx=\"10\" cy=\"10\" r=\"5.5\"></circle><path d=\"M14.2 14.2L19 19\"></path>",
-    items: [
-      {
-        title: "Full-text search",
-        href: '/docs/search/',
-        body: "Phrases, prefixes, exclusions and title-only search, filtered by notebook, folder, tag or date.",
-      },
-      {
-        title: "Semantic search",
-        href: '/docs/search/#semantic-search',
-        body: "Find notes about something even when they use other words. Runs on your Mac with an on-device model.",
-      },
-      {
-        title: "Wikilinks",
-        href: '/docs/links/',
-        body: "Link notes with [[ and autocomplete.",
-      },
-      {
-        title: "Backlinks and mentions",
-        href: '/docs/links/#backlinks',
-        body: "See which notes link to this one, and which mention its title without a link.",
-      },
-      {
-        title: "Graph view",
-        href: '/docs/links/#the-graph',
-        body: "Each note's links as a graph you can explore.",
-      },
-      {
-        title: "Command palette",
-        href: '/docs/shortcuts/',
-        body: "Every action from the keyboard, plus a switcher for recent notes.",
-      },
-    ],
-  },
-  {
-    id: 'journal',
-    title: "Journal and capture",
-    lede: "A place for each day and week, and a fast way to get things down.",
-    icon: "<rect x=\"4\" y=\"5\" width=\"16\" height=\"15\" rx=\"2\"></rect><path d=\"M4 10h16M9 3v4M15 3v4\"></path>",
-    items: [
-      {
-        title: "Daily and weekly notes",
-        href: '/docs/journal/',
-        body: "Created from your templates, in your notebook's time zone.",
-      },
-      {
-        title: "Calendar",
-        href: '/docs/journal/#the-calendar',
-        body: "Jump to any day or week from the sidebar calendar.",
-      },
-      {
-        title: "Quick capture on the Mac",
-        href: '/docs/quick-capture/#on-the-mac',
-        body: "Add a thought to today's note, or a new note, from the menu bar.",
-      },
-      {
-        title: "Quick capture on Android",
-        href: '/docs/quick-capture/#on-android',
-        body: "A Quick Settings tile, a home-screen widget, and Share to Penmoss from any app.",
-      },
-    ],
-  },
-  {
-    id: 'mac',
-    title: "Mac app",
-    lede: "A native-feeling app for Apple Silicon and Intel Macs.",
-    icon: "<rect x=\"2\" y=\"5\" width=\"20\" height=\"13\" rx=\"1.6\"></rect><path d=\"M8 21h8\"></path>",
-    items: [
-      {
-        title: "Notes in their own windows",
-        href: '/docs/install/mac/#note-windows',
-        body: "Open a note in a separate window to keep it beside your work.",
-      },
-      {
-        title: "Keep on top and compact title bar",
-        href: '/docs/install/mac/#keep-on-top',
-        body: "Pin a window above others, and give the note more room.",
-      },
-      {
-        title: "Keyboard shortcuts you can change",
-        href: '/docs/shortcuts/',
-        body: "Rebind any shortcut, also reachable from the Mac's menus.",
-      },
-      {
-        title: "Resizable panes",
-        href: '/docs/install/mac/',
-        body: "Size the sidebar and side panels to fit.",
-      },
-      {
-        title: "Updates itself",
-        href: '/docs/help/updates/',
-        body: "Stable releases by default, or every main build on the Alpha channel.",
-      },
-    ],
-  },
-  {
-    id: 'android',
-    title: "Android app",
-    lede: "Everything the Mac app does, on your phone.",
-    icon: "<rect x=\"6\" y=\"2.5\" width=\"12\" height=\"19\" rx=\"2.2\"></rect><path d=\"M11 18.5h2\"></path>",
-    items: [
-      {
-        title: "A full editor",
-        href: '/docs/editor/',
-        body: "The same blocks as on the Mac, built for long-form writing on a phone.",
-      },
-      {
-        title: "Background sync",
-        href: '/docs/install/android/#syncing-in-the-background',
-        body: "Notes stay up to date without opening the app.",
-      },
-      {
-        title: "Widget, tile and share target",
-        href: '/docs/quick-capture/#on-android',
-        body: "Capture from the home screen, Quick Settings or any app's Share menu.",
-      },
-    ],
-  },
-  {
-    id: 'yours',
-    title: "Make it yours",
-    lede: "Look and feel, your way.",
-    icon: "<circle cx=\"12\" cy=\"12\" r=\"8\"></circle><path d=\"M12 4a8 8 0 0 0 0 16z\" fill=\"#2E5A3A\"></path>",
-    items: [
-      {
-        title: "Eight themes",
-        href: '/docs/themes/',
-        body: "Each in light and dark, following your system or chosen by hand.",
-      },
-      {
-        title: "Theme editor",
-        href: '/docs/themes/',
-        body: "Change any colour, or start your own theme from one of ours.",
-      },
-      {
-        title: "Fonts",
-        href: '/docs/themes/',
-        body: "Choose the fonts and sizes for reading and writing.",
-      },
-    ],
-  },
-  {
-    id: 'open',
-    title: "Open and private",
-    lede: "Nothing to sign up for, nothing sent to us.",
-    icon: "<rect x=\"5\" y=\"10.5\" width=\"14\" height=\"10\" rx=\"2\"></rect><path d=\"M8 10.5V8a4 4 0 0 1 8 0v2.5\"></path>",
-    items: [
-      {
-        title: "Free and MIT Licensed",
-        href: '/docs/help/faq/#is-penmoss-free',
-        body: "The whole app is open source on GitHub. Build it yourself in three commands.",
-      },
-      {
-        title: "Usage data only if you agree",
-        href: '/docs/help/usage-data/',
-        body: "Penmoss records what you use by name, never what you write, and shares it only if you say yes.",
-      },
-      {
-        title: "Feedback to GitHub",
-        href: '/docs/help/feedback/',
-        body: "Send a bug or idea from the app as a GitHub issue, using your own GitHub account.",
-      },
-    ],
-  },
-];
+import { FEATURE_GROUPS as groups, whereLine } from '../data/features';
 ---
 
 <SiteLayout
@@ -360,8 +20,8 @@ const groups: Group[] = [
     <div class="wrap">
       <h1 id="page-title">All Features</h1>
       <p class="lede">
-        Everything in Penmoss today, on Mac and Android unless it says otherwise. Each feature links
-        to its page in the <a href="/docs/">docs</a>.
+        Everything in Penmoss today, each linked to its page in the <a href="/docs/">docs</a>. The
+        docs' <a href="/docs/#features">Features</a> table shows where each one works.
       </p>
       <nav class="chips" aria-label="Feature groups">
         {groups.map((group) => <a href={`#${group.id}`}>{group.title}</a>)}
@@ -375,29 +35,19 @@ const groups: Group[] = [
         <div class="wrap">
           <div class="group-head">
             <div class="group-icon">
-              <svg
-                width="24"
-                height="24"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="#2E5A3A"
-                stroke-width="1.7"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-                set:html={group.icon}
-              />
+              <Icon name={group.icon} size={24} strokeWidth={1.7} />
             </div>
             <h2>{group.title}</h2>
           </div>
           <p class="group-lede" set:html={group.lede} />
           <div class="group-items">
-            {group.items.map((item) => (
+            {group.features.map((feature) => (
               <div class="group-item">
                 <h3>
-                  <a class="flink" href={item.href}>{item.title}<span class="arrow"><Arrow /></span></a>
+                  <a class="flink" href={feature.href}>{feature.title}<span class="arrow"><Arrow /></span></a>
                 </h3>
-                <p set:html={item.body} />
+                <p>{feature.body}</p>
+                {whereLine(feature.where) && <p class="group-where">{whereLine(feature.where)}</p>}
               </div>
             ))}
           </div>

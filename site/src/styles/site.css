@@ -957,6 +957,12 @@ a:focus-visible {
   color: var(--pm-body);
 }
 
+.group-item .group-where {
+  margin-top: 4px;
+  font-size: 13.5px;
+  color: var(--pm-muted);
+}
+
 .try {
   padding: 72px 24px;
   background: var(--pm-paper);
