@@ -11,8 +11,9 @@
  * keys that notebook uses, in `claims/<owner>.keys`, and a compaction keeps those too; a claim
  * not renewed for `CLAIM_TTL_MS` is a notebook no longer used here, and goes (PEN-134, A1355).
  */
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import {
+  link,
   mkdir,
   open,
   readdir,
@@ -248,17 +249,22 @@ export class FileVectorCache implements VectorCache {
     }
   }
 
-  /** Creates a segment with its header, once, even when two processes share a writer id. */
+  /**
+   * Creates a segment with its header, once, even when two processes share a writer id (two
+   * agents' MCP servers): the header is written to a file of this process's own and linked into
+   * place, so the segment appears with its header. Created empty and written after, another
+   * process could append to it first and lose those records under the header (PEN-206).
+   */
   private async create(path: string): Promise<void> {
+    if (await stat(path).catch(() => undefined)) return;
+    const temp = `${path}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`;
+    await writeFile(temp, this.header(), { flag: 'wx' });
     try {
-      const handle = await open(path, 'wx');
-      try {
-        await handle.write(this.header());
-      } finally {
-        await handle.close();
-      }
+      await link(temp, path);
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+    } finally {
+      await unlink(temp).catch(() => undefined);
     }
   }
 
