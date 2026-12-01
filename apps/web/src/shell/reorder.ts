@@ -46,6 +46,8 @@ export function useReorder<T extends string>({
   onMove,
   describe,
   disabled = false,
+  rowKeys = true,
+  stepPast,
 }: {
   readonly ids: readonly T[];
   /** The drag's data type, so only this list's rows drop here. */
@@ -53,6 +55,13 @@ export function useReorder<T extends string>({
   readonly onMove: (id: T, index: number) => void;
   readonly describe?: (id: T, index: number, total: number) => string;
   readonly disabled?: boolean;
+  /**
+   * Alt+↑ and Alt+↓ anywhere in a row; false where the rows hold lists of their own that take
+   * those keys (the sidebar's sections), leaving ↑ and ↓ on the handle.
+   */
+  readonly rowKeys?: boolean;
+  /** The row a step from the keyboard moves past; the next row in `ids` unless given. */
+  readonly stepPast?: (id: T, by: -1 | 1) => T | undefined;
 }): Reorder<T> {
   const [dragging, setDragging] = useState<T | null>(null);
   const [hint, setHint] = useState<{ id: T; after: boolean } | null>(null);
@@ -100,18 +109,19 @@ export function useReorder<T extends string>({
       if (disabled || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return;
       const target = event.target as HTMLElement;
       const onHandle = target.hasAttribute('data-reorder-handle');
-      if (!event.altKey && !onHandle) return;
+      if (!onHandle && (!event.altKey || !rowKeys)) return;
       // A field's own keys, and a popover open from the row (a picker), keep theirs.
       if (target.closest(TYPED)) return;
       if (event.metaKey || event.ctrlKey || event.shiftKey) return;
       event.preventDefault();
       event.stopPropagation();
-      const from = ids.indexOf(id);
-      const to = from + (event.key === 'ArrowUp' ? -1 : 1);
-      if (to < 0 || to >= ids.length) return;
+      const by = event.key === 'ArrowUp' ? -1 : 1;
+      const past = stepPast ? stepPast(id, by) : ids[ids.indexOf(id) + by];
+      if (past === undefined) return;
+      const rest = ids.filter((each) => each !== id);
       // Moving a row moves its element, which loses focus: give it back.
       const focused = document.activeElement as HTMLElement | null;
-      move(id, to);
+      move(id, rest.indexOf(past) + (by > 0 ? 1 : 0));
       requestAnimationFrame(() => {
         if (focused?.isConnected && document.activeElement !== focused) focused.focus();
       });
@@ -121,7 +131,7 @@ export function useReorder<T extends string>({
   const handleProps = (id: T): ReorderHandleProps => ({
     draggable: true,
     'data-reorder-handle': '',
-    'aria-keyshortcuts': 'Alt+ArrowUp Alt+ArrowDown',
+    'aria-keyshortcuts': rowKeys ? 'Alt+ArrowUp Alt+ArrowDown' : 'ArrowUp ArrowDown',
     onDragStart: (event) => {
       if (disabled) {
         event.preventDefault();

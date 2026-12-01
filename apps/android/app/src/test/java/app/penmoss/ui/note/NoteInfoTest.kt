@@ -1,24 +1,24 @@
 package app.penmoss.ui.note
 
 import androidx.activity.ComponentActivity
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.Modifier
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
-import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.hasText
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import app.penmoss.FakeApi
 import app.penmoss.data.BacklinkSource
@@ -35,6 +35,9 @@ import app.penmoss.engine.notes.LinkedNote
 import app.penmoss.engine.notes.Mention
 import app.penmoss.engine.notes.SnippetPart
 import app.penmoss.engine.notes.UnlinkedNote
+import app.penmoss.ui.common.PenmossTheme
+import app.penmoss.ui.common.shortWhen
+import java.time.ZonedDateTime
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -49,14 +52,10 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
-import org.robolectric.annotation.GraphicsMode
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import java.time.ZonedDateTime
-import app.penmoss.ui.common.PenmossTheme
-import app.penmoss.ui.common.shortWhen
-import app.penmoss.ui.trash.titleOf
+import org.robolectric.annotation.GraphicsMode
 
 /**
  * The note's Info sheet (T40 P7, NT23, LK5, LK6; A474, A475): the web's Info panel's details
@@ -270,10 +269,10 @@ class NoteInfoTest {
     fun theSheetSaysWhereTheBacklinksCameFrom() {
         assertNull(backlinksNote(BacklinksView(emptyList(), emptyList(), BacklinksSource.SERVER), NOW))
         assertEquals(
-            "Offline: as of ${shortWhen(NOW - 60_000, NOW)}, with this phone's own links",
+            "As of ${shortWhen(NOW - 60_000, NOW)}, with this phone's own links",
             backlinksNote(BacklinksView(emptyList(), emptyList(), BacklinksSource.CACHED, NOW - 60_000), NOW),
         )
-        assertTrue(backlinksNote(BacklinksView(emptyList(), emptyList(), BacklinksSource.LOCAL), NOW)!!.startsWith("Offline: from this phone"))
+        assertTrue(backlinksNote(BacklinksView(emptyList(), emptyList(), BacklinksSource.LOCAL), NOW)!!.startsWith("From this phone only"))
     }
 
     @Test

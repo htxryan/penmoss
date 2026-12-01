@@ -1,4 +1,4 @@
-import { ariaKeyShortcuts } from '@penmoss/editor/keys';
+import { ariaKeyShortcuts, withKeys } from '@penmoss/editor/keys';
 import { Icon } from '@penmoss/ui/icons';
 import { useCommands, useKeys } from '../commands/hooks';
 import { graphPath } from '../graph/path';
@@ -7,7 +7,7 @@ import { hasTabs, linkHandler, openIntent } from '../router';
 import { QuickAccessFlyout } from '../notes/QuickAccessFlyout';
 import { useSourcesState } from '../sources/hooks';
 import { useSidebarDisplay } from './display';
-import { withKeys } from './drawer';
+
 import { useSidebarLayout } from './sidebar-layout-state';
 import { SHORTCUTS, type Shortcut } from './sidebar-shortcuts';
 import { addressOf } from '../address';
@@ -16,7 +16,7 @@ import { addressOf } from '../address';
  * The sidebar's top row (T36; the icon rail's items, T41, A508): New Note, filled with the
  * accent so it stands out (T52), then Search, Tags (R2-9), Today, This Week, Graph and Commands,
  * as one row of icon buttons (T51, A932), each named by its `aria-label` and its tooltip with its
- * keys; the rail has them as a column. Settings → Display hides any but New Note and Search, on
+ * keys; the rail has them as a column. Settings → Sidebar hides any but New Note and Search, on
  * the sidebar and the rail alike (A576); a hidden one's command, keys and palette entry still
  * work. Today and This Week show as the page while today's or this week's note is open (T53
  * item 1), as Graph does on the graph and Tags on the Tags page. On the rail, Quick Access ends

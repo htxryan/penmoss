@@ -1,5 +1,6 @@
 package app.penmoss.engine.settings
 
+import app.penmoss.engine.api.stringOrNull
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -44,7 +45,7 @@ object SidebarLayout {
         if (list.size > 20) return "Must be a list of sections"
         val seen = mutableSetOf<String>()
         for (item in list) {
-            val id = (item as? JsonPrimitive)?.takeIf { it.isString }?.content
+            val id = item.stringOrNull
             if (id == null || !SECTION_ID.matches(id)) return "Must hold section ids"
             if (!seen.add(id)) return "Repeats $id"
         }
@@ -96,7 +97,7 @@ object SidebarLayout {
     fun withHidden(hidden: Set<String>, id: String, hide: Boolean): List<String> =
         SECTIONS.filter { if (it == id) hide else it in hidden }
 
-    /** The ⋮ menu's items: Show or Hide for each of [sections], by name A to Z (core `sectionToggles`). */
+    /** The ⋮ menu's items: Show or Hide for each of [sections], by name A to Z. */
     fun toggles(hidden: Set<String>, sections: List<String> = SECTIONS): List<Pair<String, String>> =
         sections.sortedBy { NAMES.getValue(it) }.map { id -> id to "${if (id in hidden) "Show" else "Hide"} ${NAMES.getValue(id)}" }
 

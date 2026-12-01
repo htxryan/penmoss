@@ -7,8 +7,8 @@ import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * The note a `penmoss://note/<id>` link asked to open (T40 P7, PL5, A476), until the screens
- * open it: held while the phone is signed out, so the note opens once it signs in. A later
- * link replaces one not opened yet. Opening is all a link does. A launcher shortcut's note comes
+ * open it: held until they are ready, so a link that starts the app still lands.
+ * A later link replaces one not opened yet. Opening is all a link does. A launcher shortcut's note comes
  * here too, and its New note, Today and Search wait in [action] (T40 P9, PL3, A496).
  */
 class DeepLinkInbox {

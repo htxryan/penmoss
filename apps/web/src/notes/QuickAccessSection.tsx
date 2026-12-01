@@ -26,7 +26,7 @@ const DRAG_TYPE = 'application/x-penmoss-pin';
  *
  * T53 item 10: a note's right-click menu (or the context-menu key) has Remove from Quick Access;
  * a note dragged onto another goes before or after it, by the half it lands in (Alt+↑ and Alt+↓
- * move the focused one); Settings → Display may name each note's notebook under its title.
+ * move the focused one); Settings → Sidebar may name each note's notebook under its title.
  * Shown with no notes too, and a note dragged in from Notebooks or Recent Notes is pinned (A989): before
  * or after the note it lands on, or last.
  */

@@ -22,7 +22,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import app.penmoss.ui.common.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -56,6 +55,7 @@ import app.penmoss.engine.settings.LucideIcon
 import app.penmoss.engine.settings.NotebookBadges
 import app.penmoss.ui.common.IconButton
 import app.penmoss.ui.common.LucideAssets
+import app.penmoss.ui.common.OutlinedTextField
 import app.penmoss.ui.common.rememberLucideIcons
 import app.penmoss.ui.common.roles
 import kotlinx.serialization.builtins.ListSerializer
@@ -151,7 +151,7 @@ fun IconPicker(current: String?, onPick: (String) -> Unit, onDismiss: () -> Unit
                         style = MaterialTheme.roles.dialogTitle,
                         modifier = Modifier.weight(1f).semantics { heading() },
                     )
-                    IconButton(onClick = trackedClick("dialog.close", onDismiss)) { Icon(Icons.Default.Close, contentDescription = "Close") }
+                    IconButton(onClick = trackedClick("dialog.close", onDismiss)) { Icon(Icons.Default.Close, contentDescription = "Close Icon Picker") }
                 }
                 OutlinedTextField(
                     value = query,

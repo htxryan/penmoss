@@ -6,7 +6,7 @@
  */
 import { useEffect, useId, useRef, useState } from 'react';
 import { ConfirmDialog } from '../shell/ConfirmDialog';
-import { SettingRow } from '../theme/look-rows';
+import { SettingRow } from '../pages/settings-rows';
 
 /** Where the page serves the notices from (`apps/web/public/`). */
 const NOTICES_URL = '/third-party-notices.txt';

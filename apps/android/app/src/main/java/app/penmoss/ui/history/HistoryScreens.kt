@@ -5,19 +5,19 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -73,21 +73,24 @@ import app.penmoss.analytics.trackedClick
 import app.penmoss.engine.api.HistoryAuthor
 import app.penmoss.engine.api.NoteVersion
 import app.penmoss.engine.api.VersionDetail
+import app.penmoss.ui.common.BackButton
 import app.penmoss.ui.common.Button
+import app.penmoss.ui.common.ConfirmDialog
 import app.penmoss.ui.common.EmptyMessage
-import app.penmoss.ui.common.IconButton
 import app.penmoss.ui.common.IconAndText
+import app.penmoss.ui.common.IconButton
 import app.penmoss.ui.common.LucideGlyph
 import app.penmoss.ui.common.OutlinedButton
 import app.penmoss.ui.common.PenmossSnackbar
+import app.penmoss.ui.common.SnackbarTone
 import app.penmoss.ui.common.TextButton
-import app.penmoss.ui.common.roles
 import app.penmoss.ui.common.clockTime
+import app.penmoss.ui.common.counted
+import app.penmoss.ui.common.roles
+import app.penmoss.ui.common.say
 import app.penmoss.ui.common.shortWhen
 import app.penmoss.ui.settings.SettingsIcons
 import kotlinx.coroutines.launch
-import app.penmoss.ui.common.BackButton
-import app.penmoss.ui.common.ConfirmDialog
 
 /**
  * Version history (T40 P3b, NT16–NT20), laid out as the Mac's (Ryan's Android feedback, 15 Nov
@@ -119,7 +122,7 @@ fun HistoryScreen(
     val scope = rememberCoroutineScope()
     LaunchedEffect(ui.message) {
         val message = ui.message ?: return@LaunchedEffect
-        snackbar.showSnackbar(message)
+        snackbar.say(message.text, message.tone)
         onMessageShown()
     }
     /** The version's own screen is open (the detail of master → detail). */
@@ -151,7 +154,7 @@ fun HistoryScreen(
                     onRevert = { onRevert(version.id) },
                     onCopy = { detail ->
                         clipboard.setText(AnnotatedString(bodyOf(detail.markdown)))
-                        scope.launch { snackbar.showSnackbar("Copied the text of this version.") }
+                        scope.launch { snackbar.say("Copied the text of this version.", SnackbarTone.Done) }
                     },
                 )
             } else {
@@ -481,7 +484,7 @@ private fun NumberedDiff(detail: VersionDetail) {
             when (val row = rows[i]) {
                 is DiffRow.Fold -> Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
                     Text(
-                        "⋯ ${row.count} unchanged ${if (row.count == 1) "line" else "lines"}",
+                        "⋯ ${counted(row.count, "unchanged line")}",
                         Modifier.weight(1f).padding(start = 10.dp),
                         style = mono.copy(fontStyle = FontStyle.Italic),
                         color = muted,

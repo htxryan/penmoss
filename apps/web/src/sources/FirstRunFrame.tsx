@@ -363,12 +363,11 @@ export function MoreOptions({
         />
       </label>
       <label className="settings-field">
-        <span>
-          Folder <span className="muted">(optional, such as docs/notes)</span>
-        </span>
+        <span>Folder (Optional)</span>
         <input
           className="input"
           value={dir}
+          placeholder="docs/notes"
           spellCheck={false}
           data-testid="first-run-dir"
           onChange={(event) => onDir(event.target.value)}

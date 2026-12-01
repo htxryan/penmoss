@@ -8,7 +8,7 @@ import {
 import { Icon } from '@penmoss/ui/icons';
 import { useId, useRef, useState, useSyncExternalStore } from 'react';
 import { onMac } from '../desktop/bridge';
-import { GroupHead, ScopeMarker } from '../theme/look-rows';
+import { GroupHead, ScopeMarker } from '../pages/settings-rows';
 import '../journal/writing.css';
 import { settingId } from '../pages/settings-index';
 import { linkHandler, settingsPath } from '../router';

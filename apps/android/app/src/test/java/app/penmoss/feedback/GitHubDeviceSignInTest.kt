@@ -1,5 +1,9 @@
 package app.penmoss.feedback
 
+import app.penmoss.github.GitHubDeviceSignIn
+import app.penmoss.github.GitHubTokenModel
+import app.penmoss.github.SignInPost
+import app.penmoss.github.SignInState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin

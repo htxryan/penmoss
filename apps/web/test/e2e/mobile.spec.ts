@@ -320,7 +320,7 @@ test.describe('on a phone', () => {
     await page.getByRole('menuitem', { name: 'Move to Folder…' }).tap();
     const picker = page.getByRole('dialog', { name: `Move “${title}” to a folder` });
     await expect(picker).toBeVisible();
-    const close = picker.getByRole('button', { name: 'Close the Folder Picker' });
+    const close = picker.getByRole('button', { name: 'Close Folder Picker' });
     const box = await close.boundingBox();
     expect(box!.width).toBeGreaterThanOrEqual(44);
     expect(box!.height).toBeGreaterThanOrEqual(44);

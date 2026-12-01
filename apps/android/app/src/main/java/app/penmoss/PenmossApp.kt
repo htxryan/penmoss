@@ -34,16 +34,17 @@ class PenmossApp : Application(), Configuration.Provider {
         // The app's own log (PEN-137): scrubbed, rotated and aged on this phone, whatever the answer below.
         app.penmoss.log.PenmossLog.install(this)
         // Usage analytics (PEN-137): recorded on this phone whatever the answer, sent only with it.
+        val http = newHttp()
         val analytics = runCatching {
             app.penmoss.analytics.AnalyticsWork.create(
                 this,
-                okhttp3.OkHttpClient(),
+                http,
                 kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default),
                 onLimits = app.penmoss.log.PenmossLog::applyLimits,
             )
         }.getOrNull()
         app.penmoss.analytics.Analytics.install(analytics)
-        graph = DeviceGraph(this, analytics = analytics)
+        graph = DeviceGraph(this, analytics = analytics, http = http)
         analytics?.let { service ->
             app.penmoss.analytics.Analytics.record("app", "launch")
             graph.scope.launch(kotlinx.coroutines.Dispatchers.IO) {

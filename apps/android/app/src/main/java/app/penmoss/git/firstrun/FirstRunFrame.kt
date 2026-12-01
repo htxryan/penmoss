@@ -23,13 +23,11 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import app.penmoss.ui.common.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,10 +46,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.penmoss.analytics.trackedClick
 import app.penmoss.ui.common.Button
+import app.penmoss.ui.common.IconAndText
 import app.penmoss.ui.common.OutlinedButton
+import app.penmoss.ui.common.OutlinedTextField
 import app.penmoss.ui.common.TextButton
-import app.penmoss.ui.common.LucideAssets
-import app.penmoss.ui.common.rememberLucideIcons
 import app.penmoss.ui.common.roles
 
 /**
@@ -170,63 +168,30 @@ private fun StepBar(step: Int, label: String = "Step $step of 3") {
     }
 }
 
-/**
- * A button's Lucide icon (A1579's set) before its words, as the Mac's first run has them. Every
- * button here has one, and none wraps: its words stay on one line.
- */
-@Composable
-internal fun ButtonIcon(name: String) {
-    val icon = rememberLucideIcons()?.icon(name)
-    if (icon != null) {
-        Icon(LucideAssets.vector(icon), contentDescription = null, Modifier.size(18.dp))
-    } else {
-        Spacer(Modifier.size(18.dp))
-    }
-    Spacer(Modifier.width(8.dp))
-}
-
-/** One of Lucide's icons on its own (an icon-only button's), [size] square. */
-@Composable
-internal fun LucideGlyph(name: String, contentDescription: String?, size: androidx.compose.ui.unit.Dp = 22.dp) {
-    val icon = rememberLucideIcons()?.icon(name)
-    if (icon != null) Icon(LucideAssets.vector(icon), contentDescription, Modifier.size(size)) else Spacer(Modifier.size(size))
-}
-
-@Composable
-private fun ButtonWords(text: String) {
-    Text(text, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-}
-
 /** The footer's primary button, counted as [event] (PEN-175: its own id, as the Mac's; a plain Continue is `firstrun.continue`). */
 @Composable
 internal fun Primary(text: String, tag: String, icon: String, enabled: Boolean = true, busy: Boolean = false, event: String, onClick: () -> Unit) {
     Button(onClick = trackedClick(event, onClick), enabled = enabled && !busy, modifier = Modifier.testTag(tag)) {
         if (busy) {
             CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(text, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
         } else {
-            ButtonIcon(icon)
+            IconAndText(icon, text)
         }
-        ButtonWords(text)
     }
 }
 
 /** A plain footer or inline button, counted as [event] (PEN-175: its own id, as the Mac's). */
 @Composable
 internal fun Plain(text: String, tag: String, icon: String, enabled: Boolean = true, event: String, onClick: () -> Unit) {
-    OutlinedButton(onClick = trackedClick(event, onClick), enabled = enabled, modifier = Modifier.testTag(tag)) {
-        ButtonIcon(icon)
-        ButtonWords(text)
-    }
+    OutlinedButton(onClick = trackedClick(event, onClick), enabled = enabled, modifier = Modifier.testTag(tag)) { IconAndText(icon, text) }
 }
 
 /** A quiet button inside the screen (Paste a URL Instead, Refresh, Back, More Options), counted as [event] (PEN-175: its own id, as the Mac's). */
 @Composable
 internal fun Link(text: String, tag: String, icon: String, event: String, onClick: () -> Unit) {
-    TextButton(onClick = trackedClick(event, onClick), Modifier.testTag(tag)) {
-        ButtonIcon(icon)
-        ButtonWords(text)
-    }
+    TextButton(onClick = trackedClick(event, onClick), Modifier.testTag(tag)) { IconAndText(icon, text) }
 }
 
 /** What a screen says under its title. */

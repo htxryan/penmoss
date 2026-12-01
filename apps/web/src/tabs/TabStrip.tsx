@@ -1,4 +1,4 @@
-import { isApplePlatform } from '@penmoss/editor/keys';
+import { isApplePlatform, withKeys } from '@penmoss/editor/keys';
 import { BrandMark, Icon } from '@penmoss/ui/icons';
 import {
   useCallback,
@@ -13,7 +13,6 @@ import {
 import { useCommands, useKeys } from '../commands/hooks';
 import { NOTE_DRAG_TYPE } from '../notes/note-drag';
 import { notePath } from '../router';
-import { withKeys } from '../shell/drawer';
 import { NotebookBadge } from '../sources/NotebookBadge';
 import { AllTabs } from './AllTabs';
 import { badgeLook, TAB_DRAG_TYPE } from './look';

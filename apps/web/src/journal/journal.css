@@ -200,61 +200,6 @@
   color: var(--pm-fg);
 }
 
-/* Settings → Display (A576): one row per sidebar shortcut. */
-.display-toggles {
-  display: grid;
-  gap: 0.15rem;
-  margin: 0.5rem 0 0;
-  padding: 0;
-  border: 0;
-}
-
-/*
- * A group's label is a field's label (A988): one size and gap over its control on every Settings
- * page, where it was 13, 14 or 14.4px and 6 or 10px over it.
- */
-.display-toggles legend {
-  margin-bottom: 0.35rem;
-  padding: 0;
-  font-size: var(--pm-text-group-head);
-  font-weight: var(--pm-weight-group-head);
-}
-
-/* A toggle's help under it, as a section's help reads (Settings → Updates, the menu bar icon). */
-.display-toggles > .settings-help {
-  margin: 0;
-  font-size: var(--pm-text-help);
-  line-height: var(--pm-leading-help);
-}
-
-.display-toggle {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  min-height: var(--pm-control);
-  font-size: var(--pm-text-item);
-  cursor: pointer;
-}
-
-.display-toggle input {
-  width: 1rem;
-  height: 1rem;
-  margin: 0;
-  accent-color: var(--pm-accent);
-}
-
-.display-toggle .i {
-  color: var(--pm-muted);
-}
-
-.display-toggle[data-locked] {
-  cursor: default;
-}
-
-.display-toggle .muted {
-  font-size: var(--pm-text-help);
-}
-
 .settings-field {
   display: grid;
   gap: 0.35rem;

@@ -15,9 +15,7 @@ import { useDeviceSignIn } from './device-sign-in';
 import { FIRST_RUN_DOCS, readHub, type Hub } from './first-run-flow';
 import { Action, Frame, LinkButton, Problem, Working } from './FirstRunFrame';
 import { hostWords } from './host-words';
-
-/** A phrase as a sentence's start. */
-const sentence = (phrase: string) => phrase.charAt(0).toUpperCase() + phrase.slice(1);
+import { capitalise } from '@penmoss/core/words';
 
 type Check =
   { readonly state: 'checking' } | { readonly state: 'failed'; readonly error: BrowseError };
@@ -148,7 +146,7 @@ export function GitHubAccess({
           )}
         </p>
         <p className="fr-lead fr-small">
-          {sentence(hostWords().accountsKept)}. Sign out in Settings → GitHub.
+          {capitalise(hostWords().accountsKept)}. Sign out in Settings → GitHub.
         </p>
       </Frame>
     );

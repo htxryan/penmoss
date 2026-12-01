@@ -1,5 +1,6 @@
 package app.penmoss.engine.settings
 
+import app.penmoss.engine.api.stringOrNull
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -86,7 +87,7 @@ object FontSettings {
 
     /** A stored font choice, or `theme` while unset or unreadable (core `fontChoiceOf`). */
     fun choiceOf(value: JsonElement?): String {
-        val text = (value as? JsonPrimitive)?.takeIf { it.isString }?.content ?: return THEME
+        val text = value.stringOrNull ?: return THEME
         return text.takeIf { choiceProblem(it) == null } ?: THEME
     }
 
@@ -118,7 +119,7 @@ object QuickAccess {
         if (list.size > MAX) return "At most $MAX notes"
         val seen = mutableSetOf<String>()
         for (item in list) {
-            val id = (item as? JsonPrimitive)?.takeIf { it.isString }?.content
+            val id = item.stringOrNull
             if (id == null || !NOTE_ID.matches(id)) return "Must hold note ids"
             if (!seen.add(id)) return "Repeats $id"
         }

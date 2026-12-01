@@ -1,5 +1,10 @@
 package app.penmoss.feedback
 
+import app.penmoss.engine.api.stringOrNull
+import java.io.File
+import java.io.IOException
+import java.io.InputStream
+import java.util.UUID
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
@@ -7,10 +12,6 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
-import java.io.File
-import java.io.IOException
-import java.io.InputStream
-import java.util.UUID
 
 /** One screenshot in a draft: its file in the draft's folder, its type, and whether it is the window's capture. */
 @Serializable
@@ -95,7 +96,7 @@ object FeedbackPayload {
 
     fun editOf(payload: String): Sent? = try {
         val value = reader.parseToJsonElement(payload).jsonObject
-        fun text(key: String) = (value[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
+        fun text(key: String) = value[key].stringOrNull
         val draft = FeedbackDraft(
             submissionId = text("submissionId") ?: return null,
             type = text("type")?.takeIf { FeedbackType.of(it) != null },

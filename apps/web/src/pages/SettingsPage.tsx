@@ -5,7 +5,7 @@ import { ShortcutsSettings } from '../commands/ShortcutsSettings';
 import { desktop, onRelay } from '../desktop/bridge';
 import { availableSections } from './settings-sections';
 import { ThisBrowserSettings } from '../relay/ThisBrowserSettings';
-import { addressOf } from '../address';
+import { addressOf, appPath } from '../address';
 import { JournalSettings } from '../journal/JournalSettings';
 import { QuickCaptureSettings } from '../journal/QuickCaptureSettings';
 import { GitNotebooksSettings } from '../sources/GitNotebooksSettings';
@@ -43,7 +43,6 @@ import { SETTINGS_GROUPS, SETTINGS_PAGES, type SettingEntry } from './settings-i
 import { SettingsHomeProvider } from './SettingsHeader';
 import { SettingsSearch, SettingsSearchResults } from './SettingsSearch';
 import { revealSetting, useSettingsSearch } from './settings-search';
-import { appPath } from '../address';
 
 /**
  * Settings (T20 onwards, T36 layout; PEN-146): a bar with the way back to the notes, Search
@@ -80,11 +79,11 @@ export function SettingsPage({
     navigate(settingsPath(entry.section));
   };
 
-  // On a narrow window the sections are a row of tabs wider than the screen: the current one is
-  // scrolled into sight, so the last does not open with its tab out of view (T39).
   // Every notebook's notes, not only the Journal's: the last note may be in any (T62 item 10).
   const list = useEveryOpenNoteList();
   const nav = useRef<HTMLElement>(null);
+  // On a narrow window the sections are a row of tabs wider than the screen: the current one is
+  // scrolled into sight, so the last does not open with its tab out of view (T39).
   useLayoutEffect(() => {
     const row = nav.current;
     const tab = row?.querySelector<HTMLElement>('[aria-current="page"]');

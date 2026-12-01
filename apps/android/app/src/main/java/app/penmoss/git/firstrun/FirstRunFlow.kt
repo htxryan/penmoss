@@ -56,7 +56,7 @@ sealed interface Screen {
     data class GitHub(
         val then: AfterGitHub,
         /** An account picked in the switcher (option 2, A1618): read it without asking. */
-        val account: app.penmoss.feedback.GitHubAccount? = null,
+        val account: app.penmoss.github.GitHubAccount? = null,
         /** Add Another Account from the switcher: straight to the sign-in. */
         val add: Boolean = false,
     ) : Screen

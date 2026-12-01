@@ -1,7 +1,9 @@
 package app.penmoss.engine.bridge
 
-import app.penmoss.engine.settings.LineSymbol
+import app.penmoss.engine.api.string
+import app.penmoss.engine.api.stringOrNull
 import app.penmoss.engine.settings.FontSettings
+import app.penmoss.engine.settings.LineSymbol
 import app.penmoss.engine.settings.LineSymbols
 import app.penmoss.engine.settings.SettingKeys
 import app.penmoss.engine.sync.StoredUpdate
@@ -914,7 +916,7 @@ object BridgeProtocol {
             val id = value.string("id")?.takeIf(COMMAND_ID::matches) ?: return null
             val noteId = when (val raw = value["noteId"]) {
                 null, is JsonNull -> null
-                else -> (raw as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf(NOTE_ID::matches) ?: return null
+                else -> raw.stringOrNull?.takeIf(NOTE_ID::matches) ?: return null
             }
             return FromEditor.Command(noteId, id)
         }
@@ -948,7 +950,7 @@ object BridgeProtocol {
                 canOutdent = value.boolean("canOutdent") ?: return null,
                 href = when (val href = value["href"]) {
                     null, is JsonNull -> null
-                    else -> (href as? JsonPrimitive)?.takeIf { it.isString }?.content ?: return null
+                    else -> href.stringOrNull ?: return null
                 },
                 menu = value.boolean("menu") ?: return null,
                 inTable = value.boolean("inTable") ?: return null,
@@ -1116,7 +1118,7 @@ object BridgeProtocol {
                 val kind = ToEditor.PeriodKind.of(value.string("kind")) ?: return null
                 val day = when (val raw = value["day"]) {
                     null, is JsonNull -> null
-                    else -> (raw as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf(DAY_PATTERN::matches)
+                    else -> raw.stringOrNull?.takeIf(DAY_PATTERN::matches)
                         ?: return null
                 }
                 val at = (value["at"] as? JsonPrimitive)?.takeIf { !it.isString }?.longOrNull?.takeIf { it >= 0 }
@@ -1260,9 +1262,6 @@ object BridgeProtocol {
     private fun JsonObjectBuilder.navTarget(key: String, target: FromEditor.NavTarget) {
         putJsonObject(key) { navTargetFields(target) }
     }
-
-    private fun JsonObject.string(key: String): String? =
-        (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
 
     private fun JsonObject.base64(key: String): String? = string(key)?.takeIf(BASE64::matches)
 

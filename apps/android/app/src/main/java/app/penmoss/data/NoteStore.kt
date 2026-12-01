@@ -42,7 +42,6 @@ class NoteStore private constructor(
 ) : SyncStore by sync {
     constructor(
         db: PenmossDatabase,
-        /** Also forgets what lives outside the database (pictures' files) when the cache is cleared. */
         now: () -> Long = System::currentTimeMillis,
     ) : this(db, now, NotePlacement(db))
 

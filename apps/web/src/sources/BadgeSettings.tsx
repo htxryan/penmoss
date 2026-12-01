@@ -2,7 +2,7 @@ import { Icon } from '@penmoss/ui/icons';
 import { useId, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { ColourPicker } from '../shell/ColourPicker';
 import { Segmented } from '../shell/Segmented';
-import { SettingRow } from '../theme/look-rows';
+import { SettingRow } from '../pages/settings-rows';
 import { PreviewZoom } from '../theme/PreviewZoom';
 import {
   BADGE_PRESETS,

@@ -7,7 +7,7 @@
  * - **Retryable** (no network, signed out, a 5xx, a 429, a 409 `in_progress`): back in the queue,
  *   tried again after a backoff (5 s doubling to 10 minutes, or the server's Retry-After), and at
  *   once when the browser comes back online.
- * - **Final** (any other 4xx): kept with its error, for Retry or Discard in Settings → Status.
+ * - **Final** (any other 4xx): kept with its error, for Retry or Discard in Settings → GitHub.
  * - **Sent**: removed, and `onSent` listeners get the issue (the toast).
  *
  * Discard waits for any send of the entry to finish (this window's, and through the Web Lock

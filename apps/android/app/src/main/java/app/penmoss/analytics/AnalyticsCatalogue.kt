@@ -1,5 +1,8 @@
 package app.penmoss.analytics
 
+import app.penmoss.engine.api.stringOrNull
+import kotlin.math.abs
+import kotlin.math.roundToLong
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -9,8 +12,6 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.longOrNull
-import kotlin.math.abs
-import kotlin.math.roundToLong
 
 /**
  * The names an event may carry, by kind (PEN-137): core's `catalogue.ts`, shipped with the app as
@@ -69,9 +70,9 @@ class AnalyticsCatalogue(
             }
         }
         val flags: (JsonElement) -> Boolean = { value ->
-            value is JsonArray && value.size <= MAX_FLAGS && value.all { flag -> flag.string()?.let { FLAG.matches(it) && it in cliFlags } == true }
+            value is JsonArray && value.size <= MAX_FLAGS && value.all { flag -> flag.stringOrNull?.let { FLAG.matches(it) && it in cliFlags } == true }
         }
-        val screen: (JsonElement) -> Boolean = { value -> value.string()?.let { has("screen", it) } == true }
+        val screen: (JsonElement) -> Boolean = { value -> value.stringOrNull?.let { has("screen", it) } == true }
         // Props tied to one name (core's NAME_PROP_SPECS, PEN-174): that name takes these and no
         // other, and no other name of the kind takes them.
         NAME_PROPS["$kind.$name"]?.let { return it }
@@ -79,7 +80,7 @@ class AnalyticsCatalogue(
             "app" -> mapOf("notebooks" to COUNT, "notes" to COUNT, "agents" to BOOL, "theme" to oneOf(BUILTIN_THEMES + "custom"), "active" to TOOK)
             "command" -> mapOf(
                 "source" to oneOf(listOf("key", "palette", "button", "menu", "tray", "hotkey", "editor", "other")),
-                "keys" to { value -> value.string()?.let(KEYS::matches) == true },
+                "keys" to { value -> value.stringOrNull?.let(KEYS::matches) == true },
                 "custom" to BOOL,
                 "ran" to BOOL,
             )
@@ -124,9 +125,7 @@ class AnalyticsCatalogue(
             "claude-code", "claude-desktop", "codex", "cursor", "vscode", "windsurf", "zed", "gemini", "goose", "cline", "continue", "penmoss", "other",
         )
 
-        private fun JsonElement.string(): String? = (this as? JsonPrimitive)?.takeIf { it.isString }?.content
-
-        private fun oneOf(values: List<String>): (JsonElement) -> Boolean = { value -> value.string() in values }
+        private fun oneOf(values: List<String>): (JsonElement) -> Boolean = { value -> value.stringOrNull in values }
 
         private val BOOL: (JsonElement) -> Boolean = { value -> value is JsonPrimitive && !value.isString && value.booleanOrNull != null }
         private val COUNT = oneOf(AnalyticsFormat.COUNT_BUCKETS)
@@ -158,7 +157,7 @@ class AnalyticsCatalogue(
         }
 
         /** A note's or folder's ref (PEN-177): 16 lower-case hex characters. */
-        private val REF: (JsonElement) -> Boolean = { value -> value.string()?.let(SessionDetail.REF::matches) == true }
+        private val REF: (JsonElement) -> Boolean = { value -> value.stringOrNull?.let(SessionDetail.REF::matches) == true }
 
         /** A block's position, a count of blocks or a depth (PEN-177): 0 to MAX_INDEX. */
         private val INDEX = whole(SessionDetail.MAX_INDEX.toLong())
@@ -225,7 +224,7 @@ class AnalyticsCatalogue(
         fun parse(text: String): AnalyticsCatalogue {
             val root = Json.parseToJsonElement(text) as JsonObject
             val catalogue = root["catalogue"] as? JsonObject ?: error("analytics-v1.json has no catalogue")
-            fun words(value: JsonElement?) = (value as? JsonArray)?.mapNotNull { it.string() }?.toSet().orEmpty()
+            fun words(value: JsonElement?) = (value as? JsonArray)?.mapNotNull { it.stringOrNull }?.toSet().orEmpty()
             return AnalyticsCatalogue(
                 catalogue.mapValues { (_, names) -> words(names) },
                 (root["settingValues"] as? JsonObject)?.mapValues { (_, values) -> words(values) }.orEmpty(),

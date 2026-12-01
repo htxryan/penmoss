@@ -21,6 +21,8 @@ import app.penmoss.BuildConfig
 import app.penmoss.DeviceGraph
 import app.penmoss.NotebookGraph
 import app.penmoss.data.NoteStore
+import app.penmoss.engine.api.string
+import app.penmoss.engine.api.stringOrNull
 import app.penmoss.engine.git.GitEngineStatus
 import app.penmoss.engine.git.GitNotebookView
 import app.penmoss.engine.settings.DadJokes
@@ -28,18 +30,19 @@ import app.penmoss.engine.settings.SettingKeys
 import app.penmoss.engine.settings.SettingLabels
 import app.penmoss.engine.settings.Settings
 import app.penmoss.engine.settings.ThemeCatalogue
-import app.penmoss.engine.settings.string
 import app.penmoss.feedback.FeedbackRoutes
 import app.penmoss.ui.common.DotState
+import app.penmoss.ui.common.openUrl
 import app.penmoss.ui.journal.journalToday
 import app.penmoss.ui.keys.CommandRoutes
 import app.penmoss.ui.keys.ShortcutsRoute
 import app.penmoss.ui.open
+import java.time.ZoneId
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonPrimitive
-import java.time.ZoneId
 
 /*
  * The Settings screens' data (T40 P1; PEN-146): each reads the settings as the phone shows them and
@@ -263,7 +266,8 @@ internal fun SettingsHomeRoute(host: SettingsHost, onBack: () -> Unit) {
     val daily = primary?.settings?.collectAsStateWithLifecycle()?.value
     var storage by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(views.size) { storage = attachmentSize(storageUse(device).total) }
-    val github = FeedbackRoutes.tokenSummary(device.githubToken.accounts().map { it.login })
+    val accounts by device.githubToken.liveAccounts.collectAsStateWithLifecycle()
+    val github = FeedbackRoutes.tokenSummary(accounts.map { it.login })
     val privacy = rememberPrivacySummary(device)
     SettingsHome(
         settingsGroups(
@@ -291,7 +295,7 @@ internal fun refusalText(refusal: NoteStore.SettingsRefusal): String {
 }
 
 private fun hex(value: Any?, fallback: Color): Color {
-    val text = (value as? JsonPrimitive)?.takeIf { it.isString }?.content ?: return fallback
+    val text = (value as? JsonElement).stringOrNull ?: return fallback
     if (!Regex("^#[0-9a-fA-F]{6}$").matches(text)) return fallback
     return Color(0xFF000000 or text.removePrefix("#").toLong(16))
 }
@@ -314,7 +318,7 @@ internal fun themeCard(theme: JsonObject, custom: Boolean): ThemeCard {
             function = hex(colours["codeFunction"], text),
         )
     }
-    fun text(key: String) = (theme[key] as? JsonPrimitive)?.takeIf { it.isString }?.content.orEmpty()
+    fun text(key: String) = theme[key].stringOrNull.orEmpty()
     return ThemeCard(text("id"), text("name"), text("description"), custom, swatch("light"), swatch("dark"))
 }
 
@@ -471,12 +475,7 @@ internal fun WhatsNewRoute(onBack: () -> Unit) {
     }
     WhatsNewScreen(
         view = app.penmoss.updates.notesView(file, BuildConfig.VERSION_NAME, since = since),
-        onOpenReleases = {
-            context.startActivity(
-                android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(app.penmoss.updates.RELEASES_URL))
-                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
-            )
-        },
+        onOpenReleases = { context.openUrl(app.penmoss.updates.RELEASES_URL) },
         onBack = onBack,
         version = BuildConfig.VERSION_NAME,
     )
@@ -488,7 +487,7 @@ internal fun WhatsNewRoute(onBack: () -> Unit) {
  */
 @Composable
 internal fun GitHubRoute(host: SettingsHost, onToken: () -> Unit, onFeedbackForm: () -> Unit, onBack: () -> Unit) {
-    app.penmoss.feedback.GitHubAccountsRoute(
+    app.penmoss.github.GitHubAccountsRoute(
         host.device,
         onToken = onToken,
         onBack = onBack,
@@ -598,7 +597,7 @@ internal fun NavGraphBuilder.settingsRoutes(host: SettingsHost) {
         }
     }
     // Settings → GitHub → Use a Token Instead… (A1012).
-    composable(FeedbackRoutes.GITHUB_TOKEN) { entry -> app.penmoss.feedback.GitHubTokenRoute(device, onBack = back(entry)) }
+    composable(FeedbackRoutes.GITHUB_TOKEN) { entry -> app.penmoss.github.GitHubTokenRoute(device, onBack = back(entry)) }
 }
 
 /**

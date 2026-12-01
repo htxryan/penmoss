@@ -69,7 +69,7 @@ object GraphInput {
             { FolderRow(it.id, it.name, it.parentId, it.position, it.sortMode) },
             { error("no notes") },
         ).folders
-        val groups = folders.map { GraphGroup(it.id, it.name.ifBlank { "Untitled folder" }) } + GraphGroup(null, Items.TOP_LEVEL)
+        val groups = folders.map { GraphGroup(it.id, Items.folderName(it.name)) } + GraphGroup(null, Items.TOP_LEVEL)
         return GraphModel(
             ToGraph.Graph(notes, groups),
             source.notes.map { GraphEntry(it.id, it.title.ifBlank { Items.UNTITLED }) },

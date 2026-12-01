@@ -1,9 +1,5 @@
 package app.penmoss.ui.tags
 
-import androidx.navigation.NavGraphBuilder
-import androidx.navigation.compose.composable
-import androidx.navigation.NavType
-import androidx.navigation.navArgument
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
@@ -17,22 +13,24 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import app.penmoss.analytics.rememberTrackedDialog
-import app.penmoss.analytics.trackedClick
-import app.penmoss.analytics.typedLength
-import app.penmoss.ui.common.IconButton
 import androidx.compose.material3.MaterialTheme
-import app.penmoss.ui.common.OutlinedTextField
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
-import app.penmoss.ui.common.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -53,34 +51,50 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavGraphBuilder
+import androidx.navigation.NavType
+import androidx.navigation.compose.composable
+import androidx.navigation.navArgument
 import app.penmoss.NotebookGraph
+import app.penmoss.ai.AiDescriptionCopy
+import app.penmoss.ai.TAG_DESCRIPTION_MAX
+import app.penmoss.analytics.rememberTrackedDialog
+import app.penmoss.analytics.trackedClick
+import app.penmoss.analytics.trackedToggle
+import app.penmoss.analytics.typedLength
 import app.penmoss.data.NoteStore
+import app.penmoss.engine.api.AiNowAnswer
 import app.penmoss.engine.api.ApiException
+import app.penmoss.engine.api.TagChange
+import app.penmoss.engine.api.TagChangeReply
+import app.penmoss.engine.api.TagsToDescribe
 import app.penmoss.engine.notes.TagNode
 import app.penmoss.engine.notes.TagTree
 import app.penmoss.engine.notes.Tags
-import app.penmoss.ui.settings.SettingsRoutes
-import app.penmoss.ui.common.roles
-import app.penmoss.analytics.trackedToggle
-import app.penmoss.engine.api.AiNowAnswer
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
-import app.penmoss.ai.AiDescriptionCopy
-import app.penmoss.ai.TAG_DESCRIPTION_MAX
-import app.penmoss.engine.api.TagsToDescribe
-import app.penmoss.engine.api.TagChange
-import app.penmoss.engine.api.TagChangeReply
+import app.penmoss.ui.RootUi
+import app.penmoss.ui.common.BackButton
+import app.penmoss.ui.common.ConfirmDialog
+import app.penmoss.ui.common.EmptyMessage
+import app.penmoss.ui.common.IconButton
+import app.penmoss.ui.common.Items
+import app.penmoss.ui.common.KeepSelectionShown
+import app.penmoss.ui.common.NoteItem
+import app.penmoss.ui.common.NoteList
+import app.penmoss.ui.common.OutlinedTextField
 import app.penmoss.ui.common.PenmossSnackbar
 import app.penmoss.ui.common.SheetAction
+import app.penmoss.ui.common.SheetTitle
 import app.penmoss.ui.common.SnackbarTone
+import app.penmoss.ui.common.TextButton
+import app.penmoss.ui.common.counted
+import app.penmoss.ui.common.noteCount
+import app.penmoss.ui.common.roles
 import app.penmoss.ui.common.say
-import kotlinx.coroutines.withTimeoutOrNull
+import app.penmoss.ui.common.underSelectionBar
+import app.penmoss.ui.leave
+import app.penmoss.ui.open
+import app.penmoss.ui.settings.SettingsRoutes
+import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
@@ -90,20 +104,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.launch
-import java.io.IOException
-import app.penmoss.ui.common.EmptyMessage
-import app.penmoss.ui.common.Items
-import app.penmoss.ui.common.KeepSelectionShown
-import app.penmoss.ui.common.NoteItem
-import app.penmoss.ui.common.NoteList
-import app.penmoss.ui.common.underSelectionBar
-import app.penmoss.ui.RootUi
-import app.penmoss.ui.leave
-import app.penmoss.ui.open
-import app.penmoss.ui.common.BackButton
-import app.penmoss.ui.common.ConfirmDialog
-import app.penmoss.ui.common.noteCount
-import app.penmoss.ui.common.SheetTitle
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** The rows the tree shows: each node and its depth, children only under an expanded parent. */
 internal fun tagRows(tree: List<TagNode>, expanded: Set<String>, depth: Int = 0): List<Pair<TagNode, Int>> =
@@ -321,7 +322,7 @@ fun GenerateAllTagsDialog(covers: TagsToDescribe, onGenerate: (replace: Boolean)
                 onClick = trackedClick("tags.generate.start", tracked.done { onGenerate(replace) }),
                 enabled = going > 0,
                 modifier = Modifier.testTag("tagsGenerateStart"),
-            ) { Text(if (going == 1) "Generate 1 Description" else "Generate $going Descriptions") }
+            ) { Text("Generate ${counted(going, "Description")}") }
         },
         dismissButton = { TextButton(onClick = trackedClick("tags.generate.cancel", onDismiss)) { Text("Cancel") } },
     )
@@ -394,7 +395,7 @@ internal fun tagRenamedMessage(from: String, to: String, merge: Boolean, notes: 
 /** The words for a rename that did not start: the server's own for a refusal. */
 internal fun tagRenameError(error: Throwable): String = when (error) {
     is ApiException -> error.message ?: "Could not rename (HTTP ${error.status})"
-    is IOException -> "Renaming a tag needs a connection. Try again when you are online."
+    is IOException -> "The notebook didn’t answer. Try renaming again."
     else -> "Could not rename: ${error.message}"
 }
 

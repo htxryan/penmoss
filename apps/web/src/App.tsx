@@ -1,4 +1,4 @@
-import { ariaKeyShortcuts } from '@penmoss/editor/keys';
+import { ariaKeyShortcuts, withKeys } from '@penmoss/editor/keys';
 import { deviceStorage } from './shell/device-pref';
 import { BrandMark, Icon } from '@penmoss/ui/icons';
 import {
@@ -10,7 +10,6 @@ import {
   useRef,
   useState,
   type KeyboardEvent,
-  type ReactNode,
 } from 'react';
 import { DesktopIntegration } from './desktop/DesktopIntegration';
 import { KeepOnTopButton } from './desktop/KeepOnTopButton';
@@ -22,7 +21,7 @@ import { onRelay } from './desktop/bridge';
 import { lastOpenedNote, readOpened } from './notes/recent';
 import { NoteRoute } from './notes/NoteRoute';
 import { SyncAnnouncer } from './notes/SyncAnnouncer';
-import { FullWidthCommand } from './notes/width';
+import { FullWidthCommand, useFullWidth } from './notes/width';
 import { SettingsPage } from './pages/SettingsPage';
 import { usePaneSize } from './shell/pane-widths';
 import { PaneResizer } from './shell/PaneResizer';
@@ -37,7 +36,7 @@ import {
   type RouteLocation,
 } from './router';
 import { AppBar } from './shell/AppBar';
-import { DrawerContext, withKeys, type DrawerControl } from './shell/drawer';
+import { DrawerContext, type DrawerControl } from './shell/drawer';
 import { HistoryCommands, HistoryNav } from './shell/HistoryNav';
 import { Home } from './shell/Home';
 import { TooltipLayer } from './shell/Tooltip';
@@ -59,7 +58,7 @@ import { useNoteSource, useSourcesRegistry, useSourcesState } from './sources/ho
 import { useEveryOpenNoteList } from './sources/lists';
 import type { Source } from './sources/registry';
 import { JournalScope } from './sources/JournalScope';
-import { NoteSourceScope } from './sources/NoteSourceScope';
+import { NoteSourceScope, NoteSourceScopeOr } from './sources/NoteSourceScope';
 import { ToastStack } from './toasts/ToastStack';
 import { NoteWindow } from './window/NoteWindow';
 import { mainTabs } from './tabs/controller';
@@ -71,7 +70,6 @@ import { TabsSheetHost } from './tabs/TabsSheet';
 import { useOnRevealNote } from './shell/reveal-notebooks';
 import { useScreenTracking } from './analytics/screen';
 import { useLayoutPart } from './analytics/layout';
-import { useFullWidth } from './notes/width';
 import { useThemeState } from './theme/hooks';
 import { shownTabCount } from './tabs/state';
 import { appPath } from './address';
@@ -130,9 +128,9 @@ export function App({ location }: { location?: RouteLocation | undefined }) {
       <LayoutTracking noteWindow={route.name === 'window'} />
       {page}
       {/* The palette, the switcher and Move work in the open note's source (A826). */}
-      <OverlaysScope noteId={overlaysNote}>
+      <NoteSourceScopeOr noteId={overlaysNote}>
         <CommandOverlays currentNoteId={overlaysNote} />
-      </OverlaysScope>
+      </NoteSourceScopeOr>
       {/* Every toast in this window, at its bottom centre (PEN-63); a note window has its own. */}
       <ToastStack />
       <TooltipLayer />
@@ -153,18 +151,6 @@ function LayoutTracking({ noteWindow }: { noteWindow: boolean }) {
   useLayoutPart('themeMode', mode);
   useLayoutPart('tabs', tabsState && !noteWindow ? shownTabCount(tabsState) : undefined);
   return null;
-}
-
-/** Children in `source`'s scope, or in the app's own when there is none. */
-function InSource({ source, children }: { source: Source | null; children: ReactNode }) {
-  return <SourceScopeOr source={source}>{children}</SourceScopeOr>;
-}
-
-/** The open note's source for the overlays; the app's own without one. */
-function OverlaysScope({ noteId, children }: { noteId: string | null; children: ReactNode }) {
-  const source = useNoteSource(noteId ?? '');
-  // The same tree with a note or without: the toasts under it keep their state (A862).
-  return <SourceScopeOr source={noteId === null ? null : source}>{children}</SourceScopeOr>;
 }
 
 /**
@@ -560,7 +546,7 @@ function NotesShell({
                   </TitleBarLead.Provider>
                 </NoteSourceScope>
               ) : route.name === 'graph' ? (
-                <InSource
+                <SourceScopeOr
                   source={
                     sourcesRegistry.sourceById(params.get('source') ?? '') ??
                     (graphNote ? sourcesRegistry.sourceOfNote(graphNote) : null)
@@ -577,12 +563,12 @@ function NotesShell({
                   >
                     <GraphPage note={graphNote} local={params.get('local') === '1'} />
                   </Suspense>
-                </InSource>
+                </SourceScopeOr>
               ) : route.name === 'trash' ? (
-                <InSource source={trashSource}>
+                <SourceScopeOr source={trashSource}>
                   <AppBar title={`Trash · ${(trashSource ?? sourcesState.journal).name}`} />
                   <TrashView />
-                </InSource>
+                </SourceScopeOr>
               ) : route.name === 'tags' ? (
                 <>
                   <AppBar title="Tags" />

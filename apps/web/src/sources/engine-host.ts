@@ -1,6 +1,6 @@
 /**
  * A git notebook's engine in the Mac app (T50 G3, G5; A822, A860, A862). One window per notebook
- * runs it (`EngineLock`); every window edits its own copies of the docs and stores them in the
+ * runs it (a Web Lock named after the notebook, `git-source.ts`); every window edits its own copies of the docs and stores them in the
  * notebook's notes store, as a server note's windows do. The engine:
  *
  * - takes in what the windows stored (A851: `adopt`, as a local change, so it is pushed) when a

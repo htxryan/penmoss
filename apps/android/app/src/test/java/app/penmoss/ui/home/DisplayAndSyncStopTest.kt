@@ -9,26 +9,32 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
-import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.penmoss.engine.settings.DisplayKeys
 import app.penmoss.engine.settings.Settings
 import app.penmoss.sync.SyncStop
+import app.penmoss.ui.common.PenmossTheme
 import app.penmoss.ui.settings.DisplayScreen
+import app.penmoss.ui.settings.HomeLayout
+import app.penmoss.ui.settings.HomeShortcuts
+import app.penmoss.ui.settings.displayChoices
+import app.penmoss.ui.settings.displaySummary
+import app.penmoss.ui.settings.settingsGroups
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
@@ -37,13 +43,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.GraphicsMode
-import app.penmoss.ui.common.PenmossTheme
-import app.penmoss.ui.settings.HomeLayout
-import app.penmoss.ui.settings.HomeShortcuts
-import app.penmoss.ui.settings.displayChoices
-import app.penmoss.ui.settings.displaySummary
-import app.penmoss.ui.settings.settingsGroups
-import androidx.compose.ui.test.performTouchInput
 
 /**
  * T42's Display and "Sync stopped" on the phone (T40 ST12, AC12; A650, A651): Home hides the

@@ -1,9 +1,6 @@
 package app.penmoss.ui.folders
 
-import app.penmoss.ui.home.HomeUi
-import app.penmoss.ui.home.HomeActions
 import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,8 +34,22 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.penmoss.data.FolderEntity
 import app.penmoss.editor.NewNoteRequest
 import app.penmoss.engine.notes.Tags
+import app.penmoss.ui.NOTE_ROUTE
+import app.penmoss.ui.common.Button
+import app.penmoss.ui.common.Items
+import app.penmoss.ui.common.NoteItem
+import app.penmoss.ui.common.NoteList
+import app.penmoss.ui.common.PenmossTheme
 import app.penmoss.ui.home.FolderScreen
+import app.penmoss.ui.home.HomeActions
 import app.penmoss.ui.home.HomeScreen
+import app.penmoss.ui.home.HomeUi
+import app.penmoss.ui.markNoteMade
+import app.penmoss.ui.newNoteRequest
+import app.penmoss.ui.newNoteRoute
+import app.penmoss.ui.noteArguments
+import app.penmoss.ui.open
+import app.penmoss.ui.startNewNote
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -46,17 +57,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import app.penmoss.ui.common.Items
-import app.penmoss.ui.common.NoteItem
-import app.penmoss.ui.common.NoteList
-import app.penmoss.ui.common.PenmossTheme
-import app.penmoss.ui.NOTE_ROUTE
-import app.penmoss.ui.markNoteMade
-import app.penmoss.ui.newNoteRequest
-import app.penmoss.ui.newNoteRoute
-import app.penmoss.ui.noteArguments
-import app.penmoss.ui.open
-import app.penmoss.ui.startNewNote
 
 /** The folder picker, the tag sheet and New note in a folder (T38), on Robolectric. */
 @RunWith(AndroidJUnit4::class)

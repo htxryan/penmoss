@@ -1,7 +1,8 @@
 package app.penmoss.ui.trash
 
-import androidx.navigation.NavGraphBuilder
-import androidx.navigation.compose.composable
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -9,21 +10,31 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
+import androidx.navigation.NavGraphBuilder
+import androidx.navigation.compose.composable
 import app.penmoss.NotebookGraph
 import app.penmoss.data.NoteEntity
 import app.penmoss.data.NoteStore
 import app.penmoss.data.TrashRow
 import app.penmoss.engine.api.ApiException
 import app.penmoss.engine.api.FolderDeleter
-import app.penmoss.engine.api.PenmossPurgeApi
 import app.penmoss.engine.api.PenmossApi
+import app.penmoss.engine.api.PenmossPurgeApi
 import app.penmoss.engine.api.RestoredFolder
 import app.penmoss.engine.api.TrashListed
 import app.penmoss.engine.api.TrashedFolderListed
 import app.penmoss.engine.git.OwnerWords
+import app.penmoss.ui.RootUi
+import app.penmoss.ui.common.Items
+import app.penmoss.ui.common.Said
+import app.penmoss.ui.common.SnackbarTone
+import app.penmoss.ui.common.counted
+import app.penmoss.ui.common.noneToTrash
+import app.penmoss.ui.common.say
+import app.penmoss.ui.common.shortWhen
+import app.penmoss.ui.leave
+import java.io.IOException
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -36,15 +47,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import java.io.IOException
-import app.penmoss.ui.common.counted
-import java.util.concurrent.TimeUnit
-import app.penmoss.ui.common.SnackbarTone
-import app.penmoss.ui.common.noneToTrash
-import app.penmoss.ui.common.say
-import app.penmoss.ui.common.shortWhen
-import app.penmoss.ui.RootUi
-import app.penmoss.ui.leave
 
 /*
  * Trash on the phone (T40 P3a, NT12–NT15, A430–A433): Move to Trash with Undo, the Trash
@@ -59,11 +61,9 @@ internal object TrashRoutes {
 /** How long Undo is offered after Move to Trash (NT12). */
 internal const val UNDO_MS = 5_000L
 
-internal fun titleOf(title: String) = title.ifBlank { "Untitled" }
-
 /** Said when a restore on another device overruled this phone's move to Trash (A430). */
 internal fun trashRefusedMessage(title: String) =
-    "“${titleOf(title)}” was restored on another device, so it was left out of Trash."
+    "“${Items.noteTitle(title)}” was restored on another device, so it was left out of Trash."
 
 /**
  * One row of Trash: the phone's own rows ([local], with what waits to be sent) and those only
@@ -123,7 +123,7 @@ private fun entry(id: String, title: String, deletedAt: Long, waiting: Boolean, 
     }
     val shown = detail(deletedByText(deletedBy)?.let { " by $it" }.orEmpty())
     val spoken = detail(deletedBySpoken(deletedBy)?.let { " by $it" }.orEmpty())
-    return TrashEntryUi(id, titleOf(title), shown, deletedAt, waiting, spoken = spoken)
+    return TrashEntryUi(id, Items.noteTitle(title), shown, deletedAt, waiting, spoken = spoken)
 }
 
 /**
@@ -146,7 +146,7 @@ class TrashModel(
         current.copy(entries = trashEntries(local, listed, now()))
     }.stateIn(work, SharingStarted.Eagerly, TrashUi())
 
-    /** Reads the server's Trash; offline, the phone's rows alone, and it says so. */
+    /** Reads the notebook's Trash; when it doesn't answer, the phone's rows alone, and it says so. */
     fun load() {
         work.launch {
             state.update { it.copy(loading = true) }
@@ -156,7 +156,7 @@ class TrashModel(
             } catch (error: ApiException) {
                 "Penmoss couldn’t list its Trash: ${error.message?.trimEnd('.')}. These are the notes this phone holds in Trash."
             } catch (error: IOException) {
-                "Offline: these are the notes this phone holds in Trash."
+                "The notebook didn’t answer: these are the notes this phone holds in Trash."
             }
             state.update { it.copy(loading = false, problem = problem) }
         }
@@ -166,12 +166,12 @@ class TrashModel(
     fun restore(entry: TrashEntryUi) {
         work.launch {
             val said = when (store.restoreFromTrash(entry.id, entry.title)) {
-                NoteStore.Restore.CANCELLED -> "Restored “${entry.title}”."
+                NoteStore.Restore.CANCELLED -> Said("Restored “${entry.title}”.", SnackbarTone.Done)
                 NoteStore.Restore.QUEUED -> {
                     requestSync()
-                    "Restored “${entry.title}”. It goes back where it was with the next sync."
+                    Said("Restored “${entry.title}”. It goes back where it was with the next sync.", SnackbarTone.Done)
                 }
-                NoteStore.Restore.NOT_IN_TRASH -> "“${entry.title}” is not in Trash any more."
+                NoteStore.Restore.NOT_IN_TRASH -> Said("“${entry.title}” is not in Trash any more.", SnackbarTone.Info)
             }
             remote.update { list -> list.filterNot { it.id == entry.id } }
             state.update { it.copy(message = said, restored = entry.id) }
@@ -187,23 +187,23 @@ class TrashModel(
         if (state.value.busy) return
         if (entry.waiting) {
             requestSync()
-            state.update { it.copy(message = "Its move to Trash hasn’t reached Penmoss yet. Try again once the phone has synced.") }
+            state.update { it.copy(message = Said("Its move to Trash hasn’t reached Penmoss yet. Try again once the phone has synced.", SnackbarTone.Info)) }
             return
         }
         state.update { it.copy(busy = true, message = null) }
         work.launch {
             val said = try {
                 purge.purgeNote(entry.id)
-                gone(entry)
+                Said(gone(entry), SnackbarTone.Trash)
             } catch (error: Exception) {
                 when {
                     error is CancellationException -> throw error
                     // The server never had it, or has dropped it already: only this copy goes.
                     // Only when it says so: another 404 (a proxy's page) leaves the copy.
-                    error is ApiException && error.noSuchNote -> gone(entry)
+                    error is ApiException && error.noSuchNote -> Said(gone(entry), SnackbarTone.Trash)
                     error is ApiException && error.status == 409 ->
-                        "Penmoss doesn’t have “${entry.title}” in Trash yet. Try again in a moment."
-                    else -> purgeFailure(error)
+                        Said("Penmoss doesn’t have “${entry.title}” in Trash yet. Try again in a moment.", SnackbarTone.Info)
+                    else -> Said(purgeFailure(error), SnackbarTone.Error)
                 }
             }
             state.update { it.copy(busy = false, message = said) }
@@ -295,7 +295,7 @@ internal fun CoroutineScope.moveToTrashWithUndo(
     noteId: String,
     undoFor: Long = UNDO_MS,
 ) = launch {
-    val title = titleOf(store.noteTitle(noteId).orEmpty())
+    val title = Items.noteTitle(store.noteTitle(noteId).orEmpty())
     if (!store.moveToTrash(noteId)) {
         // Said, not silent (#137, A658).
         snackbar.currentSnackbarData?.dismiss()
@@ -333,7 +333,7 @@ internal fun trashFolders(listed: List<TrashedFolderListed>, folderName: (String
             .coerceIn(0, TimeUnit.MILLISECONDS.toDays(FOLDER_TRASH_RETENTION_MS))
         val from = folder.parentId?.let { id -> folderName(id)?.let { "“$it”" } ?: "a deleted folder" } ?: "the top level"
         // The notes' chip (A574, A655): ✦ for an agent only, "(agent)" to TalkBack (A701).
-        fun detail(by: String?) = "${folderContents(folder)} · Deleted ${shortWhen(folder.deletedAt, now)} from $from${by?.let { " by $it" }.orEmpty()} · $left ${if (left == 1L) "day" else "days"} left"
+        fun detail(by: String?) = "${folderContents(folder)} · Deleted ${shortWhen(folder.deletedAt, now)} from $from${by?.let { " by $it" }.orEmpty()} · ${counted(left.toInt(), "day")} left"
         TrashFolderUi(
             id = folder.id,
             name = folder.name,
@@ -354,7 +354,7 @@ internal fun restoredFolderMessage(name: String, result: RestoredFolder, folderN
     if (result.parentGone) {
         val where = when {
             result.parentId == null -> "at the top level"
-            else -> folderName(result.parentId!!)?.ifBlank { "Untitled folder" }?.let { "in “$it”" }
+            else -> folderName(result.parentId!!)?.let(Items::folderName)?.let { "in “$it”" }
         }
         parts += "The folder it was in is gone, so it is ${where ?: "in the nearest folder above it"}."
     }
@@ -404,11 +404,11 @@ class TrashFoldersModel(
         state.update { it.copy(busy = true, message = null) }
         work.launch {
             val said = try {
-                restoreAndSay(folder)
+                Said(restoreAndSay(folder), SnackbarTone.Done)
             } catch (error: ApiException) {
-                "Penmoss couldn’t restore “${folder.name}”: ${error.message?.trimEnd('.')}."
+                Said("Penmoss couldn’t restore “${folder.name}”: ${error.message?.trimEnd('.')}.", SnackbarTone.Error)
             } catch (error: IOException) {
-                "Offline: restoring “${folder.name}” needs Penmoss. Try again once the phone is online."
+                Said("The notebook didn’t answer, so “${folder.name}” wasn’t restored. Try again.", SnackbarTone.Error)
             }
             state.update { it.copy(busy = false, message = said) }
         }

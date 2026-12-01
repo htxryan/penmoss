@@ -28,7 +28,7 @@ import { Icon } from '@penmoss/ui/icons';
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { desktop, onRelay, type DesktopGit } from '../desktop/bridge';
 import { AddNotebook } from './FirstRun';
-import { gitNotebookPath, linkHandler, navigate, useLocation } from '../router';
+import { gitNotebookPath, linkHandler, navigate, settingsPath, useLocation } from '../router';
 import { NotebookBadge } from './NotebookBadge';
 import { onGitControl, takeGitControl, type GitControl } from './git-commands';
 import {
@@ -40,7 +40,7 @@ import {
   useSourcesState,
 } from './hooks';
 import type { GitSource } from './git-source';
-import { GroupHead, SettingRow } from '../theme/look-rows';
+import { GroupHead, SettingRow } from '../pages/settings-rows';
 import { dotState, syncLine } from './sync-words';
 import {
   CONTROL_TAB,
@@ -112,9 +112,9 @@ export function GitNotebooksSettings({ item }: { item?: string | undefined }) {
             <p className="muted" data-testid="git-notebook-missing">
               That notebook isn’t on {hostWords().here}.{' '}
               <a
-                href="/settings/git-notebooks"
+                href={settingsPath('git-notebooks')}
                 data-command="app.gitNotebooks"
-                onClick={linkHandler('/settings/git-notebooks')}
+                onClick={linkHandler(settingsPath('git-notebooks'))}
               >
                 All Notebooks
               </a>

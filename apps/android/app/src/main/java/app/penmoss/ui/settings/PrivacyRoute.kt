@@ -1,9 +1,5 @@
 package app.penmoss.ui.settings
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -26,6 +22,8 @@ import app.penmoss.analytics.EventState
 import app.penmoss.analytics.ForgetOutcome
 import app.penmoss.analytics.Limits
 import app.penmoss.git.firstrun.PRIVACY_POLICY_URL
+import app.penmoss.ui.common.copyText
+import app.penmoss.ui.common.openUrl
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 
@@ -98,9 +96,7 @@ internal fun PrivacyRoute(device: DeviceGraph, onViewData: () -> Unit, onBack: (
                 )
             },
             onLimits = { next -> scope.launch { analytics?.setLimits(next) } },
-            onPolicy = {
-                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(PRIVACY_POLICY_URL)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-            },
+            onPolicy = { context.openUrl(PRIVACY_POLICY_URL) },
             onBack = onBack,
         ),
     )
@@ -138,7 +134,7 @@ internal fun AnalyticsDataRoute(device: DeviceGraph, onBack: () -> Unit) {
                 // The exact body of the last batch sent, or the events on the screen.
                 val text = analytics.store.meta(AnalyticsStore.LAST_BATCH)
                     ?: kotlinx.serialization.json.JsonArray(events.itemSnapshotList.items.map { it.event().wire() }).toString()
-                context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText(AnalyticsCopy.text("viewer.title"), text))
+                context.copyText(AnalyticsCopy.text("viewer.title"), text)
             }
         },
         onBack = onBack,

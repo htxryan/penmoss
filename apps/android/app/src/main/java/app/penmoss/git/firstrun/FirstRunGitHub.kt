@@ -8,7 +8,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -21,8 +20,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.penmoss.analytics.trackedClick
-import app.penmoss.feedback.SignInState
+import app.penmoss.github.SignInState
+import app.penmoss.github.signInWords
+import app.penmoss.ui.common.LucideGlyph
 import app.penmoss.ui.common.roles
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -49,7 +51,7 @@ internal fun GitHubAccess(
     onUrl: () -> Unit,
     back: () -> Unit,
     /** Picked in the switcher (A1618): read at once. Back from Add Another Account comes back to it. */
-    account: app.penmoss.feedback.GitHubAccount? = null,
+    account: app.penmoss.github.GitHubAccount? = null,
     /** Add Another Account from the switcher: the sign-in at once. */
     add: Boolean = false,
 ) {
@@ -58,7 +60,7 @@ internal fun GitHubAccess(
     var typing by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val idle = remember { MutableStateFlow<SignInState>(SignInState.Idle) }
-    val device by (deps.signIn?.state ?: idle).collectAsState()
+    val device by (deps.signIn?.state ?: idle).collectAsStateWithLifecycle()
     /** This screen started a sign-in: only then do its outcomes show here. */
     var signing by remember { mutableStateOf(false) }
     /** The account picked, or just signed in to: its repositories are read (A1616). */
@@ -91,7 +93,7 @@ internal fun GitHubAccess(
         deps.signIn?.reset()
         asked++
     }
-    fun withAccount(account: app.penmoss.feedback.GitHubAccount) {
+    fun withAccount(account: app.penmoss.github.GitHubAccount) {
         picked = account
         adding = false
         again()
@@ -113,23 +115,23 @@ internal fun GitHubAccess(
 
     if (typing) {
         // Settings → GitHub's token page, in this frame (one page, not two; Ryan, 18 Nov 2026).
-        Frame("github-token", app.penmoss.feedback.githubTokenTitle(remember { deps.accounts() }), step = 2, back = { typing = false }) {
-            app.penmoss.feedback.GitHubTokenForm(
+        Frame("github-token", app.penmoss.github.githubTokenTitle(remember { deps.accounts() }), step = 2, back = { typing = false }) {
+            app.penmoss.github.GitHubTokenForm(
                 deps.accounts,
                 deps.feedbackRepo,
                 onSave = { typed ->
                     deps.addToken?.invoke(typed) ?: run {
                         val (hub, error) = readHub(deps.browse, typed.trim(), null)
-                        if (hub == null) app.penmoss.feedback.GitHubTokenModel.Saved(false, error!!.message)
+                        if (hub == null) app.penmoss.github.GitHubTokenModel.Saved(false, error!!.message)
                         else {
                             deps.saveToken(typed.trim(), hub.login)
-                            app.penmoss.feedback.GitHubTokenModel.Saved(true, "Added.", hub.login)
+                            app.penmoss.github.GitHubTokenModel.Saved(true, "Added.", hub.login)
                         }
                     }
                 },
                 onAdded = { saved ->
                     typing = false
-                    withAccount(app.penmoss.feedback.GitHubAccount(saved.login, primary = false))
+                    withAccount(app.penmoss.github.GitHubAccount(saved.login, primary = false))
                 },
             )
         }
@@ -145,7 +147,7 @@ internal fun GitHubAccess(
                     "Signed In to GitHub",
                     step = 2,
                     back = back,
-                    actions = { Primary("Continue", "first-run-continue", "arrow-right", event = "firstrun.continue") { withAccount(app.penmoss.feedback.GitHubAccount(state.login, primary = false)) } },
+                    actions = { Primary("Continue", "first-run-continue", "arrow-right", event = "firstrun.continue") { withAccount(app.penmoss.github.GitHubAccount(state.login, primary = false)) } },
                 ) {
                     Text("Signed in", Modifier.testTag("first-run-signed-in"), style = MaterialTheme.roles.rowLabel, color = MaterialTheme.colorScheme.primary)
                     Lead("Kept with the Android Keystore. Sign out in Settings → GitHub.", small = true)
@@ -191,19 +193,14 @@ internal fun GitHubAccess(
                         app.penmoss.ui.common.IconButton(
                             onClick = trackedClick("settings.github.sign-in.copy-code") { deps.copy(state.userCode) },
                             modifier = Modifier.align(Alignment.CenterEnd).padding(end = 8.dp).testTag("github-signin-copy"),
-                        ) { LucideGlyph("copy", contentDescription = "Copy Code") }
+                        ) { LucideGlyph("copy", contentDescription = "Copy Code", size = 22) }
                     }
                     Working("Waiting for you to approve…", "github-signin-waiting")
                 }
                 return
             }
             SignInState.Denied, SignInState.Expired, SignInState.Cancelled, is SignInState.Failed -> {
-                val words = when (state) {
-                    SignInState.Denied -> "GitHub’s page said no, so Penmoss isn’t signed in."
-                    SignInState.Expired -> "The code ran out before it was entered. Sign in again for a new one."
-                    SignInState.Cancelled -> "Sign-in cancelled."
-                    is SignInState.Failed -> state.message
-                }
+                val words = signInWords(state).orEmpty()
                 Frame(
                     "github",
                     "Sign In to GitHub",

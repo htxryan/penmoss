@@ -46,7 +46,7 @@ export function NoteTopBar({
   const buttons = (
     <div className="note-actions" data-testid="note-actions">
       {actions}
-      {/* The buttons chosen in Settings → Display, each also in ⋯ (A1134). */}
+      {/* The buttons chosen in Settings → Note, each also in ⋯ (A1134). */}
       {noteBar.shown.map((button) => (
         <NoteBarButtonView
           key={button}

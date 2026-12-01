@@ -74,7 +74,7 @@ export function ThemePicker({ themes, currentId, onChoose, onClose }: ThemePicke
             setActive(0);
           }}
         />
-        <DialogClose label="Close the Theme List" onClose={onClose} />
+        <DialogClose label="Close Theme List" onClose={onClose} />
       </div>
       <PickerListbox picker={picker} label="Themes">
         {items.length === 0 ? (

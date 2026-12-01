@@ -88,7 +88,7 @@ export class TabsController implements HistoryDriver {
   /** The browser entry the address is at (`history.state.penmossIndex`). */
   private browserIndex = 0;
   private placeCache: HistoryPlace = { back: false, forward: false };
-  /** Notes Back and Forward pass over (in Trash): the shell tells (TabsRoot). */
+  /** Notes Back and Forward pass over (in Trash): the shell tells (`setGone`, TabsWatcher). */
   private gone: (noteId: string) => boolean = () => false;
   /** Whether saved tabs were found at launch (then they, not the last note, open). */
   readonly restored: boolean;

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { placeTip, type Box } from './tooltip-place';
 import { useTooltipDelay } from './tooltip-state';
 
@@ -9,7 +9,7 @@ interface Shown {
 
 /**
  * One tooltip for the whole app (T36, A189). A control with `data-tip` shows
- * it after the mouse rests on it as long as Settings → Display → Show Tooltips
+ * it after the mouse rests on it as long as Settings → Appearance → Show Tooltips
  * After says (1 second unset, never on hover with Never; PEN-70, A1247), or
  * at once when it gets keyboard focus; it goes on pointer down, Escape, scroll
  * and blur. Moving on to the next control waits the full delay again. The control's name is its
@@ -27,10 +27,7 @@ export function TooltipLayer() {
   // Read by the listeners at each hover, so a change (here or by sync) applies to the next one
   // without registering them again.
   const { delay } = useTooltipDelay();
-  const delayRef = useRef(delay);
-  useEffect(() => {
-    delayRef.current = delay;
-  }, [delay]);
+  const delayNow = useEffectEvent(() => delay);
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | null = null;
@@ -60,7 +57,7 @@ export function TooltipLayer() {
       hide();
       if (!element) return;
       current = element;
-      const wait = delayRef.current;
+      const wait = delayNow();
       // Never: no tooltip on hover (keyboard focus still shows one).
       if (wait === null) return;
       timer = setTimeout(() => show(element), wait);

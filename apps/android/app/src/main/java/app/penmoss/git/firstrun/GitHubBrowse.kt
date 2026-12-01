@@ -1,5 +1,6 @@
 package app.penmoss.git.firstrun
 
+import app.penmoss.engine.api.string
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -102,7 +103,7 @@ class GitHubBrowse(private val http: BrowseHttp, api: String = GITHUB_API) {
             answer as Call.Ok
             val body = parse(answer.response.body) as? JsonArray
                 ?: return BrowseResult.Failed(BrowseError(BrowseReason.GITHUB, "GitHub sent a list Penmoss cannot read."))
-            body.forEach { raw -> (raw as? JsonObject)?.text("name")?.takeIf { it.isNotEmpty() }?.let(names::add) }
+            body.forEach { raw -> (raw as? JsonObject)?.string("name")?.takeIf { it.isNotEmpty() }?.let(names::add) }
             pages += 1
             url = nextLink(answer.response.header("link"))
         }
@@ -134,11 +135,11 @@ class GitHubBrowse(private val http: BrowseHttp, api: String = GITHUB_API) {
         val notebookBlobs = linkedMapOf<String, String>()
         for (entry in entries) {
             val item = entry as? JsonObject ?: continue
-            val path = item.text("path") ?: continue
-            val type = item.text("type")
+            val path = item.string("path") ?: continue
+            val type = item.string("type")
             if (type == "tree") dirs += path
             if (type == "blob" && (path == NOTEBOOK_JSON || path.endsWith("/$NOTEBOOK_JSON"))) {
-                val sha = item.text("sha") ?: continue
+                val sha = item.string("sha") ?: continue
                 notebookBlobs[path.removeSuffix(NOTEBOOK_JSON).trimEnd('/')] = sha
             }
         }
@@ -146,11 +147,11 @@ class GitHubBrowse(private val http: BrowseHttp, api: String = GITHUB_API) {
         for ((folder, sha) in notebookBlobs.entries.take(MAX_NOTEBOOKS)) {
             val blob = call("$base/git/blobs/$sha", token) as? Call.Ok ?: continue
             runCatching {
-                val content = (parse(blob.response.body) as JsonObject).text("content").orEmpty()
+                val content = (parse(blob.response.body) as JsonObject).string("content").orEmpty()
                 val decoded = String(java.util.Base64.getMimeDecoder().decode(content), Charsets.UTF_8)
                 val parsed = parse(decoded) as JsonObject
-                val id = parsed.text("id")
-                if (id != null) notebooks[folder] = FolderNotebook(id, parsed.text("name")?.ifEmpty { null } ?: "Notebook")
+                val id = parsed.string("id")
+                if (id != null) notebooks[folder] = FolderNotebook(id, parsed.string("name")?.ifEmpty { null } ?: "Notebook")
             }
             // A notebook.json Penmoss cannot read is listed as a plain folder.
         }
@@ -165,13 +166,13 @@ class GitHubBrowse(private val http: BrowseHttp, api: String = GITHUB_API) {
     suspend fun owners(token: String): BrowseResult<List<GitHubOwner>> {
         val me = call("$api/user", token)
         if (me is Call.Failed) return BrowseResult.Failed(me.error)
-        val login = (parse((me as Call.Ok).response.body) as? JsonObject)?.text("login")
+        val login = (parse((me as Call.Ok).response.body) as? JsonObject)?.string("login")
             ?: return BrowseResult.Failed(BrowseError(BrowseReason.GITHUB, "GitHub did not say who is signed in."))
         val owners = mutableListOf(GitHubOwner(login, org = false))
         val orgs = call("$api/user/orgs?per_page=100", token)
         if (orgs is Call.Ok) {
             (parse(orgs.response.body) as? JsonArray)?.forEach { org ->
-                (org as? JsonObject)?.text("login")?.let { owners += GitHubOwner(it, org = true) }
+                (org as? JsonObject)?.string("login")?.let { owners += GitHubOwner(it, org = true) }
             }
         }
         return BrowseResult.Ok(owners)
@@ -237,23 +238,21 @@ class GitHubBrowse(private val http: BrowseHttp, api: String = GITHUB_API) {
 
         private fun parse(text: String): JsonElement? = runCatching { Json.parseToJsonElement(text) }.getOrNull()
 
-        private fun JsonObject.text(key: String) = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
-
         private fun messageOf(body: String): String? {
             val json = parse(body) as? JsonObject ?: return null
-            val first = (json["errors"] as? JsonArray)?.firstNotNullOfOrNull { (it as? JsonObject)?.text("message") }
-            return first ?: json.text("message")
+            val first = (json["errors"] as? JsonArray)?.firstNotNullOfOrNull { (it as? JsonObject)?.string("message") }
+            return first ?: json.string("message")
         }
 
         private fun repoOf(raw: JsonObject): GitHubRepo? {
-            val fullName = raw.text("full_name") ?: return null
-            val name = raw.text("name") ?: return null
-            val owner = (raw["owner"] as? JsonObject)?.text("login") ?: return null
-            val cloneUrl = raw.text("clone_url") ?: return null
+            val fullName = raw.string("full_name") ?: return null
+            val name = raw.string("name") ?: return null
+            val owner = (raw["owner"] as? JsonObject)?.string("login") ?: return null
+            val cloneUrl = raw.string("clone_url") ?: return null
             val isPrivate = (raw["private"] as? JsonPrimitive)?.booleanOrNull
             val visibility = when {
-                raw.text("visibility") == "internal" -> RepoVisibility.INTERNAL
-                raw.text("visibility") == "public" || isPrivate == false -> RepoVisibility.PUBLIC
+                raw.string("visibility") == "internal" -> RepoVisibility.INTERNAL
+                raw.string("visibility") == "public" || isPrivate == false -> RepoVisibility.PUBLIC
                 else -> RepoVisibility.PRIVATE
             }
             val permissions = raw["permissions"] as? JsonObject
@@ -263,9 +262,9 @@ class GitHubBrowse(private val http: BrowseHttp, api: String = GITHUB_API) {
                 owner = owner,
                 name = name,
                 visibility = visibility,
-                defaultBranch = raw.text("default_branch")?.ifEmpty { null } ?: "main",
+                defaultBranch = raw.string("default_branch")?.ifEmpty { null } ?: "main",
                 cloneUrl = cloneUrl,
-                pushedAt = raw.text("pushed_at"),
+                pushedAt = raw.string("pushed_at"),
                 canPush = flag("push") || flag("admin"),
                 empty = (raw["size"] as? JsonPrimitive)?.longOrNull == 0L,
             )

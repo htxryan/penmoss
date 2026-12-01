@@ -19,9 +19,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import app.penmoss.ui.common.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,6 +43,8 @@ import app.penmoss.engine.settings.NotebookBadges
 import app.penmoss.ui.common.LucideAssets
 import app.penmoss.ui.common.NotebookBadgeView
 import app.penmoss.ui.common.OutlinedButton
+import app.penmoss.ui.common.OutlinedTextField
+import app.penmoss.ui.common.TextButton
 import app.penmoss.ui.common.badgeColour
 import app.penmoss.ui.common.rememberLucideIcons
 import app.penmoss.ui.common.roles

@@ -1,5 +1,5 @@
 import { SORT_MODES } from '@penmoss/core/workspace';
-import { ariaKeyShortcuts } from '@penmoss/editor/keys';
+import { ariaKeyShortcuts, withKeys } from '@penmoss/editor/keys';
 import { Icon } from '@penmoss/ui/icons';
 import { useRef, useState } from 'react';
 import { useCommands, useKeys } from '../commands/hooks';
@@ -7,7 +7,6 @@ import { useNotes } from '../notes/hooks';
 import { navigate, notePath } from '../router';
 import { ContextMenu } from '../shell/ContextMenu';
 import { MenuItem } from '../shell/Menu';
-import { withKeys } from '../shell/drawer';
 import { useWorkspace } from './hooks';
 import { SORT_LABELS, sortModeOf } from './model';
 import { useFolderTree } from './tree';

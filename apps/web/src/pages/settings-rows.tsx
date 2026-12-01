@@ -7,8 +7,8 @@
  */
 import { Icon } from '@penmoss/ui/icons';
 import type { InputHTMLAttributes, MouseEvent, ReactNode } from 'react';
-import { deviceOnlyTip, platformTip } from './device-only';
-import './look-settings.css';
+import { deviceOnlyTip, platformTip } from '../theme/device-only';
+import '../theme/look-settings.css';
 
 /**
  * Where a setting is kept, when not with every device's: `true` (or `'device'`), on this device

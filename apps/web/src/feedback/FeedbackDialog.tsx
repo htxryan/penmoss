@@ -41,6 +41,7 @@ import { useTypedChars, useTypedLength } from '../analytics/typed';
 import { record } from '../analytics/record';
 import { useCommands } from '../commands/hooks';
 import { DialogClose } from '../shell/DialogClose';
+import { ModalOverlay } from '../shell/ModalOverlay';
 import { Segmented } from '../shell/Segmented';
 import { buildContext, type ContextFacts } from './context';
 import { checkImage, nameFor, outputType, prepareImage, type Screenshot } from './images';
@@ -393,253 +394,255 @@ function FeedbackForm({
   const groupsShown = context.groups.map((group) => group.id);
 
   return (
-    <div className="overlay feedback-overlay" data-testid="feedback-dialog">
-      <div
-        ref={dialog}
-        tabIndex={-1}
-        className="dialog feedback-dlg"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={`${id}-h`}
-        onKeyDown={onKeyDown}
-        onPasteCapture={onPaste}
-        onDragOver={onDragOver}
-        onDrop={onDrop}
-      >
-        <header className="dlg-title">
-          <h2 id={`${id}-h`}>Send Feedback</h2>
-          <DialogClose label="Close" onClose={() => onClose()} />
-        </header>
-        {done ? (
-          <FeedbackOutcome
-            status={status}
-            onClose={() => onClose()}
-            onRetry={() => {
-              setStatus({ kind: 'sending' });
-              void feedback.outbox.retry(submissionId).then(answer);
-            }}
-            onDiscard={() => {
-              void feedback.outbox.discard(submissionId).then(() => onClose());
-            }}
-            onEdit={() => {
-              void feedback.editEntry(submissionId).then((result) => {
+    <ModalOverlay
+      testId="feedback-dialog"
+      overlayClassName="feedback-overlay"
+      className="feedback-dlg"
+      labelledBy={`${id}-h`}
+      dialogRef={dialog}
+      onClose={onClose}
+      closeOnScrim={false}
+      dialogProps={{
+        tabIndex: -1,
+        onKeyDown,
+        onPasteCapture: onPaste,
+        onDragOver,
+        onDrop,
+      }}
+    >
+      <header className="dlg-title">
+        <h2 id={`${id}-h`}>Send Feedback</h2>
+        <DialogClose label="Close Send Feedback" onClose={() => onClose()} />
+      </header>
+      {done ? (
+        <FeedbackOutcome
+          status={status}
+          onClose={() => onClose()}
+          onRetry={() => {
+            setStatus({ kind: 'sending' });
+            void feedback.outbox.retry(submissionId).then(answer);
+          }}
+          onDiscard={() => {
+            void feedback.outbox.discard(submissionId).then(() => onClose());
+          }}
+          onEdit={() => {
+            void feedback.editEntry(submissionId).then((result) => {
+              if (result === 'ok') onReopen();
+              else onClose();
+            });
+          }}
+        />
+      ) : (
+        <form
+          className="feedback-form"
+          data-testid="feedback-form"
+          noValidate
+          aria-busy={!loaded || status.kind === 'sending'}
+          onSubmit={(event) => {
+            event.preventDefault();
+            void send();
+          }}
+        >
+          <div className="feedback-body">
+            <p className="muted feedback-intro">
+              Files an issue on Penmoss's GitHub. It says where you are in the app and what is on
+              screen, never what your notes say.
+            </p>
+            {/* Reports not sent yet wait here, where they were written (PEN-146). */}
+            <FeedbackOutbox
+              feedback={feedback}
+              onEdit={async (entryId) => {
+                // The form's own draft must not be written over the one Edit reads back.
+                draft.keeping(false);
+                const result = await feedback.editEntry(entryId);
                 if (result === 'ok') onReopen();
-                else onClose();
-              });
-            }}
-          />
-        ) : (
-          <form
-            className="feedback-form"
-            data-testid="feedback-form"
-            noValidate
-            aria-busy={!loaded || status.kind === 'sending'}
-            onSubmit={(event) => {
-              event.preventDefault();
-              void send();
-            }}
-          >
-            <div className="feedback-body">
-              <p className="muted feedback-intro">
-                Files an issue on Penmoss's GitHub. It says where you are in the app and what is on
-                screen, never what your notes say.
-              </p>
-              {/* Reports not sent yet wait here, where they were written (PEN-146). */}
-              <FeedbackOutbox
-                feedback={feedback}
-                onEdit={async (entryId) => {
-                  // The form's own draft must not be written over the one Edit reads back.
-                  draft.keeping(false);
-                  const result = await feedback.editEntry(entryId);
-                  if (result === 'ok') onReopen();
-                  else draft.keeping(true);
-                  return result;
-                }}
+                else draft.keeping(true);
+                return result;
+              }}
+            />
+            <fieldset
+              className="feedback-choice"
+              aria-describedby={problems.type ? `${id}-type-error` : undefined}
+            >
+              <legend>Type</legend>
+              <Segmented
+                name={`${id}-type`}
+                value={type}
+                options={FEEDBACK_TYPES.map((value) => ({
+                  value,
+                  label: FEEDBACK_TYPE_LABELS[value],
+                  testId: `feedback-type-${value}`,
+                }))}
+                event="feedback.type"
+                invalid={Boolean(problems.type)}
+                firstRef={firstField}
+                onChange={setType}
               />
-              <fieldset
-                className="feedback-choice"
-                aria-describedby={problems.type ? `${id}-type-error` : undefined}
-              >
-                <legend>Type</legend>
-                <Segmented
-                  name={`${id}-type`}
-                  value={type}
-                  options={FEEDBACK_TYPES.map((value) => ({
-                    value,
-                    label: FEEDBACK_TYPE_LABELS[value],
-                    testId: `feedback-type-${value}`,
-                  }))}
-                  event="feedback.type"
-                  invalid={Boolean(problems.type)}
-                  firstRef={firstField}
-                  onChange={setType}
-                />
-                {problems.type ? (
-                  <p id={`${id}-type-error`} className="field-error">
-                    {problems.type}
-                  </p>
-                ) : null}
-              </fieldset>
-              <fieldset
-                className="feedback-choice"
-                aria-describedby={problems.priority ? `${id}-priority-error` : undefined}
-              >
-                <legend>Priority</legend>
-                <Segmented
-                  name={`${id}-priority`}
-                  value={priority}
-                  options={FEEDBACK_PRIORITIES.map((value) => ({
-                    value,
-                    label: FEEDBACK_PRIORITY_LABELS[value],
-                    testId: `feedback-priority-${value}`,
-                  }))}
-                  event="feedback.priority"
-                  invalid={Boolean(problems.priority)}
-                  firstRef={priorityField}
-                  onChange={setPriority}
-                />
-                {problems.priority ? (
-                  <p id={`${id}-priority-error`} className="field-error">
-                    {problems.priority}
-                  </p>
-                ) : null}
-              </fieldset>
-              <div className="feedback-field">
-                <label htmlFor={`${id}-title`}>Title</label>
-                <input
-                  ref={titleField}
-                  id={`${id}-title`}
-                  className="feedback-title"
-                  data-testid="feedback-title"
-                  {...typedTitle}
-                  value={title}
-                  maxLength={FEEDBACK_LIMITS.titleMax}
-                  autoComplete="off"
-                  aria-invalid={problems.title ? true : undefined}
-                  aria-describedby={`${id}-title-count${problems.title ? ` ${id}-title-error` : ''}`}
-                  onChange={(event) => setTitle(event.target.value.replace(/[\r\n]+/g, ' '))}
-                />
-                <span id={`${id}-title-count`} className="muted feedback-count">
-                  {title.length}/{FEEDBACK_LIMITS.titleMax}
-                </span>
-                {problems.title ? (
-                  <p id={`${id}-title-error`} className="field-error">
-                    {problems.title}
-                  </p>
-                ) : null}
-              </div>
-              <div className="feedback-field">
-                <span id={`${id}-desc-label`} className="feedback-label">
-                  Description
-                </span>
-                <FeedbackFormatting
-                  id={id}
-                  editorRef={editorRef}
-                  active={active}
-                  linkHref={linkHref}
-                  setLinkHref={setLinkHref}
-                  typedLink={typedLink}
-                />
-                <div
-                  ref={editorHost}
-                  className="feedback-editor"
-                  aria-labelledby={`${id}-desc-label`}
-                  {...typedBody}
-                />
-                <p id={`${id}-desc-hint`} className="muted feedback-hint">
-                  Sent as GitHub markdown: bold, italic, lists, links, code and quotes. Tab and
-                  Shift+Tab nest list items.
-                </p>
-                {problems.description ? (
-                  <p role="alert" className="field-error" data-testid="feedback-description-error">
-                    {problems.description}
-                  </p>
-                ) : null}
-              </div>
-              <FeedbackScreenshots
-                id={id}
-                shots={shots}
-                setShots={setShots}
-                thumbs={thumbs}
-                addFiles={addFiles}
-                imageError={imageError}
-              />
-              {kept ? (
-                <p className="muted feedback-hint" data-testid="feedback-context-kept">
-                  This report keeps the context it was captured with, not this screen’s.
+              {problems.type ? (
+                <p id={`${id}-type-error`} className="field-error">
+                  {problems.type}
                 </p>
               ) : null}
-              <details className="feedback-context" data-testid="feedback-context">
-                <summary data-event="feedback.context.preview">Captured Context</summary>
-                <p className="muted feedback-hint">
-                  Exactly what the issue will hold besides your words and screenshots. Untick a
-                  group to leave it out.
+            </fieldset>
+            <fieldset
+              className="feedback-choice"
+              aria-describedby={problems.priority ? `${id}-priority-error` : undefined}
+            >
+              <legend>Priority</legend>
+              <Segmented
+                name={`${id}-priority`}
+                value={priority}
+                options={FEEDBACK_PRIORITIES.map((value) => ({
+                  value,
+                  label: FEEDBACK_PRIORITY_LABELS[value],
+                  testId: `feedback-priority-${value}`,
+                }))}
+                event="feedback.priority"
+                invalid={Boolean(problems.priority)}
+                firstRef={priorityField}
+                onChange={setPriority}
+              />
+              {problems.priority ? (
+                <p id={`${id}-priority-error`} className="field-error">
+                  {problems.priority}
                 </p>
-                <fieldset className="feedback-groups">
-                  <legend className="sr-only">Groups to send</legend>
-                  {groupsShown.map((group) => (
-                    <label key={group}>
-                      <input
-                        type="checkbox"
-                        checked={!omitted.has(group)}
-                        data-event="feedback.context.group"
-                        data-testid={`feedback-group-${group}`}
-                        onChange={(event) => {
-                          const next = new Set(omitted);
-                          if (event.target.checked) next.delete(group);
-                          else next.add(group);
-                          setOmitted(next);
-                        }}
-                      />
-                      {FEEDBACK_GROUP_TITLES[group]}
-                    </label>
-                  ))}
-                </fieldset>
-                <pre
-                  className="feedback-preview"
-                  data-testid="feedback-preview"
-                  tabIndex={0}
-                  aria-label="The captured context as the issue will hold it"
-                >
-                  {preview || 'Nothing: every group is left out.'}
-                </pre>
-              </details>
-              {/* A bug report's logs, after the context (PEN-137, O6): none for a feature request. */}
-              {logs && type !== 'feature' ? (
-                <FeedbackLogs id={id} logs={logs} attach={attachLogs} onAttach={setAttachLogs} />
+              ) : null}
+            </fieldset>
+            <div className="feedback-field">
+              <label htmlFor={`${id}-title`}>Title</label>
+              <input
+                ref={titleField}
+                id={`${id}-title`}
+                className="feedback-title"
+                data-testid="feedback-title"
+                {...typedTitle}
+                value={title}
+                maxLength={FEEDBACK_LIMITS.titleMax}
+                autoComplete="off"
+                aria-invalid={problems.title ? true : undefined}
+                aria-describedby={`${id}-title-count${problems.title ? ` ${id}-title-error` : ''}`}
+                onChange={(event) => setTitle(event.target.value.replace(/[\r\n]+/g, ' '))}
+              />
+              <span id={`${id}-title-count`} className="muted feedback-count">
+                {title.length}/{FEEDBACK_LIMITS.titleMax}
+              </span>
+              {problems.title ? (
+                <p id={`${id}-title-error`} className="field-error">
+                  {problems.title}
+                </p>
               ) : null}
             </div>
-            <footer className="feedback-foot">
-              <span role="status" className="muted" data-testid="feedback-status">
-                {status.kind === 'sending' ? 'Sending…' : ''}
+            <div className="feedback-field">
+              <span id={`${id}-desc-label`} className="feedback-label">
+                Description
               </span>
-              <span className="row">
-                <button
-                  type="button"
-                  className="btn quiet"
-                  data-ui="dismiss"
-                  data-event="feedback.discard"
-                  data-testid="feedback-discard"
-                  onClick={() => void discardDraft()}
-                >
-                  Discard
-                </button>
-                <button
-                  type="submit"
-                  className="btn primary"
-                  data-ui="submit"
-                  data-event="feedback.send"
-                  data-testid="feedback-send"
-                  disabled={!loaded || status.kind === 'sending'}
-                  aria-keyshortcuts={ariaKeyShortcuts([SEND_KEYS])}
-                >
-                  Send <span className="keys">{formatCombo(SEND_KEYS)}</span>
-                </button>
-              </span>
-            </footer>
-          </form>
-        )}
-      </div>
-    </div>
+              <FeedbackFormatting
+                id={id}
+                editorRef={editorRef}
+                active={active}
+                linkHref={linkHref}
+                setLinkHref={setLinkHref}
+                typedLink={typedLink}
+              />
+              <div
+                ref={editorHost}
+                className="feedback-editor"
+                aria-labelledby={`${id}-desc-label`}
+                {...typedBody}
+              />
+              <p id={`${id}-desc-hint`} className="muted feedback-hint">
+                Sent as GitHub markdown: bold, italic, lists, links, code and quotes. Tab and
+                Shift+Tab nest list items.
+              </p>
+              {problems.description ? (
+                <p role="alert" className="field-error" data-testid="feedback-description-error">
+                  {problems.description}
+                </p>
+              ) : null}
+            </div>
+            <FeedbackScreenshots
+              id={id}
+              shots={shots}
+              setShots={setShots}
+              thumbs={thumbs}
+              addFiles={addFiles}
+              imageError={imageError}
+            />
+            {kept ? (
+              <p className="muted feedback-hint" data-testid="feedback-context-kept">
+                This report keeps the context it was captured with, not this screen’s.
+              </p>
+            ) : null}
+            <details className="feedback-context" data-testid="feedback-context">
+              <summary data-event="feedback.context.preview">Captured Context</summary>
+              <p className="muted feedback-hint">
+                Exactly what the issue will hold besides your words and screenshots. Untick a group
+                to leave it out.
+              </p>
+              <fieldset className="feedback-groups">
+                <legend className="sr-only">Groups to send</legend>
+                {groupsShown.map((group) => (
+                  <label key={group}>
+                    <input
+                      type="checkbox"
+                      checked={!omitted.has(group)}
+                      data-event="feedback.context.group"
+                      data-testid={`feedback-group-${group}`}
+                      onChange={(event) => {
+                        const next = new Set(omitted);
+                        if (event.target.checked) next.delete(group);
+                        else next.add(group);
+                        setOmitted(next);
+                      }}
+                    />
+                    {FEEDBACK_GROUP_TITLES[group]}
+                  </label>
+                ))}
+              </fieldset>
+              <pre
+                className="feedback-preview"
+                data-testid="feedback-preview"
+                tabIndex={0}
+                aria-label="The captured context as the issue will hold it"
+              >
+                {preview || 'Nothing: every group is left out.'}
+              </pre>
+            </details>
+            {/* A bug report's logs, after the context (PEN-137, O6): none for a feature request. */}
+            {logs && type !== 'feature' ? (
+              <FeedbackLogs id={id} logs={logs} attach={attachLogs} onAttach={setAttachLogs} />
+            ) : null}
+          </div>
+          <footer className="feedback-foot">
+            <span role="status" className="muted" data-testid="feedback-status">
+              {status.kind === 'sending' ? 'Sending…' : ''}
+            </span>
+            <span className="row">
+              <button
+                type="button"
+                className="btn quiet"
+                data-ui="dismiss"
+                data-event="feedback.discard"
+                data-testid="feedback-discard"
+                onClick={() => void discardDraft()}
+              >
+                Discard
+              </button>
+              <button
+                type="submit"
+                className="btn primary"
+                data-ui="submit"
+                data-event="feedback.send"
+                data-testid="feedback-send"
+                disabled={!loaded || status.kind === 'sending'}
+                aria-keyshortcuts={ariaKeyShortcuts([SEND_KEYS])}
+              >
+                Send <span className="keys">{formatCombo(SEND_KEYS)}</span>
+              </button>
+            </span>
+          </footer>
+        </form>
+      )}
+    </ModalOverlay>
   );
 }

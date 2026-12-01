@@ -1,5 +1,6 @@
 package app.penmoss.ui.common
 
+import app.penmoss.engine.api.stringOrNull
 import app.penmoss.engine.settings.FontSettings
 import app.penmoss.engine.settings.ResolvedTheme
 import kotlinx.serialization.json.Json
@@ -43,7 +44,7 @@ data class Appearance(
             val value = text?.let { runCatching { Json.parseToJsonElement(it) as? JsonObject }.getOrNull() }
                 ?: return Appearance()
             val theme = value["theme"] as? JsonObject
-            val mode = (value["mode"] as? JsonPrimitive)?.takeIf { it.isString }?.content
+            val mode = value["mode"].stringOrNull
                 ?.takeIf { it == "light" || it == "dark" || it == "system" } ?: "system"
             return Appearance(mode, theme, colours(theme, "light"), colours(theme, "dark"))
         }

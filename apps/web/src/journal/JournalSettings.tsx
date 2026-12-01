@@ -9,7 +9,7 @@ import { thisWeek, today } from './journal';
 import { PLACEHOLDERS, previewLines } from './template-preview';
 import { utcOffset, zoneName } from './time-zones';
 import { TimeZonePicker } from './TimeZonePicker';
-import { SettingRow } from '../theme/look-rows';
+import { SettingRow } from '../pages/settings-rows';
 import './writing.css';
 import { SettingsHeader } from '../pages/SettingsHeader';
 

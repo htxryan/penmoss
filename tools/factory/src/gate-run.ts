@@ -18,7 +18,7 @@ import {
 import { validate } from './validate.ts';
 import type { AttachedProof } from './proof/body.ts';
 import { failedProof, missingProof, type ProofItem } from './proof/manifest.ts';
-import { type RebaseOutcome, sandboxNumbering } from './rebase.ts';
+import { DECISIONS, type RebaseOutcome, sandboxNumbering } from './rebase.ts';
 import {
   carriedOver,
   diffPrint,
@@ -41,7 +41,7 @@ import { whenVmFree } from './vm-wait.ts';
  * filtered `pnpm exec`, whose own install pruned every other package's modules, and ESLint
  * failed on 100,000 unresolved types (PEN-70's gate, twice).
  */
-export const GATE_INSTALL = 'pnpm install --frozen-lockfile --prefer-offline';
+const GATE_INSTALL = 'pnpm install --frozen-lockfile --prefer-offline';
 
 /**
  * One of the gate's long commands, within `gateMinutes` (F2): out of time, what runs in the
@@ -55,19 +55,16 @@ export function gateExec(
   return withTimeout((signal) => gate.exec(command, { signal }), minutes, `\`${command}\``);
 }
 
-export function installFeedback(installed: {
-  readonly stdout: string;
-  readonly stderr: string;
-}): string {
+function installFeedback(installed: { readonly stdout: string; readonly stderr: string }): string {
   return `\`${GATE_INSTALL}\` failed after the rebase onto \`origin/main\`:\n\n\`\`\`\n${excerpt(installed.stdout + installed.stderr)}\n\`\`\``;
 }
 
-export const INSTALL_REASON = 'pnpm install failed after the rebase';
+const INSTALL_REASON = 'pnpm install failed after the rebase';
 
-export const conflictReason = (files: readonly string[]) =>
+const conflictReason = (files: readonly string[]) =>
   `rebase conflict${files.length ? `: ${files.join(', ')}` : ''}`;
 
-export const weakenedReason = (findings: readonly Finding[]) =>
+const weakenedReason = (findings: readonly Finding[]) =>
   `weakened tests: ${[...new Set(findings.map((f) => f.file))].join(', ')}`;
 
 /**
@@ -125,6 +122,117 @@ export type GateVerdict =
       readonly mismatches?: readonly string[];
     };
 
+/** What the gate's checks found: passed (with the rebase), skipped (`light`), or a refusal. */
+export type GateChecks =
+  | { readonly ok: true; readonly rebased: Rebased; readonly skipped?: true }
+  | {
+      readonly ok: false;
+      /** The refusal in one short line, for the ledger and daemon.log (`gate-failed`). */
+      readonly reason: string;
+      /** What the agent is told. */
+      readonly feedback: string;
+      /** The files a rebase left in conflict. */
+      readonly conflict?: readonly string[];
+    };
+
+/**
+ * The gate's checks on a branch in its sandbox, the same for a run's gate (`gateAndProve`) and a
+ * rebase's or repair's (`regate`): nothing left uncommitted; rebased onto main (F6), the
+ * decisions numbered; installed; no weakened test and no workflow change; `task check` (or `task
+ * lint` for docs); and the performance budgets the branch adds or changes, which `task check`
+ * never runs (A1651). `light`: the HEAD before the rebase; when the rebase changed nothing but
+ * docs/decisions.md there, the checks after it are skipped, since the code they passed is the
+ * code that is there.
+ */
+export async function runGateChecks(
+  deps: RunDeps,
+  gate: RunSandbox,
+  branch: string,
+  scope: Scope,
+  { light, phase }: { readonly light?: string; readonly phase?: string } = {},
+): Promise<GateChecks> {
+  const clean = await gate.exec('git status --porcelain --untracked-files=no');
+  if (clean.stdout.trim() !== '') {
+    // Named, so a person reading the Blocked reason knows recovery is a commit (PEN-141).
+    const files = porcelainPaths(clean.stdout);
+    const shown = files
+      .slice(0, 10)
+      .map((f) => `\`${f}\``)
+      .join(', ');
+    const more = files.length > 10 ? `, and ${files.length - 10} more` : '';
+    return {
+      ok: false,
+      reason: `uncommitted changes (${files.length} file${files.length === 1 ? '' : 's'})`,
+      feedback: `the agent left ${files.length} tracked file${files.length === 1 ? '' : 's'} uncommitted: ${shown}${more}. Commit them on the branch.`,
+    };
+  }
+  // Up to date with main before anything is checked (F6). The harness resolves new decision
+  // rows on both sides; any other conflict is the agent's to resolve.
+  const rebased = await deps.rebase(gate);
+  if (rebased.kind === 'conflict')
+    return {
+      ok: false,
+      reason: conflictReason(rebased.files),
+      feedback: conflictFeedback(branch, rebased),
+      conflict: rebased.files,
+    };
+  noteRebase(deps, rebased);
+  const numbered = await deps.numberDecisions(gate, branch);
+  if (Object.keys(numbered).length > 0) deps.log('decisions-numbered', numbered);
+  if (light && /^[0-9a-f]{7,64}$/.test(light)) {
+    const changed = await gate.exec(`git diff --name-only ${light} HEAD`);
+    const paths = changed.stdout.split('\n').filter(Boolean);
+    if (changed.exitCode === 0 && paths.every((path) => path === DECISIONS)) {
+      deps.log('rebased', { phase: 'push', gate: 'skipped', changed: paths });
+      return { ok: true, rebased, skipped: true };
+    }
+  }
+  const installed = await gateExec(gate, GATE_INSTALL, deps.config.timeouts.gateMinutes);
+  if (installed.exitCode !== 0)
+    return { ok: false, reason: INSTALL_REASON, feedback: installFeedback(installed) };
+  const patch = (await gate.exec('git diff origin/main...HEAD')).stdout;
+  const weak = scanWeakenedTests(patch);
+  if (weak.length > 0)
+    return { ok: false, reason: weakenedReason(weak), feedback: weakenedFeedback(weak) };
+  // GitHub refuses the factory's push of a workflow change: refuse it here, before the push.
+  const workflows = workflowChanges(patch);
+  if (workflows.length > 0)
+    return {
+      ok: false,
+      reason: `workflow change: ${workflows.join(', ')}`,
+      feedback: workflowFeedback(workflows),
+    };
+  const command = gateCommand(scope);
+  const checked = await deps.heavy(`factory gate ${branch}`, () =>
+    gateExec(gate, command, deps.config.timeouts.gateMinutes),
+  );
+  if (checked.exitCode !== 0) {
+    deps.keep?.('gate.log', checked.stdout + checked.stderr);
+    return {
+      ok: false,
+      reason: `${command} failed`,
+      feedback: `\`${command}\` failed:\n\n\`\`\`\n${excerpt(checked.stdout + checked.stderr)}\n\`\`\``,
+    };
+  }
+  deps.log('gate-passed', { command, ...(phase ? { phase } : {}) });
+  const budgets = scope.kind === 'docs-only' ? [] : changedBudgets(patch);
+  if (budgets.length > 0) {
+    const timed = await deps.heavy(`factory budgets ${branch}`, () =>
+      gateExec(gate, budgetCommand(budgets), deps.config.timeouts.gateMinutes),
+    );
+    if (timed.exitCode !== 0) {
+      deps.keep?.('budgets.log', timed.stdout + timed.stderr);
+      return {
+        ok: false,
+        reason: `performance budget failed a repeat run: ${budgets.join(', ')}`,
+        feedback: budgetFeedback(budgets, excerpt(timed.stdout + timed.stderr)),
+      };
+    }
+    deps.log('budgets-checked', { files: budgets, runs: BUDGET_RUNS });
+  }
+  return { ok: true, rebased };
+}
+
 /** Proof carried over from an earlier run: which, and whether its validation came with it. */
 export interface Carried {
   readonly run: string;
@@ -159,77 +267,8 @@ export async function gateAndProve(
   await deps.fetchMain();
   const gate = await deps.openSandbox(branch);
   try {
-    const clean = await gate.exec('git status --porcelain --untracked-files=no');
-    if (clean.stdout.trim() !== '') {
-      // Named, so a person reading the Blocked reason knows recovery is a commit (PEN-141).
-      const files = porcelainPaths(clean.stdout);
-      const shown = files
-        .slice(0, 10)
-        .map((f) => `\`${f}\``)
-        .join(', ');
-      const more = files.length > 10 ? `, and ${files.length - 10} more` : '';
-      return {
-        ok: false,
-        reason: `uncommitted changes (${files.length} file${files.length === 1 ? '' : 's'})`,
-        feedback: `the agent left ${files.length} tracked file${files.length === 1 ? '' : 's'} uncommitted: ${shown}${more}. Commit them on the branch.`,
-      };
-    }
-    // Up to date with main before anything is checked (F6). The harness resolves new decision
-    // rows on both sides; any other conflict is the agent's to resolve.
-    const rebased = await deps.rebase(gate);
-    if (rebased.kind === 'conflict')
-      return {
-        ok: false,
-        reason: conflictReason(rebased.files),
-        feedback: conflictFeedback(branch, rebased),
-      };
-    noteRebase(deps, rebased);
-    const numbered = await deps.numberDecisions(gate, branch);
-    if (Object.keys(numbered).length > 0) deps.log('decisions-numbered', numbered);
-    const installed = await gateExec(gate, GATE_INSTALL, deps.config.timeouts.gateMinutes);
-    if (installed.exitCode !== 0)
-      return { ok: false, reason: INSTALL_REASON, feedback: installFeedback(installed) };
-    const patch = (await gate.exec('git diff origin/main...HEAD')).stdout;
-    const weak = scanWeakenedTests(patch);
-    if (weak.length > 0)
-      return { ok: false, reason: weakenedReason(weak), feedback: weakenedFeedback(weak) };
-    // GitHub refuses the factory's push of a workflow change: refuse it here, before the push.
-    const workflows = workflowChanges(patch);
-    if (workflows.length > 0)
-      return {
-        ok: false,
-        reason: `workflow change: ${workflows.join(', ')}`,
-        feedback: workflowFeedback(workflows),
-      };
-    const command = gateCommand(scope);
-    const checked = await deps.heavy(`factory gate ${branch}`, () =>
-      gateExec(gate, command, deps.config.timeouts.gateMinutes),
-    );
-    if (checked.exitCode !== 0) {
-      deps.keep?.('gate.log', checked.stdout + checked.stderr);
-      return {
-        ok: false,
-        reason: `${command} failed`,
-        feedback: `\`${command}\` failed:\n\n\`\`\`\n${excerpt(checked.stdout + checked.stderr)}\n\`\`\``,
-      };
-    }
-    deps.log('gate-passed', { command });
-    // The budgets the branch adds or changes, which `task check` never runs (A1651).
-    const budgets = scope.kind === 'docs-only' ? [] : changedBudgets(patch);
-    if (budgets.length > 0) {
-      const timed = await deps.heavy(`factory budgets ${branch}`, () =>
-        gateExec(gate, budgetCommand(budgets), deps.config.timeouts.gateMinutes),
-      );
-      if (timed.exitCode !== 0) {
-        deps.keep?.('budgets.log', timed.stdout + timed.stderr);
-        return {
-          ok: false,
-          reason: `performance budget failed a repeat run: ${budgets.join(', ')}`,
-          feedback: budgetFeedback(budgets, excerpt(timed.stdout + timed.stderr)),
-        };
-      }
-      deps.log('budgets-checked', { files: budgets, runs: BUDGET_RUNS });
-    }
+    const checked = await runGateChecks(deps, gate, branch, scope);
+    if (!checked.ok) return { ok: false, reason: checked.reason, feedback: checked.feedback };
     // F19: a planned change that users see is walked on each app it affects and reviewed
     // against the plan (PEN-94).
     const validating = validation && scope.platforms.length > 0 ? validation : undefined;
@@ -444,15 +483,12 @@ function proofOutput(deps: RunDeps, platforms: readonly Platform[]): string {
 
 export type Rebased = Extract<RebaseOutcome, { kind: 'rebased' }>;
 
-export function conflictFeedback(
-  branch: string,
-  conflict: Extract<RebaseOutcome, { kind: 'conflict' }>,
-) {
+function conflictFeedback(branch: string, conflict: Extract<RebaseOutcome, { kind: 'conflict' }>) {
   const files = conflict.files.map((f) => `\`${f}\``).join(', ');
   return `\`git rebase origin/main\` stopped on conflicts${files ? ` in ${files}` : ''}:\n\n\`\`\`\n${tail(conflict.output)}\n\`\`\`\n\nRebase \`${branch}\` onto \`origin/main\` yourself, resolve them, and commit.`;
 }
 
-export function noteRebase(deps: RunDeps, rebased: Rebased): void {
+function noteRebase(deps: RunDeps, rebased: Rebased): void {
   if (rebased.resolved.length > 0 || Object.keys(rebased.renumbered).length > 0)
     deps.log('rebased', { resolved: rebased.resolved, renumbered: rebased.renumbered });
 }

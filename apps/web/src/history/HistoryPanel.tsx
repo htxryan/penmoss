@@ -226,7 +226,7 @@ export function HistoryPanel({ noteId }: { noteId: string }) {
         caught instanceof HistoryError
           ? // Its own words (a git notebook's note not saved first, A858).
             caught.message
-          : 'That did not work. Check the connection and try again.',
+          : 'That did not work. Try again.',
       );
     } finally {
       setBusy(false);

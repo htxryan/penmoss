@@ -1,12 +1,13 @@
 import { isApplePlatform } from '@penmoss/editor/keys';
 import { Icon } from '@penmoss/ui/icons';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { PickerField, PickerListbox } from '../shell/picker';
 import { usePickerList } from '../shell/picker-list';
 import { facePath, type TabFace } from './describe';
 import { useTabs } from './hooks';
 import { TabMark } from './TabStrip';
 import { useTrackedDialog } from '../analytics/dialog';
+import { useOutsidePress } from '../shell/popover';
 
 /**
  * All Tabs (AC12): every open tab in a list that filters as you type, each with its ⌘ number;
@@ -38,19 +39,7 @@ export function AllTabs({
     }
   }, [anchor]);
   const tracked = useTrackedDialog('allTabs');
-  const latestClose = useRef(onClose);
-  useLayoutEffect(() => {
-    latestClose.current = onClose;
-  });
-  useEffect(() => {
-    const onDown = (event: PointerEvent) => {
-      const target = event.target as Node;
-      if (anchor.current?.contains(target) || panel.current?.contains(target)) return;
-      latestClose.current();
-    };
-    document.addEventListener('pointerdown', onDown, true);
-    return () => document.removeEventListener('pointerdown', onDown, true);
-  }, [anchor]);
+  useOutsidePress([anchor, panel], () => onClose(), { capture: true });
 
   const shown = useMemo(() => {
     const needle = query.trim().toLocaleLowerCase();

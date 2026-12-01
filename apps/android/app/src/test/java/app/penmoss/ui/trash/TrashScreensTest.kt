@@ -1,15 +1,13 @@
 package app.penmoss.ui.trash
 
-import app.penmoss.ui.home.HomeUi
-import app.penmoss.ui.home.HomeActions
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -22,7 +20,13 @@ import app.penmoss.data.NoteStore
 import app.penmoss.data.PenmossDatabase
 import app.penmoss.engine.api.ChangedNote
 import app.penmoss.engine.api.ChangesPage
+import app.penmoss.ui.common.PenmossTheme
+import app.penmoss.ui.common.Said
+import app.penmoss.ui.common.SnackbarTone
+import app.penmoss.ui.home.HomeActions
 import app.penmoss.ui.home.HomeScreen
+import app.penmoss.ui.home.HomeUi
+import app.penmoss.ui.note.CopyNotice
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -36,8 +40,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.GraphicsMode
-import app.penmoss.ui.common.PenmossTheme
-import app.penmoss.ui.note.CopyNotice
 
 /** Trash's screens (T40 P3a, NT12–NT15, NT21), on Robolectric. */
 @RunWith(AndroidJUnit4::class)
@@ -122,7 +124,7 @@ class TrashScreensTest {
                 }, onRefresh = {}, onBack = {})
             }
         }
-        ui = TrashUi(message = "Restored “Old plan”.", restored = "old")
+        ui = TrashUi(message = Said("Restored “Old plan”.", SnackbarTone.Done), restored = "old")
         compose.onNodeWithText("Restored “Old plan”.").assertIsDisplayed()
         compose.onNodeWithText("Open").performClick()
         compose.waitUntil(5_000) { "open:old" in events }

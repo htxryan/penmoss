@@ -3,24 +3,10 @@
  * with one fix round for the agent before it is Ryan's.
  */
 import type { Scope } from './platforms.ts';
-import { scanWeakenedTests, weakenedFeedback, workflowChanges, workflowFeedback } from './gate.ts';
-import { DECISIONS, sandboxNumbering } from './rebase.ts';
-import { excerpt } from './gate-log.ts';
+import { sandboxNumbering } from './rebase.ts';
 import type { ResultRead, RunDeps } from './run-deps.ts';
 import { STALE_MAIN, runAndRead } from './agent-round.ts';
-import {
-  GATE_INSTALL,
-  gateExec,
-  installFeedback,
-  INSTALL_REASON,
-  conflictReason,
-  weakenedReason,
-  oneLine,
-  gateCommand,
-  type Rebased,
-  conflictFeedback,
-  noteRebase,
-} from './gate-run.ts';
+import { oneLine, type Rebased, runGateChecks } from './gate-run.ts';
 
 export type Regated =
   | {
@@ -56,53 +42,18 @@ export async function regate(
     options.numbering ? { numbering: await sandboxNumbering(gate) } : {};
   try {
     const before = options.light ? await gate.exec('git rev-parse HEAD') : undefined;
-    const rebased = await deps.rebase(gate);
-    if (rebased.kind === 'conflict')
+    const checked = await runGateChecks(deps, gate, branch, scope, {
+      phase: 'rebase',
+      ...(before?.exitCode === 0 ? { light: before.stdout.trim() } : {}),
+    });
+    if (!checked.ok)
       return {
         ok: false,
-        why: conflictFeedback(branch, rebased),
-        reason: conflictReason(rebased.files),
-        conflict: rebased.files,
+        why: checked.feedback,
+        reason: checked.reason,
+        ...(checked.conflict ? { conflict: checked.conflict } : {}),
       };
-    noteRebase(deps, rebased);
-    const numbered = await deps.numberDecisions(gate, branch);
-    if (Object.keys(numbered).length > 0) deps.log('decisions-numbered', numbered);
-    if (before?.exitCode === 0 && /^[0-9a-f]{7,64}$/.test(before.stdout.trim())) {
-      const changed = await gate.exec(`git diff --name-only ${before.stdout.trim()} HEAD`);
-      const paths = changed.stdout.split('\n').filter(Boolean);
-      if (changed.exitCode === 0 && paths.every((path) => path === DECISIONS)) {
-        deps.log('rebased', { phase: 'push', gate: 'skipped', changed: paths });
-        return { ok: true, rebase: rebased, ...(await numbering()) };
-      }
-    }
-    const installed = await gateExec(gate, GATE_INSTALL, deps.config.timeouts.gateMinutes);
-    if (installed.exitCode !== 0)
-      return { ok: false, why: installFeedback(installed), reason: INSTALL_REASON };
-    const patch = (await gate.exec('git diff origin/main...HEAD')).stdout;
-    const weak = scanWeakenedTests(patch);
-    if (weak.length > 0)
-      return { ok: false, why: weakenedFeedback(weak), reason: weakenedReason(weak) };
-    const workflows = workflowChanges(patch);
-    if (workflows.length > 0)
-      return {
-        ok: false,
-        why: workflowFeedback(workflows),
-        reason: `workflow change: ${workflows.join(', ')}`,
-      };
-    const command = gateCommand(scope);
-    const checked = await deps.heavy(`factory gate ${branch}`, () =>
-      gateExec(gate, command, deps.config.timeouts.gateMinutes),
-    );
-    if (checked.exitCode !== 0) {
-      deps.keep?.('gate.log', checked.stdout + checked.stderr);
-      return {
-        ok: false,
-        reason: `${command} failed`,
-        why: `\`${command}\` failed:\n\n\`\`\`\n${excerpt(checked.stdout + checked.stderr)}\n\`\`\``,
-      };
-    }
-    deps.log('gate-passed', { command, phase: 'rebase' });
-    return { ok: true, rebase: rebased, ...(await numbering()) };
+    return { ok: true, rebase: checked.rebased, ...(await numbering()) };
   } finally {
     await gate.close();
   }

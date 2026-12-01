@@ -13,7 +13,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -29,11 +28,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.penmoss.R
 import app.penmoss.engine.git.AddResult
 import app.penmoss.engine.git.GitEngineStatus
 import app.penmoss.engine.git.GitRefusal
-import app.penmoss.feedback.GitHubDeviceSignIn
+import app.penmoss.github.GitHubDeviceSignIn
+import app.penmoss.ui.common.copyText
+import app.penmoss.ui.common.openUrl
 import app.penmoss.ui.common.roles
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -53,7 +55,7 @@ class FirstRunDeps(
     /** Keeps a token typed here as the phone's GitHub sign-in. */
     val saveToken: (token: String, login: String?) -> Unit,
     /** Every GitHub account on the phone, the primary first (A1616). */
-    val accounts: () -> List<app.penmoss.feedback.GitHubAccount> = { if (token() != null) listOf(app.penmoss.feedback.GitHubAccount(login(), primary = true)) else emptyList() },
+    val accounts: () -> List<app.penmoss.github.GitHubAccount> = { if (token() != null) listOf(app.penmoss.github.GitHubAccount(login(), primary = true)) else emptyList() },
     /** One account's token, by its login. */
     val tokenFor: (login: String?) -> String? = { token() },
     /** Sign In with GitHub (the device code); null where this build can't. */
@@ -74,7 +76,7 @@ class FirstRunDeps(
      */
     val accountsPage: (@Composable (onBack: () -> Unit) -> Unit)? = null,
     /** Settings → GitHub's token page's Save (one page, not two; Ryan, 18 Nov 2026); null: kept once it lists repositories. */
-    val addToken: (suspend (String) -> app.penmoss.feedback.GitHubTokenModel.Saved)? = null,
+    val addToken: (suspend (String) -> app.penmoss.github.GitHubTokenModel.Saved)? = null,
     /** Send Feedback's repository, named on the token page. */
     val feedbackRepo: String? = null,
     /**
@@ -97,7 +99,7 @@ class FirstRunDeps(
                 saveToken = graph.githubToken::save,
                 accounts = graph.githubToken::accounts,
                 tokenFor = graph.githubToken::tokenFor,
-                addToken = app.penmoss.feedback.GitHubTokenModel(graph.githubToken, graph.githubFeedback::checkToken, graph.githubFeedback.repo)::save,
+                addToken = app.penmoss.github.GitHubTokenModel(graph.githubToken, graph.githubFeedback::checkToken, graph.githubFeedback.repo)::save,
                 feedbackRepo = graph.githubFeedback.repo,
                 consentPending = { graph.analytics?.state?.value?.answered == false },
                 answerConsent = { answer -> graph.analytics?.answer(answer, app.penmoss.BuildConfig.VERSION_NAME) },
@@ -116,25 +118,15 @@ class FirstRunDeps(
                 added = { hub.list.value.map { it.notebookId }.toSet() },
                 statuses = hub.statuses,
                 syncNow = { hub.syncNow(it) },
-                openUrl = { url ->
-                    runCatching {
-                        context.startActivity(
-                            android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
-                                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
-                        )
-                    }
-                },
-                copy = { text ->
-                    context.getSystemService(android.content.ClipboardManager::class.java)
-                        ?.setPrimaryClip(android.content.ClipData.newPlainText("GitHub code", text))
-                },
+                openUrl = context::openUrl,
+                copy = { text -> context.copyText("GitHub code", text) },
                 accountsPage = { onBack ->
                     var typing by remember { mutableStateOf(false) }
                     if (typing) {
                         BackHandler { typing = false }
-                        app.penmoss.feedback.GitHubTokenRoute(graph, onBack = { typing = false })
+                        app.penmoss.github.GitHubTokenRoute(graph, onBack = { typing = false })
                     } else {
-                        app.penmoss.feedback.GitHubAccountsRoute(graph, onToken = { typing = true }, onBack = onBack)
+                        app.penmoss.github.GitHubAccountsRoute(graph, onToken = { typing = true }, onBack = onBack)
                     }
                 },
             )
@@ -191,9 +183,9 @@ fun NotebookSteps(
     BackHandler(enabled = stack.size > 1 && screen !is Screen.SetUp && screen !is Screen.Consent && screen !is Screen.AiQuestion) { back() }
 
     /** The account the repositories are listed for, among the phone's (A1616). */
-    fun listed(): app.penmoss.feedback.GitHubAccount? = deps.accounts().firstOrNull { it.login == hub?.login }
+    fun listed(): app.penmoss.github.GitHubAccount? = deps.accounts().firstOrNull { it.login == hub?.login }
     /** GitHub's step again, for [then]: as [account], or Add Another Account. */
-    fun githubAgain(then: AfterGitHub, account: app.penmoss.feedback.GitHubAccount? = null, add: Boolean = false) {
+    fun githubAgain(then: AfterGitHub, account: app.penmoss.github.GitHubAccount? = null, add: Boolean = false) {
         reads.clear()
         hub = null
         replace(Screen.GitHub(then, account = account, add = add))
@@ -512,7 +504,7 @@ private fun SettingUp(
         }
     }
     val syncing = (phase as? Phase.Syncing)?.localId ?: (phase as? Phase.SyncFailed)?.localId
-    val statuses by deps.statuses.collectAsState()
+    val statuses by deps.statuses.collectAsStateWithLifecycle()
     val status = syncing?.let { statuses[it] }
     LaunchedEffect(syncing, status?.phase, status?.lastSyncAt) {
         if (syncing == null || status == null) return@LaunchedEffect

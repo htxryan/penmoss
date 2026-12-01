@@ -1,8 +1,8 @@
-import { ariaKeyShortcuts } from '@penmoss/editor/keys';
+import { ariaKeyShortcuts, withKeys } from '@penmoss/editor/keys';
 import { BrandMark, Icon } from '@penmoss/ui/icons';
 import { Fragment, useContext, type ReactNode } from 'react';
 import { useCommands, useKeys } from '../commands/hooks';
-import { DrawerContext, withKeys } from './drawer';
+import { DrawerContext } from './drawer';
 import { TabsButton } from '../tabs/TabsSheet';
 import { displayTitle } from '@penmoss/core/titles';
 

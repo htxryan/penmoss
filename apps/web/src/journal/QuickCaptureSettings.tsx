@@ -12,7 +12,7 @@ import { gitNotebookPath, linkHandler } from '../router';
 import { SourcesContext } from '../sources/hooks';
 import type { SourcesState } from '../sources/registry';
 import { useWorkspace, useWorkspaceState } from '../workspace/hooks';
-import { GroupHead, SettingRow } from '../theme/look-rows';
+import { GroupHead, SettingRow } from '../pages/settings-rows';
 import './writing.css';
 import { SettingsHeader } from '../pages/SettingsHeader';
 import { addressOf } from '../address';

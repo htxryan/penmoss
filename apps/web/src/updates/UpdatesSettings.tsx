@@ -10,7 +10,7 @@ import { Icon } from '@penmoss/ui/icons';
 import { useId, useState } from 'react';
 import type { DesktopUpdateChannel } from '../desktop/bridge';
 import { navigate } from '../router';
-import { SettingRow, Switch } from '../theme/look-rows';
+import { SettingRow, Switch } from '../pages/settings-rows';
 import { UPDATES_PATH, type UpdateNoticeModel } from './notice';
 import { versionLabel } from './notes';
 import { OpenSourceNotices } from './OpenSourceNotices';

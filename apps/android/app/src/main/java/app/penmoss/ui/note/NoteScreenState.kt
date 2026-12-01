@@ -1,6 +1,5 @@
 package app.penmoss.ui.note
 
-import kotlinx.coroutines.CoroutineScope
 import android.content.Context
 import android.view.View
 import android.view.inputmethod.InputMethodManager
@@ -63,19 +62,22 @@ import app.penmoss.engine.settings.LineSymbols
 import app.penmoss.engine.settings.QuickAccess
 import app.penmoss.engine.settings.SettingKeys
 import app.penmoss.sync.SyncStatus
+import app.penmoss.ui.common.FolderItem
+import app.penmoss.ui.common.Items
+import app.penmoss.ui.common.SnackbarTone
+import app.penmoss.ui.common.readableTheme
+import app.penmoss.ui.common.say
+import app.penmoss.ui.folders.moveNoteAndSay
+import app.penmoss.ui.history.HISTORY_FAILURE
 import app.penmoss.ui.keys.saveVersionNow
+import app.penmoss.ui.trash.trashAfterClosing
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import app.penmoss.ui.common.FolderItem
-import app.penmoss.ui.common.Items
-import app.penmoss.ui.common.readableTheme
-import app.penmoss.ui.history.HISTORY_FAILURE
-import app.penmoss.ui.folders.moveNoteAndSay
-import app.penmoss.ui.trash.trashAfterClosing
 
 /** Pictures one trip to the photo picker may bring. */
 private const val MAX_PICKED = 10
@@ -539,7 +541,7 @@ internal fun rememberNoteScreenState(
     LaunchedEffect(tools) {
         tools.deleted.collect { label ->
             launch {
-                val shown = snackbar.showSnackbar("$label deleted", actionLabel = "Undo", duration = SnackbarDuration.Long)
+                val shown = snackbar.say("$label deleted", SnackbarTone.Done, actionLabel = "Undo", duration = SnackbarDuration.Long)
                 if (shown == SnackbarResult.ActionPerformed) tools.undoDelete()
             }
         }

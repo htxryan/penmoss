@@ -18,8 +18,10 @@ import app.penmoss.engine.api.ApiException
 import app.penmoss.engine.api.FolderDeleter
 import app.penmoss.engine.api.RestoredFolder
 import app.penmoss.engine.api.SyncTree
-import app.penmoss.engine.api.TreeFolder
 import app.penmoss.engine.api.TrashedFolderListed
+import app.penmoss.engine.api.TreeFolder
+import app.penmoss.ui.common.PenmossTheme
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
@@ -32,8 +34,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.util.concurrent.TimeUnit
-import app.penmoss.ui.common.PenmossTheme
 
 /**
  * Trash's folders on the phone (T40 P9, NT25, A560): the server's list, in the web's words, and
@@ -131,7 +131,7 @@ class TrashFoldersTest {
         val listed = model.until { ui -> ui.folders.firstOrNull()?.detail?.contains("from “Home”") == true }
         model.restore(listed.folders[0])
         val done = model.until { it.message != null }
-        assertEquals("Restored “Projects”.", done.message)
+        assertEquals("Restored “Projects”.", done.message?.text)
         assertEquals(emptyList<TrashFolderUi>(), done.folders)
         assertEquals(listOf("projects"), api.restoredFolders.toList())
         assertEquals(1, syncs)
@@ -145,15 +145,15 @@ class TrashFoldersTest {
         api.onRestoreFolder = { throw java.io.IOException("offline") }
         model.restore(listed.folders[0])
         assertEquals(
-            "Offline: restoring “Projects” needs Penmoss. Try again once the phone is online.",
-            model.until { it.message != null }.message,
+            "The notebook didn’t answer, so “Projects” wasn’t restored. Try again.",
+            model.until { it.message != null }.message?.text,
         )
         model.messageShown()
         // The state is derived: the cleared message shows before the next one is awaited.
         model.until { it.message == null }
         api.onRestoreFolder = { throw ApiException(401, "unauthorized", "Unauthorized") }
         model.restore(listed.folders[0])
-        assertEquals("Penmoss couldn’t restore “Projects”: Unauthorized.", model.until { it.message != null }.message)
+        assertEquals("Penmoss couldn’t restore “Projects”: Unauthorized.", model.until { it.message != null }.message?.text)
         assertEquals(1, model.ui.value.folders.size)
         assertEquals(0, syncs)
     }
@@ -176,7 +176,7 @@ class TrashFoldersTest {
         model.load()
         val listed = model.until { it.folders.isNotEmpty() }
         model.restore(listed.folders[0])
-        assertEquals("Restored “Projects”. The folder it was in is gone, so it is in “Home”.", model.until { it.message != null }.message)
+        assertEquals("Restored “Projects”. The folder it was in is gone, so it is in “Home”.", model.until { it.message != null }.message?.text)
     }
 
     @Test

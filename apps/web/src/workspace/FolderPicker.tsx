@@ -99,7 +99,7 @@ export function FolderPicker({
             setActive(0);
           }}
         />
-        <DialogClose label="Close the Folder Picker" onClose={onClose} />
+        <DialogClose label="Close Folder Picker" onClose={onClose} />
       </div>
       <PickerListbox picker={picker} label="Folders">
         {items.length === 0 ? (

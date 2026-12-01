@@ -1,7 +1,7 @@
 /**
  * A git notebook as a source in the Mac app (T50 G3, #151; A822, A860): its own notes store
- * (`penmoss-git-<id>`), its own `Notes`, `Workspace` and `NoteDirectory`, and its engine, run by one window at a time (A822: a Web Lock named
- * after the notebook). The other windows hand their changes over through the store and its
+ * (`penmoss-git-<id>`), its own `Notes`, `Workspace` and `NoteDirectory`, and its engine, run by
+ * one window at a time (A822: a Web Lock named after the notebook). The other windows hand their changes over through the store and its
  * announcements, and show the engine's status from a BroadcastChannel; when the engine's window
  * closes, the next window in line takes the lock and runs it, picking up everything stored.
  */

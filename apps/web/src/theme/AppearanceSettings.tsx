@@ -19,7 +19,7 @@ import { useThemeState } from './hooks';
 import { FontSettings } from './FontSettings';
 import { PreviewTabs } from './PreviewTabs';
 import { TypeSpecimen } from './TypeSpecimen';
-import { GroupHead, SettingRow } from './look-rows';
+import { GroupHead, SettingRow } from '../pages/settings-rows';
 import { ThemeEditor } from './ThemeEditor';
 import { SettingsHeader } from '../pages/SettingsHeader';
 import { Segmented } from '../shell/Segmented';

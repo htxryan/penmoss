@@ -1,19 +1,17 @@
-package app.penmoss.feedback
+package app.penmoss.github
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
-import app.penmoss.ui.common.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -22,17 +20,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import app.penmoss.analytics.trackedClick
+import app.penmoss.feedback.TokenCheck
 import app.penmoss.ui.common.Button
+import app.penmoss.ui.common.IconAndText
+import app.penmoss.ui.common.OutlinedTextField
 import app.penmoss.ui.common.roles
 import app.penmoss.ui.settings.SectionScreen
 import kotlinx.coroutines.launch
@@ -158,7 +160,7 @@ fun GitHubTokenForm(
                 colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(containerColor = colours.surfaceContainerHigh, contentColor = colours.primary),
                 border = androidx.compose.foundation.BorderStroke(1.dp, colours.outlineVariant),
             ) {
-                Labelled("external-link", "Open GitHub")
+                IconAndText("external-link", "Open GitHub")
             }
         }
         TokenStep(2, "Paste It Here") {
@@ -191,7 +193,7 @@ fun GitHubTokenForm(
                 },
                 enabled = token.isNotEmpty() && !busy,
                 modifier = Modifier.testTag("githubTokenSave"),
-            ) { Labelled("user-plus", if (busy) "Checking…" else "Add Account") }
+            ) { IconAndText("user-plus", if (busy) "Checking…" else "Add Account") }
             message?.let {
                 Text(
                     it.message,
@@ -273,10 +275,10 @@ private fun Code(name: String) {
     Text(
         name,
         Modifier
-            .background(colours.surfaceContainerHigh, androidx.compose.foundation.shape.RoundedCornerShape(4.dp))
-            .border(1.dp, colours.outlineVariant, androidx.compose.foundation.shape.RoundedCornerShape(4.dp))
+            .background(colours.surfaceContainerHigh)
+            .border(1.dp, colours.outlineVariant)
             .padding(horizontal = 6.dp),
-        style = MaterialTheme.roles.body.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, fontSize = androidx.compose.ui.unit.TextUnit(13f, androidx.compose.ui.unit.TextUnitType.Sp)),
+        style = MaterialTheme.roles.code,
     )
 }
 
@@ -292,8 +294,8 @@ private fun Note(icon: String, words: String, tag: String? = null) = Note(icon, 
 
 @Composable
 private fun Note(icon: String, words: androidx.compose.ui.text.AnnotatedString, tag: String? = null) {
-    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-        app.penmoss.git.firstrun.ButtonIcon(icon)
+    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        app.penmoss.ui.common.LucideGlyph(icon, null, 18)
         Text(words, if (tag != null) Modifier.testTag(tag) else Modifier, style = MaterialTheme.roles.help, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

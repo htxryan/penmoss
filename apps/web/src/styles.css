@@ -14,7 +14,7 @@
 @import './pages/settings.css'; /* Settings */
 @import './tags/tags.css'; /* tags in the sidebar, under a note and in suggestions */
 @import './notes/marks.css'; /* comment marks and agent edits in the note */
-@import './journal/journal.css'; /* the journal, the calendar and Settings → Display */
+@import './journal/journal.css'; /* the journal and the calendar */
 @import './history/history.css'; /* History */
 @import './trash/trash.css'; /* Trash */
 @import './tags/merge.css'; /* the Merge dialog, who moved a note to Trash, loading */
@@ -25,7 +25,7 @@
 @import './capture/capture.css'; /* quick capture */
 @import './notes/note-panel.css'; /* full width, the status bar and the note's side panel */
 @import './shell/sidebar-sections.css'; /* the sidebar's sections and the rail */
-@import './pages/devices.css'; /* Settings → Devices and the blocked window's toast */
+@import './window/window.css'; /* a note in a window of its own */
 @import './desktop/titlebar.css'; /* the Mac app's compact title bar and its drag regions */
 @import './notes/pickers.css'; /* the symbol and font pickers */
 @import './notes/comments.css'; /* the Comments panel and floating comments */

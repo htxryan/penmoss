@@ -30,6 +30,7 @@ import { GlyphPicker } from './GlyphPicker';
 import { SPACES_CLASH, symbolKeysMayClash, useLineSymbols } from './symbols';
 import { SettingsHeader } from '../pages/SettingsHeader';
 import { symbolCommandId, symbolShortcutOf } from '@penmoss/editor/commands';
+import { asSentence } from '@penmoss/core/words';
 
 /** The glyph a new symbol gets: the first preset the list does not have yet (A939). */
 function nextGlyph(symbols: readonly LineSymbol[]): string {
@@ -63,8 +64,7 @@ const SWATCHES: readonly ColourSwatch[] = SYMBOL_COLOUR_KEYS.map((colour) => ({
 }));
 
 /** A rule's words as a sentence: "Glyph cannot hold a space". */
-const sentence = (problem: string | null) =>
-  problem ? `${problem.charAt(0).toUpperCase()}${problem.slice(1)}.` : null;
+const sentence = (problem: string | null) => (problem ? asSentence(problem) : null);
 
 /** A slot's shortcut as keycaps show it, or "no shortcut". */
 function SlotKeys({ slot }: { slot: number }) {

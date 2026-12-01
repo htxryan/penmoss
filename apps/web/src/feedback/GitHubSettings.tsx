@@ -20,7 +20,7 @@ import {
 import { Icon } from '@penmoss/ui/icons';
 import { GitHubSignIn } from '../sources/GitHubSignIn';
 import { accountsOf } from './github-accounts';
-import { GroupHead, SettingRow } from '../theme/look-rows';
+import { GroupHead, SettingRow } from '../pages/settings-rows';
 import { useFeedback, useOutbox } from './hooks';
 import type { FeedbackService } from './service';
 import { SettingsHeader } from '../pages/SettingsHeader';

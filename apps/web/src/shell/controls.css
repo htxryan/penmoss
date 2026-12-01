@@ -496,3 +496,8 @@
   color: var(--pm-fg);
   font-weight: var(--pm-weight-row-label);
 }
+
+/* The blocked window's toast offers a link (T45). */
+a.toast-action {
+  text-decoration: none;
+}

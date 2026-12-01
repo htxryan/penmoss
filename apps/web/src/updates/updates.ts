@@ -3,7 +3,7 @@
  * reads. Main does the work (apps/desktop/src/updater.ts); UpdatesSettings.tsx shows it.
  */
 import { useEffect, useState } from 'react';
-import { timeAgo } from '@penmoss/core/words';
+import { capitalise, timeAgo } from '@penmoss/core/words';
 import {
   desktop,
   type DesktopReleaseNotes,
@@ -29,8 +29,6 @@ function nameOf(version: string): string {
 function isAlphaBuild(version: string): boolean {
   return /^\d+\.\d+\.\d+-/.test(version);
 }
-
-const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** Main's update state, kept current; null until read, or outside the Mac app. */
 export function useUpdates(): { updates: DesktopUpdates; state: DesktopUpdateState | null } | null {
@@ -82,7 +80,7 @@ export function useReleaseNotes(): DesktopReleaseNotes | null {
 
 /** What the last check found, in a sentence. */
 export function updateStatus(state: DesktopUpdateState): string {
-  const next = state.version ? capital(nameOf(state.version)) : 'A new build';
+  const next = state.version ? capitalise(nameOf(state.version)) : 'A new build';
   switch (state.phase) {
     case 'checking':
       return 'Checking for updates…';

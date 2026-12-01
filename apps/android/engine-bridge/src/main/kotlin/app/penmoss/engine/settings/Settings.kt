@@ -1,5 +1,9 @@
 package app.penmoss.engine.settings
 
+import app.penmoss.engine.api.string
+import app.penmoss.engine.api.stringOrNull
+import java.text.Collator
+import java.util.Locale
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -7,8 +11,6 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
-import java.text.Collator
-import java.util.Locale
 
 /**
  * The synced settings the phone shows and changes (T40 P1, A410), by the web's names. The
@@ -158,7 +160,7 @@ object SettingChoices {
  * the default, as on the web.
  */
 data class Settings(val values: JsonObject = JsonObject(emptyMap())) {
-    private fun text(key: String): String? = (values[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
+    private fun text(key: String): String? = values[key].stringOrNull
 
     /** The theme chosen (it may be one deleted since, which shows as its base). */
     val themeId: String get() = text(SettingKeys.THEME) ?: SettingDefaults.THEME
@@ -244,9 +246,6 @@ data class Settings(val values: JsonObject = JsonObject(emptyMap())) {
         val NAMES: Collator = Collator.getInstance(Locale.ROOT)
     }
 }
-
-/** A string field of a theme or setting, or null. */
-fun JsonObject.string(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
 
 /** The theme to show and the mode to show it in, as the web resolves them. */
 data class ResolvedTheme(val theme: JsonObject, val mode: String) {

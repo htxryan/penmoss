@@ -11,6 +11,7 @@ import type { Node as PMNode } from '@tiptap/pm/model';
 import { TextSelection } from '@tiptap/pm/state';
 import type { EditorView, NodeView, ViewMutationRecord } from '@tiptap/pm/view';
 import { REVEAL_EVENT } from './hidden-content';
+import { capitalise } from '@penmoss/core/words';
 
 /** Per-device open/closed state of toggles, keyed by `calloutKey`. */
 export interface FoldState {
@@ -67,7 +68,7 @@ function calloutStyle(type: string): string {
   return ALIASES[lower] ?? 'note';
 }
 
-const label = (type: string) => type.charAt(0).toUpperCase() + type.slice(1);
+const label = capitalise;
 
 /**
  * A key for a toggle that survives reloads without a block ID (D2): its type,

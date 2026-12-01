@@ -45,9 +45,9 @@ test('Search Settings finds a setting, Enter opens it on its page, Escape clears
   await field(page).fill('font');
   const results = page.getByTestId('settings-search-results');
   await expect(results.getByRole('heading', { level: 1 })).toHaveText('Search Results');
-  await expect(results.getByTestId('settings-intro')).toHaveText('3 settings match “font”.');
+  await expect(results.getByTestId('settings-intro')).toHaveText('4 settings match “font”.');
   const links = results.getByTestId('settings-search-result');
-  await expect(links).toHaveCount(3);
+  await expect(links).toHaveCount(4);
   await expect(links.first()).toContainText('Interface Font');
   await expect(links.first()).toContainText('Appearance › Text');
   await expect(links.first().locator('mark')).toHaveText('Font');

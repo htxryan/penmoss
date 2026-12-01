@@ -1,14 +1,12 @@
 package app.penmoss.ui.tags
 
-import app.penmoss.ui.home.HomeScreen
-import app.penmoss.ui.home.HomeUi
-import app.penmoss.ui.home.HomeActions
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -18,18 +16,20 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.longClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.penmoss.engine.api.ApiException
 import app.penmoss.engine.notes.TagTree
+import app.penmoss.ui.common.NoteItem
+import app.penmoss.ui.common.PenmossTheme
+import app.penmoss.ui.home.HomeActions
+import app.penmoss.ui.home.HomeScreen
+import app.penmoss.ui.home.HomeUi
+import java.io.IOException
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.GraphicsMode
-import java.io.IOException
-import app.penmoss.ui.common.NoteItem
-import app.penmoss.ui.common.PenmossTheme
 
 /** The tag browser, a tag's notes, and rename or merge (T40 P6, TG1–TG3), on Robolectric. */
 @RunWith(AndroidJUnit4::class)
@@ -102,7 +102,7 @@ class TagScreensTest {
         assertEquals("Renamed #soup to #stew in 1 note", tagRenamedMessage("soup", "stew", merge = false, notes = 1))
         assertEquals("Merged #soup into #area/cooking in 3 notes", tagRenamedMessage("soup", "area/cooking", merge = true, notes = 3))
         assertEquals("A tag cannot move inside itself", tagRenameError(ApiException(400, "invalid_request", "A tag cannot move inside itself")))
-        assertEquals("Renaming a tag needs a connection. Try again when you are online.", tagRenameError(IOException("offline")))
+        assertEquals("The notebook didn’t answer. Try renaming again.", tagRenameError(IOException("offline")))
     }
 
     @Test

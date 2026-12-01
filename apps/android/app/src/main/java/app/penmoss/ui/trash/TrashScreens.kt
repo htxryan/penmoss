@@ -14,9 +14,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import app.penmoss.analytics.rememberTrackedDialog
-import app.penmoss.analytics.trackedClick
-import app.penmoss.ui.common.SheetAction
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
@@ -25,7 +22,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
-import app.penmoss.ui.common.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -43,14 +39,21 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import app.penmoss.ui.common.EmptyMessage
-import app.penmoss.ui.common.FolderIcon
-import app.penmoss.ui.common.PenmossSnackbar
+import app.penmoss.analytics.rememberTrackedDialog
+import app.penmoss.analytics.trackedClick
 import app.penmoss.ui.common.BackButton
 import app.penmoss.ui.common.ConfirmDialog
-import app.penmoss.ui.common.SheetTitle
+import app.penmoss.ui.common.EmptyMessage
+import app.penmoss.ui.common.FolderIcon
+import app.penmoss.ui.common.Items
+import app.penmoss.ui.common.PenmossSnackbar
+import app.penmoss.ui.common.Said
 import app.penmoss.ui.common.SectionTitle
+import app.penmoss.ui.common.SheetAction
+import app.penmoss.ui.common.SheetTitle
+import app.penmoss.ui.common.TextButton
 import app.penmoss.ui.common.roles
+import app.penmoss.ui.common.say
 import app.penmoss.ui.folders.TransferWords
 
 /** One note in Trash as the screen shows it (NT13). */
@@ -73,7 +76,7 @@ data class TrashFolderUi(val id: String, val name: String, val detail: String, v
 data class TrashFoldersUi(
     val folders: List<TrashFolderUi> = emptyList(),
     val busy: Boolean = false,
-    val message: String? = null,
+    val message: Said? = null,
 )
 
 data class TrashUi(
@@ -81,7 +84,7 @@ data class TrashUi(
     val loading: Boolean = false,
     /** Offline, or the server's list could not be read: the phone's rows alone. */
     val problem: String? = null,
-    val message: String? = null,
+    val message: Said? = null,
     /** The note a restore just brought back, for the message's Open. */
     val restored: String? = null,
     /** A delete for good under way. */
@@ -111,7 +114,7 @@ fun TrashScreen(
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(folders.message) {
         val message = folders.message ?: return@LaunchedEffect
-        snackbar.showSnackbar(message, duration = SnackbarDuration.Long)
+        snackbar.say(message.text, message.tone, duration = SnackbarDuration.Long)
         onFolderMessageShown()
     }
     var confirming by remember { mutableStateOf<TrashEntryUi?>(null) }
@@ -120,7 +123,7 @@ fun TrashScreen(
         val restored = ui.restored
         // Cleared once it has been shown, not before: clearing it changes this effect's key,
         // which would cancel the message as it appears. A newer message replaces it.
-        val shown = snackbar.showSnackbar(message, actionLabel = if (restored != null) "Open" else null, duration = SnackbarDuration.Long)
+        val shown = snackbar.say(message.text, message.tone, actionLabel = if (restored != null) "Open" else null, duration = SnackbarDuration.Long)
         onMessageShown()
         if (shown == SnackbarResult.ActionPerformed && restored != null) onOpen(restored)
     }
@@ -249,7 +252,7 @@ fun NoteActionsSheet(
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val tracked = rememberTrackedDialog("noteMenu")
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet) {
-        SheetTitle(titleOf(title))
+        SheetTitle(Items.noteTitle(title))
         Box(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
             Column(Modifier.fillMaxWidth()) {
                 onNewNoteHere?.let { SheetAction("New Note Here", "noteAction-newNote", event = "tree.note-menu.new-note", tracked.done(it)) }

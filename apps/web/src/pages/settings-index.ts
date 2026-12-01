@@ -172,7 +172,7 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   }),
   theme('Theme', { aliases: ['colours', 'colors'] }),
   theme('Customize Theme', {
-    help: 'Edits a copy of the theme',
+    help: 'Your own copy of a theme, its colours and fonts',
     aliases: ['customise', 'duplicate', 'theme editor', 'colours', 'colors'],
   }),
   text('Interface Font', { aliases: ['typeface', 'ui font', 'menu font'] }),
@@ -218,7 +218,7 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   }),
   // Symbols.
   at('symbols')('Symbols', {
-    help: 'Type a symbol at the start of a line to mark it',
+    help: 'Mark a line with a symbol at its start',
     aliases: ['line symbols', 'markers', 'star', 'emoji', 'colour', 'color'],
   }),
   at('symbols')('Add a Symbol or List Item', {
@@ -245,7 +245,7 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   }),
   // AI Descriptions (PEN-161).
   at('ai-descriptions')('Describe Notes', {
-    help: 'A short description of each note, for agents',
+    help: 'AI writes a short description of each note, for agents',
     aliases: ['ai', 'description', 'descriptions', 'claude', 'summary', 'summaries'],
   }),
   at('ai-descriptions')('Describe a Note', {
@@ -279,11 +279,11 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
     aliases: ['default notebook', 'journal'],
   }),
   between('Keep Settings in Step', {
-    help: 'A change in one notebook’s settings goes to the others',
+    help: 'The primary notebook’s changes go to the others',
     aliases: ['sync settings'],
   }),
   between('Copy Tags When Copying Notes'),
-  between('Copy Settings', { help: 'From one notebook to another, once' }),
+  between('Copy Settings…', { help: 'From one notebook to another, once' }),
   at('git-notebooks')('Commit Identity', {
     help: 'The name and email commits are made with',
     aliases: [
@@ -306,7 +306,7 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   }),
   at('agent-activity')('Agent Activity', {
     id: 'agent-activity-filters',
-    help: 'What agents changed, in every notebook',
+    help: 'What agents changed, in every notebook, with Undo',
     aliases: ['undo', 'history', 'changes'],
   }),
   // Semantic Search (A1566; once Search by Meaning).
@@ -368,7 +368,7 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
     help: 'Lists your repositories when git has no sign-in',
   }),
   at('github', 'Used For')('Send Feedback', {
-    help: 'Opens issues in htxryan/penmoss',
+    help: 'Files an issue in htxryan/penmoss with your GitHub account',
     aliases: ['bug report', 'outbox', 'waiting'],
   }),
   // Updates.

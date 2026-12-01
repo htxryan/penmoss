@@ -1,6 +1,6 @@
 import { Icon } from '@penmoss/ui/icons';
-import { useEffect, useState } from 'react';
-import { showToast } from '../toasts/toasts';
+import { useState } from 'react';
+import { showToast, useHeldTimeout } from '../toasts/toasts';
 import { ActionToast } from '../toasts/ActionToast';
 import { ToastSlot } from '../toasts/ToastSlot';
 import { counted } from '@penmoss/core/words';
@@ -31,14 +31,9 @@ export function TagDoneToast({
   readonly done: TagDone | null;
   readonly onClose: () => void;
 }) {
-  const [held, setHeld] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    if (!done || held) return;
-    const timer = setTimeout(onClose, TAG_DONE_MS);
-    return () => clearTimeout(timer);
-  }, [done, held, onClose]);
+  const setHeld = useHeldTimeout(done, TAG_DONE_MS, onClose);
 
   const undo = async () => {
     if (!done) return;

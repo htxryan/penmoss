@@ -8,7 +8,7 @@ import type { IconName } from '@penmoss/ui/icons';
 
 /**
  * The buttons the note's title bar can show (Quanta feedback 3, item 5; A1134), chosen in
- * Settings → Display. Every one is also an item of the note's ⋯ menu, so a button left out is
+ * Settings → Note. Every one is also an item of the note's ⋯ menu, so a button left out is
  * one click further, never gone. Full Width and Copy Agent Reference show until changed: the
  * bar's buttons before the setting. One synced setting each (`noteBar.<button>`, true or
  * false), as the sidebar's shortcuts are (A576), so two devices choosing different buttons

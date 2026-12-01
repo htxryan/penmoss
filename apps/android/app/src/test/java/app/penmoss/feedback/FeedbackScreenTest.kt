@@ -1,6 +1,5 @@
 package app.penmoss.feedback
 
-import app.penmoss.stopScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,7 +27,13 @@ import app.penmoss.data.PenmossDatabase
 import app.penmoss.engine.api.FeedbackAnswer
 import app.penmoss.engine.api.FeedbackImage
 import app.penmoss.engine.api.PenmossFeedbackApi
+import app.penmoss.github.GitHubAccount
+import app.penmoss.github.GitHubScreen
+import app.penmoss.github.SignInState
+import app.penmoss.stopScope
 import app.penmoss.ui.common.PenmossTheme
+import java.io.File
+import java.nio.file.Files
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -46,8 +51,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.GraphicsMode
-import java.io.File
-import java.nio.file.Files
 
 /**
  * The Send feedback form (T49, D41): required fields said and read out, the markdown toolbar,
@@ -436,7 +439,7 @@ class FeedbackScreenTest {
         compose.onNodeWithTag("githubSignInCancel").performClick()
         assertEquals(1, cancelled)
         state = SignInState.Denied
-        compose.onNodeWithTag("githubSignInMessage").assertTextEquals("GitHub says the sign-in was declined. Nothing was kept.")
+        compose.onNodeWithTag("githubSignInMessage").assertTextEquals("GitHub says the sign-in was not approved.")
         compose.onNodeWithTag("githubSignIn").assertTextEquals("Sign In with GitHub")
         // Without Send Feedback's form (the app's home), it says where to send it from.
         compose.onNodeWithText("Send it from a notebook’s ⋮ menu.", substring = true).performScrollTo().assertIsDisplayed()

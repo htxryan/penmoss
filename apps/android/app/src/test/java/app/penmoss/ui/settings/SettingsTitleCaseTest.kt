@@ -17,6 +17,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.penmoss.analytics.EventState
 import app.penmoss.analytics.Limits
 import app.penmoss.editor.WebPictureSetting
+import app.penmoss.engine.git.GitNotebookView
 import app.penmoss.engine.keys.Bindings
 import app.penmoss.engine.keys.ShortcutCatalogue
 import app.penmoss.engine.settings.LineSymbols
@@ -24,16 +25,15 @@ import app.penmoss.engine.settings.SettingKeys
 import app.penmoss.engine.settings.Settings
 import app.penmoss.engine.settings.ThemeCatalogue
 import app.penmoss.engine.settings.ThemeEdits
-import app.penmoss.feedback.GitHubAccount
-import app.penmoss.feedback.GitHubScreen
-import app.penmoss.feedback.SignInState
-import app.penmoss.engine.git.GitNotebookView
 import app.penmoss.git.GitNotebooksActions
 import app.penmoss.git.GitNotebooksScreen
 import app.penmoss.git.GitNotebooksUi
 import app.penmoss.git.GitRow
 import app.penmoss.git.NotebookPage
 import app.penmoss.git.NotebookTab
+import app.penmoss.github.GitHubAccount
+import app.penmoss.github.GitHubScreen
+import app.penmoss.github.SignInState
 import app.penmoss.ui.TitleCase
 import app.penmoss.ui.common.DotState
 import app.penmoss.ui.common.PenmossTheme
@@ -157,7 +157,7 @@ class SettingsTitleCaseTest {
         "A Notebook: Sync" to { NotebookPage(notebooks.rows.first(), notebooks, GitNotebooksActions(), NotebookTab.SYNC, onBack = {}, notes = 12) },
         "A Notebook: Git" to { NotebookPage(notebooks.rows.first(), notebooks, GitNotebooksActions(), NotebookTab.GIT, onBack = {}, notes = 12) },
         "Agent Activity" to {
-            AgentActivityScreen(ui = AgentActivityUi(items = emptyList()), onBack = {}, onRetry = {}, onFilter = { _, _, _ -> }, onUndo = {}, onMessageShown = {}, now = 2_000)
+            AgentActivityScreen(ui = AgentActivityUi(items = emptyList()), onBack = {}, onRetry = {}, onFilter = { _, _ -> }, onUndo = {}, onMessageShown = {}, now = 2_000)
         },
         "Storage" to {
             StorageScreen(StorageUse(files = 12L * 1024 * 1024, webPictures = 1536, webPictureCount = 3), WebPictureSetting.WIFI_ONLY, onWebPictures = {}, onClearWebPictures = {}, onBack = {})

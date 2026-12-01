@@ -18,6 +18,16 @@ export function counted(n: number, singular: string, plural?: string): string {
   return `${GROUPED.format(n)} ${pluralise(n, singular, plural)}`;
 }
 
+/** `text` with its first letter a capital: "build 1183" is "Build 1183". */
+export function capitalise(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/** A rule's words as a sentence: "glyph cannot hold a space" is "Glyph cannot hold a space.". */
+export function asSentence(text: string): string {
+  return `${capitalise(text)}.`;
+}
+
 /** Sizes, largest last: a size is never written in a unit above terabytes. */
 const SIZE_UNITS = ['B', 'KB', 'MB', 'GB', 'TB'] as const;
 

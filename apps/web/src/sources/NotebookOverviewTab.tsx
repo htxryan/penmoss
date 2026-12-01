@@ -2,7 +2,7 @@
 import { Icon } from '@penmoss/ui/icons';
 import { useId, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { type DesktopGit } from '../desktop/bridge';
-import { navigate } from '../router';
+import { navigate, settingsPath } from '../router';
 import { BadgeSettings } from './BadgeSettings';
 import { repositoryLink } from './repository-link';
 import { useGitInfo, useSourcesRegistry, useSourcesState } from './hooks';
@@ -10,7 +10,7 @@ import { forgetGitStores } from './forget';
 import type { GitSource } from './git-source';
 import { NameClash } from './NameClash';
 import { useNotebookRename } from './notebook-names';
-import { SettingRow } from '../theme/look-rows';
+import { SettingRow } from '../pages/settings-rows';
 import { NotebookAiRow } from './NotebookAiRow';
 import { ConfirmBlock } from '../shell/ConfirmBlock';
 import { counted } from '@penmoss/core/words';
@@ -74,7 +74,7 @@ export function OverviewTab({
       // Its source has stopped (the list was read again): its local data goes too, and its page.
       if (!registry.gitSource(source.id)) {
         void forgetGitStores(source.id);
-        navigate('/settings/git-notebooks');
+        navigate(settingsPath('git-notebooks'));
       }
     });
 

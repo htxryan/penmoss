@@ -1,53 +1,37 @@
-import type { SidebarItem } from '@penmoss/core/display';
 import {
   RECENT_COUNT_MAX,
   RECENT_COUNT_MIN,
   SIDEBAR_SECTION_NAMES,
   type SidebarSection,
 } from '@penmoss/core/sidebar-layout';
-import { Icon, type IconName } from '@penmoss/ui/icons';
+import { Icon } from '@penmoss/ui/icons';
 import { useId, type CSSProperties } from 'react';
 import { PreviewCommands } from '../commands/CommandsRoot';
-import { useSourcesState } from '../sources/hooks';
-import { GroupHead, SettingRow, Switch } from '../theme/look-rows';
+import { GroupHead, SettingRow, Switch } from '../pages/settings-rows';
 import { PreviewTabs } from '../theme/PreviewTabs';
 import { useSidebarDisplay } from './display';
 import { usePaneSize } from './pane-widths';
 import { useReorder } from './reorder';
-import { SidebarBody, type SidebarPlace } from './SidebarBody';
+import { PreviewSidebarBody } from './SidebarBody';
 import { useSidebarLayout, type SidebarLayout } from './sidebar-layout-state';
+import { SHORTCUTS } from './sidebar-shortcuts';
 import { SettingsHeader } from '../pages/SettingsHeader';
+import { settingId } from '../pages/settings-index';
 import { counted } from '@penmoss/core/words';
 
-const ITEMS: ReadonlyArray<{
-  readonly item: SidebarItem;
-  readonly label: string;
-  readonly icon: IconName;
-}> = [
-  // The Tags page, after Search (Ryan's review of #193, R2-9).
-  { item: 'tags', label: 'Tags', icon: 'hash' },
-  { item: 'today', label: 'Today', icon: 'today' },
-  { item: 'thisWeek', label: 'This Week', icon: 'week' },
-  { item: 'graph', label: 'Graph', icon: 'graph' },
-  { item: 'commands', label: 'Commands', icon: 'command' },
-];
+/** The shortcuts a switch hides: all but Search, which always shows (A576). */
+const ITEMS = SHORTCUTS.flatMap(({ item, label, icon }) => (item ? [{ item, label, icon }] : []));
 
-/** A section's row id for Search Settings. */
-const SECTION_SETTING: Readonly<Record<SidebarSection, string>> = {
-  quickAccess: 'quick-access',
-  recent: 'recent-notes',
-  notebooks: 'notebooks',
-  calendar: 'calendar',
-  tags: 'tags-section',
-};
+/** A section's row id for Search Settings: its name's, but Tags is the shortcut's too. */
+const sectionSetting = (section: SidebarSection) =>
+  section === 'tags' ? 'tags-section' : settingId(SIDEBAR_SECTION_NAMES[section]);
 
 /**
  * Settings → Sidebar (PEN-146, half of what Display was): the shortcuts in the sidebar's row of
  * icons and its collapsed rail (T42, A576; Search always shows), and its sections (T53 item 8,
- * A983): which show, in what order (dragged by a row's handle, or Alt+↑ and Alt+↓, here as in
- * the sidebar), how many notes Recent Notes shows and whether Quick Access names each note's
- * notebook. The sidebar itself, on the Preview tab (A1564, A1633), hides and moves with the
- * switches. Synced
+ * A983): which show, in what order (dragged by a row's handle, or Alt+↑ and Alt+↓ in the row),
+ * how many notes Recent Notes shows and whether Quick Access names each note's notebook. The
+ * sidebar itself, on the Preview tab (A1564, A1633), hides and moves with the switches. Synced
  * through the Primary Notebook (A827).
  */
 export function SidebarSettings() {
@@ -96,7 +80,7 @@ export function SidebarSettings() {
               {ITEMS.map(({ item, label, icon }) => (
                 <SettingRow
                   key={item}
-                  setting={kebab(label)}
+                  setting={settingId(label)}
                   label={
                     <>
                       <Icon name={icon} size={14} />
@@ -137,8 +121,6 @@ export function SidebarSettings() {
   );
 }
 
-const kebab = (label: string) => label.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-
 /** The sections, in the sidebar's order, each with its switch and its own options. */
 function SectionSettings({ layout }: { readonly layout: SidebarLayout }) {
   const id = useId();
@@ -165,7 +147,7 @@ function SectionSettings({ layout }: { readonly layout: SidebarLayout }) {
           return (
             <li key={section} className="lf-reorder-item" {...reorder.rowProps(section)}>
               <SettingRow
-                setting={SECTION_SETTING[section]}
+                setting={sectionSetting(section)}
                 label={name}
                 labelFor={`${id}-${section}`}
                 lead={
@@ -270,11 +252,6 @@ function RecentCount({ layout }: { readonly layout: SidebarLayout }) {
   );
 }
 
-/** Nowhere in particular: no note open, nor the graph nor Tags. */
-const NOWHERE: SidebarPlace = { activeId: null, openNote: null, graphOpen: false, tagsOpen: false };
-
-const ignore = () => undefined;
-
 /**
  * The sidebar itself (A1564): the main window's `SidebarBody`, New Note, the shortcuts and the
  * sections in order with their notes, notebooks, calendar and tags, as this device's settings
@@ -283,7 +260,6 @@ const ignore = () => undefined;
  * registered apart (`PreviewCommands`).
  */
 function SidebarPreview({ layout }: { readonly layout: SidebarLayout }) {
-  const sources = useSourcesState();
   const [width] = usePaneSize('sidebar');
   return (
     <PreviewCommands>
@@ -295,19 +271,7 @@ function SidebarPreview({ layout }: { readonly layout: SidebarLayout }) {
         aria-hidden="true"
       >
         <div className="sidebar">
-          <SidebarBody
-            layout={layout}
-            place={NOWHERE}
-            notebooks={{
-              shown: sources.all,
-              active: sources.journal,
-              current: null,
-              currentFolder: null,
-              onCurrentFolderChange: ignore,
-              onActivate: ignore,
-            }}
-            rail={false}
-          />
+          <PreviewSidebarBody layout={layout} />
         </div>
       </div>
     </PreviewCommands>

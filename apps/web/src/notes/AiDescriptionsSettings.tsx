@@ -40,7 +40,7 @@ import { useAllSources } from '../sources/hooks';
 import { useAiStatus } from './ai-status';
 import { DescribeNotesDialog, type DescribeGroup } from './DescribeAllDialog';
 import { SettingsHeader } from '../pages/SettingsHeader';
-import { GroupHead, SettingRow } from '../theme/look-rows';
+import { GroupHead, SettingRow } from '../pages/settings-rows';
 import { useWorkspace, useWorkspaceState } from '../workspace/hooks';
 import './ai-descriptions.css';
 import { Segmented } from '../shell/Segmented';

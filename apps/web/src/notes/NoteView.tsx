@@ -712,7 +712,7 @@ export function NoteView({
               onInput={(event) => fitHeight(event.currentTarget)}
               data-testid="note-title"
             />
-            {/* The fields pinned under the title in Settings → Display (T62 item 4). */}
+            {/* The fields pinned under the title in Settings → Note (T62 item 4). */}
             <PinnedMetadata
               noteId={id}
               replica={replica}

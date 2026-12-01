@@ -176,8 +176,8 @@ class NoteIndex(
     }
 
     /**
-     * Notes edited here that the server's index may not have reached (T40 P7 review S3, as the
-     * web's `withRecent`): those with edits not sent, and those whose links the page changed in
+     * Notes edited here that the notebook's index may not have reached (T40 P7 review S3):
+     * those with edits not sent, and those whose links the page changed in
      * the last [INDEX_LAG_MS]. For them Room's links, not the server's backlinks, say whether
      * they link to a note. The second set is this process's only: after a restart the index
      * has long caught up.
@@ -232,8 +232,9 @@ class NoteIndex(
 }
 
 /**
- * The SHA-256 of a note's text and headings in lower-case hex, as the server hashes them (core's
- * `noteTextKey`: the text, a NUL, the headings; T40 P6, FD4). An unpaired surrogate encodes as
+ * The SHA-256 of a note's text and headings in lower-case hex, as the page's local server hashes them
+ * (`textPart` in `apps/android/editor/src/git/server.ts`: the text, a NUL, the headings; T40 P6,
+ * FD4). An unpaired surrogate encodes as
  * `?` here and U+FFFD in the browser's `TextEncoder`, so such a note never matches the server's
  * hash and its text comes again on each exchange that asks: harmless (review N5).
  */

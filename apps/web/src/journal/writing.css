@@ -1,6 +1,6 @@
 /*
  * Settings → Writing (PEN-146): Daily Notes, Quick Capture and Keyboard Shortcuts. Their rows are
- * every page's (theme/look-rows.tsx, look-settings.css, PEN-148); here are the template editor and
+ * every page's (pages/settings-rows.tsx, look-settings.css, PEN-148); here are the template editor and
  * its preview, the time zone picker's rows, and the shortcut list's filter and rows.
  */
 

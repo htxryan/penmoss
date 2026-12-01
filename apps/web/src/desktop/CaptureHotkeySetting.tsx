@@ -2,7 +2,7 @@ import { formatCombo } from '@penmoss/editor/keys';
 import { useEffect, useId, useState } from 'react';
 import { Kbd } from '../commands/Kbd';
 import { useKeyRecorder } from '../commands/recorder';
-import { SettingRow } from '../theme/look-rows';
+import { SettingRow } from '../pages/settings-rows';
 import { desktop, type CaptureHotkey } from './bridge';
 import { acceleratorToCombo, comboToAccelerator } from './hotkey-keys';
 

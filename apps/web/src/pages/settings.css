@@ -534,9 +534,7 @@
  * hint's size on every page. They were 13, 16 or 24px apart by kind, and a hint was 13 or 14px
  * and 0 to 16px under its control.
  */
-.settings-content
-  :is(.settings, .settings-section)
-  > :is(.settings-field, .display-toggles, .display-toggle) {
+.settings-content :is(.settings, .settings-section) > .settings-field {
   margin: 1.5rem 0 0;
 }
 

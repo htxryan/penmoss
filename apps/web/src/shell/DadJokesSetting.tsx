@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { SettingRow, Switch } from '../theme/look-rows';
+import { SettingRow, Switch } from '../pages/settings-rows';
 import { useDadJokes } from './dad-jokes-state';
 
 /**

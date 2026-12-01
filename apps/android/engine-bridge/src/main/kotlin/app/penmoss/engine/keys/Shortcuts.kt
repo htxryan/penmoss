@@ -1,5 +1,6 @@
 package app.penmoss.engine.keys
 
+import app.penmoss.engine.api.stringOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -106,7 +107,7 @@ object Combos {
         if (list.size > MAX_PER_COMMAND) return "must have at most $MAX_PER_COMMAND combinations"
         val seen = HashSet<String>()
         for (item in list) {
-            val combo = (item as? JsonPrimitive)?.takeIf { it.isString }?.content
+            val combo = item.stringOrNull
             if (combo == null || combo.isEmpty() || combo.length > MAX_CHARS) return "must be combinations of at most $MAX_CHARS characters"
             val (modifiers, key) = parse(combo)
             if (combo.split(SPLIT).size != modifiers.size + 1 || normalise(combo) != combo) return "$combo is not a combination like Mod+Shift+E"
@@ -155,7 +156,7 @@ class ShortcutCatalogue(val commands: List<ShortcutCommand>, val reserved: Set<S
             val root = Json.parseToJsonElement(text) as JsonObject
             val commands = (root["commands"] as JsonArray).map { element ->
                 val item = element as JsonObject
-                fun text(key: String) = (item[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
+                fun text(key: String) = item[key].stringOrNull
                 fun flag(key: String) = (item[key] as? JsonPrimitive)?.booleanOrNull == true
                 ShortcutCommand(
                     id = text("id")!!,

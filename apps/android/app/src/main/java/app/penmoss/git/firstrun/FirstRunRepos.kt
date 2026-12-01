@@ -12,7 +12,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import app.penmoss.ui.common.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,6 +27,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import app.penmoss.analytics.trackedClick
+import app.penmoss.ui.common.OutlinedTextField
+import app.penmoss.ui.common.counted
 import app.penmoss.ui.common.roles
 import kotlinx.coroutines.launch
 
@@ -94,7 +95,7 @@ internal fun CreateRepo(
             if (problem != null && owners.size > 1) Plain("Change Owner", "first-run-change-owner", "users", event = "firstrun.create.change-owner") { changing = true }
             Primary(
                 when {
-                    busy -> "Creating…"
+                    busy -> "Creating $owner/$name…"
                     problem != null -> "Try Again"
                     else -> "Make Notebook"
                 },
@@ -229,7 +230,7 @@ internal fun RepoTree(
         signedIn()
         OutlinedTextField(filter, { filter = it }, Modifier.fillMaxWidth().testTag("first-run-filter"), label = { Text("Filter") }, singleLine = true)
         Text(
-            if (query.isEmpty()) "${repos.size} ${if (repos.size == 1) "repository" else "repositories"}." else "${shown.size} of ${repos.size} match.",
+            if (query.isEmpty()) "${counted(repos.size, "repository", "repositories")}." else "${shown.size} of ${repos.size} match.",
             Modifier.testTag("first-run-filter-count"),
             style = MaterialTheme.roles.meta,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

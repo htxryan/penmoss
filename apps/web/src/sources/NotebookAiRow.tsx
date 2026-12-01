@@ -12,7 +12,7 @@ import {
 import { Icon } from '@penmoss/ui/icons';
 import { useId, useState, useSyncExternalStore } from 'react';
 import { DescribeAllDialog } from '../notes/DescribeAllDialog';
-import { SettingRow } from '../theme/look-rows';
+import { SettingRow } from '../pages/settings-rows';
 import { useAppWorkspace } from './hooks';
 import { SourceScope } from './context';
 import type { GitSource } from './git-source';

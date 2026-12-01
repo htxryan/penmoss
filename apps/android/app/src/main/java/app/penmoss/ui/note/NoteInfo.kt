@@ -1,26 +1,18 @@
 package app.penmoss.ui.note
 
-import androidx.compose.material3.rememberTooltipState
-import androidx.compose.material3.PlainTooltip
-import androidx.compose.material3.TooltipAnchorPosition
-import androidx.compose.material3.TooltipDefaults
-import androidx.compose.material3.TooltipBox
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.background
-import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AssistChip
@@ -29,27 +21,34 @@ import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import app.penmoss.ui.common.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Text
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import app.penmoss.analytics.trackedClick
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import app.penmoss.analytics.trackedClick
 import app.penmoss.data.BacklinkSource
 import app.penmoss.data.NoteStore
 import app.penmoss.editor.NoteCounts
@@ -63,8 +62,14 @@ import app.penmoss.engine.notes.Backlinks
 import app.penmoss.engine.notes.ContextPart
 import app.penmoss.engine.notes.LinkedNote
 import app.penmoss.engine.notes.UnlinkedNote
+import app.penmoss.ui.common.IconButton
+import app.penmoss.ui.common.Items
+import app.penmoss.ui.common.noteCount
 import app.penmoss.ui.common.roles
+import app.penmoss.ui.common.shortWhen
 import app.penmoss.ui.settings.SettingsIcons
+import java.io.IOException
+import java.time.OffsetDateTime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -72,12 +77,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.io.IOException
-import java.time.OffsetDateTime
-import app.penmoss.ui.common.Items
-import app.penmoss.ui.common.shortWhen
-import app.penmoss.ui.trash.titleOf
-import app.penmoss.ui.common.noteCount
 
 /*
  * The note's Info sheet on the phone (T40 P7, NT23, LK5, LK6; A474, A475): the web's Info panel
@@ -173,8 +172,7 @@ data class BacklinksView(
 )
 
 /**
- * The server's lists (fresh or cached) with this phone's own links laid over them, as the web's
- * `withRecent` lays its local index over the server's: a note linking here that the index has
+ * The server's lists (fresh or cached) with this phone's own links laid over them: a note linking here that the index has
  * not seen yet (made or edited on this phone, or not indexed) is listed by its title, with no
  * text around it, and drops out of the unlinked mentions. A [recent] note (edited here, its
  * edits not indexed yet) is taken from Room alone: listed by the server but no longer linking
@@ -211,7 +209,6 @@ class BacklinksModel(
     private val store: NoteStore,
     private val api: PenmossApi,
     private val scope: CoroutineScope,
-    /** The token is no longer valid (401): the phone is signed out, unless it has another token since. */
 ) {
     private val state = MutableStateFlow(BacklinksUi())
     private var server: Pair<BacklinkLists, BacklinksSource>? = null
@@ -273,8 +270,8 @@ class BacklinksModel(
 /** What the sheet says under Backlinks about where they came from; null when they are the server's. */
 internal fun backlinksNote(view: BacklinksView?, now: Long = System.currentTimeMillis()): String? = when (view?.source) {
     null, BacklinksSource.SERVER -> null
-    BacklinksSource.CACHED -> "Offline: as of ${shortWhen(view.readAt, now)}, with this phone's own links"
-    BacklinksSource.LOCAL -> "Offline: from this phone. The text around each link and unlinked mentions need a connection."
+    BacklinksSource.CACHED -> "As of ${shortWhen(view.readAt, now)}, with this phone's own links"
+    BacklinksSource.LOCAL -> "From this phone only, without the text around each link or unlinked mentions."
 }
 
 /** The Info item in the note's top bar (NT23): the count of notes linking here as its badge. */

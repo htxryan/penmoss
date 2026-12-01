@@ -4,7 +4,7 @@
  * and controls (Trash's Undo, Feedback's link) keeps its logic and renders into the stack
  * through a `ToastSlot`, which takes its place in the same order.
  */
-import { useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 /** What a toast reports: a success (a check), a refusal or failure (a warning), or neither. */
 export type ToastTone = 'done' | 'error' | 'info';
@@ -179,4 +179,27 @@ export const slotElements = new SlotElements();
 export function useSlotElement(id: number | null): HTMLElement | null {
   const get = () => (id === null ? null : slotElements.get(id));
   return useSyncExternalStore(slotElements.subscribe, get, get);
+}
+
+/**
+ * A toast's own timer: `onExpire` runs `ms` after `shown` turns truthy, counted only while the
+ * toast is neither pointed at nor focused, so renders in between do not restart it. Returns the
+ * toast's `onHold`.
+ */
+export function useHeldTimeout(
+  shown: unknown,
+  ms: number,
+  onExpire: () => void,
+): (held: boolean) => void {
+  const [held, setHeld] = useState(false);
+  const latest = useRef(onExpire);
+  useLayoutEffect(() => {
+    latest.current = onExpire;
+  });
+  useEffect(() => {
+    if (!shown || held) return;
+    const timer = setTimeout(() => latest.current(), ms);
+    return () => clearTimeout(timer);
+  }, [shown, held, ms]);
+  return setHeld;
 }

@@ -21,7 +21,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import app.penmoss.ui.common.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -56,6 +55,7 @@ import app.penmoss.engine.settings.Characters
 import app.penmoss.engine.settings.GlyphSearch
 import app.penmoss.engine.settings.LineSymbols
 import app.penmoss.ui.common.IconButton
+import app.penmoss.ui.common.OutlinedTextField
 import app.penmoss.ui.common.roles
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
@@ -166,7 +166,7 @@ fun CharacterPicker(
                         style = MaterialTheme.roles.dialogTitle,
                         modifier = Modifier.weight(1f).semantics { heading() },
                     )
-                    IconButton(onClick = trackedClick("dialog.close", onDismiss)) { Icon(Icons.Default.Close, contentDescription = "Close") }
+                    IconButton(onClick = trackedClick("dialog.close", onDismiss)) { Icon(Icons.Default.Close, contentDescription = "Close Symbol Picker") }
                 }
                 OutlinedTextField(
                     value = query,

@@ -1,15 +1,9 @@
 /** Send Feedback's description toolbar and its link editor (FeedbackDialog.tsx). */
 import { FEEDBACK_FORMATS, setFeedbackLink, type FeedbackEditor } from '@penmoss/editor/feedback';
-import { ariaKeyShortcuts, formatCombo } from '@penmoss/editor/keys';
+import { ariaKeyShortcuts, comboFromKeymapName, withKeys } from '@penmoss/editor/keys';
 import { Icon, type IconName } from '@penmoss/ui/icons';
 import type { RefObject } from 'react';
 import type { TypedLengthMarks } from '../analytics/typed';
-
-const keysOf = (keys: string) =>
-  keys
-    .split('-')
-    .map((part) => (part.length === 1 ? part.toUpperCase() : part))
-    .join('+');
 
 /** The toolbar's icons, and glyphs where the icon set has none. */
 const ICONS: Readonly<Record<string, IconName>> = {
@@ -58,8 +52,8 @@ export function FeedbackFormatting({
             aria-pressed={
               ['indent', 'outdent'].includes(format.id) ? undefined : active.has(format.id)
             }
-            aria-keyshortcuts={ariaKeyShortcuts([keysOf(format.keys)]) || undefined}
-            data-tip={`${format.label} (${formatCombo(keysOf(format.keys))})`}
+            aria-keyshortcuts={ariaKeyShortcuts([comboFromKeymapName(format.keys)]) || undefined}
+            data-tip={withKeys(format.label, [comboFromKeymapName(format.keys)])}
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => {
               const editor = editorRef.current;

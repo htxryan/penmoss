@@ -1,6 +1,5 @@
 package app.penmoss.editor
 
-import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -14,19 +13,18 @@ import android.webkit.WebView
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.webkit.JavaScriptReplyProxy
 import androidx.webkit.WebMessageCompat
-import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewClientCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import app.penmoss.BuildConfig
 import app.penmoss.data.Attachments
+import java.io.ByteArrayInputStream
+import java.io.File
+import java.io.FileInputStream
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import java.io.ByteArrayInputStream
-import java.io.File
-import java.io.FileInputStream
 
 /**
  * The WebView that hosts the shared editor (T32, A282, A293): the page comes
@@ -275,7 +273,6 @@ object EditorWebView {
         }
     }
 
-    @SuppressLint("SetJavaScriptEnabled")
     fun create(
         context: Context,
         channel: Channel,
@@ -296,10 +293,7 @@ object EditorWebView {
         /** The note's page, which dispatches its own keys ([handsKeysToPage], A555). */
         dispatchesKeys: Boolean = false,
     ): WebView {
-        val loader = WebViewAssetLoader.Builder()
-            .setDomain(ASSET_HOST)
-            .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(context))
-            .build()
+        val loader = assetLoader(context, ASSET_HOST)
         // Its selection menu gains the copies and Penmoss's Paste as plain text (T40 P8).
         val view = SelectionWebView(context)
         view.dispatchesKeys = dispatchesKeys
@@ -307,14 +301,7 @@ object EditorWebView {
         // viewport of zero height to the page, so CSS `vh` is 0 and the slash and `[[` menus
         // (max-height in vh) open as an empty sliver.
         view.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-        view.settings.apply {
-            javaScriptEnabled = true
-            domStorageEnabled = true
-            allowFileAccess = false
-            allowContentAccess = false
-            setSupportMultipleWindows(false)
-            javaScriptCanOpenWindowsAutomatically = false
-        }
+        view.lockDown()
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
         view.webViewClient = Client(
             serve = loader::shouldInterceptRequest,

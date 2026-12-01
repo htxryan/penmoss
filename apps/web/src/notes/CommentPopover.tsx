@@ -19,6 +19,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from
 import { CommentDraft, CommentThread } from './CommentsPanel';
 import { placePopover, type PopoverPlace } from './popover-place';
 import { DialogClose } from '../shell/DialogClose';
+import { useOutsidePress } from '../shell/popover';
 
 /** What floats: a new thread's composer, or a thread (`focus`: its reply takes focus). */
 export type FloatingComment =
@@ -107,19 +108,18 @@ export function CommentPopover({
 
   // A click outside closes it (not one on another passage, which opens that one): a thread
   // always, a new thread's composer only while nothing is typed in it, so no words are lost.
-  useEffect(() => {
-    const onDown = (event: PointerEvent) => {
-      const target = event.target instanceof Element ? event.target : null;
-      if (!target || ref.current?.contains(target) || target.closest('[data-thread]')) return;
+  useOutsidePress(
+    [ref],
+    (target) => {
+      if (!(target instanceof Element) || target.closest('[data-thread]')) return;
       if (floating.kind === 'draft') {
         const typed = ref.current?.querySelector('textarea')?.value.trim() ?? '';
         if (typed !== '') return;
       }
       onClose(false);
-    };
-    document.addEventListener('pointerdown', onDown, true);
-    return () => document.removeEventListener('pointerdown', onDown, true);
-  }, [floating.kind, onClose]);
+    },
+    { capture: true },
+  );
 
   // A thread opened by a click on its passage leaves the caret in the note: Escape there closes
   // it too (A964). ProseMirror takes every Escape in the editor (it always prevents its default),

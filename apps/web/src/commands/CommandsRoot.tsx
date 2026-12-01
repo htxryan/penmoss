@@ -21,10 +21,10 @@ import { FeedbackToasts } from '../feedback/FeedbackToasts';
 import { captureWindow, openedFromLabel, openingFacts } from '../feedback/open';
 import { useFeedback } from '../feedback/service';
 import { useNoteList, useNotes } from '../notes/hooks';
-import { RESERVED_KEYS } from '../notes/service-types';
 import { readOpened, recentNotes } from '../notes/recent';
 import { NoScrollRecording } from '../analytics/scroll';
 import { desktop } from '../desktop/bridge';
+import { useSourcesSearch } from '../search/use-sources-search';
 import {
   REVEAL,
   hasTabs,
@@ -37,13 +37,9 @@ import {
 } from '../router';
 import { SettingsCommands } from '../pages/SettingsCommands';
 import { SearchOverlay } from '../search/SearchOverlay';
-import { NotebookMeaning } from '../search/meaning';
-import { SearchService } from '../search/service';
 import { tagSearch, type TagSearch } from '../search/show-tag';
-import { SourceSearches, SourcesSearch } from '../search/sources';
-import { SourceScopeOr } from '../sources/context';
-import { useNoteSource, useSourcesRegistry, useSourcesState } from '../sources/hooks';
-import type { Source } from '../sources/registry';
+import { NoteSourceScopeOr } from '../sources/NoteSourceScope';
+import { useNoteSource, useSourcesState } from '../sources/hooks';
 import { JournalScope } from '../sources/JournalScope';
 import { useGitNotebookCommands } from '../sources/git-commands';
 import { useEveryOpenNoteList } from '../sources/lists';
@@ -52,10 +48,9 @@ import { useSymbolCommandTitles } from '../notes/symbols';
 import { FolderPicker } from '../workspace/FolderPicker';
 import { moveRequest } from '../workspace/move-request';
 import { moveSummary } from '../workspace/selection';
-import { folderTreeOf } from '../workspace/tree';
+import { folderTreeOf, useFolderTree } from '../workspace/tree';
 import { useWorkspace, WorkspaceContext } from '../workspace/hooks';
 import { folderChoices, planMoveTo } from '../workspace/model';
-import { useFolderTree } from '../workspace/tree';
 import { useThemeController } from '../theme/hooks';
 import { ThemePicker } from '../theme/ThemePicker';
 import { settingsBindings } from './bindings';
@@ -184,7 +179,6 @@ export function CommandOverlays({ currentNoteId }: { currentNoteId: string | nul
   const openList = useEveryOpenNoteList();
   // One search across every notebook (T50, A826): each one's own index on this device.
   const sourcesState = useSourcesState();
-  const registry = useSourcesRegistry();
   // The theme and the other settings are the app's own (the Journal notebook's, A827), whatever
   // source the open note is in.
   const settingsWorkspace = sourcesState.journal.workspace;
@@ -192,62 +186,7 @@ export function CommandOverlays({ currentNoteId }: { currentNoteId: string | nul
   useSettingsInStep(sourcesState);
   // "Toggle Symbol ★": the symbol commands are titled by the person's glyphs (A940).
   useSymbolCommandTitles(commands, settingsWorkspace);
-  // One search service per source for the window's life (a stable map, not render state): each
-  // index outlives the overlay (T22).
-  const [gitSearches] = useState(
-    () =>
-      new SourceSearches((source: Source) => {
-        const sourceNotes = source.notes;
-        // In the Mac app, meaning too (T77): the main window feeds the embedding service.
-        const bridge = desktop()?.meaning;
-        return new SearchService({
-          store: () => sourceNotes.openLocal(),
-          list: () => sourceNotes.list(),
-          workspace: () => source.workspace.getState().snapshot,
-          reserved: RESERVED_KEYS,
-          ...(bridge
-            ? {
-                meaning: new NotebookMeaning(source.id, bridge, {
-                  feed: desktop()?.window === 'main',
-                  yieldToPage: () => new Promise((resolve) => setTimeout(resolve, 0)),
-                }),
-              }
-            : {}),
-        });
-      }),
-  );
-  const search = useMemo(
-    () =>
-      new SourcesSearch(() =>
-        sourcesState.all.map((source) => ({
-          id: source.id,
-          name: source.name,
-          service: gitSearches.get(source),
-        })),
-      ),
-    [sourcesState, gitSearches],
-  );
-  // A removed notebook's search closes, and with it its meaning (A1373). Going, this view lets
-  // go of every search, and meaning forgets those whose notebook is gone by then: removing the
-  // last notebook unmounts this before it sees the list empty.
-  useEffect(() => {
-    gitSearches.retain(new Set(sourcesState.all.map((source) => source.id)));
-  }, [sourcesState, gitSearches]);
-  useEffect(
-    () => () => gitSearches.release(new Set(registry.getState().all.map((source) => source.id))),
-    [gitSearches, registry],
-  );
-  // In the Mac app, every notebook's search starts now, so the embedding service is fed its notes
-  // from launch rather than from the first search (T77).
-  useEffect(() => {
-    if (!desktop()?.meaning || desktop()?.window !== 'main') return;
-    const timer = setTimeout(() => {
-      search.refresh().catch((error: unknown) => {
-        console.warn('[search] could not read this device’s notes', error);
-      });
-    }, 3_000);
-    return () => clearTimeout(timer);
-  }, [search]);
+  const search = useSourcesSearch(sourcesState);
   const [overlay, setOverlay] = useState<Overlay>(null);
   /** Where focus was before an overlay opened, to give it back. */
   const returnFocus = useRef<HTMLElement | null>(null);
@@ -567,13 +506,13 @@ export function CommandOverlays({ currentNoteId }: { currentNoteId: string | nul
       case 'move':
         // In the notes' own source (A826): a tree's selection may be another section's.
         return (
-          <NoteScope noteId={overlay.noteIds[0] ?? null}>
+          <NoteSourceScopeOr noteId={overlay.noteIds[0] ?? null}>
             <MoveOverlay
               noteIds={overlay.noteIds}
               onClose={() => close()}
               onMoved={(summary) => setMoved(summary)}
             />
-          </NoteScope>
+          </NoteSourceScopeOr>
         );
       case 'cheatsheet':
         return (
@@ -587,12 +526,6 @@ export function CommandOverlays({ currentNoteId }: { currentNoteId: string | nul
         );
     }
   }
-}
-
-/** The source of a note, for what works on it (A826); as it is outside any source. */
-function NoteScope({ noteId, children }: { noteId: string | null; children: ReactNode }) {
-  const source = useNoteSource(noteId ?? '');
-  return <SourceScopeOr source={noteId === null ? null : source}>{children}</SourceScopeOr>;
 }
 
 /** "Move to folder…" (T39, A570): the picker, and the moves, in the notes' source. */

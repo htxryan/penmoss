@@ -12,6 +12,9 @@ import app.penmoss.security.PhoneOwnerCheck
 import app.penmoss.security.ResumedActivity
 import app.penmoss.security.SecretBox
 import app.penmoss.ui.common.Appearance
+import java.io.File
+import java.util.concurrent.TimeUnit
+import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -29,9 +32,6 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.OkHttpClient
-import java.io.File
-import java.util.concurrent.TimeUnit
-import kotlin.coroutines.CoroutineContext
 
 /**
  * The app's graph, one per process (architecture review A1, A1469): what belongs to the phone
@@ -84,21 +84,20 @@ class DeviceGraph(
     aiBox: SecretBox = KeystoreSecretBox("penmoss.ai"),
     /** Anthropic's API (PEN-161): its own, or a fake in tests. */
     anthropicApi: String = "https://api.anthropic.com",
+    /**
+     * The app's one HTTP client: GitHub, Anthropic, usage analytics and every git notebook's
+     * local API build on it (`newBuilder`), so they share its connections and threads.
+     */
+    val http: OkHttpClient = newHttp(),
 ) {
     private val appContext = context.applicationContext
-
-    private val http = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(60, TimeUnit.SECONDS)
-        .callTimeout(3, TimeUnit.MINUTES)
-        .build()
 
     /**
      * The person's GitHub token for Send feedback (A1012): the device's, one for the app and every
      * git notebook's screens, sealed by the Keystore and kept across sign-out.
      */
-    val githubToken: app.penmoss.feedback.GitHubTokenStore =
-        app.penmoss.feedback.GitHubTokenStore(context.getSharedPreferences(app.penmoss.feedback.GitHubTokenStore.PREFS, Context.MODE_PRIVATE), box)
+    val githubToken: app.penmoss.github.GitHubTokenStore =
+        app.penmoss.github.GitHubTokenStore(context.getSharedPreferences(app.penmoss.github.GitHubTokenStore.PREFS, Context.MODE_PRIVATE), box)
 
     /**
      * Send feedback files the issue on GitHub from the phone with that token (A1010, A1011); no
@@ -115,10 +114,10 @@ class DeviceGraph(
      * Settings → GitHub's Sign In with GitHub (PEN-146): GitHub's device flow, its token checked and
      * kept in [githubToken] as a typed one is (A1012).
      */
-    val githubSignIn: app.penmoss.feedback.GitHubDeviceSignIn = app.penmoss.feedback.GitHubDeviceSignIn(
-        app.penmoss.feedback.okHttpSignInPost(http),
+    val githubSignIn: app.penmoss.github.GitHubDeviceSignIn = app.penmoss.github.GitHubDeviceSignIn(
+        app.penmoss.github.okHttpSignInPost(http),
         keep = { token ->
-            app.penmoss.feedback.GitHubTokenModel(githubToken, githubFeedback::checkToken, githubFeedback.repo).save(token)
+            app.penmoss.github.GitHubTokenModel(githubToken, githubFeedback::checkToken, githubFeedback.repo).save(token)
         },
     )
 
@@ -346,3 +345,10 @@ class DeviceGraph(
         if (gitHub.isInitialized()) git.leftScreen()
     }
 }
+
+/** The app's HTTP client, as [DeviceGraph.http] is made. */
+fun newHttp(): OkHttpClient = OkHttpClient.Builder()
+    .connectTimeout(15, TimeUnit.SECONDS)
+    .readTimeout(60, TimeUnit.SECONDS)
+    .callTimeout(3, TimeUnit.MINUTES)
+    .build()

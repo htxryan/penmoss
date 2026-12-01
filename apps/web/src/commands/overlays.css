@@ -155,9 +155,21 @@
   border-top: 1px solid var(--pm-border);
 }
 
+/* A checkbox and its words, as Copy to Notebook's Copy Tags is. */
 .dlg-options .display-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
   min-height: 2rem;
   font-size: var(--pm-text-item);
+  cursor: pointer;
+}
+
+.dlg-options .display-toggle input {
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+  accent-color: var(--pm-accent);
 }
 
 /* Move to folder… (T39): indented by depth as in the tree, up to twelve levels. */

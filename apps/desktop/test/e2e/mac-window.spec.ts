@@ -1026,7 +1026,7 @@ test('View This Version: its head drags the window as the title bar does, its bu
   expect(when.x).toBeGreaterThanOrEqual(TITLE_BAR_INSET);
   expect(await regionAt(page, when.x + when.width / 2, middle)).toBe('drag');
   // Its buttons click.
-  for (const name of ['Restore This Version', 'Copy Text', 'Close']) {
+  for (const name of ['Restore This Version', 'Copy Text', 'Close Version']) {
     const button = (await head.getByRole('button', { name, exact: true }).boundingBox())!;
     expect(await regionAt(page, button.x + button.width / 2, middle), name).toBe('no-drag');
   }

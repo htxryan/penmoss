@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useRef,
   useState,
@@ -8,6 +9,7 @@ import {
   type RefObject,
 } from 'react';
 import { MENU_ITEMS, menuKeyDown } from './menu-keys';
+import { useOutsidePress } from './popover';
 
 /**
  * An in-app context menu (T42, #104 item 1, A570), at the pointer or, opened from the keyboard
@@ -63,24 +65,13 @@ export function ContextMenu({
     )?.focus();
   }, [place]);
 
-  const latestClose = useRef(onClose);
-  const latestAnchor = useRef(anchor);
-  useLayoutEffect(() => {
-    latestClose.current = onClose;
-    latestAnchor.current = anchor;
-  });
+  useOutsidePress([ref, anchor], onClose, { capture: true });
+  const close = useEffectEvent(onClose);
   useEffect(() => {
-    const onPointerDown = (event: PointerEvent) => {
-      const target = event.target as Node;
-      if (latestAnchor.current?.current?.contains(target)) return;
-      if (!ref.current?.contains(target)) latestClose.current();
-    };
-    const onBlur = () => latestClose.current();
-    document.addEventListener('pointerdown', onPointerDown, true);
+    const onBlur = () => close();
     window.addEventListener('blur', onBlur);
     window.addEventListener('resize', onBlur);
     return () => {
-      document.removeEventListener('pointerdown', onPointerDown, true);
       window.removeEventListener('blur', onBlur);
       window.removeEventListener('resize', onBlur);
     };

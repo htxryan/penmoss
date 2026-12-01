@@ -1,5 +1,6 @@
 import { Icon } from '@penmoss/ui/icons';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useHeldTimeout } from '../toasts/toasts';
 import { trashedTitle } from '../trash/trashed';
 import { useSourcesState } from '../sources/hooks';
 import type { Source } from '../sources/registry';
@@ -148,13 +149,8 @@ export function TabsWatcher() {
 function TabClosedToast() {
   const notice = useSyncExternalStore(closedNotice.subscribe, closedNotice.get, closedNotice.get);
   const onDone = useCallback(() => closedNotice.set(null), []);
-  const [held, setHeld] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    if (!notice || held) return;
-    const timer = setTimeout(onDone, CLOSED_MS);
-    return () => clearTimeout(timer);
-  }, [notice, held, onDone]);
+  const setHeld = useHeldTimeout(notice, CLOSED_MS, onDone);
   const restore = async () => {
     if (!notice) return;
     try {

@@ -36,6 +36,15 @@ data class FolderChoice(
 
 object Items {
     const val UNTITLED = "Untitled"
+
+    /** What a folder with no name is called. */
+    const val UNTITLED_FOLDER = "Untitled folder"
+
+    /** A note's title as the lists show it: Untitled for none. */
+    fun noteTitle(title: String): String = title.ifBlank { UNTITLED }
+
+    /** A folder's name as the lists show it: Untitled folder for none. */
+    fun folderName(name: String): String = name.ifBlank { UNTITLED_FOLDER }
     private const val EXCERPT_CHARS = 140
 
     fun notes(rows: List<NoteListRow>, now: Long, zone: ZoneId = ZoneId.systemDefault()): List<NoteItem> {
@@ -45,7 +54,7 @@ object Items {
 
     fun note(row: NoteListRow, dates: DateLabels): NoteItem = NoteItem(
         id = row.id,
-        title = row.title.ifBlank { UNTITLED },
+        title = noteTitle(row.title),
         excerpt = row.excerpt.replace(WHITESPACE, " ").trim().take(EXCERPT_CHARS),
         date = if (row.updatedAt > 0) dates.label(row.updatedAt) else "",
         updatedAt = row.updatedAt,
@@ -80,7 +89,7 @@ object Items {
         if (names.isEmpty()) TOP_LEVEL else names.joinToString(" › ") { "\u2068${it.ifBlank { "Untitled folder" }}\u2069" }
 
     /** A folder's row. */
-    fun item(folder: FolderEntity): FolderItem = FolderItem(folder.id, folder.name.ifBlank { "Untitled folder" })
+    fun item(folder: FolderEntity): FolderItem = FolderItem(folder.id, folderName(folder.name))
 
     /** Home's top-level folders, in the top level's order. */
     fun home(rootSortMode: String, folders: List<FolderEntity>, now: Long): List<FolderItem> =
@@ -105,7 +114,7 @@ object Items {
             for (folder in children) {
                 // The server resolves cycles (A17); this only keeps a bad tree from looping.
                 if (!seen.add(folder.id)) continue
-                val name = folder.name.ifBlank { "Untitled folder" }
+                val name = folderName(folder.name)
                 out += FolderChoice(folder.id, name, depth, parentName)
                 visit(folder.id, name, depth + 1)
             }
@@ -145,7 +154,7 @@ object Items {
         val seen = HashSet<String>()
         while (current != null && seen.add(current)) {
             val folder = byId[current] ?: break
-            chain += FolderItem(folder.id, folder.name.ifBlank { "Untitled folder" })
+            chain += FolderItem(folder.id, folderName(folder.name))
             current = folder.parentId
         }
         return chain.reversed()

@@ -507,8 +507,8 @@ export function VersionView({
             <span className="history-action-word">Copy</span>
           </button>
           <span className="history-view-sep" aria-hidden="true" />
-          {/* The app's × for a dialog (Ryan): Close, its tooltip Close (Esc). */}
-          <DialogClose label="Close" onClose={onClose} />
+          {/* The app’s × for a dialog (Ryan): Close Version, its tooltip Close Version (Esc). */}
+          <DialogClose label="Close Version" onClose={onClose} />
         </div>
         {/* One scroll for both sides, so they move together and stay level. The sides' names
             scroll in it too, over them, so the two lines between the sides are one. */}

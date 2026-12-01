@@ -22,7 +22,7 @@ import {
   type LocalAgentInfo,
 } from '../desktop/bridge';
 import { ConfirmBlock } from '../shell/ConfirmBlock';
-import { Switch } from '../theme/look-rows';
+import { Switch } from '../pages/settings-rows';
 
 function CopyBlock({ label, text, testId }: { label: string; text: string; testId: string }) {
   const [copied, setCopied] = useState<boolean | null>(null);

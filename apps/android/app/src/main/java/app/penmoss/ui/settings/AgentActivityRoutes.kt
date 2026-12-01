@@ -10,6 +10,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.penmoss.engine.api.AgentActivityEntry
 import app.penmoss.engine.api.ApiException
 import app.penmoss.engine.api.PenmossApi
+import app.penmoss.ui.common.Said
+import app.penmoss.ui.common.SnackbarTone
 import app.penmoss.ui.common.shortWhen
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -31,22 +33,8 @@ internal object AgentActivityRoutes {
     const val ACTIVITY = "settings/agent-activity"
 }
 
-/** The filter's kinds of change, in the web's words (`KIND_GROUPS`), in Title Case (PEN-146). */
-internal val ACTIVITY_GROUPS: List<Pair<String, String>> = listOf(
-    "all" to "All Changes",
-    "folder" to "Folders",
-    "note" to "Note Moves",
-    "settings" to "Settings",
-    "tag" to "Tags",
-)
-
-/** Whether [entry] is of the kind [group] picks, as the web's `inGroup`: a top-level sort is a folder change. */
-internal fun inActivityGroup(entry: AgentActivityEntry, group: String): Boolean =
-    group == "all" || entry.kinds.any { kind -> if (group == "folder") kind.startsWith("folder.") || kind == "root.sort" else kind.startsWith(group) }
-
-/** The agents the list names, by label, for the Agent filter: id to label. */
-internal fun activityAgents(entries: List<AgentActivityEntry>): List<Pair<String, String>> =
-    entries.associate { it.actor.id to it.actor.label }.toList().sortedBy { it.second.lowercase() }
+/** The agents that made the changes, by label, in order of their latest change, as the Mac's `activityAgents`. */
+internal fun activityAgents(entries: List<AgentActivityEntry>): List<String> = entries.map { it.actor.label }.distinct()
 
 /** One entry's second line: "✦ Codex · Personal · 3 Oct, 4:12 PM · Undone by Pixel 9 4 Oct, 9:00 AM". */
 internal fun activityDetail(entry: AgentActivityEntry, now: Long, notebook: String? = null): String {
@@ -72,14 +60,13 @@ data class AgentActivityUi(
     /** The change whose Undo is under way ([ActivityItem.key]); the other Undos wait for it. */
     val busy: String? = null,
     /** What the last Undo said. */
-    val message: String? = null,
+    val message: Said? = null,
     val notebook: String = "all",
     val agent: String = "all",
-    val group: String = "all",
 ) {
     val shown: List<ActivityItem>
         get() = items.orEmpty().filter {
-            (notebook == "all" || it.notebook == notebook) && (agent == "all" || it.entry.actor.id == agent) && inActivityGroup(it.entry, group)
+            (notebook == "all" || it.notebook == notebook) && (agent == "all" || it.entry.actor.label == agent)
         }
 
     /** The notebooks the filter offers: id to name. */
@@ -114,8 +101,8 @@ class AgentActivityModel(
         }
     }
 
-    fun filter(notebook: String = _ui.value.notebook, agent: String = _ui.value.agent, group: String = _ui.value.group) =
-        _ui.update { it.copy(notebook = notebook, agent = agent, group = group) }
+    fun filter(notebook: String = _ui.value.notebook, agent: String = _ui.value.agent) =
+        _ui.update { it.copy(notebook = notebook, agent = agent) }
 
     /**
      * Undoes [item] as this person's change (A561, A920): its notebook applies the inverse, or
@@ -130,14 +117,14 @@ class AgentActivityModel(
                 val reply = source.api().undoAgentActivity(item.entry.id)
                 source.requestSync()
                 when {
-                    reply.alreadyUndone -> "That change was undone already."
-                    else -> reply.notice ?: "Undone: ${item.entry.summary.trimEnd('.')}."
+                    reply.alreadyUndone -> Said("That change was undone already.", SnackbarTone.Info)
+                    else -> Said(reply.notice ?: "Undone: ${item.entry.summary.trimEnd('.')}.", SnackbarTone.Done)
                 }
             } catch (error: Exception) {
                 when (error) {
                     is CancellationException -> throw error
-                    is ApiException -> error.message?.takeIf { it.isNotBlank() } ?: "Could not undo it (${error.status})."
-                    else -> "Couldn’t undo it just now: ${error.message?.trimEnd('.') ?: "try again in a moment"}."
+                    is ApiException -> Said(error.message?.takeIf { it.isNotBlank() } ?: "Could not undo it (${error.status}).", SnackbarTone.Error)
+                    else -> Said("Couldn’t undo it just now: ${error.message?.trimEnd('.') ?: "try again in a moment"}.", SnackbarTone.Error)
                 }
             }
             _ui.update { it.copy(busy = null, message = said) }
@@ -165,7 +152,7 @@ internal fun AgentActivityRoute(device: app.penmoss.DeviceGraph, onBack: () -> U
         ui = ui,
         onBack = onBack,
         onRetry = model::load,
-        onFilter = { notebookId, agent, group -> model.filter(notebookId, agent, group) },
+        onFilter = { notebookId, agent -> model.filter(notebookId, agent) },
         onUndo = model::undo,
         onMessageShown = model::messageShown,
     )

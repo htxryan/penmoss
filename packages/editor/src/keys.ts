@@ -159,6 +159,11 @@ export function formatCombo(combo: string, apple: boolean = isApplePlatform()): 
   return comboParts(combo, apple).join(apple ? '' : '+');
 }
 
+/** "Label (⌘K)" for a tooltip: the first combination bound, if any. */
+export function withKeys(label: string, keys: readonly string[]): string {
+  return keys[0] ? `${label} (${formatCombo(keys[0])})` : label;
+}
+
 /** `aria-keyshortcuts` for combinations: `Meta+Shift+E` on Apple devices, `Control+Shift+E` elsewhere. */
 export function ariaKeyShortcuts(
   combos: readonly string[],

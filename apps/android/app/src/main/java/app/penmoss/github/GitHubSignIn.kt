@@ -1,5 +1,6 @@
-package app.penmoss.feedback
+package app.penmoss.github
 
+import app.penmoss.engine.api.string
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -74,8 +75,6 @@ class GitHubDeviceSignIn(
     val available: Boolean get() = !clientId.isNullOrBlank()
 
     private fun json(text: String): JsonObject = runCatching { Json.parseToJsonElement(text) as? JsonObject }.getOrNull() ?: JsonObject(emptyMap())
-
-    private fun JsonObject.text(key: String) = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
     private fun JsonObject.number(key: String) = (this[key] as? JsonPrimitive)?.takeIf { !it.isString }?.longOrNull
 
     /** Asks GitHub for a code and waits for the person in [scope]; [open] shows GitHub's page. */
@@ -97,12 +96,12 @@ class GitHubDeviceSignIn(
             }
             val body = json(text)
             if (status != 200) {
-                _state.value = SignInState.Failed("Can’t reach GitHub to sign in. ${body.text("error_description") ?: "GitHub answered $status."}")
+                _state.value = SignInState.Failed("Can’t reach GitHub to sign in. ${body.string("error_description") ?: "GitHub answered $status."}")
                 return@launch
             }
-            val deviceCode = body.text("device_code").orEmpty()
-            val userCode = body.text("user_code").orEmpty()
-            val uri = body.text("verification_uri").orEmpty()
+            val deviceCode = body.string("device_code").orEmpty()
+            val userCode = body.string("user_code").orEmpty()
+            val uri = body.string("verification_uri").orEmpty()
             // Only GitHub's own page is ever opened (A1170).
             if (deviceCode.isEmpty() || !USER_CODE.matches(userCode) || uri != "${web.trimEnd('/')}/login/device") {
                 _state.value = SignInState.Failed("GitHub answered the sign-in in a way Penmoss does not expect.")
@@ -126,13 +125,13 @@ class GitHubDeviceSignIn(
                     // Offline for a moment: try again at the next interval, until the code expires.
                     continue
                 }
-                val token = answer.text("access_token")
+                val token = answer.string("access_token")
                 if (!token.isNullOrEmpty()) {
                     val kept = keep(token)
                     _state.value = if (kept.kept) SignInState.SignedIn(kept.login, kept.message) else SignInState.Failed(kept.message)
                     return@launch
                 }
-                when (answer.text("error")) {
+                when (answer.string("error")) {
                     "authorization_pending" -> Unit
                     // 5 s more each time, or the new interval GitHub names if that is longer.
                     "slow_down" -> interval = maxOf(interval + 5, answer.number("interval") ?: 0)
@@ -145,7 +144,7 @@ class GitHubDeviceSignIn(
                         return@launch
                     }
                     else -> {
-                        _state.value = SignInState.Failed("GitHub refused the sign-in (${answer.text("error") ?: "no answer"}).")
+                        _state.value = SignInState.Failed("GitHub refused the sign-in (${answer.string("error") ?: "no answer"}).")
                         return@launch
                     }
                 }

@@ -4,6 +4,7 @@ import { Calendar } from '../journal/Calendar';
 import { QuickAccessSection } from '../notes/QuickAccessSection';
 import { RecentSection } from '../notes/RecentSection';
 import { SourceScope } from '../sources/context';
+import { useSourcesState } from '../sources/hooks';
 import { JournalScope } from '../sources/JournalScope';
 import { NotebooksSection } from '../sources/NotebooksSection';
 import type { Source } from '../sources/registry';
@@ -118,5 +119,31 @@ export function SidebarBody({
         />
       </nav>
     </>
+  );
+}
+
+const NOWHERE: SidebarPlace = { activeId: null, openNote: null, graphOpen: false, tagsOpen: false };
+const ignore = () => undefined;
+
+/**
+ * The sidebar's body as a preview draws it (Settings → Sidebar, the theme preview; A1564): every
+ * notebook shown, nothing open and nothing to act on. The preview makes it inert.
+ */
+export function PreviewSidebarBody({ layout }: { readonly layout: SidebarLayout }) {
+  const sources = useSourcesState();
+  return (
+    <SidebarBody
+      layout={layout}
+      place={NOWHERE}
+      notebooks={{
+        shown: sources.all,
+        active: sources.journal,
+        current: null,
+        currentFolder: null,
+        onCurrentFolderChange: ignore,
+        onActivate: ignore,
+      }}
+      rail={false}
+    />
   );
 }

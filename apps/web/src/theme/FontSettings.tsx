@@ -27,13 +27,11 @@ import { Icon } from '@penmoss/ui/icons';
 import { useId, useState } from 'react';
 import { useWorkspace } from '../workspace/hooks';
 import { useThemeState } from './hooks';
-import { SettingRow } from './look-rows';
+import { SettingRow } from '../pages/settings-rows';
+import { asSentence } from '@penmoss/core/words';
 
 /** The select's value for a family typed in. */
 const CUSTOM = 'custom';
-
-/** A rule's words as a sentence: "Font name is longer than 64 characters." */
-const sentence = (problem: string) => `${problem.charAt(0).toUpperCase()}${problem.slice(1)}.`;
 
 type FontKey = typeof INTERFACE_FONT_SETTING | typeof NOTE_FONT_SETTING;
 
@@ -77,7 +75,7 @@ function FontField({
     const trimmed = draft.trim();
     const refused = fontFamilyProblem(trimmed);
     if (refused) {
-      setProblem(sentence(refused));
+      setProblem(asSentence(refused));
       return;
     }
     setProblem(null);

@@ -8,7 +8,7 @@ import { SEARCH_MODES } from '@penmoss/core/search';
 import { STATUS_FILTERS } from '@penmoss/model/comment-delivery';
 import type { ObjectSchema, Schema } from './schema';
 import { MAX_ATTACHMENT_BYTES } from '@penmoss/core/attachments';
-import { formatBytes } from '@penmoss/core/words';
+import { capitalise, formatBytes } from '@penmoss/core/words';
 import { MAX_MARKDOWN_BYTES } from '../notebook';
 
 /** What a tool is, without what it does. */
@@ -162,7 +162,7 @@ function conflictAdvice(details: Record<string, unknown>): string {
       `Use the baseVersion your last edit returned, or ${redo}`
     );
   }
-  return `This part changed after your baseVersion. ${redo.charAt(0).toUpperCase()}${redo.slice(1)}`;
+  return `This part changed after your baseVersion. ${capitalise(redo)}`;
 }
 
 /**

@@ -5,12 +5,11 @@ import { NoteView } from '../notes/NoteView';
 import { lastOpenedNote, readOpened } from '../notes/recent';
 import { deviceStorage } from '../shell/device-pref';
 import { usePaneSize } from '../shell/pane-widths';
-import { SidebarBody, type SidebarPlace } from '../shell/SidebarBody';
+import { PreviewSidebarBody } from '../shell/SidebarBody';
 import { useSidebarLayout } from '../shell/sidebar-layout-state';
 import { Home } from '../shell/Home';
 import { useNarrowWindow } from '../shell/media';
 import { JournalScope } from '../sources/JournalScope';
-import { useSourcesState } from '../sources/hooks';
 import { useEveryOpenNoteList } from '../sources/lists';
 
 /** The window the preview draws, in rem, before it is scaled to its column: a small one. */
@@ -19,8 +18,6 @@ const WINDOW = { width: 64, height: 40 } as const;
 const NOTE_ONLY = { width: 62, height: 38 } as const;
 /** On a phone: the phone's own screen, the note alone with its app bar, as the app shows it. */
 const PHONE = { width: 24, height: 36 } as const;
-
-const ignore = () => undefined;
 
 /**
  * Penmoss itself in miniature (A1564), for Settings → Appearance, the theme editor and Settings →
@@ -137,27 +134,12 @@ function useFitZoom(frame: RefObject<HTMLElement | null>, widthRem: number): num
   return zoom;
 }
 
-const NOWHERE: SidebarPlace = { activeId: null, openNote: null, graphOpen: false, tagsOpen: false };
-
 /** The window's sidebar, as the main window draws it (`SidebarBody`). */
 function PreviewSidebar() {
   const layout = useSidebarLayout();
-  const sources = useSourcesState();
   return (
     <aside className="sidebar">
-      <SidebarBody
-        layout={layout}
-        place={NOWHERE}
-        notebooks={{
-          shown: sources.all,
-          active: sources.journal,
-          current: null,
-          currentFolder: null,
-          onCurrentFolderChange: ignore,
-          onActivate: ignore,
-        }}
-        rail={false}
-      />
+      <PreviewSidebarBody layout={layout} />
     </aside>
   );
 }

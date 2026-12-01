@@ -95,7 +95,7 @@ function PreviewDialog({
     >
       <div className="dlg-title">
         <h2 id={`${id}-title`}>{`${name} Preview`}</h2>
-        <DialogClose label="Close" onClose={onClose} />
+        <DialogClose label={`Close ${name} Preview`} onClose={onClose} />
       </div>
       <div className="preview-zoom-body">{children}</div>
     </ModalOverlay>,
