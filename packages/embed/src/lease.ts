@@ -10,11 +10,21 @@
  * Moving a lease aside is a compare-and-swap (A1373): a taker holds a short takeover lock
  * (`indexer.lease.takeover`), reads the lease again under it, and moves it aside only if it is
  * still the very lease it judged (its token and heartbeat), so two takers racing for a stale lease
- * never move aside the fresh one the first of them just made.
+ * never move aside the fresh one the first of them just made. The file mechanics are core's
+ * `node/exclusive-file`, shared with the notebook lock (A839).
  */
 import { randomUUID } from 'node:crypto';
-import { link, mkdir, open, rename, unlink, utimes } from 'node:fs/promises';
+import { mkdir, unlink, utimes } from 'node:fs/promises';
 import { join } from 'node:path';
+import {
+  createExclusive,
+  type FileStamp,
+  processAlive,
+  readStamp,
+  removeIfUnchanged,
+  sameStamp,
+  withTakeoverGuard,
+} from '@penmoss/core/node/exclusive-file';
 
 export interface LeaseHolder {
   readonly writer: string;
@@ -53,70 +63,18 @@ const TAKEOVER_STALE_MS = 5_000;
 /** How long a taker waits for another's takeover before reading the lease again. */
 const TAKEOVER_WAIT_MS = 15;
 
-interface Found {
+interface Found extends FileStamp {
   readonly holder: LeaseHolder;
-  readonly mtimeMs: number;
-}
-
-const same = (a: Found | undefined, b: Found) =>
-  a !== undefined && a.holder.token === b.holder.token && a.mtimeMs === b.mtimeMs;
-
-/** Creates `path` holding `holder`, unless it exists. */
-async function create(path: string, holder: LeaseHolder): Promise<boolean> {
-  let handle;
-  try {
-    handle = await open(path, 'wx');
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'EEXIST') return false;
-    throw error;
-  }
-  try {
-    await handle.writeFile(JSON.stringify(holder));
-  } finally {
-    await handle.close();
-  }
-  return true;
-}
-
-/**
- * Moves `path` aside and deletes it, but only if it is still `expected`: a file another process
- * put there since is put back (A1373). Answers whether `expected` is gone.
- */
-async function moveAside(path: string, expected: Found, token: string): Promise<boolean> {
-  const aside = `${path}.stale-${token}`;
-  try {
-    await rename(path, aside);
-  } catch {
-    return false;
-  }
-  const moved = await readHolder(aside);
-  if (!same(moved, expected)) {
-    // Not the one judged: back where it was (link fails rather than overwrite a newer one).
-    await link(aside, path).catch(() => undefined);
-    await unlink(aside).catch(() => undefined);
-    return false;
-  }
-  await unlink(aside).catch(() => undefined);
-  return true;
 }
 
 async function readHolder(path: string): Promise<Found | undefined> {
-  let handle;
+  const stamp = await readStamp(path);
+  if (!stamp) return undefined;
   try {
-    handle = await open(path, 'r');
+    return { ...stamp, holder: JSON.parse(stamp.text) as LeaseHolder };
   } catch {
-    return undefined;
-  }
-  try {
-    const [text, info] = await Promise.all([handle.readFile('utf8'), handle.stat()]);
-    try {
-      return { holder: JSON.parse(text) as LeaseHolder, mtimeMs: info.mtimeMs };
-    } catch {
-      // Half written: as good as stale once it is old.
-      return { holder: { writer: '', pid: 0, token: '' }, mtimeMs: info.mtimeMs };
-    }
-  } finally {
-    await handle.close();
+    // Half written: as good as stale once it is old.
+    return { ...stamp, holder: { writer: '', pid: 0, token: '' } };
   }
 }
 
@@ -129,17 +87,6 @@ export async function leaseHolder(
   const found = await readHolder(leasePath(home));
   if (!found || now() - found.mtimeMs > staleMs) return undefined;
   return found.holder;
-}
-
-/** Whether a process with this pid runs on this machine (0: unknown, taken as alive). */
-function alive(pid: number): boolean {
-  if (!Number.isInteger(pid) || pid <= 0) return true;
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code === 'EPERM';
-  }
 }
 
 export class Lease {
@@ -162,7 +109,7 @@ export class Lease {
     await mkdir(join(home, 'vectors'), { recursive: true });
     const holder: LeaseHolder = { writer, pid: options.pid ?? process.pid, token: randomUUID() };
     const now = options.now ?? Date.now;
-    const isAlive = options.alive ?? alive;
+    const isAlive = options.alive ?? processAlive;
     const staleMs = options.staleMs ?? 30_000;
     const start = () => {
       const lease = new Lease(path, holder, options);
@@ -172,7 +119,7 @@ export class Lease {
     // A few rounds: another taker can slip in between moving a stale lease aside and writing ours,
     // or hold the takeover lock for a moment.
     for (let attempt = 0; attempt < 8; attempt++) {
-      if (await create(path, holder)) return start();
+      if (await createExclusive(path, JSON.stringify(holder), 0o644)) return start();
       const found = await readHolder(path);
       if (!found) continue;
       const fresh = now() - found.mtimeMs <= staleMs;
@@ -205,25 +152,19 @@ export class Lease {
     holder: LeaseHolder,
     now: () => number,
   ): Promise<'ours' | 'again' | 'busy'> {
-    // The lock a taker holds while it moves a stale lease aside and writes its own.
-    const lock = `${path}.takeover`;
-    if (!(await create(lock, holder))) {
-      const other = await readHolder(lock);
-      // Left by a taker that died mid-takeover: cleared, then tried again.
-      if (other && now() - other.mtimeMs > TAKEOVER_STALE_MS) {
-        await moveAside(lock, other, holder.token);
-        return 'again';
-      }
-      return other ? 'busy' : 'again';
-    }
-    try {
-      if (!same(await readHolder(path), found)) return 'again';
-      if (!(await moveAside(path, found, holder.token))) return 'again';
-      return (await create(path, holder)) ? 'ours' : 'again';
-    } finally {
-      const mine = await readHolder(lock);
-      if (mine?.holder.token === holder.token) await unlink(lock).catch(() => undefined);
-    }
+    const result = await withTakeoverGuard(
+      path,
+      async () => {
+        if (!sameStamp(await readHolder(path), found)) return 'again' as const;
+        if (!(await removeIfUnchanged(path, found))) return 'again' as const;
+        return (await createExclusive(path, JSON.stringify(holder), 0o644))
+          ? ('ours' as const)
+          : ('again' as const);
+      },
+      { staleMs: TAKEOVER_STALE_MS, now },
+    );
+    if (result.ran) return result.value;
+    return result.busy ? 'busy' : 'again';
   }
 
   /** True while the file still names this holder. */
