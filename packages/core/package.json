@@ -56,7 +56,8 @@
     "./ai-description": "./src/ai-description.ts",
     "./drawing": "./src/drawing.ts",
     "./words": "./src/words.ts",
-    "./node/exclusive-file": "./src/node/exclusive-file.ts"
+    "./node/exclusive-file": "./src/node/exclusive-file.ts",
+    "./node/kotlin-source": "./src/node/kotlin-source.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p .",

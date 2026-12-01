@@ -1,25 +1,23 @@
 /**
  * The analytics screens' words (PEN-137, AC41): every title, label, button and state name in
  * Title Case on both platforms, "ID" never "Id", and the Mac's string the phone's twin with
- * "Mac" for "phone", except the planned differences. Then the copy Android reads,
- * `apps/android/contract/analytics-copy-v1.json`.
+ * "Mac" for "phone", except the planned differences. Then the copy Android reads, generated as
+ * Kotlin (PEN-222): `apps/android/app/src/main/java/app/penmoss/analytics/AnalyticsCopyText.kt`.
  *
- * After changing the copy, write the contract again:
- * `PENMOSS_WRITE_CONTRACTS=1 pnpm --filter @penmoss/core exec vitest run test/analytics-copy`,
- * then `pnpm exec prettier --write apps/android/contract/analytics-copy-v1.json`.
+ * After changing the copy, write it again:
+ * `PENMOSS_WRITE_CONTRACTS=1 pnpm --filter @penmoss/core exec vitest run test/analytics-copy`.
  */
-import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   ANALYTICS_COPY,
   analyticsCopy,
-  copyContract,
   isTitleKey,
   type CopyKey,
   type CopyPlatform,
 } from '../src/analytics/copy';
 import { STATE_LABELS, STATE_NAMES } from '../src/analytics/events';
+import { generated, kotlinFile, kotlinLiteral } from '../src/node/kotlin-source';
 import { titleCaseProblem } from '../src/title-case';
 
 const KEYS = Object.keys(ANALYTICS_COPY) as CopyKey[];
@@ -151,41 +149,32 @@ describe('isTitleKey', () => {
   });
 });
 
-const CONTRACT = fileURLToPath(
-  new URL('../../../apps/android/contract/analytics-copy-v1.json', import.meta.url),
+const KOTLIN = fileURLToPath(
+  new URL(
+    '../../../apps/android/app/src/main/java/app/penmoss/analytics/AnalyticsCopyText.kt',
+    import.meta.url,
+  ),
 );
 
-interface CopyContractFile {
-  readonly $comment: string;
-  readonly version: 1;
-  /** The keys whose strings are Title Case. */
-  readonly titleKeys: readonly string[];
-  readonly copy: Readonly<Record<string, { readonly mac: string; readonly android: string }>>;
+/** The phone's copy, as Kotlin (PEN-222). */
+function kotlin(): string {
+  const android = Object.fromEntries(KEYS.map((key) => [key, analyticsCopy(key, 'android')]));
+  return kotlinFile({
+    pkg: 'app.penmoss.analytics',
+    writer: { package: '@penmoss/core', test: 'test/analytics-copy.test.ts' },
+    about: [
+      'Every string of the analytics screens as the phone says it (PEN-137), from core’s',
+      '`packages/core/src/analytics/copy.ts` with `{device}` filled in; [AnalyticsCopy.text] fills',
+      'in the rest.',
+    ],
+    declarations: [
+      `internal val ANALYTICS_COPY_TEXT: Map<String, String> = ${kotlinLiteral(android)}`,
+    ],
+  });
 }
 
-const COMMENT =
-  'Every string of the analytics screens (PEN-137): consent, Settings → Privacy, Advanced, the viewer, the confirmations and Send Feedback’s logs box, as the Mac says it and as the phone does, `{device}` filled in; other `{name}`s are filled in by the client. Keys in `titleKeys` are Title Case (A938). Written and checked from packages/core/src/analytics/copy.ts by packages/core/test/analytics-copy.test.ts; read by the Kotlin AnalyticsCopyContractTest.';
-
-function contract(): CopyContractFile {
-  return {
-    $comment: COMMENT,
-    version: 1,
-    titleKeys: KEYS.filter(isTitleKey),
-    copy: copyContract(),
-  };
-}
-
-if (process.env['PENMOSS_WRITE_CONTRACTS'] === '1') {
-  writeFileSync(CONTRACT, `${JSON.stringify(contract(), null, 2)}\n`);
-}
-
-describe('apps/android/contract/analytics-copy-v1.json', () => {
-  it('holds every key with its Mac and phone text', () => {
-    const stored = JSON.parse(readFileSync(CONTRACT, 'utf8')) as CopyContractFile;
-    expect(stored).toEqual(contract());
-    expect(Object.keys(stored.copy)).toEqual(KEYS);
-    expect(stored.copy['privacy.advanced.intro']!.android).toBe(
-      'How much Penmoss keeps on this phone. Lowering a limit asks first, then deletes what falls outside it.',
-    );
+describe('AnalyticsCopyText.kt', () => {
+  it('is core’s Android copy, written again after a change', () => {
+    expect(generated(KOTLIN, kotlin())).toBe(kotlin());
   });
 });

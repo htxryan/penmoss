@@ -1,8 +1,8 @@
 /**
  * Every string the analytics screens show (PEN-137, Copy and Title Case): the consent question,
  * Settings → Privacy, Advanced, the viewer, the confirmations and Send Feedback's logs box. Kept
- * once, here, with `{device}` for "Mac" or "phone", and exported to Android as
- * `apps/android/contract/analytics-copy-v1.json`, so the two clients say the same words. The
+ * once, here, with `{device}` for "Mac" or "phone", and written for Android as
+ * generated Kotlin (`AnalyticsCopyText.kt`, PEN-222), so the two clients say the same words. The
  * planned differences are keyed by platform: the Mac's extra consent line about the CLI and
  * MCP, and the Logs row's button and hint.
  *
@@ -197,14 +197,4 @@ export function analyticsCopy(
 /** Whether a key names a title, label, button or state, and so is Title Case. */
 export function isTitleKey(key: string): boolean {
   return /\.(title|label|button)$/.test(key) || key.startsWith('state.');
-}
-
-/** The contract Android reads: every key with its Mac and Android text, `{device}` filled. */
-export function copyContract(): Readonly<Record<string, { mac: string; android: string }>> {
-  return Object.fromEntries(
-    (Object.keys(ANALYTICS_COPY) as CopyKey[]).map((key) => [
-      key,
-      { mac: analyticsCopy(key, 'mac'), android: analyticsCopy(key, 'android') },
-    ]),
-  );
 }

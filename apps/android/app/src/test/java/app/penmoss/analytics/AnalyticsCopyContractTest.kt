@@ -13,46 +13,28 @@ import app.penmoss.ui.common.PenmossTheme
 import app.penmoss.ui.settings.PrivacyActions
 import app.penmoss.ui.settings.PrivacyScreen
 import app.penmoss.ui.settings.PrivacyUi
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
 
 /**
- * The phone says what the Mac says (PEN-137, AC4, AC5, AC41): every string of the analytics
- * screens is core's Android text from `apps/android/contract/analytics-copy-v1.json`, and the
- * consent question and Privacy show those words, the Mac's CLI and MCP line left out.
+ * The phone says what the Mac says (PEN-137, AC4, AC5, AC41): the analytics screens' strings are
+ * core's Android text, generated into `AnalyticsCopyText.kt` (PEN-222), and the consent question
+ * and Privacy show those words, the Mac's CLI and MCP line left out.
  */
 @RunWith(AndroidJUnit4::class)
 class AnalyticsCopyContractTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private val contract: JsonObject = run {
-        val file = System.getProperty("penmoss.contract")?.let { File(it).resolveSibling("analytics-copy-v1.json") }
-            ?: File("../contract/analytics-copy-v1.json")
-        Json.parseToJsonElement(file.readText()).jsonObject
-    }
-
-    private val android: Map<String, String> = contract.getValue("copy").jsonObject.mapValues { it.value.jsonObject.getValue("android").jsonPrimitive.content }
+    private val android: Map<String, String> = AnalyticsCopy.TEXT
 
     private fun text(key: String) = android.getValue(key)
 
     @Test
-    fun everyStringIsCoresAndroidText() {
-        assertEquals(android, AnalyticsCopy.TEXT)
-        assertEquals(android.keys.toList(), AnalyticsCopy.TEXT.keys.toList())
-        // The Title Case keys say "ID", never "Id".
-        val titles = contract.getValue("titleKeys").jsonArray.map { it.jsonPrimitive.content }
-        assertTrue(titles.isNotEmpty())
-        for (key in titles) assertTrue(key, !Regex("\\bId\\b").containsMatchIn(text(key)))
+    fun theStatesAreTheRecordsAndTheMacsLineIsOff() {
         assertEquals("", text("consent.recorded.4"))
         assertEquals("Share Log File", text("privacy.logs.button"))
         // The viewer's state names are the record's.
@@ -73,7 +55,8 @@ class AnalyticsCopyContractTest {
         compose.onNodeWithText(text("privacy.lead"), useUnmergedTree = true).assertDoesNotExist()
         // The answers stay in view below the words.
         for (key in listOf("consent.share.button", "consent.dontShare.button")) compose.onNodeWithText(text(key), useUnmergedTree = true).assertIsDisplayed()
-        val mac = contract.getValue("copy").jsonObject.getValue("consent.recorded.4").jsonObject.getValue("mac").jsonPrimitive.content
+        // Core's Mac-only line (copy.ts `consent.recorded.4`).
+        val mac = "CLI commands and agents’ MCP calls, by name"
         assertEquals(0, compose.onAllNodes(hasText(mac)).fetchSemanticsNodes().size)
         compose.onNodeWithTag("consent-dont-share").performClick()
         compose.onNodeWithTag("consent-share").performClick()

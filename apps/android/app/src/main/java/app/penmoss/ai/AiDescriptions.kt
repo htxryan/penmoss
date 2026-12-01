@@ -30,31 +30,28 @@ import java.io.IOException
  * key only; with none set up it sends nothing, and the Mac describes its notes once they sync.
  */
 
-/** The settings AI Descriptions reads, by key (core's `ai-description.ts`). */
+/** The settings AI Descriptions reads, by key (core's `ai-description.ts`, generated into [AiDescriptionCore]). */
 object AiKeys {
-    const val GLOBAL = "ai.description.global"
-    const val WHEN = "ai.description.when"
-    const val PAUSE = "ai.description.pause"
-    const val MODEL = "ai.description.model"
-    const val PROMPT = "ai.description.prompt"
+    const val GLOBAL = AiDescriptionCore.GLOBAL_SETTING
+    const val WHEN = AiDescriptionCore.WHEN_SETTING
+    const val PAUSE = AiDescriptionCore.PAUSE_SETTING
+    const val MODEL = AiDescriptionCore.MODEL_SETTING
+    const val PROMPT = AiDescriptionCore.PROMPT_SETTING
 
     /** The prompt for a tag's description (A1677; core's `AI_TAG_PROMPT_SETTING`). */
-    const val TAG_PROMPT = "ai.description.tagPrompt"
-    const val PROVIDER = "ai.provider"
-    const val NOTEBOOK = "ai.description"
+    const val TAG_PROMPT = AiDescriptionCore.TAG_PROMPT_SETTING
+    const val PROVIDER = AiDescriptionCore.PROVIDER_SETTING
+    const val NOTEBOOK = AiDescriptionCore.NOTEBOOK_SETTING
 
     const val ANTHROPIC = "anthropic"
     const val NONE = "none"
 
     /** Anthropic's models, the fastest first (core's `ANTHROPIC_MODELS`). */
-    val MODELS: List<Pair<String, String>> = listOf(
-        "claude-haiku-5-5" to "Claude Haiku 5.5",
-        "claude-sonnet-5-5" to "Claude Sonnet 5.5",
-    )
+    val MODELS: List<Pair<String, String>> = AiDescriptionCore.ANTHROPIC_MODELS
 
     /** The pauses offered, in seconds (core's `PAUSE_CHOICES_SECONDS`), 2 minutes by default. */
-    val PAUSES: List<Int> = listOf(30, 60, 120, 300, 600)
-    const val DEFAULT_PAUSE = 120
+    val PAUSES: List<Int> = AiDescriptionCore.PAUSE_CHOICES_SECONDS
+    const val DEFAULT_PAUSE = AiDescriptionCore.DEFAULT_PAUSE_SECONDS
 }
 
 /** One HTTP exchange: what [AnthropicClient] needs of OkHttp, so tests give a fake. */
