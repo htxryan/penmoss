@@ -31,10 +31,6 @@ export interface Tick {
   readonly skipped: readonly { readonly issue: number; readonly reason: string }[];
 }
 
-/**
- * In progress cards the factory claimed (a marker comment) but no live run holds: the daemon
- * died mid-run (R12). They are restarted on the same branch, ahead of new Ready cards.
- */
 /** A card in one of `statuses` the factory may act on: open, in its repo, and not Blocked (R23). */
 export function actionable(
   item: BoardItem,
@@ -49,6 +45,10 @@ export function actionable(
   );
 }
 
+/**
+ * In progress cards the factory claimed (a marker comment) but no live run holds: the daemon
+ * died mid-run (R12). They are restarted on the same branch, ahead of new Ready cards.
+ */
 function orphans(
   board: Board,
   config: FactoryConfig,

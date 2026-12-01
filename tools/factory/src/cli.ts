@@ -7,7 +7,7 @@ import { loadConfig, slotFrom, type FactoryConfig } from './config.ts';
 import { loginCheck } from './claude-login.ts';
 import { baseNote, hostChecks, report } from './doctor.ts';
 import { runDoctor } from './doctor-run.ts';
-import { errorMessage, isAlive, nodeExec } from './exec.ts';
+import { errorMessage, isOwnAlive, nodeExec } from './exec.ts';
 import { createGh } from './github.ts';
 import { elsewhere, pickNext, priorityName, type Pick } from './pick.ts';
 import { existsSync, readFileSync } from 'node:fs';
@@ -171,7 +171,7 @@ function updateDeps(): UpdateDeps {
   return {
     ...agentDeps(),
     pid: process.pid,
-    alive: isAlive,
+    alive: isOwnAlive,
     now: () => new Date(),
     log: (line) => console.log(`${new Date().toISOString()} ${line}`),
   };
@@ -191,7 +191,7 @@ function status(config: FactoryConfig): number {
     console.log('The daemon has not run yet (task factory:install).');
     return 1;
   }
-  console.log(formatStatus(s, config, codeDir(config), new Date(), isAlive).join('\n'));
+  console.log(formatStatus(s, config, codeDir(config), new Date(), isOwnAlive).join('\n'));
   return 0;
 }
 

@@ -20,6 +20,7 @@ import { editorSchema } from '@penmoss/editor/schema';
 import { Icon } from '@penmoss/ui/icons';
 import {
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -310,10 +311,7 @@ export function VersionView({
   // Esc closes it from anywhere in it or in the panel, before the panel's own Esc closes the
   // panel. Not from elsewhere: a menu or the palette over it takes its own Esc.
   const tracked = useTrackedDialog('version');
-  const closeRef = useRef(onClose);
-  useLayoutEffect(() => {
-    closeRef.current = onClose;
-  });
+  const close = useEffectEvent(onClose);
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return;
@@ -326,7 +324,7 @@ export function VersionView({
       if (!within) return;
       event.preventDefault();
       event.stopPropagation();
-      closeRef.current();
+      close();
     };
     document.addEventListener('keydown', onKeyDown, true);
     return () => document.removeEventListener('keydown', onKeyDown, true);

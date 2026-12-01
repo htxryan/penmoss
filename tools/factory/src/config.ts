@@ -138,7 +138,6 @@ export type ConfigResult =
 
 const DEFAULT_CONFIG_PATH = new URL('../factory.config.json', import.meta.url);
 
-/** Expands a leading `~/` to the home folder; other paths are returned as they are. */
 /**
  * The slot `--slot <id>` names, or the first one without the flag; for a slot the config lacks,
  * what to tell the person instead.
@@ -147,7 +146,9 @@ export function slotFrom(
   config: FactoryConfig,
   args: readonly string[],
 ): { readonly slot: SlotConfig } | { readonly error: string } {
-  const asked = args.includes('--slot') ? args[args.indexOf('--slot') + 1] : undefined;
+  const flag = args.indexOf('--slot');
+  if (flag >= 0 && args[flag + 1] === undefined) return { error: 'no slot given after --slot' };
+  const asked = flag >= 0 ? args[flag + 1] : undefined;
   const id = asked === undefined ? (config.slots[0]?.id ?? 1) : Number(asked);
   const slot = config.slots.find((s) => s.id === id);
   return slot
@@ -155,6 +156,7 @@ export function slotFrom(
     : { error: `no slot ${String(asked)} (slots: ${config.slots.map((s) => s.id).join(', ')})` };
 }
 
+/** Expands a leading `~/` to the home folder; other paths are returned as they are. */
 export function expandHome(path: string, home: string = homedir()): string {
   return path === '~' ? home : path.startsWith('~/') ? join(home, path.slice(2)) : path;
 }

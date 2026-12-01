@@ -16,7 +16,7 @@ import {
   writeSync,
 } from 'node:fs';
 import { join } from 'node:path';
-import { errorMessage, isAlive, nodeExec } from './exec.ts';
+import { errorMessage, isOwnAlive, nodeExec } from './exec.ts';
 import { sweep } from './janitor.ts';
 import { expandHome, type FactoryConfig } from './config.ts';
 import { actionable, labelProblems, tick, type Running } from './dispatcher.ts';
@@ -37,7 +37,7 @@ export interface Lock {
 export function takeLock(
   path: string,
   pid = process.pid,
-  alive = isAlive,
+  alive = isOwnAlive,
 ): { ok: true; lock: Lock } | { ok: false; holder: number } {
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
@@ -136,7 +136,7 @@ export async function runDaemon(
         );
       }
       // factory:update is waiting for the runs to finish: start nothing new until it restarts us.
-      const hold = updatePending(config, isAlive);
+      const hold = updatePending(config, isOwnAlive);
       if (hold !== held)
         log(hold ? 'Holding new work for task factory:update.' : 'No longer held.');
       held = hold;

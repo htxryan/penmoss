@@ -176,6 +176,20 @@ export function isAlive(pid: number): boolean {
 }
 
 /**
+ * Whether a pid the factory wrote down (its daemon's lock, an update's marker) is still one of
+ * its own processes. EPERM means the pid was reused by another user's process since: not ours,
+ * so the lock or marker is stale.
+ */
+export function isOwnAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * The least a child process starts with: PATH and HOME from `from` (the factory's own by
  * default), nothing else it inherits. Callers add what the command needs.
  */

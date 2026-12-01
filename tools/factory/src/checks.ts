@@ -88,7 +88,8 @@ export function prChecks(gh: Gh, repo: string, pr: string): Promise<CheckRun[]> 
       'name,state,bucket,link,startedAt,workflow',
     ])
     .catch((error: unknown) => {
-      if (error instanceof GhError) return [];
+      // Exit 0 with nothing to parse (no checks yet) is none too.
+      if (error instanceof GhError || error instanceof SyntaxError) return [];
       throw error;
     });
 }

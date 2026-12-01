@@ -66,7 +66,8 @@ export function recent(
     const runs = runsOf(events);
     runs.forEach((run, i) => {
       for (const e of run.events) {
-        if (Date.parse(e.at) < from.getTime()) continue;
+        // Not `<`: a line with no time (NaN) is never in the window.
+        if (!(Date.parse(e.at) >= from.getTime())) continue;
         const push = (what: string, detail: string, tone: Tone) =>
           outcomes.push({ at: e.at, issue, key, what, detail, tone });
         if (e.event === 'claimed' && !str(e['phase'])) {

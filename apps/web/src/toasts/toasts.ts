@@ -4,7 +4,7 @@
  * and controls (Trash's Undo, Feedback's link) keeps its logic and renders into the stack
  * through a `ToastSlot`, which takes its place in the same order.
  */
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useEffectEvent, useState, useSyncExternalStore } from 'react';
 
 /** What a toast reports: a success (a check), a refusal or failure (a warning), or neither. */
 export type ToastTone = 'done' | 'error' | 'info';
@@ -192,13 +192,10 @@ export function useHeldTimeout(
   onExpire: () => void,
 ): (held: boolean) => void {
   const [held, setHeld] = useState(false);
-  const latest = useRef(onExpire);
-  useLayoutEffect(() => {
-    latest.current = onExpire;
-  });
+  const expire = useEffectEvent(onExpire);
   useEffect(() => {
     if (!shown || held) return;
-    const timer = setTimeout(() => latest.current(), ms);
+    const timer = setTimeout(() => expire(), ms);
     return () => clearTimeout(timer);
   }, [shown, held, ms]);
   return setHeld;
