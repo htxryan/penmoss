@@ -9,8 +9,11 @@
 export const FORK_GUARD =
   "github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository";
 
-/** GitHub's own runner labels. Any other runs-on, an expression included, counts as self-hosted. */
-const GITHUB_HOSTED = /^(ubuntu|macos|windows)-[\w.-]+$/;
+/**
+ * GitHub's own runner images, of any size (labels ignore case). Any other runs-on, an expression
+ * included, counts as self-hosted.
+ */
+export const GITHUB_HOSTED = /^(ubuntu|macos|windows)-[\w.-]+$/i;
 
 /**
  * @typedef {{ name: string, title: string, runsOn: string, if: string | null, needs: string[], permissions: string | null }} Job

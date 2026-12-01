@@ -2,7 +2,7 @@
 import { BrowserWindow, shell, type WebContents } from 'electron';
 import { windows } from './app-state';
 import { isAppUrl, isExternalUrl, openedLink } from './security';
-import { noteWindowPath, NoteWindowGate } from './windows';
+import { noteWindowPath, NoteWindowGate } from './window-registry';
 import { openInMain } from './windows/main-window';
 import { createNoteWindow } from './windows/note-window';
 

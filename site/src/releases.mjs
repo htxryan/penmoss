@@ -2,7 +2,7 @@
 // the apps read it (.github/scripts/release-notes.mjs writes it). Plain JavaScript so build.mjs's
 // tests (node --test) and the Astro page share it.
 
-/** The kinds, in the order the page lists them. */
+/** The kinds .github/scripts/release-note.mjs writes, in the order the page lists them. */
 const KINDS = /** @type {const} */ ([
   ['new', 'New'],
   ['improved', 'Improved'],

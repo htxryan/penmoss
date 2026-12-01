@@ -1,15 +1,7 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 
 import { desktopFakeGitHubPort } from '../../../../scripts/checkout-ports.mjs';
-import {
-  body,
-  launch,
-  mainBounds,
-  removeDataDirs,
-  gitNotebook,
-  ULID,
-  type Launched,
-} from './support';
+import { gitNotebook, launch, type Launched, mainBounds, newNote, removeDataDirs } from './support';
 
 // T49 (A798) in the Mac app: Help → Send feedback, the window captured by the main process
 // (capturePage) before the form is drawn and offered unticked, the context naming the Mac app
@@ -19,8 +11,6 @@ import {
 // GitHub refuses is said plainly and not kept, and the issue is filed once one is saved. The
 // web suite (apps/web/test/e2e/send-feedback.spec.ts) covers the form.
 
-const mac = process.platform === 'darwin';
-const NEW_NOTE = mac ? 'Meta+Alt+KeyN' : 'Alt+KeyN';
 const RUN = `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
 const MARKER = `QUIETMARKER${RUN}`;
 const WINDOW = /^app:\/\/penmoss\/window\/notes\/[0-9A-HJKMNP-TV-Z]{26}$/;
@@ -67,17 +57,6 @@ interface FakeIssue {
 async function fakeIssue(title: string): Promise<FakeIssue | undefined> {
   const issues = (await (await fetch(`${FAKE}/__fake/issues`)).json()) as FakeIssue[];
   return issues.find((issue) => issue.title === title);
-}
-
-async function newNote(page: Page, title: string, text: string): Promise<void> {
-  await expect(page.locator('button[data-command="note.new"]')).toBeVisible();
-  await page.keyboard.press(NEW_NOTE);
-  await expect(page).toHaveURL(ULID);
-  await expect(page.getByTestId('note-title')).toBeFocused();
-  await page.keyboard.type(title);
-  await page.keyboard.press('Enter');
-  await page.keyboard.type(text);
-  await expect(body(page)).toContainText(text);
 }
 
 const go = (page: Page, path: string) =>

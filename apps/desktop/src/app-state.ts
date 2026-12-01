@@ -15,7 +15,7 @@ import { MainInbox } from './main-inbox';
 import type { MenuModel } from './menu';
 import { StoreRequests } from './store-requests';
 import { debouncedWriter } from './theme';
-import { WindowRegistry } from './windows';
+import { WindowRegistry } from './window-registry';
 
 protocol.registerSchemesAsPrivileged([
   {

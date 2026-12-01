@@ -8,9 +8,10 @@
 // other host. `node build.mjs` is `task site:build`.
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { longDate } from './src/releases.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -34,14 +35,7 @@ export function releaseInfo(release) {
   return {
     version: release.tag_name.replace(/^v/, ''),
     tag: release.tag_name,
-    date: published
-      ? published.toLocaleDateString('en-GB', {
-          day: 'numeric',
-          month: 'long',
-          year: 'numeric',
-          timeZone: 'UTC',
-        })
-      : null,
+    date: published ? longDate(published.toISOString().slice(0, 10)) : null,
     mac: sizeOf(DOWNLOAD_FILES.mac),
     android: sizeOf(DOWNLOAD_FILES.android),
   };
@@ -255,7 +249,7 @@ export function writeHeaders(dist) {
   return { pages: htmlFiles(dist).length, hashes: new Set(hashes).size };
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   // PENMOSS_SITE_RELEASE: a tag to describe instead of the latest (a rehearsal), or `none` to
   // skip the API (offline, and the tests of the built site).
   const wanted = process.env['PENMOSS_SITE_RELEASE'];

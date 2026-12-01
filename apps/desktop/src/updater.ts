@@ -40,8 +40,9 @@ import type {
   DesktopUpdateState,
 } from '../../web/src/desktop/bridge';
 import { existsSync } from 'node:fs';
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { writeFileAtomic } from './atomic-file';
 
 const RELEASES_URL = 'https://github.com/htxryan/penmoss/releases';
 export const CHECK_EVERY_MS = 60 * 60 * 1000;
@@ -415,16 +416,13 @@ export class Updates {
 
   private async write(): Promise<void> {
     await mkdir(this.options.dir, { recursive: true });
-    const path = join(this.options.dir, PREFS);
-    const next = `${path}.${process.pid}.tmp`;
     const prefs = {
       auto: this.auto,
       channel: this.channel,
       lastSeenVersion: this.lastSeen ?? undefined,
       previousVersion: this.previous ?? undefined,
     };
-    await writeFile(next, `${JSON.stringify(prefs)}\n`);
-    await rename(next, path);
+    await writeFileAtomic(join(this.options.dir, PREFS), `${JSON.stringify(prefs)}\n`);
   }
 
   private set(

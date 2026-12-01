@@ -368,6 +368,27 @@ export async function mainBounds(
 
 export const body = (page: Page) => page.getByTestId('note-body').locator('.ProseMirror');
 
+/** New Note's shortcut: ⌥⌘N on a Mac, Alt+N elsewhere. */
+export const NEW_NOTE = process.platform === 'darwin' ? 'Meta+Alt+KeyN' : 'Alt+KeyN';
+
+/**
+ * Makes a note with New Note's shortcut and types its title, then `text` (each line a paragraph)
+ * when given, and waits until the body shows its last line. Gives the note's id.
+ */
+export async function newNote(page: Page, title: string, text?: string): Promise<string> {
+  await expect(page.locator('button[data-command="note.new"]').first()).toBeVisible();
+  await page.keyboard.press(NEW_NOTE);
+  await expect(page).toHaveURL(ULID);
+  await expect(page.getByTestId('note-title')).toBeFocused();
+  await page.keyboard.type(title);
+  if (text !== undefined) {
+    await page.keyboard.press('Enter');
+    await page.keyboard.type(text);
+    await expect(body(page)).toContainText(text.split('\n').at(-1) ?? '');
+  }
+  return ULID.exec(new URL(page.url()).pathname)?.[1] ?? '';
+}
+
 /** Goes to a path inside the app, as a link does (no reload). */
 export const go = (page: Page, path: string) =>
   page.evaluate((to) => {

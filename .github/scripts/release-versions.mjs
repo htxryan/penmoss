@@ -2,7 +2,7 @@
 
 const BUILD = /^build-(\d+)$/;
 /** A stable tag (P3, P5): vX.Y.Z, no suffix. */
-const STABLE_TAG = /^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
+export const STABLE_TAG = /^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 /** A release tag (P3, R5): vX.Y.Z, or vX.Y.Z-rc.N for a rehearsal. */
 const RELEASE_TAG = /^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-rc\.([1-9]\d*))?$/;
 

@@ -8,20 +8,21 @@ import {
   body,
   gitNotebook,
   launch,
+  type Launched,
   mainBounds,
+  NEW_NOTE,
+  newNote,
   removeDataDirs,
   repositoryFile,
   repositoryFiles,
   runInMainPage,
   ULID,
-  type Launched,
 } from './support';
 
 // T29: the Mac app's shell, under Electron on Linux (xvfb) as the CI stand-in for the Mac. Notes
 // live in a git notebook on a bare repository here (T59: there is no Penmoss server).
 
 const mac = process.platform === 'darwin';
-const NEW_NOTE = mac ? 'Meta+Alt+KeyN' : 'Alt+KeyN';
 const opened: Launched[] = [];
 
 test.afterEach(async () => {
@@ -38,19 +39,6 @@ async function start(options: Parameters<typeof launch>[0] = {}): Promise<Launch
 async function quit(launched: Launched): Promise<void> {
   opened.splice(opened.indexOf(launched), 1);
   await launched.app.close();
-}
-
-async function newNote(launched: Launched, title: string, text: string): Promise<string> {
-  const { page } = launched;
-  await expect(page.locator('button[data-command="note.new"]')).toBeVisible();
-  await page.keyboard.press(NEW_NOTE);
-  await expect(page).toHaveURL(ULID);
-  await expect(page.getByTestId('note-title')).toBeFocused();
-  await page.keyboard.type(title);
-  await page.keyboard.press('Enter');
-  await page.keyboard.type(text);
-  await expect(body(page)).toContainText(text);
-  return ULID.exec(new URL(page.url()).pathname)![1]!;
 }
 
 const isEditable = async (app: Launched) =>
@@ -112,7 +100,7 @@ test('edits a note in a git notebook, opens it again with the network blocked, a
 
   const { remote } = await gitNotebook(first);
   const title = `Desktop ${tag}`;
-  const id = await newNote(first, title, `typed in the Mac app ${tag}`);
+  const id = await newNote(first.page, title, `typed in the Mac app ${tag}`);
   // Quitting pushes it (the closing sync, A825).
   await quit(first);
   const file = () => repositoryFiles(remote).find((path) => path.endsWith(`${title}.md`));
@@ -153,7 +141,7 @@ test('quitting straight after typing keeps the last keystrokes', async () => {
   const tag = `k${Date.now().toString(36)}`;
   const first = await start();
   await gitNotebook(first);
-  const id = await newNote(first, `Quit ${tag}`, `first words ${tag}`);
+  const id = await newNote(first.page, `Quit ${tag}`, `first words ${tag}`);
   await first.page.keyboard.type(` and the very last ${tag}`);
   // ⌘Q at once, before any debounce has stored the last keys: the app stores them first.
   await quit(first);
@@ -261,7 +249,7 @@ test('opens penmoss://note links in the running app', async () => {
   const launched = await start();
   const { app, page } = launched;
   await gitNotebook(launched);
-  const id = await newNote(launched, `Linked ${Date.now().toString(36)}`, 'deep link target');
+  const id = await newNote(launched.page, `Linked ${Date.now().toString(36)}`, 'deep link target');
   await page.evaluate(() => window.history.pushState(null, '', '/'));
   await page.evaluate(() => window.dispatchEvent(new PopStateEvent('popstate')));
   await expect(page).toHaveURL('app://penmoss/');
@@ -295,7 +283,7 @@ test('opens penmoss://note links in the running app', async () => {
 test('reopens the last note on launch, and Settings goes back to it (B13)', async () => {
   const first = await start();
   await gitNotebook(first);
-  const id = await newNote(first, `Last ${Date.now().toString(36)}`, 'reopened on launch');
+  const id = await newNote(first.page, `Last ${Date.now().toString(36)}`, 'reopened on launch');
   await quit(first);
   const again = await start({ userData: first.userData });
   await expect(again.page).toHaveURL(`app://penmoss/notes/${id}`);
@@ -326,7 +314,7 @@ test('copies a note as rich text with HTML, plain text and markdown in one clipb
   const launched = await start();
   const { app, page } = launched;
   await gitNotebook(launched);
-  await newNote(launched, 'Clipboard', '');
+  await newNote(launched.page, 'Clipboard', '');
   await page.keyboard.type('Some **bold** words');
   await expect(body(page).locator('strong')).toHaveText('bold');
   await app.evaluate(({ clipboard }) => clipboard.clear());

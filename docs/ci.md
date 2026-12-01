@@ -81,7 +81,7 @@ On main, a Mac build brings the Android jobs with it, so the build's release has
 - A runner runs one job at a time. Three runners give three jobs at once; a fourth waits in GitHub's queue.
 - `.github/actionlint.yaml` lists the custom labels, so actionlint accepts them, and `.github/scripts/runner-policy.mjs` allows exactly these (with `self-hosted`, `macOS` and `ARM64`).
 
-**If a job ran on a Mac runner again.** `.github/actions/setup` no longer keeps a self-hosted runner's caches in its tool cache, and `.github/scripts/mac-runner.sh` (free ports, stop Gradle, empty the checkout after each job) is gone (A1481): no job has run self-hosted since A1348. Bring both back from commit f072e31 before pointing a job at a Mac.
+**If a job ran on a Mac runner again.** `.github/actions/setup` no longer keeps a self-hosted runner's caches in its tool cache, and `.github/scripts/mac-runner.sh` (free ports, stop Gradle, empty the checkout after each job) is gone (A1481): no job has run self-hosted since A1348. Bring both back from commit f072e31 before pointing a job at a Mac. The Android SDK action's macOS download and the emulator script's runner-cache AVD folder went later; take them from git history too.
 
 ## 3. When the Mac is asleep
 

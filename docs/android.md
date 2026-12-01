@@ -676,8 +676,8 @@ What is already in place:
 2. **Upload** from the worker, once its service account is set up (below, A692):
 
    ```sh
-   task android:publish-internal -- --dry-run
-   task android:publish-internal -- --notes "What changed"
+   task android:publish:internal -- --dry-run
+   task android:publish:internal -- --notes "What changed"
    ```
 
    The first validates an edit with the bundle on the internal track, then deletes it, so nothing is published; the second releases it to internal testing (status completed). Each prints the version code and the track. It also sends the bundle's native libraries as that version's native debug symbols (A691). Without the service account, upload by hand: in Play Console → Test and release → Testing → Internal testing, choose **Create new release**, upload the `.aab`, add release notes, then choose **Next** and **Save and publish**. Internal testing releases are usually available within minutes.
@@ -688,7 +688,7 @@ Release builds are not minified until one has run on the Pixel (A287). When R8 i
 
 ### Publish from the worker (once: a service account)
 
-`task android:publish-internal` (`apps/android/play/publish_internal.py`, A692) signs in to the Google Play Developer API as a service account, with its JSON key at `~/.config/penmoss/play-service-account.json` on the worker. Until the key is there it stops and says so. Set it up once:
+`task android:publish:internal` (`apps/android/play/publish_internal.py`, A692) signs in to the Google Play Developer API as a service account, with its JSON key at `~/.config/penmoss/play-service-account.json` on the worker. Until the key is there it stops and says so. Set it up once:
 
 1. **A Cloud project and the API.** In the [Google Cloud console](https://console.cloud.google.com/), create a project (for example `penmoss-play`), then open APIs & Services → Library, find **Google Play Android Developer API** and choose **Enable**.
 2. **A service account and its key.** In IAM & Admin → Service accounts, choose **Create service account** (name `penmoss-publish`), and grant it no Cloud roles. Open it → Keys → **Add key** → **Create new key** → **JSON**. The browser downloads the key: it is a password, so keep it out of chats, email and git, and keep a copy in the password manager.
@@ -700,7 +700,7 @@ Release builds are not minified until one has run on the Pixel (A287). When R8 i
    ssh worker chmod 600 .config/penmoss/play-service-account.json
    ```
 
-   Then delete the download. To check everything without publishing, build (above) and run `task android:publish-internal -- --dry-run` on the worker. A 403 means the invite (step 3) has not reached Play yet, or lacks Penmoss; a 404, the API is not enabled for the key's project (step 1).
+   Then delete the download. To check everything without publishing, build (above) and run `task android:publish:internal -- --dry-run` on the worker. A 403 means the invite (step 3) has not reached Play yet, or lacks Penmoss; a 404, the API is not enabled for the key's project (step 1).
 
 The script never prints what the key holds. `--key <path>` or `PENMOSS_PLAY_KEY` names another key file, and `--aab <path>` another bundle; the track is always internal. Its tests use a fake Play client: `task android:publish:test`.
 

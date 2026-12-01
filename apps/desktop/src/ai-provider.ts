@@ -15,7 +15,7 @@
  * The list of providers is data (`PROVIDERS`), so another one is an entry here and a branch in
  * `describe`, with no new page.
  */
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -29,6 +29,7 @@ import type {
   DesktopAiProvider,
   DesktopAiStatus,
 } from '../../web/src/desktop/bridge';
+import { writeFileAtomic } from './atomic-file';
 
 type Fetch = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
 
@@ -128,9 +129,7 @@ export class AiProviders {
 
   private async keep(keys: StoredKeys): Promise<void> {
     await mkdir(this.options.dir, { recursive: true });
-    const temp = `${this.file}.${process.pid}.tmp`;
-    await writeFile(temp, JSON.stringify(keys), { mode: 0o600 });
-    await rename(temp, this.file);
+    await writeFileAtomic(this.file, JSON.stringify(keys));
     this.keys = keys;
     this.options.onChange?.();
   }

@@ -5,7 +5,7 @@ import { PAGE_ORIGIN } from '../config';
 import { setKeepOnTop, titleBarOptions } from '../mac-window';
 import type { Rect } from '../window-state';
 import { MIN_HEIGHT, MIN_WIDTH } from '../window-state';
-import { cascadeBounds } from '../windows';
+import { cascadeBounds } from '../window-registry';
 import { background, newTitleBar, storeBeforeClose, track, webPreferences } from './window-common';
 
 /**

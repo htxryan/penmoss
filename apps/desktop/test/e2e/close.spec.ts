@@ -1,17 +1,17 @@
 import { chmodSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
+import { expect, test, type ElectronApplication } from '@playwright/test';
 import {
   body,
   gitNotebook,
   go,
   launch,
+  type Launched,
   mainBounds,
+  newNote,
   removeDataDirs,
   repositoryFile,
   repositoryFiles,
-  ULID,
-  type Launched,
 } from './support';
 
 // A1577: closing a window (its red button, ⌘W) and quitting (⌘Q) take the windows off the
@@ -21,7 +21,6 @@ import {
 // windows used to stay on the screen for all of it.
 
 const mac = process.platform === 'darwin';
-const NEW_NOTE = mac ? 'Meta+Alt+KeyN' : 'Alt+KeyN';
 const WINDOW = /^app:\/\/penmoss\/window\/notes\/[0-9A-HJKMNP-TV-Z]{26}$/;
 const RUN = `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
 /** How long a push takes here. */
@@ -55,18 +54,6 @@ function slowPushes(remote: string): void {
   const hook = join(remote, 'hooks', 'pre-receive');
   writeFileSync(hook, `#!/bin/sh\nsleep ${PUSH_SECONDS}\nexit 0\n`);
   chmodSync(hook, 0o755);
-}
-
-async function newNote(page: Page, title: string, text: string): Promise<string> {
-  await expect(page.locator('button[data-command="note.new"]')).toBeVisible();
-  await page.keyboard.press(NEW_NOTE);
-  await expect(page).toHaveURL(ULID);
-  await expect(page.getByTestId('note-title')).toBeFocused();
-  await page.keyboard.type(title);
-  await page.keyboard.press('Enter');
-  await page.keyboard.type(text);
-  await expect(body(page)).toContainText(text);
-  return ULID.exec(new URL(page.url()).pathname)![1]!;
 }
 
 /** The note's markdown on the remote's branch, or '' before it is there. */

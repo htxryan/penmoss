@@ -12,8 +12,10 @@ tasks:
     desc: Build the penmoss CLI into packages/cli/dist/penmoss.js (docs/cli.md)
     cmds:
       - pnpm --silent --filter @penmoss/cli build
+    # The CLI bundles core, git-notebook and embed, so their sources count too.
     sources:
       - packages/cli/src/**/*.ts
+      - packages/{core,git-notebook,embed,model}/src/**/*.ts
       - packages/cli/build.js
       - packages/cli/package.json
     generates:

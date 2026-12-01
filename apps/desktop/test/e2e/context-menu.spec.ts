@@ -1,20 +1,10 @@
-import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
-import {
-  body,
-  launch,
-  mainBounds,
-  removeDataDirs,
-  gitNotebook,
-  ULID,
-  type Launched,
-} from './support';
+import { expect, test, type ElectronApplication } from '@playwright/test';
+import { gitNotebook, launch, type Launched, mainBounds, newNote, removeDataDirs } from './support';
 
 // T42 (#104 items 1–9) in the Mac app: what differs from the browser. The page's own context
 // menu opens on a right-click (Electron shows no native one), the menus list Settings → Display
 // and Sync, and Sync stopped leads to Settings → Sync. The web suite covers the rest.
 
-const mac = process.platform === 'darwin';
-const NEW_NOTE = mac ? 'Meta+Alt+KeyN' : 'Alt+KeyN';
 const RUN = `e${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
 const opened: Launched[] = [];
 
@@ -42,17 +32,6 @@ const menuIds = (app: ElectronApplication, label: string) =>
     const menu = Menu.getApplicationMenu()?.items.find((item) => item.label === name);
     return menu?.submenu?.items.map((item) => item.id).filter(Boolean) ?? [];
   }, label);
-
-async function newNote(page: Page, title: string, text: string): Promise<void> {
-  await expect(page.locator('button[data-command="note.new"]')).toBeVisible();
-  await page.keyboard.press(NEW_NOTE);
-  await expect(page).toHaveURL(ULID);
-  await expect(page.getByTestId('note-title')).toBeFocused();
-  await page.keyboard.type(title);
-  await page.keyboard.press('Enter');
-  await page.keyboard.type(text);
-  await expect(body(page)).toContainText(text);
-}
 
 test('a right-click opens the page’s own menu; the note’s ⋯ menu; Display settings', async () => {
   const launched = await start();

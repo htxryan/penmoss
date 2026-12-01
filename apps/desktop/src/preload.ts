@@ -74,15 +74,15 @@ const titleBar = ((style) => (style === 'compact' || style === 'native' ? style 
 
 type CaptureGit = Pick<DesktopGit, 'list' | 'onChange'>;
 
+/** An account named by the page (A1617): a login, null for one GitHub never named, else none. */
+const accountArg = (value: unknown): string | null | undefined =>
+  value === null ? null : typeof value === 'string' ? value : undefined;
+
 /**
  * Git notebooks (T50 G3, G5; A853–A857): main runs git and keeps each notebook's token; the
  * page's engine calls git through `op`. The owner checks (Remove, Delete for good) carry the
  * gesture: main refuses without one, then asks Touch ID. Main and note windows only.
  */
-/** An account named by the page (A1617): a login, null for one GitHub never named, else none. */
-const accountArg = (value: unknown): string | null | undefined =>
-  value === null ? null : typeof value === 'string' ? value : undefined;
-
 const git = {
   list: () => invoke('gitList'),
   add: (input) => invoke('gitAdd', input),

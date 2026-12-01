@@ -5,15 +5,14 @@ import { logBlock } from '@penmoss/core/analytics';
 import { desktopFakeGitHubPort } from '../../../../scripts/checkout-ports.mjs';
 import { canaryHits, CANARIES, logFilePath } from './fake-analytics';
 import {
-  body,
   gitNotebook,
   go,
   holdForProof,
   launch,
-  mainBounds,
-  removeDataDirs,
-  ULID,
   type Launched,
+  mainBounds,
+  newNote,
+  removeDataDirs,
 } from './support';
 
 // PEN-137 ac3 in the Mac app: Send Feedback's Attach Anonymised Logs. A bug report has the box
@@ -23,8 +22,6 @@ import {
 // send-feedback.spec.ts) holds them as a collapsed "Anonymised Logs" block before its footer.
 // The web suite has the form's own steps (apps/web/test/e2e/feedback-logs.spec.ts).
 
-const mac = process.platform === 'darwin';
-const NEW_NOTE = mac ? 'Meta+Alt+KeyN' : 'Alt+KeyN';
 const RUN = `f${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
 const FAKE = `http://127.0.0.1:${desktopFakeGitHubPort()}`;
 const NOTE_TITLE = CANARIES.notes[0]!.title;
@@ -64,17 +61,6 @@ async function sendFeedback(app: ElectronApplication, page: Page) {
   const form = page.getByRole('dialog', { name: 'Send Feedback' });
   await expect(form).toBeVisible();
   return form;
-}
-
-async function newNote(page: Page, title: string, text: string): Promise<void> {
-  await expect(page.locator('button[data-command="note.new"]').first()).toBeVisible();
-  await page.keyboard.press(NEW_NOTE);
-  await expect(page).toHaveURL(ULID);
-  await expect(page.getByTestId('note-title')).toBeFocused();
-  await page.keyboard.type(title);
-  await page.keyboard.press('Enter');
-  await page.keyboard.type(text);
-  await expect(body(page)).toContainText(text);
 }
 
 /** A log line as main writes it: its time, level and source, then the message. */

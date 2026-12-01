@@ -54,18 +54,10 @@ fail() {
   exit 1
 }
 
-# On a Mac the AVD folder is in this runner's tool cache (.github/actions/setup), so each runner
-# keeps its own, made once. A hosted runner has no PENMOSS_CACHE, and is thrown away after the job.
+# The AVD lives in ~/.android/avd: a hosted runner is thrown away after the job.
 sdk_env() {
   : "${ANDROID_HOME:?the Android SDK (.github/actions/android-sdk)}"
-  if [ -z "${ANDROID_AVD_HOME:-}" ]; then
-    if [ -n "${PENMOSS_CACHE:-}" ]; then
-      ANDROID_AVD_HOME="$PENMOSS_CACHE/android-avd"
-    else
-      ANDROID_AVD_HOME="${HOME:?}/.android/avd"
-    fi
-  fi
-  export ANDROID_AVD_HOME
+  export ANDROID_AVD_HOME="${ANDROID_AVD_HOME:-${HOME:?}/.android/avd}"
   export ANDROID_SERIAL="$SERIAL" ANDROID_ADB_SERVER_PORT="$ADB_PORT"
   export ANDROID_TMP="${RUNNER_TEMP:-${TMPDIR:-/tmp}}"
   ADB="$ANDROID_HOME/platform-tools/adb"

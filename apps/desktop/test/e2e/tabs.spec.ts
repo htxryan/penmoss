@@ -3,12 +3,13 @@ import { EVENT } from '../../src/ipc-contract';
 import { TITLE_BAR_INSET, TITLE_BAR_ROW } from '../../src/mac-window';
 import {
   body,
-  launch,
-  mainBounds,
-  removeDataDirs,
   gitNotebook,
-  ULID,
+  launch,
   type Launched,
+  mainBounds,
+  newNote,
+  removeDataDirs,
+  ULID,
 } from './support';
 
 // PEN-140 in the Mac app: note tabs in the main window. The File menu has New Tab ⌘T, Reopen
@@ -21,7 +22,6 @@ import {
 // suite (apps/web/test/e2e/tabs.spec.ts) covers the rest.
 
 const mac = process.platform === 'darwin';
-const NEW_NOTE = mac ? 'Meta+Alt+KeyN' : 'Alt+KeyN';
 const RUN = `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
 const opened: Launched[] = [];
 
@@ -87,18 +87,6 @@ const fileMenu = (app: ElectronApplication) =>
       accelerator: String(item.accelerator ?? ''),
     })),
   );
-
-async function newNote(page: Page, title: string, text: string): Promise<string> {
-  await expect(page.locator('button[data-command="note.new"]')).toBeVisible();
-  await page.keyboard.press(NEW_NOTE);
-  await expect(page).toHaveURL(ULID);
-  await expect(page.getByTestId('note-title')).toBeFocused();
-  await page.keyboard.type(title);
-  await page.keyboard.press('Enter');
-  await page.keyboard.type(text);
-  await expect(body(page)).toContainText(text);
-  return ULID.exec(new URL(page.url()).pathname)![1]!;
-}
 
 const strip = (page: Page) => page.getByRole('tablist', { name: 'Open Tabs' });
 

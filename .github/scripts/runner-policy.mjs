@@ -22,7 +22,7 @@
 import { readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { FORK_GUARD, isSelfHosted, parseWorkflow } from './workflow-yaml.mjs';
+import { FORK_GUARD, GITHUB_HOSTED, isSelfHosted, parseWorkflow } from './workflow-yaml.mjs';
 
 /** GitHub's standard hosted runners, free for a public repository (macos-latest: Apple Silicon). */
 const STANDARD_HOSTED = ['ubuntu-latest', 'ubuntu-24.04', 'macos-latest'];
@@ -37,9 +37,6 @@ const MAC_LABELS = [
   'penmoss-mac-general',
   'penmoss-mac-vm',
 ];
-
-/** GitHub's own hosted images, of any size. Anything else not self-hosted is a larger runner. */
-const HOSTED_IMAGE = /^(ubuntu|windows|macos)-[\w.-]+$/i;
 
 /**
  * Every `runs-on` in one workflow's text, as its line and value: `runs-on: x`, `runs-on: [a, b]`,
@@ -113,7 +110,7 @@ function runsOnProblem({ value, group }) {
   }
   if (labels.length === 1 && STANDARD_HOSTED.includes(labels[0] ?? '')) return null;
   const label = labels.join(', ');
-  if (labels.length === 1 && HOSTED_IMAGE.test(label)) {
+  if (labels.length === 1 && GITHUB_HOSTED.test(label)) {
     return `${label} isn't a standard hosted runner this repository uses; use ${STANDARD_HOSTED.join(' or ')}`;
   }
   return `runs-on ${label} is neither ${STANDARD_HOSTED.join(' nor ')} nor self-hosted (a larger runner is billed)`;

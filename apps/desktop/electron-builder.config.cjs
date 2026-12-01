@@ -119,20 +119,9 @@ const config = {
   extraMetadata: version ? { version } : undefined,
   directories: { output: 'release', buildResources: 'build' },
   // Everything is bundled into dist/ (build.mjs and the web build): no node_modules.
-  // dist/tray: the menu bar icon (T51, A945).
-  // dist/embed-worker.cjs and dist/ort: search by meaning's worker and WASM (T75, A1152).
-  files: [
-    'package.json',
-    'dist/boot.cjs',
-    'dist/preload.cjs',
-    'dist/embed-worker.cjs',
-    'dist/embed-utility.cjs',
-    // The usage record's worker thread (PEN-137).
-    'dist/analytics-worker.cjs',
-    'dist/ort/*',
-    'dist/tray/*.png',
-    'dist/web/**/*',
-  ],
+  // dist/*.cjs: every bundle build.mjs makes (boot, preload and the workers), so a new one ships.
+  // dist/ort: Semantic Search's WASM (T75, A1152). dist/tray: the menu bar icon (T51, A945).
+  files: ['package.json', 'dist/*.cjs', 'dist/ort/*', 'dist/tray/*.png', 'dist/web/**/*'],
   asar: true,
   npmRebuild: false,
   nodeGypRebuild: false,

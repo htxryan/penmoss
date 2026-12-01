@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Port blocks (#260, F2): two checkouts can run their dev servers and test suites side by side.
 // PENMOSS_PORT_BLOCK=n puts every fixed port at 20000 + 100·n + its offset below; block 0,
-// the default, keeps today's ports, which CI's Mac runners and Ryan's own `task dev` use. The
+// the default, keeps today's ports, which CI and Ryan's own `task dev` use. The
 // factory's slots use blocks 1 and 2 (tools/factory/factory.config.json).
 //
 //   node scripts/ports.mjs           every port for this block, as NAME=port lines

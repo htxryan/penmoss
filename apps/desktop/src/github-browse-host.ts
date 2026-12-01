@@ -2,7 +2,7 @@
  * Add a Git Notebook's GitHub browsing, in the main process (T81, #229; A1163–A1165): the
  * credential (git's own, else Penmoss's sign-in, T82) is asked for afresh on every call, used for
  * that call only, and sent only to the GitHub API base. The page gets repositories, folders and
- * owners, never the token. Used by main.ts and by the web E2E's stand-in Mac, so both test the
+ * owners, never the token. Used by services.ts and by the web E2E's stand-in Mac, so both test the
  * same code.
  */
 import {

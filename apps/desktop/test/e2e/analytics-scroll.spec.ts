@@ -8,17 +8,16 @@ import {
 } from './fake-analytics';
 import {
   bareRepository,
-  body,
   firstRunName,
   firstRunPasteUrl,
   gitNotebook,
   go,
   holdForProof,
   launch,
-  mainBounds,
-  removeDataDirs,
-  ULID,
   type Launched,
+  mainBounds,
+  newNote,
+  removeDataDirs,
 } from './support';
 
 // PEN-175 in the Mac app. The first run's last step lists how far you scroll under What Is
@@ -29,9 +28,7 @@ import {
 // switch's click and main's `setting menuBar.icon` (ac13). Main's check takes them, so they reach
 // the endpoint (ac8), and Settings → Privacy → View Analytics Data lists them, where it ends.
 
-const mac = process.platform === 'darwin';
 const RUN = `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
-const NEW_NOTE = mac ? 'Meta+Alt+KeyN' : 'Alt+KeyN';
 /** The consent list's line for the window and scrolling (core's consent.recorded.3). */
 const SCROLL_LINE =
   'The app’s and the system’s versions, the window’s size and layout, and how far you scroll';
@@ -140,18 +137,6 @@ function expectPosition(value: unknown) {
   expect(position).toBeGreaterThanOrEqual(0);
   expect(position).toBeLessThanOrEqual(1);
   expect(Math.round(position * 100)).toBeCloseTo(position * 100, 6);
-}
-
-async function newNote(page: Page, title: string, text?: string): Promise<void> {
-  await expect(page.locator('button[data-command="note.new"]').first()).toBeVisible();
-  await page.keyboard.press(NEW_NOTE);
-  await expect(page).toHaveURL(ULID);
-  await expect(page.getByTestId('note-title')).toBeFocused();
-  await page.keyboard.type(title);
-  if (text === undefined) return;
-  await page.keyboard.press('Enter');
-  await page.keyboard.type(text);
-  await expect(body(page)).toContainText(text.split('\n').at(-1)!);
 }
 
 test('the first run’s last step lists how far you scroll under What Is Recorded (ac9)', async () => {

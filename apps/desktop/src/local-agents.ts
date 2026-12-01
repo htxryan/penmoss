@@ -11,7 +11,7 @@ import { chmod, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { CliError, type NotebookEntry, type NotebookIo } from '@penmoss/cli/node';
-import type { GitAnswer, GitNotebookEntry, GitRefusal } from './git-notebooks';
+import type { GitAnswer, GitNotebookEntry, GitRefusal, OwnerCheck } from './git-notebooks';
 
 /** The switch that makes this binary the CLI (A992). */
 export const CLI_FLAG = '--penmoss-cli';
@@ -112,11 +112,6 @@ interface CliView {
   readonly server: AgentServerLines;
 }
 
-/** Answers yes or no for the person, with words main makes (Touch ID or the password). */
-export type OwnerCheck = (
-  words: string,
-) => Promise<{ readonly ok: true } | { readonly ok: false; readonly message: string }>;
-
 interface LocalAgentsOptions {
   /** The command that runs this app as the CLI: its binary, the app path in development, the switch. */
   readonly cli: readonly string[];
@@ -148,7 +143,7 @@ interface LocalAgentsOptions {
   readonly loginPath?: () => Promise<string | null>;
 }
 
-const refuse = (code: string, message: string): { ok: false; error: GitRefusal } => ({
+const refused = (code: string, message: string): { ok: false; error: GitRefusal } => ({
   ok: false,
   error: { code, message },
 });
@@ -301,7 +296,7 @@ export class LocalAgents {
   async installCli(): Promise<GitAnswer<CliView>> {
     const text = await readFile(this.scriptPath, 'utf8').catch(() => null);
     if (text !== null && !text.includes(MARKER)) {
-      return refuse(
+      return refused(
         'cli_other',
         `${this.scriptPath} is another program's, so Penmoss left it as it is. Move it away to install Penmoss's.`,
       );
@@ -338,7 +333,7 @@ export class LocalAgents {
   async removeCli(): Promise<GitAnswer<CliView>> {
     const text = await readFile(this.scriptPath, 'utf8').catch(() => null);
     if (text !== null && !text.includes(MARKER)) {
-      return refuse('cli_other', `${this.scriptPath} is another program's, so Penmoss left it.`);
+      return refused('cli_other', `${this.scriptPath} is another program's, so Penmoss left it.`);
     }
     await rm(this.scriptPath, { force: true });
     return { ok: true, value: await this.cliStatus() };
@@ -486,11 +481,11 @@ export class LocalAgents {
 
   async list(localId: unknown): Promise<GitAnswer<readonly LocalAgentView[]>> {
     const found = await this.options.notebook(localId);
-    if (!found) return refuse('not_found', 'No such git notebook.');
+    if (!found) return refused('not_found', 'No such git notebook.');
     try {
       return { ok: true, value: (await this.agentsOf(found.entry)).map((each) => this.view(each)) };
     } catch (error) {
-      return refuse('agents_unreadable', cliMessage(error));
+      return refused('agents_unreadable', cliMessage(error));
     }
   }
 
@@ -499,12 +494,12 @@ export class LocalAgents {
    * not pushed, it refuses with `unsynced_changes`; `force` loses them, after the owner check.
    */
   async disconnect(name: unknown, force: unknown): Promise<GitAnswer<null>> {
-    if (typeof name !== 'string' || !NAME.test(name)) return refuse('not_found', 'No such agent.');
+    if (typeof name !== 'string' || !NAME.test(name)) return refused('not_found', 'No such agent.');
     const notebooks = this.options.notebooks();
     const entry = (await notebooks.list().catch(() => [])).find((each) => each.name === name);
-    if (!entry || entry.writer.kind !== 'agent') return refuse('not_found', 'No such agent.');
+    if (!entry || entry.writer.kind !== 'agent') return refused('not_found', 'No such agent.');
     if (entry.automatic) {
-      return refuse(
+      return refused(
         'agent_automatic',
         'Every agent on this Mac uses this one: it goes when the notebook is removed from this Mac.',
       );
@@ -513,13 +508,13 @@ export class LocalAgents {
       const asked = await this.options.ownerCheck(
         `disconnect the agent “${entry.writer.label}” and lose the changes it has not pushed`,
       );
-      if (!asked.ok) return refuse('not_confirmed', asked.message);
+      if (!asked.ok) return refused('not_confirmed', asked.message);
     }
     try {
       await notebooks.remove(name, force === true);
       return { ok: true, value: null };
     } catch (error) {
-      return refuse(
+      return refused(
         error instanceof CliError ? error.code : 'disconnect_failed',
         cliMessage(error),
       );

@@ -10,8 +10,9 @@
  *   system gave to something else, even another git, is spared.
  */
 import { spawnSync } from 'node:child_process';
-import { readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import type { GitProcessListener } from '@penmoss/git-notebook/system-git';
+import { writeFileAtomicSync } from './atomic-file';
 
 /**
  * What `ps` says about a pid: its process group, when it started (ms since the epoch, to the
@@ -85,10 +86,8 @@ export class GitProcessFile implements GitProcessListener {
 
   private write(): void {
     try {
-      const temporary = `${this.path}.tmp`;
       const entries = [...this.live].map(([pid, at]) => ({ pid, at }));
-      writeFileSync(temporary, JSON.stringify(entries), { mode: 0o600 });
-      renameSync(temporary, this.path);
+      writeFileAtomicSync(this.path, JSON.stringify(entries));
     } catch (error) {
       this.options.log?.(`could not keep git's pids: ${String(error)}`);
     }
