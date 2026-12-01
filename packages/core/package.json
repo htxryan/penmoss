@@ -55,7 +55,8 @@
     "./title-case": "./src/title-case.ts",
     "./ai-description": "./src/ai-description.ts",
     "./drawing": "./src/drawing.ts",
-    "./words": "./src/words.ts"
+    "./words": "./src/words.ts",
+    "./node/exclusive-file": "./src/node/exclusive-file.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p .",

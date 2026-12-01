@@ -13,7 +13,8 @@
  *   never one worked out from the clock, so a clock jump (a VM resumed) never breaks a live lock;
  *   where there is none, a reboot also needs the process gone.
  * - The takeover itself runs under a second O_EXCL file, `<lock>.takeover`, and checks again,
- *   by inode and content, that the lock is still the dead one before removing it. So a waiter
+ *   by inode and content, that the lock is still the dead one before removing it (core's
+ *   `node/exclusive-file`, shared with the indexer lease). So a waiter
  *   never removes a lock another waiter just took. A takeover file older than a minute is from a
  *   process that died during one, and is cleared the same careful way.
  * - The new lock is still made with O_EXCL, and read back before it counts.
@@ -21,9 +22,17 @@
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { open, readFile, rm, stat } from 'node:fs/promises';
+import { rm } from 'node:fs/promises';
 import { hostname, uptime } from 'node:os';
 import { join } from 'node:path';
+import {
+  createExclusive,
+  type FileStamp,
+  processAlive,
+  readStamp,
+  removeIfUnchanged,
+  withTakeoverGuard,
+} from '@penmoss/core/node/exclusive-file';
 
 export interface LockHolder {
   readonly pid: number;
@@ -120,31 +129,17 @@ export function bootId(): string {
   return boot;
 }
 
-function alive(pid: number): boolean {
+/** The holder, and the file as read (its inode and bytes identify this very lock). */
+async function inspect(path: string): Promise<(FileStamp & { holder: LockHolder | null }) | null> {
+  const stamp = await readStamp(path);
+  if (!stamp) return null;
+  let holder: LockHolder | null;
   try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code === 'EPERM';
-  }
-}
-
-/** The holder, and what identifies this very file (its inode and bytes). */
-async function inspect(
-  path: string,
-): Promise<{ holder: LockHolder | null; ino: number; text: string } | null> {
-  try {
-    const [info, text] = await Promise.all([stat(path), readFile(path, 'utf8')]);
-    let holder: LockHolder | null = null;
-    try {
-      holder = JSON.parse(text) as LockHolder;
-    } catch {
-      holder = null;
-    }
-    return { holder, ino: info.ino, text };
+    holder = JSON.parse(stamp.text) as LockHolder;
   } catch {
-    return null;
+    holder = null;
   }
+  return { ...stamp, holder };
 }
 
 /** Whether `holder` is a process on this machine that no longer runs. */
@@ -161,49 +156,15 @@ function dead(holder: LockHolder | null, since: number, now: number): boolean {
   if (theirs && theirs !== ours && !theirs.startsWith('uptime:') && !ours.startsWith('uptime:')) {
     return true;
   }
-  return !alive(holder.pid);
+  return !processAlive(holder.pid);
 }
 
-async function create(path: string, text: string): Promise<boolean> {
-  try {
-    const handle = await open(path, 'wx', 0o600);
-    try {
-      await handle.writeFile(text);
-    } finally {
-      await handle.close();
-    }
-    return true;
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'EEXIST') return false;
-    throw error;
-  }
-}
-
-/** Removes `path` only while it is still exactly what `seen` was (same inode, same bytes). */
-async function removeIfSame(path: string, seen: { ino: number; text: string }): Promise<boolean> {
-  const now = await inspect(path);
-  if (!now || now.ino !== seen.ino || now.text !== seen.text) return false;
-  await rm(path, { force: true });
-  return true;
-}
-
-/** Takes a dead holder's lock away, one waiter at a time. */
-async function takeOver(path: string, seen: { ino: number; text: string }): Promise<void> {
-  const guard = `${path}.takeover`;
-  const mine = `${JSON.stringify({ pid: process.pid, token: randomUUID(), since: Date.now() })}\n`;
-  if (!(await create(guard, mine))) {
-    const other = await inspect(guard);
-    const at = other ? (await stat(guard).catch(() => null))?.mtimeMs : undefined;
-    // A takeover takes milliseconds: one a minute old was left by a process that died in it.
-    if (other && at !== undefined && Date.now() - at > 60_000) await removeIfSame(guard, other);
-    return;
-  }
-  try {
-    await removeIfSame(path, seen);
-  } finally {
-    const held = await inspect(guard);
-    if (held?.text === mine) await rm(guard, { force: true });
-  }
+/**
+ * Takes a dead holder's lock away, one waiter at a time; a takeover takes milliseconds, so a
+ * guard a minute old was left by a process that died in one.
+ */
+async function takeOver(path: string, seen: FileStamp): Promise<void> {
+  await withTakeoverGuard(path, () => removeIfUnchanged(path, seen), { staleMs: 60_000 });
 }
 
 /**
@@ -229,7 +190,7 @@ export async function lockNotebook(
   /** When this waiter first saw the current (unreadable) lock. */
   let firstSeen = new Map<number, number>();
   for (;;) {
-    if (await create(path, text)) {
+    if (await createExclusive(path, text)) {
       // Read back: the lock counts only if it is this one.
       const now = await inspect(path);
       if (now?.text === text) {
