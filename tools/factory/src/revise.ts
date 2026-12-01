@@ -1,7 +1,8 @@
 /**
  * A review round (F11, #275): Ryan's new threads and comments go to the agent on the PR's own
  * branch; the gate and proof run again; the harness pushes, replies on each thread with the
- * commit that addresses it, posts new proof with `gh pr comment --attach`, and watches CI.
+ * commit that addresses it, posts new proof in a PR comment (its files uploaded and linked,
+ * A1223), and watches CI.
  * The card stays In review throughout.
  *
  * The round's marker comment goes up when the round starts, so anything Ryan adds while it
@@ -11,7 +12,7 @@ import type { BoardItem } from './board.ts';
 import type { IssueSpec } from './labels.ts';
 import { numberText } from './decisions.ts';
 import { classify } from './platforms.ts';
-import { formatMarker } from './pick.ts';
+import { formatMarker } from './marker.ts';
 import type { AttachedProof } from './proof/body.ts';
 import type { AgentResult } from './result.ts';
 import type { RoundItem } from './review.ts';

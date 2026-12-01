@@ -17,9 +17,6 @@ import { CHAT_SUBTYPE } from '../sandbox/remote-claude.ts';
 /** The agent's raw output stream in the run folder, beside Sandcastle's `agent.log`. */
 export const AGENT_STREAM = 'agent.stream.jsonl';
 
-/** The current session's chat link, in the run folder while the session runs (the UI reads it). */
-export const CHAT_URL = 'chat-url';
-
 /** The chat link the in-sandbox runner reports (sandbox/remote-claude.ts), from a stream line. */
 export function chatUrlOf(line: string): string | undefined {
   if (!line.includes(CHAT_SUBTYPE)) return undefined;

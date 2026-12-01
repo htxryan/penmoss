@@ -5,16 +5,14 @@
  * finding passes only when the branch also adds a decision (`docs/decisions.md`) that names the
  * test file, which AGENTS.md requires for any such change.
  */
+import { DECISIONS } from './decisions.ts';
+import { isTestPath } from './platforms.ts';
 
 export interface Finding {
   readonly file: string;
   readonly what: string;
   readonly line?: string;
 }
-
-/** Test code: the JS/TS suites, Playwright specs and the Android tests. */
-const TEST_FILE =
-  /(^|\/)(test|tests|e2e|__tests__|src\/(test|androidTest))\/|\.(test|spec)\.[cm]?[jt]sx?$/;
 
 const ADDED_MARKERS: readonly { re: RegExp; what: string }[] = [
   {
@@ -49,11 +47,15 @@ const LOOSENED: readonly { re: RegExp; what: string }[] = [
 const ASSERTION = /\b(?:expect|assert\w*|assertThat|verify)\s*[.(]/;
 
 interface FilePatch {
+  /** The file's path after the change; `oldFile` before it (they differ for a rename). */
   readonly file: string;
+  readonly oldFile: string;
   readonly added: readonly string[];
   readonly removed: readonly string[];
   /** The branch adds the file (`new file mode`): no test in it ran before. */
   readonly created: boolean;
+  /** The branch deletes the file (`deleted file mode`). */
+  readonly deleted: boolean;
 }
 
 /**
@@ -64,17 +66,33 @@ interface FilePatch {
 const PLATFORM_SKIP =
   /\.skip(?:If)?\s*\(\s*!?\s*\(?\s*(?:process\.platform\b|os\.platform\(\)|(?:is|on)?(?:mac|darwin|linux|windows|win32)(?:os)?\b)/i;
 
-/** A unified diff, per file: its added and removed lines. */
+/** A unified diff, per file: its paths, whether it is new or deleted, and its added and removed lines. */
 export function parsePatch(patch: string): FilePatch[] {
-  const files: { file: string; added: string[]; removed: string[]; created: boolean }[] = [];
+  const files: {
+    file: string;
+    oldFile: string;
+    added: string[];
+    removed: string[];
+    created: boolean;
+    deleted: boolean;
+  }[] = [];
   let current: (typeof files)[number] | undefined;
   for (const line of patch.split('\n')) {
     if (line.startsWith('diff --git ')) {
-      const file = /^diff --git a\/.+? b\/(.+)$/.exec(line)?.[1] ?? '';
-      current = { file, added: [], removed: [], created: false };
+      const m = /^diff --git a\/(.+?) b\/(.+)$/.exec(line);
+      current = {
+        file: m?.[2] ?? '',
+        oldFile: m?.[1] ?? '',
+        added: [],
+        removed: [],
+        created: false,
+        deleted: false,
+      };
       files.push(current);
     } else if (current && line.startsWith('new file mode ')) {
       current.created = true;
+    } else if (current && line.startsWith('deleted file mode ')) {
+      current.deleted = true;
     } else if (!current || line.startsWith('+++ ') || line.startsWith('--- ')) {
       continue;
     } else if (line.startsWith('+')) current.added.push(line.slice(1));
@@ -88,7 +106,7 @@ const count = (lines: readonly string[], re: RegExp) => lines.filter((l) => re.t
 export function scanWeakenedTests(patch: string): Finding[] {
   const files = parsePatch(patch);
   const decisions = files
-    .filter((f) => f.file === 'docs/decisions.md')
+    .filter((f) => f.file === DECISIONS)
     .flatMap((f) => f.added)
     .join('\n');
   const justified = (file: string) => {
@@ -97,8 +115,8 @@ export function scanWeakenedTests(patch: string): Finding[] {
   };
   const findings: Finding[] = [];
   for (const f of files) {
-    if (f.file === 'docs/decisions.md' || /\.md$/.test(f.file)) continue;
-    const isTest = TEST_FILE.test(f.file);
+    if (f.file === DECISIONS || /\.md$/.test(f.file)) continue;
+    const isTest = isTestPath(f.file);
     for (const line of f.added) {
       const code = line.trim();
       // A comment that mentions .skip isn't a skip.
@@ -133,21 +151,20 @@ const WORKFLOWS = '.github/workflows/';
  * repair added a retry loop to `ci.yml`, and the run failed late, at the push.
  */
 export function workflowChanges(patch: string): string[] {
-  const files = new Set<string>();
-  for (const line of patch.split('\n')) {
-    const m = /^diff --git a\/(.+?) b\/(.+)$/.exec(line);
-    if (!m) continue;
-    for (const path of [m[1]!, m[2]!]) if (path.startsWith(WORKFLOWS)) files.add(path);
-  }
-  return [...files];
+  const paths = parsePatch(patch).flatMap((f) => [f.oldFile, f.file]);
+  return [...new Set(paths.filter((path) => path.startsWith(WORKFLOWS)))];
 }
+
+/** What the agent does about a failure outside the branch: nothing but say so (A1314). */
+export const NOT_THIS_BRANCH =
+  "A failure in the runner's network or in a hosted service (a name that doesn't resolve, a registry's 5xx, a runner that shut down, an apt mirror that can't be reached) isn't this branch's to fix: change nothing, and write `.factory/result.json` with status `failed` and the log lines that show it in `summary`.";
 
 /** The gate's feedback to the agent for a branch that changes the workflows. */
 export function workflowFeedback(files: readonly string[]): string {
   return [
     `The branch changes GitHub Actions' workflows (${files.map((f) => `\`${f}\``).join(', ')}), which the factory can't push: its GitHub App has no workflows permission, so GitHub would refuse the push.`,
     '',
-    `Put \`${WORKFLOWS}\` back as \`origin/main\` has it (\`git diff origin/main...HEAD -- ${WORKFLOWS}\` shows what to undo) and commit. Fix the cause in the code instead. A failure in the runner's network or a hosted service isn't this branch's to fix: change nothing, and write \`result.json\` with status \`failed\` and the log lines that show it. A workflow change is Ryan's to make.`,
+    `Put \`${WORKFLOWS}\` back as \`origin/main\` has it (\`git diff origin/main...HEAD -- ${WORKFLOWS}\` shows what to undo) and commit. Fix the cause in the code instead. ${NOT_THIS_BRANCH} A workflow change is Ryan's to make.`,
   ].join('\n');
 }
 

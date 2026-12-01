@@ -14,6 +14,7 @@ import {
   passedOnMain,
   touchedBy,
 } from './ci-failure.ts';
+import { NOT_THIS_BRANCH } from './gate.ts';
 import type { RunJob } from './merge.ts';
 import type { Scope } from './platforms.ts';
 import type { AgentResult } from './result.ts';
@@ -110,7 +111,7 @@ export async function watchCi(
   let saidStalled = false;
   let empty = 0;
   for (;;) {
-    await deps.sleep(config.pollSeconds);
+    await deps.sleep(config.pollSeconds * 1000);
     const checks = await deps.checks(run.pr);
     const summary = summarizeChecks(checks, deps.now(), config.timeouts.ciMinutes, since);
     if (summary.kind === 'green') return { kind: 'green' };
@@ -291,7 +292,12 @@ async function repair(
     const read = await runAndRead(
       deps,
       work,
-      `${run.prompt}\n\n## CI failed (repair round ${round})\n\nThe PR from \`${run.branch}\` is open and its CI failed. The failed jobs' last log lines:\n\n${logs}\n\nFix the cause (never by weakening or skipping tests), commit, and write \`.factory/result.json\` again. ${CI_REPAIR_LIMITS} ${STALE_MAIN}`,
+      ciRepairPrompt(
+        run.prompt,
+        `CI failed (repair round ${round})`,
+        `The PR from \`${run.branch}\` is open and its CI failed.`,
+        logs,
+      ),
       { phase: 'ci-repair', round },
     );
     if (!read.ok) return { ok: false, why: read.error };
@@ -316,5 +322,12 @@ async function repair(
  * added a retry loop to `ci.yml`, a change unrelated to its PR that GitHub then refused to take
  * from the factory's app.
  */
-export const CI_REPAIR_LIMITS =
-  "The factory can't push changes under `.github/workflows/` (its GitHub App has no workflows permission, and the gate refuses them), so never edit those files. A failure in the runner's network or in a hosted service (a name that doesn't resolve, a registry's 5xx, a runner that shut down, an apt mirror that can't be reached) isn't this branch's to fix: change nothing, and write `.factory/result.json` with status `failed` and the log lines that show it in `summary`.";
+const CI_REPAIR_LIMITS = `The factory can't push changes under \`.github/workflows/\` (its GitHub App has no workflows permission, and the gate refuses them), so never edit those files. ${NOT_THIS_BRANCH}`;
+
+/**
+ * A CI repair round's prompt, in a run (`repair`) and in review (watch.ts): the run's own prompt,
+ * what failed, the failed jobs' last log lines, and what the round may change.
+ */
+export function ciRepairPrompt(base: string, heading: string, what: string, logs: string): string {
+  return `${base}\n\n## ${heading}\n\n${what} The failed jobs' last log lines:\n\n${logs}\n\nFix the cause (never by weakening or skipping tests), commit, and write \`.factory/result.json\` again. ${CI_REPAIR_LIMITS} ${STALE_MAIN}`;
+}

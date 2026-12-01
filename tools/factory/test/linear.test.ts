@@ -2,9 +2,10 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { parseConfig, withTracker } from '../src/config.ts';
+import { parseConfig } from '../src/config.ts';
 import { issueText } from '../src/issue.ts';
-import { parseMarkers, formatMarker, pickNext } from '../src/pick.ts';
+import { formatMarker, parseMarkers } from '../src/marker.ts';
+import { pickNext } from '../src/pick.ts';
 import { openLinear } from '../src/tracker/index.ts';
 import { createLinearTracker, labelName, linearBody, priorityOf } from '../src/tracker/linear.ts';
 import {
@@ -15,11 +16,11 @@ import {
   type Fetcher,
   type LinearClient,
 } from '../src/tracker/linear-client.ts';
-import { issueKey, partOfLine } from '../src/tracker/port.ts';
+import { issueKey } from '../src/tracker/port.ts';
 import { ensureTrackerState } from '../src/tracker/state.ts';
 import { snapshot, teamNeeds, type Snapshot } from '../src/tracker/linear-check.ts';
 import { linearOwner } from '../src/ui/owner.ts';
-import { linearConfig, RYAN_LINEAR } from './helpers.ts';
+import { linearConfig, RYAN_LINEAR, withTracker } from './helpers.ts';
 
 const config = linearConfig();
 const APP = '9a9a9a9a-0000-4000-8000-000000000001';
@@ -417,9 +418,8 @@ describe('the Linear client', () => {
 });
 
 describe('Linear names', () => {
-  it('names cards PEN-n and links PRs without closing them (LD6)', () => {
+  it('names cards PEN-n', () => {
     expect(issueKey(config, 36)).toBe('PEN-36');
-    expect(partOfLine(config, 36)).toBe('Part of PEN-36.');
   });
   it('maps priority and grouped labels', () => {
     expect([0, 1, 2, 3, 4].map(priorityOf)).toEqual([3, 1, 2, 3, 4]);

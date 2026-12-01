@@ -9,6 +9,7 @@ import type { Issue } from '../issue.ts';
 import { optedIn, type Priority } from '../labels.ts';
 import type { LinearClient } from './linear-client.ts';
 import type { Board, BoardItem, Tracker } from './port.ts';
+import { MARKER_NAME } from '../marker.ts';
 
 interface RawLabel {
   readonly name: string;
@@ -136,7 +137,7 @@ function toItem(card: RawCard, config: FactoryConfig, position: number): BoardIt
  * keeps comments as Markdown, which an HTML comment may not survive (LD5).
  */
 export function linearBody(body: string): string {
-  return body.replaceAll(/<!--\s*(penmoss-factory\s[^>]*?)\s*-->/g, '`$1`');
+  return body.replaceAll(new RegExp(`<!--\\s*(${MARKER_NAME}\\s[^>]*?)\\s*-->`, 'g'), '`$1`');
 }
 
 /** Whether the description came from outside: the GitHub intake files it as Ryan (D66). */

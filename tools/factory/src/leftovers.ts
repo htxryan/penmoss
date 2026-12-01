@@ -43,11 +43,6 @@ export function processesIn(lsof: string, dir: string, self: readonly number[]):
   return [...found.values()];
 }
 
-/** The pids whose working folder is `dir` or under it, from `lsof -d cwd -Fpn`'s output. */
-export function inFolder(lsof: string, dir: string, self: readonly number[]): number[] {
-  return processesIn(lsof, dir, self).map((p) => p.pid);
-}
-
 /**
  * A process's arguments as the log shows them: the program's own path dropped, each path cut to
  * its last part, and only the words before the first flag, at most three (`node

@@ -108,15 +108,15 @@ export interface RunDeps {
   /** `.factory/result.json` from the worktree, parsed (or why it couldn't be). */
   readResult(sandbox: RunSandbox): Promise<ResultRead>;
   /**
-   * Paths changed on the branch against origin/main, how many commits it has, and the subject of
-   * its first one (the PR's title).
-   */
-  /**
    * The open PR from `branch` when it is exactly what the factory last pushed: GitHub's head is
    * the factory's last push, and the run's branch has nothing since. A recovered run then waits
    * on its CI again instead of gating it again (A1298). Undefined otherwise.
    */
   pushedPr?(branch: string): Promise<string | undefined>;
+  /**
+   * Paths changed on the branch against origin/main, how many commits it has, and the subject of
+   * its first one (the PR's title).
+   */
   diff(branch: string): Promise<{
     readonly paths: readonly string[];
     readonly commits: number;
@@ -197,7 +197,7 @@ export interface RunDeps {
   /** Runs `fn` holding one of the Mac's heavy-job slots (W12, A1216). */
   heavy<T>(label: string, fn: () => Promise<T>): Promise<T>;
   notify(title: string, message: string): Promise<void>;
-  sleep(seconds: number): Promise<void>;
+  sleep(ms: number): Promise<void>;
   now(): Date;
   openPr(input: {
     branch: string;

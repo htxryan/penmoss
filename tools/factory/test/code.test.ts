@@ -15,8 +15,8 @@ import {
   type UpdateDeps,
 } from '../src/code.ts';
 import { USAGE_LIMIT_WAIT } from '../src/limits.ts';
-import type { Exec, ExecOptions } from '../src/exec.ts';
-import { GIT_HARDENING, subcommand } from '../src/git.ts';
+import { subcommand, type Exec, type ExecOptions } from '../src/exec.ts';
+import { GIT_HARDENING } from '../src/git.ts';
 import { formatStatus, type DaemonStatus } from '../src/status.ts';
 import { testConfig } from './helpers.ts';
 

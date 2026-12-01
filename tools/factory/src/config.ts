@@ -68,21 +68,14 @@ export interface FactoryConfig {
     readonly blockedField: string;
   };
   readonly linear: LinearConfig;
-  /** Project 8, from `github`. */
-  readonly project: { readonly owner: string; readonly number: number };
   /** The GitHub login whose PR comments and reviews count as instructions (R14). */
   readonly owner: string;
   /** The active tracker's status names (resolved from `github` or `linear`). */
   readonly status: StatusNames;
   /** The active tracker's Blocked: Project 8's field, or Linear's label (R23). */
   readonly blockedField: string;
-  readonly planning: {
-    readonly default: boolean;
-    readonly skipLabel: string;
-    readonly agentMaySkipTrivial: boolean;
-    readonly designWhenUx: boolean;
-  };
-  readonly review: { readonly commentQuietMinutes: number; readonly validationRounds: number };
+  readonly planning: { readonly skipLabel: string; readonly agentMaySkipTrivial: boolean };
+  readonly review: { readonly commentQuietMinutes: number };
   /**
    * The GitHub App the factory pushes and opens PRs as (A1222): its slug, and the host-only file
    * with its ID and private key's path.
@@ -98,7 +91,6 @@ export interface FactoryConfig {
   /** The label that lets the factory act on a card at all; without it, hands off (A1296). */
   readonly optInLabel: string;
   readonly maxConcurrent: number;
-  readonly worktreeRoot: string;
   readonly branchPrefix: string;
   readonly rounds: { readonly gateFix: number; readonly ciRepair: number };
   readonly timeouts: {
@@ -109,7 +101,6 @@ export interface FactoryConfig {
     readonly gateMinutes: number;
   };
   readonly slots: readonly SlotConfig[];
-  readonly sharedDir: string;
   /**
    * The Mac proof's test VM (F7, F10): its Tart name, and how many hours a run waits for it to
    * take the proof (tart missing, the VM not made or busy, a boot that fails) before it stops,
@@ -148,6 +139,22 @@ export type ConfigResult =
 const DEFAULT_CONFIG_PATH = new URL('../factory.config.json', import.meta.url);
 
 /** Expands a leading `~/` to the home folder; other paths are returned as they are. */
+/**
+ * The slot `--slot <id>` names, or the first one without the flag; for a slot the config lacks,
+ * what to tell the person instead.
+ */
+export function slotFrom(
+  config: FactoryConfig,
+  args: readonly string[],
+): { readonly slot: SlotConfig } | { readonly error: string } {
+  const asked = args.includes('--slot') ? args[args.indexOf('--slot') + 1] : undefined;
+  const id = asked === undefined ? (config.slots[0]?.id ?? 1) : Number(asked);
+  const slot = config.slots.find((s) => s.id === id);
+  return slot
+    ? { slot }
+    : { error: `no slot ${String(asked)} (slots: ${config.slots.map((s) => s.id).join(', ')})` };
+}
+
 export function expandHome(path: string, home: string = homedir()): string {
   return path === '~' ? home : path.startsWith('~/') ? join(home, path.slice(2)) : path;
 }
@@ -219,12 +226,10 @@ export function parseConfig(raw: unknown): ConfigResult {
   statuses(linear, 'config.linear');
   str(root, 'owner', 'config');
   const planning = obj(root['planning'], 'config.planning');
-  for (const key of ['default', 'agentMaySkipTrivial', 'designWhenUx'])
-    bool(planning, key, 'config.planning');
+  bool(planning, 'agentMaySkipTrivial', 'config.planning');
   str(planning, 'skipLabel', 'config.planning');
   const review = obj(root['review'], 'config.review');
   int(review, 'commentQuietMinutes', 'config.review');
-  int(review, 'validationRounds', 'config.review');
   const publisher = obj(root['publisher'], 'config.publisher');
   str(publisher, 'login', 'config.publisher');
   str(publisher, 'envFile', 'config.publisher');
@@ -232,15 +237,7 @@ export function parseConfig(raw: unknown): ConfigResult {
   for (const key of ['bucket', 'publicUrl', 'envFile']) str(proof, key, 'config.proof');
   if (typeof proof['publicUrl'] === 'string' && !proof['publicUrl'].startsWith('https://'))
     problems.push('config.proof.publicUrl must be an https:// URL');
-  for (const key of [
-    'envFile',
-    'stateDir',
-    'worktreeRoot',
-    'branchPrefix',
-    'sharedDir',
-    'optInLabel',
-  ])
-    str(root, key, 'config');
+  for (const key of ['envFile', 'stateDir', 'branchPrefix', 'optInLabel']) str(root, key, 'config');
   int(root, 'pollSeconds', 'config', 10);
   int(root, 'autoUpdateMinutes', 'config', 0);
   int(root, 'maxConcurrent', 'config', 1);
@@ -304,17 +301,10 @@ export function parseConfig(raw: unknown): ConfigResult {
 
   const [first] = problems;
   if (first !== undefined) return { ok: false, error: first };
-  const parsed = raw as Omit<FactoryConfig, 'project' | 'status' | 'blockedField'>;
+  const parsed = raw as Omit<FactoryConfig, 'status' | 'blockedField'>;
   const active =
     parsed.tracker === 'linear'
       ? { status: parsed.linear.status, blockedField: parsed.linear.blockedLabel }
       : { status: parsed.github.status, blockedField: parsed.github.blockedField };
-  return { ok: true, config: { ...parsed, project: parsed.github.project, ...active } };
-}
-
-/** The same config on another tracker (tests, and the shadow run's read-only Linear view). */
-export function withTracker(config: FactoryConfig, tracker: TrackerName): FactoryConfig {
-  const resolved = parseConfig({ ...config, tracker });
-  if (!resolved.ok) throw new Error(resolved.error);
-  return resolved.config;
+  return { ok: true, config: { ...parsed, ...active } };
 }

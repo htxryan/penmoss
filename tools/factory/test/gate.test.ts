@@ -98,7 +98,14 @@ describe('the scan for weakened tests (F13)', () => {
   });
   it('reads files, added and removed lines from a diff', () => {
     expect(parsePatch(patch('a.ts', '+x\n-y'))).toEqual([
-      { file: 'a.ts', added: ['x'], removed: ['y'], created: false },
+      {
+        file: 'a.ts',
+        oldFile: 'a.ts',
+        added: ['x'],
+        removed: ['y'],
+        created: false,
+        deleted: false,
+      },
     ]);
   });
   it('tells the agent what to do', () => {

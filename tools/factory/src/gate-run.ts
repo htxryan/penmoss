@@ -18,7 +18,8 @@ import {
 import { validate } from './validate.ts';
 import type { AttachedProof } from './proof/body.ts';
 import { failedProof, missingProof, type ProofItem } from './proof/manifest.ts';
-import { DECISIONS, type RebaseOutcome, sandboxNumbering } from './rebase.ts';
+import { DECISIONS } from './decisions.ts';
+import { type RebaseOutcome, sandboxNumbering } from './rebase.ts';
 import {
   carriedOver,
   diffPrint,

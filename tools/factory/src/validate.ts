@@ -17,6 +17,7 @@ import { whenVmFree } from './vm-wait.ts';
 import { withTimeout } from './timeout.ts';
 import type { RunDeps, RunSandbox } from './run-deps.ts';
 import { walkFile, walksText, type WalkOutcome, type WalkPlatform } from './walk.ts';
+import { errorMessage } from './exec.ts';
 
 export interface ValidateDeps extends Pick<
   RunDeps,
@@ -179,7 +180,7 @@ async function walkOn(
       ),
     );
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
+    const message = errorMessage(error);
     return failed(`It couldn't run: ${message}.`);
   }
 }

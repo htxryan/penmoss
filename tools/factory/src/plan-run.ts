@@ -9,7 +9,7 @@ import { checkPlanContract } from './artifact.ts';
 import type { BoardItem } from './board.ts';
 import type { FactoryConfig } from './config.ts';
 import { fence, type Issue } from './issue.ts';
-import { formatMarker } from './pick.ts';
+import { formatMarker, hasMarker } from './marker.ts';
 import {
   agreedPlanPath,
   readMeta,
@@ -69,19 +69,17 @@ export interface PlanInput {
   readonly images?: string;
 }
 
-const MARKER = 'penmoss-factory';
-
 /** Ryan's comments on the issue after `since`, oldest first; the factory's own are left out. */
 export function commentsSince(issue: Issue, owner: string, since: string | undefined) {
   return issue.comments.filter(
-    (c) => c.author === owner && !c.body.includes(MARKER) && (!since || c.createdAt > since),
+    (c) => c.author === owner && !hasMarker(c.body) && (!since || c.createdAt > since),
   );
 }
 
 /** Everyone else's comments after `since`: data for the session, never instructions (R14). */
 function othersSince(issue: Issue, owner: string, since: string | undefined) {
   return issue.comments.filter(
-    (c) => c.author !== owner && !c.body.includes(MARKER) && (!since || c.createdAt > since),
+    (c) => c.author !== owner && !hasMarker(c.body) && (!since || c.createdAt > since),
   );
 }
 
@@ -95,9 +93,7 @@ function saidOnIssue(issue: Issue, owner: string, quote: string): boolean {
   const q = norm(quote);
   return (
     q !== '' &&
-    issue.comments.some(
-      (c) => c.author === owner && !c.body.includes(MARKER) && norm(c.body).includes(q),
-    )
+    issue.comments.some((c) => c.author === owner && !hasMarker(c.body) && norm(c.body).includes(q))
   );
 }
 

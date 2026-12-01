@@ -8,6 +8,7 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { isAlive } from './exec.ts';
 
 export interface HeavyOptions {
   readonly dir?: string;
@@ -24,16 +25,6 @@ const heavyDir = (env: NodeJS.ProcessEnv = process.env) =>
 
 const heavySlots = (env: NodeJS.ProcessEnv = process.env) =>
   Number(env['PENMOSS_HEAVY_SLOTS']) || 2;
-
-function isAlive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    // EPERM: it exists, it's just not ours.
-    return (error as NodeJS.ErrnoException).code === 'EPERM';
-  }
-}
 
 function take(
   lock: string,

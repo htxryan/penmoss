@@ -3,7 +3,6 @@
  * run's folder, its sandboxes, and main as last fetched.
  */
 import { mkdirSync } from 'node:fs';
-import { join } from 'node:path';
 import type { AgentProvider, Sandbox } from '@ai-hero/sandcastle';
 import type { Board } from './board.ts';
 import { expandHome, type FactoryConfig, type SlotConfig } from './config.ts';
@@ -16,6 +15,7 @@ import type { Secrets } from './secrets.ts';
 import type { Tracker } from './tracker/port.ts';
 import type { RunSandbox } from './run-deps.ts';
 import { repoDir } from './clone.ts';
+import { runDirIn } from './state-paths.ts';
 
 export interface HostOptions {
   readonly config: FactoryConfig;
@@ -80,7 +80,7 @@ export function hostContext(options: HostOptions): HostContext {
   const ref = runRef(options.runId);
   const fetchRun = (branch: string) => fetchRunBranch(exec, publish, dir, branch, ref);
   const state = expandHome(config.stateDir);
-  const runDir = join(state, 'runs', options.runId);
+  const runDir = runDirIn(state, options.runId);
   mkdirSync(runDir, { recursive: true });
   const sandboxes = new WeakMap<RunSandbox, Sandbox>();
   return {

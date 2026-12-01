@@ -3,21 +3,19 @@
  * Taskfile tasks wrap each command (`task factory:next`).
  */
 import { spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
-import { loadConfig, type FactoryConfig } from './config.ts';
+import { loadConfig, slotFrom, type FactoryConfig } from './config.ts';
 import { loginCheck } from './claude-login.ts';
 import { baseNote, hostChecks, report } from './doctor.ts';
 import { runDoctor } from './doctor-run.ts';
-import { nodeExec } from './exec.ts';
+import { errorMessage, isAlive, nodeExec } from './exec.ts';
 import { createGh } from './github.ts';
 import { elsewhere, pickNext, priorityName, type Pick } from './pick.ts';
 import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
-import { expandHome } from './config.ts';
 import {
   agentPath,
   codeDir,
+  ownCheckout,
   installAgents,
   startFactory,
   updateFactory,
@@ -38,13 +36,17 @@ import { ownerKey } from './ui/owner.ts';
 import { decisionNumber } from './decision-number.ts';
 import { helpFor, usage } from './usage.ts';
 import { followLogs, openUi, serveOnTailnet, stopDaemon, type ControlDeps } from './control.ts';
+import { ledgerIn, stateOf } from './state-paths.ts';
+
+/** This user's id, for launchctl's `gui/<uid>` domain. */
+const UID = String(process.getuid?.() ?? 501);
 
 /** The control commands' terminal: the command's own stdin, stdout and stderr. */
 function controlDeps(): ControlDeps {
   return {
     run: (cmd, args) => spawnSync(cmd, [...args], { stdio: 'inherit' }).status ?? 1,
     read: (file) => readFileSync(file, 'utf8'),
-    uid: String(process.getuid?.() ?? ''),
+    uid: UID,
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
     log: (line) => console.log(line),
   };
@@ -116,16 +118,13 @@ async function next(config: FactoryConfig, json: boolean): Promise<number> {
 }
 
 async function doctor(config: FactoryConfig, args: readonly string[]): Promise<number> {
-  const slotArg = args[args.indexOf('--slot') + 1];
-  const id = args.includes('--slot') ? Number(slotArg) : (config.slots[0]?.id ?? 1);
-  const slot = config.slots.find((s) => s.id === id);
-  if (!slot) {
-    console.error(
-      `factory: no slot ${String(slotArg)} (slots: ${config.slots.map((s) => s.id).join(', ')})`,
-    );
+  const chosen = slotFrom(config, args);
+  if ('error' in chosen) {
+    console.error(`factory: ${chosen.error}`);
     return 2;
   }
-  const repo = fileURLToPath(new URL('../../..', import.meta.url));
+  const { slot } = chosen;
+  const repo = ownCheckout();
   const base = args.includes('--base')
     ? (args[args.indexOf('--base') + 1] ?? 'origin/main')
     : 'origin/main';
@@ -161,20 +160,11 @@ function agentDeps(): AgentDeps {
   return {
     exec: nodeExec,
     home: homedir(),
-    uid: String(process.getuid?.() ?? 501),
+    uid: UID,
     node: process.execPath,
     log: (line) => console.log(line),
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   };
-}
-
-function isAlive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 function updateDeps(): UpdateDeps {
@@ -317,7 +307,7 @@ async function main(argv: readonly string[]): Promise<number> {
         console.error(`factory report: ${range.error}`);
         return 2;
       }
-      const ledger = join(expandHome(loaded.config.stateDir), 'runs.jsonl');
+      const ledger = ledgerIn(stateOf(loaded.config));
       console.log(
         formatReport(
           buildReport(existsSync(ledger) ? readFileSync(ledger, 'utf8') : '', range.from, range.to),
@@ -355,7 +345,7 @@ main(process.argv.slice(2)).then(
     process.exitCode = code;
   },
   (error: unknown) => {
-    console.error(`factory: ${error instanceof Error ? error.message : String(error)}`);
+    console.error(`factory: ${errorMessage(error)}`);
     process.exitCode = 1;
   },
 );

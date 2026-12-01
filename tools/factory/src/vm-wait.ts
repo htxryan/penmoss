@@ -46,7 +46,7 @@ export async function whenVmFree<T>(
         said = tried.wait;
       }
       deps.waitingFor(`${what} waits for the test VM: ${tried.wait}`);
-      await deps.sleep(deps.config.pollSeconds);
+      await deps.sleep(deps.config.pollSeconds * 1000);
     }
   } finally {
     deps.waitingFor(null);

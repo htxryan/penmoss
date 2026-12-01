@@ -54,6 +54,9 @@ const TEST_DATA = /(^|\/)(test|tests|e2e|fixtures|__fixtures__)\//;
  */
 const TEST_ONLY = /(^|\/)(test|tests|e2e|androidTest|__tests__)\/|\.(test|spec)\.[cm]?[jt]sx?$/;
 
+/** Whether a path is test code (`TEST_ONLY`): the gate's scan for weakened tests reads these. */
+export const isTestPath = (path: string): boolean => TEST_ONLY.test(path);
+
 /** The root `scripts/` a shipped app's build runs: the web app's Vite config reads the ports. */
 const BUILD_SCRIPTS = new Set(['scripts/ports.mjs', 'scripts/ports.d.mts']);
 

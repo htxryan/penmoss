@@ -3,19 +3,16 @@
  * what Ryan has said, then start a review round in a free slot, rebase a PR main has moved past
  * (F6), repair a red check, or merge on approval. Blocked cards are never looked at (R23).
  */
-import { randomBytes } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { agentFor, remoteAgentFor } from './agents/index.ts';
-import { postChat } from './chat.ts';
 import type { Board, BoardItem } from './board.ts';
-import { summarizeChecks, type CheckRun } from './checks.ts';
-import { expandHome, type FactoryConfig, type SlotConfig } from './config.ts';
+import { prChecks, summarizeChecks, type CheckRun } from './checks.ts';
+import type { FactoryConfig, SlotConfig } from './config.ts';
 import { scopeText } from './platforms.ts';
 import { nodeExec } from './exec.ts';
 import { BlockedByRyan, guardEffects, RUN_GUARDED, RUN_STEPS } from './guard.ts';
-import { appendLedger } from './ledger.ts';
-import { hostDeps } from './host.ts';
+import { appendLedger, newRunId } from './ledger.ts';
+import { notify } from './notify.ts';
 import { fence } from './issue.ts';
 import type { IssueSpec } from './labels.ts';
 import {
@@ -26,7 +23,7 @@ import {
   type MergeDeps,
   type RunJob,
 } from './merge.ts';
-import { formatMarker } from './pick.ts';
+import { formatMarker, MARKER_NAME } from './marker.ts';
 import { fill, promptTemplate } from './prompt.ts';
 import { proofFiles } from './proof/body.ts';
 import { publishRefs } from './proof/store.ts';
@@ -34,9 +31,10 @@ import { readConversation, reviewState, roundText, type ReviewState } from './re
 import { runRebase, runRevise, type ReviseDeps } from './revise.ts';
 import { infraFailure, MAX_FLAKE_RERUNS } from './ci-failure.ts';
 import { branchName } from './pr-title.ts';
-import { CI_REPAIR_LIMITS, ciFailureText, failedLogs, rerunFlake, rerunInfra } from './ci-watch.ts';
+import { ciFailureText, ciRepairPrompt, failedLogs, rerunFlake, rerunInfra } from './ci-watch.ts';
 import type { RunDeps } from './run-deps.ts';
-import { issueForAgent, planFor, runImages, type Factory } from './start.ts';
+import { issueForAgent, planFor, runHost, runImages, stopOnError, type Factory } from './start.ts';
+import { runDirIn, stateOf } from './state-paths.ts';
 
 export interface FactoryPr {
   readonly number: number;
@@ -95,7 +93,7 @@ export async function nextReviewAction(
     gh,
     config.repo,
     pr.number,
-    'penmoss-factory',
+    MARKER_NAME,
     config.publisher.login,
   );
   const state = reviewState(
@@ -108,18 +106,7 @@ export async function nextReviewAction(
   if (state.kind === 'round') return { kind: 'round', state };
   // Before checks or a merge: a PR that conflicts with main gets no new CI and can't merge.
   if (mainMovedPast(pr)) return { kind: 'rebase' };
-  const checks = await gh
-    .json<CheckRun[]>([
-      'pr',
-      'checks',
-      pr.url,
-      '--repo',
-      config.repo,
-      '--json',
-      // The workflow: whether a failed job passes on main (A1328).
-      'name,state,bucket,link,startedAt,workflow',
-    ])
-    .catch(() => []);
+  const checks = await prChecks(gh, config.repo, pr.url);
   const ci = summarizeChecks(checks, now, config.timeouts.ciMinutes, new Date(0));
   if (ci.kind === 'red') return { kind: 'repair', failed: ci.failed };
   if (state.kind === 'approved')
@@ -168,7 +155,7 @@ export async function executeRevise(
   waitingFor?: (reason: string | null) => void,
 ): Promise<string> {
   const { config, gh, tracker } = factory;
-  const runId = `${item.number}-${Date.now().toString(36)}-${randomBytes(2).toString('hex')}`;
+  const runId = newRunId(item.number);
   const { text } = await issueForAgent(
     tracker,
     await tracker.readIssue(item.number),
@@ -176,26 +163,8 @@ export async function executeRevise(
   );
   const base = roundPrompt(config, item, spec, text);
   const items = action.kind === 'round' ? action.state.items : [];
-  const agent = await agentFor(config, spec);
-  const remoteAgent = await remoteAgentFor(config, spec, item.number);
-  const deps = hostDeps({
-    config,
-    slot,
-    runId,
-    board,
-    gh,
-    tracker,
-    exec: nodeExec,
-    secrets: factory.secrets,
-    pushToken: () => factory.app.write(),
-    sandboxToken: () => factory.app.read(),
-    proofStore: factory.proof,
-    agent,
-    remoteAgent,
-    onChat: (url) => postChat(tracker, item.number, url, log),
-    log,
-    ...(waitingFor ? { waitingFor } : {}),
-  });
+  const deps = await runHost(factory, board, item, spec, slot, runId, log, waitingFor);
+
   const logs = action.kind === 'repair' ? await failedLogs(deps, action.failed) : [];
   const prompt =
     action.kind === 'round'
@@ -203,7 +172,7 @@ export async function executeRevise(
       : action.kind === 'rebase'
         ? base
         : ciRepairText(base, pr.url, action.failed, logs);
-  const dir = join(expandHome(config.stateDir), 'runs', runId, 'proof');
+  const dir = join(runDirIn(stateOf(config), runId), 'proof');
   const revise: ReviseDeps = {
     ...deps,
     prComment: async (url, body, proof = []) => {
@@ -256,21 +225,15 @@ export async function executeRevise(
       action.kind === 'rebase' ? await runRebase(guarded, input) : await runRevise(guarded, input);
     return outcome.kind;
   } catch (error) {
-    if (error instanceof BlockedByRyan) {
-      deps.log('failed', { stopped: `Blocked set by Ryan: stopped before ${error.step}` });
-      return 'stopped';
-    }
-    const message = error instanceof Error ? error.message : String(error);
-    // In the ledger too, as a run's own failure is (start.ts), so the Factory UI says why the
-    // card stopped instead of guessing that Ryan paused it (A1377).
-    deps.log('failed', { error: message });
-    if (!(await isBlocked())) {
-      await deps
-        .comment(item.number, `A review round stopped on an error: ${message}`)
-        .catch(() => undefined);
-      await tracker.setBlocked(item).catch(() => undefined);
-    }
-    return `blocked: ${message}`;
+    const message = await stopOnError(
+      deps,
+      tracker,
+      item,
+      runId,
+      error,
+      (m) => `A review round stopped on an error: ${m}`,
+    );
+    return message === undefined ? 'stopped' : `blocked: ${message}`;
   }
 }
 
@@ -327,10 +290,14 @@ export function ciRepairText(
   failed: readonly CheckRun[],
   logs: readonly string[],
 ): string {
-  return `${base}\n\n## CI failed on ${pr}\n\nThe PR is in review and these checks failed: ${failed.map((c) => `${c.name} (${c.link})`).join(', ')}. Their last log lines:\n\n${logs.join('\n\n')}\n\nFix the cause (never by weakening or skipping tests), commit, and write \`.factory/result.json\`. ${CI_REPAIR_LIMITS}`;
+  return ciRepairPrompt(
+    base,
+    `CI failed on ${pr}`,
+    `The PR is in review and these checks failed: ${failed.map((c) => `${c.name} (${c.link})`).join(', ')}.`,
+    logs.join('\n\n'),
+  );
 }
 
-/** Merge an approved PR and see main through (F18). Needs no slot: it only waits on GitHub. */
 /**
  * The merge's events (`resumed`, `merged`, `done`) in the run ledger as well as the daemon log,
  * the same shape as a run's, under the merge's own run id and with the card: the report counts
@@ -349,6 +316,7 @@ export function mergeLog(
   };
 }
 
+/** Merge an approved PR and see main through (F18). Needs no slot: it only waits on GitHub. */
 export async function executeMerge(
   factory: Factory,
   item: BoardItem,
@@ -360,18 +328,7 @@ export async function executeMerge(
   const deps: MergeDeps = {
     config,
     runId,
-    checks: (url) =>
-      gh
-        .json<CheckRun[]>([
-          'pr',
-          'checks',
-          url,
-          '--repo',
-          config.repo,
-          '--json',
-          'name,state,bucket,link,startedAt',
-        ])
-        .catch(() => []),
+    checks: (url) => prChecks(gh, config.repo, url),
     mergedSha: async (url) => {
       const view = await gh.json<{ state: string; mergeCommit: { oid: string } | null }>([
         ...['pr', 'view', url, '--repo', config.repo, '--json', 'state,mergeCommit'],
@@ -453,13 +410,8 @@ export async function executeMerge(
     closeIssue: (n, body) => tracker.closeIssue(n, body),
     setStatus: (i, s) => tracker.setStatus(i, s),
     setBlocked: (i) => tracker.setBlocked(i),
-    notify: async (title, message) => {
-      await nodeExec('osascript', [
-        '-e',
-        `display notification ${JSON.stringify(message)} with title ${JSON.stringify(title)}`,
-      ]);
-    },
-    sleep: (s) => new Promise((resolve) => setTimeout(resolve, s * 1000)),
+    notify: (title, message) => notify(nodeExec, config, item.number, title, message, log),
+    sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
     now: () => new Date(),
     log: mergeLog(config, runId, item.number, log),
   };

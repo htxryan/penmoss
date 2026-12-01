@@ -9,6 +9,9 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { format, resolveConfig } from 'prettier';
 
+/** The decision log, as a path in the repository. */
+export const DECISIONS = 'docs/decisions.md';
+
 /** The highest `A<n>` decision number in a text. */
 export function maxDecision(text: string): number {
   let max = 0;
@@ -150,7 +153,7 @@ export function renumberLines(
 }
 
 /** The factory's own docs/decisions.md: where its Prettier settings are read, never the branch's. */
-const OWN_DECISIONS = fileURLToPath(new URL('../../../docs/decisions.md', import.meta.url));
+const OWN_DECISIONS = fileURLToPath(new URL(`../../../${DECISIONS}`, import.meta.url));
 
 /**
  * docs/decisions.md formatted as `task check` wants it, once its placeholders are numbered.

@@ -10,6 +10,7 @@ import {
   type LinearClient,
 } from './linear-client.ts';
 import type { Tracker } from './port.ts';
+import { errorMessage } from '../exec.ts';
 
 export type Opened = { ok: true; tracker: Tracker } | { ok: false; error: string };
 
@@ -65,7 +66,7 @@ export async function openTracker(config: FactoryConfig, gh: Gh): Promise<Opened
   } catch (error) {
     return {
       ok: false,
-      error: `Linear: ${error instanceof Error ? error.message : String(error)}`,
+      error: `Linear: ${errorMessage(error)}`,
     };
   }
 }

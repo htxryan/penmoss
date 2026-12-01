@@ -5,7 +5,7 @@
 import { appendFileSync, existsSync, readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { expandHome, type FactoryConfig, type SlotConfig } from './config.ts';
-import type { Exec } from './exec.ts';
+import { baseEnv, type Exec } from './exec.ts';
 
 const SYSTEM_IMAGE = 'system-images;android-37.0;google_apis;arm64-v8a';
 
@@ -35,8 +35,7 @@ export async function ensureAvd(
   if (existsSync(join(dir, `${slot.avd}.ini`))) return;
   const sdk = expandHome(config.toolchain.androidSdk);
   const env = {
-    PATH: process.env['PATH'] ?? '/usr/bin:/bin',
-    HOME: process.env['HOME'] ?? '',
+    ...baseEnv(),
     ANDROID_AVD_HOME: dir,
     ANDROID_HOME: sdk,
     ANDROID_SDK_ROOT: sdk,

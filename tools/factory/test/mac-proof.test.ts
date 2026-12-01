@@ -6,7 +6,6 @@
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ownCheckout } from '../src/code.ts';
-import type { Exec, ExecOptions } from '../src/exec.ts';
 import {
   checkMacVm,
   MAC_KILL_GRACE_MS,
@@ -14,20 +13,14 @@ import {
   VmUnavailable,
   vmReason,
 } from '../src/proof/mac.ts';
-import { testConfig } from './helpers.ts';
+import { recordingExec, testConfig } from './helpers.ts';
 
 const config = testConfig();
 // The factory's own copy of the VM script, never the worktree's, which the agent can edit.
 const script = join(ownCheckout(), 'scripts/vm/desktop-test.sh');
 
-function fakeExec(result: { code: number; stdout?: string; stderr?: string; aborted?: boolean }) {
-  const calls: { cmd: string; args: readonly string[]; options: ExecOptions | undefined }[] = [];
-  const exec: Exec = (cmd, args, options) => {
-    calls.push({ cmd, args, options });
-    return Promise.resolve({ stdout: '', stderr: '', ...result });
-  };
-  return { exec, calls };
-}
+const fakeExec = (result: { code: number; stdout?: string; stderr?: string; aborted?: boolean }) =>
+  recordingExec(() => result);
 
 describe('checkMacVm', () => {
   it("asks the factory's VM script whether a run can start now, for the configured VM", async () => {

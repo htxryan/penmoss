@@ -19,20 +19,21 @@ import type { Platform } from './config.ts';
 import type { FidelityRow, Verdict } from './fidelity.ts';
 import type { AttachedProof } from './proof/body.ts';
 import type { RunSandbox } from './run-deps.ts';
+import { issueOf, parseLedger } from './ledger.ts';
+import { ledgerIn, runDirIn } from './state-paths.ts';
+import { DECISIONS } from './decisions.ts';
 
 /** The file in the run folder that holds what passed. */
 export const PROVEN = 'proven.json';
 
-/** The one file whose changes don't count: decision rows main's rebase moved or renumbered. */
-const LEFT_OUT = 'docs/decisions.md';
-
 /**
  * Every path the branch changes against its merge base with `origin/main`, except
- * `docs/decisions.md`, with its mode and the full blob ids of both sides. Two branches print the
+ * `docs/decisions.md` (whose rows main's rebase moves or renumbers), with its mode and the full
+ * blob ids of both sides. Two branches print the
  * same only when each such file is byte for byte the same before and after, whatever main did to
  * files the branch doesn't touch.
  */
-const DIFF_PRINT = `git diff --raw --no-abbrev --no-renames --no-ext-diff --no-textconv origin/main...HEAD -- . ':(exclude)${LEFT_OUT}'`;
+const DIFF_PRINT = `git diff --raw --no-abbrev --no-renames --no-ext-diff --no-textconv origin/main...HEAD -- . ':(exclude)${DECISIONS}'`;
 
 const sha256 = (text: string) => createHash('sha256').update(text).digest('hex');
 
@@ -150,16 +151,9 @@ function provenFiles(proven: Proven): string[] {
  */
 export function provenRuns(ledger: string, issue: number, diff: string, except?: string): string[] {
   const runs: string[] = [];
-  for (const line of ledger.split('\n')) {
-    if (!line.trim()) continue;
-    let e: { event?: string; issue?: number; run?: string; diff?: string };
-    try {
-      e = JSON.parse(line) as typeof e;
-    } catch {
-      continue; // A torn last line from a crash.
-    }
-    if (e.event !== 'proof-recorded' || e.diff !== diff || !e.run || !RUN.test(e.run)) continue;
-    if ((e.issue ?? Number(e.run.split('-')[0])) !== issue || e.run === except) continue;
+  for (const e of parseLedger(ledger)) {
+    if (e.event !== 'proof-recorded' || e['diff'] !== diff || !RUN.test(e.run)) continue;
+    if (issueOf(e) !== issue || e.run === except) continue;
     if (!runs.includes(e.run)) runs.push(e.run);
   }
   return runs.reverse();
@@ -207,10 +201,10 @@ export function findProven(
   diff: string,
   except?: string,
 ): Proven | undefined {
-  const ledger = join(state, 'runs.jsonl');
+  const ledger = ledgerIn(state);
   if (!existsSync(ledger)) return undefined;
   for (const run of provenRuns(readFileSync(ledger, 'utf8'), issue, diff, except)) {
-    const dir = join(state, 'runs', run);
+    const dir = runDirIn(state, run);
     const file = join(dir, PROVEN);
     if (!existsSync(file) || !lstatSync(file).isFile()) continue;
     const proven = parseProven(readFileSync(file, 'utf8'));

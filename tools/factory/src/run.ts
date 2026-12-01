@@ -12,7 +12,7 @@ import type { Platform } from './config.ts';
 import { classify, type Scope } from './platforms.ts';
 import { type FidelityRow, renderFidelity } from './fidelity.ts';
 import { type AttachedProof, renderPrBody } from './proof/body.ts';
-import { formatMarker } from './pick.ts';
+import { formatMarker } from './marker.ts';
 import { numberText } from './decisions.ts';
 import { settleRisks } from './risks.ts';
 import type { AgentResult } from './result.ts';

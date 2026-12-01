@@ -8,7 +8,7 @@
 import { join } from 'node:path';
 import { ownCheckout } from '../code.ts';
 import type { FactoryConfig } from '../config.ts';
-import type { Exec, ExecResult } from '../exec.ts';
+import { baseEnv, type Exec, type ExecResult } from '../exec.ts';
 
 /** The VM script's exit for "the VM can't take a run now" (EX_TEMPFAIL). */
 const VM_TEMPFAIL = 75;
@@ -43,8 +43,7 @@ function vmScript(checkout: string = ownCheckout()): string {
  */
 function vmEnv(config: FactoryConfig, worktree: string, proof = false): Record<string, string> {
   return {
-    PATH: process.env['PATH'] ?? '/usr/bin:/bin',
-    HOME: process.env['HOME'] ?? '',
+    ...baseEnv(),
     PENMOSS_VM: config.macProof.vm,
     PENMOSS_VM_ROOT: worktree,
     ...(proof ? { PENMOSS_PROOF: '1' } : {}),
@@ -75,45 +74,48 @@ export async function checkMacVm(
 }
 
 /**
- * Runs the proof specs in the test VM, with every window recorded; the outputs land in the
- * worktree's `test-results/vm`. Throws `VmUnavailable` when the VM couldn't take the run. When
- * `signal` aborts (the proof timeout), the script and everything it started get SIGTERM, so it
- * stops the VM and frees the VM's lock for the next run, then SIGKILL.
+ * Runs specs in the test VM; the outputs land in the worktree's `test-results/vm`. Throws
+ * `VmUnavailable` when the VM couldn't take the run. When `signal` aborts (the proof timeout),
+ * the script and everything it started get SIGTERM, so it stops the VM and frees the VM's lock
+ * for the next run, then SIGKILL.
  */
-export async function runMacProof(
+async function runInVm(
   exec: Exec,
   config: FactoryConfig,
   worktree: string,
   specs: readonly string[],
+  record: boolean,
   signal?: AbortSignal,
 ): Promise<ExecResult> {
   const result = await exec('sh', [vmScript(), ...specs], {
     cwd: ownCheckout(),
-    env: vmEnv(config, worktree, true),
+    env: vmEnv(config, worktree, record),
     ...(signal ? { signal, killGraceMs: MAC_KILL_GRACE_MS } : {}),
   });
-  // Its exit code is otherwise not the verdict: the report says which tests passed.
   if (result.code === VM_TEMPFAIL && !result.aborted) throw new VmUnavailable(vmReason(result));
   return result;
 }
 
 /**
- * Runs validation's Mac walkthrough (PEN-94) in the test VM, without recording: its screenshots
- * come back under the worktree's `test-results/vm`. Throws `VmUnavailable` as a proof does, and
- * stops the same way at the timeout. Its exit code says whether the walkthrough passed.
+ * The proof specs in the test VM, with every window recorded (`runInVm`). Its exit code is not
+ * the verdict: the report says which tests passed.
  */
-export async function runMacWalk(
+export const runMacProof = (
+  exec: Exec,
+  config: FactoryConfig,
+  worktree: string,
+  specs: readonly string[],
+  signal?: AbortSignal,
+): Promise<ExecResult> => runInVm(exec, config, worktree, specs, true, signal);
+
+/**
+ * Validation's Mac walkthrough (PEN-94) in the test VM, without recording (`runInVm`): its
+ * screenshots come back under `test-results/vm`, and its exit code says whether it passed.
+ */
+export const runMacWalk = (
   exec: Exec,
   config: FactoryConfig,
   worktree: string,
   spec: string,
   signal?: AbortSignal,
-): Promise<ExecResult> {
-  const result = await exec('sh', [vmScript(), spec], {
-    cwd: ownCheckout(),
-    env: vmEnv(config, worktree),
-    ...(signal ? { signal, killGraceMs: MAC_KILL_GRACE_MS } : {}),
-  });
-  if (result.code === VM_TEMPFAIL && !result.aborted) throw new VmUnavailable(vmReason(result));
-  return result;
-}
+): Promise<ExecResult> => runInVm(exec, config, worktree, [spec], false, signal);

@@ -13,7 +13,7 @@
 import type { BoardItem } from './board.ts';
 import type { FactoryConfig } from './config.ts';
 import { summarizeChecks, type CheckRun } from './checks.ts';
-import { formatMarker } from './pick.ts';
+import { formatMarker } from './marker.ts';
 
 export interface MainRun {
   /** queued, in_progress or completed. */
@@ -87,7 +87,7 @@ export interface MergeDeps {
   setStatus(item: BoardItem, status: string): Promise<void>;
   setBlocked(item: BoardItem): Promise<void>;
   notify(title: string, message: string): Promise<void>;
-  sleep(seconds: number): Promise<void>;
+  sleep(ms: number): Promise<void>;
   now(): Date;
   log(event: string, detail?: Record<string, unknown>): void;
 }
@@ -148,7 +148,7 @@ export async function mergeApproved(
   // Runs whose only non-passing jobs a newer merge's run cancelled, said once each.
   const superseded = new Set<string>();
   for (;;) {
-    await deps.sleep(deps.config.pollSeconds);
+    await deps.sleep(deps.config.pollSeconds * 1000);
     const runs = await deps.mainRuns(merged);
     const minutes = (deps.now().getTime() - started.getTime()) / 60_000;
     if (runs.length === 0) {

@@ -112,13 +112,15 @@ export async function readBoard(gh: Gh, config: FactoryConfig): Promise<ProjectB
   let position = 0;
   for (;;) {
     const page = await gh.graphql<RawPage>(FIELDS_AND_ITEMS, {
-      owner: config.project.owner,
-      number: config.project.number,
+      owner: config.github.project.owner,
+      number: config.github.project.number,
       cursor,
     });
     const project = page.user?.projectV2;
     if (!project)
-      throw new Error(`Project ${config.project.owner}/${config.project.number} not found`);
+      throw new Error(
+        `Project ${config.github.project.owner}/${config.github.project.number} not found`,
+      );
     projectId = project.id;
     status ??= selectField(project.fields.nodes, 'Status');
     blocked ??= selectField(project.fields.nodes, config.blockedField);

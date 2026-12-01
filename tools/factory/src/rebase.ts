@@ -14,12 +14,18 @@
  * Runs in a gate sandbox's worktree (git through the sandbox, the files read on the host as
  * `numberDecisions` does); the push stays the host's (R18).
  */
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { formatDecisions, numberLines, renumberLines, takenDecisions } from './decisions.ts';
+import {
+  DECISIONS,
+  formatDecisions,
+  numberLines,
+  renumberLines,
+  takenDecisions,
+} from './decisions.ts';
+import { within } from './proof/media.ts';
 import type { RunSandbox } from './run-deps.ts';
-
-export const DECISIONS = 'docs/decisions.md';
+import { shellQuote } from './sandbox-commands.ts';
 
 export type RebaseOutcome =
   | {
@@ -365,6 +371,19 @@ export function addedLines(diff: string): Map<string, Set<number>> {
   return files;
 }
 
+/**
+ * A branch file the host may rewrite, with its text: a file in the worktree, never reached
+ * through a symlink or outside it. Undefined for anything else.
+ */
+export function worktreeFile(
+  worktree: string,
+  path: string,
+): { readonly at: string; readonly text: string } | undefined {
+  const at = join(worktree, path);
+  if (!existsSync(at) || !lstatSync(at).isFile() || !within(at, worktree)) return undefined;
+  return { at, text: readFileSync(at, 'utf8') };
+}
+
 async function renumber(
   sandbox: RunSandbox,
   reservedFile: string,
@@ -384,17 +403,16 @@ async function renumber(
   );
   if (Object.keys(renumbered).length === 0) return {};
   // The new number goes wherever the branch wrote the old one: its row and its references.
-  for (const [file, lines] of added) {
-    const at = join(sandbox.worktreePath, file);
-    if (!existsSync(at)) continue;
-    const before = readFileSync(at, 'utf8');
-    const after = renumberLines(before, lines, renumbered);
-    if (after !== before) writeFileSync(at, after);
+  for (const [path, lines] of added) {
+    const found = worktreeFile(sandbox.worktreePath, path);
+    if (!found) continue;
+    const after = renumberLines(found.text, lines, renumbered);
+    if (after !== found.text) writeFileSync(found.at, after);
   }
   const message = `Renumber the decisions main already has: ${Object.entries(renumbered)
     .map(([from, to]) => `${from} is now ${to}`)
     .join(', ')}`;
-  const committed = await sandbox.exec(`git commit -q -am '${message}'`);
+  const committed = await sandbox.exec(`git commit -q -am ${shellQuote(message)}`);
   if (committed.exitCode !== 0)
     throw new Error(`couldn't commit the renumbered decisions: ${committed.stderr.trim()}`);
   return renumbered;

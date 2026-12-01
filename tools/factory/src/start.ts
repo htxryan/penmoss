@@ -1,24 +1,25 @@
 /** Starting one run: shared by `factory run <issue>` (foreground) and the daemon. */
-import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { agentFor, remoteAgentFor } from './agents/index.ts';
 import { postChat } from './chat.ts';
 import type { Board, BoardItem } from './board.ts';
-import { expandHome, type FactoryConfig, type SlotConfig } from './config.ts';
+import { expandHome, slotFrom, type FactoryConfig, type SlotConfig } from './config.ts';
 import { scopeText } from './platforms.ts';
-import { nodeExec } from './exec.ts';
+import { errorMessage, nodeExec } from './exec.ts';
 import { createGh, type Gh } from './github.ts';
 import { createAppTokens, loadAppCredentials, type AppTokens } from './github-app.ts';
 import { loadProofStore, type ProofStore } from './proof/store.ts';
 import { BlockedByRyan, guardEffects, RUN_GUARDED, RUN_STEPS } from './guard.ts';
 import { AgentNotInstalled } from './agent-stream.ts';
 import { ensureClone } from './clone.ts';
-import { hostDeps, publisherEnv } from './host.ts';
+import { hostDeps, publisherEnv, type HostDeps } from './host.ts';
+import type { HostOptions } from './host-context.ts';
+import type { RunDeps } from './run-deps.ts';
 import { issueText, type Issue } from './issue.ts';
 import { ATTACHMENTS, localizeImages, type LocalImageOptions } from './attachments.ts';
 import { optedIn, parseIssueSpec, type IssueSpec } from './labels.ts';
-import { formatMarker } from './pick.ts';
+import { formatMarker, MARKER_NAME } from './marker.ts';
 import { designProblems, readMockups } from './design-check.ts';
 import { advancePlanning, commentsSince, type PlanDeps } from './plan-run.ts';
 import {
@@ -44,6 +45,8 @@ import { loadSecrets, type Secrets } from './secrets.ts';
 import { openTracker } from './tracker/index.ts';
 import { ensureTrackerState } from './tracker/state.ts';
 import { issueKey, type Tracker } from './tracker/port.ts';
+import { issueOf, newRunId, parseLedger } from './ledger.ts';
+import { ledgerIn, RUN_FILES, runDirIn, stateOf } from './state-paths.ts';
 
 export interface Factory {
   readonly config: FactoryConfig;
@@ -90,7 +93,7 @@ export async function openFactory(
   } catch (error) {
     return {
       ok: false,
-      error: `the GitHub App: ${error instanceof Error ? error.message : String(error)} (is it installed on ${config.repo}?)`,
+      error: `the GitHub App: ${errorMessage(error)} (is it installed on ${config.repo}?)`,
     };
   }
   if (identity.slug !== config.publisher.login)
@@ -135,10 +138,10 @@ export async function issueForAgent(
   } catch (error) {
     local = {
       issue,
-      note: `## The issue's images\n\nThe factory couldn't download the issue's images: ${error instanceof Error ? error.message : String(error)}`,
+      note: `## The issue's images\n\nThe factory couldn't download the issue's images: ${errorMessage(error)}`,
     };
   }
-  const text = issueText(local.issue, tracker.owner, 'penmoss-factory');
+  const text = issueText(local.issue, tracker.owner, MARKER_NAME);
   return {
     issue: local.issue,
     text: local.note ? `${text}\n\n${local.note}` : text,
@@ -152,7 +155,7 @@ export function runImages(
   runId: string,
 ): Omit<LocalImageOptions, 'download'> {
   return {
-    dir: join(expandHome(config.stateDir), 'runs', runId, ATTACHMENTS),
+    dir: join(runDirIn(stateOf(config), runId), ATTACHMENTS),
     shownAs: (file) => `.factory/${ATTACHMENTS}/${file}`,
     relativeTo: 'the repository root, your working folder',
   };
@@ -322,7 +325,7 @@ export async function executePlanning(
     });
   } catch (error) {
     if (error instanceof BlockedByRyan) return { kind: 'stopped' };
-    const message = error instanceof Error ? error.message : String(error);
+    const message = errorMessage(error);
     if (!(await isBlocked())) {
       await deps
         .comment(
@@ -352,26 +355,12 @@ function lastFinished(
   issue: number,
 ): { readonly run: string; readonly at?: string } | undefined {
   let finished: { run: string; at?: string } | undefined;
-  for (const line of ledger.split('\n')) {
-    if (!line.trim()) continue;
-    let e: {
-      event?: string;
-      issue?: number;
-      run?: string;
-      status?: string;
-      from?: string;
-      at?: string;
-    };
-    try {
-      e = JSON.parse(line) as typeof e;
-    } catch {
-      continue; // A torn last line from a crash.
-    }
-    if ((e.issue ?? Number(String(e.run ?? '').split('-')[0])) !== issue) continue;
+  for (const e of parseLedger(ledger)) {
+    if (issueOf(e) !== issue) continue;
     if (e.event === 'agent-finished') {
-      const run = e.from ?? e.run;
-      finished = e.status === 'done' && run ? { run, ...(e.at ? { at: e.at } : {}) } : undefined;
-    } else if (['agent-started', 'in-review', 'merged', 'done'].includes(e.event ?? ''))
+      const run = typeof e['from'] === 'string' ? e['from'] : e.run;
+      finished = e['status'] === 'done' ? { run, ...(e.at ? { at: e.at } : {}) } : undefined;
+    } else if (['agent-started', 'in-review', 'merged', 'done'].includes(e.event))
       finished = undefined;
   }
   return finished;
@@ -386,36 +375,22 @@ function lastFinished(
  */
 export function roundsUsed(ledger: string, issue: number): number {
   let used = 0;
-  for (const line of ledger.split('\n')) {
-    if (!line.trim()) continue;
-    let e: {
-      event?: string;
-      issue?: number;
-      run?: string;
-      round?: unknown;
-      phase?: string;
-      recovered?: boolean;
-    };
-    try {
-      e = JSON.parse(line) as typeof e;
-    } catch {
-      continue; // A torn last line from a crash.
-    }
-    if ((e.issue ?? Number(String(e.run ?? '').split('-')[0])) !== issue) continue;
-    if (e.event === 'claimed' && !e.recovered) used = 0;
+  for (const e of parseLedger(ledger)) {
+    if (issueOf(e) !== issue) continue;
+    if (e.event === 'claimed' && !e['recovered']) used = 0;
     else if (
       (e.event === 'gate-failed' || e.event === 'validation-mismatch') &&
-      !e.phase &&
-      typeof e.round === 'number'
+      !e['phase'] &&
+      typeof e['round'] === 'number'
     )
-      used = Math.max(used, e.round + 1);
+      used = Math.max(used, e['round'] + 1);
   }
   return used;
 }
 
 /** `roundsUsed` from the factory's ledger (`runs.jsonl`); 0 when there is none yet. */
 function roundsUsedFrom(config: FactoryConfig, issue: number): number {
-  const ledger = join(expandHome(config.stateDir), 'runs.jsonl');
+  const ledger = ledgerIn(stateOf(config));
   return existsSync(ledger) ? roundsUsed(readFileSync(ledger, 'utf8'), issue) : 0;
 }
 
@@ -430,12 +405,12 @@ export function resumeFrom(
   issue: number,
 ): { resume?: { run: string; result: AgentResult; finishedAt?: string } } {
   const state = expandHome(config.stateDir);
-  const ledger = join(state, 'runs.jsonl');
+  const ledger = ledgerIn(state);
   if (!existsSync(ledger)) return {};
   const finished = lastFinished(readFileSync(ledger, 'utf8'), issue);
   const run = finished?.run;
   if (!run || !/^[\w-]+$/.test(run)) return {};
-  const file = join(state, 'runs', run, 'result.json');
+  const file = join(runDirIn(state, run), RUN_FILES.result);
   if (!existsSync(file)) return {};
   const parsed = parseAgentResult(readFileSync(file, 'utf8'));
   return parsed.ok && parsed.result.status === 'done'
@@ -501,8 +476,8 @@ export async function executeRun(
   /** What the run waits for, for the daemon's status.json (F10). */
   waitingFor?: (reason: string | null) => void,
 ): Promise<RunOutcome | { kind: 'stopped' }> {
-  const { config, gh, tracker } = factory;
-  const runId = `${item.number}-${Date.now().toString(36)}-${randomBytes(2).toString('hex')}`;
+  const { config, tracker } = factory;
+  const runId = newRunId(item.number);
   await ensureClone(config, nodeExec);
   const issue = await tracker.readIssue(item.number);
   const { text, images } = await issueForAgent(tracker, issue, runImages(config, runId));
@@ -514,28 +489,11 @@ export async function executeRun(
     plan: planFor(config, item.number, spec),
     scope: scopeText(spec.platforms),
   });
-  const agent = await agentFor(config, spec);
-  const remoteAgent = await remoteAgentFor(config, spec, item.number);
-  const deps = hostDeps({
-    config,
-    slot,
-    runId,
-    board,
-    gh,
-    tracker,
-    exec: nodeExec,
-    secrets: factory.secrets,
-    pushToken: () => factory.app.write(),
-    sandboxToken: () => factory.app.read(),
-    proofStore: factory.proof,
-    agent,
-    remoteAgent,
-    onChat: (url) => postChat(tracker, item.number, url, log),
-    log,
-    ...(waitingFor ? { waitingFor } : {}),
+  const deps = await runHost(factory, board, item, spec, slot, runId, log, waitingFor, {
     ownerComments: async () =>
       commentsSince(await tracker.readIssue(item.number), tracker.owner, seen),
   });
+
   const isBlocked = () => tracker.isBlocked(item.number);
   // Every effect, and every step that starts work: Blocked set mid-run stops the run before its
   // next sandbox, gate, proof, numbering, push or PR, not only before the next effect (PEN-75's
@@ -557,30 +515,83 @@ export async function executeRun(
       ...(recovered ? { firstRound: roundsUsedFrom(config, item.number) } : {}),
     });
   } catch (error) {
-    if (error instanceof BlockedByRyan) {
-      // The claim stays open in the ledger: clearing Blocked restarts the run (R12).
-      deps.log('failed', { stopped: `Blocked set by Ryan: stopped before ${error.step}` });
-      return { kind: 'stopped' };
-    }
-    // Anything unexpected: say so on the issue and set Blocked, so the card is never left stuck.
-    const message = error instanceof Error ? error.message : String(error);
-    deps.log(
-      'failed',
-      error instanceof AgentNotInstalled
-        ? { error: message, installation: error.command }
-        : { error: message },
+    // A Blocked stop leaves the claim open in the ledger: clearing Blocked restarts the run (R12).
+    const message = await stopOnError(deps, tracker, item, runId, error, (m) =>
+      stoppedText(error, m),
     );
-    if (!(await isBlocked())) {
-      await deps
-        .comment(
-          item.number,
-          `${stoppedText(error, message)}\n\n${formatMarker({ run: runId, event: 'blocked' })}`,
-        )
-        .catch(() => undefined);
-      await tracker.setBlocked(item).catch(() => undefined);
-    }
-    return { kind: 'blocked', reason: message };
+    return message === undefined ? { kind: 'stopped' } : { kind: 'blocked', reason: message };
   }
+}
+
+/**
+ * The host a run or a review round on a slot works through, with the card's agent (and its
+ * Claude-app twin) and the card's chat link posted as soon as the session has one.
+ */
+export async function runHost(
+  factory: Factory,
+  board: Board,
+  item: BoardItem,
+  spec: IssueSpec,
+  slot: SlotConfig,
+  runId: string,
+  log: (line: string) => void,
+  waitingFor?: (reason: string | null) => void,
+  extra: Partial<Pick<HostOptions, 'ownerComments'>> = {},
+): Promise<HostDeps> {
+  const { config, gh, tracker } = factory;
+  return hostDeps({
+    config,
+    slot,
+    runId,
+    board,
+    gh,
+    tracker,
+    exec: nodeExec,
+    secrets: factory.secrets,
+    pushToken: () => factory.app.write(),
+    sandboxToken: () => factory.app.read(),
+    proofStore: factory.proof,
+    agent: await agentFor(config, spec),
+    remoteAgent: await remoteAgentFor(config, spec, item.number),
+    onChat: (url) => postChat(tracker, item.number, url, log),
+    log,
+    ...(waitingFor ? { waitingFor } : {}),
+    ...extra,
+  });
+}
+
+/**
+ * A run or a round that threw. Blocked set by Ryan is a stop (undefined). Anything else is
+ * logged, said on the card with the run's marker and sets Blocked, so the card is never left
+ * stuck; the error's message is returned.
+ */
+export async function stopOnError(
+  deps: Pick<RunDeps, 'log' | 'comment'>,
+  tracker: Pick<Tracker, 'isBlocked' | 'setBlocked'>,
+  item: BoardItem,
+  runId: string,
+  error: unknown,
+  say: (message: string) => string,
+): Promise<string | undefined> {
+  if (error instanceof BlockedByRyan) {
+    deps.log('failed', { stopped: `Blocked set by Ryan: stopped before ${error.step}` });
+    return undefined;
+  }
+  const message = errorMessage(error);
+  // In the ledger too, so the Factory UI says why the card stopped (A1377).
+  deps.log(
+    'failed',
+    error instanceof AgentNotInstalled
+      ? { error: message, installation: error.command }
+      : { error: message },
+  );
+  if (!(await tracker.isBlocked(item.number))) {
+    await deps
+      .comment(item.number, `${say(message)}\n\n${formatMarker({ run: runId, event: 'blocked' })}`)
+      .catch(() => undefined);
+    await tracker.setBlocked(item).catch(() => undefined);
+  }
+  return message;
 }
 
 /** `factory run <issue>`: one run in the foreground. */
@@ -594,14 +605,12 @@ export async function startRun(
     log('Usage: factory run <issue> [--slot n]');
     return 2;
   }
-  const slotId = args.includes('--slot')
-    ? Number(args[args.indexOf('--slot') + 1])
-    : (config.slots[0]?.id ?? 1);
-  const slot = config.slots.find((s) => s.id === slotId);
-  if (!slot) {
-    log(`No slot ${slotId}.`);
+  const chosen = slotFrom(config, args);
+  if ('error' in chosen) {
+    log(`factory: ${chosen.error}`);
     return 2;
   }
+  const { slot } = chosen;
   const opened = await openFactory(config);
   if (!opened.ok) {
     log(`Can't run: ${opened.error}.`);

@@ -8,6 +8,7 @@ import type { AgentResult } from './result.ts';
 import type { IssueComment } from './issue.ts';
 import { formatNote, parseReleaseNote } from '../../../.github/scripts/release-note.mjs';
 import type { ResultRead, RunSandbox, RunDeps } from './run-deps.ts';
+import { errorMessage } from './exec.ts';
 
 /** How many usage-limit waits one agent round gets before the run stops. */
 const MAX_LIMIT_WAITS = 3;
@@ -30,7 +31,7 @@ export async function runAgentPatiently(
       throw new Error(`the agent hit its usage limit ${waits + 1} times in a row`);
     deps.log('usage-limited', { until: reset.toISOString() });
     deps.waitingFor?.(`${USAGE_LIMIT_WAIT} at ${reset.toISOString()}`);
-    await deps.sleep(Math.ceil((reset.getTime() - deps.now().getTime()) / 1000) + 60);
+    await deps.sleep(reset.getTime() - deps.now().getTime() + 60_000);
     deps.waitingFor?.(null);
   }
 }
@@ -151,7 +152,7 @@ async function continueMissing(
       deps.log('agent-continued', {
         ...at,
         how: 'new session',
-        after: error instanceof Error ? error.message : String(error),
+        after: errorMessage(error),
       });
     }
   } else deps.log('agent-continued', { ...at, how: 'new session' });
@@ -215,7 +216,7 @@ export async function agentRound(
       if (read?.ok && read.result.status === 'done')
         deps.log('agent-finished', {
           status: 'done',
-          after: error instanceof Error ? error.message : String(error),
+          after: errorMessage(error),
         });
       throw error;
     }

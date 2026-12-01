@@ -2,7 +2,7 @@ import { chmodSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { loadSecrets, missingSecrets, parseSecrets } from '../src/secrets.ts';
+import { loadSecrets, parseSecrets } from '../src/secrets.ts';
 
 describe('parseSecrets', () => {
   it('keeps only the allowed keys and names the rest, a GitHub token included (A1222)', () => {
@@ -51,11 +51,5 @@ describe('loadSecrets', () => {
 
   it('says when the file is missing', () => {
     expect(loadSecrets(join(dir, 'nope.env')).ok).toBe(false);
-  });
-
-  it('lists missing keys', () => {
-    expect(
-      missingSecrets({ OPENCODE_API_KEY: 'x' }, ['OPENCODE_API_KEY', 'CLOUDFLARE_API_TOKEN']),
-    ).toEqual(['CLOUDFLARE_API_TOKEN']);
   });
 });

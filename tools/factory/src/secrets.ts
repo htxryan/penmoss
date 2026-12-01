@@ -77,8 +77,3 @@ export function loadEnvFile<K extends string>(
   }
   return parseEnvKeys(readFileSync(path, 'utf8'), allowed);
 }
-
-/** The keys that are missing, for the doctor's report. */
-export function missingSecrets(secrets: Secrets, needed: readonly SecretKey[]): SecretKey[] {
-  return needed.filter((key) => !secrets[key]);
-}

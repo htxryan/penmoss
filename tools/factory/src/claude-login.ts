@@ -14,7 +14,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync }
 import { join } from 'node:path';
 import { expandHome, type FactoryConfig } from './config.ts';
 import type { CheckOutcome } from './doctor.ts';
-import type { Exec } from './exec.ts';
+import { baseEnv, type Exec } from './exec.ts';
 
 /** The login as Claude Code stores it (its `claudeAiOauth`); only what the factory reads. */
 export interface OAuthLogin {
@@ -87,8 +87,7 @@ async function refreshLogin(
   if (!login.refreshToken) throw new Error('the factory login has no refresh token');
   const r = await exec(config.agents.claude.bin, ['auth', 'login'], {
     env: {
-      PATH: env['PATH'] ?? '/usr/bin:/bin',
-      HOME: env['HOME'] ?? '',
+      ...baseEnv(env),
       ...(env['USER'] ? { USER: env['USER'] } : {}),
       CLAUDE_CONFIG_DIR: dir,
       CLAUDE_CODE_OAUTH_REFRESH_TOKEN: login.refreshToken,

@@ -69,7 +69,7 @@ export interface Fake {
   waits: (string | null)[];
   /** The signal each proof was given. */
   signals: (AbortSignal | undefined)[];
-  /** Seconds slept, in order. */
+  /** Milliseconds slept, in order. */
   slept: number[];
 }
 
@@ -377,8 +377,8 @@ export function fake(overrides: {
       calls.push(`notify ${title}`);
       return Promise.resolve();
     },
-    sleep: (seconds) => {
-      slept.push(seconds);
+    sleep: (ms) => {
+      slept.push(ms);
       return Promise.resolve();
     },
     now: () => new Date((clock += 30 * 60_000)),

@@ -34,7 +34,7 @@ describe('the Mac proof waits for the test VM (F7, F10)', () => {
       null,
     ]);
     // A poll between checks; the ledger says so once per reason.
-    expect(f.slept.slice(0, 3)).toEqual([60, 60, 60]);
+    expect(f.slept.slice(0, 3)).toEqual([60_000, 60_000, 60_000]);
     expect(f.events.filter((e) => e === 'proof-waiting')).toHaveLength(2);
     // The check comes right before the proof: a VM found free is used at once.
     expect(f.calls.indexOf('proof mac: test/e2e/app.spec.ts') - 1).toBe(

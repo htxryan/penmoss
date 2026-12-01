@@ -20,6 +20,7 @@ import {
 import { join } from 'node:path';
 import type { Issue } from './issue.ts';
 import type { Downloaded } from './tracker/linear-client.ts';
+import { errorMessage } from './exec.ts';
 
 export type Download = (url: string, maxBytes: number) => Promise<Downloaded>;
 
@@ -88,8 +89,6 @@ const stem = (url: string) => createHash('sha256').update(url).digest('hex').sli
 
 const sizeText = (bytes: number) =>
   bytes >= 1_048_576 ? `${Math.round(bytes / 1_048_576)} MB` : `${bytes} bytes`;
-
-const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /**
  * Downloads the images in the issue's description and in its owner's comments (others' comments
@@ -160,7 +159,7 @@ async function take(
     writeFileSync(join(options.dir, file), got.bytes, { flag: 'wx' });
     return { url, path: options.shownAs(file) };
   } catch (error) {
-    return { url, missing: message(error) };
+    return { url, missing: errorMessage(error) };
   }
 }
 

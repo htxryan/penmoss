@@ -21,8 +21,9 @@ import {
 } from 'node:fs';
 import { join, relative, isAbsolute } from 'node:path';
 import { expandHome, type FactoryConfig } from './config.ts';
-import type { Exec } from './exec.ts';
+import { errorMessage, type Exec } from './exec.ts';
 import { repoDir } from './clone.ts';
+import { issueOfRun } from './ledger.ts';
 
 /** Run folders are kept this long: the PR has its own copies of the proof. */
 const KEEP_RUN_DAYS = 14;
@@ -157,9 +158,7 @@ function sweepNow(
       rmSync(w.path, { recursive: true, force: true });
       log(`janitor: removed the worktree ${w.path}`);
     } catch (error) {
-      log(
-        `janitor: couldn't remove ${w.path}: ${error instanceof Error ? error.message : String(error)}`,
-      );
+      log(`janitor: couldn't remove ${w.path}: ${errorMessage(error)}`);
     }
   }
   pruneWorktreeRecords(repoDir(config));
@@ -167,7 +166,7 @@ function sweepNow(
   if (!existsSync(runs)) return;
   const names = readdirSync(runs);
   for (const name of names) {
-    const issue = Number(name.split('-')[0]);
+    const issue = issueOfRun(name);
     if (running.has(issue)) continue;
     const path = join(runs, name);
     if (hours(path) >= KEEP_RUN_DAYS * 24) {

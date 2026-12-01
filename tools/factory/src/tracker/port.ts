@@ -81,8 +81,3 @@ export function hasBlockedSet(item: BoardItem): boolean {
 export function issueKey(config: FactoryConfig, issue: number): string {
   return config.tracker === 'linear' ? `${config.linear.team}-${issue}` : `#${issue}`;
 }
-
-/** The line a PR body uses to name its card without closing it (R20, LD6). */
-export function partOfLine(config: FactoryConfig, issue: number): string {
-  return `Part of ${issueKey(config, issue)}.`;
-}

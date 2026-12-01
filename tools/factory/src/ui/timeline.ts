@@ -1,15 +1,13 @@
 /** The slots' runs over the last hours, and what happened in them (A1233). */
 import type { Running } from '../dispatcher.ts';
+import { issueKey } from '../tracker/port.ts';
 import type { LedgerEvent } from '../ledger.ts';
 import type { Tone, TimelineBar, Outcome, FactoryView, ViewInput } from './view.ts';
 import { str, num } from './fields.ts';
 import { runsOf, stopOf, runView } from './card-runs.ts';
 
 function keyOf(input: ViewInput, issue: number): string {
-  return (
-    input.board.items.find((i) => i.number === issue)?.key ??
-    (input.config.tracker === 'linear' ? `${input.config.linear.team}-${issue}` : `#${issue}`)
-  );
+  return input.board.items.find((i) => i.number === issue)?.key ?? issueKey(input.config, issue);
 }
 
 export function timeline(

@@ -7,10 +7,8 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expandHome, type FactoryConfig } from './config.ts';
-import { maxDecision, reserveDecisionNumbers } from './decisions.ts';
+import { DECISIONS, maxDecision, reserveDecisionNumbers } from './decisions.ts';
 import type { Exec } from './exec.ts';
-
-const DECISIONS = 'docs/decisions.md';
 
 export interface DecisionNumberDeps {
   readonly exec: Exec;

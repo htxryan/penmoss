@@ -16,20 +16,22 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { withHeavySlot } from './heavy.ts';
-import { cardLink } from './ui/link.ts';
+import { notify } from './notify.ts';
 import { expandHome, type FactoryConfig } from './config.ts';
 import { ciHistory } from './ci-failure.ts';
 import { findProven } from './carry.ts';
 import { type HostOptions, hostContext } from './host-context.ts';
 import type { RunDeps, RunEvent } from './run-deps.ts';
 import { repoDir } from './clone.ts';
-import { appendLedger } from './ledger.ts';
+import { appendLedger, issueOfRun } from './ledger.ts';
 import { agentDeps } from './host-agent.ts';
 import { gitDeps } from './host-git.ts';
 import { githubDeps } from './host-github.ts';
 import { proofDeps } from './host-proof.ts';
 import { sandboxDeps } from './host-sandbox.ts';
 import { validationDeps } from './host-validation.ts';
+import { ledgerIn } from './state-paths.ts';
+import { baseEnv } from './exec.ts';
 
 /**
  * The publisher's environment for gh: nothing of Ryan's (git's is `gitEnv`, git.ts). `gh` gets the app's token per
@@ -38,8 +40,7 @@ import { validationDeps } from './host-validation.ts';
  */
 export function publisherEnv(config: FactoryConfig): Record<string, string> {
   return {
-    PATH: process.env['PATH'] ?? '/usr/bin:/bin',
-    HOME: process.env['HOME'] ?? '',
+    ...baseEnv(),
     GH_CONFIG_DIR: join(expandHome(config.stateDir), 'gh'),
     GIT_CONFIG_NOSYSTEM: '1',
     GIT_TERMINAL_PROMPT: '0',
@@ -68,37 +69,14 @@ export function hostDeps(options: HostOptions): HostDeps {
     ...proofDeps(ctx),
     waitingFor: (reason) => options.waitingFor?.(reason),
     ...(options.ownerComments ? { ownerComments: options.ownerComments } : {}),
-    provenBefore: (diff) =>
-      findProven(state, Number(options.runId.split('-')[0]), diff, options.runId),
+    provenBefore: (diff) => findProven(state, issueOfRun(options.runId), diff, options.runId),
     ciHistory: (issue, pr) => {
-      const ledger = join(state, 'runs.jsonl');
+      const ledger = ledgerIn(state);
       return ciHistory(existsSync(ledger) ? readFileSync(ledger, 'utf8') : '', issue, pr);
     },
-    notify: async (title, message) => {
-      // A notification is a courtesy: one that can't be shown never stops a run. terminal-notifier
-      // (optional, docs/factory.md) can open the card in the Factory UI (F20) on click; when it
-      // isn't installed, spawning it throws, and osascript shows a plain one instead.
-      const tried = (cmd: string, args: string[]) =>
-        exec(cmd, args).then(
-          (result) => result.code === 0,
-          () => false,
-        );
-      const link = cardLink(config, Number(options.runId.split('-')[0]));
-      if (
-        link &&
-        (await tried('terminal-notifier', ['-title', title, '-message', message, '-open', link]))
-      )
-        return;
-      const esc = (t: string) => t.replaceAll('\\', '\\\\').replaceAll('"', '\\"');
-      if (
-        !(await tried('osascript', [
-          '-e',
-          `display notification "${esc(message)}" with title "${esc(title)}"`,
-        ]))
-      )
-        options.log(`couldn't show the notification "${title}"`);
-    },
-    sleep: (seconds) => new Promise((resolve) => setTimeout(resolve, seconds * 1000)),
+    notify: (title, message) =>
+      notify(exec, config, issueOfRun(options.runId), title, message, options.log),
+    sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
     now: () => new Date(),
     heavy: (label, fn) =>
       withHeavySlot(label, repoDir(config), fn, {

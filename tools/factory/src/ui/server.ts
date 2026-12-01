@@ -8,6 +8,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { parseAction, type Writer } from './actions.ts';
 import type { FactoryView } from './view.ts';
+import { errorMessage } from '../exec.ts';
 
 export interface UiOptions {
   readonly port: number;
@@ -144,12 +145,7 @@ export function createUiServer(options: UiOptions): Server {
         .view()
         .then((v) => send(res, 200, 'application/json', JSON.stringify(v)))
         .catch((error: unknown) =>
-          send(
-            res,
-            500,
-            'text/plain; charset=utf-8',
-            error instanceof Error ? error.message : String(error),
-          ),
+          send(res, 500, 'text/plain; charset=utf-8', errorMessage(error)),
         );
       return;
     }
@@ -220,9 +216,7 @@ function handleAction(req: IncomingMessage, res: ServerResponse, writer: Writer)
     writer
       .perform(parsed.action)
       .then((done) => json(200, { ok: true, done }))
-      .catch((error: unknown) =>
-        json(502, { error: error instanceof Error ? error.message : String(error) }),
-      );
+      .catch((error: unknown) => json(502, { error: errorMessage(error) }));
   });
 }
 

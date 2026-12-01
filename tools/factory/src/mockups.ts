@@ -7,6 +7,7 @@
  */
 import { readFileSync } from 'node:fs';
 import type { RunSandbox } from './run-deps.ts';
+import { shellQuote } from './sandbox-commands.ts';
 
 /** Where the host stages the agreed mockups in the worktree (stageMockups). */
 const MOCKUPS_DIR = '.factory/mockups';
@@ -29,10 +30,8 @@ export function renderCommand(
     mockups = `../../${MOCKUPS_DIR}`,
     out = `../../${VALIDATION_DIR}`,
   } = options;
-  return `cd ${quote(cwd)} && node - ${quote(mockups)} ${quote(out)} <<'${EOF}'\n${SCRIPT}\n${EOF}`;
+  return `cd ${shellQuote(cwd)} && node - ${shellQuote(mockups)} ${shellQuote(out)} <<'${EOF}'\n${SCRIPT}\n${EOF}`;
 }
-
-const quote = (s: string): string => `'${s.replace(/'/g, `'\\''`)}'`;
 
 export type Rendered =
   | { readonly file: string; readonly png: string; readonly width: number; readonly height: number }

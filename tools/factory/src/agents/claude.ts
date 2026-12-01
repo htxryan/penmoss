@@ -7,6 +7,7 @@
 import type { AgentProvider } from '@ai-hero/sandcastle';
 import { fileURLToPath } from 'node:url';
 import type { Effort } from '../config.ts';
+import { shellQuote } from '../sandbox-commands.ts';
 
 /** What the agent may never do, even with permissions skipped: the harness owns these. */
 export const DENY_RULES = [
@@ -26,8 +27,6 @@ export const DENY_RULES = [
   'Bash(task site:deploy:*)',
   'Bash(security:*)',
 ] as const;
-
-const quote = (s: string) => `'${s.replaceAll("'", "'\\''")}'`;
 
 /**
  * What an interactive session must not do on top (A1287): ask a question or wait on a plan's
@@ -60,9 +59,9 @@ export function claudeFlags(remote = false): string {
   });
   return [
     '--strict-mcp-config',
-    `--mcp-config ${quote('{"mcpServers":{}}')}`,
+    `--mcp-config ${shellQuote('{"mcpServers":{}}')}`,
     '--setting-sources project',
-    `--settings ${quote(settings)}`,
+    `--settings ${shellQuote(settings)}`,
   ].join(' ');
 }
 
@@ -101,7 +100,7 @@ function withRemoteControl(
         throw new Error(`unexpected claude command: ${command.command}`);
       return {
         ...command,
-        command: `node ${quote(runner)} run --name ${quote(name)} -- ${command.command}`,
+        command: `node ${shellQuote(runner)} run --name ${shellQuote(name)} -- ${command.command}`,
       };
     },
   };

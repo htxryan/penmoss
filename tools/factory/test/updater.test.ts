@@ -6,12 +6,9 @@ import { describe, expect, it } from 'vitest';
 import { codeDir, pausePath, type UpdateDeps } from '../src/code.ts';
 import { nodeExec } from '../src/exec.ts';
 import { changesRuntime, checkOnce, pendingUpdate, RESTART, runUpdater } from '../src/updater.ts';
-import { testConfig } from './helpers.ts';
+import { realGit, testConfig } from './helpers.ts';
 
-const git = (dir: string, ...args: string[]) =>
-  execFileSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@t', ...args], {
-    encoding: 'utf8',
-  });
+const git = realGit;
 
 function commit(dir: string, files: Record<string, string>, message: string) {
   for (const [path, text] of Object.entries(files)) {
