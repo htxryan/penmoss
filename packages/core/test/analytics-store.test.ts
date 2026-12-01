@@ -16,7 +16,7 @@ import {
   type PruneStep,
   type PruneStepDone,
   type StoredEvent,
-} from '../src/analytics/node/store';
+} from '../src/analytics/store';
 
 const DAY = 86_400_000;
 const NOW = Date.parse('2026-11-19T12:00:00.000Z');

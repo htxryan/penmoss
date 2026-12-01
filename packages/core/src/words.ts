@@ -2,7 +2,8 @@
  * Counts, sizes and times in the apps' own words. Counts: "1 note", "3 notes", "0 notes", "1,204
  * notes". English only: one is singular, every other count (0 included) plural. The number is
  * grouped with commas, as Android's `counted` does (A1683), so a count reads the same on both
- * clients. Sizes (`formatBytes`) and how long ago (`timeAgo`) are written one way everywhere too.
+ * clients. Sizes (`formatBytes`), how long ago (`timeAgo`) and when (`shortWhen`) are written one
+ * way everywhere too.
  */
 
 const GROUPED = new Intl.NumberFormat('en-US', { maximumFractionDigits: 20 });
@@ -15,6 +16,16 @@ export function pluralise(n: number, singular: string, plural = `${singular}s`):
 /** The count and its word: `counted(3, 'note')` is "3 notes", `counted(1, 'copy', 'copies')` "1 copy". */
 export function counted(n: number, singular: string, plural?: string): string {
   return `${GROUPED.format(n)} ${pluralise(n, singular, plural)}`;
+}
+
+/** `text` with its first letter a capital: "build 1183" is "Build 1183". */
+export function capitalise(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/** A rule's words as a sentence: "glyph cannot hold a space" is "Glyph cannot hold a space.". */
+export function asSentence(text: string): string {
+  return `${capitalise(text)}.`;
 }
 
 /** Sizes, largest last: a size is never written in a unit above terabytes. */
@@ -68,5 +79,70 @@ export function timeAgo(at: number, now: number = Date.now(), timeZone?: string)
   if (minutes < 60) return `${minutes} min ago`;
   const hours = Math.floor(minutes / 60);
   if (hours < 24) return `${hours} h ago`;
+  return shortDay(at, now, timeZone);
+}
+
+/** A day: "Nov 7", with its year when that is not this year, "Nov 7, 2024". */
+function shortDay(at: number, now: number = Date.now(), timeZone?: string): string {
   return dayFormat(timeZone, yearOf(at, timeZone) !== yearOf(now, timeZone)).format(at);
+}
+
+/** A time of day: "4:48 PM". */
+export function clockTime(at: number, timeZone?: string): string {
+  return new Intl.DateTimeFormat('en-US', {
+    hour: 'numeric',
+    minute: '2-digit',
+    ...(timeZone ? { timeZone } : {}),
+  })
+    .format(at)
+    .replace(/\u202f/g, ' ');
+}
+
+/** The calendar day `at` falls on in `timeZone`, as days since 1970-01-01. */
+function dayNumber(at: number, timeZone: string | undefined): number {
+  const [year, month, day] = new Intl.DateTimeFormat('en-CA', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    ...(timeZone ? { timeZone } : {}),
+  })
+    .format(at)
+    .split('-')
+    .map(Number) as [number, number, number];
+  return Date.UTC(year, month - 1, day) / 86_400_000;
+}
+
+/**
+ * A day's heading in a list grouped by day (History): "Today", "Yesterday, Nov 13", then the
+ * day, "Nov 12", with its year when that is not this year.
+ */
+export function dayLabel(at: number, now: number = Date.now(), timeZone?: string): string {
+  const days = dayNumber(now, timeZone) - dayNumber(at, timeZone);
+  if (days === 0) return 'Today';
+  const day = shortDay(at, now, timeZone);
+  return days === 1 ? `Yesterday, ${day}` : day;
+}
+
+/**
+ * A moment in a list or a sentence, in the apps' one way of writing it (T39): "Oct 24, 5:53 AM",
+ * with the year only when it is not this year, "Oct 24, 2025, 5:53 AM"; "never" without a time.
+ * In `timeZone`, this device's unless given. Android's `shortWhen` (`ui/common/ShortWhen.kt`)
+ * writes the same, from `words-v1.json`.
+ */
+export function shortWhen(
+  time: number | null,
+  now: number = Date.now(),
+  timeZone?: string,
+): string {
+  if (!time) return 'never';
+  return new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+    ...(yearOf(time, timeZone) !== yearOf(now, timeZone) ? { year: 'numeric' } : {}),
+    hour: 'numeric',
+    minute: '2-digit',
+    ...(timeZone ? { timeZone } : {}),
+  })
+    .format(time)
+    .replace(/\u202f/g, ' ');
 }

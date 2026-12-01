@@ -1,6 +1,5 @@
 package app.penmoss.ui.settings
 
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -25,14 +24,9 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import app.penmoss.ui.common.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import app.penmoss.ui.common.OutlinedButton
-import app.penmoss.ui.common.OutlinedTextField
 import androidx.compose.material3.Text
-import app.penmoss.ui.common.TextButton
-import app.penmoss.ui.common.Tip
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -57,7 +52,12 @@ import app.penmoss.analytics.typedLength
 import app.penmoss.engine.settings.ColourLock
 import app.penmoss.engine.settings.LineSymbol
 import app.penmoss.engine.settings.LineSymbols
+import app.penmoss.ui.common.IconButton
 import app.penmoss.ui.common.LocalSymbolColours
+import app.penmoss.ui.common.OutlinedButton
+import app.penmoss.ui.common.OutlinedTextField
+import app.penmoss.ui.common.TextButton
+import app.penmoss.ui.common.Tip
 import app.penmoss.ui.common.roles
 import app.penmoss.ui.common.symbolColour
 
@@ -310,7 +310,7 @@ private fun SymbolDialog(
     fun usedBy(candidate: String): String? =
         reserved[LineSymbols.glyphKey(candidate)]?.takeIf { LineSymbols.glyphKey(candidate) != LineSymbols.glyphKey(initial.glyph) || isNew }?.let { "Used by $it" }
     val glyphProblem = usedBy(glyph) ?: LineSymbols.glyphProblem(glyph)
-        ?: if (LineSymbols.glyphKey(glyph) in taken) "$glyph is already in the list" else null
+        ?: if (LineSymbols.glyphKey(glyph) in taken) "$glyph is already in the list." else null
     // An emoji comes in its own colours (A1588): no colour to choose, and the one it had is kept.
     val locked = ColourLock.isLocked(glyph)
     if (picking) {

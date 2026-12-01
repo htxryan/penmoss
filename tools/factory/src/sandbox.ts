@@ -15,6 +15,7 @@ import { REMOTE_RUNNER } from './agents/claude.ts';
 import { stagingDir } from './claude-login.ts';
 import { expandHome, type FactoryConfig, type SlotConfig } from './config.ts';
 import type { Secrets } from './secrets.ts';
+import { JAVA_TOOL_OPTIONS } from './sandbox-commands.ts';
 
 interface Mount {
   readonly hostPath: string;
@@ -148,7 +149,7 @@ export function sandboxSpec(
  * already compiles in-process: apps/android/gradle.properties).
  */
 export function withJavaHome(command: string): string {
-  return `export JAVA_TOOL_OPTIONS="-Djava.io.tmpdir=$TMPDIR -Duser.home=$HOME"; ${command}`;
+  return `${JAVA_TOOL_OPTIONS}; ${command}`;
 }
 
 /** Makes the folders the factory owns (mode 700). */

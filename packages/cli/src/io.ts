@@ -122,7 +122,7 @@ export interface NotebookSession {
    */
   save(): Promise<void>;
   /**
-   * Gives this session's searches meaning (A1156) when the model is here and Search by Meaning
+   * Gives this session's searches meaning (A1156) when the model is here and Semantic Search
    * is on; otherwise nothing changes. Searches embed their query and at most a short budget of
    * chunks the cache lacks (A1157).
    */
@@ -253,7 +253,7 @@ export interface MeaningIo {
   status(): Promise<MeaningStatus>;
   fetch(onProgress?: (received: number, total: number) => void): Promise<MeaningStatus>;
   remove(): Promise<void>;
-  /** Null when Search by Meaning is off or the model is not here. `thread`: in a worker thread. */
+  /** Null when Semantic Search is off or the model is not here. `thread`: in a worker thread. */
   open(
     writer: 'cli' | 'mcp',
     options?: { readonly thread?: boolean },

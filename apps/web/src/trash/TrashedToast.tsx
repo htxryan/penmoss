@@ -1,5 +1,6 @@
 import { Icon } from '@penmoss/ui/icons';
 import { useEffect, useRef, useState } from 'react';
+import { useHeldTimeout } from '../toasts/toasts';
 import { navigate, notePath } from '../router';
 import { reopenTabsOfRestored } from '../tabs/trash';
 import {
@@ -27,7 +28,6 @@ export function TrashedToast() {
   const toast = useRef<HTMLDivElement>(null);
   // In the window's stack (PEN-63), Undo exists once the stack has made room for it.
   const [undo, setUndo] = useState<HTMLButtonElement | null>(null);
-  const [held, setHeld] = useState(false);
   /** Why Undo failed, for what is still in Trash (the toast offers Undo for those again). */
   const [failed, setFailed] = useState<{ readonly for: Trashed; readonly message: string } | null>(
     null,
@@ -37,15 +37,9 @@ export function TrashedToast() {
     if (trashed) undo?.focus();
   }, [trashed, undo]);
 
-  // Counted from when the toast is shown and neither pointed at nor focused; renders in
-  // between do not restart it.
-  useEffect(() => {
-    if (!trashed || held) return;
-    const timer = setTimeout(() => {
-      if (trashedNote.get() === trashed) trashedNote.set(null);
-    }, TRASHED_MS);
-    return () => clearTimeout(timer);
-  }, [trashed, held]);
+  const setHeld = useHeldTimeout(trashed, TRASHED_MS, () => {
+    if (trashedNote.get() === trashed) trashedNote.set(null);
+  });
 
   function dismiss() {
     // Undo or the close button: whichever of the toast's controls has focus.

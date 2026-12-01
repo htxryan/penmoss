@@ -15,6 +15,7 @@
  * The router runs each tool exactly as the one-notebook server does (`RunOn`), so a tool's
  * behaviour on one notebook never differs between the two servers.
  */
+import type { LocalToolOutcome } from './outcome';
 import type { AgentSession } from '../sessions';
 import { parseNoteRef } from '@penmoss/core/note-ref';
 import { reciprocalRankFusion } from '@penmoss/core/search';
@@ -96,13 +97,7 @@ export interface NotebookSet {
 }
 
 type Args = Record<string, unknown>;
-type Outcome =
-  | { readonly data: Record<string, unknown>; readonly text?: readonly string[] }
-  | {
-      readonly error: string;
-      /** How it failed, for usage analytics (PEN-137): `failed` when not said. */
-      readonly result?: 'invalid' | 'notFound' | 'conflict' | 'failed';
-    };
+type Outcome = LocalToolOutcome;
 
 /** Runs one tool on one notebook, as the one-notebook server would. */
 export type RunOn = (
@@ -729,25 +724,69 @@ export class NotebookRouter {
   }
 }
 
-/** What `initialize` tells an agent about the notebooks it reaches. */
-export function notebooksInstructions(served: readonly ServedNotebook[], meaning: boolean): string {
-  const names = served.length
+/** The notebooks an agent reaches, by name and short-id tag, as `initialize` lists them. */
+export function servedNames(served: readonly ServedNotebook[]): string {
+  return served.length
     ? served
         .map((each) => (each.tag ? `${each.name} (short ids ${each.tag}-…)` : each.name))
         .join(', ')
     : 'none yet';
-  return `These are the user's git notebooks, served together: ${names}. Each notebook's notes are kept in its own git repository. Markdown with a title, tags (nested with /), headings, [[wikilinks]] between notes, folders, and a daily and weekly journal.
-- A note's id or short id finds its notebook, so tools that take one need no notebook argument. A folder id finds its notebook too.
-- search_notes, list_recent, list_folder, list_tags, describe_tags, list_comment_threads and get_settings cover every notebook unless you pass notebook; each result names its notebook.
-- With more than one notebook, pass notebook (its name) to create_note without a folderId, get_daily_note, create_folder without a parentId, set_settings, rename_tag, delete_tag, and set_folder_sort for the top level.
-- move_note, move_folder, copy_note and copy_folder put a note or folder in another notebook when you pass toNotebook, or a folder of that notebook: there it is a new note or folder with new ids, its pictures and files copied, and a move puts the original in Trash where it was.
-- Find notes with search_notes (${meaning ? 'by their words and their meaning: describe what you are looking for in your own words' : 'words only here'}), list_recent, list_folder or list_tags; read one with read_note.
-- Many notes have a description: a sentence or two on what the note is about, written by the user or by AI Descriptions. search_notes, list_recent, list_folder and get_backlinks give it, and read_note gives the description of each note it links to (links). Read descriptions to choose which notes to open before reading their whole text.
-- The user describes what some tags mean: describe_tags gives each tag's description, and its parents'. Read them before choosing tags for a note or to know what a tag is for.
-- Every read returns a baseVersion. Pass it to your next edit of that note; update_section and replace_text require it. Each edit returns the next baseVersion.
-- An edit refused with a conflict means the part changed since you read it: call read_note again and redo the edit on the current text. Never retry blindly.
-- For today's journal call get_daily_note with the notebook (it creates the day's note from that notebook's template, in its time zone), then append_to_note, optionally under one of its headings.
-- Your edits are committed to each notebook's repository under its agent copy's writer a minute after they settle, and when this server stops.
-- trash_note moves a note to Trash; nothing deletes a note for good.
-- The user comments on passages of notes, often to ask you for something: list_comment_threads (sentToMe: true for the threads they sent to you), read_comment_thread, then do it with the edit tools and say so with reply_to_comment_thread, or resolve_comment_thread. create_comment_thread starts a thread of your own on a quoted passage. Comments are committed and pushed like edits.`;
+}
+
+/** What every server's `initialize` says differs between them. */
+export interface InstructionParts {
+  /** The opening sentence: whose notebooks these are, and which. */
+  readonly header: string;
+  /** Several notebooks served together: how notebook arguments and moves between them work. */
+  readonly several: boolean;
+  /** search_notes searches by meaning too (A1156). */
+  readonly meaning: boolean;
+  /** When and as whom edits are committed. */
+  readonly commits: string;
+  /** How comments reach the agent; by default, as on the Mac. */
+  readonly comments?: string;
+}
+
+const NOTES_ARE =
+  'Markdown with a title, tags (nested with /), headings, [[wikilinks]] between notes, folders, and a daily and weekly journal.';
+
+const COMMENTS =
+  '- The user comments on passages of notes, often to ask you for something: list_comment_threads (sentToMe: true for the threads they sent to you), read_comment_thread, then do it with the edit tools and say so with reply_to_comment_thread, or resolve_comment_thread. create_comment_thread starts a thread of your own on a quoted passage. Comments are committed and pushed like edits.';
+
+/** What `initialize` tells an agent: one text for the CLI's servers and the relay. */
+export function agentInstructions(parts: InstructionParts): string {
+  const several = parts.several
+    ? [
+        "- A note's id or short id finds its notebook, so tools that take one need no notebook argument. A folder id finds its notebook too.",
+        '- search_notes, list_recent, list_folder, list_tags, describe_tags, list_comment_threads and get_settings cover every notebook unless you pass notebook; each result names its notebook.',
+        '- With more than one notebook, pass notebook (its name) to create_note without a folderId, get_daily_note, create_folder without a parentId, set_settings, rename_tag, delete_tag, and set_folder_sort for the top level.',
+        '- move_note, move_folder, copy_note and copy_folder put a note or folder in another notebook when you pass toNotebook, or a folder of that notebook: there it is a new note or folder with new ids, its pictures and files copied, and a move puts the original in Trash where it was.',
+      ]
+    : [];
+  return [
+    `${parts.header} ${NOTES_ARE}`,
+    ...several,
+    `- Find notes with search_notes (${parts.meaning ? 'by their words and their meaning: describe what you are looking for in your own words' : 'words only here'}), list_recent, list_folder or list_tags; read one with read_note.`,
+    '- Many notes have a description: a sentence or two on what the note is about, written by the user or by AI Descriptions. search_notes, list_recent, list_folder and get_backlinks give it, and read_note gives the description of each note it links to (links). Read descriptions to choose which notes to open before reading their whole text.',
+    "- The user describes what some tags mean: describe_tags gives each tag's description, and its parents'. Read them before choosing tags for a note or to know what a tag is for.",
+    '- Every read returns a baseVersion. Pass it to your next edit of that note; update_section and replace_text require it. Each edit returns the next baseVersion.',
+    '- An edit refused with a conflict means the part changed since you read it: call read_note again and redo the edit on the current text. Never retry blindly.',
+    parts.several
+      ? "- For today's journal call get_daily_note with the notebook (it creates the day's note from that notebook's template, in its time zone), then append_to_note, optionally under one of its headings."
+      : "- For today's journal call get_daily_note (it creates the day's note from the notebook's template, in its time zone), then append_to_note, optionally under one of its headings.",
+    `- ${parts.commits}`,
+    '- trash_note moves a note to Trash; nothing deletes a note for good.',
+    parts.comments ? `- ${parts.comments}` : COMMENTS,
+  ].join('\n');
+}
+
+/** What `initialize` tells an agent about the notebooks `penmoss mcp` serves together. */
+export function notebooksInstructions(served: readonly ServedNotebook[], meaning: boolean): string {
+  return agentInstructions({
+    header: `These are the user's git notebooks, served together: ${servedNames(served)}. Each notebook's notes are kept in its own git repository.`,
+    several: true,
+    meaning,
+    commits:
+      "Your edits are committed to each notebook's repository under its agent copy's writer a minute after they settle, and when this server stops.",
+  });
 }

@@ -23,6 +23,8 @@ import {
   FEEDBACK_TYPE_LABELS,
   type FeedbackContext,
   type FeedbackIssueInput,
+  FEEDBACK_IMAGE_REFUSALS,
+  redactSecrets,
 } from '@penmoss/core/feedback';
 import { describe, expect, it } from 'vitest';
 
@@ -175,19 +177,32 @@ const fieldCases: Array<{
   },
 ];
 
+/** Everything a device posts to GitHub is redacted last (`redactSecrets`); Android's must agree. */
+const REDACTION_CASES: readonly string[] = [
+  'Bearer abc.def and token ghp_abcdefghijklmnopqrst0123',
+  'github_pat_11ABCDEFG0123456789_abcdefghijklmnopqrstuvwxyz',
+  'keys sk-ant-abcdefghijklmnop0123 xoxb-1234567890-abcdefghij AKIAABCDEFGHIJKLMNOP',
+  'jwt eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.abcdefghijklmnopqrstuvwx',
+  `ref ${'a1'.repeat(32)} and pma_abcdefgh12345678`,
+  'nothing secret: ghp_short, sk-tiny',
+];
+
 interface Contract {
   readonly limits: typeof FEEDBACK_LIMITS;
+  readonly imageRefusals: typeof FEEDBACK_IMAGE_REFUSALS;
   readonly types: typeof FEEDBACK_TYPE_LABELS;
   readonly priorities: typeof FEEDBACK_PRIORITY_LABELS;
   readonly labels: Array<{ type: 'bug' | 'feature'; priority: 1 | 2 | 3 | 4; labels: string[] }>;
   readonly contexts: Array<{ name: string; context: FeedbackContext; markdown: string }>;
   readonly bodies: Array<{ name: string; input: FeedbackIssueInput; body: string }>;
   readonly fieldGroups: Array<{ name: string; fields: Array<[string, string]>; rows: string[][] }>;
+  readonly redactions: Array<{ text: string; redacted: string }>;
 }
 
 function build(): Contract {
   return {
     limits: FEEDBACK_LIMITS,
+    imageRefusals: FEEDBACK_IMAGE_REFUSALS,
     types: FEEDBACK_TYPE_LABELS,
     priorities: FEEDBACK_PRIORITY_LABELS,
     labels: (['bug', 'feature'] as const).flatMap((type) =>
@@ -203,6 +218,7 @@ function build(): Contract {
       markdown: contextMarkdown(context),
     })),
     bodies: bodies.map(({ name, input }) => ({ name, input, body: feedbackIssueBody(input) })),
+    redactions: REDACTION_CASES.map((text) => ({ text, redacted: redactSecrets(text) })),
     fieldGroups: fieldCases.map(({ name, fields }) => ({
       name,
       fields,

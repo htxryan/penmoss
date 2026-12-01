@@ -110,7 +110,8 @@ class SettingMarkTest {
         assertEquals(ids.size, ids.toSet().size)
         assertTrue(ids.all { Regex("^[a-z0-9]+(-[a-z0-9]+)*$").matches(it) })
         assertEquals("copy-settings", settingId("Copy Settings…"))
-        assertEquals("what-s-new", settingId("What’s New"))
+        assertEquals("whats-new", settingId("What’s New"))
+        assertEquals("todays-note", settingId("Today’s Note"))
         assertTrue("keep-settings-in-step" in ids)
     }
 }

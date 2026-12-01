@@ -10,7 +10,7 @@ import {
   noteWindowPath,
   parseStoredIds,
   WindowRegistry,
-} from '../../src/windows';
+} from '../../src/window-registry';
 
 // T45 (D37, A712; amends A224): the main window and the note windows.
 

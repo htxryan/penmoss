@@ -10,7 +10,7 @@
  * (a top-level `commondir`). What the host reads of a run, and every push, happens in the publish
  * repo (publish.ts), which no sandbox mounts. Sandcastle's own worktree commands are its own.
  */
-import type { Exec, ExecResult } from './exec.ts';
+import { baseEnv, type Exec, type ExecResult, mustSucceed } from './exec.ts';
 
 export const GIT_HARDENING = [
   '-c',
@@ -36,8 +36,7 @@ export const TOKEN_HELPER: readonly string[] = [
 /** The environment of every host git command: PATH and HOME, and no config but the repo's. */
 function gitEnv(extra: Readonly<Record<string, string>> = {}): Record<string, string> {
   return {
-    PATH: process.env['PATH'] ?? '/usr/bin:/bin',
-    HOME: process.env['HOME'] ?? '',
+    ...baseEnv(),
     LC_ALL: 'C',
     ...extra,
     GIT_CONFIG_GLOBAL: '/dev/null',
@@ -80,11 +79,6 @@ export function hostGit(
   });
 }
 
-/** The subcommand of a git command line: past `-C <dir>` and every `-c <setting>`. */
-export function subcommand(args: readonly string[]): string | undefined {
-  return args.find((a, i) => !a.startsWith('-') && args[i - 1] !== '-C' && args[i - 1] !== '-c');
-}
-
 /** As `hostGit`, its stdout, throwing with the lines that say why when it fails. */
 export async function mustGit(
   exec: Exec,
@@ -92,13 +86,7 @@ export async function mustGit(
   args: readonly string[],
   options: GitOptions = {},
 ): Promise<string> {
-  const result = await hostGit(exec, dir, args, options);
-  if (result.code !== 0) {
-    // The lines that say why (a push's `! [rejected] … (stale info)` comes before its last line).
-    const why = result.stderr.trim().split('\n').slice(-3).join(' / ');
-    throw new Error(`git ${subcommand(args) ?? args[0] ?? ''} failed: ${why}`);
-  }
-  return result.stdout;
+  return mustSucceed('git', args, await hostGit(exec, dir, args, options));
 }
 
 /**

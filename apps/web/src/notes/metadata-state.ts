@@ -6,8 +6,7 @@ import {
   withField,
   type MetadataField,
 } from '@penmoss/core/note-metadata';
-import { useSyncExternalStore } from 'react';
-import { useAppWorkspace } from '../sources/hooks';
+import { useAppSettings } from '../sources/hooks';
 
 export interface NoteMetadataSettings {
   /** The fields under a note's title, in order. */
@@ -25,14 +24,7 @@ export interface NoteMetadataSettings {
  * app's own settings (the Primary notebook's, as the sidebar's layout is).
  */
 export function useNoteMetadataSettings(): NoteMetadataSettings {
-  const workspace = useAppWorkspace();
-  // Re-renders when the settings change, here or by sync.
-  const { loaded } = useSyncExternalStore(
-    workspace.subscribe,
-    workspace.getState,
-    workspace.getState,
-  );
-  const settings = workspace.settings();
+  const { workspace, settings, loaded } = useAppSettings();
   // The settings now, not this render's: two quick changes must not undo each other.
   const setUnderTitle = (field: MetadataField, on: boolean) =>
     workspace.setSetting(

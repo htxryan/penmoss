@@ -31,6 +31,7 @@ import { withJavaHome } from './sandbox.ts';
 import { ANDROID_WALK_CLASS, MAC_WALK_SPEC, WALK_SHOT, walkFile, walkTail } from './walk.ts';
 import type { HostContext } from './host-context.ts';
 import type { HostDeps } from './host.ts';
+import { shellQuote } from './sandbox-commands.ts';
 
 /** Where a run's sandbox finds the last proof's screenshots and failures (`stageLastProof`). */
 export const LAST_PROOF = '.factory/last-proof';
@@ -117,6 +118,25 @@ function newestReport(results: string): string | undefined {
     .sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs)[0];
 }
 
+/** Where the Android proof (`task proof:android`) leaves its report, recordings and walkthrough. */
+const androidProofOut = (worktree: string) => join(worktree, 'apps/android/build/proof');
+
+/** One Android proof test, as its `report.json` lists it. */
+interface AndroidReportRow {
+  readonly title: string;
+  readonly status: string;
+  readonly video: string;
+  readonly screenshot: string;
+}
+
+/** The Android proof's `report.json` in `out`; undefined when the run wrote none. */
+function readAndroidReport(out: string): AndroidReportRow[] | undefined {
+  const report = join(out, 'report.json');
+  return existsSync(report)
+    ? (JSON.parse(readFileSync(report, 'utf8')) as AndroidReportRow[])
+    : undefined;
+}
+
 /** Recording the proof and validation's walkthroughs, and the files the PR attaches. */
 export function proofDeps(
   ctx: HostContext,
@@ -129,6 +149,21 @@ export function proofDeps(
     const text = ran.stdout + ran.stderr;
     proofLogs.set(platform, text);
     writeFileSync(join(runDir, `proof-${platform}.log`), text);
+  };
+  /**
+   * `run` on the slot's own emulator (FD25): the AVD made on the host first, an emulator a
+   * stopped run left up stopped, and the emulator stopped again if `signal` aborts.
+   */
+  const withSlotEmulator = async <T>(signal: AbortSignal | undefined, run: () => Promise<T>) => {
+    await ensureAvd(config, slot, exec);
+    await stopSlotEmulator(config, slot, exec);
+    const stop = () => void stopSlotEmulator(config, slot, exec).catch(() => undefined);
+    signal?.addEventListener('abort', stop, { once: true });
+    try {
+      return await run();
+    } finally {
+      signal?.removeEventListener('abort', stop);
+    }
   };
   return {
     macVmCheck: (handle) => checkMacVm(exec, config, handle.worktreePath),
@@ -156,26 +191,16 @@ export function proofDeps(
       let shots: string;
       if (platform === 'android') {
         // As the Android proof runs (recordProof): the slot's own emulator, stopped at the timeout.
-        await ensureAvd(config, slot, exec);
-        await stopSlotEmulator(config, slot, exec);
-        const stop = () => void stopSlotEmulator(config, slot, exec).catch(() => undefined);
-        signal?.addEventListener('abort', stop, { once: true });
-        try {
-          const done = await handle.exec(
-            withJavaHome(`task proof:android -- ${ANDROID_WALK_CLASS}`),
-          );
-          const out = join(handle.worktreePath, 'apps/android/build/proof');
-          const report = join(out, 'report.json');
-          const passed =
-            existsSync(report) &&
-            (JSON.parse(readFileSync(report, 'utf8')) as { status: string }[]).every(
-              (r) => r.status === 'passed',
-            );
-          ran = { ok: passed, text: done.stdout + done.stderr };
-          shots = join(out, 'walk');
-        } finally {
-          signal?.removeEventListener('abort', stop);
-        }
+        const done = await withSlotEmulator(signal, () =>
+          handle.exec(withJavaHome(`task proof:android -- ${ANDROID_WALK_CLASS}`)),
+        );
+        const out = androidProofOut(handle.worktreePath);
+        const report = readAndroidReport(out);
+        ran = {
+          ok: report !== undefined && report.every((r) => r.status === 'passed'),
+          text: done.stdout + done.stderr,
+        };
+        shots = join(out, 'walk');
       } else {
         // In the test VM, which copies the worktree in; the VM's lock makes it wait (whenVmFree).
         const done = await runMacWalk(exec, config, handle.worktreePath, MAC_WALK_SPEC, signal);
@@ -191,7 +216,7 @@ export function proofDeps(
       };
     },
     recordProof: async (handle, platform, specs, signal) => {
-      const quoted = specs.map((spec) => `'${spec.replaceAll("'", '')}'`).join(' ');
+      const quoted = specs.map(shellQuote).join(' ');
       let items: ProofItem[];
       // What each failing test left, for the agent's next round (proof/evidence.ts).
       let failed: FailedTest[];
@@ -210,27 +235,15 @@ export function proofDeps(
         // and an emulator a stopped run left up is stopped. At the proof timeout the host stops
         // the emulator: `am instrument -w` waits as long as a hung test does, and ends when the
         // device goes; closing the gate's sandbox then kills what is left of proof.sh.
-        await ensureAvd(config, slot, exec);
-        await stopSlotEmulator(config, slot, exec);
-        const stop = () => void stopSlotEmulator(config, slot, exec).catch(() => undefined);
-        signal?.addEventListener('abort', stop, { once: true });
-        try {
-          keepProofLog(
-            'android',
-            await handle.exec(withJavaHome(`task proof:android -- ${quoted}`)),
-          );
-        } finally {
-          signal?.removeEventListener('abort', stop);
-        }
-        const out = join(handle.worktreePath, 'apps/android/build/proof');
-        const report = join(out, 'report.json');
-        if (!existsSync(report)) return [];
-        const parsed = JSON.parse(readFileSync(report, 'utf8')) as {
-          title: string;
-          status: string;
-          video: string;
-          screenshot: string;
-        }[];
+        keepProofLog(
+          'android',
+          await withSlotEmulator(signal, () =>
+            handle.exec(withJavaHome(`task proof:android -- ${quoted}`)),
+          ),
+        );
+        const out = androidProofOut(handle.worktreePath);
+        const parsed = readAndroidReport(out);
+        if (!parsed) return [];
         failed = androidFailures(parsed, out);
         items = parsed.map((r) => ({
           platform: 'android',

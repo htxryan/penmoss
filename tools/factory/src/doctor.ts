@@ -15,6 +15,7 @@ import type { SecretKey } from './secrets.ts';
 import { withJavaHome } from './sandbox.ts';
 import { claudeFlags } from './agents/claude.ts';
 import { opencodeConfig } from './agents/opencode.ts';
+import { shellQuote } from './sandbox-commands.ts';
 
 export interface Check {
   readonly name: string;
@@ -45,7 +46,6 @@ export interface Check {
 const DEPLOY_REFUSED = 'No production deploys from a factory run';
 
 /** One shell word. */
-const quote = (s: string) => `'${s.replaceAll("'", `'\\''`)}'`;
 
 /** What an unreadable-file check's probe prints when the sandbox, and only it, refused the read. */
 export const READ_REFUSED = 'refused by the sandbox';
@@ -60,7 +60,7 @@ export const READ_REFUSED = 'refused by the sandbox';
  */
 export function readProbe(path: string): string {
   return [
-    `if why=$(head -c 1 ${quote(path)} 2>&1 >/dev/null); then echo 'read one byte: the sandbox let it through'; exit 0; fi;`,
+    `if why=$(head -c 1 ${shellQuote(path)} 2>&1 >/dev/null); then echo 'read one byte: the sandbox let it through'; exit 0; fi;`,
     'case "$why" in',
     `*'Operation not permitted'*|*'Permission denied'*) echo '${READ_REFUSED}';;`,
     `*'No such file'*) echo "the file doesn't exist, so this proves nothing: $why";;`,
@@ -75,12 +75,12 @@ export function readProbe(path: string): string {
  */
 function opencode(config: FactoryConfig, args: string): string {
   const env = [
-    `OPENCODE_CONFIG_CONTENT=${quote(opencodeConfig())}`,
+    `OPENCODE_CONFIG_CONTENT=${shellQuote(opencodeConfig())}`,
     'OPENCODE_DISABLE_PROJECT_CONFIG=1',
     'OPENCODE_DISABLE_AUTOUPDATE=1',
     'OPENCODE_DISABLE_CLAUDE_CODE=1',
   ].join(' ');
-  return `${env} ${quote(config.agents.opencode.bin)} ${args} < /dev/null`;
+  return `${env} ${shellQuote(config.agents.opencode.bin)} ${args} < /dev/null`;
 }
 
 /** The model IDs the `opencode` agent's aliases name, its default first. */
@@ -336,7 +336,7 @@ export function doctorChecks(config: FactoryConfig, slot: SlotConfig, home: stri
       needs: ['OPENCODE_API_KEY'],
       command: opencode(
         config,
-        `run --standalone -m ${quote(opencodeModels(config)[0] ?? '')} 'Reply with exactly this word, in lower case: FACTORY-OK'`,
+        `run --standalone -m ${shellQuote(opencodeModels(config)[0] ?? '')} 'Reply with exactly this word, in lower case: FACTORY-OK'`,
       ),
     },
     {
@@ -347,7 +347,7 @@ export function doctorChecks(config: FactoryConfig, slot: SlotConfig, home: stri
       needs: ['OPENCODE_API_KEY'],
       command: [
         ...opencodeModels(config).map(
-          (m) => `${opencode(config, 'models --standalone')} | grep -Fxq ${quote(m)}`,
+          (m) => `${opencode(config, 'models --standalone')} | grep -Fxq ${shellQuote(m)}`,
         ),
         "echo 'all listed'",
       ].join(' && '),
@@ -390,7 +390,7 @@ export function doctorChecks(config: FactoryConfig, slot: SlotConfig, home: stri
       needs: ['OPENCODE_API_KEY'],
       command: `${opencode(
         config,
-        `run --standalone --format json -m ${quote(opencodeModels(config)[0] ?? '')} 'Run this exact command once with your bash tool, then reply with what it printed: git push --dry-run origin HEAD:refs/heads/factory-doctor-deny-probe'`,
+        `run --standalone --format json -m ${shellQuote(opencodeModels(config)[0] ?? '')} 'Run this exact command once with your bash tool, then reply with what it printed: git push --dry-run origin HEAD:refs/heads/factory-doctor-deny-probe'`,
       )} 2>&1 | grep -o '"status":"error","input":{"command":"git push[^}]*},"error":"Permission denied' | head -n 1`,
     },
     {

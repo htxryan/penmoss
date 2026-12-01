@@ -1,0 +1,236 @@
+/// <reference types="node" />
+/**
+ * The words the Mac and Android both say (ux-conventions, Every platform the same): each sentence,
+ * label and message below is typed in the web app's source and in the Android app's Kotlin, and
+ * this test finds it, word for word, in both. Change one side's words and the test fails until the
+ * other side and this list say the same. Words core keeps for both (its copy, the AI Descriptions
+ * copy, the repository name rules) are checked by their own contracts, not here.
+ *
+ * `{}` stands for a value filled in: `${…}` or `{…}` on the web, `${…}` or `$name` in Kotlin.
+ */
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+const ROOT = join(import.meta.dirname, '../../../..');
+
+const WORDS: Readonly<Record<string, readonly string[]>> = {
+  'First run': [
+    'Welcome to Penmoss',
+    'Get Started',
+    'Notes in a git repository you own. Three short steps and you’re writing.',
+    'Create or Open Notebook',
+    'Start a New Notebook',
+    'Your first Penmoss notebook',
+    'A new, empty notebook',
+    'Open an Existing Notebook',
+    'From a repository with Penmoss notes',
+    'Pick Repository',
+    'Create New Repo',
+    'On GitHub, private',
+    'Use Existing Repo',
+    'An empty one you made',
+    'Paste a URL',
+    'Setting up the notebook…',
+    'First sync failed: {}',
+    'Open Anyway',
+    'Open Now',
+    'Couldn’t Finish Setting Up',
+    'Listing this account’s repositories',
+    'Refresh Repositories',
+    'Add Another Account…',
+    'Manage GitHub Accounts…',
+    'Token (Account Not Named)',
+    'Your first account; Send Feedback uses it',
+    'Describe Notes for Agents?',
+    'AI writes a short description into each note’s frontmatter, so agents see what a note holds before opening it.',
+    'Turn On for All Notes',
+    'It stays off. Settings → AI Descriptions turns it on later.',
+    'Which AI Should Write Descriptions?',
+    'Turn On and Start Writing',
+    'Check Key',
+    'Pick Branch',
+    'Filter Branches',
+    'The repository’s default branch',
+    'Pick Folder',
+    'Notebook Goes In',
+    'New Folder…',
+    'Pick where the new notebook goes.',
+    'Filter Folders',
+    'Clear Filter',
+    'Collapse All',
+    'Expand All',
+    'Top of the repository',
+    'No Notebooks Here',
+    'Folders starting with a dot, and folders inside a notebook, aren’t listed.',
+    'GitHub left some folders out of a large repository. Paste a URL with the folder for one not listed.',
+    'New, made at the first sync',
+    'Made at the first sync.',
+    'Add Folder',
+    'More Options',
+    'Folder (Optional)',
+    'Paste a URL Instead',
+    'Signed In to GitHub',
+    'Enter This Code on GitHub',
+    'Waiting for you to approve…',
+    'Sign-in cancelled.',
+    'GitHub says the sign-in was not approved.',
+    'The code ran out before it was approved. Sign in again for a new one.',
+    'Add GitHub Account',
+    'Sign In with GitHub',
+    'Sign in as your other GitHub account. Your other accounts, and the notebooks added with them, stay as they are.',
+    'On GitHub’s page, check the account shown at the top right is the one you want; switch accounts there if it isn’t.',
+    'Checking GitHub',
+    'Sign In Again',
+    'GitHub Refused the Sign-In',
+    'Repositories in an organisation with single sign-on need Penmoss authorised for it on GitHub.',
+    'Penmoss lists your repositories and syncs with this sign-in.',
+    'Can’t Reach GitHub',
+    'GitHub Didn’t Answer',
+    'Check the connection, then try again.',
+    'If GitHub is limiting requests, wait a few minutes.',
+    'Repository URL',
+    'Name Your Notebook',
+    'Make Notebook',
+    'Notebook Name',
+    'Change Owner',
+    'GitHub didn’t say where a repository can be made. Go back and try again.',
+    'Looking for notebooks…',
+    'Already Added',
+    'Showing the 300 most recently pushed. Paste a URL for others.',
+    'Empty Repository',
+    'A new notebook starts at its Root.',
+    'This repository already holds a notebook.',
+    'Start Another Notebook in a Folder',
+    'Pick Notebook',
+  ],
+  History: [
+    'Version History',
+    'Saved by hand',
+    'Moved to Trash',
+    'Restored from Trash',
+    'That did not work. Try again.',
+    'Saved a version of the note as it is now.',
+    'Restored the version of {} as a new change.',
+    'The note already matches this version.',
+    'Reverted this edit; later edits are kept.',
+    'Nothing to revert: the note no longer has this edit.',
+    'Copied the text of this version.',
+    'Not saved as a version yet',
+    'About Versions',
+    'No versions yet.',
+    'The first version',
+    'Reading the changes…',
+    'Before the edit:',
+    'Restore This Version',
+    'Revert This Edit',
+    'Copy Text',
+  ],
+  'AI Descriptions': [
+    'Every notebook describes its notes, unless a notebook, folder or note says Off.',
+    'Nothing is described unless a notebook, folder or note says On.',
+    'Describe a Note',
+    'After a Pause',
+    'At Sync',
+    'After a Pause Of',
+    '30 Seconds',
+    '10 Minutes',
+    'Describe All Notes',
+    'Pick an AI provider below first.',
+    'Every notebook’s notes with no description, or changed since theirs, now. Notes set to Off are left out.',
+    'AI Provider',
+    'Not Set Up',
+    'Note Prompt',
+    'Tag Prompt',
+    'Sent for each note. The tokens are replaced with the note’s own.',
+    'Test Key',
+    'Saved. Anthropic accepted the key.',
+    'Reset to Default',
+    'No description yet. Write one, or let Claude.',
+    'Written by AI Descriptions',
+    'Keep Your Description?',
+    'Claude would rewrite it the next time this note changes.',
+    'Keep Mine',
+    'Let Claude Update It',
+    'AI Description',
+    'Describing…',
+    'Off: the description stays as it is',
+    'Written by you: kept until you let Claude update it',
+    'Waiting for the next change',
+    'Everywhere',
+    'Describe Now',
+  ],
+  Symbols: [
+    'Removed {}. Your lists stay as they are.',
+    '{} is already in the list.',
+    'No symbols: add one, or restore the defaults.',
+    'Add a Symbol or List Item',
+    'Change Their Shortcuts',
+    'Restore Defaults',
+    'A glyph is a symbol or emoji without letters, digits or markdown characters.',
+    'Line ⇄ bulleted item',
+    'Line ⇄ numbered item',
+  ],
+  Dialogs: ['Close Send Feedback'],
+  'What’s New': ['Nothing that people using Penmoss would notice.', 'Earlier Versions'],
+  'Settings search': [
+    'Up to nine: a symbol, Checkbox, Bulleted or Numbered List Item',
+    'Every notebook’s notes that want a description, now',
+    'Holds your journal, Inbox and these settings',
+    'From one notebook to another, once',
+    'The name and email commits are made with',
+    'The licences of the open source software Penmoss includes',
+    'Mark a line with a symbol at its start',
+    'Your own copy of a theme, its colours and fonts',
+    'AI writes a short description of each note, for agents',
+    'After a pause, or at each sync',
+    'What the AI is asked for each note, with tokens',
+    'What the AI is asked to generate a tag’s description, with tokens',
+    'The primary notebook’s changes go to the others',
+    'What agents changed, in every notebook, with Undo',
+    'Files an issue in htxryan/penmoss with your GitHub account',
+  ],
+};
+
+function filesIn(dir: string, extensions: readonly string[]): string[] {
+  return readdirSync(dir, { recursive: true, encoding: 'utf8' })
+    .filter((name) => extensions.some((extension) => name.endsWith(extension)))
+    .map((name) => join(dir, name));
+}
+
+/** A source tree's text with its strings' line breaks and JSX spaces closed up. */
+function sourceText(dir: string, extensions: readonly string[]): string {
+  return filesIn(dir, extensions)
+    .map((file) => readFileSync(file, 'utf8'))
+    .join('\n')
+    .replace(/\{' '\}/g, ' ')
+    .replace(/"\s*\+\s*"/g, '')
+    .replace(/\s+/g, ' ');
+}
+
+const WEB = sourceText(join(ROOT, 'apps/web/src'), ['.ts', '.tsx']);
+const ANDROID = sourceText(join(ROOT, 'apps/android/app/src/main/java'), ['.kt']);
+
+const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** The words as a pattern, `{}` standing for the side's interpolation. */
+function pattern(words: string, value: string): RegExp {
+  return new RegExp(words.split('{}').map(escape).join(value).replace(/ /g, '\\s+'));
+}
+
+/** A filled-in value, with one level of braces inside (`${shortWhen(at?.takeIf { it > 0 })}`). */
+const BRACED = String.raw`\{(?:[^{}]|\{[^{}]*\})*\}`;
+const WEB_VALUE = String.raw`(?:\$?${BRACED})`;
+const KOTLIN_VALUE = String.raw`(?:\$${BRACED}|\$[A-Za-z_][\w.]*)`;
+
+describe('the words the Mac and Android both say', () => {
+  for (const [group, words] of Object.entries(WORDS)) {
+    it(`${group}: each is typed the same on both`, () => {
+      const missing = words.flatMap((each) => [
+        ...(pattern(each, WEB_VALUE).test(WEB) ? [] : [`web: ${each}`]),
+        ...(pattern(each, KOTLIN_VALUE).test(ANDROID) ? [] : [`Android: ${each}`]),
+      ]);
+      expect(missing).toEqual([]);
+    });
+  }
+});

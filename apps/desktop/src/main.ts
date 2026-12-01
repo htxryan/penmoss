@@ -251,7 +251,7 @@ if (!app.requestSingleInstanceLock()) {
 
     // Search by meaning's service (T76), once the first window is up, so launch waits for nothing.
     setTimeout(() => meaning?.start(), 2_000).unref();
-    // Auto-Update (A1112): checks 10 s after launch, and hourly, while its switch is on.
+    // Auto-Update (A1196): checks 10 s after launch, and hourly, while its switch is on.
     setTimeout(() => void updates.start(), 10_000);
     // Settings → Agents says whether the command's folder is on PATH: asked now, not as it opens.
     loginPath.warm();

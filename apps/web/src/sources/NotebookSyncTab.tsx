@@ -4,7 +4,7 @@ import { useId } from 'react';
 import { type DesktopGit } from '../desktop/bridge';
 import { useGitInfo, useGitStatus } from './hooks';
 import type { GitSource } from './git-source';
-import { SettingRow } from '../theme/look-rows';
+import { SettingRow } from '../pages/settings-rows';
 import {
   PHASE_WORDS,
   agoWords,

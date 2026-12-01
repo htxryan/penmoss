@@ -4,6 +4,7 @@ import androidx.room.withTransaction
 import app.penmoss.engine.api.CaptureRequest
 import app.penmoss.engine.api.PenmossJson
 import app.penmoss.engine.api.SyncTree
+import app.penmoss.engine.api.stringOrNull
 import app.penmoss.engine.settings.SettingDefaults
 import app.penmoss.engine.settings.SettingKeys
 import app.penmoss.engine.settings.SettingLimits
@@ -66,7 +67,7 @@ class SettingsStore(private val db: PenmossDatabase) {
     /** Each described tag's description, by the tag's full path, as the last tree sent them. */
     fun observeTagDescriptions(): Flow<Map<String, String>> = settings.observe(TAG_DESCRIPTIONS).map { json ->
         objectOf(json).mapNotNull { (tag, value) ->
-            (value as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotBlank() }?.let { tag to it }
+            value.stringOrNull?.takeIf { it.isNotBlank() }?.let { tag to it }
         }.toMap()
     }
 

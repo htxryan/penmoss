@@ -5,8 +5,9 @@
  * (`stateDir`), the labels from launchd.ts.
  */
 import { join } from 'node:path';
-import { expandHome, type FactoryConfig } from './config.ts';
+import type { FactoryConfig } from './config.ts';
 import { LABEL, UI_LABEL } from './launchd.ts';
+import { stateOf } from './state-paths.ts';
 
 /** Runs a command with the terminal's own stdin, stdout and stderr; resolves to its exit code. */
 type Interactive = (cmd: string, args: readonly string[]) => number;
@@ -19,8 +20,6 @@ export interface ControlDeps {
   readonly log: (line: string) => void;
 }
 
-const state = (config: FactoryConfig) => expandHome(config.stateDir);
-
 /** Stops the daemon; runs in progress restart next time (R12). Not running is not a failure. */
 export function stopDaemon(deps: ControlDeps): number {
   deps.run('launchctl', ['bootout', `gui/${deps.uid}/${LABEL}`]);
@@ -29,14 +28,14 @@ export function stopDaemon(deps: ControlDeps): number {
 
 /** Follows the daemon's log, from its last 100 lines. */
 export function followLogs(config: FactoryConfig, deps: ControlDeps): number {
-  return deps.run('tail', ['-n', '100', '-f', join(state(config), 'daemon.log')]);
+  return deps.run('tail', ['-n', '100', '-f', join(stateOf(config), 'daemon.log')]);
 }
 
 /** Opens the Factory UI in the browser, with the link (and its token) the running UI wrote. */
 export function openUi(config: FactoryConfig, deps: ControlDeps): number {
   let url: string;
   try {
-    url = deps.read(join(state(config), 'ui.url')).trim();
+    url = deps.read(join(stateOf(config), 'ui.url')).trim();
   } catch {
     deps.log("factory ui-open: the UI hasn't written its link (ui.url) yet: is it running?");
     return 1;
@@ -69,7 +68,7 @@ export async function serveOnTailnet(config: FactoryConfig, deps: ControlDeps): 
   await deps.sleep(2_000);
   let line: string | undefined;
   try {
-    line = tailnetLine(deps.read(join(state(config), 'ui.log')));
+    line = tailnetLine(deps.read(join(stateOf(config), 'ui.log')));
   } catch {
     line = undefined;
   }

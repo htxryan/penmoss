@@ -406,7 +406,7 @@ describe('the notes server (A874)', () => {
     expect((await get(names[1]!)).status).toBe(200);
   });
 
-  it('a copy made on another store (its epoch) is replaced, never merged (A5)', async () => {
+  it('a copy made on another store (its epoch) is replaced, never merged (A1735)', async () => {
     const remote = new MemoryRemote();
     const phone = fakeApp({ remote });
     await phone.app.call('open', { notebookId: NOTEBOOK, name: 'Work', create: true });

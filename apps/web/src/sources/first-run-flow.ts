@@ -3,6 +3,7 @@
  * what each screen is, where a new notebook goes, and the words the screens share. The screens
  * are FirstRun.tsx and the FirstRun*.tsx beside it.
  */
+import { nameFromRepo } from '@penmoss/core/repo-names';
 import type {
   BrowseError,
   DesktopGitHubBrowse,
@@ -159,24 +160,6 @@ export async function readHub(
       ...(account === undefined ? {} : { account }),
     },
   };
-}
-
-/** `field-notes` → `Field Notes`: a repository's name as a notebook's. */
-export function nameFromRepo(name: string): string {
-  return name
-    .replace(/\.git$/, '')
-    .split(/[-_.\s]+/)
-    .filter(Boolean)
-    .map((word) => word[0]!.toUpperCase() + word.slice(1))
-    .join(' ')
-    .slice(0, 80);
-}
-
-/** The repository name at the end of an address (`git@host:me/notes.git` → `notes`). */
-export function repoNameOf(address: string): string {
-  const path = address.trim().replace(/\/+$/, '');
-  const last = path.split(/[/:]/).pop() ?? '';
-  return last.replace(/\.git$/, '');
 }
 
 /** Where one repository's folders on one branch are kept while the flow is open (A1621). */

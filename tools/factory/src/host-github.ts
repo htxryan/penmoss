@@ -5,15 +5,16 @@
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { type CheckRun, failedLines, jobIdOf, runIdOf } from './checks.ts';
+import { failedLines, jobIdOf, prChecks, runIdOf } from './checks.ts';
 import { MAIN_RUNS_READ, rerunWhenDone } from './ci-failure.ts';
 import type { MainRun, RunJob } from './merge.ts';
-import { type Gh, GhError } from './github.ts';
+import type { Gh } from './github.ts';
 import { proofFiles } from './proof/body.ts';
 import { publishRefs } from './proof/store.ts';
 import { githubUrl, type OpenPr, resumablePr, unchangedSincePush } from './publish.ts';
 import type { HostContext } from './host-context.ts';
 import type { HostDeps } from './host.ts';
+import { runDirIn } from './state-paths.ts';
 
 /**
  * Opens the branch's PR, or, when one is already open, gives it the new title and body and
@@ -85,7 +86,7 @@ export function githubDeps(
       const from = proofFrom && /^[\w-]+$/.test(proofFrom) ? proofFrom : options.runId;
       const linked = await publishRefs(
         body,
-        join(state, 'runs', from, 'proof'),
+        join(runDirIn(state, from), 'proof'),
         [...proofFiles(proof), ...files],
         options.proofStore,
         `runs/${from}`,
@@ -102,22 +103,7 @@ export function githubDeps(
     conflicts: async (pr) =>
       (await gh.json<{ mergeable?: string }>(['pr', 'view', pr, '--json', 'mergeable']))
         .mergeable === 'CONFLICTING',
-    checks: (pr) =>
-      gh
-        .json<CheckRun[]>([
-          'pr',
-          'checks',
-          pr,
-          '--repo',
-          config.repo,
-          '--json',
-          'name,state,bucket,link,startedAt,workflow',
-        ])
-        .catch((error: unknown) => {
-          // gh exits 8 while checks are pending and 1 when there are none yet; both still print JSON or nothing.
-          if (error instanceof GhError) return [];
-          throw error;
-        }),
+    checks: (pr) => prChecks(gh, config.repo, pr),
     failedLog: async (check) => {
       // The job's own log: `gh run view --log-failed` has nothing while the run's other jobs
       // are still going, which PEN-64's CI repair got as an empty log (A1278).

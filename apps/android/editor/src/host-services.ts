@@ -9,6 +9,7 @@ import {
   IMAGE_TYPES,
   MAX_ATTACHMENT_BYTES,
   parseAttachmentPath,
+  sha256Hex,
   SNIFF_BYTES,
   sniffFileType,
   sniffImageType,
@@ -59,7 +60,6 @@ import {
   displayTitle,
   FILE_INFO_MS,
   type FileInfo,
-  hex,
   holdsNothing,
   MAX_REMOTE_URL,
   type OpenNote,
@@ -208,7 +208,7 @@ export abstract class HostServices extends HostBase {
   }
 
   /**
-   * Edits kept apart from a note become a copy of it (A5, A306): what they
+   * Edits kept apart from a note become a copy of it (A1735, A306): what they
    * were made on with the edits applied, as a new note with fresh Yjs items,
    * exactly as the web app saves one. It fails closed (A309): edits that build
    * on something they were not sent are never copied without it, since the
@@ -454,7 +454,7 @@ export abstract class HostServices extends HostBase {
         }
         const type = sniffImageType(bytes);
         if (!type) throw new Error('Only PNG, JPEG, GIF, WebP and AVIF pictures can be added');
-        const sha256 = hex(await crypto.subtle.digest('SHA-256', bytes));
+        const sha256 = await sha256Hex(bytes);
         const path = attachmentPath(sha256, type);
         // Inserted only once the phone has it (A311): a picture the phone could not store is
         // never named by the note, and the WebView finds the file when it asks for it.
@@ -499,7 +499,7 @@ export abstract class HostServices extends HostBase {
         }
         const bytes = new Uint8Array(await file.arrayBuffer());
         const type = sniffFileType(bytes.subarray(0, SNIFF_BYTES));
-        const sha256 = hex(await crypto.subtle.digest('SHA-256', bytes));
+        const sha256 = await sha256Hex(bytes);
         const stored = filePath(sha256, type, name);
         const done = this.waitForStore(stored);
         // The message, then its bytes as the very next one, as for a picture (A304).

@@ -1,24 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { optedIn, optedInBoard, parseIssueSpec, type IssueSpec } from '../src/labels.ts';
+import { optedIn, optedInBoard } from '../src/labels.ts';
 import { runnable } from '../src/start.ts';
 import type { BoardItem } from '../src/board.ts';
-import {
-  elsewhere,
-  formatMarker,
-  modeFor,
-  parseMarkers,
-  pickNext,
-  priorityName,
-} from '../src/pick.ts';
+import { formatMarker, parseMarkers } from '../src/marker.ts';
+import { elsewhere, pickNext, priorityName } from '../src/pick.ts';
 import { item, linearConfig, testConfig } from './helpers.ts';
 
 const config = testConfig();
-
-function spec(labels: string[] = []): IssueSpec {
-  const result = parseIssueSpec(labels, config);
-  if (!result.ok) throw new Error(result.error);
-  return result.spec;
-}
 
 describe('pickNext', () => {
   it('orders Ready cards by priority, then board position', () => {
@@ -153,36 +141,6 @@ describe('elsewhere', () => {
       'Elsewhere: 2 in Planning (PEN-41 blocked, PEN-42); 1 blocked in In Progress (PEN-43); 1 blocked in In Review (PEN-45).',
     );
     expect(elsewhere([pen(44, { status: 'In Progress' })], linear)).toBeUndefined();
-  });
-});
-
-describe('modeFor', () => {
-  const base = { spec: spec(), markers: [], hasOpenPr: false };
-  it.each([
-    ['Ready', 'plan'],
-    ['Planning', 'plan'],
-    ['In progress', 'implement'],
-    ['In review', 'implement'],
-    ['Done', null],
-    ['Backlog', null],
-    [null, null],
-  ])('%s → %s', (status, mode) => {
-    expect(modeFor({ ...base, status }, config)).toBe(mode);
-  });
-
-  it('implements once the plan is approved', () => {
-    const markers = parseMarkers(formatMarker({ run: 'r1', event: 'plan-approved' }));
-    expect(modeFor({ ...base, status: 'Planning', markers }, config)).toBe('implement');
-  });
-
-  it('revises an open PR in review', () => {
-    expect(modeFor({ ...base, status: 'In review', hasOpenPr: true }, config)).toBe('revise');
-  });
-
-  it('skips planning with plan:skip', () => {
-    expect(modeFor({ ...base, spec: spec(['plan:skip']), status: 'Ready' }, config)).toBe(
-      'implement',
-    );
   });
 });
 

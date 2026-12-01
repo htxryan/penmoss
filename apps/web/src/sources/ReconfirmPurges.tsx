@@ -5,6 +5,7 @@ import { type GitPendingPurge } from '../desktop/bridge';
 import type { GitSource } from './git-source';
 import { ConfirmBlock } from '../shell/ConfirmBlock';
 import { counted } from '@penmoss/core/words';
+import { displayTitle } from '@penmoss/core/titles';
 
 /**
  * Delete for good whose confirmation ran out before its sync (A855): first the notes it would
@@ -24,7 +25,7 @@ export function ReconfirmPurges({
   const [busy, setBusy] = useState(false);
   /** Notes kept here (Keep note), each with its Undo until the panel closes. */
   const [kept, setKept] = useState<readonly GitPendingPurge[]>([]);
-  const title = (note: GitPendingPurge) => note.title.trim() || 'Untitled';
+  const title = (note: GitPendingPurge) => displayTitle(note.title);
   if (notes === null) {
     return (
       <button

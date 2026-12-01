@@ -10,13 +10,14 @@ import { Kbd } from '../commands/Kbd';
 import { AppPreview } from '../theme/AppPreview';
 import { PreviewTabs } from '../theme/PreviewTabs';
 import { TypeSpecimen } from '../theme/TypeSpecimen';
-import { GroupHead, SettingRow, Switch } from '../theme/look-rows';
+import { GroupHead, SettingRow, Switch } from '../pages/settings-rows';
 import { useThemeState } from '../theme/hooks';
 import { useNoteMetadataSettings } from './metadata-state';
 import { NOTE_BAR_BUTTON_INFO, NOTE_BAR_BUTTONS, useNoteBar } from './note-bar';
 import { NOTE_PANEL_MODES, useDefaultPanelMode } from './panel-mode';
 import { useFullWidth } from './width';
 import { SettingsHeader } from '../pages/SettingsHeader';
+import { settingId } from '../pages/settings-index';
 import { Segmented } from '../shell/Segmented';
 
 /**
@@ -63,7 +64,7 @@ export function NoteSettings() {
                 return (
                   <SettingRow
                     key={button}
-                    setting={kebab(label)}
+                    setting={settingId(label)}
                     label={
                       <>
                         <Icon name={icon} size={14} />
@@ -154,13 +155,6 @@ export function NoteSettings() {
     </section>
   );
 }
-
-/** A label in kebab case, for `data-setting`: "Copy Note as Markdown" → copy-note-as-markdown. */
-const kebab = (label: string) =>
-  label
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '');
 
 /** A field turned on or off: a checkbox drawn as a chip. */
 function Chip({

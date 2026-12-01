@@ -5,6 +5,16 @@
  */
 import type { RunSandbox } from './run-deps.ts';
 
+/** One word for a POSIX shell, whatever it holds: single-quoted, its own `'` escaped. */
+export const shellQuote = (s: string): string => `'${s.replaceAll("'", `'\\''`)}'`;
+
+/** git in a sandbox, with its read-only token (`$GH_TOKEN`, A1222) as the only credential. */
+const SANDBOX_GIT = `git -c credential.helper= -c 'credential.helper=!f() { test "$1" = get || exit 0; echo username=x-access-token; echo "password=$GH_TOKEN"; }; f'`;
+
+/** Java's temp folder and home pointed into the sandbox, as Gradle needs (KSP, Robolectric). */
+export const JAVA_TOOL_OPTIONS =
+  'export JAVA_TOOL_OPTIONS="-Djava.io.tmpdir=$TMPDIR -Duser.home=$HOME"';
+
 /**
  * The gate sandbox's fetch of main into the runs' clone, with the sandbox's read-only token, and
  * main put at `base`: the commit the host fetched into the publish repo, which the push then
@@ -13,7 +23,7 @@ import type { RunSandbox } from './run-deps.ts';
 export function sandboxMainCommand(base: string): string {
   if (!/^[0-9a-f]{40,64}$/.test(base)) throw new Error(`not a commit: ${base}`);
   return [
-    `git -c credential.helper= -c 'credential.helper=!f() { test "$1" = get || exit 0; echo username=x-access-token; echo "password=$GH_TOKEN"; }; f'`,
+    SANDBOX_GIT,
     'fetch --quiet --no-tags origin main',
     `&& git update-ref refs/remotes/origin/main ${base}`,
   ].join(' ');
@@ -52,7 +62,7 @@ export function sandboxStartCommand(base: string): string {
  * tools run. A failed install doesn't stop the run: the agent sees it and can install itself.
  */
 export const SANDBOX_READY = [
-  `printf '%s\\n' '# The factory writes this when the sandbox starts (A1289).' 'export TMPPREFIX="$TMPDIR/zsh"' 'export JAVA_TOOL_OPTIONS="-Djava.io.tmpdir=$TMPDIR -Duser.home=$HOME"' > "$HOME/.zshenv"`,
+  `printf '%s\\n' '# The factory writes this when the sandbox starts (A1289).' 'export TMPPREFIX="$TMPDIR/zsh"' '${JAVA_TOOL_OPTIONS}' > "$HOME/.zshenv"`,
   'corepack pnpm install --frozen-lockfile --prefer-offline --reporter=silent',
 ].join(' && ');
 
@@ -68,7 +78,7 @@ export function sandboxTakeCommand(branch: string, from: string, to: string): st
   for (const sha of [from, to])
     if (!/^[0-9a-f]{40,64}$/.test(sha)) throw new Error(`not a commit: ${sha}`);
   return [
-    `git -c credential.helper= -c 'credential.helper=!f() { test "$1" = get || exit 0; echo username=x-access-token; echo "password=$GH_TOKEN"; }; f'`,
+    SANDBOX_GIT,
     `fetch --quiet --no-tags origin refs/heads/${branch}`,
     `&& test "$(git rev-parse FETCH_HEAD)" = ${to}`,
     `&& if git merge-base --is-ancestor HEAD ${to}; then git merge --ff-only --quiet ${to};`,

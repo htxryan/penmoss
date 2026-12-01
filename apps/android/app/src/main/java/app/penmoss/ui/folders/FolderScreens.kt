@@ -1,28 +1,9 @@
 package app.penmoss.ui.folders
 
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.LifecycleOwner
-import androidx.navigation.NavBackStackEntry
-import androidx.navigation.NavController
-import androidx.navigation.NavGraphBuilder
-import androidx.navigation.NavType
-import androidx.navigation.compose.composable
-import androidx.navigation.navArgument
-import app.penmoss.analytics.TreeEvents
-import app.penmoss.analytics.rememberTrackedDialog
-import app.penmoss.analytics.trackedClick
-import app.penmoss.analytics.typedLength
-import app.penmoss.ui.common.roles
-import app.penmoss.ui.keys.FolderCommands
-import app.penmoss.ui.home.FolderScreen
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.flowOn
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,23 +14,21 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import app.penmoss.ui.common.SheetAction
-import app.penmoss.ui.common.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
-import app.penmoss.ui.common.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -58,20 +37,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.focusable
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
-import app.penmoss.ui.keys.KeyNames
-import app.penmoss.ui.keys.LocalAppCommands
-import app.penmoss.ui.keys.typesCharacter
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
@@ -84,18 +59,43 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.verticalScroll
-import app.penmoss.ui.common.FolderItem
-import app.penmoss.ui.common.Items
-import app.penmoss.ui.common.NoteItem
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavController
+import androidx.navigation.NavGraphBuilder
+import androidx.navigation.NavType
+import androidx.navigation.compose.composable
+import androidx.navigation.navArgument
+import app.penmoss.analytics.TreeEvents
+import app.penmoss.analytics.rememberTrackedDialog
+import app.penmoss.analytics.trackedClick
+import app.penmoss.analytics.typedLength
 import app.penmoss.ui.Choosing
 import app.penmoss.ui.FolderNaming
 import app.penmoss.ui.RootUi
+import app.penmoss.ui.common.ConfirmDialog
+import app.penmoss.ui.common.FolderItem
+import app.penmoss.ui.common.Items
+import app.penmoss.ui.common.NoteItem
+import app.penmoss.ui.common.OutlinedTextField
+import app.penmoss.ui.common.SheetAction
+import app.penmoss.ui.common.SheetTitle
+import app.penmoss.ui.common.TextButton
+import app.penmoss.ui.common.roles
+import app.penmoss.ui.home.FolderScreen
+import app.penmoss.ui.keys.FolderCommands
+import app.penmoss.ui.keys.KeyNames
+import app.penmoss.ui.keys.LocalAppCommands
+import app.penmoss.ui.keys.typesCharacter
 import app.penmoss.ui.leave
 import app.penmoss.ui.open
-import app.penmoss.ui.common.ConfirmDialog
-import app.penmoss.ui.common.SheetTitle
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 
 /**
  * What a long press on a folder row offers (T40 P4, NT3–NT5): make a folder inside it (New Folder
@@ -122,7 +122,7 @@ fun FolderSheet(
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val tracked = rememberTrackedDialog("folderMenu")
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet) {
-        SheetTitle(name.ifBlank { "Untitled folder" })
+        SheetTitle(Items.folderName(name))
         Box(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
             // Scrolls: with AI Descriptions (PEN-161) it can be taller than a small phone's sheet.
             Column(Modifier.fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState())) {
@@ -241,7 +241,7 @@ internal fun folderDeleteText(notes: Int, subfolders: Int, destination: String?)
 @Composable
 fun FolderDeleteDialog(name: String, notes: Int, subfolders: Int, destination: String?, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     ConfirmDialog(
-        title = "Delete “${name.ifBlank { "Untitled folder" }}”?",
+        title = "Delete “${Items.folderName(name)}”?",
         body = folderDeleteText(notes, subfolders, destination),
         confirmLabel = "Delete Folder",
         confirmEvent = "tree.delete-folder.confirm",
@@ -313,7 +313,7 @@ fun BreadcrumbBar(path: List<FolderItem>, onOpenFolder: (String?) -> Unit, modif
         DropdownMenu(expanded = levels, onDismissRequest = { levels = false }) {
             for (level in path) {
                 DropdownMenuItem(
-                    text = { Text(level.name.ifBlank { "Untitled folder" }) },
+                    text = { Text(Items.folderName(level.name)) },
                     onClick = trackedClick("note.breadcrumb.level") {
                         levels = false
                         onOpenFolder(level.id)
@@ -373,7 +373,7 @@ fun ReorderList(
             val folder = folderById[id] ?: return@items
             val position = folderOrder.indexOf(id) + 1
             ReorderRow(
-                name = folder.name.ifBlank { "Untitled folder" },
+                name = Items.folderName(folder.name),
                 description = "Folder, $position of ${folderOrder.size}",
                 dragged = id == dragId,
                 dragOffset = if (id == dragId) dragOffset else 0f,

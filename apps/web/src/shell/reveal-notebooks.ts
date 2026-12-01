@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useEffectEvent } from 'react';
 
 /**
  * New Folder and New Notebook name the new folder in the tree, so they show Notebooks first:
@@ -12,12 +12,9 @@ export function revealNotebooks(): void {
 
 /** Runs `listener` whenever something asks for Notebooks to show. */
 export function useOnRevealNotebooks(listener: () => void): void {
-  const latest = useRef(listener);
+  const run = useEffectEvent(listener);
   useEffect(() => {
-    latest.current = listener;
-  });
-  useEffect(() => {
-    const on = () => latest.current();
+    const on = () => run();
     window.addEventListener(REVEAL_NOTEBOOKS, on);
     return () => window.removeEventListener(REVEAL_NOTEBOOKS, on);
   }, []);
@@ -36,14 +33,11 @@ export function revealNote(id: string): void {
 
 /** Runs `listener` with the note's id whenever something asks for its row to show. */
 export function useOnRevealNote(listener: (id: string) => void): void {
-  const latest = useRef(listener);
-  useEffect(() => {
-    latest.current = listener;
-  });
+  const run = useEffectEvent(listener);
   useEffect(() => {
     const on = (event: Event) => {
       const id = (event as CustomEvent<unknown>).detail;
-      if (typeof id === 'string') latest.current(id);
+      if (typeof id === 'string') run(id);
     };
     window.addEventListener(REVEAL_NOTE, on);
     return () => window.removeEventListener(REVEAL_NOTE, on);

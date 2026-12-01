@@ -2,7 +2,7 @@
  * Planning sessions on this Mac (F15/F16): one background `claude --bg --remote-control`
  * session per issue, run from `<stateDir>/plans` (trusted once, docs/factory.md), reading a
  * snapshot of main and writing only its own output folder. Issue comments reach it by stop and
- * resume (F0.5); the dispatcher keeps its session ID, its chat link and what it has delivered.
+ * resume (F0.5); plan-run.ts keeps its session ID, its chat link and what it has delivered.
  * It runs on Ryan's own Claude.ai login, never the factory's setup token, so Remote Control can
  * serve its chat in the Claude app (A1286, amending A1281).
  */
@@ -10,7 +10,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } 
 import { join } from 'node:path';
 import { ATTACHMENTS } from './attachments.ts';
 import { expandHome, type FactoryConfig } from './config.ts';
-import type { Exec } from './exec.ts';
+import { baseEnv, errorMessage, type Exec } from './exec.ts';
 import { attachCommand, parsePlanState, type PlanState } from './planning.ts';
 import { mustGit } from './git.ts';
 import { MAIN, publishDir } from './publish.ts';
@@ -114,7 +114,6 @@ export function readState(files: PlanFiles): { state: PlanState; writtenAt: Date
 /** The agreed plan, kept beside the session's output so a later revision can't change it. */
 export const agreedPlanPath = (files: PlanFiles) => join(files.root, 'agreed.html');
 
-/** The flags every planning session runs with (F0.5): no MCP, no Chrome, project settings, path-scoped tools. */
 /**
  * The planning session's model and effort: Claude's default alias in the config, as a run's
  * (A1363). Without them a session took whatever Ryan's own Claude Code defaults to.
@@ -125,6 +124,7 @@ function planningModelFlags(config: FactoryConfig): string[] {
   return ['--model', alias.model, ...(alias.effort ? ['--effort', alias.effort] : [])];
 }
 
+/** The flags every planning session runs with (F0.5): no MCP, no Chrome, project settings, path-scoped tools. */
 export function planningFlags(files: PlanFiles): string[] {
   return [
     '--no-chrome',
@@ -182,10 +182,9 @@ export async function prepareSnapshot(
     writeFileSync(join(files.repo, SNAPSHOT_MAIN), `${commit}\n`);
     return commit;
   } catch (error) {
-    throw new Error(
-      `couldn't make the planning snapshot: ${error instanceof Error ? error.message : String(error)}`,
-      { cause: error },
-    );
+    throw new Error(`couldn't make the planning snapshot: ${errorMessage(error)}`, {
+      cause: error,
+    });
   } finally {
     rmSync(tar, { force: true });
   }
@@ -351,8 +350,7 @@ export function planningEnv(
   env: Readonly<Record<string, string | undefined>>,
 ): Record<string, string> {
   return {
-    PATH: env['PATH'] ?? '/usr/bin:/bin',
-    HOME: env['HOME'] ?? '',
+    ...baseEnv(env),
     // The keychain entry Claude Code keeps the login in is the user's (launchd sets USER).
     ...(env['USER'] ? { USER: env['USER'] } : {}),
     ENABLE_CLAUDEAI_MCP_SERVERS: 'false',

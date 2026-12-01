@@ -25,6 +25,7 @@ import {
   type Codec,
   type NoteFields,
 } from './markdown';
+import { capitalise } from '@penmoss/core/words';
 
 export type CopyFormat = 'both' | 'markdown' | 'rich';
 
@@ -50,7 +51,7 @@ export function clipboardSerializer(schema: Schema): DOMSerializer {
       const attrs: Record<string, string> = { 'data-callout': type };
       if (title) attrs['data-callout-title'] = title;
       if (node.attrs['foldable']) attrs['data-callout-fold'] = node.attrs['collapsed'] ? '-' : '+';
-      const heading = title || type.charAt(0).toUpperCase() + type.slice(1);
+      const heading = title || capitalise(type);
       return [
         'blockquote',
         attrs,

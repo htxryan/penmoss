@@ -23,7 +23,7 @@ import {
   type FoldState,
   type NativeClipboardPayload,
 } from '@penmoss/editor';
-import { noteFields } from '@penmoss/model/note-fields';
+import { noteSourceMarkdown } from '@penmoss/model/note-fields';
 import type { LinkResolver } from '@penmoss/core';
 import type { Editor } from '@tiptap/core';
 import {
@@ -351,17 +351,18 @@ export abstract class HostEditing extends HostServices {
     body.after(frame);
     body.hidden = true;
     editor.commands.blur();
-    // The codec loads on first use, as for daily notes (it is not in the first paint).
+    // The codec comes through a dynamic import, as for daily notes (the page's first chunk holds it).
     let codec: typeof import('@penmoss/core') | null = null;
     const render = () => {
       timer = null;
       if (!codec) return;
       try {
-        const frontmatter = codec.createFrontmatter(noteFields(noteId, open.replica));
-        const doc = codec.schema.nodeFromJSON(editor.getJSON());
-        pre.textContent = codec.serializeMarkdown(
-          { frontmatter, doc },
-          { links: this.linkResolver() },
+        pre.textContent = noteSourceMarkdown(
+          codec,
+          noteId,
+          open.replica,
+          editor.getJSON(),
+          this.linkResolver(),
         );
       } catch (error) {
         pre.textContent = `Could not render markdown: ${String(error)}`;

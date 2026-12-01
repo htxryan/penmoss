@@ -4,7 +4,7 @@
  * the note's text in a narrow pane), and the edge that resizes it (A1122). The note view holds
  * which tab shows and whether the panel is open, since its commands and menus change them.
  */
-import { ariaKeyShortcuts } from '@penmoss/editor/keys';
+import { ariaKeyShortcuts, withKeys } from '@penmoss/editor/keys';
 import type { PlacedThread } from '@penmoss/model/comments';
 import type { Yjs14Replica } from '@penmoss/model/yjs14';
 import { Icon } from '@penmoss/ui/icons';
@@ -12,7 +12,6 @@ import { lazy, Suspense, useEffect, useRef, type KeyboardEvent, type RefObject }
 import { useKeys } from '../commands/hooks';
 import { AboutVersions } from '../history/AboutVersions';
 import { HistoryPanel } from '../history/HistoryPanel';
-import { withKeys } from '../shell/drawer';
 import { NOTE_MIN_REM, PANE_LIMITS } from '../shell/pane-widths';
 import { PaneResizer } from '../shell/PaneResizer';
 import { CommentsPanel } from './CommentsPanel';

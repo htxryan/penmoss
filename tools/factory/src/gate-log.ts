@@ -2,6 +2,7 @@
  * What a failed check's log says, short enough for a comment and the agent's feedback (F9: out of
  * run.ts): the error lines, Playwright's failure blocks, and an excerpt of the rest.
  */
+import { stripVTControlCharacters } from 'node:util';
 
 export function tail(text: string): string {
   return text.trim().split('\n').slice(-30).join('\n');
@@ -9,8 +10,6 @@ export function tail(text: string): string {
 
 const ERROR_LINE = /\berror\b|✖|✘|×|\bFAIL\b|\bfailed\b/i;
 
-/** A terminal colour code (ESC, then `[…m` and the like). */
-const ANSI = new RegExp(`${String.fromCharCode(27)}\\[[0-9;?]*[A-Za-z]`, 'g');
 /** A failure's heading in Playwright's list reporter: `  1) [chromium] › a.spec.ts:12:3 › title`. */
 const PW_FAILURE = /^ {2}(\d+)\) (\S.*(›|:\d+:\d+).*)$/;
 /** The line that ends a failure's own block: its first attachment or its error context. */
@@ -25,8 +24,7 @@ const BLOCKS_CHARS = 12_000;
 
 /** A line as the excerpt shows it: no colour codes, no box-drawing rule at its end. */
 function plain(line: string): string {
-  return line
-    .replaceAll(ANSI, '')
+  return stripVTControlCharacters(line)
     .replace(/\s*─+\s*$/, '')
     .trimEnd();
 }

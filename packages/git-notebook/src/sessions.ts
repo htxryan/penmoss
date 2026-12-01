@@ -29,7 +29,7 @@ export interface CommitSession extends AgentSession {
 }
 
 /** The key a session is kept under. */
-export const sessionKey = (session: AgentSession): string =>
+export const sessionEditsKey = (session: AgentSession): string =>
   `${session.client}\u0000${session.session}`;
 
 /** A session id or client name as a trailer can hold it: no quotes, spaces or line breaks. */

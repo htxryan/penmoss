@@ -13,7 +13,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 
 /**
- * The app's store over Room (A5): it builds one part per concern, all on the same database and
+ * The app's store over Room (A1735): it builds one part per concern, all on the same database and
  * each write one `db.withTransaction` as before, and is the entry point the rest of the app uses.
  * It is the sync engine's [SyncStore] ([sync]), and each other method hands on to its part, so a
  * caller never needs to know which part holds it.
@@ -42,7 +42,6 @@ class NoteStore private constructor(
 ) : SyncStore by sync {
     constructor(
         db: PenmossDatabase,
-        /** Also forgets what lives outside the database (pictures' files) when the cache is cleared. */
         now: () -> Long = System::currentTimeMillis,
     ) : this(db, now, NotePlacement(db))
 

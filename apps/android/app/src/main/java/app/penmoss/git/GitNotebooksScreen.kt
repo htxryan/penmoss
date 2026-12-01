@@ -1,39 +1,33 @@
 package app.penmoss.git
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
-import app.penmoss.ui.common.Button
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import app.penmoss.ui.common.OutlinedTextField
 import androidx.compose.material3.Text
-import app.penmoss.ui.common.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.size
-import androidx.compose.ui.semantics.Role
-import app.penmoss.ui.common.DotState
-import app.penmoss.ui.common.roles
-import app.penmoss.ui.settings.DotMarkOf
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
@@ -44,20 +38,25 @@ import app.penmoss.analytics.trackedClick
 import app.penmoss.engine.git.GitEngineStatus
 import app.penmoss.engine.git.GitNotebookView
 import app.penmoss.engine.git.PendingPurge
+import app.penmoss.ui.common.Button
+import app.penmoss.ui.common.DotState
+import app.penmoss.ui.common.OutlinedTextField
+import app.penmoss.ui.common.TextButton
+import app.penmoss.ui.common.Toggle
+import app.penmoss.ui.common.clockTime
+import app.penmoss.ui.common.counted
+import app.penmoss.ui.common.rememberNow
+import app.penmoss.ui.common.roles
+import app.penmoss.ui.common.timeAgo
 import app.penmoss.ui.settings.ChoiceRow
 import app.penmoss.ui.settings.DeviceOnlyHeadline
+import app.penmoss.ui.settings.DotMarkOf
 import app.penmoss.ui.settings.GroupTitle
 import app.penmoss.ui.settings.Help
 import app.penmoss.ui.settings.SectionScreen
 import app.penmoss.ui.settings.settingRow
-import kotlinx.coroutines.launch
-import java.time.Instant
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
-import app.penmoss.ui.common.Toggle
-import app.penmoss.ui.common.rememberNow
-import app.penmoss.ui.common.timeAgo
+import kotlinx.coroutines.launch
 
 /** What the All Notebooks row says (T50 G7; PEN-146): what it holds, or how to start. */
 fun gitSummary(count: Int): String = when (count) {
@@ -77,10 +76,6 @@ fun dotOf(status: GitEngineStatus?): DotState = when (status?.phase) {
     else -> DotState.IDLE
 }
 
-private val TIME = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
-
-internal fun clock(at: Long, zone: ZoneId = ZoneId.systemDefault()) = TIME.format(Instant.ofEpochMilli(at).atZone(zone))
-
 /**
  * A notebook's sync as its row says it (A859): synced and how long ago ("Synced 2 min ago", as the
  * Mac's row says it, [timeAgo]), waiting for the host once a sync
@@ -89,11 +84,11 @@ internal fun clock(at: Long, zone: ZoneId = ZoneId.systemDefault()) = TIME.forma
 fun gitStatusLine(status: GitEngineStatus?, host: String, now: Long = System.currentTimeMillis(), zone: ZoneId = ZoneId.systemDefault()): String {
     if (status == null) return "Opens when you open the notebook, or at the next background run."
     val pending = status.pending.size
-    val waiting = if (pending == 0) "" else " · ${if (pending == 1) "1 change" else "$pending changes"} not pushed"
+    val waiting = if (pending == 0) "" else " · ${counted(pending, "change")} not pushed"
     return when (status.phase) {
         "synced" -> (status.lastSyncAt?.let { "Synced ${timeAgo(it, now, zone)}" } ?: "Synced") + waiting
         "syncing" -> status.since.let { since -> if (since != null && now - since > WAITING_AFTER_MS) "Waiting for $host…$waiting" else "Syncing…$waiting" }
-        "offline" -> "Offline: changes stay on this phone" + (status.nextRetryAt?.let { ". Tries again at ${clock(it, zone)}" } ?: "") + waiting
+        "offline" -> "Offline: changes stay on this phone" + (status.nextRetryAt?.let { ". Tries again at ${clockTime(it, zone)}" } ?: "") + waiting
         "stopped" -> status.detail ?: "Sync Stopped"
         else -> "Not Synced Yet$waiting"
     }
@@ -292,8 +287,8 @@ fun GitNotebooksScreen(
             Help(
                 "Notebooks sync about every 15 minutes while the app is closed (Android's least; it may wait longer in Doze or battery saver), " +
                     "and soon after you leave the app with changes not pushed." +
-                    (ui.lastRun?.let { " Last run at ${clock(it)}." } ?: "") +
-                    (ui.nextRun?.let { " Next at about ${clock(it)}." } ?: ""),
+                    (ui.lastRun?.let { " Last run at ${clockTime(it)}." } ?: "") +
+                    (ui.nextRun?.let { " Next at about ${clockTime(it)}." } ?: ""),
                 Modifier.testTag("gitBackground"),
             )
         }

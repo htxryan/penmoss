@@ -1,6 +1,5 @@
 import { COPY_TAGS_SETTING, copiesTags } from '@penmoss/core/copy-to-notebook';
-import { useSyncExternalStore } from 'react';
-import { useAppWorkspace } from '../sources/hooks';
+import { useAppSettings } from '../sources/hooks';
 
 /**
  * Copy Tags by Default (A1353): whether Copy to Notebook's Copy Tags checkbox starts ticked,
@@ -13,15 +12,9 @@ export function useCopyTagsDefault(): {
   /** Settings can change now: this device's copy is read (until then they are only defaults). */
   readonly canChange: boolean;
 } {
-  const workspace = useAppWorkspace();
-  // Re-renders when the settings change, here or by sync.
-  const { loaded } = useSyncExternalStore(
-    workspace.subscribe,
-    workspace.getState,
-    workspace.getState,
-  );
+  const { workspace, settings, loaded } = useAppSettings();
   return {
-    copies: copiesTags(workspace.settings()),
+    copies: copiesTags(settings),
     // Ticked is stored as true, not removed: another device's older "off" must not win.
     set: (copies) => workspace.setSetting(COPY_TAGS_SETTING, copies),
     canChange: loaded,

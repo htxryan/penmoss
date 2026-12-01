@@ -11,6 +11,7 @@
 import { readTitle } from '@penmoss/model/note';
 import { readWorkspace } from '@penmoss/model/workspace';
 import * as Y from '@y/y';
+import { toBase64 } from '../base64';
 import { racedCopies, recoveredFromOf, unregisterCopy } from '../purge';
 import type { NotebookReplica, WithheldCopy } from '../replica';
 import type { CopyToWithhold, EngineOptions } from './options';
@@ -90,7 +91,7 @@ export async function withholdRaced(
       title: copy.title,
       folderId: copy.folderId,
       at,
-      ...(options.withhold ? {} : { update: base64(copy.update) }),
+      ...(options.withhold ? {} : { update: toBase64(copy.update) }),
     };
   }
   replica.update({ withheld });
@@ -140,13 +141,4 @@ export function dropOrphans(
   log?.(
     `${orphans.length === 1 ? 'A recovered copy' : `${orphans.length} recovered copies`} with no content here left the tree`,
   );
-}
-
-/** Base64 of `bytes` (a withheld copy kept in the engine's bookkeeping). */
-function base64(bytes: Uint8Array): string {
-  let text = '';
-  for (let at = 0; at < bytes.length; at += 0x8000) {
-    text += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
-  }
-  return btoa(text);
 }

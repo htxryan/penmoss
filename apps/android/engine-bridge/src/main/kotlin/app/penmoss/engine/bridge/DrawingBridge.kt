@@ -1,5 +1,6 @@
 package app.penmoss.engine.bridge
 
+import app.penmoss.engine.api.string
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
@@ -118,7 +119,4 @@ object DrawingBridge {
 
     private fun JsonObject.flag(key: String): Boolean? =
         (this[key] as? JsonPrimitive)?.takeIf { !it.isString }?.content?.toBooleanStrictOrNull()
-
-    private fun JsonObject.string(key: String): String? =
-        (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
 }

@@ -1,8 +1,9 @@
-import type { KeyboardEvent, ReactNode, Ref } from 'react';
+import type { HTMLAttributes, KeyboardEvent, ReactNode, Ref } from 'react';
 
 /**
  * A modal dialog over the page (the pickers, Capture, the cheat sheet, a preview's zoom): the
- * scrim, and the dialog on it. A press on the scrim closes it. With `onEscape`, an Escape inside
+ * scrim, and the dialog on it. A press on the scrim closes it, unless `closeOnScrim` is false (Send
+ * Feedback, whose draft a stray press would put away). With `onEscape`, an Escape inside
  * it is taken (its default prevented) and handed over; without, the dialog's own parts take it.
  */
 export function ModalOverlay({
@@ -15,6 +16,8 @@ export function ModalOverlay({
   dialogRef,
   onClose,
   onEscape,
+  closeOnScrim = true,
+  dialogProps,
   children,
 }: {
   /** The scrim's test id. */
@@ -29,6 +32,9 @@ export function ModalOverlay({
   readonly dialogRef?: Ref<HTMLDivElement>;
   readonly onClose: () => void;
   readonly onEscape?: (event: KeyboardEvent<HTMLDivElement>) => void;
+  readonly closeOnScrim?: boolean;
+  /** The dialog's own handlers and attributes besides these (its keys, a paste, a drop). */
+  readonly dialogProps?: HTMLAttributes<HTMLDivElement>;
   readonly children: ReactNode;
 }) {
   return (
@@ -36,7 +42,7 @@ export function ModalOverlay({
       className={overlayClassName ? `overlay ${overlayClassName}` : 'overlay'}
       data-testid={testId}
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
+        if (closeOnScrim && event.target === event.currentTarget) onClose();
       }}
       onKeyDown={
         onEscape
@@ -49,6 +55,7 @@ export function ModalOverlay({
       }
     >
       <div
+        {...dialogProps}
         ref={dialogRef}
         className={`dialog ${className}`}
         role="dialog"

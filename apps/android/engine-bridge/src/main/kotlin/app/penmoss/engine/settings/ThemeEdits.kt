@@ -1,10 +1,12 @@
 package app.penmoss.engine.settings
 
+import app.penmoss.engine.api.string
+import app.penmoss.engine.api.stringOrNull
+import kotlin.random.Random
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.intOrNull
-import kotlin.random.Random
 
 /**
  * The theme editor's changes to a custom theme (T40 P1b, A417), as the web's `schema.ts` and
@@ -16,10 +18,6 @@ import kotlin.random.Random
 object ThemeEdits {
     const val NAME_MAX = 60
     const val UNTITLED = "Untitled Theme"
-    private val CUSTOM_ID = Regex("^custom-[a-z0-9]{1,32}$")
-
-    fun isCustomId(id: String?): Boolean = id != null && CUSTOM_ID.matches(id)
-
     /** `theme.custom.<id>`. */
     fun key(id: String): String = SettingKeys.CUSTOM_THEME_PREFIX + id
 
@@ -64,7 +62,7 @@ object ThemeEdits {
 
     /** One variant's colours, token by token. */
     fun colours(theme: JsonObject, variant: String): Map<String, String> =
-        (theme[variant] as? JsonObject).orEmpty().mapNotNull { (key, value) -> (value as? JsonPrimitive)?.takeIf { it.isString }?.content?.let { key to it } }.toMap()
+        (theme[variant] as? JsonObject).orEmpty().mapNotNull { (key, value) -> value.stringOrNull?.let { key to it } }.toMap()
 
     fun withColour(theme: JsonObject, variant: String, key: String, hex: String): JsonObject {
         require(Colour.isHex(hex)) { "Not a #rrggbb colour: $hex" }

@@ -5,7 +5,8 @@ import starlight from '@astrojs/starlight';
 import { defineConfig } from 'astro/config';
 import starlightLinksValidator from 'starlight-links-validator';
 
-export const REPOSITORY = 'https://github.com/htxryan/penmoss';
+// As src/site.ts's REPOSITORY, which the pages use.
+const REPOSITORY = 'https://github.com/htxryan/penmoss';
 const SITE = 'https://penmoss.app';
 const SOCIAL_IMAGE = `${SITE}/img/social.png`;
 const SOCIAL_IMAGE_ALT =

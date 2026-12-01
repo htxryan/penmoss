@@ -1,6 +1,6 @@
 /**
  * The Mac app's window behaviours (T46, T47): keep on top and the compact title bar. The main
- * process applies them (main.ts); this module holds what can be decided and checked without a
+ * process applies them (mac-window-control.ts); this module holds what can be decided and checked without a
  * window.
  *
  * - **Keep on top (T46, D38, A720, A721):** a pinned main or note window floats above other

@@ -1,6 +1,5 @@
 package app.penmoss.ui.trash
 
-import app.penmoss.stopScope
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.penmoss.data.NoteStore
@@ -9,9 +8,11 @@ import app.penmoss.engine.api.ChangedNote
 import app.penmoss.engine.api.ChangesPage
 import app.penmoss.engine.api.HttpPenmossApi
 import app.penmoss.engine.api.TrashListed
+import app.penmoss.stopScope
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -27,7 +28,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.util.concurrent.TimeUnit
 
 /**
  * Trash's state (T40 P3a, NT13–NT15) through the real client against a fake notes server: the
@@ -65,7 +65,7 @@ class TrashModelTest {
         respond("""{"error":{"code":"$name","message":"$message"}}""", code)
 
     /** A model whose work runs in this test, cancelled at its end; [until] waits for its state. */
-    private fun withModel(git: Boolean = false, block: suspend Scope.() -> Unit) = runBlocking {
+    private fun withModel(block: suspend Scope.() -> Unit) = runBlocking {
         val job = SupervisorJob()
         val model = TrashModel(
             store,
@@ -74,7 +74,6 @@ class TrashModelTest {
             requestSync = { syncs++ },
             scope = CoroutineScope(coroutineContext + job),
             now = { now },
-            git = git,
         )
         try {
             Scope(model).block()
@@ -111,8 +110,8 @@ class TrashModelTest {
         assertEquals(listOf("soup", "old", "far"), ui.entries.map { it.id })
         assertEquals(listOf(true, false, false), ui.entries.map { it.waiting })
         assertEquals("Moved to Trash on this phone · not sent yet", ui.entries[0].detail)
-        assertTrue(ui.entries[1].detail, ui.entries[1].detail.endsWith("goes for good in 20 days"))
-        assertTrue(ui.entries[2].detail, ui.entries[2].detail.endsWith("goes for good in 1 day"))
+        assertTrue(ui.entries[1].detail, ui.entries[1].detail.endsWith("kept until deleted for good"))
+        assertTrue(ui.entries[2].detail, ui.entries[2].detail.endsWith("kept until deleted for good"))
         assertNull(ui.problem)
         assertEquals("/api/trash", server.takeRequest().target)
     }
@@ -132,7 +131,7 @@ class TrashModelTest {
         model.load()
         val ui = until { it.entries.size == 5 && !it.loading }
         val detail = ui.entries.associate { it.id to it.detail }
-        assertTrue(detail["agent"], detail.getValue("agent").contains(" by Claude Code ✦ · goes for good in 28 days"))
+        assertTrue(detail["agent"], detail.getValue("agent").contains(" by Claude Code ✦ · kept until deleted for good"))
         // This phone's own copy takes the server's answer.
         assertTrue(detail["old"], detail.getValue("old").contains(" by Pixel 9 · "))
         // ✦ marks agents only: a device that names itself with it does not pass for one (review N8).
@@ -199,7 +198,7 @@ class TrashModelTest {
         model.load()
         val ui = until { it.problem != null && !it.loading }
         assertEquals(listOf("old"), ui.entries.map { it.id })
-        assertEquals("Offline: these are the notes this phone holds in Trash.", ui.problem)
+        assertEquals("The notebook didn’t answer: these are the notes this phone holds in Trash.", ui.problem)
     }
 
     @Test
@@ -209,7 +208,7 @@ class TrashModelTest {
         val entry = until { it.entries.isNotEmpty() }.entries.single()
         model.restore(entry)
         val ui = until { it.message != null }
-        assertEquals("Restored “Soup”.", ui.message)
+        assertEquals("Restored “Soup”.", ui.message?.text)
         assertEquals("soup", ui.restored)
         until { it.entries.isEmpty() }
         assertTrue(listedHere("soup"))
@@ -226,7 +225,7 @@ class TrashModelTest {
         val entry = until { it.entries.isNotEmpty() && !it.loading }.entries.single()
         model.restore(entry)
         val ui = until { it.message != null }
-        assertEquals("Restored “From the Mac”. It goes back where it was with the next sync.", ui.message)
+        assertEquals("Restored “From the Mac”. It goes back where it was with the next sync.", ui.message?.text)
         until { it.entries.isEmpty() }
         assertEquals(1, syncs)
         assertEquals(listOf("far"), store.restoresDue().map { it.id })
@@ -240,7 +239,7 @@ class TrashModelTest {
         server.enqueue(MockResponse.Builder().code(204).build())
         model.deleteForGood(entry)
         val ui = until { it.message != null && !it.busy }
-        assertEquals("Deleted “Old” for good.", ui.message)
+        assertEquals("Deleted “\u2068Old\u2069” for good. The repository’s git history still keeps it.", ui.message?.text)
         val sent = server.takeRequest()
         assertEquals("DELETE", sent.method)
         assertEquals("/api/notes/old", sent.target)
@@ -249,7 +248,7 @@ class TrashModelTest {
     }
 
     @Test
-    fun aGitNotebooksDeleteForGoodSaysItsGitHistoryStillKeepsTheNote() = withModel(git = true) {
+    fun deleteForGoodSaysItsGitHistoryStillKeepsTheNote() = withModel {
         // #170 F13: the same words as the Mac's (trashed.test.ts), the title cleaned and isolated.
         inTrash("old", now - day, "Old\u202e plan [x]")
         val entry = until { it.entries.isNotEmpty() }.entries.single()
@@ -257,11 +256,10 @@ class TrashModelTest {
         model.deleteForGood(entry)
         assertEquals(
             "Deleted “\u2068Old plan x\u2069” for good. The repository’s git history still keeps it.",
-            until { it.message != null && !it.busy }.message,
+            until { it.message != null && !it.busy }.message?.text,
         )
         assertNull(store.note("old"))
-        assertEquals("Deleted an untitled note for good. The repository’s git history still keeps it.", deletedForGoodMessage("\u202e\u200b ", git = true))
-        assertEquals("Deleted “Old” for good.", deletedForGoodMessage("Old", git = false))
+        assertEquals("Deleted an untitled note for good. The repository’s git history still keeps it.", deletedForGoodMessage("\u202e\u200b "))
     }
 
     @Test
@@ -269,7 +267,7 @@ class TrashModelTest {
         store.saveChanges(ChangesPage(1, notes = listOf(ChangedNote("soup", 1, "Soup", "", 5))))
         store.moveToTrash("soup")
         model.deleteForGood(until { it.entries.isNotEmpty() }.entries.single())
-        assertEquals("Its move to Trash hasn’t reached Penmoss yet. Try again once the phone has synced.", until { it.message != null }.message)
+        assertEquals("Its move to Trash hasn’t reached Penmoss yet. Try again once the phone has synced.", until { it.message != null }.message?.text)
         assertEquals(1, syncs)
         assertEquals(0, server.requestCount)
     }
@@ -282,25 +280,25 @@ class TrashModelTest {
         // Not in the server's Trash yet (restored there meanwhile, say): 409, the copy stays.
         error(409, "conflict", "Move the note to Trash before deleting it for good")
         model.deleteForGood(entries.first { it.id == "old" })
-        assertEquals("Penmoss doesn’t have “Old” in Trash yet. Try again in a moment.", until { it.message != null && !it.busy }.message)
+        assertEquals("Penmoss doesn’t have “Old” in Trash yet. Try again in a moment.", until { it.message != null && !it.busy }.message?.text)
         assertNotNull(store.note("old"))
         shown()
         // A 404 that does not say the note is gone (a proxy's page, not JSON): the copy stays.
         respond("<html>Not Found</html>", 404)
         model.deleteForGood(entries.first { it.id == "gone" })
-        assertEquals("Not done: HTTP 404.", until { it.message != null && !it.busy }.message)
+        assertEquals("Not done: HTTP 404.", until { it.message != null && !it.busy }.message?.text)
         assertNotNull(store.note("gone"))
         shown()
         // Gone from the server already: only this copy was left.
         error(404, "not_found", "No such note")
         model.deleteForGood(entries.first { it.id == "gone" })
-        assertEquals("Deleted “Gone” for good.", until { it.message != null && !it.busy }.message)
+        assertEquals("Deleted “\u2068Gone\u2069” for good. The repository’s git history still keeps it.", until { it.message != null && !it.busy }.message?.text)
         assertNull(store.note("gone"))
         shown()
         // Any other refusal: the notebook's words, and the copy stays.
         error(403, "forbidden", "Not allowed")
         model.deleteForGood(entries.first { it.id == "old" })
-        assertEquals("Not done: Not allowed.", until { it.message != null && !it.busy }.message)
+        assertEquals("Not done: Not allowed.", until { it.message != null && !it.busy }.message?.text)
         assertNotNull(store.note("old"))
     }
 
@@ -328,14 +326,14 @@ class TrashModelTest {
         assertEquals(listOf("a", "b"), entries.map { it.id })
         assertEquals("A from the server", entries[0].title)
         assertEquals(now - 2 * day, entries[0].deletedAt)
-        assertTrue(entries[0].detail, entries[0].detail.endsWith("goes for good in 28 days"))
-        assertTrue(entries[1].detail, entries[1].detail.endsWith("goes for good today"))
+        assertTrue(entries[0].detail, entries[0].detail.endsWith("kept until deleted for good"))
+        assertTrue(entries[1].detail, entries[1].detail.endsWith("kept until deleted for good"))
         assertEquals("Untitled", trashEntries(listOf(app.penmoss.data.TrashRow("c", "", 0, 0, 0)), emptyList(), now).single().title)
     }
 
     @Test
-    fun aNoteDeletedByAClockAheadNeverShowsMoreThanThirtyDays() {
+    fun aNoteDeletedByAClockAheadIsKeptUntilDeletedForGood() {
         val ahead = trashEntries(emptyList(), listOf(TrashListed("a", "A", now + 5 * day)), now).single()
-        assertTrue(ahead.detail, ahead.detail.endsWith("goes for good in 30 days"))
+        assertTrue(ahead.detail, ahead.detail.endsWith("kept until deleted for good"))
     }
 }

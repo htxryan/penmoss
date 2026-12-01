@@ -41,6 +41,7 @@ import { changeTagInDoc, frontmatterTags, renameTagInDoc, setFrontmatterTag } fr
 import type * as Y from '@y/y';
 import type { Node as PMNode } from 'prosemirror-model';
 import { bodyDelta, noteBody, noteBodyForDisplay, unfitBody, unsupportedTypes } from './markdown';
+import { failure, type ApiFailure } from './failure';
 
 /** What find-and-replace may match: prose only (the default), or the whole markdown. */
 type ReplaceScope = 'text' | 'markdown';
@@ -95,20 +96,7 @@ export type EditOp =
     };
 
 /** A refusal, with the HTTP status the API answers with. */
-export interface EditFailure {
-  readonly ok: false;
-  readonly status: 400 | 403 | 404 | 409 | 422 | 429;
-  readonly code: string;
-  readonly message: string;
-  readonly details?: Record<string, unknown>;
-}
-
-const fail = (
-  status: EditFailure['status'],
-  code: string,
-  message: string,
-  details?: Record<string, unknown>,
-): EditFailure => ({ ok: false, status, code, message, ...(details ? { details } : {}) });
+export type EditFailure = ApiFailure;
 
 /** At most this much of each text a 409 shows (review): the agent reads the note again anyway. */
 const MAX_CONFLICT_TEXT = 4000;
@@ -130,7 +118,7 @@ export const SETTABLE_PROPERTIES: readonly string[] = [...NOTE_PROPERTIES, 'desc
 
 /** 422 for properties a note does not keep, on create (frontmatter) and in `properties` alike. */
 export function unknownProperties(keys: readonly string[]): EditFailure {
-  return fail(
+  return failure(
     422,
     'unknown_properties',
     `Only title and tags can be set (not ${keys.join(', ')})`,
@@ -173,7 +161,7 @@ export function incomingMarkdown(op: EditOp): string {
 function parseBody(markdown: string, links: LinkResolver): PMNode[] | EditFailure {
   const parsed = parseMarkdown(markdown, { links });
   if (parsed.frontmatter) {
-    return fail(
+    return failure(
       400,
       'invalid_request',
       'Frontmatter is only accepted when creating a note; set the title and tags with properties',
@@ -185,13 +173,13 @@ function parseBody(markdown: string, links: LinkResolver): PMNode[] | EditFailur
 function sectionFailure(lookup: Extract<SectionLookup, { ok: false }>, heading: string) {
   const headings = lookup.matches.map((match) => `${'#'.repeat(match.level)} ${match.text}`);
   return lookup.reason === 'ambiguous'
-    ? fail(
+    ? failure(
         422,
         'heading_ambiguous',
         `More than one heading reads “${heading}”; add its level (e.g. “## ${heading}”)`,
         { headings },
       )
-    : fail(422, 'heading_not_found', `No heading reads “${heading}”`, { headings });
+    : failure(422, 'heading_not_found', `No heading reads “${heading}”`, { headings });
 }
 
 /** The body markdown of a document, links written as the resolver says. */
@@ -208,7 +196,7 @@ function unopenableBody(body: PMNode): EditFailure | null {
   const problem = unfitBody(body);
   return problem === null
     ? null
-    : fail(
+    : failure(
         422,
         'unsupported_markdown',
         'The markdown would make a note the apps cannot open; nothing was changed. Write it more plainly',
@@ -222,7 +210,7 @@ function unopenableBody(body: PMNode): EditFailure | null {
  * is refused and nothing changes. Its title and tags can still be set.
  */
 export function unsupportedContent(live: Y.Doc): EditFailure {
-  return fail(
+  return failure(
     409,
     'unsupported_content',
     'This note holds content from a newer Penmoss; update Penmoss to edit it. Nothing was changed.',
@@ -256,7 +244,7 @@ function planOp(live: Y.Doc, op: EditOp, links: LinkResolver): EditPlan | EditFa
       if (!body) return unsupportedContent(live);
       const blocks = parseBody(op.markdown, links);
       if (!Array.isArray(blocks)) return blocks;
-      if (blocks.length === 0) return fail(400, 'invalid_request', 'Nothing to append');
+      if (blocks.length === 0) return failure(400, 'invalid_request', 'Nothing to append');
       if (op.heading !== undefined) {
         const lookup = findSection(body, op.heading);
         if (!lookup.ok) return sectionFailure(lookup, op.heading);
@@ -296,7 +284,7 @@ function planOp(live: Y.Doc, op: EditOp, links: LinkResolver): EditPlan | EditFa
           label: `Replaced section “${section.text}”`,
         };
       }
-      if (blocks.length === 0) return fail(400, 'invalid_request', 'Nothing to insert');
+      if (blocks.length === 0) return failure(400, 'invalid_request', 'Nothing to insert');
       const at = op.mode === 'prepend' ? section.start : section.end;
       return {
         ok: true,
@@ -305,7 +293,7 @@ function planOp(live: Y.Doc, op: EditOp, links: LinkResolver): EditPlan | EditFa
       };
     }
     case 'replace': {
-      if (!op.find) return fail(400, 'invalid_request', 'find must not be empty');
+      if (!op.find) return failure(400, 'invalid_request', 'find must not be empty');
       const body = noteBody(live);
       if (!body) return unsupportedContent(live);
       const text = bodyText(body, links);
@@ -313,7 +301,7 @@ function planOp(live: Y.Doc, op: EditOp, links: LinkResolver): EditPlan | EditFa
       const found = markdownOccurrences(text, op.find, { textOnly });
       if (found.length === 0) {
         const inLinks = textOnly && markdownOccurrences(text, op.find).length > 0;
-        return fail(
+        return failure(
           422,
           'text_not_found',
           inLinks
@@ -322,7 +310,7 @@ function planOp(live: Y.Doc, op: EditOp, links: LinkResolver): EditPlan | EditFa
         );
       }
       if (found.length > 1 && !op.all) {
-        return fail(
+        return failure(
           422,
           'text_ambiguous',
           `The text appears ${found.length} times; make it unique or replace all`,
@@ -332,7 +320,7 @@ function planOp(live: Y.Doc, op: EditOp, links: LinkResolver): EditPlan | EditFa
       const next = spliceAll(text, op.all ? found : found.slice(0, 1), op);
       const parsed = parseMarkdown(next, { links });
       if (parsed.frontmatter) {
-        return fail(
+        return failure(
           400,
           'invalid_request',
           'The replacement would start the note with frontmatter',
@@ -346,10 +334,10 @@ function planOp(live: Y.Doc, op: EditOp, links: LinkResolver): EditPlan | EditFa
     }
     case 'properties': {
       if (op.title === undefined && op.tags === undefined && op.description === undefined) {
-        return fail(400, 'invalid_request', 'Set title, tags or description');
+        return failure(400, 'invalid_request', 'Set title, tags or description');
       }
       if (op.description !== undefined && op.description.length > DESCRIPTION_MAX_CHARS) {
-        return fail(
+        return failure(
           422,
           'description_too_long',
           `A description is at most ${DESCRIPTION_MAX_CHARS} characters: a sentence or two`,
@@ -370,18 +358,18 @@ function planOp(live: Y.Doc, op: EditOp, links: LinkResolver): EditPlan | EditFa
       if (!Array.isArray(add)) return add;
       const remove = validTags(op.remove);
       if (!Array.isArray(remove)) return remove;
-      if (add.length + remove.length === 0) return fail(400, 'invalid_request', 'No tags given');
+      if (add.length + remove.length === 0) return failure(400, 'invalid_request', 'No tags given');
       return { ok: true, addTags: add, removeTags: remove, label: 'Tagged' };
     }
     case 'rename-tag': {
       const from = normaliseTag(op.from);
       const to = normaliseTag(op.to);
-      if (!from || !to) return fail(400, 'invalid_request', 'Invalid tag');
+      if (!from || !to) return failure(400, 'invalid_request', 'Invalid tag');
       return { ok: true, renameTag: { from, to }, label: `Renamed #${from} to #${to}` };
     }
     case 'delete-tag': {
       const tag = normaliseTag(op.tag);
-      if (!tag) return fail(400, 'invalid_request', 'Invalid tag');
+      if (!tag) return failure(400, 'invalid_request', 'Invalid tag');
       return { ok: true, deleteTag: tag, label: `Deleted #${tag}` };
     }
     case 'capture': {
@@ -391,7 +379,7 @@ function planOp(live: Y.Doc, op: EditOp, links: LinkResolver): EditPlan | EditFa
         op.time === null
           ? withMarkdown(current, op.markdown)
           : withCapture(current, op.markdown, op.time);
-      if (!body) return fail(400, 'invalid_request', 'Nothing to capture');
+      if (!body) return failure(400, 'invalid_request', 'Nothing to capture');
       return { ok: true, body, label: 'Captured' };
     }
   }
@@ -416,7 +404,7 @@ function validTags(raw: readonly string[]): string[] | EditFailure {
   const out: string[] = [];
   for (const tag of raw) {
     const clean = normaliseTag(tag.replace(/^#/, ''));
-    if (!clean) return fail(400, 'invalid_request', `Not a valid tag: “${tag}”`);
+    if (!clean) return failure(400, 'invalid_request', `Not a valid tag: “${tag}”`);
     out.push(clean);
   }
   return cleanTags(out);
@@ -456,7 +444,7 @@ export function baseConflict(
   links: LinkResolver,
 ): EditFailure | null {
   const conflict = (target: string, was: string, now: string) =>
-    fail(409, 'conflict', `${target} changed since the base version; read the note again`, {
+    failure(409, 'conflict', `${target} changed since the base version; read the note again`, {
       target,
       base: clip(was),
       current: clip(now),
@@ -524,7 +512,7 @@ export function planCreate(
     const keys = frontmatterKeys(parsed.frontmatter);
     const unknown = keys?.filter((key) => !NOTE_PROPERTIES.includes(key)) ?? null;
     if (unknown === null) {
-      return fail(422, 'unknown_properties', 'Frontmatter must be a map of title and tags');
+      return failure(422, 'unknown_properties', 'Frontmatter must be a map of title and tags');
     }
     if (unknown.length > 0) return unknownProperties(unknown);
   }

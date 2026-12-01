@@ -5,7 +5,7 @@ import {
   toggledQuickAccess,
 } from '@penmoss/core/quick-access';
 import { useCallback, useMemo, useRef, useSyncExternalStore } from 'react';
-import { useSourcesState } from '../sources/hooks';
+import { useAppSettings, useSourcesState } from '../sources/hooks';
 import type { NoteListEntry } from './list';
 
 export interface QuickAccess {
@@ -28,14 +28,8 @@ export interface QuickAccess {
  */
 export function useQuickAccess(): QuickAccess {
   const sources = useSourcesState();
-  const workspace = sources.journal.workspace;
-  // Re-renders when the settings change, here or by sync.
-  const { loaded } = useSyncExternalStore(
-    workspace.subscribe,
-    workspace.getState,
-    workspace.getState,
-  );
-  const ids = quickAccessOf(workspace.settings());
+  const { workspace, settings, loaded } = useAppSettings();
+  const ids = quickAccessOf(settings);
   /** Whether any source this window holds knows the note (its Trash too); null while unsure. */
   const knows = useCallback(
     (id: string): boolean | null => {

@@ -1,11 +1,12 @@
 package app.penmoss.analytics
 
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonPrimitive
+import app.penmoss.engine.api.stringOrNull
 import java.security.SecureRandom
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * Session detail (PEN-177): core's `detail.ts`, checked against `apps/android/contract/
@@ -47,7 +48,7 @@ object SessionDetail {
         if (value !is JsonArray || value.size > MAX_SHAPE_TOKENS) return false
         var bytes = 2 + maxOf(0, value.size - 1)
         for (item in value) {
-            val token = (item as? JsonPrimitive)?.takeIf { it.isString }?.content ?: return false
+            val token = item.stringOrNull ?: return false
             if (!BLOCK.matches(token)) return false
             val colon = token.lastIndexOf(':')
             if (colon >= 0 && token.substring(colon + 1).toLong() > MAX_CHARS) return false

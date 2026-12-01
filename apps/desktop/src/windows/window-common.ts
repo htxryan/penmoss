@@ -23,7 +23,7 @@ import { titleBarStyle, type StoreResult, type TitleBarStyle } from '../mac-wind
 import { analytics, gitNotebooks } from '../services';
 import { StoreRequests, storeReply } from '../store-requests';
 import { windowBackground } from '../theme';
-import type { WindowKind } from '../windows';
+import type { WindowKind } from '../window-registry';
 import { watchWindowEvents } from '../window-events';
 
 /**

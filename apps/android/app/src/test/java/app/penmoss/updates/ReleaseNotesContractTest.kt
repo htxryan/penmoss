@@ -1,5 +1,7 @@
 package app.penmoss.updates
 
+import app.penmoss.engine.api.stringOrNull
+import java.io.File
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -15,7 +17,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 /**
  * Which release notes Android shows (PEN-109): `contract/release-notes-v1.json` holds the cases the
@@ -47,7 +48,7 @@ class ReleaseNotesContractTest {
         for (case in cases.map { it.jsonObject }) {
             val name = case.getValue("name").jsonPrimitive.content
             val current = case.getValue("current").jsonPrimitive.content
-            val from = (case["updatedFrom"] as? JsonPrimitive)?.takeIf { it.isString }?.content
+            val from = case["updatedFrom"].stringOrNull
             val file = when (val f = case["file"]) {
                 null -> notes
                 JsonNull -> null

@@ -617,6 +617,40 @@ test.describe('the docs', () => {
     await expect(page.locator('#receive-comments-from-your-notes')).toBeInViewport();
   });
 
+  test('All Features and the docs’ Features table list the same features, each linked to a heading that exists', async ({
+    page,
+    request,
+  }) => {
+    const links = (selector: string) =>
+      page
+        .locator(selector)
+        .evaluateAll((found) =>
+          found.map((a) => ({ title: a.textContent.trim(), href: a.getAttribute('href') ?? '' })),
+        );
+    await page.goto('/features/');
+    const brochure = await links('.group-item h3 a');
+    await page.goto('/docs/');
+    const docs = await links('.pm-features tbody th[scope="row"] > a');
+    expect(docs.length).toBeGreaterThan(20);
+    expect(brochure).toEqual(docs);
+
+    for (const { title, href } of docs) {
+      const [path = '', anchor] = href.split('#');
+      const response = await request.get(path);
+      expect(response.status(), `${title} links to ${href}`).toBe(200);
+      if (anchor)
+        expect(await response.text(), `${title} links to ${href}`).toContain(`id="${anchor}"`);
+    }
+    await expect(page.locator('.pm-features-notes li')).toHaveCount(5);
+    await page.goto('/features/');
+    await expect(
+      page.locator('.group-item', { hasText: 'Search by meaning' }).locator('.group-where'),
+    ).toHaveText('On the Mac');
+    await expect(
+      page.locator('.group-item', { hasText: 'History and Trash' }).locator('.group-where'),
+    ).toHaveCount(0);
+  });
+
   test('docs pages share the social card, and the docs home names the site once', async ({
     page,
   }) => {

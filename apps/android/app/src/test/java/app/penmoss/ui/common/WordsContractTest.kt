@@ -12,8 +12,9 @@ import java.io.File
 import java.time.ZoneId
 
 /**
- * Sizes and how long ago are core's (PEN-188): every case core wrote to
- * `apps/android/contract/words-v1.json` comes out the same from [formatBytes] and [timeAgo].
+ * Sizes, how long ago and when are core's (PEN-188): every case core wrote to
+ * `apps/android/contract/words-v1.json` comes out the same from [formatBytes], [timeAgo] and
+ * [shortWhen].
  */
 class WordsContractTest {
     private val contract = Json.parseToJsonElement(
@@ -40,6 +41,31 @@ class WordsContractTest {
         assertTrue(ago.size > 15)
         val wrong = ago.filter { (at, want) -> timeAgo(at, now, zone) != want }
             .map { (at, want) -> "$at: core \"$want\", Kotlin \"${timeAgo(at, now, zone)}\"" }
+        assertEquals(emptyList<String>(), wrong)
+    }
+
+    @Test
+    fun everyShortWhenIsCores() {
+        val now = contract.getValue("now").jsonPrimitive.long
+        val zone = ZoneId.of(contract.getValue("zone").jsonPrimitive.content)
+        val shown = cases("when")
+        assertTrue(shown.size > 15)
+        val wrong = shown.filter { (at, want) -> shortWhen(at, now, zone) != want }
+            .map { (at, want) -> "$at: core \"$want\", Kotlin \"${shortWhen(at, now, zone)}\"" }
+        assertEquals(emptyList<String>(), wrong)
+    }
+
+    @Test
+    fun everyDayLabelAndClockTimeIsCores() {
+        val now = contract.getValue("now").jsonPrimitive.long
+        val zone = ZoneId.of(contract.getValue("zone").jsonPrimitive.content)
+        val days = cases("days")
+        val clock = cases("clock")
+        assertTrue(days.size > 15 && clock.size > 15)
+        val wrong = days.filter { (at, want) -> dayLabel(at, now, zone) != want }
+            .map { (at, want) -> "day $at: core \"$want\", Kotlin \"${dayLabel(at, now, zone)}\"" } +
+            clock.filter { (at, want) -> clockTime(at, zone) != want }
+                .map { (at, want) -> "clock $at: core \"$want\", Kotlin \"${clockTime(at, zone)}\"" }
         assertEquals(emptyList<String>(), wrong)
     }
 }

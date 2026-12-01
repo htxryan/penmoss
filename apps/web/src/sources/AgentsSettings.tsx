@@ -15,9 +15,9 @@
 import { Icon } from '@penmoss/ui/icons';
 import { useEffect, useId, useState } from 'react';
 import { desktop, type DesktopGit, type LocalAgentInfo } from '../desktop/bridge';
-import { linkHandler, notebookAgentsPath } from '../router';
+import { linkHandler, notebookAgentsPath, settingsPath } from '../router';
 import { SettingsHeader } from '../pages/SettingsHeader';
-import { GroupHead } from '../theme/look-rows';
+import { GroupHead } from '../pages/settings-rows';
 import { AgentServer, CommandLine, GitLocalAgents } from './LocalAgents';
 import { useAllSources, useGitInfo } from './hooks';
 import type { GitSource } from './git-source';
@@ -26,7 +26,7 @@ import './notebook-settings.css';
 import { counted } from '@penmoss/core/words';
 import { addressOf } from '../address';
 
-const ACTIVITY_PATH = '/settings/agent-activity';
+const ACTIVITY_PATH = settingsPath('agent-activity');
 
 export function AgentsSettings({ item }: { item?: string | undefined }) {
   const git = desktop()?.git;
@@ -69,9 +69,9 @@ export function AgentsSettings({ item }: { item?: string | undefined }) {
         <p className="muted">
           No notebooks on this Mac yet:{' '}
           <a
-            href="/settings/git-notebooks"
+            href={settingsPath('git-notebooks')}
             data-command="app.gitNotebooks"
-            onClick={linkHandler('/settings/git-notebooks')}
+            onClick={linkHandler(settingsPath('git-notebooks'))}
           >
             add one
           </a>

@@ -1,14 +1,9 @@
+import { snippetParts } from '@penmoss/core/search';
 import { initNote } from '@penmoss/model/note';
 import { recordFromDoc, withoutLinks } from '@penmoss/model/records';
 import { createYjs14Replica } from '@penmoss/model/yjs14';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import {
-  loadBacklinks,
-  localUnlinked,
-  snippetParts,
-  distinct,
-  othersKey,
-} from '../../src/notes/backlinks';
+import { loadBacklinks, localUnlinked, distinct, othersKey } from '../../src/notes/backlinks';
 import { NoteDirectory, noteHref } from '../../src/notes/directory';
 import { MAX_LIVE_EMBEDS } from '../../src/notes/embed-watcher';
 import type { Notes } from '../../src/notes/service';

@@ -1,5 +1,7 @@
 package app.penmoss.engine.bridge
 
+import app.penmoss.engine.api.string
+import app.penmoss.engine.api.stringOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
@@ -210,11 +212,8 @@ object GraphProtocol {
     private fun JsonObject.nullableId(key: String): Field<String?>? = when (val raw = this[key]) {
         null -> null
         is JsonNull -> Field(null)
-        else -> (raw as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf(NOTE_ID::matches)?.let { Field(it) }
+        else -> raw.stringOrNull?.takeIf(NOTE_ID::matches)?.let { Field(it) }
     }
-
-    private fun JsonObject.string(key: String): String? =
-        (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
 
     private fun JsonObject.count(key: String): Int? =
         (this[key] as? JsonPrimitive)?.takeIf { !it.isString }?.intOrNull?.takeIf { it >= 0 }

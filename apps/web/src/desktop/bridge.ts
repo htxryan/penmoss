@@ -464,7 +464,7 @@ export interface PenmossDesktop {
   };
   /** The person's own GitHub token (T57, A1012): never read back. Absent in the capture window. */
   readonly githubToken?: DesktopGitHubToken;
-  /** Auto-Update (T64 item 2, A1112): main and note windows (main changes it from the main one). */
+  /** Auto-Update (T64 item 2, A1196): main and note windows (main changes it from the main one). */
   readonly updates?: DesktopUpdates;
   /** Search by meaning (T76): main and note windows. */
   readonly meaning?: DesktopMeaning;
@@ -714,7 +714,7 @@ export interface DesktopReleaseNotes {
   readonly releases: readonly DesktopReleaseNotesRelease[];
 }
 
-/** Where the embedding service is (T76, A1158): Settings → Search by Meaning shows it. */
+/** Where the embedding service is (T76, A1158): Settings → Semantic Search shows it. */
 type DesktopMeaningState =
   | 'off'
   | 'absent'

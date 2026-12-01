@@ -16,7 +16,7 @@
 // The brand book, the component previews and the logo files are kept in the artifact itself;
 // docs/brand.md says how to publish these files to it.
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import { dirname, join, relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -945,7 +945,7 @@ function build(outDir) {
   return { tokens, files };
 }
 
-if (process.argv[1] && import.meta.filename === process.argv[1]) {
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   const outDir = process.argv[2] ?? join(root, 'dist/design-system');
   const { tokens, files } = build(outDir);
   const count = familyTokens(tokens).length;

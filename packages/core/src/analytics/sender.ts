@@ -12,7 +12,7 @@ import {
   SEND_EVERY_MS,
   SEND_TIMEOUT_MS,
   type AnalyticsBatch,
-} from '../events';
+} from './events';
 import { wireEvent, type StoredEvent } from './store';
 
 export const ANALYTICS_BASE = 'https://t.penmoss.app';

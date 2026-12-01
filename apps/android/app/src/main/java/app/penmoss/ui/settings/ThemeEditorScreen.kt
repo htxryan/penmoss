@@ -1,9 +1,6 @@
 package app.penmoss.ui.settings
 
 import androidx.compose.foundation.BorderStroke
-import app.penmoss.analytics.TrackScroll
-import app.penmoss.ui.common.SQUARE
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -30,7 +27,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Warning
-import app.penmoss.ui.common.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -39,12 +35,10 @@ import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import app.penmoss.ui.common.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import app.penmoss.ui.common.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -52,7 +46,6 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import app.penmoss.ui.common.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -69,6 +62,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -82,23 +76,29 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import app.penmoss.analytics.Analytics
+import app.penmoss.analytics.TrackScroll
 import app.penmoss.analytics.rememberTrackedDialog
 import app.penmoss.analytics.trackedClick
 import app.penmoss.analytics.trackedId
 import app.penmoss.analytics.typedLength
+import app.penmoss.engine.api.string
 import app.penmoss.engine.settings.Colour
 import app.penmoss.engine.settings.Contrast
 import app.penmoss.engine.settings.ContrastCheck
 import app.penmoss.engine.settings.ThemeCatalogue
 import app.penmoss.engine.settings.ThemeEdits
+import app.penmoss.ui.common.BackButton
+import app.penmoss.ui.common.Button
+import app.penmoss.ui.common.ConfirmDialog
+import app.penmoss.ui.common.IconButton
+import app.penmoss.ui.common.OutlinedTextField
+import app.penmoss.ui.common.SQUARE
 import app.penmoss.ui.common.SheetTitle
+import app.penmoss.ui.common.TextButton
 import app.penmoss.ui.common.roles
+import java.util.Locale
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import java.util.Locale
-import app.penmoss.ui.common.BackButton
-import app.penmoss.ui.common.ConfirmDialog
 
 /** Edits are saved (and synced) once they pause this long, as on the web; the preview shows them at once. */
 const val THEME_SAVE_DELAY_MS = 400L
@@ -171,7 +171,7 @@ fun ThemeEditorScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(theme?.let { it.text("name") } ?: "Theme Editor") },
+                title = { Text(theme?.let { it.string("name") } ?: "Theme Editor") },
                 navigationIcon = { BackButton(onBack) },
                 actions = {
                     if (theme != null) {
@@ -273,7 +273,7 @@ fun ThemeEditorScreen(
         }
         if (confirmDelete) {
             ConfirmDialog(
-                title = "Delete “${theme.text("name")}” on Every Device?",
+                title = "Delete “${theme.string("name")}” on Every Device?",
                 body = "Devices showing it go back to the theme it was based on.",
                 confirmLabel = "Delete Theme",
                 confirmEvent = "theme-editor.delete.confirm",
@@ -296,12 +296,10 @@ private val PREVIEW_HEIGHT = 220.dp
 
 private val FONT_FIELDS = listOf("ui" to "Interface Font", "body" to "Note Font", "mono" to "Code Font")
 
-private fun JsonObject.text(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
-
 /** A theme needs a name: while the field is empty the last one is kept, as the web keeps it. */
 @Composable
 private fun NameField(theme: JsonObject, otherNames: List<String>, enabled: Boolean, onName: (String) -> Unit) {
-    var text by rememberSaveable(theme.text("id")) { mutableStateOf(theme.text("name").orEmpty()) }
+    var text by rememberSaveable(theme.string("id")) { mutableStateOf(theme.string("name").orEmpty()) }
     val blank = text.isBlank()
     val taken = !blank && text.trim() in otherNames
     OutlinedTextField(

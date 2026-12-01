@@ -12,7 +12,7 @@
  * - `clipboard.write`: the browser's clipboard, as main writes the system's.
  * - `feedback.file` and `githubToken`: main's filing with the person's GitHub token (A1010),
  *   through the binding too; `feedback.capture` takes no picture of the window (null).
- * - `updates`: main's Auto-Update (A1112) over a stand-in feed the spec sets.
+ * - `updates`: main's Auto-Update (A1196) over a stand-in feed the spec sets.
  * - Local agents and the `penmoss` command: none on this stand-in Mac.
  * - `analytics` (PEN-137), only when a spec asks for it (`test.use({ analytics: … })`): main's
  *   usage analytics with a memory store, the answer, the limits and the log, kept in
@@ -35,7 +35,7 @@ export const GIT_BINDING = '__penmossGit';
 export const GIT_CHANGED = '__penmossGitChanged';
 /** The page's hook the host calls when the GitHub token was saved or removed. */
 export const GITHUB_TOKEN_CHANGED = '__penmossGitHubTokenChanged';
-/** The page's hook the host calls with Auto-Update's new state (A1112). */
+/** The page's hook the host calls with Auto-Update's new state (A1196). */
 export const UPDATES_CHANGED = '__penmossUpdatesChanged';
 /** The page's hook the host calls when a Sign in with GitHub moved on (T82). */
 export const SIGN_IN_CHANGED = '__penmossSignInChanged';

@@ -49,15 +49,10 @@ class AgentActivityTest {
     private fun personal(entry: AgentActivityEntry) = ActivityItem("n1", "Personal", entry)
 
     @Test
-    fun theFiltersPickANotebookAnAgentAndAKindOfChange() {
+    fun theFiltersPickANotebookAndAnAgent() {
         val all = listOf(personal(rename), personal(sort), ActivityItem("n2", "Quanta", theme))
-        assertTrue(inActivityGroup(sort, "folder"))
-        assertTrue(inActivityGroup(rename, "folder"))
-        assertTrue(!inActivityGroup(theme, "folder"))
-        assertTrue(inActivityGroup(theme, "settings"))
-        assertEquals(listOf("agent:claude" to "Claude Code", "agent:codex" to "Codex"), activityAgents(all.map { it.entry }))
-        assertEquals(listOf(sort, theme), AgentActivityUi(items = all, agent = "agent:claude").shown.map { it.entry })
-        assertEquals(listOf(sort), AgentActivityUi(items = all, agent = "agent:claude", group = "folder").shown.map { it.entry })
+        assertEquals(listOf("Codex", "Claude Code"), activityAgents(all.map { it.entry }))
+        assertEquals(listOf(sort, theme), AgentActivityUi(items = all, agent = "Claude Code").shown.map { it.entry })
         assertEquals(listOf(theme), AgentActivityUi(items = all, notebook = "n2").shown.map { it.entry })
         assertEquals(listOf("n1" to "Personal", "n2" to "Quanta"), AgentActivityUi(items = all).notebooks)
         assertEquals(all, AgentActivityUi(items = all).shown)
@@ -105,18 +100,18 @@ class AgentActivityTest {
         }
         model.undo(personal(rename))
         val done = model.until { it.message != null && it.items?.first()?.entry?.undoneAt != null }
-        assertEquals("Undone: Renamed the folder “Plans” to “Ideas”.", done.message)
+        assertEquals("Undone: Renamed the folder “Plans” to “Ideas”.", done.message?.text)
         assertEquals(listOf(3L), api.undone.toList())
         assertEquals(1, syncs)
         model.messageShown()
         // The notebook's notice says what it could not put back; undone before, it says so.
         api.onUndoActivity = { ActivityUndone(it, notice = "Renamed back. 2 notes kept the new tag.") }
         model.undo(personal(sort))
-        assertEquals("Renamed back. 2 notes kept the new tag.", model.until { it.message != null }.message)
+        assertEquals("Renamed back. 2 notes kept the new tag.", model.until { it.message != null }.message?.text)
         model.messageShown()
         api.onUndoActivity = { ActivityUndone(it, alreadyUndone = true) }
         model.undo(personal(sort))
-        assertEquals("That change was undone already.", model.until { it.message != null }.message)
+        assertEquals("That change was undone already.", model.until { it.message != null }.message?.text)
     }
 
     @Test
@@ -127,12 +122,12 @@ class AgentActivityTest {
         model.until { it.items != null }
         api.onUndoActivity = { throw ApiException(409, "changed_since", "“Ideas” was renamed again since, to “Later”") }
         model.undo(personal(rename))
-        assertEquals("“Ideas” was renamed again since, to “Later”", model.until { it.message != null }.message)
+        assertEquals("“Ideas” was renamed again since, to “Later”", model.until { it.message != null }.message?.text)
         assertEquals(0, syncs)
         model.messageShown()
         api.onUndoActivity = { throw java.io.IOException("the page is gone") }
         model.undo(personal(rename))
-        assertEquals("Couldn’t undo it just now: the page is gone.", model.until { it.message != null }.message)
+        assertEquals("Couldn’t undo it just now: the page is gone.", model.until { it.message != null }.message?.text)
     }
 
     /** No server-era words (PEN-146): a notebook whose list can't be read is named, and the others still show. */
@@ -154,7 +149,7 @@ class AgentActivityTest {
             PenmossTheme {
                 AgentActivityScreen(
                     ui = AgentActivityUi(items = listOf(personal(rename), personal(theme))),
-                    onBack = {}, onRetry = {}, onFilter = { _, _, _ -> }, onUndo = { undone += it.key }, onMessageShown = {}, now = 2_000,
+                    onBack = {}, onRetry = {}, onFilter = { _, _ -> }, onUndo = { undone += it.key }, onMessageShown = {}, now = 2_000,
                 )
             }
         }
@@ -166,7 +161,6 @@ class AgentActivityTest {
         compose.onNodeWithTag("undo-n1-1").assertDoesNotExist()
         compose.onNodeWithTag("activityNotebook").assertIsDisplayed()
         compose.onNodeWithTag("activityAgent").assertIsDisplayed()
-        compose.onNodeWithTag("activityGroup").assertIsDisplayed()
         compose.onNodeWithText("All Notebooks").assertIsDisplayed()
         compose.onNodeWithText("All Agents").assertIsDisplayed()
     }
@@ -176,8 +170,8 @@ class AgentActivityTest {
         compose.setContent {
             PenmossTheme {
                 AgentActivityScreen(
-                    ui = AgentActivityUi(items = listOf(personal(rename)), busy = "n1-3", group = "tag"),
-                    onBack = {}, onRetry = {}, onFilter = { _, _, _ -> }, onUndo = {}, onMessageShown = {},
+                    ui = AgentActivityUi(items = listOf(personal(rename)), busy = "n1-3", agent = "Claude Code"),
+                    onBack = {}, onRetry = {}, onFilter = { _, _ -> }, onUndo = {}, onMessageShown = {},
                 )
             }
         }
@@ -192,7 +186,7 @@ class AgentActivityTest {
             PenmossTheme {
                 AgentActivityScreen(
                     ui = AgentActivityUi(items = listOf(personal(rename), personal(sort)), busy = "n1-2"),
-                    onBack = {}, onRetry = {}, onFilter = { _, _, _ -> }, onUndo = {}, onMessageShown = {},
+                    onBack = {}, onRetry = {}, onFilter = { _, _ -> }, onUndo = {}, onMessageShown = {},
                 )
             }
         }

@@ -31,14 +31,11 @@
   },
   "owner": "htxryan",
   "planning": {
-    "default": true,
     "skipLabel": "plan:skip",
-    "agentMaySkipTrivial": true,
-    "designWhenUx": true
+    "agentMaySkipTrivial": true
   },
   "review": {
-    "commentQuietMinutes": 3,
-    "validationRounds": 2
+    "commentQuietMinutes": 3
   },
   "publisher": {
     "login": "penmoss-factory",
@@ -55,7 +52,6 @@
   "autoUpdateMinutes": 5,
   "optInLabel": "factory",
   "maxConcurrent": 2,
-  "worktreeRoot": "~/src/penmoss-wt",
   "branchPrefix": "factory/",
   "rounds": {
     "gateFix": 2,
@@ -83,7 +79,6 @@
       "adbServerPort": 5041
     }
   ],
-  "sharedDir": "/Users/Shared/penmoss-factory",
   "macProof": {
     "vm": "penmoss-test",
     "waitHours": 12

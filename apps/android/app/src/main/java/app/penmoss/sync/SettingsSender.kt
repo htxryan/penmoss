@@ -5,10 +5,10 @@ import app.penmoss.engine.api.ApiException
 import app.penmoss.engine.api.PenmossApi
 import app.penmoss.engine.api.PenmossJson
 import app.penmoss.engine.api.SettingsChange
+import java.io.IOException
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
-import java.io.IOException
 
 /**
  * Sends the settings changed on this phone (T40 P1, A410, A411) at the start of each pass, so
@@ -16,8 +16,8 @@ import java.io.IOException
  * server runs the change with the web's own rules. A setting changed elsewhere since this
  * phone's base is refused (409) and dropped, unless the server holds a value this phone sent
  * without hearing back (its own change, landed), which is rebased and sent again. A change the
- * server will never take (400, 413, 403) is dropped and Settings says so. Offline, or a server
- * without the route (404), they wait.
+ * server will never take (400, 413, 403) is dropped and Settings says so. When the notebook
+ * doesn't answer, they wait.
  */
 class SettingsSender(private val store: NoteStore, private val api: PenmossApi) {
     /** Sends what is due; returns how many settings the server took. */

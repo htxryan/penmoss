@@ -2,7 +2,7 @@
  * The run's branch on the host (A1230): read from the publish repo, which no sandbox mounts, then
  * rebased in its sandbox, its new decisions numbered, and pushed with the app's write token.
  */
-import { existsSync, lstatSync, readFileSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { mustGit } from './git.ts';
 import {
@@ -11,10 +11,10 @@ import {
   numberLines,
   reserveDecisionNumbers,
 } from './decisions.ts';
-import { within } from './proof/media.ts';
-import { addedLines, DECISIONS, newRows, rebaseOntoMain } from './rebase.ts';
+import { DECISIONS } from './decisions.ts';
+import { addedLines, newRows, rebaseOntoMain, worktreeFile } from './rebase.ts';
 import { descendsFrom, fetchMainInto, githubUrl, MAIN, publishRun, pushedHead } from './publish.ts';
-import { execPastRefLocks, sandboxMainCommand } from './sandbox-commands.ts';
+import { execPastRefLocks, sandboxMainCommand, shellQuote } from './sandbox-commands.ts';
 import type { HostContext } from './host-context.ts';
 import type { HostDeps } from './host.ts';
 
@@ -70,13 +70,7 @@ export function gitDeps(
         `${base}...${commit}`,
       ]);
       const added = addedLines(diff);
-      const file = (path: string) => {
-        // A tracked file only: never through a symlink, never outside the worktree.
-        const at = join(handle.worktreePath, path);
-        if (!existsSync(at) || !lstatSync(at).isFile() || !within(at, handle.worktreePath))
-          return undefined;
-        return { at, text: readFileSync(at, 'utf8') };
-      };
+      const file = (path: string) => worktreeFile(handle.worktreePath, path);
       const decisions = added.has(DECISIONS) ? file(DECISIONS) : undefined;
       const main = decisions ? await mustGit(exec, publish, ['show', `${base}:${DECISIONS}`]) : '';
       // Rows the agent's Prettier only re-padded are main's, not the branch's (A1269).
@@ -99,7 +93,7 @@ export function gitDeps(
       const message = `Number the new decisions: ${Object.entries(assigned)
         .map(([k, v]) => `${k} is ${v}`)
         .join(', ')}`;
-      const committed = await handle.exec(`git commit -q -am '${message.replaceAll("'", '')}'`);
+      const committed = await handle.exec(`git commit -q -am ${shellQuote(message)}`);
       if (committed.exitCode !== 0)
         throw new Error(`couldn't commit the decision numbers: ${committed.stderr.trim()}`);
       return assigned;

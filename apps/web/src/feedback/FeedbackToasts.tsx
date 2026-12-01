@@ -4,6 +4,7 @@
  */
 import { Icon } from '@penmoss/ui/icons';
 import { useEffect, useState } from 'react';
+import { useHeldTimeout } from '../toasts/toasts';
 import type { FiledIssue } from './outbox';
 import { issueLink } from './send';
 import { useFeedback } from './service';
@@ -16,13 +17,8 @@ const SHOWN_MS = 10_000;
 export function FeedbackToasts() {
   const feedback = useFeedback();
   const [issue, setIssue] = useState<FiledIssue | null>(null);
-  const [held, setHeld] = useState(false);
   useEffect(() => feedback?.outbox.onSent((_entry, sent) => setIssue(sent)), [feedback]);
-  useEffect(() => {
-    if (!issue || held) return;
-    const timer = setTimeout(() => setIssue(null), SHOWN_MS);
-    return () => clearTimeout(timer);
-  }, [issue, held]);
+  const setHeld = useHeldTimeout(issue, SHOWN_MS, () => setIssue(null));
   return (
     <ToastSlot>
       {issue ? (

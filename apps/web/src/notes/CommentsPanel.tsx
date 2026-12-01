@@ -33,7 +33,7 @@ import {
 import { useCommands } from '../commands/hooks';
 import { useSource } from '../sources/hooks';
 import { ConfirmBlock } from '../shell/ConfirmBlock';
-import { shortWhen } from '../shell/when';
+import { shortWhen } from '@penmoss/core/words';
 import {
   canEdit,
   canRemove,

@@ -1,5 +1,6 @@
 package app.penmoss.ui.settings
 
+import app.penmoss.analytics.AnalyticsCopy
 import app.penmoss.ui.keys.CommandRoutes
 
 /**
@@ -18,15 +19,19 @@ data class SettingEntry(
     val aliases: List<String> = emptyList(),
 )
 
-/** A row's id from its label, in kebab case as the Mac's `data-setting`: "Copy Settings…" → copy-settings. */
-fun settingId(label: String): String = label.lowercase().replace('’', '-').replace(Regex("[^a-z0-9]+"), "-").trim('-')
+/**
+ * A row's id from its label, in kebab case as the Mac's `data-setting` (`settingId` in
+ * settings-index.ts): "Copy Settings…" → copy-settings, "What’s New" → whats-new.
+ */
+fun settingId(label: String): String =
+    label.lowercase().replace(Regex("[’'‘]"), "").replace(Regex("[^a-z0-9]+"), "-").trim('-')
 
 private fun entry(label: String, section: String, route: String, help: String? = null, vararg aliases: String) =
     SettingEntry(settingId(label), label, section, route, help, aliases.toList())
 
 /** Every setting on the phone's Settings, screen by screen in the list's order. */
 val SETTINGS_INDEX: List<SettingEntry> = listOf(
-    entry("Mode", "Appearance", SettingsRoutes.APPEARANCE, "Light, dark or the phone’s own", "dark", "light", "night", "system"),
+    entry("Mode", "Appearance", SettingsRoutes.APPEARANCE, "Light, dark, or the same as this phone", "dark", "light", "night", "system"),
     entry("Theme", "Appearance", SettingsRoutes.APPEARANCE, "Penmoss, Paper, Slate, Nord and your own", "colours", "colors", "palette"),
     entry("Customize Theme", "Appearance", SettingsRoutes.APPEARANCE, "Your own copy of a theme, its colours and fonts", "theme editor", "custom theme", "duplicate"),
     entry("Interface Font", "Appearance", SettingsRoutes.APPEARANCE, "The app’s own text", "typeface"),
@@ -48,13 +53,13 @@ val SETTINGS_INDEX: List<SettingEntry> = listOf(
     entry("Daily Template", "Daily Notes", SettingsRoutes.DAILY, "What a new daily note starts with", "journal", "today"),
     entry("Weekly Template", "Daily Notes", SettingsRoutes.DAILY, "What a new weekly note starts with", "journal", "week"),
     entry("Saves To", "Quick Capture", SettingsRoutes.CAPTURE, "Today’s note or a new note in Inbox", "capture", "inbox", "share", "widget", "tile"),
-    entry("Describe Notes", "AI Descriptions", SettingsRoutes.AI, "AI writes a short description of each note for agents", "ai", "claude", "anthropic", "summary", "description"),
-    entry("Describe a Note", "AI Descriptions", SettingsRoutes.AI, "After a pause, or at sync", "ai", "when", "pause"),
+    entry("Describe Notes", "AI Descriptions", SettingsRoutes.AI, "AI writes a short description of each note, for agents", "ai", "claude", "anthropic", "summary", "description"),
+    entry("Describe a Note", "AI Descriptions", SettingsRoutes.AI, "After a pause, or at each sync", "ai", "when", "pause"),
     entry("Describe All Notes", "AI Descriptions", SettingsRoutes.AI, "Every notebook’s notes that want a description, now", "ai", "describe notes now", "bulk", "every note", "all notebooks"),
     entry("AI Provider", "AI Descriptions", SettingsRoutes.AI, "Anthropic with an API key, or Not Set Up", "ai", "anthropic", "api key", "claude"),
     entry("Model", "AI Descriptions", SettingsRoutes.AI, null, "ai", "claude", "haiku", "sonnet"),
-    entry("Note Prompt", "AI Descriptions", SettingsRoutes.AI, "What is sent for each note", "ai", "prompt", "tokens", "template"),
-    entry("Tag Prompt", "AI Descriptions", SettingsRoutes.AI, "What is sent to generate a tag’s description", "ai", "prompt", "tags", "tag description", "tokens", "template"),
+    entry("Note Prompt", "AI Descriptions", SettingsRoutes.AI, "What the AI is asked for each note, with tokens", "ai", "prompt", "tokens", "template"),
+    entry("Tag Prompt", "AI Descriptions", SettingsRoutes.AI, "What the AI is asked to generate a tag’s description, with tokens", "ai", "prompt", "tags", "tag description", "tokens", "template"),
     entry("Keyboard Shortcuts", "Keyboard Shortcuts", CommandRoutes.SHORTCUTS, "For a hardware keyboard", "keys", "hotkey", "keybindings"),
     entry("All Notebooks", "All Notebooks", CommandRoutes.GIT_NOTEBOOKS, "The notebooks on this phone", "git", "repository", "repo"),
     entry("Add Notebook", "All Notebooks", CommandRoutes.GIT_NOTEBOOKS, "From a private GitHub repository", "new notebook", "clone", "repository"),
@@ -64,23 +69,23 @@ val SETTINGS_INDEX: List<SettingEntry> = listOf(
     entry("Copy Settings…", "All Notebooks", CommandRoutes.GIT_NOTEBOOKS, "From one notebook to another, once", "between notebooks", "same settings", "duplicate settings"),
     entry("Commit Identity", "All Notebooks", CommandRoutes.GIT_NOTEBOOKS, "The name and email commits are made with", "commits from this phone", "author", "commit name", "commit email", "signing", "git config", "git identity", "email", "signing key", "ssh"),
     entry("Background Sync", "All Notebooks", CommandRoutes.GIT_NOTEBOOKS, "About every 15 minutes while the app is closed", "battery", "doze"),
-    entry("Agent Activity", "Agent Activity", SettingsRoutes.AGENT_ACTIVITY, "What agents changed, with Undo", "agents", "undo", "mcp", "cli"),
+    entry("Agent Activity", "Agent Activity", SettingsRoutes.AGENT_ACTIVITY, "What agents changed, in every notebook, with Undo", "agents", "undo", "mcp", "cli"),
     entry("Files and Pictures in Notes", "Storage", SettingsRoutes.STORAGE, "The space they take on this phone", "attachments", "space", "disk"),
     entry("Pictures from the Web", "Storage", SettingsRoutes.STORAGE, "Kept to show again; Clear empties them", "cache", "images"),
     entry("Load Pictures from the Web", "Storage", SettingsRoutes.STORAGE, "Always, On Wi-Fi or Never", "privacy", "images", "mobile data", "wifi"),
     entry("GitHub", "GitHub", SettingsRoutes.GITHUB, "Your GitHub account on this phone", "account", "sign in", "sign out", "login"),
     entry("GitHub Token", "GitHub", SettingsRoutes.GITHUB, "Use a token instead of signing in, or add an account with one", "token", "personal access token", "pat"),
-    entry("Send Feedback", "GitHub", SettingsRoutes.GITHUB, "Files an issue with your GitHub account", "bug", "report", "feature request", "outbox"),
+    entry("Send Feedback", "GitHub", SettingsRoutes.GITHUB, "Files an issue in htxryan/penmoss with your GitHub account", "bug", "report", "feature request", "outbox"),
     entry("What’s New", "What’s New", SettingsRoutes.WHATS_NEW, "This version and earlier ones", "version", "release notes", "changelog", "update"),
     entry("Open Source Notices", "What’s New", SettingsRoutes.WHATS_NEW, "The licences of the open source software Penmoss includes", "licences", "licenses", "third-party notices", "credits", "about", "lucide"),
     // Settings → Privacy (PEN-137): the Mac's data-setting ids and aliases, "Privacy" or "Privacy › Advanced".
-    entry("Share Usage Data", PRIVACY, SettingsRoutes.PRIVACY, "Sends the record to Penmoss’s developer", "analytics", "telemetry", "tracking", "usage", "usage data", "statistics", "opt out", "consent"),
-    entry("View Analytics Data", PRIVACY, SettingsRoutes.PRIVACY, "What Penmoss recorded on this phone", "analytics", "telemetry", "tracking", "events", "what is recorded", "usage"),
-    entry("Analytics ID", PRIVACY, SettingsRoutes.PRIVACY, "A random ID you can reset", "analytics", "telemetry", "install id", "identifier"),
-    entry("Reset My Analytics ID", PRIVACY, SettingsRoutes.PRIVACY, "A new ID; events not yet sent stay on this phone", "analytics", "telemetry", "new id", "reset"),
-    entry("Delete My Shared Data", PRIVACY, SettingsRoutes.PRIVACY, "Penmoss’s server deletes what this phone shared", "analytics", "telemetry", "tracking", "forget", "erase", "gdpr", "delete data"),
-    entry("Logs", PRIVACY, SettingsRoutes.PRIVACY, "Share Log File", "logs", "log file", "diagnostics", "debug", "crash", "share logs"),
-    entry("Advanced", PRIVACY, SettingsRoutes.PRIVACY, "How much Penmoss keeps on this phone", "analytics", "telemetry", "limits", "storage", "retention", "diagnostics"),
+    entry("Share Usage Data", PRIVACY, SettingsRoutes.PRIVACY, AnalyticsCopy.text("privacy.share.hint"), "analytics", "telemetry", "tracking", "usage", "usage data", "statistics", "opt out", "consent"),
+    entry("View Analytics Data", PRIVACY, SettingsRoutes.PRIVACY, AnalyticsCopy.text("privacy.lead"), "analytics", "telemetry", "tracking", "events", "what is recorded", "usage"),
+    entry("Analytics ID", PRIVACY, SettingsRoutes.PRIVACY, AnalyticsCopy.text("privacy.id.hint"), "analytics", "telemetry", "install id", "identifier"),
+    entry("Reset My Analytics ID", PRIVACY, SettingsRoutes.PRIVACY, AnalyticsCopy.text("privacy.id.hint"), "analytics", "telemetry", "new id", "reset"),
+    entry("Delete My Shared Data", PRIVACY, SettingsRoutes.PRIVACY, AnalyticsCopy.text("forget.title"), "analytics", "telemetry", "tracking", "forget", "erase", "gdpr", "delete data"),
+    entry("Logs", PRIVACY, SettingsRoutes.PRIVACY, AnalyticsCopy.text("privacy.logs.button"), "logs", "log file", "diagnostics", "debug", "crash", "share logs"),
+    entry("Advanced", PRIVACY, SettingsRoutes.PRIVACY, AnalyticsCopy.text("privacy.advanced.intro"), "analytics", "telemetry", "limits", "storage", "retention", "diagnostics"),
     entry("Keep Events For", PRIVACY_ADVANCED, SettingsRoutes.PRIVACY, "1–360 days", "analytics", "telemetry", "usage", "retention", "history", "limit"),
     entry("Keep at Most", PRIVACY_ADVANCED, SettingsRoutes.PRIVACY, "500–800,000 events", "analytics", "telemetry", "usage", "retention", "history", "limit"),
     entry("Log File Size", PRIVACY_ADVANCED, SettingsRoutes.PRIVACY, "250–80,000 KB", "logs", "diagnostics", "disk space", "retention"),

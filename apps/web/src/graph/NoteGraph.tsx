@@ -88,7 +88,7 @@ export function NoteGraph({ noteId }: { readonly noteId: string }) {
         >
           {DEPTHS.map((value) => (
             <option key={value} value={value}>
-              {counted(value, 'link')}
+              {counted(value, 'Link')}
             </option>
           ))}
         </Select>

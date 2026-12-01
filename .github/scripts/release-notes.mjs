@@ -10,14 +10,14 @@
 // request's notes and adds nothing twice. Run through releases.mjs (`publish-notes`, `fix-note`).
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { formatNote, parseReleaseNote } from './release-note.mjs';
+import { formatNote, KINDS, parseReleaseNote } from './release-note.mjs';
+import { STABLE_TAG } from './release-versions.mjs';
 
 export const NOTES_FILE = 'release-notes.json';
 const SCHEMA = 1;
 const ALPHA = 'alpha';
 const START = '<!-- penmoss-notes -->';
 const END = '<!-- /penmoss-notes -->';
-const STABLE = /^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 /** The alpha release lists at most this many unreleased notes; the file holds them all. */
 const ALPHA_LIST = 40;
 
@@ -110,12 +110,6 @@ function withNotes(file, prs, notes, build) {
   };
 }
 
-const KINDS = /** @type {const} */ ([
-  ['new', 'New'],
-  ['improved', 'Improved'],
-  ['fixed', 'Fixed'],
-]);
-
 /**
  * Notes as Markdown, grouped New, Improved, Fixed, each with its pull request.
  * @param {NoteEntry[]} notes @param {{ builds?: boolean }} [options]
@@ -123,7 +117,8 @@ const KINDS = /** @type {const} */ ([
 export function renderNotes(notes, { builds = false } = {}) {
   /** @type {string[]} */
   const out = [];
-  for (const [kind, label] of KINDS) {
+  for (const kind of KINDS) {
+    const label = kind[0]?.toUpperCase() + kind.slice(1);
     const items = notes.filter((note) => note.kind === kind);
     if (!items.length) continue;
     if (out.length) out.push('');
@@ -189,7 +184,7 @@ export async function loadNotes(gh, releases, dir) {
   const holder =
     releases.find((r) => r.tag === ALPHA && r.assets.some((a) => a.name === NOTES_FILE)) ??
     releases
-      .filter((r) => STABLE.test(r.tag) && r.assets.some((a) => a.name === NOTES_FILE))
+      .filter((r) => STABLE_TAG.test(r.tag) && r.assets.some((a) => a.name === NOTES_FILE))
       .sort((a, b) => b.tag.localeCompare(a.tag, 'en', { numeric: true }))[0];
   if (!holder) return emptyNotes();
   return readNotesFile(readFileSync(await gh.download(holder.tag, NOTES_FILE, dir), 'utf8'));
@@ -203,7 +198,7 @@ export async function loadNotes(gh, releases, dir) {
  */
 async function withPublished(gh, releases, file, dir) {
   const stable = releases
-    .filter((r) => STABLE.test(r.tag) && r.assets.some((a) => a.name === NOTES_FILE))
+    .filter((r) => STABLE_TAG.test(r.tag) && r.assets.some((a) => a.name === NOTES_FILE))
     .sort((a, b) => b.tag.localeCompare(a.tag, 'en', { numeric: true }))[0];
   if (!stable || file.releases.some((r) => r.tag === stable.tag)) return file;
   const theirs = readNotesFile(
@@ -295,7 +290,7 @@ export function stableNotes(file, { tag, version, build, previous, date, repo, i
       ? `**Full changelog**: https://github.com/${repo}/compare/${previous}...${tag}`
       : `**Full changelog**: https://github.com/${repo}/commits/${tag}`,
   ].join('\n');
-  const listed = STABLE.test(tag)
+  const listed = STABLE_TAG.test(tag)
     ? [...file.releases.filter((r) => r.tag !== tag), { version, tag, build, date }].sort(
         (a, b) => a.build - b.build,
       )

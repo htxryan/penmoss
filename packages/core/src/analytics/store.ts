@@ -2,7 +2,8 @@
  * The local usage record on a Mac (PEN-137, N10): one SQLite database,
  * `~/.penmoss/analytics/events.db`, shared by the app (its main process's worker thread), the
  * CLI and the local MCP server, through `node:sqlite` in WAL mode. It is both the upload queue
- * and what the viewer pages through. Android keeps the same table in Room.
+ * and what the viewer pages through. Android keeps the same table in Room. The relay's Worker runs
+ * the same store over a Durable Object's SQLite (`over`), so nothing here imports Node at load.
  *
  * It stays fast at the largest limits (800,000 events): every query the clients run is served
  * by an index, counts by state are kept by triggers, the viewer pages by keyset on (at, id), and
@@ -10,8 +11,6 @@
  * last took, a WAL checkpoint after each step, and the vacuum a few pages at a time, yielding
  * after every step, so no step holds the database long.
  */
-import { mkdirSync } from 'node:fs';
-import { dirname } from 'node:path';
 import {
   STATES,
   STATE_NAMES,
@@ -19,11 +18,11 @@ import {
   type AnalyticsEvent,
   type StateCode,
   type StateName,
-} from '../events';
-import type { Limits } from '../limits';
-import type { Cursor, Page, PageQuery, StoredEvent } from '../viewer';
+} from './events';
+import type { Limits } from './limits';
+import type { Cursor, Page, PageQuery, StoredEvent } from './viewer';
 
-export type { Cursor, Page, PageQuery, StoredEvent } from '../viewer';
+export type { Cursor, Page, PageQuery, StoredEvent } from './viewer';
 
 /**
  * `node:sqlite`, loaded when a store is first opened, never at import: a bundle (the CLI's)
@@ -256,7 +255,13 @@ export class AnalyticsStore {
 
   /** Opens (and makes) the database at `path`; `:memory:` for tests. */
   static open(path: string): AnalyticsStore {
-    if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+    if (path !== ':memory:') {
+      const fs = process.getBuiltinModule('node:fs');
+      fs.mkdirSync(process.getBuiltinModule('node:path').dirname(path), {
+        recursive: true,
+        mode: 0o700,
+      });
+    }
     const db = new (sqliteModule().DatabaseSync)(path, { timeout: 2000 });
     // auto_vacuum must be set before the first table; it is a no-op on an existing database.
     db.exec('PRAGMA auto_vacuum = INCREMENTAL');

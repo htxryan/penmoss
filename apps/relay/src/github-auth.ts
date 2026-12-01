@@ -4,6 +4,7 @@
  * that notebook's repository. Installation tokens last an hour; one is kept until five minutes
  * before it ends.
  */
+import { githubHeaders } from '@penmoss/core/github-rest';
 import { readJson } from './read-json';
 import type { AppCredentials, GitHubAccess } from './config';
 
@@ -72,10 +73,7 @@ export async function appJwt(appId: string, key: CryptoKey, nowMs: number): Prom
 }
 
 const headers = (jwt: string) => ({
-  authorization: `Bearer ${jwt}`,
-  accept: 'application/vnd.github+json',
-  'x-github-api-version': '2022-11-28',
-  'user-agent': 'penmoss-relay',
+  ...githubHeaders('penmoss-relay', jwt),
   'content-type': 'application/json',
 });
 

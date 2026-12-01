@@ -10,6 +10,7 @@ import { extractFrames } from './proof/media.ts';
 import { keepFiles } from './agent-stream.ts';
 import type { HostContext } from './host-context.ts';
 import type { HostDeps } from './host.ts';
+import { issueOfRun } from './ledger.ts';
 
 /** The files validation's sessions read and leave. */
 export function validationDeps(
@@ -27,7 +28,7 @@ export function validationDeps(
   return {
     stageMockups: (handle) => {
       // The mockups agreed with the plan (F16), never the session's later edits.
-      const issue = options.runId.split('-')[0] ?? '';
+      const issue = String(issueOfRun(options.runId));
       const from = join(state, 'plans', issue, 'agreed-mockups');
       const to = join(handle.worktreePath, '.factory', 'mockups');
       mkdirSync(to, { recursive: true });

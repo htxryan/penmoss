@@ -14,6 +14,7 @@ import { canHaveSymbols, openSymbolPicker } from './line-symbols';
 import { editFormulaAt } from './math';
 import { tableFromHeaders } from './table';
 import type { LinkServices } from './wikilink';
+import { capitalise } from '@penmoss/core/words';
 
 interface BlockContext {
   readonly editor: Editor;
@@ -122,7 +123,7 @@ const list = (
 });
 
 const callout = (type: string, searchOnly: boolean): BlockItem => {
-  const name = type.charAt(0).toUpperCase() + type.slice(1);
+  const name = capitalise(type);
   return {
     id: searchOnly ? `callout-${type}` : 'callout',
     label: searchOnly ? `${name} Callout` : 'Callout',

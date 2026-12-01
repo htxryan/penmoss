@@ -1,6 +1,5 @@
 package app.penmoss.git
 
-import android.annotation.SuppressLint
 import android.content.Context
 import android.net.Uri
 import android.os.Handler
@@ -11,10 +10,11 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import androidx.webkit.JavaScriptReplyProxy
 import androidx.webkit.WebMessageCompat
-import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewClientCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import app.penmoss.editor.assetLoader
+import app.penmoss.editor.lockDown
 import app.penmoss.engine.git.FramePort
 import java.io.ByteArrayInputStream
 
@@ -62,24 +62,12 @@ object GitPages {
         return port
     }
 
-    @SuppressLint("SetJavaScriptEnabled")
     private fun create(context: Context, role: String, port: PagePort, onGone: () -> Unit): WebView {
         check(supported()) { "This Android System WebView is too old for git notebooks; update it from Google Play." }
         val host = hostOf(role)
-        val loader = WebViewAssetLoader.Builder()
-            .setDomain(host)
-            .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(context))
-            .build()
+        val loader = assetLoader(context, host)
         val view = WebView(context)
-        view.settings.apply {
-            javaScriptEnabled = true
-            // The engine's store is IndexedDB on the page's own origin.
-            domStorageEnabled = true
-            allowFileAccess = false
-            allowContentAccess = false
-            setSupportMultipleWindows(false)
-            javaScriptCanOpenWindowsAutomatically = false
-        }
+        view.lockDown()
         view.webViewClient = object : WebViewClientCompat() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse =
                 try {

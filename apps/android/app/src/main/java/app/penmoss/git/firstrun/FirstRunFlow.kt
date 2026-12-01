@@ -56,7 +56,7 @@ sealed interface Screen {
     data class GitHub(
         val then: AfterGitHub,
         /** An account picked in the switcher (option 2, A1618): read it without asking. */
-        val account: app.penmoss.feedback.GitHubAccount? = null,
+        val account: app.penmoss.github.GitHubAccount? = null,
         /** Add Another Account from the switcher: straight to the sign-in. */
         val add: Boolean = false,
     ) : Screen
@@ -106,6 +106,9 @@ suspend fun readHub(github: GitHubBrowse, token: String, login: String?): Pair<H
     val who = owners?.firstOrNull { !it.org }?.login ?: login
     return Hub((answer as BrowseResult.Ok).value, who, owners, token) to null
 }
+
+// Names in Add Notebook: core's rules (`@penmoss/core/repo-names`), held to them by
+// `RepoNamesContractTest`.
 
 /** `field-notes` → `Field Notes`: a repository's name as a notebook's. */
 fun nameFromRepo(name: String): String = name

@@ -6,6 +6,7 @@ import app.penmoss.engine.api.ApiException
 import app.penmoss.engine.api.FolderPatch
 import app.penmoss.engine.api.FolderPlace
 import app.penmoss.engine.api.PenmossApi
+import app.penmoss.ui.common.Items
 import java.io.IOException
 
 /**
@@ -51,7 +52,7 @@ class FolderSender(private val store: NoteStore, private val api: PenmossApi) {
         // stopped mid-request counts as tried too, as a move to Trash does (A430).
         store.markFolderOpTried(op.rowId)
         try {
-            api.createFolder(id, op.name ?: "Untitled folder", op.parentId)
+            api.createFolder(id, op.name ?: Items.UNTITLED_FOLDER, op.parentId)
         } catch (error: ApiException) {
             if (error.unauthorized) throw error
             if (error.code == FOLDER_NOT_FOUND && op.parentId != null) {

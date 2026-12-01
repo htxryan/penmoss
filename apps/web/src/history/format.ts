@@ -1,40 +1,15 @@
 /**
- * History's words for times, days, writers and line counts (Ryan's review of #192, finding 13):
- * the one-line rows under each day's heading.
+ * History's words for writers and line counts (Ryan's review of #192, finding 13): the one-line
+ * rows under each day's heading. Its days and times are core's (`dayLabel`, `clockTime`,
+ * `shortWhen` in `@penmoss/core/words`), as Android's are.
  */
+import { splitFrontmatter } from '@penmoss/core/frontmatter-fence';
 import type { HistoryAuthor } from './source';
 
-/** A version's day and time: Nov 13, 4:48 PM. */
-export const time = (ms: number) =>
-  new Date(ms).toLocaleString(undefined, {
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  });
-
-/** A row's time: the day is its group's heading. */
-export const clock = (ms: number) =>
-  new Date(ms).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
-
-/** Midnight of the day `ms` falls on, here. */
+/** Midnight of the day `ms` falls on, here: the key History groups its versions by. */
 export function startOfDay(ms: number): number {
   const day = new Date(ms);
   return new Date(day.getFullYear(), day.getMonth(), day.getDate()).getTime();
-}
-
-/** A day's heading: Today, Yesterday, Nov 13, or Nov 13, 2025 in another year. */
-export function dayLabel(ms: number, now: number): string {
-  const days = Math.round((startOfDay(now) - startOfDay(ms)) / 86_400_000);
-  const sameYear = new Date(ms).getFullYear() === new Date(now).getFullYear();
-  const date = new Date(ms).toLocaleDateString(undefined, {
-    month: 'short',
-    day: 'numeric',
-    ...(sameYear ? {} : { year: 'numeric' }),
-  });
-  if (days === 0) return 'Today';
-  if (days === 1) return `Yesterday, ${date}`;
-  return date;
 }
 
 /** `+3 −1 lines` as its two numbers; null for any other summary (`Title changed`). */
@@ -49,7 +24,5 @@ export const authorName = (author: HistoryAuthor) =>
 
 /** A version's markdown without its frontmatter (the title and tags): what Copy Text copies. */
 export function bodyOf(markdown: string): string {
-  if (!markdown.startsWith('---\n')) return markdown;
-  const end = markdown.indexOf('\n---', 4);
-  return end < 0 ? markdown : markdown.slice(end + 4).replace(/^\n+/, '');
+  return splitFrontmatter(markdown).body;
 }

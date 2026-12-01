@@ -5,6 +5,7 @@
  * Every note command runs on a git notebook (T59, A1050): the one `--notebook` names, else the
  * only one on this machine.
  */
+import { isUlid } from '@penmoss/core/ids';
 import { notebookTag, parseNoteRef } from '@penmoss/core/note-ref';
 import { parseArgs, UsageError, type FlagSpec, type FlagValue } from './args';
 import { Context, type Command } from './command';
@@ -18,6 +19,7 @@ import { analytics } from './commands/analytics';
 import { recordRun, type RunSeen } from './analytics';
 import { CliError, EXIT } from './errors';
 import type { Io, NotebookIo } from './io';
+import { DETACHED_SYNC_WAIT_S } from './notebooks/mcp-shared';
 import { VERSION } from './version';
 
 export const COMMANDS: readonly Command[] = [
@@ -48,36 +50,10 @@ export const COMMANDS: readonly Command[] = [
   analytics,
 ];
 
-/**
- * The commands that run on a git notebook (T50 G2, #150; T59, A1050): locally, then one sync
- * (reads sync first, so they show the latest; changes sync after, so they are pushed).
- */
-export const NOTEBOOK_COMMANDS: ReadonlySet<string> = new Set([
-  'search',
-  'cat',
-  'new',
-  'append',
-  'edit',
-  'daily',
-  'ls',
-  'mv',
-  'trash',
-  'restore',
-  'tag',
-  'set-title',
-  'retag',
-  'attach',
-  'mkdir',
-  'rename',
-  'rmdir',
-  'sort',
-  'settings',
-  // G6 (A858): versions are the commits that touched the note.
-  'history',
-  'open',
-]);
-/** Reads sync first only; every other command syncs before its change too, and after it. */
-const SYNC_FIRST: ReadonlySet<string> = new Set(['search', 'cat', 'ls', 'open']);
+/** The commands that run on a git notebook (`Command.onNotebook`). */
+export const NOTEBOOK_COMMANDS: ReadonlySet<string> = new Set(
+  COMMANDS.filter((command) => command.onNotebook).map((command) => command.name),
+);
 
 export const NOTEBOOK_FLAGS: readonly FlagSpec[] = [
   {
@@ -94,7 +70,7 @@ export const NOTEBOOK_FLAGS: readonly FlagSpec[] = [
 ];
 
 const flagsOf = (command: Command): readonly FlagSpec[] =>
-  NOTEBOOK_COMMANDS.has(command.name) ? [...command.flags, ...NOTEBOOK_FLAGS] : command.flags;
+  command.onNotebook ? [...command.flags, ...NOTEBOOK_FLAGS] : command.flags;
 
 export const GLOBAL_FLAGS: readonly FlagSpec[] = [
   {
@@ -176,7 +152,7 @@ async function runCommand(argv: readonly string[], io: Io, seen: RunSeen): Promi
       return EXIT.OK;
     }
     // A note command runs on a git notebook; `notebook` and `mcp` name theirs themselves.
-    if (NOTEBOOK_COMMANDS.has(command.name)) {
+    if (command.onNotebook) {
       const notebooks = notebooksOf(io);
       const name =
         (parsed.flags['notebook'] as string | undefined) ??
@@ -253,7 +229,10 @@ async function notebookOfIds(
   refs: readonly ReturnType<typeof parseNoteRef>[],
 ): Promise<string | null> {
   if (!notebooks.holding) return null;
-  const id = refs.flatMap((ref) => (ref.kind === 'id' && ULID.test(ref.id) ? [ref.id] : []))[0];
+  // A full id in any case, as the note references take it (refs.ts).
+  const id = refs.flatMap((ref) =>
+    ref.kind === 'id' && isUlid(ref.id.toUpperCase()) ? [ref.id.toUpperCase()] : [],
+  )[0];
   if (id === undefined) return null;
   const clones = await notebooks.holding(id);
   const ids = new Set(clones.map((entry) => entry.notebookId ?? entry.localId));
@@ -266,8 +245,6 @@ async function notebookOfIds(
   return best?.name ?? null;
 }
 
-const ULID = /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/;
-
 /** A command on a git notebook (T50): its notes API, under the clone's lock, and one sync. */
 async function onNotebook(
   io: Io,
@@ -279,7 +256,7 @@ async function onNotebook(
 ): Promise<void> {
   const session = await notebooks.session(name, `penmoss ${command.name}`);
   const sync = flags['no-sync'] !== true;
-  const reads = SYNC_FIRST.has(command.name);
+  const reads = command.onNotebook === 'read';
   const timeoutMs = notebookSyncTimeout(io.env);
   /** The host did not answer in time: the rest goes to a sync in the background (A852). */
   let stalled = false;
@@ -312,7 +289,7 @@ async function onNotebook(
   // (an agent's Bash call) returns now. The change is on disk either way.
   if (sync && !reads && stalled) {
     const detached = io.stdio?.detach?.(
-      ['notebook', 'sync', name, '--wait', '120'],
+      ['notebook', 'sync', name, '--wait', String(DETACHED_SYNC_WAIT_S)],
       session.detachedLog,
     );
     io.stderr.write(

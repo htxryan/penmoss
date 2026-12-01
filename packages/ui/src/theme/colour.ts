@@ -16,19 +16,53 @@ export function isHexColour(value: unknown): value is string {
   return typeof value === 'string' && HEX.test(value);
 }
 
-function parseHex(hex: string): Rgb {
-  if (!isHexColour(hex)) throw new Error(`Not a #rrggbb colour: ${String(hex)}`);
-  return [
-    Number.parseInt(hex.slice(1, 3), 16),
-    Number.parseInt(hex.slice(3, 5), 16),
-    Number.parseInt(hex.slice(5, 7), 16),
-  ];
+/** Red, green and blue 0–255, alpha 0–1. */
+export interface Rgba {
+  readonly r: number;
+  readonly g: number;
+  readonly b: number;
+  readonly a: number;
 }
 
 const clampByte = (value: number) => Math.min(255, Math.max(0, Math.round(value)));
+const hex2 = (value: number) => clampByte(value).toString(16).padStart(2, '0');
+
+const HEX_TEXT = /^#?([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
+
+/**
+ * A colour typed as hex: `#rgb`, `#rgba`, `#rrggbb` or `#rrggbbaa`, any case, the `#` and
+ * surrounding spaces optional. Null when it is not one.
+ */
+export function parseHex(text: string): Rgba | null {
+  const match = HEX_TEXT.exec(text.trim());
+  if (!match) return null;
+  let digits = match[1]!.toLowerCase();
+  if (digits.length <= 4) digits = [...digits].map((digit) => digit + digit).join('');
+  const at = (index: number) => Number.parseInt(digits.slice(index, index + 2), 16);
+  return { r: at(0), g: at(2), b: at(4), a: digits.length === 8 ? at(6) / 255 : 1 };
+}
+
+/** A colour as stored (A939): `#rrggbb` when opaque, else `#rrggbbaa`, lower case. */
+export function formatHex({ r, g, b, a }: Rgba): string {
+  const alpha = clampByte(Math.min(1, Math.max(0, a)) * 255);
+  return `#${hex2(r)}${hex2(g)}${hex2(b)}${alpha === 255 ? '' : hex2(alpha)}`;
+}
+
+/** Hex text in its stored form, or null when it is not a colour. */
+export function normaliseHex(text: string): string | null {
+  const colour = parseHex(text);
+  return colour ? formatHex(colour) : null;
+}
+
+/** A theme colour's channels; throws on anything but `#rrggbb`. */
+function rgbOf(hex: string): Rgb {
+  if (!isHexColour(hex)) throw new Error(`Not a #rrggbb colour: ${String(hex)}`);
+  const { r, g, b } = parseHex(hex)!;
+  return [r, g, b];
+}
 
 function toHex([r, g, b]: Rgb): string {
-  return `#${[r, g, b].map((channel) => clampByte(channel).toString(16).padStart(2, '0')).join('')}`;
+  return formatHex({ r, g, b, a: 1 });
 }
 
 const toLinear = (channel: number) => {
@@ -41,7 +75,7 @@ const fromLinear = (c: number) =>
 
 /** WCAG 2 relative luminance (0 black … 1 white). */
 function luminance(colour: string | Rgb): number {
-  const [r, g, b] = (typeof colour === 'string' ? parseHex(colour) : colour).map(toLinear) as [
+  const [r, g, b] = (typeof colour === 'string' ? rgbOf(colour) : colour).map(toLinear) as [
     number,
     number,
     number,
@@ -58,7 +92,7 @@ export function contrast(a: string | Rgb, b: string | Rgb): number {
 type Oklab = readonly [number, number, number];
 
 function toOklab(colour: string | Rgb): Oklab {
-  const [r, g, b] = (typeof colour === 'string' ? parseHex(colour) : colour).map(toLinear) as [
+  const [r, g, b] = (typeof colour === 'string' ? rgbOf(colour) : colour).map(toLinear) as [
     number,
     number,
     number,
@@ -98,8 +132,8 @@ export function mix(a: string, b: string, weightB: number): string {
  * browser composites in sRGB.
  */
 export function over(colour: string, alpha: number, surface: string): string {
-  const [r1, g1, b1] = parseHex(colour);
-  const [r2, g2, b2] = parseHex(surface);
+  const [r1, g1, b1] = rgbOf(colour);
+  const [r2, g2, b2] = rgbOf(surface);
   const at = (p: number, q: number) => p * alpha + q * (1 - alpha);
   return toHex([at(r1, r2), at(g1, g2), at(b1, b2)]);
 }

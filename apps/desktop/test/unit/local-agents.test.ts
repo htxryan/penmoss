@@ -12,14 +12,13 @@ import { EXIT, memoryTokenStore } from '@penmoss/cli';
 import { CliError, nodeNotebooks } from '@penmoss/cli/node';
 import { describe, expect, it as base } from 'vitest';
 import { desktopConfig } from '../../src/config';
-import type { GitNotebookEntry } from '../../src/git-notebooks';
+import type { GitNotebookEntry, OwnerCheck } from '../../src/git-notebooks';
 import {
   agentCloneName,
   cliCommand,
   keptLoginPath,
   LocalAgents,
   shellWord,
-  type OwnerCheck,
 } from '../../src/local-agents';
 
 const GIT_ENV = { GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };

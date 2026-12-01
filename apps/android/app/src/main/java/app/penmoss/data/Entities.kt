@@ -236,7 +236,7 @@ data class UpdateEntity(
         /** Made on this device; the server has not confirmed it yet. */
         const val PENDING = 1
 
-        /** Made on this device; the server will not take it (A5 restore, refused). Kept, never sent. */
+        /** Made on this device; the server will not take it (A1735 restore, refused). Kept, never sent. */
         const val CONFLICT = 2
 
         /**

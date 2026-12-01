@@ -1,12 +1,6 @@
 package app.penmoss.feedback
 
 import androidx.compose.foundation.BorderStroke
-import app.penmoss.analytics.rememberTrackedDialog
-import app.penmoss.analytics.trackedClick
-import app.penmoss.analytics.trackedToggle
-import app.penmoss.analytics.typedLength
-import app.penmoss.ui.common.SQUARE
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -40,11 +34,8 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import app.penmoss.ui.common.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import app.penmoss.ui.common.OutlinedButton
-import app.penmoss.ui.common.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
@@ -52,7 +43,6 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import app.penmoss.ui.common.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -66,6 +56,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
@@ -91,11 +82,20 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import app.penmoss.analytics.rememberTrackedDialog
+import app.penmoss.analytics.trackedClick
+import app.penmoss.analytics.trackedToggle
+import app.penmoss.analytics.typedLength
+import app.penmoss.ui.common.ConfirmDialog
+import app.penmoss.ui.common.IconButton
+import app.penmoss.ui.common.OutlinedButton
+import app.penmoss.ui.common.OutlinedTextField
+import app.penmoss.ui.common.SQUARE
+import app.penmoss.ui.common.TextButton
 import app.penmoss.ui.common.roles
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.File
-import app.penmoss.ui.common.ConfirmDialog
 
 /*
  * The Send feedback form on Android (T49, D41, A790, A800): native fields, a markdown toolbar
@@ -163,7 +163,7 @@ fun FeedbackScreen(ui: FeedbackUi, actions: FeedbackActions) {
             TopAppBar(
                 title = { Text("Send Feedback") },
                 navigationIcon = {
-                    IconButton(onClick = trackedClick("feedback.close", actions.close), modifier = Modifier.testTag("feedbackClose")) { Icon(Icons.Default.Close, contentDescription = "Close") }
+                    IconButton(onClick = trackedClick("feedback.close", actions.close), modifier = Modifier.testTag("feedbackClose")) { Icon(Icons.Default.Close, contentDescription = "Close Send Feedback") }
                 },
                 actions = {
                     TextButton(onClick = trackedClick("feedback.send", actions.send), enabled = editing, modifier = Modifier.testTag("feedbackSend")) { Text("Send") }

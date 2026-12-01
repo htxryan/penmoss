@@ -4,8 +4,9 @@
  * synced: each is about this machine. Written whole, through a temp file, readable only by its
  * owner.
  */
-import { readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { parseWindowTheme, type WindowTheme } from './theme';
+import { writeFileAtomicSync } from './atomic-file';
 
 export interface Preferences {
   readonly captureHotkey?: string;
@@ -41,7 +42,5 @@ export function loadPreferences(file: string): Preferences {
 }
 
 export function savePreferences(file: string, preferences: Preferences): void {
-  const temp = `${file}.tmp`;
-  writeFileSync(temp, JSON.stringify(preferences), { mode: 0o600 });
-  renameSync(temp, file);
+  writeFileAtomicSync(file, JSON.stringify(preferences));
 }

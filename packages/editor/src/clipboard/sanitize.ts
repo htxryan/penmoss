@@ -12,6 +12,7 @@
  * header (GFM). ProseMirror's parse rules then read the result.
  */
 import { resolveLanguage } from '../extensions/highlight';
+import { SAFE_LINK_SCHEMES } from '@penmoss/core/safe-href';
 
 export interface SanitizeOptions {
   /**
@@ -424,7 +425,7 @@ function wrapMarks(
 
 /**
  * Keeps ProseMirror's slice marker (and Penmoss's, when trusted) on the
- * element that carried it, if its context is valid (see `sliceContext`).
+ * element that carried it, if its context is valid (see `sliceMarker`).
  */
 function copySlice(from: Element, to: Element, ctx: Context): void {
   const slice = sliceMarker(from.getAttribute('data-pm-slice'));
@@ -523,7 +524,7 @@ export function safeHref(raw: string | null): string | null {
   } catch {
     return null; // Relative addresses mean nothing in a note.
   }
-  if (!['http:', 'https:', 'mailto:', 'tel:'].includes(url.protocol)) {
+  if (!SAFE_LINK_SCHEMES.has(url.protocol.slice(0, -1))) {
     return null;
   }
   // Google Docs routes every link through a redirect: keep the destination.

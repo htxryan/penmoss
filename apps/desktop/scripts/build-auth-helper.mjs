@@ -8,10 +8,10 @@
 //
 // Without the helper the app refuses every admin change; it never asks a weaker question.
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, statSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const desktop = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SOURCE = join(desktop, 'native', 'penmoss-auth.swift');
@@ -44,7 +44,7 @@ export function buildAuthHelper() {
   return HELPER;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   if (process.argv.includes('--if-mac') && process.platform !== 'darwin') {
     console.log('[penmoss] not macOS: the owner check is not built');
   } else {

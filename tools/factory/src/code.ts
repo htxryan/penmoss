@@ -13,7 +13,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expandHome, type FactoryConfig } from './config.ts';
-import type { Exec } from './exec.ts';
+import { errorMessage, type Exec, mustSucceed } from './exec.ts';
 import { hostGit, mustGit } from './git.ts';
 import { DEAD_END_PUSH_URL } from './clone.ts';
 import { githubUrl } from './publish.ts';
@@ -48,12 +48,7 @@ async function must(
   args: readonly string[],
   options: { cwd?: string; env?: Record<string, string> } = {},
 ): Promise<void> {
-  const r = await exec(cmd, args, options);
-  if (r.code !== 0) {
-    const why = r.stderr.trim().split('\n').slice(-3).join(' / ');
-    const sub = args.find((a, i) => !a.startsWith('-') && args[i - 1] !== '-C');
-    throw new Error(`${cmd} ${sub ?? ''} failed: ${why}`);
-  }
+  mustSucceed(cmd, args, await exec(cmd, args, options));
 }
 
 /** The factory's dependencies only: it runs under Node directly, and nothing else is built here. */
@@ -298,7 +293,7 @@ export async function installAgents(config: FactoryConfig, deps: AgentDeps): Pro
       const { to } = await syncCode(config, deps.exec, deps.log);
       deps.log(`The factory's code: ${dir} at ${to.sha.slice(0, 7)} (${to.subject})`);
     } catch (error) {
-      deps.log(`Can't set up the factory's code: ${message(error)}`);
+      deps.log(`Can't set up the factory's code: ${errorMessage(error)}`);
       return 1;
     }
   }
@@ -437,7 +432,7 @@ export async function updateFactory(
           : `Updated ${from ? from.sha.slice(0, 7) : dir} to ${to.sha.slice(0, 7)} (${to.subject}).`,
       );
     } catch (error) {
-      deps.log(`Update failed: ${message(error)}. Restarting on the code it had.`);
+      deps.log(`Update failed: ${errorMessage(error)}. Restarting on the code it had.`);
       code = 1;
     }
     writeAgents(config, deps);
@@ -485,5 +480,3 @@ async function firstPoll(
   );
   return false;
 }
-
-const message = (error: unknown) => (error instanceof Error ? error.message : String(error));

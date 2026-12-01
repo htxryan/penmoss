@@ -136,7 +136,7 @@ export function IconPicker({
   onPick,
   onClose,
 }: {
-  /** The dialog's heading, in Title Case ("Choose an Icon"). */
+  /** The dialog’s heading, in Title Case ("Choose an Icon"); its × is "Close Icon Picker". */
   readonly title: string;
   /** The tabs it offers, in order; one tab shows no tab row. */
   readonly tabs: readonly PickerTab[];
@@ -327,7 +327,10 @@ export function IconPicker({
     <ModalOverlay testId={testId} className="icon-picker" labelledBy={titleId} onClose={onClose}>
       <div className="dlg-title">
         <h2 id={titleId}>{title}</h2>
-        <DialogClose label="Close" onClose={onClose} />
+        <DialogClose
+          label={`Close ${title.replace(/^Choose an? /, '')} Picker`}
+          onClose={onClose}
+        />
       </div>
       {tabs.length > 1 ? (
         <div className="icon-picker-tabs" role="tablist" aria-label="Kind">

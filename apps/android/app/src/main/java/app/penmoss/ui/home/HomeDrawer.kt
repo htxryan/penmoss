@@ -1,6 +1,5 @@
 package app.penmoss.ui.home
 
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -20,14 +19,16 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.penmoss.analytics.TrackScroll
 import app.penmoss.analytics.trackedClick
+import app.penmoss.engine.settings.SidebarLayout
+import app.penmoss.ui.common.Items
 import app.penmoss.ui.common.LucideAssets
 import app.penmoss.ui.common.NotebookBadgeView
 import app.penmoss.ui.common.rememberLucideIcons
 import app.penmoss.ui.common.roles
-import app.penmoss.engine.settings.SidebarLayout
 
 /** A notebook on this phone, as the drawer lists it. */
 data class DrawerNotebook(val localId: String, val name: String, val badge: app.penmoss.engine.settings.NotebookBadge? = null)
@@ -68,7 +69,7 @@ internal fun HomeDrawerSheet(ui: HomeUi, actions: HomeActions, close: () -> Unit
                     )
                 }
                 for (note in ui.quickAccess) {
-                    Item(note.title.ifEmpty { "Untitled" }, "file-text", "drawerQuickAccessNote-${note.id}", event = "sidebar.quick-access.note", onClick = go { actions.onOpen(note.id) })
+                    Item(Items.noteTitle(note.title), "file-text", "drawerQuickAccessNote-${note.id}", event = "sidebar.quick-access.note", onClick = go { actions.onOpen(note.id) })
                 }
             } else {
                 Item(SidebarLayout.NAMES.getValue(SidebarLayout.QUICK_ACCESS), "star", "drawerQuickAccess", event = "sidebar.drawer.quick-access", selected = ui.page == HomePage.QUICK_ACCESS, onClick = go { actions.onPage(HomePage.QUICK_ACCESS) })

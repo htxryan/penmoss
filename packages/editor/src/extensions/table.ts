@@ -19,6 +19,7 @@ import {
 import { TableMap } from '@tiptap/pm/tables';
 import { Decoration, DecorationSet, type NodeView, type ViewMutationRecord } from '@tiptap/pm/view';
 import { changedNodes } from './changes';
+import { ICON_PATHS, lineIcon } from '../icons';
 
 /** `| Name | Status |` on its own line, then Enter. */
 const TABLE_ROW = /^\s*\|((?:[^|\n]*\|)+)\s*\n$/;
@@ -55,9 +56,7 @@ const ROW_DELETE = 'M3.5 8.5h17v7h-17zM10 10l4 4M14 10l-4 4';
 const COLUMN_LEFT = 'M11.5 4.5h7v15h-7zM6 9.5v5M3.5 12h5';
 const COLUMN_RIGHT = 'M5.5 4.5h7v15h-7zM18 9.5v5M15.5 12h5';
 const COLUMN_DELETE = 'M8.5 3.5h7v17h-7zM10 10l4 4M14 10l-4 4';
-// The app's Trash icon (packages/ui Icon `trash`).
-const TABLE_DELETE =
-  'M5 7h14M10 4h4M7 7l.8 12a1.5 1.5 0 0 0 1.5 1.4h5.4a1.5 1.5 0 0 0 1.5-1.4L17 7';
+const TABLE_DELETE = ICON_PATHS.trash;
 
 const ACTIONS: readonly (TableAction | 'separator')[] = [
   {
@@ -106,28 +105,6 @@ const ACTIONS: readonly (TableAction | 'separator')[] = [
   },
 ];
 
-const SVG = 'http://www.w3.org/2000/svg';
-
-/** A line icon drawn as the app's are (`packages/ui` Icon): decorative, its button is named. */
-function tableIcon(path: string): SVGSVGElement {
-  const svg = document.createElementNS(SVG, 'svg');
-  svg.setAttribute('class', 'i');
-  svg.setAttribute('viewBox', '0 0 24 24');
-  svg.setAttribute('width', '18');
-  svg.setAttribute('height', '18');
-  svg.setAttribute('fill', 'none');
-  svg.setAttribute('stroke', 'currentColor');
-  svg.setAttribute('stroke-width', '1.5');
-  svg.setAttribute('stroke-linecap', 'round');
-  svg.setAttribute('stroke-linejoin', 'round');
-  svg.setAttribute('aria-hidden', 'true');
-  svg.setAttribute('focusable', 'false');
-  const shape = document.createElementNS(SVG, 'path');
-  shape.setAttribute('d', path);
-  svg.append(shape);
-  return svg;
-}
-
 /**
  * The table's DOM: a toolbar (shown while the selection is in the table) and
  * a scrolling `<table>`. The buttons act on the cell holding the selection.
@@ -159,7 +136,7 @@ class TableView implements NodeView {
       button.type = 'button';
       // An icon with its name as the label and the tooltip (T39 pass 3, A906): seven words
       // were wider than a phone and wrapped.
-      button.append(tableIcon(action.icon));
+      button.append(lineIcon(document, action.icon));
       button.setAttribute('aria-label', action.label);
       button.dataset.tip = action.label;
       button.dataset['event'] = action.event;

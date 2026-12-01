@@ -7,7 +7,7 @@
 import { useId, useState } from 'react';
 import { SettingsHeader } from '../pages/SettingsHeader';
 import { ConfirmDialog } from '../shell/ConfirmDialog';
-import { SettingRow, Switch } from '../theme/look-rows';
+import { SettingRow, Switch } from '../pages/settings-rows';
 import { browserLabel } from './browser-label';
 import { signOut, startKeeping, stopKeeping, thisBrowser } from './this-browser';
 

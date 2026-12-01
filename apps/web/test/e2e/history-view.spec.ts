@@ -117,9 +117,9 @@ test('View shows a version beside the note as it is now, and restores it', async
     },
   );
   // Close is the app's × for a dialog, its name and tooltip in words.
-  const close = view(page).getByRole('button', { name: 'Close', exact: true });
+  const close = view(page).getByRole('button', { name: 'Close Version', exact: true });
   await expect(close.locator('svg[data-icon="close"]')).toBeVisible();
-  await expect(close).toHaveAttribute('data-tip', 'Close (Esc)');
+  await expect(close).toHaveAttribute('data-tip', 'Close Version (Esc)');
   await expect(view(page).getByRole('button', { name: 'Restore This Version' })).toBeVisible();
   await expect(view(page).getByRole('button', { name: 'Revert This Edit' })).toBeVisible();
   await expect(view(page).getByRole('button', { name: 'Copy Text' })).toBeVisible();

@@ -7,9 +7,10 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expandHome, type FactoryConfig } from '../config.ts';
+import { LEDGER, RUNS } from '../state-paths.ts';
 
 /** What is kept by card number. */
-const BY_NUMBER = ['plans', 'runs.jsonl', 'runs', 'status.json'] as const;
+const BY_NUMBER = ['plans', LEDGER, RUNS, 'status.json'] as const;
 
 export function ensureTrackerState(
   config: FactoryConfig,

@@ -160,6 +160,12 @@ until tart exec "$VM" true >/dev/null 2>&1; do
   sleep 2
 done
 
+# The arguments, each quoted for the VM's shell, so `-g "Quick Capture"` stays one argument and
+# nothing in them runs there.
+ARGS=''
+for arg in "$@"; do
+  ARGS="$ARGS '$(printf %s "$arg" | sed "s/'/'\\\\''/g")'"
+done
 # Inside the VM, as its logged-in user (so Electron has a window server).
 tart exec "$VM" /bin/zsh -lc "
   set -eu
@@ -188,7 +194,7 @@ tart exec "$VM" /bin/zsh -lc "
   export PENMOSS_PROOF='$PROOF'
   pnpm install --frozen-lockfile >'$SHARED/out/install.log' 2>&1
   code=0
-  task desktop:test -- $* >'$SHARED/out/desktop-test.log' 2>&1 || code=\$?
+  task desktop:test --$ARGS >'$SHARED/out/desktop-test.log' 2>&1 || code=\$?
   [ -d apps/desktop/playwright-report ] && cp -R apps/desktop/playwright-report '$SHARED/out/' || true
   [ -d apps/desktop/test-results ] && cp -R apps/desktop/test-results '$SHARED/out/' || true
   exit \$code

@@ -1,7 +1,6 @@
-import { ariaKeyShortcuts } from '@penmoss/editor/keys';
+import { ariaKeyShortcuts, withKeys } from '@penmoss/editor/keys';
 import { Icon } from '@penmoss/ui/icons';
 import { useCommands, useKeys } from '../commands/hooks';
-import { withKeys } from '../shell/drawer';
 import { macWindowStore, useMacWindowState } from './mac-window';
 
 /**

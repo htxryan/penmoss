@@ -1,6 +1,6 @@
-// Bundles the Mac app's main process and preload (T29) into dist/boot.cjs and
-// dist/preload.cjs: everything but Electron itself is inlined, so the packaged
-// app needs no node_modules (electron-builder packs dist/ and package.json).
+// Bundles the Mac app's main process, preload and workers (T29) into dist/*.cjs: everything but
+// Electron itself is inlined, so the packaged app needs no node_modules (electron-builder packs
+// dist/*.cjs and package.json).
 // The web app is built into dist/web by `task desktop:build`.
 import { cpSync } from 'node:fs';
 import { createRequire } from 'node:module';

@@ -6,7 +6,15 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.penmoss.data.PenmossDatabase
 import app.penmoss.engine.api.FeedbackAnswer
 import app.penmoss.engine.api.FeedbackImage
+import app.penmoss.github.GitHubAccount
+import app.penmoss.github.GitHubTokenMessages
+import app.penmoss.github.GitHubTokenModel
+import app.penmoss.github.GitHubTokenStore
 import app.penmoss.security.SecretBox
+import java.io.File
+import java.io.IOException
+import java.nio.file.Files
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -26,14 +34,10 @@ import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
-import java.io.IOException
-import java.nio.file.Files
-import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * Send feedback filed from the phone with the person's own GitHub token (T57, A1010–A1012),
- * against a fake GitHub as strict as the Worker's (apps/server/test/support/fake-github-feedback.ts):
+ * against a fake GitHub as strict as core's (packages/core/test/support/fake-github-feedback.ts):
  * attachments with their own type and length, the issue's body, labels and footer, no token in
  * what is posted, a retry that never files twice, plain refusals and the outbox waiting for a token.
  */

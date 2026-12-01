@@ -6,11 +6,49 @@
 import {
   useCallback,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent,
+  type RefObject,
 } from 'react';
+
+import { gridLayout, gridStep } from './icon-grid';
+
+/** A grid laid out only to step through it: where its rows sit does not matter. */
+const NO_METRICS = { head: 0, cell: 0 } as const;
+
+/** What a press outside leaves alone: a panel, the button or passage that opened it. */
+type Inside = RefObject<Element | null> | undefined;
+
+/**
+ * Calls `onOutside` on a pointer down outside every one of `inside`, while `active`: how menus,
+ * popovers and panels close on a press elsewhere. `capture` hears it before the page's own
+ * handlers do (a menu over the note, whose editor would take the press), else after them. The
+ * latest `inside` and `onOutside` are used, so they need not be stable.
+ */
+export function useOutsidePress(
+  inside: readonly Inside[],
+  onOutside: (target: Node) => void,
+  {
+    active = true,
+    capture = false,
+  }: { readonly active?: boolean; readonly capture?: boolean } = {},
+): void {
+  const pressed = useEffectEvent((target: Node) => {
+    if (inside.some((ref) => ref?.current?.contains(target))) return;
+    onOutside(target);
+  });
+  useEffect(() => {
+    if (!active) return;
+    const onDown = (event: PointerEvent) => {
+      if (event.target instanceof Node) pressed(event.target);
+    };
+    document.addEventListener('pointerdown', onDown, capture);
+    return () => document.removeEventListener('pointerdown', onDown, capture);
+  }, [active, capture]);
+}
 
 export interface PopoverOptions {
   /**
@@ -36,24 +74,21 @@ export function usePopover<Panel extends HTMLElement = HTMLDivElement>(
     setOpen(false);
     if (refocus) button.current?.focus();
   }, []);
+  useOutsidePress([panel, button], () => close(false), { active: open });
   useEffect(() => {
     if (!open) return;
-    const outside = (target: EventTarget | null) =>
-      target instanceof Node &&
-      !panel.current?.contains(target) &&
-      !button.current?.contains(target);
-    const onPointerDown = (event: PointerEvent) => {
-      if (outside(event.target)) close(false);
-    };
     const onFocusIn = (event: FocusEvent) => {
-      if (outside(event.target)) close(false);
+      const target = event.target;
+      if (
+        target instanceof Node &&
+        !panel.current?.contains(target) &&
+        !button.current?.contains(target)
+      ) {
+        close(false);
+      }
     };
-    document.addEventListener('pointerdown', onPointerDown);
     document.addEventListener('focusin', onFocusIn);
-    return () => {
-      document.removeEventListener('pointerdown', onPointerDown);
-      document.removeEventListener('focusin', onFocusIn);
-    };
+    return () => document.removeEventListener('focusin', onFocusIn);
   }, [open, close]);
   /** On the panel: Escape closes it (and nothing behind it hears the key). */
   const onPanelKeyDown = (event: KeyboardEvent<HTMLElement>) => {
@@ -66,39 +101,15 @@ export function usePopover<Panel extends HTMLElement = HTMLDivElement>(
 }
 
 /**
- * Where an arrow key, Home or End moves to in a grid of `count` items `columns` wide, from
- * `index`; null for any other key. Left and right run on across rows; up and down stop at
- * the edges.
- */
-function gridMove(key: string, index: number, count: number, columns: number): number | null {
-  if (count === 0) return null;
-  switch (key) {
-    case 'ArrowRight':
-      return (index + 1) % count;
-    case 'ArrowLeft':
-      return (index - 1 + count) % count;
-    case 'ArrowDown':
-      return index + columns < count ? index + columns : index;
-    case 'ArrowUp':
-      return index - columns >= 0 ? index - columns : index;
-    case 'Home':
-      return 0;
-    case 'End':
-      return count - 1;
-    default:
-      return null;
-  }
-}
-
-/**
- * Arrow keys across the buttons of a grid (`[data-grid-item]` inside `grid`), `columns` wide:
- * the one moved to takes focus, and the key goes no further.
+ * Arrow keys, Home, End and Page Up or Down across the buttons of a grid (`[data-grid-item]`
+ * inside it), `columns` wide, as the icon picker moves (`gridStep`, A1568): the one moved to
+ * takes focus, and the key goes no further.
  */
 export function onGridKeyDown(event: KeyboardEvent<HTMLElement>, columns: number): void {
   const items = [...event.currentTarget.querySelectorAll<HTMLElement>('[data-grid-item]')];
   const at = items.indexOf(document.activeElement as HTMLElement);
   if (at < 0) return;
-  const next = gridMove(event.key, at, items.length, columns);
+  const next = gridStep(gridLayout([{ label: null, items }], columns, NO_METRICS), at, event.key);
   if (next === null) return;
   event.preventDefault();
   event.stopPropagation();

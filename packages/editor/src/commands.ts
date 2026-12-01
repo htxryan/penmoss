@@ -1,11 +1,10 @@
 /**
  * The editor's user-visible actions as commands (T20, FR-NAV-1): an id, a
- * title, default key combinations (the app's `Mod+Shift+E` format, see
- * apps/web/src/commands/keys.ts) and what it does to an editor. The app's
- * command registry lists them in the palette, lets them be rebound and
- * dispatches their keys; the extensions' own keymaps (the same defaults) stay
- * for editors outside the app (tests, the Android WebView until it gets the
- * registry). `editor-commands.test.ts` checks that every modified key the
+ * title, default key combinations (the `Mod+Shift+E` format, see ./keys.ts)
+ * and what it does to an editor. The app's command registry, and Android's
+ * editor page, list them, let them be rebound and dispatch their keys; the
+ * extensions' own keymaps (the same defaults) stay for editors outside an app
+ * (tests). `editor-commands.test.ts` checks that every modified key the
  * extensions bind is one of these defaults.
  */
 import type { Editor } from '@tiptap/core';
@@ -27,9 +26,9 @@ import type { ImageServices } from './extensions/image';
 import type { FileServices } from './extensions/attachment';
 import { commentsEnabled, requestComment } from './extensions/comments';
 import { openSymbolPicker, readDOMSelection, toggleSymbolIn } from './extensions/line-symbols';
-import { comboFromKeymapName } from './keys';
+import { comboFromKeymapName, formatCombo } from './keys';
 import type { LineSymbol } from '@penmoss/core/line-symbols';
-import { isApple } from './platform';
+import { isApplePlatform } from './keys';
 
 export interface EditorCommandContext {
   readonly editor: Editor;
@@ -143,7 +142,7 @@ const FORMATTING: readonly EditorCommand[] = [
     // ⌘⌥⇧C). Elsewhere Ctrl+Alt is AltGr (A90), so Alt+Shift+M.
     id: 'editor.comment',
     title: 'Comment',
-    keys: [isApple() ? 'Mod+Alt+Shift+M' : 'Alt+Shift+M'],
+    keys: [isApplePlatform() ? 'Mod+Alt+Shift+M' : 'Alt+Shift+M'],
     area: 'Editor',
     run: ({ editor, source }) => {
       if (!commentsEnabled(editor)) return false;
@@ -316,7 +315,7 @@ function indent(editor: Editor, direction: 'in' | 'out'): boolean {
  * and lists and Ctrl+Alt is AltGr (Ryan, 25 Oct 2026). A slot the list does not fill declines,
  * so its key keeps its usual meaning.
  */
-const symbolKey = (digit: number) => (isApple() ? `Ctrl+${digit}` : `Alt+Shift+${digit}`);
+const symbolKey = (digit: number) => (isApplePlatform() ? `Ctrl+${digit}` : `Alt+Shift+${digit}`);
 
 const SYMBOL_COMMAND = /^editor\.symbol([1-9])$/;
 
@@ -333,9 +332,20 @@ export function symbolCommandTitle(id: string, symbols: readonly LineSymbol[]): 
   return symbol.kind ? `Toggle ${symbol.name}` : `Toggle Symbol ${symbol.glyph}`;
 }
 
+/** The command that toggles the symbol in slot `index` (0 to 8): `editor.symbol1`–`editor.symbol9`. */
+export const symbolCommandId = (index: number): string => `editor.symbol${index + 1}`;
+
+/** A slot's shortcut as a keycap shows it (its first combination), or null: for the symbol picker. */
+export const symbolShortcutOf =
+  (keysOf: (id: string) => readonly string[]) =>
+  (index: number): string | null => {
+    const combo = keysOf(symbolCommandId(index))[0];
+    return combo ? formatCombo(combo) : null;
+  };
+
 const SYMBOL_COMMANDS: readonly EditorCommand[] = [
   ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((slot): EditorCommand => ({
-    id: `editor.symbol${slot}`,
+    id: symbolCommandId(slot - 1),
     // The slot's own title; in use its glyph names it (symbolCommandTitle, A940).
     title: `Toggle Symbol ${slot}`,
     keys: [symbolKey(slot)],

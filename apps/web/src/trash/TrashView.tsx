@@ -2,8 +2,7 @@ import { Icon } from '@penmoss/ui/icons';
 import { useCallback, useEffect, useState } from 'react';
 import { useNoteList, useNotes } from '../notes/hooks';
 import { RestoreNeedsFolder, type TrashEntry } from '../notes/trash';
-import { TRASH_DAYS, trashDaysLeft } from './days-left';
-import { useIsGitSource } from '../sources/hooks';
+import { FOLDER_TRASH_DAYS } from '@penmoss/model/workspace';
 import { navigate, notePath } from '../router';
 import { ConfirmBlock } from '../shell/ConfirmBlock';
 import { FolderPicker } from '../workspace/FolderPicker';
@@ -12,14 +11,12 @@ import { folderChoices } from '../workspace/model';
 import { useFolderTree } from '../workspace/tree';
 import { DeletedFolders } from './DeletedFolders';
 import { deletedForGoodText } from './trashed';
-import { counted } from '@penmoss/core/words';
-
-const deletedOn = (ms: number) =>
-  new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+import { displayTitle } from '@penmoss/core/titles';
+import { shortWhen } from '@penmoss/core/words';
 
 /**
- * Trash (T21): notes deleted in the last 30 days, newest first, from this
- * device's copies. Restore puts a note back in the folder it was deleted
+ * Trash (T21): deleted notes, newest first, from this device's copies, kept until deleted for
+ * good (A828). Restore puts a note back in the folder it was deleted
  * from, with its id, so links to it still resolve; Delete for good removes it
  * from its git notebook, after Touch ID (D34, A828). Who deleted a note was
  * the server's to say, and went with it (T59, D49).
@@ -43,14 +40,9 @@ export function TrashView() {
   const pickerTree = useFolderTree(picking !== null)?.tree ?? null;
   const [status, setStatus] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  // Days left are counted from the last time the list was read.
-  const [now, setNow] = useState(() => Date.now());
-  // A git notebook keeps a deleted note until it is deleted for good (A828).
-  const git = useIsGitSource();
 
   const reload = useCallback(() => {
     void notes.trash().then((next) => {
-      setNow(Date.now());
       setEntries(next);
     });
   }, [notes]);
@@ -73,7 +65,7 @@ export function TrashView() {
       setStatus(await work());
     } catch (error) {
       if (error instanceof RestoreNeedsFolder) {
-        const title = entries.find((entry) => entry.id === id)?.title || 'Untitled';
+        const title = displayTitle(entries.find((entry) => entry.id === id)?.title);
         setNeedsPlace({ id, title });
       }
       setStatus(error instanceof Error ? error.message : String(error));
@@ -88,9 +80,8 @@ export function TrashView() {
     <section className="trash" aria-labelledby="trash-heading" data-testid="trash">
       <h2 id="trash-heading">Trash</h2>
       <p className="muted trash-lede">
-        {git
-          ? `Deleted notes stay here until you delete them for good; deleted folders, for ${TRASH_DAYS} days on this device.`
-          : `Deleted notes and folders stay here for ${TRASH_DAYS} days, then they are deleted for good.`}
+        Deleted notes stay here until you delete them for good; deleted folders, for{' '}
+        {FOLDER_TRASH_DAYS} days on this device.
       </p>
       <p className="trash-status" role="status" data-testid="trash-status">
         {status}
@@ -107,26 +98,24 @@ export function TrashView() {
       ) : (
         <ul className="trash-list" aria-label="Deleted notes">
           {entries.map((entry) => {
-            const left = trashDaysLeft(entry.deletedAt, now);
             const from = folderName(entry);
-            const title = entry.title || 'Untitled';
+            const title = displayTitle(entry.title);
             return (
               <li key={entry.id} className="trash-item" data-note-id={entry.id}>
                 <div className="trash-info">
                   <Icon name="file" />
                   <span className="trash-title">{title}</span>
                   <span className="muted">
-                    Deleted {deletedOn(entry.deletedAt)}
+                    Deleted {shortWhen(entry.deletedAt)}
                     {from ? ` from ${from}` : ''}
-                    {git ? ' · kept until deleted for good' : ` · ${counted(left, 'day')} left`}
+                    {' · kept until deleted for good'}
                   </span>
                 </div>
                 {confirming === entry.id ? (
                   <ConfirmBlock className="trash-actions" title="Delete for Good?">
                     <span className="trash-warning" data-testid="purge-warning">
-                      {git
-                        ? 'It leaves this notebook on every device; the repository’s git history still keeps its content.'
-                        : 'This cannot be undone.'}
+                      It leaves this notebook on every device; the repository’s git history still
+                      keeps its content.
                     </span>
                     <button
                       type="button"
@@ -137,7 +126,7 @@ export function TrashView() {
                       onClick={() =>
                         void run(entry.id, async () => {
                           await notes.purgeFromTrash(entry.id);
-                          return deletedForGoodText(git ? entry.title : title, git);
+                          return deletedForGoodText(entry.title);
                         })
                       }
                     >

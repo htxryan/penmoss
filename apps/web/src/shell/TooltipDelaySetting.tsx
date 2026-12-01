@@ -1,7 +1,7 @@
 import { TOOLTIP_DELAY_CHOICES } from '@penmoss/core/tooltips';
 import { Select } from '@penmoss/ui/controls/Select';
 import { useId } from 'react';
-import { SettingRow } from '../theme/look-rows';
+import { SettingRow } from '../pages/settings-rows';
 import { useTooltipDelay } from './tooltip-state';
 
 /**

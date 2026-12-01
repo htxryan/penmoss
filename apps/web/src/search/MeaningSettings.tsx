@@ -12,7 +12,7 @@
 import { useId, useState } from 'react';
 import type { DesktopMeaningStatus } from '../desktop/bridge';
 import { ConfirmDialog } from '../shell/ConfirmDialog';
-import { SettingRow, Switch } from '../theme/look-rows';
+import { SettingRow, Switch } from '../pages/settings-rows';
 import { formatBytes } from '@penmoss/core/words';
 import {
   meaningProgress,

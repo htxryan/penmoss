@@ -9,7 +9,7 @@
  * carries it, then the backlinks and unlinked mentions as before.
  *
  * The status bar shows the save status, read from the sync state the app
- * already keeps (`save-status.ts`), and the fields Settings → Display pins there
+ * already keeps (`save-status.ts`), and the fields Settings → Note pins there
  * (the counts, unset; T62 item 4); `PinnedMetadata` shows those pinned under the title. Counting happens once
  * typing pauses, off the keystroke (`NoteStats`), and only this bar and the
  * panel re-render for it, never the note view (the T31 typing budget).
@@ -19,7 +19,7 @@ import type { Yjs14Replica } from '@penmoss/model/yjs14';
 import type { MetadataField } from '@penmoss/core/note-metadata';
 import { Icon } from '@penmoss/ui/icons';
 import { useEffect, useId, useState } from 'react';
-import { shortWhen } from '../shell/when';
+import { shortWhen } from '@penmoss/core/words';
 import { NoteTags } from '../tags/NoteTags';
 import { BacklinksPanel } from './BacklinksPanel';
 import { useAllSources, useSource } from '../sources/hooks';

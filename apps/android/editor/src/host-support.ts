@@ -25,6 +25,7 @@ import {
   type FormatCommand,
   type StoredUpdate,
 } from './protocol';
+import { displayTitle } from '@penmoss/core/titles';
 
 /** The theme editor's sample note (A418): what the web's editor preview shows, as a note. */
 export const PREVIEW_NOTE_ID = 'theme-preview';
@@ -182,7 +183,7 @@ export function supportsFieldSizing(): boolean {
 }
 
 /** The title notes show by: as the web app's lists do. */
-export const displayTitle = (title: string) => title.trim() || 'Untitled';
+export { displayTitle };
 
 /** The id of each bar command that is one of the shared editor commands (T20). */
 export const SHARED_COMMANDS: Partial<Record<FormatCommand, string>> = {
@@ -218,10 +219,6 @@ export const BAR_COMMANDS: ReadonlyMap<string, FormatCommand> = new Map([
   ...Object.entries(SHARED_COMMANDS).map(([bar, id]) => [id, bar as FormatCommand] as const),
   ['editor.link', 'link'],
 ]);
-
-export function hex(buffer: ArrayBuffer): string {
-  return [...new Uint8Array(buffer)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
-}
 
 /** A selection the menu acts on (B2): in the body (mapped through edits), a text field, or the source. */
 export type SelectionBookmark = ReturnType<Editor['state']['selection']['getBookmark']>;

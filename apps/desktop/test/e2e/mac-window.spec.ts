@@ -16,10 +16,11 @@ import {
   go,
   holdForProof,
   launch,
+  type Launched,
   mainBounds,
+  newNote,
   removeDataDirs,
   ULID,
-  type Launched,
 } from './support';
 
 // T46 keep on top (#109, D38, A720, A721) and T47 the compact title bar (#110, D39, A722–A724),
@@ -30,7 +31,6 @@ import {
 // on a Mac (docs/desktop.md, step 15).
 
 const mac = process.platform === 'darwin';
-const NEW_NOTE = mac ? 'Meta+Alt+KeyN' : 'Alt+KeyN';
 const RUN = `w${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
 const WINDOW = /^app:\/\/penmoss\/window\/notes\/[0-9A-HJKMNP-TV-Z]{26}$/;
 const opened: Launched[] = [];
@@ -104,19 +104,6 @@ const ticked = (app: ElectronApplication) =>
   app.evaluate(
     ({ Menu }) => Menu.getApplicationMenu()?.getMenuItemById('window.keepOnTop')?.checked,
   );
-
-async function newNote(page: Page, title: string, text: string): Promise<string> {
-  await expect(page.locator('button[data-command="note.new"]')).toBeVisible();
-  await page.keyboard.press(NEW_NOTE);
-  await expect(page).toHaveURL(ULID);
-  await expect(page.getByTestId('note-title')).toBeFocused();
-  await page.keyboard.type(title);
-  await page.keyboard.press('Enter');
-  await page.keyboard.type(text);
-  // Each line is a paragraph of its own, and the text has no line breaks between them.
-  await expect(body(page)).toContainText(text.replaceAll('\n', ''));
-  return ULID.exec(new URL(page.url()).pathname)![1]!;
-}
 
 async function openNoteWindow(app: ElectronApplication, title: string): Promise<Page> {
   const [window] = await Promise.all([
@@ -1039,7 +1026,7 @@ test('View This Version: its head drags the window as the title bar does, its bu
   expect(when.x).toBeGreaterThanOrEqual(TITLE_BAR_INSET);
   expect(await regionAt(page, when.x + when.width / 2, middle)).toBe('drag');
   // Its buttons click.
-  for (const name of ['Restore This Version', 'Copy Text', 'Close']) {
+  for (const name of ['Restore This Version', 'Copy Text', 'Close Version']) {
     const button = (await head.getByRole('button', { name, exact: true }).boundingBox())!;
     expect(await regionAt(page, button.x + button.width / 2, middle), name).toBe('no-drag');
   }

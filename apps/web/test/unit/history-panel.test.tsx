@@ -3,7 +3,7 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CommandsProvider } from '../../src/commands/CommandsRoot';
-import { dayLabel } from '../../src/history/format';
+import { dayLabel } from '@penmoss/core/words';
 import { HistoryPanel } from '../../src/history/HistoryPanel';
 import type {
   HistoryDetail,
@@ -517,7 +517,7 @@ describe('Version History as a list over a docked preview (Ryan’s review of #1
       'Restore This Version',
       'Revert This Edit',
       'Copy Text',
-      'Close',
+      'Close Version',
     ]);
     expect(actions[0]!.textContent).toBe('Wrap Lines');
     expect(actions[1]!.querySelector('.history-view-long')!.textContent).toBe('Show Full File');
@@ -530,7 +530,7 @@ describe('Version History as a list over a docked preview (Ryan’s review of #1
     // Close is the app's × for a dialog (DialogClose), with no words of its own.
     expect(actions[5]!.textContent).toBe('');
     expect(actions[5]!.querySelector('svg[data-icon="close"]')).not.toBeNull();
-    expect(actions[5]!.dataset['tip']).toBe('Close (Esc)');
+    expect(actions[5]!.dataset['tip']).toBe('Close Version (Esc)');
     // The toggle flips, and this device remembers it.
     act(() => actions[1]!.click());
     expect(actions[1]!.getAttribute('aria-label')).toBe('Show Diff');

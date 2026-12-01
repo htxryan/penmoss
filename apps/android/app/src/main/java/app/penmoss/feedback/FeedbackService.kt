@@ -14,6 +14,14 @@ import app.penmoss.analytics.Analytics
 import app.penmoss.analytics.Limits
 import app.penmoss.data.PenmossDatabase
 import app.penmoss.log.PenmossLog
+import app.penmoss.ui.common.Items
+import java.io.File
+import java.io.IOException
+import java.math.BigDecimal
+import java.util.Locale
+import java.util.TimeZone
+import java.util.UUID
+import kotlin.coroutines.resume
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,13 +32,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import java.io.File
-import java.io.IOException
-import java.math.BigDecimal
-import java.util.Locale
-import java.util.TimeZone
-import java.util.UUID
-import kotlin.coroutines.resume
 
 /** What the open note's screen knows that Room does not (T49): counts and links from the editor page. */
 data class NoteExtras(
@@ -105,7 +106,7 @@ class FeedbackCollector(
         var current: String? = folderId
         while (current != null && seen.add(current)) {
             val folder = db.folders().get(current) ?: break
-            chain += folder.name.ifBlank { "Untitled folder" }
+            chain += Items.folderName(folder.name)
             current = folder.parentId
         }
         return chain.asReversed().joinToString(" / ").ifEmpty { null }

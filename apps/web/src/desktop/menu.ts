@@ -43,7 +43,7 @@ const AREA_MENU: Readonly<Record<CommandArea, MenuLabel>> = {
 /** Commands whose menu is not their area's. */
 const PLACED: Readonly<Record<string, MenuLabel>> = {
   'app.settings': 'Penmoss',
-  // T64 item 2 (A1112): where Mac apps put it.
+  // T64 item 2 (A1196): where Mac apps put it.
   'app.checkForUpdates': 'Penmoss',
   'editor.undo': 'Edit',
   'editor.redo': 'Edit',

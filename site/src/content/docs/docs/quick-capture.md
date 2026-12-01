@@ -11,4 +11,4 @@ Press **⌃⌥⌘N** in any app.
 
 ## On Android
 
-Share text, a link or pictures to **Penmoss** from any app, or add the **Capture** tile to Quick Settings or the **Capture** widget to the home screen.
+Share text, a link or pictures to **Penmoss** from any app, or add the **Capture** tile to Quick Settings or the **Capture** widget to the home screen. Touching and holding Penmoss's icon offers **Capture** too.

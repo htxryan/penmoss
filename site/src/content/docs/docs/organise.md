@@ -13,6 +13,10 @@ Search covers every notebook. Links, embeds, tags and the graph stay inside one.
 
 Your **Primary Notebook** holds your daily and weekly notes, captures and app settings. Each device chooses its own in **Settings → All Notebooks**.
 
+## Folders
+
+Right-click a folder or note (⋮ on Android) to make, move, rename or delete folders. **Sort Order…**, in the notebook's ⋯ menu, sorts a folder **Manual**, **A–Z** or **Modified**.
+
 ## Tags
 
 A tag is a word after `#`, such as `#ideas`. Tags nest with `/`: `#work/plans` is inside `#work`. They ignore case, and need a letter: `#2026` isn't a tag.

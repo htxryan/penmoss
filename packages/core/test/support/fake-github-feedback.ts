@@ -7,9 +7,9 @@
  * `application/octet-stream` with a 422), and `Content-Length` must match the bytes. Tests can
  * fail the next calls to a path and read every call, upload and issue.
  *
- * Used by core's filer tests, the Worker's tests (installed as `fetch`) and by
- * `apps/server/scripts/fake-github-feedback.ts`, the local server the e2e suites run (the Mac
- * app's main process files there, A1010), so it imports nothing and uses only syntax Node strips.
+ * Used by core's filer tests (installed as `fetch`); the Mac app's e2e suite runs
+ * `apps/desktop/test/e2e/fake-github.ts`, which answers as this does (its main process files there,
+ * A1010). It imports nothing and uses only syntax Node strips.
  * It also answers the token check (A1012): `GET /user` and `GET /repos/{owner}/{repo}`.
  */
 

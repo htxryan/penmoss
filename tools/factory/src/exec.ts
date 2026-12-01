@@ -160,3 +160,57 @@ export const nodeExec: Exec = (cmd, args, options = {}) =>
     child.on('close', (code) => finish(code));
     child.stdin.end(options.input ?? '');
   });
+
+/** What a thrown value says: an Error's message, or the value itself as text. */
+export const errorMessage = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error);
+
+/** Whether a process exists: EPERM means it does, only someone else's (a lock it holds stands). */
+export function isAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === 'EPERM';
+  }
+}
+
+/**
+ * Whether a pid the factory wrote down (its daemon's lock, an update's marker) is still one of
+ * its own processes. EPERM means the pid was reused by another user's process since: not ours,
+ * so the lock or marker is stale.
+ */
+export function isOwnAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The least a child process starts with: PATH and HOME from `from` (the factory's own by
+ * default), nothing else it inherits. Callers add what the command needs.
+ */
+export function baseEnv(from: Readonly<Record<string, string | undefined>> = process.env): {
+  PATH: string;
+  HOME: string;
+} {
+  return { PATH: from['PATH'] ?? '/usr/bin:/bin', HOME: from['HOME'] ?? '' };
+}
+
+/** The subcommand of a command line (`git -C dir push …` is `push`): past `-C <dir>` and `-c <setting>`. */
+export function subcommand(args: readonly string[]): string | undefined {
+  return args.find((a, i) => !a.startsWith('-') && args[i - 1] !== '-C' && args[i - 1] !== '-c');
+}
+
+/**
+ * A command's stdout, or an error naming it, its subcommand and the lines that say why (a push's
+ * `! [rejected] … (stale info)` comes before its last line).
+ */
+export function mustSucceed(cmd: string, args: readonly string[], result: ExecResult): string {
+  if (result.code === 0) return result.stdout;
+  const why = result.stderr.trim().split('\n').slice(-3).join(' / ');
+  throw new Error(`${cmd} ${subcommand(args) ?? args[0] ?? ''} failed: ${why}`);
+}

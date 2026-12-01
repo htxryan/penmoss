@@ -26,29 +26,56 @@ export const SETTINGS_GROUPS: ReadonlyArray<{
 ];
 
 /**
- * Each section's name in the nav, its group and its icon, in the nav's order. One icon per
- * section, the same on the phone (A902); the nav draws it, and so does the usage dashboard's
- * session player (PEN-178), which reads it from here.
+ * Each section's name in the nav, its group, its icon and the command that opens it, in the
+ * nav's order. One icon per section, the same on the phone (A902); the nav draws it, and so does
+ * the usage dashboard's session player (PEN-178), which reads it from here. The commands keep
+ * their ids from before PEN-146 (`app.display` opens Sidebar, `app.status` GitHub), so keys bound
+ * to them still work.
  */
 export const SETTINGS_PAGES: ReadonlyArray<{
   readonly id: SettingsSection;
   readonly label: string;
   readonly group: SettingsGroup;
   readonly icon: IconName;
+  readonly command?: string;
 }> = [
-  { id: 'appearance', label: 'Appearance', group: 'look', icon: 'palette' },
+  {
+    id: 'appearance',
+    label: 'Appearance',
+    group: 'look',
+    icon: 'palette',
+    command: 'app.appearance',
+  },
   // Display became Sidebar (PEN-146).
-  { id: 'sidebar', label: 'Sidebar', group: 'look', icon: 'panelL' },
+  { id: 'sidebar', label: 'Sidebar', group: 'look', icon: 'panelL', command: 'app.display' },
   { id: 'note', label: 'Note', group: 'look', icon: 'file' },
   // T44 (A743): how notes look, beside Note.
-  { id: 'symbols', label: 'Symbols', group: 'look', icon: 'star' },
-  { id: 'journal', label: 'Daily Notes', group: 'writing', icon: 'journal' },
+  { id: 'symbols', label: 'Symbols', group: 'look', icon: 'star', command: 'app.symbols' },
+  {
+    id: 'journal',
+    label: 'Daily Notes',
+    group: 'writing',
+    icon: 'journal',
+    command: 'journal.settings',
+  },
   { id: 'quick-capture', label: 'Quick Capture', group: 'writing', icon: 'inbox' },
-  { id: 'shortcuts', label: 'Keyboard Shortcuts', group: 'writing', icon: 'keyboard' },
+  {
+    id: 'shortcuts',
+    label: 'Keyboard Shortcuts',
+    group: 'writing',
+    icon: 'keyboard',
+    command: 'app.shortcuts',
+  },
   // PEN-161: a short description of each note, for agents.
   { id: 'ai-descriptions', label: 'AI Descriptions', group: 'writing', icon: 'sparkle' },
   // T50 (A856): git notebooks on this Mac.
-  { id: 'git-notebooks', label: 'All Notebooks', group: 'notebooks', icon: 'terminal' },
+  {
+    id: 'git-notebooks',
+    label: 'All Notebooks',
+    group: 'notebooks',
+    icon: 'terminal',
+    command: 'app.gitNotebooks',
+  },
   // The agents that reach them, and the penmoss command (Ryan's feedback, 5 Nov 2026; A1098).
   { id: 'agents', label: 'Agents', group: 'agents', icon: 'agentRef' },
   { id: 'agent-activity', label: 'Agent Activity', group: 'agents', icon: 'history' },
@@ -57,11 +84,17 @@ export const SETTINGS_PAGES: ReadonlyArray<{
   // Search by meaning on this Mac (T78, A1158): the Mac app's.
   { id: 'meaning', label: 'Semantic Search', group: 'mac', icon: 'search' },
   // Status became GitHub (PEN-146): the sign-in Send Feedback and Add Notebook use.
-  { id: 'github', label: 'GitHub', group: 'mac', icon: 'key' },
-  // Auto-Update (T64 item 2, A1112): the Mac app's.
-  { id: 'updates', label: 'Updates', group: 'mac', icon: 'refresh' },
+  { id: 'github', label: 'GitHub', group: 'mac', icon: 'key', command: 'app.status' },
+  // Auto-Update (T64 item 2, A1196): the Mac app's.
+  {
+    id: 'updates',
+    label: 'Updates',
+    group: 'mac',
+    icon: 'refresh',
+    command: 'app.checkForUpdates',
+  },
   // Usage analytics and the logs (PEN-137): the Mac app's.
-  { id: 'privacy', label: 'Privacy', group: 'mac', icon: 'shield' },
+  { id: 'privacy', label: 'Privacy', group: 'mac', icon: 'shield', command: 'app.privacy' },
 ];
 
 /** Analytics Data's icon, its entry set in under Privacy (PEN-137, PrivacyNavEntry). */
@@ -139,7 +172,7 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   }),
   theme('Theme', { aliases: ['colours', 'colors'] }),
   theme('Customize Theme', {
-    help: 'Edits a copy of the theme',
+    help: 'Your own copy of a theme, its colours and fonts',
     aliases: ['customise', 'duplicate', 'theme editor', 'colours', 'colors'],
   }),
   text('Interface Font', { aliases: ['typeface', 'ui font', 'menu font'] }),
@@ -185,7 +218,7 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   }),
   // Symbols.
   at('symbols')('Symbols', {
-    help: 'Type a symbol at the start of a line to mark it',
+    help: 'Mark a line with a symbol at its start',
     aliases: ['line symbols', 'markers', 'star', 'emoji', 'colour', 'color'],
   }),
   at('symbols')('Add a Symbol or List Item', {
@@ -212,7 +245,7 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   }),
   // AI Descriptions (PEN-161).
   at('ai-descriptions')('Describe Notes', {
-    help: 'A short description of each note, for agents',
+    help: 'AI writes a short description of each note, for agents',
     aliases: ['ai', 'description', 'descriptions', 'claude', 'summary', 'summaries'],
   }),
   at('ai-descriptions')('Describe a Note', {
@@ -246,11 +279,11 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
     aliases: ['default notebook', 'journal'],
   }),
   between('Keep Settings in Step', {
-    help: 'A change in one notebook’s settings goes to the others',
+    help: 'The primary notebook’s changes go to the others',
     aliases: ['sync settings'],
   }),
   between('Copy Tags When Copying Notes'),
-  between('Copy Settings', { help: 'From one notebook to another, once' }),
+  between('Copy Settings…', { help: 'From one notebook to another, once' }),
   at('git-notebooks')('Commit Identity', {
     help: 'The name and email commits are made with',
     aliases: [
@@ -273,7 +306,7 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   }),
   at('agent-activity')('Agent Activity', {
     id: 'agent-activity-filters',
-    help: 'What agents changed, in every notebook',
+    help: 'What agents changed, in every notebook, with Undo',
     aliases: ['undo', 'history', 'changes'],
   }),
   // Semantic Search (A1566; once Search by Meaning).
@@ -335,7 +368,7 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
     help: 'Lists your repositories when git has no sign-in',
   }),
   at('github', 'Used For')('Send Feedback', {
-    help: 'Opens issues in htxryan/penmoss',
+    help: 'Files an issue in htxryan/penmoss with your GitHub account',
     aliases: ['bug report', 'outbox', 'waiting'],
   }),
   // Updates.

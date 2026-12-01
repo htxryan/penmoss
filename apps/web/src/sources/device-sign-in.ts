@@ -10,7 +10,7 @@ import type { DesktopGitHubSignIn, GitHubSignInState } from '../desktop/bridge';
 /** What a sign-in that did not finish says, and the button's words then. */
 const ENDED: Partial<Record<GitHubSignInState['state'], string>> = {
   denied: 'GitHub says the sign-in was not approved.',
-  expired: 'The code ran out before it was approved. Ask for a new one.',
+  expired: 'The code ran out before it was approved. Sign in again for a new one.',
   cancelled: 'Sign-in cancelled.',
 };
 

@@ -1,5 +1,6 @@
 package app.penmoss.engine.bridge
 
+import app.penmoss.engine.api.string
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -519,9 +520,6 @@ internal object EditorParity {
             (open as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull ?: return null
         }
     }
-
-    private fun JsonObject.string(key: String): String? =
-        (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
 
     private fun JsonObject.boolean(key: String): Boolean? =
         (this[key] as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull

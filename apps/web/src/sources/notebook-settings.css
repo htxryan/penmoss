@@ -1,6 +1,6 @@
 /*
  * Settings → All Notebooks, a notebook's page, Agents and Agent Activity (PEN-146). The rows are
- * the Look and Feel pages' (theme/look-rows.tsx); this file has what these pages add: the sync
+ * the Look and Feel pages' (pages/settings-rows.tsx); this file has what these pages add: the sync
  * dot, the title row with its action, the notebook's tabs, a panel opened under a row, a row
  * whose control is a form under its label, the folded notebooks on Agents, and the filters.
  */

@@ -1,5 +1,7 @@
 package app.penmoss.updates
 
+import app.penmoss.engine.api.string
+import app.penmoss.engine.api.stringOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
@@ -136,8 +138,6 @@ fun noteLine(note: ReleaseNote, builds: Boolean): String = if (builds) "${note.t
 
 private fun JsonObject.int(key: String): Int? = (this[key] as? JsonPrimitive)?.takeIf { !it.isString }?.intOrNull
 
-private fun JsonObject.text(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
-
 /**
  * `release-notes.json` as this app reads it, or null when it isn't one. A newer schema is kept as
  * just its number; schema 1 must be whole.
@@ -149,16 +149,16 @@ fun parseNotes(text: String): NotesFile? {
     if (schema > NOTES_SCHEMA) return NotesFile(schema, emptyList(), emptyList())
     val notes = (root["notes"] as? JsonArray ?: return null).map { element ->
         val o = element as? JsonObject ?: return null
-        val kind = o.text("kind")?.takeIf { k -> KINDS.any { it.first == k } } ?: return null
+        val kind = o.string("kind")?.takeIf { k -> KINDS.any { it.first == k } } ?: return null
         val platform = when (val p = o["platform"]) {
             null, JsonNull -> null
-            else -> (p as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it == "mac" || it == "android" } ?: return null
+            else -> p.stringOrNull?.takeIf { it == "mac" || it == "android" } ?: return null
         }
-        ReleaseNote(o.int("build") ?: return null, o.int("pr") ?: return null, kind, platform, o.text("text") ?: return null)
+        ReleaseNote(o.int("build") ?: return null, o.int("pr") ?: return null, kind, platform, o.string("text") ?: return null)
     }
     val releases = (root["releases"] as? JsonArray ?: return null).map { element ->
         val o = element as? JsonObject ?: return null
-        NotesRelease(o.text("version") ?: return null, o.text("tag") ?: return null, o.int("build") ?: return null, o.text("date").orEmpty())
+        NotesRelease(o.string("version") ?: return null, o.string("tag") ?: return null, o.int("build") ?: return null, o.string("date").orEmpty())
     }
     return NotesFile(schema, notes, releases)
 }

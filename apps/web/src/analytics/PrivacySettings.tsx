@@ -13,7 +13,7 @@ import type { DesktopAnalytics, DesktopAnalyticsStatus } from '../desktop/bridge
 import { SettingsHeader } from '../pages/SettingsHeader';
 import { linkHandler, PRIVACY_DATA_PATH } from '../router';
 import { ConfirmBlock } from '../shell/ConfirmBlock';
-import { SettingRow, Switch } from '../theme/look-rows';
+import { SettingRow, Switch } from '../pages/settings-rows';
 import { PrivacyPolicyLink } from './Consent';
 import { AdvancedLimits } from './Limits';
 import { flushRecorded, record } from './record';

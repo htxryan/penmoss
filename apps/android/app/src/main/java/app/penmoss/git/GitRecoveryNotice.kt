@@ -1,8 +1,10 @@
 package app.penmoss.git
 
+import app.penmoss.ui.common.Items
+import app.penmoss.ui.common.counted
+import app.penmoss.ui.common.noteCount
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import app.penmoss.ui.common.noteCount
 
 /**
  * What came of Android clearing a git notebook's engine store (A886): when, the titles notes came
@@ -30,7 +32,7 @@ data class GitRecoveryNotice(
             append("Compare each with its note and keep what you need. ")
         }
         if (unrecovered.isNotEmpty()) {
-            val count = if (unrecovered.size == 1) "1 copy" else "${unrecovered.size} copies"
+            val count = counted(unrecovered.size, "copy", "copies")
             append("$count couldn't be recovered, ${list(unrecovered)}: kept on this phone. Save their text to keep what can be read.")
         } else {
             append("Nothing else was lost.")
@@ -38,7 +40,7 @@ data class GitRecoveryNotice(
     }.trim()
 
     private fun list(items: List<String>) =
-        items.take(MAX_SHOWN).joinToString(", ") { "“${it.ifBlank { "Untitled" }}”" } + if (items.size > MAX_SHOWN) ", …" else ""
+        items.take(MAX_SHOWN).joinToString(", ") { "“${Items.noteTitle(it)}”" } + if (items.size > MAX_SHOWN) ", …" else ""
 
     companion object {
         private const val MAX_SHOWN = 5

@@ -1,5 +1,8 @@
 package app.penmoss.engine.settings
 
+import app.penmoss.engine.api.string
+import java.io.File
+import kotlin.random.Random
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
@@ -9,8 +12,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
-import kotlin.random.Random
 
 /**
  * The theme editor's changes (T40 P1b, A417) are the web's: `settings-v1.json`'s `customTheme`
@@ -58,9 +59,9 @@ class ThemeEditsTest {
     @Test
     fun aNewIdIsACustomOne() {
         val id = ThemeEdits.newId(Random(7))
-        assertTrue(id, ThemeEdits.isCustomId(id))
+        // The web's custom theme ids (A416).
+        assertTrue(id, Regex("^custom-[a-z0-9]{1,32}$").matches(id))
         assertEquals(19, id.length)
-        assertFalse(ThemeEdits.isCustomId("nord"))
     }
 
     @Test

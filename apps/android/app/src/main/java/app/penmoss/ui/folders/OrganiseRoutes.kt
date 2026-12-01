@@ -10,12 +10,12 @@ import app.penmoss.ui.common.FolderChoice
 import app.penmoss.ui.common.Items
 import app.penmoss.ui.common.Said
 import app.penmoss.ui.common.SnackbarTone
+import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.serialization.SerializationException
-import java.io.IOException
 
 /** The folder picker over the phone's tree (T38), offline too: the tree is in Room. */
 @Composable
@@ -95,7 +95,7 @@ suspend fun moveFolderAndSay(graph: NotebookGraph, id: String, parentId: String?
 
 /** What a delete says, in the web's words: the folder waits in Trash since T42 (A560). */
 internal fun folderDeletedMessage(name: String?): String =
-    "Moved ${name?.let { "“${it.ifBlank { "Untitled folder" }}”" } ?: "the folder"} to Trash. Its notes moved up."
+    "Moved ${name?.let { "“${Items.folderName(it)}”" } ?: "the folder"} to Trash. Its notes moved up."
 
 suspend fun deleteFolderAndSay(graph: NotebookGraph, id: String, name: String? = null): Said {
     val ok = graph.store.deleteFolder(id)

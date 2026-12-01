@@ -159,7 +159,7 @@ export function Palette({ mode, notes, onRunCommand, onOpenNote, onClose }: Pale
         <DialogClose
           label={
             mode === 'all'
-              ? 'Close the Palette'
+              ? 'Close Command Palette'
               : mode === 'newTab'
                 ? 'Cancel New Tab'
                 : 'Close Quick Open'

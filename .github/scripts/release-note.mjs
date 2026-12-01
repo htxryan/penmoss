@@ -7,7 +7,7 @@
 // Run by .github/workflows/release-note.yml on a pull request: reads the event from
 // GITHUB_EVENT_PATH (the body is never passed through the shell), writes what it found to
 // GITHUB_STEP_SUMMARY, and exits 1 when the section needs a fix.
-import { appendFileSync, readFileSync } from 'node:fs';
+import { appendFileSync, readFileSync, realpathSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 /** @typedef {'new' | 'improved' | 'fixed'} Kind */
@@ -15,7 +15,8 @@ import { pathToFileURL } from 'node:url';
 /** @typedef {{ kind: Kind, platform: Platform | null, text: string }} Note */
 /** @typedef {{ ok: boolean, none: boolean, notes: Note[], errors: string[] }} ReleaseNote */
 
-const KINDS = /** @type {const} */ (['new', 'improved', 'fixed']);
+/** The kinds of note, in the order release notes list them. */
+export const KINDS = /** @type {const} */ (['new', 'improved', 'fixed']);
 const PLATFORMS = /** @type {const} */ (['mac', 'android']);
 /** Longer than this and it is a paragraph, not a note. */
 const MAX_NOTE = 200;
@@ -170,7 +171,7 @@ export function checkEvent(env) {
   return result.ok;
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   try {
     if (!checkEvent(process.env)) process.exit(1);
   } catch (error) {

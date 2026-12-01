@@ -7,7 +7,7 @@
 // Run by .github/workflows/linear-intake.yml on `issues: opened`. Reads the event from
 // GITHUB_EVENT_PATH and the key from LINEAR_API_KEY. The issue's title and body come from
 // anyone and are only ever passed to Linear's API as GraphQL variables.
-import { readFileSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 const LINEAR_API = 'https://api.linear.app/graphql';
@@ -147,7 +147,7 @@ async function main() {
   );
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   main().catch((error) => {
     console.error(error instanceof Error ? error.message : error);
     process.exit(1);

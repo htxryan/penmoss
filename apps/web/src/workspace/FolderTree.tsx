@@ -65,6 +65,7 @@ import {
   type NoteRow,
   type Row,
 } from './model';
+import { displayTitle } from '@penmoss/core/titles';
 
 type Draft =
   | { readonly mode: 'create'; readonly parentId: string | null }
@@ -827,7 +828,7 @@ export function FolderTree({
           title={
             transferring.items.length === 1
               ? transferring.items[0]!.kind === 'note'
-                ? titleOf(transferring.items[0]!.id) || 'Untitled'
+                ? displayTitle(titleOf(transferring.items[0]!.id))
                 : (tree.byId.get(transferring.items[0]!.id)?.name ?? 'Folder')
               : itemsCount(
                   transferring.items.filter((item) => item.kind === 'note').length,

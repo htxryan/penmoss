@@ -1,7 +1,7 @@
 /*
  * Usage analytics' screens (PEN-137): the consent question (the first run's last step and the
  * dialog over the app), Settings → Privacy with its Advanced limits, the inline confirmation,
- * and Analytics Data. The rows are the Settings pages' (`lf-row`, theme/look-rows.tsx); this file
+ * and Analytics Data. The rows are the Settings pages' (`lf-row`, pages/settings-rows.tsx); this file
  * has what these screens add.
  */
 

@@ -10,6 +10,7 @@
  * the relay, which needs the App's Administration permission) or as an account; a new notebook is
  * its `notebook.json`, committed to the repository before it is added.
  */
+import { githubHeaders } from '@penmoss/core/github-rest';
 import { TOKEN_MESSAGES, tokenIsWhole } from '@penmoss/core/feedback-github';
 import { ulid } from '@penmoss/core/ids';
 import {
@@ -482,11 +483,7 @@ export class AddBridge {
     if (!token) return fallback;
     const response = await this.options
       .fetch(`${this.options.api}/user`, {
-        headers: {
-          authorization: `Bearer ${token}`,
-          accept: 'application/vnd.github+json',
-          'user-agent': 'penmoss-relay',
-        },
+        headers: githubHeaders('penmoss-relay', token),
       })
       .catch(() => null);
     if (!response?.ok) return fallback;

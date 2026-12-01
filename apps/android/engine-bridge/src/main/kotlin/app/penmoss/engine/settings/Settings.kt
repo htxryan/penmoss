@@ -1,5 +1,9 @@
 package app.penmoss.engine.settings
 
+import app.penmoss.engine.api.string
+import app.penmoss.engine.api.stringOrNull
+import java.text.Collator
+import java.util.Locale
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -7,8 +11,6 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
-import java.text.Collator
-import java.util.Locale
 
 /**
  * The synced settings the phone shows and changes (T40 P1, A410), by the web's names. The
@@ -108,41 +110,38 @@ object SettingDefaults {
     )
 }
 
-/** The server's limits on what it takes (A410), as `contract/settings-v1.json` gives them. */
+/** The notebook's limits on what it takes (A410), as `contract/settings-v1.json` gives them. */
 object SettingLimits {
-    /** A template longer than this is refused by the server; the phone does not offer to save one. */
+    /** A template longer than this is refused by the notebook (core's TEMPLATE_MAX_CHARS); the phone does not offer to save one. */
     const val TEMPLATE_MAX_CHARS = 10_000
 
     /** At most this many settings in one `PUT /api/settings`; more go in the next request. */
     const val PER_REQUEST = 20
-
-    /** The server makes no custom theme past this many (A416). */
-    const val CUSTOM_THEMES_MAX = 50
 }
 
-/** Each setting's name, as Settings says it (a refusal names the settings it dropped). */
+/** Each setting's name in Title Case, as Settings' rows say it (a refusal names the settings it dropped). */
 object SettingLabels {
     fun of(key: String): String = when (key) {
         SettingKeys.THEME -> "Theme"
         SettingKeys.MODE -> "Mode"
-        SettingKeys.TIME_ZONE -> "Time zone"
-        SettingKeys.DAILY_TEMPLATE -> "Daily template"
-        SettingKeys.WEEKLY_TEMPLATE -> "Weekly template"
-        SettingKeys.CAPTURE -> "Quick capture"
-        SettingKeys.FULL_WIDTH -> "Note width"
+        SettingKeys.TIME_ZONE -> "Time Zone"
+        SettingKeys.DAILY_TEMPLATE -> "Daily Template"
+        SettingKeys.WEEKLY_TEMPLATE -> "Weekly Template"
+        SettingKeys.CAPTURE -> "Quick Capture"
+        SettingKeys.FULL_WIDTH -> "Note Width"
         SettingKeys.SYMBOLS -> "Symbols"
         SettingKeys.INTERFACE_FONT -> "Interface Font"
         SettingKeys.NOTE_FONT -> "Note Font"
         SettingKeys.NOTE_FONT_SIZE -> "Note Font Size"
         SettingKeys.QUICK_ACCESS -> "Quick Access"
-        SettingKeys.SECTION_ORDER -> "Section order"
-        SettingKeys.HIDDEN_SECTIONS -> "Hidden sections"
+        SettingKeys.SECTION_ORDER -> "Section Order"
+        SettingKeys.HIDDEN_SECTIONS -> "Hidden Sections"
         SettingKeys.RECENT_COUNT -> "Recent Notes"
         SettingKeys.QUICK_ACCESS_NOTEBOOK -> "Show Notebook Names in Quick Access"
         SettingKeys.QUICK_ACCESS_IN_DRAWER -> "Quick Access Notes in the Sidebar"
         DisplayKeys.TAGS -> "Tags"
         DisplayKeys.TODAY -> "Today"
-        DisplayKeys.THIS_WEEK -> "This week"
+        DisplayKeys.THIS_WEEK -> "This Week"
         DisplayKeys.GRAPH -> "Graph"
         DisplayKeys.COMMANDS -> "Commands"
         else -> key
@@ -161,7 +160,7 @@ object SettingChoices {
  * the default, as on the web.
  */
 data class Settings(val values: JsonObject = JsonObject(emptyMap())) {
-    private fun text(key: String): String? = (values[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
+    private fun text(key: String): String? = values[key].stringOrNull
 
     /** The theme chosen (it may be one deleted since, which shows as its base). */
     val themeId: String get() = text(SettingKeys.THEME) ?: SettingDefaults.THEME
@@ -247,9 +246,6 @@ data class Settings(val values: JsonObject = JsonObject(emptyMap())) {
         val NAMES: Collator = Collator.getInstance(Locale.ROOT)
     }
 }
-
-/** A string field of a theme or setting, or null. */
-fun JsonObject.string(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
 
 /** The theme to show and the mode to show it in, as the web resolves them. */
 data class ResolvedTheme(val theme: JsonObject, val mode: String) {

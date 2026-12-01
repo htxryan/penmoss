@@ -9,6 +9,7 @@
  */
 import { isPlainLeftClick, isWindowClick, openIntent, type OpenIntent } from '../router';
 import type { Row } from './model';
+import { displayTitle } from '@penmoss/core/titles';
 
 /** The modifier that adds a note to the selection or takes it out. */
 export function isToggleClick(
@@ -98,7 +99,7 @@ const NAMED = 3;
 
 /** “A”, “B” and “C”; past three, “A”, “B”, “C” and 2 more. */
 export function notesNamed(titles: readonly string[]): string {
-  const quoted = titles.slice(0, NAMED).map((title) => `“${title.trim() || 'Untitled'}”`);
+  const quoted = titles.slice(0, NAMED).map((title) => `“${displayTitle(title)}”`);
   const more = titles.length - quoted.length;
   if (more > 0) return `${quoted.join(', ')} and ${more} more`;
   if (quoted.length < 2) return quoted.join('');

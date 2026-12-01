@@ -1,38 +1,38 @@
 package app.penmoss.git.firstrun
 
-import androidx.compose.ui.test.assert
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.ui.test.assertTextEquals
-import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.penmoss.ai.AiResult
 import app.penmoss.engine.git.AddResult
 import app.penmoss.engine.git.GitEngineStatus
 import app.penmoss.engine.git.GitNotebookView
 import app.penmoss.ui.common.PenmossTheme
 import kotlinx.coroutines.flow.MutableStateFlow
-import androidx.compose.ui.platform.testTag
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.mutableStateOf
 import org.junit.Rule
-import app.penmoss.ai.AiResult
-import androidx.compose.ui.test.assertIsSelected
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -94,9 +94,9 @@ class FirstRunScreenTest {
 
     private fun deps(
         token: String?,
-        accounts: (() -> List<app.penmoss.feedback.GitHubAccount>)? = null,
+        accounts: (() -> List<app.penmoss.github.GitHubAccount>)? = null,
         tokens: Map<String?, String> = emptyMap(),
-        addToken: (suspend (String) -> app.penmoss.feedback.GitHubTokenModel.Saved)? = null,
+        addToken: (suspend (String) -> app.penmoss.github.GitHubTokenModel.Saved)? = null,
         browse: GitHubBrowse = github,
         ai: FirstRunAi? = null,
         answer: (Place, String?) -> AddResult,
@@ -104,7 +104,7 @@ class FirstRunScreenTest {
         browse = browse,
         token = { token },
         login = { "ryan" },
-        accounts = { accounts?.invoke() ?: if (token != null) listOf(app.penmoss.feedback.GitHubAccount("ryan", primary = true)) else emptyList() },
+        accounts = { accounts?.invoke() ?: if (token != null) listOf(app.penmoss.github.GitHubAccount("ryan", primary = true)) else emptyList() },
         tokenFor = { login -> tokens[login] ?: token },
         saveToken = { _, _ -> },
         signIn = null,
@@ -255,7 +255,7 @@ class FirstRunScreenTest {
         compose.onNodeWithTag("first-run-ai-key").performTextClearance()
         compose.onNodeWithTag("first-run-ai-key").performTextInput("sk-ant-good")
         tap("first-run-ai-check-key")
-        waitForText("Anthropic accepted the key. It’s kept on this phone, sealed.")
+        waitForText("Anthropic accepted the key. It’s kept on this phone, encrypted.")
         tap("first-run-continue")
         compose.waitUntil(5_000) { done != "none" }
         assertEquals(listOf("on", "asked"), events)
@@ -296,7 +296,7 @@ class FirstRunScreenTest {
     /** Two GitHub accounts (A1618): Add Notebook never asks which; the first account's repositories, with the switcher to change. */
     @Test
     fun withTwoAccountsAddNotebookListsTheFirstAndTheSwitcherChangesIt() {
-        val accounts = listOf(app.penmoss.feedback.GitHubAccount("ryan", primary = true), app.penmoss.feedback.GitHubAccount("ryan-work", primary = false))
+        val accounts = listOf(app.penmoss.github.GitHubAccount("ryan", primary = true), app.penmoss.github.GitHubAccount("ryan-work", primary = false))
         show(deps("tok", { accounts }, mapOf("ryan" to "tok", "ryan-work" to "tok-work")) { _, name -> if (name == null) AddResult.NeedsName else AddResult.Added(view(name), created = true) }, firstRun = false)
         tap("first-run-continue") // Start a New Notebook
         tap("first-run-way-existing")
@@ -345,7 +345,7 @@ class FirstRunScreenTest {
     /** With one account, the switcher is above the list; an account added in Manage GitHub Accounts is in it after, not asked for. */
     @Test
     fun manageGitHubAccountsAddsOneToTheSwitcherWithoutAsking() {
-        var accounts = listOf(app.penmoss.feedback.GitHubAccount("ryan", primary = true))
+        var accounts = listOf(app.penmoss.github.GitHubAccount("ryan", primary = true))
         show(deps("tok", { accounts }, mapOf("ryan" to "tok", "ryan-work" to "tok-work")) { _, _ -> AddResult.NeedsName }, firstRun = false)
         tap("first-run-continue")
         tap("first-run-way-existing")
@@ -368,7 +368,7 @@ class FirstRunScreenTest {
         waitFor("fake-accounts-back")
         assertTrue(pages > 0)
         // The work account is added on that page; back, the same list, and the switcher has it.
-        accounts = accounts + app.penmoss.feedback.GitHubAccount("ryan-work", primary = false)
+        accounts = accounts + app.penmoss.github.GitHubAccount("ryan-work", primary = false)
         tap("fake-accounts-back")
         waitFor("first-run-repo-ryan/notes")
         compose.onNodeWithText("Pick GitHub Account").assertDoesNotExist()
@@ -379,12 +379,12 @@ class FirstRunScreenTest {
     /** Add with a Token is Settings → GitHub's token page (one page, not two; Ryan, 18 Nov 2026), and lists the account it adds. */
     @Test
     fun addWithATokenIsSettingsTokenPageAndListsTheAccountItAdds() {
-        var accounts = listOf(app.penmoss.feedback.GitHubAccount("ryan", primary = true))
+        var accounts = listOf(app.penmoss.github.GitHubAccount("ryan", primary = true))
         val saved = mutableListOf<String>()
-        val addToken: suspend (String) -> app.penmoss.feedback.GitHubTokenModel.Saved = { typed ->
+        val addToken: suspend (String) -> app.penmoss.github.GitHubTokenModel.Saved = { typed ->
             saved += typed
-            accounts = accounts + app.penmoss.feedback.GitHubAccount("ryan-work", primary = false)
-            app.penmoss.feedback.GitHubTokenModel.Saved(true, "Added @ryan-work.", "ryan-work")
+            accounts = accounts + app.penmoss.github.GitHubAccount("ryan-work", primary = false)
+            app.penmoss.github.GitHubTokenModel.Saved(true, "Added @ryan-work.", "ryan-work")
         }
         show(deps("tok", { accounts }, mapOf("ryan" to "tok", "ryan-work" to "tok-work"), addToken) { _, _ -> AddResult.NeedsName }, firstRun = false)
         tap("first-run-continue")
@@ -416,7 +416,7 @@ class FirstRunScreenTest {
             PenmossTheme(dark = true) {
                 // In a scroll, as Settings and Add Notebook hold it: three steps are taller than the test's screen.
                 androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {
-                    app.penmoss.feedback.GitHubTokenForm({ emptyList() }, "htxryan/penmoss", { app.penmoss.feedback.GitHubTokenModel.Saved(false, "GitHub refused the token. It was not saved.") })
+                    app.penmoss.github.GitHubTokenForm({ emptyList() }, "htxryan/penmoss", { app.penmoss.github.GitHubTokenModel.Saved(false, "GitHub refused the token. It was not saved.") })
                 }
             }
         }

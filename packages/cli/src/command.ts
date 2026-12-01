@@ -18,6 +18,12 @@ export interface Command {
   readonly description: readonly string[];
   readonly flags: readonly FlagSpec[];
   readonly examples?: readonly string[];
+  /**
+   * A command that runs on a git notebook (T50 G2, #150; T59, A1050): locally, then one sync. A
+   * `read` syncs first only, so it shows the latest; a `change` syncs before and after, so it is
+   * pushed. It takes `--notebook` and `--no-sync`.
+   */
+  readonly onNotebook?: 'read' | 'change';
   run(context: Context): Promise<void>;
 }
 
@@ -117,7 +123,7 @@ export class Context {
   }
 
   /**
-   * Markdown to send: `-` (a positional or `stdinFlag`'s value) reads stdin,
+   * Markdown to send: `-` (a positional, or a flag's value) reads stdin,
    * `--text` gives it inline. With neither it is a usage error: stdin is never
    * read implicitly, so an open pipe never hangs a command (A167, A168).
    */

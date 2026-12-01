@@ -3,12 +3,12 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   body,
-  launch,
-  mainBounds,
-  removeDataDirs,
   gitNotebook,
-  ULID,
+  launch,
   type Launched,
+  mainBounds,
+  newNote,
+  removeDataDirs,
 } from './support';
 
 // T45 (#108, D37, A710–A712) in the Mac app: note windows the main process makes itself, menus
@@ -16,8 +16,6 @@ import {
 // windows are open, none restored after a relaunch, and edits shown in every window, offline
 // too. The web suite (apps/web/test/e2e/note-window.spec.ts) covers the shell itself.
 
-const mac = process.platform === 'darwin';
-const NEW_NOTE = mac ? 'Meta+Alt+KeyN' : 'Alt+KeyN';
 const RUN = `n${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
 const WINDOW = /^app:\/\/penmoss\/window\/notes\/[0-9A-HJKMNP-TV-Z]{26}$/;
 const opened: Launched[] = [];
@@ -85,18 +83,6 @@ async function focus(app: ElectronApplication, which: 'main' | number) {
 
 const noteWindowCount = (app: ElectronApplication) =>
   app.evaluate(() => (globalThis as unknown as Hooks).penmossDesktop.noteWindows().length);
-
-async function newNote(page: Page, title: string, text: string): Promise<string> {
-  await expect(page.locator('button[data-command="note.new"]')).toBeVisible();
-  await page.keyboard.press(NEW_NOTE);
-  await expect(page).toHaveURL(ULID);
-  await expect(page.getByTestId('note-title')).toBeFocused();
-  await page.keyboard.type(title);
-  await page.keyboard.press('Enter');
-  await page.keyboard.type(text);
-  await expect(body(page)).toContainText(text);
-  return ULID.exec(new URL(page.url()).pathname)![1]!;
-}
 
 /** Runs `open` and returns the note window it made, once its note shows. */
 async function noteWindowFrom(

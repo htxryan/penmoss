@@ -9,7 +9,7 @@ export interface EditorHost {
   notice(message: string): void;
   /** A copy's result, as a toast: `ok` when it was copied. */
   copied(message: string, ok: boolean): void;
-  /** Open the note again: the server's copy replaced it (A5), or it turned unsupported (A158). */
+  /** Open the note again: the server's copy replaced it (A1735), or it turned unsupported (A158). */
   reopen(): void;
 }
 

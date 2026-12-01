@@ -1,7 +1,7 @@
 import { isShortNoteRef } from '@penmoss/core/note-ref';
 import { useEffect, useState, type ReactNode } from 'react';
 import { navigate, notePath } from '../router';
-import { SourceScope } from './context';
+import { SourceScope, SourceScopeOr } from './context';
 import { useAllSources, useNoteSource } from './hooks';
 import { noteOfShortRef, type ShortRefTarget } from './short-ref';
 
@@ -14,6 +14,21 @@ import { noteOfShortRef, type ShortRefTarget } from './short-ref';
 export function NoteSourceScope({ id, children }: { id: string; children: ReactNode }) {
   if (isShortNoteRef(id)) return <ShortRef id={id} />;
   return <ById id={id}>{children}</ById>;
+}
+
+/**
+ * `noteId`'s source, for what works on the note (A826), or the scope around it with no note: the
+ * same tree either way, so what is under it keeps its state as the note comes and goes (A862).
+ */
+export function NoteSourceScopeOr({
+  noteId,
+  children,
+}: {
+  noteId: string | null;
+  children: ReactNode;
+}) {
+  const source = useNoteSource(noteId ?? '');
+  return <SourceScopeOr source={noteId === null ? null : source}>{children}</SourceScopeOr>;
 }
 
 function ById({ id, children }: { id: string; children: ReactNode }) {

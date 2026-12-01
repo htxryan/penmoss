@@ -1,5 +1,5 @@
 /**
- * Version history on a note's Yjs document (T21, A3, A5): bringing an old
+ * Version history on a note's Yjs document (T21, A3, A1735): bringing an old
  * state back as a new change, for History's Restore and Revert; no editor and
  * no markdown codec here.
  *
@@ -10,7 +10,7 @@
  * keep their Yjs items, so an edit another device makes to them concurrently
  * survives. The title gets the smallest text edit, and the frontmatter tags
  * one attribute each. Identity (`id`, `created`, `kind`, `period`) and the
- * trash flag are never touched. The epoch stays the same (A5): a restore is
+ * trash flag are never touched. The epoch stays the same (A1735): a restore is
  * an ordinary edit that syncs everywhere.
  */
 import * as delta from 'lib0/delta';

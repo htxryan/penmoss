@@ -4,14 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { nodeExec } from '../src/exec.ts';
-import {
-  inFolder,
-  leftoversLine,
-  processesIn,
-  shortArgs,
-  signal,
-  stopLeftovers,
-} from '../src/leftovers.ts';
+import { leftoversLine, processesIn, shortArgs, signal, stopLeftovers } from '../src/leftovers.ts';
 
 describe('processes left in a worktree (A1297)', () => {
   it("reads lsof's working folders, and only what is in the worktree", () => {
@@ -32,7 +25,7 @@ describe('processes left in a worktree (A1297)', () => {
       'fcwd',
       'n/w/factory-71',
     ].join('\n');
-    expect(inFolder(lsof, '/w/factory-71', [14])).toEqual([10, 11]);
+    expect(processesIn(lsof, '/w/factory-71', [14]).map((p) => p.pid)).toEqual([10, 11]);
   });
 
   it.skipIf(process.platform !== 'darwin')(

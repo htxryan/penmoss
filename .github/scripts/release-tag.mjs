@@ -8,6 +8,7 @@
 // It refuses unless this checkout is on main, clean and the same commit as origin/main (after a
 // fetch), the tag is new here and on origin, and the version is newer than the newest stable tag.
 import { execFileSync } from 'node:child_process';
+import { realpathSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { compareVersions, newestStable, parseReleaseTag } from './release-versions.mjs';
@@ -119,7 +120,7 @@ function main() {
   release({ version: version.replace(/^v/, ''), dryRun: values['dry-run'], git });
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   try {
     main();
   } catch (error) {

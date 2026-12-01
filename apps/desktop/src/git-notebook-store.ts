@@ -4,8 +4,9 @@
  * notebook's token and writer secret sealed with the Keychain's key and never written in the
  * clear. Both are written whole through a temporary file, one change at a time.
  */
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { writeFileAtomic } from './atomic-file';
 
 /** What `git-notebooks.json` keeps of each notebook on this Mac. */
 export interface GitNotebookEntry {
@@ -156,9 +157,7 @@ export class GitNotebookStore {
 
   private async writeJson(path: string, value: unknown): Promise<void> {
     await mkdir(this.options.dir, { recursive: true });
-    const temporary = `${path}.${process.pid}.tmp`;
-    await writeFile(temporary, `${JSON.stringify(value, null, 2)}\n`, { mode: 0o600 });
-    await rename(temporary, path);
+    await writeFileAtomic(path, `${JSON.stringify(value, null, 2)}\n`);
   }
 
   change(edit: (registry: Registry) => Registry): Promise<void> {

@@ -30,6 +30,7 @@ import {
   templateSetting,
   TIME_ZONE_SETTING,
   timeZoneOf,
+  TEMPLATE_MAX_CHARS,
 } from '@penmoss/core/settings';
 import {
   HIDDEN_SECTIONS_SETTING,
@@ -51,6 +52,7 @@ const FILE = fileURLToPath(new URL('../../../android/contract/settings-v1.json',
 interface Contract {
   readonly keys: readonly string[];
   readonly defaults: Readonly<Record<string, unknown>>;
+  readonly templateMaxChars: number;
 }
 
 const contract = JSON.parse(readFileSync(FILE, 'utf8')) as Contract;
@@ -82,6 +84,7 @@ const READERS: ReadonlyArray<readonly [string, () => unknown]> = [
 describe('apps/android/contract/settings-v1.json (A1014)', () => {
   it('lists exactly the keys the Mac reads, by their constants, in its order', () => {
     expect(contract.keys).toEqual(READERS.map(([key]) => key));
+    expect(contract.templateMaxChars).toBe(TEMPLATE_MAX_CHARS);
   });
 
   it('gives each key the default the Mac shows while it is unset', () => {

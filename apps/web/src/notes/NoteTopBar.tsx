@@ -12,6 +12,7 @@ import { useStripEnd } from '../tabs/hooks';
 import { NoteActions, type NotePanelTab } from './NoteActions';
 import { NoteBarButtonView } from './NoteBarButton';
 import { useNoteBar } from './note-bar';
+import { displayTitle } from '@penmoss/core/titles';
 
 export function NoteTopBar({
   lead,
@@ -45,7 +46,7 @@ export function NoteTopBar({
   const buttons = (
     <div className="note-actions" data-testid="note-actions">
       {actions}
-      {/* The buttons chosen in Settings → Display, each also in ⋯ (A1134). */}
+      {/* The buttons chosen in Settings → Note, each also in ⋯ (A1134). */}
       {noteBar.shown.map((button) => (
         <NoteBarButtonView
           key={button}
@@ -102,7 +103,7 @@ export function NoteTopBar({
                 <Icon name="chevR" size={12} />
               </li>
             ))}
-            <li aria-current="page">{title || 'Untitled'}</li>
+            <li aria-current="page">{displayTitle(title)}</li>
           </ol>
         </nav>
       )}

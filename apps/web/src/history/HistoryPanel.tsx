@@ -18,7 +18,7 @@ import { useNarrowWindow } from '../shell/media';
 import { PANE_LIMITS, usePaneSize } from '../shell/pane-widths';
 import { useSource } from '../sources/hooks';
 import { useFit } from './fit';
-import { authorName, bodyOf, clock, dayLabel, lineCounts, startOfDay, time } from './format';
+import { authorName, bodyOf, lineCounts, startOfDay } from './format';
 import { AuthorMark, DiffLines } from './parts';
 import { revertible } from './revertible';
 import {
@@ -34,7 +34,7 @@ import {
   type HistoryVersion,
 } from './source';
 import { VersionView, type ViewImages } from './VersionView';
-import { counted } from '@penmoss/core/words';
+import { clockTime, counted, dayLabel, shortWhen } from '@penmoss/core/words';
 
 type History = HistoryList;
 type Detail = HistoryDetail;
@@ -226,7 +226,7 @@ export function HistoryPanel({ noteId }: { noteId: string }) {
         caught instanceof HistoryError
           ? // Its own words (a git notebook's note not saved first, A858).
             caught.message
-          : 'That did not work. Check the connection and try again.',
+          : 'That did not work. Try again.',
       );
     } finally {
       setBusy(false);
@@ -277,7 +277,7 @@ export function HistoryPanel({ noteId }: { noteId: string }) {
       () => source.restore(shownVersion.id),
       (body: HistoryChange) =>
         body.changed
-          ? `Restored the version of ${time(shownVersion.createdAt)} as a new change.`
+          ? `Restored the version of ${shortWhen(shownVersion.createdAt)} as a new change.`
           : 'The note already matches this version.',
     );
   const revertVersion = (shownVersion: HistoryVersion) =>
@@ -449,7 +449,7 @@ export function HistoryPanel({ noteId }: { noteId: string }) {
                             onClick={() => setSelected(v.id)}
                           >
                             <AuthorMark authors={v.authors} />
-                            <span className="history-time">{clock(v.createdAt)}</span>
+                            <span className="history-time">{clockTime(v.createdAt)}</span>
                             <span
                               className="history-summary"
                               aria-busy={described ? undefined : true}
@@ -538,7 +538,7 @@ export function HistoryPanel({ noteId }: { noteId: string }) {
               />
               <section className="history-detail" aria-label="Selected Version">
                 <div className="history-detail-head">
-                  <h3>{time(version.createdAt)}</h3>
+                  <h3>{shortWhen(version.createdAt)}</h3>
                   <span className="muted">
                     {[
                       version.authors.map(authorName).join(', '),

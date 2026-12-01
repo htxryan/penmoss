@@ -11,6 +11,12 @@ export const MATCH_START = '\u0002';
 export const MATCH_END = '\u0003';
 const ELLIPSIS = '…';
 
+/** Text, with the runs that matched marked. */
+export interface SnippetPart {
+  readonly text: string;
+  readonly match: boolean;
+}
+
 /** `text` without the match markers, for indexing and marking (A118). */
 export function searchText(text: string): string {
   return text.includes(MATCH_START) || text.includes(MATCH_END)
@@ -74,4 +80,23 @@ export function highlight(raw: string, matches: (term: string) => boolean): stri
     at = token.end;
   }
   return out + text.slice(at);
+}
+
+/** Splits a marked snippet on its match markers, for an app to draw (whitespace runs as one space). */
+export function snippetParts(snippet: string): SnippetPart[] {
+  const parts: SnippetPart[] = [];
+  let rest = snippet;
+  while (rest) {
+    const start = rest.indexOf(MATCH_START);
+    if (start === -1) {
+      parts.push({ text: rest, match: false });
+      break;
+    }
+    if (start > 0) parts.push({ text: rest.slice(0, start), match: false });
+    const end = rest.indexOf(MATCH_END, start);
+    const stop = end === -1 ? rest.length : end;
+    parts.push({ text: rest.slice(start + 1, stop), match: true });
+    rest = end === -1 ? '' : rest.slice(end + 1);
+  }
+  return parts.map((part) => ({ ...part, text: part.text.replace(/\s+/g, ' ') }));
 }

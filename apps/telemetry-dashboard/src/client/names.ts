@@ -5,30 +5,8 @@
  * for it, and anything else by its id in Title Case. The id stays beside it, muted, in a table's
  * cell, a chart's tooltip and a path's node.
  */
+import { SHORT_WORDS } from '@penmoss/core/title-case';
 import shortcutsContract from '../../../android/contract/shortcuts-v1.json';
-
-/** Words kept lower case inside a Title Case label (A938). */
-const SHORT_WORDS = new Set([
-  'a',
-  'an',
-  'the',
-  'and',
-  'or',
-  'but',
-  'nor',
-  'as',
-  'at',
-  'by',
-  'for',
-  'from',
-  'in',
-  'into',
-  'of',
-  'on',
-  'per',
-  'to',
-  'with',
-]);
 
 /** Words that keep their own case. */
 const OWN_CASE: Record<string, string> = {

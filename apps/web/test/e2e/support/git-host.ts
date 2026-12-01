@@ -82,7 +82,7 @@ export const FEEDBACK_CALLS = [
   'tokenRemove',
   'tokenMakePrimary',
 ] as const;
-/** Auto-Update's calls (A1112), which go to apps/desktop's `Updates` with a stand-in feed. */
+/** Auto-Update's calls (A1196), which go to apps/desktop's `Updates` with a stand-in feed. */
 export const UPDATE_CALLS = [
   'updatesState',
   'updatesCheck',
@@ -233,13 +233,13 @@ export class GitHost {
   private readonly listeners = new Set<() => void>();
   private readonly tokenListeners = new Set<() => void>();
   private readonly updateListeners = new Set<(state: UpdateState) => void>();
-  /** What the update feed offers, and what the page asked of it (A1112). */
+  /** What the update feed offers, and what the page asked of it (A1196). */
   readonly updateFeed = new FakeUpdateFeed();
   /** The stand-in Mac app's version (`app.getVersion()`). */
   appVersion = '0.1.435';
   /** Main's cached `release-notes.json` (PEN-108); none until a spec gives one. */
   releaseNotes: DesktopReleaseNotes | null = null;
-  /** Auto-Update, as the Mac's main process runs it, signed (A1112). */
+  /** Auto-Update, as the Mac's main process runs it, signed (A1196). */
   readonly updates: Updates;
   /** The login shell's PATH, kept as main keeps it, from a slow shell; asked as the app starts. */
   readonly loginPath = keptLoginPath(

@@ -3,7 +3,7 @@
  * must match (AND). `-word` or `-"phrase"` leaves out notes holding it, and
  * `title:word` or `title:"phrase"` looks in the title only (A117). The offline
  * index ranks and marks (`queryMatcher`) what this parser reads; its tests
- * check it against FTS5 with the MATCH expression the server wrote
+ * check it against SQLite FTS5, the test oracle, with the MATCH expression it writes
  * (`core/test/support/sqlite-fts.ts`). Words are folded as the index folds
  * text; FTS5 stems them itself, and the client stems them with the same
  * porter step. A prefix term may carry completions (`completions.ts`,

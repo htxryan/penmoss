@@ -1,4 +1,5 @@
 /** `factory ui`: serves the Factory UI on 127.0.0.1 (F20, #276). */
+import { stripVTControlCharacters } from 'node:util';
 import {
   closeSync,
   existsSync,
@@ -12,7 +13,7 @@ import {
 import { join } from 'node:path';
 import type { Board } from '../board.ts';
 import { expandHome, type FactoryConfig } from '../config.ts';
-import { nodeExec } from '../exec.ts';
+import { baseEnv, isAlive, nodeExec } from '../exec.ts';
 import { createGh } from '../github.ts';
 import { planFiles, readMeta, readState, sessionIssue } from '../planning-host.ts';
 import { openFactory } from '../start.ts';
@@ -28,6 +29,7 @@ import { uiLinkPath, uiToken } from './link.ts';
 import { tailnetHosts, tailnetLink } from './tailnet.ts';
 import { pageHtml } from './page.ts';
 import { createUiServer, listen } from './server.ts';
+import { ledgerIn, RUN_FILES, runDirIn } from '../state-paths.ts';
 
 function readPlans(config: FactoryConfig): Record<number, PlanInfo> {
   const dir = join(expandHome(config.stateDir), 'plans');
@@ -44,7 +46,7 @@ function readPlans(config: FactoryConfig): Record<number, PlanInfo> {
 
 async function busySessions(config: FactoryConfig): Promise<Set<number>> {
   const r = await nodeExec(config.agents.claude.bin, ['agents', '--json'], {
-    env: { PATH: process.env['PATH'] ?? '/usr/bin:/bin', HOME: process.env['HOME'] ?? '' },
+    env: baseEnv(),
   });
   const busy = new Set<number>();
   if (r.code !== 0) return busy;
@@ -89,23 +91,12 @@ async function ownWriter(
   // Ryan's writes go through his own gh login (F21), never the bot's.
   const own = createGh({
     exec: nodeExec,
-    env: { PATH: process.env['PATH'] ?? '/usr/bin:/bin', HOME: process.env['HOME'] ?? '' },
+    env: baseEnv(),
   });
   const login = (await own.run(['api', 'user', '--jq', '.login']).catch(() => '')).trim();
   if (login === config.owner)
     return { writer: createWriter(config, githubOwner(config, own)), readOnly: null };
   return readOnly(`your gh is signed in as "${login || 'nobody'}", not ${config.owner}`);
-}
-
-/** Whether a process is alive: `status.json` alone can't say the daemon died. */
-function isAlive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    // EPERM: alive, but someone else's.
-    return (error as NodeJS.ErrnoException).code === 'EPERM';
-  }
 }
 
 /** The last lines of a run's agent log: read from its end, at most 64 KiB, colours stripped. */
@@ -120,17 +111,12 @@ export function tailFile(file: string, lines = 8): string[] {
     } finally {
       closeSync(fd);
     }
-    return (
-      buffer
-        .toString('utf8')
-        // eslint-disable-next-line no-control-regex
-        .replaceAll(/\u001b\[[0-9;?]*[A-Za-z]/g, '')
-        .split('\n')
-        .map((l) => l.trimEnd())
-        .filter((l) => l.trim() !== '')
-        .slice(-lines)
-        .map((l) => (l.length > 300 ? `${l.slice(0, 300)}…` : l))
-    );
+    return stripVTControlCharacters(buffer.toString('utf8'))
+      .split('\n')
+      .map((l) => l.trimEnd())
+      .filter((l) => l.trim() !== '')
+      .slice(-lines)
+      .map((l) => (l.length > 300 ? `${l.slice(0, 300)}…` : l));
   } catch {
     return [];
   }
@@ -149,8 +135,8 @@ export function viewFromState(
   },
 ): FactoryView {
   const state = expandHome(config.stateDir);
-  const ledgerPath = join(state, 'runs.jsonl');
-  const runFolder = (run: string) => join(state, 'runs', run);
+  const ledgerPath = ledgerIn(state);
+  const runFolder = (run: string) => runDirIn(state, run);
   return buildView({
     config,
     board,
@@ -162,10 +148,10 @@ export function viewFromState(
     now: options.now,
     codeDir: codeDir(config),
     doctor: readDoctorSummaries(config),
-    logTail: (run) => tailFile(join(runFolder(run), 'agent.log')),
+    logTail: (run) => tailFile(join(runFolder(run), RUN_FILES.agentLog)),
     runChat: (run) => {
       try {
-        return readFileSync(join(runFolder(run), 'chat-url'), 'utf8').trim();
+        return readFileSync(join(runFolder(run), RUN_FILES.chatUrl), 'utf8').trim();
       } catch {
         return undefined;
       }

@@ -1,5 +1,5 @@
 /**
- * Auto-Update (T64 item 2, A1112, A1196): electron-updater's generic provider reads GitHub
+ * Auto-Update (T64 item 2, A1196): electron-updater's generic provider reads GitHub
  * Releases, public, so no token and no account. Two channels (P6 of the public-release plan):
  *
  * - Stable (the default): `latest-mac.yml` on the latest release,
@@ -8,8 +8,8 @@
  *   https://github.com/htxryan/penmoss/releases/download/alpha/.
  *
  * The zip a feed names is fetched from beside it. Before A1196 the feed was
- * https://downloads.penmoss.app/mac (R2, A1112), and GitHub with the person's token before that
- * (A1015). Updates never go to an older version: setting electron-updater's `channel` turns on
+ * https://downloads.penmoss.app/mac (R2, A1112, retired by A1206), and GitHub with the person's
+ * token before that (A1015). Updates never go to an older version: setting electron-updater's `channel` turns on
  * `allowDowngrade`, so `point` turns it off again. An Alpha build switched to Stable stays on its
  * build until a stable release is newer.
  *
@@ -40,8 +40,9 @@ import type {
   DesktopUpdateState,
 } from '../../web/src/desktop/bridge';
 import { existsSync } from 'node:fs';
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { writeFileAtomic } from './atomic-file';
 
 const RELEASES_URL = 'https://github.com/htxryan/penmoss/releases';
 export const CHECK_EVERY_MS = 60 * 60 * 1000;
@@ -415,16 +416,13 @@ export class Updates {
 
   private async write(): Promise<void> {
     await mkdir(this.options.dir, { recursive: true });
-    const path = join(this.options.dir, PREFS);
-    const next = `${path}.${process.pid}.tmp`;
     const prefs = {
       auto: this.auto,
       channel: this.channel,
       lastSeenVersion: this.lastSeen ?? undefined,
       previousVersion: this.previous ?? undefined,
     };
-    await writeFile(next, `${JSON.stringify(prefs)}\n`);
-    await rename(next, path);
+    await writeFileAtomic(join(this.options.dir, PREFS), `${JSON.stringify(prefs)}\n`);
   }
 
   private set(

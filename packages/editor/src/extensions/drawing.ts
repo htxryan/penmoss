@@ -18,11 +18,13 @@
  * read-only note, a drawing is a picture you can look at, with no buttons.
  */
 import { parseAttachmentPath } from '@penmoss/core/attachments';
+import { DRAWING_ALT, drawingTitle } from '@penmoss/core/drawing';
 import { Extension, type Editor } from '@tiptap/core';
 import type { Mark, Node as PMNode, Schema } from '@tiptap/pm/model';
 import { NodeSelection, Plugin, TextSelection, type Transaction } from '@tiptap/pm/state';
 import type { EditorView, NodeView } from '@tiptap/pm/view';
 import type { ImageServices } from './image';
+import { ICON_PATHS, lineIcon } from '../icons';
 
 /** The pair of files one version of a drawing is: its rendered SVG and its Excalidraw scene. */
 export interface DrawingFiles {
@@ -41,12 +43,6 @@ export interface DrawingServices {
    */
   edit(scene: string | null): Promise<DrawingFiles | null>;
 }
-
-/**
- * The alt text a new drawing gets, the slash menu's name for it: the markdown's
- * `![Excalidraw Diagram](…)`. Older drawings keep the `![Drawing](…)` they were made with.
- */
-export const DRAWING_ALT = 'Excalidraw Diagram';
 
 const SCHEME = /^[a-z][a-z0-9+.-]*:/i;
 
@@ -203,10 +199,6 @@ async function editDrawing(
 /** Each drawing's view by its element, so Enter on a selected drawing opens that view's. */
 const views = new WeakMap<globalThis.Node, DrawingView>();
 
-/** The app's pencil and trash icons (`packages/ui` Icon), for a drawing's Edit and Delete. */
-const ICON_PENCIL = 'M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17zM14 7l3 3';
-const ICON_TRASH = 'M5 7h14M10 4h4M7 7l.8 12a1.5 1.5 0 0 0 1.5 1.4h5.4a1.5 1.5 0 0 0 1.5-1.4L17 7';
-
 /** One of a drawing's corner buttons: a line icon, named by its label (and its tooltip). */
 function toolButton(doc: Document, label: string, path: string, kind: string): HTMLButtonElement {
   const button = doc.createElement('button');
@@ -218,27 +210,7 @@ function toolButton(doc: Document, label: string, path: string, kind: string): H
   // The note keeps focus and its selection: Enter, Backspace and ⌘Z still act on the drawing.
   button.tabIndex = -1;
   button.addEventListener('mousedown', (event) => event.preventDefault());
-  const SVG = 'http://www.w3.org/2000/svg';
-  const svg = doc.createElementNS(SVG, 'svg');
-  for (const [name, value] of Object.entries({
-    class: 'i',
-    viewBox: '0 0 24 24',
-    width: '14',
-    height: '14',
-    fill: 'none',
-    stroke: 'currentColor',
-    'stroke-width': '1.5',
-    'stroke-linecap': 'round',
-    'stroke-linejoin': 'round',
-    'aria-hidden': 'true',
-    focusable: 'false',
-  })) {
-    svg.setAttribute(name, value);
-  }
-  const shape = doc.createElementNS(SVG, 'path');
-  shape.setAttribute('d', path);
-  svg.append(shape);
-  button.append(svg);
+  button.append(lineIcon(doc, path, 14));
   return button;
 }
 
@@ -282,10 +254,10 @@ export class DrawingView implements NodeView {
       // Laid over the picture in the frame's one grid cell, not positioned (A1283).
       const tools = doc.createElement('span');
       tools.className = 'pm-drawing-tools';
-      const edit = toolButton(doc, 'Edit Excalidraw Diagram', ICON_PENCIL, 'edit');
+      const edit = toolButton(doc, drawingTitle(false), ICON_PATHS.pencil, 'edit');
       edit.dataset['event'] = 'editor.drawing.edit';
       edit.addEventListener('click', () => this.open());
-      const remove = toolButton(doc, 'Delete Excalidraw Diagram', ICON_TRASH, 'delete');
+      const remove = toolButton(doc, `Delete ${DRAWING_ALT}`, ICON_PATHS.trash, 'delete');
       remove.dataset['event'] = 'editor.drawing.delete';
       remove.addEventListener('click', () => this.remove());
       tools.append(edit, remove);

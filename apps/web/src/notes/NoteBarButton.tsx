@@ -1,7 +1,6 @@
-import { ariaKeyShortcuts } from '@penmoss/editor/keys';
+import { ariaKeyShortcuts, withKeys } from '@penmoss/editor/keys';
 import { Icon } from '@penmoss/ui/icons';
 import { useCommands, useKeys } from '../commands/hooks';
-import { withKeys } from '../shell/drawer';
 import { NOTE_BAR_BUTTON_INFO, type NoteBarButton } from './note-bar';
 
 /** Test ids the bar's first two buttons had before the setting (T42, T52), kept for them. */

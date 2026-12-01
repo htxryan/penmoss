@@ -17,6 +17,7 @@ import { Italic } from '@tiptap/extension-italic';
 import { Link } from '@tiptap/extension-link';
 import { BulletList, ListItem, ListKeymap, OrderedList } from '@tiptap/extension-list';
 import { StarterKit } from '@tiptap/starter-kit';
+import { loadCodec } from './clipboard/markdown';
 import { alignMark, alignNode } from './extensions';
 
 export type { Editor as FeedbackEditor, JSONContent } from '@tiptap/core';
@@ -169,19 +170,11 @@ export function isEmptyDescription(content: JSONContent | null | undefined): boo
   return !text;
 }
 
-let codec: Promise<typeof import('@penmoss/core')> | null = null;
-
 /**
- * Loads the markdown codec (lazily, as the app does) once. The form calls it as it opens, so a
- * submission made after the connection drops still serialises (A796).
+ * Loads the markdown codec once, as the clipboard does (`loadCodec`). The form calls it as it
+ * opens, so a submission made after the connection drops still serialises (A796).
  */
-export function loadFeedbackMarkdown(): Promise<typeof import('@penmoss/core')> {
-  codec ??= import('@penmoss/core').catch((error: unknown) => {
-    codec = null;
-    throw error;
-  });
-  return codec;
-}
+export const loadFeedbackMarkdown = loadCodec;
 
 /** The description as GitHub markdown: the notes' serialiser over the core document (A790). */
 export async function feedbackMarkdown(content: JSONContent | null | undefined): Promise<string> {

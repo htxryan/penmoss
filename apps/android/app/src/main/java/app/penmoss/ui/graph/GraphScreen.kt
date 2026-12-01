@@ -1,7 +1,5 @@
 package app.penmoss.ui.graph
 
-import androidx.navigation.NavGraphBuilder
-import androidx.navigation.compose.composable
 import android.content.Context
 import android.net.Uri
 import android.view.View
@@ -22,12 +20,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
-import app.penmoss.analytics.trackedClick
 import androidx.compose.material3.MaterialTheme
-import app.penmoss.ui.common.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import app.penmoss.ui.common.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -50,15 +45,24 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavType
+import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import app.penmoss.NotebookGraph
+import app.penmoss.analytics.trackedClick
 import app.penmoss.editor.EditorWebView
 import app.penmoss.engine.bridge.FromGraph
 import app.penmoss.engine.bridge.GraphProtocol
 import app.penmoss.engine.bridge.GraphScope
 import app.penmoss.engine.bridge.ToGraph
+import app.penmoss.ui.RootUi
+import app.penmoss.ui.common.BackButton
+import app.penmoss.ui.common.OutlinedTextField
+import app.penmoss.ui.common.TextButton
+import app.penmoss.ui.common.counted
 import app.penmoss.ui.common.roles
+import app.penmoss.ui.leave
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -68,10 +72,6 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.transform
 import kotlinx.serialization.json.JsonObject
-import app.penmoss.ui.trash.titleOf
-import app.penmoss.ui.RootUi
-import app.penmoss.ui.leave
-import app.penmoss.ui.common.BackButton
 
 /** The graph's route (T40 P7): every note, or `graph?note=<id>` for that note's local graph. */
 internal const val GRAPH_ROUTE = "graph?note={note}"
@@ -305,7 +305,7 @@ fun GraphScreen(
                         FilterChip(
                             selected = depth == value,
                             onClick = trackedClick("graph.depth") { depth = value },
-                            label = { Text(if (value == 1) "1 link" else "$value links") },
+                            label = { Text(counted(value, "Link")) },
                             modifier = Modifier.testTag("graphDepth-$value"),
                         )
                     }

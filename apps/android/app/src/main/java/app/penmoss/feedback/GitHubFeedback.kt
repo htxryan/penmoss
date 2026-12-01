@@ -5,7 +5,13 @@ import androidx.core.content.edit
 import app.penmoss.engine.api.FeedbackAnswer
 import app.penmoss.engine.api.FeedbackImage
 import app.penmoss.engine.api.PenmossFeedbackApi
-import app.penmoss.security.SecretBox
+import app.penmoss.engine.api.stringOrNull
+import app.penmoss.github.GitHubTokenMessages
+import java.io.IOException
+import java.io.InterruptedIOException
+import java.time.Instant
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -26,11 +32,6 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.asRequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
-import java.io.IOException
-import java.io.InterruptedIOException
-import java.time.Instant
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.TimeUnit
 
 /*
  * Send feedback filed from the phone with the person's own GitHub token (T57, D48), a port of
@@ -71,161 +72,6 @@ data class GitHubFeedbackConfig(
     }
 }
 
-/** What the person is told about their token, in plain words (A1012; core's TOKEN_MESSAGES). */
-object GitHubTokenMessages {
-    /** Where the token is entered on Android. */
-    const val WHERE = "Settings → GitHub"
-    const val MISSING = "Add your GitHub token in $WHERE to send it."
-    const val INVALID = "GitHub does not accept this token: it may have expired or been revoked."
-
-    fun cannotFile(repo: String) =
-        "This GitHub token cannot open issues in $repo. Use a classic token with the public_repo scope or, as a collaborator, a fine-grained token with Issues and Contents (read and write) on $repo."
-}
-
-/** One GitHub account the phone is signed in to (A1616): its login, when GitHub named it. */
-data class GitHubAccount(val login: String?, val primary: Boolean)
-
-/**
- * The person's GitHub accounts (A1012; several since A1616): each token sealed by the Keystore, in
- * preferences of their own that signing out never clears, with the account it belongs to (not a
- * secret) once checked. The primary account is the one Send Feedback files with and Add Notebook
- * offers first; others (a work account beside a personal one) are kept beside it, by login. A
- * notebook added with an account keeps its own copy of that account's token, so forgetting an
- * account here never stops a notebook syncing.
- */
-class GitHubTokenStore(private val prefs: SharedPreferences, private val box: SecretBox) {
-    private val listeners = java.util.concurrent.CopyOnWriteArrayList<() -> Unit>()
-
-    /** The primary account's token: Send Feedback's. */
-    fun token(): String? = prefs.getString(TOKEN, null)?.let(::open)
-
-    val hasToken: Boolean get() = prefs.contains(TOKEN)
-
-    /** The GitHub account the primary token signs in as, when the check could say. */
-    fun login(): String? = prefs.getString(LOGIN, null)
-
-    /** Every account, the primary first. */
-    fun accounts(): List<GitHubAccount> =
-        (if (hasToken) listOf(GitHubAccount(login(), primary = true)) else emptyList()) + othersSealed().map { GitHubAccount(it.first, primary = false) }
-
-    /** The token of the account named [login] (null: the one GitHub did not name), or null. */
-    fun tokenFor(login: String?): String? {
-        if (hasToken && login() == login) return token()
-        return othersSealed().firstOrNull { it.first == login }?.second?.let(::open)
-    }
-
-    /**
-     * Keeps [token] as [login]'s: the primary's when there is none or it is the same account (a
-     * sign-in again replaces it), else beside the others, replacing that account's own.
-     */
-    fun save(token: String, login: String?) {
-        val sealed = toHex(box.seal(token.toByteArray(Charsets.UTF_8)))
-        if (!hasToken || login() == login) {
-            prefs.edit {
-                putString(TOKEN, sealed)
-                if (login != null) putString(LOGIN, login) else remove(LOGIN)
-            }
-        } else {
-            writeOthers(othersSealed().filterNot { it.first == login } + (login to sealed))
-        }
-        changed()
-    }
-
-    /** Forgets [login]'s account; the next one becomes primary when it was the primary. */
-    fun remove(login: String?) {
-        if (hasToken && login() == login) {
-            val rest = othersSealed()
-            val next = rest.firstOrNull()
-            prefs.edit {
-                if (next == null) {
-                    remove(TOKEN)
-                    remove(LOGIN)
-                } else {
-                    putString(TOKEN, next.second)
-                    if (next.first != null) putString(LOGIN, next.first) else remove(LOGIN)
-                }
-            }
-            writeOthers(rest.drop(1))
-        } else {
-            writeOthers(othersSealed().filterNot { it.first == login })
-        }
-        changed()
-    }
-
-    /** Makes [login]'s account the primary, the old primary kept among the others. */
-    fun makePrimary(login: String?) {
-        if (!hasToken || login() == login) return
-        val chosen = othersSealed().firstOrNull { it.first == login } ?: return
-        val old = login() to prefs.getString(TOKEN, null)!!
-        prefs.edit {
-            putString(TOKEN, chosen.second)
-            if (chosen.first != null) putString(LOGIN, chosen.first) else remove(LOGIN)
-        }
-        writeOthers(listOf(old) + othersSealed().filterNot { it.first == login })
-        changed()
-    }
-
-    /** Forgets every account. */
-    fun clear() {
-        prefs.edit {
-            remove(TOKEN)
-            remove(LOGIN)
-            remove(OTHERS)
-        }
-        changed()
-    }
-
-    /** Told when an account is saved or removed. */
-    fun onChange(listener: () -> Unit) {
-        listeners += listener
-    }
-
-    private fun changed() = listeners.forEach { runCatching { it() } }
-
-    // A key lost with a restore or a keystore reset: the token is gone, enter it again.
-    private fun open(sealed: String): String? =
-        runCatching { String(box.open(fromHex(sealed)), Charsets.UTF_8) }.getOrNull()?.takeIf { it.isNotEmpty() }
-
-    /** The other accounts, login to sealed token, in the order they were added. */
-    private fun othersSealed(): List<Pair<String?, String>> {
-        val text = prefs.getString(OTHERS, null) ?: return emptyList()
-        return runCatching {
-            Json.parseToJsonElement(text).let { it as JsonArray }.mapNotNull { item ->
-                val entry = item as? JsonObject ?: return@mapNotNull null
-                val token = (entry["token"] as? JsonPrimitive)?.content ?: return@mapNotNull null
-                (entry["login"] as? JsonPrimitive)?.takeIf { it.isString }?.content to token
-            }
-        }.getOrDefault(emptyList())
-    }
-
-    private fun writeOthers(list: List<Pair<String?, String>>) {
-        prefs.edit {
-            if (list.isEmpty()) {
-                remove(OTHERS)
-            } else {
-                putString(
-                    OTHERS,
-                    JsonArray(list.map { (login, token) -> buildJsonObject { put("login", login?.let(::JsonPrimitive) ?: JsonNull); put("token", token) } }).toString(),
-                )
-            }
-        }
-    }
-
-    companion object {
-        /** Its own file, never one a sign-out clears. */
-        const val PREFS = "penmoss.github-token"
-        private const val TOKEN = "token"
-        private const val LOGIN = "login"
-
-        /** The accounts beside the primary (A1616): a JSON list of login and sealed token. */
-        private const val OTHERS = "others"
-
-        private fun toHex(bytes: ByteArray): String = bytes.joinToString("") { "%02x".format(it) }
-
-        private fun fromHex(text: String): ByteArray = ByteArray(text.length / 2) { i -> text.substring(i * 2, i * 2 + 2).toInt(16).toByte() }
-    }
-}
-
 /** What the phone remembers of each submission it filed or tried to (A1010; core's FeedbackLedgerEntry). */
 data class FeedbackLedgerEntry(
     val createdAt: Long,
@@ -261,7 +107,7 @@ class PrefsFeedbackLedger(private val prefs: SharedPreferences, private val now:
             createdAt = long("createdAt") ?: return null,
             status = status,
             number = long("number"),
-            url = (value["url"] as? JsonPrimitive)?.takeIf { it.isString }?.content,
+            url = value["url"].stringOrNull,
             settleUntil = long("settleUntil"),
             updatedAt = long("updatedAt") ?: 0,
         )
@@ -382,7 +228,7 @@ class FeedbackGitHub(private val http: OkHttpClient, private val config: GitHubF
         // The file's own type and length (OkHttp sends its Content-Length).
         val body = file.asRequestBody(contentType.toMediaType())
         val answer = send("Uploading $name", request(url.toString()).post(body).build()) as? JsonObject
-        val address = (answer?.get("url") as? JsonPrimitive)?.takeIf { it.isString }?.content.orEmpty()
+        val address = answer?.get("url").stringOrNull.orEmpty()
         if (!ADDRESS.matches(address)) throw GitHubFeedbackError("Uploading $name: GitHub gave no address", 201, true)
         return address
     }
@@ -399,7 +245,7 @@ class FeedbackGitHub(private val http: OkHttpClient, private val config: GitHubF
             request("${config.api}/repos/${config.owner}/${config.repo}/issues").post(json.toRequestBody(JSON)).build(),
         ) as? JsonObject
         val number = (answer?.get("number") as? JsonPrimitive)?.longOrNull
-        val url = (answer?.get("html_url") as? JsonPrimitive)?.takeIf { it.isString }?.content
+        val url = answer?.get("html_url").stringOrNull
         if (number == null || url == null) throw GitHubFeedbackError("Opening the issue: GitHub gave no number", 201, false)
         return Issue(number, url)
     }
@@ -423,8 +269,8 @@ class FeedbackGitHub(private val http: OkHttpClient, private val config: GitHubF
         return list.mapNotNull { item ->
             val each = item as? JsonObject ?: return@mapNotNull null
             val number = (each["number"] as? JsonPrimitive)?.longOrNull ?: return@mapNotNull null
-            val url = (each["html_url"] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: return@mapNotNull null
-            val body = (each["body"] as? JsonPrimitive)?.takeIf { it.isString }?.content.orEmpty()
+            val url = each["html_url"].stringOrNull ?: return@mapNotNull null
+            val body = each["body"].stringOrNull.orEmpty()
             Listed(number, url, body)
         }
     }
@@ -438,7 +284,7 @@ class FeedbackGitHub(private val http: OkHttpClient, private val config: GitHubF
         var login: String? = null
         try {
             val user = send("Checking the token", request("${config.api}/user").get().build()) as? JsonObject
-            login = (user?.get("login") as? JsonPrimitive)?.takeIf { it.isString }?.content
+            login = user?.get("login").stringOrNull
         } catch (error: GitHubFeedbackError) {
             if (error.status == 401) return TokenCheck.Problem(null, TokenCheck.INVALID, GitHubTokenMessages.INVALID)
             if (error.retryable) return TokenCheck.Problem(null, TokenCheck.UNREACHABLE, error.message.orEmpty())
@@ -489,9 +335,9 @@ class FeedbackGitHub(private val http: OkHttpClient, private val config: GitHubF
             val body = Json.parseToJsonElement(text) as JsonObject
             val first = (body["errors"] as? JsonArray)?.firstOrNull() as? JsonObject
             listOf(
-                (body["message"] as? JsonPrimitive)?.takeIf { it.isString }?.content.orEmpty(),
-                (first?.get("message") as? JsonPrimitive)?.takeIf { it.isString }?.content
-                    ?: (first?.get("code") as? JsonPrimitive)?.takeIf { it.isString }?.content.orEmpty(),
+                body["message"].stringOrNull.orEmpty(),
+                first?.get("message").stringOrNull
+                    ?: first?.get("code").stringOrNull.orEmpty(),
             ).filter { it.isNotEmpty() }.joinToString(": ").take(200)
         }.getOrDefault("")
     }
@@ -520,7 +366,7 @@ object FeedbackSubmissions {
     /** The `payload` part, checked; throws [FeedbackInvalid] naming the field. */
     fun read(raw: String): FeedbackSubmission {
         val payload = runCatching { Json.parseToJsonElement(raw) as JsonObject }.getOrNull() ?: throw FeedbackInvalid("payload must be a JSON object")
-        fun string(key: String): String? = (payload[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
+        fun string(key: String): String? = payload[key].stringOrNull
         fun present(key: String) = payload[key] != null && payload[key] !is JsonNull
         val submissionId = string("submissionId")?.takeIf(ULID::matches) ?: throw FeedbackInvalid("submissionId must be a ULID")
         val type = string("type")?.let(FeedbackType::of) ?: throw FeedbackInvalid("type must be bug or feature")
@@ -556,7 +402,7 @@ object FeedbackSubmissions {
         val out = mutableListOf<FeedbackGroup>()
         for (raw in groups) {
             val group = raw as? JsonObject ?: return null
-            val id = (group["id"] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: return null
+            val id = group["id"].stringOrNull ?: return null
             if (id !in GROUP_IDS || !seen.add(id)) return null
             val columns = (group["columns"] as? JsonArray)?.map { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content ?: return null } ?: return null
             if (columns.isEmpty() || columns.size > MAX_COLUMNS || columns.any { it.length > 40 }) return null
@@ -578,9 +424,9 @@ object FeedbackSubmissions {
     /** One screenshot's type, checked against its size and first bytes (core's `checkFeedbackImage`). */
     fun checkImage(type: String, size: Long, head: ByteArray): String {
         val kind = type.substringBefore(';').trim().lowercase()
-        if (kind !in IMAGE_TYPES) throw FeedbackInvalid("Screenshots must be PNG, JPEG, GIF or WebP images")
-        if (size > FeedbackLimits.SCREENSHOT_BYTES) throw FeedbackInvalid("Each screenshot must be 10 MB at most", 413)
-        if (size == 0L) throw FeedbackInvalid("A screenshot is empty")
+        if (kind !in IMAGE_TYPES) throw FeedbackInvalid(FeedbackImages.NOT_A_SCREENSHOT)
+        if (size > FeedbackLimits.SCREENSHOT_BYTES) throw FeedbackInvalid(FeedbackImages.TOO_LARGE, 413)
+        if (size == 0L) throw FeedbackInvalid(FeedbackImages.EMPTY)
         fun at(i: Int) = head.getOrNull(i)?.toInt()?.and(0xff)
         fun ascii(from: Int, to: Int) = (from until to).map { at(it)?.toChar() ?: ' ' }.joinToString("")
         val matches = when (kind) {

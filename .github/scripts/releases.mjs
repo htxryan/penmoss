@@ -5,7 +5,7 @@
 //   publish-apk    creates it with `penmoss-<run>.apk` as soon as the Android job passes, then
 //                  keeps the last 10 builds.
 //   publish-mac    attaches `penmoss-mac-<n>.dmg` to the release of the commit the Mac built,
-//                  whenever the Mac (a self-hosted runner that may be asleep) gets to it.
+//                  once the Mac build, which finishes after the APK, gets to it.
 //   publish-alpha  replaces files on the rolling `alpha` prerelease (P4): `Penmoss.apk`, or
 //                  `Penmoss.dmg` with its update zip and `alpha-mac.yml`, then `SHA256SUMS.txt`
 //                  and the feed last, and moves the `alpha` tag to the newest build's commit.
@@ -43,11 +43,11 @@
 // Add --dry-run to print the changes instead of making them: it still reads the releases and
 // tags, but downloads no file. GH_TOKEN and REPO (or GITHUB_REPOSITORY) come from the environment. Renamed copies and downloaded files go in
 // `penmoss-release-*` directories under the temp dir, removed when the command ends, failed or
-// not: the Mac runners keep /tmp between jobs, and a dmg is over 200 MB.
+// not: a dmg is over 200 MB.
 // The jobs live in their own modules: release-builds.mjs (build-<run>), release-alpha.mjs,
 // release-stable.mjs, release-notes.mjs, release-versions.mjs (tags and versions),
 // release-files.mjs (names, checksums, scratch copies) and release-gh.mjs (the `gh` CLI).
-import { existsSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { publishAlpha } from './release-alpha.mjs';
@@ -151,4 +151,5 @@ async function main() {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href)
+  await main();

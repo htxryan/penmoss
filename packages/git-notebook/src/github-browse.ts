@@ -6,6 +6,7 @@
  * Platform-free: an injected `fetch` that sees the method, the body and the response's headers
  * (Link paging, rate limits). The token is given per call and goes only to `api`.
  */
+import { githubHeaders } from '@penmoss/core/github-rest';
 import { fromBase64 } from './github';
 
 /** A fetch as this module needs it: `globalThis.fetch` and Electron's `net.fetch` both fit. */
@@ -135,18 +136,6 @@ export function branchNameOk(branch: string): boolean {
   return !branch.split('/').some((part) => part.endsWith('.lock'));
 }
 
-/**
- * A new repository's name from the notebook's (D62): kebab case plus `-notes` ("Work Log" gives
- * `work-log-notes`); no name yet gives `notes`.
- */
-export function defaultRepoName(notebookName: string): string {
-  const kebab = notebookName
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-  return kebab ? `${kebab}-notes`.slice(0, 100) : 'notes';
-}
-
 interface ApiRepo {
   full_name?: unknown;
   name?: unknown;
@@ -227,11 +216,8 @@ export class GitHubBrowse {
 
   private headers(token: string, json = false): Record<string, string> {
     return {
-      Accept: 'application/vnd.github+json',
-      Authorization: `Bearer ${token}`,
-      'X-GitHub-Api-Version': '2022-11-28',
-      'User-Agent': 'Penmoss',
-      ...(json ? { 'Content-Type': 'application/json' } : {}),
+      ...githubHeaders('Penmoss', token),
+      ...(json ? { 'content-type': 'application/json' } : {}),
     };
   }
 

@@ -1,16 +1,10 @@
 /**
  * Colour maths for the colour picker (T51 item 10, A939): hex text to and from red, green,
  * blue and alpha, and those to and from hue, saturation and value, the colour wheel's terms.
- * Pure, so the picker's behaviour is tested without a page.
+ * Pure, so the picker's behaviour is tested without a page. Hex text itself is parsed and
+ * formatted by the theme's colour module, which the theme editor shares.
  */
-
-/** Red, green and blue 0–255, alpha 0–1. */
-export interface Rgba {
-  readonly r: number;
-  readonly g: number;
-  readonly b: number;
-  readonly a: number;
-}
+import { formatHex, parseHex, type Rgba } from '@penmoss/ui/theme';
 
 /** Hue 0–360 (degrees, red at 0), saturation and value 0–1, alpha 0–1. */
 export interface Hsva {
@@ -22,39 +16,6 @@ export interface Hsva {
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 const byte = (value: number) => clamp(Math.round(value), 0, 255);
-const hex2 = (value: number) => byte(value).toString(16).padStart(2, '0');
-
-const HEX_TEXT = /^#?([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
-
-/**
- * A colour typed as hex: `#rgb`, `#rgba`, `#rrggbb` or `#rrggbbaa`, any case, the `#` and
- * surrounding spaces optional. Null when it is not one.
- */
-export function parseHex(text: string): Rgba | null {
-  const match = HEX_TEXT.exec(text.trim());
-  if (!match) return null;
-  let digits = match[1]!.toLowerCase();
-  if (digits.length <= 4) digits = [...digits].map((digit) => digit + digit).join('');
-  const at = (index: number) => Number.parseInt(digits.slice(index, index + 2), 16);
-  return {
-    r: at(0),
-    g: at(2),
-    b: at(4),
-    a: digits.length === 8 ? at(6) / 255 : 1,
-  };
-}
-
-/** A colour as stored (A939): `#rrggbb` when opaque, else `#rrggbbaa`, lower case. */
-export function formatHex({ r, g, b, a }: Rgba): string {
-  const alpha = byte(clamp(a, 0, 1) * 255);
-  return `#${hex2(r)}${hex2(g)}${hex2(b)}${alpha === 255 ? '' : hex2(alpha)}`;
-}
-
-/** Hex text in its stored form, or null when it is not a colour. */
-export function normaliseHex(text: string): string | null {
-  const colour = parseHex(text);
-  return colour ? formatHex(colour) : null;
-}
 
 export function rgbToHsv({ r, g, b, a }: Rgba): Hsva {
   const [red, green, blue] = [r / 255, g / 255, b / 255];

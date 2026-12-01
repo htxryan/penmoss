@@ -4,6 +4,7 @@
  * writer. Deleting a note for good stays the apps' (A15).
  */
 import { MAX_ATTACHMENT_BYTES } from '@penmoss/core/attachments';
+import { toBase64 } from '@penmoss/git-notebook/github';
 import { UsageError } from '../args';
 import type { Command } from '../command';
 import { ApiError, CliError, EXIT } from '../errors';
@@ -16,6 +17,7 @@ const NOTE_HELP =
 
 export const restore: Command = {
   name: 'restore',
+  onNotebook: 'change',
   summary: 'Take a note out of Trash',
   usage: ['restore <note>'],
   description: [
@@ -40,17 +42,9 @@ export const restore: Command = {
 
 /** The largest file Penmoss keeps, in MB: the app's, attach_file's and this command's (A1533). */
 
-/** Base64 of `bytes`, a chunk at a time (one call per byte would overflow the stack). */
-function base64(bytes: Uint8Array): string {
-  let binary = '';
-  for (let at = 0; at < bytes.length; at += 0x8000) {
-    binary += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
-  }
-  return btoa(binary);
-}
-
 export const attach: Command = {
   name: 'attach',
+  onNotebook: 'change',
   summary: 'Attach a file or picture to a note',
   usage: ['attach <note> <file> [--alt <text>] [--heading <heading>]'],
   description: [
@@ -94,7 +88,7 @@ export const attach: Command = {
       notebook.attach({
         id: note.id,
         name,
-        data: base64(bytes),
+        data: toBase64(bytes),
         ...(alt === undefined ? {} : { alt }),
         ...(heading === undefined ? {} : { heading }),
       }),
@@ -116,6 +110,7 @@ function settingValue(text: string): string | boolean {
 
 export const settings: Command = {
   name: 'settings',
+  onNotebook: 'change',
   summary: 'Show or change your settings',
   usage: ['settings', 'settings <key>', 'settings <key> <value>', 'settings <key> --reset'],
   description: [
@@ -169,6 +164,7 @@ export const settings: Command = {
 
 export const retag: Command = {
   name: 'retag',
+  onNotebook: 'change',
   summary: 'Rename or merge a tag in every note',
   usage: ['retag <from> <to> [--merge]'],
   description: [

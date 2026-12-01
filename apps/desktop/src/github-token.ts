@@ -13,9 +13,9 @@
  * - **Filing** runs core's `fileFeedback` (the Worker's checks, body, labels and footer) with
  *   this token, and a ledger in `feedback-ledger.json` so a retry never files twice (A1010).
  *   Screenshots are uploaded from here to GitHub's issue attachments (A1011).
- * Updates do not use it: they come from public GitHub Releases with no token (A1112, A1196).
+ * Updates do not use it: they come from public GitHub Releases with no token (A1196).
  */
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
   FEEDBACK_REPO,
@@ -30,6 +30,7 @@ import {
   type FeedbackLedgerEntry,
   type TokenCheck,
 } from '@penmoss/core/feedback-github';
+import { writeFileAtomic } from './atomic-file';
 
 type Fetch = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
 
@@ -197,9 +198,7 @@ export class GitHubToken {
 
   private async write(path: string, value: unknown): Promise<void> {
     await mkdir(this.options.dir, { recursive: true });
-    const temp = `${path}.${process.pid}.tmp`;
-    await writeFile(temp, JSON.stringify(value), { mode: 0o600 });
-    await rename(temp, path);
+    await writeFileAtomic(path, JSON.stringify(value));
   }
 
   private async keychain(): Promise<boolean> {
@@ -398,31 +397,4 @@ export class GitHubToken {
     if (refused || answer.status < 300) await this.noteProblem(refused);
     return answer;
   }
-}
-
-/**
- * A request as Chromium's network stack takes it (`net.fetch`): it refuses a `Content-Length`
- * set by hand and sets it itself from the body, so the header core sends for the attachment
- * upload (A1011) is left to it.
- */
-export function chromiumInit(init: RequestInit | undefined): RequestInit | undefined {
-  if (!init?.headers) return init;
-  const headers = new Headers(init.headers);
-  headers.delete('content-length');
-  return { ...init, headers };
-}
-
-/** The screenshots the page sent, checked for shape (core checks the bytes). */
-export function screenshotsOf(
-  value: unknown,
-): Array<{ readonly type: string; readonly bytes: Uint8Array }> | null {
-  if (!Array.isArray(value) || value.length > 6) return null;
-  const out: Array<{ type: string; bytes: Uint8Array }> = [];
-  for (const item of value as unknown[]) {
-    if (typeof item !== 'object' || item === null) return null;
-    const { type, bytes } = item as { type?: unknown; bytes?: unknown };
-    if (typeof type !== 'string' || !(bytes instanceof Uint8Array)) return null;
-    out.push({ type, bytes });
-  }
-  return out;
 }

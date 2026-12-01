@@ -16,7 +16,7 @@ import { parseMenus } from '../menu';
 import { parseWindowTheme } from '../theme';
 import { parseQuickAccess } from '../tray';
 import { setMenuBarIcon, setQuickAccess } from '../tray-control';
-import { parseStoredIds } from '../windows';
+import { parseStoredIds } from '../window-registry';
 import { captureWindow, hideCapture } from '../windows/capture-window';
 import { applyBackground, applyMode } from '../windows/window-common';
 

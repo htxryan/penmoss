@@ -14,7 +14,6 @@ penmoss.app is one Astro project (P9, P13; A1200): the brochure pages, written b
 | `test/site.spec.ts`       | Playwright checks of the built site under `wrangler dev`.                        |
 | `demo/`                   | The invented notebook the screenshots are made from (A1210).                     |
 | `scripts/`                | `task site:screenshots` and the check of the images in `public/img/`.            |
-| `downloads/`              | The downloads.penmoss.app Worker (A1112), separate from the site.                |
 
 ## Commands
 

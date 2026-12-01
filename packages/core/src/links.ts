@@ -10,6 +10,7 @@
  */
 
 import { findHeading } from './line-symbols';
+import { stringOrNull } from './guards';
 
 /** The part of ProseMirror's JSON form that link extraction reads. */
 export interface DocJson {
@@ -52,14 +53,12 @@ export const CONTEXT_RADIUS = 100;
  */
 export const CONTEXT_LINKS = 10;
 
-const str = (value: unknown): string | null => (typeof value === 'string' ? value : null);
-
 export function linkRefOf(attrs: Readonly<Record<string, unknown>> | undefined): LinkRef {
   return {
-    noteId: str(attrs?.['noteId']) || null,
-    target: str(attrs?.['target']) ?? '',
-    heading: str(attrs?.['heading']),
-    alias: str(attrs?.['alias']),
+    noteId: stringOrNull(attrs?.['noteId']) || null,
+    target: stringOrNull(attrs?.['target']) ?? '',
+    heading: stringOrNull(attrs?.['heading']),
+    alias: stringOrNull(attrs?.['alias']),
   };
 }
 

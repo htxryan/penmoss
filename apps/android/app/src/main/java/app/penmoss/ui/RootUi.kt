@@ -1,10 +1,6 @@
 package app.penmoss.ui
 
-import kotlinx.coroutines.CoroutineScope
-import androidx.compose.runtime.rememberCoroutineScope
 import android.content.Context
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.net.Uri
 import android.view.Window
 import androidx.activity.compose.BackHandler
@@ -18,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -32,34 +29,33 @@ import app.penmoss.feedback.FeedbackWhere
 import app.penmoss.feedback.NoteExtras
 import app.penmoss.feedback.WhereFacts
 import app.penmoss.feedback.feedbackActivity
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import app.penmoss.ui.common.FolderItem
 import app.penmoss.ui.common.Items
 import app.penmoss.ui.common.LocalNoteSelection
 import app.penmoss.ui.common.NoteItem
 import app.penmoss.ui.common.NoteSelection
 import app.penmoss.ui.common.Picked
-import app.penmoss.ui.common.SelectionBar
 import app.penmoss.ui.common.Said
+import app.penmoss.ui.common.SelectionBar
 import app.penmoss.ui.common.SnackbarTone
+import app.penmoss.ui.common.copyText
 import app.penmoss.ui.common.moveNotesAndSay
 import app.penmoss.ui.common.moveNotesToTrashWithUndo
 import app.penmoss.ui.common.moveTitle
 import app.penmoss.ui.common.say
-import app.penmoss.ui.note.AgentReference
-import app.penmoss.ui.note.agentReferenceIn
-import app.penmoss.ui.home.homeRoutes
+import app.penmoss.ui.folders.FolderAi
 import app.penmoss.ui.folders.FolderDeleteDialog
 import app.penmoss.ui.folders.FolderNameDialog
 import app.penmoss.ui.folders.FolderPickerFor
 import app.penmoss.ui.folders.FolderPickerForMove
-import app.penmoss.ui.folders.FolderAi
 import app.penmoss.ui.folders.FolderSheet
 import app.penmoss.ui.folders.NewFolderDialog
+import app.penmoss.ui.folders.TransferJob
+import app.penmoss.ui.folders.TransferPickerFor
+import app.penmoss.ui.folders.TransferWords
 import app.penmoss.ui.folders.createFolderAndSay
 import app.penmoss.ui.folders.deleteFolderAndSay
+import app.penmoss.ui.folders.duplicateNote
 import app.penmoss.ui.folders.folderRoutes
 import app.penmoss.ui.folders.moveFolderAndSay
 import app.penmoss.ui.folders.moveNoteAndSay
@@ -67,16 +63,18 @@ import app.penmoss.ui.folders.renameFolderAndSay
 import app.penmoss.ui.folders.reorderFolderAndSay
 import app.penmoss.ui.folders.reorderNoteAndSay
 import app.penmoss.ui.folders.sortFolderAndSay
-import app.penmoss.ui.folders.TransferJob
-import app.penmoss.ui.folders.TransferPickerFor
-import app.penmoss.ui.folders.TransferWords
-import app.penmoss.ui.folders.duplicateNote
 import app.penmoss.ui.folders.transferAndSay
+import app.penmoss.ui.home.homeRoutes
+import app.penmoss.ui.note.AgentReference
+import app.penmoss.ui.note.agentReferenceIn
+import app.penmoss.ui.settings.SettingsRoutes
 import app.penmoss.ui.trash.NoteActionsSheet
 import app.penmoss.ui.trash.moveToTrashWithUndo
 import app.penmoss.ui.trash.trashRefusedMessage
-import app.penmoss.ui.trash.titleOf
-import app.penmoss.ui.settings.SettingsRoutes
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 /**
  * What a git notebook's screens share (A6): the navigation, the snackbar over every screen, the
@@ -214,7 +212,7 @@ internal class RootUi(
     /** Puts refused captures' text on the clipboard, one after another (A345), and says so. */
     fun copyCaptures(captures: List<Captures.Refused>) {
         val text = captures.joinToString("\n\n---\n\n") { it.text }
-        context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Penmoss captures", text))
+        context.copyText("Penmoss captures", text)
         say(Said(if (captures.size == 1) "Copied the capture." else "Copied ${captures.size} captures.", SnackbarTone.Done))
     }
 
@@ -295,18 +293,18 @@ internal class RootUi(
 
     /** Opens Move to Notebook…'s or Copy to Notebook…'s picker for one note (PEN-217). */
     fun transferNote(note: NoteItem, move: Boolean) {
-        transferring = TransferJob(listOf(note.id), emptyList(), move, "“${titleOf(note.title)}”")
+        transferring = TransferJob(listOf(note.id), emptyList(), move, "“${Items.noteTitle(note.title)}”")
     }
 
     /** The same for the notes chosen in selection mode: one by its title, several by how many. */
     fun transferSelected(picked: List<Picked>, move: Boolean) {
-        val what = picked.singleOrNull()?.let { "“${titleOf(it.title)}”" } ?: "${picked.size} Notes"
+        val what = picked.singleOrNull()?.let { "“${Items.noteTitle(it.title)}”" } ?: "${picked.size} Notes"
         transferring = TransferJob(picked.map { it.id }, emptyList(), move, what)
     }
 
     /** The same for a folder, with everything in it. */
     fun transferFolder(folder: FolderItem, move: Boolean) {
-        transferring = TransferJob(emptyList(), listOf(folder.id), move, "“${folder.name.ifBlank { "Untitled folder" }}”")
+        transferring = TransferJob(emptyList(), listOf(folder.id), move, "“${Items.folderName(folder.name)}”")
     }
 
     /** Moves or copies [job] to another notebook's [folder] (null: its top level), and says so. */

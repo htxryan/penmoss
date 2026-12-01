@@ -9,12 +9,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import app.penmoss.ui.common.openUrl
 import app.penmoss.ui.open
 import app.penmoss.ui.settings.SettingsHost
 import app.penmoss.ui.settings.settingsRoutes
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /**
  * The app's home (T50 G7, A828; T59, A1040; PEN-146): the git notebooks on this phone, each opening
@@ -61,9 +62,7 @@ fun NotebooksHome(
                         },
                     )
                     // A phone with notebooks from before the usage question is asked it once, before Home (PEN-137, AC9).
-                    else -> app.penmoss.git.firstrun.ConsentGate(graph.analytics, openUrl = { url ->
-                        runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
-                    }) { when {
+                    else -> app.penmoss.git.firstrun.ConsentGate(graph.analytics, openUrl = context::openUrl) { when {
                     land -> {
                         androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
                         androidx.compose.runtime.LaunchedEffect(Unit) {

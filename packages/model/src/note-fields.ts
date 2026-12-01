@@ -8,7 +8,8 @@ import { readIdentity, readTitle } from './note';
 import { frontmatterTags } from './tags';
 import { readAiSetting, readDescription } from './description';
 import type { Yjs14Replica } from './yjs14';
-import type { createFrontmatter } from '@penmoss/core';
+import type * as Core from '@penmoss/core';
+import type { createFrontmatter, LinkResolver } from '@penmoss/core';
 import { AI_DESCRIPTION_FRONTMATTER } from '@penmoss/core/ai-description';
 
 /** Fields for a whole note's frontmatter (Copy as Markdown with nothing selected). */
@@ -30,4 +31,26 @@ export function noteFields(noteId: string, replica: Yjs14Replica): NoteFields {
     ...(description ? { description } : {}),
     ...(ai !== 'inherit' ? { [AI_DESCRIPTION_FRONTMATTER]: ai } : {}),
   };
+}
+
+/** The parts of the codec a note's markdown needs (the caller loads it when it chooses). */
+export type SourceCodec = Pick<typeof Core, 'createFrontmatter' | 'schema' | 'serializeMarkdown'>;
+
+/**
+ * The open note as stored markdown (T11's source view, A1133): frontmatter plus `body`, the
+ * editor's document as JSON (`editor.getJSON()`), with each wikilink written with its target's
+ * current title (`links`, T16), as the git notebook writes the note's file.
+ */
+export function noteSourceMarkdown(
+  codec: SourceCodec,
+  noteId: string,
+  replica: Yjs14Replica,
+  body: unknown,
+  links?: LinkResolver,
+): string {
+  const frontmatter = codec.createFrontmatter(noteFields(noteId, replica));
+  return codec.serializeMarkdown(
+    { frontmatter, doc: codec.schema.nodeFromJSON(body) },
+    links ? { links } : {},
+  );
 }

@@ -10,7 +10,7 @@
  * pushed gets a detached `penmoss notebook sync` of its own (A847).
  */
 import { notebookTag } from '@penmoss/core/note-ref';
-import { clientName, NotebookOps } from '@penmoss/git-notebook';
+import { NotebookOps, pendingCount } from '@penmoss/git-notebook';
 import {
   CHANNEL_CHECK_MS,
   CommentChannel,
@@ -24,21 +24,26 @@ import {
 } from '@penmoss/git-notebook/local';
 import { FileStorage } from '@penmoss/git-notebook/node';
 import { stat } from 'node:fs/promises';
-import { hostname } from 'node:os';
-import { basename, join } from 'node:path';
+import { join } from 'node:path';
 import { CliError } from '../errors';
 import type { NotebookSyncSummary } from '../io';
 import type { Clones, OpenedClone } from './clone';
 import { SharedMeaning, type MeaningTarget } from './mcp-meaning';
-import type { McpIo, McpSessionOptions } from './mcp-session';
+import {
+  channelIdentity,
+  detachSync,
+  errorMessage,
+  LOCK_WAIT_MS,
+  type McpIo,
+  type McpSessionOptions,
+  PULL_EVERY_MS,
+  PUSH_DELAY_MS,
+  serveLines,
+} from './mcp-shared';
 import type { NotebookRegistry, StoredNotebook } from './registry';
 
-/** How long a detached exit sync waits for the stopping server's lock (A847). */
-const DETACHED_SYNC_WAIT_S = 120;
 /** A notebook used this recently is pulled on the cadence; one idle longer is left alone. */
 const IN_USE_MS = 15 * 60_000;
-/** How long a call waits for a clone's lock (as `--notebook`'s server). */
-const LOCK_WAIT_MS = 30_000;
 
 /** A served notebook: the name the agent passes, and the agent copy it is reached through. */
 interface ServedClone {
@@ -88,7 +93,6 @@ interface SlotHost {
   readonly now: () => number;
 }
 
-const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 const late = (ms: number) =>
   new Promise<'late'>((resolve) => {
     const timer = setTimeout(() => resolve('late'), ms);
@@ -148,7 +152,7 @@ class Slot implements MeaningTarget {
     this.started ??= (async () => {
       const storage = new FileStorage(this.host.clones.dir(this.entry));
       const saved = (await storage.load().catch(() => null))?.meta;
-      this.pending = saved ? Object.keys(saved.dirty).length > 0 || saved.workspaceDirty : false;
+      this.pending = saved ? pendingCount(saved) > 0 : false;
       await this.sync('start');
     })();
     return this.started;
@@ -262,7 +266,7 @@ class Slot implements MeaningTarget {
       const done = await clones.sync(this.entry, current);
       this.syncedOnce = true;
       const meta = current.engine.replica.state;
-      this.pending = Object.keys(meta.dirty).length > 0 || meta.workspaceDirty;
+      this.pending = pendingCount(meta) > 0;
       for (const warning of done.warnings) io.log(`penmoss: ${this.name}: ${warning}`);
       for (const [path, reason] of Object.entries(done.skipped)) {
         io.log(`penmoss: ${this.name}: skipped ${path}: ${reason}`);
@@ -274,7 +278,7 @@ class Slot implements MeaningTarget {
       }
       return done;
     }).catch((error: unknown) => {
-      io.log(`penmoss: could not sync ${this.name}: ${message(error)}`);
+      io.log(`penmoss: could not sync ${this.name}: ${errorMessage(error)}`);
       return undefined;
     });
   }
@@ -306,7 +310,7 @@ export class McpNotebooks {
   private served: readonly Slot[] = [];
   private registryStamp: number | null = -1;
   private readonly host: SlotHost;
-  /** The model, once for every notebook (PEN-153), while Search by Meaning is on. */
+  /** The model, once for every notebook (PEN-153), while Semantic Search is on. */
   private meaning: SharedMeaning | null = null;
 
   constructor(
@@ -322,8 +326,8 @@ export class McpNotebooks {
       clones,
       io,
       // In channel mode a notebook's own writes go at once (A1063): a reply is waited for.
-      pushDelayMs: channelOptions !== undefined ? 0 : (options.pushDelayMs ?? 60_000),
-      pullEveryMs: options.pullEveryMs ?? 120_000,
+      pushDelayMs: channelOptions !== undefined ? 0 : (options.pushDelayMs ?? PUSH_DELAY_MS),
+      pullEveryMs: options.pullEveryMs ?? PULL_EVERY_MS,
       now: Date.now,
     };
   }
@@ -362,10 +366,9 @@ export class McpNotebooks {
   /** The client, once it said who it is: every notebook's Send to… names the session by it. */
   private client: { readonly name?: unknown; readonly title?: unknown } | null = null;
 
-  /** One session, one name in every notebook (PEN-157): its client, then `--name` or the folder. */
+  /** One session, one name in every notebook (PEN-157). */
   private channelLabel(): string {
-    const cwd = process.cwd();
-    return `${clientName(this.client)} · ${this.channelOptions?.name ?? (basename(cwd) || cwd)}`;
+    return channelIdentity(this.channelOptions?.name, this.client).label;
   }
 
   /**
@@ -374,8 +377,6 @@ export class McpNotebooks {
    */
   private openChannel(slot: Slot): CommentChannel | null {
     if (!this.channelOptions) return null;
-    const cwd = process.cwd();
-    const name = this.channelOptions.name ?? `${hostname()}:${cwd}`;
     const heads = this.clones.transportFor(slot.entry);
     const io = this.io;
     const channel = new CommentChannel(
@@ -389,11 +390,7 @@ export class McpNotebooks {
         notify: (note) => io.write(JSON.stringify(withNotebook(note, slot.name))),
         log: (text) => io.log(text.replace(/^penmoss: /, `penmoss: ${slot.name}: `)),
       },
-      {
-        name,
-        label: this.channelLabel(),
-        host: hostname(),
-      },
+      channelIdentity(this.channelOptions.name, this.client),
     );
     if (this.initialized) channel.start();
     return channel;
@@ -401,7 +398,7 @@ export class McpNotebooks {
 
   private async heartbeat(slot: Slot): Promise<void> {
     await slot.channel?.heartbeat().catch((error: unknown) => {
-      this.io.log(`penmoss: could not list this session in ${slot.name}: ${message(error)}`);
+      this.io.log(`penmoss: could not list this session in ${slot.name}: ${errorMessage(error)}`);
     });
   }
 
@@ -488,44 +485,19 @@ export class McpNotebooks {
           for (const slot of this.served) void this.heartbeat(slot);
         }, this.options.heartbeatMs ?? HEARTBEAT_MS)
       : null;
-    // Set by the signal's callback, so not narrowed to its first value.
-    let stoppedBy = null as string | null;
-    const stop = io.stopped?.then((signal) => {
-      stoppedBy = signal;
-      return null;
-    });
-    const lines = io.lines[Symbol.asyncIterator]();
-    try {
-      for (;;) {
-        const next = await (stop ? Promise.race([lines.next(), stop]) : lines.next());
-        if (next === null || next.done) break;
-        // A signal waits for the call in hand: its reply, and its edit marked pending.
-        const reply = await server.line(next.value);
-        if (reply !== null) io.write(reply);
-      }
-    } finally {
-      if (stoppedBy !== null) void lines.return?.();
+    const how = await serveLines(io, server, async () => {
       clearInterval(pulls);
       if (ticks) clearInterval(ticks);
       if (heartbeats) clearInterval(heartbeats);
       for (const slot of this.slots.values()) slot.stopTimers();
       await this.meaning?.close();
-    }
-    // On exit, what is left goes (A825, A847): each notebook's edits to a detached sync of its
-    // own, since the client kills this process moments after stopping it. The edits are on disk
-    // either way; only where nothing can be detached does this process push itself.
-    const how = stoppedBy !== null ? `stopped by ${stoppedBy}` : 'stdin closed';
-    const left: Slot[] = [];
-    for (const slot of this.slots.values()) {
-      if (!slot.pending) continue;
-      const log = join(this.clones.dir(slot.entry), 'detached-sync.log');
-      const args = ['notebook', 'sync', slot.entry.name, '--wait', String(DETACHED_SYNC_WAIT_S)];
-      if (io.detach?.(args, log)) {
-        io.log(`penmoss: ${how}: syncing ${slot.name} in the background (log: ${log})`);
-      } else {
-        left.push(slot);
-      }
-    }
+    });
+    // Each notebook's edits go to a detached sync of its own; the edits are on disk either way.
+    const left = [...this.slots.values()].filter(
+      (slot) =>
+        slot.pending &&
+        !detachSync(io, this.clones.dir(slot.entry), slot.entry.name, slot.name, how),
+    );
     await Promise.all([...this.slots.values()].map((slot) => slot.idle()));
     for (const slot of left) if (slot.pending) await slot.sync('exit');
   }

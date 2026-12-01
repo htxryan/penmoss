@@ -23,9 +23,10 @@ import { credentialsOf, keepApp, readApp, summaryOf, type AppSummary, type Store
 import { placeKey, readBasics, readConfig, sameLogin, type RelaySettings } from './config';
 import { iconResponse } from './icon';
 import { AppTokens, type OwnerToken } from './github-auth';
-import { branchesOf, type GitHubCall } from './github-api';
+import { branchesOf, type Answer, type GitHubCall } from './github-api';
 import { namedIn, placesOf, readNotebookList, writeNotebookList } from './notebook-list';
-import { loginHandler, storeOf, type GrantProps, type LoginEnv, type RelayStore } from './login';
+import { loginHandler, type GrantProps } from './login';
+import { storeOf, type LoginEnv, type RelayStore } from './store';
 import type { NotebookRow } from './notebooks';
 import { prefixOf, Relay } from './relay';
 import { PrefixedBlobs, SqlBlobs } from './storage';
@@ -38,7 +39,8 @@ export interface Env extends LoginEnv, RelaySettings {
   readonly PENMOSS_ANALYTICS_URL?: string;
 }
 
-type Answer<T> = T | { readonly problem: string };
+/** Workers' `fetch`, called unbound (a method reference loses its `this` and throws). */
+const workerFetch: typeof fetch = (input, init) => fetch(input, init);
 
 /** Add Notebook's bridge calls the page may make (`AddBridge`), by name. */
 const ADD_CALLS = new Set([
@@ -103,13 +105,11 @@ export class RelayNotebook extends DurableObject<Env> implements RelayStore {
     repository: string,
     token: string | null,
   ): GitHubCall | { readonly problem: string } {
-    const basics = this.basics();
-    const call = (input: RequestInfo | URL, init?: RequestInit) => fetch(input, init);
-    if (token) return { api: basics.api, fetch: call, token: () => Promise.resolve(token) };
-    const app = readApp(this.blobs);
-    if (!app) return { problem: 'Set up the relay’s GitHub App first.' };
-    const tokens = new AppTokens({ app: credentialsOf(app), api: basics.api, fetch: call });
-    return { api: basics.api, fetch: call, token: () => tokens.token(repository) };
+    const api = this.basics().api;
+    if (token) return { api, fetch: workerFetch, token: () => Promise.resolve(token) };
+    const tokens = this.appTokens();
+    if (!tokens) return { problem: 'Set up the relay’s GitHub App first.' };
+    return { api, fetch: workerFetch, token: () => tokens.token(repository) };
   }
 
   override fetch(request: Request): Promise<Response> {
@@ -172,7 +172,7 @@ export class RelayNotebook extends DurableObject<Env> implements RelayStore {
     return new AppTokens({
       app: credentialsOf(app),
       api: this.basics().api,
-      fetch: (input, init) => fetch(input, init),
+      fetch: workerFetch,
     });
   }
 
@@ -191,7 +191,7 @@ export class RelayNotebook extends DurableObject<Env> implements RelayStore {
       changed: () => {
         this.built = null;
       },
-      fetch: (input, init) => fetch(input, init),
+      fetch: workerFetch,
     });
   }
 
@@ -236,7 +236,7 @@ export class RelayNotebook extends DurableObject<Env> implements RelayStore {
       notebooks: () => readNotebookList(this.blobs),
       app: () => this.appTokens(),
       author: () => this.bridge().identity(),
-      fetch: (input, init) => fetch(input, init),
+      fetch: workerFetch,
     });
     return this.browserGit.call(key, body);
   }

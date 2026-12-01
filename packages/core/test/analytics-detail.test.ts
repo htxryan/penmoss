@@ -33,7 +33,7 @@ import {
   renewRefKey,
   resetInstall,
 } from '../src/analytics/node/ref-key';
-import { batchBody } from '../src/analytics/node/sender';
+import { batchBody } from '../src/analytics/sender';
 import { scrubLogLine } from '../src/analytics/scrub';
 import type { ScrollClock } from '../src/analytics/scroll';
 import type { StoredEvent } from '../src/analytics/viewer';

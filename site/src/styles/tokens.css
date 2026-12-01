@@ -43,6 +43,9 @@
   --pm-moss-deep: #6e9a47;
   --pm-moss-light: #c9e3ae;
 
+  /* A feature missing from a platform, in the docs' Features table */
+  --pm-miss: #b3261e;
+
   /* The terminal on the home page */
   --pm-term-bg: #1b231c;
   --pm-term-ink: #dde6d5;
@@ -81,4 +84,5 @@
   --pm-moss: #86ae5e;
   --pm-moss-deep: #9cc870;
   --pm-moss-light: #c9e3ae;
+  --pm-miss: #f2b8b5;
 }

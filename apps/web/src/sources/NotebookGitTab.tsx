@@ -3,7 +3,7 @@ import { useId, useState, type FormEvent } from 'react';
 import { type DesktopGit, type GitNotebookInfo } from '../desktop/bridge';
 import { useGitInfo } from './hooks';
 import type { GitSource } from './git-source';
-import { SettingRow, Switch } from '../theme/look-rows';
+import { SettingRow, Switch } from '../pages/settings-rows';
 import { type Answer } from './notebook-settings-shared';
 
 /** Git: this notebook's commit name and email, signing, and the sign-in it uses. */

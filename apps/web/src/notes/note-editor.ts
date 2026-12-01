@@ -13,7 +13,6 @@ import {
   type FileServices,
   type SymbolSource,
 } from '@penmoss/editor';
-import { formatCombo } from '@penmoss/editor/keys';
 import { noteFields } from '@penmoss/model/note-fields';
 import { bindTitleField } from '@penmoss/model/title';
 import type { Yjs14Replica } from '@penmoss/model/yjs14';
@@ -42,6 +41,7 @@ import {
   typedAfterEnter,
   type QueuedEnter,
 } from './title-field';
+import { symbolShortcutOf } from '@penmoss/editor/commands';
 
 /**
  * Focuses the body at the caret just placed in it (the title's ↓ or Enter, a note opened for its
@@ -301,10 +301,7 @@ export function useNoteEditor({
               // Comment threads (T48): their passages, and the selection toolbar's Comment.
               comments: true,
               onEditSymbols: () => commands.run('app.symbols', { source: 'menu' }),
-              symbolShortcut: (index) => {
-                const combo = commands.keysOf(`editor.symbol${index + 1}`)[0];
-                return combo ? formatCombo(combo) : null;
-              },
+              symbolShortcut: symbolShortcutOf((id) => commands.keysOf(id)),
               // Copy as Markdown of a whole note carries its frontmatter, like the source view (T15).
               clipboard: {
                 note: () => noteFields(id, note.replica),

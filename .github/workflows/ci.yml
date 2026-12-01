@@ -33,7 +33,7 @@ permissions:
 
 concurrency:
   # A pull request's new push cancels its older run. Main's runs never queue behind each other
-  # (A403): a run whose Mac jobs wait hours for the Mac must not hold up the next merge's APK.
+  # (A403): a slow run's Mac jobs must not hold up the next merge's APK.
   # The jobs that change releases share their own group instead.
   group: ${{ github.event_name == 'pull_request' && format('ci-{0}', github.ref) || format('ci-run-{0}', github.run_id) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}

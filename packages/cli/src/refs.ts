@@ -6,13 +6,15 @@
  * listing them. A folder is `/` (the top level), its path (`Projects/Garden`,
  * ignoring case) or its id.
  */
+import { isUlid } from '@penmoss/core/ids';
 import { isShortNoteRef } from '@penmoss/core/note-ref';
 import { LocalError, type LocalNotebook } from '@penmoss/git-notebook/local';
 import type { Context } from './command';
 import { ApiError, CliError, EXIT } from './errors';
 import { when } from './format';
 
-const ULID = /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/i;
+/** A full id, in any case. */
+const fullId = (name: string) => isUlid(name.toUpperCase());
 /** The most notes an ambiguous title lists; one more is asked for, to know there are more. */
 const MAX_LISTED = 20;
 const ID = /^[A-Za-z0-9_-]{1,80}$/;
@@ -26,7 +28,7 @@ export interface NoteRef {
 export async function resolveNote(context: Context, ref: string): Promise<NoteRef> {
   const name = ref.trim();
   if (!name) throw new CliError(EXIT.USAGE, 'a note id or title is required', 'invalid_request');
-  if (ULID.test(name)) return { id: name.toUpperCase(), title: null };
+  if (fullId(name)) return { id: name.toUpperCase(), title: null };
   // A short reference (PEN-69, `K7QD-9HTF2CXA`): the notebook finds the note it names.
   if (isShortNoteRef(name)) {
     return context.read((notebook) => {
@@ -74,7 +76,7 @@ export async function listFolder(
   const list = (input: { folderId?: string; path?: string }) =>
     context.read((notebook) => notebook.listFolder(input));
   if (!name || name === '/') return list({});
-  if (ULID.test(name)) return list({ folderId: name });
+  if (fullId(name)) return list({ folderId: name });
   try {
     return await list({ path: name });
   } catch (error) {
@@ -98,6 +100,6 @@ export async function listFolder(
 export async function resolveFolder(context: Context, ref: string): Promise<string | null> {
   const name = ref.trim();
   if (!name || name === '/') return null;
-  if (ULID.test(name)) return name.toUpperCase();
+  if (fullId(name)) return name.toUpperCase();
   return (await listFolder(context, name)).folder?.id ?? null;
 }

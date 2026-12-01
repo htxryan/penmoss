@@ -20,6 +20,7 @@ import { editorSchema } from '@penmoss/editor/schema';
 import { Icon } from '@penmoss/ui/icons';
 import {
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -43,11 +44,11 @@ import {
   type ReadNote,
 } from './compare';
 import { useFit } from './fit';
-import { authorName, time } from './format';
+import { authorName } from './format';
 import { AuthorMark } from './parts';
 import type { HistoryDetail, HistorySource, HistoryVersion } from './source';
 import { useTrackedDialog } from '../analytics/dialog';
-import { pluralise } from '@penmoss/core/words';
+import { pluralise, shortWhen } from '@penmoss/core/words';
 
 type Side = 'left' | 'right';
 
@@ -310,10 +311,7 @@ export function VersionView({
   // Esc closes it from anywhere in it or in the panel, before the panel's own Esc closes the
   // panel. Not from elsewhere: a menu or the palette over it takes its own Esc.
   const tracked = useTrackedDialog('version');
-  const closeRef = useRef(onClose);
-  useLayoutEffect(() => {
-    closeRef.current = onClose;
-  });
+  const close = useEffectEvent(onClose);
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return;
@@ -326,7 +324,7 @@ export function VersionView({
       if (!within) return;
       event.preventDefault();
       event.stopPropagation();
-      closeRef.current();
+      close();
     };
     document.addEventListener('keydown', onKeyDown, true);
     return () => document.removeEventListener('keydown', onKeyDown, true);
@@ -364,7 +362,7 @@ export function VersionView({
         : null,
     [then, now, version.id],
   );
-  const when = time(version.createdAt);
+  const when = shortWhen(version.createdAt);
   const different = rows ? differs(rows) : false;
   /** Read, and the same as now: one placeholder, in Diff and Full File alike (Ryan's review of #210). */
   const same = rows !== null && rows !== undefined && !different;
@@ -507,8 +505,8 @@ export function VersionView({
             <span className="history-action-word">Copy</span>
           </button>
           <span className="history-view-sep" aria-hidden="true" />
-          {/* The app's × for a dialog (Ryan): Close, its tooltip Close (Esc). */}
-          <DialogClose label="Close" onClose={onClose} />
+          {/* The app’s × for a dialog (Ryan): Close Version, its tooltip Close Version (Esc). */}
+          <DialogClose label="Close Version" onClose={onClose} />
         </div>
         {/* One scroll for both sides, so they move together and stay level. The sides' names
             scroll in it too, over them, so the two lines between the sides are one. */}

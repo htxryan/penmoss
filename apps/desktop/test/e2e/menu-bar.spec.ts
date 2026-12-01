@@ -1,13 +1,13 @@
-import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
+import { expect, test, type ElectronApplication } from '@playwright/test';
 import { EVENT } from '../../src/ipc-contract';
 import {
-  body,
+  gitNotebook,
   launch,
+  type Launched,
+  newNote,
   removeDataDirs,
   runInMainPage,
-  gitNotebook,
   ULID,
-  type Launched,
 } from './support';
 
 // T51 item 17 (A945, A946): the menu bar icon. On by default (T53 item 6); Settings → Quick Capture
@@ -18,7 +18,6 @@ import {
 // template image in a light and a dark menu bar, is checked by hand on a Mac.
 
 const mac = process.platform === 'darwin';
-const NEW_NOTE = mac ? 'Meta+Alt+KeyN' : 'Alt+KeyN';
 const RUN = `m${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
 const opened: Launched[] = [];
 
@@ -74,18 +73,6 @@ const runCommand = (app: ElectronApplication, id: string) =>
         .webContents.send(channel, { id: command, accelerator: null }),
     [EVENT.menuCommand, id] as const,
   );
-
-async function newNote(page: Page, title: string, text: string): Promise<string> {
-  await expect(page.locator('button[data-command="note.new"]')).toBeVisible();
-  await page.keyboard.press(NEW_NOTE);
-  await expect(page).toHaveURL(ULID);
-  await expect(page.getByTestId('note-title')).toBeFocused();
-  await page.keyboard.type(title);
-  await page.keyboard.press('Enter');
-  await page.keyboard.type(text);
-  await expect(body(page)).toContainText(text);
-  return ULID.exec(new URL(page.url()).pathname)![1]!;
-}
 
 test('the menu bar icon: on by default, off and on from Settings → Quick Capture, its menu lists Quick Access and opens notes', async () => {
   const launched = await start();

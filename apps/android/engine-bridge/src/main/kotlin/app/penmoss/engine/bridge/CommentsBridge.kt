@@ -1,5 +1,6 @@
 package app.penmoss.engine.bridge
 
+import app.penmoss.engine.api.string
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -564,9 +565,6 @@ internal object CommentsBridge {
             },
         )
     }
-
-    private fun JsonObject.string(key: String): String? =
-        (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
 
     private fun JsonObject.id(key: String): String? = string(key)?.takeIf(CommentLimits.ID::matches)
 

@@ -1,5 +1,5 @@
 /**
- * Release notes in Settings → Updates (PEN-108, A-NEW): which notes each view shows, from
+ * Release notes in Settings → Updates (PEN-108, A1304): which notes each view shows, from
  * `release-notes.json` (.github/scripts/release-notes.mjs writes it; main fetches and caches it,
  * apps/desktop/src/release-notes.ts). Pure, so the views are tested without a window.
  *
@@ -20,7 +20,7 @@ import type {
   DesktopReleaseNotes,
   DesktopReleaseNotesRelease,
 } from '../desktop/bridge';
-import { counted } from '@penmoss/core/words';
+import { capitalise, counted } from '@penmoss/core/words';
 
 /** The `release-notes.json` schema this app reads; a newer file shows a link instead. */
 const NOTES_SCHEMA = 1;
@@ -135,7 +135,7 @@ export function versionLabel(version: string): string {
 }
 
 /** A version as a heading names it (Title Case): "Build 1183", "0.2.1". */
-const headingVersion = (version: string) => version.charAt(0).toUpperCase() + version.slice(1);
+const headingVersion = capitalise;
 
 /**
  * The notes Settings → Updates shows: `current` is this app's version, `offered` the newer one
@@ -274,10 +274,7 @@ const changes = (block: NotesBlock) =>
 
 /** What's New's summary: the version it shows first and its changes, "Build 1413 · 12 changes". */
 export function whatsNewSummary(view: NotesView, current: string, offered: string | null): string {
-  const label = (version: string) => {
-    const words = versionLabel(version);
-    return words.charAt(0).toUpperCase() + words.slice(1);
-  };
+  const label = (version: string) => capitalise(versionLabel(version));
   if (view.status !== 'ok') return 'On GitHub';
   const block = view.offered ?? view.current;
   const version = view.offered && offered ? offered : current;

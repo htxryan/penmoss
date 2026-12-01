@@ -3,6 +3,9 @@
  * or stalled. A job that has waited longer than `timeouts.ciMinutes` without starting means no
  * runner picked it up (a Mac asleep or busy): that pauses the run, it never fails it.
  */
+import { stripVTControlCharacters } from 'node:util';
+import { GhError, type Gh } from './github.ts';
+
 export interface CheckRun {
   readonly name: string;
   readonly state: string;
@@ -52,9 +55,7 @@ export function jobIdOf(check: CheckRun): string | undefined {
  * (the runner's own teardown comes after), without colour codes or timestamps.
  */
 export function failedLines(log: string, count = 60): string {
-  const lines = log
-    // eslint-disable-next-line no-control-regex
-    .replaceAll(/\u001b\[[0-9;?]*[A-Za-z]/g, '')
+  const lines = stripVTControlCharacters(log)
     .split('\n')
     .map((l) => l.replace(/^\uFEFF?\d{4}-\d\d-\d\dT[\d:.]+Z /, '').trimEnd());
   const last = lines.findLastIndex((l) => l.includes('##[error]'));
@@ -68,4 +69,27 @@ export function failedLines(log: string, count = 60): string {
 /** The Actions run ID in a check's link, for `gh run view <id> --log-failed`. */
 export function runIdOf(check: CheckRun): string | undefined {
   return /\/actions\/runs\/(\d+)/.exec(check.link)?.[1];
+}
+
+/**
+ * A PR's checks, with the workflow each is in: whether a failed job passes on main (A1328).
+ * gh exits 8 while checks are pending and 1 when there are none yet, printing JSON or nothing:
+ * both read as no checks.
+ */
+export function prChecks(gh: Gh, repo: string, pr: string): Promise<CheckRun[]> {
+  return gh
+    .json<CheckRun[]>([
+      'pr',
+      'checks',
+      pr,
+      '--repo',
+      repo,
+      '--json',
+      'name,state,bucket,link,startedAt,workflow',
+    ])
+    .catch((error: unknown) => {
+      // Exit 0 with nothing to parse (no checks yet) is none too.
+      if (error instanceof GhError || error instanceof SyntaxError) return [];
+      throw error;
+    });
 }

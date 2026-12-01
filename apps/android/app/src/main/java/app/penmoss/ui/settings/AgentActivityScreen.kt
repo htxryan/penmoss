@@ -23,14 +23,11 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import app.penmoss.analytics.TrackScroll
-import app.penmoss.ui.common.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import app.penmoss.ui.common.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -46,10 +43,14 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import app.penmoss.analytics.TrackScroll
 import app.penmoss.analytics.trackedClick
-import app.penmoss.ui.common.PenmossSnackbar
 import app.penmoss.ui.common.BackButton
+import app.penmoss.ui.common.OutlinedButton
+import app.penmoss.ui.common.PenmossSnackbar
+import app.penmoss.ui.common.TextButton
 import app.penmoss.ui.common.roles
+import app.penmoss.ui.common.say
 
 /** The words for an empty list (#172, A920): read from each notebook's branch, so no tags. */
 internal const val NO_AGENT_ACTIVITY = "No agent has moved notes or changed folders or settings in your notebooks in the last 30 days."
@@ -66,7 +67,7 @@ fun AgentActivityScreen(
     ui: AgentActivityUi,
     onBack: () -> Unit,
     onRetry: () -> Unit,
-    onFilter: (notebook: String, agent: String, group: String) -> Unit,
+    onFilter: (notebook: String, agent: String) -> Unit,
     onUndo: (ActivityItem) -> Unit,
     onMessageShown: () -> Unit,
     now: Long = System.currentTimeMillis(),
@@ -74,7 +75,7 @@ fun AgentActivityScreen(
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(ui.message) {
         val message = ui.message ?: return@LaunchedEffect
-        snackbar.showSnackbar(message, duration = SnackbarDuration.Long)
+        snackbar.say(message.text, message.tone, duration = SnackbarDuration.Long)
         onMessageShown()
     }
     Scaffold(
@@ -145,18 +146,16 @@ private fun FilterMenu(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Filters(ui: AgentActivityUi, items: List<ActivityItem>, onFilter: (String, String, String) -> Unit) {
+private fun Filters(ui: AgentActivityUi, items: List<ActivityItem>, onFilter: (String, String) -> Unit) {
     val notebooks = listOf("all" to "All Notebooks") + ui.notebooks
-    val agents = listOf("all" to "All Agents") + activityAgents(items.map { it.entry })
+    // The notebook and the agent, as on the Mac (`filterActivity`).
+    val agents = listOf("all" to "All Agents") + activityAgents(items.map { it.entry }).map { it to it }
     FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         FilterMenu("activityNotebook", "Notebook", ui.notebook != "all", notebooks.firstOrNull { it.first == ui.notebook }?.second ?: "All Notebooks", notebooks, event = "settings.agent-activity.filter.notebook") {
-            onFilter(it, ui.agent, ui.group)
+            onFilter(it, ui.agent)
         }
         FilterMenu("activityAgent", "Agent", ui.agent != "all", agents.firstOrNull { it.first == ui.agent }?.second ?: "All Agents", agents, event = "settings.agent-activity.filter.agent") {
-            onFilter(ui.notebook, it, ui.group)
-        }
-        FilterMenu("activityGroup", "Changes", ui.group != "all", ACTIVITY_GROUPS.firstOrNull { it.first == ui.group }?.second ?: "All Changes", ACTIVITY_GROUPS, event = "settings.agent-activity.filter.changes") {
-            onFilter(ui.notebook, ui.agent, it)
+            onFilter(ui.notebook, it)
         }
     }
 }

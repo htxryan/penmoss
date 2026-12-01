@@ -9,6 +9,7 @@ import { useSourcesRegistry } from '../sources/hooks';
 import { useEveryOpenNoteList } from '../sources/lists';
 import type { Source } from '../sources/registry';
 import { currentEntry, isBareHome, noteIdOfPath, type TabsState } from './state';
+import { displayTitle } from '@penmoss/core/titles';
 
 type PageKind = 'note' | 'home' | 'graph' | 'trash' | 'tags' | 'settings' | 'other';
 
@@ -65,7 +66,7 @@ export function pageTitle(path: string, titleOf: (noteId: string) => string | un
   const note = kind === 'note' ? noteIdOfPath(path) : null;
   return note === null
     ? PAGE_TITLES[kind === 'note' ? 'other' : kind]
-    : titleOf(note) || 'Untitled';
+    : displayTitle(titleOf(note));
 }
 
 /** The ⌘ number of the tab at `index` of `count` (⌘9 is always the last). */

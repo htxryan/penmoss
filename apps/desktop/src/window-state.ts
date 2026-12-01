@@ -4,7 +4,8 @@
  * the window opens centred instead of off screen. Since T46 it also keeps whether the main
  * window is pinned above other apps (A721); note windows are never saved here.
  */
-import { readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
+import { writeFileAtomicSync } from './atomic-file';
 
 export interface Rect {
   readonly x: number;
@@ -94,7 +95,5 @@ export function loadWindowState(file: string): WindowState {
 }
 
 export function saveWindowState(file: string, state: WindowState): void {
-  const temp = `${file}.tmp`;
-  writeFileSync(temp, JSON.stringify(state), { mode: 0o600 });
-  renameSync(temp, file);
+  writeFileAtomicSync(file, JSON.stringify(state));
 }

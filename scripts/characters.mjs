@@ -4,11 +4,23 @@
 // lazily and Android ships as an asset. Run `task characters` after changing anything here or
 // updating emojibase-data; the file is committed, so neither app needs this to build.
 import { readFileSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
+import { createRequire, registerHooks } from 'node:module';
 import { join } from 'node:path';
 
 const root = join(import.meta.dirname, '..');
-// Core's own glyph rules, run by Node from the TypeScript source (type stripping).
+// Core's own glyph rules, run by Node from the TypeScript source (type stripping). Core imports
+// its siblings as a bundler does (`./guards.js` for `./guards.ts`), so a relative `.js` that is
+// not there resolves to its `.ts`.
+registerHooks({
+  resolve(specifier, context, next) {
+    try {
+      return next(specifier, context);
+    } catch (error) {
+      if (!specifier.startsWith('.') || !specifier.endsWith('.js')) throw error;
+      return next(`${specifier.slice(0, -3)}.ts`, context);
+    }
+  },
+});
 const LINE_SYMBOLS = new URL('../packages/core/src/line-symbols.ts', import.meta.url).href;
 const { SYMBOL_GLYPH_PRESETS, glyphKey, glyphProblem } =
   /** @type {typeof import('../packages/core/src/line-symbols.js')} */ (await import(LINE_SYMBOLS));

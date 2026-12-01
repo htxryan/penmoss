@@ -143,7 +143,8 @@ object ErrorScrub {
     /** JavaScript's `i` without `u`: ASCII case only (Kotlin's IGNORE_CASE folds Unicode too). */
     private fun ci(pattern: String): Regex = java.util.regex.Pattern.compile(pattern, java.util.regex.Pattern.CASE_INSENSITIVE).toRegex()
 
-    private val TOKENS = listOf(
+    /** Credentials by shape, as core's `SECRET_TOKENS`: feedback's `redactSecrets` uses them too. */
+    internal val SECRET_TOKENS = listOf(
         Regex("$B(?:gh[pousr]_[A-Za-z0-9]{8,}|github_pat_[A-Za-z0-9_]{20,})$B"),
         Regex("${B}pm_[A-Za-z0-9_-]{16,}$B"),
         Regex("$B(?:sk|pk|rk)-[A-Za-z0-9_-]{16,}$B"),
@@ -258,7 +259,7 @@ object ErrorScrub {
             override fun line(text: String): String {
                 var out = text.replace(Regex("[\r\n]+"), " ")
                 out = PEM.replace(out) { "‹token›" }
-                for (pattern in TOKENS) out = pattern.replace(out) { "‹token›" }
+                for (pattern in SECRET_TOKENS) out = pattern.replace(out) { "‹token›" }
                 out = BEARER.replace(out) { "${it.groupValues[1]} ‹token›" }
                 out = KEY_VALUE.replace(out) { "${it.groupValues[1]}${it.groupValues[2]}‹token›" }
                 out = URL.replace(out) { match ->

@@ -1,7 +1,7 @@
 /**
  * The dispatcher (F10, #274): every `pollSeconds`, read the board, recover orphaned runs, and
  * start the next Ready cards in free slots, at most `maxConcurrent` at once (R3). It never acts on
- * a card with Blocked set (R23). Pure scheduling: what a run does is `startRun`'s business.
+ * a card with Blocked set (R23). Pure scheduling: what a run does is `executeRun`'s business.
  */
 import type { Board, BoardItem } from './board.ts';
 import type { FactoryConfig, SlotConfig } from './config.ts';
@@ -31,6 +31,20 @@ export interface Tick {
   readonly skipped: readonly { readonly issue: number; readonly reason: string }[];
 }
 
+/** A card in one of `statuses` the factory may act on: open, in its repo, and not Blocked (R23). */
+export function actionable(
+  item: BoardItem,
+  statuses: readonly string[],
+  config: FactoryConfig,
+): boolean {
+  return (
+    statuses.includes(item.status ?? '') &&
+    item.state === 'OPEN' &&
+    !item.blocked &&
+    item.repo === config.repo
+  );
+}
+
 /**
  * In progress cards the factory claimed (a marker comment) but no live run holds: the daemon
  * died mid-run (R12). They are restarted on the same branch, ahead of new Ready cards.
@@ -44,9 +58,7 @@ function orphans(
   const live = new Set(running.map((r) => r.issue));
   return board.items.filter(
     (i) =>
-      i.status === config.status.working &&
-      i.state === 'OPEN' &&
-      !i.blocked &&
+      actionable(i, [config.status.working], config) &&
       claimed.has(i.number) &&
       !live.has(i.number),
   );
@@ -60,15 +72,8 @@ export function labelProblems(
   board: Board,
   config: FactoryConfig,
 ): { readonly item: BoardItem; readonly error: string }[] {
-  const statuses = [config.status.pick, config.status.planning];
   return board.items.flatMap((item) => {
-    if (
-      !statuses.includes(item.status ?? '') ||
-      item.blocked ||
-      item.state !== 'OPEN' ||
-      item.repo !== config.repo
-    )
-      return [];
+    if (!actionable(item, [config.status.pick, config.status.planning], config)) return [];
     const parsed = parseIssueSpec(item.labels, config);
     return parsed.ok ? [] : [{ item, error: parsed.error }];
   });
@@ -100,14 +105,7 @@ export function tick(
   const waiting: number[] = [];
   const plan: BoardItem[] = [];
   for (const item of board.items) {
-    if (
-      item.status !== config.status.planning ||
-      item.state !== 'OPEN' ||
-      item.blocked ||
-      item.repo !== config.repo ||
-      live.has(item.number)
-    )
-      continue;
+    if (!actionable(item, [config.status.planning], config) || live.has(item.number)) continue;
     if (!agreed.has(item.number)) plan.push(item);
     else if (start.length < room) start.push({ item, slot: free[start.length]!, why: 'picked' });
     else waiting.push(item.number);

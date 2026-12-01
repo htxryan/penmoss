@@ -2,7 +2,7 @@
  * Send feedback's IPC (T49, A798; T57, A1010, A1011): a PNG of the asking window's own page,
  * never another window's, and the outbox's entry filed with the person's GitHub token.
  */
-import { screenshotsOf } from '../github-token';
+import { screenshotsOf } from '../feedback-screenshots';
 import type { IpcHandlers } from '../ipc';
 import { log } from '../app-state';
 import { githubToken } from '../services';

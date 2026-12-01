@@ -1,0 +1,50 @@
+{
+  "$comment": "Names in Add Notebook, as packages/core/src/repo-names.ts gives them. Written and checked by packages/core/test/repo-names-contract.test.ts; Android’s FirstRunFlow.kt replays every case (RepoNamesContractTest). A null problem is a name that will do.",
+  "version": 1,
+  "nameFromRepo": [
+    ["field-notes", "Field Notes"],
+    ["work_log.git", "Work Log"],
+    ["my.notes", "My Notes"],
+    ["notes", "Notes"],
+    ["  spaced  name ", "Spaced Name"],
+    [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "Aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    ]
+  ],
+  "repoNameOf": [
+    ["git@github.com:me/field-notes.git", "field-notes"],
+    ["https://github.com/me/notes.git", "notes"],
+    ["https://example.com/a/b/notes/", "notes"],
+    ["  https://example.com/x/y  ", "y"],
+    ["notes", "notes"]
+  ],
+  "defaultRepoName": [
+    ["Work Log", "work-log-notes"],
+    ["  Ryan’s  Notes!! ", "ryan-s-notes-notes"],
+    ["", "notes"],
+    ["---", "notes"],
+    ["Ünïcode Name", "n-code-name-notes"],
+    [
+      "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    ]
+  ],
+  "folderNameProblem": [
+    ["journal", null],
+    ["", "Name the folder."],
+    ["   ", "Name the folder."],
+    ["a/b", "One folder at a time: no slashes."],
+    ["a\\b", "One folder at a time: no slashes."],
+    [".", "That name is not a folder git takes."],
+    ["..", "That name is not a folder git takes."],
+    [".git", "That name is not a folder git takes."],
+    [".hidden", "Folders starting with a dot are hidden: choose another name."],
+    ["tab\there", "That name is not a folder git takes."],
+    [
+      "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "That name is not a folder git takes."
+    ],
+    [" notes ", null]
+  ]
+}

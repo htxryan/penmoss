@@ -11,7 +11,15 @@ export {
   completions,
   withCompletions,
 } from './completions';
-export { MATCH_END, MATCH_START, highlight, searchText, snippet } from './snippet';
+export {
+  MATCH_END,
+  MATCH_START,
+  highlight,
+  searchText,
+  snippet,
+  snippetParts,
+  type SnippetPart,
+} from './snippet';
 export { reciprocalRankFusion } from './rrf';
 export { SEARCH_MODES, type SearchMode } from './modes';
 export {

@@ -1,11 +1,11 @@
-import { ariaKeyShortcuts } from '@penmoss/editor/keys';
+import { ariaKeyShortcuts, withKeys } from '@penmoss/editor/keys';
 import { Icon } from '@penmoss/ui/icons';
 import { useCommands, useKeys } from '../commands/hooks';
 import { useHistoryPlace } from '../router';
 import { useEveryOpenNoteList } from '../sources/lists';
 import { pageTitle } from '../tabs/describe';
 import { useTabs, useTabsState } from '../tabs/hooks';
-import { withKeys } from './drawer';
+
 import { useHistoryCommands } from './history';
 
 /** The commands, for a window whose Back and Forward buttons show elsewhere (or nowhere). */

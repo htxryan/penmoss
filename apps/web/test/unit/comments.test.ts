@@ -1,6 +1,7 @@
 import type { ThreadData } from '@penmoss/model/comments';
 import { describe, expect, it } from 'vitest';
-import { canEdit, deliveryText, deviceAuthor, floats, shownInNote } from '../../src/notes/comments';
+import { shownInNote } from '@penmoss/model/comments';
+import { canEdit, deliveryText, deviceAuthor, floats } from '../../src/notes/comments';
 
 const thread = (extra: Partial<ThreadData> = {}): ThreadData => ({
   id: 't1',

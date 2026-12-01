@@ -61,17 +61,19 @@ describe('the settings index (PEN-146)', () => {
 });
 
 describe('searchSettings (PEN-146)', () => {
-  it('finds the three fonts for “font”, in the page’s order, each with its place', () => {
+  it('finds the three fonts for “font”, in the page’s order, then Customize Theme by its help', () => {
     const found = searchSettings('font');
     expect(found.map((match) => match.entry.label)).toEqual([
       'Interface Font',
       'Note Font',
       'Note Font Size',
+      'Customize Theme',
     ]);
     expect(found.map((match) => match.place)).toEqual([
       'Appearance › Text',
       'Appearance › Text',
       'Appearance › Text',
+      'Appearance › Theme',
     ]);
     expect(found[0]!.marks).toEqual([[10, 14]]);
   });
@@ -110,7 +112,7 @@ describe('searchSettings (PEN-146)', () => {
     const web: SettingsSection[] = ['appearance', 'sidebar', 'note', 'symbols', 'journal'];
     expect(labels('channel', web)).toEqual([]);
     expect(labels('channel')).toEqual(['Update Channel']);
-    expect(labels('font', web)).toHaveLength(3);
+    expect(labels('font', web)).toHaveLength(4);
   });
 });
 
@@ -172,10 +174,11 @@ describe('the Search Settings field (PEN-146)', () => {
     // One header for every page (A1560): Search Results, and the count read out as it changes.
     expect(content().querySelector('h1')?.textContent).toBe('Search Results');
     const count = content().querySelector('[data-testid="settings-intro"]')!;
-    expect(count.textContent).toBe('3 settings match “font”.');
+    expect(count.textContent).toBe('4 settings match “font”.');
     expect(count.getAttribute('aria-live')).toBe('polite');
     const results = [...content().querySelectorAll('[data-testid="settings-search-result"]')];
     expect(results.map((link) => link.getAttribute('href'))).toEqual([
+      '/settings/appearance',
       '/settings/appearance',
       '/settings/appearance',
       '/settings/appearance',

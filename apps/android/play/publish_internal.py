@@ -7,7 +7,7 @@
 # ///
 """Upload the release App Bundle to Google Play's internal testing track (A692).
 
-Run it as `task android:publish-internal` (or `-- --dry-run`), after `task android:release`.
+Run it as `task android:publish:internal` (or `-- --dry-run`), after `task android:release`.
 It talks to the Google Play Developer API (androidpublisher v3) as the service account whose
 JSON key is at ~/.config/penmoss/play-service-account.json: one edit, the bundle uploaded into
 it, the internal track set to that version code with status `completed`, then the edit
@@ -50,7 +50,7 @@ class Refused(Exception):
 
 def parse_args(argv: Sequence[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        prog="task android:publish-internal --",
+        prog="task android:publish:internal --",
         description=f"Upload the release App Bundle to Google Play's {TRACK} testing track.",
     )
     parser.add_argument(
@@ -121,7 +121,7 @@ def load_service(key: Path) -> Any:
     except ImportError as error:
         raise Refused(
             f"The Google API client is missing ({error.name}). Run this through "
-            "`task android:publish-internal`, which installs it with uv."
+            "`task android:publish:internal`, which installs it with uv."
         ) from None
     try:
         credentials = service_account.Credentials.from_service_account_file(str(key), scopes=[SCOPE])

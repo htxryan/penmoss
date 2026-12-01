@@ -1,5 +1,6 @@
 package app.penmoss.engine.settings
 
+import app.penmoss.engine.api.stringOrNull
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -191,7 +192,7 @@ object LineSymbols {
         val items = value as? JsonArray ?: return null
         val symbols = items.map { item ->
             val entry = item as? JsonObject ?: return null
-            fun text(key: String) = (entry[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
+            fun text(key: String) = entry[key].stringOrNull
             if (entry["kind"] != null) {
                 val kind = text("kind")?.takeIf(::isKind) ?: return null
                 return@map kindSymbol(kind)

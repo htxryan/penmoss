@@ -88,7 +88,7 @@ const APP_COMMANDS: readonly CommandDefinition[] = [
   // Settings → GitHub (Status until PEN-146): the GitHub sign-in Send Feedback files with (T57,
   // T59 A1036).
   global('app.status', 'GitHub Settings', 'General'),
-  // T64 item 2 (A1112): Settings → Updates, checking now. The Mac app only.
+  // T64 item 2 (A1196): Settings → Updates, checking now. The Mac app only.
   global('app.checkForUpdates', 'Check for Updates…', 'General'),
   // PEN-137: Settings → Privacy, usage analytics and the logs. The Mac app only.
   global('app.privacy', 'Privacy Settings', 'General'),

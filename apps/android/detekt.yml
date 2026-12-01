@@ -1,7 +1,8 @@
-# detekt for the Android app's Kotlin (PEN-187): dead code only. `task lint:kotlin` (part of
-# `task lint`) runs it with this config alone, never detekt's defaults, so only the four rules
-# below are on: an unused import, and an unused private function, property or class. Formatting,
-# naming and the rest stay with the compiler and review.
+# detekt for the Android app's Kotlin (PEN-187): dead code, and Material's round buttons. `task
+# lint:kotlin` (part of `task lint`) runs it with this config alone, never detekt's defaults, so
+# only the five rules below are on: an unused import, an unused private function, property or
+# class, and an import of a Material button the app wraps square (`ui/common/SquareControls.kt`,
+# T53 item 3). Formatting, naming and the rest stay with the compiler and review.
 build:
   maxIssues: 0
 
@@ -42,6 +43,17 @@ potential-bugs:
 
 style:
   active: true
+  ForbiddenImport:
+    active: true
+    imports:
+      - value: 'androidx.compose.material3.Button'
+        reason: 'Square corners (T53 item 3): import app.penmoss.ui.common.Button.'
+      - value: 'androidx.compose.material3.OutlinedButton'
+        reason: 'Square corners (T53 item 3): import app.penmoss.ui.common.OutlinedButton.'
+      - value: 'androidx.compose.material3.TextButton'
+        reason: 'Square corners (T53 item 3): import app.penmoss.ui.common.TextButton.'
+      - value: 'androidx.compose.material3.IconButton'
+        reason: 'Square corners (T53 item 3): import app.penmoss.ui.common.IconButton.'
   UnusedImports:
     active: true
   UnusedPrivateClass:

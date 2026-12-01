@@ -14,9 +14,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import app.penmoss.analytics.rememberTrackedDialog
-import app.penmoss.analytics.trackedClick
-import app.penmoss.ui.common.SheetAction
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
@@ -25,7 +22,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
-import app.penmoss.ui.common.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -43,21 +39,28 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import app.penmoss.ui.common.EmptyMessage
-import app.penmoss.ui.common.FolderIcon
-import app.penmoss.ui.common.PenmossSnackbar
+import app.penmoss.analytics.rememberTrackedDialog
+import app.penmoss.analytics.trackedClick
 import app.penmoss.ui.common.BackButton
 import app.penmoss.ui.common.ConfirmDialog
-import app.penmoss.ui.common.SheetTitle
+import app.penmoss.ui.common.EmptyMessage
+import app.penmoss.ui.common.FolderIcon
+import app.penmoss.ui.common.Items
+import app.penmoss.ui.common.PenmossSnackbar
+import app.penmoss.ui.common.Said
 import app.penmoss.ui.common.SectionTitle
+import app.penmoss.ui.common.SheetAction
+import app.penmoss.ui.common.SheetTitle
+import app.penmoss.ui.common.TextButton
 import app.penmoss.ui.common.roles
+import app.penmoss.ui.common.say
 import app.penmoss.ui.folders.TransferWords
 
 /** One note in Trash as the screen shows it (NT13). */
 data class TrashEntryUi(
     val id: String,
     val title: String,
-    /** When it was deleted, and when it goes for good; or that its move is not sent yet. */
+    /** When it was deleted, and that it is kept until deleted for good; or that its move is not sent yet. */
     val detail: String,
     val deletedAt: Long,
     /** Moved to Trash on this phone and not sent yet: Restore cancels it; it cannot be deleted for good yet. */
@@ -73,7 +76,7 @@ data class TrashFolderUi(val id: String, val name: String, val detail: String, v
 data class TrashFoldersUi(
     val folders: List<TrashFolderUi> = emptyList(),
     val busy: Boolean = false,
-    val message: String? = null,
+    val message: Said? = null,
 )
 
 data class TrashUi(
@@ -81,7 +84,7 @@ data class TrashUi(
     val loading: Boolean = false,
     /** Offline, or the server's list could not be read: the phone's rows alone. */
     val problem: String? = null,
-    val message: String? = null,
+    val message: Said? = null,
     /** The note a restore just brought back, for the message's Open. */
     val restored: String? = null,
     /** A delete for good under way. */
@@ -89,8 +92,8 @@ data class TrashUi(
 )
 
 /**
- * Trash (T40 P3a, NT13–NT15): notes deleted on any device in the last 30 days, newest first,
- * each with when it goes for good, **Restore**, and **Delete for good** (a confirm, then the
+ * Trash (T40 P3a, NT13–NT15): notes deleted on any device, newest first, kept until deleted for
+ * good (A828), each with **Restore**, and **Delete for good** (a confirm, then the
  * phone's own check). Deleted folders come first, as on the web (T40 P9, NT25, A560), each with
  * **Restore**, which brings back its subfolders and notes.
  */
@@ -111,7 +114,7 @@ fun TrashScreen(
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(folders.message) {
         val message = folders.message ?: return@LaunchedEffect
-        snackbar.showSnackbar(message, duration = SnackbarDuration.Long)
+        snackbar.say(message.text, message.tone, duration = SnackbarDuration.Long)
         onFolderMessageShown()
     }
     var confirming by remember { mutableStateOf<TrashEntryUi?>(null) }
@@ -120,7 +123,7 @@ fun TrashScreen(
         val restored = ui.restored
         // Cleared once it has been shown, not before: clearing it changes this effect's key,
         // which would cancel the message as it appears. A newer message replaces it.
-        val shown = snackbar.showSnackbar(message, actionLabel = if (restored != null) "Open" else null, duration = SnackbarDuration.Long)
+        val shown = snackbar.say(message.text, message.tone, actionLabel = if (restored != null) "Open" else null, duration = SnackbarDuration.Long)
         onMessageShown()
         if (shown == SnackbarResult.ActionPerformed && restored != null) onOpen(restored)
     }
@@ -137,7 +140,7 @@ fun TrashScreen(
             LazyColumn(Modifier.fillMaxSize().testTag("trashList"), contentPadding = PaddingValues(bottom = 24.dp)) {
                 item {
                     Text(
-                        "Notes and folders moved to Trash on any device stay here for 30 days, then go for good.",
+                        "Deleted notes stay here until you delete them for good; deleted folders, for 30 days on this device.",
                         Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                         style = MaterialTheme.roles.help,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -249,7 +252,7 @@ fun NoteActionsSheet(
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val tracked = rememberTrackedDialog("noteMenu")
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet) {
-        SheetTitle(titleOf(title))
+        SheetTitle(Items.noteTitle(title))
         Box(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
             Column(Modifier.fillMaxWidth()) {
                 onNewNoteHere?.let { SheetAction("New Note Here", "noteAction-newNote", event = "tree.note-menu.new-note", tracked.done(it)) }

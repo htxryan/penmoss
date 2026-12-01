@@ -7,6 +7,7 @@
  * the Mac app and Android's editor page share it; its look is the web's CSS
  * (`.pm-lightbox` in apps/web/src/notes/note.css).
  */
+import { lineIcon } from './icons';
 
 export interface LightboxImage {
   /** A URL the `<img>` can show (the node view's resolved one). */
@@ -52,28 +53,6 @@ export const ZOOM_STEP = 1.5;
 /** Two taps this close in time and place are a double tap. */
 const DOUBLE_TAP_MS = 320;
 const DOUBLE_TAP_SLOP = 24;
-
-const SVG = 'http://www.w3.org/2000/svg';
-
-/** A line icon drawn as the app's are (`packages/ui` Icon): decorative, its button is named. */
-function icon(doc: Document, path: string): SVGSVGElement {
-  const svg = doc.createElementNS(SVG, 'svg');
-  svg.setAttribute('class', 'i');
-  svg.setAttribute('viewBox', '0 0 24 24');
-  svg.setAttribute('width', '18');
-  svg.setAttribute('height', '18');
-  svg.setAttribute('fill', 'none');
-  svg.setAttribute('stroke', 'currentColor');
-  svg.setAttribute('stroke-width', '1.5');
-  svg.setAttribute('stroke-linecap', 'round');
-  svg.setAttribute('stroke-linejoin', 'round');
-  svg.setAttribute('aria-hidden', 'true');
-  svg.setAttribute('focusable', 'false');
-  const shape = doc.createElementNS(SVG, 'path');
-  shape.setAttribute('d', path);
-  svg.append(shape);
-  return svg;
-}
 
 const ICONS = {
   zoomIn: 'M10.5 4.5a6 6 0 1 0 0 12 6 6 0 0 0 0-12ZM15 15l5 5M10.5 8v5M8 10.5h5',
@@ -188,7 +167,7 @@ export function openLightbox(options: LightboxOptions): Lightbox {
     element.type = 'button';
     element.setAttribute('aria-label', label);
     element.dataset['tip'] = label;
-    element.append(icon(doc, path));
+    element.append(lineIcon(doc, path));
     element.addEventListener('click', (event) => {
       event.stopPropagation();
       act();
@@ -334,7 +313,7 @@ export function openLightbox(options: LightboxOptions): Lightbox {
   }
   const onFullScreenChange = () => {
     const full = doc.fullscreenElement === root;
-    fullScreen.replaceChildren(icon(doc, full ? ICONS.exitFullScreen : ICONS.fullScreen));
+    fullScreen.replaceChildren(lineIcon(doc, full ? ICONS.exitFullScreen : ICONS.fullScreen));
     const label = full ? 'Exit Full Screen' : 'Full Screen';
     fullScreen.setAttribute('aria-label', label);
     fullScreen.dataset['tip'] = label;

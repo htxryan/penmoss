@@ -1,8 +1,8 @@
 package app.penmoss.engine.notes
 
 import app.penmoss.engine.api.BacklinksReply
+import app.penmoss.engine.api.string
 import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
@@ -37,7 +37,7 @@ data class UnlinkedNote(val id: String, val title: String, val snippet: List<Sni
 data class BacklinkLists(val linked: List<LinkedNote>, val unlinked: List<UnlinkedNote>)
 
 object Backlinks {
-    /** The server's snippet markers (`apps/server/src/routes/backlinks.ts`). */
+    /** The snippet markers core's search writes (`MATCH_START`, `MATCH_END` in `@penmoss/core/search`). */
     private const val MATCH_START = '\u0002'
     private const val MATCH_END = '\u0003'
     private val SPACES = Regex("\\s+")
@@ -72,8 +72,8 @@ object Backlinks {
     fun contextPart(element: JsonElement): ContextPart? {
         if (element is JsonPrimitive) return if (element.isString) ContextPart.Text(element.content) else null
         val item = element as? JsonObject ?: return null
-        val target = item.text("target") ?: return null
-        return ContextPart.Link(LinkRef(item.text("noteId"), target, item.text("heading"), item.text("alias")))
+        val target = item.string("target") ?: return null
+        return ContextPart.Link(LinkRef(item.string("noteId"), target, item.string("heading"), item.string("alias")))
     }
 
     /**
@@ -98,7 +98,4 @@ object Backlinks {
         val seen = HashSet<List<ContextPart>>()
         return mentions.filter { seen.add(it.context) }
     }
-
-    private fun JsonObject.text(key: String): String? =
-        (this[key] as? JsonPrimitive)?.takeIf { it.isString && this[key] !is JsonNull }?.content
 }

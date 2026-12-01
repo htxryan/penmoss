@@ -140,6 +140,7 @@ describe('runRebase: a PR in review that main moved past (F6)', () => {
     expect(await runRebase(f.deps, input)).toEqual({ kind: 'addressed', sha: '0123456789' });
     expect(f.calls).toEqual([
       'fetch main',
+      'exec 1: git status --porcelain --untracked-files=no',
       'rebase /wt/1',
       'exec 1: pnpm install --frozen-lockfile --prefer-offline',
       'exec 1: git diff origin/main...HEAD',

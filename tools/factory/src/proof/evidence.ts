@@ -17,6 +17,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { basename, dirname, extname, join } from 'node:path';
+import { stripVTControlCharacters } from 'node:util';
 import {
   isFailed,
   lastResults,
@@ -56,8 +57,6 @@ export interface FailedTest {
   readonly files: readonly EvidenceFile[];
 }
 
-/** A terminal colour code (ESC, then `[…m` and the like), which a report's errors carry. */
-const ANSI = new RegExp(`${String.fromCharCode(27)}\\[[0-9;?]*[A-Za-z]`, 'g');
 const TEXT_TYPE = /^(text\/|application\/(json|x-ndjson|xml)$|application\/[\w.-]+\+json$)/;
 const TEXT_EXT = new Set(['.txt', '.log', '.md', '.json', '.logcat']);
 
@@ -94,7 +93,7 @@ export function playwrightFailures(
     }
     const rest = files.filter((f) => f.kind !== 'screenshot');
     const error = (last.errors ?? [])
-      .map((e) => (e.message ?? '').replaceAll(ANSI, '').trimEnd())
+      .map((e) => stripVTControlCharacters(e.message ?? '').trimEnd())
       .filter(Boolean)
       .join('\n\n');
     failed.push({

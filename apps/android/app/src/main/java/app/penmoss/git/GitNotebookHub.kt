@@ -22,14 +22,17 @@ import app.penmoss.engine.git.OwnerConfirm
 import app.penmoss.engine.git.PageGuard
 import app.penmoss.engine.git.PendingPurge
 import app.penmoss.engine.git.SecretSeal
-import app.penmoss.security.SecretBox
-import app.penmoss.sync.PassOutcome
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import app.penmoss.engine.settings.NotebookBadge
 import app.penmoss.engine.settings.NotebookBadges
+import app.penmoss.security.SecretBox
+import app.penmoss.sync.PassOutcome
+import java.io.File
+import java.util.Base64
+import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -49,10 +52,6 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
-import okhttp3.OkHttpClient
-import java.io.File
-import java.util.Base64
-import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Git notebooks on this phone (T50 G7, G8; A870–A889): the registry and its checks
@@ -449,7 +448,7 @@ class GitNotebookHub(
         for (chunk in changes.device.entries.chunked(DEVICE_PER_CHANGE)) {
             val reply = graph.notesServer.changeDeviceSettings(JsonObject(chunk.associate { (key, value) -> key to (value ?: JsonNull) }))
             // The primary's device map is the device's settings (A1014): they show it at once.
-            graph.store.settings.putDeviceMap(reply.device)
+            graph.store.putDeviceMap(reply.device)
         }
         var queued = false
         for ((key, value) in changes.own) if (graph.store.changeSetting(key, value)) queued = true
@@ -474,7 +473,7 @@ class GitNotebookHub(
      * once when the choice is turned on or a notebook is added. Runs until cancelled.
      */
     suspend fun keepInStep(primary: NotebookGraph) {
-        val settings = combine(primary.store.settings.observeDeviceMap(), primary.store.observeSettings()) { device, own ->
+        val settings = combine(primary.store.observeDeviceMap(), primary.store.observeSettings()) { device, own ->
             if (device == null || !own.known) null else NotebookSettings(device, JsonObject(own.settings.values.filterKeys(SettingsCopy::isOwn)))
         }
         val others = list.map { views -> views.map { it.localId }.filter { it != primary.localId } }
@@ -746,7 +745,7 @@ class GitNotebookHub(
                     val entry = notebooks.entry(localId) ?: throw GitRefusal("not_found", "No such git notebook.")
                     (
                         makeGraph?.invoke(localId, entry.notebookId, entry.name) ?: run {
-                            val api = LocalGitApi.api(localId, OkHttpClient(), asks) { engine() }
+                            val api = LocalGitApi.api(localId, main().http, asks) { engine() }
                             NotebookGraph(context, main(), PenmossDatabase.open(context, databaseName(localId)), localId, entry.notebookId, entry.name, api)
                         }
                     ).also { graph ->

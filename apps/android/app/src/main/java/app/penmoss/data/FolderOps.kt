@@ -4,6 +4,7 @@ import androidx.room.withTransaction
 import app.penmoss.engine.api.PenmossJson
 import app.penmoss.engine.notes.Ulid
 import app.penmoss.engine.tree.FolderTree
+import app.penmoss.ui.common.Items
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.builtins.ListSerializer
@@ -229,7 +230,7 @@ class FolderOps(
     }
 
     private fun folderDropText(label: String?, reason: FolderDropReason): String {
-        val named = "“${label ?: "Untitled folder"}”"
+        val named = "“${label ?: Items.UNTITLED_FOLDER}”"
         return when (reason) {
             FolderDropReason.DELETED -> "$named was deleted on another device, so the change was dropped."
             FolderDropReason.RENAMED -> "$named was renamed on another device, so the change was dropped."
@@ -275,7 +276,7 @@ class FolderOps(
                     val id = op.folderId ?: continue
                     if (db.folders().get(id) == null) {
                         val parent = op.parentId?.takeIf { it in known }
-                        db.folders().put(FolderEntity(id, op.name ?: "Untitled folder", parent, endFolderPosition(parent), FolderTree.MANUAL))
+                        db.folders().put(FolderEntity(id, op.name ?: Items.UNTITLED_FOLDER, parent, endFolderPosition(parent), FolderTree.MANUAL))
                     }
                     known += id
                 }

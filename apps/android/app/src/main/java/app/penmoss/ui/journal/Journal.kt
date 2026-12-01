@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.penmoss.engine.bridge.ToEditor
+import app.penmoss.engine.settings.SettingDefaults
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
@@ -79,7 +80,7 @@ fun journalWeeks(year: Int, month: Int): List<JournalWeek> {
 fun journalToday(zone: String, now: Long = System.currentTimeMillis()): LocalDate =
     LocalDate.ofInstant(
         java.time.Instant.ofEpochMilli(now),
-        runCatching { ZoneId.of(zone) }.getOrDefault(ZoneId.of("America/Chicago")),
+        runCatching { ZoneId.of(zone) }.getOrDefault(ZoneId.of(SettingDefaults.TIME_ZONE)),
     )
 
 private val WEEKDAYS = listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")

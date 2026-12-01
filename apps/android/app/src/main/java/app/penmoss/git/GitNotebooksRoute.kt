@@ -13,6 +13,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.penmoss.engine.git.AddResult
 import app.penmoss.engine.git.GitRefusal
 import app.penmoss.engine.git.PendingPurge
+import app.penmoss.ui.common.copyText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -96,7 +97,7 @@ internal fun rememberGitNotebooks(
         copyTags = copyTags,
         inStep = inStep,
     )
-    val clipboard = androidx.compose.ui.platform.LocalContext.current.getSystemService(android.content.ClipboardManager::class.java)
+    val context = androidx.compose.ui.platform.LocalContext.current
     val actions = GitNotebooksActions(
         onOpen = onOpen,
         onAdd = { form ->
@@ -126,7 +127,7 @@ internal fun rememberGitNotebooks(
             }
         },
         onCopySigningKey = { key ->
-            clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("Penmoss signing key", key))
+            context.copyText("Penmoss signing key", key)
             message = "Copied the signing key."
         },
         onNewSigningKey = { type ->

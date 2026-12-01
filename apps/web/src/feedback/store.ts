@@ -67,7 +67,7 @@ export interface OutboxError {
 export interface OutboxEntry {
   readonly id: string;
   readonly createdAt: number;
-  /** For Settings → Status. */
+  /** For Settings → GitHub. */
   readonly title: string;
   /** The `payload` part, as sent. */
   readonly payload: string;

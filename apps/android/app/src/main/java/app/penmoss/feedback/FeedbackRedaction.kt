@@ -13,15 +13,19 @@ object FeedbackRedaction {
     private val BEARER = Regex("\\bBearer\\s+\\S+", RegexOption.IGNORE_CASE)
     private val EMAIL = Regex("[\\w.+-]+@[\\w-]+(?:\\.[\\w-]+)+")
 
-    /** GitHub's tokens (classic, OAuth, app and fine-grained), now that the phone holds one (A1010). */
-    private val GITHUB_TOKEN = Regex("\\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})")
+    /** A usage analytics ref key's shape (PEN-177): 64 hex characters, never in a report. */
+    private val REF_KEY = Regex("\\b[0-9a-fA-F]{64}\\b")
 
     /**
-     * [text] with Penmoss and GitHub tokens and bearer credentials removed (core's
-     * `redactSecrets`): the last check on everything the phone posts to GitHub (A791, A1010).
+     * [text] with tokens of every shape the error scrubber knows (GitHub's, now that the phone holds
+     * one, A1010), bearer credentials and analytics ref keys removed (core's `redactSecrets`): the
+     * last check on everything the phone posts to GitHub (A791).
      */
-    fun redactSecrets(text: String): String =
-        BEARER.replace(GITHUB_TOKEN.replace(TOKEN.replace(text, "[token removed]"), "[token removed]"), "Bearer [token removed]")
+    fun redactSecrets(text: String): String {
+        var out = TOKEN.replace(REF_KEY.replace(text, "[key removed]"), "[token removed]")
+        for (pattern in ErrorScrub.SECRET_TOKENS) out = pattern.replace(out, "[token removed]")
+        return BEARER.replace(out, "Bearer [token removed]")
+    }
 
     /** The context with [redactSecrets] applied to every cell (core's `contextWithoutSecrets`). */
     fun contextWithoutSecrets(context: FeedbackContextData): FeedbackContextData =

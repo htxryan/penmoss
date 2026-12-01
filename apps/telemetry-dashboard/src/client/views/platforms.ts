@@ -2,6 +2,7 @@
 import { bars, stackedArea } from '../charts';
 import { CLIENT_LABELS, osName, titled } from '../names';
 import { type Row, slot, daysOf, pivot, distinct, card, type Answer, rowsOf } from '../cards';
+import { capitalise } from '@penmoss/core/words';
 
 export function platforms(answer: Answer): HTMLElement[] {
   const platformRows = rowsOf(answer, 'platforms');
@@ -25,7 +26,7 @@ export function platforms(answer: Answer): HTMLElement[] {
   );
   const sizeSeries = sizeKeys.map((k, i) => ({
     key: k,
-    label: k[0]!.toUpperCase() + k.slice(1),
+    label: capitalise(k),
     color: slot(i),
   }));
   const sizeClients = distinct(sizes, 'client');

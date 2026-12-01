@@ -9,7 +9,7 @@
  * Capture records the Mac app's capture hotkey with it, so every shortcut is set the same way.
  */
 import { bindingProblem, comboFromEvent, isApplePlatform, parseCombo } from '@penmoss/editor/keys';
-import { useContext, useEffect, useLayoutEffect, useRef } from 'react';
+import { useContext, useEffect, useEffectEvent } from 'react';
 import { CommandsContext } from './hooks';
 
 export function useKeyRecorder(
@@ -18,10 +18,7 @@ export function useKeyRecorder(
 ): void {
   // Outside the app's commands (a test of one page) there is no dispatcher to stand aside.
   const commands = useContext(CommandsContext);
-  const latest = useRef(onKey);
-  useLayoutEffect(() => {
-    latest.current = onKey;
-  });
+  const latest = useEffectEvent(onKey);
   useEffect(() => {
     if (!active) return;
     const resume = commands?.suspend();
@@ -29,7 +26,7 @@ export function useKeyRecorder(
       if (event.isComposing) return;
       const combo = comboFromEvent(event);
       if (!combo) return;
-      if (latest.current(combo, event) === false) return;
+      if (latest(combo, event) === false) return;
       event.preventDefault();
       event.stopPropagation();
     };

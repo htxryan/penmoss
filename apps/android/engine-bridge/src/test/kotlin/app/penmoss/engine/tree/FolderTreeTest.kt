@@ -1,9 +1,32 @@
 package app.penmoss.engine.tree
 
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class FolderTreeTest {
+    /** Names sort as core's `compareNames` sorts them: every pair in `contract/tree-sort-v1.json`. */
+    @Test
+    fun namesSortAsCoresDo() {
+        val pairs = Json.parseToJsonElement(File("../contract/tree-sort-v1.json").readText()).jsonObject
+            .getValue("pairs").jsonArray.map { it.jsonArray }
+        assertTrue(pairs.size > 200)
+        val wrong = pairs.mapNotNull { pair ->
+            val a = pair[0].jsonPrimitive.content
+            val b = pair[1].jsonPrimitive.content
+            val want = pair[2].jsonPrimitive.int
+            val got = Integer.signum(FolderTree.natural(a, b))
+            if (got == want) null else "\"$a\" vs \"$b\": core $want, Kotlin $got"
+        }
+        assertEquals(emptyList<String>(), wrong)
+    }
+
     private fun folder(id: String, name: String, parent: String? = null, position: String = "a0", mode: String = "manual") =
         FolderRow(id, name, parent, position, mode)
 

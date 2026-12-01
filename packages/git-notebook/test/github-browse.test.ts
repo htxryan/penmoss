@@ -3,15 +3,9 @@
  * GitHub's calls: paging, the mapping, an empty repository, notebook badges, name checks and
  * GitHub's refusals as reasons.
  */
+import { defaultRepoName } from '@penmoss/core/repo-names';
 import { describe, expect, it } from 'vitest';
-import {
-  branchNameOk,
-  defaultRepoName,
-  GitHubBrowse,
-  MAX_REPOS,
-  ownerOk,
-  repoNameOk,
-} from '../src/github-browse';
+import { branchNameOk, GitHubBrowse, MAX_REPOS, ownerOk, repoNameOk } from '../src/github-browse';
 import { FakeGitHubBrowse } from './support/fake-github-browse';
 
 const TOKEN = 'gho_test0token0for0browsing';

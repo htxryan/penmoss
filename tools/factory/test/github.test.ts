@@ -1,27 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { readBoard, setBlocked, setStatus } from '../src/board.ts';
-import type { Exec, ExecOptions } from '../src/exec.ts';
 import { createGh, GH_TIMEOUT_MS, GhError } from '../src/github.ts';
-import { testConfig } from './helpers.ts';
+import { recordingExec, testConfig, type ExecCall } from './helpers.ts';
 
-interface Call {
-  readonly args: readonly string[];
-  readonly options: ExecOptions | undefined;
-}
-
-function fakeExec(responses: unknown[]): { exec: Exec; calls: Call[] } {
-  const calls: Call[] = [];
-  const exec: Exec = (_cmd, args, options) => {
-    calls.push({ args, options });
+const fakeExec = (responses: unknown[]) =>
+  recordingExec(() => {
     const next = responses.shift();
-    if (next instanceof Error)
-      return Promise.resolve({ code: 1, stdout: '', stderr: next.message });
-    return Promise.resolve({ code: 0, stdout: JSON.stringify(next), stderr: '' });
-  };
-  return { exec, calls };
-}
+    return next instanceof Error
+      ? { code: 1, stderr: next.message }
+      : { stdout: JSON.stringify(next) };
+  });
 
-function vars(call: Call): Record<string, string> {
+function vars(call: ExecCall): Record<string, string> {
   const out: Record<string, string> = {};
   for (let i = 0; i < call.args.length; i++) {
     const flag = call.args[i];

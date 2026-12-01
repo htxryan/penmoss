@@ -12,7 +12,7 @@ import {
   SNAPSHOT_MAIN,
 } from '../src/planning-host.ts';
 import { publishDir } from '../src/publish.ts';
-import { testConfig } from './helpers.ts';
+import { realGit, testConfig } from './helpers.ts';
 
 /** A publish repo whose origin/main has two commits, as the host fetches it. */
 function publishRepo() {
@@ -20,10 +20,7 @@ function publishRepo() {
   const config = { ...testConfig(), stateDir: state };
   const work = join(state, 'work');
   mkdirSync(work);
-  const git = (dir: string, ...args: string[]) =>
-    execFileSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@t', ...args], {
-      encoding: 'utf8',
-    }).trim();
+  const git = realGit;
   git(work, 'init', '-q', '-b', 'main');
   mkdirSync(join(work, 'apps/web/src/pages'), { recursive: true });
   writeFileSync(join(work, 'apps/web/src/pages/SettingsPage.tsx'), 'flat sections\n');

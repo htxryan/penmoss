@@ -17,14 +17,17 @@ import app.penmoss.engine.api.PenmossApi
 import app.penmoss.engine.api.PenmossJson
 import app.penmoss.engine.api.RevertConflict
 import app.penmoss.engine.sync.ExchangeResult
+import app.penmoss.ui.common.Said
+import app.penmoss.ui.common.SnackbarTone
+import app.penmoss.ui.common.dayLabel
 import app.penmoss.ui.common.shortWhen
+import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.io.IOException
 
 /*
  * Version history on the phone (T40 P3b, NT16–NT20, A435–A438): the note's versions with time,
@@ -118,45 +121,28 @@ fun authorName(author: app.penmoss.engine.api.HistoryAuthor): String {
     return if (author.kind == "agent" && !label.equals("Agent", ignoreCase = true)) "Agent · $label" else label
 }
 
+/** Core's `splitFrontmatter` fence: `---`, the YAML, `---` on its own line and one blank line. */
+private val FRONTMATTER = Regex("^---\\r?\\n(?:[\\s\\S]*?\\r?\\n)?---(?:\\r?\\n|$)(?:\\r?\\n)?")
+
 /** A version's markdown without its frontmatter (the title and tags): what Copy copies, as the web's `bodyOf`. */
-fun bodyOf(markdown: String): String {
-    if (!markdown.startsWith("---\n")) return markdown
-    val end = markdown.indexOf("\n---", 4)
-    return if (end < 0) markdown else markdown.substring(end + 4).trimStart('\n')
-}
+fun bodyOf(markdown: String): String = FRONTMATTER.find(markdown)?.let { markdown.substring(it.range.last + 1) } ?: markdown
 
 /** One day's versions, newest first, under its heading. */
 data class VersionDay(val key: java.time.LocalDate, val label: String, val versions: List<NoteVersion>)
 
-/**
- * The versions by day (finding 13): Today, Yesterday, 13 Nov, or 13 Nov 2025 in another year, as
- * the web's `dayLabel`, in the phone's date style (`shortWhen`).
- */
+/** The versions by day (finding 13): each under its [dayLabel], as the Mac's. */
 fun versionDays(
     versions: List<NoteVersion>,
     now: Long = System.currentTimeMillis(),
     zone: java.time.ZoneId = java.time.ZoneId.systemDefault(),
-    locale: java.util.Locale = java.util.Locale.getDefault(),
-): List<VersionDay> {
-    val today = java.time.Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
-    return versions.groupBy { java.time.Instant.ofEpochMilli(it.createdAt).atZone(zone).toLocalDate() }.map { (day, inDay) ->
-        val date = java.time.format.DateTimeFormatter.ofPattern(if (day.year == today.year) "d MMM" else "d MMM yyyy", locale).format(day)
-        val label = when (day) {
-            today -> "Today"
-            today.minusDays(1) -> "Yesterday, $date"
-            else -> date
-        }
-        VersionDay(day, label, inDay)
+): List<VersionDay> =
+    versions.groupBy { java.time.Instant.ofEpochMilli(it.createdAt).atZone(zone).toLocalDate() }.map { (day, inDay) ->
+        VersionDay(day, dayLabel(inDay.first().createdAt, now, zone), inDay)
     }
-}
-
-/** A row's time: its day is its group's heading. */
-fun clock(time: Long, zone: java.time.ZoneId = java.time.ZoneId.systemDefault(), locale: java.util.Locale = java.util.Locale.getDefault()): String =
-    java.time.format.DateTimeFormatter.ofPattern("h:mm a", locale).format(java.time.Instant.ofEpochMilli(time).atZone(zone))
 
 data class HistoryUi(
     val loading: Boolean = false,
-    /** Offline, or the server's answer could not be read: the cached list below, or nothing. */
+    /** The notebook's history could not be read: the cached list below, or nothing. */
     val problem: String? = null,
     val history: NoteHistory? = null,
     val selected: Long? = null,
@@ -166,7 +152,7 @@ data class HistoryUi(
     val showWhole: Boolean = false,
     /** The detail could not be read. */
     val detailError: String? = null,
-    val message: String? = null,
+    val message: Said? = null,
     /** What a revert could not undo (NT19); the dialog shows them until dismissed. */
     val conflicts: List<RevertConflict> = emptyList(),
     /** A restore waiting for its confirm (NT18). */
@@ -190,7 +176,6 @@ class HistoryModel(
     private val api: PenmossApi,
     private val flushEditor: suspend () -> Unit,
     private val exchangeNow: suspend () -> ExchangeResult?,
-    /** The token is no longer valid (401): the phone is signed out, unless it has another token since. */
     scope: CoroutineScope? = null,
     private val now: () -> Long = System::currentTimeMillis,
 ) : ViewModel() {
@@ -199,7 +184,7 @@ class HistoryModel(
 
     val ui: StateFlow<HistoryUi> = state
 
-    /** Reads the versions; offline, the last list read, and it says so (NT16). */
+    /** Reads the versions; when the notebook doesn't answer, the last list read, and it says so (NT16). */
     fun load() {
         work.launch {
             state.update { it.copy(loading = true) }
@@ -226,7 +211,7 @@ class HistoryModel(
                     state.update {
                         it.copy(
                             loading = false,
-                            problem = "The server could not load the history (error ${error.status}). Try again in a moment.",
+                            problem = "Version history could not read this notebook’s git history. Try again in a moment.",
                             history = cached?.first ?: it.history,
                         )
                     }
@@ -237,9 +222,9 @@ class HistoryModel(
                     it.copy(
                         loading = false,
                         problem = if (history != null) {
-                            "Offline: showing versions from ${shortWhen(at, now())}."
+                            "The notebook didn’t answer: showing versions from ${shortWhen(at, now())}."
                         } else {
-                            "Version history needs a connection to the server."
+                            "Version history could not read this notebook’s git history."
                         },
                         history = history,
                         selected = if (history != null) kept(it.selected, history) ?: history.versions.firstOrNull()?.id else it.selected,
@@ -272,7 +257,7 @@ class HistoryModel(
             } catch (error: ApiException) {
                 state.update { it.copy(detailLoading = false, detailError = "That version could not be loaded (error ${error.status}).") }
             } catch (error: IOException) {
-                state.update { it.copy(detailLoading = false, detailError = "That version needs a connection to load.") }
+                state.update { it.copy(detailLoading = false, detailError = "That version didn’t load. Try again.") }
             }
         }
     }
@@ -306,17 +291,17 @@ class HistoryModel(
                 val result = api.restoreVersion(noteId, version)
                 exchanged = exchangeNow() != null
                 val whenOf = state.value.history?.versions?.firstOrNull { it.id == version }?.createdAt
-                if (result.changed) "Restored the version of ${shortWhen(whenOf?.takeIf { it > 0 }, now())} as a new change." else "The note already matches this version."
+                if (result.changed) {
+                    Said("Restored the version of ${shortWhen(whenOf?.takeIf { it > 0 }, now())} as a new change.", SnackbarTone.Done)
+                } else {
+                    Said("The note already matches this version.", SnackbarTone.Info)
+                }
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
-                historyFailure(error)
+                Said(HISTORY_FAILURE, SnackbarTone.Error)
             }
-            val message = if (!exchanged && said?.startsWith("Restored") == true) {
-                "$said The new content is still coming: check the connection and sync."
-            } else {
-                said
-            }
+            val message = if (!exchanged && said.tone == SnackbarTone.Done) said.copy(text = "${said.text} $AFTER_SYNC") else said
             state.update { it.copy(busy = false, message = message) }
             load()
         }
@@ -341,20 +326,16 @@ class HistoryModel(
                 conflicts = result.conflicts
                 val n = conflicts.size
                 when {
-                    n > 0 -> "Reverted what did not overlap later edits. $n ${if (n == 1) "part was" else "parts were"} changed again since, and kept."
-                    result.changed -> "Reverted this edit; later edits are kept."
-                    else -> "Nothing to revert: the note no longer has this edit."
+                    n > 0 -> Said("Reverted what did not overlap later edits. $n ${if (n == 1) "part was" else "parts were"} changed again since, and kept.", SnackbarTone.Done)
+                    result.changed -> Said("Reverted this edit; later edits are kept.", SnackbarTone.Done)
+                    else -> Said("Nothing to revert: the note no longer has this edit.", SnackbarTone.Info)
                 }
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
-                historyFailure(error)
+                Said(HISTORY_FAILURE, SnackbarTone.Error)
             }
-            val message = if (!exchanged && said?.startsWith("Reverted") == true) {
-                "$said The new content is still coming: check the connection and sync."
-            } else {
-                said
-            }
+            val message = if (!exchanged && said.tone == SnackbarTone.Done) said.copy(text = "${said.text} $AFTER_SYNC") else said
             state.update { it.copy(busy = false, message = message, conflicts = conflicts) }
             load()
         }
@@ -372,15 +353,15 @@ class HistoryModel(
             val said = try {
                 flushEditor()
                 if (exchangeNow() == null) {
-                    "The version was not saved: the note could not be exchanged. Check the connection and try again."
+                    Said("The version was not saved: the notebook didn’t answer. Try again.", SnackbarTone.Error)
                 } else {
                     api.saveVersion(noteId)
-                    "Saved a version of the note as it is now."
+                    Said("Saved a version of the note as it is now.", SnackbarTone.Done)
                 }
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
-                historyFailure(error)
+                Said(HISTORY_FAILURE, SnackbarTone.Error)
             }
             state.update { it.copy(busy = false, message = said) }
             load()
@@ -392,10 +373,12 @@ class HistoryModel(
     fun conflictsDismissed() = state.update { it.copy(conflicts = emptyList()) }
 }
 
-internal fun historyFailure(error: Exception): String {
-    if (error is ApiException) return "The server could not do that (error ${error.status}). Try again in a moment."
-    return "That did not work. Check the connection and try again."
-}
+/** What History says when an action failed, in the Mac's words. */
+internal const val HISTORY_FAILURE = "That did not work. Try again."
+
+/** Added to a restore or revert whose note the phone hasn't exchanged yet. */
+private const val AFTER_SYNC = "The note shows it after the next sync."
+
 
 @Composable
 internal fun HistoryRoute(

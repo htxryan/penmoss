@@ -71,7 +71,7 @@ class LinkedNotes(
     }
 
     private suspend fun answer(noteId: String) {
-        // Not on the phone: fetched as opening it would be (offline or signed out, it stays missing).
+        // Not on the phone: fetched as opening it would be (if its notebook doesn't answer, it stays missing).
         if (!store.holds(noteId)) runCatching { sync.syncNote(noteId) }
         // Read before the content: a change from here on shows as another stamp to the watch.
         store.observeContentStamp(noteId).first().let { stamp -> synchronized(answeredAt) { answeredAt[noteId] = stamp } }

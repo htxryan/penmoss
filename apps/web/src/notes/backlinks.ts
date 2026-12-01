@@ -8,6 +8,7 @@
  * searched in the stored text.
  */
 import type { ContextPart } from '@penmoss/core/links';
+import type { SnippetPart } from '@penmoss/core/search';
 import type { LocalLinks } from './service-types';
 import type { Notes } from './service';
 import type { NoteListEntry } from './list';
@@ -25,12 +26,6 @@ export interface LinkedNote {
   readonly mentions: readonly Mention[];
 }
 
-/** Text, with the runs that matched the title marked. */
-export interface SnippetPart {
-  readonly text: string;
-  readonly match: boolean;
-}
-
 export interface UnlinkedNote {
   readonly id: string;
   readonly title: string;
@@ -42,9 +37,6 @@ export interface Backlinks {
   readonly unlinked: readonly UnlinkedNote[];
 }
 
-/** A snippet's match markers (core's search markers, as the local index writes them). */
-const MATCH_START = String.fromCharCode(2);
-const MATCH_END = String.fromCharCode(3);
 const SNIPPET_RADIUS = 60;
 const MAX_UNLINKED = 50;
 
@@ -128,25 +120,6 @@ export function localUnlinked(
     if (out.length >= MAX_UNLINKED) break;
   }
   return out;
-}
-
-/** Splits a snippet on its match markers. */
-export function snippetParts(snippet: string): SnippetPart[] {
-  const parts: SnippetPart[] = [];
-  let rest = snippet;
-  while (rest) {
-    const start = rest.indexOf(MATCH_START);
-    if (start === -1) {
-      parts.push({ text: rest, match: false });
-      break;
-    }
-    if (start > 0) parts.push({ text: rest.slice(0, start), match: false });
-    const end = rest.indexOf(MATCH_END, start);
-    const stop = end === -1 ? rest.length : end;
-    parts.push({ text: rest.slice(start + 1, stop), match: true });
-    rest = end === -1 ? '' : rest.slice(end + 1);
-  }
-  return parts.map((part) => ({ ...part, text: part.text.replace(/\s+/g, ' ') }));
 }
 
 /**

@@ -134,3 +134,12 @@ export function buttonForm(
 /** A problem the page explains in a sentence or two. */
 export const problem = (title: string, html: string) =>
   `<div class="relay-problem" role="alert"><b>${escape(title)}</b><p class="t-body">${html}</p></div>`;
+
+/** Every page but setup's, before the relay has its GitHub App. */
+export const notSetUp = () =>
+  page(
+    503,
+    'This Relay Isn’t Set Up',
+    para('It needs its GitHub App before anyone can connect.') +
+      linkButton('/setup', 'Set Up This Relay', true),
+  );

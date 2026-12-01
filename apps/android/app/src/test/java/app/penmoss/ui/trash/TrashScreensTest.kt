@@ -1,15 +1,13 @@
 package app.penmoss.ui.trash
 
-import app.penmoss.ui.home.HomeUi
-import app.penmoss.ui.home.HomeActions
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -22,7 +20,13 @@ import app.penmoss.data.NoteStore
 import app.penmoss.data.PenmossDatabase
 import app.penmoss.engine.api.ChangedNote
 import app.penmoss.engine.api.ChangesPage
+import app.penmoss.ui.common.PenmossTheme
+import app.penmoss.ui.common.Said
+import app.penmoss.ui.common.SnackbarTone
+import app.penmoss.ui.home.HomeActions
 import app.penmoss.ui.home.HomeScreen
+import app.penmoss.ui.home.HomeUi
+import app.penmoss.ui.note.CopyNotice
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -36,8 +40,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.GraphicsMode
-import app.penmoss.ui.common.PenmossTheme
-import app.penmoss.ui.note.CopyNotice
 
 /** Trash's screens (T40 P3a, NT12–NT15, NT21), on Robolectric. */
 @RunWith(AndroidJUnit4::class)
@@ -48,7 +50,7 @@ class TrashScreensTest {
 
     private val events = mutableListOf<String>()
 
-    private val sent = TrashEntryUi("old", "Old plan", "Deleted Mon · goes for good in 20 days", 10, waiting = false)
+    private val sent = TrashEntryUi("old", "Old plan", "Deleted Mon · kept until deleted for good", 10, waiting = false)
     private val waiting = TrashEntryUi("soup", "Soup", "Moved to Trash on this phone · not sent yet", 20, waiting = true)
 
     private fun trash(ui: TrashUi) = compose.setContent {
@@ -68,7 +70,7 @@ class TrashScreensTest {
     @Test
     fun trashListsEachNoteWithWhenItGoesAndItsActions() {
         trash(TrashUi(entries = listOf(waiting, sent)))
-        compose.onNodeWithText("Deleted Mon · goes for good in 20 days").assertIsDisplayed()
+        compose.onNodeWithText("Deleted Mon · kept until deleted for good").assertIsDisplayed()
         compose.onNodeWithText("Moved to Trash on this phone · not sent yet").assertIsDisplayed()
         // A move not sent yet can be restored (cancelled) but not deleted for good yet.
         compose.onNodeWithTag("deleteForGood-soup").assertIsNotEnabled()
@@ -122,7 +124,7 @@ class TrashScreensTest {
                 }, onRefresh = {}, onBack = {})
             }
         }
-        ui = TrashUi(message = "Restored “Old plan”.", restored = "old")
+        ui = TrashUi(message = Said("Restored “Old plan”.", SnackbarTone.Done), restored = "old")
         compose.onNodeWithText("Restored “Old plan”.").assertIsDisplayed()
         compose.onNodeWithText("Open").performClick()
         compose.waitUntil(5_000) { "open:old" in events }
@@ -181,7 +183,7 @@ class TrashScreensTest {
             PenmossTheme { CopyNotice("Soup (conflict, Pixel)", onOpen = { events += "open" }, onDismiss = { events += "dismiss" }) }
         }
         compose.onNodeWithText(
-            "This note was restored or replaced on the server. What this phone had that it lacks is kept in a conflict copy, “Soup (conflict, Pixel)”.",
+            "This note was restored or replaced in its notebook. What this phone had that it lacks is kept in a conflict copy, “Soup (conflict, Pixel)”.",
         ).assertIsDisplayed()
         compose.onNodeWithTag("openCopy").performClick()
         compose.onNodeWithTag("dismissCopyNotice").performClick()
@@ -254,11 +256,11 @@ class TrashScreensTest {
     /** #137 (review N5): TalkBack hears "(agent)" where a row shows ✦. */
     @Test
     fun anAgentsMarkIsSpokenAsAgent() {
-        val byAgent = TrashEntryUi("a", "Plan", "Deleted Mon by Claude Code ✦ · goes for good in 20 days", 10, waiting = false, spoken = "Deleted Mon by Claude Code (agent) · goes for good in 20 days")
+        val byAgent = TrashEntryUi("a", "Plan", "Deleted Mon by Claude Code ✦ · kept until deleted for good", 10, waiting = false, spoken = "Deleted Mon by Claude Code (agent) · kept until deleted for good")
         trash(TrashUi(entries = listOf(byAgent, sent)))
-        compose.onNodeWithContentDescription("Deleted Mon by Claude Code (agent) · goes for good in 20 days").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Deleted Mon by Claude Code (agent) · kept until deleted for good").assertIsDisplayed()
         // A row with no agent reads as it shows.
-        compose.onNodeWithText("Deleted Mon · goes for good in 20 days").assertIsDisplayed()
+        compose.onNodeWithText("Deleted Mon · kept until deleted for good").assertIsDisplayed()
     }
 
     @Test

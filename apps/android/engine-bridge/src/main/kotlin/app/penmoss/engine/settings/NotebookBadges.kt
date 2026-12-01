@@ -1,5 +1,6 @@
 package app.penmoss.engine.settings
 
+import app.penmoss.engine.api.stringOrNull
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -106,7 +107,7 @@ object NotebookBadges {
 
     /** A stored colour as its hex and preset (null for a custom one); null when it is not one. */
     fun parseColor(value: JsonElement?): Pair<String, String?>? {
-        val text = (value as? JsonPrimitive)?.takeIf { it.isString }?.content ?: return null
+        val text = value.stringOrNull ?: return null
         PRESETS.firstOrNull { it.id == text }?.let { return it.hex to it.id }
         val hex = text.lowercase()
         if (!HEX.matches(hex)) return null
@@ -138,8 +139,8 @@ object NotebookBadges {
     /** A stored glyph, checked; null when it is not one (two letters, 100, an unknown icon). */
     fun parseGlyph(value: JsonElement?): BadgeGlyph? {
         val stored = value as? JsonObject ?: return null
-        val kind = (stored["kind"] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: return null
-        val text = (stored["value"] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: return null
+        val kind = stored["kind"].stringOrNull ?: return null
+        val text = stored["value"].stringOrNull ?: return null
         val ok = when (kind) {
             BadgeGlyph.LETTER -> oneCharacter(text)
             BadgeGlyph.NUMBER -> NUMBER.matches(text)

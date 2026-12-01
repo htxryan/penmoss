@@ -7,6 +7,7 @@
  * changes, and input only asks for a frame: one draw per frame however many
  * pointer events arrive.
  */
+import { counted } from '@penmoss/core/words';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { createLayout, type Layout, type LayoutNode } from './layout';
 import type { GraphData } from './model';
@@ -234,7 +235,7 @@ export function GraphCanvas({ data, groups, centre, groupName, onOpen, label }: 
       setAnnouncement('');
       return;
     }
-    const links = node.node.degree === 1 ? '1 link' : `${node.node.degree} links`;
+    const links = counted(node.node.degree, 'link');
     const group =
       node.node.kind === 'tag' ? 'tag' : (latest.current.groupName?.(node.node.group) ?? null);
     setAnnouncement(

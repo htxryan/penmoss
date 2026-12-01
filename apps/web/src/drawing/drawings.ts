@@ -11,8 +11,8 @@
  */
 import type { DrawingFiles, DrawingServices } from '@penmoss/editor';
 import type { DrawingStep } from './editor';
-import { keepFontFacesLocal } from './font-faces';
-import { DRAWING_EDITOR_UNLOADED, drawingMissing, drawingNotSaved } from './words';
+import { prepareExcalidraw } from './font-faces';
+import { DRAWING_EDITOR_UNLOADED, drawingMissing, drawingNotSaved } from '@penmoss/core/drawing';
 
 /** Where the drawing's files are kept: this device's attachment store (A1032). */
 export interface DrawingStore {
@@ -33,14 +33,7 @@ let loading: Promise<DrawingEditorModule> | null = null;
 /** The drawing editor's chunk, loaded once; a failed load (offline before cached) may be retried. */
 function loadDrawingEditor(): Promise<DrawingEditorModule> {
   if (!loading) {
-    const target = window as Window & {
-      EXCALIDRAW_ASSET_PATH?: string;
-      EXCALIDRAW_EXPORT_SOURCE?: string;
-    };
-    target.EXCALIDRAW_ASSET_PATH = EXCALIDRAW_ASSETS;
-    // The `source` a scene file names: Penmoss, not the app's own origin.
-    target.EXCALIDRAW_EXPORT_SOURCE = 'https://penmoss.app';
-    keepFontFacesLocal();
+    prepareExcalidraw(EXCALIDRAW_ASSETS);
     loading = withoutFilePickers(() => import('./editor'));
     loading.catch(() => (loading = null));
   }

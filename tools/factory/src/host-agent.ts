@@ -21,7 +21,6 @@ import {
   AGENT_STREAM,
   agentMissing,
   AgentNotInstalled,
-  CHAT_URL,
   chatUrlOf,
   explainCompletion,
   lastErrorEvent,
@@ -31,6 +30,8 @@ import type { HostContext } from './host-context.ts';
 import type { HostDeps } from './host.ts';
 import type { RunSandbox } from './run-deps.ts';
 import { porcelainPaths } from './agent-round.ts';
+import { errorMessage } from './exec.ts';
+import { RUN_FILES } from './state-paths.ts';
 
 /** The agent sessions of the run, and the result each wrote. */
 export function agentDeps(
@@ -49,9 +50,7 @@ export function agentDeps(
       const login = await freshLogin(exec, config, dir);
       return { agent: options.remoteAgent, unstage: stageLogin(staging, login, account(dir)) };
     } catch (error) {
-      options.log(
-        `no chat in the Claude app for this session: ${error instanceof Error ? error.message : String(error)}`,
-      );
+      options.log(`no chat in the Claude app for this session: ${errorMessage(error)}`);
       return undefined;
     }
   };
@@ -67,7 +66,7 @@ export function agentDeps(
     if (!sandbox) throw new Error('not a sandbox this run opened');
     const last = lastSessions.get(handle)?.resume;
     if (resume && !last) throw new Error('no session in this sandbox to continue');
-    const logFile = join(runDir, 'agent.log');
+    const logFile = join(runDir, RUN_FILES.agentLog);
     // Sandcastle appends every session of the run to agent.log. Only this session's part is
     // read, or a retry after a usage limit would find the old limit message and wait again.
     const start = existsSync(logFile) ? statSync(logFile).size : 0;
@@ -108,7 +107,7 @@ export function agentDeps(
             appendFileSync(streamFile, `${event.line}\n`);
             const url = remote ? chatUrlOf(event.line) : undefined;
             if (url) {
-              writeFileSync(join(runDir, CHAT_URL), url);
+              writeFileSync(join(runDir, RUN_FILES.chatUrl), url);
               options.log(`the session's chat in the Claude app: ${url}`);
               options.onChat?.(url);
             }
@@ -122,7 +121,7 @@ export function agentDeps(
       lastSessions.set(handle, agent.captureSessions && ran.resume ? { resume: ran.resume } : {});
     } catch (error) {
       // An agent stopped by its usage limit exits non-zero: the run waits for the reset (R13).
-      const message = error instanceof Error ? error.message : String(error);
+      const message = errorMessage(error);
       const output = `${limitText(tail())}\n${message}`;
       if (usageLimitReset(output, new Date())) return { output };
       const missing = agentMissing(message);
@@ -130,7 +129,7 @@ export function agentDeps(
       throw error;
     } finally {
       remote?.unstage();
-      rmSync(join(runDir, CHAT_URL), { force: true });
+      rmSync(join(runDir, RUN_FILES.chatUrl), { force: true });
     }
     explainCompletion(logFile);
     return { output: limitText(tail()) };
@@ -155,7 +154,7 @@ export function agentDeps(
       const text = readFileSync(path, 'utf8');
       const parsed = parseAgentResult(text);
       // A copy the host keeps: a run restarted after this one resumes from it (resumeFrom).
-      if (parsed.ok) writeFileSync(join(runDir, 'result.json'), text);
+      if (parsed.ok) writeFileSync(join(runDir, RUN_FILES.result), text);
       return Promise.resolve(parsed);
     },
   };

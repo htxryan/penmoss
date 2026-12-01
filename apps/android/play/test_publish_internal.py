@@ -220,7 +220,7 @@ class RefusalsTest(unittest.TestCase):
         with unittest.mock.patch.dict(sys.modules, missing):
             with self.assertRaises(publish.Refused) as refused:
                 publish.load_service(key(self.folder))
-        self.assertIn("task android:publish-internal", str(refused.exception))
+        self.assertIn("task android:publish:internal", str(refused.exception))
 
     def test_an_api_refusal_is_one_line_with_a_hint_and_the_edit_is_deleted(self) -> None:
         service = FakeService()

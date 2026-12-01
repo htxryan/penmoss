@@ -1,25 +1,22 @@
 package app.penmoss.git.firstrun
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.foundation.layout.Box
-import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import app.penmoss.ui.common.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,19 +25,23 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import app.penmoss.ui.common.LucideAssets
-import app.penmoss.ui.common.rememberLucideIcons
-import androidx.compose.material3.Icon
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import app.penmoss.analytics.rememberTrackedDialog
 import app.penmoss.analytics.trackedClick
 import app.penmoss.analytics.typedLength
+import app.penmoss.ui.common.LucideAssets
+import app.penmoss.ui.common.LucideGlyph
+import app.penmoss.ui.common.OutlinedTextField
+import app.penmoss.ui.common.rememberLucideIcons
 import app.penmoss.ui.common.roles
 
 /* The first run, after a repository: Pick Branch and Pick Folder; split from FirstRunRepos.kt (PEN-186). */
@@ -212,10 +213,10 @@ internal fun FolderPick(
                 { filter = it },
                 Modifier.weight(1f).testTag("first-run-folder-filter"),
                 placeholder = { Text("Filter Folders") },
-                leadingIcon = { LucideGlyph("search", null, 20.dp) },
+                leadingIcon = { LucideGlyph("search", null, 20) },
                 trailingIcon = if (filter.isEmpty()) null else ({
                     Box(Modifier.size(44.dp).clickable(role = Role.Button, onClickLabel = "Clear Filter", onClick = trackedClick("firstrun.folder.clear-filter") { filter = "" }).testTag("first-run-folder-clear"), contentAlignment = Alignment.Center) {
-                        LucideGlyph("x", "Clear Filter", 20.dp)
+                        LucideGlyph("x", "Clear Filter", 20)
                     }
                 }),
                 singleLine = true,
@@ -230,14 +231,14 @@ internal fun FolderPick(
                     })
                     .testTag("first-run-folder-all"),
                 contentAlignment = Alignment.Center,
-            ) { LucideGlyph(if (anyOpen) "chevrons-down-up" else "chevrons-up-down", if (anyOpen) "Collapse All" else "Expand All", 20.dp) }
+            ) { LucideGlyph(if (anyOpen) "chevrons-down-up" else "chevrons-up-down", if (anyOpen) "Collapse All" else "Expand All", 20) }
         }
         if (notebooks.isNotEmpty()) {
             androidx.compose.material3.FilterChip(
                 selected = onlyNotebooks,
                 onClick = trackedClick("firstrun.folder.only-notebooks") { onlyNotebooks = !onlyNotebooks },
                 label = { Text("Notebooks (${notebooks.size})", maxLines = 1, softWrap = false) },
-                leadingIcon = { LucideGlyph("notebook", null, 16.dp) },
+                leadingIcon = { LucideGlyph("notebook", null, 16) },
                 shape = androidx.compose.ui.graphics.RectangleShape,
                 modifier = Modifier.testTag("first-run-folder-notebooks"),
             )
@@ -340,10 +341,10 @@ private fun RootRow(repo: String, selected: Boolean, onSelect: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides colours.primary) { LucideGlyph("book", null, 20.dp) }
+        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides colours.primary) { LucideGlyph("book", null, 20) }
         Text("Root", style = MaterialTheme.roles.rowLabel.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium))
         Text("Top of the repository", Modifier.weight(1f), style = MaterialTheme.roles.help, color = colours.onSurfaceVariant, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-        if (selected) androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides colours.primary) { LucideGlyph("check", "Chosen", 20.dp) }
+        if (selected) androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides colours.primary) { LucideGlyph("check", "Chosen", 20) }
     }
 }
 
@@ -386,7 +387,7 @@ private fun FolderRow(
         ) {
             if (expanded != null) {
                 androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides colours.onSurfaceVariant) {
-                    LucideGlyph(if (expanded) "chevron-down" else "chevron-right", if (expanded) "Collapse $name" else "Expand $name", 20.dp)
+                    LucideGlyph(if (expanded) "chevron-down" else "chevron-right", if (expanded) "Collapse $name" else "Expand $name", 20)
                 }
             }
         }
@@ -404,7 +405,7 @@ private fun FolderRow(
         ) {
             androidx.compose.runtime.CompositionLocalProvider(
                 androidx.compose.material3.LocalContentColor provides if (notebook != null || selected || onLine) accent else colours.onSurfaceVariant,
-            ) { LucideGlyph(if (notebook != null) "notebook" else "folder", null, 20.dp) }
+            ) { LucideGlyph(if (notebook != null) "notebook" else "folder", null, 20) }
             Column(Modifier.weight(1f)) {
                 Text(
                     highlighted(name, highlight, accent),
@@ -433,7 +434,7 @@ private fun FolderRow(
                     color = colours.onSurfaceVariant,
                 )
             }
-            if (selected) androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides accent) { LucideGlyph("check", "Chosen", 20.dp) }
+            if (selected) androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides accent) { LucideGlyph("check", "Chosen", 20) }
             if (onOpen != null) Plain("Open", "first-run-folder-open", "folder-open", onClick = onOpen, event = "firstrun.folder.open")
         }
     }

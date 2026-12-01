@@ -1,6 +1,6 @@
 /**
  * The Mac app's embedding service (T76, A1152, A1157, A1158): what runs in its utility process.
- * It downloads the model in the background unless Search by Meaning is off, opens it, takes the
+ * It downloads the model in the background unless Semantic Search is off, opens it, takes the
  * indexing lease, keeps one `MeaningIndex` per open notebook from the notes the page sends, and
  * answers the page's queries. As the lease holder that sees every open notebook, it is the one
  * process that compacts the shared cache, and it takes the lease from an agent's `penmoss mcp`
@@ -22,7 +22,7 @@ export type MeaningSource = Pick<
 export type ServiceState =
   'off' | 'absent' | 'downloading' | 'opening' | 'indexing' | 'ready' | 'failed';
 
-/** What Settings → Search by Meaning shows (A1158). */
+/** What Settings → Semantic Search shows (A1158). */
 export interface ServiceStatus {
   readonly state: ServiceState;
   readonly enabled: boolean;

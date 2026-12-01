@@ -6,7 +6,7 @@ import { useSourcesRegistry, useSourcesState } from './hooks';
 import { copySettings } from './copy-settings';
 import { setSettingsInStep, useSettingsInStepChoice } from './settings-in-step';
 import { useCopyTagsDefault } from '../workspace/copy-tags-state';
-import { GroupHead, SettingRow, Switch } from '../theme/look-rows';
+import { GroupHead, SettingRow, Switch } from '../pages/settings-rows';
 import { withoutRecording } from '../analytics/track';
 import { ALL_OTHERS } from './notebook-settings-shared';
 

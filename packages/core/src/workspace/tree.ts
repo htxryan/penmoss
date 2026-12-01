@@ -7,6 +7,7 @@
  * show at the top level, and so do notes whose folder is missing.
  */
 import { compareOrder } from './order';
+import { UNTITLED } from '../titles';
 
 export type SortMode = 'manual' | 'alpha' | 'modified';
 export const SORT_MODES: readonly SortMode[] = ['manual', 'alpha', 'modified'];
@@ -188,10 +189,16 @@ export function buildTree(
 
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 
+/**
+ * How folders and notes sort by name: case and accents aside, digit runs as numbers ("Week 2"
+ * before "Week 10"). Android's `FolderTree.natural` sorts the same: `tree-sort-v1.json`.
+ */
+export const compareNames = (a: string, b: string): number => collator.compare(a, b);
+
 /** Subfolders: manual order in manual mode, otherwise by name (folders have no modified time). */
 function folderComparator(mode: SortMode): (a: FolderRecord, b: FolderRecord) => number {
   if (mode === 'manual') return compareOrder;
-  return (a, b) => collator.compare(a.name, b.name) || (a.id < b.id ? -1 : 1);
+  return (a, b) => compareNames(a.name, b.name) || (a.id < b.id ? -1 : 1);
 }
 
 function noteComparator(mode: SortMode): (a: NoteEntry, b: NoteEntry) => number {
@@ -200,7 +207,7 @@ function noteComparator(mode: SortMode): (a: NoteEntry, b: NoteEntry) => number 
       return compareOrder;
     case 'alpha':
       return (a, b) =>
-        collator.compare(a.title || 'Untitled', b.title || 'Untitled') || (a.id < b.id ? -1 : 1);
+        compareNames(a.title || UNTITLED, b.title || UNTITLED) || (a.id < b.id ? -1 : 1);
     case 'modified':
       return (a, b) => b.updatedAt - a.updatedAt || (a.id < b.id ? -1 : 1);
   }

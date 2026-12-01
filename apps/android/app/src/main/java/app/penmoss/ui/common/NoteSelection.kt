@@ -6,8 +6,8 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
@@ -35,12 +35,11 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import app.penmoss.analytics.trackedClick
 import app.penmoss.data.NoteStore
+import app.penmoss.ui.folders.TransferWords
+import app.penmoss.ui.trash.UNDO_MS
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import app.penmoss.ui.folders.TransferWords
-import app.penmoss.ui.trash.UNDO_MS
-import app.penmoss.ui.trash.titleOf
 
 /*
  * Several notes at once on the phone (T42, A570; T40 NT26, A652): the web's tree selection and
@@ -114,11 +113,11 @@ val LocalNoteSelection = staticCompositionLocalOf<NoteSelection?> { null }
 
 /** What the bar and its actions call the notes chosen: the title of one, else how many. */
 internal fun selectionName(picked: List<Picked>): String =
-    picked.singleOrNull()?.let { "“${titleOf(it.title)}”" } ?: noteCount(picked.size)
+    picked.singleOrNull()?.let { "“${Items.noteTitle(it.title)}”" } ?: noteCount(picked.size)
 
 /** The folder picker's title for a Move of [picked]. */
 internal fun moveTitle(picked: List<Picked>): String =
-    "Move ${picked.singleOrNull()?.let { "“${titleOf(it.title)}”" } ?: if (picked.size == 1) "1 Note" else "${picked.size} Notes"} To…"
+    "Move ${picked.singleOrNull()?.let { "“${Items.noteTitle(it.title)}”" } ?: counted(picked.size, "Note")} To…"
 
 /**
  * The contextual bar over the screen while notes are chosen: ✕, the count, Move, Move to Trash,

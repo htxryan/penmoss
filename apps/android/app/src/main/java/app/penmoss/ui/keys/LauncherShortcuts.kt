@@ -10,6 +10,7 @@ import app.penmoss.capture.CaptureActivity
 import app.penmoss.capture.ShareIntents
 import app.penmoss.engine.notes.DeepLink
 import app.penmoss.engine.notes.DeepLinks
+import app.penmoss.ui.common.Items
 
 /** What a launcher shortcut asks the app to show (T40 P9, PL3, A496). */
 sealed interface LauncherAction {
@@ -118,7 +119,7 @@ object LauncherShortcuts {
     fun publish(context: Context, notes: List<Pair<String, String>> = recentNotes(context)) {
         val icon = IconCompat.createWithResource(context, R.drawable.ic_shortcut_note)
         val recent = notes.distinctBy { it.first }.take(RECENT_NOTES).mapIndexed { at, (id, title) ->
-            val label = title.ifBlank { "Untitled" }
+            val label = Items.noteTitle(title)
             ShortcutInfoCompat.Builder(context, NOTE_PREFIX + id)
                 .setShortLabel(label.take(SHORT_LABEL))
                 .setLongLabel(label.take(45))
@@ -133,7 +134,7 @@ object LauncherShortcuts {
     /** A note was opened here: it leads the recent ones. */
     fun noteOpened(context: Context, id: String, title: String) {
         val now = recentNotes(context)
-        if (now.firstOrNull() == (id to title.ifBlank { "Untitled" }.take(SHORT_LABEL))) return
+        if (now.firstOrNull() == (id to Items.noteTitle(title).take(SHORT_LABEL))) return
         publish(context, listOf(id to title) + now.filter { it.first != id })
     }
 }

@@ -59,7 +59,7 @@ export const isReserved = (noteId: string) => RESERVED_KEYS.has(noteId);
 /** The WorkspaceDoc's note registry (T7), told when a note is deleted or restored. */
 export interface NoteRegistry {
   unregister(noteId: string): void;
-  /** Files a new note beside `besideId` (a copy, A5): the same folder. */
+  /** Files a new note beside `besideId` (a copy, A1735): the same folder. */
   register?(noteId: string, besideId?: string): void;
   /** The note's folder now (null: top level), recorded when it goes to Trash (T21). */
   folderOf?(noteId: string): string | null;

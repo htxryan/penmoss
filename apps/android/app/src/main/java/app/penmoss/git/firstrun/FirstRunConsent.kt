@@ -1,24 +1,22 @@
 package app.penmoss.git.firstrun
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
@@ -26,12 +24,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.penmoss.analytics.AnalyticsCopy
 import app.penmoss.analytics.ConsentAnswer
 import app.penmoss.analytics.trackedClick
 import app.penmoss.analytics.trackedId
 import app.penmoss.ui.common.OutlinedButton
 import app.penmoss.ui.common.roles
+import kotlinx.coroutines.launch
 
 /** Penmoss's privacy policy, which the question links to. */
 const val PRIVACY_POLICY_URL = "https://penmoss.app/privacy/"
@@ -104,7 +104,7 @@ fun ConsentGate(analytics: app.penmoss.analytics.AnalyticsService?, openUrl: (St
         content()
         return
     }
-    val consent by analytics.state.collectAsState()
+    val consent by analytics.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var answering by remember { mutableStateOf(false) }
     when {

@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from 'react';
 import { MENU_ITEMS, menuKeyDown } from './menu-keys';
+import { useOutsidePress } from './popover';
 
 /**
  * A menu button with a WAI-ARIA menu (T15, T36): arrows move between items,
@@ -70,17 +71,9 @@ export function Menu({
   const id = useId();
 
   useEffect(() => {
-    if (!open) return;
-    menuRef.current?.querySelector<HTMLElement>(MENU_ITEMS)?.focus();
-    const onPointerDown = (event: PointerEvent) => {
-      const target = event.target as Node;
-      if (!menuRef.current?.contains(target) && !buttonRef.current?.contains(target)) {
-        setOpenState(false);
-      }
-    };
-    document.addEventListener('pointerdown', onPointerDown);
-    return () => document.removeEventListener('pointerdown', onPointerDown);
+    if (open) menuRef.current?.querySelector<HTMLElement>(MENU_ITEMS)?.focus();
   }, [open]);
+  useOutsidePress([menuRef, buttonRef], () => setOpenState(false), { active: open });
 
   const close = () => {
     setOpen(false);

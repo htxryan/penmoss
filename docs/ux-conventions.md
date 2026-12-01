@@ -38,6 +38,7 @@ A design for Penmoss (a plan's mockups, a prototype, a deck, a page of the site)
 
 - A feature that reaches the Mac (web) and Android has the same structure, the same order, the same kind of control for each thing (a disclosure on one is a disclosure on the other, not a row that navigates; a button is a button, not a text row) and the same words, except "this Mac" / "this phone" (A1646). A difference the platform forces is named, with its reason, in the plan or a decision.
 - Both share one source for their words and data where one exists: core's copy exported to Android's contracts (`apps/android/contract/`), as analytics' `copy.ts` is.
+- Words typed on both sides without such a source are listed in `apps/web/test/unit/android-words.test.ts`, which finds each, word for word, in the web's source and in the Kotlin. Add a new one there.
 
 ## Layout
 

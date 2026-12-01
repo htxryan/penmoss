@@ -10,60 +10,8 @@ import { optedIn, parseIssueSpec, type IssueSpec } from './labels.ts';
 /**
  * - `plan`: run (or resume) the planning conversation.
  * - `implement`: build the agreed plan on a branch and open the PR.
- * - `revise`: address CI failures and review comments on the open PR.
  */
-export type Mode = 'plan' | 'implement' | 'revise';
-
-/** The hidden marker on the factory's issue comments: `<!-- penmoss-factory run=… agent=… -->`. */
-export interface Marker {
-  readonly fields: Readonly<Record<string, string>>;
-}
-
-/** The hidden form, and the visible code line Linear's comments carry instead (LD5). */
-const MARKER = /<!--\s*penmoss-factory\s+([^>]*?)\s*-->|`penmoss-factory\s+([^`\n]*?)\s*`/g;
-
-export function parseMarkers(body: string): Marker[] {
-  return [...body.matchAll(MARKER)].map((m) => ({
-    fields: Object.fromEntries(
-      (m[1] ?? m[2] ?? '')
-        .split(/\s+/)
-        .map((pair) => pair.split('='))
-        .filter(
-          (kv): kv is [string, string] => kv.length === 2 && kv[0] !== '' && kv[1] !== undefined,
-        ),
-    ),
-  }));
-}
-
-export function formatMarker(fields: Readonly<Record<string, string>>): string {
-  return `<!-- penmoss-factory ${Object.entries(fields)
-    .map(([k, v]) => `${k}=${v}`)
-    .join(' ')} -->`;
-}
-
-export interface ModeInput {
-  readonly status: string | null;
-  readonly spec: IssueSpec;
-  /** Markers from the factory's own comments on the issue, oldest first. */
-  readonly markers: readonly Marker[];
-  /** Whether the issue has an open PR from the factory's branch. */
-  readonly hasOpenPr: boolean;
-}
-
-/**
- * What a run on this card does, or `null` when the factory has nothing to do
- * (Done, Backlog, Triage and the like). Blocked is checked by the caller, before this.
- */
-export function modeFor(input: ModeInput, config: FactoryConfig): Mode | null {
-  const { status } = input;
-  const planApproved = input.markers.some((m) => m.fields['event'] === 'plan-approved');
-  if (status === config.status.pick) return input.spec.planSkip ? 'implement' : 'plan';
-  if (status === config.status.planning)
-    return planApproved || input.spec.planSkip ? 'implement' : 'plan';
-  if (status === config.status.working) return 'implement';
-  if (status === config.status.review) return input.hasOpenPr ? 'revise' : 'implement';
-  return null;
-}
+type Mode = 'plan' | 'implement';
 
 type Skip = { readonly item: BoardItem; readonly reason: string };
 

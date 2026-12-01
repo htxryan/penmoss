@@ -10,7 +10,9 @@ import { fieldGroup } from '@penmoss/core/feedback';
 import { TOKEN_MESSAGES } from '@penmoss/core/feedback-github';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeFeedbackGitHub } from '../../../../packages/core/test/support/fake-github-feedback';
-import { chromiumInit, GitHubToken, screenshotsOf } from '../../src/github-token';
+import { chromiumInit } from '../../src/chromium-init';
+import { screenshotsOf } from '../../src/feedback-screenshots';
+import { GitHubToken } from '../../src/github-token';
 
 const TOKEN = 'fake-feedback-token';
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 7]);

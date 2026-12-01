@@ -104,7 +104,7 @@ export function TimeZonePicker({
             setActive(0);
           }}
         />
-        <DialogClose label="Close the Time Zone Picker" onClose={onClose} />
+        <DialogClose label="Close Time Zone Picker" onClose={onClose} />
       </div>
       <PickerListbox picker={picker} label="Time Zones">
         {items.length === 0 ? (

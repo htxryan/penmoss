@@ -8,7 +8,9 @@
  * those bytes for a daily and a weekly note, a DST day, the ISO year edges
  * and a template with every placeholder; the web's `periodic.test.ts` reads
  * the same file, so the two suites cannot drift. Kotlin never builds these
- * bytes (A11): it stores the page's answer and uploads it.
+ * bytes (A11): it stores the page's answer and uploads it. Its Daily Notes
+ * preview fills a template itself, and `TemplateFillContractTest` replays each
+ * case's `body` against it.
  *
  * After changing the template defaults, the placeholders or the note codec,
  * write the file again:

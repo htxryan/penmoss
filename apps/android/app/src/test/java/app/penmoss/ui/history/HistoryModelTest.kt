@@ -6,9 +6,10 @@ import app.penmoss.data.NoteStore
 import app.penmoss.data.PenmossDatabase
 import app.penmoss.engine.api.HttpPenmossApi
 import app.penmoss.engine.sync.ExchangeResult
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -24,7 +25,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * Version history's state (T40 P3b, NT16–NT20) through the real client against a canned server:
@@ -130,8 +130,8 @@ class HistoryModelTest {
         val now = java.time.ZonedDateTime.of(2026, 11, 15, 12, 0, 0, 0, zone).toInstant().toEpochMilli()
         val hour = 3_600_000L
         fun at(id: Long, ms: Long) = app.penmoss.engine.api.NoteVersion(id, createdAt = ms)
-        val days = versionDays(listOf(at(5, now - hour), at(4, now - 2 * hour), at(3, now - 24 * hour), at(2, now - 72 * hour), at(1, now - 400 * 24 * hour)), now, zone, java.util.Locale.UK)
-        assertEquals(listOf("Today", "Yesterday, 14 Nov", "12 Nov", "11 Oct 2025"), days.map { it.label })
+        val days = versionDays(listOf(at(5, now - hour), at(4, now - 2 * hour), at(3, now - 24 * hour), at(2, now - 72 * hour), at(1, now - 400 * 24 * hour)), now, zone)
+        assertEquals(listOf("Today", "Yesterday, Nov 14", "Nov 12", "Oct 11, 2025"), days.map { it.label })
         assertEquals(listOf(5L, 4L), days[0].versions.map { it.id })
         assertEquals("---\ntitle: x\n---\n\nbody".let(::bodyOf), "body")
     }
@@ -177,7 +177,7 @@ class HistoryModelTest {
         val ui = until { it.message != null && !it.busy }
         // The editor flushed, then the restore went, then the note was exchanged at once.
         assertEquals(listOf("flush", "exchange"), events)
-        assertTrue(ui.message!!.startsWith("Restored the version of"))
+        assertTrue(ui.message!!.text.startsWith("Restored the version of"))
         // The list is read again after the restore (the reload GET lands after the POST).
         withTimeout(5_000) { while (!paths.contains("GET /api/notes/n/versions")) kotlinx.coroutines.delay(10) }
         assertTrue(paths.indexOf("POST /api/notes/n/versions/3/restore") < paths.indexOf("GET /api/notes/n/versions"))
@@ -190,7 +190,7 @@ class HistoryModelTest {
         until { it.history != null }
         model.restore(3)
         val ui = until { it.message != null && !it.busy }
-        assertEquals("The note already matches this version.", ui.message)
+        assertEquals("The note already matches this version.", ui.message?.text)
         assertEquals(listOf("flush", "exchange"), events)
     }
 
@@ -207,7 +207,7 @@ class HistoryModelTest {
         assertEquals(2, ui.conflicts.size)
         assertEquals(listOf("body", "title"), ui.conflicts.map { it.part })
         assertEquals(listOf("kept"), ui.conflicts[0].ours)
-        assertTrue(ui.message!!.contains("2 parts were changed again since"))
+        assertTrue(ui.message!!.text.contains("2 parts were changed again since"))
     }
 
     @Test
@@ -223,7 +223,7 @@ class HistoryModelTest {
         assertEquals(listOf("flush", "exchange"), events)
         val saves = paths.mapIndexedNotNull { i, path -> i.takeIf { path == "POST /api/notes/n/versions" } }
         assertEquals(1, saves.size)
-        assertEquals("Saved a version of the note as it is now.", ui.message)
+        assertEquals("Saved a version of the note as it is now.", ui.message?.text)
     }
 
     // --- T40 P3b fixup: unsent edits, failed exchanges, retained detail ---
@@ -240,7 +240,7 @@ class HistoryModelTest {
         model.restore(3)
         val ui = until { it.message != null && !it.busy }
         assertEquals(listOf("flush", "exchange"), events)
-        assertTrue(ui.message!!.startsWith("Restored the version of"))
+        assertTrue(ui.message!!.text.startsWith("Restored the version of"))
         assertEquals(listOf("EDIT"), pendingUpdates())
     }
 
@@ -254,7 +254,7 @@ class HistoryModelTest {
         model.revert(3)
         val ui = until { it.message != null && !it.busy }
         assertEquals(listOf("flush", "exchange"), events)
-        assertEquals("Reverted this edit; later edits are kept.", ui.message)
+        assertEquals("Reverted this edit; later edits are kept.", ui.message?.text)
         assertEquals(listOf("EDIT"), pendingUpdates())
     }
 
@@ -268,7 +268,7 @@ class HistoryModelTest {
         model.saveNow()
         val ui = until { it.message != null && !it.busy }
         assertEquals(listOf("flush", "exchange"), events)
-        assertEquals("Saved a version of the note as it is now.", ui.message)
+        assertEquals("Saved a version of the note as it is now.", ui.message?.text)
         assertEquals(listOf("EDIT"), pendingUpdates())
     }
 
@@ -283,7 +283,7 @@ class HistoryModelTest {
         val ui = until { it.message != null && !it.busy }
         // The POST threw, so the exchange never ran; nothing queued was dropped.
         assertEquals(listOf("flush"), events)
-        assertTrue(ui.message!!.startsWith("The server could not do that"))
+        assertEquals("That did not work. Try again.", ui.message?.text)
         assertEquals(listOf("EDIT"), pendingUpdates())
     }
 
@@ -297,7 +297,7 @@ class HistoryModelTest {
         model.revert(3)
         val ui = until { it.message != null && !it.busy }
         assertEquals(listOf("flush"), events)
-        assertTrue(ui.message!!.startsWith("The server could not do that"))
+        assertEquals("That did not work. Try again.", ui.message?.text)
         assertEquals(listOf("EDIT"), pendingUpdates())
     }
 
@@ -311,7 +311,7 @@ class HistoryModelTest {
         model.saveNow()
         val ui = until { it.message != null && !it.busy }
         assertEquals(listOf("flush", "exchange"), events)
-        assertTrue(ui.message!!.startsWith("The server could not do that"))
+        assertEquals("That did not work. Try again.", ui.message?.text)
         assertEquals(listOf("EDIT"), pendingUpdates())
     }
 
@@ -329,7 +329,7 @@ class HistoryModelTest {
         // The exchange failed, so the version is not saved without the phone's last edits.
         assertEquals(listOf("flush", "exchange"), events)
         assertTrue(paths.none { it == "POST /api/notes/n/versions" })
-        assertEquals("The version was not saved: the note could not be exchanged. Check the connection and try again.", ui.message)
+        assertEquals("The version was not saved: the notebook didn’t answer. Try again.", ui.message?.text)
         assertEquals(listOf("EDIT"), pendingUpdates())
     }
 
@@ -345,8 +345,8 @@ class HistoryModelTest {
         val ui = until { it.message != null && !it.busy }
         // The restore went; only the at-once exchange missed, so the content follows.
         assertEquals(listOf("flush", "exchange"), events)
-        assertTrue(ui.message!!.startsWith("Restored the version of"))
-        assertTrue(ui.message!!.contains("still coming"))
+        assertTrue(ui.message!!.text.startsWith("Restored the version of"))
+        assertTrue(ui.message!!.text.contains("after the next sync"))
         assertEquals(listOf("EDIT"), pendingUpdates())
     }
 
@@ -360,8 +360,8 @@ class HistoryModelTest {
         model.revert(3)
         val ui = until { it.message != null && !it.busy }
         assertEquals(listOf("flush", "exchange"), events)
-        assertTrue(ui.message!!.startsWith("Reverted this edit"))
-        assertTrue(ui.message!!.contains("still coming"))
+        assertTrue(ui.message!!.text.startsWith("Reverted this edit"))
+        assertTrue(ui.message!!.text.contains("after the next sync"))
     }
 
     @Test
@@ -398,7 +398,7 @@ class HistoryModelTest {
             model.load()
             val ui = withTimeout(5_000) { model.ui.first { it.history != null && !it.loading } }
             assertEquals(listOf(3L, 2L), ui.history!!.versions.map { it.id })
-            assertTrue(ui.problem!!.startsWith("Offline: showing versions from"))
+            assertTrue(ui.problem!!.startsWith("The notebook didn’t answer: showing versions from"))
         } finally {
             // Joined (A690): a read still running would fail on the closed database later.
             job.cancelAndJoin()
@@ -422,7 +422,7 @@ class HistoryModelTest {
             model.load()
             val ui = withTimeout(5_000) { model.ui.first { !it.loading && it.problem != null } }
             assertNull(ui.history)
-            assertEquals("Version history needs a connection to the server.", ui.problem)
+            assertEquals("Version history could not read this notebook’s git history.", ui.problem)
         } finally {
             // Joined (A690): a read still running would fail on the closed database later.
             job.cancelAndJoin()
@@ -435,6 +435,6 @@ class HistoryModelTest {
         answers["GET /api/notes/n/versions"] = 401 to """{"error":{"code":"unauthorized","message":"Unauthorized"}}"""
         model.load()
         val ui = withTimeout(5_000) { model.ui.first { it.problem != null } }
-        assertEquals("The server could not load the history (error 401). Try again in a moment.", ui.problem)
+        assertEquals("Version history could not read this notebook’s git history. Try again in a moment.", ui.problem)
     }
 }

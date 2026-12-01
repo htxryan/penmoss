@@ -11,7 +11,7 @@
  */
 import { ulid } from '@penmoss/core/ids';
 import { MeaningIndex } from '@penmoss/core/search';
-import { NotebookOps } from '@penmoss/git-notebook';
+import { NotebookOps, pendingCount } from '@penmoss/git-notebook';
 import { isTokenText, isTokenUser } from '@penmoss/git-notebook/identity';
 import { LocalNotebook } from '@penmoss/git-notebook/local';
 import {
@@ -265,7 +265,7 @@ export function nodeNotebooks(options: NodeNotebooksOptions): NotebookIo {
       const entry = await registry.find(name);
       await clones.withLock(entry, 'penmoss notebook remove', async () => {
         const meta = (await new FileStorage(clones.dir(entry)).load())?.meta;
-        const unsynced = meta ? Object.keys(meta.dirty).length + (meta.workspaceDirty ? 1 : 0) : 0;
+        const unsynced = meta ? pendingCount(meta) : 0;
         if (unsynced > 0 && !force) {
           throw new CliError(
             EXIT.CONFLICT,
@@ -335,7 +335,7 @@ export function nodeNotebooks(options: NodeNotebooksOptions): NotebookIo {
           : { ...(await clones.gitIdentity(entry.writer.label)), own: false },
         writerId: meta?.writer?.id ?? null,
         lastHead: meta?.lastHead ?? null,
-        unsynced: meta ? Object.keys(meta.dirty).length + (meta.workspaceDirty ? 1 : 0) : 0,
+        unsynced: meta ? pendingCount(meta) : 0,
         notes: snapshot?.notes.size ?? 0,
         cloneBytes,
         stateBytes: await storage.bytes(),

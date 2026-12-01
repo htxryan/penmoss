@@ -14,7 +14,9 @@
 #     (`task lint:kotlin`) when a Kotlin file changed;
 #   - typecheck and unit tests of every package with a changed file, and of every package that
 #     depends on one (pnpm's `...[<ref>]` filter);
-#   - the release-page and Play upload script tests when their folders changed.
+#   - CI's script and workflow checks (`task releases:test`, `task workflows:test`, `task ci:lint`)
+#     when anything under .github changed, the Play upload script tests when apps/android/play
+#     changed, and a changed scripts/<name>.mjs's own scripts/<name>.test.mjs.
 # A change to shared config (lockfile, root package.json, tsconfig.base.json, the lint and format
 # configs, the Taskfile, the vitest config every package starts from, the Workers' shared runtime
 # types) can affect any package, so it runs the whole `task check` instead.
@@ -125,8 +127,24 @@ else
   pnpm -r --workspace-concurrency=1 $filters run --if-present test
 fi
 
-if echo "$changed" | grep -q '^\.github/scripts/'; then
-  task releases:test
+if echo "$changed" | grep -q '^\.github/'; then
+  task releases:test workflows:test ci:lint
+fi
+tests=''
+for script in $(echo "$changed" | grep -E '^scripts/[^/]+\.mjs$' | grep -v '\.test\.mjs$' || true); do
+  test_file="${script%.mjs}.test.mjs"
+  if [ -f "$test_file" ]; then
+    tests="$tests $test_file"
+  fi
+done
+for test_file in $(echo "$changed" | grep -E '^scripts/[^/]+\.test\.mjs$' || true); do
+  if [ -f "$test_file" ]; then
+    tests="$tests $test_file"
+  fi
+done
+if [ -n "$tests" ]; then
+  # shellcheck disable=SC2086
+  node --test $(printf '%s\n' $tests | sort -u)
 fi
 if echo "$changed" | grep -q '^apps/android/play/'; then
   task android:publish:test

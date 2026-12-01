@@ -11,7 +11,7 @@ import type { FactoryConfig, SlotConfig } from './config.ts';
 import { doctorChecks, judge, limitSkipped, usageLimited, type CheckOutcome } from './doctor.ts';
 import type { AgentName } from './config.ts';
 import { writeDoctorSummary } from './doctor-summary.ts';
-import type { Exec } from './exec.ts';
+import { errorMessage, type Exec } from './exec.ts';
 import { hostGit } from './git.ts';
 import { loadSecrets, type Secrets } from './secrets.ts';
 import { createAppTokens, loadAppCredentials } from './github-app.ts';
@@ -44,7 +44,7 @@ export async function runDoctor(config: FactoryConfig, slot: SlotConfig, options
     ghToken = await createAppTokens({ ...creds, repo: config.repo })
       .read()
       .catch((error: unknown) => {
-        options.log(`GitHub App: ${error instanceof Error ? error.message : String(error)}`);
+        options.log(`GitHub App: ${errorMessage(error)}`);
         return undefined;
       });
   const tokens = { ...secrets, ...(ghToken ? { GH_TOKEN: ghToken } : {}) };

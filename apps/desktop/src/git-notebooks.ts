@@ -27,7 +27,12 @@ import {
   redactRemote,
   remoteParts,
 } from '@penmoss/git-notebook/system-git';
-import { validCommitEmail, validCommitName } from '@penmoss/git-notebook/identity';
+import {
+  isTokenText,
+  isTokenUser,
+  validCommitEmail,
+  validCommitName,
+} from '@penmoss/git-notebook/identity';
 import { cleanNotebookName, NOTEBOOK_NAME_MAX } from '@penmoss/git-notebook/layout';
 import { commitPurges, purgedAt, titlesAt } from '@penmoss/git-notebook/purge-check';
 import { PurgeGuard, Refused } from './git-notebook-guards';
@@ -114,8 +119,6 @@ export interface GitNotebooksOptions {
   readonly resolveSshHost?: (host: string) => Promise<string>;
 }
 
-const SECRET = /^[A-Za-z0-9_.~+/=-]{8,1000}$/;
-const TOKEN_USER = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
 /** A note a sync would delete for good, as Settings lists it before confirming again (A855). */
 interface PendingPurge {
   readonly id: string;
@@ -340,7 +343,7 @@ export class GitNotebooks {
       cadence: 2,
       added: new Date(this.now()).toISOString(),
     };
-    const token = typeof input.token === 'string' && SECRET.test(input.token) ? input.token : null;
+    const token = typeof input.token === 'string' && isTokenText(input.token) ? input.token : null;
     if (token !== null && !(await this.store.setSecret(`token:${localId}`, token))) {
       return {
         ok: false,
@@ -731,7 +734,7 @@ export class GitNotebooks {
     }
     if (value['tokenUser'] !== undefined) {
       const user = value['tokenUser'];
-      if (user !== null && (typeof user !== 'string' || !TOKEN_USER.test(user))) {
+      if (user !== null && (typeof user !== 'string' || !isTokenUser(user))) {
         return {
           ok: false,
           error: refuse('invalid_request', 'A token user name is letters, digits, ., _ and -.'),
@@ -751,7 +754,7 @@ export class GitNotebooks {
   async setToken(localId: unknown, token: unknown): Promise<GitAnswer<null>> {
     const entry = await this.store.entry(localId);
     if (!entry) return { ok: false, error: refuse('not_found', 'No such git notebook.') };
-    if (token !== null && (typeof token !== 'string' || !SECRET.test(token.trim()))) {
+    if (token !== null && (typeof token !== 'string' || !isTokenText(token.trim()))) {
       return { ok: false, error: refuse('invalid_token', 'That does not look like a token.') };
     }
     const kept = await this.store.setSecret(

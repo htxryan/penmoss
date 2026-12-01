@@ -1,13 +1,13 @@
 /// <reference types="node" />
 /**
- * SQLite's own FTS5 (Node's built-in `node:sqlite`), the reference the
- * client's tokenizer and ranking must match (T22): D1 runs the same FTS5.
- * Node-only: import it from `*.node.test.ts` files.
+ * SQLite's own FTS5 (Node's built-in `node:sqlite`), the test oracle the
+ * client's tokenizer and ranking must match (T22). Node-only: import it from
+ * `*.node.test.ts` files.
  */
 import { DatabaseSync } from 'node:sqlite';
 import { tokenize as tokenizeText, type QueryClause, type SearchQuery } from '../../src/search';
 
-/** The tokenizer of `notes_fts` (apps/server/migrations/0002_index.sql and 0006). */
+/** The FTS5 tokenizer the local index's own tokenizer and porter step are checked against. */
 const NOTES_FTS_TOKENIZE = 'porter unicode61 remove_diacritics 2';
 
 /** The terms SQLite's tokenizer makes of each text, in order (empty texts give none). */

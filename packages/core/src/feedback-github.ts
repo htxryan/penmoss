@@ -21,21 +21,23 @@
  * trying again later may work (GitHub's 5xx, a primary or secondary rate limit, no answer),
  * otherwise a refusal that only a change of token or request fixes (a 401, 403, 404 or 422).
  */
+import { githubHeaders } from '@penmoss/core/github-rest';
 import { LIMIT_KB, limitSpec } from './analytics/limits';
 import { isUlid } from './ids';
 import {
   contextWithoutSecrets,
-  feedbackIssueBody,
-  feedbackLabels,
+  FEEDBACK_IMAGE_REFUSALS,
   FEEDBACK_IMAGE_TYPES,
   FEEDBACK_LIMITS,
   FEEDBACK_TYPES,
-  parseFeedbackContext,
-  redactSecrets,
   type FeedbackClient,
   type FeedbackContext,
+  feedbackIssueBody,
+  feedbackLabels,
   type FeedbackPriority,
   type FeedbackType,
+  parseFeedbackContext,
+  redactSecrets,
 } from './feedback';
 
 /** The repository feedback is filed in (D41), and the id the attachment upload names it by. */
@@ -91,14 +93,7 @@ export class FeedbackGitHub {
   ) {}
 
   private headers(extra: Record<string, string>): Record<string, string> {
-    return {
-      Authorization: `Bearer ${this.config.token}`,
-      Accept: 'application/vnd.github+json',
-      'X-GitHub-Api-Version': '2022-11-28',
-      // GitHub refuses requests without one.
-      'User-Agent': 'penmoss-feedback',
-      ...extra,
-    };
+    return { ...githubHeaders('penmoss-feedback', this.config.token), ...extra };
   }
 
   private async send(what: string, url: string, init: RequestInit): Promise<unknown> {
@@ -473,12 +468,12 @@ const SIGNATURES: Readonly<Record<string, (head: Uint8Array) => boolean>> = {
 function checkFeedbackImage(type: string, size: number, head: Uint8Array): string {
   const kind = type.split(';')[0]!.trim().toLowerCase();
   if (!FEEDBACK_IMAGE_TYPES[kind]) {
-    throw new FeedbackInvalid('Screenshots must be PNG, JPEG, GIF or WebP images');
+    throw new FeedbackInvalid(FEEDBACK_IMAGE_REFUSALS.type);
   }
   if (size > FEEDBACK_LIMITS.screenshotBytes) {
-    throw new FeedbackInvalid('Each screenshot must be 10 MB at most', 413);
+    throw new FeedbackInvalid(FEEDBACK_IMAGE_REFUSALS.size, 413);
   }
-  if (size === 0) throw new FeedbackInvalid('A screenshot is empty');
+  if (size === 0) throw new FeedbackInvalid(FEEDBACK_IMAGE_REFUSALS.empty);
   if (!SIGNATURES[kind]!(head))
     throw new FeedbackInvalid(`A screenshot is not the ${kind} it says it is`);
   return kind;

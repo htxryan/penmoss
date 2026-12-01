@@ -10,6 +10,7 @@
  * filer can check its shape and size without knowing what the page collects.
  */
 import { fitLogLines, logBlock } from './analytics/log-block';
+import { SECRET_TOKENS } from './analytics/scrub';
 import { wholeWord } from './whole-word';
 
 /** The groups, in the order the issue lists them. */
@@ -98,6 +99,13 @@ export const FEEDBACK_IMAGE_TYPES: Readonly<Record<string, string>> = {
   'image/gif': 'gif',
   'image/webp': 'webp',
 };
+
+/** Why a screenshot is refused, in the same words on the Mac, the web and Android. */
+export const FEEDBACK_IMAGE_REFUSALS = {
+  type: 'Screenshots must be PNG, JPEG, WebP or GIF images.',
+  size: 'Each screenshot must be 10 MB or less.',
+  empty: 'That image is empty.',
+} as const;
 
 /** The labels an issue gets (A794): the feedback label, its type and its priority. */
 export function feedbackLabels(type: FeedbackType, priority: FeedbackPriority): string[] {
@@ -312,8 +320,6 @@ export function clipCell(value: string, max: number = FEEDBACK_LIMITS.cell): str
 export const REDACTED = '‹name›';
 const TOKEN = /\bpm[sda]_[A-Za-z0-9_-]{8,}/g;
 const BEARER = /\bBearer\s+\S+/gi;
-/** GitHub's tokens (classic, OAuth, app and fine-grained), now that a device holds one (A1010). */
-const GITHUB_TOKEN = /\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})/g;
 const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
 /**
  * A URL's query and fragment can hold search text or codes: any scheme's (`https:`,
@@ -361,11 +367,10 @@ const REF_KEY = /\b[0-9a-f]{64}\b/gi;
  * description and title included.
  */
 export function redactSecrets(text: string): string {
-  return text
-    .replace(REF_KEY, '[key removed]')
-    .replace(TOKEN, '[token removed]')
-    .replace(GITHUB_TOKEN, '[token removed]')
-    .replace(BEARER, 'Bearer [token removed]');
+  let out = text.replace(REF_KEY, '[key removed]').replace(TOKEN, '[token removed]');
+  // GitHub's tokens (now that a device holds one, A1010) and the other shapes the log scrubber knows.
+  for (const pattern of SECRET_TOKENS) out = out.replace(pattern, '[token removed]');
+  return out.replace(BEARER, 'Bearer [token removed]');
 }
 
 /** The context with `redactSecrets` applied to every cell. */

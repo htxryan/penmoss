@@ -11,7 +11,7 @@ import { FULL_WIDTH_SETTING, fullWidthOf } from '@penmoss/core/settings';
 import { deviceStorage } from '../shell/device-pref';
 import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import { useCommand } from '../commands/hooks';
-import { useWorkspace, useWorkspaceState } from '../workspace/hooks';
+import { useAppSettings } from '../sources/hooks';
 
 const FULL_WIDTH_KEY = 'penmoss.fullWidth';
 /** Set while a choice made here has not reached the synced setting yet (signed out). */
@@ -70,14 +70,13 @@ function subscribeLocal(listener: () => void): () => void {
 }
 
 /**
- * Whether notes are full width, and a way to change it: the synced setting
- * when there is one, else this device's copy.
+ * Whether notes are full width, and a way to change it: the app's own setting (the Journal
+ * notebook's, A827, whichever notebook the note is in) when there is one, else this device's copy.
  */
 export function useFullWidth(): readonly [boolean, (full: boolean) => void] {
-  const workspace = useWorkspace();
-  useWorkspaceState(); // re-render when settings change (here or by sync)
+  const { workspace, settings } = useAppSettings();
   const cached = useSyncExternalStore(subscribeLocal, readLocal, () => false);
-  const synced = fullWidthOf(workspace.settings());
+  const synced = fullWidthOf(settings);
   const pending = pendingLocal();
   const { full, send, cache } = widthPlan({ canSync: true, synced, cached, pending });
   // After render, never during it: a choice an older build kept here goes to the setting;

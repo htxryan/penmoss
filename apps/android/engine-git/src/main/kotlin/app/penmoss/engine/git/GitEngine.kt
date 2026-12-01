@@ -81,9 +81,6 @@ class OwnerAsks {
 
         val withdrawn: Boolean get() = state.get() == WITHDRAWN
 
-        /** The person is being asked now (the prompt is up). */
-        val prompting: Boolean get() = since.get() >= 0
-
         /** How long the person has been asked in all, the prompt up now included. */
         fun promptedMs(): Long = asked.get() + since.get().let { if (it >= 0) clock() - it else 0 }
 

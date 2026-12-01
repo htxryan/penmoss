@@ -18,14 +18,19 @@ object FeedbackImages {
     /** The types GitHub attaches, and each one's extension (core's FEEDBACK_IMAGE_TYPES). */
     val TYPES = mapOf("image/png" to "png", "image/jpeg" to "jpg", "image/gif" to "gif", "image/webp" to "webp")
 
+    /** Why a screenshot is refused, in core's words (`FEEDBACK_IMAGE_REFUSALS`, feedback-v1.json). */
+    const val NOT_A_SCREENSHOT = "Screenshots must be PNG, JPEG, WebP or GIF images."
+    const val TOO_LARGE = "Each screenshot must be 10 MB or less."
+    const val EMPTY = "That image is empty."
+
     fun accepts(mime: String?): Boolean = mime?.lowercase()?.substringBefore(';')?.trim() in TYPES
 
     /** Why an image cannot be added, or null when it can. */
     fun refusal(mime: String?, bytes: Long, count: Int): String? = when {
         count >= FeedbackLimits.SCREENSHOTS -> "At most ${FeedbackLimits.SCREENSHOTS} screenshots"
-        !accepts(mime) -> "Screenshots must be PNG, JPEG, WebP or GIF images"
-        bytes > FeedbackLimits.SCREENSHOT_BYTES -> "That image is over 10 MB"
-        bytes <= 0 -> "That image is empty"
+        !accepts(mime) -> NOT_A_SCREENSHOT
+        bytes > FeedbackLimits.SCREENSHOT_BYTES -> TOO_LARGE
+        bytes <= 0 -> EMPTY
         else -> null
     }
 

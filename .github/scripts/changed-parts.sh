@@ -58,9 +58,6 @@ else
       scripts/ports.* | scripts/checkout-ports.*) check=true web=true desktop=true site=true factory=true ;;
       # The Android app's Lucide icons, written by android:editor.
       scripts/lucide-android.mjs) check=true android=true ;;
-      # The other workflows, CI's scripts and the release actions, the root Taskfile and the
-      # other Taskfiles, lint and format configuration, and the repository's scripts: Check
-      # alone, below.
       # Packages the web app, the Android editor and the Mac app all bundle.
       packages/core/* | packages/editor/* | packages/git-notebook/* | packages/model/* | packages/ui/*)
         check=true web=true android=true desktop=true ;;
@@ -79,7 +76,8 @@ else
       tools/factory/*) check=true factory=true ;;
       # The relay: Check, and the browser app it serves (A1718).
       apps/relay/*) check=true browser=true ;;
-      # The relay, scripts and anything else: Check alone.
+      # The other workflows, CI's scripts and the release actions, the root Taskfile, lint and
+      # format configuration, the repository's scripts and anything else: Check alone.
       *) check=true ;;
     esac
     # What ships: the source the apps are built from, never their tests or test setup.

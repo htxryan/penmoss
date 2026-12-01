@@ -3,21 +3,12 @@ import { extractLinks, type DocJson, type NoteLink } from '@penmoss/core/links';
 import * as Y from '@y/y';
 import { touchesOnlyComments } from './comments';
 import { NOTE_ROOT, type Replica, type UpdateListener } from './replica';
+import type { DeltaJson } from './delta';
 
 export interface Yjs14Replica extends Replica {
   readonly engine: 'yjs14';
   readonly doc: Y.Doc;
   links(): NoteLink[];
-}
-
-interface DeltaJson {
-  readonly type?: string;
-  readonly name?: string;
-  readonly attrs?: Readonly<Record<string, { readonly value?: unknown }>>;
-  readonly insert?: string | DeltaJson[];
-  /** A text run's marks, by name (the binding's formatting attributes). */
-  readonly format?: Readonly<Record<string, Readonly<Record<string, unknown>> | null>>;
-  readonly children?: DeltaJson[];
 }
 
 /**

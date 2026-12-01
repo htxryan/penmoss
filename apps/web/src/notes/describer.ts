@@ -19,16 +19,12 @@ import {
   aiProviderOf,
   AI_DESCRIPTION_NOTEBOOK_SETTING,
   cleanDescription,
-  cutForPrompt,
   describeWhenOf,
-  folderLevels,
   HAND_WRITTEN,
   modelOf,
   parseAiSetting,
   pauseSecondsOf,
   promptOf,
-  renderPrompt,
-  resolveAiDescription,
   tagPrompt,
   tagPromptOf,
   TAG_PROMPT_MAX_NOTES,
@@ -36,18 +32,17 @@ import {
   type TagPromptNote,
 } from '@penmoss/core/ai-description';
 import { tagMatches } from '@penmoss/core/tags';
-import { folderPath } from '@penmoss/core/workspace';
 import {
-  needsDescription,
+  describeSkip,
+  descriptionPrompt,
+  NO_DESCRIPTION_ANSWER,
+  noteAiEffective,
   noteTextHash,
-  readAiSetting,
   readDescription,
   readDescriptionOf,
   setAiDescription,
 } from '@penmoss/model/description';
-import { bodyMarkdown } from '@penmoss/model/markdown';
-import { isDeleted, readTitle } from '@penmoss/model/note';
-import { noteTags } from '@penmoss/model/tags';
+import { isDeleted } from '@penmoss/model/note';
 import { WORKSPACE_RECORD_KEY, type WorkspaceSnapshot } from '@penmoss/model/workspace';
 import type * as Y from '@y/y';
 
@@ -263,17 +258,16 @@ export class Describer {
 
   /** How the note's setting resolves: note, folders, notebook, global (AD5). */
   effective(source: DescriberSource, noteId: string, doc: Y.Doc | null): AiEffective {
-    const snapshot = source.workspace.getState().snapshot;
-    const folderId = snapshot.notes.find((note) => note.id === noteId)?.folderId ?? null;
-    return resolveAiDescription({
-      note: doc ? readAiSetting(doc) : 'inherit',
-      folders: folderLevels(snapshot.folders, folderId),
-      notebook: {
+    return noteAiEffective(
+      source.workspace.getState().snapshot,
+      noteId,
+      doc,
+      {
         name: source.name,
         value: parseAiSetting(source.workspace.settings()[AI_DESCRIPTION_NOTEBOOK_SETTING]),
       },
-      global: aiGlobalOf(this.options.settings()),
-    });
+      aiGlobalOf(this.options.settings()),
+    );
   }
 
   /** A note's describe status, for the Metadata tab. */
@@ -410,7 +404,7 @@ export class Describer {
       return {
         ok: false,
         code: 'failed',
-        message: 'The AI provider answered with no description.',
+        message: NO_DESCRIPTION_ANSWER,
       };
     }
     const before = described();
@@ -469,13 +463,8 @@ export class Describer {
     force: boolean,
   ): string | null {
     if (isDeleted(doc)) return 'deleted';
-    const settings = this.options.settings();
-    if (aiProviderOf(settings) === 'none') return 'no provider';
-    if (!this.effective(source, noteId, doc).on) return 'off';
-    if (bodyMarkdown(doc).trim() === '') return 'empty';
-    if (!force && readDescriptionOf(doc) === HAND_WRITTEN) return 'hand';
-    if (!force && !needsDescription(doc)) return 'described';
-    return null;
+    if (aiProviderOf(this.options.settings()) === 'none') return 'no provider';
+    return describeSkip(doc, this.effective(source, noteId, doc).on, force);
   }
 
   private async withDoc<T>(
@@ -538,7 +527,7 @@ export class Describer {
     }
     const text = cleanDescription(answer.text);
     if (!text) {
-      const message = 'The AI provider answered with no description.';
+      const message = NO_DESCRIPTION_ANSWER;
       this.setStatus(source.id, noteId, { state: 'error', message, at: this.now() });
       return { ok: false, code: 'failed', message };
     }
@@ -555,20 +544,14 @@ export class Describer {
   }
 
   private prompt(source: DescriberSource, noteId: string, doc: Y.Doc, settings: Settings): string {
-    const snapshot = source.workspace.getState().snapshot;
-    const folderId = snapshot.notes.find((note) => note.id === noteId)?.folderId ?? null;
-    const folder = folderId ? (folderPath(snapshot.folders, folderId) ?? '') : '';
-    return renderPrompt(promptOf(settings), {
-      title: readTitle(doc) || 'Untitled',
-      body: cutForPrompt(bodyMarkdown(doc)),
-      tags: noteTags(doc)
-        .map((tag) => `#${tag}`)
-        .join(' '),
-      folder: folder || 'the top level',
-      notebook: source.name,
-      description: readDescription(doc) ?? '',
-      date: this.options.today?.() ?? new Date().toISOString().slice(0, 10),
-    });
+    return descriptionPrompt(
+      promptOf(settings),
+      doc,
+      source.workspace.getState().snapshot,
+      noteId,
+      source.name,
+      this.options.today?.() ?? new Date().toISOString().slice(0, 10),
+    );
   }
 }
 

@@ -20,7 +20,8 @@ import {
   type KeyboardEvent,
   type PointerEvent,
 } from 'react';
-import { hexToHsv, hsvToHex, normaliseHex, wheelPoint, wheelPosition, type Hsva } from './colour';
+import { normaliseHex } from '@penmoss/ui/theme';
+import { hexToHsv, hsvToHex, wheelPoint, wheelPosition, type Hsva } from './colour';
 import { onGridKeyDown, usePopover } from './popover';
 
 export interface ColourSwatch {

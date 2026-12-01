@@ -3,20 +3,18 @@ import { expect, test, type ElectronApplication, type Page } from '@playwright/t
 import type {} from '../../../web/src/desktop/bridge';
 import {
   body,
-  launch,
-  mainBounds,
-  removeDataDirs,
   gitNotebook,
-  ULID,
+  launch,
   type Launched,
+  mainBounds,
+  newNote,
+  removeDataDirs,
 } from './support';
 
 // T41: Ryan's Mac app feedback, round 1, in the Mac app: full-width notes, the Info panel,
 // the status bar and the sidebar rail, each from the View menu as well as its button. Notes live
 // in a git notebook made for each test (T59); full width is turned off again at the end.
 
-const mac = process.platform === 'darwin';
-const NEW_NOTE = mac ? 'Meta+Alt+KeyN' : 'Alt+KeyN';
 const RUN = `d${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
 const opened: Launched[] = [];
 
@@ -45,17 +43,6 @@ const viewMenu = (app: ElectronApplication) =>
     const view = Menu.getApplicationMenu()?.items.find((item) => item.label === 'View');
     return view?.submenu?.items.map((item) => item.id).filter(Boolean) ?? [];
   });
-
-async function newNote(page: Page, title: string, text: string): Promise<void> {
-  await expect(page.locator('button[data-command="note.new"]')).toBeVisible();
-  await page.keyboard.press(NEW_NOTE);
-  await expect(page).toHaveURL(ULID);
-  await expect(page.getByTestId('note-title')).toBeFocused();
-  await page.keyboard.type(title);
-  await page.keyboard.press('Enter');
-  await page.keyboard.type(text);
-  await expect(body(page)).toContainText(text);
-}
 
 const width = (page: Page, selector: string) =>
   page

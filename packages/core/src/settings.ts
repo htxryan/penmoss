@@ -67,24 +67,35 @@ export function isNotebookSetting(key: string): boolean {
 export const SETTINGS_PLATFORMS = ['desktop', 'mobile'] as const;
 export type SettingsPlatform = (typeof SETTINGS_PLATFORMS)[number];
 
-/**
- * The per-platform keys with no prefix (PEN-156, A1605): the theme and its mode (`@penmoss/ui/theme`'s
- * `THEME_SETTING` and `MODE_SETTING`), the fonts and the note text's size, the sidebar's (Home's)
- * shortcut buttons (and the phone's own, A1613), its sections' order and visibility, Recent Notes' length and Quick Access's
- * notebook names. Custom themes (`theme.custom.*`) stay shared, so a theme made on one is there
- * to pick on the other.
- */
-export const PLATFORM_SETTING_KEYS: readonly string[] = [
-  'theme.id',
-  'theme.mode',
-  ...FONT_SETTING_KEYS,
-  ...DISPLAY_SETTING_KEYS,
-  ...PHONE_SHORTCUT_SETTING_KEYS,
+/** The longest Daily or Weekly template a notebook takes, in characters. */
+export const TEMPLATE_MAX_CHARS = 10_000;
+
+/** The theme and its mode (`@penmoss/ui/theme` re-exports them). */
+export const THEME_SETTING = 'theme.id';
+export const MODE_SETTING = 'theme.mode';
+
+/** The sidebar's (Home's) sections, Recent Notes' length and Quick Access's display. */
+const SIDEBAR_LAYOUT_KEYS: readonly string[] = [
   SECTION_ORDER_SETTING,
   HIDDEN_SECTIONS_SETTING,
   RECENT_COUNT_SETTING,
   QUICK_ACCESS_NOTEBOOK_SETTING,
   QUICK_ACCESS_IN_DRAWER_SETTING,
+];
+
+/**
+ * The per-platform keys with no prefix (PEN-156, A1605): the theme and its mode , the fonts and the note text's size, the sidebar's (Home's)
+ * shortcut buttons (and the phone's own, A1613), its sections' order and visibility, Recent Notes' length and Quick Access's
+ * notebook names. Custom themes (`theme.custom.*`) stay shared, so a theme made on one is there
+ * to pick on the other.
+ */
+export const PLATFORM_SETTING_KEYS: readonly string[] = [
+  THEME_SETTING,
+  MODE_SETTING,
+  ...FONT_SETTING_KEYS,
+  ...DISPLAY_SETTING_KEYS,
+  ...PHONE_SHORTCUT_SETTING_KEYS,
+  ...SIDEBAR_LAYOUT_KEYS,
 ];
 
 /** The per-platform keys by prefix: the keyboard shortcuts (`@penmoss/editor/keys`' `keys.<command>`). */
@@ -111,18 +122,14 @@ export function isPlatformSetting(key: string): boolean {
  * look never follows another device's. Symbols, custom themes and the keyboard shortcuts stay synced.
  */
 export const LOCAL_SETTING_KEYS: readonly string[] = [
-  'theme.id',
-  'theme.mode',
+  THEME_SETTING,
+  MODE_SETTING,
   ...FONT_SETTING_KEYS,
   TOOLTIP_DELAY_SETTING,
   DAD_JOKES_SETTING,
   ...DISPLAY_SETTING_KEYS,
   ...PHONE_SHORTCUT_SETTING_KEYS,
-  SECTION_ORDER_SETTING,
-  HIDDEN_SECTIONS_SETTING,
-  RECENT_COUNT_SETTING,
-  QUICK_ACCESS_NOTEBOOK_SETTING,
-  QUICK_ACCESS_IN_DRAWER_SETTING,
+  ...SIDEBAR_LAYOUT_KEYS,
   FULL_WIDTH_SETTING,
   UNDER_TITLE_SETTING,
   STATUS_BAR_SETTING,

@@ -9,6 +9,7 @@
  * the welcome note was written (T69), so a client adds it as it adds any note it made.
  */
 import type * as Core from '@penmoss/core';
+import { DRAWING_ALT } from '@penmoss/core/drawing';
 import { docToDelta } from '@y/prosemirror';
 import * as Y from '@y/y';
 import { anchorForQuote, createThread, type CommentAuthor } from './comments';
@@ -96,7 +97,7 @@ function sampleGardenMarkdown(drawing: { readonly svg: string; readonly scene: s
   return [
     `A sample note, linked from [[${SAMPLE_GUIDE_TITLE}]]. Select the drawing and choose **Edit** to change it.`,
     '',
-    `[![Excalidraw Diagram](${drawing.svg})](${drawing.scene})`,
+    `[![${DRAWING_ALT}](${drawing.svg})](${drawing.scene})`,
     '',
     '## To Sow',
     '',

@@ -38,17 +38,17 @@ import {
   deleteThread,
   editComment,
   isNoteThread,
+  markWaiting,
+  shownInNote,
   MAX_COMMENTS_PER_THREAD,
   MAX_THREADS,
   orderThreads,
   readThread,
   readThreads,
-  setThreadDelivery,
   setThreadStatus,
   setThreadTarget,
   type CommentAuthor,
   type CommentDelivery,
-  type CommentTarget,
   type ThreadData,
 } from '@penmoss/model/comments';
 import type { Yjs14Replica } from '@penmoss/model/yjs14';
@@ -106,15 +106,6 @@ export interface CommentServices {
    * has stored the target and `waiting` when it syncs.
    */
   readonly flush: () => void;
-}
-
-/** Ryan's newest comment in a thread, the one a delivery is for (A1061); null for none. */
-function newestOwnComment(thread: ThreadData): string | null {
-  for (let at = thread.comments.length - 1; at >= 0; at--) {
-    const comment = thread.comments[at]!;
-    if (comment.author.kind === 'device' && !comment.removed) return comment.id;
-  }
-  return null;
 }
 
 const authorView = (author: CommentAuthor): AuthorView => ({
@@ -261,7 +252,7 @@ export class NoteComments {
         doc.transact(() => {
           if (draft === WHOLE_NOTE) createNoteThread(doc, first);
           else createThread(doc, { ...first, anchor: draft.anchor, quote: draft.quote });
-          if (target) this.waitFor(id, target, now);
+          if (target) markWaiting(this.replica.doc, id, target.session, now);
         });
         this.draft = null;
         this.setActive(id, false);
@@ -288,7 +279,7 @@ export class NoteComments {
             body: message.body,
             at: now,
           });
-          if (target) this.waitFor(message.threadId, target, now);
+          if (target) markWaiting(this.replica.doc, message.threadId, target.session, now);
         });
         if (target) this.sent(message.threadId);
         return;
@@ -333,39 +324,13 @@ export class NoteComments {
         let waiting = false;
         doc.transact(() => {
           setThreadTarget(doc, message.threadId, target);
-          if (target) waiting = this.waitFor(message.threadId, target, now);
+          if (target)
+            waiting = markWaiting(this.replica.doc, message.threadId, target.session, now);
         });
         if (waiting) this.sent(message.threadId);
         return;
       }
     }
-  }
-
-  /**
-   * Writes `waiting` for Ryan's newest comment (A1061); false when nothing changed: the delivery
-   * already stands for that comment and session (a Send to the same session again), or he has no
-   * comment in the thread. A failed one (`gone`) is written again: Send to again.
-   */
-  private waitFor(threadId: string, target: CommentTarget, now: number): boolean {
-    const doc = this.replica.doc;
-    const thread = readThread(doc, threadId);
-    const commentId = thread ? newestOwnComment(thread) : null;
-    if (!thread || !commentId) return false;
-    const current = thread.delivery;
-    if (
-      current &&
-      current.state !== 'failed' &&
-      current.commentId === commentId &&
-      current.session === target.session
-    ) {
-      return false;
-    }
-    return setThreadDelivery(doc, threadId, {
-      state: 'waiting',
-      commentId,
-      session: target.session,
-      at: now,
-    });
   }
 
   /** The thread is waiting for its session: its update goes to the app first, then the word. */
@@ -459,11 +424,7 @@ export class NoteComments {
       this.lastSent = key;
       this.services.post(message);
     }
-    const shown: ShownThread[] = placed
-      // A thread on the note as a whole has no passage to mark (T52 item 5).
-      .filter((each) => !isNoteThread(each.thread))
-      .filter((each) => each.thread.status === 'open' || each.thread.id === this.active)
-      .map((each) => ({ id: each.thread.id, anchor: each.thread.anchor }));
+    const shown: ShownThread[] = shownInNote(placed, this.active);
     const shownKey = JSON.stringify([shown, this.active]);
     if (shownKey !== this.lastShown && !this.editor.isDestroyed) {
       this.lastShown = shownKey;

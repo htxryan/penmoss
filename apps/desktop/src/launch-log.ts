@@ -2,7 +2,8 @@
  * The launch log (A904): how macOS says each launch started, so a Mac run can check that
  * `wasOpenedAtLogin` is reliable. A debug file beside the preferences; nothing shows it.
  */
-import { readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
+import { writeFileAtomicSync } from './atomic-file';
 
 /** Launches kept in the launch log (A904). */
 const LAUNCHES_KEPT = 20;
@@ -29,7 +30,5 @@ export function writeLaunchLog(file: string, settings: object, at: Date): void {
   } catch {
     // The first launch with the log.
   }
-  const temp = `${file}.tmp`;
-  writeFileSync(temp, launchLog(previous, settings, at), { mode: 0o600 });
-  renameSync(temp, file);
+  writeFileAtomicSync(file, launchLog(previous, settings, at));
 }

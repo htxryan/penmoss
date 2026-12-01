@@ -24,7 +24,7 @@ import { Icon } from '@penmoss/ui/icons';
 import { ConfirmBlock } from '../shell/ConfirmBlock';
 import { useEffect, useId, useState, useSyncExternalStore } from 'react';
 import { gitNotebookPath, linkHandler, settingsPath } from '../router';
-import { shortWhen } from '../shell/when';
+import { shortWhen } from '@penmoss/core/words';
 import { useAppWorkspace, useSource } from '../sources/hooks';
 import { windowDescriber, type DescribeStatus } from './describer';
 import './ai-descriptions.css';

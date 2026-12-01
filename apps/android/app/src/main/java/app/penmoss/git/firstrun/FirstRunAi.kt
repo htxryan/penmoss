@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
-import app.penmoss.ui.common.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -19,6 +18,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import app.penmoss.ai.AiResult
+import app.penmoss.ui.common.OutlinedTextField
 import app.penmoss.ui.common.roles
 import kotlinx.coroutines.launch
 
@@ -114,7 +114,7 @@ internal fun AiKeyStep(ai: FirstRunAi, back: () -> Unit, onDone: () -> Unit) {
                     if (answer is AiResult.Text) {
                         saved = true
                         key = ""
-                        said = "Anthropic accepted the key. It’s kept on this phone, sealed."
+                        said = "Anthropic accepted the key. It’s kept on this phone, encrypted."
                     } else {
                         said = (answer as AiResult.Failed).message
                     }

@@ -624,7 +624,7 @@ test('Tab stays in a modal dialog, and its close button closes it', async ({ pag
   await page.goto('/');
   await newNoteFromButton(page, `Dialog note ${RUN}`, 'Text.');
   for (const [keys, name, close] of [
-    [PALETTE, 'Command Palette', 'Close the Palette'],
+    [PALETTE, 'Command Palette', 'Close Command Palette'],
     [SEARCH, 'Search', 'Close Search'],
   ] as const) {
     await page.keyboard.press(keys);

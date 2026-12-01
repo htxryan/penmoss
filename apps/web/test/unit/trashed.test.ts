@@ -66,12 +66,12 @@ describe('days left in Trash (B9)', () => {
   const DAY = 24 * 60 * 60 * 1000;
   it('counts whole days from deletion, never more than 30 or less than 0', () => {
     const now = Date.UTC(2026, 9, 26, 12);
-    expect(trashDaysLeft(now, now)).toBe(30);
+    expect(trashDaysLeft(now, now, 30)).toBe(30);
     // Deleted after the page read the clock, or by a server a little ahead.
-    expect(trashDaysLeft(now + 60_000, now)).toBe(30);
-    expect(trashDaysLeft(now - DAY / 2, now)).toBe(30);
-    expect(trashDaysLeft(now - DAY - 1, now)).toBe(29);
-    expect(trashDaysLeft(now - 31 * DAY, now)).toBe(0);
+    expect(trashDaysLeft(now + 60_000, now, 30)).toBe(30);
+    expect(trashDaysLeft(now - DAY / 2, now, 30)).toBe(30);
+    expect(trashDaysLeft(now - DAY - 1, now, 30)).toBe(29);
+    expect(trashDaysLeft(now - 31 * DAY, now, 30)).toBe(0);
   });
 });
 
@@ -89,15 +89,13 @@ describe('the toast names a note as the prompts do (#170 F11)', () => {
 });
 
 describe('Delete for good says what git keeps (#170 F13)', () => {
-  it('in a git notebook, that its git history still keeps the note, the title cleaned and isolated', () => {
+  it('that its git history still keeps the note, the title cleaned and isolated', () => {
     // The same words as Android's (TrashModelTest), and as the Touch ID prompt says it.
-    expect(deletedForGoodText('Old\u202e plan [x]', true)).toBe(
+    expect(deletedForGoodText('Old\u202e plan [x]')).toBe(
       'Deleted “\u2068Old plan x\u2069” for good. The repository’s git history still keeps it.',
     );
-    expect(deletedForGoodText('\u202e\u200b ', true)).toBe(
+    expect(deletedForGoodText('\u202e\u200b ')).toBe(
       'Deleted an untitled note for good. The repository’s git history still keeps it.',
     );
-    // The server deletes it everywhere: nothing keeps it.
-    expect(deletedForGoodText('Old', false)).toBe('Deleted “Old” for good.');
   });
 });

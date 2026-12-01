@@ -1,18 +1,17 @@
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import {
-  body,
   gitNotebook,
   go,
   holdForProof,
   launch,
+  type Launched,
   mainBounds,
+  newNote,
   removeDataDirs,
   repositoryFile,
   repositoryFiles,
-  ULID,
-  type Launched,
 } from './support';
 
 // AI Descriptions' Anthropic (API Key) path in the Mac app (PEN-161, A1656), against a stand-in
@@ -22,8 +21,6 @@ import {
 // key, and the stand-in's reply becomes the note's description: in the Metadata tab, and in the
 // file pushed to the notebook.
 
-const mac = process.platform === 'darwin';
-const NEW_NOTE = mac ? 'Meta+Alt+KeyN' : 'Alt+KeyN';
 const RUN = `a${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
 /** The key the stand-in accepts (made up: no real key is ever used here). */
 const KEY = `sk-ant-stand-in-${RUN}`;
@@ -122,17 +119,6 @@ test.afterEach(async () => {
   for (const server of servers.splice(0)) await server.close();
 });
 test.afterAll(() => removeDataDirs());
-
-async function newNote(page: Page, title: string, text: string): Promise<void> {
-  await expect(page.locator('button[data-command="note.new"]')).toBeVisible();
-  await page.keyboard.press(NEW_NOTE);
-  await expect(page).toHaveURL(ULID);
-  await expect(page.getByTestId('note-title')).toBeFocused();
-  await page.keyboard.type(title);
-  await page.keyboard.press('Enter');
-  await page.keyboard.type(text);
-  await expect(body(page)).toContainText(text);
-}
 
 /** The note's markdown on the remote's branch, or '' before it is there. */
 function pushed(remote: string, title: string): string {

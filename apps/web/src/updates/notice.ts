@@ -7,7 +7,7 @@
  * views are in UpdatesSettings.tsx).
  */
 import { useState } from 'react';
-import { navigate } from '../router';
+import { navigate, settingsPath } from '../router';
 import { updatedNotice, WHATS_NEW_PATH } from './notes';
 import { updateStatus, useReleaseNotes, useUpdates } from './updates';
 
@@ -30,7 +30,7 @@ export type UpdateNoticeModel =
     };
 
 /** Settings → Updates, where the rail's notice leads while a build is on offer. */
-export const UPDATES_PATH = '/settings/updates';
+export const UPDATES_PATH = settingsPath('updates');
 
 /** The update notice in the Mac app's main window; null when there is nothing to say. */
 export function useUpdateNotice(): UpdateNoticeModel | null {

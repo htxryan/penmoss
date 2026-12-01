@@ -37,6 +37,7 @@ function noteAndDash(context: Context, what: string): { ref: string; dash: boole
 
 export const create: Command = {
   name: 'new',
+  onNotebook: 'change',
   summary: 'Create a note',
   usage: ['new [<title>] [-] [--text <markdown>] [--tag <tag>]… [--folder <folder>]'],
   description: [
@@ -89,6 +90,7 @@ export const create: Command = {
 
 export const append: Command = {
   name: 'append',
+  onNotebook: 'change',
   summary: 'Add markdown at the end of a note or of a section',
   usage: ['append <note> (- | --text <markdown>) [--heading <heading>]'],
   description: [
@@ -132,6 +134,7 @@ export const append: Command = {
 
 export const edit: Command = {
   name: 'edit',
+  onNotebook: 'change',
   summary: 'Replace a section, or find and replace text',
   usage: [
     'edit <note> --section <heading> (- | --text <markdown>) [--mode replace|prepend|append] [--allow-empty] [--base <version>]',
@@ -353,6 +356,7 @@ function withHints(error: ApiError, hints: readonly string[]): ApiError {
 
 export const setTitle: Command = {
   name: 'set-title',
+  onNotebook: 'change',
   summary: 'Change a note’s title',
   usage: ['set-title <note> <title> [--base <version>]'],
   description: [
@@ -397,6 +401,7 @@ export const setTitle: Command = {
 
 export const daily: Command = {
   name: 'daily',
+  onNotebook: 'change',
   summary: 'Print today’s daily note, or append to it',
   usage: [
     'daily [--date <YYYY-MM-DD>] [--weekly] [--body]',
@@ -493,6 +498,7 @@ export const daily: Command = {
 
 export const mv: Command = {
   name: 'mv',
+  onNotebook: 'change',
   summary: 'Move a note, or a folder, to a folder',
   usage: ['mv <note> <folder>', 'mv --folder <folder> <folder>'],
   description: [
@@ -545,6 +551,7 @@ export const mv: Command = {
 
 export const trash: Command = {
   name: 'trash',
+  onNotebook: 'change',
   summary: 'Move a note to Trash',
   usage: ['trash <note>'],
   description: [
@@ -571,6 +578,7 @@ export const trash: Command = {
 
 export const tag: Command = {
   name: 'tag',
+  onNotebook: 'change',
   summary: 'Add or remove tags on a note',
   usage: ['tag <note> [<tag>…] [--remove <tag>]…'],
   description: [

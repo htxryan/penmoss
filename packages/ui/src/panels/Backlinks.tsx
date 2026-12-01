@@ -7,6 +7,7 @@
  */
 import { linkLabel, type ContextPart } from '@penmoss/core/links';
 import { Fragment, type MouseEvent, type ReactNode } from 'react';
+import { displayTitle } from '@penmoss/core/titles';
 
 interface BacklinkMention {
   readonly context: readonly ContextPart[];
@@ -41,7 +42,7 @@ export interface BacklinksProps {
   readonly onOpen: (noteId: string, event: MouseEvent<HTMLAnchorElement>) => void;
 }
 
-const shownTitle = (title: string) => title.trim() || 'Untitled';
+const shownTitle = displayTitle;
 
 function Context({
   parts,

@@ -440,6 +440,53 @@ h1#_top {
   color: var(--pm-body);
 }
 
+/* The Features table on the docs home (FeaturesGrid.astro) */
+.sl-markdown-content .pm-features th,
+.sl-markdown-content .pm-features td {
+  vertical-align: top;
+}
+
+.sl-markdown-content .pm-features td {
+  text-align: center;
+  font-size: 14px;
+  color: var(--pm-body);
+}
+
+.sl-markdown-content .pm-features thead th:not(:first-child) {
+  text-align: center;
+}
+
+.sl-markdown-content .pm-features tbody th[scope='row'] {
+  font-weight: 600;
+  min-width: min(220px, 45vw);
+}
+
+.pm-features-body {
+  display: block;
+  margin-top: 2px;
+  font-size: 13.5px;
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--pm-body);
+}
+
+.sl-markdown-content .pm-features-group th {
+  padding-top: 18px;
+  color: var(--pm-ink);
+  background: var(--pm-hover);
+}
+
+.pm-miss {
+  color: var(--pm-miss);
+  font-weight: 700;
+}
+
+.sl-markdown-content .pm-features-legend,
+.sl-markdown-content .pm-features-notes {
+  font-size: 14px;
+  color: var(--pm-muted);
+}
+
 /* The foot of the page */
 .pm-doc-footer {
   display: flex;

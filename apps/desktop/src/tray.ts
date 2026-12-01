@@ -5,7 +5,7 @@
  * (A946), each opening in the main window, then Open Penmoss. The main window's page tells main
  * the pinned notes and their titles as they change (`quickAccessSet`).
  *
- * The main process owns the Tray (main.ts); this module holds what can be decided and checked
+ * The main process owns the Tray (tray-control.ts); this module holds what can be decided and checked
  * without one: the menu's template, and the pins a page sent, checked.
  */
 import type { MenuItemConstructorOptions } from 'electron';
@@ -17,7 +17,7 @@ export interface QuickAccessPin {
   readonly title: string;
 }
 
-/** What the menu's items do (main.ts wires them to its windows). */
+/** What the menu's items do (tray-control.ts wires them to its windows). */
 export interface TrayActions {
   readonly capture: () => void;
   readonly today: () => void;

@@ -9,20 +9,20 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import app.penmoss.ui.common.OutlinedButton
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.penmoss.analytics.trackedClick
+import app.penmoss.ui.common.OutlinedButton
+import app.penmoss.ui.common.TextButton
 import app.penmoss.ui.common.roles
 import app.penmoss.updates.NotesBlock
 import app.penmoss.updates.NotesView
@@ -72,7 +72,7 @@ fun WhatsNewScreen(view: NotesView, onOpenReleases: () -> Unit, onBack: () -> Un
 @Composable
 private fun VersionCard(version: String) {
     Column(
-        Modifier.settingRow("what-s-new").fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+        Modifier.settingRow("whats-new").fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant).padding(16.dp).testTag("whatsNewVersion"),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {

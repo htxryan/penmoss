@@ -27,8 +27,7 @@ jobs:
     steps:
       # The workflow and the script come from main; only the issue's text comes from outside, and
       # the script passes it to Linear as GraphQL variables, never through the shell.
-      # In a folder of its own: a non-cone sparse checkout in a self-hosted runner's shared
-      # workspace hid files from every later job on that runner (8 Nov 2026).
+      # In a folder of its own, so its sparse checkout never hides files from the job's other steps.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: .linear-intake

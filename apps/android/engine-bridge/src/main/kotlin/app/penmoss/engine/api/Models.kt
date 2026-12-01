@@ -20,6 +20,12 @@ val PenmossJson: Json = Json {
     encodeDefaults = false
 }
 
+/** The element's text when it is a JSON string; null for anything else, or for no element. */
+val JsonElement?.stringOrNull: String? get() = (this as? JsonPrimitive)?.takeIf { it.isString }?.content
+
+/** A string field, or null when it is missing or not a string. */
+fun JsonObject.string(key: String): String? = this[key].stringOrNull
+
 /** One row of `GET /sync/changes`: a note whose index row changed after the client's clock. */
 @Serializable
 data class ChangedNote(
@@ -355,8 +361,8 @@ object DeletedBySerializer : KSerializer<FolderDeleter?> {
 
     override fun deserialize(decoder: Decoder): FolderDeleter? {
         val value = (decoder as? JsonDecoder)?.decodeJsonElement() as? JsonObject ?: return null
-        val label = (value["label"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-        val kind = (value["kind"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it == "agent" || it == "device" } ?: return null
+        val label = value["label"].stringOrNull?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val kind = value["kind"].stringOrNull?.takeIf { it == "agent" || it == "device" } ?: return null
         return FolderDeleter(label, kind)
     }
 

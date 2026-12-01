@@ -1,9 +1,5 @@
 package app.penmoss.ui.search
 
-import androidx.navigation.NavGraphBuilder
-import androidx.navigation.compose.composable
-import androidx.navigation.NavType
-import androidx.navigation.navArgument
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -17,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -25,16 +22,12 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import app.penmoss.analytics.rememberTrackedDialog
-import app.penmoss.analytics.trackedClick
-import app.penmoss.analytics.typedLength
-import app.penmoss.ui.common.IconButton
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
@@ -56,6 +49,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -77,37 +71,44 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavGraphBuilder
+import androidx.navigation.NavType
+import androidx.navigation.compose.composable
+import androidx.navigation.navArgument
 import app.penmoss.NotebookGraph
+import app.penmoss.analytics.rememberTrackedDialog
+import app.penmoss.analytics.trackedClick
+import app.penmoss.analytics.typedLength
 import app.penmoss.engine.api.SearchFilters
+import app.penmoss.search.NotebookSearch
 import app.penmoss.search.SearchAction
 import app.penmoss.search.SearchActions
 import app.penmoss.search.SearchRequest
 import app.penmoss.search.SearchResult
 import app.penmoss.search.SearchService
-import app.penmoss.search.NotebookSearch
 import app.penmoss.search.searchNotebooks
+import app.penmoss.ui.RootUi
+import app.penmoss.ui.SEARCH_ROUTE
+import app.penmoss.ui.common.BackButton
+import app.penmoss.ui.common.DateLabels
+import app.penmoss.ui.common.EmptyMessage
+import app.penmoss.ui.common.FolderChoice
+import app.penmoss.ui.common.IconButton
+import app.penmoss.ui.common.Items
+import app.penmoss.ui.common.LocalSearchMatch
+import app.penmoss.ui.common.NoteItem
+import app.penmoss.ui.common.SheetTitle
+import app.penmoss.ui.common.counted
+import app.penmoss.ui.common.mark
 import app.penmoss.ui.common.roles
+import app.penmoss.ui.folders.FolderPickerSheet
+import app.penmoss.ui.leave
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import androidx.compose.foundation.layout.size
-import androidx.compose.ui.draw.alpha
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
-import app.penmoss.ui.common.DateLabels
-import app.penmoss.ui.common.EmptyMessage
-import app.penmoss.ui.common.FolderChoice
-import app.penmoss.ui.common.Items
-import app.penmoss.ui.common.LocalSearchMatch
-import app.penmoss.ui.common.NoteItem
-import app.penmoss.ui.common.mark
-import app.penmoss.ui.folders.FolderPickerSheet
-import app.penmoss.ui.RootUi
-import app.penmoss.ui.SEARCH_ROUTE
-import app.penmoss.ui.leave
-import app.penmoss.ui.common.BackButton
-import app.penmoss.ui.common.SheetTitle
 
 /** The Updated filter's choices, in the web's words (T40 P6, FD3): a label and its days back. */
 internal val DATE_RANGES: List<Pair<String, Int?>> = listOf(
@@ -165,7 +166,7 @@ internal fun searchStatus(query: String, view: SearchView): String {
     if (query.isBlank()) return "Type to search every note."
     if (!view.answered) return if (view.searching) "Searching…" else ""
     val count = view.results.size
-    return if (count == 0) "No results" else "$count ${if (count == 1) "result" else "results"}"
+    return if (count == 0) "No results" else counted(count, "result")
 }
 
 /**

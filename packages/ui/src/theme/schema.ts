@@ -19,6 +19,7 @@ import {
   type ThemeColours,
   type ThemeFonts,
 } from './tokens';
+import { isRecord } from '@penmoss/core/guards';
 
 /** `custom-` and up to 32 lowercase letters or digits. Never a built-in's id. */
 const CUSTOM_ID = /^custom-[a-z0-9]{1,32}$/;
@@ -45,9 +46,6 @@ export interface ParsedTheme {
   /** Fields that were missing or invalid and fell back to the base theme's value. */
   readonly problems: readonly string[];
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 export const isCustomThemeId = (id: unknown): id is string =>
   typeof id === 'string' && CUSTOM_ID.test(id);

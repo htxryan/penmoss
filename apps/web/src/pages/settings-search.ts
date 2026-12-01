@@ -38,28 +38,27 @@ export function revealSetting(root: HTMLElement | null, id: string, done: () => 
   let frame = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let tries = 0;
+  /** Looks again next frame, for up to a second, then gives up. */
+  const retry = () => {
+    if (++tries < 60) frame = requestAnimationFrame(find);
+    else done();
+  };
   const find = () => {
     const row = root?.querySelector<HTMLElement>(`[data-setting="${CSS.escape(id)}"]`);
     if (!row) {
-      if (++tries < 60) frame = requestAnimationFrame(find);
-      else done();
-      return;
+      return retry();
     }
     // A row in a closed disclosure (Privacy's Advanced, PEN-137): open it first.
     const folded = row.closest<HTMLDetailsElement>('details:not([open])');
     if (folded) {
       folded.open = true;
-      if (++tries < 60) frame = requestAnimationFrame(find);
-      else done();
-      return;
+      return retry();
     }
     // On a page with Settings and Preview tabs (A1633), a row on the tab not shown: show its tab.
     const panel = row.closest<HTMLElement>('[role="tabpanel"][hidden]');
     if (panel) {
       root?.querySelector<HTMLElement>(`[aria-controls="${CSS.escape(panel.id)}"]`)?.click();
-      if (++tries < 60) frame = requestAnimationFrame(find);
-      else done();
-      return;
+      return retry();
     }
     row.scrollIntoView?.({ block: 'center' });
     row.setAttribute('data-found', '');

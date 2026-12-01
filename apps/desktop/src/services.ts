@@ -4,7 +4,7 @@
  * browsing and sign-in, and agents on this Mac. Each is made once, as the app starts; main.ts
  * and the IPC handlers (ipc/*.ts) use them. Each tells every window of its changes itself.
  */
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { Worker } from 'node:worker_threads';
@@ -18,6 +18,7 @@ import {
   readConsentFile,
 } from '@penmoss/core/analytics/node';
 import { penmossHome as resolvePenmossHome } from '@penmoss/core/node/home';
+import { setMeaningEnabled } from '@penmoss/embed';
 import { AdminCheck, runHelper } from './admin-check';
 import { AiProviders } from './ai-provider';
 import { Analytics, macFields, watchConsent } from './analytics';
@@ -30,13 +31,18 @@ import { GitNotebooks } from './git-notebooks';
 import { GitProcessFile } from './git-processes';
 import { GitHubBrowseHost } from './github-browse-host';
 import { DeviceSignIn } from './github-device-sign-in';
-import { chromiumInit, GitHubToken } from './github-token';
+import { chromiumInit } from './chromium-init';
+import { GitHubToken } from './github-token';
 import { cliCommand, keptLoginPath, LocalAgents, loginShellPath } from './local-agents';
 import { ReleaseNotes } from './release-notes';
 import { recordSetting } from './setting-events';
 import { encryptionUsable } from './sealing';
 import { sshHostResolver } from './ssh-host';
 import { Updates, updateMode } from './updater';
+
+/** Every request main makes for the page goes through Chromium's network stack, as it takes one. */
+const chromiumFetch = (url: string | URL | Request, init?: RequestInit) =>
+  net.fetch(url instanceof Request ? url : String(url), chromiumInit(init));
 
 /**
  * Touch ID or the Mac's password before an owner check on a git notebook (removing it, Delete
@@ -100,7 +106,7 @@ export const releaseNotes = new ReleaseNotes({
   log,
   onChange: (file) => broadcast('updatesNotesChanged', file),
 });
-/** Auto-Update from GitHub Releases, Stable or Alpha (T64 item 2, A1112, A1196): no token. */
+/** Auto-Update from GitHub Releases, Stable or Alpha (T64 item 2, A1196): no token. */
 export const updates = new Updates({
   mode: () => updateMode(app.isPackaged, process.resourcesPath),
   version: () => config.testVersion ?? app.getVersion(),
@@ -126,10 +132,7 @@ export const meaning =
     : new EmbeddingService({
         writeSetting: async (enabled) => {
           await mkdir(penmossHome, { recursive: true });
-          await writeFile(
-            join(penmossHome, 'meaning.json'),
-            `${JSON.stringify({ enabled }, null, 2)}\n`,
-          );
+          await setMeaningEnabled(penmossHome, enabled);
         },
         fork: () => {
           const child = utilityProcess.fork(join(__dirname, 'embed-utility.cjs'), [], {
@@ -153,7 +156,7 @@ export const meaning =
       });
 /**
  * The person's own GitHub token (T57, A1010–A1012): Send feedback is filed with it from here.
- * Sealed like the git tokens. Updates no longer need it (A1112).
+ * Sealed like the git tokens. Updates no longer need it (A1196).
  */
 export const githubToken = new GitHubToken({
   dir: app.getPath('userData'),
@@ -163,7 +166,7 @@ export const githubToken = new GitHubToken({
     if (!(await sealable())) return null;
     return (await safeStorage.decryptStringAsync(Buffer.from(sealed, 'base64'))).result;
   },
-  fetch: (url, init) => net.fetch(url instanceof Request ? url : String(url), chromiumInit(init)),
+  fetch: chromiumFetch,
   api: config.githubApi,
   log,
   onChange: () => {
@@ -183,7 +186,7 @@ export const aiProviders = new AiProviders({
     if (!(await sealable())) return null;
     return (await safeStorage.decryptStringAsync(Buffer.from(sealed, 'base64'))).result;
   },
-  fetch: (url, init) => net.fetch(url instanceof Request ? url : String(url), chromiumInit(init)),
+  fetch: chromiumFetch,
   exec: boundedExec,
   loginPath: () => loginShellPath(process.env['SHELL'] ?? '/bin/zsh'),
   api: config.anthropicApi,
@@ -195,7 +198,7 @@ export const aiProviders = new AiProviders({
  * each call, sent only to the GitHub API base; the page sees repositories and folders.
  */
 export const githubBrowse = new GitHubBrowseHost({
-  fetch: (url, init) => net.fetch(url, chromiumInit(init)),
+  fetch: chromiumFetch,
   api: config.githubApi,
   gitEnv: config.gitEnv,
   // Penmoss's own sign-in when git has none (T82, A1171).
@@ -207,7 +210,7 @@ export const githubBrowse = new GitHubBrowseHost({
  * the GitHub Token store; the page sees the code to enter and the outcome.
  */
 export const githubSignIn = new DeviceSignIn({
-  fetch: (url, init) => net.fetch(url, init),
+  fetch: chromiumFetch,
   clientId: config.githubClientId,
   web: config.githubWeb,
   // The suite's fake GitHub (unpackaged builds only) opens no browser: it is only logged.
@@ -315,7 +318,7 @@ export const analytics = new Analytics({
   },
   onChange: (status) => broadcast('analyticsChanged', status),
   log: (message) => logAt('info', message, 'analytics'),
-  fetch: (url, init) => net.fetch(url instanceof Request ? url : String(url), init),
+  fetch: chromiumFetch,
 });
 
 /** The CLI's `penmoss analytics on|off|reset|limits` show in Settings → Privacy at once. */

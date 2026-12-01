@@ -22,7 +22,7 @@ export function NameField({
   const suggestion = freeName(value, others);
   return (
     <label className="settings-field fr-field">
-      <span>Notebook name</span>
+      <span>Notebook Name</span>
       <input
         className="input"
         maxLength={80}

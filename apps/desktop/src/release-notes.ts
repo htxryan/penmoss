@@ -1,5 +1,5 @@
 /**
- * Release notes for Settings → Updates (PEN-108, A-NEW): main fetches `release-notes.json` from
+ * Release notes for Settings → Updates (PEN-108, A1304): main fetches `release-notes.json` from
  * beside the current channel's update feed (FEED_URLS, so the same public GitHub host and no
  * token), keeps it in userData so the notes read offline, and hands it to the page over the
  * bridge. The page never reaches the network (A293).
@@ -9,7 +9,7 @@
  * keeps the cached one. A development build never fetches: it reads the cache only, which the
  * Electron suite writes.
  */
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type {
   DesktopReleaseNote,
@@ -17,6 +17,7 @@ import type {
   DesktopReleaseNotesRelease,
 } from '../../web/src/desktop/bridge';
 import { FEED_URLS, type UpdateChannel, type UpdateMode } from './updater';
+import { writeFileAtomic } from './atomic-file';
 
 export const NOTES_FILE = 'release-notes.json';
 export const NOTES_EVERY_MS = 60 * 60 * 1000;
@@ -30,6 +31,8 @@ type ReleaseNotesRelease = DesktopReleaseNotesRelease;
 /** What the page gets: the page's own type (ipc-contract.ts). */
 export type ReleaseNotesFile = DesktopReleaseNotes;
 
+// The kinds .github/scripts/release-note.mjs writes; site/src/releases.mjs and the web's
+// updates/notes.ts list them in the same order.
 const KINDS: readonly unknown[] = ['new', 'improved', 'fixed'];
 const PLATFORMS: readonly unknown[] = ['mac', 'android', null];
 
@@ -178,10 +181,7 @@ export class ReleaseNotes {
 
   private async write(text: string): Promise<void> {
     await mkdir(this.options.dir, { recursive: true });
-    const path = join(this.options.dir, NOTES_FILE);
-    const next = `${path}.${process.pid}.tmp`;
-    await writeFile(next, text);
-    await rename(next, path);
+    await writeFileAtomic(join(this.options.dir, NOTES_FILE), text);
   }
 
   private now(): number {

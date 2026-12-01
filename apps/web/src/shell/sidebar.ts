@@ -1,6 +1,7 @@
 /**
- * The collapsed sidebar (T41, A508): an icon rail with Search, Today, This
- * week, Graph and Commands, and no note list, calendar or tags. Remembered
+ * The collapsed sidebar (T41, A508): an icon rail with the sidebar's top row as a column (New
+ * Note, the shortcuts, Quick Access's pin; `SidebarShortcuts`), and no note list, calendar or
+ * tags. Remembered
  * on this device, like the Info panel: how much room the sidebar gets depends
  * on the window, not on the person. A phone has its drawer instead.
  */

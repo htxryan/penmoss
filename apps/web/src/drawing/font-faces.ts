@@ -50,7 +50,7 @@ function localSources(source: string, origin: string): { kept: string; urls: str
  * Makes `FontFace` keep only local sources from now on (see above), recording each local face.
  * Once per window; faces given buffers, or no remote source, are made as they were.
  */
-export function keepFontFacesLocal(win: Window & typeof globalThis = window): void {
+function keepFontFacesLocal(win: Window & typeof globalThis = window): void {
   const Native = win.FontFace;
   if (!Native || local.has(Native)) return;
   const origin = win.location.origin;
@@ -123,4 +123,19 @@ export function facesFor(
         [...points].some((point) => point >= from && point <= to),
       ),
   );
+}
+
+/**
+ * Sets Excalidraw up before its chunk loads, the same on the Mac and on Android: its assets
+ * (fonts) at `assetPath`, the `source` its scene files name (Penmoss, not the page's own origin),
+ * and font faces kept to the page's own files.
+ */
+export function prepareExcalidraw(assetPath: string): void {
+  const target = window as Window & {
+    EXCALIDRAW_ASSET_PATH?: string;
+    EXCALIDRAW_EXPORT_SOURCE?: string;
+  };
+  target.EXCALIDRAW_ASSET_PATH = assetPath;
+  target.EXCALIDRAW_EXPORT_SOURCE = 'https://penmoss.app';
+  keepFontFacesLocal();
 }

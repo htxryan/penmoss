@@ -83,7 +83,7 @@ function fixture() {
   const repo = path.join(dir, 'repo');
   const toolCache = path.join(dir, '_tool');
   const sdk = path.join(toolCache, 'android-sdk');
-  const avdHome = path.join(toolCache, 'penmoss', 'android-avd');
+  const avdHome = path.join(dir, '.android', 'avd');
   const stubs = path.join(dir, 'stubs');
   for (const d of [
     path.join(repo, '.github', 'scripts'),
@@ -123,7 +123,7 @@ function fixture() {
           STUB_LOG: log,
           STUB_DIR: stubs,
           ANDROID_HOME: sdk,
-          PENMOSS_CACHE: path.join(toolCache, 'penmoss'),
+          HOME: dir,
           RUNNER_TOOL_CACHE: toolCache,
           RUNNER_TEMP: dir,
           PENMOSS_EMULATOR_LOCK: lock,
@@ -193,13 +193,6 @@ describe('android-emulator.sh avd', () => {
     assert.ok(r.calls.includes('avdmanager-answer no'), r.calls.join('\n'));
     const script = readFileSync(path.join(here, 'android-emulator.sh'), 'utf8');
     assert.doesNotMatch(script, /\|\s*"\$avdmanager"/);
-  });
-
-  it("keeps the AVD in ~/.android/avd without a Mac runner's tool cache", async () => {
-    const f = fixture();
-    const r = await f.run(['avd'], { PENMOSS_CACHE: '', HOME: f.dir });
-    assert.equal(r.status, 0, r.stdout);
-    assert.ok(existsSync(path.join(f.dir, '.android', 'avd', 'penmoss37-ci.ini')), r.stdout);
   });
 });
 

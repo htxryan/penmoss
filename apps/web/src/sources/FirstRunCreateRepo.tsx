@@ -1,5 +1,5 @@
 /** The first run's Create New Repo screen (3.x; FirstRunRepos.tsx has the others). */
-import { defaultRepoName } from '@penmoss/git-notebook/github-browse';
+import { defaultRepoName } from '@penmoss/core/repo-names';
 import { Select } from '@penmoss/ui/controls/Select';
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import type { DesktopGitHubBrowse } from '../desktop/bridge';

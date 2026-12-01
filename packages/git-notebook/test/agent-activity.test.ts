@@ -5,9 +5,9 @@
  * history, never a reversed purge). Over real engines and the in-memory transport: offline, with
  * no server; the shapes are the server's (`/api/agent-activity`), so the apps read them unchanged.
  */
-import { createFolder, readSettings, readWorkspace } from '@penmoss/model/workspace';
+import { createFolder, NOTEBOOK_MAP, readSettings, readWorkspace } from '@penmoss/model/workspace';
 import { describe, expect, it } from 'vitest';
-import { AgentActivity, isPurged, NOTEBOOK_SETTINGS, purgedIds } from '../src';
+import { AgentActivity, isPurged, purgedIds } from '../src';
 import { commitPurges } from '../src/purge-check';
 import { LocalNotebook, localFetch, LOCAL_ORIGIN } from '../src/local';
 import type { CommitInfo } from '../src/transport';
@@ -129,7 +129,7 @@ describe('Agent activity in a git notebook (#172, A920)', () => {
     });
     expect(tree.folders.find((folder) => folder.id === ideas)).toBeUndefined();
     expect(tree.notes.find((entry) => entry.id === note)?.folderId).toBe(projects);
-    expect(readSettings(live, NOTEBOOK_SETTINGS)['timeZone']).toBeUndefined();
+    expect(readSettings(live, NOTEBOOK_MAP)['timeZone']).toBeUndefined();
     // Undone twice: said, nothing more changed.
     expect(await activity.undo(live, changed!.id, 'Ryan', nb.clock())).toEqual({
       ok: true,

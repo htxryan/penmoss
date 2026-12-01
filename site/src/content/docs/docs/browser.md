@@ -21,4 +21,4 @@ Your [relay](/docs/relay/) serves the whole Penmoss app to any browser: Windows,
 
 - **Notebooks are your relay's.** Adding or removing one changes the list Claude uses too.
 - **Updates come with the relay:** [update your relay](/docs/relay/manage/#update-your-relay) to update it.
-- [What works where](/docs/#what-works-where) lists what it leaves out.
+- [Features](/docs/#features) lists what it leaves out.

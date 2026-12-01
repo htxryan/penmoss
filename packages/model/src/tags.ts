@@ -17,23 +17,15 @@ import * as Y from '@y/y';
 import type { RelativePositionJson } from './comments';
 import { NOTE_META } from './note';
 import { NOTE_ROOT } from './replica';
+import type { DeltaJson } from './delta';
 
 export const META_TAG_PREFIX = 'tags/';
 
 /** Blocks whose text is code, not prose: `#` there is never a tag. */
 const CODE_BLOCKS = new Set(['codeBlock', 'blockMath']);
 
-interface DeltaOp {
-  readonly insert?: string | DeltaNode[];
-  readonly format?: Record<string, unknown> | null;
-}
-interface DeltaNode {
-  readonly name?: string;
-  readonly children?: DeltaOp[];
-}
-
 /** A run is inline code when it carries the code mark (its attribute may have a hash suffix). */
-const isCode = (format: DeltaOp['format']) =>
+const isCode = (format: DeltaJson['format']) =>
   Boolean(
     format && Object.keys(format).some((key) => key.replace(/--[A-Za-z0-9+/=]{8}$/, '') === 'code'),
   );
@@ -77,9 +69,9 @@ export function setFrontmatterTag(
 interface BlockText {
   /** Inline code blanked out (its `#` never makes a tag); each embedded node is one space. */
   readonly text: string;
-  readonly runs: ReadonlyArray<{ readonly start: number; readonly format: DeltaOp['format'] }>;
+  readonly runs: ReadonlyArray<{ readonly start: number; readonly format: DeltaJson['format'] }>;
   /** Child nodes (embedded inline, or nested blocks) and their offsets. */
-  readonly children: ReadonlyArray<{ readonly index: number; readonly node: DeltaNode }>;
+  readonly children: ReadonlyArray<{ readonly index: number; readonly node: DeltaJson }>;
 }
 
 /**
@@ -88,10 +80,10 @@ interface BlockText {
  * after a word in another run is none. Offsets match the Yjs node's indices
  * (a character per UTF-16 unit, one per child node).
  */
-function blockText(node: DeltaNode): BlockText {
+function blockText(node: DeltaJson): BlockText {
   let text = '';
-  const runs: Array<{ start: number; format: DeltaOp['format'] }> = [];
-  const children: Array<{ index: number; node: DeltaNode }> = [];
+  const runs: Array<{ start: number; format: DeltaJson['format'] }> = [];
+  const children: Array<{ index: number; node: DeltaJson }> = [];
   for (const op of node.children ?? []) {
     if (typeof op.insert === 'string') {
       runs.push({ start: text.length, format: op.format ?? null });
@@ -107,7 +99,7 @@ function blockText(node: DeltaNode): BlockText {
 }
 
 /** Text of each prose block (see `blockText`), never code blocks. */
-function proseRuns(node: DeltaNode, out: string[]): void {
+function proseRuns(node: DeltaJson, out: string[]): void {
   if (node.name && CODE_BLOCKS.has(node.name)) return;
   const { text, children } = blockText(node);
   for (const child of children) proseRuns(child.node, out);
@@ -117,7 +109,7 @@ function proseRuns(node: DeltaNode, out: string[]): void {
 /** The inline tags in the body. */
 export function bodyTags(doc: Y.Doc): string[] {
   const runs: string[] = [];
-  proseRuns(doc.get(NOTE_ROOT).toDeltaDeep().toJSON() as DeltaNode, runs);
+  proseRuns(doc.get(NOTE_ROOT).toDeltaDeep().toJSON() as DeltaJson, runs);
   return cleanTags(runs.flatMap(inlineTags));
 }
 
@@ -244,7 +236,7 @@ export function changeTagInDoc(
     }
     const visit = (node: Y.Node, name: string | undefined) => {
       if (name && CODE_BLOCKS.has(name)) return;
-      const block = blockText(node.toDelta().toJSON() as DeltaNode);
+      const block = blockText(node.toDelta().toJSON() as DeltaJson);
       // Children first: this node's text edits would shift their indices.
       for (const { index } of block.children) {
         const child: unknown = node.get(index);
@@ -320,7 +312,7 @@ export function revertTagEdit(doc: Y.Doc, log: TagEditLog, origin: unknown = nul
       if (!position) continue;
       const node = position.type as Y.Node;
       if (isDeleted(node)) continue;
-      const block = blockText(node.toDelta().toJSON() as DeltaNode);
+      const block = blockText(node.toDelta().toJSON() as DeltaJson);
       const index = position.index;
       if (block.text.slice(index, index + edit.now.length) !== edit.now) continue;
       const run = block.runs.findLast((candidate) => candidate.start <= index);

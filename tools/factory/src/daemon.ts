@@ -16,16 +16,18 @@ import {
   writeSync,
 } from 'node:fs';
 import { join } from 'node:path';
-import { nodeExec } from './exec.ts';
+import { errorMessage, isOwnAlive, nodeExec } from './exec.ts';
 import { sweep } from './janitor.ts';
 import { expandHome, type FactoryConfig } from './config.ts';
-import { labelProblems, tick, type Running } from './dispatcher.ts';
-import { formatMarker } from './pick.ts';
+import { actionable, labelProblems, tick, type Running } from './dispatcher.ts';
+import { formatMarker } from './marker.ts';
 import { optedInBoard, parseIssueSpec } from './labels.ts';
 import { executePlanning, executeRun, openFactory, planAgreed, runnable } from './start.ts';
 import { executeMerge, executeRevise, findPr, nextReviewAction } from './watch.ts';
 import { codeDir, commitOf, ownCheckout, updatePending } from './code.ts';
 import type { DaemonStatus } from './status.ts';
+import { issueOf, parseLedger } from './ledger.ts';
+import { ledgerIn } from './state-paths.ts';
 
 export interface Lock {
   release(): void;
@@ -35,7 +37,7 @@ export interface Lock {
 export function takeLock(
   path: string,
   pid = process.pid,
-  alive = isAlive,
+  alive = isOwnAlive,
 ): { ok: true; lock: Lock } | { ok: false; holder: number } {
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
@@ -52,15 +54,6 @@ export function takeLock(
   return { ok: false, holder: -1 };
 }
 
-function isAlive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 /**
  * Issues whose last ledger event says a run claimed them and never reached In review. A run
  * that stopped Blocked (Ryan paused it, or it asked him something) stays claimed: orphans()
@@ -71,22 +64,15 @@ export function unfinishedClaims(ledger: string): Set<number> {
   // A merge (merged, done) finishes a claim too: a run that failed after its card reached In
   // Review wrote no in-review, and the card then merged through the review loop (PEN-75).
   const terminal = new Set(['in-review', 'merged', 'done']);
-  for (const line of ledger.split('\n')) {
-    if (!line.trim()) continue;
-    try {
-      const e = JSON.parse(line) as { event?: string; issue?: number; run?: string };
-      const issue = e.issue ?? Number(String(e.run ?? '').split('-')[0]);
-      if (!Number.isInteger(issue)) continue;
-      if (e.event === 'claimed') open.add(issue);
-      else if (e.event && terminal.has(e.event)) open.delete(issue);
-    } catch {
-      // A torn last line from a crash: skip it.
-    }
+  for (const e of parseLedger(ledger)) {
+    const issue = issueOf(e);
+    if (!Number.isInteger(issue)) continue;
+    if (e.event === 'claimed') open.add(issue);
+    else if (terminal.has(e.event)) open.delete(issue);
   }
   return open;
 }
 
-/** `status.json`, which the daemon writes every poll for `factory:status` and the UI. */
 /** A run's entry with what it now waits for (F10); `since` stays when the wait began. */
 export function withWait(run: Running, reason: string | null, now: Date): Running {
   if (reason === null) {
@@ -146,17 +132,17 @@ export async function runDaemon(
       if (Date.now() - swept > 6 * 3600_000) {
         swept = Date.now();
         await sweep(config, nodeExec, new Set(running.keys()), log).catch((error: unknown) =>
-          log(`janitor: ${error instanceof Error ? error.message : String(error)}`),
+          log(`janitor: ${errorMessage(error)}`),
         );
       }
       // factory:update is waiting for the runs to finish: start nothing new until it restarts us.
-      const hold = updatePending(config, isAlive);
+      const hold = updatePending(config, isOwnAlive);
       if (hold !== held)
         log(hold ? 'Holding new work for task factory:update.' : 'No longer held.');
       held = hold;
       // Only cards with the opt-in label exist for the daemon (A1296).
       const board = optedInBoard(await factory.tracker.readBoard(), config);
-      const ledgerPath = join(state, 'runs.jsonl');
+      const ledgerPath = ledgerIn(state);
       const claimed = existsSync(ledgerPath)
         ? unfinishedClaims(readFileSync(ledgerPath, 'utf8'))
         : new Set<number>();
@@ -173,7 +159,7 @@ export async function runDaemon(
             `The factory can't start this issue: ${error}. Fix the labels, then clear Blocked.\n\n${formatMarker({ issue: String(item.number), event: 'labels' })}`,
           )
           .then(() => factory.tracker.setBlocked(item))
-          .catch((e: unknown) => log(`${item.key}: ${e instanceof Error ? e.message : String(e)}`));
+          .catch((e: unknown) => log(`${item.key}: ${errorMessage(e)}`));
       }
       const t = tick(board, config, [...running.values()], claimed, agreed);
       // Planning steps are short CLI calls: one card after another, in this loop.
@@ -182,11 +168,7 @@ export async function runDaemon(
           .then((action) => {
             if (action.kind !== 'wait') log(`${item.key}: planning ${action.kind}`);
           })
-          .catch((error: unknown) =>
-            log(
-              `${item.key}: planning failed: ${error instanceof Error ? error.message : String(error)}`,
-            ),
-          );
+          .catch((error: unknown) => log(`${item.key}: planning failed: ${errorMessage(error)}`));
       }
       for (const { item, slot, why } of hold ? [] : t.start) {
         const ok = runnable(
@@ -218,21 +200,13 @@ export async function runDaemon(
           waitingFor(item.number),
         )
           .then((outcome) => log(`${item.key}: ${outcome.kind}`))
-          .catch((error: unknown) =>
-            log(`${item.key}: ${error instanceof Error ? error.message : String(error)}`),
-          )
+          .catch((error: unknown) => log(`${item.key}: ${errorMessage(error)}`))
           .finally(() => running.delete(item.number));
       }
       // In review cards: a review round or CI repair in a free slot, or a merge on approval.
       const busySlots = new Set([...running.values()].map((r) => r.slot));
       for (const item of hold ? [] : board.items) {
-        if (
-          item.status !== config.status.review ||
-          item.blocked ||
-          item.state !== 'OPEN' ||
-          item.repo !== config.repo
-        )
-          continue;
+        if (!actionable(item, [config.status.review], config)) continue;
         if (running.has(item.number) || merging.has(item.number)) continue;
         const parsed = parseIssueSpec(item.labels, config);
         if (!parsed.ok) continue;
@@ -247,11 +221,7 @@ export async function runDaemon(
           );
           void executeMerge(factory, item, pr, (line) => log(`${item.key}: ${line}`))
             .then((kind) => log(`${item.key}: ${kind}`))
-            .catch((error: unknown) =>
-              log(
-                `${item.key}: merge failed: ${error instanceof Error ? error.message : String(error)}`,
-              ),
-            )
+            .catch((error: unknown) => log(`${item.key}: merge failed: ${errorMessage(error)}`))
             .finally(() => merging.delete(item.number));
           continue;
         }
@@ -279,9 +249,7 @@ export async function runDaemon(
           waitingFor(item.number),
         )
           .then((kind) => log(`${item.key}: ${kind}`))
-          .catch((error: unknown) =>
-            log(`${item.key}: ${error instanceof Error ? error.message : String(error)}`),
-          )
+          .catch((error: unknown) => log(`${item.key}: ${errorMessage(error)}`))
           .finally(() => running.delete(item.number));
       }
       // Awake while anything runs, never otherwise (no battery rule, FD21).
@@ -304,7 +272,7 @@ export async function runDaemon(
       };
       writeFileSync(join(state, 'status.json'), JSON.stringify(status, null, 2));
     } catch (error) {
-      log(`Poll failed: ${error instanceof Error ? error.message : String(error)}`);
+      log(`Poll failed: ${errorMessage(error)}`);
     }
     await new Promise((resolve) => setTimeout(resolve, config.pollSeconds * 1000));
   }

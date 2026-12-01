@@ -15,7 +15,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expandHome, type FactoryConfig } from './config.ts';
 import { codeDir, liveDaemon, updateFactory, updatePending, type UpdateDeps } from './code.ts';
-import type { Exec } from './exec.ts';
+import { errorMessage, type Exec } from './exec.ts';
 import { mustGit } from './git.ts';
 
 /** What main changes that the factory runs from its code checkout. */
@@ -107,7 +107,7 @@ export async function runUpdater(config: FactoryConfig, deps: UpdateDeps): Promi
       const code = await checkOnce(config, deps);
       if (code !== undefined) return code === 0 ? RESTART : code;
     } catch (error) {
-      deps.log(`Couldn't look at main: ${error instanceof Error ? error.message : String(error)}`);
+      deps.log(`Couldn't look at main: ${errorMessage(error)}`);
     }
     await deps.sleep(config.autoUpdateMinutes * 60_000);
   }

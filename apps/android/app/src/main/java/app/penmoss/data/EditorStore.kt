@@ -52,7 +52,7 @@ class EditorStore(
 
     /**
      * Stores an edit the editor made on the copy of `epoch`, to upload; kept apart as a
-     * conflict if the server has replaced that copy since (A291, A5).
+     * conflict if the server has replaced that copy since (A291, A1735).
      */
     suspend fun addPending(noteId: String, update: String, epoch: String?): Long = db.withTransaction {
         notes.insertIgnore(NoteEntity(noteId))

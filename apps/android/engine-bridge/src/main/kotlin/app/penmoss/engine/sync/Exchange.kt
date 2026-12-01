@@ -53,7 +53,7 @@ data class ExchangeResult(
         /** Merged: the store now holds what the server has. */
         APPLIED,
 
-        /** The server was restored since (A5): its whole note replaces the copy here. */
+        /** The server was restored since (A1735): its whole note replaces the copy here. */
         RESET,
 
         /** The note is gone from the server. */
@@ -65,7 +65,7 @@ data class ExchangeResult(
 }
 
 object Exchange {
-    /** Batch errors the server sends (apps/server/src/do/note-doc.ts). */
+    /** Batch errors the note page's engine sends (`apps/android/editor/src/git/server.ts`). */
     const val EPOCH_MISMATCH = "Epoch mismatch"
     const val GONE = "Gone"
     const val READ_ONLY = "Read-only"
@@ -89,7 +89,7 @@ object Exchange {
      */
     const val MAX_UPLOAD_CHARS = 4 * 1024 * 1024
 
-    /** An edit made on a copy the server has since replaced (A5, A291): never uploaded. */
+    /** An edit made on a copy the server has since replaced (A1735, A291): never uploaded. */
     fun isStale(edit: StoredUpdate, content: NoteContent): Boolean =
         edit.epoch != null && content.epoch != null && edit.epoch != content.epoch
 

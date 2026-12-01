@@ -10,6 +10,7 @@ import app.penmoss.engine.bridge.ToGraph
 import app.penmoss.engine.tree.FolderRow
 import app.penmoss.engine.tree.FolderTree
 import app.penmoss.ui.common.Items
+import app.penmoss.ui.common.counted
 import app.penmoss.ui.common.noteCount
 
 /** A note the graph's search field can find. */
@@ -68,7 +69,7 @@ object GraphInput {
             { FolderRow(it.id, it.name, it.parentId, it.position, it.sortMode) },
             { error("no notes") },
         ).folders
-        val groups = folders.map { GraphGroup(it.id, it.name.ifBlank { "Untitled folder" }) } + GraphGroup(null, Items.TOP_LEVEL)
+        val groups = folders.map { GraphGroup(it.id, Items.folderName(it.name)) } + GraphGroup(null, Items.TOP_LEVEL)
         return GraphModel(
             ToGraph.Graph(notes, groups),
             source.notes.map { GraphEntry(it.id, it.title.ifBlank { Items.UNTITLED }) },
@@ -110,5 +111,5 @@ object GraphInput {
 
     /** "6 notes · 4 links", as the web's graph counts them. */
     fun count(notes: Int, links: Int): String =
-        "${noteCount(notes)} · ${if (links == 1) "1 link" else "$links links"}"
+        "${noteCount(notes)} · ${counted(links, "link")}"
 }
