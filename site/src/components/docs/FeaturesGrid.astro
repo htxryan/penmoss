@@ -49,7 +49,7 @@ const groups = FEATURE_GROUPS.map((group) => ({
         <>
           <tr class="pm-features-group">
             <th scope="colgroup" colspan={PLATFORMS.length + 1}>
-              {group.title}
+              <span class="pm-features-group-title">{group.title}</span>
             </th>
           </tr>
           {group.features.map((feature) => (
