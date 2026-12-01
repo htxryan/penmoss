@@ -1,4 +1,4 @@
-import { expect, type Page, seeded, test } from './fixtures';
+import { expect, type Page, seeded, test as base } from './fixtures';
 import { asAgent, syncNow } from './support/sync';
 import { collectErrors } from './support/app';
 
@@ -21,10 +21,44 @@ const LONG = `Point twenty-five, ${'which runs on and on '.repeat(12).trim()}.`;
 /** A note of 30 short paragraphs, `Point 1.` to `Point 30.`, the nth on line 2n + 3. */
 const POINTS = Array.from({ length: 30 }, (_, i) => `Point ${i + 1}.`).join('\n\n');
 
+/**
+ * Scrollbars that take room, as on a Mac with a mouse. Headless Chromium hides them
+ * (`--hide-scrollbars`), and a Mac that shows scroll bars automatically (the default, with a
+ * trackpad) gets overlay ones that take none unless Chromium's OverlayScrollbar is off. Chromium
+ * keeps only the last `--disable-features`, so OverlayScrollbar joins Playwright's own list, read
+ * from a first launch's switches.
+ */
+const test = base.extend({
+  browser: [
+    async ({ playwright, browserName, launchOptions, headless, channel }, use) => {
+      const type = playwright[browserName];
+      const options = {
+        ...launchOptions,
+        headless,
+        ...(channel ? { channel } : {}),
+        ignoreDefaultArgs: ['--hide-scrollbars'],
+      };
+      const probe = await type.launchServer(options);
+      const switches: readonly string[] = probe.process().spawnargs;
+      await probe.close();
+      const prefix = '--disable-features=';
+      const disabled = switches.find((arg) => arg.startsWith(prefix))?.slice(prefix.length) ?? '';
+      const browser = await type.launch({
+        ...options,
+        args: [
+          ...(options.args ?? []),
+          `--disable-features=${[disabled, 'OverlayScrollbar'].filter(Boolean).join(',')}`,
+        ],
+      });
+      await use(browser);
+      await browser.close();
+    },
+    { scope: 'worker' },
+  ],
+});
+
 test.use({
   seed: { name: 'Notes', notes: [{ title: 'Long', markdown: `${POINTS}\n` }] },
-  // Scrollbars that take room, as on a Mac with a mouse: headless Chromium hides them.
-  launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'] },
 });
 
 test('Diff shows the changes with context and folds, Full File every block, lines numbered', async ({
