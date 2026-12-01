@@ -6,7 +6,7 @@
  */
 import { parseMarkdown } from '@penmoss/core';
 import { ulid } from '@penmoss/core/ids';
-import { isSha256, MAX_ATTACHMENT_BYTES } from '@penmoss/core/attachments';
+import { isSha256, MAX_ATTACHMENT_BYTES, sha256Hex } from '@penmoss/core/attachments';
 import {
   DEFAULT_DAILY_TEMPLATE,
   DEFAULT_TIME_ZONE,
@@ -324,10 +324,7 @@ export class NotebookOps {
         413,
       );
     }
-    const digest = await crypto.subtle.digest('SHA-256', bytes as Uint8Array<ArrayBuffer>);
-    const sha256 = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join(
-      '',
-    );
+    const sha256 = await sha256Hex(bytes as Uint8Array<ArrayBuffer>);
     if (!isSha256(sha256) || !/^[a-z0-9]{1,10}$/.test(ext)) {
       throw new NotebookOpError('invalid_request', 'Not an attachment', 400);
     }

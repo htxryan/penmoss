@@ -8,54 +8,36 @@
 import { notebookTag } from '@penmoss/core/note-ref';
 import { MeaningIndex } from '@penmoss/core/search';
 import { LEASE_RETRY_MS, LeaseKeeper } from '@penmoss/embed/lease-keeper';
-import { clientName, NotebookOps } from '@penmoss/git-notebook';
+import { NotebookOps, pendingCount } from '@penmoss/git-notebook';
 import {
   CHANNEL_CHECK_MS,
-  CHANNEL_INSTRUCTIONS,
   CommentChannel,
   HEARTBEAT_MS,
-  LOCAL_INSTRUCTIONS,
-  LOCAL_MEANING_INSTRUCTIONS,
   LocalMcpServer,
   LocalNotebook,
   type NotebookAccess,
 } from '@penmoss/git-notebook/local';
 import { FileStorage } from '@penmoss/git-notebook/node';
-import { hostname } from 'node:os';
-import { basename, join } from 'node:path';
-import type { MeaningIo, NotebookIo, NotebookSyncSummary, OpenedMeaning } from '../io';
+import type { NotebookSyncSummary, OpenedMeaning } from '../io';
 import type { Clones, OpenedClone } from './clone';
+import {
+  channelIdentity,
+  CLAIM_EVERY_MS,
+  detachSync,
+  EDIT_INDEX_DELAY_MS,
+  errorMessage,
+  INDEX_EVERY_MS,
+  INDEX_SLICE_MS,
+  LOCK_WAIT_MS,
+  MCP_MEANING_BUDGET_MS,
+  type McpIo,
+  type McpSessionOptions,
+  PULL_EVERY_MS,
+  PUSH_DELAY_MS,
+  serveLines,
+  Timers,
+} from './mcp-shared';
 import type { NotebookRegistry, StoredNotebook } from './registry';
-
-/** How long a detached exit sync waits for the stopping server's lock (A847). */
-const DETACHED_SYNC_WAIT_S = 120;
-/** A search without the lease embeds at most this long of the chunks the cache lacks (A1157). */
-export const MCP_MEANING_BUDGET_MS = 300;
-/** The holder indexes a slice at a time, so a query waits for one small batch at most (A1160). */
-export const INDEX_SLICE_MS = 5_000;
-/** How long after an agent's edit the holder indexes it. */
-export const EDIT_INDEX_DELAY_MS = 1_000;
-export const INDEX_EVERY_MS = 30_000;
-/** How often an MCP server renews its notebook's claim on the vectors it uses (PEN-134). */
-export const CLAIM_EVERY_MS = 10 * 60_000;
-
-/** What `serveMcp` is given: the stdio and the signal, as `NotebookIo.serveMcp` takes them. */
-export type McpIo = Parameters<NotebookIo['serveMcp']>[1];
-
-export interface McpSessionOptions {
-  /** Push this long after edits settle (A825), and pull this often. */
-  readonly pushDelayMs?: number;
-  readonly pullEveryMs?: number;
-  /** `--channel`'s cadence (A1063): the head check (10 s) and the session's heartbeat (hourly). */
-  readonly channelCheckMs?: number;
-  readonly heartbeatMs?: number;
-  readonly meaning?: MeaningIo;
-  readonly indexEveryMs?: number;
-  readonly leaseRetryMs?: number;
-  readonly claimEveryMs?: number;
-  /** The server's environment: Claude Code's `CLAUDE_CODE_SESSION_ID` names its session (PEN-152). */
-  readonly env?: Readonly<Record<string, string | undefined>>;
-}
 
 /** The clone as the server holds it: re-opened whenever another process changed it on disk. */
 interface Held extends OpenedClone {
@@ -70,35 +52,6 @@ interface Meaning {
   /** Tries for the indexing lease for as long as the model is open (A1350). */
   readonly keeper: LeaseKeeper;
   holder: boolean;
-}
-
-/** Timers by name: setting one replaces the last of that name, and `clear` stops them all. */
-export class Timers {
-  private readonly timers = new Map<string, { stop(): void }>();
-
-  later(name: string, ms: number, run: () => void, unref = false): void {
-    this.cancel(name);
-    const timer = setTimeout(run, ms);
-    if (unref) timer.unref?.();
-    this.timers.set(name, { stop: () => clearTimeout(timer) });
-  }
-
-  every(name: string, ms: number, run: () => void, unref = false): void {
-    this.cancel(name);
-    const timer = setInterval(run, ms);
-    if (unref) timer.unref?.();
-    this.timers.set(name, { stop: () => clearInterval(timer) });
-  }
-
-  cancel(name: string): void {
-    this.timers.get(name)?.stop();
-    this.timers.delete(name);
-  }
-
-  clear(): void {
-    for (const timer of this.timers.values()) timer.stop();
-    this.timers.clear();
-  }
 }
 
 export class McpSession {
@@ -131,7 +84,7 @@ export class McpSession {
   ) {
     this.name = entry.name;
     // In channel mode the clone's own writes go at once (A1063): a reply is waited for.
-    this.pushDelay = channelOptions !== undefined ? 0 : (options.pushDelayMs ?? 60_000);
+    this.pushDelay = channelOptions !== undefined ? 0 : (options.pushDelayMs ?? PUSH_DELAY_MS);
     this.access = {
       use: async (write, run) => {
         await this.modelOpened;
@@ -156,7 +109,7 @@ export class McpSession {
     const io = this.io;
     // Edits a stopped server left unsynced (its detached sync may have failed) go first.
     const saved = (await new FileStorage(this.clones.dir(entry)).load().catch(() => null))?.meta;
-    this.pending = saved ? Object.keys(saved.dirty).length > 0 || saved.workspaceDirty : false;
+    this.pending = saved ? pendingCount(saved) > 0 : false;
     const meaningStatus = this.options.meaning
       ? await this.options.meaning.status().catch(() => null)
       : null;
@@ -178,13 +131,9 @@ export class McpSession {
       ...(channel
         ? {
             channel: true,
-            instructions: `${this.meaningOn ? LOCAL_MEANING_INSTRUCTIONS : LOCAL_INSTRUCTIONS}\n${CHANNEL_INSTRUCTIONS}`,
             onInitialized: (client) => {
               // Named by its client, as History names its edits (PEN-157).
-              const cwd = process.cwd();
-              channel.relabel(
-                `${clientName(client)} · ${this.channelOptions?.name ?? (basename(cwd) || cwd)}`,
-              );
+              channel.relabel(channelIdentity(this.channelOptions?.name, client).label);
               channel.start();
               void channel.tick();
               void channel.heartbeat().catch(() => undefined);
@@ -197,14 +146,18 @@ export class McpSession {
     void this.sync('start').then(async (done) => {
       if (done) this.syncedOnce = true;
       await channel?.heartbeat().catch((error: unknown) => {
-        io.log(`penmoss: could not list this session in ${this.name}: ${message(error)}`);
+        io.log(`penmoss: could not list this session in ${this.name}: ${errorMessage(error)}`);
       });
     });
     if (this.meaningOn) {
       this.opening = this.openMeaning();
       this.modelOpened = this.opening;
     }
-    this.timers.every('pull', this.options.pullEveryMs ?? 120_000, () => void this.sync('pull'));
+    this.timers.every(
+      'pull',
+      this.options.pullEveryMs ?? PULL_EVERY_MS,
+      () => void this.sync('pull'),
+    );
     if (channel) {
       this.timers.every(
         'check',
@@ -218,41 +171,12 @@ export class McpSession {
           void channel.heartbeat().catch((error: unknown) => io.log(`penmoss: ${String(error)}`)),
       );
     }
-    // Set by the signal's callback, so not narrowed to its first value.
-    let stoppedBy = null as string | null;
-    const stop = io.stopped?.then((signal) => {
-      stoppedBy = signal;
-      return null;
-    });
-    const lines = io.lines[Symbol.asyncIterator]();
-    try {
-      for (;;) {
-        const next = await (stop ? Promise.race([lines.next(), stop]) : lines.next());
-        if (next === null || next.done) break;
-        // A signal waits for the call in hand: its reply, and its edit marked pending.
-        const reply = await server.line(next.value);
-        if (reply !== null) io.write(reply);
-      }
-    } finally {
-      if (stoppedBy !== null) void lines.return?.();
-      await this.close();
-    }
-    // On exit, what is left goes (A825). An agent's client stops its server by closing stdin or
-    // with a signal, and kills it moments later (Claude Code: stdin closed, SIGINT, SIGTERM, then
-    // SIGKILL within half a second), too soon to push, so a detached `penmoss notebook sync`
-    // does it, once this process lets go of the lock or dies holding it (A847). The edits are on
-    // disk either way. Only where nothing can be detached does this process push itself.
-    // Detached first: waiting for queued work (a lock, a sync) could outlast the kill.
-    if (this.pending) {
-      const log = join(this.clones.dir(entry), 'detached-sync.log');
-      const args = ['notebook', 'sync', this.name, '--wait', String(DETACHED_SYNC_WAIT_S)];
-      if (io.detach?.(args, log)) {
-        io.log(
-          `penmoss: ${stoppedBy !== null ? `stopped by ${stoppedBy}` : 'stdin closed'}: syncing ${this.name} in the background (log: ${log})`,
-        );
-        await this.queue;
-        return;
-      }
+    const how = await serveLines(io, server, () => this.close());
+    // The edits are on disk either way. Detached first: waiting for queued work (a lock, a sync)
+    // could outlast the kill.
+    if (this.pending && detachSync(io, this.clones.dir(entry), this.name, this.name, how)) {
+      await this.queue;
+      return;
     }
     await this.queue;
     if (this.pending) await this.sync('exit');
@@ -271,8 +195,6 @@ export class McpSession {
   /** The channel (T60, A1063): its session entry, the head check and delivery. */
   private openChannel(): CommentChannel | null {
     if (!this.channelOptions) return null;
-    const cwd = process.cwd();
-    const sessionName = this.channelOptions.name ?? `${hostname()}:${cwd}`;
     const heads = this.clones.transportFor(this.entry);
     return new CommentChannel(
       {
@@ -285,11 +207,7 @@ export class McpSession {
         notify: (note) => this.io.write(JSON.stringify(note)),
         log: (text) => this.io.log(text),
       },
-      {
-        name: sessionName,
-        label: `${clientName(null)} · ${this.channelOptions.name ?? (basename(cwd) || cwd)}`,
-        host: hostname(),
-      },
+      channelIdentity(this.channelOptions.name, null),
     );
   }
 
@@ -328,7 +246,7 @@ export class McpSession {
             current.generation = await current.storage.generation();
           }
         },
-        30_000,
+        LOCK_WAIT_MS,
       ),
     );
     this.queue = next.catch(() => undefined);
@@ -341,7 +259,7 @@ export class McpSession {
     return this.exclusive(`penmoss mcp (${why})`, async (current) => {
       const done = await this.clones.sync(this.entry, current);
       const meta = current.engine.replica.state;
-      this.pending = Object.keys(meta.dirty).length > 0 || meta.workspaceDirty;
+      this.pending = pendingCount(meta) > 0;
       for (const warning of done.warnings) io.log(`penmoss: ${warning}`);
       for (const [path, reason] of Object.entries(done.skipped)) {
         io.log(`penmoss: skipped ${path}: ${reason}`);
@@ -351,7 +269,7 @@ export class McpSession {
       }
       return done;
     }).catch((error: unknown) => {
-      io.log(`penmoss: could not sync ${this.name}: ${message(error)}`);
+      io.log(`penmoss: could not sync ${this.name}: ${errorMessage(error)}`);
       return undefined;
     });
   }
@@ -367,7 +285,7 @@ export class McpSession {
   }
 
   /**
-   * Settings → Search by Meaning switched off while serving (A1158): the model closes and the
+   * Settings → Semantic Search switched off while serving (A1158): the model closes and the
    * tools answer by words (the app removes the model and the vectors).
    */
   private async meaningStillOn(): Promise<void> {
@@ -433,7 +351,7 @@ export class McpSession {
         true,
       );
     } catch (error) {
-      io.log(`penmoss: searching ${this.name} by words only: ${message(error)}`);
+      io.log(`penmoss: searching ${this.name} by words only: ${errorMessage(error)}`);
     }
   }
 
@@ -453,7 +371,7 @@ export class McpSession {
       await current.index.update(notes, { budgetMs: INDEX_SLICE_MS, batch: 2 });
       this.indexSoon(current.index.waiting > 0 ? 0 : every);
     } catch (error) {
-      this.io.log(`penmoss: indexing for meaning stopped: ${message(error)}`);
+      this.io.log(`penmoss: indexing for meaning stopped: ${errorMessage(error)}`);
       this.indexSoon(every);
     }
   }
@@ -471,9 +389,7 @@ export class McpSession {
       await current.index.update(notes, { embed: false });
       await claim(this.clones.dir(this.entry), current.index.usedKeys());
     } catch (error) {
-      this.io.log(`penmoss: could not claim ${this.name}'s vectors: ${message(error)}`);
+      this.io.log(`penmoss: could not claim ${this.name}'s vectors: ${errorMessage(error)}`);
     }
   }
 }
-
-const message = (error: unknown) => (error instanceof Error ? error.message : String(error));

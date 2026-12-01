@@ -14,25 +14,34 @@ export interface SessionName {
   readonly host: string;
 }
 
+export interface KeptSession {
+  readonly key: string;
+  readonly writer: string;
+  /** When the entry was last seen. */
+  readonly lastSeen: number;
+  /** Whether it was written now. */
+  readonly written: boolean;
+}
+
 /**
  * Writes the clone's entry when it has none, its label changed, or it was last seen `every` ago
- * or longer. Returns when the entry was last seen, and whether it was written now; null while the
- * clone has no writer (before its first sync).
+ * or longer (0: always). Null while the clone has no writer (before its first sync). The relay's
+ * copies and a channel's heartbeat both keep their entry through this.
  */
-export async function keepSession(
+export async function keepAgentSession(
   notebook: LocalNotebook,
   who: SessionName,
   now: number,
   every: number,
-): Promise<{ readonly lastSeen: number; readonly written: boolean } | null> {
+): Promise<KeptSession | null> {
   const writer = notebook.writerId;
   if (!writer) return null;
   const key = await sessionKey(writer, who.name);
   const workspace = notebook.ops.workspace;
   const current = readAgentSession(workspace, key);
   if (current && current.label === who.label && now - current.lastSeen < every) {
-    return { lastSeen: current.lastSeen, written: false };
+    return { key, writer, lastSeen: current.lastSeen, written: false };
   }
   recordAgentSession(workspace, { key, writer, ...who, lastSeen: now });
-  return { lastSeen: now, written: true };
+  return { key, writer, lastSeen: now, written: true };
 }

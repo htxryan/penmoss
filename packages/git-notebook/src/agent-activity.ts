@@ -6,7 +6,7 @@
  * against the same at its parent: a commit only ever writes its own writer's log, and pushes are
  * fast-forwards, so that is exactly what the agent did.
  *
- * Undo applies each change's inverse (`applyInverse`): each part is applied only while things are as
+ * Undo applies each change's inverse (`applyInverses`): each part is applied only while things are as
  * the agent left them, else 409 `changed_since` and nothing changes; all of an entry or none. It
  * is an ordinary change to the live WorkspaceDoc by the person, which the next sync commits:
  * history is never rewritten, and nothing of a purge is touched (a note deleted for good is "in

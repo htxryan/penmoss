@@ -12,6 +12,7 @@
     "./anchor-match": "./src/anchor-match.ts",
     "./attachments": "./src/attachments.ts",
     "./fuzzy": "./src/fuzzy.ts",
+    "./github-rest": "./src/github-rest.ts",
     "./ids": "./src/ids.ts",
     "./fnv": "./src/fnv.ts",
     "./links": "./src/links.ts",

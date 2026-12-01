@@ -1,9 +1,9 @@
 /**
- * The MCP tool definitions (T50, A830): what `tools/list` advertises must not change. The fixture
- * is the deleted remote server's list for a write token (comment tools aside), with the note id's
- * description naming short ids since PEN-69: agents' calls mean what they meant there.
+ * The MCP tool definitions (T50, A830): what `tools/list` advertises changes only on purpose. The
+ * fixture is what `penmoss mcp` serves without meaning (comment tools aside): the deleted remote
+ * server's names and schemas, so agents' calls mean what they meant there, in a git notebook's
+ * words.
  */
-import { MAX_ATTACHMENT_BYTES } from '@penmoss/core/attachments';
 import { describe, expect, it } from 'vitest';
 import {
   adviceFor,
@@ -15,11 +15,9 @@ import {
 } from '../src/local/tools';
 import fixture from './fixtures/mcp-tool-list.json';
 
-const SERVER = { attachmentMaxBytes: 700_000 };
-
 describe('shared MCP tool definitions', () => {
-  it("list exactly as the remote server's tools/list did", () => {
-    const listed = toolDefinitions(SERVER).map((tool) => ({
+  it('list exactly what the fixture holds', () => {
+    const listed = toolDefinitions().map((tool) => ({
       name: tool.name,
       title: tool.title,
       description: tool.description,
@@ -29,15 +27,13 @@ describe('shared MCP tool definitions', () => {
     expect(JSON.stringify(listed)).toBe(JSON.stringify(fixture));
   });
 
-  it('say what each server takes, and give the same advice', () => {
-    const local = toolDefinitions({ attachmentMaxBytes: MAX_ATTACHMENT_BYTES });
+  it('say what a git notebook takes, and give its advice', () => {
+    const local = toolDefinitions();
     expect(local.find((tool) => tool.name === 'attach_file')!.description).toContain(
       'at most 50 MB (file_too_large)',
     );
-    expect(adviceFor('file_too_large', SERVER)).toContain('at most 700 KB');
-    expect(
-      describeRefusal({ code: 'text_ambiguous', message: 'More than one match' }, SERVER),
-    ).toBe(
+    expect(adviceFor('file_too_large')).toContain('at most 50 MB');
+    expect(describeRefusal({ code: 'text_ambiguous', message: 'More than one match' })).toBe(
       'More than one match (text_ambiguous).\nMake find longer so it occurs once, or set all: true to replace every occurrence.',
     );
     const create = local.find((tool) => tool.name === 'create_note')!;
@@ -49,7 +45,7 @@ describe('shared MCP tool definitions', () => {
   it("keep the remote server's comment tools apart, with its names and arguments (A1064)", () => {
     const comments = commentToolDefinitions();
     expect(comments.map((tool) => tool.name)).toEqual([...COMMENT_TOOL_NAMES]);
-    expect(toolDefinitions(SERVER).some((tool) => tool.name.includes('comment'))).toBe(false);
+    expect(toolDefinitions().some((tool) => tool.name.includes('comment'))).toBe(false);
     const args = Object.fromEntries(
       comments.map((tool) => [
         tool.name,
@@ -80,6 +76,6 @@ describe('shared MCP tool definitions', () => {
       'reply_to_comment_thread',
       'resolve_comment_thread',
     ]);
-    expect(adviceFor('quote_not_found', SERVER)).toContain('read_note');
+    expect(adviceFor('quote_not_found')).toContain('read_note');
   });
 });

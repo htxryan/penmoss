@@ -27,6 +27,7 @@ function epoch(context: Context, flag: string): number | undefined {
 
 export const search: Command = {
   name: 'search',
+  onNotebook: 'read',
   summary: 'Search notes by their words and their meaning',
   usage: [
     'search <query…> [--mode hybrid|full-text|semantic] [--tag <tag>] [--folder <folder>] [--after <date>] [--before <date>] [--limit <n>]',
@@ -170,6 +171,7 @@ export async function readContent(context: Context, ref: string): Promise<LocalN
 
 export const cat: Command = {
   name: 'cat',
+  onNotebook: 'read',
   summary: 'Print a note’s markdown',
   usage: ['cat <note> [--body]'],
   description: [
@@ -201,6 +203,7 @@ const NOTE_ROW = (
 
 export const ls: Command = {
   name: 'ls',
+  onNotebook: 'read',
   summary: 'List a folder, recent notes or tags',
   usage: ['ls [<folder>]', 'ls --recent [--limit <n>]', 'ls --tags', 'ls --tag <tag>'],
   description: [
@@ -316,6 +319,7 @@ export const ls: Command = {
 
 export const open: Command = {
   name: 'open',
+  onNotebook: 'read',
   summary: 'Print, or open, the note’s penmoss:// link in Penmoss for Mac',
   usage: ['open <note> [--print]'],
   description: [
@@ -343,6 +347,7 @@ interface Author {
 
 export const history: Command = {
   name: 'history',
+  onNotebook: 'change',
   summary: 'List a note’s versions, or show one',
   usage: [
     'history <note> [--limit <n>]',

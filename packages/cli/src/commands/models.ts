@@ -1,6 +1,6 @@
 /**
  * `penmoss models fetch|status|remove` (T75, A1151, A1158): the model search by meaning uses, on
- * this Mac. The same folder and setting as the app's Settings → Search by Meaning.
+ * this Mac. The same folder and setting as the app's Settings → Semantic Search.
  */
 import { formatBytes } from '@penmoss/core/words';
 import { UsageError } from '../args';

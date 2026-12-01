@@ -21,6 +21,7 @@
  * trying again later may work (GitHub's 5xx, a primary or secondary rate limit, no answer),
  * otherwise a refusal that only a change of token or request fixes (a 401, 403, 404 or 422).
  */
+import { githubHeaders } from '@penmoss/core/github-rest';
 import { LIMIT_KB, limitSpec } from './analytics/limits';
 import { isUlid } from './ids';
 import {
@@ -91,14 +92,7 @@ export class FeedbackGitHub {
   ) {}
 
   private headers(extra: Record<string, string>): Record<string, string> {
-    return {
-      Authorization: `Bearer ${this.config.token}`,
-      Accept: 'application/vnd.github+json',
-      'X-GitHub-Api-Version': '2022-11-28',
-      // GitHub refuses requests without one.
-      'User-Agent': 'penmoss-feedback',
-      ...extra,
-    };
+    return { ...githubHeaders('penmoss-feedback', this.config.token), ...extra };
   }
 
   private async send(what: string, url: string, init: RequestInit): Promise<unknown> {

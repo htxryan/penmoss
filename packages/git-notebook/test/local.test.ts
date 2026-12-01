@@ -6,14 +6,7 @@ import { commentToolDefinitions, toolDefinitions } from '../src/local/tools';
 import { MAX_ATTACHMENT_BYTES } from '@penmoss/core/attachments';
 import { periodicNoteId } from '@penmoss/core/periodic';
 import { describe, expect, it } from 'vitest';
-import {
-  LocalMcpServer,
-  localTools,
-  ABSENT_TOOLS,
-  LocalNotebook,
-  localFetch,
-  LOCAL_ORIGIN,
-} from '../src/local';
+import { LocalMcpServer, localTools, LocalNotebook, localFetch, LOCAL_ORIGIN } from '../src/local';
 import { setTagDescription } from '@penmoss/model/workspace';
 import { NOTEBOOK_ID, testNotebook } from './support/notebooks';
 
@@ -462,27 +455,16 @@ describe('the local MCP server', () => {
     const { tools } = (await rpc('tools/list')).result as {
       tools: Array<{ name: string; inputSchema: unknown; annotations: unknown }>;
     };
-    const remote = [
-      ...toolDefinitions({ attachmentMaxBytes: 700 * 1024 }),
-      ...commentToolDefinitions(),
-    ];
-    const expected = remote.filter((tool) => !ABSENT_TOOLS.has(tool.name));
-    expect(tools.map((tool) => tool.name)).toEqual(expected.map((tool) => tool.name));
+    const shared = [...toolDefinitions(), ...commentToolDefinitions()];
+    expect(tools.map((tool) => tool.name)).toEqual(shared.map((tool) => tool.name));
     for (const tool of tools) {
-      const same = remote.find((each) => each.name === tool.name)!;
+      const same = shared.find((each) => each.name === tool.name)!;
       expect(tool.inputSchema).toEqual(same.inputSchema);
       expect(tool.annotations).toEqual(same.annotations);
     }
-    expect(
-      remote
-        .map((tool) => tool.name)
-        .filter((name) => ABSENT_TOOLS.has(name))
-        .sort(),
-    ).toEqual([]);
     // G6 (A858): the four history tools are here now; T60 (A1064): the five comment tools too.
     // PEN-68: describe_tags. PEN-216: delete_tag. PEN-217: duplicate_note, copy_note, copy_folder.
     expect(localTools().length).toBe(39);
-    expect(ABSENT_TOOLS.size).toBe(0);
     expect((await rpc('nope/nope')).error!.code).toBe(-32601);
     for (const name of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) {
       const reply = await rpc('tools/call', { name, arguments: {} });
@@ -663,8 +645,7 @@ describe('the local MCP server', () => {
       versions: [],
       unversioned: { authors: ['Agent'] },
     });
-    // No slice names, no server-only advice: what an agent reads fits a git notebook.
-    for (const [, why] of ABSENT_TOOLS) expect(why).not.toMatch(/\bG\d+\b/);
+    // No server-only advice: what an agent reads fits a git notebook.
     const missing = await tool('read_note', { id: '0'.repeat(26) });
     expect(missing.content[0]!.text).toContain('in this git notebook');
     const comments = await tool('list_comment_threads', {});

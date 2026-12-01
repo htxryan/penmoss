@@ -22,6 +22,7 @@ import {
   filePath,
   isImageType,
   MAX_ATTACHMENT_BYTES,
+  sha256Hex,
   sniffFileType,
 } from '@penmoss/core/attachments';
 import { findSection } from '@penmoss/core/diff-apply';
@@ -872,10 +873,7 @@ export class LocalNotebook {
       );
     }
     const contentType = sniffFileType(bytes.subarray(0, 64));
-    const digest = await crypto.subtle.digest('SHA-256', bytes as Uint8Array<ArrayBuffer>);
-    const sha256 = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join(
-      '',
-    );
+    const sha256 = await sha256Hex(bytes as Uint8Array<ArrayBuffer>);
     const path = isImageType(contentType)
       ? attachmentPath(sha256, contentType)
       : filePath(sha256, contentType, input.name);

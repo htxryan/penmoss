@@ -7,7 +7,7 @@
 import * as Y from '@y/y';
 import type { NotebookInfo } from './layout';
 import type { WriterRecord } from './writer';
-import { sessionKey, type AgentSession, type SessionEdits } from './sessions';
+import { sessionEditsKey, type AgentSession, type SessionEdits } from './sessions';
 import { isEmptyUpdate } from '@penmoss/model/yjs14';
 import { applyKeepingId, ENGINE_ORIGIN, GIT_ORIGIN, newDoc, LOCAL_STORE_ORIGIN } from './yjs';
 
@@ -63,10 +63,18 @@ export interface NotebookMeta {
    */
   readonly pendingName: string | null;
   /**
-   * The agent sessions whose edits are not committed yet (PEN-152), by `sessionKey`: a commit
+   * The agent sessions whose edits are not committed yet (PEN-152), by `sessionEditsKey`: a commit
    * names them in `Penmoss-Session` trailers. Pruned to what is still dirty after each sync.
    */
   readonly sessions: Readonly<Record<string, SessionEdits>>;
+}
+
+/** How many changes a replica's saved state has not pushed yet: its notes, and the WorkspaceDoc. */
+export function pendingCount(state: {
+  readonly dirty: Readonly<Record<string, unknown>>;
+  readonly workspaceDirty: boolean;
+}): number {
+  return Object.keys(state.dirty).length + (state.workspaceDirty ? 1 : 0);
 }
 
 /** A copy withheld from the push (A886), as this device keeps it. */
@@ -427,7 +435,7 @@ export class NotebookReplica {
 
   /** An agent session changed these notes, or the workspace (PEN-152): its next commit says so. */
   recordSession(session: AgentSession, noteIds: readonly string[], workspace: boolean): void {
-    const key = sessionKey(session);
+    const key = sessionEditsKey(session);
     const before = this.meta.sessions?.[key];
     const now = this.clock();
     const notes: Record<string, number> = { ...before?.notes };

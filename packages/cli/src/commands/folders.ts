@@ -37,6 +37,7 @@ async function folderAt(context: Context, path: string): Promise<FolderListing |
 
 export const mkdir: Command = {
   name: 'mkdir',
+  onNotebook: 'change',
   summary: 'Make a folder',
   usage: ['mkdir [-p] <path>'],
   description: [
@@ -121,6 +122,7 @@ async function changeable(context: Context, ref: string): Promise<string> {
 
 export const rmdir: Command = {
   name: 'rmdir',
+  onNotebook: 'change',
   summary: 'Delete a folder (its notes move up)',
   usage: ['rmdir <folder>'],
   description: [
@@ -143,6 +145,7 @@ export const rmdir: Command = {
 
 export const rename: Command = {
   name: 'rename',
+  onNotebook: 'change',
   summary: 'Rename a folder',
   usage: ['rename <folder> <name>'],
   description: [
@@ -169,6 +172,7 @@ const SORT_MODES = ['manual', 'alpha', 'modified'] as const;
 
 export const sort: Command = {
   name: 'sort',
+  onNotebook: 'change',
   summary: 'Set how a folder sorts its notes',
   usage: ['sort <folder> <manual|alpha|modified>'],
   description: [

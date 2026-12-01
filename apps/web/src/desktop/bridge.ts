@@ -714,7 +714,7 @@ export interface DesktopReleaseNotes {
   readonly releases: readonly DesktopReleaseNotesRelease[];
 }
 
-/** Where the embedding service is (T76, A1158): Settings → Search by Meaning shows it. */
+/** Where the embedding service is (T76, A1158): Settings → Semantic Search shows it. */
 type DesktopMeaningState =
   | 'off'
   | 'absent'

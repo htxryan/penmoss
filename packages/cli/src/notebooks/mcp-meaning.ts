@@ -13,11 +13,12 @@ import type { MeaningIo, OpenedMeaning } from '../io';
 import {
   CLAIM_EVERY_MS,
   EDIT_INDEX_DELAY_MS,
+  errorMessage,
   INDEX_EVERY_MS,
   INDEX_SLICE_MS,
   MCP_MEANING_BUDGET_MS,
   Timers,
-} from './mcp-session';
+} from './mcp-shared';
 
 /** A notebook the model serves: a slot of `McpNotebooks`. */
 export interface MeaningTarget {
@@ -37,8 +38,6 @@ export interface SharedMeaningOptions {
   readonly leaseRetryMs?: number;
   readonly claimEveryMs?: number;
 }
-
-const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 export class SharedMeaning {
   private opened: OpenedMeaning | null = null;
@@ -90,7 +89,7 @@ export class SharedMeaning {
   }
 
   /**
-   * Settings → Search by Meaning switched off while serving (A1158): the model closes and the
+   * Settings → Semantic Search switched off while serving (A1158): the model closes and the
    * tools answer by words (the app removes the model and the vectors).
    */
   async stillOn(): Promise<void> {
@@ -104,7 +103,7 @@ export class SharedMeaning {
     this.indexes.clear();
     this.waiting.clear();
     this.timers.clear();
-    this.log('penmoss: Search by Meaning is off: searching by words only');
+    this.log('penmoss: Semantic Search is off: searching by words only');
     await this.keeper?.stop();
     await opened.close();
   }
@@ -159,7 +158,7 @@ export class SharedMeaning {
         true,
       );
     } catch (error) {
-      this.log(`penmoss: searching by words only: ${message(error)}`);
+      this.log(`penmoss: searching by words only: ${errorMessage(error)}`);
     }
   }
 
@@ -218,7 +217,7 @@ export class SharedMeaning {
       if (index.waiting === 0) this.waiting.delete(target.key);
       this.soon(this.waiting.size > 0 ? 0 : every);
     } catch (error) {
-      this.log(`penmoss: indexing ${target.name} for meaning stopped: ${message(error)}`);
+      this.log(`penmoss: indexing ${target.name} for meaning stopped: ${errorMessage(error)}`);
       this.last = target.key;
       this.waiting.delete(target.key);
       this.soon(this.waiting.size > 0 ? 0 : every);
@@ -243,7 +242,7 @@ export class SharedMeaning {
       await index.update(notes, { embed: false });
       await claim(target.owner, index.usedKeys());
     } catch (error) {
-      this.log(`penmoss: could not claim ${target.name}'s vectors: ${message(error)}`);
+      this.log(`penmoss: could not claim ${target.name}'s vectors: ${errorMessage(error)}`);
     }
   }
 }

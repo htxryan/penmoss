@@ -1,5 +1,5 @@
 /**
- * Exit codes (documented in `penmoss --help` and docs/cli.md) and the errors
+ * Exit codes (documented in `penmoss --help` and the user docs' CLI reference) and the errors
  * that carry them. A refusal from a notebook's notes API keeps its code,
  * message and details, so `--json` can pass them on to an agent.
  */

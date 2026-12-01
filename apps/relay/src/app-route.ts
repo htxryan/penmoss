@@ -7,15 +7,29 @@
  *
  * The page's policy is the app's own (apps/web/csp.ts): every call goes to this origin, the
  * relay, which carries git and GitHub for it (A1708). `/app/session` tells the page who is signed
- * in and the session's call token, which every call it makes carries.
+ * in and the session's call token, which every call it makes carries: its git calls
+ * (`/app/git/…`), writers (`/app/writer`), usage record (`/app/analytics`) and session.
  */
+import { encodeWire } from '@penmoss/git-notebook';
 import { contentSecurityPolicy } from '../../web/csp';
-import { escape, linkButton, page, para } from './pages';
-import type { Session } from './session';
+import { analyticsCall, osNamed } from './browser-analytics';
+import { MAX_CALL_BYTES } from './browser-git';
+import { isBrowserId, writerCall, type Borrower, type WriterAnswer } from './browser-writers';
+import { sameLogin, type RelayBasics } from './config';
+import { escape, linkButton, notSetUp, page, para } from './pages';
+import {
+  callIsOwn,
+  clearSessionCookie,
+  endSession,
+  keepSession,
+  readSession,
+  type Session,
+} from './session';
+import { recordOf, storeOf, type LoginEnv } from './store';
 import { appBuild, relayVersion } from './version';
 
 /** Where a signed-out visit to the app goes, to come back after signing in. */
-export const APP_HOME = '/app/';
+const APP_HOME = '/app/';
 
 /**
  * What a home screen asks for to add the app (PEN-204): the manifest and the Moss Pen. They hold
@@ -81,11 +95,7 @@ export async function appFiles(
 }
 
 /** `/app/session`: who is signed in, and the session's call token, for the page's calls. */
-export function sessionAnswer(
-  session: Session,
-  origin: string,
-  cookie: string | null = null,
-): Response {
+function sessionAnswer(session: Session, origin: string, cookie: string | null = null): Response {
   return Response.json(
     {
       login: session.login,
@@ -103,4 +113,254 @@ export function sessionAnswer(
       },
     },
   );
+}
+
+/** A body for the app's git calls: the refusal in the wire's shape, so the page reads it alike. */
+const gitRefusal = (status: number, code: string, message: string) =>
+  new Response(encodeWire({ ok: false, error: { code, message } }), {
+    status,
+    headers: GIT_HEADERS,
+  });
+
+const GIT_HEADERS = {
+  'content-type': 'application/octet-stream',
+  'cache-control': 'no-store',
+  'x-content-type-options': 'nosniff',
+};
+
+/**
+ * `/app/git/<notebook>`: one transport call from the app in a browser (PEN-198), only for the
+ * owner, signed in, from the relay's own page (the session's call token).
+ */
+async function gitCall(
+  request: Request,
+  url: URL,
+  env: LoginEnv,
+  basics: RelayBasics,
+): Promise<Response> {
+  const session = await readSession(env.OAUTH_KV, request);
+  if (!session || !sameLogin(session.login, basics.owner)) {
+    return gitRefusal(401, 'signed_out', 'Sign in to this relay again.');
+  }
+  if (!callIsOwn(request, session)) {
+    return gitRefusal(403, 'not_own', 'This call isn’t from this relay’s page.');
+  }
+  const length = Number(request.headers.get('content-length') ?? '0');
+  if (length > MAX_CALL_BYTES) return gitRefusal(413, 'too_large', 'That change is too big.');
+  let key: string;
+  try {
+    key = decodeURIComponent(url.pathname.slice('/app/git/'.length));
+  } catch {
+    return gitRefusal(404, 'not_found', 'This relay doesn’t serve that notebook.');
+  }
+  const body = new Uint8Array(await request.arrayBuffer());
+  if (body.byteLength > MAX_CALL_BYTES) {
+    return gitRefusal(413, 'too_large', 'That change is too big.');
+  }
+  const answer = await storeOf(env).gitCall(key, body);
+  return new Response(answer.body, { status: answer.status, headers: GIT_HEADERS });
+}
+
+/**
+ * `/app/writer`: a browser's writer secret and record (PEN-199), as the Mac keeps them in the
+ * Keychain. `{ notebook, browser?, call }`: a kept browser names itself; a shared computer is its
+ * session.
+ */
+async function writerRoute(
+  request: Request,
+  env: LoginEnv,
+  basics: RelayBasics,
+): Promise<Response> {
+  const session = await readSession(env.OAUTH_KV, request);
+  const json = (status: number, body: WriterAnswer) =>
+    Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
+  if (!session || !sameLogin(session.login, basics.owner)) {
+    return json(401, {
+      ok: false,
+      error: { code: 'signed_out', message: 'Sign in to this relay again.' },
+    });
+  }
+  if (!callIsOwn(request, session)) {
+    return json(403, {
+      ok: false,
+      error: { code: 'not_own', message: 'This call isn’t from this relay’s page.' },
+    });
+  }
+  const body = (await request.json().catch(() => null)) as {
+    notebook?: unknown;
+    browser?: unknown;
+    call?: unknown;
+  } | null;
+  const call = writerCall(body?.call);
+  const browser = body?.browser;
+  if (
+    !call ||
+    typeof body?.notebook !== 'string' ||
+    (browser !== undefined && browser !== null && !isBrowserId(browser))
+  ) {
+    return json(400, {
+      ok: false,
+      error: { code: 'invalid_request', message: 'Not a writer call.' },
+    });
+  }
+  const who: Borrower = isBrowserId(browser)
+    ? { kind: 'kept', browser }
+    : { kind: 'shared', session: session.id };
+  const answer = await storeOf(env).writerCall(body.notebook, who, call);
+  return json(answer.ok ? 200 : 404, answer);
+}
+
+/**
+ * `/app/analytics`: a kept browser's usage record (PEN-203, A1713), `{ browser, os, call }`. A
+ * shared computer records nothing, so it has none to ask.
+ */
+async function analyticsRoute(
+  request: Request,
+  env: LoginEnv,
+  basics: RelayBasics,
+): Promise<Response> {
+  const session = await readSession(env.OAUTH_KV, request);
+  const json = (status: number, body: unknown) =>
+    Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
+  if (!session || !sameLogin(session.login, basics.owner)) {
+    return json(401, { ok: false, error: { code: 'signed_out', message: 'Sign in again.' } });
+  }
+  if (!callIsOwn(request, session)) {
+    return json(403, { ok: false, error: { code: 'not_own', message: 'Not from this page.' } });
+  }
+  if (session.mode !== 'kept') {
+    return json(403, {
+      ok: false,
+      error: { code: 'shared', message: 'A shared computer keeps no usage record.' },
+    });
+  }
+  const body = (await request.json().catch(() => null)) as {
+    browser?: unknown;
+    os?: unknown;
+    call?: unknown;
+  } | null;
+  const call = analyticsCall(body?.call);
+  if (!call || !isBrowserId(body?.browser)) {
+    return json(400, { ok: false, error: { code: 'invalid_request', message: 'Not a call.' } });
+  }
+  // Global Privacy Control or Do Not Track keeps the record here, as DO_NOT_TRACK on a Mac.
+  const optedOut = request.headers.get('sec-gpc') === '1' || request.headers.get('dnt') === '1';
+  const value = await recordOf(env, body.browser).analyticsCall(call, {
+    os: osNamed(body.os),
+    optedOut,
+  });
+  return json(200, { ok: true, value });
+}
+
+const APP_SESSION_CALLS = new Set(['/app/session', '/app/session/away', '/app/sign-out']);
+
+/**
+ * The app in a browser's session (PEN-202, A1712):
+ *
+ * - `POST /app/session` `{ mode }`: Is This Your Computer?'s answer, `kept` or `shared`.
+ * - `POST /app/session/away`, a beacon as a shared computer's tab goes (its body the call token,
+ *   which a beacon can't send as a header): the session lasts a minute more, for a reload.
+ * - `POST /app/sign-out` `{ browser? }`: Sign Out…, which forgets the browser's writers too.
+ */
+async function appSessionCall(
+  request: Request,
+  url: URL,
+  env: LoginEnv,
+  basics: RelayBasics,
+): Promise<Response> {
+  const json = (status: number, body: unknown, cookie?: string) =>
+    Response.json(body, {
+      status,
+      headers: { 'cache-control': 'no-store', ...(cookie ? { 'set-cookie': cookie } : {}) },
+    });
+  const session = await readSession(env.OAUTH_KV, request);
+  if (!session || !sameLogin(session.login, basics.owner)) {
+    return json(401, { ok: false, error: { code: 'signed_out', message: 'Sign in again.' } });
+  }
+  if (url.pathname === '/app/session/away') {
+    const token = await request.text();
+    if (session.mode !== 'shared' || token !== session.csrf || !sameSite(request)) {
+      return json(403, { ok: false });
+    }
+    await keepSession(env.OAUTH_KV, session, 'shared', true);
+    return json(200, { ok: true });
+  }
+  if (!callIsOwn(request, session)) {
+    return json(403, { ok: false, error: { code: 'not_own', message: 'Not from this page.' } });
+  }
+  const body = (await request.json().catch(() => null)) as {
+    mode?: unknown;
+    browser?: unknown;
+  } | null;
+  if (url.pathname === '/app/session') {
+    const mode = body?.mode;
+    if (mode !== 'kept' && mode !== 'shared') {
+      return json(400, { ok: false, error: { code: 'invalid_request', message: 'No mode.' } });
+    }
+    return json(200, { ok: true }, await keepSession(env.OAUTH_KV, session, mode));
+  }
+  const browser = isBrowserId(body?.browser) ? body.browser : null;
+  await storeOf(env).signedOut(session.id, browser);
+  if (browser) await recordOf(env, browser).forgetAnalytics();
+  await endSession(env.OAUTH_KV, session);
+  return json(200, { ok: true }, clearSessionCookie());
+}
+
+/** A beacon from this relay's page: no other site's (`Sec-Fetch-Site`, when the browser says). */
+const sameSite = (request: Request) => {
+  const site = request.headers.get('sec-fetch-site');
+  return site === null || site === 'same-origin';
+};
+
+/**
+ * Everything under `/app` (PEN-200): the app's files and its calls, only for the owner, signed in.
+ * Null for a method the path doesn't take.
+ */
+export async function appRoute(
+  request: Request,
+  url: URL,
+  env: LoginEnv,
+  basics: RelayBasics,
+): Promise<Response | null> {
+  if (url.pathname.startsWith('/app/git/')) {
+    return request.method === 'POST' ? gitCall(request, url, env, basics) : null;
+  }
+  if (url.pathname === '/app/writer') {
+    return request.method === 'POST' ? writerRoute(request, env, basics) : null;
+  }
+  if (url.pathname === '/app/analytics') {
+    return request.method === 'POST' ? analyticsRoute(request, env, basics) : null;
+  }
+  if (request.method === 'POST' && APP_SESSION_CALLS.has(url.pathname)) {
+    return appSessionCall(request, url, env, basics);
+  }
+  if (request.method !== 'GET' && request.method !== 'HEAD') return null;
+  if (url.pathname === '/app') {
+    return new Response(null, { status: 301, headers: { location: APP_HOME + url.search } });
+  }
+  const session = await readSession(env.OAUTH_KV, request);
+  const owner = session && sameLogin(session.login, basics.owner) ? session : null;
+  if (url.pathname === '/app/session') {
+    if (!owner) {
+      return Response.json(
+        { ok: false, error: { code: 'signed_out', message: 'Sign in to this relay again.' } },
+        { status: 401, headers: { 'cache-control': 'no-store' } },
+      );
+    }
+    // Each visit renews it: a kept browser's for 30 days, a shared one's for 5 minutes (A1712).
+    const renewed = owner.mode ? await keepSession(env.OAUTH_KV, owner, owner.mode) : null;
+    return sessionAnswer(owner, url.origin, renewed);
+  }
+  if (!owner && isInstallFile(url.pathname)) return appFiles(request, env.ASSETS, basics.owner);
+  if (!owner) {
+    if (!(await storeOf(env).summary())) return notSetUp();
+    // A file the page asks for, signed out: nothing to come back to.
+    const back = isAppPath(url.pathname) && !url.pathname.startsWith('/app/assets/');
+    const location = `/sign-in?next=${encodeURIComponent(back ? url.pathname : APP_HOME)}`;
+    return new Response(null, {
+      status: 302,
+      headers: { location, 'cache-control': 'no-store' },
+    });
+  }
+  return appFiles(request, env.ASSETS, basics.owner);
 }

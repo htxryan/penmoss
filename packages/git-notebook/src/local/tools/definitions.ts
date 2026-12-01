@@ -7,6 +7,7 @@
 import { SEARCH_MODES } from '@penmoss/core/search';
 import { STATUS_FILTERS } from '@penmoss/model/comment-delivery';
 import type { ObjectSchema, Schema } from './schema';
+import { MAX_ATTACHMENT_BYTES } from '@penmoss/core/attachments';
 import { formatBytes } from '@penmoss/core/words';
 import { MAX_MARKDOWN_BYTES } from '../notebook';
 
@@ -27,14 +28,6 @@ export interface ToolDefinition {
   };
   /** Appended to an arguments error (what the agent should have sent). */
   readonly hint?: string;
-}
-
-/** What the tools say that depends on who serves them. */
-export interface ToolOptions {
-  /** The largest file attach_file takes, in bytes. */
-  readonly attachmentMaxBytes: number;
-  /** Advice per refusal code that replaces the default (a git notebook's own). */
-  readonly advice?: Readonly<Record<string, string>>;
 }
 
 // --- argument schemas ---
@@ -91,59 +84,56 @@ const BASE_HINT =
 
 // --- advice ---
 
-/** The REST error codes, as advice for an agent. */
-function guidance(attachmentMaxBytes: number): Record<string, string> {
-  return {
-    not_found:
-      'No note with this id in your workspace. Find ids with search_notes, list_recent or list_folder.',
-    base_required: BASE_HINT,
-    base_unknown:
-      'That baseVersion is too old or unknown. Call read_note again, check the text, and retry with the new baseVersion.',
-    in_trash:
-      'The note is in Trash. Restore it with restore_note (a folder-scoped token: when it was deleted from inside its folder), or the user can in the app; it cannot be changed until then.',
-    folder_not_found: 'Find folder ids with list_folder.',
-    unknown_properties: 'Only title and tags can be set.',
-    text_not_found: 'Call read_note to see the exact text; find must match it exactly.',
-    text_ambiguous:
-      'Make find longer so it occurs once, or set all: true to replace every occurrence.',
-    too_large: `Send at most ${formatBytes(MAX_MARKDOWN_BYTES)} of markdown per call; split a long edit into several appends.`,
-    offset_past_end: 'Pass the nextOffset a previous read_note returned, or leave offset out.',
-    folder_changed:
-      'Someone renamed the folder since you saw it: call list_folder again, then retry with its current name as expectedName.',
-    folder_moved:
-      'Someone moved the folder since you saw it: call list_folder again, then retry with its current parent as expectedParentId.',
-    folder_cycle: 'Choose a parent outside the folder you are moving.',
-    scope_folder: 'Change the folders inside it instead.',
-    outside_scope: 'This token is limited to one folder; this change reaches beyond it.',
-    setting_changed: 'Call get_settings again, then retry with the values it gives as base.',
-    invalid_setting: 'Call get_settings to see the settings and their current values.',
-    version_not_found: 'Call get_history to list the note’s versions.',
-    file_too_large: `Send a file of at most ${formatBytes(attachmentMaxBytes)}.`,
-    daily_limit: 'Stop and tell the user what is left to do; they can do it in the app.',
-    too_many_renames:
-      'Wait for the running renames to finish, or ask the user to rename the tag in the app.',
-    tag_exists:
-      'Check with list_tags that merging the two tags is what the user wants, then call rename_tag again with merge: true.',
-    setting_not_allowed: 'Ask the user to change it in the app’s Settings.',
-    // The comment tools' (A775, A1064).
-    thread_not_found:
-      'Call list_comment_threads with the note id (status "all" includes resolved threads).',
-    comment_not_found: 'Call read_comment_thread to see the thread’s comments and their ids.',
-    quote_not_found:
-      'Call read_note and copy a short passage exactly as written (one sentence works best).',
-    occurrence_not_found: 'Pass an occurrence from 1 up to the number of times the text occurs.',
-    too_many_threads: 'Reply in an existing thread instead.',
-    too_many_comments: 'Start a new thread instead.',
-    agent_not_allowed: 'The user does this in the app.',
-    not_your_comment: 'Reply in the thread instead.',
-  };
-}
+const NO_VERSION = 'Call get_history without versionId to list the note’s versions.';
+
+/** The refusal codes, as advice for an agent in a git notebook's terms. */
+const ADVICE: Readonly<Record<string, string>> = {
+  not_found:
+    'No note with this id in this git notebook. Find ids with search_notes, list_recent or list_folder.',
+  base_required: BASE_HINT,
+  base_unknown:
+    'That baseVersion is too old or unknown. Call read_note again, check the text, and retry with the new baseVersion.',
+  in_trash:
+    'The note is in Trash. Restore it with restore_note first; it cannot be changed until then.',
+  folder_not_found: 'Find folder ids with list_folder.',
+  unknown_properties: 'Only title and tags can be set.',
+  text_not_found: 'Call read_note to see the exact text; find must match it exactly.',
+  text_ambiguous:
+    'Make find longer so it occurs once, or set all: true to replace every occurrence.',
+  too_large: `Send at most ${formatBytes(MAX_MARKDOWN_BYTES)} of markdown per call; split a long edit into several appends.`,
+  offset_past_end: 'Pass the nextOffset a previous read_note returned, or leave offset out.',
+  folder_changed:
+    'Someone renamed the folder since you saw it: call list_folder again, then retry with its current name as expectedName.',
+  folder_moved:
+    'Someone moved the folder since you saw it: call list_folder again, then retry with its current parent as expectedParentId.',
+  folder_cycle: 'Choose a parent outside the folder you are moving.',
+  setting_changed: 'Call get_settings again, then retry with the values it gives as base.',
+  invalid_setting:
+    'Call get_settings to see this notebook’s settings: timeZone, template.daily and template.weekly.',
+  version_not_found: NO_VERSION,
+  file_too_large: `Send a file of at most ${formatBytes(MAX_ATTACHMENT_BYTES)}: larger files do not go into a git notebook.`,
+  tag_exists:
+    'Check with list_tags that merging the two tags is what the user wants, then call rename_tag again with merge: true.',
+  setting_not_allowed:
+    'A git notebook keeps only its time zone and its daily and weekly templates (timeZone, template.daily, template.weekly).',
+  // The comment tools' (A775, A1064).
+  thread_not_found:
+    'Call list_comment_threads with the note id (status "all" includes resolved threads).',
+  comment_not_found: 'Call read_comment_thread to see the thread’s comments and their ids.',
+  quote_not_found:
+    'Call read_note and copy a short passage exactly as written (one sentence works best).',
+  occurrence_not_found: 'Pass an occurrence from 1 up to the number of times the text occurs.',
+  too_many_threads: 'Reply in an existing thread instead.',
+  too_many_comments: 'Start a new thread instead.',
+  agent_not_allowed: 'The user does this in the app.',
+  not_your_comment: 'Reply in the thread instead.',
+  // Only without meaning (A1156): hybrid is then words alone.
+  semantic_unavailable: 'Search with mode "full-text" (or "hybrid", which is the same here).',
+};
 
 /** The advice for one refusal code, when there is some. */
-export function adviceFor(code: string, options: ToolOptions): string | undefined {
-  if (options.advice && Object.hasOwn(options.advice, code)) return options.advice[code];
-  const all = guidance(options.attachmentMaxBytes);
-  return Object.hasOwn(all, code) ? all[code] : undefined;
+export function adviceFor(code: string): string | undefined {
+  return Object.hasOwn(ADVICE, code) ? ADVICE[code] : undefined;
 }
 
 /**
@@ -179,14 +169,11 @@ function conflictAdvice(details: Record<string, unknown>): string {
  * A refusal (a `LocalError`'s `{ code, message, details }`) as tool error text: what went wrong
  * and what to do next, so an agent can correct itself.
  */
-export function describeRefusal(
-  error: {
-    readonly code?: string;
-    readonly message?: string;
-    readonly details?: Record<string, unknown>;
-  },
-  options: ToolOptions,
-): string {
+export function describeRefusal(error: {
+  readonly code?: string;
+  readonly message?: string;
+  readonly details?: Record<string, unknown>;
+}): string {
   const code = error.code ?? 'error';
   const lines = [`${error.message ?? 'The request failed'} (${code}).`];
   const details = error.details ?? {};
@@ -205,7 +192,7 @@ export function describeRefusal(
         : 'The note has no headings: use append_to_note without a heading.',
     );
   } else {
-    const advice = adviceFor(code, options);
+    const advice = adviceFor(code);
     if (advice) lines.push(advice);
   }
   return lines.join('\n');
@@ -214,16 +201,26 @@ export function describeRefusal(
 // --- the tools ---
 
 /** Every tool but the comment tools (`commentToolDefinitions`: the local MCP's only, A1064), in list order. */
-export function toolDefinitions(options: ToolOptions): readonly ToolDefinition[] {
+/** search_notes where the notebook has meaning (A1156): hybrid fuses words with meaning. */
+const MEANING_SEARCH_DESCRIPTION =
+  'Search the notes of this git notebook by their words and their meaning: "hybrid" (the default) finds notes that use your words and notes about what you mean in other words, ' +
+  '"semantic" by meaning alone, and "full-text" by words exactly ("a phrase", prefix*, -excluded, title:word). ' +
+  'Filter by folderId (with its subfolders), tag (with nested tags) and updated time. ' +
+  'Results give each note id, title, a snippet with matches in **bold**, the heading of the passage that matched, tags, its description when it has one, when it was last updated and foundBy; ' +
+  'while the notebook is still being indexed a notice says how many notes meaning covers so far. Call read_note for the full text.';
+
+/** The tools, with search_notes in its words for a notebook with meaning or without. */
+export function toolDefinitions(meaning = false): readonly ToolDefinition[] {
   return [
     {
       name: 'search_notes',
       title: 'Search notes',
-      description:
-        'Search the notes. mode "hybrid" (default) combines keyword and meaning search and suits questions in plain language; ' +
-        '"full-text" matches words exactly ("a phrase", prefix*, -excluded, title:word); "semantic" finds notes by meaning only. ' +
-        'Filter by folderId (with its subfolders), tag (with nested tags) and updated time. ' +
-        'Results give each note id, title, a snippet with matches in **bold**, tags, its description when it has one, and when it was last updated; call read_note for the full text.',
+      description: meaning
+        ? MEANING_SEARCH_DESCRIPTION
+        : 'Search the notes of this git notebook by their words: "full-text" matches words exactly ("a phrase", prefix*, -excluded, title:word); ' +
+          '"hybrid" (the default) is the same here, since a git notebook has no meaning search, and "semantic" is refused. ' +
+          'Filter by folderId (with its subfolders), tag (with nested tags) and updated time. ' +
+          'Results give each note id, title, a snippet with matches in **bold**, tags, its description when it has one, and when it was last updated; call read_note for the full text.',
       inputSchema: object(
         {
           query: { type: 'string', maxLength: 500, description: 'What to look for.' },
@@ -381,7 +378,7 @@ export function toolDefinitions(options: ToolOptions): readonly ToolDefinition[]
       name: 'get_daily_note',
       title: 'Get the daily note',
       description:
-        'Get today’s daily note, creating it from the user’s template if no device has yet (with a write token), exactly as the apps do: ' +
+        'Get today’s daily note, creating it from the user’s template if no device has yet, exactly as the apps do: ' +
         '“today” is in the user’s time zone setting, and the note is filed under Journal. ' +
         'date (YYYY-MM-DD) picks another day; period "weekly" gives the weekly note of the week holding that day. ' +
         'Returns the note like read_note (with its baseVersion and headings); add to it with append_to_note, optionally under one of its headings.',
@@ -574,10 +571,9 @@ export function toolDefinitions(options: ToolOptions): readonly ToolDefinition[]
       name: 'trash_note',
       title: 'Move a note to Trash',
       description:
-        'Move a note to Trash, as deleting it in the app does. The note keeps its content and history and leaves the folder tree; ' +
-        'the user can restore it in the app, or you can with restore_note, for 30 days, after which it is deleted for good. ' +
-        'History shows the change under your name. Calling it for a note already in Trash changes nothing (alreadyInTrash: true). ' +
-        'An agent moves at most 100 notes to Trash a day. You cannot delete a note for good: only the user can, in the app.',
+        'Move a note to Trash, as deleting it in the app does. The note keeps its content and leaves the folder tree; ' +
+        'the user can restore it in the app, or you can with restore_note. Calling it for a note already in Trash changes nothing (alreadyInTrash: true). ' +
+        'You cannot delete a note for good: only the user can, in the app.',
       inputSchema: object({ id: ID }, ['id']),
       write: true,
       annotations: {
@@ -592,7 +588,6 @@ export function toolDefinitions(options: ToolOptions): readonly ToolDefinition[]
       title: 'Restore a note from Trash',
       description:
         'Take a note out of Trash, back into the folder it was deleted from (the top level if that folder is gone). ' +
-        'A folder-scoped token restores only notes deleted from a folder inside its own, into that folder. ' +
         'Calling it for a note not in Trash changes nothing (restored: false). Returns where the note is now.',
       inputSchema: object({ id: ID }, ['id']),
       write: true,
@@ -718,8 +713,7 @@ export function toolDefinitions(options: ToolOptions): readonly ToolDefinition[]
       title: 'Delete a folder',
       description:
         'Delete a folder and its subfolders. No note is deleted: their notes move up to the folder’s parent. ' +
-        'The folder goes to Trash, where the user can restore it with its subfolders and notes for 30 days, and the change is listed under your name in the app’s Agent activity, with an Undo. ' +
-        'Deleting a folder that is already gone changes nothing (deleted: false). An agent deletes at most 25 folders a day.',
+        'The folder goes to Trash, where the user can restore it with its subfolders and notes. Deleting a folder that is already gone changes nothing (deleted: false).',
       inputSchema: object({ folderId: FOLDER_ID }, ['folderId']),
       write: true,
       annotations: {
@@ -774,8 +768,8 @@ export function toolDefinitions(options: ToolOptions): readonly ToolDefinition[]
       name: 'attach_file',
       title: 'Attach a file or picture',
       description:
-        'Store a file in Penmoss and add it at the end of a note (or of the section under heading): a picture (PNG, JPEG, GIF, WebP, AVIF) shows in the note, any other file is a link. ' +
-        `Send the file in base64 as data, at most ${formatBytes(options.attachmentMaxBytes)} (file_too_large), and at most 50 MB of new files a day. Attaching the same file to a note that already has it changes nothing (added: false).`,
+        'Store a file in this git notebook (committed under attachments/) and add it at the end of a note (or of the section under heading): a picture (PNG, JPEG, GIF, WebP, AVIF) shows in the note, any other file is a link. ' +
+        `Send the file in base64 as data, at most ${formatBytes(MAX_ATTACHMENT_BYTES)} (file_too_large). Attaching the same file to a note that already has it changes nothing (added: false).`,
       inputSchema: object(
         {
           id: ID,
@@ -801,8 +795,7 @@ export function toolDefinitions(options: ToolOptions): readonly ToolDefinition[]
       name: 'get_settings',
       title: 'Get settings',
       description:
-        'The user’s synced settings: theme.id, theme.mode, timeZone, template.daily, template.weekly, capture.destination, note.fullWidth, and their custom themes (theme.custom.<id>). ' +
-        'A setting not listed has its default.',
+        'This git notebook’s own settings: timeZone, template.daily and template.weekly (how its daily and weekly notes are made). A setting not listed has its default.',
       inputSchema: object({}),
       write: false,
       annotations: { ...READ, title: 'Get settings' },
@@ -811,11 +804,8 @@ export function toolDefinitions(options: ToolOptions): readonly ToolDefinition[]
       name: 'set_settings',
       title: 'Change settings',
       description:
-        'Change settings as the apps do: set maps each key to its new value (null brings back the default). ' +
-        'Pass base, the values get_settings gave you (null for unset), to be refused with setting_changed if one changed since; without base, the current values are used. ' +
-        'Each value is checked with the apps’ rules (invalid_setting names the key). Setting a value it already has changes nothing. ' +
-        'You may change theme.id, theme.mode, timeZone, template.daily, template.weekly, note.fullWidth and custom themes; where quick captures go is the user’s (setting_not_allowed). ' +
-        'The user can undo each change in the app’s Agent activity.',
+        'Change this git notebook’s settings (timeZone, template.daily, template.weekly): set maps each key to its new value (null brings back the default). ' +
+        'Pass base, the values get_settings gave you (null for unset), to be refused with setting_changed if one changed since; without base, the current values are used.',
       inputSchema: object(
         {
           set: {
@@ -833,10 +823,8 @@ export function toolDefinitions(options: ToolOptions): readonly ToolDefinition[]
       name: 'rename_tag',
       title: 'Rename or merge a tag',
       description:
-        'Rename a tag in every note that has it, nested tags included (projects/garden follows projects). ' +
-        'Renaming to a tag that exists merges the two, so it needs merge: true (else tag_exists). ' +
-        'Runs in the background, one version per note; the user can undo the whole rename in the app’s Agent activity (notes that had both tags keep the new one). ' +
-        'Limits: at most 2,000 notes per rename, 10 renames a day per agent, 1,000 renamed notes a day for all agents together, and 2 agent renames waiting at a time (too_many_renames). Returns the notes it covers.',
+        'Rename a tag in every note of this git notebook that has it, nested tags included (projects/garden follows projects). ' +
+        'Renaming to a tag that exists merges the two, so it needs merge: true (else tag_exists). Returns the notes it changed.',
       inputSchema: object(
         {
           from: { type: 'string', maxLength: 200, description: 'The tag now, without #.' },

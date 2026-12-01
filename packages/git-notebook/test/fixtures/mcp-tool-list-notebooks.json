@@ -266,7 +266,7 @@
   {
     "name": "get_daily_note",
     "title": "Get the daily note",
-    "description": "Get today’s daily note, creating it from the user’s template if no device has yet (with a write token), exactly as the apps do: “today” is in the user’s time zone setting, and the note is filed under Journal. date (YYYY-MM-DD) picks another day; period \"weekly\" gives the weekly note of the week holding that day. Returns the note like read_note (with its baseVersion and headings); add to it with append_to_note, optionally under one of its headings.",
+    "description": "Get today’s daily note, creating it from the user’s template if no device has yet, exactly as the apps do: “today” is in the user’s time zone setting, and the note is filed under Journal. date (YYYY-MM-DD) picks another day; period \"weekly\" gives the weekly note of the week holding that day. Returns the note like read_note (with its baseVersion and headings); add to it with append_to_note, optionally under one of its headings.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -664,7 +664,7 @@
   {
     "name": "restore_note",
     "title": "Restore a note from Trash",
-    "description": "Take a note out of Trash, back into the folder it was deleted from (the top level if that folder is gone). A folder-scoped token restores only notes deleted from a folder inside its own, into that folder. Calling it for a note not in Trash changes nothing (restored: false). Returns where the note is now.",
+    "description": "Take a note out of Trash, back into the folder it was deleted from (the top level if that folder is gone). Calling it for a note not in Trash changes nothing (restored: false). Returns where the note is now.",
     "inputSchema": {
       "type": "object",
       "properties": {

@@ -3,8 +3,10 @@
  * branches (the default first), and the notebook's own `.penmoss/notebook.json` there. Each answer
  * is a value or a sentence the page shows.
  */
+import { githubHeaders } from '@penmoss/core/github-rest';
 import { readJson } from './read-json';
 import { encodeNotebookInfo, RENDER_VERSION } from '@penmoss/git-notebook';
+import { fromBase64, toBase64 } from '@penmoss/git-notebook/github';
 import { Layout } from '@penmoss/git-notebook/layout';
 import type { Place } from './config';
 
@@ -14,14 +16,10 @@ export interface GitHubCall {
   readonly fetch: typeof fetch;
 }
 
-type Answer<T> = T | { readonly problem: string };
+/** An answer, or what went wrong in a sentence: the relay's internal shape. */
+export type Answer<T> = T | { readonly problem: string };
 
-const headers = (token: string) => ({
-  authorization: `Bearer ${token}`,
-  accept: 'application/vnd.github+json',
-  'x-github-api-version': '2022-11-28',
-  'user-agent': 'penmoss-relay',
-});
+const headers = (token: string) => githubHeaders('penmoss-relay', token);
 
 async function send(
   call: GitHubCall,
@@ -110,9 +108,7 @@ export async function notebookFileOf(
   }
   const { content } = await readJson<{ content?: string }>(file);
   try {
-    const text = new TextDecoder().decode(
-      Uint8Array.from(atob((content ?? '').replace(/\s/g, '')), (c) => c.charCodeAt(0)),
-    );
+    const text = new TextDecoder().decode(fromBase64(content ?? ''));
     const info = JSON.parse(text) as { name?: unknown; id?: unknown };
     if (typeof info.name !== 'string' || typeof info.id !== 'string') throw new Error('fields');
     return { name: info.name, id: info.id };
@@ -137,7 +133,7 @@ export async function makeNotebookFile(
     method: 'PUT',
     body: {
       message: `Make the notebook “${notebook.name}”`,
-      content: btoa(String.fromCharCode(...bytes)),
+      content: toBase64(bytes),
       branch: place.branch,
     },
   });

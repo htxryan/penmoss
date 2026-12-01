@@ -14,10 +14,10 @@
 // number, or a string of letters, digits and . _ : + - only, so a value can never end the
 // literal it is written into.
 import { execFileSync } from 'node:child_process';
-import { readdirSync, readFileSync } from 'node:fs';
-import { realpathSync } from 'node:fs';
+import { readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { dayOf } from '../src/day.ts';
 // The parameters' order, periods and id checks the Worker and the dashboard use (Node strips
 // the file's types).
 import { DAYS, INSTALL_HEX, SESSION_HEX, isDays, queryValues } from '../src/params.ts';
@@ -50,7 +50,7 @@ export function parseArgs(argv) {
     actor: '',
     channel: '',
     version: '',
-    today: new Date().toISOString().slice(0, 10),
+    today: dayOf(Date.now()),
     start: 'command:app.palette',
     install: '',
     session: '',

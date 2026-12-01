@@ -14,12 +14,7 @@
  * them). Every read and write goes through the host's `use`, under the clone's lock; the host
  * saves and pushes writes (at once, in channel mode).
  */
-import {
-  HEARTBEAT_MS,
-  recordAgentSession,
-  sessionKey,
-  type AgentSession,
-} from '@penmoss/model/agent-sessions';
+import { HEARTBEAT_MS, type AgentSession } from '@penmoss/model/agent-sessions';
 import {
   readThread,
   readThreads,
@@ -37,6 +32,7 @@ import { readWorkspace } from '@penmoss/model/workspace';
 import { isPurged } from '../purge';
 import type { NotebookAccess } from './mcp';
 import type { LocalNotebook } from './notebook';
+import { keepAgentSession } from './session';
 
 /** How often the channel asks the remote whether its head moved (A1063). */
 export const CHANNEL_CHECK_MS = 10_000;
@@ -135,27 +131,20 @@ export class CommentChannel {
    * while the clone has no writer yet (before its first sync); the next tick tries again.
    */
   async heartbeat(): Promise<AgentSession | null> {
-    const writer = await this.host.use(false, (notebook) => notebook.writerId);
-    if (!writer) return null;
-    const key = await sessionKey(writer, this.options.name);
-    const entry = {
-      key,
-      writer,
-      label: this.label,
-      name: this.options.name,
-      host: this.options.host,
-      lastSeen: this.clock(),
-    };
-    await this.host.use(true, (notebook) => {
-      recordAgentSession(notebook.ops.workspace, entry);
-    });
+    if (!(await this.host.use(false, (notebook) => notebook.writerId))) return null;
+    const who = { label: this.label, name: this.options.name, host: this.options.host };
+    const kept = await this.host.use(true, (notebook) =>
+      keepAgentSession(notebook, who, this.clock(), 0),
+    );
+    if (!kept) return null;
+    const { key, writer, lastSeen } = kept;
     if (this.session?.key !== key) {
       // A new writer (a retired one, A850) is a new session: look through every note again.
       this.scanned.clear();
       this.host.log?.(`penmoss: comments sent to “${this.label}” arrive here`);
     }
     this.session = { key, writer };
-    return { ...entry, startedAt: entry.lastSeen };
+    return { key, writer, ...who, lastSeen, startedAt: lastSeen };
   }
 
   /** The client is ready (`notifications/initialized`): delivery may start. */

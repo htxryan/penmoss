@@ -313,7 +313,8 @@ export class FakeGitHubBrowse {
     const answer = this.handle(
       init.method ?? 'GET',
       url,
-      init.headers['Authorization'] ?? null,
+      // Header names are case-insensitive, as a real fetch takes them.
+      new Headers(init.headers).get('authorization'),
       init.body ?? null,
     );
     const headers = new Map(Object.entries(answer.headers).map(([k, v]) => [k.toLowerCase(), v]));

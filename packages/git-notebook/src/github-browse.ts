@@ -6,6 +6,7 @@
  * Platform-free: an injected `fetch` that sees the method, the body and the response's headers
  * (Link paging, rate limits). The token is given per call and goes only to `api`.
  */
+import { githubHeaders } from '@penmoss/core/github-rest';
 import { fromBase64 } from './github';
 
 /** A fetch as this module needs it: `globalThis.fetch` and Electron's `net.fetch` both fit. */
@@ -227,11 +228,8 @@ export class GitHubBrowse {
 
   private headers(token: string, json = false): Record<string, string> {
     return {
-      Accept: 'application/vnd.github+json',
-      Authorization: `Bearer ${token}`,
-      'X-GitHub-Api-Version': '2022-11-28',
-      'User-Agent': 'Penmoss',
-      ...(json ? { 'Content-Type': 'application/json' } : {}),
+      ...githubHeaders('Penmoss', token),
+      ...(json ? { 'content-type': 'application/json' } : {}),
     };
   }
 

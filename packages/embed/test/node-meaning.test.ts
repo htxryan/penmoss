@@ -73,7 +73,7 @@ describe('NodeMeaning (T75)', () => {
     await expect(node.open('mcp', { thread: true })).rejects.toThrow(/exit code 3/);
   });
 
-  it('opens nothing while Search by Meaning is off (A1158)', async () => {
+  it('opens nothing while Semantic Search is off (A1158)', async () => {
     const node = meaning();
     await node.fetch();
     expect(await meaningEnabled(home)).toBe(true);

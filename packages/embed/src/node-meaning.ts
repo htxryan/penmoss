@@ -17,7 +17,7 @@ import { createOnnxEmbedder } from './onnx-embedder';
 import { remoteEmbedder } from './remote-embedder';
 
 export interface MeaningStatus {
-  /** Settings → Search by Meaning on this Mac (A1158). */
+  /** Settings → Semantic Search on this Mac (A1158). */
   readonly enabled: boolean;
   readonly state: 'absent' | 'partial' | 'ready';
   readonly bytes: number;
@@ -63,7 +63,7 @@ export interface NodeMeaningOptions {
 
 const settingsPath = (home: string) => join(home, 'meaning.json');
 
-/** Settings → Search by Meaning (A1158): on unless switched off. */
+/** Settings → Semantic Search (A1158): on unless switched off. */
 export async function meaningEnabled(home: string): Promise<boolean> {
   const text = await readFile(settingsPath(home), 'utf8').catch(() => null);
   if (text === null) return true;
@@ -120,7 +120,7 @@ export class NodeMeaning {
     return this.status();
   }
 
-  /** Settings → Search by Meaning on this Mac (A1158). */
+  /** Settings → Semantic Search on this Mac (A1158). */
   setEnabled(enabled: boolean): Promise<void> {
     return setMeaningEnabled(this.home, enabled);
   }
@@ -177,7 +177,7 @@ export class NodeMeaning {
   }
 
   /**
-   * The model and vectors for `writer`, or null when Search by Meaning is off or the model is not
+   * The model and vectors for `writer`, or null when Semantic Search is off or the model is not
    * here. Throws `ModelError('corrupt')` when a file fails its checksum (it is deleted, so a fetch
    * gets it again). With `thread`, inference runs in a worker thread. The app's service, opening
    * the model, first removes other models' files (`removeOthers`), so a model change frees the

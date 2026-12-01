@@ -405,7 +405,7 @@ describe('penmoss mcp with meaning (T75, A1157)', () => {
     expect(served.stderr).toMatch(/another process indexes for meaning now/);
   });
 
-  it('falls back to words once Search by Meaning is switched off (A1158)', async () => {
+  it('falls back to words once Semantic Search is switched off (A1158)', async () => {
     const { meaning, control } = fakeMeaning();
     const cli = machine(meaning);
     await withNotes(cli);

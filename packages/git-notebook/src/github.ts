@@ -12,6 +12,7 @@
  * call per file, so a notebook of a thousand notes costs a few calls, not a thousand (PEN-196).
  * Each file is checked against its blob id, and any the tarball lacks are read one by one.
  */
+import { githubHeaders } from '@penmoss/core/github-rest';
 import { gitBlobSha } from '@penmoss/core/mirror';
 import { readTar } from './tarball';
 import {
@@ -73,22 +74,11 @@ interface Listed {
   readonly files: ReadonlyMap<string, { readonly sha: string; readonly size: number }>;
 }
 
+import { fromBase64, toBase64 } from './base64';
+
+export { fromBase64, toBase64 };
+
 const encodePath = (path: string) => path.split('/').map(encodeURIComponent).join('/');
-
-export function toBase64(bytes: Uint8Array): string {
-  let text = '';
-  for (let i = 0; i < bytes.length; i += 0x8000) {
-    text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  }
-  return btoa(text);
-}
-
-export function fromBase64(text: string): Uint8Array {
-  const raw = atob(text.replace(/\s/g, ''));
-  const out = new Uint8Array(raw.length);
-  for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
-  return out;
-}
 
 export class GitHubTransport implements GitTransport {
   readonly root: string;
@@ -124,12 +114,8 @@ export class GitHubTransport implements GitTransport {
     ok: readonly number[] = [200, 201],
   ): Promise<Response> {
     const token = await this.options.token();
-    const headers: Record<string, string> = {
-      authorization: `Bearer ${token}`,
-      accept: init.accept ?? 'application/vnd.github+json',
-      'x-github-api-version': '2022-11-28',
-      'user-agent': 'penmoss-relay',
-    };
+    const headers = githubHeaders('penmoss-relay', token);
+    if (init.accept) headers['accept'] = init.accept;
     if (init.body !== undefined) headers['content-type'] = 'application/json';
     let response: Response;
     this.stats.requests++;

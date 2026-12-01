@@ -8,6 +8,7 @@
  * reaches any of it.
  */
 import { ADD_FLOW_JS } from './add-flow.gen';
+import type { Answer } from './github-api';
 import type { AppSummary } from './app';
 import {
   buttonForm,
@@ -41,8 +42,6 @@ export interface NotebookRow {
   /** What went wrong with its last sync or push, in a sentence. */
   readonly problem: string | null;
 }
-
-type Answer<T> = T | { readonly problem: string };
 
 export interface NotebooksStore {
   /** The repositories of the notebooks served, for claude.ai's consent page. */
