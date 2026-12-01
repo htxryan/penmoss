@@ -22,8 +22,8 @@ import kotlinx.serialization.json.intOrNull
  *   block, then each stable release older than this version's own notes, newest first.
  */
 
-/** The `release-notes.json` schema this app reads; a newer file shows a link instead. */
-const val NOTES_SCHEMA = 1
+/** The `release-notes.json` schema this app reads; a newer file shows a link instead (core's, PEN-227). */
+const val NOTES_SCHEMA = ReleaseNotesCore.SCHEMA
 
 data class ReleaseNote(val build: Int, val pr: Int, val kind: String, val platform: String?, val text: String)
 
@@ -46,7 +46,7 @@ sealed interface NotesView {
     data class Ok(val current: NotesBlock?, val earlier: List<NotesBlock>) : NotesView
 }
 
-private val KINDS = listOf("new" to "New", "improved" to "Improved", "fixed" to "Fixed")
+private val KINDS = ReleaseNotesCore.KINDS
 
 private val ALPHA = Regex("""^\d+\.\d+\.\d+-alpha\.(\d+)$""")
 
@@ -152,7 +152,7 @@ fun parseNotes(text: String): NotesFile? {
         val kind = o.string("kind")?.takeIf { k -> KINDS.any { it.first == k } } ?: return null
         val platform = when (val p = o["platform"]) {
             null, JsonNull -> null
-            else -> p.stringOrNull?.takeIf { it == "mac" || it == "android" } ?: return null
+            else -> p.stringOrNull?.takeIf { it in ReleaseNotesCore.PLATFORMS } ?: return null
         }
         ReleaseNote(o.int("build") ?: return null, o.int("pr") ?: return null, kind, platform, o.string("text") ?: return null)
     }
