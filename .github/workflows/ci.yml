@@ -657,6 +657,8 @@ jobs:
         with:
           sparse-checkout: |
             .github/scripts
+            # The release-notes schema the scripts load (PEN-227); cone mode takes folders.
+            packages/core/src
             .github/actions/build-number
             .github/actions/release-setup
           persist-credentials: false
@@ -736,6 +738,8 @@ jobs:
         with:
           sparse-checkout: |
             .github/scripts
+            # The release-notes schema the scripts load (PEN-227); cone mode takes folders.
+            packages/core/src
             .github/actions/build-number
             .github/actions/release-setup
           persist-credentials: false

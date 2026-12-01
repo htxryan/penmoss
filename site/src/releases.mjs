@@ -2,18 +2,17 @@
 // the apps read it (.github/scripts/release-notes.mjs writes it). Plain JavaScript so build.mjs's
 // tests (node --test) and the Astro page share it.
 
-/** The kinds .github/scripts/release-note.mjs writes, in the order the page lists them. */
-const KINDS = /** @type {const} */ ([
-  ['new', 'New'],
-  ['improved', 'Improved'],
-  ['fixed', 'Fixed'],
-]);
+import {
+  NOTE_KIND_LABELS,
+  NOTE_KINDS,
+  NOTE_PLATFORM_LABELS,
+} from '../../packages/core/src/release-notes.ts';
+
+/** The kinds a note can be, in the order the page lists them, with their words (core's, PEN-227). */
+const KINDS = NOTE_KINDS.map((kind) => /** @type {const} */ ([kind, NOTE_KIND_LABELS[kind]]));
 
 /** A note's platform as people read it, or null for both. */
-export const PLATFORM_LABELS = /** @type {Record<string, string>} */ ({
-  mac: 'Mac',
-  android: 'Android',
-});
+export const PLATFORM_LABELS = /** @type {Record<string, string>} */ (NOTE_PLATFORM_LABELS);
 
 /**
  * @typedef {{ build: number, pr: number, kind: string, platform: string | null, text: string }} Note

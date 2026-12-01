@@ -9,15 +9,17 @@
 // GITHUB_STEP_SUMMARY, and exits 1 when the section needs a fix.
 import { appendFileSync, readFileSync, realpathSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+// Core's one schema (PEN-227), loaded with Node's type stripping.
+import { NOTE_KINDS, NOTE_PLATFORMS } from '../../packages/core/src/release-notes.ts';
 
-/** @typedef {'new' | 'improved' | 'fixed'} Kind */
-/** @typedef {'mac' | 'android'} Platform */
+/** @typedef {import('../../packages/core/src/release-notes.ts').NoteKind} Kind */
+/** @typedef {import('../../packages/core/src/release-notes.ts').NotePlatform} Platform */
 /** @typedef {{ kind: Kind, platform: Platform | null, text: string }} Note */
 /** @typedef {{ ok: boolean, none: boolean, notes: Note[], errors: string[] }} ReleaseNote */
 
 /** The kinds of note, in the order release notes list them. */
-export const KINDS = /** @type {const} */ (['new', 'improved', 'fixed']);
-const PLATFORMS = /** @type {const} */ (['mac', 'android']);
+export const KINDS = NOTE_KINDS;
+const PLATFORMS = NOTE_PLATFORMS;
 /** Longer than this and it is a paragraph, not a note. */
 const MAX_NOTE = 200;
 

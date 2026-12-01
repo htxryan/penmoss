@@ -10,11 +10,15 @@
 // request's notes and adds nothing twice. Run through releases.mjs (`publish-notes`, `fix-note`).
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import {
+  NOTE_PLATFORM_LABELS,
+  NOTES_FILE,
+  NOTES_SCHEMA as SCHEMA,
+} from '../../packages/core/src/release-notes.ts';
 import { formatNote, KINDS, parseReleaseNote } from './release-note.mjs';
 import { STABLE_TAG } from './release-versions.mjs';
 
-export const NOTES_FILE = 'release-notes.json';
-const SCHEMA = 1;
+export { NOTES_FILE };
 const ALPHA = 'alpha';
 const START = '<!-- penmoss-notes -->';
 const END = '<!-- /penmoss-notes -->';
@@ -124,7 +128,7 @@ export function renderNotes(notes, { builds = false } = {}) {
     if (out.length) out.push('');
     out.push(`**${label}**`, '');
     for (const note of items) {
-      const platform = note.platform ? `${note.platform === 'mac' ? 'Mac' : 'Android'}: ` : '';
+      const platform = note.platform ? `${NOTE_PLATFORM_LABELS[note.platform]}: ` : '';
       out.push(`- ${platform}${note.text} (#${note.pr}${builds ? `, build ${note.build}` : ''})`);
     }
   }

@@ -25,6 +25,11 @@ import type {
   RepoList,
 } from '@penmoss/git-notebook/github-browse';
 import type { WriterRecord } from '@penmoss/git-notebook';
+import type {
+  ReleaseNote,
+  ReleaseNotesFile,
+  ReleaseNotesRelease,
+} from '@penmoss/core/release-notes';
 
 export type {
   BrowseError,
@@ -686,33 +691,10 @@ export interface DesktopUpdates {
   onNotes(listener: (file: DesktopReleaseNotes) => void): () => void;
 }
 
-/** One release note (apps/desktop/src/release-notes.ts `ReleaseNote`). */
-export interface DesktopReleaseNote {
-  /** The build that merged it. */
-  readonly build: number;
-  readonly pr: number;
-  readonly kind: 'new' | 'improved' | 'fixed';
-  /** Only on one platform; null for both. */
-  readonly platform: 'mac' | 'android' | null;
-  readonly text: string;
-}
-
-/** A published stable release, as the notes place it. */
-export interface DesktopReleaseNotesRelease {
-  readonly version: string;
-  readonly tag: string;
-  readonly build: number;
-  readonly date: string;
-}
-
-/** `release-notes.json` as main hands it over (apps/desktop/src/release-notes.ts). */
-export interface DesktopReleaseNotes {
-  /** 1; a newer schema comes with no notes, and the page links to GitHub. */
-  readonly schema: number;
-  readonly generated: string;
-  readonly notes: readonly DesktopReleaseNote[];
-  readonly releases: readonly DesktopReleaseNotesRelease[];
-}
+/** One release note, `release-notes.json` and a stable release in it: core's schema (PEN-227). */
+export type DesktopReleaseNote = ReleaseNote;
+export type DesktopReleaseNotesRelease = ReleaseNotesRelease;
+export type DesktopReleaseNotes = ReleaseNotesFile;
 
 /** Where the embedding service is (T76, A1158): Settings → Semantic Search shows it. */
 type DesktopMeaningState =
