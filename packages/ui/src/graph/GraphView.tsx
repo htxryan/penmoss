@@ -4,6 +4,7 @@
  * a legend of folder colours. Loaded lazily with d3-force; the app passes the
  * notes and links from its local index.
  */
+import { counted } from '@penmoss/core/words';
 import { useMemo, useState } from 'react';
 import { GraphCanvas } from './GraphCanvas';
 import {
@@ -113,7 +114,7 @@ export function GraphView({
             >
               {DEPTHS.map((value) => (
                 <option key={value} value={value}>
-                  {value === 1 ? '1 Link' : `${value} Links`}
+                  {counted(value, 'Link')}
                 </option>
               ))}
             </Select>
@@ -188,8 +189,7 @@ export function GraphView({
           Unlinked Notes
         </label>
         <p className="pm-graph-count" data-testid="graph-count">
-          {noteCount === 1 ? '1 note' : `${noteCount} notes`} ·{' '}
-          {linkCount === 1 ? '1 link' : `${linkCount} links`}
+          {counted(noteCount, 'note')} · {counted(linkCount, 'link')}
         </p>
       </div>
       {shownGroups.length > 1 && (

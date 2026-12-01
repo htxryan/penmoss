@@ -10,33 +10,24 @@
  *
  * Each is one attribute, so it merges on its own.
  */
-import {
-  HAND_WRITTEN,
-  describedTextHash,
-  parseAiSetting,
-  type AiSetting,
-} from '@penmoss/core/ai-description';
+import { HAND_WRITTEN, describedTextHash, type AiSetting } from '@penmoss/core/ai-description';
 import * as Y from '@y/y';
-import { readTitle, NOTE_META } from './note';
+import {
+  AI_DESCRIPTION_ATTR,
+  META_DESCRIPTION,
+  NOTE_META,
+  readAiSetting,
+  readDescription,
+  readTitle,
+} from './note';
 import { frontmatterTags } from './tags';
 import { noteBodyForDisplay } from './markdown';
 import { serializeMarkdown } from '@penmoss/core';
 
-const META_DESCRIPTION = 'description';
-const META_AI_DESCRIPTION = 'aiDescription';
 const META_DESCRIPTION_OF = 'descriptionOf';
 const META_DESCRIPTION_ASK = 'descriptionAsk';
 
-/** The description, or null when the note has none. */
-export function readDescription(doc: Y.Doc): string | null {
-  const value: unknown = doc.get(NOTE_META).getAttr(META_DESCRIPTION);
-  return typeof value === 'string' && value.trim() !== '' ? value : null;
-}
-
-/** The note's own value (Inherit when unset). */
-export function readAiSetting(doc: Y.Doc): AiSetting {
-  return parseAiSetting(doc.get(NOTE_META).getAttr(META_AI_DESCRIPTION));
-}
+export { readAiSetting, readDescription };
 
 /** The stamp of the described text, `hand`, or null when the note has no stamp. */
 export function readDescriptionOf(doc: Y.Doc): string | null {
@@ -60,8 +51,8 @@ export function setAiSetting(doc: Y.Doc, value: AiSetting, origin: unknown = nul
   const meta = doc.get(NOTE_META);
   if (readAiSetting(doc) === value) return;
   doc.transact(() => {
-    if (value === 'inherit') meta.deleteAttr(META_AI_DESCRIPTION);
-    else meta.setAttr(META_AI_DESCRIPTION, value);
+    if (value === 'inherit') meta.deleteAttr(AI_DESCRIPTION_ATTR);
+    else meta.setAttr(AI_DESCRIPTION_ATTR, value);
   }, origin);
 }
 
@@ -128,7 +119,7 @@ export function answerDescriptionAsk(
   const meta = doc.get(NOTE_META);
   doc.transact(() => {
     meta.deleteAttr(META_DESCRIPTION_ASK);
-    if (answer === 'keep') meta.setAttr(META_AI_DESCRIPTION, 'off');
+    if (answer === 'keep') meta.setAttr(AI_DESCRIPTION_ATTR, 'off');
     else meta.deleteAttr(META_DESCRIPTION_OF);
   }, origin);
 }

@@ -7,6 +7,7 @@
  * show at the top level, and so do notes whose folder is missing.
  */
 import { compareOrder } from './order';
+import { UNTITLED } from '../titles';
 
 export type SortMode = 'manual' | 'alpha' | 'modified';
 export const SORT_MODES: readonly SortMode[] = ['manual', 'alpha', 'modified'];
@@ -200,7 +201,7 @@ function noteComparator(mode: SortMode): (a: NoteEntry, b: NoteEntry) => number 
       return compareOrder;
     case 'alpha':
       return (a, b) =>
-        collator.compare(a.title || 'Untitled', b.title || 'Untitled') || (a.id < b.id ? -1 : 1);
+        collator.compare(a.title || UNTITLED, b.title || UNTITLED) || (a.id < b.id ? -1 : 1);
     case 'modified':
       return (a, b) => b.updatedAt - a.updatedAt || (a.id < b.id ? -1 : 1);
   }

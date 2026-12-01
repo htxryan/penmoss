@@ -51,6 +51,14 @@ class FeedbackMarkdownTest {
     }
 
     @Test
+    fun redactionIsCores() {
+        for (case in contract.getValue("redactions").jsonArray.map { it.jsonObject }) {
+            val text = case.getValue("text").jsonPrimitive.content
+            assertEquals(text, case.getValue("redacted").jsonPrimitive.content, FeedbackRedaction.redactSecrets(text))
+        }
+    }
+
+    @Test
     fun everyIssueBodyMatchesIncludingItsContextPart() {
         for (case in contract.getValue("bodies").jsonArray.map { it.jsonObject }) {
             val input = case.getValue("input").jsonObject
@@ -124,6 +132,10 @@ class FeedbackMarkdownTest {
         val priorities = contract.getValue("priorities").jsonObject
         assertEquals(FeedbackPriority.all.map(Int::toString), priorities.keys.toList())
         for (priority in FeedbackPriority.all) assertEquals(priorities.getValue("$priority").jsonPrimitive.content, FeedbackPriority.label(priority))
+        val refusals = contract.getValue("imageRefusals").jsonObject
+        assertEquals(refusals.getValue("type").jsonPrimitive.content, FeedbackImages.NOT_A_SCREENSHOT)
+        assertEquals(refusals.getValue("size").jsonPrimitive.content, FeedbackImages.TOO_LARGE)
+        assertEquals(refusals.getValue("empty").jsonPrimitive.content, FeedbackImages.EMPTY)
         val limits = contract.getValue("limits").jsonObject
         assertEquals(limits.getValue("titleMax").jsonPrimitive.int, FeedbackLimits.TITLE_MAX)
         assertEquals(limits.getValue("descriptionMax").jsonPrimitive.int, FeedbackLimits.DESCRIPTION_MAX)

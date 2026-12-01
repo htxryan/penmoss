@@ -2,7 +2,7 @@
  * The note just moved to Trash, for the toast that offers Undo (T39 pass 2, A524). Moving
  * the open note to Trash closes it, so the toast lives with the app, not the note view.
  */
-import { cleanTitle, isolatedTitle } from '@penmoss/core/titles';
+import { cleanTitle, isolatedTitle, UNTITLED } from '@penmoss/core/titles';
 import { useSyncExternalStore } from 'react';
 import type { Notes } from '../notes/service';
 
@@ -60,16 +60,15 @@ export function trashedText(titles: readonly string[]): string {
  * format characters, no brackets or quote look-alikes), for the toast to isolate in `<bdi>`.
  */
 export function trashedTitle(title: string | undefined): string {
-  return cleanTitle(title, 80) ?? 'Untitled';
+  return cleanTitle(title, 80) ?? UNTITLED;
 }
 
 /**
- * What Trash says once a note is deleted for good (#170 F13). In a git notebook it says that
- * the repository's git history still keeps it, as the Touch ID prompt does, in Android's words
- * too (`deletedForGoodMessage`), the title cleaned and isolated as the prompts name it.
+ * What Trash says once a note is deleted for good (#170 F13): that the repository's git history
+ * still keeps it, as the Touch ID prompt does, in Android's words too (`deletedForGoodMessage`),
+ * the title cleaned and isolated as the prompts name it.
  */
-export function deletedForGoodText(title: string, git: boolean): string {
-  if (!git) return `Deleted “${title}” for good.`;
+export function deletedForGoodText(title: string): string {
   const shown = isolatedTitle(title);
   return `Deleted ${shown ? `“${shown}”` : 'an untitled note'} for good. The repository’s git history still keeps it.`;
 }

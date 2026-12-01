@@ -1,11 +1,11 @@
 /**
  * The open note as stored markdown (T11's source view): frontmatter plus the
  * body, rendered on this device by the core codec, as the git notebook writes
- * the note's file. The codec loads on first use, so notes that never open the
- * source view do not download it.
+ * the note's file. The codec comes through a dynamic import, which the app's
+ * first chunk already holds.
  */
 import type { LinkResolver } from '@penmoss/core';
-import { noteFields } from '@penmoss/model/note-fields';
+import { noteSourceMarkdown } from '@penmoss/model/note-fields';
 import type { Yjs14Replica } from '@penmoss/model/yjs14';
 
 /**
@@ -19,9 +19,7 @@ export async function noteMarkdown(
   body: unknown,
   links?: LinkResolver,
 ): Promise<string> {
-  const { createFrontmatter, schema, serializeMarkdown } = await import('@penmoss/core');
-  const frontmatter = createFrontmatter(noteFields(noteId, replica));
-  return serializeMarkdown({ frontmatter, doc: schema.nodeFromJSON(body) }, links ? { links } : {});
+  return noteSourceMarkdown(await import('@penmoss/core'), noteId, replica, body, links);
 }
 
 /** The source view's two parts: the frontmatter, read-only, and the body, which is edited. */

@@ -26,17 +26,18 @@ import { LIMIT_KB, limitSpec } from './analytics/limits';
 import { isUlid } from './ids';
 import {
   contextWithoutSecrets,
-  feedbackIssueBody,
-  feedbackLabels,
+  FEEDBACK_IMAGE_REFUSALS,
   FEEDBACK_IMAGE_TYPES,
   FEEDBACK_LIMITS,
   FEEDBACK_TYPES,
-  parseFeedbackContext,
-  redactSecrets,
   type FeedbackClient,
   type FeedbackContext,
+  feedbackIssueBody,
+  feedbackLabels,
   type FeedbackPriority,
   type FeedbackType,
+  parseFeedbackContext,
+  redactSecrets,
 } from './feedback';
 
 /** The repository feedback is filed in (D41), and the id the attachment upload names it by. */
@@ -467,12 +468,12 @@ const SIGNATURES: Readonly<Record<string, (head: Uint8Array) => boolean>> = {
 function checkFeedbackImage(type: string, size: number, head: Uint8Array): string {
   const kind = type.split(';')[0]!.trim().toLowerCase();
   if (!FEEDBACK_IMAGE_TYPES[kind]) {
-    throw new FeedbackInvalid('Screenshots must be PNG, JPEG, GIF or WebP images');
+    throw new FeedbackInvalid(FEEDBACK_IMAGE_REFUSALS.type);
   }
   if (size > FEEDBACK_LIMITS.screenshotBytes) {
-    throw new FeedbackInvalid('Each screenshot must be 10 MB at most', 413);
+    throw new FeedbackInvalid(FEEDBACK_IMAGE_REFUSALS.size, 413);
   }
-  if (size === 0) throw new FeedbackInvalid('A screenshot is empty');
+  if (size === 0) throw new FeedbackInvalid(FEEDBACK_IMAGE_REFUSALS.empty);
   if (!SIGNATURES[kind]!(head))
     throw new FeedbackInvalid(`A screenshot is not the ${kind} it says it is`);
   return kind;

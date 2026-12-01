@@ -1,3 +1,4 @@
+import { displayTitle } from '@penmoss/core/titles';
 /**
  * The graph's data (T17): notes as nodes and wikilinks as undirected edges,
  * from the local link index, cut down by scope (the whole vault, or the notes
@@ -136,7 +137,7 @@ export function buildGraph(
     const note = all.get(id)!;
     return {
       id,
-      label: note.title.trim() || 'Untitled',
+      label: displayTitle(note.title),
       kind: 'note',
       group: note.group,
       degree: 0,

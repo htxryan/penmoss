@@ -13,7 +13,7 @@ import {
   type LineSymbol,
 } from '@penmoss/core/line-symbols';
 import type { SymbolSource } from '@penmoss/editor';
-import { symbolCommandTitle } from '@penmoss/editor/commands';
+import { symbolCommandId, symbolCommandTitle } from '@penmoss/editor/commands';
 import { isApplePlatform } from '@penmoss/editor/keys';
 import { useCallback, useEffect } from 'react';
 import type { SettingsSource } from '../commands/bindings';
@@ -104,7 +104,7 @@ export const SPACES_CLASH =
 
 export function symbolKeysMayClash(keysOf: (id: string) => readonly string[]): boolean {
   if (!isApplePlatform()) return false;
-  return Array.from({ length: 9 }, (_, slot) => keysOf(`editor.symbol${slot + 1}`)).some((keys) =>
+  return Array.from({ length: 9 }, (_, slot) => keysOf(symbolCommandId(slot))).some((keys) =>
     keys.some((combo) => /^Ctrl\+[0-9]$/.test(combo)),
   );
 }

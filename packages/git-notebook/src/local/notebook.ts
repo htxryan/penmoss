@@ -15,7 +15,7 @@
  * `baseVersion` is the note's local change counter, and a base this process never read is
  * `base_unknown`; agent limits and folder scopes do not exist here.
  */
-import { templateSetting, TIME_ZONE_SETTING } from '@penmoss/core/settings';
+import { TEMPLATE_MAX_CHARS, templateSetting, TIME_ZONE_SETTING } from '@penmoss/core/settings';
 import { MATCH_END, MATCH_START, type MeaningNote } from '@penmoss/core/search';
 import {
   attachmentPath,
@@ -77,6 +77,8 @@ import {
 import { LocalVersions, type ServedTo } from './versions';
 import { formatBytes } from '@penmoss/core/words';
 import { ulid } from '@penmoss/core/ids';
+import { noteExcerpt } from '@penmoss/core/note-text';
+import { isRecord } from '@penmoss/core/guards';
 
 export { LocalError, type NoteInfo } from './catalog';
 export type { FolderPatch, LocalFolder } from './folders';
@@ -124,7 +126,6 @@ const MAX_LINKED = 50;
 export const MAX_MARKDOWN_BYTES = 256_000;
 /** A create replayed with the same derived key within this returns its note. */
 export const CREATE_RETRY_WINDOW_MS = 10 * 60_000;
-const EXCERPT_LENGTH = 200;
 
 /** The settings a git notebook keeps (A827): its time zone and templates. */
 const NOTEBOOK_SETTING_KEYS = [
@@ -132,7 +133,6 @@ const NOTEBOOK_SETTING_KEYS = [
   templateSetting('daily'),
   templateSetting('weekly'),
 ] as const;
-const TEMPLATE_MAX_CHARS = 10_000;
 
 const encoder = new TextEncoder();
 const utf8 = (text: string) => encoder.encode(text).byteLength;
@@ -360,7 +360,7 @@ export class LocalNotebook {
         title: note.title,
         kind: note.kind,
         period: note.period,
-        excerpt: note.text.replace(/\s+/g, ' ').trim().slice(0, EXCERPT_LENGTH),
+        excerpt: noteExcerpt(note.text),
         createdAt: note.createdAt,
         updatedAt: note.updatedAt,
         seq: note.rev,
@@ -785,8 +785,6 @@ export class LocalNotebook {
   changeSettings(body: { readonly set?: unknown; readonly base?: unknown }) {
     const set = body.set;
     const base = body.base;
-    const isRecord = (value: unknown): value is Record<string, unknown> =>
-      typeof value === 'object' && value !== null && !Array.isArray(value);
     if (!isRecord(set) || !isRecord(base))
       throw new LocalError(400, 'invalid_request', 'Expected { set, base }');
     const keys = Object.keys(set);

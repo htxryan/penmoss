@@ -20,6 +20,7 @@ import * as Y from '@y/y';
 import { LocalError, type NoteCatalog } from './catalog';
 import type { NotebookOps } from '../ops';
 import { fromBase64, toBase64 } from '../github';
+import { isRecord } from '@penmoss/core/guards';
 
 /** A folder in a bundle: its id where it came from, name, parent's id in the bundle and sort. */
 interface BundleFolder {
@@ -266,10 +267,7 @@ const text = (value: unknown, what: string): string => {
 const nullableText = (value: unknown, what: string): string | null =>
   value === null || value === undefined ? null : text(value, what);
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
-const record = (value: unknown): Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : {};
+const record = (value: unknown): Record<string, unknown> => (isRecord(value) ? value : {});
 const SORT_MODES: readonly SortMode[] = ['manual', 'alpha', 'modified'];
 
 /** A bundle read back from `bundleToJson`'s JSON; refused when it is not one. */

@@ -14,6 +14,11 @@
     "cell": 400,
     "recent": 10
   },
+  "imageRefusals": {
+    "type": "Screenshots must be PNG, JPEG, WebP or GIF images.",
+    "size": "Each screenshot must be 10 MB or less.",
+    "empty": "That image is empty."
+  },
   "types": {
     "bug": "Bug report",
     "feature": "Feature request"
@@ -323,6 +328,32 @@
         ]
       },
       "body": "Sync stopped.\n\n<details><summary>Captured Context</summary>\n\n#### App\n\n| Field | Value |\n| --- | --- |\n| Client | Android |\n\n```json\n{\n  \"app\": {\n    \"Client\": \"Android\"\n  }\n}\n```\n\n</details>\n\n<details>\n<summary>Anonymised Logs (3 lines)</summary>\n\n````text\n2026-11-19T11:54:16.525Z info sync pass ok in 120 ms\n2026-11-19T11:54:17.001Z error page Uncaught ‹quoted› in ```code```\n    at <path>/index.js:1:2\n````\n\n</details>\n\nSent from Penmoss Android 0.40 (build 440) · submission 01JBXYZ0000000000000000004\n"
+    }
+  ],
+  "redactions": [
+    {
+      "text": "Bearer abc.def and token ghp_abcdefghijklmnopqrst0123",
+      "redacted": "Bearer [token removed] and token [token removed]"
+    },
+    {
+      "text": "github_pat_11ABCDEFG0123456789_abcdefghijklmnopqrstuvwxyz",
+      "redacted": "[token removed]"
+    },
+    {
+      "text": "keys sk-ant-abcdefghijklmnop0123 xoxb-1234567890-abcdefghij AKIAABCDEFGHIJKLMNOP",
+      "redacted": "keys [token removed] [token removed] [token removed]"
+    },
+    {
+      "text": "jwt eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.abcdefghijklmnopqrstuvwx",
+      "redacted": "jwt [token removed]"
+    },
+    {
+      "text": "ref a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 and pma_abcdefgh12345678",
+      "redacted": "ref [key removed] and [token removed]"
+    },
+    {
+      "text": "nothing secret: ghp_short, sk-tiny",
+      "redacted": "nothing secret: ghp_short, sk-tiny"
     }
   ],
   "fieldGroups": [

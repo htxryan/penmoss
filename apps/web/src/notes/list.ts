@@ -4,6 +4,7 @@
 import type { NoteLink } from '@penmoss/core/links';
 import type { NoteMeta } from '@penmoss/model/record';
 import { WORKSPACE_RECORD_KEY } from '@penmoss/model/workspace';
+import { displayTitle } from '@penmoss/core/titles';
 
 export interface NoteListEntry {
   readonly id: string;
@@ -30,7 +31,7 @@ export interface LiveNote {
   readonly links?: readonly NoteLink[];
 }
 
-export const displayTitle = (title: string) => title.trim() || 'Untitled';
+export { displayTitle };
 
 /** Milliseconds from a number (ms) or an ISO 8601 string; 0 when unknown. */
 export function toMillis(value: unknown): number {

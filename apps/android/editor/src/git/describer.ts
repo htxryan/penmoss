@@ -41,6 +41,7 @@ import { isDeleted, readTitle } from '@penmoss/model/note';
 import { noteTags } from '@penmoss/model/tags';
 import { mergedSettings, readWorkspace } from '@penmoss/model/workspace';
 import type * as Y from '@y/y';
+import { displayTitle } from '@penmoss/core/titles';
 
 /** What the app says is set, read afresh before each note is described. */
 export interface AiConfig {
@@ -301,7 +302,7 @@ export class NotebookDescriber {
     const folderId = snapshot.notes.find((note) => note.id === id)?.folderId ?? null;
     const folder = folderId ? (folderPath(snapshot.folders, folderId) ?? '') : '';
     return renderPrompt(prompt, {
-      title: readTitle(doc) || 'Untitled',
+      title: displayTitle(readTitle(doc)),
       body: cutForPrompt(bodyMarkdown(doc)),
       tags: noteTags(doc)
         .map((tag) => `#${tag}`)

@@ -170,7 +170,6 @@ class SettingsContractTest {
         assertEquals(SettingLimits.TEMPLATE_MAX_CHARS, settings.getValue("templateMaxChars").jsonPrimitive.int)
         // The phone sends no more settings at once than the server takes, nor offers a theme past its limit.
         assertEquals(SettingLimits.PER_REQUEST, settings.getValue("settingsPerRequest").jsonPrimitive.int)
-        assertEquals(SettingLimits.CUSTOM_THEMES_MAX, settings.getValue("customThemesMax").jsonPrimitive.int)
     }
 
     @Test

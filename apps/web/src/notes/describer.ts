@@ -50,6 +50,7 @@ import { isDeleted, readTitle } from '@penmoss/model/note';
 import { noteTags } from '@penmoss/model/tags';
 import { WORKSPACE_RECORD_KEY, type WorkspaceSnapshot } from '@penmoss/model/workspace';
 import type * as Y from '@y/y';
+import { displayTitle } from '@penmoss/core/titles';
 
 type Settings = Readonly<Record<string, unknown>>;
 
@@ -559,7 +560,7 @@ export class Describer {
     const folderId = snapshot.notes.find((note) => note.id === noteId)?.folderId ?? null;
     const folder = folderId ? (folderPath(snapshot.folders, folderId) ?? '') : '';
     return renderPrompt(promptOf(settings), {
-      title: readTitle(doc) || 'Untitled',
+      title: displayTitle(readTitle(doc)),
       body: cutForPrompt(bodyMarkdown(doc)),
       tags: noteTags(doc)
         .map((tag) => `#${tag}`)

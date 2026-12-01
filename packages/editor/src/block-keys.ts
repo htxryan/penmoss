@@ -6,10 +6,10 @@
  * Ctrl+Shift+0–6 (as in Notion; Alt+digit switches tabs in Chrome on Linux)
  * and a code block is Alt+C.
  */
-import { isApple } from './platform';
+import { isApplePlatform } from './keys';
 
 /** `0` is Turn into text; `1`–`6` the heading levels. */
 export const blockTypeKey = (level: number): string =>
-  isApple() ? `Mod-Alt-${level}` : `Mod-Shift-${level}`;
+  isApplePlatform() ? `Mod-Alt-${level}` : `Mod-Shift-${level}`;
 
-export const codeBlockKey = (): string => (isApple() ? 'Mod-Alt-c' : 'Alt-c');
+export const codeBlockKey = (): string => (isApplePlatform() ? 'Mod-Alt-c' : 'Alt-c');

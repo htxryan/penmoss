@@ -108,41 +108,38 @@ object SettingDefaults {
     )
 }
 
-/** The server's limits on what it takes (A410), as `contract/settings-v1.json` gives them. */
+/** The notebook's limits on what it takes (A410), as `contract/settings-v1.json` gives them. */
 object SettingLimits {
-    /** A template longer than this is refused by the server; the phone does not offer to save one. */
+    /** A template longer than this is refused by the notebook (core's TEMPLATE_MAX_CHARS); the phone does not offer to save one. */
     const val TEMPLATE_MAX_CHARS = 10_000
 
     /** At most this many settings in one `PUT /api/settings`; more go in the next request. */
     const val PER_REQUEST = 20
-
-    /** The server makes no custom theme past this many (A416). */
-    const val CUSTOM_THEMES_MAX = 50
 }
 
-/** Each setting's name, as Settings says it (a refusal names the settings it dropped). */
+/** Each setting's name in Title Case, as Settings' rows say it (a refusal names the settings it dropped). */
 object SettingLabels {
     fun of(key: String): String = when (key) {
         SettingKeys.THEME -> "Theme"
         SettingKeys.MODE -> "Mode"
-        SettingKeys.TIME_ZONE -> "Time zone"
-        SettingKeys.DAILY_TEMPLATE -> "Daily template"
-        SettingKeys.WEEKLY_TEMPLATE -> "Weekly template"
-        SettingKeys.CAPTURE -> "Quick capture"
-        SettingKeys.FULL_WIDTH -> "Note width"
+        SettingKeys.TIME_ZONE -> "Time Zone"
+        SettingKeys.DAILY_TEMPLATE -> "Daily Template"
+        SettingKeys.WEEKLY_TEMPLATE -> "Weekly Template"
+        SettingKeys.CAPTURE -> "Quick Capture"
+        SettingKeys.FULL_WIDTH -> "Note Width"
         SettingKeys.SYMBOLS -> "Symbols"
         SettingKeys.INTERFACE_FONT -> "Interface Font"
         SettingKeys.NOTE_FONT -> "Note Font"
         SettingKeys.NOTE_FONT_SIZE -> "Note Font Size"
         SettingKeys.QUICK_ACCESS -> "Quick Access"
-        SettingKeys.SECTION_ORDER -> "Section order"
-        SettingKeys.HIDDEN_SECTIONS -> "Hidden sections"
+        SettingKeys.SECTION_ORDER -> "Section Order"
+        SettingKeys.HIDDEN_SECTIONS -> "Hidden Sections"
         SettingKeys.RECENT_COUNT -> "Recent Notes"
         SettingKeys.QUICK_ACCESS_NOTEBOOK -> "Show Notebook Names in Quick Access"
         SettingKeys.QUICK_ACCESS_IN_DRAWER -> "Quick Access Notes in the Sidebar"
         DisplayKeys.TAGS -> "Tags"
         DisplayKeys.TODAY -> "Today"
-        DisplayKeys.THIS_WEEK -> "This week"
+        DisplayKeys.THIS_WEEK -> "This Week"
         DisplayKeys.GRAPH -> "Graph"
         DisplayKeys.COMMANDS -> "Commands"
         else -> key

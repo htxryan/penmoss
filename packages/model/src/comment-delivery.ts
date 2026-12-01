@@ -43,6 +43,8 @@ import {
   type ThreadStatus,
 } from './comments';
 import { isDeleted } from './note';
+import { failure, type ApiFailure } from './failure';
+import { displayTitle } from '@penmoss/core/titles';
 
 // --- views ---
 
@@ -157,20 +159,7 @@ export type CommentChange =
   | { readonly op: 'target'; readonly threadId: string; readonly target: CommentTarget | null };
 
 /** A refusal, in the REST API's shape (status, code, message), which the MCP tools advise on. */
-export interface CommentFailure {
-  readonly ok: false;
-  readonly status: 400 | 403 | 404 | 409 | 422;
-  readonly code: string;
-  readonly message: string;
-  readonly details?: Readonly<Record<string, number | string>>;
-}
-
-const failure = (
-  status: CommentFailure['status'],
-  code: string,
-  message: string,
-  details?: Readonly<Record<string, number | string>>,
-): CommentFailure => ({ ok: false, status, code, message, ...(details ? { details } : {}) });
+export type CommentFailure = ApiFailure;
 
 const COMMENT_ID = /^[0-9A-Za-z_-]{1,40}$/;
 
@@ -510,7 +499,7 @@ export function deliveryPayload(
   thread: ThreadData,
   comment: CommentData,
 ): DeliveryPayload {
-  const lines = [`${comment.author.label} commented on the note “${title || 'Untitled'}”.`];
+  const lines = [`${comment.author.label} commented on the note “${displayTitle(title)}”.`];
   if (thread.quote) {
     // A point keeps the line it is in as its quote, for context.
     const where = thread.anchor && !thread.anchor.to ? 'At a point in this text:' : 'On this text:';

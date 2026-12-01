@@ -192,7 +192,7 @@ class TrashFoldersTest {
         compose.setContent {
             PenmossTheme {
                 TrashScreen(
-                    ui = TrashUi(entries = listOf(TrashEntryUi("old", "Old plan", "Deleted Mon · goes for good in 20 days", 10, waiting = false))),
+                    ui = TrashUi(entries = listOf(TrashEntryUi("old", "Old plan", "Deleted Mon · kept until deleted for good", 10, waiting = false))),
                     onRestore = {},
                     onDeleteForGood = {},
                     onOpen = {},

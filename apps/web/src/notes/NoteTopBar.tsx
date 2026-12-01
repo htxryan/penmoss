@@ -12,6 +12,7 @@ import { useStripEnd } from '../tabs/hooks';
 import { NoteActions, type NotePanelTab } from './NoteActions';
 import { NoteBarButtonView } from './NoteBarButton';
 import { useNoteBar } from './note-bar';
+import { displayTitle } from '@penmoss/core/titles';
 
 export function NoteTopBar({
   lead,
@@ -102,7 +103,7 @@ export function NoteTopBar({
                 <Icon name="chevR" size={12} />
               </li>
             ))}
-            <li aria-current="page">{title || 'Untitled'}</li>
+            <li aria-current="page">{displayTitle(title)}</li>
           </ol>
         </nav>
       )}

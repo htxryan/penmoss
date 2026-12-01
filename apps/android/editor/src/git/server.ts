@@ -41,7 +41,6 @@ import { effectiveParents, keyBetween, compareOrder } from '@penmoss/core/worksp
 import { textHash } from '@penmoss/core/mirror';
 import { isTimeZone, todayIn } from '@penmoss/core/periodic';
 import {
-  initNote,
   isDeleted,
   isoWithOffset,
   readTitle,
@@ -79,6 +78,10 @@ import { appendCapture, captureTime, splitCapture } from '@penmoss/model/capture
 import { mirrorMarkdown, readNoteState } from '@penmoss/model/markdown';
 import { fromBase64, toBase64 } from 'lib0/buffer';
 import * as Y from '@y/y';
+import { capNoteText, noteExcerpt } from '@penmoss/core/note-text';
+import { sha256Hex, sha256HexText } from '@penmoss/core/attachments';
+import { displayTitle } from '@penmoss/core/titles';
+import { copyNote } from '@penmoss/model/records';
 
 /** What the interceptor hands over: the path after the notebook's origin, with its query. */
 export interface LocalRequest {
@@ -138,11 +141,8 @@ const CHANGES_PAGE = 200;
 const BATCH_MAX_NOTES = 50;
 /** Uploads per note in one request (the server's `BATCH_MAX_UPDATES`). */
 const BATCH_MAX_UPDATES = 200;
-/** A note's text in a batch reply, as the server caps it (T40 P6). */
-const MAX_TEXT_BYTES = 256 * 1024;
 /** Captures remembered for retries. */
 const MAX_CAPTURES = 2_000;
-const EXCERPT_CHARS = 200;
 const NOTE_ID = /^[A-Za-z0-9_-]{1,80}$/;
 const FOLDER_ID = /^[0-9A-Z]{26}$/;
 /** A body's text field, or empty when it is not text. */
@@ -214,23 +214,6 @@ function newEpoch(): string {
 export function emptyState(epoch: string = newEpoch()): ServerState {
   return { epoch, clock: 0, notes: {}, gone: {}, captures: {} };
 }
-
-async function sha256Hex(text: string): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', encoder.encode(text));
-  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
-}
-
-/** At most `max` UTF-8 bytes of `text`, cut at a character. */
-function capBytes(text: string, max: number): string {
-  if (text.length * 3 <= max) return text;
-  const bytes = encoder.encode(text);
-  if (bytes.byteLength <= max) return text;
-  let cut = max;
-  while (cut > 0 && (bytes[cut]! & 0xc0) === 0x80) cut--;
-  return decoder.decode(bytes.subarray(0, cut));
-}
-
-const excerptOf = (text: string) => text.replace(/\s+/g, ' ').trim().slice(0, EXCERPT_CHARS);
 
 /** What became of one of Room's old copies (A886). */
 export type RecoverAnswer =
@@ -750,7 +733,7 @@ export class LocalServer {
         clock,
         seq: clock,
         title: info.title,
-        excerpt: excerptOf(info.text),
+        excerpt: noteExcerpt(info.text),
         updatedAt: info.updatedAt,
         deleted: info.deleted,
         ...(info.kind === 'daily' || info.kind === 'weekly'
@@ -903,9 +886,9 @@ export class LocalServer {
     if (entry['text'] !== true) return {};
     const info = this.notebook.describe(id);
     if (!info) return {};
-    const text = capBytes(info.text, MAX_TEXT_BYTES);
-    const headings = capBytes(info.headings, MAX_TEXT_BYTES);
-    const hash = await sha256Hex(`${text}\u0000${headings}`);
+    const text = capNoteText(info.text);
+    const headings = capNoteText(info.headings);
+    const hash = await sha256HexText(`${text}\u0000${headings}`);
     return entry['textHash'] === hash ? { textHash: hash } : { text, headings, textHash: hash };
   }
 
@@ -1285,7 +1268,7 @@ export class LocalServer {
         }
         const now = new Date(this.hooks.now());
         const id = ulid(now.getTime());
-        const title = `${readTitle(old).trim() || 'Untitled'} (recovered)`;
+        const title = `${displayTitle(readTitle(old))} (recovered)`;
         const trashedAt = readTrashInfo(old).at ?? now.getTime();
         let folderId =
           input.folderId !== null && FOLDER_ID.test(input.folderId) ? input.folderId : null;
@@ -1296,10 +1279,9 @@ export class LocalServer {
           const place = fallbackFolder(this.workspace, folderId);
           folderId = 'folderId' in place ? place.folderId : null;
         }
-        copy.transact(() => {
-          initNote(copy, { id, created: isoWithOffset(now), kind: 'note' }, title);
-          copy.get(NOTE_ROOT).applyDelta(old.get(NOTE_ROOT).toDeltaDeep());
-        });
+        // Fresh items of this writer's (`copyNote`), the tags left behind as before.
+        const made = copyNote(Y.encodeStateAsUpdate(old), { id, now, title, tags: false });
+        Y.applyUpdate(copy, made.update);
         // In Trash it stays in Trash, never in a live folder.
         if (inTrash) setDeleted(copy, true, null, { at: trashedAt, folderId });
         this.engine.replica.adopt(id, Y.encodeStateAsUpdate(copy));
@@ -1397,7 +1379,7 @@ export class LocalServer {
         link: () => null,
         assetPrefix: '',
       }).markdown;
-      return { title: readTitle(old).trim() || 'Untitled', markdown };
+      return { title: displayTitle(readTitle(old)), markdown };
     } catch {
       return null;
     } finally {
@@ -1473,7 +1455,7 @@ export class LocalServer {
       const name = path.slice(folder.length);
       if (!path.startsWith(folder) || !name.startsWith(`${sha256}.`)) continue;
       const bytes = (await this.engine.transport.read(lastHead, [path])).get(path) ?? null;
-      if (bytes && (await sha256Of(bytes)) === sha256) {
+      if (bytes && (await sha256Hex(bytes as Uint8Array<ArrayBuffer>)) === sha256) {
         // Kept only when its bytes are its name: the store is trusted as the branch is.
         await storage.writeAttachment(name, bytes).catch(() => undefined);
       }
@@ -1615,12 +1597,6 @@ function bodyOf(doc: Y.Doc | null): string {
   } finally {
     if (!doc) read.destroy();
   }
-}
-
-/** A file's SHA-256, as attachments are named (`attachments/<sha256>.<ext>`). */
-async function sha256Of(bytes: Uint8Array): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', bytes as Uint8Array<ArrayBuffer>);
-  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
 /** The notes and folders a transfer names (PEN-217): `{ notes?: ids, folders?: ids }`. */

@@ -23,6 +23,8 @@ import { NOTE_ROOT } from './replica';
 import { linkLabel, type LinkRef } from '@penmoss/core/links';
 import { formatWikiReference } from '@penmoss/core/wikilinks';
 import { findAnchorText, type AnchorFound } from '@penmoss/core/anchor-match';
+import type { DeltaJson } from './delta';
+import { stringOrNull } from '@penmoss/core/guards';
 
 export const NOTE_COMMENTS = 'comments';
 
@@ -144,7 +146,6 @@ export interface ThreadData {
 
 // --- reading ---
 
-const str = (value: unknown): string | null => (typeof value === 'string' ? value : null);
 const num = (value: unknown): number | null =>
   typeof value === 'number' && Number.isFinite(value) ? value : null;
 
@@ -218,15 +219,15 @@ function contextOf(value: unknown): AnchorContext | null {
     unknown
   >;
   return {
-    prefix: str(prefix) ?? '',
-    suffix: str(suffix) ?? '',
+    prefix: stringOrNull(prefix) ?? '',
+    suffix: stringOrNull(suffix) ?? '',
     headings: strings(headings),
-    block: { ordinal: num(ordinal) ?? 0, text: str(text) ?? '' },
+    block: { ordinal: num(ordinal) ?? 0, text: stringOrNull(text) ?? '' },
   };
 }
 
 function commentOf(node: Y.Node): CommentData | null {
-  const id = str(node.getAttr('id'));
+  const id = stringOrNull(node.getAttr('id'));
   const author = authorOf(node.getAttr('author'));
   if (!id || !author) return null;
   const edited = num(node.getAttr('edited'));
@@ -234,7 +235,7 @@ function commentOf(node: Y.Node): CommentData | null {
   return {
     id,
     author,
-    body: removed ? '' : (str(node.getAttr('body')) ?? ''),
+    body: removed ? '' : (stringOrNull(node.getAttr('body')) ?? ''),
     at: num(node.getAttr('at')) ?? 0,
     ...(edited !== null ? { edited } : {}),
     ...(removed ? { removed: true as const } : {}),
@@ -258,7 +259,7 @@ function threadOf(id: string, node: Y.Node): ThreadData | null {
   return {
     id,
     anchor: anchorOf(node.getAttr('anchor')),
-    quote: str(node.getAttr('quote')) ?? '',
+    quote: stringOrNull(node.getAttr('quote')) ?? '',
     ...(node.getAttr('scope') === 'note' ? { scope: 'note' as const } : {}),
     ...(context ? { context } : {}),
     status: node.getAttr('status') === 'resolved' ? 'resolved' : 'open',
@@ -551,6 +552,37 @@ export function setThreadDelivery(
   return true;
 }
 
+/** Ryan's newest comment in a thread, the one a delivery is for (A1061); null for none. */
+export function newestOwnComment(thread: ThreadData): string | null {
+  for (let at = thread.comments.length - 1; at >= 0; at--) {
+    const comment = thread.comments[at]!;
+    if (comment.author.kind === 'device' && !comment.removed) return comment.id;
+  }
+  return null;
+}
+
+/**
+ * The thread waits for `session` to get Ryan's newest comment (A1061): written at Send to, and
+ * for each comment he adds to a sent thread. False when nothing changed: he has no comment in the
+ * thread, or the delivery already stands for that comment and session (Send to the same session
+ * again). A failed one (`gone`) is written again.
+ */
+export function markWaiting(doc: Y.Doc, threadId: string, session: string, at: number): boolean {
+  const thread = readThread(doc, threadId);
+  const commentId = thread ? newestOwnComment(thread) : null;
+  if (!thread || !commentId) return false;
+  const current = thread.delivery;
+  if (
+    current &&
+    current.state !== 'failed' &&
+    current.commentId === commentId &&
+    current.session === session
+  ) {
+    return false;
+  }
+  return setThreadDelivery(doc, threadId, { state: 'waiting', commentId, session, at });
+}
+
 // --- comment-only changes (A770) ---
 
 /** Whether `type` is the comments root or inside it. */
@@ -581,13 +613,6 @@ export function touchesOnlyComments(doc: Y.Doc, transaction: Y.Transaction): boo
 export interface BodyPosition {
   readonly path: readonly number[];
   readonly assoc: -1 | 1;
-}
-
-interface DeltaJson {
-  readonly name?: string;
-  readonly insert?: string | DeltaJson[];
-  readonly children?: DeltaJson[];
-  readonly attrs?: Readonly<Record<string, unknown>>;
 }
 
 /** One character of the body's text, with where it is. */
@@ -1057,6 +1082,20 @@ function comparePaths(a: readonly number[], b: readonly number[]): number {
 export interface PlacedThread {
   readonly thread: ThreadData;
   readonly anchor: ResolvedAnchor;
+}
+
+/**
+ * The threads the editor draws: the open ones, and the one picked even when resolved. Threads on
+ * the note as a whole have no passage, so no marker either (T52 item 5).
+ */
+export function shownInNote(
+  threads: readonly PlacedThread[],
+  active: string | null,
+): Array<Pick<ThreadData, 'id' | 'anchor'>> {
+  return threads
+    .filter((placed) => !isNoteThread(placed.thread))
+    .filter((placed) => placed.thread.status === 'open' || placed.thread.id === active)
+    .map((placed) => ({ id: placed.thread.id, anchor: placed.thread.anchor }));
 }
 
 /**

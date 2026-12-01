@@ -578,9 +578,9 @@ object FeedbackSubmissions {
     /** One screenshot's type, checked against its size and first bytes (core's `checkFeedbackImage`). */
     fun checkImage(type: String, size: Long, head: ByteArray): String {
         val kind = type.substringBefore(';').trim().lowercase()
-        if (kind !in IMAGE_TYPES) throw FeedbackInvalid("Screenshots must be PNG, JPEG, GIF or WebP images")
-        if (size > FeedbackLimits.SCREENSHOT_BYTES) throw FeedbackInvalid("Each screenshot must be 10 MB at most", 413)
-        if (size == 0L) throw FeedbackInvalid("A screenshot is empty")
+        if (kind !in IMAGE_TYPES) throw FeedbackInvalid(FeedbackImages.NOT_A_SCREENSHOT)
+        if (size > FeedbackLimits.SCREENSHOT_BYTES) throw FeedbackInvalid(FeedbackImages.TOO_LARGE, 413)
+        if (size == 0L) throw FeedbackInvalid(FeedbackImages.EMPTY)
         fun at(i: Int) = head.getOrNull(i)?.toInt()?.and(0xff)
         fun ascii(from: Int, to: Int) = (from until to).map { at(it)?.toChar() ?: ' ' }.joinToString("")
         val matches = when (kind) {

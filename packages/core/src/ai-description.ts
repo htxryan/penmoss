@@ -21,6 +21,7 @@
 import { FNV_BASIS, FNV_PRIME, fnv1a } from './fnv';
 import { describeTags, tagMatches } from './tags';
 import { effectiveParents, type FolderRecord } from './workspace/tree';
+import { UNTITLED } from './titles';
 
 type Settings = Readonly<Record<string, unknown>>;
 
@@ -404,7 +405,7 @@ export function tagPromptValues(input: TagPromptInput): TagPromptValues {
   let used = 0;
   for (const note of carrying) {
     if (lines.length >= TAG_PROMPT_MAX_NOTES) break;
-    const title = oneLine(note.title) || 'Untitled';
+    const title = oneLine(note.title) || UNTITLED;
     const about = oneLine(note.description?.trim() ? note.description : (note.text ?? ''));
     const cut = about.length > TAG_NOTE_CHARS ? `${about.slice(0, TAG_NOTE_CHARS)}…` : about;
     const line = cut ? `- ${title}: ${cut}` : `- ${title}`;

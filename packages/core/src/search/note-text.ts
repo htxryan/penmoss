@@ -25,3 +25,10 @@ export function capNoteText(text: string, maxBytes: number = MAX_NOTE_TEXT_BYTES
   while (end > 0 && (bytes[end]! & 0xc0) === 0x80) end--;
   return new TextDecoder().decode(bytes.subarray(0, end));
 }
+
+/** How much of a note's text a list or a search result shows under its title. */
+const EXCERPT_LENGTH = 200;
+
+/** The start of a note's text as one line, for a list or a search result. */
+export const noteExcerpt = (text: string): string =>
+  text.replace(/\s+/g, ' ').trim().slice(0, EXCERPT_LENGTH);

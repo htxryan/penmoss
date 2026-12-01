@@ -14,7 +14,6 @@ import {
   setNativeClipboard,
   UnsupportedContentError,
 } from '@penmoss/editor';
-import { formatCombo } from '@penmoss/editor/keys';
 import { noteFields } from '@penmoss/model/note-fields';
 import { bindTitleField } from '@penmoss/model/title';
 import { readIdentity, readTitle } from '@penmoss/model/note';
@@ -52,6 +51,7 @@ import {
   type SelectionBookmark,
 } from './host-support';
 import { HostEditing } from './host-editing';
+import { symbolShortcutOf } from '@penmoss/editor/commands';
 
 export abstract class HostNotes extends HostEditing {
   /** A change the Comments sheet asks for (T48): written in the open note's own document. */
@@ -369,10 +369,7 @@ export abstract class HostNotes extends HostEditing {
           symbols: this.symbolSource,
           onEditSymbols: () =>
             this.post({ v: BRIDGE_VERSION, type: 'command', noteId, id: 'app.symbols' }),
-          symbolShortcut: (index) => {
-            const combo = this.keys.keysOf(`editor.symbol${index + 1}`)[0];
-            return combo ? formatCombo(combo) : null;
-          },
+          symbolShortcut: symbolShortcutOf((id) => this.keys.keysOf(id)),
           // Comment threads (T48): their highlights, and the editor's Comment command.
           comments: true,
           // Copy as Markdown of a whole note carries its frontmatter, as on the web (T15).

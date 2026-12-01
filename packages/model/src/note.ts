@@ -4,17 +4,24 @@
  * - `prosemirror` (NOTE_ROOT): the body, bound to the editor.
  * - `title`: the title as plain text, so concurrent title edits merge by character.
  * - `meta`: attributes `id`, `created` (ISO 8601), `kind`, for periodic
- *   notes `period`, and `deleted` (soft delete, restorable). Later tasks add
- *   tags and aliases here. A note made before A1449 may also hold `notebook`
+ *   notes `period`, `deleted` (soft delete, restorable), `tags`, the
+ *   description fields (`description`, `aiDescription`, `descriptionOf`,
+ *   `descriptionAsk`) and each writer's `changedAt/<writer>` (A823). A note
+ *   made before A1449 may also hold `notebook`
  *   (T43, A766), which nothing reads and a copy leaves behind.
  *
  * `updated` is not stored in the document (it would change on every
  * keystroke); a record keeps it beside the document.
  */
+import { parseAiSetting, type AiSetting } from '@penmoss/core/ai-description';
 import * as Y from '@y/y';
 
 const NOTE_TITLE = 'title';
 export const NOTE_META = 'meta';
+/** A note's description in `meta` (PEN-161; see `./description`). */
+export const META_DESCRIPTION = 'description';
+/** A note's or a folder's own AI Descriptions value, `on` or `off` (absent is Inherit). */
+export const AI_DESCRIPTION_ATTR = 'aiDescription';
 
 export type NoteKind = 'note' | 'daily' | 'weekly';
 
@@ -24,6 +31,17 @@ export interface NoteIdentity {
   readonly created: string;
   readonly kind: NoteKind;
   readonly period?: string | undefined;
+}
+
+/** The description, or null when the note has none. */
+export function readDescription(doc: Y.Doc): string | null {
+  const value: unknown = doc.get(NOTE_META).getAttr(META_DESCRIPTION);
+  return typeof value === 'string' && value.trim() !== '' ? value : null;
+}
+
+/** The note's own AI Descriptions value (Inherit when unset). */
+export function readAiSetting(doc: Y.Doc): AiSetting {
+  return parseAiSetting(doc.get(NOTE_META).getAttr(AI_DESCRIPTION_ATTR));
 }
 
 /** The title as plain text (no line breaks). */

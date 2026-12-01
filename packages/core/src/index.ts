@@ -1,6 +1,7 @@
 // The markdown codec (T3, A9): the schema it builds, parse and serialise, frontmatter, and the
-// codec's context. Apps load it lazily (`import('@penmoss/core')`), so a note that never needs
-// markdown never downloads it. Everything else in core comes from its own subpath
+// codec's context. The editor and some app code reach it through `import('@penmoss/core')`; the
+// apps' first chunk holds it anyway (note fields and the describer import it statically).
+// Everything else in core comes from its own subpath
 // (`@penmoss/core/ids`, `/links`, `/periodic`, `/fuzzy`, `/wikilinks` and the rest), and
 // `/schema` is the schema alone, for code that must not load the codec.
 export {

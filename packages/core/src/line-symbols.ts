@@ -17,6 +17,7 @@
  * `symbolListProblem`.
  */
 import { isColourLocked } from './colour-lock.js';
+import { isRecord } from './guards';
 
 /** The synced setting that holds the list (A743). */
 export const SYMBOLS_SETTING = 'symbols.list';
@@ -25,10 +26,10 @@ export const SYMBOLS_SETTING = 'symbols.list';
 export const MAX_SYMBOLS = 9;
 
 /** Longest glyph, in UTF-16 code units: room for a family emoji (👨‍👩‍👧‍👦 is 11). */
-export const MAX_GLYPH_CHARS = 16;
+const MAX_GLYPH_CHARS = 16;
 
 /** Longest name. */
-export const MAX_SYMBOL_NAME_CHARS = 40;
+const MAX_SYMBOL_NAME_CHARS = 40;
 
 /**
  * The theme colours a symbol may take (D14): tokens drawn as text on the page background, so
@@ -58,7 +59,7 @@ export type ThemeSymbolColour = keyof typeof SYMBOL_COLOURS;
 export type SymbolColour = ThemeSymbolColour | `#${string}`;
 
 /** A custom colour as stored: `#rrggbb` or `#rrggbbaa`, lower case. */
-export const HEX_COLOUR = /^#[0-9a-f]{6}(?:[0-9a-f]{2})?$/;
+const HEX_COLOUR = /^#[0-9a-f]{6}(?:[0-9a-f]{2})?$/;
 
 /** Whether `colour` is a custom `#rrggbb(aa)` colour rather than a theme colour. */
 export const isHexColour = (colour: string): colour is `#${string}` => HEX_COLOUR.test(colour);
@@ -91,7 +92,7 @@ export const SYMBOL_COLOUR_LABELS: Readonly<Record<ThemeSymbolColour, string>> =
 export type SymbolKind = 'checkbox' | 'bullet' | 'ordered' | 'strike';
 
 /** The kinds in the order Settings → Symbols offers them, with how they are shown and named. */
-export const SYMBOL_KINDS: Readonly<Record<SymbolKind, { glyph: string; name: string }>> = {
+const SYMBOL_KINDS: Readonly<Record<SymbolKind, { glyph: string; name: string }>> = {
   checkbox: { glyph: '☐', name: 'Checkbox' },
   bullet: { glyph: '•', name: 'Bulleted List Item' },
   ordered: { glyph: '1.', name: 'Numbered List Item' },
@@ -104,14 +105,14 @@ export const SYMBOL_KINDS: Readonly<Record<SymbolKind, { glyph: string; name: st
  * `☐`, and `☑` once ticked (`- ☐ Milk`, `1. ☑ ★ Call the bank`). Any markdown reader shows
  * the box. A plain line still becomes a GFM checklist item (`- [ ] Milk`).
  */
-export const CHECKBOX_GLYPH = '☐';
-export const CHECKED_GLYPH = '☑';
+const CHECKBOX_GLYPH = '☐';
+const CHECKED_GLYPH = '☑';
 
 /** Strikethrough as text in a line's run (A1679): the editor strikes the line's text through. */
-export const STRIKE_GLYPH = '⊘';
+const STRIKE_GLYPH = '⊘';
 
 /** The glyphs a kind is written as in a line's run; none for a list item, which is never text. */
-export const kindGlyphs = (kind: SymbolKind): readonly string[] =>
+const kindGlyphs = (kind: SymbolKind): readonly string[] =>
   kind === 'checkbox' ? [CHECKBOX_GLYPH, CHECKED_GLYPH] : kind === 'strike' ? [STRIKE_GLYPH] : [];
 
 export const SYMBOL_KIND_KEYS = Object.keys(SYMBOL_KINDS) as readonly SymbolKind[];
@@ -229,16 +230,13 @@ export function glyphProblem(glyph: unknown): string | null {
 }
 
 /** Why `name` cannot be a symbol's name, or null when it can. */
-export function symbolNameProblem(name: unknown): string | null {
+function symbolNameProblem(name: unknown): string | null {
   if (typeof name !== 'string' || name.trim().length === 0) return 'needs a name';
   if (name.length > MAX_SYMBOL_NAME_CHARS)
     return `name is longer than ${MAX_SYMBOL_NAME_CHARS} characters`;
   if (CONTROL.test(name)) return 'name cannot hold control characters';
   return null;
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const isColour = (value: unknown): value is SymbolColour =>
   typeof value === 'string' && (Object.hasOwn(SYMBOL_COLOURS, value) || isHexColour(value));
@@ -324,7 +322,7 @@ export interface SymbolRun {
 }
 
 /** Whether the run's last symbol has no space after it (a line of only symbols, as read back). */
-export const runEndsBare = (run: SymbolRun, text: string): boolean => {
+const runEndsBare = (run: SymbolRun, text: string): boolean => {
   const last = run.tokens[run.tokens.length - 1];
   return last !== undefined && last.to === text.length && text[last.to - 1] !== ' ';
 };
@@ -483,7 +481,7 @@ export const gutterSlots = (widest: number): number =>
   Number.isFinite(widest) ? Math.max(0, Math.min(GUTTER_SLOTS, Math.floor(widest))) : 0;
 
 /** Whether the text's run has the symbol in slot `index`. */
-export const hasSymbol = (run: SymbolRun, index: number): boolean =>
+const hasSymbol = (run: SymbolRun, index: number): boolean =>
   run.tokens.some((token) => token.index === index);
 
 /** A change to a block's text, in its own offsets. */

@@ -10,6 +10,7 @@ import app.penmoss.engine.bridge.ToGraph
 import app.penmoss.engine.tree.FolderRow
 import app.penmoss.engine.tree.FolderTree
 import app.penmoss.ui.common.Items
+import app.penmoss.ui.common.counted
 import app.penmoss.ui.common.noteCount
 
 /** A note the graph's search field can find. */
@@ -110,5 +111,5 @@ object GraphInput {
 
     /** "6 notes · 4 links", as the web's graph counts them. */
     fun count(notes: Int, links: Int): String =
-        "${noteCount(notes)} · ${if (links == 1) "1 link" else "$links links"}"
+        "${noteCount(notes)} · ${counted(links, "link")}"
 }

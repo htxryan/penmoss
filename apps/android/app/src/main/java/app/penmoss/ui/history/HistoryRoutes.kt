@@ -226,7 +226,7 @@ class HistoryModel(
                     state.update {
                         it.copy(
                             loading = false,
-                            problem = "The server could not load the history (error ${error.status}). Try again in a moment.",
+                            problem = "Version history could not read this notebook’s git history. Try again in a moment.",
                             history = cached?.first ?: it.history,
                         )
                     }
@@ -239,7 +239,7 @@ class HistoryModel(
                         problem = if (history != null) {
                             "Offline: showing versions from ${shortWhen(at, now())}."
                         } else {
-                            "Version history needs a connection to the server."
+                            "Version history could not read this notebook’s git history."
                         },
                         history = history,
                         selected = if (history != null) kept(it.selected, history) ?: history.versions.firstOrNull()?.id else it.selected,
@@ -310,7 +310,7 @@ class HistoryModel(
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
-                historyFailure(error)
+                HISTORY_FAILURE
             }
             val message = if (!exchanged && said?.startsWith("Restored") == true) {
                 "$said The new content is still coming: check the connection and sync."
@@ -348,7 +348,7 @@ class HistoryModel(
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
-                historyFailure(error)
+                HISTORY_FAILURE
             }
             val message = if (!exchanged && said?.startsWith("Reverted") == true) {
                 "$said The new content is still coming: check the connection and sync."
@@ -380,7 +380,7 @@ class HistoryModel(
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
-                historyFailure(error)
+                HISTORY_FAILURE
             }
             state.update { it.copy(busy = false, message = said) }
             load()
@@ -392,10 +392,9 @@ class HistoryModel(
     fun conflictsDismissed() = state.update { it.copy(conflicts = emptyList()) }
 }
 
-internal fun historyFailure(error: Exception): String {
-    if (error is ApiException) return "The server could not do that (error ${error.status}). Try again in a moment."
-    return "That did not work. Check the connection and try again."
-}
+/** What History says when an action failed, in the Mac's words. */
+internal const val HISTORY_FAILURE = "That did not work. Check the connection and try again."
+
 
 @Composable
 internal fun HistoryRoute(

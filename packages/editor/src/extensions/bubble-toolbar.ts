@@ -11,9 +11,11 @@ import { BubbleMenuPlugin } from '@tiptap/extension-bubble-menu';
 import { NodeSelection, PluginKey, TextSelection } from '@tiptap/pm/state';
 import { CLIPBOARD_COMMANDS, defaultKeys } from '../clipboard/commands';
 import { ariaKeyShortcuts, formatCombo } from '../keys';
-import { isApple } from '../platform';
+import { isApplePlatform } from '../keys';
 import { TURN_INTO_ITEMS, canTurnInto, turnInto, type BlockItem } from './block-items';
 import { COMMENT_ADD_EVENT, commentsEnabled, requestComment } from './comments';
+import { ICON_PATHS, lineIcon } from '../icons';
+import { SAFE_LINK_SCHEMES } from '@penmoss/core/safe-href';
 
 export const selectionToolbarKey = new PluginKey('penmossSelectionToolbar');
 
@@ -72,7 +74,7 @@ function ariaKeys(keys: string): string {
   return keys
     .split('-')
     .map((part) => {
-      if (part === 'Mod') return isApple() ? 'Meta' : 'Control';
+      if (part === 'Mod') return isApplePlatform() ? 'Meta' : 'Control';
       return part.length === 1 ? part.toUpperCase() : part;
     })
     .join('+');
@@ -80,7 +82,7 @@ function ariaKeys(keys: string): string {
 
 /** `Mod-Shift-c` as people read it: ⌘⇧C on Apple platforms, Ctrl+Shift+C elsewhere. */
 function shortcutLabel(keys: string): string {
-  const apple = isApple();
+  const apple = isApplePlatform();
   const symbols: Record<string, string> = apple
     ? { Mod: '⌘', Shift: '⇧', Alt: '⌥', Ctrl: '⌃' }
     : { Mod: 'Ctrl', Shift: 'Shift', Alt: 'Alt', Ctrl: 'Ctrl' };
@@ -100,39 +102,11 @@ export const LINK_REFUSED =
 export function normaliseHref(input: string): string | null {
   const value = input.trim();
   if (!value) return null;
-  if (/^(https?:|mailto:|tel:)/i.test(value)) return value;
+  const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(value)?.[1]?.toLowerCase();
+  if (scheme && SAFE_LINK_SCHEMES.has(scheme)) return value;
   if (/^[\w.+-]+@[\w-]+(\.[\w-]+)+$/.test(value)) return `mailto:${value}`;
   if (/^[\w-]+(\.[\w-]+)+([/?#:]|$)/.test(value)) return `https://${value}`;
   return null;
-}
-
-/** The app's check and trash icons (`packages/ui` Icon), for the link form's buttons. */
-const ICON_CHECK = 'm5 12.5 4.5 4.5L19 7.5';
-const ICON_TRASH = 'M5 7h14M10 4h4M7 7l.8 12a1.5 1.5 0 0 0 1.5 1.4h5.4a1.5 1.5 0 0 0 1.5-1.4L17 7';
-
-/** A line icon drawn as the app's are: decorative, its button is named. */
-function lineIcon(doc: Document, path: string, size = 15): SVGSVGElement {
-  const SVG = 'http://www.w3.org/2000/svg';
-  const svg = doc.createElementNS(SVG, 'svg');
-  for (const [name, value] of Object.entries({
-    class: 'i',
-    viewBox: '0 0 24 24',
-    width: String(size),
-    height: String(size),
-    fill: 'none',
-    stroke: 'currentColor',
-    'stroke-width': '1.5',
-    'stroke-linecap': 'round',
-    'stroke-linejoin': 'round',
-    'aria-hidden': 'true',
-    focusable: 'false',
-  })) {
-    svg.setAttribute(name, value);
-  }
-  const shape = doc.createElementNS(SVG, 'path');
-  shape.setAttribute('d', path);
-  svg.append(shape);
-  return svg;
 }
 
 class SelectionToolbar {
@@ -313,16 +287,16 @@ class SelectionToolbar {
       element.setAttribute('aria-label', name);
       const text = doc.createElement('span');
       text.textContent = label;
-      element.append(lineIcon(doc, path), text);
+      element.append(lineIcon(doc, path, 15), text);
       // Apply and Remove finish the Link command's field (T20 coverage).
       element.dataset['ui'] = 'submit';
       return element;
     };
-    const apply = formButton('Apply', ICON_CHECK);
+    const apply = formButton('Apply', ICON_PATHS.check);
     // The ids Android's link form records (PEN-175).
     apply.dataset['event'] = 'editor.link.apply';
     apply.addEventListener('click', () => this.applyLink());
-    const remove = formButton('Remove', ICON_TRASH, 'Remove Link');
+    const remove = formButton('Remove', ICON_PATHS.trash, 'Remove Link');
     remove.dataset['event'] = 'editor.link.remove';
     remove.addEventListener('click', () => {
       this.backToNote();

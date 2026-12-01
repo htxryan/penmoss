@@ -24,6 +24,8 @@ import { NOTE_META } from './note';
 import { NOTE_ROOT } from './replica';
 import { META_TAG_PREFIX, noteTags } from './tags';
 import { bodyJson, createYjs14Replica } from './yjs14';
+import { noteExcerpt } from '@penmoss/core/note-text';
+import { displayTitle } from '@penmoss/core/titles';
 
 /** Appended to a conflict copy's title (A5). */
 export const CONFLICT_SUFFIX = ' (conflict copy)';
@@ -132,21 +134,14 @@ export function conflictCopy(
   state: Uint8Array,
   options: { readonly id?: string; readonly now?: Date } = {},
 ): NoteRecord {
-  const now = options.now ?? new Date();
-  const id = options.id ?? ulid(now.getTime());
   const source = docOf([state]);
-  const copy = new Y.Doc();
+  let title: string;
   try {
-    const title = (readTitle(source).trim() || 'Untitled') + CONFLICT_SUFFIX;
-    copy.transact(() => {
-      initNote(copy, { id, created: isoWithOffset(now), kind: 'note' }, title);
-      copy.get(NOTE_ROOT).applyDelta(source.get(NOTE_ROOT).toDeltaDeep());
-    });
-    return recordFromDoc(id, copy, { unsynced: true, updatedAt: now.getTime() });
+    title = displayTitle(readTitle(source)) + CONFLICT_SUFFIX;
   } finally {
     source.destroy();
-    copy.destroy();
   }
+  return copyNote(state, { ...options, title, tags: false });
 }
 
 export interface NoteCopyOptions {
@@ -171,7 +166,7 @@ const COPY = / \(copy(?: (\d+))?\)$/;
  * next free number of "Plan".
  */
 export function copyTitle(title: string, titles: Iterable<string>): string {
-  const base = (title.trim() || 'Untitled').replace(COPY, '');
+  const base = displayTitle(title).replace(COPY, '');
   let highest = 0;
   for (const other of titles) {
     if (!other.startsWith(`${base} (copy`)) continue;
@@ -262,7 +257,6 @@ export function noteAttachmentPaths(state: Uint8Array): string[] {
 }
 
 const TITLE_LENGTH = 120;
-const EXCERPT_LENGTH = 160;
 
 export function toMeta(record: NoteRecord): NoteMeta {
   let { title } = record;
@@ -277,7 +271,7 @@ export function toMeta(record: NoteRecord): NoteMeta {
     noteId: record.noteId,
     engine: record.engine,
     title: title.slice(0, TITLE_LENGTH),
-    excerpt: body.replace(/\s+/g, ' ').trim().slice(0, EXCERPT_LENGTH),
+    excerpt: noteExcerpt(body),
     tags: record.tags ?? [],
     updatedAt: record.updatedAt,
     unsynced: record.unsynced,

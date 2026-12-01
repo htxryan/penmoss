@@ -25,6 +25,7 @@ import androidx.compose.material3.HorizontalDivider
 import app.penmoss.analytics.trackedClick
 import androidx.compose.material3.MaterialTheme
 import app.penmoss.ui.common.OutlinedTextField
+import app.penmoss.ui.common.counted
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import app.penmoss.ui.common.TextButton
@@ -305,7 +306,7 @@ fun GraphScreen(
                         FilterChip(
                             selected = depth == value,
                             onClick = trackedClick("graph.depth") { depth = value },
-                            label = { Text(if (value == 1) "1 link" else "$value links") },
+                            label = { Text(counted(value, "Link")) },
                             modifier = Modifier.testTag("graphDepth-$value"),
                         )
                     }

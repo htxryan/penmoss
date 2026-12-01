@@ -31,7 +31,8 @@ export interface ScrubKnown {
   readonly names?: readonly string[] | undefined;
 }
 
-const TOKENS: readonly RegExp[] = [
+/** Credentials by shape: GitHub's, Penmoss's, API keys, Slack's, AWS's and JWTs. Feedback's `redactSecrets` uses them too. */
+export const SECRET_TOKENS: readonly RegExp[] = [
   /\b(?:gh[pousr]_[A-Za-z0-9]{8,}|github_pat_[A-Za-z0-9_]{20,})\b/g,
   /\bpm_[A-Za-z0-9_-]{16,}\b/g,
   /\b(?:sk|pk|rk)-[A-Za-z0-9_-]{16,}\b/g,
@@ -189,7 +190,7 @@ export function createScrubber(known: ScrubKnown = {}): Scrubber {
   const line = (text: string): string => {
     let out = text.replace(/[\r\n]+/g, ' ');
     out = out.replace(PEM, '‹token›');
-    for (const pattern of TOKENS) out = out.replace(pattern, '‹token›');
+    for (const pattern of SECRET_TOKENS) out = out.replace(pattern, '‹token›');
     out = out.replace(BEARER, (_match, scheme: string) => `${scheme} ‹token›`);
     out = out.replace(KEY_VALUE, (_match, key: string, sep: string) => `${key}${sep}‹token›`);
     out = out.replace(URL, (match, scheme: string) => {

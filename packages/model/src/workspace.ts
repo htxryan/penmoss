@@ -39,7 +39,10 @@ import {
 } from '@penmoss/core/settings';
 import { journalFolderId, journalLevels, type PeriodKind } from '@penmoss/core/periodic';
 import { cleanTagDescription, normaliseTag } from '@penmoss/core/tags';
+import { parseAiSetting } from '@penmoss/core/ai-description';
+import { AI_DESCRIPTION_ATTR } from './note';
 import * as Y from '@y/y';
+import { isRecord, stringOrNull } from '@penmoss/core/guards';
 
 export const WORKSPACE_FOLDERS = 'folders';
 export const WORKSPACE_NOTES = 'notes';
@@ -79,13 +82,14 @@ export class WorkspaceError extends Error {
   }
 }
 
-const str = (value: unknown): string | null => (typeof value === 'string' ? value : null);
 const sortMode = (value: unknown): SortMode =>
   SORT_MODES.includes(value as SortMode) ? (value as SortMode) : 'manual';
 
 /** A folder's AI Descriptions value (PEN-161), as a record spreads it: absent for Inherit. */
-const aiOf = (value: unknown): { aiDescription?: 'on' | 'off' } =>
-  value === 'on' || value === 'off' ? { aiDescription: value } : {};
+const aiOf = (value: unknown): { aiDescription?: 'on' | 'off' } => {
+  const ai = parseAiSetting(value);
+  return ai === 'inherit' ? {} : { aiDescription: ai };
+};
 
 function child(doc: Y.Doc, root: string, id: string): Y.Node | null {
   const value: unknown = doc.get(root).getAttr(id);
@@ -98,13 +102,13 @@ export function readWorkspace(doc: Y.Doc): WorkspaceSnapshot {
     if (!(value instanceof Y.Node)) continue;
     folders.push({
       id: String(id),
-      name: str(value.getAttr('name')) ?? 'Untitled folder',
-      parentId: str(value.getAttr('parent')),
-      position: str(value.getAttr('position')) ?? 'a0',
+      name: stringOrNull(value.getAttr('name')) ?? 'Untitled folder',
+      parentId: stringOrNull(value.getAttr('parent')),
+      position: stringOrNull(value.getAttr('position')) ?? 'a0',
       sortMode: sortMode(value.getAttr('sortMode')),
       // Only once a note is placed among its folders (T62 item 6): until then, folders first.
       ...(value.getAttr('together') === true ? { together: true as const } : {}),
-      ...aiOf(value.getAttr('aiDescription')),
+      ...aiOf(value.getAttr(AI_DESCRIPTION_ATTR)),
     });
   }
   const notes: RegistryEntry[] = [];
@@ -112,9 +116,9 @@ export function readWorkspace(doc: Y.Doc): WorkspaceSnapshot {
     if (!(value instanceof Y.Node)) continue;
     notes.push({
       id: String(id),
-      folderId: str(value.getAttr('folder')),
-      position: str(value.getAttr('position')) ?? 'a0',
-      path: str(value.getAttr('path')),
+      folderId: stringOrNull(value.getAttr('folder')),
+      position: stringOrNull(value.getAttr('position')) ?? 'a0',
+      path: stringOrNull(value.getAttr('path')),
     });
   }
   const root = doc.get(WORKSPACE_ROOT);
@@ -259,22 +263,19 @@ interface TrashedNoteRecord {
   readonly movedPosition: string;
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-
 function trashedFolders(value: unknown): TrashedFolderRecord[] {
   if (!Array.isArray(value)) return [];
   return value.filter(isRecord).flatMap((item) => {
-    const id = str(item['id']);
+    const id = stringOrNull(item['id']);
     if (!id) return [];
     return [
       {
         id,
-        name: str(item['name']) ?? 'Untitled folder',
-        parentId: str(item['parentId']),
-        position: str(item['position']) ?? 'a0',
+        name: stringOrNull(item['name']) ?? 'Untitled folder',
+        parentId: stringOrNull(item['parentId']),
+        position: stringOrNull(item['position']) ?? 'a0',
         sortMode: sortMode(item['sortMode']),
-        ...aiOf(item['aiDescription']),
+        ...aiOf(item[AI_DESCRIPTION_ATTR]),
       },
     ];
   });
@@ -283,16 +284,16 @@ function trashedFolders(value: unknown): TrashedFolderRecord[] {
 function trashedNotes(value: unknown): TrashedNoteRecord[] {
   if (!Array.isArray(value)) return [];
   return value.filter(isRecord).flatMap((item) => {
-    const id = str(item['id']);
-    const folderId = str(item['folderId']);
+    const id = stringOrNull(item['id']);
+    const folderId = stringOrNull(item['folderId']);
     if (!id || !folderId) return [];
     return [
       {
         id,
         folderId,
-        position: str(item['position']) ?? 'a0',
-        movedTo: str(item['movedTo']),
-        movedPosition: str(item['movedPosition']) ?? 'a0',
+        position: stringOrNull(item['position']) ?? 'a0',
+        movedTo: stringOrNull(item['movedTo']),
+        movedPosition: stringOrNull(item['movedPosition']) ?? 'a0',
       },
     ];
   });
@@ -343,8 +344,8 @@ function keyedFoldersOf(record: Y.Node): KeyedFolderRecord[] {
     out.push({
       ...folder,
       trashed: value['trashed'] === true,
-      movedTo: str(value['movedTo']),
-      movedPosition: str(value['movedPosition']) ?? 'a0',
+      movedTo: stringOrNull(value['movedTo']),
+      movedPosition: stringOrNull(value['movedPosition']) ?? 'a0',
     });
   }
   return out;
@@ -362,7 +363,7 @@ function goneFolders(doc: Y.Doc): GoneFolder[] {
   const out: GoneFolder[] = [];
   for (const [id, value] of doc.get(WORKSPACE_FOLDER_TRASH).attrEntries()) {
     if (!(value instanceof Y.Node)) continue;
-    out.push({ id: String(id), parentId: str(value.getAttr('parent')) });
+    out.push({ id: String(id), parentId: stringOrNull(value.getAttr('parent')) });
     for (const folder of trashedFoldersOf(value)) {
       out.push({ id: folder.id, parentId: folder.parentId });
     }
@@ -441,7 +442,7 @@ export function deleteFolder(
     record.setAttr('parent', target.parentId);
     record.setAttr('position', target.position);
     record.setAttr('sortMode', target.sortMode);
-    if (target.aiDescription) record.setAttr('aiDescription', target.aiDescription);
+    if (target.aiDescription) record.setAttr(AI_DESCRIPTION_ATTR, target.aiDescription);
     record.setAttr('deletedAt', now);
     record.setAttr('deletedBy', options.by?.label ?? null);
     record.setAttr('deletedByKind', options.by?.kind ?? null);
@@ -472,8 +473,8 @@ export function readFolderTrash(doc: Y.Doc, now: number = Date.now()): TrashedFo
     if (typeof deletedAt !== 'number' || now - deletedAt > FOLDER_TRASH_MS) continue;
     out.push({
       id: String(id),
-      name: str(value.getAttr('name')) ?? 'Untitled folder',
-      parentId: str(value.getAttr('parent')),
+      name: stringOrNull(value.getAttr('name')) ?? 'Untitled folder',
+      parentId: stringOrNull(value.getAttr('parent')),
       deletedAt,
       deletedBy: deleterOf(value),
       folders: trashedFoldersOf(value).length,
@@ -490,7 +491,7 @@ export interface FolderDeleter {
 }
 
 function deleterOf(record: Y.Node): FolderDeleter | null {
-  const label = str(record.getAttr('deletedBy'));
+  const label = stringOrNull(record.getAttr('deletedBy'));
   if (label === null) return null;
   return { label, kind: record.getAttr('deletedByKind') === 'device' ? 'device' : 'agent' };
 }
@@ -543,7 +544,7 @@ export function restoreFolder(
     doc.transact(() => doc.get(WORKSPACE_FOLDER_TRASH).deleteAttr(id), origin);
     return nothing;
   }
-  const recordedParent = str(record.getAttr('parent'));
+  const recordedParent = stringOrNull(record.getAttr('parent'));
   const parentGone = recordedParent !== null && !exists.has(recordedParent);
   let parentId = parentGone ? null : recordedParent;
   if (parentGone) {
@@ -553,11 +554,11 @@ export function restoreFolder(
   }
   const top: TrashedFolderRecord = {
     id,
-    name: str(record.getAttr('name')) ?? 'Untitled folder',
+    name: stringOrNull(record.getAttr('name')) ?? 'Untitled folder',
     parentId,
-    position: str(record.getAttr('position')) ?? 'a0',
+    position: stringOrNull(record.getAttr('position')) ?? 'a0',
     sortMode: sortMode(record.getAttr('sortMode')),
-    ...aiOf(record.getAttr('aiDescription')),
+    ...aiOf(record.getAttr(AI_DESCRIPTION_ATTR)),
   };
   const subfolders = trashedFoldersOf(record).filter((folder) => !exists.has(folder.id));
   // Folders the server's repair moved up out of this one: back in it, unless moved since.
@@ -583,7 +584,7 @@ export function restoreFolder(
       node.setAttr('parent', parent);
       node.setAttr('position', folder.position);
       node.setAttr('sortMode', folder.sortMode);
-      if (folder.aiDescription) node.setAttr('aiDescription', folder.aiDescription);
+      if (folder.aiDescription) node.setAttr(AI_DESCRIPTION_ATTR, folder.aiDescription);
     }
     for (const note of notes) {
       if (options.keepOut?.(note.id)) {
@@ -603,8 +604,8 @@ export function restoreFolder(
     for (const folder of movedUp) {
       const node = child(doc, WORKSPACE_FOLDERS, folder.id);
       if (!node || !coming.has(folder.parentId ?? '')) continue;
-      if (str(node.getAttr('parent')) !== folder.movedTo) continue;
-      if (str(node.getAttr('position')) !== folder.movedPosition) continue;
+      if (stringOrNull(node.getAttr('parent')) !== folder.movedTo) continue;
+      if (stringOrNull(node.getAttr('position')) !== folder.movedPosition) continue;
       node.setAttr('parent', folder.parentId);
       node.setAttr('position', folder.position);
     }
@@ -639,11 +640,11 @@ export function setFolderAiDescription(
   origin: unknown = null,
 ): void {
   const node = requireFolder(doc, folderId);
-  const now: unknown = node.getAttr('aiDescription');
+  const now: unknown = node.getAttr(AI_DESCRIPTION_ATTR);
   if ((now ?? 'inherit') === value) return;
   doc.transact(() => {
-    if (value === 'inherit') node.deleteAttr('aiDescription');
-    else node.setAttr('aiDescription', value);
+    if (value === 'inherit') node.deleteAttr(AI_DESCRIPTION_ATTR);
+    else node.setAttr(AI_DESCRIPTION_ATTR, value);
   }, origin);
 }
 

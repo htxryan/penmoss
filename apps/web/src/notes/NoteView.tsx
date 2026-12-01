@@ -30,7 +30,8 @@ import { navigate } from '../router';
 import { PinnedMetadata, StatusBar } from './NoteInfo';
 import { useNoteMetadataSettings } from './metadata-state';
 import { CommentPopover, type FloatingComment } from './CommentPopover';
-import { floats, shownInNote, useGoneDeliveries, useThreads } from './comments';
+import { shownInNote } from '@penmoss/model/comments';
+import { floats, useGoneDeliveries, useThreads } from './comments';
 import { COPIED_AGENT_REFERENCE, useCopyAgentReference } from './agent-reference';
 import { showToast } from '../toasts/toasts';
 import { NoteStats } from './note-stats';
@@ -71,6 +72,7 @@ import { symbolSource } from './symbols';
 import { useWorkspace } from '../workspace/hooks';
 import { useLayoutPart } from '../analytics/layout';
 import { useScrollArea } from '../analytics/scroll';
+import { displayTitle } from '@penmoss/core/titles';
 
 /** "Copied as Markdown" after an explicit copy (T15), in the window's toast stack (PEN-63). */
 function showCopied(text: string, ok: boolean): void {
@@ -226,7 +228,7 @@ export function NoteView({
   // Window menu can tell notes apart.
   useEffect(() => {
     if (preview) return;
-    document.title = `${title.trim() || 'Untitled'} – Penmoss`;
+    document.title = `${displayTitle(title)} – Penmoss`;
     return () => {
       document.title = 'Penmoss';
     };

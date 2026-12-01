@@ -2,6 +2,7 @@
 import { recordAgentSession, OFFERED_MS } from '@penmoss/model/agent-sessions';
 import {
   orderThreads,
+  newestOwnComment,
   readThread,
   readThreads,
   setThreadDelivery,
@@ -13,8 +14,7 @@ import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CommentDraft, CommentThread } from '../../src/notes/CommentsPanel';
 import {
-  markWaiting,
-  newestByRyan,
+  markTargetWaiting,
   reply,
   sendTo,
   startThread,
@@ -380,7 +380,7 @@ describe('a session gone a week (A1062)', () => {
       session: 'gone000000000000000000000',
       label: 'away',
     });
-    markWaiting(replica, id, NOW);
+    markTargetWaiting(replica, id, NOW);
     const delivery = readThread(replica.doc, id)!.delivery!;
     setThreadDelivery(replica.doc, id, { ...delivery, state: 'failed', reason: 'gone' });
     const { source, agentSent } = sourceWith(workspace());
@@ -426,12 +426,12 @@ describe('a session gone a week (A1062)', () => {
 describe('the waiting writes (A1061)', () => {
   it('name Ryan’s newest comment, never an agent’s, and nothing without a target', () => {
     const { replica, id } = noteWithThread();
-    expect(markWaiting(replica, id)).toBe(false);
+    expect(markTargetWaiting(replica, id)).toBe(false);
     expect(readThread(replica.doc, id)!.delivery).toBeUndefined();
     expect(sendTo(replica, id, { writer: 'W1', session: 's', label: 'L' }, 5)).toBe(true);
     reply(replica, id, 'On it', CLAUDE);
     const thread = readThread(replica.doc, id)!;
-    expect(newestByRyan(thread)).toBe(thread.comments[0]!.id);
+    expect(newestOwnComment(thread)).toBe(thread.comments[0]!.id);
     // An agent's comment does not wait for anyone.
     expect(thread.delivery).toEqual({
       state: 'waiting',

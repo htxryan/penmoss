@@ -832,7 +832,7 @@ internal fun CopyNotice(copyTitle: String, onOpen: () -> Unit, onDismiss: () -> 
     Surface(color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth().testTag("copyNotice")) {
         Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 10.dp)) {
             Text(
-                "This note was restored or replaced on the server. What this phone had that it lacks is kept in a conflict copy, “$copyTitle”.",
+                "This note was restored or replaced in its notebook. What this phone had that it lacks is kept in a conflict copy, “$copyTitle”.",
                 style = MaterialTheme.roles.body,
                 color = MaterialTheme.colorScheme.onSecondaryContainer,
             )

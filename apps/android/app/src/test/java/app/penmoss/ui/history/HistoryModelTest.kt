@@ -283,7 +283,7 @@ class HistoryModelTest {
         val ui = until { it.message != null && !it.busy }
         // The POST threw, so the exchange never ran; nothing queued was dropped.
         assertEquals(listOf("flush"), events)
-        assertTrue(ui.message!!.startsWith("The server could not do that"))
+        assertEquals("That did not work. Check the connection and try again.", ui.message)
         assertEquals(listOf("EDIT"), pendingUpdates())
     }
 
@@ -297,7 +297,7 @@ class HistoryModelTest {
         model.revert(3)
         val ui = until { it.message != null && !it.busy }
         assertEquals(listOf("flush"), events)
-        assertTrue(ui.message!!.startsWith("The server could not do that"))
+        assertEquals("That did not work. Check the connection and try again.", ui.message)
         assertEquals(listOf("EDIT"), pendingUpdates())
     }
 
@@ -311,7 +311,7 @@ class HistoryModelTest {
         model.saveNow()
         val ui = until { it.message != null && !it.busy }
         assertEquals(listOf("flush", "exchange"), events)
-        assertTrue(ui.message!!.startsWith("The server could not do that"))
+        assertEquals("That did not work. Check the connection and try again.", ui.message)
         assertEquals(listOf("EDIT"), pendingUpdates())
     }
 
@@ -422,7 +422,7 @@ class HistoryModelTest {
             model.load()
             val ui = withTimeout(5_000) { model.ui.first { !it.loading && it.problem != null } }
             assertNull(ui.history)
-            assertEquals("Version history needs a connection to the server.", ui.problem)
+            assertEquals("Version history could not read this notebook’s git history.", ui.problem)
         } finally {
             // Joined (A690): a read still running would fail on the closed database later.
             job.cancelAndJoin()
@@ -435,6 +435,6 @@ class HistoryModelTest {
         answers["GET /api/notes/n/versions"] = 401 to """{"error":{"code":"unauthorized","message":"Unauthorized"}}"""
         model.load()
         val ui = withTimeout(5_000) { model.ui.first { it.problem != null } }
-        assertEquals("The server could not load the history (error 401). Try again in a moment.", ui.problem)
+        assertEquals("Version history could not read this notebook’s git history. Try again in a moment.", ui.problem)
     }
 }

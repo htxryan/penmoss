@@ -26,6 +26,8 @@
     "./wikilinks": "./src/markdown/wikilink-syntax.ts",
     "./workspace": "./src/workspace/index.ts",
     "./settings": "./src/settings.ts",
+    "./guards": "./src/guards.ts",
+    "./safe-href": "./src/markdown/safe-href.ts",
     "./tags": "./src/tags.ts",
     "./periodic": "./src/periodic.ts",
     "./diff": "./src/diff.ts",

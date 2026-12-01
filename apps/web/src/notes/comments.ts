@@ -1,7 +1,7 @@
 /**
  * A note's comment threads in the web and Mac apps (T48, D40, A770–A777): read from the note's
- * own Yjs document and written there, offline included; the server syncs them like edits but
- * never treats one as an edit. The Comments panel (CommentsPanel.tsx) shows them; the editor
+ * own Yjs document and written there, offline included; git sync carries them like edits, but
+ * nothing treats one as an edit. The Comments panel (CommentsPanel.tsx) shows them; the editor
  * draws their passages (`@penmoss/editor`'s comments extension).
  */
 import {
@@ -12,11 +12,11 @@ import {
   deleteThread,
   editComment,
   isNoteThread,
+  markWaiting,
   NOTE_COMMENTS,
   orderThreads,
   readThread,
   readThreads,
-  setThreadDelivery,
   setThreadStatus,
   setThreadTarget,
   type CommentAuthor,
@@ -104,30 +104,17 @@ export const targetOf = (session: AgentSession): CommentTarget => ({
   label: session.label,
 });
 
-/** The newest comment Ryan wrote in a thread (what a delivery delivers, A1061); null: none. */
-export function newestByRyan(thread: ThreadData): string | null {
-  for (let i = thread.comments.length - 1; i >= 0; i--) {
-    const comment = thread.comments[i]!;
-    if (comment.author.kind === 'device' && !comment.removed) return comment.id;
-  }
-  return null;
-}
-
 /**
- * The thread waits for its target to get Ryan's newest comment (A1061): written at Send to and
- * for each comment he adds to a targeted thread. False when there is nothing to send.
+ * The thread waits for its target to get Ryan's newest comment (`markWaiting`, A1061). False
+ * when there is nothing new to send, or the thread is sent to no one.
  */
-export function markWaiting(replica: Yjs14Replica, threadId: string, at = Date.now()): boolean {
-  const thread = readThread(replica.doc, threadId);
-  const commentId = thread ? newestByRyan(thread) : null;
-  if (!thread?.target || !commentId) return false;
-  setThreadDelivery(replica.doc, threadId, {
-    state: 'waiting',
-    commentId,
-    session: thread.target.session,
-    at,
-  });
-  return true;
+export function markTargetWaiting(
+  replica: Yjs14Replica,
+  threadId: string,
+  at = Date.now(),
+): boolean {
+  const target = readThread(replica.doc, threadId)?.target;
+  return target ? markWaiting(replica.doc, threadId, target.session, at) : false;
 }
 
 /**
@@ -141,7 +128,7 @@ export function sendTo(
   at = Date.now(),
 ): boolean {
   setThreadTarget(replica.doc, threadId, target);
-  return target ? markWaiting(replica, threadId, at) : false;
+  return target ? markTargetWaiting(replica, threadId, at) : false;
 }
 
 /** Whether Ryan may change a comment's text: his own, written on any of his devices. */
@@ -165,7 +152,7 @@ export function startThread(
     comment: { id: ulid(), body },
     ...(target ? { target } : {}),
   });
-  if (target) markWaiting(replica, id);
+  if (target) markTargetWaiting(replica, id);
   return id;
 }
 
@@ -184,7 +171,7 @@ export function startNoteThread(
     comment: { id: ulid(), body },
     ...(target ? { target } : {}),
   });
-  if (target) markWaiting(replica, id);
+  if (target) markTargetWaiting(replica, id);
   return id;
 }
 
@@ -205,7 +192,7 @@ export function reply(
   if (!addComment(replica.doc, threadId, { id: ulid(), author, body, at: Date.now() })) {
     return false;
   }
-  return author.kind === 'device' && markWaiting(replica, threadId);
+  return author.kind === 'device' && markTargetWaiting(replica, threadId);
 }
 
 export function resolve(
@@ -242,20 +229,6 @@ export function canRemove(thread: ThreadData, index: number): boolean {
   const comment = thread.comments[index];
   if (!comment || comment.removed) return false;
   return index > 0 || thread.comments.length > 1;
-}
-
-/**
- * The threads the editor draws: the open ones, and the one picked even when resolved. Threads on
- * the note as a whole have no passage, so no marker either (T52 item 5).
- */
-export function shownInNote(
-  threads: readonly PlacedThread[],
-  active: string | null,
-): Array<Pick<ThreadData, 'id' | 'anchor'>> {
-  return threads
-    .filter((placed) => !isNoteThread(placed.thread))
-    .filter((placed) => placed.thread.status === 'open' || placed.thread.id === active)
-    .map((placed) => ({ id: placed.thread.id, anchor: placed.thread.anchor }));
 }
 
 /** What `useGoneDeliveries` reads of a notebook's folders service (its WorkspaceDoc). */

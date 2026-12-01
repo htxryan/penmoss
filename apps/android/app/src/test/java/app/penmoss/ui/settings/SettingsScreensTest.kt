@@ -563,7 +563,7 @@ class SettingsScreensTest {
                 )
             }
         }
-        compose.onNodeWithText("Penmoss didn’t take your change to Daily template, so it was undone: The request body is too large.")
+        compose.onNodeWithText("Penmoss didn’t take your change to Daily Template, so it was undone: The request body is too large.")
             .assertIsDisplayed()
         compose.onNodeWithTag("dismissRefused").performClick()
         compose.onNodeWithTag("settingsRefused").assertDoesNotExist()

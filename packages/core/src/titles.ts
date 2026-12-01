@@ -1,5 +1,11 @@
 import { cutUnits, stripInvisible } from './invisible';
 
+/** What a note with no title is called, wherever one is shown or written. */
+export const UNTITLED = 'Untitled';
+
+/** A note's title as shown: `Untitled` when it has none (blank or spaces only). */
+export const displayTitle = (title: string | null | undefined): string => title?.trim() || UNTITLED;
+
 /**
  * A note's title inside our own words (A855, #170 F11): Touch ID's and BiometricPrompt's
  * prompts, and the toasts that name a note. A title is anyone's text (a repository's, an

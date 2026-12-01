@@ -57,11 +57,6 @@ export function useSource(): Source | null {
   return useContext(SourceContext);
 }
 
-/** Whether the view in context is a git notebook's (A826: its own rules apply). */
-export function useIsGitSource(): boolean {
-  return useSource()?.kind === 'git';
-}
-
 /**
  * The source a note is in, kept current as the sources' lists load and change (A820); null
  * while it can't be told yet.

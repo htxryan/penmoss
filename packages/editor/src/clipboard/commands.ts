@@ -4,7 +4,7 @@
  * and T20's command registry with customisable shortcuts.
  */
 import type { Editor } from '@tiptap/core';
-import { isApple } from '../platform';
+import { isApplePlatform } from '../keys';
 
 export interface ClipboardCommand {
   /** Stable id for the command registry and saved shortcut overrides (T20). */
@@ -41,5 +41,5 @@ export const CLIPBOARD_COMMANDS: readonly ClipboardCommand[] = [
 
 /** A command's default keys on this platform, or null. */
 export function defaultKeys(command: ClipboardCommand): string | null {
-  return isApple() ? command.keys.apple : command.keys.other;
+  return isApplePlatform() ? command.keys.apple : command.keys.other;
 }

@@ -13,7 +13,7 @@
  * device under the same id and clocks, which Yjs would treat as known) and
  * still one title.
  *
- * The codec (`@penmoss/core`) is passed in, so the app can load it lazily.
+ * The codec (`@penmoss/core`) is passed in, so this module does not import it.
  * A git notebook passes its id as `salt` (T50, A820), so its daily note is
  * never the personal workspace's, and is the same on all its devices.
  */

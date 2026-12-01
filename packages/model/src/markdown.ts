@@ -15,12 +15,13 @@ import { blocksOf, reuseBlocks } from '@penmoss/core/diff-apply';
 import type { DocJson } from '@penmoss/core/links';
 import { noteHeadings, noteSections, type NoteSection } from '@penmoss/core/search';
 import { NOTE_ROOT } from './replica';
-import { NOTE_META, readIdentity, readTitle } from './note';
+import { readAiSetting, readDescription, readIdentity, readTitle } from './note';
 import { frontmatterTags, noteTags } from './tags';
 import type * as Y from '@y/y';
 import { pmnodeToDelta, ynodeToPmnode } from '@y/prosemirror';
 import type { Node as PMNode } from 'prosemirror-model';
-import { UnsupportedContentError } from './unsupported';
+import { UnsupportedContentError, unknownNodeTypes } from './unsupported';
+import type { DeltaJson } from './delta';
 
 /** Thrown where a body this build cannot read would be written from (A158, A1493). */
 export { UnsupportedContentError };
@@ -64,12 +65,11 @@ export interface NoteState {
 
 /** The description and the note's own value, as `meta` holds them (see `./description`). */
 function descriptionState(doc: Y.Doc): Pick<NoteState, 'description' | 'aiDescription'> {
-  const meta = doc.get(NOTE_META);
-  const description: unknown = meta.getAttr('description');
-  const ai: unknown = meta.getAttr('aiDescription');
+  const description = readDescription(doc);
+  const ai = readAiSetting(doc);
   return {
-    ...(typeof description === 'string' && description.trim() !== '' ? { description } : {}),
-    ...(ai === 'on' || ai === 'off' ? { aiDescription: ai } : {}),
+    ...(description !== null ? { description } : {}),
+    ...(ai !== 'inherit' ? { aiDescription: ai } : {}),
   };
 }
 
@@ -101,8 +101,8 @@ export function noteStamp(at: number, like: string | null | undefined): string {
 }
 
 /**
- * `changedAt` is the note's last content change (epoch ms; the NoteDoc's
- * `changed_at`, 0 when it has none), written as `updated` (A209): never the
+ * `changedAt` is the note's last content change (epoch ms; the latest of its
+ * writers' `changedAt/<writer>`, A823; 0 when it has none), written as `updated` (A209): never the
  * time of the render, so a note nobody edited renders the same every time.
  * `links` writes each wikilink with its target's current title (T16);
  * `assetUrl` rewrites image and file URLs (the git mirror's relative paths, T27).
@@ -150,8 +150,8 @@ export type MirrorLink = (
 /**
  * A note as a git mirror writes it (T27, A204, A205): links written by the mirror's file names
  * (`[[name|Title]]` when the name is not the title) and attachment paths made relative to the
- * note's folder by `assetPrefix` (`../` per folder level). The server's mirror and git notebooks
- * both write through this (T50, A832), so the same note renders to the same bytes in both.
+ * note's folder by `assetPrefix` (`../` per folder level). Every git notebook writes through
+ * this (T50, A832), on every platform, so the same note renders to the same bytes everywhere.
  */
 export function mirrorMarkdown(
   state: NoteState,
@@ -323,7 +323,7 @@ export function noteBodyForDisplay(doc: Y.Doc): PMNode {
   const body = noteBody(doc);
   if (body) return body;
   const lines: string[] = [];
-  textLines(doc.get(NOTE_ROOT).toDeltaDeep().toJSON() as JsonDeltaNode, lines);
+  textLines(doc.get(NOTE_ROOT).toDeltaDeep().toJSON() as DeltaJson, lines);
   const paragraphs = lines
     .flatMap((line) => line.split('\n'))
     .filter((line) => line.trim())
@@ -333,27 +333,11 @@ export function noteBodyForDisplay(doc: Y.Doc): PMNode {
 
 /** The node types in a note's body that core's schema lacks, sorted (A158, A1493). */
 export function unsupportedTypes(doc: Y.Doc): string[] {
-  const found = new Set<string>();
-  const walk = (node: JsonDeltaNode) => {
-    if (typeof node.name === 'string' && !Object.hasOwn(schema.nodes, node.name)) {
-      found.add(node.name);
-    }
-    for (const op of node.children ?? []) {
-      if (Array.isArray(op.insert)) for (const child of op.insert) walk(child);
-    }
-  };
-  walk(doc.get(NOTE_ROOT).toDeltaDeep().toJSON() as JsonDeltaNode);
-  return [...found].sort();
-}
-
-/** A deep delta as `toDeltaDeep().toJSON()` gives it: a node and its inserts. */
-interface JsonDeltaNode {
-  readonly name?: unknown;
-  readonly children?: ReadonlyArray<{ readonly insert?: string | JsonDeltaNode[] }>;
+  return unknownNodeTypes(doc.get(NOTE_ROOT).toDeltaDeep(), schema);
 }
 
 /** The text of each block that holds text (its inline nodes' text with it), in order. */
-function textLines(node: JsonDeltaNode, out: string[]): void {
+function textLines(node: DeltaJson, out: string[]): void {
   const ops = node.children ?? [];
   if (ops.some((op) => typeof op.insert === 'string')) {
     out.push(textOf(node));
@@ -364,7 +348,7 @@ function textLines(node: JsonDeltaNode, out: string[]): void {
   }
 }
 
-function textOf(node: JsonDeltaNode): string {
+function textOf(node: DeltaJson): string {
   let text = '';
   for (const op of node.children ?? []) {
     if (typeof op.insert === 'string') text += op.insert;

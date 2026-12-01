@@ -57,7 +57,7 @@ import app.penmoss.ui.folders.TransferWords
 data class TrashEntryUi(
     val id: String,
     val title: String,
-    /** When it was deleted, and when it goes for good; or that its move is not sent yet. */
+    /** When it was deleted, and that it is kept until deleted for good; or that its move is not sent yet. */
     val detail: String,
     val deletedAt: Long,
     /** Moved to Trash on this phone and not sent yet: Restore cancels it; it cannot be deleted for good yet. */
@@ -89,8 +89,8 @@ data class TrashUi(
 )
 
 /**
- * Trash (T40 P3a, NT13–NT15): notes deleted on any device in the last 30 days, newest first,
- * each with when it goes for good, **Restore**, and **Delete for good** (a confirm, then the
+ * Trash (T40 P3a, NT13–NT15): notes deleted on any device, newest first, kept until deleted for
+ * good (A828), each with **Restore**, and **Delete for good** (a confirm, then the
  * phone's own check). Deleted folders come first, as on the web (T40 P9, NT25, A560), each with
  * **Restore**, which brings back its subfolders and notes.
  */
@@ -137,7 +137,7 @@ fun TrashScreen(
             LazyColumn(Modifier.fillMaxSize().testTag("trashList"), contentPadding = PaddingValues(bottom = 24.dp)) {
                 item {
                     Text(
-                        "Notes and folders moved to Trash on any device stay here for 30 days, then go for good.",
+                        "Deleted notes stay here until you delete them for good; deleted folders, for 30 days on this device.",
                         Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                         style = MaterialTheme.roles.help,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,

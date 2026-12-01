@@ -72,7 +72,7 @@ fun WhatsNewScreen(view: NotesView, onOpenReleases: () -> Unit, onBack: () -> Un
 @Composable
 private fun VersionCard(version: String) {
     Column(
-        Modifier.settingRow("what-s-new").fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+        Modifier.settingRow("whats-new").fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant).padding(16.dp).testTag("whatsNewVersion"),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {

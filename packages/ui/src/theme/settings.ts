@@ -8,12 +8,12 @@
  * system's mode; a deleted custom theme (its key holds `{ id, base, deleted }`)
  * falls back to the built-in it was based on.
  */
+import { MODE_SETTING, THEME_SETTING } from '@penmoss/core/settings';
 import { BUILT_IN_THEMES, PENMOSS } from './builtins';
 import { builtInTheme, deletedThemeBase, isCustomThemeId, parseTheme } from './schema';
 import { THEME_MODES, type Theme, type ThemeMode, type ThemeVariant } from './tokens';
 
-export const THEME_SETTING = 'theme.id';
-export const MODE_SETTING = 'theme.mode';
+export { MODE_SETTING, THEME_SETTING };
 export const CUSTOM_THEME_PREFIX = 'theme.custom.';
 
 export const customThemeKey = (id: string) => `${CUSTOM_THEME_PREFIX}${id}`;

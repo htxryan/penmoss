@@ -1,9 +1,11 @@
 /**
  * Markdown on the clipboard (T15): telling markdown from prose, parsing it
  * with the core codec into editor content, and writing copied content as
- * markdown. The codec is about 70 kB gzipped, so it loads on first use
- * (the editor asks for it when it first gets focus) and these helpers take
- * it as an argument.
+ * markdown. The codec (about 70 kB gzipped) comes through a dynamic import,
+ * asked for when the editor first gets focus, and these helpers take it as an
+ * argument, so the editor works without it. The apps' first chunk holds it
+ * today (note fields and the describer import it), so the import resolves
+ * at once there.
  */
 import type { JSONContent } from '@tiptap/core';
 import {

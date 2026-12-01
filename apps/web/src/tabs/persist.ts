@@ -15,6 +15,7 @@ import {
   type Tab,
   type TabsState,
 } from './state';
+import { isRecord } from '@penmoss/core/guards';
 
 /** The key of the main window's tabs; a second main window would need its own (A1496). */
 export const TABS_KEY = 'penmoss.tabs.main';
@@ -50,9 +51,6 @@ function saveTab(tab: Tab): unknown {
     })),
   };
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** An in-app path: `/…`, never `//host`, and not too long. */
 const isPath = (value: unknown): value is string =>

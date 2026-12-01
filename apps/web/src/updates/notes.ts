@@ -1,5 +1,5 @@
 /**
- * Release notes in Settings → Updates (PEN-108, A-NEW): which notes each view shows, from
+ * Release notes in Settings → Updates (PEN-108, A1304): which notes each view shows, from
  * `release-notes.json` (.github/scripts/release-notes.mjs writes it; main fetches and caches it,
  * apps/desktop/src/release-notes.ts). Pure, so the views are tested without a window.
  *

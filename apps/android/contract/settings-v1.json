@@ -72,7 +72,6 @@
   },
   "templateMaxChars": 10000,
   "settingsPerRequest": 20,
-  "customThemesMax": 50,
   "context": {
     "theme.custom.custom-ink": {
       "version": 1,

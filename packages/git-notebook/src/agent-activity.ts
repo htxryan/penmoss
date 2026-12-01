@@ -42,6 +42,7 @@ import type { Layout } from './layout';
 import { isPurged, purgedIds } from './purge';
 import type { CommitInfo, GitTransport } from './transport';
 import { contentIds, grownBy } from './yjs';
+import { displayTitle } from '@penmoss/core/titles';
 
 /** How long an entry is listed (A561). */
 const ACTIVITY_DAYS = 30;
@@ -296,7 +297,7 @@ function changesOf(
     const before = wasNote.get(after.id);
     if (!before || (before.folderId !== null && gone.has(before.folderId))) continue;
     if (before.folderId === after.folderId && before.position === after.position) continue;
-    const title = titles.get(after.id)?.trim() || 'Untitled';
+    const title = displayTitle(titles.get(after.id));
     const moved = before.folderId !== after.folderId;
     kinds.push(moved ? 'note.move' : 'note.reorder');
     parts.push(
@@ -1006,7 +1007,7 @@ export class AgentActivity {
     const said = await Promise.all(
       [...new Set(keptOut)].map(
         async (id) =>
-          `“${(await this.titleAt(change.commit, id)) ?? 'Untitled'}” is already deleted for good, so it stays deleted.`,
+          `“${displayTitle(await this.titleAt(change.commit, id))}” is already deleted for good, so it stays deleted.`,
       ),
     );
     let notices: string[] = [];

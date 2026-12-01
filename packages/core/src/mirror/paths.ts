@@ -21,6 +21,7 @@
 
 import { fnv1a } from '../fnv';
 import { stripInvisible } from '../invisible';
+import { UNTITLED } from '../titles';
 
 /** Longest name, in UTF-8 bytes, before a suffix and `.md` (filesystems allow 255). */
 const MAX_NAME_BYTES = 150;
@@ -58,7 +59,7 @@ export function sanitizeName(raw: string): string {
   let name = stripInvisible(raw.normalize('NFC')).replace(FORBIDDEN, ' ').replace(/\s+/g, ' ');
   name = trimEdges(name);
   name = trimEdges(cutToBytes(name, MAX_NAME_BYTES));
-  if (!name) return 'Untitled';
+  if (!name) return UNTITLED;
   const dot = name.indexOf('.');
   const stem = dot < 0 ? name : name.slice(0, dot);
   if (WINDOWS_DEVICE.test(stem)) name = `${stem}_${name.slice(stem.length)}`;
@@ -72,7 +73,7 @@ function trimEdges(name: string): string {
 
 /** A note's file name for `title`, before any suffix: sanitised and cut to MAX_NOTE_NAME_CHARS. */
 export function noteName(title: string): string {
-  return trimEdges(cutToChars(sanitizeName(title), MAX_NOTE_NAME_CHARS)) || 'Untitled';
+  return trimEdges(cutToChars(sanitizeName(title), MAX_NOTE_NAME_CHARS)) || UNTITLED;
 }
 
 /** At most `max` UTF-16 units, never splitting a character. */

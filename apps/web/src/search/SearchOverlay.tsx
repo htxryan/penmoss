@@ -7,7 +7,7 @@ import { PickerField, PickerListbox } from '../shell/picker';
 import { ModalOverlay } from '../shell/ModalOverlay';
 import { usePickerList } from '../shell/picker-list';
 import { useNoteList } from '../notes/hooks';
-import { snippetParts } from '../notes/backlinks';
+import { snippetParts } from '@penmoss/core/search';
 import { displayTitle } from '../notes/list';
 import { useSourcesState } from '../sources/hooks';
 import { useWorkspaceState } from '../workspace/hooks';

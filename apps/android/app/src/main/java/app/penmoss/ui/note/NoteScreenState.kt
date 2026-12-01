@@ -73,7 +73,7 @@ import kotlinx.coroutines.withContext
 import app.penmoss.ui.common.FolderItem
 import app.penmoss.ui.common.Items
 import app.penmoss.ui.common.readableTheme
-import app.penmoss.ui.history.historyFailure
+import app.penmoss.ui.history.HISTORY_FAILURE
 import app.penmoss.ui.folders.moveNoteAndSay
 import app.penmoss.ui.trash.trashAfterClosing
 
@@ -293,7 +293,7 @@ internal class NoteScreenState(
                     flush = controller::flushAndWait,
                     exchange = { graph.sync.syncNote(noteId) },
                     save = { graph.api.saveVersion(noteId) },
-                    failure = { historyFailure(it) },
+                    failure = { HISTORY_FAILURE },
                 ),
             )
         }

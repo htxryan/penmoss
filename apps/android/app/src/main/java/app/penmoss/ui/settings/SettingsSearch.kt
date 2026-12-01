@@ -18,8 +18,12 @@ data class SettingEntry(
     val aliases: List<String> = emptyList(),
 )
 
-/** A row's id from its label, in kebab case as the Mac's `data-setting`: "Copy Settings…" → copy-settings. */
-fun settingId(label: String): String = label.lowercase().replace('’', '-').replace(Regex("[^a-z0-9]+"), "-").trim('-')
+/**
+ * A row's id from its label, in kebab case as the Mac's `data-setting` (`settingId` in
+ * settings-index.ts): "Copy Settings…" → copy-settings, "What’s New" → whats-new.
+ */
+fun settingId(label: String): String =
+    label.lowercase().replace(Regex("[’'‘]"), "").replace(Regex("[^a-z0-9]+"), "-").trim('-')
 
 private fun entry(label: String, section: String, route: String, help: String? = null, vararg aliases: String) =
     SettingEntry(settingId(label), label, section, route, help, aliases.toList())

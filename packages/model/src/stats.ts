@@ -11,6 +11,7 @@
  *   blocks not.
  * - Reading time is words at 230 a minute, rounded, and at least a minute.
  */
+import { counted } from '@penmoss/core/words';
 
 /** The part of a ProseMirror document the counts read. */
 export interface TextDoc {
@@ -45,13 +46,9 @@ export function docText(doc: TextDoc, from = 0, to = doc.content.size): string {
   return doc.textBetween(from, to, '\n');
 }
 
-const number = new Intl.NumberFormat('en');
-const plural = (count: number, one: string, many = `${one}s`) =>
-  `${number.format(count)} ${count === 1 ? one : many}`;
-
 /** `1,204 words`, `1 word`. */
-export const wordsLabel = (count: number) => plural(count, 'word');
+export const wordsLabel = (count: number) => counted(count, 'word');
 /** `6,780 characters`. */
-export const charactersLabel = (count: number) => plural(count, 'character');
+export const charactersLabel = (count: number) => counted(count, 'character');
 /** `5 min read`; empty for no words. */
 export const readingLabel = (minutes: number) => (minutes === 0 ? '' : `${minutes} min read`);

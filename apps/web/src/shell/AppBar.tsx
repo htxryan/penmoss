@@ -4,6 +4,7 @@ import { Fragment, useContext, type ReactNode } from 'react';
 import { useCommands, useKeys } from '../commands/hooks';
 import { DrawerContext, withKeys } from './drawer';
 import { TabsButton } from '../tabs/TabsSheet';
+import { displayTitle } from '@penmoss/core/titles';
 
 /**
  * The phone's top app bar (T36, A181), after the prototype's: the menu button
@@ -56,7 +57,7 @@ export function AppBar({
       {brand ? <BrandMark size={22} /> : null}
       {path ? (
         <>
-          <h1 className="sr-only">{title || 'Untitled'}</h1>
+          <h1 className="sr-only">{displayTitle(title)}</h1>
           <p className="app-bar-title app-bar-path" data-testid="app-bar-path">
             <span>
               {/* Each part isolated (T39 pass 3 review): a bidi override in one name can't reorder the rest. */}
@@ -73,7 +74,7 @@ export function AppBar({
         </>
       ) : (
         <h1 className="app-bar-title" data-untitled={title ? undefined : ''}>
-          {title || 'Untitled'}
+          {displayTitle(title)}
         </h1>
       )}
       {/* The main window's tabs, at 700 px and narrower, before Search (PEN-140, A1502, ac13). */}

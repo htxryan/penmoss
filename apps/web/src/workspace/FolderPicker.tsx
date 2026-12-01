@@ -7,6 +7,7 @@ import { ModalOverlay } from '../shell/ModalOverlay';
 import { usePickerList } from '../shell/picker-list';
 import type { FolderChoice } from './model';
 import { useTrackedDialog } from '../analytics/dialog';
+import { displayTitle } from '@penmoss/core/titles';
 
 export interface FolderPickerProps {
   /** The note's title, for the dialog's name ("3 notes" for several). */
@@ -78,7 +79,7 @@ export function FolderPicker({
 
   const label =
     named ??
-    (count === 1 ? `Move “${title || 'Untitled'}” to a folder` : `Move ${count} notes to a folder`);
+    (count === 1 ? `Move “${displayTitle(title)}” to a folder` : `Move ${count} notes to a folder`);
   return (
     <ModalOverlay
       testId="folder-picker"

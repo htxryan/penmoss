@@ -3,7 +3,11 @@
  * GIF images, 10 MB each as chosen, scaled down to 2560 px on the long side and encoded again
  * before upload (PNG stays PNG, the rest become JPEG at 0.85).
  */
-import { FEEDBACK_IMAGE_TYPES, FEEDBACK_LIMITS } from '@penmoss/core/feedback';
+import {
+  FEEDBACK_IMAGE_REFUSALS,
+  FEEDBACK_IMAGE_TYPES,
+  FEEDBACK_LIMITS,
+} from '@penmoss/core/feedback';
 
 export interface Screenshot {
   /** Stable within the form (keys, reordering). */
@@ -21,9 +25,9 @@ class ScreenshotRefused extends Error {}
 
 /** Whether a picked, pasted or dropped file may be a screenshot, and why not. */
 export function checkImage(file: { readonly type: string; readonly size: number }): string | null {
-  if (!FEEDBACK_IMAGE_TYPES[file.type]) return 'Screenshots must be PNG, JPEG, WebP or GIF images.';
-  if (file.size > FEEDBACK_LIMITS.screenshotBytes) return 'Each screenshot must be 10 MB or less.';
-  if (file.size === 0) return 'That image is empty.';
+  if (!FEEDBACK_IMAGE_TYPES[file.type]) return FEEDBACK_IMAGE_REFUSALS.type;
+  if (file.size > FEEDBACK_LIMITS.screenshotBytes) return FEEDBACK_IMAGE_REFUSALS.size;
+  if (file.size === 0) return FEEDBACK_IMAGE_REFUSALS.empty;
   return null;
 }
 

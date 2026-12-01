@@ -55,8 +55,6 @@ internal object TrashRoutes {
     const val TRASH = "trash"
 }
 
-/** How long the server keeps a note in Trash before deleting it for good (T21's 30 days). */
-internal val TRASH_RETENTION_MS = TimeUnit.DAYS.toMillis(30)
 
 /** How long Undo is offered after Move to Trash (NT12). */
 internal const val UNDO_MS = 5_000L
@@ -117,14 +115,11 @@ private fun deleter(by: FolderDeleter?): Deleter? {
 }
 
 private fun entry(id: String, title: String, deletedAt: Long, waiting: Boolean, now: Long, deletedBy: FolderDeleter? = null): TrashEntryUi {
-    val left = deletedAt + TRASH_RETENTION_MS - now
-    // Never more than the retention: a device whose clock runs ahead can date a deletion later than now (B9).
-    val days = ((left + TimeUnit.DAYS.toMillis(1) - 1) / TimeUnit.DAYS.toMillis(1)).coerceIn(0, TimeUnit.MILLISECONDS.toDays(TRASH_RETENTION_MS))
+    // A git notebook keeps a note in Trash until Delete for Good (A828), as the Mac says.
     fun detail(by: String) = when {
         waiting -> "Moved to Trash on this phone · not sent yet"
         deletedAt <= 0 -> "In Trash$by"
-        days == 0L -> "Deleted ${shortWhen(deletedAt, now)}$by · goes for good today"
-        else -> "Deleted ${shortWhen(deletedAt, now)}$by · goes for good in $days day${if (days == 1L) "" else "s"}"
+        else -> "Deleted ${shortWhen(deletedAt, now)}$by · kept until deleted for good"
     }
     val shown = detail(deletedByText(deletedBy)?.let { " by $it" }.orEmpty())
     val spoken = detail(deletedBySpoken(deletedBy)?.let { " by $it" }.orEmpty())
@@ -142,8 +137,6 @@ class TrashModel(
     private val requestSync: () -> Unit,
     scope: CoroutineScope? = null,
     private val now: () -> Long = System::currentTimeMillis,
-    /** A git notebook's Trash: Delete for good says its git history still keeps the note (#170 F13). */
-    private val git: Boolean = false,
 ) : ViewModel() {
     private val work = scope ?: viewModelScope
     private val remote = MutableStateFlow<List<TrashListed>>(emptyList())
@@ -220,7 +213,7 @@ class TrashModel(
     private suspend fun gone(entry: TrashEntryUi): String {
         store.purged(entry.id)
         remote.update { list -> list.filterNot { it.id == entry.id } }
-        return deletedForGoodMessage(entry.title, git)
+        return deletedForGoodMessage(entry.title)
     }
 
     fun messageShown() = state.update { it.copy(message = null, restored = null) }
@@ -231,8 +224,7 @@ class TrashModel(
  * repository's git history still keeps it, as the phone's check says, in the Mac's words
  * (`deletedForGoodText`), the title cleaned and isolated as the check names it ([OwnerWords]).
  */
-internal fun deletedForGoodMessage(title: String, git: Boolean): String {
-    if (!git) return "Deleted “$title” for good."
+internal fun deletedForGoodMessage(title: String): String {
     val shown = OwnerWords.title(title)?.let { "“$it”" } ?: "an untitled note"
     return "Deleted $shown for good. The repository’s git history still keeps it."
 }
@@ -252,7 +244,6 @@ internal fun TrashRoute(graph: NotebookGraph, onOpen: (String) -> Unit, onBack: 
             graph.api,
             graph.purge,
             requestSync = { graph.sync.requestSync() },
-            git = true,
         )
     }
     val folders = viewModel {
@@ -321,7 +312,7 @@ internal fun CoroutineScope.moveToTrashWithUndo(
     requestSync()
 }
 
-/** How long the server keeps a deleted folder in Trash (A560, the notes' 30 days). */
+/** How long a deleted folder stays in Trash on this phone (A560), as on the Mac. */
 internal val FOLDER_TRASH_RETENTION_MS = TimeUnit.DAYS.toMillis(30)
 
 /** What a deleted folder held, in the web's words (`folderContents`): "3 notes, 1 subfolder". */
