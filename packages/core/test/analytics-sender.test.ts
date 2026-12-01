@@ -21,8 +21,8 @@ import {
   forgetShared,
   sendNext,
   type SendOutcome,
-} from '../src/analytics/node/sender';
-import { AnalyticsStore } from '../src/analytics/node/store';
+} from '../src/analytics/sender';
+import { AnalyticsStore } from '../src/analytics/store';
 import { validateBatch } from '../src/analytics/validate';
 
 const INSTALL = '5c0e8f6a1b2c4d3e8f90a1b2c3d47a96';

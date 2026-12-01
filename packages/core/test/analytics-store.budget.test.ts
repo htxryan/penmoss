@@ -19,7 +19,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { STATES, type AnalyticsEvent, type StateCode } from '../src/analytics/events';
-import { AnalyticsStore, STEP_MS, type PruneStep } from '../src/analytics/node/store';
+import { AnalyticsStore, STEP_MS, type PruneStep } from '../src/analytics/store';
 
 const ON_CI = Boolean(process.env['CI']);
 const SLACK = ON_CI ? 2 : 1;

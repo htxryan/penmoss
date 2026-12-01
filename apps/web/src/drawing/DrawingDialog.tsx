@@ -20,7 +20,7 @@ import { macWindowStore, useMacWindowState } from '../desktop/mac-window';
 import { historyPlace } from '../router';
 import { DrawingCanvas } from './DrawingCanvas';
 import { takeDrawing, type DrawingResult } from './scene';
-import { drawingNotSaved, drawingTitle } from './words';
+import { drawingNotSaved, drawingTitle } from '@penmoss/core/drawing';
 import { useTrackedDialog } from '../analytics/dialog';
 
 /** Where the window goes once the drawing is kept: the bar's Back or Forward. */

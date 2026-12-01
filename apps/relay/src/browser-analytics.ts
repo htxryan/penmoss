@@ -31,7 +31,7 @@ import {
   type Inserted,
   type StoreApi,
 } from '@penmoss/core/analytics/host';
-import { analyticsBase, AnalyticsStore, type StoreDatabase } from '@penmoss/core/analytics/node';
+import { analyticsBase, AnalyticsStore, type StoreDatabase } from '@penmoss/core/analytics/store';
 import type { Blobs, SqlStorageLike } from './storage';
 
 /** What a browser's page asks of its record. */

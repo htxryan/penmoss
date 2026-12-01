@@ -23,6 +23,7 @@ Each is allowed in `.gitleaks.toml` by its shape, never by file, so a real secre
 - the fake analytics ref key (`0123456789abcdef`, repeated up to 64 characters) in the analytics contract and its tests (PEN-177);
 - keyboard shortcut strings (`Alt+Shift+…`) in the E2E key helpers and the editor's drag handle;
 - the repository's own name passed as an argument in a feedback test;
+- a fake AWS key (`AKIAABCDEFGHIJKLMNOP`) and a fake JWT among the feedback redaction cases, in the feedback contract and its test;
 - the relay's PEM parser, which matches the text of a private key header (no key is in the file).
 
 In history only: a Cloudflare Access application audience tag in the removed `apps/server/wrangler.jsonc`. It identifies the Access application and is not a credential.

@@ -12,12 +12,12 @@
  * Strikethrough is `⊘` (`⊘ ★ Call the bank`), and the editor strikes the line's text through.
  *
  * The glyphs a person uses are one synced setting, `symbols.list` (A743): up to nine entries,
- * one per shortcut slot, each a glyph, a name and a theme colour (D14). The web writes it in
- * its WorkspaceDoc; the Android app through `PUT /api/settings`, which checks it with
- * `symbolListProblem`.
+ * one per shortcut slot, each a glyph, a name and a theme colour (D14). Both apps write it in the
+ * notebook's WorkspaceDoc, the web checking it with `symbolListProblem` and Android with its
+ * `LineSymbols`, held to these rules by `contract/settings-v1.json`.
  */
 import { isColourLocked } from './colour-lock.js';
-import { isRecord } from './guards';
+import { isRecord } from './guards.js';
 
 /** The synced setting that holds the list (A743). */
 export const SYMBOLS_SETTING = 'symbols.list';

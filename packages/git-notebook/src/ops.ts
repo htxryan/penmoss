@@ -43,9 +43,6 @@ import { notebookSalt } from './layout';
 import { isPurged, markPurged } from './purge';
 import { formatBytes } from '@penmoss/core/words';
 
-/** A git notebook's own settings live under this user id in the WorkspaceDoc (A827). */
-export const NOTEBOOK_SETTINGS = NOTEBOOK_MAP;
-
 export class NotebookOpError extends Error {
   constructor(
     readonly code: string,
@@ -102,7 +99,7 @@ export class NotebookOps {
 
   /** The notebook's settings (A827): `timeZone`, `template.daily`, `template.weekly`, `sort`… */
   settings(): Record<string, unknown> {
-    return readSettings(this.workspace, NOTEBOOK_SETTINGS);
+    return readSettings(this.workspace, NOTEBOOK_MAP);
   }
 
   timeZone(): string {
@@ -111,7 +108,7 @@ export class NotebookOps {
   }
 
   setSetting(key: string, value: unknown): void {
-    setSetting(this.workspace, NOTEBOOK_SETTINGS, key, value);
+    setSetting(this.workspace, NOTEBOOK_MAP, key, value);
   }
 
   note(id: string): Y.Doc | undefined {

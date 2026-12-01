@@ -11,14 +11,14 @@
  * `excalidraw/fonts/`), and its font faces keep only those, never its CDN (font-faces.ts).
  */
 import type { DrawingFiles, DrawingServices } from '@penmoss/editor';
-import { keepFontFacesLocal } from '../../../web/src/drawing/font-faces';
 import {
   DRAWING_EDITOR_UNLOADED,
   DRAWING_UNREADABLE,
   drawingMissing,
   drawingNotSaved,
   drawingTitle,
-} from '../../../web/src/drawing/words';
+} from '@penmoss/core/drawing';
+import { prepareExcalidraw } from '@penmoss/web/src/drawing/font-faces';
 import type { OpenDrawing } from './drawing-editor';
 import type { DrawingShown } from './protocol';
 
@@ -42,15 +42,8 @@ let loading: Promise<DrawingEditorModule> | null = null;
 /** The drawing editor's chunk, loaded once; a failed load may be retried. */
 function loadDrawingEditor(): Promise<DrawingEditorModule> {
   if (!loading) {
-    const target = window as Window & {
-      EXCALIDRAW_ASSET_PATH?: string;
-      EXCALIDRAW_EXPORT_SOURCE?: string;
-    };
     // Beside the page in the APK: `…/assets/editor/excalidraw/`.
-    target.EXCALIDRAW_ASSET_PATH = new URL('excalidraw/', document.baseURI).href;
-    // The `source` a scene file names: Penmoss, as the Mac's do.
-    target.EXCALIDRAW_EXPORT_SOURCE = 'https://penmoss.app';
-    keepFontFacesLocal();
+    prepareExcalidraw(new URL('excalidraw/', document.baseURI).href);
     loading = import('./drawing-editor');
     loading.catch(() => (loading = null));
   }

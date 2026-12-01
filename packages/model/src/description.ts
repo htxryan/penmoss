@@ -10,7 +10,18 @@
  *
  * Each is one attribute, so it merges on its own.
  */
-import { HAND_WRITTEN, describedTextHash, type AiSetting } from '@penmoss/core/ai-description';
+import {
+  HAND_WRITTEN,
+  cutForPrompt,
+  describedTextHash,
+  folderLevels,
+  renderPrompt,
+  resolveAiDescription,
+  type AiEffective,
+  type AiSetting,
+} from '@penmoss/core/ai-description';
+import { displayTitle } from '@penmoss/core/titles';
+import { folderPath } from '@penmoss/core/workspace';
 import * as Y from '@y/y';
 import {
   AI_DESCRIPTION_ATTR,
@@ -21,7 +32,10 @@ import {
   readTitle,
 } from './note';
 import { frontmatterTags } from './tags';
-import { noteBodyForDisplay } from './markdown';
+import { bodyMarkdown, noteBodyForDisplay } from './markdown';
+import { isDeleted } from './note';
+import { noteTags } from './tags';
+import type { WorkspaceSnapshot } from './workspace';
 import { serializeMarkdown } from '@penmoss/core';
 
 const META_DESCRIPTION_OF = 'descriptionOf';
@@ -138,4 +152,73 @@ export function needsDescription(doc: Y.Doc): boolean {
   const of = readDescriptionOf(doc);
   if (of === HAND_WRITTEN) return false;
   return of !== noteTextHash(doc);
+}
+
+// --- what the Mac's and Android's describers share (PEN-161) ---
+
+/** What a describer reads of a notebook's tree. */
+export type DescribeTree = Pick<WorkspaceSnapshot, 'notes' | 'folders'>;
+
+/** What a describer says when the provider answers with nothing. */
+export const NO_DESCRIPTION_ANSWER = 'The AI provider answered with no description.';
+
+const folderOf = (tree: DescribeTree, noteId: string): string | null =>
+  tree.notes.find((note) => note.id === noteId)?.folderId ?? null;
+
+/** How a note's setting resolves (AD5): the note, its folders, the notebook, then the global one. */
+export function noteAiEffective(
+  tree: DescribeTree,
+  noteId: string,
+  doc: Y.Doc | null,
+  notebook: { readonly name: string; readonly value: AiSetting },
+  global: boolean,
+): AiEffective {
+  return resolveAiDescription({
+    note: doc ? readAiSetting(doc) : 'inherit',
+    folders: folderLevels(tree.folders, folderOf(tree, noteId)),
+    notebook,
+    global,
+  });
+}
+
+/**
+ * Why a note is not described now, or null when it is: in Trash, its setting Off, no text, a
+ * description someone wrote (AD12), or one for the text as it is; `force` (Describe Now) only
+ * passes the last two.
+ */
+export function describeSkip(
+  doc: Y.Doc,
+  on: boolean,
+  force: boolean,
+): 'deleted' | 'off' | 'empty' | 'hand' | 'described' | null {
+  if (isDeleted(doc)) return 'deleted';
+  if (!on) return 'off';
+  if (bodyMarkdown(doc).trim() === '') return 'empty';
+  if (!force && readDescriptionOf(doc) === HAND_WRITTEN) return 'hand';
+  if (!force && !needsDescription(doc)) return 'described';
+  return null;
+}
+
+/** The prompt `template` filled for a note: its title, text, tags, folder, notebook and today. */
+export function descriptionPrompt(
+  template: string,
+  doc: Y.Doc,
+  tree: DescribeTree,
+  noteId: string,
+  notebook: string,
+  date: string,
+): string {
+  const folderId = folderOf(tree, noteId);
+  const folder = folderId ? (folderPath(tree.folders, folderId) ?? '') : '';
+  return renderPrompt(template, {
+    title: displayTitle(readTitle(doc)),
+    body: cutForPrompt(bodyMarkdown(doc)),
+    tags: noteTags(doc)
+      .map((tag) => `#${tag}`)
+      .join(' '),
+    folder: folder || 'the top level',
+    notebook,
+    description: readDescription(doc) ?? '',
+    date,
+  });
 }

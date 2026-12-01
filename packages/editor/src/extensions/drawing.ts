@@ -18,6 +18,7 @@
  * read-only note, a drawing is a picture you can look at, with no buttons.
  */
 import { parseAttachmentPath } from '@penmoss/core/attachments';
+import { DRAWING_ALT, drawingTitle } from '@penmoss/core/drawing';
 import { Extension, type Editor } from '@tiptap/core';
 import type { Mark, Node as PMNode, Schema } from '@tiptap/pm/model';
 import { NodeSelection, Plugin, TextSelection, type Transaction } from '@tiptap/pm/state';
@@ -42,12 +43,6 @@ export interface DrawingServices {
    */
   edit(scene: string | null): Promise<DrawingFiles | null>;
 }
-
-/**
- * The alt text a new drawing gets, the slash menu's name for it: the markdown's
- * `![Excalidraw Diagram](…)`. Older drawings keep the `![Drawing](…)` they were made with.
- */
-export const DRAWING_ALT = 'Excalidraw Diagram';
 
 const SCHEME = /^[a-z][a-z0-9+.-]*:/i;
 
@@ -259,10 +254,10 @@ export class DrawingView implements NodeView {
       // Laid over the picture in the frame's one grid cell, not positioned (A1283).
       const tools = doc.createElement('span');
       tools.className = 'pm-drawing-tools';
-      const edit = toolButton(doc, 'Edit Excalidraw Diagram', ICON_PATHS.pencil, 'edit');
+      const edit = toolButton(doc, drawingTitle(false), ICON_PATHS.pencil, 'edit');
       edit.dataset['event'] = 'editor.drawing.edit';
       edit.addEventListener('click', () => this.open());
-      const remove = toolButton(doc, 'Delete Excalidraw Diagram', ICON_PATHS.trash, 'delete');
+      const remove = toolButton(doc, `Delete ${DRAWING_ALT}`, ICON_PATHS.trash, 'delete');
       remove.dataset['event'] = 'editor.drawing.delete';
       remove.addEventListener('click', () => this.remove());
       tools.append(edit, remove);

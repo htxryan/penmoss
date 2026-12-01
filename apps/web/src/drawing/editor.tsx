@@ -7,7 +7,7 @@ import type { ExcalidrawInitialDataState } from '@excalidraw/excalidraw/types';
 import { createRoot } from 'react-dom/client';
 import { DrawingDialog, type DrawingStep } from './DrawingDialog';
 import { parseScene, type DrawingResult } from './scene';
-import { DRAWING_UNREADABLE } from './words';
+import { DRAWING_UNREADABLE } from '@penmoss/core/drawing';
 
 export type { DrawingStep } from './DrawingDialog';
 export type { DrawingResult } from './scene';

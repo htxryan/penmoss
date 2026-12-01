@@ -13,35 +13,27 @@
 import {
   aiGlobalOf,
   cleanDescription,
-  cutForPrompt,
   DEFAULT_PROMPT,
   DEFAULT_TAG_PROMPT,
-  folderLevels,
   HAND_WRITTEN,
   parseAiSetting,
   pauseSecondsOf,
-  renderPrompt,
-  resolveAiDescription,
   AI_DESCRIPTION_GLOBAL_SETTING,
   AI_DESCRIPTION_NOTEBOOK_SETTING,
   AI_DESCRIPTION_PAUSE_SETTING,
   type AiEffective,
 } from '@penmoss/core/ai-description';
-import { folderPath } from '@penmoss/core/workspace';
 import {
-  needsDescription,
+  describeSkip,
+  descriptionPrompt,
+  NO_DESCRIPTION_ANSWER,
+  noteAiEffective,
   noteTextHash,
-  readAiSetting,
-  readDescription,
   readDescriptionOf,
   setAiDescription,
 } from '@penmoss/model/description';
-import { bodyMarkdown } from '@penmoss/model/markdown';
-import { isDeleted, readTitle } from '@penmoss/model/note';
-import { noteTags } from '@penmoss/model/tags';
 import { mergedSettings, readWorkspace } from '@penmoss/model/workspace';
 import type * as Y from '@y/y';
-import { displayTitle } from '@penmoss/core/titles';
 
 /** What the app says is set, read afresh before each note is described. */
 export interface AiConfig {
@@ -182,19 +174,18 @@ export class NotebookDescriber {
 
   /** How the note's setting resolves here: note, folders, notebook, then Describe Notes. */
   effective(id: string, doc: Y.Doc, global: boolean): AiEffective {
-    const snapshot = readWorkspace(this.notes.workspace);
-    const folderId = snapshot.notes.find((note) => note.id === id)?.folderId ?? null;
-    return resolveAiDescription({
-      note: readAiSetting(doc),
-      folders: folderLevels(snapshot.folders, folderId),
-      notebook: {
+    return noteAiEffective(
+      readWorkspace(this.notes.workspace),
+      id,
+      doc,
+      {
         name: this.notes.name,
         value: parseAiSetting(
           mergedSettings(this.notes.workspace)[AI_DESCRIPTION_NOTEBOOK_SETTING],
         ),
       },
       global,
-    });
+    );
   }
 
   /** Describes one note when it wants it; true when a description was written. */
@@ -246,11 +237,7 @@ export class NotebookDescriber {
   }
 
   private eligible(id: string, doc: Y.Doc, config: AiConfig, force: boolean): boolean {
-    if (isDeleted(doc)) return false;
-    if (!this.effective(id, doc, config.global).on) return false;
-    if (bodyMarkdown(doc).trim() === '') return false;
-    if (!force && (readDescriptionOf(doc) === HAND_WRITTEN || !needsDescription(doc))) return false;
-    return true;
+    return describeSkip(doc, this.effective(id, doc, config.global).on, force) === null;
   }
 
   private async run(id: string, force: boolean): Promise<AiAnswer | null> {
@@ -279,7 +266,7 @@ export class NotebookDescriber {
         return {
           ok: false,
           code: 'failed',
-          message: 'The AI provider answered with no description.',
+          message: NO_DESCRIPTION_ANSWER,
         };
       }
       let written = false;
@@ -298,19 +285,13 @@ export class NotebookDescriber {
   }
 
   private prompt(id: string, doc: Y.Doc, prompt: string): string {
-    const snapshot = readWorkspace(this.notes.workspace);
-    const folderId = snapshot.notes.find((note) => note.id === id)?.folderId ?? null;
-    const folder = folderId ? (folderPath(snapshot.folders, folderId) ?? '') : '';
-    return renderPrompt(prompt, {
-      title: displayTitle(readTitle(doc)),
-      body: cutForPrompt(bodyMarkdown(doc)),
-      tags: noteTags(doc)
-        .map((tag) => `#${tag}`)
-        .join(' '),
-      folder: folder || 'the top level',
-      notebook: this.notes.name,
-      description: readDescription(doc) ?? '',
-      date: new Date(this.now()).toISOString().slice(0, 10),
-    });
+    return descriptionPrompt(
+      prompt,
+      doc,
+      readWorkspace(this.notes.workspace),
+      id,
+      this.notes.name,
+      new Date(this.now()).toISOString().slice(0, 10),
+    );
   }
 }

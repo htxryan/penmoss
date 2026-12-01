@@ -1,11 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { formatHex, normaliseHex, parseHex } from '@penmoss/ui/theme';
 import {
-  formatHex,
   hexToHsv,
   hsvToHex,
   hsvToRgb,
-  normaliseHex,
-  parseHex,
   rgbToHsv,
   wheelPoint,
   wheelPosition,

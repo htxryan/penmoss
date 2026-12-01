@@ -31,6 +31,7 @@ import {
   setSetting,
   setSortMode,
   FOLDER_TRASH_DAYS,
+  NOTEBOOK_MAP,
   type TrashedFolder,
   type WorkspaceSnapshot,
 } from '@penmoss/model/workspace';
@@ -51,8 +52,6 @@ const ACTIVITY_LIST_MAX = 500;
 const LOG_LIMIT = 1000;
 /** The WorkspaceDoc root that marks entries undone: commit → `{ at, by }`. */
 const WORKSPACE_AGENT_UNDONE = 'agentUndone';
-/** The notebook's own settings (A827), as `NotebookOps` keeps them. */
-const SETTINGS_USER = 'notebook';
 
 type ActivityKind =
   | 'folder.create'
@@ -164,7 +163,7 @@ interface Reading {
 function readingOf(doc: Y.Doc): Reading {
   return {
     workspace: readWorkspace(doc),
-    settings: readSettings(doc, SETTINGS_USER),
+    settings: readSettings(doc, NOTEBOOK_MAP),
     // Every entry, whenever deleted: `changesOf` keeps those in Trash at the change's time.
     trash: readFolderTrash(doc, Number.NEGATIVE_INFINITY),
     purged: purgedIds(doc),
@@ -562,7 +561,7 @@ function applyInverses(
         break;
       }
       case 'settings': {
-        const live = readSettings(doc, SETTINGS_USER);
+        const live = readSettings(doc, NOTEBOOK_MAP);
         const moved = Object.keys(inverse.base).filter(
           (key) => JSON.stringify(live[key] ?? null) !== JSON.stringify(inverse.base[key] ?? null),
         );
@@ -574,7 +573,7 @@ function applyInverses(
           };
         }
         for (const [key, value] of Object.entries(inverse.set)) {
-          setSetting(doc, SETTINGS_USER, key, value === null ? undefined : value);
+          setSetting(doc, NOTEBOOK_MAP, key, value === null ? undefined : value);
         }
         break;
       }
@@ -622,7 +621,7 @@ function liveView(live: Y.Doc, at: number, purged: ReadonlySet<string>): LiveVie
     foldersIn,
     rootSortMode: snapshot.rootSortMode,
     trashedFolders: new Set(readFolderTrash(live, at).map((entry) => entry.id)),
-    settings: readSettings(live, SETTINGS_USER),
+    settings: readSettings(live, NOTEBOOK_MAP),
     purged,
   };
 }

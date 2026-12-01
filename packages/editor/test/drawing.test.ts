@@ -9,10 +9,10 @@ import { NodeSelection, TextSelection } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
 import { yUndoPluginKey } from '@y/prosemirror';
 import { describe, expect, it, vi } from 'vitest';
+import { DRAWING_ALT } from '@penmoss/core/drawing';
 import type { CollabEditor } from '../src/collab';
 import { availableBlockItems, BLOCK_ITEMS, filterBlockItems } from '../src/extensions/block-items';
 import {
-  DRAWING_ALT,
   drawingNode,
   drawingOf,
   placeDrawing,

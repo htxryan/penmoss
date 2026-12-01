@@ -52,7 +52,7 @@ import {
   type StoredEvent,
 } from './index';
 import { refOf } from './node/ref-key';
-import { Backoff, forgetShared, sendNext, type SendOutcome } from './node/sender';
+import { Backoff, forgetShared, sendNext, type SendOutcome } from './sender';
 
 /** An event to insert, with the state it was recorded in. */
 export interface Inserted {
