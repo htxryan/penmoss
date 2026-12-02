@@ -49,7 +49,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -93,6 +92,9 @@ data class PropertiesUi(
     val onRemove: (name: String) -> Unit,
 )
 
+/** A property's value as one line, as its questions name it: a list's items joined. */
+private fun shownValue(property: InfoProperty): String = property.text.ifEmpty { property.items.joinToString(", ") }
+
 /** A type's name, as the apps show it. */
 internal fun propertyTypeName(type: String): String = PropertiesCore.TYPE_NAMES[type] ?: type
 
@@ -102,6 +104,7 @@ internal fun PropertiesSection(ui: PropertiesUi) {
     var menu by remember { mutableStateOf<InfoProperty?>(null) }
     var renaming by remember { mutableStateOf<InfoProperty?>(null) }
     var retyping by remember { mutableStateOf<Pair<InfoProperty, String>?>(null) }
+    var removing by remember { mutableStateOf<InfoProperty?>(null) }
     var adding by remember { mutableStateOf(false) }
     val properties = ui.properties.orEmpty()
     Column(Modifier.fillMaxWidth().testTag("infoProperties")) {
@@ -129,7 +132,8 @@ internal fun PropertiesSection(ui: PropertiesUi) {
             onType = { to ->
                 if (to in property.lossy) retyping = property to to else ui.onRetype(property.name, to)
             },
-            onRemove = { ui.onRemove(property.name) },
+            // One with a value asks first (it goes with it); an empty one goes at once.
+            onRemove = { if (shownValue(property).isEmpty()) ui.onRemove(property.name) else removing = property },
             onDismiss = { menu = null },
         )
     }
@@ -146,11 +150,28 @@ internal fun PropertiesSection(ui: PropertiesUi) {
             onDismiss = { renaming = null },
         )
     }
+    removing?.let { property ->
+        val value = shownValue(property)
+        ConfirmDialog(
+            title = "Remove “${property.name}”?",
+            body = "Its value, “$value”, goes with it.",
+            confirmLabel = "Remove Property",
+            confirmEvent = "note.properties.remove-confirm",
+            cancelEvent = "note.properties.remove-cancel",
+            onConfirm = { ui.onRemove(property.name) },
+            onDismiss = { removing = null },
+            destructive = true,
+            confirmTag = "propertyRemoveConfirm",
+            cancelTag = "propertyRemoveCancel",
+            dialog = "propertyRemove",
+        )
+    }
     retyping?.let { (property, to) ->
+        val value = shownValue(property)
+        val typeName = propertyTypeName(to).lowercase()
         ConfirmDialog(
             title = "Change “${property.name}” to ${propertyTypeName(to)}?",
-            body = "Its value, “${property.text.ifEmpty { property.items.joinToString(", ") }}”, can’t be kept as " +
-                "${propertyTypeName(to).lowercase()} and will be cleared.",
+            body = "Its value, “$value”, can’t be kept as $typeName and will be cleared.",
             confirmLabel = "Change Type",
             confirmEvent = "note.properties.retype-confirm",
             cancelEvent = "note.properties.retype-cancel",
@@ -215,8 +236,7 @@ private fun PropertyRow(property: InfoProperty, ui: PropertiesUi, onMenu: () -> 
                 "other" -> Text(
                     property.text,
                     Modifier.testTag("propertyValue-${property.name}"),
-                    style = MaterialTheme.roles.meta,
-                    fontFamily = FontFamily.Monospace,
+                    style = MaterialTheme.roles.code,
                 )
                 else -> FieldValue(property, ui.editable) { set(it, emptyList()) }
             }
@@ -355,10 +375,11 @@ private fun PropertyMenuSheet(
             for (type in PropertiesCore.TYPES) {
                 val current = type == property.type
                 SheetAction(
-                    if (current) "✓ ${propertyTypeName(type)}" else propertyTypeName(type),
+                    propertyTypeName(type),
                     "propertyType-$type",
                     "note.properties.type",
                     tracked.done { onDismiss(); if (!current) onType(type) },
+                    checked = current,
                 )
             }
             SheetAction("Remove Property", "propertyAction-remove", "note.properties.remove", tracked.done { onDismiss(); onRemove() })

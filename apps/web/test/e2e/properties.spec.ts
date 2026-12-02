@@ -116,6 +116,11 @@ test('properties: added by type, edited, renamed, retyped, removed, and written 
   // Remove Property.
   await property(page, 'finished').getByTestId('property-name').click();
   await page.getByTestId('property-remove').click();
+  // It has a value: asked first, naming it.
+  const ask2 = panel.getByTestId('property-remove-ask');
+  await expect(ask2).toContainText('Remove “finished”?');
+  await expect(ask2).toContainText('Its value, “true”, goes with it.');
+  await ask2.getByTestId('property-remove-confirm').click();
   await expect(property(page, 'finished')).toHaveCount(0);
 
   // The file holds them after Penmoss's keys, in order, each as YAML of its type.

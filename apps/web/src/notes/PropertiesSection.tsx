@@ -27,6 +27,7 @@ import type { Yjs14Replica } from '@penmoss/model/yjs14';
 import { Select } from '@penmoss/ui/controls/Select';
 import { Icon } from '@penmoss/ui/icons';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { record } from '../analytics/record';
 import { ConfirmBlock } from '../shell/ConfirmBlock';
 import { Menu, MenuItem } from '../shell/Menu';
 import { useNoteList } from './hooks';
@@ -54,6 +55,10 @@ function emptyValue(type: SettableType): PropertyValue {
 /** A value as one line of text, for a text field or the Other row. */
 function valueText(value: PropertyValue): string {
   if (value === null) return '';
+  // A list's items as one line, as Android shows them in its questions.
+  if (Array.isArray(value) && value.every((item) => typeof item === 'string')) {
+    return value.join(', ');
+  }
   if (typeof value === 'string') return value;
   if (typeof value === 'number' || typeof value === 'boolean') return String(value);
   return JSON.stringify(value);
@@ -188,11 +193,13 @@ function PropertyRow({
   property,
   onRename,
   onRetype,
+  onRemove,
 }: {
   doc: Yjs14Replica['doc'];
   property: Property;
   onRename: () => void;
   onRetype: (to: SettableType) => void;
+  onRemove: () => void;
 }) {
   const { name, value } = property;
   const type = propertyTypeOf(property);
@@ -275,7 +282,7 @@ function PropertyRow({
           danger
           data-event="note.properties.remove"
           data-testid="property-remove"
-          onClick={() => removeProperty(doc, name)}
+          onClick={onRemove}
         >
           Remove Property
         </MenuItem>
@@ -352,6 +359,11 @@ function NameForm({
           const next = event.target.value;
           setName(next);
           setError(null);
+          // A name chosen from the suggestions (the list's pick replaces the text), as Android's chip.
+          const input = event.nativeEvent as InputEvent;
+          if (input.inputType === 'insertReplacementText' && known.has(next.trim())) {
+            record('click', 'note.properties.suggestion');
+          }
           // A name other notes use brings its type, until a type is picked here.
           const used = known.get(next.trim());
           if (initialType !== null && !typed && used && used !== 'other') setType(used);
@@ -417,6 +429,7 @@ export function PropertiesSection({ replica }: { replica: Yjs14Replica | null })
   const [adding, setAdding] = useState(false);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [retyping, setRetyping] = useState<{ name: string; to: SettableType } | null>(null);
+  const [removing, setRemoving] = useState<string | null>(null);
   const doc = replica?.doc ?? null;
   const properties = doc ? readProperties(doc) : [];
   // The names other notes use, with their types (the first seen wins), for Add Property….
@@ -443,6 +456,18 @@ export function PropertiesSection({ replica }: { replica: Yjs14Replica | null })
     setRetyping(null);
     setProperty(doc, name, converted.value, null, to);
   };
+  // Removing one with a value asks first (it goes with it); an empty one goes at once.
+  const remove = (name: string, force = false) => {
+    const current = properties.find((property) => property.name === name);
+    if (!current) return;
+    if (!force && valueText(current.value) !== '') {
+      setRemoving(name);
+      return;
+    }
+    setRemoving(null);
+    removeProperty(doc, name);
+  };
+  const removal = removing ? properties.find((property) => property.name === removing) : undefined;
   const pending = retyping
     ? properties.find((property) => property.name === retyping.name)
     : undefined;
@@ -481,10 +506,42 @@ export function PropertiesSection({ replica }: { replica: Yjs14Replica | null })
                 property={property}
                 onRename={() => setRenaming(property.name)}
                 onRetype={(to) => retype(property.name, to)}
+                onRemove={() => remove(property.name)}
               />
             ),
           )}
         </div>
+      ) : null}
+      {removal ? (
+        <ConfirmBlock
+          className="prop-confirm"
+          testId="property-remove-ask"
+          onCancel={() => setRemoving(null)}
+          title={`Remove “${removal.name}”?`}
+        >
+          <p className="muted">{`Its value, “${valueText(removal.value)}”, goes with it.`}</p>
+          <div className="prop-form-actions">
+            <button
+              type="button"
+              className="btn danger"
+              data-ui="submit"
+              data-event="note.properties.remove-confirm"
+              data-testid="property-remove-confirm"
+              onClick={() => remove(removal.name, true)}
+            >
+              Remove Property
+            </button>
+            <button
+              type="button"
+              className="btn"
+              data-ui="dismiss"
+              data-event="note.properties.remove-cancel"
+              onClick={() => setRemoving(null)}
+            >
+              Cancel
+            </button>
+          </div>
+        </ConfirmBlock>
       ) : null}
       {retyping && pending ? (
         <ConfirmBlock

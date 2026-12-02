@@ -97,6 +97,10 @@ class PropertiesTest {
         compose.onNodeWithTag("propertyFormSubmit").performClick()
         compose.onNodeWithTag("propertyName-finished").performClick()
         compose.onNodeWithTag("propertyAction-remove").performScrollTo().performClick()
+        // It has a value: asked first, naming it.
+        compose.onNodeWithText("Remove “finished”?").assertExists()
+        compose.onNodeWithText("Its value, “true”, goes with it.").assertExists()
+        compose.onNodeWithTag("propertyRemoveConfirm").performClick()
         assertEquals(
             listOf("retype:rating:text", "retype:author:number", "rename:started:started-on", "remove:finished"),
             calls,
