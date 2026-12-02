@@ -1,0 +1,43 @@
+# Deletes closed pull requests' Actions caches (A1754), on every push to main (a merge is one) and
+# by hand. The repository has 10 GB of cache; a busy pull request's Gradle build caches (about
+# 1 GB a run) filled it, and GitHub then evicted main's Gradle downloads, so main's Android jobs
+# fetched everything again and one failed on a plugin download (2 Dec 2026). A closed pull
+# request's caches are never read again. Not on pull_request: a job there must be a required
+# check (docs/ci.md §8), and this one is housekeeping.
+name: Cache cleanup
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cache-cleanup
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    name: Delete closed pull requests' caches
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      pull-requests: read
+    steps:
+      - name: Delete the caches of each refs/pull/<n>/merge whose pull request is closed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh cache list --limit 1000 --json ref --jq '.[].ref' |
+            sed -n 's|^refs/pull/\([0-9]*\)/merge$|\1|p' | sort -u |
+            while read -r pr; do
+              state=$(gh pr view "$pr" --json state --jq .state)
+              if [ "$state" != OPEN ]; then
+                echo "Pull request $pr is $state: deleting its caches"
+                gh cache delete --all --ref "refs/pull/$pr/merge"
+              fi
+            done
