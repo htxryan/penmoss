@@ -8,6 +8,7 @@ import { useTabs } from './hooks';
 import { TabMark } from './TabStrip';
 import { useTrackedDialog } from '../analytics/dialog';
 import { useOutsidePress } from '../shell/popover';
+import { anchoredStyle, useAnchoredPlace } from '../shell/anchored';
 
 /**
  * All Tabs (AC12): every open tab in a list that filters as you type, each with its ⌘ number;
@@ -28,16 +29,15 @@ export function AllTabs({
   const [at, setAt] = useState(0);
   const panel = useRef<HTMLDivElement>(null);
   const apple = isApplePlatform();
+  // Under its button, its right edge on the button's.
+  const place = useAnchoredPlace(panel, () => anchor.current?.getBoundingClientRect(), [anchor], {
+    align: 'end',
+    gap: 4,
+  });
+  // The filter takes the focus once the panel is placed: a hidden panel cannot take it.
   useLayoutEffect(() => {
-    // Under its button, its right edge on the button's.
-    const rect = anchor.current?.getBoundingClientRect();
-    const element = panel.current;
-    if (rect && element) {
-      element.style.top = `${rect.bottom + 4}px`;
-      element.style.right = `${Math.max(8, window.innerWidth - rect.right)}px`;
-      element.style.visibility = 'visible';
-    }
-  }, [anchor]);
+    if (place) panel.current?.querySelector<HTMLInputElement>('input')?.focus();
+  }, [place]);
   const tracked = useTrackedDialog('allTabs');
   useOutsidePress([anchor, panel], () => onClose(), { capture: true });
 
@@ -70,7 +70,7 @@ export function AllTabs({
       role="dialog"
       aria-label="All Tabs"
       data-testid="all-tabs"
-      style={{ visibility: 'hidden' }}
+      style={anchoredStyle(place)}
     >
       <PickerField
         dialog="allTabs"

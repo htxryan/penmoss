@@ -3,12 +3,12 @@ import {
   useEffectEvent,
   useLayoutEffect,
   useRef,
-  useState,
   type KeyboardEvent,
   type ReactNode,
   type RefObject,
 } from 'react';
 import { MENU_ITEMS, menuKeyDown } from './menu-keys';
+import { anchoredStyle, pointBox, useAnchoredPlace } from './anchored';
 import { useOutsidePress } from './popover';
 
 /**
@@ -44,17 +44,8 @@ export function ContextMenu({
   readonly children: ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [place, setPlace] = useState<{ left: number; top: number } | null>(null);
-
   // Kept inside the window: flipped left of or above the pointer when it would overflow.
-  useLayoutEffect(() => {
-    const menu = ref.current;
-    if (!menu) return;
-    const { offsetWidth: width, offsetHeight: height } = menu;
-    const left = x + width + 8 > window.innerWidth ? Math.max(8, x - width) : x;
-    const top = y + height + 8 > window.innerHeight ? Math.max(8, y - height) : y;
-    setPlace({ left, top });
-  }, [x, y]);
+  const place = useAnchoredPlace(ref, () => pointBox(x, y), [x, y], { flip: true, gap: 0 });
   // Focus once placed: a hidden element (before it is measured) cannot take it.
   useLayoutEffect(() => {
     if (!place) return;
@@ -89,9 +80,7 @@ export function ContextMenu({
       role="menu"
       aria-label={label}
       data-testid="context-menu"
-      style={
-        place ? { left: place.left, top: place.top } : { left: x, top: y, visibility: 'hidden' }
-      }
+      style={anchoredStyle(place)}
       onKeyDown={onKeyDown}
       onContextMenu={(event) => event.preventDefault()}
     >

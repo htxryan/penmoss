@@ -17,7 +17,7 @@ import {
 } from '@penmoss/editor';
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { CommentDraft, CommentThread } from './CommentsPanel';
-import { placePopover, type PopoverPlace } from './popover-place';
+import { placeAnchored, type AnchoredPlace } from '../shell/anchored';
 import { DialogClose } from '../shell/DialogClose';
 import { useOutsidePress } from '../shell/popover';
 
@@ -45,7 +45,7 @@ export function CommentPopover({
   readonly onCreated: (id: string) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [place, setPlace] = useState<PopoverPlace | null>(null);
+  const [place, setPlace] = useState<AnchoredPlace | null>(null);
   const placed =
     floating.kind === 'thread'
       ? (threads.find((each) => each.thread.id === floating.id) ?? null)
@@ -67,7 +67,7 @@ export function CommentPopover({
       const box = range ? rangeRect(editor.view, range.from, range.to) : null;
       // Its text went (an orphan): it stays where it was.
       if (!box) return;
-      const next = placePopover(
+      const next = placeAnchored(
         box,
         { width: element.offsetWidth, height: element.offsetHeight },
         { width: window.innerWidth, height: window.innerHeight },
