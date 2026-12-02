@@ -81,7 +81,7 @@ function relayOver(nb: ReturnType<typeof testNotebook>) {
     }
     if (path === '/notebooks/add/call') {
       const { name } = JSON.parse(body as string) as { name: string };
-      return Response.json({ answer: name === 'list' ? [listed] : null });
+      return Response.json({ ok: true, value: name === 'list' ? [listed] : null });
     }
     return new Response('Not Found', { status: 404 });
   };

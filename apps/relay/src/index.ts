@@ -7,6 +7,7 @@
  * the local MCP server's tools on the git-notebook engine over GitHub's API. The relay stores no
  * notes that GitHub does not: each copy is a cache, rebuilt from its repository.
  */
+import { mcpRefusal, refusal } from './answers';
 import { OAuthProvider } from '@cloudflare/workers-oauth-provider';
 import { GitHubBrowse } from '@penmoss/git-notebook/github-browse';
 import { AddBridge, keepOwnerToken } from './add-bridge';
@@ -115,7 +116,7 @@ export class RelayNotebook extends DurableObject<Env> implements RelayStore {
   override fetch(request: Request): Promise<Response> {
     const relay = this.relay();
     if ('problem' in relay) {
-      return Promise.resolve(Response.json({ error: relay.problem }, { status: 503 }));
+      return Promise.resolve(mcpRefusal(503, relay.problem));
     }
     return relay.handle(request);
   }
@@ -214,19 +215,18 @@ export class RelayNotebook extends DurableObject<Env> implements RelayStore {
   ): Promise<unknown> {
     const [key, token] = args;
     if (typeof key !== 'string') return null;
-    const refused = (message: string) => ({ ok: false, error: { code: 'relay', message } });
     if (name === 'removeNotebook') {
       const id = (await this.notebooks()).find((each) => each.key === key)?.id ?? key;
       const removed = await this.remove(key);
       return 'problem' in removed
-        ? refused(removed.problem)
+        ? refusal('relay', removed.problem)
         : { ok: true, value: { notebookId: id } };
     }
     if (typeof token !== 'string' || !token.trim()) {
-      return refused('A notebook on this relay needs a token, or the relay’s GitHub App.');
+      return refusal('relay', 'A notebook on this relay needs a token, or the relay’s GitHub App.');
     }
     const replaced = await this.replaceToken(key, token.trim());
-    return 'problem' in replaced ? refused(replaced.problem) : { ok: true, value: null };
+    return 'problem' in replaced ? refusal('relay', replaced.problem) : { ok: true, value: null };
   }
 
   /** One git call from the app in a browser (PEN-198), for the notebook at `key`. */
@@ -250,10 +250,7 @@ export class RelayNotebook extends DurableObject<Env> implements RelayStore {
   /** A writer call from the app in a browser (PEN-199), for a notebook the relay serves. */
   writerCall(key: string, who: Borrower, call: WriterCall): Promise<WriterAnswer> {
     if (!readNotebookList(this.blobs).some((each) => placeKey(each) === key)) {
-      return Promise.resolve({
-        ok: false,
-        error: { code: 'not_found', message: 'This relay doesn’t serve that notebook.' },
-      });
+      return Promise.resolve(refusal('not_found', 'This relay doesn’t serve that notebook.'));
     }
     return this.writers().call(key, who, call);
   }
@@ -340,7 +337,7 @@ const mcpHandler = {
     const basics = readBasics(env);
     // A grant made for another account (the setting changed since) no longer opens the notes.
     if ('problem' in basics || !sameLogin(ctx.props?.login, basics.owner)) {
-      return Response.json({ error: 'This grant is not for this relay.' }, { status: 403 });
+      return mcpRefusal(403, 'This grant is not for this relay.');
     }
     return (storeOf(env) as unknown as { fetch(request: Request): Promise<Response> }).fetch(
       request,

@@ -426,7 +426,14 @@ describe('MCP over HTTP', () => {
     expect(
       (await post(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }))).status,
     ).toBe(202);
-    expect((await relay.handle(new Request('https://x/mcp'))).status).toBe(405);
+    const get = await relay.handle(new Request('https://x/mcp'));
+    expect(get.status).toBe(405);
+    // A refusal on the MCP endpoint is a JSON-RPC error, as every answer there is (A1747).
+    expect(await get.json()).toMatchObject({
+      jsonrpc: '2.0',
+      id: null,
+      error: { code: -32000, message: 'POST JSON-RPC messages to this endpoint.' },
+    });
     expect((await post('{nope')).status).toBe(400);
     const batch = await post(
       JSON.stringify([

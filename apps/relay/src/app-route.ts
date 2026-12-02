@@ -10,11 +10,12 @@
  * in and the session's call token, which every call it makes carries: its git calls
  * (`/app/git/…`), writers (`/app/writer`), usage record (`/app/analytics`) and session.
  */
+import { appJson, appRefusal, refusal } from './answers';
 import { encodeWire } from '@penmoss/git-notebook';
 import { contentSecurityPolicy } from '../../web/csp';
 import { analyticsCall, osNamed } from './browser-analytics';
 import { MAX_CALL_BYTES } from './browser-git';
-import { isBrowserId, writerCall, type Borrower, type WriterAnswer } from './browser-writers';
+import { isBrowserId, writerCall, type Borrower } from './browser-writers';
 import { sameLogin, type RelayBasics } from './config';
 import { escape, linkButton, notSetUp, page, para } from './pages';
 import {
@@ -117,7 +118,7 @@ function sessionAnswer(session: Session, origin: string, cookie: string | null =
 
 /** A body for the app's git calls: the refusal in the wire's shape, so the page reads it alike. */
 const gitRefusal = (status: number, code: string, message: string) =>
-  new Response(encodeWire({ ok: false, error: { code, message } }), {
+  new Response(encodeWire(refusal(code, message)), {
     status,
     headers: GIT_HEADERS,
   });
@@ -172,19 +173,11 @@ async function writerRoute(
   basics: RelayBasics,
 ): Promise<Response> {
   const session = await readSession(env.OAUTH_KV, request);
-  const json = (status: number, body: WriterAnswer) =>
-    Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
   if (!session || !sameLogin(session.login, basics.owner)) {
-    return json(401, {
-      ok: false,
-      error: { code: 'signed_out', message: 'Sign in to this relay again.' },
-    });
+    return appRefusal(401, 'signed_out', 'Sign in to this relay again.');
   }
   if (!callIsOwn(request, session)) {
-    return json(403, {
-      ok: false,
-      error: { code: 'not_own', message: 'This call isn’t from this relay’s page.' },
-    });
+    return appRefusal(403, 'not_own', 'This call isn’t from this relay’s page.');
   }
   const body = (await request.json().catch(() => null)) as {
     notebook?: unknown;
@@ -198,16 +191,13 @@ async function writerRoute(
     typeof body?.notebook !== 'string' ||
     (browser !== undefined && browser !== null && !isBrowserId(browser))
   ) {
-    return json(400, {
-      ok: false,
-      error: { code: 'invalid_request', message: 'Not a writer call.' },
-    });
+    return appRefusal(400, 'invalid_request', 'Not a writer call.');
   }
   const who: Borrower = isBrowserId(browser)
     ? { kind: 'kept', browser }
     : { kind: 'shared', session: session.id };
   const answer = await storeOf(env).writerCall(body.notebook, who, call);
-  return json(answer.ok ? 200 : 404, answer);
+  return appJson(answer.ok ? 200 : 404, answer);
 }
 
 /**
@@ -220,19 +210,14 @@ async function analyticsRoute(
   basics: RelayBasics,
 ): Promise<Response> {
   const session = await readSession(env.OAUTH_KV, request);
-  const json = (status: number, body: unknown) =>
-    Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
   if (!session || !sameLogin(session.login, basics.owner)) {
-    return json(401, { ok: false, error: { code: 'signed_out', message: 'Sign in again.' } });
+    return appRefusal(401, 'signed_out', 'Sign in again.');
   }
   if (!callIsOwn(request, session)) {
-    return json(403, { ok: false, error: { code: 'not_own', message: 'Not from this page.' } });
+    return appRefusal(403, 'not_own', 'Not from this page.');
   }
   if (session.mode !== 'kept') {
-    return json(403, {
-      ok: false,
-      error: { code: 'shared', message: 'A shared computer keeps no usage record.' },
-    });
+    return appRefusal(403, 'shared', 'A shared computer keeps no usage record.');
   }
   const body = (await request.json().catch(() => null)) as {
     browser?: unknown;
@@ -241,7 +226,7 @@ async function analyticsRoute(
   } | null;
   const call = analyticsCall(body?.call);
   if (!call || !isBrowserId(body?.browser)) {
-    return json(400, { ok: false, error: { code: 'invalid_request', message: 'Not a call.' } });
+    return appRefusal(400, 'invalid_request', 'Not a call.');
   }
   // Global Privacy Control or Do Not Track keeps the record here, as DO_NOT_TRACK on a Mac.
   const optedOut = request.headers.get('sec-gpc') === '1' || request.headers.get('dnt') === '1';
@@ -249,7 +234,7 @@ async function analyticsRoute(
     os: osNamed(body.os),
     optedOut,
   });
-  return json(200, { ok: true, value });
+  return appJson(200, { ok: true, value });
 }
 
 const APP_SESSION_CALLS = new Set(['/app/session', '/app/session/away', '/app/sign-out']);
@@ -269,24 +254,21 @@ async function appSessionCall(
   basics: RelayBasics,
 ): Promise<Response> {
   const json = (status: number, body: unknown, cookie?: string) =>
-    Response.json(body, {
-      status,
-      headers: { 'cache-control': 'no-store', ...(cookie ? { 'set-cookie': cookie } : {}) },
-    });
+    appJson(status, body, cookie ? { 'set-cookie': cookie } : {});
   const session = await readSession(env.OAUTH_KV, request);
   if (!session || !sameLogin(session.login, basics.owner)) {
-    return json(401, { ok: false, error: { code: 'signed_out', message: 'Sign in again.' } });
+    return appRefusal(401, 'signed_out', 'Sign in again.');
   }
   if (url.pathname === '/app/session/away') {
     const token = await request.text();
     if (session.mode !== 'shared' || token !== session.csrf || !sameSite(request)) {
-      return json(403, { ok: false });
+      return appRefusal(403, 'not_own', 'Not from this page.');
     }
     await keepSession(env.OAUTH_KV, session, 'shared', true);
     return json(200, { ok: true });
   }
   if (!callIsOwn(request, session)) {
-    return json(403, { ok: false, error: { code: 'not_own', message: 'Not from this page.' } });
+    return appRefusal(403, 'not_own', 'Not from this page.');
   }
   const body = (await request.json().catch(() => null)) as {
     mode?: unknown;
@@ -295,7 +277,7 @@ async function appSessionCall(
   if (url.pathname === '/app/session') {
     const mode = body?.mode;
     if (mode !== 'kept' && mode !== 'shared') {
-      return json(400, { ok: false, error: { code: 'invalid_request', message: 'No mode.' } });
+      return appRefusal(400, 'invalid_request', 'No mode.');
     }
     return json(200, { ok: true }, await keepSession(env.OAUTH_KV, session, mode));
   }
@@ -342,10 +324,7 @@ export async function appRoute(
   const owner = session && sameLogin(session.login, basics.owner) ? session : null;
   if (url.pathname === '/app/session') {
     if (!owner) {
-      return Response.json(
-        { ok: false, error: { code: 'signed_out', message: 'Sign in to this relay again.' } },
-        { status: 401, headers: { 'cache-control': 'no-store' } },
-      );
+      return appRefusal(401, 'signed_out', 'Sign in to this relay again.');
     }
     // Each visit renews it: a kept browser's for 30 days, a shared one's for 5 minutes (A1712).
     const renewed = owner.mode ? await keepSession(env.OAUTH_KV, owner, owner.mode) : null;
