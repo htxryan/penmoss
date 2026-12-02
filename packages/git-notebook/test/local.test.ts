@@ -357,7 +357,7 @@ describe('the local MCP server', () => {
   }
 
   it('creates, reads, sets and removes custom properties, and writes them in the file (PEN-208)', async () => {
-    const { tool, nb, clone } = await server();
+    const { tool, nb, clone, notebook } = await server();
     const made = await tool('create_note', {
       title: 'Overstory',
       markdown: '---\nauthor: Richard Powers\n---\nRead it.\n',
@@ -388,6 +388,16 @@ describe('the local MCP server', () => {
     await clone.engine.sync();
     const file = new TextDecoder().decode(nb.remote.read(nb.head()!, 'Overstory.md')!);
     expect(file).toContain('\nrating: 5\ngenre: [fiction]\nfinished: 2026-11-28\n---\n');
+    // The names the notebook's notes use, for Android's Add Property… (PEN-208 T3).
+    await tool('create_note', { title: 'Bewilderment', properties: { rating: '5 stars' } });
+    await tool('create_note', { title: 'Orfeo', properties: { rating: 3 } });
+    expect(notebook.propertyNames()).toEqual({
+      properties: [
+        { name: 'finished', type: 'date', notes: 1 },
+        { name: 'genre', type: 'list', notes: 1 },
+        { name: 'rating', type: 'number', notes: 3 },
+      ],
+    });
   });
 
   it("lists the remote server's tools and schemas, minus the documented absences", async () => {

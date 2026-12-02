@@ -27,7 +27,7 @@ A tag is a word after `#`, such as `#ideas`. Tags nest with `/`: `#work/plans` i
 
 ## Properties
 
-Properties are a note's own fields, such as `status: reading`, kept at the top of its file as Obsidian keeps them. **Add Property…** in the note's **Metadata** adds one; click a property's name to rename it, change its type or remove it.
+Properties are a note's own fields, such as `status: reading`, kept at the top of its file as Obsidian keeps them. **Add Property…** in the note's **Metadata** adds one; click or tap a property's name to rename it, change its type or remove it.
 
 ## Quick Access
 

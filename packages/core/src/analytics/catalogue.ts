@@ -334,6 +334,13 @@ export const DIALOG_NAMES: readonly string[] = [
   'tagFilter',
   'tagRename',
   // A tag's description (A1677): its menu, the description, Generate All, no provider.
+  // A note's properties on Android (PEN-208 T3): a property's sheet, Add and Rename, a lossy type change, the pickers.
+  'propertyMenu',
+  'propertyAdd',
+  'propertyRename',
+  'propertyRetype',
+  'propertyDate',
+  'propertyTime',
   'tagMenu',
   'tagDescription',
   'tagsGenerate',
@@ -1115,6 +1122,7 @@ export const CLICK_NAMES: readonly string[] = [
   'note.properties.rename',
   'note.properties.retype-cancel',
   'note.properties.retype-confirm',
+  'note.properties.suggestion',
   'note.properties.type',
   // AI Descriptions (PEN-161): the Metadata tab's control, Settings, the folder menu, the first run.
   'note.ai.clear',

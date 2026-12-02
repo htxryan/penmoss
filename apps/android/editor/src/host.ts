@@ -204,6 +204,12 @@ export class EditorHost extends HostNoteActions {
       case 'setTag':
         this.setTag(message.noteId, message.tag, message.on);
         return;
+      case 'setProperty':
+      case 'renameProperty':
+      case 'retypeProperty':
+      case 'removeProperty':
+        this.property(message);
+        return;
       case 'copy':
         this.copy(message.noteId, message.format, message.scope);
         return;

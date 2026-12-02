@@ -141,6 +141,27 @@ internal fun BridgeProtocol.encodeToEditor(message: ToEditor): String = buildJso
             type("answerDescription", message.noteId)
             put("answer", message.answer)
         }
+        is ToEditor.SetProperty -> {
+            type("setProperty", message.noteId)
+            put("name", message.name)
+            put("propertyType", message.propertyType)
+            put("input", message.input)
+            putJsonArray("items") { message.items.forEach { add(it) } }
+        }
+        is ToEditor.RenameProperty -> {
+            type("renameProperty", message.noteId)
+            put("from", message.from)
+            put("to", message.to)
+        }
+        is ToEditor.RetypeProperty -> {
+            type("retypeProperty", message.noteId)
+            put("name", message.name)
+            put("propertyType", message.propertyType)
+        }
+        is ToEditor.RemoveProperty -> {
+            type("removeProperty", message.noteId)
+            put("name", message.name)
+        }
         is ToEditor.NoteContent -> {
             type("noteContent", message.noteId)
             put("state", message.state.wire)
@@ -294,6 +315,28 @@ internal fun BridgeProtocol.decodeToEditorMessage(raw: String): ToEditor? {
         "setDescription" -> ToEditor.SetDescription(noteId, value.string("text")?.takeIf { it.length <= MAX_DESCRIPTION_CHARS } ?: return null)
         "setAiDescription" -> ToEditor.SetAiDescription(noteId, value.string("value")?.takeIf { it in AI_SETTINGS } ?: return null)
         "answerDescription" -> ToEditor.AnswerDescription(noteId, value.string("answer")?.takeIf { it == "keep" || it == "update" } ?: return null)
+        "setProperty" -> {
+            val items = value["items"] as? JsonArray ?: return null
+            if (items.size > PropertiesCore.COUNT_MAX) return null
+            ToEditor.SetProperty(
+                noteId,
+                value.string("name")?.takeIf(::isPropertyName) ?: return null,
+                value.string("propertyType")?.takeIf { it in PropertiesCore.TYPES } ?: return null,
+                value.string("input")?.takeIf { it.length <= PropertiesCore.VALUE_MAX } ?: return null,
+                items.map { item -> item.stringOrNull?.takeIf { it.length <= PropertiesCore.VALUE_MAX } ?: return null },
+            )
+        }
+        "renameProperty" -> ToEditor.RenameProperty(
+            noteId,
+            value.string("from")?.takeIf(::isPropertyName) ?: return null,
+            value.string("to")?.takeIf(::isPropertyName) ?: return null,
+        )
+        "retypeProperty" -> ToEditor.RetypeProperty(
+            noteId,
+            value.string("name")?.takeIf(::isPropertyName) ?: return null,
+            value.string("propertyType")?.takeIf { it in PropertiesCore.TYPES } ?: return null,
+        )
+        "removeProperty" -> ToEditor.RemoveProperty(noteId, value.string("name")?.takeIf(::isPropertyName) ?: return null)
         "noteContent" -> {
             val state = ContentState.of(value.string("state")) ?: return null
             val updates = storedOf(value["updates"]) ?: return null

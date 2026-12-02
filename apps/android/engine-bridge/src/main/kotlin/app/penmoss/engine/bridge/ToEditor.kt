@@ -120,6 +120,27 @@ sealed interface ToEditor {
     data class AnswerDescription(val noteId: String, val answer: String) : ToEditor
 
     /**
+     * Sets one of the open note's properties from what was typed in its field (PEN-208 T3): [input]
+     * for every type but a list, a list's [items]; an empty field of [propertyType] adds an empty one.
+     */
+    data class SetProperty(
+        val noteId: String,
+        val name: String,
+        val propertyType: String,
+        val input: String,
+        val items: List<String> = emptyList(),
+    ) : ToEditor
+
+    /** Renames a property, keeping its value and place (PEN-208 T3). */
+    data class RenameProperty(val noteId: String, val from: String, val to: String) : ToEditor
+
+    /** Changes a property's type, keeping what of its value it can (PEN-208 T3). */
+    data class RetypeProperty(val noteId: String, val name: String, val propertyType: String) : ToEditor
+
+    /** Removes a property (PEN-208 T3). */
+    data class RemoveProperty(val noteId: String, val name: String) : ToEditor
+
+    /**
      * Make the daily or weekly note for [day] (or today in [timeZone] when null) from
      * [template], exactly as the web does (T40 P5): the page resolves the period with core's
      * functions (never the phone's zone), builds it with the deterministic `periodicNote` and
@@ -177,3 +198,17 @@ sealed interface ToEditor {
 
 /** One frontmatter field as the web's Info panel shows it (T40 P7, NT23). */
 data class InfoField(val key: String, val value: String)
+
+/**
+ * One of the note's properties as the Metadata sheet shows it (PEN-208 T3): its name, its type
+ * (`text`, `number`, `checkbox`, `date`, `datetime`, `list`, or `other`, read-only), its value as
+ * one line of text (a checkbox's `true` or `false`, Other's JSON), a list's [items], and the types
+ * a change to would lose its value ([lossy]), so the sheet asks first.
+ */
+data class InfoProperty(
+    val name: String,
+    val type: String,
+    val text: String,
+    val items: List<String> = emptyList(),
+    val lossy: List<String> = emptyList(),
+)

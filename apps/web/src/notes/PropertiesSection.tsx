@@ -8,6 +8,8 @@ import {
   convertPropertyValue,
   PROPERTY_TYPE_NAMES,
   PROPERTY_TYPES,
+  propertyFromInput,
+  propertyNameMessage,
   propertyNameProblem,
   propertyTypeOf,
   type Property,
@@ -86,13 +88,9 @@ function FieldValue({
     const text = draft.trim();
     setDraft(null);
     if (text === shown) return;
-    if (text === '') return onSave(null);
-    if (type === 'number') {
-      const number = Number(text);
-      if (Number.isFinite(number)) onSave(number);
-      return;
-    }
-    onSave(text);
+    // Read as core reads every app's fields: what can't be one (a Number that isn't) is dropped.
+    const value = propertyFromInput(type, text);
+    if (value !== undefined) onSave(value);
   };
   return (
     <input
@@ -468,7 +466,7 @@ export function PropertiesSection({ replica }: { replica: Yjs14Replica | null })
                   name === property.name
                     ? null
                     : (propertyNameProblem(name) ??
-                      (own.has(name) ? `This note already has a property called “${name}”.` : null))
+                      (own.has(name) ? propertyNameMessage('taken', name) : null))
                 }
                 onSubmit={(name) => {
                   renameProperty(doc, property.name, name);
@@ -530,7 +528,7 @@ export function PropertiesSection({ replica }: { replica: Yjs14Replica | null })
           submitLabel="Add"
           problem={(name) =>
             propertyProblem(doc, name, null) ??
-            (own.has(name) ? `This note already has a property called “${name}”.` : null)
+            (own.has(name) ? propertyNameMessage('taken', name) : null)
           }
           onSubmit={(name, type) => {
             setProperty(doc, name, emptyValue(type), null, type);

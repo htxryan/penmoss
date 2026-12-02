@@ -155,6 +155,17 @@ internal fun NoteInfoTab(note: NoteScreenState, onOpenNote: (String) -> Unit) {
                 },
             )
         },
+        properties = info?.let { known ->
+            PropertiesUi(
+                properties = known.properties,
+                editable = note.ready && !note.editor.readOnly,
+                known = { graph.api.propertyNames() },
+                onSet = { name, type, input, items -> note.controller.setProperty(name, type, input, items) },
+                onRename = { from, to -> note.controller.renameProperty(from, to) },
+                onRetype = { name, type -> note.controller.retypeProperty(name, type) },
+                onRemove = { name -> note.controller.removeProperty(name) },
+            )
+        },
         backlinks = backlinksUi,
         titleOf = { titles[it] },
         onTags = { note.tagging = true },

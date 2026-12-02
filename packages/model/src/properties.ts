@@ -8,6 +8,7 @@
 import {
   isPropertyValue,
   PROPERTY_LIMITS,
+  PROPERTY_NAME_PROBLEMS,
   PROPERTY_TYPES,
   propertyNameProblem,
   propertyTypeOf,
@@ -89,7 +90,7 @@ export function propertyProblem(doc: Y.Doc, name: string, value: unknown): strin
   const problem = propertyNameProblem(name) ?? propertyValueProblem(value);
   if (problem) return problem;
   if (readProperty(doc, name) === undefined && storedEntries(doc).length >= PROPERTY_LIMITS.count) {
-    return `A note can have at most ${PROPERTY_LIMITS.count} properties.`;
+    return PROPERTY_NAME_PROBLEMS.count;
   }
   return null;
 }

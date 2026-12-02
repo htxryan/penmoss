@@ -155,6 +155,17 @@ internal fun BridgeProtocol.encodeFromEditor(message: FromEditor): String = buil
             put("descriptionBy", message.descriptionBy?.let(::JsonPrimitive) ?: JsonNull)
             put("ai", message.ai)
             put("descriptionAsks", message.descriptionAsks)
+            putJsonArray("properties") {
+                message.properties.forEach { property ->
+                    addJsonObject {
+                        put("name", property.name)
+                        put("propertyType", property.type)
+                        put("text", property.text)
+                        putJsonArray("items") { property.items.forEach { add(it) } }
+                        putJsonArray("lossy") { property.lossy.forEach { add(it) } }
+                    }
+                }
+            }
         }
         is FromEditor.Text -> {
             type("text", message.noteId)
@@ -345,6 +356,7 @@ internal fun BridgeProtocol.decodeFromEditorMessage(raw: String): FromEditor? {
             descriptionBy = value.string("descriptionBy")?.takeIf { it == "ai" || it == "hand" },
             ai = value.string("ai")?.takeIf { it in AI_SETTINGS } ?: "inherit",
             descriptionAsks = value.boolean("descriptionAsks") == true,
+            properties = (value["properties"] as? JsonArray)?.mapNotNull(::infoProperty).orEmpty(),
         )
         "text" -> FromEditor.Text(
             noteId,
@@ -409,5 +421,18 @@ private fun navDataOf(element: JsonElement?): FromEditor.PeriodicNavData? {
         (item["days"] as? JsonArray)
             ?.map { navTargetOf(it) ?: return null }
             ?.takeIf { it.isNotEmpty() },
+    )
+}
+
+/** A property of `noteInfo` (PEN-208 T3); one the app can't read is left out, never guessed. */
+private fun infoProperty(entry: JsonElement): InfoProperty? {
+    val item = entry as? JsonObject ?: return null
+    val type = item.string("propertyType")?.takeIf { it in PropertiesCore.TYPE_NAMES } ?: return null
+    return InfoProperty(
+        name = item.string("name")?.takeIf(::isPropertyName) ?: return null,
+        type = type,
+        text = item.string("text") ?: return null,
+        items = item.strings("items") ?: return null,
+        lossy = item.strings("lossy")?.filter { it in PropertiesCore.TYPES } ?: return null,
     )
 }
