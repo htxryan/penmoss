@@ -27,8 +27,10 @@ runs:
     # with Robolectric's jars and one without keep separate entries. Gradle's build cache is not
     # part of it (A1524): an entry is never saved again once its key exists, so a build cache kept
     # in it stayed as the first run under that key left it.
+    # Saved by main only (A1754): a pull request restores main's, so the 2 GB entries of every
+    # pull request that changes the build files no longer fill the 10 GB the repository has.
     - name: Cache Gradle's downloads
-      if: inputs.cache == 'save'
+      if: inputs.cache == 'save' && github.ref == 'refs/heads/main'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: |
@@ -40,7 +42,7 @@ runs:
         restore-keys: gradle-${{ runner.os }}-
 
     - name: Restore Gradle's downloads
-      if: inputs.cache == 'restore'
+      if: inputs.cache == 'restore' || github.ref != 'refs/heads/main'
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: |
