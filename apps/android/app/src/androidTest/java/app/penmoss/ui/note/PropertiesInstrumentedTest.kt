@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -78,6 +80,13 @@ class PropertiesInstrumentedTest {
         }
     }
 
+    /** Every text on screen, the fields' values too (a Text field's is its EditableText). */
+    private fun shown(view: android.view.View): List<String> =
+        ScreenTree.nodes(view).flatMap { node ->
+            node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } +
+                listOfNotNull(node.config.getOrNull(SemanticsProperties.EditableText)?.text)
+        }
+
     /** Every text on screen, once [done] holds of them (or after 30 s). */
     private fun waitFor(scenario: ActivityScenario<ComponentActivity>, done: (List<String>) -> Boolean): List<String> {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -85,7 +94,7 @@ class PropertiesInstrumentedTest {
         val deadline = SystemClock.uptimeMillis() + 30_000
         do {
             instrumentation.waitForIdleSync()
-            scenario.onActivity { activity -> texts = ScreenTree.texts(activity.window.decorView) }
+            scenario.onActivity { activity -> texts = shown(activity.window.decorView) }
             if (done(texts)) break
             SystemClock.sleep(250)
         } while (SystemClock.uptimeMillis() < deadline)

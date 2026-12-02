@@ -342,8 +342,10 @@ private fun DateValue(property: InfoProperty, editable: Boolean, onSave: (String
         val time = property.text.substringAfter('T', "").take(5).split(':')
         val state = rememberTimePickerState(time.getOrNull(0)?.toIntOrNull() ?: 9, time.getOrNull(1)?.toIntOrNull() ?: 0)
         val tracked = rememberTrackedDialog("propertyTime")
+        // "Date and Time", core's name for the type (the key isn't the title).
+        val heading = propertyTypeName("datetime")
         PenmossDialog(
-            title = propertyTypeName("datetime"),
+            title = heading,
             onDismiss = { pickedDate = null },
             confirm = {
                 DialogButton("Set", event = "note.properties.edit", onClick = tracked.done {
