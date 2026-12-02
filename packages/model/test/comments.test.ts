@@ -297,6 +297,18 @@ describe('anchors (A771)', () => {
     expect(resolveAnchor(doc, readThread(doc, 'gone')!.anchor)).toEqual({ orphaned: true });
   });
 
+  it('a rewrite too large to compare word by word moves the thread onto the whole new run (PEN-236)', () => {
+    const many = (word: string) => Array.from({ length: 2_500 }, (_, i) => `${word}${i}`).join(' ');
+    const doc = note('Keep this.', `The ${many('old')} end.`);
+    start(doc, 'mid', quoteAnchor(doc, 'old5'), 'old5');
+    start(doc, 'kept', quoteAnchor(doc, 'Keep this'), 'Keep this');
+    const target = note('Keep this.', `The ${many('new')} end.`);
+    reanchorAcrossEdit(doc, () => setBody(doc, target.get(NOTE_ROOT).toDeltaDeep()));
+    const text = (id: string) => textOf(doc, readThread(doc, id)!.anchor!);
+    expect(text('kept')).toBe('Keep this');
+    expect(text('mid')).toBe(many('new'));
+  });
+
   it('an edit elsewhere in the note leaves every anchor as it was (A1096)', () => {
     const doc = note('First line.', 'The garden plan needs work.');
     const anchor = quoteAnchor(doc, 'garden plan');

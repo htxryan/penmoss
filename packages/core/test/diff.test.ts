@@ -1,6 +1,14 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { describeChange, diffLines, gist, hunks, merge3, splitLines } from '../src/diff';
+import {
+  describeChange,
+  diffLines,
+  diffWithin,
+  gist,
+  hunks,
+  merge3,
+  splitLines,
+} from '../src/diff';
 
 /** Applies an edit script's additions to rebuild the second text. */
 const after = (ops: ReturnType<typeof diffLines>) =>
@@ -146,5 +154,36 @@ describe('gist: a few words on what a version changed (Ryan’s review of #192, 
       summary: '+1 −0 line',
       gist: 'Added “b”',
     });
+  });
+});
+
+describe('diffWithin (PEN-236)', () => {
+  /** The length of the longest common subsequence, by the table. */
+  const lcs = (a: readonly string[], b: readonly string[]) => {
+    const t = Array.from({ length: a.length + 1 }, () => new Array<number>(b.length + 1).fill(0));
+    for (let i = a.length - 1; i >= 0; i--)
+      for (let j = b.length - 1; j >= 0; j--)
+        t[i]![j] = a[i] === b[j] ? t[i + 1]![j + 1]! + 1 : Math.max(t[i + 1]![j]!, t[i]![j + 1]!);
+    return t[0]![0]!;
+  };
+  const tokens = fc.array(fc.constantFrom('a', 'b', 'c', ' ', '.'), { maxLength: 40 });
+
+  it('finds the shortest edit script, which rebuilds both sides', () => {
+    fc.assert(
+      fc.property(tokens, tokens, (a, b) => {
+        const ops = diffWithin(a, b, Infinity)!;
+        expect(ops.filter((op) => op.op !== 'add').map((op) => op.line)).toEqual(a);
+        expect(ops.filter((op) => op.op !== 'del').map((op) => op.line)).toEqual(b);
+        expect(ops.filter((op) => op.op === 'same').length).toBe(lcs(a, b));
+      }),
+    );
+  });
+
+  it('gives up past its edits, and diffLines never does', () => {
+    const a = Array.from({ length: 300 }, (_, i) => `a${i}`);
+    const b = Array.from({ length: 300 }, (_, i) => `b${i}`);
+    expect(diffWithin(a, b, 100)).toBeNull();
+    expect(diffWithin(['x', ...a], ['y', ...a], 2)).toHaveLength(302);
+    expect(diffLines(a, b)).toHaveLength(600);
   });
 });
