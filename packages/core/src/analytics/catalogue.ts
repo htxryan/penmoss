@@ -28,6 +28,7 @@ import { TOOLTIP_DELAY_SETTING, TOOLTIP_NEVER } from '../tooltips';
 import type { EventKind } from './events';
 import { LIMIT_KEYS } from './limits';
 import { BUILTIN_THEMES } from './themes';
+import { TOOL_NAMES } from './tool-names.gen';
 
 /** The command registry's ids (apps/web/src/commands/definitions.ts, and the phone's own). */
 export const COMMAND_NAMES: readonly string[] = [
@@ -1487,48 +1488,8 @@ export const CLI_FLAGS: readonly string[] = [
   'with',
 ];
 
-/** The local MCP server's tools (packages/git-notebook/src/local/tools/definitions.ts). */
-export const TOOL_NAMES: readonly string[] = [
-  'search_notes',
-  'read_note',
-  'list_folder',
-  'list_tags',
-  'describe_tags',
-  'get_backlinks',
-  'list_recent',
-  'get_history',
-  'get_daily_note',
-  'create_note',
-  'append_to_note',
-  'update_section',
-  'replace_text',
-  'set_properties',
-  'move_note',
-  'duplicate_note',
-  'copy_note',
-  'trash_note',
-  'restore_note',
-  'create_folder',
-  'rename_folder',
-  'move_folder',
-  'copy_folder',
-  'set_folder_sort',
-  'delete_folder',
-  'save_version',
-  'restore_version',
-  'revert_edit',
-  'attach_file',
-  'get_settings',
-  'set_settings',
-  'rename_tag',
-  'delete_tag',
-  'tag_note',
-  'list_comment_threads',
-  'read_comment_thread',
-  'create_comment_thread',
-  'reply_to_comment_thread',
-  'resolve_comment_thread',
-];
+/** The local MCP server's tools, generated from their definitions (T19 of PEN-219). */
+export { TOOL_NAMES };
 
 export const CATALOGUE: Readonly<Record<EventKind, readonly string[]>> = {
   app: APP_NAMES,

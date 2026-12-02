@@ -28,6 +28,8 @@ export interface ToolDefinition {
   };
   /** Appended to an arguments error (what the agent should have sent). */
   readonly hint?: string;
+  /** Its words where one server serves several notebooks (`withNotebookArgument`), when they differ. */
+  readonly several?: string;
 }
 
 // --- argument schemas ---
@@ -41,8 +43,13 @@ const ID: Schema = {
 const FOLDER_ID: Schema = {
   type: 'string',
   maxLength: 80,
-  description: 'The folder id, from list_folder.',
+  description: 'The folder’s id, from list_folder.',
 };
+/** Where a folder tool's folder goes: `folderId`, which means the same in every tool (A-NEW). */
+const INTO_FOLDER = (what: string): Schema => ({
+  type: ['string', 'null'],
+  description: `The folder ${what}; null for the top level.`,
+});
 const VERSION_ID: Schema = {
   type: 'integer',
   minimum: 1,
@@ -202,12 +209,19 @@ export function describeRefusal(error: {
 
 /** Every tool but the comment tools (`commentToolDefinitions`: the local MCP's only, A1064), in list order. */
 /** search_notes where the notebook has meaning (A1156): hybrid fuses words with meaning. */
-const MEANING_SEARCH_DESCRIPTION =
-  'Search the notes of this git notebook by their words and their meaning: "hybrid" (the default) finds notes that use your words and notes about what you mean in other words, ' +
+const MEANING_SEARCH_TAIL =
+  'by their words and their meaning: "hybrid" (the default) finds notes that use your words and notes about what you mean in other words, ' +
   '"semantic" by meaning alone, and "full-text" by words exactly ("a phrase", prefix*, -excluded, title:word). ' +
   'Filter by folderId (with its subfolders), tag (with nested tags) and updated time. ' +
   'Results give each note id, title, a snippet with matches in **bold**, the heading of the passage that matched, tags, its description when it has one, when it was last updated and foundBy; ' +
   'while the notebook is still being indexed a notice says how many notes meaning covers so far. Call read_note for the full text.';
+
+/** search_notes where the notebook has no meaning search. */
+const WORD_SEARCH_TAIL =
+  'by their words: "full-text" matches words exactly ("a phrase", prefix*, -excluded, title:word); ' +
+  '"hybrid" (the default) is the same here, since a git notebook has no meaning search, and "semantic" is refused. ' +
+  'Filter by folderId (with its subfolders), tag (with nested tags) and updated time. ' +
+  'Results give each note id, title, a snippet with matches in **bold**, tags, its description when it has one, and when it was last updated; call read_note for the full text.';
 
 /** The tools, with search_notes in its words for a notebook with meaning or without. */
 export function toolDefinitions(meaning = false): readonly ToolDefinition[] {
@@ -215,12 +229,8 @@ export function toolDefinitions(meaning = false): readonly ToolDefinition[] {
     {
       name: 'search_notes',
       title: 'Search notes',
-      description: meaning
-        ? MEANING_SEARCH_DESCRIPTION
-        : 'Search the notes of this git notebook by their words: "full-text" matches words exactly ("a phrase", prefix*, -excluded, title:word); ' +
-          '"hybrid" (the default) is the same here, since a git notebook has no meaning search, and "semantic" is refused. ' +
-          'Filter by folderId (with its subfolders), tag (with nested tags) and updated time. ' +
-          'Results give each note id, title, a snippet with matches in **bold**, tags, its description when it has one, and when it was last updated; call read_note for the full text.',
+      description: `Search the notes of this git notebook ${meaning ? MEANING_SEARCH_TAIL : WORD_SEARCH_TAIL}`,
+      several: `Search the notes of every notebook here (pass notebook for one) ${meaning ? MEANING_SEARCH_TAIL : WORD_SEARCH_TAIL}`,
       inputSchema: object(
         {
           query: { type: 'string', maxLength: 500, description: 'What to look for.' },
@@ -523,8 +533,10 @@ export function toolDefinitions(meaning = false): readonly ToolDefinition[] {
       name: 'move_note',
       title: 'Move a note',
       description:
+        'Move a note into a folder (folderId from list_folder), or to the top level with folderId null. The note keeps its id and links.',
+      several:
         'Move a note into a folder (folderId from list_folder), or to the top level with folderId null. The note keeps its id and links. ' +
-        'Where the server serves several notebooks, a folder of another notebook, or toNotebook, moves it there: it becomes a new note with a new id (returned, with movedFrom), its pictures and files go too, and the original goes to Trash.',
+        'A folder of another notebook, or toNotebook, moves it there: it becomes a new note with a new id (returned, with movedFrom), its pictures and files go too, and the original goes to Trash.',
       inputSchema: object(
         {
           id: ID,
@@ -598,17 +610,22 @@ export function toolDefinitions(meaning = false): readonly ToolDefinition[] {
       name: 'create_folder',
       title: 'Create a folder',
       description:
-        'Create a folder named name, inside parentId or parentPath (e.g. "Projects/Garden"; from list_folder), or at the top level if neither is given. ' +
+        'Create a folder named name, inside folderId or folderPath (e.g. "Projects/Garden"; from list_folder), or at the top level if neither is given. ' +
         'If a folder of that name (ignoring case) is already there, returns it (created: false) instead of making a second, so retrying is safe. ' +
         'Make nested folders one level at a time. Returns its id.',
       inputSchema: object(
         {
           name: { type: 'string', maxLength: 200, description: 'The folder’s name; no /.' },
-          parentId: { type: 'string', maxLength: 80, description: 'The parent folder’s id.' },
-          parentPath: {
+          folderId: {
+            type: 'string',
+            maxLength: 80,
+            description: 'The folder to make it in, by its id.',
+          },
+          folderPath: {
             type: 'string',
             maxLength: 1000,
-            description: 'The parent folder’s path, e.g. "Projects/Garden" (instead of parentId).',
+            description:
+              'The folder to make it in, by its path, e.g. "Projects/Garden" (instead of folderId).',
           },
         },
         ['name'],
@@ -620,14 +637,14 @@ export function toolDefinitions(meaning = false): readonly ToolDefinition[] {
       name: 'rename_folder',
       title: 'Rename a folder',
       description:
-        'Rename a folder. Pass expectedName (the name you saw in list_folder) to be refused with folder_changed if someone renamed it since. Its notes and subfolders stay in it.',
+        'Rename a folder (id). Pass expectedName (the name you saw in list_folder) to be refused with folder_changed if someone renamed it since. Its notes and subfolders stay in it.',
       inputSchema: object(
         {
-          folderId: FOLDER_ID,
+          id: FOLDER_ID,
           name: { type: 'string', maxLength: 200, description: 'The new name.' },
           expectedName: { type: 'string', maxLength: 200, description: 'The name you saw.' },
         },
-        ['folderId', 'name'],
+        ['id', 'name'],
       ),
       write: true,
       annotations: { ...WRITE, idempotentHint: true, title: 'Rename a folder' },
@@ -636,20 +653,17 @@ export function toolDefinitions(meaning = false): readonly ToolDefinition[] {
       name: 'move_folder',
       title: 'Move or reorder a folder',
       description:
-        'Move a folder (with everything in it) into parentId, or to the top level with parentId null; or reorder it among its siblings with before or after (a sibling folder’s id). ' +
-        'Pass expectedParentId (where you saw it) to be refused with folder_moved if it moved since. A folder cannot move into itself or one of its subfolders. ' +
-        'Where the server serves several notebooks, a parentId of another notebook, or toNotebook, moves it there with everything in it: its notes become new notes with new ids, and the originals go to Trash.',
+        'Move a folder (id, with everything in it) into folderId, or to the top level with folderId null; or reorder it among its siblings with before or after (a sibling folder’s id). ' +
+        'Pass expectedFolderId (where you saw it) to be refused with folder_moved if it moved since. A folder cannot move into itself or one of its subfolders.',
+      several:
+        'Move a folder (id, with everything in it) into folderId, or to the top level with folderId null; or reorder it among its siblings with before or after (a sibling folder’s id). ' +
+        'Pass expectedFolderId (where you saw it) to be refused with folder_moved if it moved since. A folder cannot move into itself or one of its subfolders. ' +
+        'A folderId of another notebook, or toNotebook, moves it there with everything in it: its notes become new notes with new ids, and the originals go to Trash.',
       inputSchema: object(
         {
-          folderId: FOLDER_ID,
-          parentId: {
-            type: ['string', 'null'],
-            description: 'The new parent; null for the top level.',
-          },
-          expectedParentId: {
-            type: ['string', 'null'],
-            description: 'The parent you saw it in; null for the top level.',
-          },
+          id: FOLDER_ID,
+          folderId: INTO_FOLDER('to move it into'),
+          expectedFolderId: INTO_FOLDER('you saw it in'),
           before: {
             type: 'string',
             maxLength: 80,
@@ -661,7 +675,7 @@ export function toolDefinitions(meaning = false): readonly ToolDefinition[] {
             description: 'Put it just after this sibling folder.',
           },
         },
-        ['folderId'],
+        ['id'],
       ),
       write: true,
       annotations: { ...WRITE, idempotentHint: true, title: 'Move or reorder a folder' },
@@ -670,18 +684,15 @@ export function toolDefinitions(meaning = false): readonly ToolDefinition[] {
       name: 'copy_folder',
       title: 'Copy a folder',
       description:
-        'Copy a folder with everything in it into parentId, or to the top level with parentId null or left out: its subfolders, and each note as a new note with its own id, links between the copied notes pointing at the copies. Notes in Trash stay behind. ' +
-        'Pass tags: false to leave the notes’ tags behind. Returns the copy’s folderId and how many notes and folders were copied.',
+        'Copy a folder (id) with everything in it into folderId, or to the top level with folderId null or left out: its subfolders, and each note as a new note with its own id, links between the copied notes pointing at the copies. Notes in Trash stay behind. ' +
+        'Pass tags: false to leave the notes’ tags behind. Returns the copy’s id, the folderId it is in, and how many notes and folders were copied.',
       inputSchema: object(
         {
-          folderId: FOLDER_ID,
-          parentId: {
-            type: ['string', 'null'],
-            description: 'The folder to copy it into; null or left out for the top level.',
-          },
+          id: FOLDER_ID,
+          folderId: INTO_FOLDER('to copy it into (or left out)'),
           tags: { type: 'boolean', description: 'Copy the notes’ tags too (default true).' },
         },
-        ['folderId'],
+        ['id'],
       ),
       write: true,
       annotations: { ...WRITE, title: 'Copy a folder' },
@@ -712,9 +723,9 @@ export function toolDefinitions(meaning = false): readonly ToolDefinition[] {
       name: 'delete_folder',
       title: 'Delete a folder',
       description:
-        'Delete a folder and its subfolders. No note is deleted: their notes move up to the folder’s parent. ' +
+        'Delete a folder (id) and its subfolders. No note is deleted: their notes move up to the folder’s parent. ' +
         'The folder goes to Trash, where the user can restore it with its subfolders and notes. Deleting a folder that is already gone changes nothing (deleted: false).',
-      inputSchema: object({ folderId: FOLDER_ID }, ['folderId']),
+      inputSchema: object({ id: FOLDER_ID }, ['id']),
       write: true,
       annotations: {
         ...WRITE,
@@ -770,6 +781,9 @@ export function toolDefinitions(meaning = false): readonly ToolDefinition[] {
       description:
         'Store a file in this git notebook (committed under attachments/) and add it at the end of a note (or of the section under heading): a picture (PNG, JPEG, GIF, WebP, AVIF) shows in the note, any other file is a link. ' +
         `Send the file in base64 as data, at most ${formatBytes(MAX_ATTACHMENT_BYTES)} (file_too_large). Attaching the same file to a note that already has it changes nothing (added: false).`,
+      several:
+        'Store a file in the note’s notebook (committed under attachments/) and add it at the end of a note (or of the section under heading): a picture (PNG, JPEG, GIF, WebP, AVIF) shows in the note, any other file is a link. ' +
+        `Send the file in base64 as data, at most ${formatBytes(MAX_ATTACHMENT_BYTES)} (file_too_large). Attaching the same file to a note that already has it changes nothing (added: false).`,
       inputSchema: object(
         {
           id: ID,
@@ -796,6 +810,8 @@ export function toolDefinitions(meaning = false): readonly ToolDefinition[] {
       title: 'Get settings',
       description:
         'This git notebook’s own settings: timeZone, template.daily and template.weekly (how its daily and weekly notes are made). A setting not listed has its default.',
+      several:
+        'Each notebook’s own settings (pass notebook for one): timeZone, template.daily and template.weekly (how its daily and weekly notes are made). A setting not listed has its default.',
       inputSchema: object({}),
       write: false,
       annotations: { ...READ, title: 'Get settings' },
@@ -805,6 +821,9 @@ export function toolDefinitions(meaning = false): readonly ToolDefinition[] {
       title: 'Change settings',
       description:
         'Change this git notebook’s settings (timeZone, template.daily, template.weekly): set maps each key to its new value (null brings back the default). ' +
+        'Pass base, the values get_settings gave you (null for unset), to be refused with setting_changed if one changed since; without base, the current values are used.',
+      several:
+        'Change the settings of the notebook you pass (timeZone, template.daily, template.weekly): set maps each key to its new value (null brings back the default). ' +
         'Pass base, the values get_settings gave you (null for unset), to be refused with setting_changed if one changed since; without base, the current values are used.',
       inputSchema: object(
         {
@@ -824,6 +843,9 @@ export function toolDefinitions(meaning = false): readonly ToolDefinition[] {
       title: 'Rename or merge a tag',
       description:
         'Rename a tag in every note of this git notebook that has it, nested tags included (projects/garden follows projects). ' +
+        'Renaming to a tag that exists merges the two, so it needs merge: true (else tag_exists). Returns the notes it changed.',
+      several:
+        'Rename a tag in every note of the notebook you pass that has it, nested tags included (projects/garden follows projects). ' +
         'Renaming to a tag that exists merges the two, so it needs merge: true (else tag_exists). Returns the notes it changed.',
       inputSchema: object(
         {

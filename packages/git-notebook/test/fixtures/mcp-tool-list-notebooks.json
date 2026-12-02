@@ -534,7 +534,7 @@
   {
     "name": "move_note",
     "title": "Move a note",
-    "description": "Move a note into a folder (folderId from list_folder), or to the top level with folderId null. The note keeps its id and links. Where the server serves several notebooks, a folder of another notebook, or toNotebook, moves it there: it becomes a new note with a new id (returned, with movedFrom), its pictures and files go too, and the original goes to Trash.",
+    "description": "Move a note into a folder (folderId from list_folder), or to the top level with folderId null. The note keeps its id and links. A folder of another notebook, or toNotebook, moves it there: it becomes a new note with a new id (returned, with movedFrom), its pictures and files go too, and the original goes to Trash.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -692,7 +692,7 @@
   {
     "name": "create_folder",
     "title": "Create a folder",
-    "description": "Create a folder named name, inside parentId or parentPath (e.g. \"Projects/Garden\"; from list_folder), or at the top level if neither is given. If a folder of that name (ignoring case) is already there, returns it (created: false) instead of making a second, so retrying is safe. Make nested folders one level at a time. Returns its id.",
+    "description": "Create a folder named name, inside folderId or folderPath (e.g. \"Projects/Garden\"; from list_folder), or at the top level if neither is given. If a folder of that name (ignoring case) is already there, returns it (created: false) instead of making a second, so retrying is safe. Make nested folders one level at a time. Returns its id.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -701,15 +701,15 @@
           "maxLength": 200,
           "description": "The folder’s name; no /."
         },
-        "parentId": {
+        "folderId": {
           "type": "string",
           "maxLength": 80,
-          "description": "The parent folder’s id."
+          "description": "The folder to make it in, by its id."
         },
-        "parentPath": {
+        "folderPath": {
           "type": "string",
           "maxLength": 1000,
-          "description": "The parent folder’s path, e.g. \"Projects/Garden\" (instead of parentId)."
+          "description": "The folder to make it in, by its path, e.g. \"Projects/Garden\" (instead of folderId)."
         },
         "notebook": {
           "type": "string",
@@ -730,14 +730,14 @@
   {
     "name": "rename_folder",
     "title": "Rename a folder",
-    "description": "Rename a folder. Pass expectedName (the name you saw in list_folder) to be refused with folder_changed if someone renamed it since. Its notes and subfolders stay in it.",
+    "description": "Rename a folder (id). Pass expectedName (the name you saw in list_folder) to be refused with folder_changed if someone renamed it since. Its notes and subfolders stay in it.",
     "inputSchema": {
       "type": "object",
       "properties": {
-        "folderId": {
+        "id": {
           "type": "string",
           "maxLength": 80,
-          "description": "The folder id, from list_folder."
+          "description": "The folder’s id, from list_folder."
         },
         "name": {
           "type": "string",
@@ -754,7 +754,7 @@
           "description": "The notebook, by its name as Penmoss shows it or by the 4 characters its short ids start with. Leave it out when you name a note or folder by its id: the id finds its notebook. Searches and lists cover every notebook without it. A new note, folder or daily note needs it when more than one notebook is served."
         }
       },
-      "required": ["folderId", "name"],
+      "required": ["id", "name"],
       "additionalProperties": false
     },
     "annotations": {
@@ -768,22 +768,22 @@
   {
     "name": "move_folder",
     "title": "Move or reorder a folder",
-    "description": "Move a folder (with everything in it) into parentId, or to the top level with parentId null; or reorder it among its siblings with before or after (a sibling folder’s id). Pass expectedParentId (where you saw it) to be refused with folder_moved if it moved since. A folder cannot move into itself or one of its subfolders. Where the server serves several notebooks, a parentId of another notebook, or toNotebook, moves it there with everything in it: its notes become new notes with new ids, and the originals go to Trash.",
+    "description": "Move a folder (id, with everything in it) into folderId, or to the top level with folderId null; or reorder it among its siblings with before or after (a sibling folder’s id). Pass expectedFolderId (where you saw it) to be refused with folder_moved if it moved since. A folder cannot move into itself or one of its subfolders. A folderId of another notebook, or toNotebook, moves it there with everything in it: its notes become new notes with new ids, and the originals go to Trash.",
     "inputSchema": {
       "type": "object",
       "properties": {
-        "folderId": {
+        "id": {
           "type": "string",
           "maxLength": 80,
-          "description": "The folder id, from list_folder."
+          "description": "The folder’s id, from list_folder."
         },
-        "parentId": {
+        "folderId": {
           "type": ["string", "null"],
-          "description": "The new parent; null for the top level."
+          "description": "The folder to move it into; null for the top level."
         },
-        "expectedParentId": {
+        "expectedFolderId": {
           "type": ["string", "null"],
-          "description": "The parent you saw it in; null for the top level."
+          "description": "The folder you saw it in; null for the top level."
         },
         "before": {
           "type": "string",
@@ -804,7 +804,7 @@
           "description": "Another notebook to put it in, by its name or the 4 characters its short ids start with: its top level, or the folder you name there. A folder id of another notebook finds it too. In another notebook it becomes a new note or folder with new ids."
         }
       },
-      "required": ["folderId"],
+      "required": ["id"],
       "additionalProperties": false
     },
     "annotations": {
@@ -818,18 +818,18 @@
   {
     "name": "copy_folder",
     "title": "Copy a folder",
-    "description": "Copy a folder with everything in it into parentId, or to the top level with parentId null or left out: its subfolders, and each note as a new note with its own id, links between the copied notes pointing at the copies. Notes in Trash stay behind. Pass tags: false to leave the notes’ tags behind. Returns the copy’s folderId and how many notes and folders were copied.",
+    "description": "Copy a folder (id) with everything in it into folderId, or to the top level with folderId null or left out: its subfolders, and each note as a new note with its own id, links between the copied notes pointing at the copies. Notes in Trash stay behind. Pass tags: false to leave the notes’ tags behind. Returns the copy’s id, the folderId it is in, and how many notes and folders were copied.",
     "inputSchema": {
       "type": "object",
       "properties": {
-        "folderId": {
+        "id": {
           "type": "string",
           "maxLength": 80,
-          "description": "The folder id, from list_folder."
+          "description": "The folder’s id, from list_folder."
         },
-        "parentId": {
+        "folderId": {
           "type": ["string", "null"],
-          "description": "The folder to copy it into; null or left out for the top level."
+          "description": "The folder to copy it into (or left out); null for the top level."
         },
         "tags": {
           "type": "boolean",
@@ -844,7 +844,7 @@
           "description": "Another notebook to put it in, by its name or the 4 characters its short ids start with: its top level, or the folder you name there. A folder id of another notebook finds it too. In another notebook it becomes a new note or folder with new ids."
         }
       },
-      "required": ["folderId"],
+      "required": ["id"],
       "additionalProperties": false
     },
     "annotations": {
@@ -889,21 +889,21 @@
   {
     "name": "delete_folder",
     "title": "Delete a folder",
-    "description": "Delete a folder and its subfolders. No note is deleted: their notes move up to the folder’s parent. The folder goes to Trash, where the user can restore it with its subfolders and notes. Deleting a folder that is already gone changes nothing (deleted: false).",
+    "description": "Delete a folder (id) and its subfolders. No note is deleted: their notes move up to the folder’s parent. The folder goes to Trash, where the user can restore it with its subfolders and notes. Deleting a folder that is already gone changes nothing (deleted: false).",
     "inputSchema": {
       "type": "object",
       "properties": {
-        "folderId": {
+        "id": {
           "type": "string",
           "maxLength": 80,
-          "description": "The folder id, from list_folder."
+          "description": "The folder’s id, from list_folder."
         },
         "notebook": {
           "type": "string",
           "description": "The notebook, by its name as Penmoss shows it or by the 4 characters its short ids start with. Leave it out when you name a note or folder by its id: the id finds its notebook. Searches and lists cover every notebook without it. A new note, folder or daily note needs it when more than one notebook is served."
         }
       },
-      "required": ["folderId"],
+      "required": ["id"],
       "additionalProperties": false
     },
     "annotations": {
@@ -1011,7 +1011,7 @@
   {
     "name": "attach_file",
     "title": "Attach a file or picture",
-    "description": "Store a file in the notebook (committed under attachments/) and add it at the end of a note (or of the section under heading): a picture (PNG, JPEG, GIF, WebP, AVIF) shows in the note, any other file is a link. Send the file in base64 as data, at most 50 MB (file_too_large). Attaching the same file to a note that already has it changes nothing (added: false).",
+    "description": "Store a file in the note’s notebook (committed under attachments/) and add it at the end of a note (or of the section under heading): a picture (PNG, JPEG, GIF, WebP, AVIF) shows in the note, any other file is a link. Send the file in base64 as data, at most 50 MB (file_too_large). Attaching the same file to a note that already has it changes nothing (added: false).",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1058,7 +1058,7 @@
   {
     "name": "get_settings",
     "title": "Get settings",
-    "description": "the notebook’s own settings: timeZone, template.daily and template.weekly (how its daily and weekly notes are made). A setting not listed has its default.",
+    "description": "Each notebook’s own settings (pass notebook for one): timeZone, template.daily and template.weekly (how its daily and weekly notes are made). A setting not listed has its default.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1078,7 +1078,7 @@
   {
     "name": "set_settings",
     "title": "Change settings",
-    "description": "Change the notebook’s settings (timeZone, template.daily, template.weekly): set maps each key to its new value (null brings back the default). Pass base, the values get_settings gave you (null for unset), to be refused with setting_changed if one changed since; without base, the current values are used.",
+    "description": "Change the settings of the notebook you pass (timeZone, template.daily, template.weekly): set maps each key to its new value (null brings back the default). Pass base, the values get_settings gave you (null for unset), to be refused with setting_changed if one changed since; without base, the current values are used.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1109,7 +1109,7 @@
   {
     "name": "rename_tag",
     "title": "Rename or merge a tag",
-    "description": "Rename a tag in every note of the notebook that has it, nested tags included (projects/garden follows projects). Renaming to a tag that exists merges the two, so it needs merge: true (else tag_exists). Returns the notes it changed.",
+    "description": "Rename a tag in every note of the notebook you pass that has it, nested tags included (projects/garden follows projects). Renaming to a tag that exists merges the two, so it needs merge: true (else tag_exists). Returns the notes it changed.",
     "inputSchema": {
       "type": "object",
       "properties": {

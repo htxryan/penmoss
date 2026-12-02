@@ -661,6 +661,40 @@ describe('the local MCP server', () => {
     expect(saves()).toBeGreaterThanOrEqual(4);
   });
 
+  it('names a folder tool’s own folder id and its place folderId, still taking the old words (T19)', async () => {
+    const { tool } = await server();
+    const made = async (name: string, args: Record<string, unknown>) => {
+      const result = await tool(name, args);
+      expect(result.isError, JSON.stringify(result.content)).toBeUndefined();
+      return result.structuredContent;
+    };
+    const home = (await made('create_folder', { name: 'Home' })).id as string;
+    const rooms = (await made('create_folder', { name: 'Rooms', folderId: home })).id as string;
+    const garden = (await made('create_folder', { name: 'Garden', folderPath: 'Home/Rooms' }))
+      .id as string;
+    await made('rename_folder', { id: garden, name: 'Yard' });
+    await made('move_folder', { id: garden, folderId: home, expectedFolderId: rooms });
+    const moved = await tool('move_folder', {
+      id: garden,
+      folderId: rooms,
+      expectedFolderId: rooms,
+    });
+    expect(moved.isError).toBe(true);
+    expect(moved.content[0]!.text).toContain('folder_moved');
+    // A copy answers in the words it was asked in.
+    expect(await made('copy_folder', { id: rooms, folderId: null })).toMatchObject({
+      folderId: null,
+      notes: 0,
+    });
+    expect(await made('copy_folder', { folderId: rooms, parentId: null })).toMatchObject({
+      parentId: null,
+    });
+    await made('delete_folder', { id: garden });
+    await made('delete_folder', { folderId: rooms });
+    const top = await made('list_folder', {});
+    expect(JSON.stringify(top)).toContain('Home');
+  });
+
   it('duplicates and copies notes and folders, as the app does (PEN-217)', async () => {
     const { tool } = await server();
     const made = async (args: Record<string, unknown>) => {

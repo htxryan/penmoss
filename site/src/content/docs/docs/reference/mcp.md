@@ -14,7 +14,7 @@ Without `--notebook`, the server reaches every notebook at once, and each tool a
 
 - **A note or folder id finds its notebook.** Tools that take an `id` or a folder id need no `notebook`. A `notebook` that doesn't match the id is refused.
 - **Searches and lists cover every notebook.** `search_notes`, `list_recent`, `list_folder`, `list_tags`, `describe_tags`, `list_comment_threads` and `get_settings` give results from every notebook, and each result names its `notebook`. Pass `notebook` to look in one. A notebook that stays busy syncing for 5 seconds is left out and listed under `skipped`.
-- **A new note, folder or daily note needs `notebook`** when there's more than one: `create_note` without a `folderId`, `get_daily_note`, `create_folder` without a `parentId`, `set_settings`, `rename_tag`, `delete_tag`, and `set_folder_sort` for the top level. Without it, the server says which notebooks there are.
+- **A new note, folder or daily note needs `notebook`** when there's more than one: `create_note` without a `folderId`, `get_daily_note`, `create_folder` without a `folderId`, `set_settings`, `rename_tag`, `delete_tag`, and `set_folder_sort` for the top level. Without it, the server says which notebooks there are.
 - **Moving or copying into another notebook.** `move_note`, `copy_note`, `move_folder` and `copy_folder` also take `toNotebook`, or a folder id of the other notebook. There it's a new note or folder with new ids, its pictures and files copied, and a move puts the original in Trash.
 - **Semantic search covers every notebook** when it's on in Settings → Semantic Search; `coverage` says how far each notebook's index has got.
 - **One channel for every notebook.** With `--channel`, the session is listed in every notebook, so **Send To…** offers it in each one. A thread arrives naming its notebook (`notebook`), and the agent's reply goes back to that notebook at once.
@@ -89,14 +89,16 @@ Meaning needs the model on this Mac, and **Settings → Semantic Search** on whe
 
 ## Folders
 
-| Tool              | What it does                                             | Arguments                                                       |
-| ----------------- | -------------------------------------------------------- | --------------------------------------------------------------- |
-| `create_folder`   | Makes a folder                                           | `name`\*, `parentId`, `parentPath`                              |
-| `rename_folder`   | Renames a folder                                         | `folderId`\*, `name`\*, `expectedName`                          |
-| `move_folder`     | Moves a folder, or reorders it                           | `folderId`\*, `parentId`, `expectedParentId`, `before`, `after` |
-| `copy_folder`     | Copies a folder and everything in it                     | `folderId`\*, `parentId`, `tags`                                |
-| `set_folder_sort` | Sets a folder's sort order                               | `folderId`\*, `sortMode`\* (`manual`, `alpha` or `modified`)    |
-| `delete_folder`   | Moves a folder to Trash; its notes move up to its parent | `folderId`\*                                                    |
+`folderId` is a place: the folder a note or folder is in or goes to, or the one `list_folder` and `set_folder_sort` look at (`null` for the top level). A tool that changes a folder itself names it `id`, as the note tools do.
+
+| Tool              | What it does                                             | Arguments                                                    |
+| ----------------- | -------------------------------------------------------- | ------------------------------------------------------------ |
+| `create_folder`   | Makes a folder                                           | `name`\*, `folderId`, `folderPath`                           |
+| `rename_folder`   | Renames a folder                                         | `id`\*, `name`\*, `expectedName`                             |
+| `move_folder`     | Moves a folder, or reorders it                           | `id`\*, `folderId`, `expectedFolderId`, `before`, `after`    |
+| `copy_folder`     | Copies a folder and everything in it                     | `id`\*, `folderId`, `tags`                                   |
+| `set_folder_sort` | Sets a folder's sort order                               | `folderId`\*, `sortMode`\* (`manual`, `alpha` or `modified`) |
+| `delete_folder`   | Moves a folder to Trash; its notes move up to its parent | `id`\*                                                       |
 
 ## History
 
