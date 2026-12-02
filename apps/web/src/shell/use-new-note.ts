@@ -1,0 +1,52 @@
+import { useCallback, useRef } from 'react';
+import { appPath } from '../address';
+import { useCommand, useCommands } from '../commands/hooks';
+import { useNotes } from '../notes/hooks';
+import { isKeyRepeat, isRepeatedNewNote, type LastCreated } from '../notes/new-note';
+import { navigate, notePath, openPath, parseRoute } from '../router';
+import { useSourcesRegistry } from '../sources/hooks';
+import type { Source } from '../sources/registry';
+
+/**
+ * New Note (`note.new`: ⌘⌥N on a Mac, Alt+N elsewhere, by default; T20 registry, A90): a note in
+ * `source`'s `folder`, opened on screen or, from New Tab's picker, in a new tab (A1594). A double
+ * click, double tap or held key makes one note, not several (T39).
+ */
+export function useNewNote(source: Source, folder: string | null) {
+  const notes = useNotes();
+  const commands = useCommands();
+  const sourcesRegistry = useSourcesRegistry();
+  const lastCreated = useRef<LastCreated | null>(null);
+  const createNote = useCallback(
+    (newTab?: 'background' | 'foreground') => {
+      // The address now, not this render's: the second click can come before React renders.
+      const open = parseRoute(appPath());
+      const openNote =
+        open.name === 'note'
+          ? {
+              id: open.id,
+              // From the source that holds it (A826).
+              title:
+                (sourcesRegistry.sourceOfNote(open.id)?.notes ?? notes)
+                  .list()
+                  .find((entry) => entry.id === open.id)?.title ?? '',
+            }
+          : null;
+      if (isRepeatedNewNote(lastCreated.current, openNote, Date.now())) {
+        // The repeated click focused the button: give the title its focus back, so typing
+        // still names the note. Before the note view mounts, its own title focus does this.
+        commands.run('note.focusTitle');
+        return;
+      }
+      const id = source.notes.create(new Date());
+      lastCreated.current = { id, at: Date.now() };
+      source.workspace.registerNote(id, folder);
+      if (newTab) openPath(notePath(id), newTab);
+      else navigate(notePath(id));
+    },
+    [notes, sourcesRegistry, source, folder, commands],
+  );
+  useCommand('note.new', (context) => {
+    if (!isKeyRepeat(context)) createNote(context.newTab);
+  });
+}
