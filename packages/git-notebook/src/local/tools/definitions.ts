@@ -103,7 +103,9 @@ const ADVICE: Readonly<Record<string, string>> = {
   in_trash:
     'The note is in Trash. Restore it with restore_note first; it cannot be changed until then.',
   folder_not_found: 'Find folder ids with list_folder.',
-  unknown_properties: 'Only title and tags can be set.',
+  unknown_properties:
+    'Those are Penmoss’s own fields. Set title, tags and description by name, and anything else as a custom property.',
+  invalid_property: 'Fix the property’s name or value as the message says, then retry.',
   text_not_found: 'Call read_note to see the exact text; find must match it exactly.',
   text_ambiguous:
     'Make find longer so it occurs once, or set all: true to replace every occurrence.',
@@ -411,13 +413,18 @@ export function toolDefinitions(meaning = false): readonly ToolDefinition[] {
       name: 'create_note',
       title: 'Create a note',
       description:
-        'Create a note with a title, a markdown body and tags, at the top level or in folderId. ' +
+        'Create a note with a title, a markdown body, tags and custom properties, at the top level or in folderId. ' +
         'Returns its id and baseVersion. For today’s journal use get_daily_note instead. ' +
         'A call identical to one that made a note less than 10 minutes ago returns that note (created: false) rather than a copy, and leaves it where it is, so retrying after an error is safe; pass a different idempotencyKey to make a deliberate duplicate.',
       inputSchema: object({
         title: { type: 'string', maxLength: 500, description: 'The title.' },
         markdown: { ...MARKDOWN, description: `The body. ${MARKDOWN.description}` },
         tags: TAGS,
+        properties: {
+          type: 'object',
+          description:
+            'Custom properties, each name to its value (text, a number, true or false, a date as YYYY-MM-DD, or a list of text), as frontmatter fields such as status or rating.',
+        },
         folderId: { type: 'string', maxLength: 80, description: 'A folder id from list_folder.' },
         idempotencyKey: {
           type: 'string',
@@ -508,9 +515,9 @@ export function toolDefinitions(meaning = false): readonly ToolDefinition[] {
     },
     {
       name: 'set_properties',
-      title: 'Set title or tags',
+      title: 'Set properties',
       description:
-        'Set a note’s title, replace its tag list (the tags in its properties; #tags written in the text stay), or set its description: a sentence or two on what the note is about, which other agents read to choose notes (empty clears it). ' +
+        'Set a note’s title, replace its tag list (the tags in its properties; #tags written in the text stay), set its description: a sentence or two on what the note is about, which other agents read to choose notes (empty clears it), or set its custom properties: frontmatter fields such as status or rating, as in Obsidian. ' +
         'Use tag_note to add or remove single tags. baseVersion is optional: with it, the change is refused if what you set changed since you read it.',
       inputSchema: object(
         {
@@ -522,12 +529,17 @@ export function toolDefinitions(meaning = false): readonly ToolDefinition[] {
             maxLength: 600,
             description: 'The note’s new description, in a sentence or two; empty clears it.',
           },
+          properties: {
+            type: 'object',
+            description:
+              'Custom properties to set, each name to its value: text, a number, true or false, a date as YYYY-MM-DD, or a list of text. null removes one; properties not named are left as they are. Names are up to 64 characters, without / or a line break, and can’t be id, title, description, created, updated, tags, type or ai-description.',
+          },
           baseVersion: BASE_VERSION,
         },
         ['id'],
       ),
       write: true,
-      annotations: { ...WRITE, destructiveHint: true, title: 'Set title or tags' },
+      annotations: { ...WRITE, destructiveHint: true, title: 'Set properties' },
     },
     {
       name: 'move_note',

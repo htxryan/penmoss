@@ -13,6 +13,8 @@ async function createKey(args: Args): Promise<{ key: string; ttlMs: number | nul
     args['markdown'] ?? '',
     args['tags'] ?? [],
     args['folderId'] ?? null,
+    // Only when given, so a key made before properties (PEN-208) stays the same.
+    ...(args['properties'] !== undefined ? [args['properties']] : []),
   ]);
   const hex = (await sha256HexText(canonical)).slice(0, 32);
   return { key: `mcp-auto:${hex}`, ttlMs: CREATE_RETRY_WINDOW_MS };
@@ -27,6 +29,7 @@ export const WRITING_HANDLERS: Readonly<Record<string, Handler>> = {
         markdown: (args['markdown'] as string | undefined) ?? '',
         tags: (args['tags'] as string[] | undefined) ?? [],
         folderId: (args['folderId'] as string | undefined) ?? null,
+        properties: args['properties'] as Record<string, unknown> | undefined,
       },
       key,
       ttlMs,
@@ -57,7 +60,9 @@ export const WRITING_HANDLERS: Readonly<Record<string, Handler>> = {
     }),
     true,
   ),
-  set_properties: edit((args) => propertiesOp(pick(args, ['title', 'tags', 'description']))),
+  set_properties: edit((args) =>
+    propertiesOp(pick(args, ['title', 'tags', 'description', 'properties'])),
+  ),
   tag_note: edit((args) => ({
     op: 'tag',
     add: (args['add'] as string[] | undefined) ?? [],

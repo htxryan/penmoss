@@ -146,6 +146,7 @@ export const noteJson = (note: LocalNoteContent, extra: Record<string, unknown> 
   title: note.title,
   tags: note.tags,
   ...(note.description ? { description: note.description } : {}),
+  ...(note.properties ? { properties: note.properties } : {}),
   headings: note.headings,
   baseVersion: note.baseVersion,
   ...(note.deleted ? { deleted: true } : {}),

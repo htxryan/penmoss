@@ -262,7 +262,7 @@
   {
     "name": "create_note",
     "title": "Create a note",
-    "description": "Create a note with a title, a markdown body and tags, at the top level or in folderId. Returns its id and baseVersion. For today’s journal use get_daily_note instead. A call identical to one that made a note less than 10 minutes ago returns that note (created: false) rather than a copy, and leaves it where it is, so retrying after an error is safe; pass a different idempotencyKey to make a deliberate duplicate.",
+    "description": "Create a note with a title, a markdown body, tags and custom properties, at the top level or in folderId. Returns its id and baseVersion. For today’s journal use get_daily_note instead. A call identical to one that made a note less than 10 minutes ago returns that note (created: false) rather than a copy, and leaves it where it is, so retrying after an error is safe; pass a different idempotencyKey to make a deliberate duplicate.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -283,6 +283,10 @@
             "maxLength": 200
           },
           "description": "Tag names without #, e.g. [\"homelab\", \"projects/garden\"] (nested with /)."
+        },
+        "properties": {
+          "type": "object",
+          "description": "Custom properties, each name to its value (text, a number, true or false, a date as YYYY-MM-DD, or a list of text), as frontmatter fields such as status or rating."
         },
         "folderId": {
           "type": "string",
@@ -430,8 +434,8 @@
   },
   {
     "name": "set_properties",
-    "title": "Set title or tags",
-    "description": "Set a note’s title, replace its tag list (the tags in its properties; #tags written in the text stay), or set its description: a sentence or two on what the note is about, which other agents read to choose notes (empty clears it). Use tag_note to add or remove single tags. baseVersion is optional: with it, the change is refused if what you set changed since you read it.",
+    "title": "Set properties",
+    "description": "Set a note’s title, replace its tag list (the tags in its properties; #tags written in the text stay), set its description: a sentence or two on what the note is about, which other agents read to choose notes (empty clears it), or set its custom properties: frontmatter fields such as status or rating, as in Obsidian. Use tag_note to add or remove single tags. baseVersion is optional: with it, the change is refused if what you set changed since you read it.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -459,6 +463,10 @@
           "maxLength": 600,
           "description": "The note’s new description, in a sentence or two; empty clears it."
         },
+        "properties": {
+          "type": "object",
+          "description": "Custom properties to set, each name to its value: text, a number, true or false, a date as YYYY-MM-DD, or a list of text. null removes one; properties not named are left as they are. Names are up to 64 characters, without / or a line break, and can’t be id, title, description, created, updated, tags, type or ai-description."
+        },
         "baseVersion": {
           "type": "integer",
           "minimum": 1,
@@ -472,7 +480,7 @@
       "readOnlyHint": false,
       "destructiveHint": true,
       "openWorldHint": false,
-      "title": "Set title or tags"
+      "title": "Set properties"
     }
   },
   {

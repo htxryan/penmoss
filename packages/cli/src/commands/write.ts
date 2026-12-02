@@ -1,9 +1,16 @@
 /** new, append, edit, daily, mv and tag: changing notes, attributed to the clone’s writer. */
 import { stripInvisible } from '@penmoss/core/invisible';
+import {
+  convertPropertyValue,
+  PROPERTY_TYPE_NAMES,
+  PROPERTY_TYPES,
+  type PropertyType,
+  type PropertyValue,
+} from '@penmoss/core/properties';
 import { LocalError, propertiesOp, type LocalNoteContent } from '@penmoss/git-notebook/local';
 import { UsageError, type FlagSpec } from '../args';
 import type { Command, Context } from '../command';
-import { ApiError, CliError } from '../errors';
+import { ApiError, CliError, EXIT } from '../errors';
 import { editJson, editTail, named } from '../format';
 import { resolveFolder, resolveNote } from '../refs';
 import { noteJson, readContent } from './read';
@@ -393,6 +400,139 @@ export const setTitle: Command = {
     context.emit(
       { ...editJson(reply), title },
       () => `Retitled ${named(note.title, note.id)} to “${title}”${editTail(reply)}`,
+    );
+  },
+};
+
+// --- prop ---
+
+/** A value typed on the command line, read as its type says, or as it reads (PEN-208). */
+function propertyArgument(raw: string, type: string | undefined): PropertyValue {
+  if (type !== undefined && !(PROPERTY_TYPES as readonly string[]).includes(type)) {
+    throw new UsageError(`--type must be one of ${PROPERTY_TYPES.join(', ')}`);
+  }
+  if (type === 'list') {
+    return raw
+      .split(',')
+      .map((item) => item.trim())
+      .filter(Boolean);
+  }
+  if (type === undefined) {
+    if (raw === 'true' || raw === 'false') return raw === 'true';
+    if (raw.trim() !== '' && Number.isFinite(Number(raw))) return Number(raw);
+    return raw;
+  }
+  const converted = convertPropertyValue(raw, type as (typeof PROPERTY_TYPES)[number]);
+  if (!converted.lossless)
+    throw new UsageError(
+      `“${raw}” is not a ${PROPERTY_TYPE_NAMES[type as PropertyType].toLowerCase()}`,
+    );
+  return converted.value;
+}
+
+/** A property's value as one line of text. */
+const propertyText = (value: PropertyValue): string =>
+  value === null
+    ? ''
+    : typeof value === 'string'
+      ? value
+      : Array.isArray(value)
+        ? value.map((item) => (typeof item === 'string' ? item : JSON.stringify(item))).join(', ')
+        : typeof value === 'object'
+          ? JSON.stringify(value)
+          : String(value);
+
+export const prop: Command = {
+  name: 'prop',
+  onNotebook: 'change',
+  summary: 'List, read, set or remove a note’s properties',
+  usage: [
+    'prop <note>',
+    'prop <note> <name>',
+    'prop <note> <name> <value> [--type <type>] [--base <version>]',
+    'prop <note> --unset <name>… [--base <version>]',
+  ],
+  description: [
+    'A note’s properties are the fields in its frontmatter besides Penmoss’s own (status, rating, author …), as in Obsidian. With only a note, prop lists them; with a name, it prints that value.',
+    `With a value, it sets the property: true and false are a checkbox, a number is a number, anything else is text. --type says what the value is: ${PROPERTY_TYPES.join(', ')}; a list is its items separated by commas.`,
+    'With --base, the change is refused (exit 5) if the property changed since that version (penmoss cat <note> --json shows it).',
+    NOTE_HELP,
+  ],
+  flags: [
+    { name: 'type', type: 'string', value: 'type', description: 'The value’s type' },
+    {
+      name: 'unset',
+      type: 'list',
+      value: 'name',
+      description: 'A property to remove (repeat for more)',
+    },
+    {
+      name: 'base',
+      type: 'integer',
+      value: 'version',
+      description: 'Refuse if the note changed since this version',
+    },
+  ],
+  examples: [
+    'penmoss prop "The Overstory"',
+    'penmoss prop "The Overstory" status finished',
+    'penmoss prop "The Overstory" finished 2026-11-28 --type date',
+    'penmoss prop "The Overstory" genre "fiction, trees" --type list',
+    'penmoss prop "The Overstory" --unset lent',
+  ],
+  async run(context) {
+    const [ref, name, raw, extra] = context.positionals;
+    if (ref === undefined) throw new UsageError('missing note');
+    if (extra !== undefined) {
+      throw new UsageError(`unexpected argument “${extra}” (quote a value with spaces)`);
+    }
+    const unset = context.list('unset');
+    const type = context.string('type');
+    if (raw === undefined && unset.length === 0) {
+      if (type !== undefined) throw new UsageError('--type needs a value to set');
+      const content = await readContent(context, ref);
+      const properties = content.properties ?? {};
+      if (name === undefined) {
+        context.emit({ id: content.id, properties }, () =>
+          Object.entries(properties)
+            .map(([key, value]) => `${key}: ${propertyText(value)}`)
+            .join('\n'),
+        );
+        return;
+      }
+      if (!(name in properties)) {
+        throw new CliError(
+          EXIT.NOT_FOUND,
+          `${named(content.title, content.id)} has no property “${name}”.`,
+          'not_found',
+          undefined,
+          [`List its properties with penmoss prop ${shellWord(content.id)}.`],
+        );
+      }
+      context.emit({ id: content.id, name, value: properties[name] ?? null }, () =>
+        propertyText(properties[name] ?? null),
+      );
+      return;
+    }
+    const changes: Record<string, PropertyValue> = {};
+    if (name !== undefined) {
+      if (raw === undefined)
+        throw new UsageError(`missing a value for “${name}” (or use --unset ${name})`);
+      changes[name] = propertyArgument(raw, type);
+    }
+    for (const each of unset) changes[each] = null;
+    const note = await resolveNote(context, ref);
+    const reply = await context.write((notebook) =>
+      notebook.edit(note.id, propertiesOp({ properties: changes }), context.number('base') ?? null),
+    );
+    const said = [
+      ...(name !== undefined ? [`set ${name}`] : []),
+      ...(unset.length > 0 ? [`removed ${unset.join(', ')}`] : []),
+    ].join(' and ');
+    context.emit(
+      { ...editJson(reply), properties: changes },
+      () =>
+        `${said.charAt(0).toUpperCase()}${said.slice(1)} on ${named(note.title, note.id)}${editTail(reply)}`,
     );
   },
 };

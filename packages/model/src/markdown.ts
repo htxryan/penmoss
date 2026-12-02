@@ -17,6 +17,8 @@ import { noteHeadings, noteSections, type NoteSection } from '@penmoss/core/sear
 import { NOTE_ROOT } from './replica';
 import { readAiSetting, readDescription, readIdentity, readTitle } from './note';
 import { frontmatterTags, noteTags } from './tags';
+import { readProperties } from './properties';
+import type { Property } from '@penmoss/core/properties';
 import type * as Y from '@y/y';
 import { pmnodeToDelta, ynodeToPmnode } from '@y/prosemirror';
 import type { Node as PMNode } from 'prosemirror-model';
@@ -61,6 +63,8 @@ export interface NoteState {
   readonly description?: string;
   /** The note's own AI Descriptions value (PEN-161); absent for Inherit. */
   readonly aiDescription?: 'on' | 'off';
+  /** The note's custom properties, in order (PEN-208). */
+  readonly properties: readonly Property[];
 }
 
 /** The description and the note's own value, as `meta` holds them (see `./description`). */
@@ -83,6 +87,7 @@ export function readNoteState(doc: Y.Doc): NoteState {
     listedTags: frontmatterTags(doc),
     tags: noteTags(doc),
     ...descriptionState(doc),
+    properties: readProperties(doc),
   };
 }
 
@@ -117,16 +122,19 @@ export function renderNote(
   const updated = changedAt > 0 ? noteStamp(changedAt, identity.created) : identity.created;
   // Inline tags stay in the body; frontmatter lists only the tags set there (T18).
   const listed = state.listedTags;
-  const frontmatter = createFrontmatter({
-    id: noteId,
-    ...(title ? { title } : {}),
-    ...(identity.created ? { created: identity.created } : {}),
-    ...(updated ? { updated } : {}),
-    ...(listed.length > 0 ? { tags: listed } : {}),
-    ...(identity.kind && identity.kind !== 'note' ? { type: identity.kind } : {}),
-    ...(state.description ? { description: state.description } : {}),
-    ...(state.aiDescription ? { [AI_DESCRIPTION_FRONTMATTER]: state.aiDescription } : {}),
-  });
+  const frontmatter = createFrontmatter(
+    {
+      id: noteId,
+      ...(title ? { title } : {}),
+      ...(identity.created ? { created: identity.created } : {}),
+      ...(updated ? { updated } : {}),
+      ...(listed.length > 0 ? { tags: listed } : {}),
+      ...(identity.kind && identity.kind !== 'note' ? { type: identity.kind } : {}),
+      ...(state.description ? { description: state.description } : {}),
+      ...(state.aiDescription ? { [AI_DESCRIPTION_FRONTMATTER]: state.aiDescription } : {}),
+    },
+    state.properties,
+  );
   return {
     title,
     markdown: serializeMarkdown(

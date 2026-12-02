@@ -41,6 +41,7 @@ tags: [garden, home/outside]
 - `tags` lists the tags set on the note; tags written in the text, such as `#ideas`, stay in the text.
 - `description` is there when the note has one ([AI Descriptions](/docs/ai-descriptions/)).
 - Daily and weekly notes also have `type: daily` or `type: weekly`.
+- A note's properties, such as `status: reading`, come after these, in the note's order.
 
 Links between notes are written by file name, as `[[Garden plan]]`, or `[[File name|Title]]` when the file name differs from the title, so other markdown tools can follow them.
 

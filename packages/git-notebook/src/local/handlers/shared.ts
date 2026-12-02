@@ -33,6 +33,8 @@ export function noteOutcome(
     title: note.title,
     tags: note.tags,
     ...(note.description ? { description: note.description } : {}),
+    // Custom properties, when it has any (PEN-208).
+    ...(note.properties ? { properties: note.properties } : {}),
     ...(note.links.length > 0 ? { links: note.links } : {}),
     headings: note.headings,
     baseVersion: note.baseVersion,

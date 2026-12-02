@@ -15,6 +15,7 @@ import {
   frontmatterKeys,
   parseMarkdown,
   readNoteMeta,
+  readFrontmatterProperties,
   serializeMarkdown,
   type LinkResolver,
 } from '@penmoss/core';
@@ -42,6 +43,15 @@ import type * as Y from '@y/y';
 import type { Node as PMNode } from 'prosemirror-model';
 import { bodyDelta, noteBody, noteBodyForDisplay, unfitBody, unsupportedTypes } from './markdown';
 import { failure, type ApiFailure } from './failure';
+import {
+  PROPERTY_LIMITS,
+  propertiesObject,
+  propertyNameProblem,
+  propertyValueProblem,
+  type Property,
+  type PropertyValue,
+} from '@penmoss/core/properties';
+import { readProperty, removeProperty, setProperty } from './properties';
 
 /** What find-and-replace may match: prose only (the default), or the whole markdown. */
 type ReplaceScope = 'text' | 'markdown';
@@ -75,6 +85,8 @@ export type EditOp =
       readonly tags?: readonly string[] | undefined;
       /** The note's description (A1656); an empty one clears it. */
       readonly description?: string | undefined;
+      /** Custom properties to set (PEN-208), each name to its value; `null` removes one. */
+      readonly properties?: Readonly<Record<string, PropertyValue>> | undefined;
     }
   | {
       readonly op: 'tag';
@@ -110,20 +122,41 @@ export function headingRefs(body: PMNode): string[] {
   return sectionsOf(body).map((section) => `${'#'.repeat(section.level)} ${section.text}`);
 }
 
-/** The properties a note keeps (A16, A73): all an agent may set, on create or afterwards. */
+/** Penmoss's own fields an agent may set on create, besides custom properties (A16, A73). */
 const NOTE_PROPERTIES: readonly string[] = ['title', 'tags'];
 
-/** What set_properties sets: the properties, and the note's description (A1656). */
-export const SETTABLE_PROPERTIES: readonly string[] = [...NOTE_PROPERTIES, 'description'];
+/** What set_properties sets: title, tags, the description (A1656) and custom properties. */
+export const SETTABLE_PROPERTIES: readonly string[] = [
+  ...NOTE_PROPERTIES,
+  'description',
+  'properties',
+];
 
-/** 422 for properties a note does not keep, on create (frontmatter) and in `properties` alike. */
+/**
+ * 422 for Penmoss's own fields an agent can't set (`id`, `created`, …), on create (frontmatter)
+ * and in `properties` alike; any other name is a custom property (PEN-208).
+ */
 export function unknownProperties(keys: readonly string[]): EditFailure {
   return failure(
     422,
     'unknown_properties',
-    `Only title and tags can be set (not ${keys.join(', ')})`,
+    `${keys.join(', ')} ${keys.length === 1 ? 'is' : 'are'} Penmoss's own and can't be set; set title, tags, description or custom properties`,
     { keys: [...keys] },
   );
+}
+
+/** Checks custom properties an agent sets (`null` removes one), or the refusal. */
+function validProperties(
+  properties: Readonly<Record<string, unknown>>,
+): Array<{ name: string; value: PropertyValue | null }> | EditFailure {
+  const out: Array<{ name: string; value: PropertyValue | null }> = [];
+  for (const [name, value] of Object.entries(properties)) {
+    const problem =
+      propertyNameProblem(name) ?? (value === null ? null : propertyValueProblem(value));
+    if (problem) return failure(422, 'invalid_property', `${name}: ${problem}`, { keys: [name] });
+    out.push({ name, value: value as PropertyValue | null });
+  }
+  return out;
 }
 
 /** What an operation will do, computed before anything is written. */
@@ -138,6 +171,11 @@ export interface EditPlan {
   readonly setTags?: readonly string[];
   /** The note's description, written by hand (A1656); empty clears it. */
   readonly description?: string;
+  /** Custom properties to set, in order; a `null` value removes one (PEN-208). */
+  readonly setProperties?: ReadonlyArray<{
+    readonly name: string;
+    readonly value: PropertyValue | null;
+  }>;
   readonly renameTag?: { readonly from: string; readonly to: string };
   readonly deleteTag?: string;
   /** For the version's summary, e.g. `Replaced section “Plans”`. */
@@ -333,9 +371,16 @@ function planOp(live: Y.Doc, op: EditOp, links: LinkResolver): EditPlan | EditFa
       };
     }
     case 'properties': {
-      if (op.title === undefined && op.tags === undefined && op.description === undefined) {
-        return failure(400, 'invalid_request', 'Set title, tags or description');
+      if (
+        op.title === undefined &&
+        op.tags === undefined &&
+        op.description === undefined &&
+        (op.properties === undefined || Object.keys(op.properties).length === 0)
+      ) {
+        return failure(400, 'invalid_request', 'Set title, tags, description or properties');
       }
+      const properties = op.properties === undefined ? undefined : validProperties(op.properties);
+      if (properties && !Array.isArray(properties)) return properties;
       if (op.description !== undefined && op.description.length > DESCRIPTION_MAX_CHARS) {
         return failure(
           422,
@@ -350,6 +395,7 @@ function planOp(live: Y.Doc, op: EditOp, links: LinkResolver): EditPlan | EditFa
         ...(op.title !== undefined ? { title: op.title } : {}),
         ...(tags ? { setTags: tags } : {}),
         ...(op.description !== undefined ? { description: op.description } : {}),
+        ...(properties ? { setProperties: properties } : {}),
         label: 'Set properties',
       };
     }
@@ -426,6 +472,10 @@ export function applyPlan(live: Y.Doc, plan: EditPlan): void {
   for (const tag of plan.addTags ?? []) setFrontmatterTag(live, tag, true);
   // An agent's description is written by hand: AI Descriptions asks before rewriting it (A1656).
   if (plan.description !== undefined) setHandDescription(live, plan.description, { ask: true });
+  for (const { name, value } of plan.setProperties ?? []) {
+    if (value === null) removeProperty(live, name);
+    else setProperty(live, name, value);
+  }
   if (plan.renameTag) renameTagInDoc(live, plan.renameTag.from, plan.renameTag.to);
   if (plan.deleteTag) changeTagInDoc(live, { from: plan.deleteTag, to: null });
 }
@@ -493,6 +543,11 @@ export function baseConflict(
     if (op.description !== undefined && readDescription(base) !== readDescription(live)) {
       return conflict('The description', readDescription(base) ?? '', readDescription(live) ?? '');
     }
+    for (const name of Object.keys(op.properties ?? {})) {
+      const was = JSON.stringify(readProperty(base, name) ?? null);
+      const now = JSON.stringify(readProperty(live, name) ?? null);
+      if (was !== now) return conflict(`The property “${name}”`, was, now);
+    }
   }
   return null;
 }
@@ -503,18 +558,47 @@ export function planCreate(
     readonly title?: string | undefined;
     readonly markdown: string;
     readonly tags: readonly string[];
+    /** Custom properties besides any in the frontmatter (PEN-208); these win on a name. */
+    readonly properties?: Readonly<Record<string, unknown>> | undefined;
   },
   links: LinkResolver,
-): { ok: true; body: PMNode | null; title: string; tags: string[] } | EditFailure {
+):
+  | { ok: true; body: PMNode | null; title: string; tags: string[]; properties: Property[] }
+  | EditFailure {
   const parsed = parseMarkdown(input.markdown, { links });
+  let properties: Property[] = [];
   if (parsed.frontmatter) {
-    // Only what the note keeps (A16, A73); anything else is refused, never dropped (review #10).
+    // Title, tags and custom properties (PEN-208); Penmoss's other fields are refused, never
+    // dropped (review #10).
     const keys = frontmatterKeys(parsed.frontmatter);
-    const unknown = keys?.filter((key) => !NOTE_PROPERTIES.includes(key)) ?? null;
+    const unknown =
+      keys?.filter((key) => !NOTE_PROPERTIES.includes(key) && propertyNameProblem(key) !== null) ??
+      null;
     if (unknown === null) {
-      return failure(422, 'unknown_properties', 'Frontmatter must be a map of title and tags');
+      return failure(422, 'unknown_properties', 'Frontmatter must be a map of keys and values');
     }
     if (unknown.length > 0) return unknownProperties(unknown);
+    properties = readFrontmatterProperties(parsed.frontmatter);
+  }
+  if (input.properties) {
+    const named = new Set(Object.keys(input.properties));
+    properties = [
+      ...properties.filter((property) => !named.has(property.name)),
+      ...Object.entries(input.properties)
+        .filter(([, value]) => value !== null)
+        .map(([name, value]) => ({ name, value: value as PropertyValue })),
+    ];
+  }
+  if (properties.length > 0) {
+    const checked = validProperties(propertiesObject(properties));
+    if (!Array.isArray(checked)) return checked;
+    if (properties.length > PROPERTY_LIMITS.count) {
+      return failure(
+        422,
+        'invalid_property',
+        `A note can have at most ${PROPERTY_LIMITS.count} properties`,
+      );
+    }
   }
   const meta = parsed.frontmatter ? readNoteMeta(parsed.frontmatter) : {};
   const tags = validTags([...(meta.tags ?? []), ...input.tags]);
@@ -522,5 +606,11 @@ export function planCreate(
   const title = (input.title ?? meta.title ?? '').replace(/[\r\n]+/g, ' ').trim();
   const unopenable = unopenableBody(parsed.doc);
   if (unopenable) return unopenable;
-  return { ok: true, body: isEmptyBody(parsed.doc) ? null : parsed.doc, title, tags };
+  return {
+    ok: true,
+    body: isEmptyBody(parsed.doc) ? null : parsed.doc,
+    title,
+    tags,
+    properties,
+  };
 }

@@ -1,0 +1,63 @@
+import { describe, expect, it } from 'vitest';
+import {
+  convertPropertyValue,
+  propertyNameProblem,
+  propertyType,
+  propertyValueProblem,
+} from '../src/properties';
+
+describe('property types, read from the value as Obsidian reads them (PEN-208)', () => {
+  it.each([
+    ['Richard Powers', 'text'],
+    [null, 'text'],
+    [4.5, 'number'],
+    [false, 'checkbox'],
+    ['2026-12-02', 'date'],
+    ['2026-12-02T09:30', 'datetime'],
+    ['2026-12-02T09:30:00+01:00', 'datetime'],
+    ['2026-13-02', 'text'],
+    [['a', 'b'], 'list'],
+    [[], 'list'],
+    [[1, 2], 'other'],
+    [{ shop: 'Daunt' }, 'other'],
+  ] as const)('%j is %s', (value, type) => {
+    expect(propertyType(value)).toBe(type);
+  });
+});
+
+describe('property names and values', () => {
+  it('refuses Penmoss’s own fields, slashes, line breaks, padding and long names', () => {
+    expect(propertyNameProblem('status')).toBeNull();
+    expect(propertyNameProblem('date created')).toBeNull();
+    expect(propertyNameProblem('aliases')).toBeNull();
+    for (const bad of ['', ' status', 'a/b', 'a\nb', 'ID', 'ai-description', 'x'.repeat(65)]) {
+      expect(propertyNameProblem(bad)).not.toBeNull();
+    }
+  });
+
+  it('takes JSON only, at most 4 kB', () => {
+    expect(propertyValueProblem({ a: [1, 'b', null] })).toBeNull();
+    expect(propertyValueProblem(Number.NaN)).not.toBeNull();
+    expect(propertyValueProblem(new Date())).not.toBeNull();
+    expect(propertyValueProblem('x'.repeat(4097))).not.toBeNull();
+  });
+});
+
+describe('changing a property’s type', () => {
+  it('keeps what it can and says when it loses something', () => {
+    expect(convertPropertyValue('4.5', 'number')).toEqual({ value: 4.5, lossless: true });
+    expect(convertPropertyValue('soon', 'number')).toEqual({ value: null, lossless: false });
+    expect(convertPropertyValue('a', 'list')).toEqual({ value: ['a'], lossless: true });
+    expect(convertPropertyValue(['a', 'b'], 'text')).toEqual({ value: 'a, b', lossless: false });
+    expect(convertPropertyValue('2026-12-02', 'datetime')).toEqual({
+      value: '2026-12-02T00:00',
+      lossless: true,
+    });
+    expect(convertPropertyValue('2026-12-02T09:30', 'date')).toEqual({
+      value: '2026-12-02',
+      lossless: false,
+    });
+    expect(convertPropertyValue(null, 'checkbox')).toEqual({ value: false, lossless: true });
+    expect(convertPropertyValue('', 'number')).toEqual({ value: null, lossless: true });
+  });
+});
