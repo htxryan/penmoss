@@ -428,7 +428,7 @@ describe("ci.yml's android-emulator jobs", () => {
     assert.equal(check.if, "always() && needs.pick.outputs.android-app == 'true'");
   });
 
-  it('enables KVM, makes the AVD, builds before the boot, runs the tests, and always stops the emulator', () => {
+  it('enables KVM, makes the AVD and the editor, builds while it boots, and always stops the emulator', () => {
     const at = (/** @type {string} */ s) => {
       const i = own.indexOf(s);
       assert.ok(i >= 0, `the job has ${s}`);
@@ -438,10 +438,12 @@ describe("ci.yml's android-emulator jobs", () => {
     const sdk = at('system-images;android-37.0;google_apis;x86_64');
     assert.ok(kvm < sdk);
     const avd = at('android-emulator.sh avd');
-    const build = at('task android:build -- :app:assembleDebugAndroidTest');
+    const editor = at('task android:editor');
     const tests = at('android-emulator.sh test');
     const stop = at('android-emulator.sh stop');
-    assert.ok(sdk < avd && avd < build && build < tests && tests < stop);
+    assert.ok(sdk < avd && avd < editor && editor < tests && tests < stop);
+    // The APKs build while the emulator boots (A1748).
+    assert.match(own.slice(tests - 400, tests), /PENMOSS_EMULATOR_BUILD: '1'/);
     assert.match(own.slice(own.lastIndexOf('- name:', stop)), /if: always\(\)/);
   });
 });

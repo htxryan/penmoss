@@ -51,7 +51,7 @@ else
       taskfiles/site.yml) check=true site=true ;;
       taskfiles/relay.yml) check=true browser=true ;;
       # The Playwright setup the web, site, factory and browser app jobs share.
-      .github/actions/playwright/*) check=true web=true site=true factory=true ;;
+      .github/actions/browser-suite/*) check=true web=true site=true factory=true browser=true ;;
       # The Android SDK and toolchain, and the emulator's script: the Android jobs.
       .github/actions/android-* | .github/scripts/android-emulator.*) check=true android=true ;;
       # The test ports every Playwright suite takes (scripts/ports.mjs, A1129).

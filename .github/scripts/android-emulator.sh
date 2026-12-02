@@ -19,7 +19,10 @@
 # Gradle call names emulator-5580 (ANDROID_SERIAL), so a slot's emulator, which this adb server
 # can also see, is never touched. Settings from F0.4, as the factory's proof (proof.sh): software
 # rendering through ANGLE, and the build before the boot, since a Gradle build beside a
-# software-rendered emulator stops System UI responding.
+# software-rendered emulator stops System UI responding. On a hosted Linux runner with KVM,
+# PENMOSS_EMULATOR_BUILD=1 builds the APKs while the emulator boots instead (A1748): the boot and
+# the build each took over a minute one after the other, and the settling after the build answers
+# any "isn't responding" the build caused before a test runs.
 set -euo pipefail
 
 PORT=5580
@@ -45,6 +48,7 @@ REGISTER_SECONDS="${PENMOSS_EMULATOR_REGISTER_SECONDS:-60}"
 LOCK="${PENMOSS_EMULATOR_LOCK:-/tmp/penmoss-ci-emulator-$PORT.lock}"
 LOCK_SECONDS="${PENMOSS_EMULATOR_LOCK_SECONDS:-1500}"
 SHARD="${PENMOSS_EMULATOR_SHARD:-}"
+BUILD="${PENMOSS_EMULATOR_BUILD:-}"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 LOG="${PENMOSS_EMULATOR_LOG:-${RUNNER_TEMP:-${TMPDIR:-/tmp}}/emulator.log}"
 # Settling the emulator, answering "isn't responding" dialogs, and `pause`, every fixed wait here,
@@ -142,6 +146,13 @@ run_tests() {
     -gpu swiftshader_indirect -feature -Vulkan -crash-report-mode disabled \
     > "$LOG" 2>&1 &
   emulator_pid=$!
+
+  if [ "$BUILD" = 1 ]; then
+    say "building the debug and test APKs while $SERIAL boots"
+    (cd "$ROOT/apps/android" && ./gradlew --console=plain :app:assembleDebug :app:assembleDebugAndroidTest) ||
+      fail "the APKs didn't build"
+    kill -0 "$emulator_pid" 2> /dev/null || fail "the emulator exited while the APKs built; see $LOG"
+  fi
 
   local waited=0
   until registered; do

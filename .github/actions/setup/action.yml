@@ -51,7 +51,7 @@ runs:
         key: electron-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
 
     # The browsers' version comes from @playwright/test in the lockfile. Their system libraries
-    # are not cached: .github/actions/playwright installs them on every run (system-deps.sh, A1308).
+    # are not cached: .github/actions/browser-suite installs them on every run (system-deps.sh, A1308).
     - name: Cache Playwright's browsers
       if: runner.os == 'Linux' && inputs.playwright-cache == 'true'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

@@ -243,7 +243,7 @@ describe('path filters (A1727)', () => {
       ['.github/scripts/runner-policy.mjs', 'check'],
       ['.github/scripts/required-checks.mjs', 'check'],
       ['.github/actions/release-setup/action.yml', 'check'],
-      ['.github/actions/playwright/action.yml', 'browser check factory site web'],
+      ['.github/actions/browser-suite/action.yml', 'browser check factory site web'],
       ['.github/actions/android-toolchain/action.yml', 'android check'],
       ['.github/scripts/android-emulator.sh', 'android check'],
       ['eslint.config.js', 'check'],

@@ -219,18 +219,11 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: ./.github/actions/setup
-        with:
-          playwright-cache: 'true'
-
-      - name: Install Chromium, and its system libraries if the image lacks any
-        timeout-minutes: 15
-        uses: ./.github/actions/playwright
+      - name: Build the site and check it as served
+        uses: ./.github/actions/browser-suite
         with:
           package: '@penmoss/site'
-
-      - name: Build the site and check it as served
-        run: task site:test
+          run: task site:test
 
   factory-ui:
     name: Factory UI (headless Chromium)
@@ -248,27 +241,15 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: ./.github/actions/setup
-        with:
-          playwright-cache: 'true'
-
-      - name: Install Chromium, and its system libraries if the image lacks any
-        timeout-minutes: 10
-        uses: ./.github/actions/playwright
+      - name: The Factory UI's page check
+        uses: ./.github/actions/browser-suite
         with:
           package: '@penmoss/factory'
-
-      - name: The Factory UI's page check
-        timeout-minutes: 5
-        run: pnpm --filter @penmoss/factory e2e
-
-      - name: Upload the traces of what failed
-        if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: factory-ui-test-results
-          path: tools/factory/test-results/e2e/
-          retention-days: 7
+          run: pnpm --filter @penmoss/factory e2e
+          install-minutes: '10'
+          run-minutes: '5'
+          report-name: factory-ui-test-results
+          report-path: tools/factory/test-results/e2e/
 
   browser-app:
     name: Browser app (the relay's /app, headless Chromium)
@@ -286,27 +267,15 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: ./.github/actions/setup
-        with:
-          playwright-cache: 'true'
-
-      - name: Install Chromium, and its system libraries if the image lacks any
-        timeout-minutes: 10
-        uses: ./.github/actions/playwright
+      - name: The browser app, end to end
+        uses: ./.github/actions/browser-suite
         with:
           package: '@penmoss/relay'
-
-      - name: The browser app, end to end
-        timeout-minutes: 15
-        run: task relay:e2e:run
-
-      - name: Upload the traces of what failed
-        if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: browser-app-test-results
-          path: apps/relay/test-results/
-          retention-days: 7
+          run: task relay:e2e:run
+          install-minutes: '10'
+          run-minutes: '15'
+          report-name: browser-app-test-results
+          report-path: apps/relay/test-results/
 
   e2e-shard:
     name: E2E smoke (shard ${{ matrix.shard }} of 5)
@@ -333,36 +302,22 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: ./.github/actions/setup
-        with:
-          playwright-cache: 'true'
-
-      - name: Install Chromium, and its system libraries if the image lacks any
-        timeout-minutes: 15
-        uses: ./.github/actions/playwright
-
       - name: Playwright E2E (smoke), this shard
-        # The whole suite took 16 minutes on Ubuntu (A620): room for a fifth of it and retries.
-        timeout-minutes: 20
         # The chromium project alone: it leaves out the timed specs. Frame-rate budgets (@perf)
         # are measured locally, as a shared 4-CPU runner's fps says nothing about Ryan's
         # machines, and the T31 budgets (@budget) run in their own job below; `task e2e`'s
         # second pass, the timed project, would start both web servers to run nothing. Two
         # workers, not the Mac's four (A1235): with both of the suite's servers on the hosted
         # runner's few cores, four at once timed out pages ("Target page, context or browser
-        # has been closed") at random.
+        # has been closed") at random. The whole suite took 16 minutes on Ubuntu (A620): 20 is
+        # room for a fifth of it and retries.
         env:
           PENMOSS_E2E_WORKERS: '2'
-          SHARD: ${{ matrix.shard }}
-        run: pnpm --filter @penmoss/web exec playwright test --project=chromium --shard="$SHARD/5"
-
-      - name: Upload this shard's Playwright report
-        if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        uses: ./.github/actions/browser-suite
         with:
-          name: playwright-report-${{ matrix.shard }}
-          path: apps/web/playwright-report/
-          retention-days: 7
+          run: pnpm --filter @penmoss/web exec playwright test --project=chromium --shard=${{ matrix.shard }}/5
+          report-name: playwright-report-${{ matrix.shard }}
+          report-path: apps/web/playwright-report/
 
   e2e:
     name: E2E smoke
@@ -405,28 +360,16 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: ./.github/actions/setup
+      # The unit-level budgets (A1244) and the search budget (T22, the offline index), then the
+      # typing and note-switch budgets (T31): the timed project alone, one test at a time; the
+      # chromium project leaves the budgets out.
+      - name: The performance budgets
+        uses: ./.github/actions/browser-suite
         with:
-          playwright-cache: 'true'
-
-      - name: Unit-level budgets (A1244) and the search budget (T22, the offline index)
-        run: task budgets:run
-
-      - name: Install Chromium, and its system libraries if the image lacks any
-        timeout-minutes: 15
-        uses: ./.github/actions/playwright
-
-      # The timed project alone, one test at a time; the chromium project leaves the budgets out.
-      - name: Typing and note-switch budgets (T31)
-        run: pnpm --filter @penmoss/web exec playwright test --project=timed --grep @budget
-
-      - name: Upload Playwright report
-        if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: budgets-playwright-report
-          path: apps/web/playwright-report/
-          retention-days: 7
+          run: task budgets:run && pnpm --filter @penmoss/web exec playwright test --project=timed --grep @budget
+          run-minutes: '25'
+          report-name: budgets-playwright-report
+          report-path: apps/web/playwright-report/
 
   desktop-shard:
     name: Mac app (Electron under xvfb, shard ${{ matrix.shard }} of 3)
@@ -675,16 +618,18 @@ jobs:
       - name: The CI AVD
         run: bash .github/scripts/android-emulator.sh avd
 
-      # Before the boot: a Gradle build beside a software-rendered emulator stops System UI
-      # responding (F0.4).
-      - name: Build the debug and test APKs
-        run: task android:build -- :app:assembleDebugAndroidTest
+      - name: The editor page the APK holds
+        run: task android:editor
 
       - name: Instrumented tests on emulator-5580
-        # 5 minutes at most to boot, then the tests.
+        # The APKs build while the emulator boots (A1748): one after the other they took 3 and
+        # 2.5 minutes of each shard's 10 on 2 Dec 2026. The settling after the build answers any
+        # "isn't responding" a build beside a software-rendered emulator causes (F0.4). 5 minutes
+        # at most to boot, then the tests.
         timeout-minutes: 30
         env:
           PENMOSS_EMULATOR_SHARD: ${{ matrix.shard }}/6
+          PENMOSS_EMULATOR_BUILD: '1'
         run: bash .github/scripts/android-emulator.sh test
 
       - name: Upload the instrumented test reports and the emulator's log
