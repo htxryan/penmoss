@@ -178,8 +178,20 @@ class AnalyticsCatalogue(
         val PANEL_STATES = listOf("open", "closed", "none")
         val THEME_MODES = listOf("light", "dark", "system")
 
+        /** Core's CLIP_REASONS' codes (`contract/clip-v1.json`). */
+        val CLIP_REASONS = listOf("scheme", "address", "network", "offline", "timeout", "status", "redirects", "type", "size", "screenshot", "busy")
+
         /** Core's NAME_PROP_SPECS: `app window` and `app layout` take only their own props. */
         private val NAME_PROPS: Map<String, Map<String, (JsonElement) -> Boolean>> = mapOf(
+            // A web clip from Quick Capture (PEN-213): how it went, never the address.
+            "app.clip" to mapOf(
+                "result" to oneOf(listOf("saved", "link-only", "failed")),
+                "reason" to oneOf(CLIP_REASONS),
+                "text" to BOOL,
+                "screenshot" to BOOL,
+                "pictures" to COUNT,
+                "took" to TOOK,
+            ),
             "app.window" to mapOf(
                 "window" to oneOf(WINDOWS),
                 "width" to LENGTH,
