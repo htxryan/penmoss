@@ -72,7 +72,10 @@ class WebClipInstrumentedTest {
         }
         server.start()
         graph.clipsReachLoopback = true
-        val (localId, bare) = runBlocking { makeNotebook("Clip Proof ${System.nanoTime()}") }
+        val name = "Clip Proof ${System.nanoTime()}"
+        // Another notebook first, so the sheet always asks which: this proof's is picked.
+        runBlocking { makeNotebook("Clip Other ${System.nanoTime()}") }
+        val (localId, bare) = runBlocking { makeNotebook(name) }
         val link = server.url("/beds").toString()
 
         val share = Intent(context, CaptureActivity::class.java)
@@ -81,11 +84,10 @@ class WebClipInstrumentedTest {
             .putExtra(Intent.EXTRA_TEXT, "$link\nFor the allotment")
         ActivityScenario.launch<CaptureActivity>(share).use { scenario ->
             val screen = OnScreen.of(scenario)
-            // With several notebooks on the phone, this proof's.
-            if (screen.nodes().any { it.config.getOrNull(SemanticsProperties.TestTag) == "captureNotebook" }) {
-                screen.tap("captureNotebook")
-                screen.tap("captureNotebook-$localId")
-            }
+            // Several notebooks on the phone: this proof's, from the menu (a popup of its own).
+            screen.tap("captureNotebook")
+            screen.dialogTap(name)
+            screen.text("Into $name")
             assertEquals(ToggleableState.On, screen.tagged("capturePageText").toggled())
             assertEquals(ToggleableState.Off, screen.tagged("captureScreenshot").toggled())
             screen.tap("captureScreenshot")
