@@ -433,6 +433,7 @@ describe('the Info sheet’s details (T40 P7, NT23, A473, A475)', () => {
       descriptionBy: null,
       ai: 'inherit',
       descriptionAsks: false,
+      properties: [],
     });
   });
 
@@ -453,6 +454,73 @@ describe('the Info sheet’s details (T40 P7, NT23, A473, A475)', () => {
     host.handle({ v: 1, type: 'answerDescription', noteId: NOTE, answer: 'keep' });
     vi.advanceTimersByTime(INFO_EVERY_MS);
     expect(of(sent, 'noteInfo').at(-1)).toMatchObject({ ai: 'off', descriptionAsks: false });
+    vi.useRealTimers();
+  });
+
+  it('reports properties, and sets, renames, retypes and removes them (PEN-208 T3)', () => {
+    vi.useFakeTimers();
+    const { host, sent } = page();
+    openNote(host, noteOf(NOTE, 'Weekly review', []));
+    const last = () => of(sent, 'noteInfo').at(-1)!.properties;
+    const set = (name: string, propertyType: string, input: string, items: string[] = []) =>
+      host.handle({
+        v: 1,
+        type: 'setProperty',
+        noteId: NOTE,
+        name,
+        propertyType: propertyType as 'text',
+        input,
+        items,
+      });
+    set('rating', 'number', '');
+    set('shelves', 'list', '', ['fiction', 'trees']);
+    set('author', 'text', 'Richard Powers');
+    vi.advanceTimersByTime(INFO_EVERY_MS);
+    expect(last()).toEqual([
+      // An empty Number stays a Number; changing it to anything loses nothing.
+      { name: 'rating', propertyType: 'number', text: '', items: [], lossy: [] },
+      {
+        name: 'shelves',
+        propertyType: 'list',
+        text: '',
+        items: ['fiction', 'trees'],
+        lossy: ['text', 'number', 'checkbox', 'date', 'datetime'],
+      },
+      {
+        name: 'author',
+        propertyType: 'text',
+        text: 'Richard Powers',
+        items: [],
+        lossy: ['number', 'checkbox', 'date', 'datetime'],
+      },
+    ]);
+    set('rating', 'number', '4.5');
+    host.handle({ v: 1, type: 'renameProperty', noteId: NOTE, from: 'author', to: 'writer' });
+    host.handle({
+      v: 1,
+      type: 'retypeProperty',
+      noteId: NOTE,
+      name: 'rating',
+      propertyType: 'text',
+    });
+    host.handle({ v: 1, type: 'removeProperty', noteId: NOTE, name: 'shelves' });
+    vi.advanceTimersByTime(INFO_EVERY_MS);
+    expect(last().map(({ name, propertyType, text }) => ({ name, propertyType, text }))).toEqual([
+      { name: 'rating', propertyType: 'text', text: '4.5' },
+      { name: 'writer', propertyType: 'text', text: 'Richard Powers' },
+    ]);
+    // What can't be is said, and changes nothing.
+    const notices = () => of(sent, 'notice').map((each) => each.message);
+    set('title', 'text', 'x');
+    set('count', 'number', 'soon');
+    host.handle({ v: 1, type: 'renameProperty', noteId: NOTE, from: 'rating', to: 'writer' });
+    expect(notices().slice(-3)).toEqual([
+      '“title” is one of Penmoss’s own fields, not a property.',
+      '“soon” isn’t a number.',
+      'This note already has a property called “writer”.',
+    ]);
+    vi.advanceTimersByTime(INFO_EVERY_MS);
+    expect(last().map(({ name }) => name)).toEqual(['rating', 'writer']);
     vi.useRealTimers();
   });
 

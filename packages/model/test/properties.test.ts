@@ -20,7 +20,8 @@ import {
   replaceProperties,
   setProperty,
 } from '../src/properties';
-import { copyNote } from '../src/records';
+import { propertyTypesOf } from '../src/properties';
+import { copyNote, recordFromDoc, toMeta } from '../src/records';
 
 const resolver = { resolve: () => null, linkText: () => null, title: () => null };
 
@@ -219,5 +220,35 @@ describe('agents set properties (PEN-208)', () => {
       { name: 'status', value: 'ok' },
     ]);
     expect(serializeFrontmatter(fm)).toBe('id: X\ntitle: T\nstatus: ok\n');
+  });
+
+  it('an empty property keeps the type it was given, until it is filled in (PEN-208 T2)', () => {
+    const doc = note();
+    setProperty(doc, 'rating', null, null, 'number');
+    setProperty(doc, 'note', null, null, 'text');
+    expect(readProperties(doc)).toEqual([
+      { name: 'rating', value: null, type: 'number' },
+      { name: 'note', value: null },
+    ]);
+    // Emptied again without a type: still a Number. Filled in: its value says what it is.
+    setProperty(doc, 'rating', null);
+    expect(readProperties(doc)[0]).toEqual({ name: 'rating', value: null, type: 'number' });
+    setProperty(doc, 'rating', 4);
+    expect(readProperties(doc)[0]).toEqual({ name: 'rating', value: 4 });
+    setProperty(doc, 'rating', null, null, 'date');
+    renameProperty(doc, 'rating', 'due');
+    expect(propertyTypesOf(doc)).toEqual({ due: 'date', note: 'text' });
+    // The file has it empty either way.
+    expect(renderNote(readNoteState(doc), '01NOTE', 0).markdown).toMatch(/\ndue:\s*\nnote:\s*\n/);
+  });
+
+  it('records and the list carry each property’s name and type for Add Property…', () => {
+    const doc = note();
+    expect(recordFromDoc('N', doc, { unsynced: false }).propertyTypes).toBeUndefined();
+    setProperty(doc, 'shelves', ['fiction']);
+    setProperty(doc, 'rating', null, null, 'number');
+    const record = recordFromDoc('N', doc, { unsynced: false });
+    expect(record.propertyTypes).toEqual({ shelves: 'list', rating: 'number' });
+    expect(toMeta(record).propertyTypes).toEqual({ shelves: 'list', rating: 'number' });
   });
 });

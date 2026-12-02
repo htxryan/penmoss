@@ -10,6 +10,8 @@ import { type FolderRecord } from '@penmoss/core/workspace';
 import { type EditFailure } from '@penmoss/model/edit-engine';
 import { readNoteState, renderNote } from '@penmoss/model/markdown';
 import { isDeleted, readIdentity } from '@penmoss/model/note';
+import { propertyTypesOf } from '@penmoss/model/properties';
+import type { PropertyType } from '@penmoss/core/properties';
 import { readWorkspace } from '@penmoss/model/workspace';
 import * as Y from '@y/y';
 import type { GitNotebookEngine } from '../engine';
@@ -57,6 +59,8 @@ export interface NoteInfo {
   readonly sections: readonly NoteSection[];
   readonly deleted: boolean;
   readonly links: NoteLink[];
+  /** Its properties' names and types (PEN-208), for the names other notes use. */
+  readonly propertyTypes: Readonly<Record<string, PropertyType>>;
 }
 
 /** A note id as the notes API takes one. */
@@ -107,6 +111,7 @@ export class NoteCatalog {
       sections: noteSections(state.body.toJSON() as DocJson),
       deleted: isDeleted(doc),
       links: extractLinks(state.body.toJSON() as DocJson),
+      propertyTypes: propertyTypesOf(doc),
     };
     this.cache.set(id, info);
     return info;

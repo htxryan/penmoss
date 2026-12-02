@@ -5,6 +5,8 @@ import app.penmoss.engine.api.AgentActivityList
 import app.penmoss.engine.api.AgentSessionList
 import app.penmoss.engine.api.AiNoteStatus
 import app.penmoss.engine.api.AiNowAnswer
+import app.penmoss.engine.api.PropertyName
+import app.penmoss.engine.api.PropertyNameList
 import app.penmoss.engine.api.BacklinksReply
 import app.penmoss.engine.api.BatchEntry
 import app.penmoss.engine.api.BatchReply
@@ -113,6 +115,9 @@ class GitNotebookApi(
     override suspend fun sampleNotes(): String? = read("sampleNotes", SampleNotesRef.serializer()).id
 
     override suspend fun tags(): List<TagCount> = read("tags", TagList.serializer()).tags
+
+    override suspend fun propertyNames(): List<PropertyName> =
+        read("propertyNames", PropertyNameList.serializer()).properties
 
     override suspend fun renameTag(from: String, to: String, noteIds: List<String>): TagRenameReply =
         read("renameTag", TagRenameReply.serializer()) {

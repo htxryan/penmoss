@@ -707,6 +707,19 @@ class NoteEditorController(
 
     fun answerDescription(keep: Boolean) = describe(ToEditor.AnswerDescription(noteId, if (keep) "keep" else "update"))
 
+    /**
+     * The Metadata sheet's Properties (PEN-208 T3), as [describe]: the page sets, renames,
+     * retypes or removes one on the note's document, says why when it can't, and noteInfo follows.
+     */
+    fun setProperty(name: String, type: String, input: String, items: List<String> = emptyList()) =
+        describe(ToEditor.SetProperty(noteId, name, type, input.take(app.penmoss.engine.bridge.PropertiesCore.VALUE_MAX), items))
+
+    fun renameProperty(from: String, to: String) = describe(ToEditor.RenameProperty(noteId, from, to))
+
+    fun retypeProperty(name: String, type: String) = describe(ToEditor.RetypeProperty(noteId, name, type))
+
+    fun removeProperty(name: String) = describe(ToEditor.RemoveProperty(noteId, name))
+
     /** Tells the person something about the note (a picture the phone could not read). */
     fun notify(message: String) {
         _notices.tryEmit(message)

@@ -16,6 +16,10 @@ import {
   type WebPictureMode,
 } from './protocol-basics';
 import { type ContentState, type CopyInto } from './from-editor';
+import { type PROPERTY_TYPES } from '@penmoss/core/properties';
+
+/** A type the Metadata sheet sets (PEN-208): core's, Other never. */
+export type PropertySetType = (typeof PROPERTY_TYPES)[number];
 
 /** Messages from the app to the editor. */
 export type ToEditor =
@@ -208,6 +212,40 @@ export type ToEditor =
       readonly type: 'answerDescription';
       readonly noteId: string;
       readonly answer: 'keep' | 'update';
+    }
+  /**
+   * The Metadata sheet's Properties (PEN-208 T3), on the open note: set one from what was typed
+   * in its field (`input`, or a list's `items`, read by core's `propertyFromInput`; an empty
+   * field of `propertyType` adds an empty one), rename it, change its type, or remove it.
+   */
+  | {
+      readonly v: 1;
+      readonly type: 'setProperty';
+      readonly noteId: string;
+      readonly name: string;
+      readonly propertyType: PropertySetType;
+      readonly input: string;
+      readonly items: readonly string[];
+    }
+  | {
+      readonly v: 1;
+      readonly type: 'renameProperty';
+      readonly noteId: string;
+      readonly from: string;
+      readonly to: string;
+    }
+  | {
+      readonly v: 1;
+      readonly type: 'retypeProperty';
+      readonly noteId: string;
+      readonly name: string;
+      readonly propertyType: PropertySetType;
+    }
+  | {
+      readonly v: 1;
+      readonly type: 'removeProperty';
+      readonly noteId: string;
+      readonly name: string;
     }
   /**
    * Copy as Markdown or as rich text (T40 P8, ED9): the whole note, or the

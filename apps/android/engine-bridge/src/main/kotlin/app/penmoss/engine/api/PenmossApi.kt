@@ -34,6 +34,12 @@ interface PenmossApi {
     suspend fun tags(): List<TagCount>
 
     /**
+     * The properties the notebook's notes use, each with its usual type and how many notes have it
+     * (PEN-208): Add Property…'s suggestions. A git notebook's page answers; none elsewhere.
+     */
+    suspend fun propertyNames(): List<PropertyName> = emptyList()
+
+    /**
      * Renames a tag, or merges it into another, in every note that has it (`POST /api/tags/rename`,
      * T24; T40 P6, TG3): the server rewrites each note through its own document, in the background,
      * and the phone gets the changes by sync like any other edit. [noteIds]: the notes this phone

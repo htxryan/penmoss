@@ -448,6 +448,9 @@ export class LocalServer {
         return this.attachment(op, args, bytes);
       case 'tags':
         return done(this.notebook.tags());
+      // Add Property…'s suggestions (PEN-208): the names the notebook's notes use, with their type.
+      case 'propertyNames':
+        return done(this.notebook.propertyNames());
       case 'renameTag':
         return done(
           await this.write(() =>

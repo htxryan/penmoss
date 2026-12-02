@@ -37,8 +37,16 @@ import {
   type Compacted,
   type FromEditor,
   type InfoField,
+  type InfoProperty,
   type ToEditor,
 } from './protocol';
+import {
+  convertPropertyValue,
+  type Property,
+  PROPERTY_TYPES,
+  propertyTypeOf,
+} from '@penmoss/core/properties';
+import { readProperties } from '@penmoss/model/properties';
 import {
   compact,
   COPY_REFUSED,
@@ -52,6 +60,27 @@ import {
 } from './host-support';
 import { HostEditing } from './host-editing';
 import { symbolShortcutOf } from '@penmoss/editor/commands';
+
+/** A property as the Metadata sheet shows it (`InfoProperty`, PEN-208 T3). */
+function infoProperty(property: Property): InfoProperty {
+  const { name, value } = property;
+  const type = propertyTypeOf(property);
+  const text =
+    value === null
+      ? ''
+      : typeof value === 'string'
+        ? value
+        : typeof value === 'number' || typeof value === 'boolean'
+          ? String(value)
+          : JSON.stringify(value);
+  return {
+    name,
+    propertyType: type,
+    text: type === 'list' ? '' : text,
+    items: type === 'list' ? (value as readonly string[]) : [],
+    lossy: PROPERTY_TYPES.filter((to) => to !== type && !convertPropertyValue(value, to).lossless),
+  };
+}
 
 export abstract class HostNotes extends HostEditing {
   /** A change the Comments sheet asks for (T48): written in the open note's own document. */
@@ -168,6 +197,7 @@ export abstract class HostNotes extends HostEditing {
       descriptionBy: descriptionAuthor(doc),
       ai: readAiSetting(doc),
       descriptionAsks: descriptionAsks(doc),
+      properties: readProperties(doc).map(infoProperty),
     };
   }
 

@@ -34,6 +34,7 @@ import { gitNotebookPath, linkHandler } from '../router';
 import { charactersLabel, readingLabel, wordsLabel } from '@penmoss/model/stats';
 import { tokensLabel } from './tokens';
 import { DescriptionSection } from './DescriptionSection';
+import { PropertiesSection } from './PropertiesSection';
 import { addressOf } from '../address';
 
 function SaveStatusLabel({ status }: { status: SaveStatus | null }) {
@@ -330,7 +331,8 @@ export function InfoPanel({
           {details?.period ? <span className="muted">{details.period}</span> : null}
         </p>
       ) : null}
-      {/* Layout A (Ryan, 20 Nov 2026; PEN-161): Tags, then Description, then Details, then Backlinks. */}
+      {/* Layout A (Ryan, 20 Nov 2026; PEN-161): Tags, then Description, then Details, then Backlinks;
+          Properties (PEN-208) between Tags and Description, as the file has them. */}
       <h3 className="info-subheading">Tags</h3>
       <NoteTags
         replica={replica}
@@ -344,6 +346,7 @@ export function InfoPanel({
           In the text: {inline.map((tag) => `#${tag}`).join(' ')}
         </p>
       ) : null}
+      <PropertiesSection replica={replica} />
       <DescriptionSection noteId={noteId} replica={replica} />
       <h3 className="info-subheading">Details</h3>
       <dl className="info-list" data-testid="note-details">

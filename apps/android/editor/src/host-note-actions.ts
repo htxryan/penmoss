@@ -20,6 +20,21 @@ import {
 import { initNote, isoWithOffset, readIdentity } from '@penmoss/model/note';
 import { setFrontmatterTag } from '@penmoss/model/tags';
 import {
+  propertyProblem,
+  readProperties,
+  readProperty,
+  removeProperty,
+  renameProperty,
+  setProperty,
+} from '@penmoss/model/properties';
+import {
+  convertPropertyValue,
+  PROPERTY_TYPE_NAMES,
+  propertyFromInput,
+  propertyNameMessage,
+  propertyNameProblem,
+} from '@penmoss/core/properties';
+import {
   answerDescriptionAsk,
   readAiSetting,
   readDescription,
@@ -230,6 +245,64 @@ export abstract class HostNoteActions extends HostNotes {
       setAiSetting(doc, message.value);
     } else {
       answerDescriptionAsk(doc, message.answer);
+    }
+  }
+
+  /**
+   * The Metadata sheet's Properties (PEN-208 T3), on the open note's document, as the Mac's
+   * section changes them: the change goes to the app as any edit does, and noteInfo follows.
+   * What can't be done (a name Penmoss keeps, a Number that isn't one) is said, and nothing changes.
+   */
+  protected property(
+    message: Extract<
+      ToEditor,
+      { type: 'setProperty' | 'renameProperty' | 'retypeProperty' | 'removeProperty' }
+    >,
+  ): void {
+    const open = this.current;
+    const editable = this.editableEditor(message.noteId) !== null && !this.elements.title.readOnly;
+    if (!open || open.noteId !== message.noteId || !editable) {
+      this.notice(message.noteId, 'This note cannot be changed here');
+      return;
+    }
+    const doc = open.replica.doc;
+    switch (message.type) {
+      case 'setProperty': {
+        const { name, propertyType } = message;
+        const value = propertyFromInput(
+          propertyType,
+          propertyType === 'list' ? message.items : message.input,
+        );
+        if (value === undefined) {
+          const typeName = PROPERTY_TYPE_NAMES[propertyType].toLowerCase();
+          this.notice(message.noteId, `“${message.input}” isn’t a ${typeName}.`);
+          return;
+        }
+        const problem = propertyProblem(doc, name, value);
+        if (problem) this.notice(message.noteId, problem);
+        else setProperty(doc, name, value, null, propertyType);
+        return;
+      }
+      case 'renameProperty': {
+        const { from, to } = message;
+        if (from === to) return;
+        const problem =
+          propertyNameProblem(to) ??
+          (readProperty(doc, to) !== undefined ? propertyNameMessage('taken', to) : null);
+        if (problem) this.notice(message.noteId, problem);
+        else renameProperty(doc, from, to);
+        return;
+      }
+      case 'retypeProperty': {
+        const current = readProperties(doc).find((each) => each.name === message.name);
+        if (!current) return;
+        const converted = convertPropertyValue(current.value, message.propertyType);
+        setProperty(doc, message.name, converted.value, null, message.propertyType);
+        return;
+      }
+      case 'removeProperty':
+        removeProperty(doc, message.name);
+        return;
     }
   }
 

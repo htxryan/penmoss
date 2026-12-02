@@ -11,7 +11,12 @@
  * A626, A711).
  */
 import type { NoteLink } from '@penmoss/core/links';
-import { linksField, type NoteRecord, type ReplicaStore } from '@penmoss/model/record';
+import {
+  linksField,
+  type NoteRecord,
+  type PropertyTypes,
+  type ReplicaStore,
+} from '@penmoss/model/record';
 import type { Replica, UpdateInfo } from '@penmoss/model/replica';
 
 /** A note's state held in memory, e.g. while its last write is still in flight. */
@@ -35,6 +40,8 @@ export interface ReplicaKeeperOptions {
   readonly trashInfo?: () => { readonly at?: number; readonly folderId?: string | null };
   /** Reads the note's tags for the stored record (`noteTags` from `./tags`, T18). */
   readonly tags?: () => string[];
+  /** Reads its properties' names and types (`propertyTypesOf` from `./properties`, PEN-208). */
+  readonly propertyTypes?: () => PropertyTypes;
   /**
    * Merges a record someone else stored (another window) with this keeper's (`mergeRecords`
    * from `./records`). Without it a write replaces the stored record.
@@ -329,10 +336,13 @@ export class ReplicaKeeper {
       replica,
       title,
       tags,
+      propertyTypes,
       deleted,
       trashInfo,
       textIntervalMs = 2000,
     } = this.options;
+    // Always current, as the title is (a few attributes): Add Property… suggests them.
+    const types = propertyTypes?.() ?? {};
     const now = Date.now();
     let described = this.described;
     // A description that catches up with content changed since the last one (the trailing
@@ -366,6 +376,7 @@ export class ReplicaKeeper {
       // there matches it, so a half-typed title must not stay.
       ...(title ? { title: title() } : {}),
       ...(described.tags !== undefined ? { tags: described.tags } : {}),
+      ...(Object.keys(types).length > 0 ? { propertyTypes: types } : {}),
       ...(described.deleted ? { deleted: true } : {}),
       ...linksField(described.links),
       ...(described.deletedAt !== undefined ? { deletedAt: described.deletedAt } : {}),

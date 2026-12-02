@@ -1,11 +1,15 @@
 /** What a client keeps per note (A7). DOM-free so non-browser code can share it. */
 import type { NoteLink } from '@penmoss/core/links';
+import type { PropertyType } from '@penmoss/core/properties';
 
 /**
  * The Yjs stack a note is written with (D31: Yjs 14). It is fixed per note and stored with its
  * record, so a future engine change can tell old notes apart.
  */
 export type EngineName = 'yjs14';
+
+/** A note's custom properties' names, in order, each with the type its value reads as. */
+export type PropertyTypes = Readonly<Record<string, PropertyType>>;
 
 export interface NoteRecord {
   readonly noteId: string;
@@ -29,6 +33,11 @@ export interface NoteRecord {
    * records written before T22 (the v6 upgrade fills it in).
    */
   readonly headings?: string;
+  /**
+   * Its custom properties' names and types (PEN-208), so Add Property… can suggest the names
+   * other notes use. Absent when it has none.
+   */
+  readonly propertyTypes?: PropertyTypes;
   readonly updatedAt: number;
   /**
    * Edited on this device since the git notebook's engine last took the note in: the note list
@@ -61,6 +70,8 @@ export interface NoteMeta {
   readonly excerpt: string;
   /** Frontmatter and inline tags (T18), sorted. */
   readonly tags: readonly string[];
+  /** As in the record: its properties' names and types; absent when it has none. */
+  readonly propertyTypes?: PropertyTypes;
   readonly updatedAt: number;
   readonly unsynced: boolean;
   readonly deleted: boolean;

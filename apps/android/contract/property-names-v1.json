@@ -1,0 +1,85 @@
+{
+  "$comment": "Names and what core’s propertyNameProblem() says of each (PEN-208 T3); written by packages/core/test/properties-kotlin.test.ts.",
+  "cases": [
+    {
+      "name": "status",
+      "problem": null
+    },
+    {
+      "name": "date created",
+      "problem": null
+    },
+    {
+      "name": "aliases",
+      "problem": null
+    },
+    {
+      "name": "Rating",
+      "problem": null
+    },
+    {
+      "name": "ünïcødé",
+      "problem": null
+    },
+    {
+      "name": "",
+      "problem": "A property needs a name."
+    },
+    {
+      "name": " ",
+      "problem": "A property needs a name."
+    },
+    {
+      "name": " status",
+      "problem": "A property’s name can’t start or end with a space."
+    },
+    {
+      "name": "status ",
+      "problem": "A property’s name can’t start or end with a space."
+    },
+    {
+      "name": "a/b",
+      "problem": "A property’s name can’t hold a line break or a slash."
+    },
+    {
+      "name": "a\nb",
+      "problem": "A property’s name can’t hold a line break or a slash."
+    },
+    {
+      "name": "a\rb",
+      "problem": "A property’s name can’t hold a line break or a slash."
+    },
+    {
+      "name": "id",
+      "problem": "“id” is one of Penmoss’s own fields, not a property."
+    },
+    {
+      "name": "ID",
+      "problem": "“ID” is one of Penmoss’s own fields, not a property."
+    },
+    {
+      "name": "Title",
+      "problem": "“Title” is one of Penmoss’s own fields, not a property."
+    },
+    {
+      "name": "ai-description",
+      "problem": "“ai-description” is one of Penmoss’s own fields, not a property."
+    },
+    {
+      "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "problem": null
+    },
+    {
+      "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "problem": "A property’s name can be at most 64 characters."
+    },
+    {
+      "name": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+      "problem": null
+    },
+    {
+      "name": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+      "problem": "A property’s name can be at most 64 characters."
+    }
+  ]
+}
