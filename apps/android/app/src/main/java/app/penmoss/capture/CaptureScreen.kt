@@ -23,7 +23,11 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -44,6 +48,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -52,6 +57,7 @@ import app.penmoss.analytics.Analytics
 import app.penmoss.analytics.TrackedDialog
 import app.penmoss.analytics.rememberTrackedDialog
 import app.penmoss.analytics.trackedClick
+import app.penmoss.analytics.trackedToggle
 import app.penmoss.engine.api.CaptureRequest
 import app.penmoss.ui.common.Button
 import app.penmoss.ui.common.ConfirmDialog
@@ -97,7 +103,19 @@ data class CaptureUi(
     val message: String? = null,
     /** Asking whether to throw away text typed here (T39 pass 2, A528). */
     val discarding: Boolean = false,
-)
+    /** Save Page Text, as Settings → Quick Capture → Links starts it (PEN-213). */
+    val pageText: Boolean = true,
+    /** Save Screenshot, as Settings → Quick Capture → Links starts it (PEN-213). */
+    val screenshot: Boolean = false,
+) {
+    /** The web link the capture holds, whose page the boxes save (PEN-213). */
+    val link: String?
+        get() = WebClip.linkIn(text)
+
+    /** A page will be saved: always a new note in Inbox, so the destination rests. */
+    val clipping: Boolean
+        get() = link != null && (pageText || screenshot)
+}
 
 /**
  * The capture sheet (T34, A340): over the app it was opened from, the text to
@@ -122,6 +140,8 @@ fun CaptureScreen(
     onKeepEditing: () -> Unit = {},
     onDiscard: () -> Unit = onCancel,
     onNotebook: (String) -> Unit = {},
+    onPageText: (Boolean) -> Unit = {},
+    onScreenshot: (Boolean) -> Unit = {},
 ) {
     val focus = remember { FocusRequester() }
     // The sheet is the capture dialog (the web's `capture`): Save is what it is for.
@@ -152,7 +172,7 @@ fun CaptureScreen(
             shadowElevation = 8.dp,
         ) {
             if (short && ui.hasNotebook) {
-                ShortSheet(ui, focus, sheet, onText, onDestination, onSave, onCancel, onNotebook)
+                ShortSheet(ui, focus, sheet, onText, onDestination, onSave, onCancel, onNotebook, onPageText, onScreenshot)
                 return@Surface
             }
             Column(
@@ -192,10 +212,12 @@ fun CaptureScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                ClipBoxes(ui, onPageText, onScreenshot)
                 NotebookChoice(ui, onNotebook)
                 Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Destinations(ui, onDestination)
                 }
+                ClipHint(ui)
                 ui.message?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.roles.body) }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                     CancelAndSave(ui, sheet, onSave, onCancel)
@@ -253,6 +275,8 @@ private fun ShortSheet(
     onSave: () -> Unit,
     onCancel: () -> Unit,
     onNotebook: (String) -> Unit,
+    onPageText: (Boolean) -> Unit,
+    onScreenshot: (Boolean) -> Unit,
 ) {
     BoxWithConstraints(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).navigationBarsPadding()) {
         val controls = (ROW_CONTROLS_DP * (0.35f + 0.65f * LocalDensity.current.fontScale)).dp
@@ -280,6 +304,7 @@ private fun ShortSheet(
                 }
                 CancelAndSave(ui, sheet, onSave, onCancel)
             }
+            ClipBoxes(ui, onPageText, onScreenshot)
             NotebookChoice(ui, onNotebook)
             if (!oneRow) {
                 Row(
@@ -297,26 +322,67 @@ private fun ShortSheet(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            ClipHint(ui)
             ui.message?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.roles.help) }
         }
     }
 }
 
+/**
+ * Save Page Text and Save Screenshot (PEN-213), when the capture holds a link: as the Mac's capture
+ * window has them, starting from Settings → Quick Capture → Links.
+ */
+@Composable
+private fun ClipBoxes(ui: CaptureUi, onPageText: (Boolean) -> Unit, onScreenshot: (Boolean) -> Unit) {
+    if (ui.link == null) return
+    Row(Modifier.fillMaxWidth().testTag("captureClip"), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        ClipBox("Save Page Text", ui.pageText, !ui.busy, "capture.page-text", "capturePageText", onPageText)
+        ClipBox("Save Screenshot", ui.screenshot, !ui.busy, "capture.screenshot", "captureScreenshot", onScreenshot)
+    }
+}
+
+@Composable
+private fun ClipBox(label: String, ticked: Boolean, enabled: Boolean, event: String, tag: String, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.heightIn(min = 48.dp)
+            .toggleable(value = ticked, enabled = enabled, role = Role.Checkbox, onValueChange = trackedToggle(event, onChange))
+            .testTag(tag),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Checkbox(checked = ticked, onCheckedChange = null, enabled = enabled)
+        Text(label, style = MaterialTheme.roles.body)
+    }
+}
+
+/** Where a page goes, said under the destination that rests while one will be saved. */
+@Composable
+private fun ClipHint(ui: CaptureUi) {
+    if (!ui.clipping) return
+    Text(
+        "Pages always go in a new note in Inbox.",
+        Modifier.testTag("captureClipHint"),
+        style = MaterialTheme.roles.help,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
 @Composable
 private fun Destinations(ui: CaptureUi, onDestination: (String) -> Unit) {
+    // While a page will be saved it goes in a new Inbox note: shown so, and resting (PEN-213).
+    val shown = if (ui.clipping) CaptureRequest.INBOX else ui.destination
     FilterChip(
-        selected = ui.destination == CaptureRequest.DAILY,
+        selected = shown == CaptureRequest.DAILY,
         onClick = trackedClick("capture.destination") { onDestination(CaptureRequest.DAILY) },
         label = { Text("Today’s Note") },
         modifier = Modifier.testTag("captureDaily"),
-        enabled = !ui.busy,
+        enabled = !ui.busy && !ui.clipping,
     )
     FilterChip(
-        selected = ui.destination == CaptureRequest.INBOX,
+        selected = shown == CaptureRequest.INBOX,
         onClick = trackedClick("capture.destination") { onDestination(CaptureRequest.INBOX) },
         label = { Text("New Note in Inbox") },
         modifier = Modifier.testTag("captureInbox"),
-        enabled = !ui.busy,
+        enabled = !ui.busy && !ui.clipping,
     )
 }
 

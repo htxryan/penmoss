@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "limits": {
+    "pageBytes": 5242880,
+    "pageMs": 20000,
+    "pictureMs": 15000,
+    "screenshotMs": 30000,
+    "redirects": 5,
+    "pictures": 30,
+    "pictureWidth": 2000,
+    "screenshotWidth": 1280,
+    "screenshotHeight": 16384,
+    "address": 4096
+  },
+  "reasons": {
+    "scheme": "only http and https links can be saved",
+    "address": "the link points at a private network address",
+    "network": "the site couldn’t be reached",
+    "offline": "you’re offline",
+    "timeout": "the site took too long to answer",
+    "status": "the site answered {status}",
+    "redirects": "the site redirected too many times",
+    "type": "the link isn’t a web page",
+    "size": "the page is larger than 5 MB",
+    "screenshot": "the screenshot couldn’t be taken",
+    "busy": "too many pages were saved this hour"
+  },
+  "links": [
+    ["https://example.com/a", "https://example.com/a"],
+    ["Read https://example.com/a, then http://b.example", "https://example.com/a"],
+    ["(see https://example.com/a).", "https://example.com/a"],
+    ["https://en.wikipedia.org/wiki/Oak_(tree)", "https://en.wikipedia.org/wiki/Oak_(tree)"],
+    ["“https://example.com/a”", "https://example.com/a"],
+    ["Title\nhttps://example.com/a?b=1#c", "https://example.com/a?b=1#c"],
+    ["HTTPS://EXAMPLE.COM/A", "HTTPS://EXAMPLE.COM/A"],
+    ["", null],
+    ["buy milk", null],
+    ["example.com", null],
+    ["ftp://example.com", null],
+    ["https://", null],
+    ["mailto:a@b.c", null]
+  ]
+}

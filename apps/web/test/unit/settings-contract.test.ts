@@ -23,7 +23,11 @@ import {
 import { QUICK_ACCESS_SETTING, quickAccessOf } from '@penmoss/core/quick-access';
 import {
   CAPTURE_DESTINATION_SETTING,
+  CAPTURE_PAGE_TEXT_SETTING,
+  CAPTURE_SCREENSHOT_SETTING,
   captureDestinationOf,
+  capturePageTextOf,
+  captureScreenshotOf,
   FULL_WIDTH_SETTING,
   fullWidthOf,
   templateOf,
@@ -79,6 +83,8 @@ const READERS: ReadonlyArray<readonly [string, () => unknown]> = [
   [RECENT_COUNT_SETTING, () => recentCountOf(unset)],
   [QUICK_ACCESS_NOTEBOOK_SETTING, () => quickAccessShowsNotebook(unset)],
   [QUICK_ACCESS_IN_DRAWER_SETTING, () => quickAccessInDrawer(unset)],
+  [CAPTURE_PAGE_TEXT_SETTING, () => capturePageTextOf(unset)],
+  [CAPTURE_SCREENSHOT_SETTING, () => captureScreenshotOf(unset)],
 ];
 
 describe('apps/android/contract/settings-v1.json (A1014)', () => {

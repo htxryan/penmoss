@@ -53,6 +53,8 @@ val SETTINGS_INDEX: List<SettingEntry> = listOf(
     entry("Daily Template", "Daily Notes", SettingsRoutes.DAILY, "What a new daily note starts with", "journal", "today"),
     entry("Weekly Template", "Daily Notes", SettingsRoutes.DAILY, "What a new weekly note starts with", "journal", "week"),
     entry("Saves To", "Quick Capture", SettingsRoutes.CAPTURE, "Today’s note or a new note in Inbox", "capture", "inbox", "share", "widget", "tile"),
+    entry("Save Page Text", "Quick Capture", SettingsRoutes.CAPTURE, "A link’s page saved in a new note", "links", "web page", "clip", "article", "url"),
+    entry("Save Screenshot", "Quick Capture", SettingsRoutes.CAPTURE, "A full-length picture of a link’s page", "links", "web page", "clip", "screenshot", "url"),
     entry("Describe Notes", "AI Descriptions", SettingsRoutes.AI, "AI writes a short description of each note, for agents", "ai", "claude", "anthropic", "summary", "description"),
     entry("Describe a Note", "AI Descriptions", SettingsRoutes.AI, "After a pause, or at each sync", "ai", "when", "pause"),
     entry("Describe All Notes", "AI Descriptions", SettingsRoutes.AI, "Every notebook’s notes that want a description, now", "ai", "describe notes now", "bulk", "every note", "all notebooks"),

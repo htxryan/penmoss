@@ -100,7 +100,7 @@ class AnalyticsContractTest {
         val nameProps = contract.getValue("nameProps").jsonObject
         assertEquals(
             setOf(
-                "app.window", "app.layout", "note.open", "note.typing", "note.blocks", "note.cursor", "note.select",
+                "app.clip", "app.window", "app.layout", "note.open", "note.typing", "note.blocks", "note.cursor", "note.select",
                 "tree.expand", "tree.collapse", "tree.open",
             ),
             nameProps.keys,

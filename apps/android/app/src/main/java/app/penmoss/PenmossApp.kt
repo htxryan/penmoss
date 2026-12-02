@@ -31,6 +31,13 @@ class PenmossApp : Application(), Configuration.Provider {
 
     override fun onCreate() {
         super.onCreate()
+        // The web clip renderer's own process (PEN-213): a web view that may draw a whole page,
+        // with its own web data, and nothing of the app's start-up.
+        if (getProcessName().endsWith(app.penmoss.capture.ClipRenderService.PROCESS)) {
+            android.webkit.WebView.setDataDirectorySuffix("clip")
+            android.webkit.WebView.enableSlowWholeDocumentDraw()
+            return
+        }
         // The app's own log (PEN-137): scrubbed, rotated and aged on this phone, whatever the answer below.
         app.penmoss.log.PenmossLog.install(this)
         // Usage analytics (PEN-137): recorded on this phone whatever the answer, sent only with it.

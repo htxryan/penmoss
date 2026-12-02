@@ -154,6 +154,13 @@ export function image(element: Element, to: Element, ctx: Context, scope: Scope)
   const href = /^https?:/i.test(src) ? safeHref(src) : null;
   // Pictures the browser cannot reach (Word's file: and Outlook's cid: sources) are left out.
   if (!href) return;
+  // A web clip keeps every picture, a linked one too (an article's pictures often link to
+  // their full size): the parse rules lift it out of the link.
+  if (ctx.options.remoteImages === 'keep') {
+    keep(href);
+    if (!ctx.remoteImages.includes(href)) ctx.remoteImages.push(href);
+    return;
+  }
   if (scope.inLink) {
     altText();
     return;

@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import app.penmoss.analytics.trackedClick
+import app.penmoss.ui.common.Toggle
 import app.penmoss.ui.common.roles
 
 // --- Quick Capture (ST7; PEN-146) ---
@@ -32,6 +33,11 @@ fun QuickCaptureScreen(
     onNotebook: () -> Unit = {},
     /** No notebook on the phone: nothing holds these yet. */
     noNotebook: Boolean = false,
+    /** Links (PEN-213): whether a capture holding a link starts with each box ticked. */
+    pageText: Boolean = true,
+    screenshot: Boolean = false,
+    onPageText: (Boolean) -> Unit = {},
+    onScreenshot: (Boolean) -> Unit = {},
 ) {
     SectionScreen("Quick Capture", onBack, notice = settingsWait(noNotebook).takeIf { !enabled }) {
         GroupTitle("Saves To", Modifier.settingRow("saves-to"))
@@ -46,6 +52,28 @@ fun QuickCaptureScreen(
             supportingContent = { Text(if (notebook != null) "Your primary notebook · change it on All Notebooks" else "Add one on All Notebooks") },
             trailingContent = { Text("›", style = MaterialTheme.roles.rowLabel) },
             modifier = Modifier.testTag("captureNotebook").clickable(role = Role.Button, onClick = trackedClick("settings.quick-capture.notebook-link", onNotebook)),
+        )
+        // Links (PEN-213): synced, after the notebook, as the Mac's Settings → Quick Capture has them.
+        GroupTitle("Links", Modifier.settingRow("links"))
+        Toggle(
+            "Save Page Text",
+            "When a capture holds a link, start with its page’s text and pictures saved in a new note.",
+            pageText,
+            enabled,
+            "capturePageTextSetting",
+            Modifier.settingRow("save-page-text"),
+            event = "settings.quick-capture.page-text",
+            onChange = onPageText,
+        )
+        Toggle(
+            "Save Screenshot",
+            "Start with a full-length picture of the page saved too.",
+            screenshot,
+            enabled,
+            "captureScreenshotSetting",
+            Modifier.settingRow("save-screenshot"),
+            event = "settings.quick-capture.screenshot",
+            onChange = onScreenshot,
         )
     }
 }

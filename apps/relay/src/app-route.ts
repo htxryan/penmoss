@@ -15,6 +15,7 @@ import { encodeWire } from '@penmoss/git-notebook';
 import { contentSecurityPolicy } from '../../web/csp';
 import { analyticsCall, osNamed } from './browser-analytics';
 import { MAX_CALL_BYTES } from './browser-git';
+import { clipRoute } from './clip';
 import { isBrowserId, writerCall, type Borrower } from './browser-writers';
 import { sameLogin, type RelayBasics } from './config';
 import { escape, linkButton, notSetUp, page, para } from './pages';
@@ -96,7 +97,12 @@ export async function appFiles(
 }
 
 /** `/app/session`: who is signed in, and the session's call token, for the page's calls. */
-function sessionAnswer(session: Session, origin: string, cookie: string | null = null): Response {
+function sessionAnswer(
+  session: Session,
+  origin: string,
+  screenshots: boolean,
+  cookie: string | null = null,
+): Response {
   return Response.json(
     {
       login: session.login,
@@ -105,6 +111,8 @@ function sessionAnswer(session: Session, origin: string, cookie: string | null =
       relay: origin,
       version: relayVersion,
       app: appBuild,
+      // Whether the relay can draw a clip's page (Browser Rendering, PEN-213): Save Screenshot.
+      screenshots,
     },
     {
       headers: {
@@ -310,6 +318,9 @@ export async function appRoute(
   if (url.pathname === '/app/writer') {
     return request.method === 'POST' ? writerRoute(request, env, basics) : null;
   }
+  if (url.pathname.startsWith('/app/clip/')) {
+    return request.method === 'POST' ? clipRoute(request, url, env, basics) : null;
+  }
   if (url.pathname === '/app/analytics') {
     return request.method === 'POST' ? analyticsRoute(request, env, basics) : null;
   }
@@ -328,7 +339,7 @@ export async function appRoute(
     }
     // Each visit renews it: a kept browser's for 30 days, a shared one's for 5 minutes (A1712).
     const renewed = owner.mode ? await keepSession(env.OAUTH_KV, owner, owner.mode) : null;
-    return sessionAnswer(owner, url.origin, renewed);
+    return sessionAnswer(owner, url.origin, Boolean(env.BROWSER), renewed);
   }
   if (!owner && isInstallFile(url.pathname)) return appFiles(request, env.ASSETS, basics.owner);
   if (!owner) {

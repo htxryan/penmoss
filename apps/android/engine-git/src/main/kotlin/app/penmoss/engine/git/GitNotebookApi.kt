@@ -14,6 +14,9 @@ import app.penmoss.engine.api.BatchRequest
 import app.penmoss.engine.api.CaptureReply
 import app.penmoss.engine.api.CaptureRequest
 import app.penmoss.engine.api.ChangesPage
+import app.penmoss.engine.api.ClipComposeRequest
+import app.penmoss.engine.api.ClipNote
+import app.penmoss.engine.api.ClipRead
 import app.penmoss.engine.api.DailyNoteRef
 import app.penmoss.engine.api.DeviceSettingsReply
 import app.penmoss.engine.api.DuplicatedNote
@@ -111,6 +114,17 @@ class GitNotebookApi(
 
     override suspend fun capture(request: CaptureRequest): CaptureReply =
         read("capture", CaptureReply.serializer(), encode(CaptureRequest.serializer(), request))
+
+    override suspend fun clipRead(url: String, contentType: String?, bytes: ByteArray): ClipRead {
+        val args = buildJsonObject {
+            put("url", url)
+            if (contentType != null) put("contentType", contentType)
+        }
+        return decode(ClipRead.serializer(), call("clipRead", args, bytes))
+    }
+
+    override suspend fun clipCompose(request: ClipComposeRequest): ClipNote =
+        read("clipCompose", ClipNote.serializer(), encode(ClipComposeRequest.serializer(), request))
 
     override suspend fun sampleNotes(): String? = read("sampleNotes", SampleNotesRef.serializer()).id
 

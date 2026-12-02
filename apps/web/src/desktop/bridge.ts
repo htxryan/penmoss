@@ -24,6 +24,7 @@ import type {
   RepoFolders,
   RepoList,
 } from '@penmoss/git-notebook/github-browse';
+import type { ClipHost } from '@penmoss/core/clip';
 import type { WriterRecord } from '@penmoss/git-notebook';
 import type {
   ReleaseNote,
@@ -499,6 +500,11 @@ export interface PenmossDesktop {
   stored(ids: readonly string[] | null): void;
   /** In-app paths to open (deep links: `penmoss://note/<id>`). */
   onOpenPath(listener: (path: string) => void): () => void;
+  /**
+   * Web clips (PEN-213): the host fetches a captured link's page, its pictures and, where it
+   * has a web view, a screenshot. Absent on a host that cannot fetch.
+   */
+  readonly clip?: ClipHost;
   readonly capture: {
     /** Hides the capture window (after Escape, or a save: `saved` tells the main window). */
     done(saved: boolean): void;

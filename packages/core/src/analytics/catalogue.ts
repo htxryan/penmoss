@@ -414,6 +414,8 @@ export const SETTING_NAMES: readonly string[] = [
   'template.daily',
   'template.weekly',
   'capture.destination',
+  'capture.pageText',
+  'capture.screenshot',
   'note.fullWidth',
   // AI Descriptions (PEN-161): the switch, when, the pause, the provider, the model; the prompt
   // and the notebook's value only as changed.
@@ -525,7 +527,11 @@ export const CLICK_NAMES: readonly string[] = [
   'calendar.week',
   'capture.cancel',
   'capture.destination',
+  'capture.link-only',
+  'capture.page-text',
   'capture.save',
+  'capture.screenshot',
+  'capture.try-again',
   'cheatsheet.close',
   'colour-picker.open',
   'colour-picker.swatch',
@@ -690,6 +696,8 @@ export const CLICK_NAMES: readonly string[] = [
   'settings.quick-capture.hotkey.cancel',
   'settings.quick-capture.hotkey.change',
   'settings.quick-capture.notebook-link',
+  'settings.quick-capture.page-text',
+  'settings.quick-capture.screenshot',
   'settings.search.result',
   'settings.shortcuts.clear-keys',
   'settings.shortcuts.conflict.cancel',
@@ -871,6 +879,7 @@ export const CLICK_NAMES: readonly string[] = [
   'capture.refused.discard',
   'capture.refused.discard.cancel',
   'capture.refused.discard.confirm',
+  'capture.refused.link-only',
   'capture.refused.retry',
   'capture.refused.without-pictures',
   'colour-picker.custom',
@@ -1359,6 +1368,8 @@ const APP_NAMES: readonly string[] = [
   'background',
   'window',
   'layout',
+  // A web clip's outcome (PEN-213): saved, link only, or failed, with a reason code.
+  'clip',
 ];
 const FEEDBACK_NAMES: readonly string[] = ['sent'];
 

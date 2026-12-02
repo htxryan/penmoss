@@ -61,7 +61,10 @@
     "./node/exclusive-file": "./src/node/exclusive-file.ts",
     "./node/kotlin-source": "./src/node/kotlin-source.ts",
     "./release-notes": "./src/release-notes.ts",
-    "./obsidian": "./src/obsidian.ts"
+    "./obsidian": "./src/obsidian.ts",
+    "./clip": "./src/clip.ts",
+    "./clip-guard": "./src/clip-guard.ts",
+    "./public-address": "./src/public-address.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p .",

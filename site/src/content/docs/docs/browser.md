@@ -20,5 +20,6 @@ Your [relay](/docs/relay/) serves the whole Penmoss app to any browser: Windows,
 ## How it differs from the Mac app
 
 - **Notebooks are your relay's.** Adding or removing one changes the list Claude uses too.
+- **Web pages you clip** with Quick Capture are fetched by your relay. **Save Screenshot** shows only when it has [Browser Rendering](/docs/relay/manage/#screenshots-of-clipped-pages).
 - **Updates come with the relay:** [update your relay](/docs/relay/manage/#update-your-relay) to update it.
 - [Features](/docs/#features) lists what it leaves out.

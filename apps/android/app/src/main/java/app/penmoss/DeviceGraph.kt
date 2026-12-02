@@ -142,6 +142,24 @@ class DeviceGraph(
     /** The device's settings as the screens read them: the Journal notebook's device map, laid here (A1014). */
     val store: SettingsStore = SettingsStore(database)
 
+    /**
+     * Proof specs only: web clips may reach this phone's own loopback, where a spec's fixture site
+     * listens (PEN-213). Ignored in a release build.
+     */
+    @androidx.annotation.VisibleForTesting
+    @Volatile
+    var clipsReachLoopback = false
+
+    private val clipLoopback: Boolean get() = BuildConfig.DEBUG && clipsReachLoopback
+
+    /** Fetches web clips' pages and pictures, public addresses only (PEN-213). */
+    val pageFetcher: app.penmoss.capture.PageFetcher by lazy {
+        app.penmoss.capture.PageFetcher(allowed = { (clipLoopback && it.isLoopbackAddress) || app.penmoss.editor.RemotePictures.isPublic(it) })
+    }
+
+    /** Draws web clips' pages in the `:clip` process (PEN-213): Save Screenshot, and pages scripts draw. */
+    val pageRenderer: app.penmoss.capture.PageRenderer by lazy { app.penmoss.capture.ClipRenderClient(appContext) { clipLoopback } }
+
     /** The device's settings as the phone shows them (T40 P1, A411); the defaults until they are read. */
     val settings: StateFlow<SettingsStore.SettingsState> = store.observeSettings()
         .stateIn(scope, SharingStarted.Eagerly, SettingsStore.SettingsState())

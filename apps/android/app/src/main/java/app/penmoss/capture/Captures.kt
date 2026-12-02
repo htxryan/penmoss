@@ -7,6 +7,7 @@ import app.penmoss.data.CapturesWaiting
 import app.penmoss.data.NoteStore
 import app.penmoss.data.PictureRefused
 import app.penmoss.engine.api.ApiException
+import app.penmoss.engine.api.CaptureClip
 import app.penmoss.engine.api.CaptureRequest
 import app.penmoss.engine.api.PenmossApi
 import kotlinx.coroutines.flow.Flow
@@ -44,6 +45,8 @@ class Captures(
     private val newId: () -> String = { UUID.randomUUID().toString() },
     /** The phone's time zone, for a capture made before any pass brought the synced one. */
     private val zone: () -> String = { ZoneId.systemDefault().id },
+    /** Saves a web clip's page before it is sent (PEN-213); none, and a clip goes as its link. */
+    private val clipper: Clipper? = null,
 ) {
     private val sending = Mutex()
 
@@ -81,6 +84,7 @@ class Captures(
         text: String,
         pictureSources: List<suspend () -> ByteArray?>,
         destination: String,
+        clip: Clip? = null,
     ): Saved? {
         val state = flowOf(draftId)
         synchronized(state) {
@@ -89,7 +93,7 @@ class Captures(
             state.value = SaveState.Saving
         }
         val saved = try {
-            save(draftId, text, pictureSources, destination)
+            save(draftId, text, pictureSources, destination, clip)
         } catch (error: Exception) {
             null
         }
@@ -108,7 +112,13 @@ class Captures(
      * start on affects this capture only: the default is Settings → Quick Capture's (T51, A947).
      * The text is cut to fit what the server takes, by UTF-8 bytes (A347).
      */
-    suspend fun save(id: String, text: String, pictureSources: List<suspend () -> ByteArray?>, destination: String): Saved? {
+    suspend fun save(
+        id: String,
+        text: String,
+        pictureSources: List<suspend () -> ByteArray?>,
+        destination: String,
+        clip: Clip? = null,
+    ): Saved? {
         require(destination == CaptureRequest.DAILY || destination == CaptureRequest.INBOX) { "Unknown destination $destination" }
         dao.get(id)?.let { return Saved(it.id, it.destination, 0) }
         var refused = 0
@@ -141,13 +151,22 @@ class Captures(
                 remember = false,
                 pictures = paths.joinToString(" ") { it.removePrefix(ATTACHMENTS) },
                 timeZone = store.settings.captureTimeZone() ?: zone(),
+                clipUrl = clip?.url,
+                clipText = clip?.pageText == true,
+                clipShot = clip?.screenshot == true,
             ),
         )
         // Saved already, by a save of the same sheet that raced this one: one capture (A348).
         if (inserted == -1L) return dao.get(id)?.let { Saved(it.id, it.destination, refused) }
         onSaved()
-        return Saved(id, destination, refused, cut = kept.length < trimmed.length)
+        return Saved(id, if (clip != null) CaptureRequest.INBOX else destination, refused, cut = kept.length < trimmed.length)
     }
+
+    /**
+     * A capture's web clip (PEN-213): the link whose page is saved, and the boxes ticked. The page
+     * is fetched when the capture is sent, so the sheet closes at once, offline too.
+     */
+    data class Clip(val url: String, val pageText: Boolean, val screenshot: Boolean)
 
     /** Captures not sent yet. */
     fun observeWaiting(): Flow<Int> = dao.observeWaiting()
@@ -170,10 +189,22 @@ class Captures(
         val destination: String,
         /** Its pictures could not be uploaded: it can be sent without them. */
         val missingPictures: Boolean,
+        /** Its web page couldn't be saved (PEN-213): it can be sent as its link alone. */
+        val clipFailed: Boolean = false,
     )
 
     fun observeRefusedList(): Flow<List<Refused>> = dao.observeRefusedList().map { rows ->
-        rows.map { Refused(it.id, it.text, it.refused.orEmpty(), it.capturedAt, it.destination, it.refused == PICTURES_MISSING) }
+        rows.map {
+            Refused(
+                it.id,
+                it.text,
+                it.refused.orEmpty(),
+                it.capturedAt,
+                it.destination,
+                it.refused == PICTURES_MISSING,
+                clipFailed = it.clipUrl != null && it.clipTitle == null,
+            )
+        }
     }
 
     /** Tries a capture again from the start, its pictures too: the person asked (A345). */
@@ -198,6 +229,22 @@ class Captures(
         onSaved()
     }
 
+    /**
+     * Save Link Only (PEN-213): the page couldn't be saved, so the capture goes as typed, to the
+     * destination chosen on the sheet.
+     */
+    suspend fun linkOnly(id: String) {
+        val capture = dao.get(id) ?: return
+        app.penmoss.analytics.Analytics.record(
+            "app",
+            "clip",
+            mapOf("result" to "link-only", "text" to capture.clipText, "screenshot" to capture.clipShot),
+        )
+        dao.linkOnly(id)
+        dao.retry(id)
+        onSaved()
+    }
+
     /** Deletes a capture: the person chose to (A345). */
     suspend fun discard(id: String) = dao.delete(id)
 
@@ -209,11 +256,25 @@ class Captures(
      */
     suspend fun sendDue(limit: Int = 20): Int = sending.withLock {
         var sent = 0
-        for (capture in dao.due(now(), limit)) {
+        for (due in dao.due(now(), limit)) {
+            val capture = when (clipped(due)) {
+                Clipping.READY -> dao.get(due.id) ?: continue
+                Clipping.WAIT -> continue
+                Clipping.OFFLINE -> break
+            }
             if (!ready(capture)) continue
             try {
+                val clip = capture.clipTitle?.let { title -> CaptureClip(title, capture.clipSource ?: capture.clipUrl.orEmpty()) }
                 api.capture(
-                    CaptureRequest(capture.id, capture.text, capture.destination, capture.capturedAt, capture.remember, capture.timeZone),
+                    CaptureRequest(
+                        capture.id,
+                        capture.text,
+                        if (clip != null) CaptureRequest.INBOX else capture.destination,
+                        capture.capturedAt,
+                        capture.remember,
+                        capture.timeZone,
+                        clip,
+                    ),
                 )
                 dao.delete(capture.id)
                 sent++
@@ -234,6 +295,65 @@ class Captures(
             }
         }
         sent
+    }
+
+    private enum class Clipping { READY, WAIT, OFFLINE }
+
+    /**
+     * A web clip's page saved into the capture before it is sent (PEN-213): its text, pictures and
+     * screenshot. A site that is down or slow is tried again later, a few times; a page that can't
+     * be saved waits in Home's list, where Save Link Only sends the capture as typed.
+     */
+    private suspend fun clipped(capture: CaptureEntity): Clipping {
+        val url = capture.clipUrl ?: return Clipping.READY
+        if (capture.clipTitle != null) return Clipping.READY
+        val clipper = clipper ?: run {
+            dao.refuse(capture.id, WebClip.problem("screenshot"))
+            return Clipping.WAIT
+        }
+        val started = now()
+        val asked = mapOf("text" to capture.clipText, "screenshot" to capture.clipShot)
+        try {
+            val clipped = clipper.clip(Clipper.Ask(capture.text, url, capture.clipText, capture.clipShot))
+            val body = Utf8.cut(clipped.note.body, MAX_CAPTURE_BYTES).trimEnd()
+            // The pictures shared with it stay (their lines are in its words), then the page's.
+            val names = (names(capture) + clipped.paths.map { it.removePrefix(ATTACHMENTS) }).distinct()
+            dao.clipped(capture.id, body, names.joinToString(" "), clipped.note.title, clipped.note.source)
+            // Its pictures upload with the next pass, then it goes.
+            onSaved()
+            app.penmoss.analytics.Analytics.record(
+                "app",
+                "clip",
+                asked + mapOf(
+                    "result" to "saved",
+                    "pictures" to app.penmoss.analytics.AnalyticsFormat.countBucket(clipped.pictures.toLong()),
+                    "took" to app.penmoss.analytics.AnalyticsFormat.durationBucket(now() - started),
+                ),
+            )
+            return Clipping.READY
+        } catch (error: ClipFailed) {
+            if (error.reason == "offline") return Clipping.OFFLINE
+            if (error.passing && capture.attempts < CLIP_TRIES) {
+                dao.attempted(capture.id, now() + backoff(capture.attempts), error.status)
+                return Clipping.WAIT
+            }
+            app.penmoss.analytics.Analytics.record(
+                "app",
+                "clip",
+                asked + mapOf(
+                    "result" to "failed",
+                    "reason" to error.reason,
+                    "took" to app.penmoss.analytics.AnalyticsFormat.durationBucket(now() - started),
+                ),
+            )
+            dao.refuse(capture.id, error.message ?: WebClip.problem(error.reason, error.status))
+            return Clipping.WAIT
+        } catch (error: ApiException) {
+            // The engine page couldn't read or compose it: tried again with the next pass.
+            if (error.unauthorized) throw error
+            dao.attempted(capture.id, now() + backoff(capture.attempts), error.status)
+            return Clipping.WAIT
+        }
     }
 
     /** Whether a refusal may pass: anything but a refusal of the capture itself (A345). */
@@ -270,6 +390,9 @@ class Captures(
         private val RETRIED = setOf(404, 408, 429)
         const val FIRST_BACKOFF_MS = 30_000L
         const val MAX_BACKOFF_MS = 60 * 60_000L
+
+        /** How many times a clip's page is tried while its site is down or slow, before it waits in Home's list. */
+        const val CLIP_TRIES = 3
 
         /** UTF-8 bytes a capture may take, pictures' lines included: under the server's 256 KB (A347). */
         const val MAX_CAPTURE_BYTES = 240 * 1024

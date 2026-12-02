@@ -183,6 +183,7 @@ describe('apps/android/contract/analytics-v1.json', () => {
       );
     }
     expect(Object.keys(stored.nameProps).sort()).toEqual([
+      'app.clip',
       'app.layout',
       'app.window',
       'note.blocks',

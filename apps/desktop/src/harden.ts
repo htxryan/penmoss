@@ -1,6 +1,7 @@
 /** What pages may do (A224): navigate only within the app, open note windows, nothing else. */
 import { BrowserWindow, shell, type WebContents } from 'electron';
 import { windows } from './app-state';
+import { isClipContents } from './clip';
 import { isAppUrl, isExternalUrl, openedLink } from './security';
 import { noteWindowPath, NoteWindowGate } from './window-registry';
 import { openInMain } from './windows/main-window';
@@ -11,6 +12,10 @@ import { createNoteWindow } from './windows/note-window';
 const noteWindowGate = new NoteWindowGate();
 
 export function harden(contents: WebContents): void {
+  if (isClipContents(contents)) {
+    hardenClip(contents);
+    return;
+  }
   const outward = (url: string) => {
     if (isExternalUrl(url)) void shell.openExternal(url);
   };
@@ -43,4 +48,20 @@ export function harden(contents: WebContents): void {
     else if (opened?.kind === 'browser') void shell.openExternal(url);
     return { action: 'deny' };
   });
+}
+
+/**
+ * A web clip's hidden window (PEN-213): the page it shows may navigate and redirect on the web
+ * (the clip session's guard checks every address), but never opens a window, a webview or
+ * anything outside the web, and never hands a link to the default browser.
+ */
+function hardenClip(contents: WebContents): void {
+  contents.on('will-navigate', (event) => {
+    if (!/^https?:/i.test(event.url)) event.preventDefault();
+  });
+  contents.on('will-redirect', (event) => {
+    if (!/^https?:/i.test(event.url)) event.preventDefault();
+  });
+  contents.on('will-attach-webview', (event) => event.preventDefault());
+  contents.setWindowOpenHandler(() => ({ action: 'deny' }));
 }

@@ -449,6 +449,10 @@ internal fun QuickCaptureRoute(host: SettingsHost, onNotebooks: () -> Unit, onBa
         notebook = primary?.name,
         onNotebook = onNotebooks,
         noNotebook = primary == null,
+        pageText = state.settings.capturePageText,
+        screenshot = state.settings.captureScreenshot,
+        onPageText = { graph.changeSetting(SettingKeys.CAPTURE_PAGE_TEXT, JsonPrimitive(it)) },
+        onScreenshot = { graph.changeSetting(SettingKeys.CAPTURE_SCREENSHOT, JsonPrimitive(it)) },
     )
 }
 

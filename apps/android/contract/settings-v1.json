@@ -17,7 +17,9 @@
     "sidebar.hiddenSections",
     "sidebar.recentCount",
     "quickAccess.showNotebook",
-    "quickAccess.inDrawer"
+    "quickAccess.inDrawer",
+    "capture.pageText",
+    "capture.screenshot"
   ],
   "defaults": {
     "theme.id": "penmoss",
@@ -68,7 +70,9 @@
     "sidebar.hiddenSections": [],
     "sidebar.recentCount": 10,
     "quickAccess.showNotebook": false,
-    "quickAccess.inDrawer": false
+    "quickAccess.inDrawer": false,
+    "capture.pageText": true,
+    "capture.screenshot": false
   },
   "templateMaxChars": 10000,
   "settingsPerRequest": 20,
@@ -570,6 +574,14 @@
       "invalid": ["true", 0, 1]
     },
     "quickAccess.inDrawer": {
+      "valid": [true, false, null],
+      "invalid": ["true", 0, 1]
+    },
+    "capture.pageText": {
+      "valid": [true, false, null],
+      "invalid": ["false", 0, 1]
+    },
+    "capture.screenshot": {
       "valid": [true, false, null],
       "invalid": ["true", 0, 1]
     }

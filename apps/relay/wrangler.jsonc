@@ -50,6 +50,9 @@
         "bindings": [{ "name": "NOTEBOOK", "class_name": "RelayNotebook" }],
       },
       "kv_namespaces": [{ "binding": "OAUTH_KV", "id": "2b8ea1718e3c4cd5ba7e83f25da4c2d5" }],
+      // A web clip's screenshot in the browser app (PEN-213, A1765). Optional: without it the
+      // browser app clips text only. Not in the dev config, so tests never start a browser.
+      "browser": { "binding": "BROWSER" },
       "vars": {
         "RELAY_ORIGIN": "https://mcp.penmoss.app",
         "OWNER_GITHUB_LOGIN": "htxryan",

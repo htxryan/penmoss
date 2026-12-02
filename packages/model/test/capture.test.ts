@@ -212,4 +212,13 @@ describe('a capture filed as a new note', () => {
     expect(appendMarkdown(doc, 'Forms are in the **desk**')).toBe(true);
     expect(markdownOf(doc)).toBe('Forms are in the **desk**');
   });
+
+  it('keeps a clipped page’s headings as written when asked (PEN-213)', () => {
+    const doc = new Y.Doc();
+    expect(appendMarkdown(doc, '## Sowing\n\nIndoors.', true)).toBe(true);
+    expect(markdownOf(doc)).toBe('## Sowing\n\nIndoors.');
+    const typed = new Y.Doc();
+    appendMarkdown(typed, '## Sowing');
+    expect(markdownOf(typed)).toBe('### Sowing');
+  });
 });

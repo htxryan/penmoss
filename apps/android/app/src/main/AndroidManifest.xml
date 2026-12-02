@@ -114,6 +114,12 @@
             </intent-filter>
         </activity>
 
+        <!-- Draws a web clip's page, offscreen, in a process of its own (PEN-213). -->
+        <service
+            android:name=".capture.ClipRenderService"
+            android:exported="false"
+            android:process=":clip" />
+
         <!-- The Quick Settings tile (T34, A341). -->
         <service
             android:name=".capture.CaptureTileService"

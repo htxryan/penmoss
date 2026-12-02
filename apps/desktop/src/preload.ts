@@ -299,6 +299,16 @@ const api = {
     on('storeChanged', (ids) => listener(Array.isArray(ids) ? ids : undefined)),
   stored: (ids) => send('stored', Array.isArray(ids) ? ids : null),
   onOpenPath: (listener) => on('openPath', listener),
+  // Web clips (PEN-213): main fetches the page, its pictures and a screenshot.
+  clip: {
+    page: (url) => invoke('clipPage', String(url)),
+    picture: (url) => invoke('clipPicture', String(url)),
+    render: (url, want) =>
+      invoke('clipRender', String(url), {
+        html: want.html === true,
+        screenshot: want.screenshot === true,
+      }),
+  },
   capture: {
     done: (saved) => send('captureDone', saved === true),
     onShow: (listener) => on('captureShow', () => listener()),

@@ -63,12 +63,17 @@ function demote(block: PMNode): PMNode {
  * time in bold when there is one (a paragraph of its own when the capture
  * does not start with text). Empty when there is nothing to capture.
  */
-export function captureBlocks(markdown: string, time: string | null): PMNode[] {
+export function captureBlocks(
+  markdown: string,
+  time: string | null,
+  keepHeadings = false,
+): PMNode[] {
   if (markdown.trim() === '') return [];
   const parsed = parseMarkdown(markdown).doc;
   const blocks: PMNode[] = [];
   parsed.forEach((block) => {
-    if (!(block.type.name === 'paragraph' && block.content.size === 0)) blocks.push(demote(block));
+    if (block.type.name === 'paragraph' && block.content.size === 0) return;
+    blocks.push(keepHeadings ? block : demote(block));
   });
   if (blocks.length === 0 || time === null) return blocks;
   const stamp = schema.text(time, [schema.marks['bold'].create()]);
@@ -130,15 +135,18 @@ export function withCapture(body: PMNode, markdown: string, time: string): PMNod
   return replaceBlocks(body, at, body.childCount, [heading, ...blocks]);
 }
 
-/** Appends markdown to the end of a note's body (a new Inbox note's text). */
-export function appendMarkdown(doc: Y.Doc, markdown: string): boolean {
-  const next = withMarkdown(bodyOf(doc), markdown);
+/**
+ * Appends markdown to the end of a note's body (a new Inbox note's text). `keepHeadings`: as
+ * written (a clipped page's, PEN-213), not made level 3 as a capture's are.
+ */
+export function appendMarkdown(doc: Y.Doc, markdown: string, keepHeadings = false): boolean {
+  const next = withMarkdown(bodyOf(doc), markdown, keepHeadings);
   return next !== null && write(doc, next);
 }
 
 /** The body with markdown added at its end (an empty body replaced), or null when there is none. */
-export function withMarkdown(body: PMNode, markdown: string): PMNode | null {
-  const blocks = captureBlocks(markdown, null);
+export function withMarkdown(body: PMNode, markdown: string, keepHeadings = false): PMNode | null {
+  const blocks = captureBlocks(markdown, null, keepHeadings);
   if (blocks.length === 0) return null;
   const at = isEmptyBody(body) ? 0 : body.childCount;
   return replaceBlocks(body, at, body.childCount, blocks);

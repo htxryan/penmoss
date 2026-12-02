@@ -24,6 +24,7 @@ Penmoss does not check who can read your repository. Keep it **private** to keep
 - **Send feedback**, only when you send it: an issue on Penmoss's GitHub repository, with what you wrote, the screenshots you chose and a description of the screen, never a note's text. See [Send feedback](/docs/help/feedback/).
 - **Agents you connect**, and Claude through your relay, read and change your notebooks. Their providers handle what they read under their own terms. Penmoss never sends your notes to an AI service by itself.
 - **The search model** is downloaded once from Hugging Face on the Mac. Semantic search then runs on your Mac; your notes are not sent anywhere.
+- **Web pages you clip** with Quick Capture are downloaded, with their pictures, by your device (in the browser app, by the relay). The website sees its IP address; no cookies or sign-ins are sent.
 - **Pictures from the web** in a note are downloaded from their websites, which see your IP address (on Android, **Settings → Storage** can turn this off).
 - **Updates**: the Mac app asks GitHub for the newest build when it checks.
 - **Usage data**, only if you choose **Share Usage Data**: the names of the commands, shortcuts, buttons, screens and settings you use, and the shape of your notes and how much you type, never the words, sent to Penmoss's own server. See [Usage data](#usage-data) below.

@@ -31,6 +31,16 @@ Cloudflare deploys it in a minute or two, with the matching Penmoss app for `/ap
 2. If you set the relay up already, open your App's settings on GitHub. Add `https://your.domain/callback` as another **Callback URL**, and save.
 3. In Claude, remove the connector and add it again with the new **Connector Address** from the Notebooks page.
 
+## Screenshots of clipped pages
+
+Quick Capture's **Save Screenshot** shows in the browser app only when the relay has Cloudflare's Browser Rendering. To add it, put this line in `wrangler.jsonc` in your relay's repository, and commit:
+
+```jsonc
+"browser": { "binding": "BROWSER" },
+```
+
+Cloudflare charges for Browser Rendering beyond its free allowance.
+
 ## Who can reach your notebooks
 
 - **Only the owner** signs in, with GitHub.
@@ -48,6 +58,7 @@ Cloudflare deploys it in a minute or two, with the matching Penmoss app for `/ap
 - **One owner.** A relay serves one GitHub account.
 - **Connectors over the web.** A client whose sign-in returns to a `https` address in `ALLOWED_REDIRECT_HOSTS` can connect. Clients that sign in through `localhost`, such as Claude Code or Cursor, can't: [connect them on your Mac](/docs/agents/connect/).
 - **100 MB per sync** from a browser.
+- **60 web pages an hour** clipped from a browser.
 - **GitHub's hourly limit** on each App's requests. Adding many notebooks at once can use it up for a while.
 
 ## If something goes wrong

@@ -15,6 +15,8 @@ import { SYMBOLS_SETTING } from './line-symbols';
 import { QUICK_ACCESS_SETTING } from './quick-access';
 import {
   CAPTURE_DESTINATION_SETTING,
+  CAPTURE_PAGE_TEXT_SETTING,
+  CAPTURE_SCREENSHOT_SETTING,
   FULL_WIDTH_SETTING,
   MODE_SETTING,
   THEME_SETTING,
@@ -198,6 +200,8 @@ export const SETTING_LABELS: Readonly<Record<string, string>> = {
   [templateSetting('daily')]: 'Daily Template',
   [templateSetting('weekly')]: 'Weekly Template',
   [CAPTURE_DESTINATION_SETTING]: 'Quick Capture',
+  [CAPTURE_PAGE_TEXT_SETTING]: 'Save Page Text',
+  [CAPTURE_SCREENSHOT_SETTING]: 'Save Screenshot',
   [FULL_WIDTH_SETTING]: 'Note Width',
   [SYMBOLS_SETTING]: 'Symbols',
   [INTERFACE_FONT_SETTING]: 'Interface Font',

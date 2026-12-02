@@ -75,6 +75,8 @@ test('edits a note in a git notebook, opens it again with the network blocked, a
       // Usage analytics and the log file (PEN-137): events by name, never note data.
       'analytics',
       'capture',
+      // Web clips (PEN-213): main fetches a captured link's page, its pictures and a screenshot.
+      'clip',
       'clipboard',
       'feedback',
       'git',

@@ -7,6 +7,7 @@
  * (BLOCK_PATTERN), and numbers a limit's value, a rounded length, a scrolled area's position in
  * whole hundredths, or session detail's block positions and exact lengths.
  */
+import { CLIP_REASONS } from '../clip';
 import { AGENT_CLIENTS } from './actors';
 import { CLI_FLAGS, isCatalogued, isSettingWord } from './catalogue';
 import {
@@ -228,6 +229,15 @@ export const PROP_SPECS: Readonly<Record<EventKind, Readonly<Record<string, Prop
  * `maximised` only from the Mac; `tabs` only where there are tabs (the Mac).
  */
 export const NAME_PROP_SPECS: Readonly<Record<string, Readonly<Record<string, PropSpec>>>> = {
+  // A web clip (PEN-213): what was asked for, what came of it and why, never the address.
+  'app.clip': {
+    result: enumOf(['saved', 'link-only', 'failed']),
+    reason: enumOf(Object.keys(CLIP_REASONS)),
+    text: BOOL,
+    screenshot: BOOL,
+    pictures: COUNT,
+    took: TOOK,
+  },
   'app.window': {
     window: enumOf(WINDOWS),
     width: LENGTH,

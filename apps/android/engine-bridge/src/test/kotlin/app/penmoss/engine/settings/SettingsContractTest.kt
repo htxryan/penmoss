@@ -8,6 +8,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -59,6 +60,28 @@ class SettingsContractTest {
         assertEquals(SidebarLayout.RECENT_DEFAULT, none.recentCount)
         assertFalse(none.quickAccessShowsNotebook)
         assertFalse(none.quickAccessInDrawer)
+        assertTrue(none.capturePageText)
+        assertFalse(none.captureScreenshot)
+    }
+
+    /** Save Page Text and Save Screenshot (PEN-213): booleans, as core's `capturePageTextOf` reads them. */
+    @Test
+    fun readsTheClipSettingsAsTheWebDoes() {
+        val values = settings.getValue("values").jsonObject
+        for ((key, read) in listOf<Pair<String, (Settings) -> Boolean>>(
+            SettingKeys.CAPTURE_PAGE_TEXT to { it.capturePageText },
+            SettingKeys.CAPTURE_SCREENSHOT to { it.captureScreenshot },
+        )) {
+            val cases = values.getValue(key).jsonObject
+            for (valid in cases.getValue("valid").jsonArray) {
+                if (valid is JsonNull) continue
+                assertEquals("$key $valid", valid.jsonPrimitive.boolean, read(Settings(JsonObject(mapOf(key to valid)))))
+            }
+            val default = SettingDefaults.ALL.getValue(key).jsonPrimitive.boolean
+            for (invalid in cases.getValue("invalid").jsonArray) {
+                assertEquals("$key $invalid", default, read(Settings(JsonObject(mapOf(key to invalid)))))
+            }
+        }
     }
 
     /** The sidebar's sections and Quick Access's notebook names (T53, A983), by core `sidebar-layout.ts`'s rules. */

@@ -13,6 +13,8 @@ spikes/
 packages/core/test/fixtures/
 # Clipboard payloads as apps write them, and the notes they must become.
 packages/editor/test/clipboard-fixtures/
+# Web pages a clip reads (PEN-213), byte-exact: one is windows-1252.
+packages/editor/test/clip-fixtures/
 # The web bundle copied in for deploys (task web:bundle).
 apps/desktop/release/
 # The Android app's Gradle output and the editor bundle built into its assets (T32).

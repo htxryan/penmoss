@@ -104,6 +104,7 @@ const layout = at('note', 'Layout');
 const noteBar = at('note');
 const saves = at('quick-capture', 'Saves To');
 const captureMac = at('quick-capture', 'This Mac');
+const links = at('quick-capture', 'Links');
 const between = at('git-notebooks', 'Between Notebooks');
 const privacy = at('privacy');
 const advanced = at('privacy', 'Advanced');
@@ -186,6 +187,14 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   saves('Today’s Note', { help: 'At the end of ## Captures, with the time' }),
   saves('New Note in Inbox', { help: 'Titled by its first line', aliases: ['inbox'] }),
   saves('Notebook', { help: 'Your primary notebook' }),
+  links('Save Page Text', {
+    help: 'When a capture holds a link, start with its page’s text and pictures saved in a new note.',
+    aliases: ['clip', 'web clipper', 'web page', 'article', 'link'],
+  }),
+  links('Save Screenshot', {
+    help: 'Start with a full-length picture of the page saved too.',
+    aliases: ['clip', 'screenshot', 'web page', 'full page'],
+  }),
   captureMac('Shortcut from Any App', { aliases: ['hotkey', 'global shortcut', 'keys'] }),
   captureMac('Show in the Menu Bar', {
     help: 'Quick Capture, Today’s Journal and Quick Access',

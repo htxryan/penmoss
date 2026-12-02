@@ -436,6 +436,33 @@ export const PROP_WORDS: Readonly<Record<string, Readonly<Record<string, PropWor
  * event of that name takes these and no others. The same test walks NAME_PROP_SPECS.
  */
 export const NAME_PROP_WORDS: Readonly<Record<string, Readonly<Record<string, PropWords>>>> = {
+  // A web page clipped from Quick Capture (PEN-213): never the address, only how it went.
+  'app.clip': {
+    result: {
+      label: 'Result',
+      values: { saved: 'Saved', 'link-only': 'Link Only', failed: 'Failed' },
+    },
+    reason: {
+      label: 'Reason',
+      values: {
+        scheme: 'Not a Web Link',
+        address: 'Private Address',
+        network: 'Unreachable',
+        offline: 'Offline',
+        timeout: 'Too Slow',
+        status: 'Error Status',
+        redirects: 'Too Many Redirects',
+        type: 'Not a Page',
+        size: 'Too Large',
+        screenshot: 'No Screenshot',
+        busy: 'Hourly Limit',
+      },
+    },
+    text: { label: 'Page Text', values: YES_NO },
+    screenshot: { label: 'Screenshot', values: YES_NO },
+    pictures: { label: 'Pictures' },
+    took: { label: 'Took' },
+  },
   'app.window': {
     window: { label: 'Window', values: WINDOW_LABELS },
     width: { label: 'Width' },

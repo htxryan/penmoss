@@ -10,6 +10,12 @@ export interface SanitizeOptions {
    */
   readonly localImages?: 'keep' | 'drop';
   /**
+   * What to do with `https:` pictures: make each a `link` to the picture (a paste, A52), or
+   * `keep` it as a picture so a web clip can fetch and store it (PEN-213) and replace its
+   * source before inserting. Defaults to `link`.
+   */
+  readonly remoteImages?: 'keep' | 'link';
+  /**
    * This install's clipboard token (token.ts). HTML is Penmoss's own only when
    * its marker carries this value; without it nothing is.
    */
@@ -20,6 +26,8 @@ export interface SanitizedHTML {
   readonly html: string;
   /** The `data:` and `blob:` sources kept in `html` (with `localImages: 'keep'`), once each. */
   readonly localImages: readonly string[];
+  /** The `http(s):` sources kept in `html` (with `remoteImages: 'keep'`), once each, in order. */
+  readonly remoteImages: readonly string[];
   /**
    * Whether the HTML carries this install's clipboard marker (copied from a
    * note). It only keeps a copy between notes exact (a code block's language as
@@ -147,12 +155,16 @@ interface Walk {
 export interface Context {
   readonly out: Document;
   readonly walk: Walk;
-  readonly options: { readonly localImages: 'keep' | 'drop' };
+  readonly options: {
+    readonly localImages: 'keep' | 'drop';
+    readonly remoteImages: 'keep' | 'link';
+  };
   readonly fromPenmoss: boolean;
   /** The marker value to carry through, when trusted (so a second pass trusts it too). */
   readonly marker: string | null;
   readonly rules: readonly StyleRule[];
   readonly localImages: string[];
+  readonly remoteImages: string[];
 }
 
 export interface Scope {

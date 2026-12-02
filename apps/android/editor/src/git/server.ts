@@ -73,6 +73,7 @@ import type { TagDescriber } from './tag-describer';
 import { normaliseTag } from '@penmoss/core/tags';
 import { parseMarkdown } from '@penmoss/core';
 import { appendCapture, captureTime, splitCapture } from '@penmoss/model/capture';
+import { setProperty } from '@penmoss/model/properties';
 import { mirrorMarkdown, readNoteState } from '@penmoss/model/markdown';
 import { fromBase64, toBase64 } from 'lib0/buffer';
 import * as Y from '@y/y';
@@ -348,6 +349,12 @@ export class LocalServer {
         return this.batch(args);
       case 'capture':
         return done(await this.capture(args));
+      // Web clips (PEN-213): Kotlin fetches the page (this page's CSP reaches nothing); here it is
+      // read, and the note put together, with the code the Mac and the browser app run.
+      case 'clipRead':
+        return done(await clipRead(args, bytes));
+      case 'clipCompose':
+        return done(await clipCompose(args));
       case 'sampleNotes':
         return done(await this.sampleNotes());
       case 'dailyNote': {
@@ -1440,7 +1447,9 @@ export class LocalServer {
     // The phone's capture ids are its drafts' (UUIDs), as the server takes them (A335).
     if (!CAPTURE_ID.test(id)) throw new LocalError(400, 'invalid_request', 'A capture needs an id');
     if (!text.trim()) throw new LocalError(400, 'invalid_request', 'Nothing to capture');
-    const destination = body['destination'] === 'inbox' ? 'inbox' : 'daily';
+    // A web clip (PEN-213): a new Inbox note titled by the page, its source kept as a property.
+    const clip = clipOf(body['clip']);
+    const destination = clip || body['destination'] === 'inbox' ? 'inbox' : 'daily';
     const known = this.state.captures[id];
     if (known) return { id, noteId: known.noteId, destination, changed: false };
     const at = Number.isFinite(Number(body['capturedAt']))
@@ -1463,14 +1472,18 @@ export class LocalServer {
         appendCapture(this.ops.note(day.id)!, text, captureTime(new Date(at), zone));
         return day.id;
       }
-      const { title, body: markdown } = splitCapture(text);
+      const { title, body: markdown } = clip
+        ? { title: clip.title, body: text }
+        : splitCapture(text);
       const inbox = this.inbox();
-      return this.ops.createNote({
+      const made = this.ops.createNote({
         id: noteIdOf,
         title,
         folderId: inbox,
         body: parseMarkdown(markdown).doc,
       });
+      if (clip) setProperty(this.ops.note(made)!, 'source', clip.source);
+      return made;
     });
     const captures = Object.entries({ ...this.state.captures, [id]: { noteId, at } })
       .sort((a, b) => a[1].at - b[1].at)
@@ -1519,6 +1532,69 @@ export class LocalServer {
   private inbox(): string {
     return inboxFolder(this.workspace, this.ops.salt);
   }
+}
+
+/** The longest title a clip's note takes (a page's title is rarely half this). */
+const CLIP_TITLE_MAX = 300;
+
+/** A capture's `clip` (PEN-213): its note's title and the page's address, or null. */
+function clipOf(value: unknown): { readonly title: string; readonly source: string } | null {
+  if (!value || typeof value !== 'object') return null;
+  const clip = value as Body;
+  const title = textOf(clip['title']).trim().slice(0, CLIP_TITLE_MAX);
+  const source = textOf(clip['source']);
+  if (!title || !/^https?:\/\//i.test(source)) {
+    throw new LocalError(400, 'invalid_request', 'A clip needs a title and a web address');
+  }
+  return { title, source };
+}
+
+/** `clipRead` (PEN-213): the page's bytes, decoded and read as the Mac reads them. */
+async function clipRead(args: Body, bytes: Uint8Array | null) {
+  const [{ decodePage }, { readPage }] = await Promise.all([
+    import('@penmoss/core/clip'),
+    import('@penmoss/editor/clip'),
+  ]);
+  const url = textOf(args['url']);
+  if (!bytes || !/^https?:\/\//i.test(url)) {
+    throw new LocalError(400, 'invalid_request', 'A page needs its bytes and address');
+  }
+  const contentType = typeof args['contentType'] === 'string' ? args['contentType'] : null;
+  return { page: readPage(decodePage(bytes, contentType), url, new DOMParser()) };
+}
+
+/** `clipCompose` (PEN-213): the note, from the page read, the pictures stored and the screenshot. */
+async function clipCompose(args: Body) {
+  const [{ composeClip }, core] = await Promise.all([
+    import('@penmoss/editor/clip'),
+    import('@penmoss/core'),
+  ]);
+  const url = textOf(args['url']);
+  const stored = new Map<string, string>();
+  const pictures = args['stored'];
+  if (pictures && typeof pictures === 'object') {
+    for (const [address, path] of Object.entries(pictures as Body)) {
+      if (typeof path === 'string' && path.startsWith('attachments/')) stored.set(address, path);
+    }
+  }
+  const shot = args['screenshot'] as Body | null | undefined;
+  const screenshot =
+    shot && typeof shot['path'] === 'string' && shot['path'].startsWith('attachments/')
+      ? { path: shot['path'], cut: shot['cut'] === true }
+      : null;
+  const read = args['page'] as import('@penmoss/editor/clip').ReadPage | null | undefined;
+  return composeClip(
+    {
+      url,
+      finalUrl: textOf(args['finalUrl']) || url,
+      text: textOf(args['text']),
+      read: read && typeof read === 'object' ? read : null,
+      stored,
+      screenshot,
+    },
+    new DOMParser(),
+    core,
+  );
 }
 
 /** The owner check said no (or could not ask): nothing was changed. */

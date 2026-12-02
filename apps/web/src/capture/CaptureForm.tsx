@@ -5,9 +5,17 @@ import { useNotes } from '../notes/hooks';
 import { useSourcesState } from '../sources/hooks';
 import { useWorkspace } from '../workspace/hooks';
 import { captureStart } from './into';
-import { captureDestinationOf, type CaptureDestination } from '@penmoss/core/settings';
+import {
+  captureDestinationOf,
+  capturePageTextOf,
+  captureScreenshotOf,
+  type CaptureDestination,
+} from '@penmoss/core/settings';
+import { ClipError, clipProblem, linkIn, type ClipHost } from '@penmoss/core/clip';
 import { saveCapture, type SavedCapture } from './save';
 import { useTypedLength } from '../analytics/typed';
+import { desktop } from '../desktop/bridge';
+import { clipCapture, recordLinkOnly } from './clip';
 
 const SAVE_KEYS = 'Mod+Enter';
 
@@ -21,6 +29,11 @@ const SAVE_KEYS = 'Mod+Enter';
  * What is typed is a draft until it is saved or cancelled: the Mac window
  * hides when it loses focus (a notification, a stray click), and shown again
  * it still has the text (T30 review).
+ *
+ * A capture holding a link shows Save Page Text and Save Screenshot (PEN-213), starting from
+ * Settings → Quick Capture; with either ticked the page goes in a new note in Inbox, fetched by
+ * the host (`clip.ts`). A page that can't be saved keeps the form open with why, Save Link Only
+ * and Try Again.
  */
 export function CaptureForm({
   onSaved,
@@ -28,6 +41,7 @@ export function CaptureForm({
   focusKey = 0,
   settingsKey = 0,
   prepare,
+  clipHost,
 }: {
   onSaved: (saved: SavedCapture) => void;
   onCancel: () => void;
@@ -40,7 +54,10 @@ export function CaptureForm({
   settingsKey?: number;
   /** Runs before a save (the Mac window reads what other windows stored). */
   prepare?: () => Promise<void>;
+  /** What fetches a clip's page: the Mac app's main process or the relay; none, no boxes. */
+  clipHost?: ClipHost | null;
 }) {
+  const host = clipHost === undefined ? (desktop()?.clip ?? null) : clipHost;
   const scopedNotes = useNotes();
   const scopedWorkspace = useWorkspace();
   // Which notebook it goes into (A888, A914): chosen here when there is more than one.
@@ -58,8 +75,12 @@ export function CaptureForm({
   const [destination, setDestination] = useState<CaptureDestination>(() =>
     captureDestinationOf(workspace.settings()),
   );
-  const [saving, setSaving] = useState(false);
+  const [pageText, setPageText] = useState(() => capturePageTextOf(workspace.settings()));
+  const [screenshot, setScreenshot] = useState(() => captureScreenshotOf(workspace.settings()));
+  const [saving, setSaving] = useState<'capture' | 'page' | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** The page couldn't be saved: Save Link Only and Try Again stand in for Save. */
+  const [clipFailed, setClipFailed] = useState(false);
   /** The notebook was picked for this capture (A914): it holds until the capture ends. */
   const [picked, setPicked] = useState(false);
   const [shownFor, setShownFor] = useState(focusKey);
@@ -76,7 +97,10 @@ export function CaptureForm({
       const start = shown && !picked ? captureStart(sources) : into;
       if (start !== into) setInto(start);
       const place = places?.find((one) => one.id === start);
-      setDestination(captureDestinationOf((place?.workspace ?? workspace).settings()));
+      const settings = (place?.workspace ?? workspace).settings();
+      setDestination(captureDestinationOf(settings));
+      setPageText(capturePageTextOf(settings));
+      setScreenshot(captureScreenshotOf(settings));
     }
   }
   useLayoutEffect(() => field.current?.focus(), [focusKey]);
@@ -85,7 +109,11 @@ export function CaptureForm({
   const reset = () => {
     setText('');
     setPicked(false);
-    setDestination(captureDestinationOf(workspace.settings()));
+    setClipFailed(false);
+    const settings = workspace.settings();
+    setDestination(captureDestinationOf(settings));
+    setPageText(capturePageTextOf(settings));
+    setScreenshot(captureScreenshotOf(settings));
   };
 
   const cancel = () => {
@@ -95,22 +123,66 @@ export function CaptureForm({
   };
 
   const choosing = places !== null && target === null;
-  const save = async () => {
+  // The link, and the boxes for it (PEN-213): a screenshot needs a host with a web view.
+  const link = host ? linkIn(text) : null;
+  const canShoot = Boolean(host?.render);
+  const clipping = link !== null && (pageText || (canShoot && screenshot));
+  /**
+   * The destination rests while a page will be saved: a page always goes in a new Inbox note. Once
+   * it couldn't be, Save Link Only saves the capture where chosen, so the choice is back.
+   */
+  const resting = clipping && !clipFailed;
+  const shown: CaptureDestination = resting ? 'inbox' : destination;
+
+  /** Saves the capture as typed, to the destination chosen (`linkOnly`: after a clip failed). */
+  const saveText = async (linkOnly = false) => {
     if (saving || text.trim() === '' || choosing) return;
-    setSaving(true);
+    setSaving('capture');
     setError(null);
     try {
       await prepare?.();
       const saved = await saveCapture(notes, workspace, text, destination);
+      if (linkOnly) recordLinkOnly({ pageText, screenshot: canShoot && screenshot });
       reset();
       onSaved(saved);
     } catch (problem) {
       console.error('[capture] could not save', problem);
       setError('Could not save the capture. It is still here; try again.');
     } finally {
-      setSaving(false);
+      setSaving(null);
     }
   };
+
+  /** Saves the page in a new Inbox note; a failure keeps the form, with why. */
+  const saveClip = async () => {
+    if (saving || !host || !link || choosing) return;
+    setSaving('page');
+    setError(null);
+    setClipFailed(false);
+    try {
+      await prepare?.();
+      const saved = await clipCapture(host, notes, workspace, {
+        text,
+        url: link,
+        pageText,
+        screenshot: canShoot && screenshot,
+      });
+      reset();
+      onSaved(saved);
+    } catch (problem) {
+      console.error('[capture] could not save the page', problem);
+      setError(
+        problem instanceof ClipError
+          ? clipProblem(problem.reason, problem.status)
+          : 'Could not save the capture. It is still here; try again.',
+      );
+      setClipFailed(true);
+    } finally {
+      setSaving(null);
+    }
+  };
+
+  const save = () => (clipping ? saveClip() : saveText());
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.key === 'Escape') {
@@ -150,8 +222,44 @@ export function CaptureForm({
         {...typedText}
         placeholder="What’s on your mind?"
         rows={4}
-        onChange={(event) => setText(event.target.value)}
+        onChange={(event) => {
+          setText(event.target.value);
+          setClipFailed(false);
+        }}
       />
+      {link ? (
+        <fieldset className="capture-clip" data-testid="capture-clip">
+          <legend className="sr-only">From the link</legend>
+          <label>
+            <input
+              type="checkbox"
+              data-event="capture.page-text"
+              data-testid="capture-page-text"
+              checked={pageText}
+              onChange={(event) => {
+                setPageText(event.target.checked);
+                setClipFailed(false);
+              }}
+            />
+            Save Page Text
+          </label>
+          {canShoot ? (
+            <label>
+              <input
+                type="checkbox"
+                data-event="capture.screenshot"
+                data-testid="capture-screenshot"
+                checked={screenshot}
+                onChange={(event) => {
+                  setScreenshot(event.target.checked);
+                  setClipFailed(false);
+                }}
+              />
+              Save Screenshot
+            </label>
+          ) : null}
+        </fieldset>
+      ) : null}
       {places ? (
         <label className="capture-into">
           <span>Into</span>
@@ -180,7 +288,7 @@ export function CaptureForm({
         </label>
       ) : null}
       <div className="capture-foot">
-        <fieldset className="capture-dest">
+        <fieldset className="capture-dest" disabled={resting} data-testid="capture-dest">
           <legend className="sr-only">Save to</legend>
           <label>
             <input
@@ -188,7 +296,7 @@ export function CaptureForm({
               data-event="capture.destination"
               name={`${id}-dest`}
               value="daily"
-              checked={destination === 'daily'}
+              checked={shown === 'daily'}
               onChange={() => setDestination('daily')}
             />
             Today’s Note
@@ -199,7 +307,7 @@ export function CaptureForm({
               data-event="capture.destination"
               name={`${id}-dest`}
               value="inbox"
-              checked={destination === 'inbox'}
+              checked={shown === 'inbox'}
               onChange={() => setDestination('inbox')}
             />
             New Note in Inbox
@@ -215,19 +323,56 @@ export function CaptureForm({
           >
             Cancel
           </button>
-          <button
-            type="submit"
-            className="btn primary"
-            data-ui="submit"
-            data-event="capture.save"
-            data-testid="capture-save"
-            disabled={saving || text.trim() === '' || choosing}
-            aria-keyshortcuts={ariaKeyShortcuts([SAVE_KEYS])}
-          >
-            Save <span className="keys">{formatCombo(SAVE_KEYS)}</span>
-          </button>
+          {clipFailed ? (
+            <>
+              <button
+                type="button"
+                className="btn"
+                data-ui="submit"
+                data-event="capture.link-only"
+                data-testid="capture-link-only"
+                disabled={saving !== null}
+                onClick={() => void saveText(true)}
+              >
+                Save Link Only
+              </button>
+              <button
+                type="submit"
+                className="btn primary"
+                data-ui="submit"
+                data-event="capture.try-again"
+                data-testid="capture-try-again"
+                disabled={saving !== null}
+              >
+                Try Again
+              </button>
+            </>
+          ) : (
+            <button
+              type="submit"
+              className="btn primary"
+              data-ui="submit"
+              data-event="capture.save"
+              data-testid="capture-save"
+              disabled={saving !== null || text.trim() === '' || choosing}
+              aria-keyshortcuts={ariaKeyShortcuts([SAVE_KEYS])}
+            >
+              {saving === 'page' ? (
+                'Saving Page…'
+              ) : (
+                <>
+                  Save <span className="keys">{formatCombo(SAVE_KEYS)}</span>
+                </>
+              )}
+            </button>
+          )}
         </div>
       </div>
+      {resting ? (
+        <p className="capture-hint" data-testid="capture-clip-hint">
+          Pages always go in a new note in Inbox.
+        </p>
+      ) : null}
       {error ? (
         <p role="alert" className="capture-error">
           {error}

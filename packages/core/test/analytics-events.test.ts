@@ -502,6 +502,26 @@ describe('eventProblem', () => {
   });
 });
 
+describe('app clip (PEN-213)', () => {
+  const clip = event({
+    kind: 'app',
+    name: 'clip',
+    props: { result: 'saved', text: true, screenshot: false, pictures: '2–4', took: '2–5s' },
+  });
+
+  it('records a clip’s outcome and reason, never its address', () => {
+    expect(isCatalogued('app', 'clip')).toBe(true);
+    expect(eventProblem(clip)).toBeNull();
+    expect(
+      eventProblem({ ...clip, props: { result: 'failed', reason: 'status', text: true } }),
+    ).toBeNull();
+    expect(eventProblem({ ...clip, props: { result: 'failed', reason: 'https://a.b' } })).toBe(
+      'prop reason value',
+    );
+    expect(eventProblem({ ...clip, props: { url: 'https://a.b' } })).toBe('prop url');
+  });
+});
+
 describe('app window and app layout (PEN-174)', () => {
   const window = event({
     kind: 'app',

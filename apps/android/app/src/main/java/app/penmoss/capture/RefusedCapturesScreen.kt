@@ -45,6 +45,7 @@ fun RefusedCapturesScreen(
     onRetry: (Captures.Refused) -> Unit,
     onWithoutPictures: (Captures.Refused) -> Unit,
     onDiscard: (Captures.Refused) -> Unit,
+    onLinkOnly: (Captures.Refused) -> Unit = {},
 ) {
     // Discarding deletes the only copy, so it asks first (T39, A386).
     var discarding by rememberSaveable { mutableStateOf<String?>(null) }
@@ -73,6 +74,12 @@ fun RefusedCapturesScreen(
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         TextButton(onClick = trackedClick("capture.refused.copy") { onCopy(capture) }, Modifier.testTag("refusedCopy")) { Text("Copy") }
                         TextButton(onClick = trackedClick("capture.refused.retry") { onRetry(capture) }, Modifier.testTag("refusedRetry")) { Text("Try Again") }
+                        // A web page that couldn't be saved (PEN-213): the capture can go as typed.
+                        if (capture.clipFailed) {
+                            TextButton(onClick = trackedClick("capture.refused.link-only") { onLinkOnly(capture) }, Modifier.testTag("refusedLinkOnly")) {
+                                Text("Save Link Only")
+                            }
+                        }
                         if (capture.missingPictures) {
                             TextButton(onClick = trackedClick("capture.refused.without-pictures") { onWithoutPictures(capture) }, Modifier.testTag("refusedWithoutPictures")) {
                                 Text("Send Without Them")

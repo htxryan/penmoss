@@ -12,7 +12,8 @@
     "./keys": "./src/keys.ts",
     "./commands": "./src/commands.ts",
     "./feedback": "./src/feedback.ts",
-    "./copy": "./src/clipboard/copy.ts"
+    "./copy": "./src/clipboard/copy.ts",
+    "./clip": "./src/clip/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p .",
@@ -26,6 +27,7 @@
   },
   "dependencies": {
     "@floating-ui/dom": "1.8.0",
+    "@mozilla/readability": "0.6.0",
     "@penmoss/core": "workspace:*",
     "@penmoss/model": "workspace:*",
     "@tiptap/core": "3.32.0",
