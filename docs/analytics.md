@@ -32,7 +32,7 @@ How Penmoss records usage, sends it with consent, and keeps scrubbed logs (PEN-1
 
 `packages/core/src/analytics/node/` (Node, and the relay's Worker under `nodejs_compat`): the SQLite store (`store.ts`, through `node:sqlite`, or over another SQLite with `AnalyticsStore.over`), the consent file in `~/.penmoss/analytics.json` (`consent-file.ts`), the sender (`sender.ts`) and the ref key in `~/.penmoss/analytics-key` (`ref-key.ts`, PEN-177). `PENMOSS_HOME` moves `~/.penmoss` and `PENMOSS_ANALYTICS_URL` the endpoint, for tests.
 
-Android follows the same contracts in `apps/android/contract/`: `analytics-v1.json` (format, catalogue, limits), `analytics-copy-v1.json` (strings), `scrub-v1.json` (scrubber cases) and `scroll-v1.json` (the scroll gate's cases). Core's tests write them with `PENMOSS_WRITE_CONTRACTS=1` and check them otherwise.
+Android follows the same contracts in `apps/android/contract/`: `analytics-v1.json` (format, catalogue, limits), the strings as generated Kotlin (`AnalyticsCopyText.kt`, PEN-222), `scrub-v1.json` (scrubber cases) and `scroll-v1.json` (the scroll gate's cases). Core's tests write them with `PENMOSS_WRITE_CONTRACTS=1` and check them otherwise.
 
 ## Prop types
 

@@ -30,6 +30,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.penmoss.ai.AiDescriptionCopy
+import app.penmoss.ai.AiDescriptionCore
 import app.penmoss.ai.AiKeyState
 import app.penmoss.ai.AiKeys
 import app.penmoss.ai.AiResult
@@ -54,25 +55,17 @@ import kotlinx.serialization.json.intOrNull
  * phone, encrypted. Claude Code is the Mac's alone.
  */
 
-/** The prompt sent for each note when none is set (core's `DEFAULT_PROMPT`; `contract/ai-descriptions-v1.json`). */
-const val DEFAULT_AI_PROMPT =
-    "Write a description of this note for an AI agent deciding whether to read it.\n\n" +
-        "One or two plain sentences, at most 40 words. Say what the note is about and what it holds " +
-        "(decisions, lists, plans, code, references). No preamble, no quotes, no markdown, and don't start with \"This note\".\n\n" +
-        "Title: {{title}}\nTags: {{tags}}\nFolder: {{folder}}\n\n{{body}}"
+/** The prompt sent for each note when none is set (core's `DEFAULT_PROMPT`). */
+const val DEFAULT_AI_PROMPT = AiDescriptionCore.DEFAULT_PROMPT
 
 /** The tokens a prompt can use, in the order Settings offers them (core's `PROMPT_TOKENS`). */
-val AI_PROMPT_TOKENS = listOf("{{title}}", "{{body}}", "{{tags}}", "{{folder}}", "{{notebook}}", "{{description}}", "{{date}}")
+val AI_PROMPT_TOKENS = AiDescriptionCore.PROMPT_TOKENS
 
-/** The prompt sent for a tag when none is set (core's `DEFAULT_TAG_PROMPT`; `contract/ai-descriptions-v1.json`). */
-const val DEFAULT_AI_TAG_PROMPT =
-    "Write a description of a tag for an AI agent choosing tags for a note, or looking for the notes a tag finds.\n\n" +
-        "One or two plain sentences, at most 40 words. Say what the notes with this tag have in common and what the tag is for, " +
-        "beside the other tags they carry. No preamble, no quotes, no markdown, and don't start with \"This tag\".\n\n" +
-        "Tag: #{{tag}}\nNotebook: {{notebook}}\nNotes with it: {{count}}\nOther tags on these notes: {{tags}}\n\n{{notes}}"
+/** The prompt sent for a tag when none is set (core's `DEFAULT_TAG_PROMPT`). */
+const val DEFAULT_AI_TAG_PROMPT = AiDescriptionCore.DEFAULT_TAG_PROMPT
 
 /** The tokens a tag prompt can use, in the order Settings offers them (core's `TAG_PROMPT_TOKENS`). */
-val AI_TAG_PROMPT_TOKENS = listOf("{{tag}}", "{{notes}}", "{{tags}}", "{{count}}", "{{notebook}}", "{{description}}", "{{date}}")
+val AI_TAG_PROMPT_TOKENS = AiDescriptionCore.TAG_PROMPT_TOKENS
 
 private val PAUSE_LABELS = mapOf(30 to "30 Seconds", 60 to "1 Minute", 120 to "2 Minutes", 300 to "5 Minutes", 600 to "10 Minutes")
 
