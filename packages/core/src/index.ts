@@ -18,6 +18,7 @@ export {
   frontmatterKeys,
   parseFrontmatter,
   readNoteMeta,
+  readFrontmatterProperties,
   serializeFrontmatter,
   setFrontmatterFields,
   type Frontmatter,

@@ -12,6 +12,7 @@
     "./workspace": "./src/workspace.ts",
     "./records": "./src/records.ts",
     "./tags": "./src/tags.ts",
+    "./properties": "./src/properties.ts",
     "./history": "./src/history.ts",
     "./comments": "./src/comments.ts",
     "./agent-sessions": "./src/agent-sessions.ts",

@@ -6,6 +6,7 @@ import { findSection } from '@penmoss/core/diff-apply';
 import { bodyText, headingRefs, unsupportedNotice } from '@penmoss/model/edit-engine';
 import { readNoteState, renderNote } from '@penmoss/model/markdown';
 import { changedAtOf } from '../render';
+import { propertiesObject, type Property, type PropertyValue } from '@penmoss/core/properties';
 import { LocalError, type NoteCatalog, type NoteInfo } from './catalog';
 
 /** A note as `GET /api/notes/:id/content` gives it (A121). */
@@ -15,6 +16,8 @@ export interface LocalNoteContent {
   readonly tags: string[];
   /** The note's description, or null (A1656). */
   readonly description: string | null;
+  /** The note's custom properties, each name to its value, when it has any (PEN-208). */
+  readonly properties?: Record<string, PropertyValue>;
   readonly markdown: string;
   readonly body: string;
   readonly headings: string[];
@@ -25,6 +28,13 @@ export interface LocalNoteContent {
    * then only its text, and edits to its body are refused.
    */
   readonly notice?: string;
+}
+
+/** `properties` for a reply, only when the note has some (PEN-208). */
+function propertiesField(properties: readonly Property[]): {
+  properties?: Record<string, PropertyValue>;
+} {
+  return properties.length > 0 ? { properties: propertiesObject(properties) } : {};
 }
 
 /** What one read gives an agent at once (A150). */
@@ -66,6 +76,7 @@ export class LocalNoteReader {
       title: state.title,
       tags: info.tags,
       description: info.description,
+      ...propertiesField(state.properties),
       // `updated` as the note's file has it (A1024): its last change, not the
       // list's time, which is never before `created` (a day's note made ahead of its day).
       markdown: renderNote(state, id, Math.max(changedAtOf(doc), this.dirtyAt(id)), { links })
@@ -159,6 +170,7 @@ export class LocalNoteReader {
       title: state.title,
       tags: info.tags,
       description: info.description,
+      ...propertiesField(state.properties),
       links: this.linkedNotes(info),
       headings: headingRefs(state.body),
       baseVersion: this.notes.remember(id, doc),

@@ -291,7 +291,7 @@ describe('the Notebooks page', () => {
     expect(made.value.created).toBe(true);
     expect(made.value.notebook.name).toBe('Scratch');
     const file = github.made.get('ryan/empty#main:.penmoss/notebook.json')!;
-    expect(JSON.parse(atob(file))).toMatchObject({ name: 'Scratch', format: 1, renderVersion: 3 });
+    expect(JSON.parse(atob(file))).toMatchObject({ name: 'Scratch', format: 1, renderVersion: 4 });
   });
 
   it('keeps a pasted token as an account, lists its repositories, and adds through it', async () => {

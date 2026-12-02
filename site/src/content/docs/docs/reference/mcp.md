@@ -39,15 +39,15 @@ Meaning needs the model on this Mac, and **Settings → Semantic Search** on whe
 
 ### Reading
 
-| Tool             | What it does                                                                      | Arguments                                  |
-| ---------------- | --------------------------------------------------------------------------------- | ------------------------------------------ |
-| `read_note`      | The note's title, tags, headings, body and `baseVersion`, in parts of about 60 KB | `id`\*, `heading`, `offset`                |
-| `list_folder`    | A folder's folders and notes, in the app's order                                  | `folderId` or `path`                       |
-| `list_tags`      | Every tag with its count and description, or the notes with one tag               | `tag`                                      |
-| `describe_tags`  | What tags mean: each tag's description, count and its parents' descriptions       | `tags` (a parent includes its nested tags) |
-| `get_backlinks`  | The notes that link to this one, and those that mention it                        | `id`\*                                     |
-| `list_recent`    | Notes, newest first, with daily and weekly notes marked                           | `limit` (1 to 100, 20 by default)          |
-| `get_daily_note` | Today's note (or a date's, or the week's), made from the template if needed       | `date`, `period` (`daily` or `weekly`)     |
+| Tool             | What it does                                                                                  | Arguments                                  |
+| ---------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| `read_note`      | The note's title, tags, properties, headings, body and `baseVersion`, in parts of about 60 KB | `id`\*, `heading`, `offset`                |
+| `list_folder`    | A folder's folders and notes, in the app's order                                              | `folderId` or `path`                       |
+| `list_tags`      | Every tag with its count and description, or the notes with one tag                           | `tag`                                      |
+| `describe_tags`  | What tags mean: each tag's description, count and its parents' descriptions                   | `tags` (a parent includes its nested tags) |
+| `get_backlinks`  | The notes that link to this one, and those that mention it                                    | `id`\*                                     |
+| `list_recent`    | Notes, newest first, with daily and weekly notes marked                                       | `limit` (1 to 100, 20 by default)          |
+| `get_daily_note` | Today's note (or a date's, or the week's), made from the template if needed                   | `date`, `period` (`daily` or `weekly`)     |
 
 ### Note descriptions
 
@@ -64,22 +64,22 @@ Meaning needs the model on this Mac, and **Settings → Semantic Search** on whe
 
 ## Write
 
-| Tool             | What it does                                                        | Arguments                                                                                     |
-| ---------------- | ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `create_note`    | Makes a note. The same call within 10 minutes returns the same note | `title`, `markdown`, `tags`, `folderId`, `idempotencyKey`                                     |
-| `append_to_note` | Adds markdown at the end, or at the end of a section                | `id`\*, `markdown`\*, `heading`, `baseVersion`                                                |
-| `update_section` | Replaces, or adds to, the section under a heading                   | `id`\*, `heading`\*, `markdown`\*, `baseVersion`\*, `mode` (`replace`, `prepend` or `append`) |
-| `replace_text`   | Finds and replaces text                                             | `id`\*, `find`\*, `replace`\*, `baseVersion`\*, `all`, `scope` (`text` or `markdown`)         |
-| `set_properties` | Changes the title, the tags or the description                      | `id`\*, `title`, `tags`, `description`, `baseVersion`                                         |
-| `tag_note`       | Adds and removes tags                                               | `id`\*, `add`, `remove`, `baseVersion`                                                        |
-| `rename_tag`     | Renames a tag in every note, or merges it into another              | `from`\*, `to`\*, `merge`                                                                     |
-| `delete_tag`     | Deletes a tag, and the tags inside it, from every note              | `tag`\*                                                                                       |
-| `move_note`      | Moves a note to a folder, or the top level (`null`)                 | `id`\*, `folderId`\*                                                                          |
-| `copy_note`      | Copies a note to a folder, or the top level, under a new id         | `id`\*, `folderId`, `tags` (`false` leaves its tags behind)                                   |
-| `duplicate_note` | Copies a note just after itself, titled "(copy)"                    | `id`\*                                                                                        |
-| `trash_note`     | Moves a note to Trash                                               | `id`\*                                                                                        |
-| `restore_note`   | Takes a note out of Trash                                           | `id`\*                                                                                        |
-| `attach_file`    | Adds a file of at most 50 MB, sent as base64                        | `id`\*, `name`\*, `data`\*, `alt`, `heading`                                                  |
+| Tool             | What it does                                                                               | Arguments                                                                                     |
+| ---------------- | ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------- |
+| `create_note`    | Makes a note. The same call within 10 minutes returns the same note                        | `title`, `markdown`, `tags`, `properties`, `folderId`, `idempotencyKey`                       |
+| `append_to_note` | Adds markdown at the end, or at the end of a section                                       | `id`\*, `markdown`\*, `heading`, `baseVersion`                                                |
+| `update_section` | Replaces, or adds to, the section under a heading                                          | `id`\*, `heading`\*, `markdown`\*, `baseVersion`\*, `mode` (`replace`, `prepend` or `append`) |
+| `replace_text`   | Finds and replaces text                                                                    | `id`\*, `find`\*, `replace`\*, `baseVersion`\*, `all`, `scope` (`text` or `markdown`)         |
+| `set_properties` | Changes the title, the tags, the description or the note's properties (`null` removes one) | `id`\*, `title`, `tags`, `description`, `properties`, `baseVersion`                           |
+| `tag_note`       | Adds and removes tags                                                                      | `id`\*, `add`, `remove`, `baseVersion`                                                        |
+| `rename_tag`     | Renames a tag in every note, or merges it into another                                     | `from`\*, `to`\*, `merge`                                                                     |
+| `delete_tag`     | Deletes a tag, and the tags inside it, from every note                                     | `tag`\*                                                                                       |
+| `move_note`      | Moves a note to a folder, or the top level (`null`)                                        | `id`\*, `folderId`\*                                                                          |
+| `copy_note`      | Copies a note to a folder, or the top level, under a new id                                | `id`\*, `folderId`, `tags` (`false` leaves its tags behind)                                   |
+| `duplicate_note` | Copies a note just after itself, titled "(copy)"                                           | `id`\*                                                                                        |
+| `trash_note`     | Moves a note to Trash                                                                      | `id`\*                                                                                        |
+| `restore_note`   | Takes a note out of Trash                                                                  | `id`\*                                                                                        |
+| `attach_file`    | Adds a file of at most 50 MB, sent as base64                                               | `id`\*, `name`\*, `data`\*, `alt`, `heading`                                                  |
 
 ### Edits and conflicts
 

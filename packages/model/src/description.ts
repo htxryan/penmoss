@@ -34,6 +34,7 @@ import {
 import { frontmatterTags } from './tags';
 import { bodyMarkdown, noteBodyForDisplay } from './markdown';
 import { isDeleted } from './note';
+import { readProperties } from './properties';
 import { noteTags } from './tags';
 import type { WorkspaceSnapshot } from './workspace';
 import { serializeMarkdown } from '@penmoss/core';
@@ -138,10 +139,15 @@ export function answerDescriptionAsk(
   }, origin);
 }
 
-/** The stamp of the note's text now: its title, frontmatter tags and body as markdown. */
+/**
+ * The stamp of the note's text now: its title, frontmatter tags, body as markdown and, when it
+ * has any, its properties (PEN-208; a note without them stamps as it did before them).
+ */
 export function noteTextHash(doc: Y.Doc): string {
   const body = serializeMarkdown({ frontmatter: null, doc: noteBodyForDisplay(doc) });
-  return describedTextHash(readTitle(doc), frontmatterTags(doc), body);
+  const properties = readProperties(doc);
+  const text = properties.length > 0 ? `${body}\n\u0000${JSON.stringify(properties)}` : body;
+  return describedTextHash(readTitle(doc), frontmatterTags(doc), text);
 }
 
 /**

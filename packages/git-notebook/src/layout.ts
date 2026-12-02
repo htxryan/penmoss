@@ -33,7 +33,9 @@ export const FORMAT = 2;
 // 3: names lose bidi and format characters, emoji sequences kept (#170 F11, #174 review).
 // Raised so a client from before renders nothing, instead of renaming `Sha\u200elom notes.md`
 // back and forth with a newer one on every sync.
-export const RENDER_VERSION = 3;
+// 4: a note's custom properties are written in its frontmatter (PEN-208). Raised so a client
+// from before renders nothing, instead of writing the files without them on every sync.
+export const RENDER_VERSION = 4;
 /** Penmoss's own folder inside `<dir>`. */
 export const PENMOSS_DIR = '.penmoss';
 /** Attachments, as the mirror keeps them (A205). */

@@ -356,6 +356,40 @@ describe('the local MCP server', () => {
     return { ...ctx, mcp, rpc, tool, saves: () => saves };
   }
 
+  it('creates, reads, sets and removes custom properties, and writes them in the file (PEN-208)', async () => {
+    const { tool, nb, clone } = await server();
+    const made = await tool('create_note', {
+      title: 'Overstory',
+      markdown: '---\nauthor: Richard Powers\n---\nRead it.\n',
+      properties: { rating: 4, genre: ['fiction'] },
+    });
+    expect(made.isError).toBeFalsy();
+    const id = made.structuredContent['id'] as string;
+    const read = await tool('read_note', { id });
+    expect(read.structuredContent['properties']).toEqual({
+      author: 'Richard Powers',
+      rating: 4,
+      genre: ['fiction'],
+    });
+    const set = await tool('set_properties', {
+      id,
+      properties: { rating: 5, author: null, finished: '2026-11-28' },
+    });
+    expect(set.isError).toBeFalsy();
+    expect((await tool('read_note', { id })).structuredContent['properties']).toEqual({
+      rating: 5,
+      genre: ['fiction'],
+      finished: '2026-11-28',
+    });
+    const own = await tool('set_properties', { id, properties: { created: '2020-01-01' } });
+    expect(own.isError).toBe(true);
+    const refused = await tool('create_note', { markdown: '---\nid: X\n---\n' });
+    expect(refused.isError).toBe(true);
+    await clone.engine.sync();
+    const file = new TextDecoder().decode(nb.remote.read(nb.head()!, 'Overstory.md')!);
+    expect(file).toContain('\nrating: 5\ngenre: [fiction]\nfinished: 2026-11-28\n---\n');
+  });
+
   it("lists the remote server's tools and schemas, minus the documented absences", async () => {
     const { rpc } = await server();
     const init = await rpc('initialize', {

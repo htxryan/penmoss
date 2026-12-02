@@ -1,5 +1,11 @@
 import { Document, isMap, isScalar, isSeq, parseDocument, type ToStringOptions } from 'yaml';
 import { AI_DESCRIPTION_FRONTMATTER } from './ai-description';
+import {
+  isPropertyValue,
+  propertyNameProblem,
+  type Property,
+  type PropertyValue,
+} from './properties';
 
 /**
  * A note's YAML frontmatter. It wraps a `yaml` Document so comments, key order,
@@ -55,9 +61,44 @@ export function parseFrontmatter(source: string): Frontmatter {
   };
 }
 
-/** Builds frontmatter from note metadata, with known keys in canonical order. */
-export function createFrontmatter(meta: NoteMeta): Frontmatter {
-  return setFrontmatterFields(parseFrontmatter(''), canonicalOrder(meta));
+/**
+ * Builds frontmatter from note metadata, with known keys in canonical order, then the note's
+ * custom properties in their order (PEN-208).
+ */
+export function createFrontmatter(
+  meta: NoteMeta,
+  properties: readonly Property[] = [],
+): Frontmatter {
+  const fields = canonicalOrder(meta);
+  for (const { name, value } of properties) {
+    if (!(name in fields)) fields[name] = value;
+  }
+  return setFrontmatterFields(parseFrontmatter(''), fields);
+}
+
+/**
+ * The custom properties a frontmatter block holds (PEN-208): every top-level key that can be a
+ * property's name (`propertyNameProblem`), in the block's order, with its value as JSON. Keys
+ * that are Penmoss's own are left to `readNoteMeta`. Empty for malformed frontmatter.
+ */
+export function readFrontmatterProperties(frontmatter: Frontmatter): Property[] {
+  const contents = frontmatter.document.contents;
+  if (frontmatter.errors.length > 0 || !isMap(contents)) return [];
+  const out: Property[] = [];
+  for (const pair of contents.items) {
+    const name = String(isScalar(pair.key) ? pair.key.value : pair.key);
+    if (propertyNameProblem(name) !== null) continue;
+    const value: unknown =
+      pair.value === null ? null : (pair.value as { toJSON(): unknown }).toJSON();
+    // A value JSON can't hold as it is (Infinity, a big integer) is kept as its text.
+    const kept: PropertyValue = isPropertyValue(value)
+      ? value
+      : typeof value === 'number' || typeof value === 'bigint'
+        ? value.toString()
+        : (JSON.stringify(value) ?? null);
+    out.push({ name, value: kept });
+  }
+  return out;
 }
 
 /** The YAML text to place between `---` fences: empty, or ending in a newline. */

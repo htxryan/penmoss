@@ -8,6 +8,7 @@ import { periodicNoteId } from '@penmoss/core/periodic';
 import { bodyMarkdown } from '@penmoss/model/markdown';
 import { isDeleted, readTitle, setTitle } from '@penmoss/model/note';
 import { NOTE_ROOT } from '@penmoss/model/replica';
+import { setProperty } from '@penmoss/model/properties';
 import { readWorkspace } from '@penmoss/model/workspace';
 import * as Y from '@y/y';
 import { describe, expect, it, vi } from 'vitest';
@@ -635,17 +636,28 @@ describe('render versions and determinism (A823)', () => {
   });
 
   it('renders version 3 since names lost their format characters: an older client stops (#174 review)', async () => {
-    expect(RENDER_VERSION).toBe(3);
     const nb = testNotebook();
     const a = await nb.open('A', { create: true });
     a.ops.createNote({ title: 'Sha\u200elom notes', markdown: 'one' });
     await a.engine.sync();
+    expect(nb.rendered().has('Shalom notes.md')).toBe(true);
+    expect([...nb.rendered().keys()].some((path) => /\p{Cf}/u.test(path))).toBe(false);
+  });
+
+  it('renders version 4 since properties are written in the frontmatter: an older client stops (PEN-208)', async () => {
+    expect(RENDER_VERSION).toBe(4);
+    const nb = testNotebook();
+    const a = await nb.open('A', { create: true });
+    const id = a.ops.createNote({ title: 'Overstory', markdown: 'Read it.' });
+    setProperty(a.ops.note(id)!, 'status', 'finished');
+    setProperty(a.ops.note(id)!, 'rating', 4.5);
+    await a.engine.sync();
     const info = JSON.parse(
       decoder.decode(nb.remote.read(nb.head()!, '.penmoss/notebook.json')!),
     ) as Record<string, unknown>;
-    expect(info['renderVersion']).toBe(3);
-    expect(nb.rendered().has('Shalom notes.md')).toBe(true);
-    expect([...nb.rendered().keys()].some((path) => /\p{Cf}/u.test(path))).toBe(false);
+    expect(info['renderVersion']).toBe(4);
+    const file = decoder.decode(nb.remote.read(nb.head()!, 'Overstory.md')!);
+    expect(file).toMatch(/\nstatus: finished\nrating: 4\.5\n---\n/);
   });
 
   it('renders the same state to the same bytes, every time and on every writer', async () => {
