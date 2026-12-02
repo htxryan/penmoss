@@ -50,16 +50,11 @@ internal fun rememberPrimaryName(device: DeviceGraph): String? {
     }
 }
 
-/**
- * What the (i) says, as the Mac's does (A1560); the laptop is drawn where [LAPTOP] stands, and the
- * phone (PEN-156, A1605) where [PHONE] does.
- */
+/** What the (i) says, as the Mac's does (A1560); the laptop is drawn where [LAPTOP] stands. */
 internal fun settingsInfoText(name: String?): String =
-    "Settings are synced through your primary notebook${name?.let { ", $it" } ?: ""}. Those marked $LAPTOP stay on this phone only, " +
-        "and those marked $PHONE are kept for your Android phones, apart from your Macs."
+    "Settings are synced through your primary notebook${name?.let { ", $it" } ?: ""}. Those marked $LAPTOP stay on this phone only."
 
 private const val LAPTOP = "⁠laptop⁠"
-private const val PHONE = "⁠phone⁠"
 
 /**
  * Settings' (i) in a screen's top app bar (A1560): where settings are kept and what the laptop
@@ -80,21 +75,15 @@ internal fun SettingsInfoButton() {
         }
     }
     if (open) {
-        val (before, rest) = settingsInfoText(name).split(LAPTOP)
-        val (between, after) = rest.split(PHONE)
+        val (before, after) = settingsInfoText(name).split(LAPTOP)
         val words = buildAnnotatedString {
             append(before)
             appendInlineContent("laptop", "[laptop]")
-            append(between)
-            appendInlineContent("phone", "[phone]")
             append(after)
         }
         val marks = mapOf(
             "laptop" to InlineTextContent(Placeholder(1.2.em, 1.em, PlaceholderVerticalAlign.TextCenter)) {
                 Icon(SettingsIcons.Laptop, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            },
-            "phone" to InlineTextContent(Placeholder(1.2.em, 1.em, PlaceholderVerticalAlign.TextCenter)) {
-                Icon(SettingsIcons.Phone, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             },
         )
         val tracked = rememberTrackedDialog("settingsInfo")
@@ -108,7 +97,7 @@ internal fun SettingsInfoButton() {
                     style = MaterialTheme.roles.body,
                     // Read aloud with the marks named, as the Mac's says "with a laptop".
                     modifier = Modifier.testTag("settingsInfoText").semantics {
-                        contentDescription = "$before with a laptop$between with a phone$after".replace("  ", " ")
+                        contentDescription = "$before with a laptop$after".replace("  ", " ")
                     },
                 )
             },

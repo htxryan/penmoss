@@ -76,7 +76,7 @@ export function OpenSourceNotices() {
     shown.current = open;
   }, [open]);
   return (
-    <div className="lf-group updates-notices">
+    <div className="settings-group updates-notices">
       <SettingRow
         setting="open-source-notices"
         label="Open Source Notices"

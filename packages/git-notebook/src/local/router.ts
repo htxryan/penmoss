@@ -19,7 +19,7 @@ import type { LocalToolOutcome } from './outcome';
 import type { AgentSession } from '../sessions';
 import { parseNoteRef } from '@penmoss/core/note-ref';
 import { reciprocalRankFusion } from '@penmoss/core/search';
-import type { ToolDefinition } from './tools';
+import { placedFolder, type ToolDefinition } from './tools';
 import type { LocalNotebook } from './notebook';
 import type { TakenBundle, TransferBundle } from './transfer';
 
@@ -56,8 +56,8 @@ const TRANSFERS: Readonly<
 > = {
   move_note: { what: 'note', into: 'folderId', move: true },
   copy_note: { what: 'note', into: 'folderId', move: false },
-  move_folder: { what: 'folder', into: 'parentId', move: true },
-  copy_folder: { what: 'folder', into: 'parentId', move: false },
+  move_folder: { what: 'folder', into: 'folderId', move: true },
+  copy_folder: { what: 'folder', into: 'folderId', move: false },
 };
 
 /** What `toNotebook` is, in the schema of the tools that move or copy. */
@@ -144,12 +144,12 @@ const FOLDER_TOOLS: Readonly<Record<string, string>> = {
   list_folder: 'folderId',
   search_notes: 'folderId',
   create_note: 'folderId',
-  create_folder: 'parentId',
-  rename_folder: 'folderId',
-  move_folder: 'folderId',
-  copy_folder: 'folderId',
+  create_folder: 'folderId',
+  rename_folder: 'id',
+  move_folder: 'id',
+  copy_folder: 'id',
   set_folder_sort: 'folderId',
-  delete_folder: 'folderId',
+  delete_folder: 'id',
 };
 
 /** Other folders a call names: they must be in the notebook it runs on (`cross_notebook`). */
@@ -178,14 +178,7 @@ const NOTEBOOK_ARGUMENT =
 export function withNotebookArgument(tool: ToolDefinition): ToolDefinition {
   return {
     ...tool,
-    description: tool.description
-      .replace(
-        'Search the notes of this git notebook',
-        'Search the notes of every notebook here (pass notebook for one)',
-      )
-      .replace(/\b[Tt]his git notebook(’s)?/g, (_match, own: string | undefined) =>
-        own ? 'the notebook’s' : 'the notebook',
-      ),
+    description: tool.several ?? tool.description,
     inputSchema: {
       ...tool.inputSchema,
       properties: {
@@ -412,7 +405,7 @@ export class NotebookRouter {
         (notebook) => notebook.holdsFolder(folder),
       );
       if (others.length === 0) continue; // Not found anywhere: the tool says so.
-      return `${arg} ${folder} is a folder of the notebook “${others[0]!.name}”, and this folder is in “${target.name}” (cross_notebook): before and after reorder a folder among its own siblings. Move it with parentId first.`;
+      return `${arg} ${folder} is a folder of the notebook “${others[0]!.name}”, and this folder is in “${target.name}” (cross_notebook): before and after reorder a folder among its own siblings. Move it with folderId first.`;
     }
     return null;
   }
@@ -474,14 +467,14 @@ export class NotebookRouter {
     const spec = TRANSFERS[name]!;
     if (
       name === 'move_folder' &&
-      (args['before'] !== undefined || args['after'] !== undefined || 'expectedParentId' in args)
+      (args['before'] !== undefined || args['after'] !== undefined || 'expectedFolderId' in args)
     ) {
       return {
-        error: `before, after and expectedParentId belong to a move within one notebook; leave them out to move the folder into “${to.name}”.`,
+        error: `before, after and expectedFolderId belong to a move within one notebook; leave them out to move the folder into “${to.name}”.`,
         result: 'invalid',
       };
     }
-    const what = spec.what === 'note' ? { id: args['id'] } : { folderId: args['folderId'] };
+    const what = spec.what === 'note' ? { id: args['id'] } : { folderId: args['id'] };
     const out = await this.one(from, step(TRANSFER_BUNDLE, false), what, session, false);
     if ('error' in out) return out;
     const bundle = out.data['bundle'] as TransferBundle;
@@ -530,8 +523,7 @@ export class NotebookRouter {
     return {
       data: {
         notebook: to.name,
-        folderId: made.folders[original],
-        parentId: place,
+        ...placedFolder(args, made.folders[original], place),
         notes: Object.keys(made.notes).length,
         folders: Object.keys(made.folders).length,
         ...origin,
@@ -759,7 +751,7 @@ export function agentInstructions(parts: InstructionParts): string {
     ? [
         "- A note's id or short id finds its notebook, so tools that take one need no notebook argument. A folder id finds its notebook too.",
         '- search_notes, list_recent, list_folder, list_tags, describe_tags, list_comment_threads and get_settings cover every notebook unless you pass notebook; each result names its notebook.',
-        '- With more than one notebook, pass notebook (its name) to create_note without a folderId, get_daily_note, create_folder without a parentId, set_settings, rename_tag, delete_tag, and set_folder_sort for the top level.',
+        '- With more than one notebook, pass notebook (its name) to create_note without a folderId, get_daily_note, create_folder without a folderId, set_settings, rename_tag, delete_tag, and set_folder_sort for the top level.',
         '- move_note, move_folder, copy_note and copy_folder put a note or folder in another notebook when you pass toNotebook, or a folder of that notebook: there it is a new note or folder with new ids, its pictures and files copied, and a move puts the original in Trash where it was.',
       ]
     : [];

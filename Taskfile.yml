@@ -60,6 +60,9 @@ tasks:
     cmds:
       - sh scripts/heavy.sh check {{.TASK_EXE}} check:all
 
+  # The one list of what `task check` runs (the factory's doctor reads these `- task:` lines too).
+  # CI's Check runs it in parts on separate runners at once (A1742): `lint`, `check:rest`, and
+  # the unit tests in two halves (`test:shard`).
   check:all:
     cmds:
       - task: lint
@@ -77,6 +80,17 @@ tasks:
       - task: vm:test
       - task: ci:lint
       - task: android:publish:test
+
+  check:rest:
+    desc: "Every step of `task check` but lint and the unit tests (CI's Check part beside them, A1742): typecheck, and the scripts', workflows' and audits' own tests. Runs them all, then names each that failed"
+    cmds:
+      - |
+        failed=""
+        for step in $(sed -n '/^  check:all:/,/^  [^ ]/s/^ *- task: *//p' Taskfile.yml); do
+          case "$step" in lint | test) continue ;; esac
+          {{.TASK_EXE}} "$step" || failed="$failed $step"
+        done
+        if [ -n "$failed" ]; then echo "failed:$failed" >&2; exit 1; fi
 
   check:changed:
     desc: 'The checks for what you are about to commit (before each commit; the last commit when nothing is uncommitted; `-- <ref>` for everything since that ref): lint and format of the changed files, typecheck and unit tests of the changed packages and the packages that use them. Falls back to `task check` when shared config changed. Only that fallback, and tests of more than two packages, wait for a heavy-job slot'
@@ -104,7 +118,7 @@ tasks:
       - node --test scripts/design-system.test.mjs
 
   stylelint:test:
-    desc: 'The type rule (A1561): a raw font size, weight or line height fails stylelint outside apps/web/src/shell/type.css'
+    desc: 'The type rule (A1561): a raw font size, weight or line height fails stylelint outside packages/ui/src/app/shell/type.css'
     cmds:
       - node --test scripts/stylelint-type.test.mjs
 
@@ -205,6 +219,14 @@ tasks:
     desc: 'Unit tests: every package, or one with `task test -- core` (package name without @penmoss/)'
     cmds:
       - '{{if .CLI_ARGS}}pnpm --filter "@penmoss/{{.CLI_ARGS}}" test{{else}}pnpm -r --workspace-concurrency=1 test{{end}}'
+
+  test:shard:
+    desc: "Half the unit tests, for CI's two Check runners (A1742): `task test:shard -- 1` the packages TEST_SHARD_1 names, `-- 2` every other one, so a new package always runs"
+    vars:
+      # Picked by time on a hosted runner, about 1.8 minutes each (1 Dec 2026).
+      TEST_SHARD_1: git-notebook desktop cli factory model embed ui telemetry-dashboard
+    cmds:
+      - '{{if eq .CLI_ARGS "1"}}pnpm -r --workspace-concurrency=1{{range (splitList " " .TEST_SHARD_1)}} --filter "@penmoss/{{.}}"{{end}} test{{else if eq .CLI_ARGS "2"}}pnpm -r --workspace-concurrency=1{{range (splitList " " .TEST_SHARD_1)}} --filter "!@penmoss/{{.}}"{{end}} test{{else}}echo "task test:shard -- 1|2" >&2; exit 2{{end}}'
 
   decision:next:
     desc: 'The next decision number for a row you add to docs/decisions.md by hand, reserved from the factory counter so an open run never takes it too (A1253): `task decision:next` (`-- --count 2` for two)'

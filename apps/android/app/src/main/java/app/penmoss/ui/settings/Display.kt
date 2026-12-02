@@ -100,7 +100,7 @@ internal fun DisplayRoute(graph: app.penmoss.DeviceGraph, onBack: () -> Unit, no
     val notebooks by remember(hub) { hub?.list ?: MutableStateFlow(emptyList<app.penmoss.engine.git.GitNotebookView>()) }.collectAsStateWithLifecycle()
     val badges by remember(hub) { hub?.badges ?: flowOf(emptyMap<String, app.penmoss.engine.settings.NotebookBadge>()) }.collectAsStateWithLifecycle(emptyMap())
     val quickAccess by remember(notebook) {
-        notebook?.store?.observeQuickAccess(graph.settings.map { it.settings.quickAccess })
+        notebook?.store?.editor?.observeQuickAccess(graph.settings.map { it.settings.quickAccess })
             ?.map { Items.notes(it, System.currentTimeMillis()) }
             ?.distinctUntilChanged()
             ?.flowOn(Dispatchers.Default)

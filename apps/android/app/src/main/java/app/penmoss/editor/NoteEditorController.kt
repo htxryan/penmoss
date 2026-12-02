@@ -1,8 +1,6 @@
 package app.penmoss.editor
 
 import androidx.annotation.VisibleForTesting
-import app.penmoss.analytics.Analytics
-import app.penmoss.analytics.ScrollEvents
 import app.penmoss.data.FoldStore
 import app.penmoss.data.NoteStore
 import app.penmoss.data.PictureRefused
@@ -14,6 +12,7 @@ import app.penmoss.engine.bridge.DrawingFromEditor
 import app.penmoss.engine.bridge.FormatCommand
 import app.penmoss.engine.bridge.FromEditor
 import app.penmoss.engine.bridge.ParityFromEditor
+import app.penmoss.engine.bridge.PeriodKind
 import app.penmoss.engine.bridge.ToEditor
 import app.penmoss.engine.settings.SettingKeys
 import app.penmoss.engine.sync.ExchangeResult
@@ -82,7 +81,7 @@ data class NewNoteRequest(val folderId: String?)
  * for today in the synced time zone setting (never the phone's zone); the page resolves the
  * period and answers with the note, which the app stores and files through the daily intent.
  */
-data class PeriodicNoteRequest(val kind: ToEditor.PeriodKind, val day: String?)
+data class PeriodicNoteRequest(val kind: PeriodKind, val day: String?)
 
 /**
  * One open note (T32, A282): it hands the editor page the note's stored
@@ -181,6 +180,9 @@ class NoteEditorController(
      * Send to… (T60, A1078): the page posted the thread's update before `commentSent`, so it is
      * being stored now; the sync waits for that (at most [CLOSE_TIMEOUT_MS]), then goes.
      */
+    /** What the page says of the note's use (PEN-177), recorded while the screen shows it. */
+    private val usage = NoteUsage(noteId)
+
     private fun commentSent() {
         scope.launch {
             withTimeoutOrNull(CLOSE_TIMEOUT_MS) {
@@ -248,29 +250,8 @@ class NoteEditorController(
     private var pageReady = false
     private var contentReady = false
 
-    /** The note's folder (PEN-177), for session detail's `folder` ref; null at the top level. */
-    @Volatile
-    private var usageFolder: String? = null
-
     private var opened = false
     private var openStarted = false
-
-    /**
-     * Whether the note screen is resumed, so the note is on screen (PEN-177): what the page says
-     * of its usage (session detail and its scroll) is recorded only then. A page made again while
-     * the screen is behind another (its activity re-made for a change of font size behind
-     * Settings) would otherwise record an open and a cursor for a note no one sees.
-     */
-    private var screenShown = false
-
-    /** The screen was shown at least once: what the page sends as it goes (its last bursts) is kept. */
-    private var everShown = false
-
-    /**
-     * The page's usage while the screen is not shown, oldest first, each with when it came:
-     * recorded once it is, named by the key current when it came (a reset in Settings between).
-     */
-    private val heldUsage = ArrayList<Pair<FromEditor, Long?>>()
 
     /** Between reading the stored content and sending it: exchanges meanwhile are held (S7). */
     private var opening = false
@@ -335,10 +316,10 @@ class NoteEditorController(
 
     /** Reads the note, fetching it when the phone does not hold it, and opens it once the page is ready. */
     private suspend fun load() {
-        val row = store.note(noteId)
+        val row = store.editor.note(noteId)
         row?.title?.let { title -> _state.update { it.copy(title = title) } }
         // The folder session detail names by its ref (PEN-177); null at the top level.
-        usageFolder = row?.folderId
+        usage.folder = row?.folderId
         // The period's note: made by the page with the synced time zone and template (T40 P5),
         // offline too; a note held already is just opened (the page rebuilds the same bytes).
         if (periodic != null) {
@@ -347,14 +328,14 @@ class NoteEditorController(
             return
         }
         // New note: made by the page, offline too, unless an earlier start already stored it.
-        if (create != null && !store.holds(noteId)) {
+        if (create != null && !store.editor.holds(noteId)) {
             awaitingCreate = true
             if (pageReady) requestCreate()
             return
         }
-        if (!store.holds(noteId)) sync.syncNote(noteId)
-        if (!store.holds(noteId)) {
-            val gone = store.note(noteId)?.gone == true
+        if (!store.editor.holds(noteId)) sync.syncNote(noteId)
+        if (!store.editor.holds(noteId)) {
+            val gone = store.editor.note(noteId)?.gone == true
             missing = !gone
             _state.value = EditorUiState(
                 if (gone) EditorUiState.Phase.GONE else EditorUiState.Phase.UNAVAILABLE,
@@ -411,10 +392,10 @@ class NoteEditorController(
                 awaitingCreate = false
                 scope.launch {
                     // Stored once whatever happens to the page; a note stored already is left as it is.
-                    if (store.addLocalNote(message.note, create.folderId)) {
+                    if (store.periodic.addLocalNote(message.note, create.folderId)) {
                         sync.noteEdited(noteId)
                         onCreated()
-                    } else if (!store.holds(noteId)) {
+                    } else if (!store.editor.holds(noteId)) {
                         // A row with no content under this id (a note deleted for good, its edits
                         // kept apart): never opened as an empty document with no identity.
                         _state.update { it.copy(phase = EditorUiState.Phase.UNAVAILABLE, message = "The note could not be made.") }
@@ -429,7 +410,7 @@ class NoteEditorController(
                 scope.launch {
                     // Stored once whatever happens to the page; a note stored already is left as
                     // it is (Today twice offline makes one note). Either way it opens now.
-                    val made = store.addPeriodicNote(
+                    val made = store.periodic.addPeriodicNote(
                         message.note,
                         message.kind.wire,
                         message.period,
@@ -446,12 +427,12 @@ class NoteEditorController(
                 val set = adding.filter { it in message.tags }
                 if (set.isNotEmpty()) {
                     adding.removeAll(set.toSet())
-                    scope.launch { set.forEach { store.rememberTag(it) } }
+                    scope.launch { set.forEach { store.index.rememberTag(it) } }
                 }
             }
             // This phone's own text for the offline index (T40 P6, FD4), found before it uploads.
             is FromEditor.Text -> if (message.noteId == noteId) {
-                scope.launch { store.savePageText(noteId, message.text, message.headings, message.tags) }
+                scope.launch { store.index.savePageText(noteId, message.text, message.headings, message.tags) }
             }
             is FromEditor.Opened -> if (message.noteId == noteId) {
                 // Edits from here on are made on the copy this open sent. Any the page sent
@@ -466,8 +447,8 @@ class NoteEditorController(
                 }
                 files.opened()
                 scope.launch {
-                    message.compacted?.let { store.compact(noteId, it, UpdateEntity.SYNCED) }
-                    message.compactedPending?.let { store.compact(noteId, it, UpdateEntity.PENDING) }
+                    message.compacted?.let { store.editor.compact(noteId, it, UpdateEntity.SYNCED) }
+                    message.compactedPending?.let { store.editor.compact(noteId, it, UpdateEntity.PENDING) }
                 }
                 // What period the open note is, for the row under its top bar (T40 P5, JR4).
                 requestPeriodicNav()
@@ -480,7 +461,7 @@ class NoteEditorController(
             is FromEditor.NoteInfo -> if (message.noteId == noteId) {
                 _info.value = message
                 // The phone's own links show in backlinks before the server indexes them (A473).
-                scope.launch { store.setOwnLinks(noteId, message.links) }
+                scope.launch { store.index.setOwnLinks(noteId, message.links) }
             }
             is FromEditor.PeriodicNav -> if (message.noteId == noteId) {
                 _periodicNav.value = message.nav
@@ -492,7 +473,7 @@ class NoteEditorController(
                 publishHeld()
                 scope.launch {
                     try {
-                        store.addPending(noteId, message.update, epoch)
+                        store.editor.addPending(noteId, message.update, epoch)
                     } finally {
                         val left = (storing[epoch] ?: 1) - 1
                         if (left == 0) storing.remove(epoch) else storing[epoch] = left
@@ -504,13 +485,13 @@ class NoteEditorController(
             }
             is FromEditor.Merged -> if (message.noteId == noteId) {
                 scope.launch {
-                    store.compact(noteId, message.compacted, UpdateEntity.PENDING)
+                    store.editor.compact(noteId, message.compacted, UpdateEntity.PENDING)
                     compacting = false
                 }
             }
             is FromEditor.Title -> if (message.noteId == noteId) {
                 _state.update { it.copy(title = message.title) }
-                scope.launch { store.setLocalTitle(noteId, message.title) }
+                scope.launch { store.editor.setLocalTitle(noteId, message.title) }
             }
             is FromEditor.Unsupported -> _state.update {
                 it.copy(readOnly = true, message = "This note has content a newer Penmoss wrote; it shows read-only.")
@@ -550,19 +531,19 @@ class NoteEditorController(
                 scope.launch {
                     // Filed beside the note its link is in, as the web app does (T16); where that
                     // one will be filed, when it was made here too and is not filed yet.
-                    val source = store.note(noteId)
+                    val source = store.editor.note(noteId)
                     val folder = source?.folderId ?: source?.fileIn?.takeIf { source.toFile }
-                    if (store.addLocalNote(message.note, folder)) sync.noteEdited(message.note.id)
+                    if (store.periodic.addLocalNote(message.note, folder)) sync.noteEdited(message.note.id)
                 }
             }
             is FromEditor.Notice -> if (message.noteId == noteId) _notices.tryEmit(message.message)
             // A key for one of the app's commands (T40 P9): only those the screen said it runs.
             // How far down the note is (PEN-175): only for the note shown, checked by the bridge
             // and again by the catalogue; nothing else about the note goes with it.
-            is FromEditor.Scroll -> if (message.noteId == noteId) usage(message)
+            is FromEditor.Scroll -> if (message.noteId == noteId) usage.take(message)
             // Session detail (PEN-177): the page's note event, for the note shown only, with the
             // note's and its folder's refs, which only the app can make; the catalogue checks it.
-            is FromEditor.Usage -> if (message.noteId == noteId) usage(message)
+            is FromEditor.Usage -> if (message.noteId == noteId) usage.take(message)
             is FromEditor.Command -> if (keys?.app?.contains(message.id) == true && (message.noteId == null || message.noteId == noteId)) {
                 onCommand(message.id)
             }
@@ -731,66 +712,8 @@ class NoteEditorController(
         _notices.tryEmit(message)
     }
 
-    /**
-     * The note screen was resumed ([shown]) or paused (PEN-177). Once shown, the usage the page
-     * sent meanwhile is recorded, in order.
-     */
-    fun screenShown(shown: Boolean) {
-        val release = synchronized(heldUsage) {
-            screenShown = shown
-            if (!shown) return
-            everShown = true
-            heldUsage.toList().also { heldUsage.clear() }
-        }
-        // A page made again behind another screen starts with its open: that note is shown now,
-        // so it and what follows it are named as of now. Otherwise they are what the page sent as
-        // it paused, named by the key current when they came.
-        val shownNow = (release.firstOrNull()?.first as? FromEditor.Usage)?.name == "open"
-        release.forEach { (message, at) -> recordUsage(message, if (shownNow) null else at) }
-    }
-
-    /** The page's usage: recorded while the screen is shown, held otherwise. */
-    private fun usage(message: FromEditor) {
-        synchronized(heldUsage) {
-            if (!screenShown) {
-                // A note open starts the note's shape again: what came before it is moot.
-                if (message is FromEditor.Usage && message.name == "open") heldUsage.clear()
-                if (heldUsage.size >= MAX_HELD_USAGE) heldUsage.removeAt(0)
-                heldUsage += message to Analytics.now()
-                return
-            }
-        }
-        recordUsage(message)
-    }
-
-    private fun recordUsage(message: FromEditor, heldAt: Long? = null) {
-        when (message) {
-            is FromEditor.Scroll -> Analytics.record("scroll", "note", ScrollEvents.propsOf(message.position))
-            is FromEditor.Usage -> Analytics.recordWithRefs(
-                "note",
-                message.name,
-                message.props,
-                mapOf("note" to ("note" to noteId), "folder" to ("folder" to usageFolder)),
-                heldAt,
-            )
-            else -> Unit
-        }
-    }
-
-    /**
-     * The screen goes: a page that was shown sends its last bursts as it closes, kept so the
-     * replay adds up; one never shown (made again behind another screen) recorded nothing, and
-     * what it held goes.
-     */
-    private fun endUsage() {
-        val release = synchronized(heldUsage) {
-            val held = if (everShown) heldUsage.toList() else emptyList()
-            heldUsage.clear()
-            screenShown = false
-            held
-        }
-        release.forEach { (message, at) -> recordUsage(message, at) }
-    }
+    /** The note screen was resumed ([shown]) or paused (PEN-177): see [NoteUsage.shown]. */
+    fun screenShown(shown: Boolean) = usage.shown(shown)
 
     /** The app is pausing: have the page send the edits it is batching. */
     fun flush() {
@@ -843,7 +766,7 @@ class NoteEditorController(
         pageAlive = false
         jobs.forEach { it.cancel() }
         publishHeld()
-        endUsage()
+        usage.end()
     }
 
     /** The editor's renderer crashed or was killed: the stored edits are safe; the page is not. */
@@ -885,8 +808,8 @@ class NoteEditorController(
         compacting = true
         while (compactRequested) {
             compactRequested = false
-            if (store.pendingCount(noteId) < COMPACT_AT) continue
-            val pending = store.pending(noteId).filter { it.epoch == editorEpoch }
+            if (store.editor.pendingCount(noteId) < COMPACT_AT) continue
+            val pending = store.editor.pending(noteId).filter { it.epoch == editorEpoch }
             if (pending.size >= COMPACT_AT) {
                 // `compacting` stays set until the page answers.
                 send(BridgeProtocol.encode(ToEditor.Compact(noteId, pending)))
@@ -903,14 +826,14 @@ class NoteEditorController(
     /** Asks the page for the period's note with the synced time zone and template (T40 P5). */
     private fun requestPeriodicSoon() {
         jobs += scope.launch {
-            val settings = periodicSettings ?: store.settingsNow().also { periodicSettings = it }
+            val settings = periodicSettings ?: store.settings.settingsNow().also { periodicSettings = it }
             requestPeriodic(settings)
         }
     }
 
     private fun requestPeriodic(state: NoteStore.SettingsState) {
         val request = periodic ?: return
-        val templateKey = if (request.kind == ToEditor.PeriodKind.DAILY) {
+        val templateKey = if (request.kind == PeriodKind.DAILY) {
             SettingKeys.DAILY_TEMPLATE
         } else {
             SettingKeys.WEEKLY_TEMPLATE
@@ -969,9 +892,9 @@ class NoteEditorController(
         opening = true
         heldRemotes.clear()
         scope.launch {
-            val content = store.editorContent(noteId)
+            val content = store.editor.editorContent(noteId)
             // Opened here: Recent and Ctrl+E rank it by this (T40 P6, FD7).
-            store.markOpened(noteId)
+            store.editor.markOpened(noteId)
             openEpochs.addLast(content.epoch)
             publishHeld()
             // Toggles open as this phone left them (T40 P8, ED8): the page reads them as it opens.
@@ -1034,9 +957,6 @@ class NoteEditorController(
         /** Far longer than the page takes to make a period's note, even on a slow phone. */
         const val PERIODIC_WAIT_MS = 20_000L
         const val CLOSE_TIMEOUT_MS = 1_000L
-
-        /** The most usage held while the screen is not shown (PEN-177); the oldest goes first. */
-        private const val MAX_HELD_USAGE = 1_000
 
         /** Between quiescence checks while waiting for a flush to be stored. */
         const val FLUSH_QUIET_MS = 50L

@@ -1,8 +1,7 @@
+import { CommandButton } from '../shell/CommandButton';
 import { SORT_MODES } from '@penmoss/core/workspace';
-import { ariaKeyShortcuts, withKeys } from '@penmoss/editor/keys';
 import { Icon } from '@penmoss/ui/icons';
 import { useRef, useState } from 'react';
-import { useCommands, useKeys } from '../commands/hooks';
 import { useNotes } from '../notes/hooks';
 import { navigate, notePath } from '../router';
 import { ContextMenu } from '../shell/ContextMenu';
@@ -41,8 +40,6 @@ export function TreeActions({
 }) {
   const notes = useNotes();
   const workspace = useWorkspace();
-  const commands = useCommands();
-  const newFolderKeys = useKeys('folder.new');
   const { tree } = useFolderTree(true);
   const current = currentFolder !== null && tree.byId.has(currentFolder) ? currentFolder : null;
   const currentName = current === null ? 'the Top Level' : (tree.byId.get(current)?.name ?? '');
@@ -93,17 +90,7 @@ export function TreeActions({
       >
         <Icon name="plus" />
       </button>
-      <button
-        type="button"
-        className="icon-btn"
-        data-command="folder.new"
-        aria-label="New Folder"
-        aria-keyshortcuts={ariaKeyShortcuts(newFolderKeys) || undefined}
-        data-tip={withKeys('New Folder', newFolderKeys)}
-        onClick={() => commands.run('folder.new')}
-      >
-        <Icon name="folderPlus" />
-      </button>
+      <CommandButton command="folder.new" label="New Folder" icon="folderPlus" />
       <button
         ref={moreButton}
         type="button"

@@ -1,3 +1,4 @@
+import { CommandButton } from './CommandButton';
 import { ariaKeyShortcuts, withKeys } from '@penmoss/editor/keys';
 import { Icon } from '@penmoss/ui/icons';
 import { useCommands, useKeys } from '../commands/hooks';
@@ -68,20 +69,14 @@ export function SidebarShortcuts({
 }
 
 function NewNoteButton() {
-  const commands = useCommands();
-  const keys = useKeys('note.new');
   return (
-    <button
-      type="button"
+    <CommandButton
+      command="note.new"
       className="icon-btn sb-shortcut new-note"
-      data-command="note.new"
-      onClick={() => commands.run('note.new')}
-      aria-label="New Note"
-      aria-keyshortcuts={ariaKeyShortcuts(keys) || undefined}
-      data-tip={withKeys('New Note', keys)}
-    >
-      <Icon name="plus" size={18} />
-    </button>
+      label="New Note"
+      icon="plus"
+      iconSize={18}
+    />
   );
 }
 

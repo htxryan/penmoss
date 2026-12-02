@@ -6,6 +6,7 @@
  * state and remember changes until the page closes.
  */
 import type { FoldState } from '@penmoss/editor';
+import { devicePref } from '../shell/device-pref';
 
 export const FOLDS_PREFIX = 'penmoss.folds.';
 /** Toggles remembered per note; older ones are dropped first (a toggle renamed often adds keys). */
@@ -13,9 +14,9 @@ export const MAX_FOLDS_PER_NOTE = 200;
 
 type FoldStorage = Pick<Storage, 'getItem' | 'setItem'>;
 
-function read(storage: FoldStorage | null, key: string): Record<string, boolean> {
+function parseFolds(stored: string | null): Record<string, boolean> {
   try {
-    const parsed: unknown = JSON.parse(storage?.getItem(key) ?? '{}');
+    const parsed: unknown = JSON.parse(stored ?? '{}');
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
     return Object.fromEntries(
       Object.entries(parsed).filter(
@@ -27,22 +28,27 @@ function read(storage: FoldStorage | null, key: string): Record<string, boolean>
   }
 }
 
+/** The note's toggles in `storage` (this page's `localStorage` in the app), a device preference. */
 export function localFoldState(noteId: string, storage: FoldStorage | null): FoldState {
-  const key = `${FOLDS_PREFIX}${noteId}`;
-  let folds = read(storage, key);
+  const folds = devicePref(`${FOLDS_PREFIX}${noteId}`, {
+    parse: parseFolds,
+    serialise: (state: Record<string, boolean>) => JSON.stringify(state),
+    // A note's toggles are only ever written, never removed.
+    storage: () =>
+      storage && {
+        getItem: (key) => storage.getItem(key),
+        setItem: (key, value) => storage.setItem(key, value),
+        removeItem: () => undefined,
+      },
+  });
   return {
-    isOpen: (toggle) => folds[toggle],
+    isOpen: (toggle) => folds.read()[toggle],
     setOpen(toggle, open) {
-      // Re-read first: another tab may have folded other toggles in this note.
-      const merged = { ...read(storage, key), ...folds };
+      // Read afresh: another tab may have folded other toggles in this note.
+      const merged = { ...folds.read() };
       delete merged[toggle];
       const entries = Object.entries(merged).slice(-(MAX_FOLDS_PER_NOTE - 1));
-      folds = { ...Object.fromEntries(entries), [toggle]: open };
-      try {
-        storage?.setItem(key, JSON.stringify(folds));
-      } catch {
-        // Remembering is a convenience; the toggle still opens and closes.
-      }
+      folds.write({ ...Object.fromEntries(entries), [toggle]: open });
     },
   };
 }

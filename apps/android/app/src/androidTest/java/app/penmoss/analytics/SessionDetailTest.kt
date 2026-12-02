@@ -150,9 +150,7 @@ class SessionDetailTest {
             val blocks = until("note blocks") { notesOf(noteId, "blocks").firstOrNull() }
             assertEquals(ref, blocks.props.getValue("note").jsonPrimitive.content)
             // The note shown again: its shape, every block in order, by the same ref (AC2).
-            js(page, "document.activeElement?.blur()")
-            SystemClock.sleep(1_500)
-            back()
+            leaveNote()
             until("the notebook's notes") { tag(OnScreen.inFront(), "homeMenu") }
             instrumentation.runOnMainSync { GitNotebookActivity.open(inFrontNow()!!, localId, note = noteId) }
             until("the note again") { editorPage()?.takeIf { js(it, "window.penmossEditor?.openNoteId") == "\"$noteId\"" } }
@@ -309,7 +307,7 @@ class SessionDetailTest {
     fun drawerTreeRecordsRefs() {
         ready()
         val localId = runBlocking { graph.git.notebooks.entries().first().localId }
-        val folderId = checkNotNull(runBlocking { graph.git.graph(localId).store.createFolder(FOLDER, null) }) { "no folder made" }
+        val folderId = checkNotNull(runBlocking { graph.git.graph(localId).store.folders.createFolder(FOLDER, null) }) { "no folder made" }
         ActivityScenario.launch<MainActivity>(allNotebooks()).use { scenario ->
             val launcher = OnScreen.of(scenario)
             launcher.tap(launcher.text(runBlocking { graph.git.notebooks.entries().first().name }))
@@ -321,11 +319,8 @@ class SessionDetailTest {
             val made = js(page, "penmossEditor.createNote(${Json.encodeToString(kotlinx.serialization.json.JsonPrimitive(scratchId))}, ${Json.encodeToString(kotlinx.serialization.json.JsonPrimitive(TREE_NOTE))})")
             val noteId = JSONTokener(checkNotNull(made) { "no note made" }).nextValue() as? String ?: throw AssertionError("no note made: $made")
             val store = graph.git.graph(localId).store
-            until("the titled note stored") { runBlocking { store.noteTitle(noteId) }?.takeIf { it == TREE_NOTE } }
-            // The keyboard down first, so Back leaves the note.
-            js(page, "document.activeElement?.blur()")
-            SystemClock.sleep(1_500)
-            back()
+            until("the titled note stored") { runBlocking { store.editor.noteTitle(noteId) }?.takeIf { it == TREE_NOTE } }
+            leaveNote()
             val home = OnScreen.inFront()
             until("the notebook's notes") { tag(home, "homeMenu") }
             val key = runBlocking { analytics.stateNow().refKey }
@@ -366,7 +361,7 @@ class SessionDetailTest {
             // The note's row, the list scrolled to it if it sits below the first screen; if it
             // isn't there, what the phone holds for the notebook's notes says why.
             val row = runCatching { home.text(TREE_NOTE) }.getOrElse { missing ->
-                val held = runBlocking { store.observeList().first() }.map { (if (it.id == noteId) "this note " else "") + "“${it.title}”" }
+                val held = runBlocking { store.editor.observeList().first() }.map { (if (it.id == noteId) "this note " else "") + "“${it.title}”" }
                 throw AssertionError("no row for the note; the notebook's notes, as the phone holds them: $held", missing)
             }
             home.reveal(row, margin = 200f)
@@ -649,6 +644,20 @@ class SessionDetailTest {
 
     private fun back() {
         instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+        instrumentation.waitForIdleSync()
+    }
+
+    /**
+     * Leaves the note by its top bar's Back: the system Back only closes the keyboard while it
+     * shows, and the new note's editor may bring it up at any moment (the drawer tree's flake,
+     * 2 Dec 2026, after a fixed wait and then a wait for the keyboard to go).
+     */
+    private fun leaveNote() {
+        val note = OnScreen.inFront()
+        val bar = note.waitFor("the note's Back") {
+            note.nodes().firstOrNull { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("Back") == true }
+        }
+        note.tap(bar)
         instrumentation.waitForIdleSync()
     }
 

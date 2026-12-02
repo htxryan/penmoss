@@ -6,53 +6,16 @@
  * Everything here stays on this Mac and on the notebook's git host: nothing reaches the Penmoss
  * server. The page sees names, commands and refusals, never a token.
  */
-import { boundedExec } from './bounded-exec';
 import { chmod, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { CliError, type NotebookEntry, type NotebookIo } from '@penmoss/cli/node';
 import type { GitAnswer, GitNotebookEntry, GitRefusal, OwnerCheck } from './git-notebooks';
+import { cliScript, MARKER, serverLines, shellWord, type AgentServerLines } from './cli-command';
+import { loginShellPath } from './login-path';
 
-/** The switch that makes this binary the CLI (A992). */
-export const CLI_FLAG = '--penmoss-cli';
-/**
- * The CLI's own bundle in the packaged Mac app (PEN-121, amending A992): its executable, from the
- * app's `Contents` (scripts/cli-bundle.mjs makes it). Run from there, the CLI checks in with
- * LaunchServices as `app.penmoss.mac.cli`, a background-only app, never as Penmoss itself.
- */
-export const CLI_EXECUTABLE = ['Helpers', 'Penmoss CLI.app', 'Contents', 'MacOS', 'Penmoss'];
+export { CLI_FLAG, cliCommand, cliScript, shellWord } from './cli-command';
+export { keptLoginPath, loginShellPath } from './login-path';
 
-/**
- * The command that runs this app as the CLI. A packaged Mac app hands out its CLI bundle's
- * executable (PEN-121), unless that bundle is missing, when the app's own binary still works;
- * development (the app's folder after Electron) and Linux are as before (A992).
- */
-export function cliCommand(options: {
-  /** `app.getPath('exe')`. */
-  readonly exe: string;
-  /** `app.getAppPath()`, used only unpackaged. */
-  readonly appPath: string;
-  readonly packaged: boolean;
-  readonly platform: NodeJS.Platform;
-  /** For the tests: whether a file is there. */
-  readonly exists?: (path: string) => boolean;
-}): { readonly cli: readonly string[]; readonly old: readonly string[] | null } {
-  const { exe, packaged, platform } = options;
-  if (!packaged) return { cli: [exe, options.appPath, CLI_FLAG], old: null };
-  const own = [exe, CLI_FLAG];
-  if (platform !== 'darwin') return { cli: own, old: null };
-  const bundled = join(dirname(dirname(exe)), ...CLI_EXECUTABLE);
-  return (options.exists ?? existsSync)(bundled)
-    ? { cli: [bundled, CLI_FLAG], old: own }
-    : { cli: own, old: null };
-}
-
-/** Marks the script the app writes, so it never overwrites someone else's `penmoss`. */
-const MARKER = '# Written by Penmoss for Mac: runs the penmoss CLI in the app (A992).';
-/** The text of the app's `penmoss` script running `cli`, the person's arguments after it. */
-export function cliScript(cli: readonly string[]): string {
-  return `#!/bin/sh\n${MARKER}\nexec ${cli.map(shellWord).join(' ')} "$@"\n`;
-}
 /** The CLI's rule for a notebook's name. */
 const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 /** The agent the app connects to every one of its notebooks by itself (D52). */
@@ -61,23 +24,6 @@ const AUTOMATIC_AGENT = 'Agent';
 const RETRY_MS = 5 * 60_000;
 /** The same while the target holds no notebook yet: the app's first push is on its way. */
 const NOT_THERE_RETRY_MS = 15_000;
-
-/** How to give an agent an MCP server: Claude Code's commands and Codex's lines. */
-interface AgentServerLines {
-  /** The MCP server's name in the agent's configuration. */
-  readonly server: string;
-  /** `claude mcp add …`, to paste into a terminal. */
-  readonly claude: string;
-  /**
-   * The same with `--channel` (T60, A1063, A1073): the server is also the channel that brings
-   * Claude Code the comments Ryan sends to this session.
-   */
-  readonly claudeChannel: string;
-  /** How Claude Code is started so it loads that channel: `claude --dangerously-load-… server:<server>`. */
-  readonly claudeLaunch: string;
-  /** The lines for Codex's `~/.codex/config.toml`. */
-  readonly codex: string;
-}
 
 /** One agent connected to a git notebook: its clone's name and how to give it the MCP server. */
 interface LocalAgentView extends AgentServerLines {
@@ -147,15 +93,6 @@ const refused = (code: string, message: string): { ok: false; error: GitRefusal 
   ok: false,
   error: { code, message },
 });
-
-/** A word for a shell: as is when it is plain, in single quotes otherwise. */
-export function shellWord(word: string): string {
-  return /^[A-Za-z0-9_./:=@%+-]+$/.test(word) ? word : `'${word.replaceAll("'", `'\\''`)}'`;
-}
-
-/** A TOML basic string. */
-const tomlString = (text: string) =>
-  `"${text.replaceAll('\\', '\\\\').replaceAll('"', '\\"').replaceAll('\n', '\\n')}"`;
 
 /** A clone's name from the notebook's and the agent's: `notes-claude-code`. */
 export function agentCloneName(
@@ -522,82 +459,10 @@ export class LocalAgents {
   }
 }
 
-/** The lines that give an agent the MCP server `server`, run as `words` (the app's binary first). */
-function serverLines(server: string, words: readonly string[]): AgentServerLines {
-  const [command = '', ...args] = words;
-  const claude = (extra: readonly string[]) =>
-    ['claude', 'mcp', 'add', server, '--', ...words, ...extra].map(shellWord).join(' ');
-  return {
-    server,
-    claude: claude([]),
-    claudeChannel: claude(['--channel']),
-    claudeLaunch: ['claude', '--dangerously-load-development-channels', `server:${server}`]
-      .map(shellWord)
-      .join(' '),
-    codex: [
-      `[mcp_servers.${tomlString(server)}]`,
-      `command = ${tomlString(command)}`,
-      `args = [${args.map(tomlString).join(', ')}]`,
-    ].join('\n'),
-  };
-}
-
 /** A CLI error's message with its hints, or any other error's. */
 function cliMessage(error: unknown): string {
   if (error instanceof CliError) {
     return [error.message, ...error.hints].join(' ');
   }
   return error instanceof Error ? error.message : String(error);
-}
-
-/**
- * The login shell's PATH, asked once and kept (Quanta feedback 2, item 5; A1124): a login shell
- * with a heavy profile took 3–4 seconds to answer, and Settings → Agents waited for it each time
- * it opened. The app asks as it starts; after that the PATH kept answers at once, and an answer
- * older than `fresh` ms is asked again for the next time (a terminal may have changed it).
- */
-export function keptLoginPath(
-  ask: () => Promise<string | null>,
-  { fresh = 15_000, now = Date.now }: { fresh?: number; now?: () => number } = {},
-): { readonly warm: () => void; readonly get: () => Promise<string | null> } {
-  /** Undefined until the shell first answers. */
-  let kept: string | null | undefined;
-  let at = 0;
-  let asking: Promise<string | null> | null = null;
-  const refresh = (): Promise<string | null> => {
-    asking ??= ask()
-      .catch(() => null)
-      .then((path) => {
-        kept = path;
-        at = now();
-        asking = null;
-        return path;
-      });
-    return asking;
-  };
-  return {
-    warm: () => void refresh(),
-    get: () => {
-      if (kept === undefined) return refresh();
-      if (now() - at > fresh) void refresh();
-      return Promise.resolve(kept);
-    },
-  };
-}
-
-/**
- * The PATH a terminal would have: the app, opened from the Finder, has launchd's. Asks the
- * person's login shell, for at most 4 seconds; null when it cannot say.
- */
-export async function loginShellPath(shell: string): Promise<string | null> {
-  // An interactive login shell may start daemons of its own: out of time, its whole group goes.
-  const ran = await boundedExec({
-    command: shell || '/bin/zsh',
-    args: ['-ilc', 'printf "\\n__PENMOSS_PATH__%s" "$PATH"'],
-    timeoutMs: 4000,
-    onStderr: () => undefined,
-  });
-  if (ran.kind !== 'exit') return null;
-  const at = ran.stdout.lastIndexOf('__PENMOSS_PATH__');
-  return at === -1 ? null : ran.stdout.slice(at + '__PENMOSS_PATH__'.length).trim();
 }

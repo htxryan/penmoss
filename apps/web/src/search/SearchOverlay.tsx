@@ -32,7 +32,7 @@ import {
 import type { Source } from '../sources/registry';
 import type { TagSearch } from './show-tag';
 import { useTrackedDialog } from '../analytics/dialog';
-import { counted } from '@penmoss/core/words';
+import { counted, listDate } from '@penmoss/core/words';
 
 /** This device's words answer each keystroke at once (A111); Enter answers without waiting. */
 const TYPING_MS = 60;
@@ -112,8 +112,6 @@ function Marked({ text }: { text: string }) {
     </>
   );
 }
-
-const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 
 export interface SearchOverlayProps {
   /** One source's search, or every source's (T50, A826). */
@@ -472,7 +470,7 @@ export function SearchOverlay({
               ))}
               {hit.updatedAt > 0 ? (
                 <time dateTime={new Date(hit.updatedAt).toISOString()}>
-                  {dateFormat.format(hit.updatedAt)}
+                  {listDate(hit.updatedAt)}
                 </time>
               ) : null}
               {/* Found by meaning alone (A1156): its words are not in the note. */}

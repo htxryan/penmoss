@@ -140,14 +140,14 @@ describe('ci.yml', () => {
     assert.doesNotMatch(ci, /--with-deps/);
     assert.doesNotMatch(ci, /playwright install-deps/);
     // site, the Factory UI (A1519), the browser app (A1718), the e2e shards and budgets through
-    // the playwright action (A1481), desktop itself (A1348 put the budgets on Ubuntu).
+    // the browser-suite action (A1748), desktop itself (A1348 put the budgets on Ubuntu).
     const action = readFileSync(
-      path.join(here, '..', 'actions', 'playwright', 'action.yml'),
+      path.join(here, '..', 'actions', 'browser-suite', 'action.yml'),
       'utf8',
     );
     assert.doesNotMatch(action, /--with-deps|install-deps/);
     assert.equal(action.match(/sh \.github\/scripts\/system-deps\.sh /g)?.length, 1);
-    assert.equal(ci.match(/uses: \.\/\.github\/actions\/playwright\n/g)?.length, 5);
+    assert.equal(ci.match(/uses: \.\/\.github\/actions\/browser-suite\n/g)?.length, 5);
     assert.equal(ci.match(/sh \.github\/scripts\/system-deps\.sh /g)?.length, 1);
   });
 

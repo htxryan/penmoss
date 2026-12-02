@@ -26,64 +26,64 @@ import java.io.IOException
 class TrashSender(private val store: NoteStore, private val api: PenmossApi) {
     suspend fun sendRestores() {
         // A pass that ended with a request in flight (the process stopped) left it marked.
-        store.requeueTrashInFlight()
-        for (note in store.restoresDue()) {
-            if (!store.restoreSending(note.id)) continue
+        store.trash.requeueTrashInFlight()
+        for (note in store.trash.restoresDue()) {
+            if (!store.trash.restoreSending(note.id)) continue
             val restored = try {
                 api.restoreNote(note.id)
             } catch (error: ApiException) {
-                store.restoreNotSent(note.id)
+                store.trash.restoreNotSent(note.id)
                 when {
                     error.unauthorized -> throw error
                     // Deleted for good meanwhile: there is nothing to restore. Only when the
                     // server says so: any other 404 waits for the next pass, as an error does.
                     error.noSuchNote -> {
-                        store.trashGone(note.id)
+                        store.trash.trashGone(note.id)
                         continue
                     }
                     else -> return
                 }
             } catch (error: IOException) {
-                store.restoreNotSent(note.id)
+                store.trash.restoreNotSent(note.id)
                 return
             }
-            store.restoreSent(note.id, restored.folderId, restored.restored, restored.seq)
+            store.trash.restoreSent(note.id, restored.folderId, restored.restored, restored.seq)
         }
     }
 
     suspend fun sendTrashes() {
-        for (note in store.trashesDue()) {
-            if (!store.trashSending(note.id)) continue
+        for (note in store.trash.trashesDue()) {
+            if (!store.trash.trashSending(note.id)) continue
             val trashed = try {
                 // What the phone had seen when the move was asked, not what it has read since.
                 api.trashNote(note.id, note.trashSeq)
             } catch (error: ApiException) {
                 when {
                     error.unauthorized -> {
-                        store.trashNotSent(note.id)
+                        store.trash.trashNotSent(note.id)
                         throw error
                     }
                     // Restored on another device since this phone last saw it: that restore wins.
                     error.code == "restored_since" -> {
-                        store.trashRefused(note.id)
+                        store.trash.trashRefused(note.id)
                         continue
                     }
                     // Not on the server (deleted for good, or never there): only this copy goes.
                     // Only when the server says so (second review of #94).
                     error.noSuchNote -> {
-                        store.trashGone(note.id)
+                        store.trash.trashGone(note.id)
                         continue
                     }
                     else -> {
-                        store.trashNotSent(note.id)
+                        store.trash.trashNotSent(note.id)
                         return
                     }
                 }
             } catch (error: IOException) {
-                store.trashNotSent(note.id)
+                store.trash.trashNotSent(note.id)
                 return
             }
-            store.trashSent(note.id, trashed.deletedAt, trashed.seq)
+            store.trash.trashSent(note.id, trashed.deletedAt, trashed.seq)
         }
     }
 }

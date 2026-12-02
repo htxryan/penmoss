@@ -2,15 +2,13 @@ import { Icon, type IconName } from '@penmoss/ui/icons';
 import {
   useEffect,
   useId,
-  useRef,
-  useState,
   type ButtonHTMLAttributes,
   type KeyboardEvent,
   type MouseEvent,
   type ReactNode,
 } from 'react';
 import { MENU_ITEMS, menuKeyDown } from './menu-keys';
-import { useOutsidePress } from './popover';
+import { usePopover } from './popover';
 
 /**
  * A menu button with a WAI-ARIA menu (T15, T36): arrows move between items,
@@ -61,19 +59,16 @@ export function Menu({
   readonly onOpenChange?: (open: boolean) => void;
   readonly children: ReactNode;
 }) {
-  const [open, setOpenState] = useState(false);
+  const { open, setOpen: setOpenState, button: buttonRef, panel: menuRef } = usePopover();
   const setOpen = (next: boolean) => {
     setOpenState(next);
     onOpenChange?.(next);
   };
-  const buttonRef = useRef<HTMLButtonElement>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
   const id = useId();
 
   useEffect(() => {
     if (open) menuRef.current?.querySelector<HTMLElement>(MENU_ITEMS)?.focus();
-  }, [open]);
-  useOutsidePress([menuRef, buttonRef], () => setOpenState(false), { active: open });
+  }, [open, menuRef]);
 
   const close = () => {
     setOpen(false);

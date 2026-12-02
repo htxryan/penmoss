@@ -10,6 +10,7 @@
  * the relay, which needs the App's Administration permission) or as an account; a new notebook is
  * its `notebook.json`, committed to the repository before it is added.
  */
+import { refusal } from './answers';
 import { githubInit } from '@penmoss/core/github-rest';
 import { TOKEN_MESSAGES, tokenIsWhole } from '@penmoss/core/feedback-github';
 import { ulid } from '@penmoss/core/ids';
@@ -94,11 +95,6 @@ const OWNER_TOKEN = 'settings:owner-token';
 const OWNER_IDENTITY = 'settings:owner-identity';
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
-
-const refuse = (code: string, message: string) => ({
-  ok: false as const,
-  error: { code, message },
-});
 
 /** `owner/name` of a github.com remote (HTTPS or SSH), as the Mac reads remotes. */
 function githubRepoOf(remote: string): string | null {
@@ -347,19 +343,19 @@ export class AddBridge {
   async add(input: AddInput): Promise<GitAnswer<AddResult>> {
     const repository = githubRepoOf(input.remote);
     if (!repository) {
-      return refuse(
+      return refusal(
         'invalid',
         'The relay reaches GitHub repositories: paste a github.com address.',
       );
     }
     const place = checkPlace(repository, input.branch || 'main', input.dir);
-    if ('problem' in place) return refuse('invalid', place.problem);
+    if ('problem' in place) return refusal('invalid', place.problem);
     const list = readNotebookList(this.options.blobs);
     if (list.some((each) => placeKey(each) === placeKey(place))) {
-      return refuse('notebook_exists', 'That notebook is on this relay already.');
+      return refusal('notebook_exists', 'That notebook is on this relay already.');
     }
     const access = await this.accessFor(place, input);
-    if ('problem' in access) return refuse('auth', access.problem);
+    if ('problem' in access) return refusal('auth', access.problem);
     const github: GitHubCall = {
       api: this.options.api,
       fetch: (request, init) => this.options.fetch(request, init),
@@ -373,17 +369,17 @@ export class AddBridge {
       ({ id, name } = file);
       const served = await this.list();
       if (served.some((each) => each.notebookId === id)) {
-        return refuse('notebook_exists', `The notebook “${name}” is on this relay already.`);
+        return refusal('notebook_exists', `The notebook “${name}” is on this relay already.`);
       }
     } else if (!('missing' in file)) {
-      return refuse('git', file.problem);
+      return refusal('git', file.problem);
     } else if (!input.name) {
       return { ok: true, value: { kind: 'needs-name' } };
     } else {
       id = ulid(this.clock());
       name = input.name.trim().slice(0, 80) || 'Notebook';
       const made = await makeNotebookFile(github, place, { id, name });
-      if (made) return refuse('git', made);
+      if (made) return refusal('git', made);
       created = true;
     }
     writeNotebookList(this.options.blobs, [

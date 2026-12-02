@@ -2,11 +2,13 @@
 /**
  * The phone's offline search against core's (T40 P6, FD4, A462, review B1 and S6). Two files:
  *
- * - apps/android/contract/search-fold-v1.json: unicode61's tables (`unicode-table.ts`, read from
- *   SQLite) and the folded words core's `tokenize(text, { stem: false })` makes of sample text:
+ * - apps/android/contract/search-fold-v1.json: the folded words core's
+ *   `tokenize(text, { stem: false })` makes of sample text:
  *   each character of the Latin, Greek, Cyrillic, punctuation, CJK punctuation, full-width and
  *   some astral blocks between two letters, and sentences of punctuation agents write. The Kotlin
- *   `SearchFoldTest` holds `SearchFold` to the same tables and the same words.
+ *   `SearchFoldTest` holds `SearchFold` to the same words. unicode61's tables (`unicode-table.ts`,
+ *   read from SQLite) and core's `COMPLETION_SCAN` are data, generated as Kotlin
+ *   (`SearchFoldCore.kt`, A1736).
  * - apps/android/contract/search-ranking-v1.json: notes (title, body, tags, headings), queries,
  *   and the ids and bm25 scores the web's `LocalSearchIndex` ranks them with (A101: the server's
  *   order). The Kotlin `SearchRankingContractTest` indexes the same notes in Room and expects
@@ -21,6 +23,7 @@
  * then `pnpm exec prettier --write apps/android/contract/search-*-v1.json`.
  */
 import { writeFileSync } from 'node:fs';
+import { generated, kotlinFile, kotlinString } from '@penmoss/core/node/kotlin-source';
 import { resolve } from 'node:path';
 import {
   COMPLETION_SCAN,
@@ -236,8 +239,6 @@ function foldContractNow() {
   const words = (text: string) => tokenize(text, { stem: false }).map((token) => token.term);
   return {
     version: 1,
-    separatorRanges: SEPARATOR_RANGES,
-    foldExceptions: FOLD_EXCEPTIONS,
     /** Each text, and its folded words joined by spaces. */
     cases: [...SENTENCES, ...sampleCharacters()].map((text) => [text, words(text).join(' ')]),
     /** Each folded term and core's `stemTerm` of it (the porter step both sides index with). */
@@ -641,6 +642,49 @@ function write(name: string, value: unknown) {
     `${JSON.stringify(value, null, 2)}\n`,
   );
 }
+
+const KOTLIN = resolve(
+  import.meta.dirname,
+  '../../app/src/main/java/app/penmoss/data/SearchFoldCore.kt',
+);
+const INDENT = '    ';
+
+function kotlin(): string {
+  return kotlinFile({
+    pkg: 'app.penmoss.data',
+    writer: { package: '@penmoss/android-editor', test: 'test/search-contract.test.ts' },
+    about: [
+      'SQLite’s unicode61 tables (Unicode 6.1, `remove_diacritics 2`) as core holds them',
+      '(`packages/core/src/search/unicode-table.ts`, read from SQLite itself): code-point ranges that',
+      'separate tokens (base 36, `from-to`), and the folds that differ from [SearchFold]’s default',
+      '(`code point:folded`; an empty fold drops the character). The phone folds text with them before',
+      'FTS4 sees it, so words split and fold as on the server and the web (T40 P6 review B1). The index',
+      'stores text folded (and stemmed, [SearchStem]) when it was written, so a change to either needs',
+      'a schema bump that refolds the held rows, or tokens and marks disagree (review N6).',
+    ],
+    declarations: [
+      [
+        'internal object SearchFoldCore {',
+        `${INDENT}/** Code-point ranges that separate tokens, base 36. */`,
+        `${INDENT}const val SEPARATOR_RANGES = ${kotlinString(SEPARATOR_RANGES)}`,
+        '',
+        `${INDENT}/** The folds that differ from the default, \`code point:folded\`. */`,
+        `${INDENT}const val FOLD_EXCEPTIONS = ${kotlinString(FOLD_EXCEPTIONS)}`,
+        '',
+        `${INDENT}/** Words looked at per prefix when completing the last word (A680). */`,
+        `${INDENT}const val COMPLETION_SCAN = ${COMPLETION_SCAN}`,
+        '}',
+      ].join('\n'),
+    ],
+  });
+}
+
+describe('SearchFoldCore.kt', () => {
+  it('is core’s unicode61 tables and completion scan', () => {
+    const text = kotlin();
+    expect(generated(KOTLIN, text)).toBe(text);
+  });
+});
 
 describe('search contracts v1', () => {
   it('fold: core’s tables and the words tokenize makes, exactly', () => {

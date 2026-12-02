@@ -40,13 +40,13 @@ internal object SearchFold {
     /** One token: where it starts in the folded text, and its range in the original. */
     data class Token(val folded: Int, val start: Int, val end: Int)
 
-    private val separators: IntArray = UnicodeFoldTable.SEPARATOR_RANGES.split(',').flatMap { part ->
+    private val separators: IntArray = SearchFoldCore.SEPARATOR_RANGES.split(',').flatMap { part ->
         val bounds = part.split('-')
         val from = bounds[0].toInt(36)
         listOf(from, if (bounds.size > 1) bounds[1].toInt(36) else from)
     }.toIntArray()
 
-    private val exceptions: Map<Int, String> = UnicodeFoldTable.FOLD_EXCEPTIONS.split(',').associate { entry ->
+    private val exceptions: Map<Int, String> = SearchFoldCore.FOLD_EXCEPTIONS.split(',').associate { entry ->
         val colon = entry.indexOf(':')
         entry.substring(0, colon).toInt(36) to entry.substring(colon + 1)
     }

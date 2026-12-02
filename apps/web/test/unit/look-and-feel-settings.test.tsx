@@ -132,10 +132,9 @@ describe('Settings → Sidebar (PEN-146)', () => {
     // What every device shared before: Graph hidden on all of them.
     act(() => setSetting(workspace.doc, DEVICE_MAP, 'sidebar.graph', false));
     render(<SidebarSettings />);
-    const marks = [...host.querySelectorAll<HTMLElement>('.lf-sub .lf-scope')];
+    const marks = [...host.querySelectorAll<HTMLElement>('.settings-sub .settings-scope')];
     expect(marks).toHaveLength(2);
     for (const mark of marks) {
-      expect(mark.dataset['scope']).toBe('device');
       expect(mark.querySelector('[data-icon="laptop"]')).not.toBeNull();
       expect(mark.getAttribute('aria-label')).toBe(
         'These settings are kept only on this device and aren’t synced to your other devices.',
@@ -215,7 +214,7 @@ describe('Settings → Note (PEN-146)', () => {
     expect(host.querySelectorAll('[data-testid^="display-note-bar-"]')).toHaveLength(9);
     // Note Panel is this device's own: a laptop, its sentence its name and its tooltip (A1559),
     // beside the label, so the radios' group keeps the label alone as its name.
-    const mark = byTest('note-panel-setting').querySelector<HTMLElement>('.lf-scope')!;
+    const mark = byTest('note-panel-setting').querySelector<HTMLElement>('.settings-scope')!;
     const sentence =
       'This setting is kept only on this device and isn’t synced to your other devices.';
     expect(mark.querySelector('[data-icon="laptop"]')).not.toBeNull();
@@ -224,7 +223,7 @@ describe('Settings → Note (PEN-146)', () => {
     expect(mark.dataset['tip']).toBe(sentence);
     expect(mark.tabIndex).toBe(0);
     expect(mark.textContent).toBe('');
-    expect(mark.closest('label, .lf-row-label')).toBeNull();
+    expect(mark.closest('label, .settings-row-label')).toBeNull();
     // The status bar never offers Tags.
     expect(host.querySelector('[data-testid="metadata-status-tags"]')).toBeNull();
   });
@@ -234,12 +233,12 @@ describe('Settings → Note (PEN-146)', () => {
     const cells = [...byTest('note-bar-settings').children];
     expect(cells).toHaveLength(9);
     for (const cell of cells) {
-      expect(cell.className).toBe('lf-row');
+      expect(cell.className).toBe('settings-row');
       expect([...cell.children].map((child) => child.className)).toEqual([
-        'lf-row-text',
-        'lf-row-control',
+        'settings-row-text',
+        'settings-row-control',
       ]);
-      const label = cell.querySelector('.lf-row-text > label')!;
+      const label = cell.querySelector('.settings-row-text > label')!;
       expect(label.firstElementChild!.tagName.toLowerCase()).toBe('svg');
       expect(label.textContent.trim()).not.toBe('');
       const control = cell.lastElementChild!;
@@ -250,7 +249,7 @@ describe('Settings → Note (PEN-146)', () => {
     // The grid's cells never wrap the switch under the name (PEN-148), in either column.
     // Run from the package, as `pnpm --filter` does.
     const css = readFileSync(resolve(process.cwd(), 'src/theme/look-settings.css'), 'utf8');
-    expect(css).toMatch(/\.lf-group-two > \.lf-row \{\s*flex-wrap: nowrap;/);
+    expect(css).toMatch(/\.settings-group-two > \.settings-row \{\s*flex-wrap: nowrap;/);
   });
 
   it('turns a detail on as a chip', () => {

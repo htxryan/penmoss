@@ -2,10 +2,11 @@
  * Bringing a pushed branch up to date with main (F6): rebased in a fresh sandbox and gated again,
  * with one fix round for the agent before it is Ryan's.
  */
+import { section } from './prompt.ts';
 import type { Scope } from './platforms.ts';
 import { sandboxNumbering } from './rebase.ts';
 import type { ResultRead, RunDeps } from './run-deps.ts';
-import { STALE_MAIN, runAndRead } from './agent-round.ts';
+import { runAndRead } from './agent-round.ts';
 import { oneLine, type Rebased, runGateChecks } from './gate-run.ts';
 
 export type Regated =
@@ -123,8 +124,8 @@ export async function bringUpToDate(
       reason: oneLine(first.reason),
     });
     const ask = first.conflict
-      ? `## \`origin/main\` moved: rebase onto it\n\n\`${run.branch}\` no longer rebases onto \`origin/main\`. ${first.why}\n\nKeep what \`origin/main\` changed and what this branch changes. ${STALE_MAIN} Run the checks, commit, and write \`.factory/result.json\` again.`
-      : `## The gate after rebasing onto \`origin/main\`\n\n\`${run.branch}\` is now on top of \`origin/main\`, and the gate fails there: ${first.why}\n\nFix the cause (never by weakening or skipping tests), commit, and write \`.factory/result.json\` again. ${STALE_MAIN}`;
+      ? section('rebase-conflict', { branch: run.branch, why: first.why })
+      : section('rebase-gate', { branch: run.branch, why: first.why });
     const work = await deps.openSandbox(run.branch);
     let read: ResultRead;
     try {

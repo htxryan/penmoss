@@ -185,7 +185,7 @@ class NoteSelectionTest {
         var syncs = 0
         assertEquals(Said("Moved 3 notes to Garden.", SnackbarTone.Done), moveNotesAndSay(store, listOf("c", "a", "b"), "garden", "Garden") { syncs++ })
         assertEquals(1, syncs)
-        val garden = store.observeList().first().filter { it.folderId == "garden" }.sortedBy { it.position }.map { it.id }
+        val garden = store.editor.observeList().first().filter { it.folderId == "garden" }.sortedBy { it.position }.map { it.id }
         assertEquals(listOf("c", "a", "b"), garden)
         assertEquals(Said("Already in Garden.", SnackbarTone.Info), moveNotesAndSay(store, listOf("a", "b"), "garden", "Garden") {})
         // One the phone no longer lists stops none of the others.
@@ -277,18 +277,18 @@ class NoteSelectionTest {
         val job = scope.moveNotesToTrashWithUndo(store, { syncs++ }, snackbar, listOf("a", "b", "gone"), undoFor = 60_000, sayFor = 60_000) { outcome = it }
         val shown = showing("Moved 2 of 3 notes to Trash; 1 could not be: not on this phone any more")
         assertEquals("Undo", shown.visuals.actionLabel)
-        assertFalse(store.observeList().first().any { it.id == "a" || it.id == "b" })
+        assertFalse(store.editor.observeList().first().any { it.id == "a" || it.id == "b" })
         shown.performAction()
         // What Undo did is said next, then the move ends.
         showing("Restored 2 notes").dismiss()
         job.join()
-        assertTrue(store.observeList().first().map { it.id }.containsAll(listOf("a", "b")))
+        assertTrue(store.editor.observeList().first().map { it.id }.containsAll(listOf("a", "b")))
         assertEquals("Restored 2 notes", outcome?.undone)
         assertEquals(1, syncs)
 
         // Not undone in time: they stay in Trash, and are sent.
         scope.moveNotesToTrashWithUndo(store, { syncs++ }, snackbar, listOf("a", "c"), undoFor = 50) { outcome = it }.join()
-        assertEquals(listOf("a", "c"), store.observeTrash().first().map { it.id }.sorted())
+        assertEquals(listOf("a", "c"), store.trash.observeTrash().first().map { it.id }.sorted())
         assertEquals(null, outcome?.undone)
         assertEquals(2, syncs)
     }
@@ -351,7 +351,7 @@ class NoteSelectionTest {
         val single = scope.moveToTrashWithUndo(store, {}, snackbar, "gone", undoFor = 60_000)
         showing("This note can't be moved to Trash: it isn't on this phone any more").dismiss()
         single.join()
-        assertEquals(emptyList<String>(), store.observeTrash().first().map { it.id })
+        assertEquals(emptyList<String>(), store.trash.observeTrash().first().map { it.id })
     }
 
     /** T53 item 12: one note's ⋮ menu starts with New Note Here and New Folder Here, beside it. */

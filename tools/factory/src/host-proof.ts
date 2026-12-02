@@ -17,6 +17,8 @@ import {
 } from 'node:fs';
 import { join, extname } from 'node:path';
 import { ensureAvd, stopSlotEmulator } from './avd.ts';
+import type { Platform } from './config.ts';
+import type { RunSandbox } from './run-deps.ts';
 import type { AttachedProof } from './proof/body.ts';
 import { fromPlaywrightReport, type ProofItem, type PwReport } from './proof/manifest.ts';
 import {
@@ -28,7 +30,14 @@ import {
 import { checkMedia, framesToMp4, framesWithin, toMp4, within } from './proof/media.ts';
 import { checkMacVm, runMacProof, runMacWalk } from './proof/mac.ts';
 import { withJavaHome } from './sandbox.ts';
-import { ANDROID_WALK_CLASS, MAC_WALK_SPEC, WALK_SHOT, walkFile, walkTail } from './walk.ts';
+import {
+  ANDROID_WALK_CLASS,
+  MAC_WALK_SPEC,
+  WALK_SHOT,
+  walkFile,
+  walkTail,
+  type WalkPlatform,
+} from './walk.ts';
 import type { HostContext } from './host-context.ts';
 import type { HostDeps } from './host.ts';
 import { shellQuote } from './sandbox-commands.ts';
@@ -138,6 +147,160 @@ function readAndroidReport(out: string): AndroidReportRow[] | undefined {
 }
 
 /** Recording the proof and validation's walkthroughs, and the files the PR attaches. */
+/** What a platform's proof left: its items, and what each failing test left; none without a report. */
+type Recorded = { readonly items: ProofItem[]; readonly failed: FailedTest[] } | undefined;
+
+/** How a platform records its proof specs (T24 of PEN-219: one strategy per platform). */
+interface Recorder {
+  readonly record: (
+    handle: RunSandbox,
+    specs: readonly string[],
+    signal?: AbortSignal,
+  ) => Promise<Recorded>;
+}
+
+/** How a platform runs validation's walkthrough: its output, and where its screenshots are. */
+interface Walker {
+  readonly walk: (
+    handle: RunSandbox,
+    signal?: AbortSignal,
+  ) => Promise<{ readonly ok: boolean; readonly text: string; readonly shots: string }>;
+}
+
+/** What the strategies share: the run's context, its proof logs and the slot's emulator. */
+interface ProofKit {
+  readonly ctx: HostContext;
+  readonly keepProofLog: (platform: Platform, ran: { stdout: string; stderr: string }) => void;
+  readonly withSlotEmulator: <T>(
+    signal: AbortSignal | undefined,
+    run: () => Promise<T>,
+  ) => Promise<T>;
+}
+
+/** The web app's proof: Playwright in the sandbox, its report the verdict, not its exit code. */
+function webProof({ keepProofLog }: ProofKit): Recorder {
+  return {
+    record: async (handle, specs) => {
+      keepProofLog(
+        'web',
+        await handle.exec(`task proof:web -- ${specs.map(shellQuote).join(' ')}`),
+      );
+      const report = newestReport(join(handle.worktreePath, 'apps/web/test-results'));
+      if (!report) return undefined;
+      const parsed = JSON.parse(readFileSync(report, 'utf8')) as PwReport;
+      return {
+        failed: playwrightFailures(parsed),
+        items: fromPlaywrightReport(parsed, 'web', 'after'),
+      };
+    },
+  };
+}
+
+/**
+ * Android's proof and walkthrough: on the slot's own emulator, inside its sandbox (FD25); the
+ * AVD is made on the host first, and an emulator a stopped run left up is stopped. At the proof
+ * timeout the host stops the emulator: `am instrument -w` waits as long as a hung test does, and
+ * ends when the device goes; closing the gate's sandbox then kills what is left of proof.sh.
+ */
+function androidProof({ keepProofLog, withSlotEmulator }: ProofKit): Recorder & Walker {
+  return {
+    record: async (handle, specs, signal) => {
+      keepProofLog(
+        'android',
+        await withSlotEmulator(signal, () =>
+          handle.exec(withJavaHome(`task proof:android -- ${specs.map(shellQuote).join(' ')}`)),
+        ),
+      );
+      const out = androidProofOut(handle.worktreePath);
+      const parsed = readAndroidReport(out);
+      if (!parsed) return undefined;
+      return {
+        failed: androidFailures(parsed, out),
+        items: parsed.map((r) => ({
+          platform: 'android',
+          title: r.title,
+          status: r.status === 'passed' ? 'passed' : 'failed',
+          phase: 'after',
+          source: 'harness',
+          ...(existsSync(join(out, r.video)) ? { video: join(out, r.video) } : {}),
+          ...(existsSync(join(out, r.screenshot)) ? { screenshot: join(out, r.screenshot) } : {}),
+        })),
+      };
+    },
+    walk: async (handle, signal) => {
+      const done = await withSlotEmulator(signal, () =>
+        handle.exec(withJavaHome(`task proof:android -- ${ANDROID_WALK_CLASS}`)),
+      );
+      const out = androidProofOut(handle.worktreePath);
+      const report = readAndroidReport(out);
+      return {
+        ok: report !== undefined && report.every((r) => r.status === 'passed'),
+        text: done.stdout + done.stderr,
+        shots: join(out, 'walk'),
+      };
+    },
+  };
+}
+
+/**
+ * The Mac app's proof and walkthrough: in the test VM (W10), which only the host can start. The
+ * VM script copies the worktree in read-only and queues on the VM's lock (F7); at the proof
+ * timeout it is stopped with its `tart run`, and stops the VM, freeing the lock.
+ */
+function macProof({ ctx, keepProofLog }: ProofKit): Recorder & Walker {
+  const { config, exec } = ctx;
+  return {
+    record: async (handle, specs, signal) => {
+      const out = join(handle.worktreePath, 'test-results', 'vm');
+      const ran = await runMacProof(exec, config, handle.worktreePath, specs, signal);
+      // The VM script prints only the log's last lines; the whole log came back beside the
+      // report. Kept like the other platforms' output, so a failure reaches the agent (A1291).
+      const vmLog = join(out, 'desktop-test.log');
+      keepProofLog(
+        'mac',
+        existsSync(vmLog) ? { stdout: readFileSync(vmLog, 'utf8'), stderr: '' } : ran,
+      );
+      const report = join(out, 'test-results', 'proof', 'report.json');
+      if (!existsSync(report)) return undefined;
+      const parsed = JSON.parse(readFileSync(report, 'utf8')) as PwReport;
+      const items = fromPlaywrightReport(parsed, 'mac', 'after').map((item) => ({
+        ...item,
+        // The report names the VM's paths; the files came back under test-results/vm.
+        ...(item.video ? { video: fromVm(item.video, out) } : {}),
+        ...(item.screenshot ? { screenshot: fromVm(item.screenshot, out) } : {}),
+      }));
+      // The window's screencast frames become its video (Playwright's own recording stops
+      // Electron's window loading in the VM, so the tests record through CDP instead).
+      return {
+        failed: macFailures(parsed, out),
+        items: await Promise.all(
+          items.map(async (item) => {
+            const dirs = (item.frames ?? []).map((f) => fromVm(f.dir, out));
+            if (
+              !item.frames ||
+              !dirs.every((d) => existsSync(d)) ||
+              !framesWithin(item.frames, dirs, handle.worktreePath)
+            )
+              return item;
+            const video = join(dirs[0] ?? out, 'video.mp4');
+            await framesToMp4(exec, item.frames, dirs, video);
+            return { ...item, video };
+          }),
+        ),
+      };
+    },
+    walk: async (handle, signal) => {
+      // The VM's lock makes it wait (whenVmFree).
+      const done = await runMacWalk(exec, config, handle.worktreePath, MAC_WALK_SPEC, signal);
+      return {
+        ok: done.code === 0,
+        text: done.stdout + done.stderr,
+        shots: join(handle.worktreePath, 'test-results', 'vm', 'test-results', 'walk'),
+      };
+    },
+  };
+}
+
 export function proofDeps(
   ctx: HostContext,
 ): Pick<HostDeps, 'macVmCheck' | 'walk' | 'recordProof' | 'prepareProof' | 'proofLog'> {
@@ -145,26 +308,33 @@ export function proofDeps(
   // A proof's whole output, kept in the run folder: the gate's worktree, with the proof's own
   // logs, is gone once it closes (PEN-70's Android proof failed twice and left no reason, A1252).
   const proofLogs = new Map<string, string>();
-  const keepProofLog = (platform: string, ran: { stdout: string; stderr: string }) => {
-    const text = ran.stdout + ran.stderr;
-    proofLogs.set(platform, text);
-    writeFileSync(join(runDir, `proof-${platform}.log`), text);
+  const kit: ProofKit = {
+    ctx,
+    keepProofLog: (platform, ran) => {
+      const text = ran.stdout + ran.stderr;
+      proofLogs.set(platform, text);
+      writeFileSync(join(runDir, `proof-${platform}.log`), text);
+    },
+    /**
+     * `run` on the slot's own emulator (FD25): the AVD made on the host first, an emulator a
+     * stopped run left up stopped, and the emulator stopped again if `signal` aborts.
+     */
+    withSlotEmulator: async (signal, run) => {
+      await ensureAvd(config, slot, exec);
+      await stopSlotEmulator(config, slot, exec);
+      const stop = () => void stopSlotEmulator(config, slot, exec).catch(() => undefined);
+      signal?.addEventListener('abort', stop, { once: true });
+      try {
+        return await run();
+      } finally {
+        signal?.removeEventListener('abort', stop);
+      }
+    },
   };
-  /**
-   * `run` on the slot's own emulator (FD25): the AVD made on the host first, an emulator a
-   * stopped run left up stopped, and the emulator stopped again if `signal` aborts.
-   */
-  const withSlotEmulator = async <T>(signal: AbortSignal | undefined, run: () => Promise<T>) => {
-    await ensureAvd(config, slot, exec);
-    await stopSlotEmulator(config, slot, exec);
-    const stop = () => void stopSlotEmulator(config, slot, exec).catch(() => undefined);
-    signal?.addEventListener('abort', stop, { once: true });
-    try {
-      return await run();
-    } finally {
-      signal?.removeEventListener('abort', stop);
-    }
-  };
+  const android = androidProof(kit);
+  const mac = macProof(kit);
+  const recorders: Readonly<Record<Platform, Recorder>> = { web: webProof(kit), android, mac };
+  const walkers: Readonly<Record<WalkPlatform, Walker>> = { android, mac };
   return {
     macVmCheck: (handle) => checkMacVm(exec, config, handle.worktreePath),
     walk: async (handle, platform, signal) => {
@@ -178,37 +348,16 @@ export function proofDeps(
         };
       const into = join(handle.worktreePath, '.factory', 'validation');
       mkdirSync(into, { recursive: true });
-      const bring = (from: string) =>
-        existsSync(from)
-          ? readdirSync(from)
-              .filter((f) => WALK_SHOT.test(f))
-              .map((f) => {
-                copyFileSync(join(from, f), join(into, f));
-                return f;
-              })
-          : [];
-      let ran: { readonly ok: boolean; readonly text: string };
-      let shots: string;
-      if (platform === 'android') {
-        // As the Android proof runs (recordProof): the slot's own emulator, stopped at the timeout.
-        const done = await withSlotEmulator(signal, () =>
-          handle.exec(withJavaHome(`task proof:android -- ${ANDROID_WALK_CLASS}`)),
-        );
-        const out = androidProofOut(handle.worktreePath);
-        const report = readAndroidReport(out);
-        ran = {
-          ok: report !== undefined && report.every((r) => r.status === 'passed'),
-          text: done.stdout + done.stderr,
-        };
-        shots = join(out, 'walk');
-      } else {
-        // In the test VM, which copies the worktree in; the VM's lock makes it wait (whenVmFree).
-        const done = await runMacWalk(exec, config, handle.worktreePath, MAC_WALK_SPEC, signal);
-        ran = { ok: done.code === 0, text: done.stdout + done.stderr };
-        shots = join(handle.worktreePath, 'test-results', 'vm', 'test-results', 'walk');
-      }
+      const ran = await walkers[platform].walk(handle, signal);
       writeFileSync(join(runDir, `walk-${platform}.log`), ran.text);
-      const captures = bring(shots);
+      const captures = existsSync(ran.shots)
+        ? readdirSync(ran.shots)
+            .filter((f) => WALK_SHOT.test(f))
+            .map((f) => {
+              copyFileSync(join(ran.shots, f), join(into, f));
+              return f;
+            })
+        : [];
       return {
         platform,
         captures,
@@ -216,85 +365,18 @@ export function proofDeps(
       };
     },
     recordProof: async (handle, platform, specs, signal) => {
-      const quoted = specs.map(shellQuote).join(' ');
-      let items: ProofItem[];
-      // What each failing test left, for the agent's next round (proof/evidence.ts).
-      let failed: FailedTest[];
       // An earlier round's files would show the agent a failure this round no longer has.
       clearProofFiles(join(runDir, 'raw'), platform);
-      if (platform === 'web') {
-        // Its exit code is not the verdict: the report says which tests passed.
-        keepProofLog('web', await handle.exec(`task proof:web -- ${quoted}`));
-        const report = newestReport(join(handle.worktreePath, 'apps/web/test-results'));
-        if (!report) return [];
-        const parsed = JSON.parse(readFileSync(report, 'utf8')) as PwReport;
-        failed = playwrightFailures(parsed);
-        items = fromPlaywrightReport(parsed, 'web', 'after');
-      } else if (platform === 'android') {
-        // The slot's own emulator, inside its sandbox (FD25); the AVD is made on the host first,
-        // and an emulator a stopped run left up is stopped. At the proof timeout the host stops
-        // the emulator: `am instrument -w` waits as long as a hung test does, and ends when the
-        // device goes; closing the gate's sandbox then kills what is left of proof.sh.
-        keepProofLog(
-          'android',
-          await withSlotEmulator(signal, () =>
-            handle.exec(withJavaHome(`task proof:android -- ${quoted}`)),
-          ),
-        );
-        const out = androidProofOut(handle.worktreePath);
-        const parsed = readAndroidReport(out);
-        if (!parsed) return [];
-        failed = androidFailures(parsed, out);
-        items = parsed.map((r) => ({
-          platform: 'android',
-          title: r.title,
-          status: r.status === 'passed' ? 'passed' : 'failed',
-          phase: 'after',
-          source: 'harness',
-          ...(existsSync(join(out, r.video)) ? { video: join(out, r.video) } : {}),
-          ...(existsSync(join(out, r.screenshot)) ? { screenshot: join(out, r.screenshot) } : {}),
-        }));
-      } else {
-        // The Mac app runs in the test VM (W10), which only the host can start: the VM script
-        // copies this worktree in read-only and queues on the VM's lock (F7). At the proof
-        // timeout it is stopped with its `tart run`, and stops the VM, freeing the lock.
-        const out = join(handle.worktreePath, 'test-results', 'vm');
-        const ran = await runMacProof(exec, config, handle.worktreePath, specs, signal);
-        // The VM script prints only the log's last lines; the whole log came back beside the
-        // report. Kept like the other platforms' output, so a failure reaches the agent (A1291).
-        const vmLog = join(out, 'desktop-test.log');
-        keepProofLog(
-          'mac',
-          existsSync(vmLog) ? { stdout: readFileSync(vmLog, 'utf8'), stderr: '' } : ran,
-        );
-        const report = join(out, 'test-results', 'proof', 'report.json');
-        if (!existsSync(report)) return [];
-        const parsed = JSON.parse(readFileSync(report, 'utf8')) as PwReport;
-        failed = macFailures(parsed, out);
-        items = fromPlaywrightReport(parsed, 'mac', 'after').map((item) => ({
-          ...item,
-          // The report names the VM's paths; the files came back under test-results/vm.
-          ...(item.video ? { video: fromVm(item.video, out) } : {}),
-          ...(item.screenshot ? { screenshot: fromVm(item.screenshot, out) } : {}),
-        }));
-        // The window's screencast frames become its video (Playwright's own recording stops
-        // Electron's window loading in the VM, so the tests record through CDP instead).
-        items = await Promise.all(
-          items.map(async (item) => {
-            const dirs = (item.frames ?? []).map((f) => fromVm(f.dir, out));
-            if (
-              !item.frames ||
-              !dirs.every((d) => existsSync(d)) ||
-              !framesWithin(item.frames, dirs, handle.worktreePath)
-            )
-              return item;
-            const video = join(dirs[0] ?? out, 'video.mp4');
-            await framesToMp4(exec, item.frames, dirs, video);
-            return { ...item, video };
-          }),
-        );
-      }
-      return keepProofFiles(items, failed, platform, join(runDir, 'raw'), handle.worktreePath);
+      // What each failing test left goes to the agent's next round (proof/evidence.ts).
+      const recorded = await recorders[platform].record(handle, specs, signal);
+      if (!recorded) return [];
+      return keepProofFiles(
+        recorded.items,
+        recorded.failed,
+        platform,
+        join(runDir, 'raw'),
+        handle.worktreePath,
+      );
     },
     prepareProof: async (items) => {
       const dir = join(runDir, 'proof');

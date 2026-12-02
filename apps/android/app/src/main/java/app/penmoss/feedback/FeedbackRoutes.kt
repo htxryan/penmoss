@@ -66,7 +66,7 @@ fun FeedbackRoute(graph: NotebookGraph, onClose: () -> Unit) {
     val opening by service.opening.collectAsStateWithLifecycle()
     // Opened again by the system after the app was closed on it: the context as it is now.
     LaunchedEffect(Unit) { service.reopen(WhereFacts("/feedback", "feedback", null, "the form, reopened", null)) }
-    val model = viewModel { FeedbackFormModel(service, graph.scope) }
+    val model = viewModel { FeedbackFormModel(service, graph.device.scope) }
     val draft by model.draft.collectAsStateWithLifecycle()
     val phase by model.phase.collectAsStateWithLifecycle()
     val showProblems by model.showProblems.collectAsStateWithLifecycle()
@@ -217,13 +217,13 @@ fun FeedbackOutboxRoute(graph: NotebookGraph, openForm: () -> Unit = {}) {
     FeedbackOutboxList(
         rows,
         // Each outlives the screen: a feedback send the person asked for, or its discard.
-        onRetry = { id -> graph.launchReporting(Dispatchers.Main.immediate) { graph.feedbackOutbox.retry(id) } },
-        onDiscard = { id -> graph.launchReporting(Dispatchers.Main.immediate) { graph.feedbackOutbox.discard(id) } },
+        onRetry = { id -> graph.device.launchReporting(Dispatchers.Main.immediate) { graph.feedbackOutbox.retry(id) } },
+        onDiscard = { id -> graph.device.launchReporting(Dispatchers.Main.immediate) { graph.feedbackOutbox.discard(id) } },
         dateOf = { format.format(Date(it)) },
         onEdit = { id ->
             notice = null
             // Outlives the screen: the report moves from the outbox back into the form's draft.
-            graph.launchReporting(Dispatchers.Main.immediate) {
+            graph.device.launchReporting(Dispatchers.Main.immediate) {
                 if (graph.feedback.edit(id, openForm) == FeedbackService.Edit.DRAFT_IN_THE_WAY) notice = DRAFT_IN_THE_WAY
             }
         },

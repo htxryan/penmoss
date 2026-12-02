@@ -142,10 +142,10 @@ class ScrollGate(
 ) : SettleGate<Double>(emit, clock, settleMs, gapMs, start = 0.0) {
     companion object {
         /** How long an area must be still before its position is recorded (core's SCROLL_SETTLE_MS). */
-        const val SETTLE_MS = 300L
+        const val SETTLE_MS = AnalyticsCore.SCROLL_SETTLE_MS
 
         /** The least time between two events for one area (core's SCROLL_MIN_GAP_MS). */
-        const val MIN_GAP_MS = 1000L
+        const val MIN_GAP_MS = AnalyticsCore.SCROLL_MIN_GAP_MS
 
         /**
          * How far down an area is: [top] over how far it can scroll, held to 0–1 and rounded to

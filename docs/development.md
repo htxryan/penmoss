@@ -50,7 +50,7 @@ export function journalLevels(kind: PeriodKind, period: string): readonly string
 ### Styling text
 
 Text takes its size, weight and line height from the role it plays, never from a number
-(A1561). The roles and the scale under them are in `apps/web/src/shell/type.css`:
+(A1561). The roles and the scale under them are in `packages/ui/src/app/shell/type.css`:
 
 | Role                         | Size, weight, line height    | For                                                            |
 | ---------------------------- | ---------------------------- | -------------------------------------------------------------- |

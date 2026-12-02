@@ -934,10 +934,11 @@ describe('normaliseHref', () => {
 describe('the title against a first heading (T39 pass 3, A554)', () => {
   // Read from the stylesheets themselves: happy-dom lays nothing out. The note's text is 1rem.
   const css = (path: string) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8');
-  /** The web's stylesheet as the page gets it: `styles.css` lists its files in cascade order. */
+  /** The app's stylesheet as the page gets it: `styles.css` lists its files in cascade order. */
+  const APP = '../../../../packages/ui/src/app/';
   const webCss = () =>
-    [...css('../../../web/src/styles.css').matchAll(/^@import '\.\/([^']+)';/gm)]
-      .map((match) => css(`../../../web/src/${match[1]!}`))
+    [...css(`${APP}styles.css`).matchAll(/^@import '\.\/([^']+)';/gm)]
+      .map((match) => css(`${APP}${match[1]!}`))
       .join('\n');
   const size = (sheet: string, rule: RegExp) => Number(rule.exec(sheet)?.[1] ?? Number.NaN);
 
@@ -968,7 +969,7 @@ describe('the title against a first heading (T39 pass 3, A554)', () => {
     // node inline, its frame (the picture) an inline grid its own size, so ProseMirror's cursor
     // helpers after it share its line rather than making an empty one.
     const main = css('../src/main.ts');
-    expect(main).toContain("import '../../../web/src/styles.css';");
+    expect(main).toContain("import '@penmoss/ui/app/styles.css';");
     expect(web).toMatch(/\n\.note-body \.pm-image-frame \{[^}]*display: inline-grid;/);
     // Not positioned (only while its fields show): beside a positioned box in the node, Chromium
     // and the WebView draw no caret after the picture (AC5).

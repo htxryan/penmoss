@@ -65,8 +65,6 @@ object SettingsIcons {
     val Info = icon("Info", "M12 3.5a8.5 8.5 0 1 1 0 17 8.5 8.5 0 0 1 0-17zM12 11v5.2M12 7.8h.01")
     /** A setting kept on this phone alone (A1559): the web's `laptop`, the same mark on every platform. */
     val Laptop = icon("Kept on This Phone", rect(5f, 5.5f, 14f, 9.5f, 1.5f) + "M2.5 18.5h19")
-    /** A setting kept for the phones apart from the Macs (PEN-156, A1605): the web's `phone`. */
-    val Phone = icon("Kept for Your Phones", rect(7f, 2.8f, 10f, 18.4f, 2.2f) + "M11 18h2")
 
     /** Keyboard shortcuts (T40 P9, ST8): the web's keyboard icon. */
     val Keyboard = icon("Keyboard", rect(2.5f, 6f, 19f, 12f, 2f) + "M6 10h.01M9.5 10h.01M13 10h.01M16.5 10h.01M18 10h.01M7 14h10")
@@ -106,14 +104,33 @@ object SettingsIcons {
     /** Settings → Storage (PEN-146): a drive, the web's `hard-drive`. */
     val Storage = icon("Storage", rect(3.5f, 13f, 17f, 6.5f, 1.5f) + "M3.5 14.5 6.5 5.5h11l3 9M7.5 16.3h.01M10.5 16.3h.01")
 
-    /** Settings → GitHub (PEN-146): a person, signed in or not. */
-    val Account = icon("GitHub", circle(12f, 8.5f, 3.5f) + "M5 19.5a7 7 0 0 1 14 0")
-
     /** Settings → Privacy (PEN-137, N15): the web's `shield`, an outline shield with a tick. */
     val Shield = icon("Privacy", "M12 3.5 19 6v5.5c0 4.4-2.9 7.6-7 9-4.1-1.4-7-4.6-7-9V6zM8.8 12.2l2.3 2.3 4.2-4.5")
 
     /** A row's drag handle (PEN-146): two columns of dots. */
     val Drag = icon("Drag", "M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01")
+
+    /**
+     * A Settings page's icon by the name core's registry gives it (`SettingsCore.PAGES`, the web's
+     * icon names); `SettingsIconsTest` checks every page has one.
+     */
+    fun of(name: String): ImageVector? = when (name) {
+        "palette" -> Palette
+        "panelL" -> PanelLeft
+        "file" -> Note
+        "star" -> Star
+        "journal" -> Journal
+        "inbox" -> Inbox
+        "keyboard" -> Keyboard
+        "sparkle" -> Sparkle
+        "terminal" -> Terminal
+        "history" -> History
+        "storage" -> Storage
+        "key" -> Key
+        "whatsNew" -> WhatsNew
+        "shield" -> Shield
+        else -> null
+    }
 
     /*
      * A shape closes its subpath, so a path after one starts with an absolute M: a relative m

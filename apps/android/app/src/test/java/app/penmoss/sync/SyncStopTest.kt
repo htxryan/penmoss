@@ -77,7 +77,7 @@ class SyncStopTest {
         penmoss.write("b", "Other", "more text")
         pass()
         assertNull(sync.stop.value)
-        store.addPending("a", "UEhPTkU=", store.note("a")!!.epoch)
+        store.editor.addPending("a", "UEhPTkU=", store.editor.note("a")!!.epoch)
         penmoss.readOnly += "a"
         pass()
         assertEquals(SyncStop.Notes(mapOf("a" to "Read-only")), sync.stop.value)
@@ -97,7 +97,7 @@ class SyncStopTest {
     fun aNoteExchangedOnItsOwnSaysItTooAndClearsIt() = runBlocking {
         penmoss.write("a", "Plan", "steady text")
         pass()
-        store.addPending("a", "UEhPTkU=", store.note("a")!!.epoch)
+        store.editor.addPending("a", "UEhPTkU=", store.editor.note("a")!!.epoch)
         penmoss.readOnly += "a"
         sync.syncNote("a")
         assertEquals(SyncStop.Notes(mapOf("a" to "Read-only")), sync.stop.value)

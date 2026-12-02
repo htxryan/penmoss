@@ -12,6 +12,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -20,10 +21,10 @@ import java.io.File
 
 /**
  * The phone records in core's format (PEN-137): `apps/android/contract/analytics-v1.json`, which
- * core writes from `packages/core/src/analytics`, holds the lists, states, patterns, limits, the
- * props each kind takes and the catalogue. The app ships the same file and checks each event
- * against it; here every constant the Kotlin side keeps is checked against it too, and every
- * prop type is tried both ways.
+ * core writes from `packages/core/src/analytics`, holds the props each kind takes, the catalogue
+ * and core's cases. The app ships the same file and checks each event against it; here every
+ * prop type is tried both ways, and every case replayed. The format's data (lists, states,
+ * patterns, limits) is core's own, generated as `AnalyticsCore` (A1736).
  */
 class AnalyticsContractTest {
     private val contract: JsonObject = run {
@@ -37,57 +38,22 @@ class AnalyticsContractTest {
     private val catalogue = AnalyticsCatalogue.parse(contract.toString())
 
     @Test
-    fun theListsAndStatesAreCores() {
-        assertEquals(strings("kinds"), AnalyticsFormat.KINDS)
-        assertEquals(strings("clients"), AnalyticsFormat.CLIENTS)
-        assertEquals(strings("actors"), AnalyticsFormat.ACTORS)
-        assertEquals(strings("channels"), AnalyticsFormat.CHANNELS)
-        assertEquals(strings("oses"), AnalyticsFormat.OSES)
-        assertEquals(strings("sizeClasses"), AnalyticsFormat.SIZE_CLASSES)
-        assertEquals(strings("countBuckets"), AnalyticsFormat.COUNT_BUCKETS)
-        assertEquals(strings("durationBuckets"), AnalyticsFormat.DURATION_BUCKETS)
-        assertEquals(strings("agentClients"), AnalyticsCatalogue.AGENT_CLIENTS)
-        val states = contract.getValue("states").jsonArray.map { it.jsonObject }
-        assertEquals(states.map { it.getValue("name").jsonPrimitive.content }, EventState.entries.map { it.wire })
-        assertEquals(states.map { it.getValue("code").jsonPrimitive.int }, EventState.entries.map { it.code })
-        assertEquals(states.map { it.getValue("label").jsonPrimitive.content }, EventState.entries.map { it.label })
-        assertEquals(strings("stateOrder"), EventState.ORDER.map { it.wire })
-        val sending = contract.getValue("sending").jsonObject
-        assertEquals(sending.getValue("maxBatchEvents").jsonPrimitive.int, AnalyticsFormat.MAX_BATCH_EVENTS)
-        assertEquals(sending.getValue("maxBatchBytes").jsonPrimitive.int, AnalyticsFormat.MAX_BATCH_BYTES)
-        assertEquals(sending.getValue("everyMs").jsonPrimitive.long, AnalyticsFormat.SEND_EVERY_MS)
-        assertEquals(sending.getValue("atWaiting").jsonPrimitive.int, AnalyticsFormat.SEND_AT_WAITING)
-        assertEquals(sending.getValue("timeoutMs").jsonPrimitive.long, AnalyticsFormat.SEND_TIMEOUT_MS)
-        assertEquals(sending.getValue("maxBackoffMs").jsonPrimitive.long, AnalyticsFormat.MAX_BACKOFF_MS)
-    }
-
-    @Test
-    fun theLimitsAreCores() {
-        val limits = contract.getValue("limits").jsonArray.map { it.jsonObject }
-        assertEquals(
-            limits.map { listOf(it.getValue("key"), it.getValue("default"), it.getValue("min"), it.getValue("max"), it.getValue("unit"), it.getValue("group")).map { v -> v.jsonPrimitive.content } },
-            Limits.SPECS.map { listOf(it.key, it.default, it.min, it.max, it.unit, it.group).map(Any::toString) },
-        )
-    }
-
-    @Test
-    fun thePatternsAreCores() {
-        val patterns = contract.getValue("patterns").jsonObject.mapValues { Regex(it.value.jsonPrimitive.content) }
+    fun corePatternsReadInKotlin() {
         for (keys in listOf("Mod+K", "Mod+Shift+P", "Ctrl+/", "Alt+ArrowUp", "F5", "Mod+[", "Mod+\\")) {
-            assertTrue(keys, patterns.getValue("keys").matches(keys))
             assertTrue(keys, AnalyticsCatalogue.KEYS.matches(keys))
         }
         for (keys in listOf("Mod+Kk", "hello", "Mod+Shift+Alt+Ctrl+Meta+K", "Mod+ä")) {
-            assertEquals(keys, patterns.getValue("keys").matches(keys), AnalyticsCatalogue.KEYS.matches(keys))
+            assertFalse(keys, AnalyticsCatalogue.KEYS.matches(keys))
         }
-        assertTrue(patterns.getValue("install").matches(AnalyticsFormat.newInstallId()))
-        assertTrue(patterns.getValue("session").matches(AnalyticsFormat.newSessionId()))
-        for (version in listOf("0.4.2", "0.4.2-alpha.1185", "0.1.0-debug")) {
-            assertTrue(version, patterns.getValue("version").matches(AnalyticsFormat.eventVersion(version)))
+        assertTrue(AnalyticsFormat.INSTALL.matches(AnalyticsFormat.newInstallId()))
+        assertTrue(AnalyticsFormat.SESSION.matches(AnalyticsFormat.newSessionId()))
+        val version = Regex(AnalyticsCore.VERSION_PATTERN)
+        for (raw in listOf("0.4.2", "0.4.2-alpha.1185", "0.1.0-debug")) {
+            assertTrue(raw, version.matches(AnalyticsFormat.eventVersion(raw)))
         }
         // An Alpha build's debug variant still carries a version the format takes.
         assertEquals("0.4.2-alpha.3", AnalyticsFormat.eventVersion("0.4.2-alpha.3-debug"))
-        assertTrue(patterns.getValue("osVersion").matches(AnalyticsFormat.majorMinor("17")))
+        assertTrue(Regex(AnalyticsCore.OS_VERSION_PATTERN).matches(AnalyticsFormat.majorMinor("17")))
     }
 
     private fun event(kind: String, name: String, props: Map<String, JsonElement> = emptyMap()) = AnalyticsEvent(
@@ -162,7 +128,6 @@ class AnalyticsContractTest {
 
     @Test
     fun aLengthIsAWholeMultipleOf10UpToTheMost() {
-        assertEquals(contract.getValue("maxLength").jsonPrimitive.int, AnalyticsFormat.MAX_LENGTH)
         val window = { width: JsonElement -> catalogue.problem(event("app", "window", mapOf("width" to width))) }
         for (good in listOf(0, 10, 1440, 10_000)) assertNull("$good", window(JsonPrimitive(good)))
         for (bad in listOf<JsonElement>(JsonPrimitive(1441), JsonPrimitive(-10), JsonPrimitive(10_010), JsonPrimitive("1440"), JsonPrimitive(1440.0), JsonPrimitive(true), JsonPrimitive(1.44e3))) {
@@ -191,10 +156,6 @@ class AnalyticsContractTest {
         }
         assertNotNull(catalogue.problem(event("scroll", "note-01HZX", mapOf("position" to JsonPrimitive(0.5)))))
         assertNotNull(catalogue.problem(event("scroll", "note", mapOf("top" to JsonPrimitive(630)))))
-        // When it is recorded: Kotlin's gate keeps core's numbers.
-        val timing = contract.getValue("scroll").jsonObject
-        assertEquals(timing.getValue("settleMs").jsonPrimitive.long, ScrollGate.SETTLE_MS)
-        assertEquals(timing.getValue("minGapMs").jsonPrimitive.long, ScrollGate.MIN_GAP_MS)
     }
 
     @Test
@@ -228,24 +189,6 @@ class AnalyticsContractTest {
             assertEquals("$raw", want, catalogue.problem(event))
             assertEquals("bundled: $raw", want, AnalyticsCatalogue.bundled.problem(event))
         }
-    }
-
-    @Test
-    fun sessionDetailsNumbersAndPatternsAreCores() {
-        val detail = contract.getValue("detail").jsonObject
-        fun number(key: String) = detail.getValue(key).jsonPrimitive.long
-        assertEquals(number("maxIndex"), SessionDetail.MAX_INDEX.toLong())
-        assertEquals(number("maxChars"), SessionDetail.MAX_CHARS.toLong())
-        assertEquals(number("maxShapeTokens"), SessionDetail.MAX_SHAPE_TOKENS.toLong())
-        assertEquals(number("maxShapeBytes"), SessionDetail.MAX_SHAPE_BYTES.toLong())
-        assertEquals(number("maxTableSide"), SessionDetail.MAX_TABLE_SIDE.toLong())
-        assertEquals(number("maxListDepth"), SessionDetail.MAX_LIST_DEPTH.toLong())
-        assertEquals(number("inputSettleMs"), SessionDetail.INPUT_SETTLE_MS)
-        assertEquals(number("propsListShown"), SessionDetail.PROPS_LIST_SHOWN.toLong())
-        assertEquals(detail.getValue("inputFields").jsonArray.map { it.jsonPrimitive.content }, SessionDetail.INPUT_FIELDS)
-        val patterns = contract.getValue("patterns").jsonObject
-        assertEquals(patterns.getValue("ref").jsonPrimitive.content, SessionDetail.REF.pattern)
-        assertEquals(patterns.getValue("block").jsonPrimitive.content, SessionDetail.BLOCK.pattern)
     }
 
     @Test
@@ -296,8 +239,6 @@ class AnalyticsContractTest {
         assertNull(catalogue.problem(event("setting", "privacy.limits.events.days", mapOf("value" to JsonPrimitive(30)))))
         assertNull(catalogue.problem(event("setting", "privacy.share", mapOf("value" to JsonPrimitive(false)))))
         assertNotNull(catalogue.problem(event("setting", "theme.id", mapOf("value" to JsonPrimitive("dark")))))
-        assertEquals(contract.getValue("maxFlags").jsonPrimitive.int, AnalyticsCatalogue.MAX_FLAGS)
-        assertEquals(contract.getValue("maxSettingNumber").jsonPrimitive.long, AnalyticsCatalogue.MAX_SETTING_NUMBER)
     }
 
     @Test

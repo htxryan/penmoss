@@ -39,14 +39,13 @@ import { useNoteList, useNotes } from './hooks';
 import { useDirectory } from './directory-hooks';
 import { markdownDoc, noteMarkdown } from './markdown';
 import { MarkdownSource } from './MarkdownSource';
-import { rememberOpened } from './recent';
+import { noteOpened } from './recent';
 import { pastedTitle } from '@penmoss/model/title';
 import { caretOnLastLine, fitHeight, isLineBreak } from './title-field';
 import { useNoteEditor } from './note-editor';
 import { PeriodNav } from '../journal/PeriodNav';
 import { UnsupportedNote } from './UnsupportedNote';
 import { AppBar } from '../shell/AppBar';
-import { deviceStorage } from '../shell/device-pref';
 import { useNarrowWindow } from '../shell/media';
 import { TitleBarLead } from '../shell/title-lead';
 import { useNoteUsage } from '../analytics/note-usage';
@@ -221,7 +220,7 @@ export function NoteView({
 
   // The recent-notes switcher (T20) orders notes by when this device last opened them.
   useEffect(() => {
-    if (!preview) rememberOpened(deviceStorage(), id, Date.now());
+    if (!preview) noteOpened(id, Date.now());
   }, [id, preview]);
 
   // The window (or tab) is named after the note, so Mission Control and the

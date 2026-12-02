@@ -9,6 +9,7 @@
  * browser's commits are by the owner, never by the agent. Its blob cache lasts as long as the
  * Durable Object does.
  */
+import { refusal } from './answers';
 import {
   GitTransportError,
   decodeWire,
@@ -99,17 +100,11 @@ export class BrowserGit {
     }
     const { op, args } = request ?? {};
     if (!isTransportOp(op) || !Array.isArray(args)) {
-      return answer(400, {
-        ok: false,
-        error: { code: 'invalid_request', message: 'Unknown git call.' },
-      });
+      return answer(400, refusal('invalid_request', 'Unknown git call.'));
     }
     const git = this.transport(key);
     if (!git) {
-      return answer(404, {
-        ok: false,
-        error: { code: 'not_found', message: 'This relay doesn’t serve that notebook.' },
-      });
+      return answer(404, refusal('not_found', 'This relay doesn’t serve that notebook.'));
     }
     try {
       return answer(200, { ok: true, value: await runTransportOp(git, op, args) });

@@ -124,7 +124,7 @@ class TagDescriptionsTest {
 
     private fun waitFor(tag: String) = compose.waitUntil(5_000) { compose.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
 
-    private fun descriptions() = runBlocking { store.observeTagDescriptions().first() }
+    private fun descriptions() = runBlocking { store.settings.observeTagDescriptions().first() }
 
     /** Waits for the snackbar that says [text]. */
     private fun said(text: String) = compose.waitUntil(5_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
@@ -160,8 +160,8 @@ class TagDescriptionsTest {
         // A page older than A1677 sends none: what Room has stands.
         store.saveTree(SyncTree(hash = "h2"))
         assertEquals(mapOf("garden" to "Growing food."), descriptions())
-        store.setTagDescriptionLocally("summer", "Hot months.")
-        store.setTagDescriptionLocally("garden", null)
+        store.settings.setTagDescriptionLocally("summer", "Hot months.")
+        store.settings.setTagDescriptionLocally("garden", null)
         assertEquals(mapOf("summer" to "Hot months."), descriptions())
     }
 
@@ -254,7 +254,7 @@ class TagDescriptionsTest {
 
     @Test
     fun generateAllAsksFirstSayingHowManyTagsGo() {
-        runBlocking { store.setTagDescriptionLocally("summer", "Hot months.") }
+        runBlocking { store.settings.setTagDescriptionLocally("summer", "Hot months.") }
         val describer = FakeDescriber()
         show(describer)
         compose.onNodeWithTag("tagsGenerateAll").assertTextEquals("Generate All…").performClick()

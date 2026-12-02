@@ -573,7 +573,7 @@ internal fun NavGraphBuilder.folderRoutes(root: RootUi) {
             sort = { if (folderId != null) root.sortFolder(folderId, it) },
         )
         val contents by remember(folderId) {
-            combine(graph.store.observeList(), graph.store.observeFolders(), graph.store.observeRootSortMode()) { notes, folders, mode ->
+            combine(graph.store.editor.observeList(), graph.store.folders.observeFolders(), graph.store.folders.observeRootSortMode()) { notes, folders, mode ->
                 val folder = folders.firstOrNull { it.id == folderId }
                 val name = folder?.name ?: "Folder"
                 val (subfolders, filed) = Items.folder(folderId, mode, folders, notes, System.currentTimeMillis())

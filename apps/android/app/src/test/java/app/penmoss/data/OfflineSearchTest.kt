@@ -76,7 +76,7 @@ class OfflineSearchTest {
         assertEquals(listOf("a"), ids("basil"))
         assertEquals(listOf("b"), ids("lemons"))
         // Its text is stored, not due again, with the server's hash to send next time.
-        val row = store.note("a")!!
+        val row = store.editor.note("a")!!
         assertFalse(row.textDue)
         assertEquals(textHash("Tomatoes along the fence.\nBasil by the door."), row.textHash)
         assertEquals(textHash("Tomatoes along the fence.\nBasil by the door."), store.content("a").textHash)
@@ -187,7 +187,7 @@ class OfflineSearchTest {
     fun keepsEachNotesTagsFromChangesAndDropsThemInTrash() = runTest {
         note("a", "Tagged", "body", tags = listOf("project", "area/cooking", "project"))
         assertEquals(listOf("area/cooking", "project"), db.search().tagsOf("a"))
-        assertEquals(listOf(TagCountRow("area/cooking", 1), TagCountRow("project", 1)), store.observeTagCounts().first())
+        assertEquals(listOf(TagCountRow("area/cooking", 1), TagCountRow("project", 1)), store.index.observeTagCounts().first())
         // A newer row with the same tags, then an older row: it never replaces the newer one's.
         clock++
         store.saveChanges(ChangesPage(clock, notes = listOf(ChangedNote("a", clock, "Tagged", "", 200, tags = listOf("project", "area/cooking")))))
@@ -199,7 +199,7 @@ class OfflineSearchTest {
         store.saveChanges(ChangesPage(clock, notes = listOf(ChangedNote("a", clock, "Tagged", "", 300, deleted = true, tags = emptyList()))))
         assertEquals(emptyList<String>(), db.search().tagsOf("a"))
         assertEquals(emptyList<String>(), ids("body"))
-        assertEquals(emptyList<TagCountRow>(), store.observeTagCounts().first())
+        assertEquals(emptyList<TagCountRow>(), store.index.observeTagCounts().first())
     }
 
     @Test
@@ -215,8 +215,8 @@ class OfflineSearchTest {
     @Test
     fun findsThePhonesOwnUnsentTextFromThePage() = runTest {
         note("a", "Draft", "first words")
-        store.addPending("a", "EDIT", "e1")
-        store.savePageText("a", "first words and the phone's own sentence about otters")
+        store.editor.addPending("a", "EDIT", "e1")
+        store.index.savePageText("a", "first words and the phone's own sentence about otters")
         assertEquals(listOf("a"), ids("otters"))
         // The server's reply comes before it holds the edit (it was not in the request): its
         // text lacks the edit, so the page's stands.
@@ -231,16 +231,16 @@ class OfflineSearchTest {
             Exchange.decide(all, Exchange.entry(all, withText = true), BatchNoteReply("a", "e1", "U3", "SV3", null, text = "first words otters and a web edit", textHash = "h3")),
         )
         assertEquals(listOf("a"), ids("web"))
-        assertEquals("h3", store.note("a")!!.textHash)
+        assertEquals("h3", store.editor.note("a")!!.textHash)
     }
 
     @Test
     fun textChangedOnAPassThatAskedForNoneIsDueAgain() = runTest {
         note("a", "Kept", "old text")
-        assertFalse(store.note("a")!!.textDue)
+        assertFalse(store.editor.note("a")!!.textDue)
         val sent = store.content("a").copy(clock = 9)
         store.saveExchange(Exchange.decide(sent, Exchange.entry(sent), BatchNoteReply("a", "e1", "NEW", "SV9", null)))
-        assertTrue(store.note("a")!!.textDue)
+        assertTrue(store.editor.note("a")!!.textDue)
         // The old text stays searchable until the next pass that may prefetch fetches the new.
         assertEquals(listOf("a"), ids("old"))
         assertEquals(listOf("a"), store.dueContent(10, prefetch = true, skip = emptySet()).map { it.noteId })
@@ -253,12 +253,12 @@ class OfflineSearchTest {
         note("a", "Kept", "old text")
         val sent = store.content("a").copy(clock = 9)
         store.saveExchange(Exchange.decide(sent, Exchange.entry(sent), BatchNoteReply("a", "e1", "NEW", "SV9", null)))
-        assertTrue(store.note("a")!!.textDue)
+        assertTrue(store.editor.note("a")!!.textDue)
         store.saveExchange(app.penmoss.engine.sync.ExchangeResult("a", app.penmoss.engine.sync.ExchangeResult.Kind.RETRY, conflictPending = listOf(1L), textAsked = true))
-        assertTrue(store.note("a")!!.textDue)
+        assertTrue(store.editor.note("a")!!.textDue)
         // An applied reply that says the phone's copy is current settles it.
-        store.saveExchange(app.penmoss.engine.sync.ExchangeResult("a", app.penmoss.engine.sync.ExchangeResult.Kind.APPLIED, textAsked = true, textHash = store.note("a")!!.textHash))
-        assertFalse(store.note("a")!!.textDue)
+        store.saveExchange(app.penmoss.engine.sync.ExchangeResult("a", app.penmoss.engine.sync.ExchangeResult.Kind.APPLIED, textAsked = true, textHash = store.editor.note("a")!!.textHash))
+        assertFalse(store.editor.note("a")!!.textDue)
     }
 
     @Test
@@ -267,7 +267,7 @@ class OfflineSearchTest {
         store.saveChanges(ChangesPage(clock, notes = listOf(ChangedNote("a", clock, "Old server", "first line", 100))))
         val sent = store.content("a")
         store.saveExchange(Exchange.decide(sent, Exchange.entry(sent, withText = true), BatchNoteReply("a", "e1", "U", "SV", null)))
-        assertFalse(store.note("a")!!.textDue)
+        assertFalse(store.editor.note("a")!!.textDue)
         assertEquals(emptyList<String>(), store.dueContent(10, prefetch = true, skip = emptySet()).map { it.noteId })
         // Its title and first line are still found, as before the index.
         assertEquals(listOf("a"), ids("first"))
@@ -377,13 +377,13 @@ class OfflineSearchTest {
     @Test
     fun thePagesSameTextAgainWritesNothing() = runTest {
         note("a", "Draft", "first words")
-        store.savePageText("a", "first words and more", "", emptyList())
+        store.index.savePageText("a", "first words and more", "", emptyList())
         val before = totalChanges()
-        store.savePageText("a", "first words and more", "", emptyList())
+        store.index.savePageText("a", "first words and more", "", emptyList())
         assertEquals(before, totalChanges())
-        store.savePageText("a", "first words and more again", "", emptyList())
+        store.index.savePageText("a", "first words and more again", "", emptyList())
         assertTrue(totalChanges() > before)
-        assertEquals(textHash("first words and more again", ""), store.note("a")!!.textHash)
+        assertEquals(textHash("first words and more again", ""), store.editor.note("a")!!.textHash)
     }
 
     /**

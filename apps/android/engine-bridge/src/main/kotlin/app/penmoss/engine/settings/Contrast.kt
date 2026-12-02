@@ -140,23 +140,13 @@ data class ContrastCheck(
 }
 
 object Contrast {
-    const val TEXT_MIN = 4.5
-    const val UI_MIN = 3.0
-    const val EDGE_MIN = 1.1
+    const val TEXT_MIN = ContrastCore.TEXT_MIN
+    const val UI_MIN = ContrastCore.UI_MIN
+    const val EDGE_MIN = ContrastCore.EDGE_MIN
 
-    private val CODE = listOf(
-        "codeKeyword" to "Keywords", "codeString" to "Strings", "codeComment" to "Comments",
-        "codeNumber" to "Numbers", "codeFunction" to "Functions", "codeType" to "Types",
-        "codeVariable" to "Variables", "codeMeta" to "Meta", "codeTag" to "Tags",
-    )
-    private val CALLOUTS = listOf(
-        "calloutNote" to "Note", "calloutAbstract" to "Abstract", "calloutTip" to "Tip",
-        "calloutSuccess" to "Success", "calloutQuestion" to "Question", "calloutWarning" to "Warning",
-        "calloutFailure" to "Failure", "calloutExample" to "Example", "calloutQuote" to "Quote",
-    )
-    private val GRAPH = listOf(
-        "graphFocus" to "focused note", "graphUngrouped" to "ungrouped notes",
-    ) + (1..8).map { "graph$it" to "group $it" }
+    private val CODE = ContrastCore.CODE
+    private val CALLOUTS = ContrastCore.CALLOUTS
+    private val GRAPH = ContrastCore.GRAPH
 
     /** A colour the app paints and the theme tokens it is made from. */
     private class Tone(val hex: String, val tokens: Set<String>)

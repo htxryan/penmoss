@@ -75,7 +75,7 @@ function PrivacyRows({
   };
   return (
     <>
-      <div className="lf-group">
+      <div className="settings-group">
         <SettingRow
           setting="share-usage-data"
           label={copy('privacy.share.label')}
@@ -100,33 +100,33 @@ function PrivacyRows({
         <div className="privacy-row-link" data-setting="view-analytics-data">
           <a
             href={addressOf(PRIVACY_DATA_PATH)}
-            className="lf-row"
+            className="settings-row"
             data-ui="item"
             data-event="privacy.view-data"
             data-testid="privacy-view-data"
             onClick={linkHandler(PRIVACY_DATA_PATH)}
           >
-            <span className="lf-row-text">
-              <span className="lf-row-label">{copy('privacy.viewData.label')}</span>
-              <span className="lf-row-help" data-testid="privacy-counts">
+            <span className="settings-row-text">
+              <span className="settings-row-label">{copy('privacy.viewData.label')}</span>
+              <span className="settings-row-help" data-testid="privacy-counts">
                 {countsLine(status.counts)}
               </span>
             </span>
             <Icon name="chevR" size={16} className="privacy-row-chevron" />
           </a>
         </div>
-        <div className="lf-row privacy-id-row" data-setting="analytics-id">
-          <div className="lf-row-text">
-            <span className="lf-row-label" id={`${id}-id`}>
+        <div className="settings-row privacy-id-row" data-setting="analytics-id">
+          <div className="settings-row-text">
+            <span className="settings-row-label" id={`${id}-id`}>
               {copy('privacy.id.label')}
             </span>
-            <span className="lf-row-help">{copy('privacy.id.hint')}</span>
+            <span className="settings-row-help">{copy('privacy.id.hint')}</span>
             <code className="privacy-id" aria-labelledby={`${id}-id`} data-testid="privacy-id">
               {shortId(status.install)}
             </code>
             {note ? (
               <p
-                className="lf-row-note"
+                className="settings-row-note"
                 role={note === 'offline' || note === 'failed' ? 'alert' : 'status'}
                 data-testid="privacy-id-note"
               >
@@ -134,7 +134,7 @@ function PrivacyRows({
               </p>
             ) : null}
           </div>
-          <div className="lf-row-control">
+          <div className="settings-row-control">
             <span data-setting="reset-my-analytics-id">
               <button
                 type="button"

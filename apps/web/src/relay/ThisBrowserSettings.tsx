@@ -33,7 +33,7 @@ export function ThisBrowserSettings() {
         title="This Browser"
         intro={`${browserLabel(navigator.userAgent, navigator.maxTouchPoints)} · ${window.location.host}`}
       />
-      <div className="lf-group">
+      <div className="settings-group">
         <SettingRow
           setting="browser-keep"
           label="Keep Notebooks Here"
@@ -69,7 +69,7 @@ export function ThisBrowserSettings() {
           </button>
         </SettingRow>
       </div>
-      <div className="lf-group">
+      <div className="settings-group">
         <SettingRow
           setting="browser-mac-only"
           label="Only in the Mac App"

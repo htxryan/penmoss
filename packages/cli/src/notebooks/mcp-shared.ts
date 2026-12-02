@@ -1,7 +1,7 @@
 /**
- * What the CLI's two MCP servers share: `penmoss mcp --notebook` (mcp-session.ts) and `penmoss mcp`
- * over every notebook (mcp-notebooks.ts), and search by meaning for both (mcp-meaning.ts): their
- * cadences, their options, their timers, and how they serve, name a channel session and stop.
+ * What the CLI's MCP server (mcp-notebooks.ts, over every notebook or `--notebook`'s one) and its
+ * search by meaning (mcp-meaning.ts) share: their cadences, their options, their timers, and how
+ * they serve, name a channel session and stop.
  */
 import { clientName } from '@penmoss/git-notebook';
 import { hostname } from 'node:os';

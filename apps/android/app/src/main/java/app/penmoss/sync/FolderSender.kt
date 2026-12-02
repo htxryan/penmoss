@@ -28,17 +28,17 @@ class FolderSender(private val store: NoteStore, private val api: PenmossApi) {
     }
 
     suspend fun sendDue() {
-        for (op in store.folderOpsDue()) {
+        for (op in store.folders.folderOpsDue()) {
             // Dropped with its folder's others by an earlier one in this pass (a 409, or a parent
             // gone with no safe place): never sent.
-            if (store.folderOpsDue().none { it.rowId == op.rowId }) continue
+            if (store.folders.folderOpsDue().none { it.rowId == op.rowId }) continue
             val done = when (op.kind) {
                 FolderOpEntity.CREATE -> sendCreate(op)
                 FolderOpEntity.DELETE -> sendDelete(op)
                 FolderOpEntity.ROOT_SORT -> sendRootSort(op)
                 // A rename of the default notebook, or a notebook flag, an older version queued: a
                 // git notebook has neither (A912).
-                FolderOpEntity.ROOT_NAME, FolderOpEntity.NOTEBOOK -> true.also { store.dropFolderOp(op.rowId) }
+                FolderOpEntity.ROOT_NAME, FolderOpEntity.NOTEBOOK -> true.also { store.folders.dropFolderOp(op.rowId) }
                 else -> sendPatch(op)
             }
             if (done != true) return
@@ -50,30 +50,30 @@ class FolderSender(private val store: NoteStore, private val api: PenmossApi) {
         // Tried with no answer, the server may hold it: a local delete queues the delete
         // instead of cancelling both (T40 P4 review B3). Marked before sending, so a pass
         // stopped mid-request counts as tried too, as a move to Trash does (A430).
-        store.markFolderOpTried(op.rowId)
+        store.folders.markFolderOpTried(op.rowId)
         try {
             api.createFolder(id, op.name ?: Items.UNTITLED_FOLDER, op.parentId)
         } catch (error: ApiException) {
             if (error.unauthorized) throw error
             if (error.code == FOLDER_NOT_FOUND && op.parentId != null) {
                 // No safe place for it (A757): dropped with the folder's other changes, said once.
-                store.dropFolderOpsFor(id, op.label, NoteStore.FolderDropReason.PARENT_GONE)
+                store.folders.dropFolderOpsFor(id, op.label, NoteStore.FolderDropReason.PARENT_GONE)
                 return true
             }
             if (error.status == 404 || error.status >= 500 || error.status == 429) return null
-            store.dropFolderOp(op.rowId)
+            store.folders.dropFolderOp(op.rowId)
             return true
         } catch (error: IOException) {
             return null
         }
-        store.dropFolderOp(op.rowId)
+        store.folders.dropFolderOp(op.rowId)
         return true
     }
 
     private suspend fun sendPatch(op: FolderOpEntity): Boolean? {
         val id = op.folderId ?: return true
         // As a create: tried with no answer, the server may hold it (T40 P4 review B3).
-        store.markFolderOpTried(op.rowId)
+        store.folders.markFolderOpTried(op.rowId)
         val patch = when (op.kind) {
             FolderOpEntity.RENAME -> FolderPatch(name = op.name, fromName = op.fromName, checkName = op.checkName)
             FolderOpEntity.MOVE -> FolderPatch(
@@ -94,35 +94,35 @@ class FolderSender(private val store: NoteStore, private val api: PenmossApi) {
                 // A move into a parent gone since with no safe place for it (A757): the server
                 // already tried the nearest folder above. The move is dropped, said once, and the
                 // tree's place stands; the folder's other changes go on.
-                store.dropFolderOp(op.rowId, op.label, NoteStore.FolderDropReason.PARENT_GONE)
+                store.folders.dropFolderOp(op.rowId, op.label, NoteStore.FolderDropReason.PARENT_GONE)
                 return true
             }
             if (error.code == "folder_changed") {
                 // Overtaken by a rename elsewhere (409): the tree's place
                 // stands (A359). The rest of the folder's changes are based on this one, so
                 // they go with it. The notice names the rename (T40 P4 review B2).
-                store.dropFolderOpsFor(id, op.label, NoteStore.FolderDropReason.RENAMED)
+                store.folders.dropFolderOpsFor(id, op.label, NoteStore.FolderDropReason.RENAMED)
                 return true
             }
             if (error.code == "folder_moved") {
                 // Overtaken by a move elsewhere (409): as above, naming the move.
-                store.dropFolderOpsFor(id, op.label, NoteStore.FolderDropReason.MOVED)
+                store.folders.dropFolderOpsFor(id, op.label, NoteStore.FolderDropReason.MOVED)
                 return true
             }
             if (error.status == 404 && error.code == FOLDER_NOT_FOUND) {
                 // Gone there (404 `folder_not_found`): the tree's place
                 // stands (A359). The rest of the folder's changes are based on this one, so
                 // they go with it. Any other 404 names no folder: the change waits (A449).
-                store.dropFolderOpsFor(id, op.label)
+                store.folders.dropFolderOpsFor(id, op.label)
                 return true
             }
             if (error.status == 404 || error.status >= 500 || error.status == 429) return null
-            store.dropFolderOp(op.rowId)
+            store.folders.dropFolderOp(op.rowId)
             return true
         } catch (error: IOException) {
             return null
         }
-        store.dropFolderOp(op.rowId)
+        store.folders.dropFolderOp(op.rowId)
         return true
     }
 
@@ -130,7 +130,7 @@ class FolderSender(private val store: NoteStore, private val api: PenmossApi) {
     private suspend fun sendDelete(op: FolderOpEntity): Boolean? {
         val id = op.folderId ?: return true
         // As a create: tried with no answer, the server may hold it (T40 P4 review B3).
-        store.markFolderOpTried(op.rowId)
+        store.folders.markFolderOpTried(op.rowId)
         try {
             api.deleteFolder(id)
         } catch (error: ApiException) {
@@ -138,20 +138,20 @@ class FolderSender(private val store: NoteStore, private val api: PenmossApi) {
                 error.unauthorized -> throw error
                 error.status == 404 || error.status >= 500 || error.status == 429 -> null
                 else -> {
-                    store.dropFolderOp(op.rowId)
+                    store.folders.dropFolderOp(op.rowId)
                     true
                 }
             }
         } catch (error: IOException) {
             return null
         }
-        store.dropFolderOp(op.rowId)
+        store.folders.dropFolderOp(op.rowId)
         return true
     }
 
     private suspend fun sendRootSort(op: FolderOpEntity): Boolean? {
         // As a create: tried with no answer, the server may hold it (T40 P4 review B3).
-        store.markFolderOpTried(op.rowId)
+        store.folders.markFolderOpTried(op.rowId)
         try {
             api.setRootSortMode(op.sortMode ?: return true)
         } catch (error: ApiException) {
@@ -160,14 +160,14 @@ class FolderSender(private val store: NoteStore, private val api: PenmossApi) {
                 // A 404 waits, as the folders' changes do (A449).
                 error.status == 404 || error.status >= 500 || error.status == 429 -> null
                 else -> {
-                    store.dropFolderOp(op.rowId)
+                    store.folders.dropFolderOp(op.rowId)
                     true
                 }
             }
         } catch (error: IOException) {
             return null
         }
-        store.dropFolderOp(op.rowId)
+        store.folders.dropFolderOp(op.rowId)
         return true
     }
 

@@ -43,8 +43,8 @@ import {
   emptyState,
   LocalServer,
   SERVER_STATE_KEY,
-  type LocalReply,
-  type LocalRequest,
+  type NotebookAnswer,
+  type NotebookCall,
   type RecoverAnswer,
   type ServerHooks,
   type ServerState,
@@ -298,19 +298,12 @@ export class AndroidGitHost {
     return { epoch: state.epoch, fresh, persisted };
   }
 
-  /** One request to the notes server (the app's interceptor). */
-  async request(request: LocalRequest): Promise<LocalReply> {
+  /** One of the app's calls to the notebook (A1753). */
+  async call(call: NotebookCall): Promise<NotebookAnswer> {
     const server = this.server;
-    if (!server) {
-      return {
-        status: 503,
-        headers: { 'content-type': 'application/json' },
-        body: new TextEncoder().encode(
-          JSON.stringify({ error: { code: 'starting', message: 'The notebook is opening' } }),
-        ),
-      };
-    }
-    return server.handle(request);
+    if (!server)
+      return { ok: false, status: 503, code: 'starting', message: 'The notebook is opening' };
+    return server.call(call);
   }
 
   /**

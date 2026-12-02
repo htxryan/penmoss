@@ -1,7 +1,7 @@
 /**
  * The git engine page and the Node CLI for the JVM tests (T50 G7, A878): `engine-bridge`'s
  * cross-engine tests run this with Node, so Kotlin's `GitNotebooks`, `JGitTransport` and
- * `LocalGitApi` drive the very page code the APK ships (`src/git/*`) over the same frames, and the
+ * `GitNotebookApi` drive the very page code the APK ships (`src/git/*`) over the same frames, and the
  * CLI's own commands (the Mac's and the CLI's engine over system git) sync the same repository.
  *
  * - `page <dir>`: one notebook's engine page, its store in files under `<dir>`;

@@ -97,13 +97,13 @@ class TrashModelTest {
     private suspend fun inTrash(id: String, deletedAt: Long, title: String = id) =
         store.saveChanges(ChangesPage(1, notes = listOf(ChangedNote(id, 1, title, "", deletedAt, deleted = true))))
 
-    private suspend fun listedHere(id: String) = store.observeList().first().any { it.id == id }
+    private suspend fun listedHere(id: String) = store.editor.observeList().first().any { it.id == id }
 
     @Test
     fun theListMergesThePhonesRowsWithTheServersNewestFirst() = withModel {
         inTrash("old", now - 10 * day, "Old")
         store.saveChanges(ChangesPage(2, notes = listOf(ChangedNote("soup", 2, "Soup", "", now - 20 * day))))
-        store.moveToTrash("soup")
+        store.trash.moveToTrash("soup")
         respond("""{"notes":[{"id":"old","title":"Old","deletedAt":${now - 10 * day}},{"id":"far","title":"From the Mac","deletedAt":${now - 29 * day - 1}}]}""")
         model.load()
         val ui = until { it.entries.size == 3 && !it.loading }
@@ -204,7 +204,7 @@ class TrashModelTest {
     @Test
     fun restoringAMoveNotSentYetCancelsItWithoutAskingTheServer() = withModel {
         store.saveChanges(ChangesPage(1, notes = listOf(ChangedNote("soup", 1, "Soup", "", 5))))
-        store.moveToTrash("soup")
+        store.trash.moveToTrash("soup")
         val entry = until { it.entries.isNotEmpty() }.entries.single()
         model.restore(entry)
         val ui = until { it.message != null }
@@ -213,7 +213,7 @@ class TrashModelTest {
         until { it.entries.isEmpty() }
         assertTrue(listedHere("soup"))
         assertEquals(0, syncs)
-        assertEquals(0, store.unsentCount())
+        assertEquals(0, store.editor.unsentCount())
         model.messageShown()
         assertNull(until { it.message == null }.restored)
     }
@@ -228,7 +228,7 @@ class TrashModelTest {
         assertEquals("Restored “From the Mac”. It goes back where it was with the next sync.", ui.message?.text)
         until { it.entries.isEmpty() }
         assertEquals(1, syncs)
-        assertEquals(listOf("far"), store.restoresDue().map { it.id })
+        assertEquals(listOf("far"), store.trash.restoresDue().map { it.id })
         assertTrue(listedHere("far"))
     }
 
@@ -243,7 +243,7 @@ class TrashModelTest {
         val sent = server.takeRequest()
         assertEquals("DELETE", sent.method)
         assertEquals("/api/notes/old", sent.target)
-        assertNull(store.note("old"))
+        assertNull(store.editor.note("old"))
         assertTrue(until { it.entries.isEmpty() }.entries.isEmpty())
     }
 
@@ -258,14 +258,14 @@ class TrashModelTest {
             "Deleted “\u2068Old plan x\u2069” for good. The repository’s git history still keeps it.",
             until { it.message != null && !it.busy }.message?.text,
         )
-        assertNull(store.note("old"))
+        assertNull(store.editor.note("old"))
         assertEquals("Deleted an untitled note for good. The repository’s git history still keeps it.", deletedForGoodMessage("\u202e\u200b "))
     }
 
     @Test
     fun aMoveNotSentYetCannotBeDeletedForGoodAndIsSentFirst() = withModel {
         store.saveChanges(ChangesPage(1, notes = listOf(ChangedNote("soup", 1, "Soup", "", 5))))
-        store.moveToTrash("soup")
+        store.trash.moveToTrash("soup")
         model.deleteForGood(until { it.entries.isNotEmpty() }.entries.single())
         assertEquals("Its move to Trash hasn’t reached Penmoss yet. Try again once the phone has synced.", until { it.message != null }.message?.text)
         assertEquals(1, syncs)
@@ -281,25 +281,25 @@ class TrashModelTest {
         error(409, "conflict", "Move the note to Trash before deleting it for good")
         model.deleteForGood(entries.first { it.id == "old" })
         assertEquals("Penmoss doesn’t have “Old” in Trash yet. Try again in a moment.", until { it.message != null && !it.busy }.message?.text)
-        assertNotNull(store.note("old"))
+        assertNotNull(store.editor.note("old"))
         shown()
         // A 404 that does not say the note is gone (a proxy's page, not JSON): the copy stays.
         respond("<html>Not Found</html>", 404)
         model.deleteForGood(entries.first { it.id == "gone" })
         assertEquals("Not done: HTTP 404.", until { it.message != null && !it.busy }.message?.text)
-        assertNotNull(store.note("gone"))
+        assertNotNull(store.editor.note("gone"))
         shown()
         // Gone from the server already: only this copy was left.
         error(404, "not_found", "No such note")
         model.deleteForGood(entries.first { it.id == "gone" })
         assertEquals("Deleted “\u2068Gone\u2069” for good. The repository’s git history still keeps it.", until { it.message != null && !it.busy }.message?.text)
-        assertNull(store.note("gone"))
+        assertNull(store.editor.note("gone"))
         shown()
         // Any other refusal: the notebook's words, and the copy stays.
         error(403, "forbidden", "Not allowed")
         model.deleteForGood(entries.first { it.id == "old" })
         assertEquals("Not done: Not allowed.", until { it.message != null && !it.busy }.message?.text)
-        assertNotNull(store.note("old"))
+        assertNotNull(store.editor.note("old"))
     }
 
     @Test

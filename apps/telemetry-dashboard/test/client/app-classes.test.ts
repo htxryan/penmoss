@@ -18,7 +18,7 @@ const repo = join(__dirname, '..', '..', '..', '..');
 const { appStylesheets } = (await import(
   pathToFileURL(join(repo, 'scripts', 'design-system.mjs')).href
 )) as { appStylesheets: () => string[] };
-const appCss = ['apps/web/src/theme/defaults.css', ...appStylesheets()]
+const appCss = ['packages/ui/src/app/theme/defaults.css', ...appStylesheets()]
   .map((path) => readFileSync(join(repo, path), 'utf8'))
   .join('\n')
   .replace(/\/\*[\s\S]*?\*\//g, '');

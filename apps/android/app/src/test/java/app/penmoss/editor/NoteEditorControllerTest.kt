@@ -12,6 +12,7 @@ import app.penmoss.engine.bridge.Compacted
 import app.penmoss.engine.bridge.FormatCommand
 import app.penmoss.engine.bridge.PageNote
 import app.penmoss.engine.bridge.FromEditor
+import app.penmoss.engine.bridge.PeriodKind
 import app.penmoss.engine.bridge.ToEditor
 import app.penmoss.engine.sync.ExchangeResult
 import app.penmoss.stopScope
@@ -266,7 +267,7 @@ class NoteEditorControllerTest {
         runBlocking {
             assertEquals(listOf("EDIT"), db.updates().updates("n", UpdateEntity.PENDING).map { it.update })
         }
-        waitFor { runBlocking { store.note("n")?.title } == "New title" }
+        waitFor { runBlocking { store.editor.note("n")?.title } == "New title" }
         assertEquals("New title", controller.state.value.title)
     }
 
@@ -717,7 +718,7 @@ class NoteEditorControllerTest {
     @Test
     fun thePagesTextIsIndexedAndOpeningMarksTheNoteRecent() {
         val controller = openedController()
-        waitFor { runBlocking { store.note("n")!!.openedAt > 0 } }
+        waitFor { runBlocking { store.editor.note("n")!!.openedAt > 0 } }
         page(controller, FromEditor.Text("n", "typed here about otters"))
         page(controller, FromEditor.Text("other", "not this note"))
         val search = app.penmoss.data.OfflineSearch(db)
@@ -805,7 +806,7 @@ class NoteEditorControllerTest {
         runBlocking { db.notes().place("n", "folder", "a0") }
         page(controller, FromEditor.NewNote("n", PageNote("made", "Plans", "WHOLE")))
         waitFor { sync.edited.contains("made") }
-        val made = runBlocking { store.note("made") }!!
+        val made = runBlocking { store.editor.note("made") }!!
         assertEquals("folder", made.fileIn)
         assertTrue(made.toFile)
         assertEquals(listOf("WHOLE"), runBlocking { db.updates().updates("made", UpdateEntity.PENDING).map { it.update } })
@@ -889,7 +890,7 @@ class NoteEditorControllerTest {
     @Test
     fun aNoteOpenedBeforeItHadAnEpochTakesTheOneTheServerNames() {
         // A link's new note, made on the phone: no epoch until its first exchange.
-        runBlocking { store.addLocalNote(PageNote("n", "New", "WHOLE"), null) }
+        runBlocking { store.periodic.addLocalNote(PageNote("n", "New", "WHOLE"), null) }
         val controller = controller()
         page(controller, FromEditor.Ready)
         waitFor { sent.isNotEmpty() }
@@ -903,21 +904,21 @@ class NoteEditorControllerTest {
 
     @Test
     fun aLinksNewNoteGoesWhereItsUnfiledSourceWillBeFiled() {
-        runBlocking { store.addLocalNote(PageNote("n", "Made here", "WHOLE"), "projects") }
+        runBlocking { store.periodic.addLocalNote(PageNote("n", "Made here", "WHOLE"), "projects") }
         val controller = controller()
         page(controller, FromEditor.Ready)
         waitFor { sent.isNotEmpty() }
         page(controller, FromEditor.Opened("n", "Made here", null, null))
         page(controller, FromEditor.NewNote("n", PageNote("child", "Child", "C")))
-        waitFor { runBlocking { store.note("child") } != null }
-        assertEquals("projects", runBlocking { store.note("child") }!!.fileIn)
+        waitFor { runBlocking { store.editor.note("child") } != null }
+        assertEquals("projects", runBlocking { store.editor.note("child") }!!.fileIn)
     }
 
     /** A daily or weekly note's screen (T40 P5): the controller's periodic side. */
     private val made = CopyOnWriteArrayList<String>()
 
     private fun periodicController(
-        kind: ToEditor.PeriodKind = ToEditor.PeriodKind.DAILY,
+        kind: PeriodKind = PeriodKind.DAILY,
         day: String? = null,
         waitMs: Long = 60_000,
     ) = NoteEditorController(
@@ -956,7 +957,7 @@ class NoteEditorControllerTest {
         page(controller, FromEditor.Ready)
         waitFor { sent.filterIsInstance<ToEditor.CreatePeriodic>().isNotEmpty() }
         val asked = sent.filterIsInstance<ToEditor.CreatePeriodic>().single()
-        assertEquals(ToEditor.PeriodKind.DAILY, asked.kind)
+        assertEquals(PeriodKind.DAILY, asked.kind)
         assertEquals("2026-10-21", asked.day)
         // The synced zone and template, never the phone's zone; `at` is about now.
         assertEquals("Pacific/Auckland", asked.timeZone)
@@ -974,11 +975,11 @@ class NoteEditorControllerTest {
         waitFor { sent.filterIsInstance<ToEditor.CreatePeriodic>().isNotEmpty() }
         page(
             controller,
-            FromEditor.CreatedPeriodic(PageNote("d1", "2026-10-21", "U1"), ToEditor.PeriodKind.DAILY, "2026-10-21", "2026-10-21"),
+            FromEditor.CreatedPeriodic(PageNote("d1", "2026-10-21", "U1"), PeriodKind.DAILY, "2026-10-21", "2026-10-21"),
         )
         waitFor { made.isNotEmpty() }
         assertEquals(listOf("d1"), made.toList())
-        val note = runBlocking { store.note("d1") }!!
+        val note = runBlocking { store.editor.note("d1") }!!
         assertEquals("daily", note.kind)
         assertEquals("2026-10-21", note.period)
         assertEquals("daily", note.fileKind)
@@ -987,7 +988,7 @@ class NoteEditorControllerTest {
         // A rebuild of the same note is answered once: nothing is stored or opened twice.
         page(
             controller,
-            FromEditor.CreatedPeriodic(PageNote("d1", "2026-10-21", "U1"), ToEditor.PeriodKind.DAILY, "2026-10-21", "2026-10-21"),
+            FromEditor.CreatedPeriodic(PageNote("d1", "2026-10-21", "U1"), PeriodKind.DAILY, "2026-10-21", "2026-10-21"),
         )
         assertEquals(1, runBlocking { db.updates().updates("d1", UpdateEntity.PENDING).size })
     }
@@ -1022,7 +1023,7 @@ class NoteEditorControllerTest {
         // The page then answers the request: the note is made and opens.
         page(
             controller,
-            FromEditor.CreatedPeriodic(PageNote("d1", "2026-10-21", "U1"), ToEditor.PeriodKind.DAILY, "2026-10-21", "2026-10-21"),
+            FromEditor.CreatedPeriodic(PageNote("d1", "2026-10-21", "U1"), PeriodKind.DAILY, "2026-10-21", "2026-10-21"),
         )
         waitFor { made.isNotEmpty() }
         assertEquals(listOf("d1"), made.toList())
@@ -1050,7 +1051,7 @@ class NoteEditorControllerTest {
         waitFor { sent.filterIsInstance<ToEditor.CreatePeriodic>().isNotEmpty() }
         page(
             controller,
-            FromEditor.CreatedPeriodic(PageNote("d1", "2026-10-21", "U1"), ToEditor.PeriodKind.DAILY, "2026-10-21", "2026-10-21"),
+            FromEditor.CreatedPeriodic(PageNote("d1", "2026-10-21", "U1"), PeriodKind.DAILY, "2026-10-21", "2026-10-21"),
         )
         waitFor { made.isNotEmpty() }
         Thread.sleep(600)
@@ -1067,7 +1068,7 @@ class NoteEditorControllerTest {
         waitFor { sent.filterIsInstance<ToEditor.PeriodicNav>().isNotEmpty() }
         assertEquals(listOf(ToEditor.PeriodicNav("n")), sent.filterIsInstance<ToEditor.PeriodicNav>())
         val nav = FromEditor.PeriodicNavData(
-            ToEditor.PeriodKind.DAILY, "2026-10-21", "Wednesday 21 October 2026",
+            PeriodKind.DAILY, "2026-10-21", "Wednesday 21 October 2026",
             FromEditor.NavTarget("2026-10-20", "2026-10-20", "Tuesday 20 October 2026", "2026-10-20"),
             FromEditor.NavTarget("2026-10-22", "2026-10-22", "Thursday 22 October 2026", "2026-10-22"),
             FromEditor.NavTarget("2026-10-19", "Week 2026-W43", "Week of Monday 19 October 2026", "2026-W43"),

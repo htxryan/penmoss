@@ -7,13 +7,13 @@ import {
   installAgents,
   ownCheckout,
   pausePath,
-  startFactory,
   syncCode,
   updateFactory,
   updatePending,
   writeAgents,
   type UpdateDeps,
 } from '../src/code.ts';
+import { startFactory } from '../src/launch-agents.ts';
 import { USAGE_LIMIT_WAIT } from '../src/limits.ts';
 import { subcommand, type Exec, type ExecOptions } from '../src/exec.ts';
 import { GIT_HARDENING } from '../src/git.ts';

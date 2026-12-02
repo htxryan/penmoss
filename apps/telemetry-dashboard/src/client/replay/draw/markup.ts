@@ -7,9 +7,6 @@ import type { FrameData } from '../frame-data';
 import { loremOf } from '../lorem';
 import type { Frame, FrameNote } from '../state';
 
-/** The phone's Settings group in place of This Mac, as Android names it. */
-export const ANDROID_DEVICE_GROUP = 'This Phone';
-
 /** The dialogs drawn as the app's picker (.dialog.palette). */
 export const PICKERS = new Set(['palette', 'quickOpen', 'newTab', 'recent']);
 

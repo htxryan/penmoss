@@ -1,6 +1,4 @@
-import { ariaKeyShortcuts, withKeys } from '@penmoss/editor/keys';
-import { Icon } from '@penmoss/ui/icons';
-import { useCommands, useKeys } from '../commands/hooks';
+import { CommandButton } from '../shell/CommandButton';
 import { NOTE_BAR_BUTTON_INFO, type NoteBarButton } from './note-bar';
 
 /** Test ids the bar's first two buttons had before the setting (T42, T52), kept for them. */
@@ -22,23 +20,17 @@ export function NoteBarButtonView({
   label?: string | undefined;
 }) {
   const info = NOTE_BAR_BUTTON_INFO[button];
-  const commands = useCommands();
-  const keys = useKeys(info.command);
   return (
-    <button
-      type="button"
+    <CommandButton
+      command={info.command}
       className={button === 'delete' ? 'icon-btn danger' : 'icon-btn'}
-      aria-label={info.label}
+      label={info.label}
+      tip={label}
+      icon={info.icon}
+      iconSize={18}
       aria-pressed={pressed}
-      aria-keyshortcuts={ariaKeyShortcuts(keys) || undefined}
-      data-tip={withKeys(label ?? info.label, keys)}
-      data-command={info.command}
       data-note-bar={button}
-      // In the click: copying needs the user's gesture.
-      onClick={() => commands.run(info.command)}
       data-testid={TEST_IDS[button] ?? `note-bar-${button}`}
-    >
-      <Icon name={info.icon} size={18} />
-    </button>
+    />
   );
 }

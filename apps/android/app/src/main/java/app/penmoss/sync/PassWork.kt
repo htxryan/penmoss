@@ -36,7 +36,7 @@ class PassWork(
     suspend fun beforePass() {
         settings?.sendDue()
         folders?.sendDue()
-        store.dropUnneededBases(openEditors::holds)
+        store.conflicts.dropUnneededBases(openEditors::holds)
         attachments.uploadDue()
         captures?.sendDue()
         trash?.sendRestores()

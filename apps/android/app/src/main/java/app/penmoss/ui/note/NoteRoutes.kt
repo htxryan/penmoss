@@ -3,7 +3,7 @@ package app.penmoss.ui.note
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import app.penmoss.editor.PeriodicNoteRequest
-import app.penmoss.engine.bridge.ToEditor
+import app.penmoss.engine.bridge.PeriodKind
 import app.penmoss.ui.NOTE_ROUTE
 import app.penmoss.ui.PERIODIC_ROUTE
 import app.penmoss.ui.RootUi
@@ -51,7 +51,7 @@ internal fun NavGraphBuilder.noteRoutes(root: RootUi) {
     // it with the synced time zone and template, offline too; a note held already is
     // just opened. The screen is transient: once made, the note itself opens.
     composable(PERIODIC_ROUTE, arguments = periodicArguments) { entry ->
-        val kind = ToEditor.PeriodKind.of(entry.arguments?.getString("kind")) ?: ToEditor.PeriodKind.DAILY
+        val kind = PeriodKind.of(entry.arguments?.getString("kind")) ?: PeriodKind.DAILY
         val day = entry.arguments?.getString("day")
         NoteRoute(
             graph,

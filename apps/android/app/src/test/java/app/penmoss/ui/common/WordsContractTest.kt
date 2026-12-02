@@ -68,4 +68,21 @@ class WordsContractTest {
                 .map { (at, want) -> "clock $at: core \"$want\", Kotlin \"${clockTime(at, zone)}\"" }
         assertEquals(emptyList<String>(), wrong)
     }
+
+    @Test
+    fun everyFullDayExactWhenAndListDateIsCores() {
+        val now = contract.getValue("now").jsonPrimitive.long
+        val zone = ZoneId.of(contract.getValue("zone").jsonPrimitive.content)
+        val checks = listOf<Pair<String, (Long) -> String>>(
+            "full" to { at -> fullDay(at, zone) },
+            "exact" to { at -> exactWhen(at, zone) },
+            "list" to { at -> listDate(at, now, zone) },
+        )
+        val wrong = checks.flatMap { (key, kotlin) ->
+            cases(key).also { assertTrue(key, it.size > 15) }
+                .filter { (at, want) -> kotlin(at) != want }
+                .map { (at, want) -> "$key $at: core \"$want\", Kotlin \"${kotlin(at)}\"" }
+        }
+        assertEquals(emptyList<String>(), wrong)
+    }
 }

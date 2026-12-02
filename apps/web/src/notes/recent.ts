@@ -6,6 +6,7 @@
  * comes up on the laptop too.
  */
 import type { NoteListEntry } from './list';
+import { devicePref } from '../shell/device-pref';
 import type { KeyValueStore } from '../shell/key-value';
 
 const RECENT_STORAGE_KEY = 'penmoss.recent';
@@ -17,7 +18,15 @@ export type OpenedAt = ReadonlyMap<string, number>;
 
 export function readOpened(storage: KeyValueStore | null): Map<string, number> {
   try {
-    const parsed: unknown = JSON.parse(storage?.getItem(RECENT_STORAGE_KEY) ?? '[]');
+    return parseOpened(storage?.getItem(RECENT_STORAGE_KEY) ?? null);
+  } catch {
+    return new Map();
+  }
+}
+
+function parseOpened(stored: string | null): Map<string, number> {
+  try {
+    const parsed: unknown = JSON.parse(stored ?? '[]');
     if (!Array.isArray(parsed)) return new Map();
     const out = new Map<string, number>();
     for (const entry of parsed as unknown[]) {
@@ -31,17 +40,38 @@ export function readOpened(storage: KeyValueStore | null): Map<string, number> {
   }
 }
 
-/** Records that this device opened `id` at `at`, keeping the newest MAX_REMEMBERED. */
+/** The opened notes with `id` opened at `at`, the newest MAX_REMEMBERED. */
+function withOpened(opened: OpenedAt, id: string, at: number): Map<string, number> {
+  const next = new Map(opened);
+  next.set(id, at);
+  return new Map([...next].sort((a, b) => b[1] - a[1]).slice(0, MAX_REMEMBERED));
+}
+
+/** Records that `storage`'s device opened `id` at `at`, keeping the newest MAX_REMEMBERED. */
 export function rememberOpened(storage: KeyValueStore | null, id: string, at: number): void {
   if (!storage) return;
-  const opened = readOpened(storage);
-  opened.set(id, at);
-  const newest = [...opened].sort((a, b) => b[1] - a[1]).slice(0, MAX_REMEMBERED);
   try {
-    storage.setItem(RECENT_STORAGE_KEY, JSON.stringify(newest));
+    storage.setItem(
+      RECENT_STORAGE_KEY,
+      JSON.stringify([...withOpened(readOpened(storage), id, at)]),
+    );
   } catch {
     // Storage full or blocked: the switcher falls back to edit recency.
   }
+}
+
+/**
+ * When this device last opened each note (T16 of PEN-219): a device preference, so a page whose
+ * storage is blocked still remembers for as long as it is open.
+ */
+export const openedNotes = devicePref<OpenedAt>(RECENT_STORAGE_KEY, {
+  parse: parseOpened,
+  serialise: (opened) => JSON.stringify([...opened]),
+});
+
+/** This device opened `id` at `at`. */
+export function noteOpened(id: string, at: number): void {
+  openedNotes.write(withOpened(openedNotes.read(), id, at));
 }
 
 /**

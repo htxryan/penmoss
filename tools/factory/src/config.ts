@@ -2,135 +2,168 @@
  * The factory's configuration (`tools/factory/factory.config.json`): which
  * board it watches, the status names it moves cards between, its slots and
  * its model aliases. Parsed once at start; a bad file is a typed error, never
- * a half-read config.
+ * a half-read config. One schema (`CONFIG_FILE`, schema.ts) gives both the check and the type.
  */
 import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import {
+  bool,
+  custom,
+  int,
+  list,
+  object,
+  oneOf,
+  optional,
+  record,
+  str,
+  type Infer,
+} from './schema.ts';
 
 export type AgentName = 'claude' | 'opencode';
 export type Platform = 'web' | 'mac' | 'android';
 
 export const PLATFORMS: readonly Platform[] = ['web', 'mac', 'android'];
 
-export interface SlotConfig {
-  readonly id: number;
-  readonly portBlock: number;
-  readonly avd: string;
-  readonly emulatorPort: number;
-  readonly adbServerPort: number;
-}
-
 /** Claude Code's `--effort` levels. */
 const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const;
 export type Effort = (typeof EFFORTS)[number];
 
-interface ModelAlias {
-  readonly agent: AgentName;
-  readonly model: string;
+const AGENTS = ['claude', 'opencode'] as const satisfies readonly AgentName[];
+
+const SLOT = object({
+  id: int(1),
+  portBlock: int(1),
+  emulatorPort: int(1),
+  adbServerPort: int(1),
+  avd: str(),
+});
+export type SlotConfig = Infer<typeof SLOT>;
+
+const STATUS_NAMES = object({
+  pick: str(),
+  planning: str(),
+  working: str(),
+  review: str(),
+  done: str(),
+});
+type StatusNames = Infer<typeof STATUS_NAMES>;
+
+const MODEL_ALIAS = object({
+  agent: oneOf(AGENTS, 'must be claude or opencode'),
+  model: str(),
   /** Claude only: the session's `--effort`. Unset, Claude Code's default applies. */
-  readonly effort?: Effort;
-}
+  effort: optional(oneOf(EFFORTS, `must be one of ${EFFORTS.join(', ')}`)),
+});
 
-export type TrackerName = 'github' | 'linear';
+const AGENT_SHAPE = { bin: str(), defaultModel: str() };
 
-interface StatusNames {
-  readonly pick: string;
-  readonly planning: string;
-  readonly working: string;
-  readonly review: string;
-  readonly done: string;
-}
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-interface LinearConfig {
-  /** The team's issue key, `PEN`: issue PEN-36 is number 36. */
-  readonly team: string;
-  /** Ryan's Linear user ID: the only user whose words count as instructions (R14). */
-  readonly owner: string;
-  /** The host-only file with the factory app's credentials; never in a sandbox (LD4). */
-  readonly envFile: string;
-  /** The keychain item holding Ryan's own Linear key, for the Factory UI's writes. */
-  readonly keychainItem: string;
-  readonly status: StatusNames;
-  /** The label that means "waiting on Ryan" (R23, LD3). */
-  readonly blockedLabel: string;
-}
-
-export interface FactoryConfig {
+/** The config file, checked in this order: the first problem is the one reported. */
+const CONFIG_FILE = object({
   /** `owner/name` of the repository the factory's pull requests go to. */
-  readonly repo: string;
+  repo: str().refine((r) => /^[\w.-]+\/[\w.-]+$/.test(r), 'must look like owner/name'),
   /** Where the cards live (LD1): GitHub's Project 8 or Linear's Penmoss team. */
-  readonly tracker: TrackerName;
-  readonly github: {
-    readonly project: { readonly owner: string; readonly number: number };
-    readonly status: StatusNames;
+  tracker: oneOf(['github', 'linear'], 'must be github or linear'),
+  github: object({
+    project: object({ owner: str(), number: int(1) }),
+    status: STATUS_NAMES,
     /** The project's single-select field that means "waiting on Ryan" (R23). */
-    readonly blockedField: string;
-  };
-  readonly linear: LinearConfig;
+    blockedField: str(),
+  }),
+  linear: object({
+    /** The team's issue key, `PEN`: issue PEN-36 is number 36. */
+    team: str().refine((t) => /^[A-Z][A-Z0-9]{0,6}$/.test(t), 'must be a team key such as PEN'),
+    /**
+     * Ryan's Linear user ID: the only user whose words count as instructions (R14). Empty until
+     * `task factory:linear:check` prints it; the factory won't start on Linear without it.
+     */
+    owner: custom<string>(
+      (v) => typeof v === 'string' && (v === '' || UUID.test(v)),
+      "must be Ryan's Linear user ID, or empty until it's known",
+    ),
+    /** The host-only file with the factory app's credentials; never in a sandbox (LD4). */
+    envFile: str(),
+    /** The keychain item holding Ryan's own Linear key, for the Factory UI's writes. */
+    keychainItem: str(),
+    /** The label that means "waiting on Ryan" (R23, LD3). */
+    blockedLabel: str(),
+    status: STATUS_NAMES,
+  }),
   /** The GitHub login whose PR comments and reviews count as instructions (R14). */
-  readonly owner: string;
-  /** The active tracker's status names (resolved from `github` or `linear`). */
-  readonly status: StatusNames;
-  /** The active tracker's Blocked: Project 8's field, or Linear's label (R23). */
-  readonly blockedField: string;
-  readonly planning: { readonly skipLabel: string; readonly agentMaySkipTrivial: boolean };
-  readonly review: { readonly commentQuietMinutes: number };
+  owner: str(),
+  planning: object({ agentMaySkipTrivial: bool(), skipLabel: str() }),
+  review: object({ commentQuietMinutes: int() }),
   /**
    * The GitHub App the factory pushes and opens PRs as (A1222): its slug, and the host-only file
    * with its ID and private key's path.
    */
-  readonly publisher: { readonly login: string; readonly envFile: string };
+  publisher: object({ login: str(), envFile: str() }),
   /** The R2 bucket proof is uploaded to, its public domain, and the host-only key file (A1223). */
-  readonly proof: { readonly bucket: string; readonly publicUrl: string; readonly envFile: string };
-  readonly envFile: string;
-  readonly stateDir: string;
-  readonly pollSeconds: number;
-  /** How often the updater looks at main for factory changes; 0 turns it off (A1293). */
-  readonly autoUpdateMinutes: number;
+  proof: object({
+    bucket: str(),
+    publicUrl: str().refine((u) => u.startsWith('https://'), 'must be an https:// URL'),
+    envFile: str(),
+  }),
+  envFile: str(),
+  stateDir: str(),
+  branchPrefix: str(),
   /** The label that lets the factory act on a card at all; without it, hands off (A1296). */
-  readonly optInLabel: string;
-  readonly maxConcurrent: number;
-  readonly branchPrefix: string;
-  readonly rounds: { readonly gateFix: number; readonly ciRepair: number };
-  readonly timeouts: {
-    readonly agentMinutes: number;
-    readonly proofMinutes: number;
-    readonly ciMinutes: number;
+  optInLabel: str(),
+  pollSeconds: int(10),
+  /** How often the updater looks at main for factory changes; 0 turns it off (A1293). */
+  autoUpdateMinutes: int(0),
+  maxConcurrent: int(1),
+  rounds: object({ gateFix: int(), ciRepair: int() }),
+  timeouts: object({
+    agentMinutes: int(1),
+    proofMinutes: int(1),
+    ciMinutes: int(1),
     /** The gate's install and its check, each (F2); waiting for a heavy-job slot doesn't count. */
-    readonly gateMinutes: number;
-  };
-  readonly slots: readonly SlotConfig[];
+    gateMinutes: int(1),
+  }),
+  slots: list(SLOT),
   /**
    * The Mac proof's test VM (F7, F10): its Tart name, and how many hours a run waits for it to
    * take the proof (tart missing, the VM not made or busy, a boot that fails) before it stops,
    * Blocked, with the reason. Until then the run waits without failing or using a round.
    */
-  readonly macProof: { readonly vm: string; readonly waitHours: number };
-  readonly agents: Readonly<
-    Record<
-      AgentName,
-      {
-        readonly bin: string;
-        readonly defaultModel: string;
-        /**
-         * Claude only: the config folder of the factory's own claude.ai login, which gives each
-         * agent session a chat in the Claude app (A1287). Without one, sessions run on the
-         * setup token, with no chat.
-         */
-        readonly login?: string;
-      }
-    >
-  >;
-  readonly models: Readonly<Record<string, ModelAlias>>;
-  readonly ui: { readonly port: number; readonly doneDays: number };
+  macProof: object({
+    // It names files in /tmp and goes into the VM script's environment.
+    vm: str().refine(
+      (vm) => /^[A-Za-z0-9._-]+$/.test(vm),
+      'must be a Tart VM name (letters, digits, . _ -)',
+    ),
+    waitHours: int(1),
+  }),
+  agents: object({
+    claude: object({
+      ...AGENT_SHAPE,
+      /**
+       * The config folder of the factory's own claude.ai login, which gives each agent session a
+       * chat in the Claude app (A1287). Without one, sessions run on the setup token, with no chat.
+       */
+      login: optional(
+        custom<string>((v) => typeof v === 'string' && v !== '', 'must be a folder path'),
+      ),
+    }),
+    opencode: object(AGENT_SHAPE),
+  }),
+  models: record(MODEL_ALIAS),
+  ui: object({ port: int(1024), doneDays: int(1) }),
   /** Host toolchains mounted read-only into every sandbox (F17). */
-  readonly toolchain: {
-    readonly jdk: string;
-    readonly androidSdk: string;
-    readonly playwrightBrowsers: string;
-  };
-}
+  toolchain: object({ jdk: str(), androidSdk: str(), playwrightBrowsers: str() }),
+});
+
+export type TrackerName = Infer<typeof CONFIG_FILE>['tracker'];
+
+export type FactoryConfig = Infer<typeof CONFIG_FILE> & {
+  /** The active tracker's status names (resolved from `github` or `linear`). */
+  readonly status: StatusNames;
+  /** The active tracker's Blocked: Project 8's field, or Linear's label (R23). */
+  readonly blockedField: string;
+};
 
 export type ConfigResult =
   | { readonly ok: true; readonly config: FactoryConfig }
@@ -174,136 +207,20 @@ export function loadConfig(path: string | URL = DEFAULT_CONFIG_PATH): ConfigResu
 /** Checks the shape of a parsed config file and names the first problem it finds. */
 export function parseConfig(raw: unknown): ConfigResult {
   const problems: string[] = [];
-  const obj = (value: unknown, at: string): Record<string, unknown> => {
-    if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
-      return value as Record<string, unknown>;
-    }
-    problems.push(`${at} must be an object`);
-    return {};
-  };
-  const str = (o: Record<string, unknown>, key: string, at: string): void => {
-    if (typeof o[key] !== 'string' || o[key] === '')
-      problems.push(`${at}.${key} must be a non-empty string`);
-  };
-  const int = (o: Record<string, unknown>, key: string, at: string, min = 0): void => {
-    const v = o[key];
-    if (typeof v !== 'number' || !Number.isInteger(v) || v < min) {
-      problems.push(`${at}.${key} must be an integer of at least ${min}`);
-    }
-  };
-  const bool = (o: Record<string, unknown>, key: string, at: string): void => {
-    if (typeof o[key] !== 'boolean') problems.push(`${at}.${key} must be true or false`);
-  };
-
-  const root = obj(raw, 'config');
-  str(root, 'repo', 'config');
-  if (typeof root['repo'] === 'string' && !/^[\w.-]+\/[\w.-]+$/.test(root['repo'])) {
-    problems.push('config.repo must look like owner/name');
-  }
-  if (root['tracker'] !== 'github' && root['tracker'] !== 'linear')
-    problems.push('config.tracker must be github or linear');
-  const statuses = (o: Record<string, unknown>, at: string): void => {
-    const status = obj(o['status'], `${at}.status`);
-    for (const key of ['pick', 'planning', 'working', 'review', 'done'])
-      str(status, key, `${at}.status`);
-  };
-  const github = obj(root['github'], 'config.github');
-  const project = obj(github['project'], 'config.github.project');
-  str(project, 'owner', 'config.github.project');
-  int(project, 'number', 'config.github.project', 1);
-  statuses(github, 'config.github');
-  str(github, 'blockedField', 'config.github');
-  const linear = obj(root['linear'], 'config.linear');
-  str(linear, 'team', 'config.linear');
-  if (typeof linear['team'] === 'string' && !/^[A-Z][A-Z0-9]{0,6}$/.test(linear['team']))
-    problems.push('config.linear.team must be a team key such as PEN');
-  // Empty until `task factory:linear:check` prints Ryan's ID; the factory won't start on Linear without it.
-  if (
-    typeof linear['owner'] !== 'string' ||
-    (linear['owner'] !== '' &&
-      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(linear['owner']))
-  )
-    problems.push("config.linear.owner must be Ryan's Linear user ID, or empty until it's known");
-  for (const key of ['envFile', 'keychainItem', 'blockedLabel']) str(linear, key, 'config.linear');
-  statuses(linear, 'config.linear');
-  str(root, 'owner', 'config');
-  const planning = obj(root['planning'], 'config.planning');
-  bool(planning, 'agentMaySkipTrivial', 'config.planning');
-  str(planning, 'skipLabel', 'config.planning');
-  const review = obj(root['review'], 'config.review');
-  int(review, 'commentQuietMinutes', 'config.review');
-  const publisher = obj(root['publisher'], 'config.publisher');
-  str(publisher, 'login', 'config.publisher');
-  str(publisher, 'envFile', 'config.publisher');
-  const proof = obj(root['proof'], 'config.proof');
-  for (const key of ['bucket', 'publicUrl', 'envFile']) str(proof, key, 'config.proof');
-  if (typeof proof['publicUrl'] === 'string' && !proof['publicUrl'].startsWith('https://'))
-    problems.push('config.proof.publicUrl must be an https:// URL');
-  for (const key of ['envFile', 'stateDir', 'branchPrefix', 'optInLabel']) str(root, key, 'config');
-  int(root, 'pollSeconds', 'config', 10);
-  int(root, 'autoUpdateMinutes', 'config', 0);
-  int(root, 'maxConcurrent', 'config', 1);
-  const rounds = obj(root['rounds'], 'config.rounds');
-  int(rounds, 'gateFix', 'config.rounds');
-  int(rounds, 'ciRepair', 'config.rounds');
-  const timeouts = obj(root['timeouts'], 'config.timeouts');
-  for (const key of ['agentMinutes', 'proofMinutes', 'ciMinutes', 'gateMinutes'])
-    int(timeouts, key, 'config.timeouts', 1);
-  if (!Array.isArray(root['slots']) || root['slots'].length === 0) {
-    problems.push('config.slots must be a non-empty list');
-  } else {
-    root['slots'].forEach((slot, i) => {
-      const s = obj(slot, `config.slots[${i}]`);
-      for (const key of ['id', 'portBlock', 'emulatorPort', 'adbServerPort'])
-        int(s, key, `config.slots[${i}]`, 1);
-      str(s, 'avd', `config.slots[${i}]`);
-    });
-  }
-  const macProof = obj(root['macProof'], 'config.macProof');
-  str(macProof, 'vm', 'config.macProof');
-  // It names files in /tmp and goes into the VM script's environment.
-  if (typeof macProof['vm'] === 'string' && !/^[A-Za-z0-9._-]+$/.test(macProof['vm']))
-    problems.push('config.macProof.vm must be a Tart VM name (letters, digits, . _ -)');
-  int(macProof, 'waitHours', 'config.macProof', 1);
-  const agents = obj(root['agents'], 'config.agents');
-  for (const name of ['claude', 'opencode']) {
-    const agent = obj(agents[name], `config.agents.${name}`);
-    str(agent, 'bin', `config.agents.${name}`);
-    str(agent, 'defaultModel', `config.agents.${name}`);
-  }
-  const login = obj(agents['claude'], 'config.agents.claude')['login'];
-  if (login !== undefined && (typeof login !== 'string' || login === ''))
-    problems.push('config.agents.claude.login must be a folder path');
-  const models = obj(root['models'], 'config.models');
-  for (const [alias, value] of Object.entries(models)) {
-    const m = obj(value, `config.models.${alias}`);
-    if (m['agent'] !== 'claude' && m['agent'] !== 'opencode') {
-      problems.push(`config.models.${alias}.agent must be claude or opencode`);
-    }
-    str(m, 'model', `config.models.${alias}`);
-    if (m['effort'] !== undefined && !(EFFORTS as readonly unknown[]).includes(m['effort']))
-      problems.push(`config.models.${alias}.effort must be one of ${EFFORTS.join(', ')}`);
-  }
-  for (const name of ['claude', 'opencode'] as const) {
-    const alias =
-      (obj(agents[name], `config.agents.${name}`)['defaultModel'] as string | undefined) ?? '';
-    const target = models[alias] as { agent?: unknown } | undefined;
-    if (alias && (!target || target.agent !== name)) {
-      problems.push(
-        `config.agents.${name}.defaultModel must name a ${name} alias in config.models`,
-      );
+  if (CONFIG_FILE.check(raw, 'config', problems)) {
+    // Each agent's default model must be one of its own aliases.
+    const parsed = raw as Infer<typeof CONFIG_FILE>;
+    for (const name of AGENTS) {
+      const target = parsed.models[parsed.agents[name].defaultModel];
+      if (!target || target.agent !== name)
+        problems.push(
+          `config.agents.${name}.defaultModel must name a ${name} alias in config.models`,
+        );
     }
   }
-  const ui = obj(root['ui'], 'config.ui');
-  int(ui, 'port', 'config.ui', 1024);
-  int(ui, 'doneDays', 'config.ui', 1);
-  const toolchain = obj(root['toolchain'], 'config.toolchain');
-  for (const key of ['jdk', 'androidSdk', 'playwrightBrowsers'])
-    str(toolchain, key, 'config.toolchain');
-
   const [first] = problems;
   if (first !== undefined) return { ok: false, error: first };
-  const parsed = raw as Omit<FactoryConfig, 'status' | 'blockedField'>;
+  const parsed = raw as Infer<typeof CONFIG_FILE>;
   const active =
     parsed.tracker === 'linear'
       ? { status: parsed.linear.status, blockedField: parsed.linear.blockedLabel }

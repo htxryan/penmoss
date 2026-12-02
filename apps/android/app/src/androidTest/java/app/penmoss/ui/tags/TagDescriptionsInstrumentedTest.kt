@@ -114,7 +114,7 @@ class TagDescriptionsInstrumentedTest {
     @Test
     fun undoPutsBackTheDescriptionTheTagHad() {
         Phone().use { phone ->
-            runBlocking { phone.store.setTagDescriptionLocally("garden", "Beds.") }
+            runBlocking { phone.store.settings.setTagDescriptionLocally("garden", "Beds.") }
             ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
                 phone.show(scenario)
                 val screen = OnScreen(scenario)
@@ -203,7 +203,7 @@ class TagDescriptionsInstrumentedTest {
             activity.setContent { PenmossTheme { TagsRoute(store, noRename, onBack = {}, onOpenTag = {}, describer = describer, undoFor = 120_000) } }
         }
 
-        fun descriptions() = runBlocking { store.observeTagDescriptions().first() }
+        fun descriptions() = runBlocking { store.settings.observeTagDescriptions().first() }
 
         override fun close() = db.close()
     }

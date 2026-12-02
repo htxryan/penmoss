@@ -42,8 +42,8 @@ class JournalStoreTest {
 
     @Test
     fun aPeriodsNoteMadeHereWaitsToBeFiledThroughTheDailyIntent() = runTest {
-        assertTrue(store.addPeriodicNote(PageNote("d1", "2026-10-21", "U1"), "daily", "2026-10-21", "daily", "2026-10-21"))
-        val note = store.note("d1")!!
+        assertTrue(store.periodic.addPeriodicNote(PageNote("d1", "2026-10-21", "U1"), "daily", "2026-10-21", "daily", "2026-10-21"))
+        val note = store.editor.note("d1")!!
         assertEquals("daily", note.kind)
         assertEquals("2026-10-21", note.period)
         assertTrue(note.toFile)
@@ -51,19 +51,19 @@ class JournalStoreTest {
         assertEquals("2026-10-21", note.fileDate)
         // Filed once uploaded (the filer sends the content first, then the daily intent).
         uploaded("d1")
-        assertEquals(1, store.readyToFile().size)
+        assertEquals(1, store.placement.readyToFile().size)
         // The tree shows it at the top level until it is filed (T40 P5).
         assertNull(note.folderId)
     }
 
     @Test
     fun todayTwiceOfflineMakesOneNote() = runTest {
-        assertTrue(store.addPeriodicNote(PageNote("d1", "2026-10-21", "U1"), "daily", "2026-10-21", "daily", "2026-10-21"))
+        assertTrue(store.periodic.addPeriodicNote(PageNote("d1", "2026-10-21", "U1"), "daily", "2026-10-21", "daily", "2026-10-21"))
         // The page rebuilds the same bytes: the second make is just opened.
-        assertFalse(store.addPeriodicNote(PageNote("d1", "2026-10-21", "U1"), "daily", "2026-10-21", "daily", "2026-10-21"))
+        assertFalse(store.periodic.addPeriodicNote(PageNote("d1", "2026-10-21", "U1"), "daily", "2026-10-21", "daily", "2026-10-21"))
         assertEquals(1, db.updates().updates("d1", UpdateEntity.PENDING).size)
         uploaded("d1")
-        assertEquals(1, store.readyToFile().size)
+        assertEquals(1, store.placement.readyToFile().size)
     }
 
     /** The note's content reached the server, as the engine's exchange records it. */
@@ -74,48 +74,48 @@ class JournalStoreTest {
 
     @Test
     fun aHeldNoteGainsItsKindWhenThePageRebuildsIt() = runTest {
-        store.addLocalNote(PageNote("d1", "2026-10-21", "U1"), null)
-        assertEquals("note", store.note("d1")!!.kind)
-        assertFalse(store.addPeriodicNote(PageNote("d1", "2026-10-21", "U1"), "daily", "2026-10-21", "daily", "2026-10-21"))
-        assertEquals("daily", store.note("d1")!!.kind)
-        assertEquals("2026-10-21", store.note("d1")!!.period)
+        store.periodic.addLocalNote(PageNote("d1", "2026-10-21", "U1"), null)
+        assertEquals("note", store.editor.note("d1")!!.kind)
+        assertFalse(store.periodic.addPeriodicNote(PageNote("d1", "2026-10-21", "U1"), "daily", "2026-10-21", "daily", "2026-10-21"))
+        assertEquals("daily", store.editor.note("d1")!!.kind)
+        assertEquals("2026-10-21", store.editor.note("d1")!!.period)
     }
 
     @Test
     fun aPeriodsNoteInTrashIsStillFiledThroughTheDailyIntent() = runTest {
-        store.addPeriodicNote(PageNote("d1", "2026-10-21", "U1"), "daily", "2026-10-21", "daily", "2026-10-21")
-        store.moveToTrash("d1")
+        store.periodic.addPeriodicNote(PageNote("d1", "2026-10-21", "U1"), "daily", "2026-10-21", "daily", "2026-10-21")
+        store.trash.moveToTrash("d1")
         // In Trash but asked here (not sent): the intent stays, and files once uploaded.
-        assertTrue(store.note("d1")!!.toFile)
-        assertEquals("daily", store.note("d1")!!.fileKind)
+        assertTrue(store.editor.note("d1")!!.toFile)
+        assertEquals("daily", store.editor.note("d1")!!.fileKind)
         val sent = store.content("d1")
         store.saveExchange(Exchange.decide(sent, Exchange.entry(sent), BatchNoteReply("d1", "e", "", "SV", null)))
         // Filed through the daily intent, which restores it on the server (A144).
-        assertEquals(1, store.readyToFile().size)
+        assertEquals(1, store.placement.readyToFile().size)
     }
 
     /** Today's note made here, uploaded and filed: held, with its content (T40 P5). */
     private suspend fun heldDaily() {
-        store.addPeriodicNote(PageNote("d1", "2026-10-21", "U1"), "daily", "2026-10-21", "daily", "2026-10-21")
+        store.periodic.addPeriodicNote(PageNote("d1", "2026-10-21", "U1"), "daily", "2026-10-21", "daily", "2026-10-21")
         // Uploaded, the server answering with what it holds: the phone holds the content.
         val sent = store.content("d1")
         store.saveExchange(Exchange.decide(sent, Exchange.entry(sent), BatchNoteReply("d1", "e", "U1", "SV", null)))
-        assertTrue(store.holds("d1"))
-        store.markFiled("d1", null)
+        assertTrue(store.editor.holds("d1"))
+        store.placement.markFiled("d1", null)
         store.saveChanges(ChangesPage(1, notes = listOf(ChangedNote("d1", 1, "2026-10-21", "", 10, seq = 1, kind = "daily", period = "2026-10-21"))))
-        assertFalse(store.note("d1")!!.toFile)
+        assertFalse(store.editor.note("d1")!!.toFile)
     }
 
     private val today = PageNote("d1", "2026-10-21", "U1")
 
     /** Today on a note in Trash (review S3): out of Trash here at once, offline too, and filed under Journal. */
     private suspend fun assertRestoredAndFiled() {
-        val note = store.note("d1")!!
+        val note = store.editor.note("d1")!!
         assertFalse(note.deleted)
         assertEquals("daily", note.fileKind)
         assertEquals("2026-10-21", note.fileDate)
-        assertEquals(listOf("2026-10-21"), store.observeJournalMarks().first().map { it.period })
-        assertEquals(listOf("d1"), store.readyToFile().map { it.id })
+        assertEquals(listOf("2026-10-21"), store.periodic.observeJournalMarks().first().map { it.period })
+        assertEquals(listOf("d1"), store.placement.readyToFile().map { it.id })
         // Nothing stored twice: the phone holds the note's content.
         assertTrue(db.updates().updates("d1", UpdateEntity.PENDING).isEmpty())
     }
@@ -125,49 +125,49 @@ class JournalStoreTest {
         heldDaily()
         // Moved to Trash on another device: no Trash change asked here.
         store.saveChanges(ChangesPage(2, notes = listOf(ChangedNote("d1", 2, "2026-10-21", "", 20, deleted = true, seq = 2, kind = "daily", period = "2026-10-21"))))
-        assertTrue(store.note("d1")!!.deleted)
-        assertFalse(store.addPeriodicNote(today, "daily", "2026-10-21", "daily", "2026-10-21"))
+        assertTrue(store.editor.note("d1")!!.deleted)
+        assertFalse(store.periodic.addPeriodicNote(today, "daily", "2026-10-21", "daily", "2026-10-21"))
         assertRestoredAndFiled()
         // The server is asked to restore it too (A430); the daily intent restores it as well (A144).
-        assertEquals(NoteEntity.RESTORE_QUEUED, store.note("d1")!!.trashChange)
+        assertEquals(NoteEntity.RESTORE_QUEUED, store.editor.note("d1")!!.trashChange)
     }
 
     @Test
     fun todayOnANoteTrashedHereAndNotSentCancelsTheMove() = runTest {
         heldDaily()
-        store.moveToTrash("d1")
-        assertEquals(NoteEntity.TRASH_QUEUED, store.note("d1")!!.trashChange)
-        assertFalse(store.addPeriodicNote(today, "daily", "2026-10-21", "daily", "2026-10-21"))
+        store.trash.moveToTrash("d1")
+        assertEquals(NoteEntity.TRASH_QUEUED, store.editor.note("d1")!!.trashChange)
+        assertFalse(store.periodic.addPeriodicNote(today, "daily", "2026-10-21", "daily", "2026-10-21"))
         assertRestoredAndFiled()
         // Never tried, so cancelled: the server never hears of it.
-        assertEquals(0, store.note("d1")!!.trashChange)
-        assertTrue(store.trashesDue().isEmpty())
+        assertEquals(0, store.editor.note("d1")!!.trashChange)
+        assertTrue(store.trash.trashesDue().isEmpty())
     }
 
     @Test
     fun todayOnANoteTheServerMovedToTrashForThisPhoneQueuesARestore() = runTest {
         heldDaily()
-        store.moveToTrash("d1")
-        assertTrue(store.trashSending("d1"))
-        store.trashSent("d1", deletedAt = 30, seq = 3)
-        assertEquals(NoteEntity.TRASH_SENT, store.note("d1")!!.trashChange)
-        assertFalse(store.addPeriodicNote(today, "daily", "2026-10-21", "daily", "2026-10-21"))
+        store.trash.moveToTrash("d1")
+        assertTrue(store.trash.trashSending("d1"))
+        store.trash.trashSent("d1", deletedAt = 30, seq = 3)
+        assertEquals(NoteEntity.TRASH_SENT, store.editor.note("d1")!!.trashChange)
+        assertFalse(store.periodic.addPeriodicNote(today, "daily", "2026-10-21", "daily", "2026-10-21"))
         assertRestoredAndFiled()
-        assertEquals(NoteEntity.RESTORE_QUEUED, store.note("d1")!!.trashChange)
-        assertEquals(listOf("d1"), store.restoresDue().map { it.id })
+        assertEquals(NoteEntity.RESTORE_QUEUED, store.editor.note("d1")!!.trashChange)
+        assertEquals(listOf("d1"), store.trash.restoresDue().map { it.id })
     }
 
     @Test
     fun todayOnAListedNoteWithoutItsContentStoresNothing() = runTest {
         // Made on the web: the phone has its index row, not its content (not prefetched).
         store.saveChanges(ChangesPage(1, notes = listOf(ChangedNote("d1", 1, "2026-10-21", "", 10, seq = 1, kind = "daily", period = "2026-10-21"))))
-        assertFalse(store.holds("d1"))
+        assertFalse(store.editor.holds("d1"))
         // The page built bytes from this phone's template; the server's note may differ (review R1).
-        assertFalse(store.addPeriodicNote(today, "daily", "2026-10-21", "daily", "2026-10-21"))
+        assertFalse(store.periodic.addPeriodicNote(today, "daily", "2026-10-21", "daily", "2026-10-21"))
         // Nothing stored, nothing to send: the note's screen fetches it (offline: unavailable).
-        assertFalse(store.holds("d1"))
+        assertFalse(store.editor.holds("d1"))
         assertTrue(db.updates().updates("d1", UpdateEntity.PENDING).isEmpty())
-        val note = store.note("d1")!!
+        val note = store.editor.note("d1")!!
         assertFalse(note.toFile)
         assertNull(note.fileKind)
     }
@@ -177,10 +177,10 @@ class JournalStoreTest {
         store.saveTree(SyncTree("h", folders = listOf(TreeFolder("f1", "F", position = "a0")), notes = emptyList()))
         heldDaily()
         // Moved, then trashed, before either was sent (A430: the move is filed first).
-        store.moveNote("d1", "f1")
-        store.moveToTrash("d1")
-        assertFalse(store.addPeriodicNote(today, "daily", "2026-10-21", "daily", "2026-10-21"))
-        val note = store.note("d1")!!
+        store.placement.moveNote("d1", "f1")
+        store.trash.moveToTrash("d1")
+        assertFalse(store.periodic.addPeriodicNote(today, "daily", "2026-10-21", "daily", "2026-10-21"))
+        val note = store.editor.note("d1")!!
         // Out of Trash here, and the move made here still goes (review R-N1).
         assertFalse(note.deleted)
         assertTrue(note.toFile)
@@ -192,17 +192,17 @@ class JournalStoreTest {
     @Test
     fun todayOnANoteDeletedForGoodMakesItAfreshAndKeepsTheEditsKeptApart() = runTest {
         heldDaily()
-        store.addPending("d1", "U2", store.note("d1")!!.epoch)
+        store.editor.addPending("d1", "U2", store.editor.note("d1")!!.epoch)
         // Deleted for good elsewhere, with an edit not sent: kept apart for its conflict copy.
-        store.purged("d1")
-        assertTrue(store.note("d1")!!.gone)
+        store.trash.purged("d1")
+        assertTrue(store.editor.note("d1")!!.gone)
         val keptApart = db.updates().updates("d1", UpdateEntity.CONFLICT)
         assertEquals(listOf("U2"), keptApart.map { it.update })
         val bases = db.updates().updates("d1", UpdateEntity.BASE).map { it.id }
         assertTrue(bases.isNotEmpty())
         // Today makes it afresh: listed, to upload with no epoch and file through the daily intent.
-        assertTrue(store.addPeriodicNote(today, "daily", "2026-10-21", "daily", "2026-10-21"))
-        val note = store.note("d1")!!
+        assertTrue(store.periodic.addPeriodicNote(today, "daily", "2026-10-21", "daily", "2026-10-21"))
+        val note = store.editor.note("d1")!!
         assertFalse(note.gone)
         assertFalse(note.deleted)
         assertEquals("daily", note.kind)
@@ -213,7 +213,7 @@ class JournalStoreTest {
         // The edits kept apart and their base are untouched, so their conflict copy is still made.
         assertEquals(keptApart.map { it.id }, db.updates().updates("d1", UpdateEntity.CONFLICT).map { it.id })
         assertEquals(bases, db.updates().updates("d1", UpdateEntity.BASE).map { it.id })
-        val copy = store.conflictSet("d1")!!
+        val copy = store.conflicts.conflictSet("d1")!!
         assertEquals(listOf("U2"), copy.edits.map { it.update })
         assertTrue(copy.base.isNotEmpty())
     }
@@ -230,24 +230,24 @@ class JournalStoreTest {
                 ),
             ),
         )
-        assertEquals("daily", store.note("d1")!!.kind)
-        assertEquals("2026-10-21", store.note("d1")!!.period)
-        assertEquals("weekly", store.note("w1")!!.kind)
-        assertEquals("note", store.note("n1")!!.kind)
-        assertNull(store.note("n1")!!.period)
+        assertEquals("daily", store.editor.note("d1")!!.kind)
+        assertEquals("2026-10-21", store.editor.note("d1")!!.period)
+        assertEquals("weekly", store.editor.note("w1")!!.kind)
+        assertEquals("note", store.editor.note("n1")!!.kind)
+        assertNull(store.editor.note("n1")!!.period)
         // The calendar marks the journal notes.
-        val marks = store.observeJournalMarks().first()
+        val marks = store.periodic.observeJournalMarks().first()
         assertEquals(2, marks.size)
     }
 
     @Test
     fun aChangesRowFromAnOlderServerKeepsTheKindRoomHolds() = runTest {
-        store.addPeriodicNote(today, "daily", "2026-10-21", "daily", "2026-10-21")
+        store.periodic.addPeriodicNote(today, "daily", "2026-10-21", "daily", "2026-10-21")
         // A server from before T40 P5 sends no kind or period (review N2).
         store.saveChanges(ChangesPage(1, notes = listOf(ChangedNote("d1", 1, "2026-10-21", "", 10, seq = 1))))
-        assertEquals("daily", store.note("d1")!!.kind)
-        assertEquals("2026-10-21", store.note("d1")!!.period)
-        assertEquals(listOf("2026-10-21"), store.observeJournalMarks().first().map { it.period })
+        assertEquals("daily", store.editor.note("d1")!!.kind)
+        assertEquals("2026-10-21", store.editor.note("d1")!!.period)
+        assertEquals(listOf("2026-10-21"), store.periodic.observeJournalMarks().first().map { it.period })
     }
 
     @Test
@@ -261,12 +261,12 @@ class JournalStoreTest {
                 ),
             ),
         )
-        assertEquals("daily", store.note("d1")!!.kind)
-        assertEquals("2026-10-21", store.note("d1")!!.period)
-        assertEquals("note", store.note("n1")!!.kind)
+        assertEquals("daily", store.editor.note("d1")!!.kind)
+        assertEquals("2026-10-21", store.editor.note("d1")!!.period)
+        assertEquals("note", store.editor.note("n1")!!.kind)
         // A tree from an older server sends neither: what Room holds stands.
         store.saveTree(SyncTree("h2", notes = listOf(TreeNote("d1", null, "a0"), TreeNote("n1", null, "a1"))))
-        assertEquals("daily", store.note("d1")!!.kind)
+        assertEquals("daily", store.editor.note("d1")!!.kind)
     }
 
     @Test
@@ -280,17 +280,17 @@ class JournalStoreTest {
                 ),
             ),
         )
-        assertEquals(listOf("2026-10-21"), store.observeJournalMarks().first().map { it.period })
-        store.purged("d1")
-        assertTrue(store.observeJournalMarks().first().isEmpty())
+        assertEquals(listOf("2026-10-21"), store.periodic.observeJournalMarks().first().map { it.period })
+        store.trash.purged("d1")
+        assertTrue(store.periodic.observeJournalMarks().first().isEmpty())
     }
 
     @Test
     fun aMoveReplacesADailyIntentStillWaiting() = runTest {
         store.saveTree(SyncTree("h", folders = listOf(TreeFolder("f1", "F", position = "a0")), notes = emptyList()))
-        store.addPeriodicNote(PageNote("d1", "2026-10-21", "U1"), "daily", "2026-10-21", "daily", "2026-10-21")
-        store.moveNote("d1", "f1")
-        val note = store.note("d1")!!
+        store.periodic.addPeriodicNote(PageNote("d1", "2026-10-21", "U1"), "daily", "2026-10-21", "daily", "2026-10-21")
+        store.placement.moveNote("d1", "f1")
+        val note = store.editor.note("d1")!!
         // Filed as a move now (the user's explicit choice wins); no daily intent left.
         assertNull(note.fileKind)
         assertNull(note.fileDate)

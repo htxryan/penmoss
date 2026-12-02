@@ -125,11 +125,11 @@
 }
 
 /* A row whose control is a form under its label (the commit identity, the token). */
-.lf-row.nset-stack {
+.settings-row.nset-stack {
   flex-wrap: wrap;
 }
 
-.nset-stack > :not(.lf-row-text) {
+.nset-stack > :not(.settings-row-text) {
   flex: 1 0 100%;
   max-width: 30rem;
   margin-top: 0.6rem;

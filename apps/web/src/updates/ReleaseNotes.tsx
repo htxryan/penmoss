@@ -56,14 +56,14 @@ export function WhatsNew({
     >
       <summary
         data-event="settings.updates.whats-new"
-        className="lf-sub updates-whats-new-summary"
+        className="settings-sub updates-whats-new-summary"
         data-testid="whats-new-summary"
       >
         <Icon name="chevR" size={14} className="updates-whats-new-chevron" />
-        <h3 className="lf-sub-name" id={`${id}-h`}>
+        <h3 className="settings-sub-name" id={`${id}-h`}>
           What’s New
         </h3>
-        <span className="lf-sub-hint" data-testid="whats-new-count">
+        <span className="settings-sub-hint" data-testid="whats-new-count">
           {whatsNewSummary(view, current, offered)}
         </span>
       </summary>

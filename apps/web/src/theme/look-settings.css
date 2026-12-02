@@ -4,14 +4,14 @@
  * what they change, A1633). The theme editor is its controls beside its preview; on a narrow
  * window (the page's own width under 40rem) the preview goes under them. Every colour is a token.
  */
-.lf-page {
+.settings-pane {
   container-type: inline-size;
 }
 
-.lf-split {
-  --lf-preview: 20rem;
+.settings-split {
+  --settings-preview: 20rem;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) var(--lf-preview);
+  grid-template-columns: minmax(0, 1fr) var(--settings-preview);
   gap: 1.5rem;
   align-items: start;
   margin-top: 1rem;
@@ -23,8 +23,8 @@
  * shown has the page's background and the accent under it; the other is darker. They hold still
  * under the pinned header while the page scrolls under them.
  */
-.lf-tabs {
-  --lf-tab-off: color-mix(in oklab, var(--pm-bg), var(--pm-shadow-color) 5%);
+.settings-tabs {
+  --settings-tab-off: color-mix(in oklab, var(--pm-bg), var(--pm-shadow-color) 5%);
 
   position: sticky;
   z-index: 3;
@@ -37,11 +37,11 @@
   background: var(--pm-bg);
 }
 
-:root[data-mode='dark'] .lf-tabs {
-  --lf-tab-off: color-mix(in oklab, var(--pm-bg), var(--pm-shadow-color) 25%);
+:root[data-mode='dark'] .settings-tabs {
+  --settings-tab-off: color-mix(in oklab, var(--pm-bg), var(--pm-shadow-color) 25%);
 }
 
-.lf-tab {
+.settings-tab {
   position: relative;
   display: flex;
   align-items: center;
@@ -51,7 +51,7 @@
   padding: 0 1rem;
   border: 0;
   border-radius: 0;
-  background: var(--lf-tab-off);
+  background: var(--settings-tab-off);
   color: var(--pm-muted);
   font: inherit;
   font-size: var(--pm-text-item);
@@ -60,20 +60,20 @@
   cursor: pointer;
 }
 
-.lf-tab + .lf-tab {
+.settings-tab + .settings-tab {
   border-left: 1px solid var(--pm-border-soft);
 }
 
-.lf-tab:hover {
+.settings-tab:hover {
   color: var(--pm-fg);
 }
 
-.lf-tab[aria-selected='true'] {
+.settings-tab[aria-selected='true'] {
   background: var(--pm-bg);
   color: var(--pm-fg);
 }
 
-.lf-tab[aria-selected='true']::after {
+.settings-tab[aria-selected='true']::after {
   position: absolute;
   inset: auto 0 -1px;
   height: 2px;
@@ -81,43 +81,43 @@
   content: '';
 }
 
-.lf-tab:focus-visible {
+.settings-tab:focus-visible {
   outline: 2px solid var(--pm-focus);
   outline-offset: -2px;
 }
 
-.lf-tabpanel {
+.settings-tabpanel {
   min-width: 0;
   margin-top: 1rem;
 }
 
-.lf-tabpanel[hidden] {
+.settings-tabpanel[hidden] {
   display: none;
 }
 
 /* The Preview tab: a line naming what it shows, then the preview as large as the page allows. */
-.lf-preview-panel {
+.settings-preview-panel {
   --preview-zoom-height: calc(100vh - 16rem);
 
   display: grid;
   gap: 0.75rem;
 }
 
-.lf-preview-panel > .lf-help {
+.settings-preview-panel > .settings-help {
   margin: 0;
   font-size: var(--pm-text-help);
 }
 
-.lf-preview-panel .app-preview {
+.settings-preview-panel .app-preview {
   margin: 0 auto;
 }
 
-.lf-controls {
+.settings-controls {
   min-width: 0;
 }
 
 /* A group's subhead, its rule running to the column's edge. */
-.lf-sub {
+.settings-sub {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -128,14 +128,14 @@
   font-weight: var(--pm-weight-group-head);
 }
 
-.lf-sub::after {
+.settings-sub::after {
   flex: 1 1 2rem;
   height: 1px;
   background: var(--pm-border-soft);
   content: '';
 }
 
-.lf-controls > .lf-sub:first-child {
+.settings-controls > .settings-sub:first-child {
   margin-top: 0;
 }
 
@@ -143,17 +143,17 @@
  * The group's name, a heading inside the subhead (A1559). The subhead keeps the place and size
  * `.settings-section h3` gave it while it was the heading itself; the name inside only inherits.
  */
-.settings-section .lf-sub {
+.settings-section .settings-sub {
   margin: 2rem 0 0.5rem;
   font-size: var(--pm-text-lg);
 }
 
-.lf-sub > .lf-sub-name {
+.settings-sub > .settings-sub-name {
   margin: 0;
   font: inherit;
 }
 
-.lf-sub-hint {
+.settings-sub-hint {
   color: var(--pm-muted);
   font-size: var(--pm-text-help);
   font-weight: var(--pm-weight-help);
@@ -161,16 +161,16 @@
 
 /*
  * A setting kept on this device alone (A1559): a laptop, its words in the tooltip. Beside the
- * row's label (`lf-row-name`) or after a group's name.
+ * row's label (`settings-row-name`) or after a group's name.
  */
-.lf-row-name {
+.settings-row-name {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.4rem;
 }
 
-.lf-scope {
+.settings-scope {
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -179,12 +179,12 @@
   cursor: help;
 }
 
-.lf-scope:hover {
+.settings-scope:hover {
   color: var(--pm-fg);
 }
 
 /* A bordered list of rows. */
-.lf-group {
+.settings-group {
   min-width: 0;
   margin: 0;
   padding: 0;
@@ -193,53 +193,53 @@
   list-style: none;
 }
 
-.lf-group > * + * {
+.settings-group > * + * {
   border-top: 1px solid var(--pm-border-soft);
 }
 
 /* Two columns of rows (the title bar's buttons); one on a narrow page. */
-.lf-group-two {
+.settings-group-two {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 }
 
-.lf-group-two > * {
+.settings-group-two > * {
   border-top: 1px solid var(--pm-border-soft);
 }
 
-.lf-group-two > :nth-child(-n + 2) {
+.settings-group-two > :nth-child(-n + 2) {
   border-top: 0;
 }
 
-.lf-group-two > :nth-child(even) {
+.settings-group-two > :nth-child(even) {
   border-left: 1px solid var(--pm-border-soft);
 }
 
 /* Each cell one line at any width: icon, name, then its switch at the end. */
-.lf-group-two > .lf-row {
+.settings-group-two > .settings-row {
   flex-wrap: nowrap;
 }
 
-.lf-group-two > .lf-row > .lf-row-text {
+.settings-group-two > .settings-row > .settings-row-text {
   flex: 1 1 0;
 }
 
-.lf-group-two > .lf-row > .lf-row-control {
+.settings-group-two > .settings-row > .settings-row-control {
   flex: none;
 }
 
 /* A long name wraps beside its icon, never under it. */
-.lf-group-two .lf-row-label {
+.settings-group-two .settings-row-label {
   flex-wrap: nowrap;
   align-items: flex-start;
 }
 
-.lf-group-two .lf-row-label > .i {
+.settings-group-two .settings-row-label > .i {
   flex: none;
   margin-top: 0.15rem;
 }
 
-.lf-row {
+.settings-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -248,14 +248,14 @@
   padding: 0.5rem 0.75rem;
 }
 
-.lf-row-text {
+.settings-row-text {
   display: grid;
   flex: 1 1 10rem;
   gap: 0.15rem;
   min-width: 0;
 }
 
-.lf-row-label {
+.settings-row-label {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
@@ -265,11 +265,11 @@
   font-weight: var(--pm-weight-row-label);
 }
 
-.lf-row-label .i {
+.settings-row-label .i {
   color: var(--pm-muted);
 }
 
-.lf-row-help {
+.settings-row-help {
   color: var(--pm-muted);
   font-size: var(--pm-text-help);
   line-height: var(--pm-leading-help);
@@ -277,7 +277,7 @@
   overflow-wrap: anywhere;
 }
 
-.lf-row-control {
+.settings-row-control {
   display: flex;
   flex: 0 1 auto;
   flex-wrap: wrap;
@@ -288,56 +288,56 @@
   margin-left: auto;
 }
 
-.lf-row-control > .pm-select {
+.settings-row-control > .pm-select {
   width: 12rem;
 }
 
 /* A row's own status or alert, under its help (SettingRow's `extra`). */
-.lf-row-note {
+.settings-row-note {
   margin: 0.2rem 0 0;
   color: var(--pm-muted);
   font-size: var(--pm-text-help);
   line-height: var(--pm-leading-help);
 }
 
-.lf-row-note[role='alert'] {
+.settings-row-note[role='alert'] {
   color: var(--pm-danger);
 }
 
 /* A control's empty value (no hotkey). */
-.lf-none {
+.settings-none {
   color: var(--pm-muted);
   font-size: var(--pm-text-item);
 }
 
 /* A choice that fills its row (Quick Capture's Saves To): the whole row is the radio's label. */
-.lf-choice {
+.settings-option {
   cursor: pointer;
 }
 
-.lf-choice:hover {
+.settings-option:hover {
   background: var(--pm-hover);
 }
 
-.lf-choice input {
+.settings-option input {
   flex: none;
   margin: 0;
   accent-color: var(--pm-accent);
 }
 
-.lf-choice:has(input:focus-visible) {
+.settings-option:has(input:focus-visible) {
   outline: 2px solid var(--pm-focus);
   outline-offset: -2px;
 }
 
-.lf-help {
+.settings-help {
   margin: 0.5rem 0 0;
   color: var(--pm-muted);
   font-size: var(--pm-text-help);
   line-height: var(--pm-leading-help);
 }
 
-.lf-actions {
+.settings-action-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -345,12 +345,12 @@
   margin-top: 0.75rem;
 }
 
-.lf-actions > .lf-help {
+.settings-action-row > .settings-help {
   margin: 0;
 }
 
 /* A switch: a native checkbox drawn as on and off. */
-.lf-switch {
+.settings-switch {
   position: relative;
   flex: none;
   width: 2.1rem;
@@ -366,7 +366,7 @@
     border-color var(--pm-fast);
 }
 
-.lf-switch::before {
+.settings-switch::before {
   position: absolute;
   top: 2px;
   left: 2px;
@@ -377,28 +377,28 @@
   transition: transform var(--pm-fast);
 }
 
-.lf-switch:checked {
+.settings-switch:checked {
   border-color: var(--pm-accent);
   background: var(--pm-accent);
 }
 
-.lf-switch:checked::before {
+.settings-switch:checked::before {
   background: var(--pm-on-accent);
   transform: translateX(0.9rem);
 }
 
-.lf-switch:focus-visible {
+.settings-switch:focus-visible {
   outline: 2px solid var(--pm-focus);
   outline-offset: 2px;
 }
 
-.lf-switch:disabled {
+.settings-switch:disabled {
   cursor: default;
   opacity: 0.5;
 }
 
 /* An option under a row's name (Show Notebook Names under Quick Access). */
-.lf-suboption {
+.settings-suboption {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
@@ -406,19 +406,19 @@
   cursor: pointer;
 }
 
-.lf-suboption input {
+.settings-suboption input {
   margin: 0;
   accent-color: var(--pm-accent);
 }
 
 /* − 10 + */
-.lf-stepper {
+.settings-stepper {
   display: inline-flex;
   align-items: center;
   gap: 0.15rem;
 }
 
-.lf-stepper-value {
+.settings-stepper-value {
   min-width: 1.75rem;
   font-size: var(--pm-text-item);
   font-variant-numeric: tabular-nums;
@@ -426,13 +426,13 @@
 }
 
 /* Fields turned on and off as chips; the checkbox covers its chip, so a click lands on it. */
-.lf-chips {
+.settings-chips {
   display: flex;
   flex-wrap: wrap;
   gap: 0.4rem;
 }
 
-.lf-chip {
+.settings-chip {
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -449,7 +449,7 @@
     color var(--pm-fast);
 }
 
-.lf-chip input {
+.settings-chip input {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -459,42 +459,42 @@
   opacity: 0;
 }
 
-.lf-chip:hover {
+.settings-chip:hover {
   border-color: var(--pm-border-strong);
   color: var(--pm-fg);
 }
 
-.lf-chip:has(input:checked) {
+.settings-chip:has(input:checked) {
   border-color: var(--pm-accent-line);
   background: var(--pm-accent-soft);
   color: var(--pm-fg);
 }
 
-.lf-chip:has(input:checked) .i {
+.settings-chip:has(input:checked) .i {
   color: var(--pm-accent);
 }
 
-.lf-chip:has(input:focus-visible) {
+.settings-chip:has(input:focus-visible) {
   outline: 2px solid var(--pm-focus);
   outline-offset: 2px;
 }
 
-.lf-chip:has(input:disabled) {
+.settings-chip:has(input:disabled) {
   opacity: 0.6;
 }
 
-.lf-chip:has(input:disabled) input {
+.settings-chip:has(input:disabled) input {
   cursor: not-allowed;
 }
 
 /* Rows that reorder: a handle, and a line where a dragged row will land. */
-.lf-grip {
+.settings-grip {
   flex: none;
   color: var(--pm-muted);
   cursor: grab;
 }
 
-.lf-grip:active {
+.settings-grip:active {
   cursor: grabbing;
 }
 
@@ -510,12 +510,12 @@
   box-shadow: inset 0 -2px 0 var(--pm-accent);
 }
 
-.lf-reorder-item > .lf-row {
+.settings-reorder-item > .settings-row {
   padding-left: 0.35rem;
 }
 
 /* The preview beside the controls, in sight as the page scrolls, under the pinned header. */
-.lf-preview-col {
+.settings-preview-col {
   position: sticky;
   top: calc(var(--pm-hit) + 0.75rem);
   display: grid;
@@ -523,30 +523,30 @@
   min-width: 0;
 }
 
-.lf-label {
+.settings-label {
   margin: 0;
   color: var(--pm-muted);
   font-size: var(--pm-text-list-head);
   font-weight: var(--pm-weight-list-head);
 }
 
-.lf-preview-col > .lf-help {
+.settings-preview-col > .settings-help {
   margin: 0;
   font-size: var(--pm-text-help);
 }
 
-.lf-preview-col .app-preview,
-.lf-preview-col .theme-contrast {
+.settings-preview-col .app-preview,
+.settings-preview-col .theme-contrast {
   margin: 0;
 }
 
-.lf-controls .theme-grid {
+.settings-controls .theme-grid {
   grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
   margin-top: 0.75rem;
 }
 
 /* The Sidebar's preview's frame (the Note's is AppPreview's), in the theme's colours. */
-.lf-preview {
+.settings-preview {
   overflow: hidden;
   border: 1px solid var(--pm-border);
   background: var(--pm-bg);
@@ -558,7 +558,7 @@
  * Settings → Sidebar's preview (A1564): the sidebar itself, at its real size and own width on the
  * Preview tab (A1633), cut off at a height with its foot fading out, as a window's sidebar runs on.
  */
-.lf-sidebar-preview {
+.settings-sidebar-preview {
   display: block;
   width: max-content;
   max-width: 100%;
@@ -569,18 +569,18 @@
   mask-image: linear-gradient(to bottom, currentcolor 85%, transparent);
 }
 
-.lf-sidebar-preview > .sidebar {
-  width: var(--lf-sidebar-width);
+.settings-sidebar-preview > .sidebar {
+  width: var(--settings-sidebar-width);
   border-right: 0;
 }
 
 /* Settings → Symbols (Show the Keys): each row its handle, keys, glyph, colour and Remove. */
-.symbol-list.lf-group {
+.symbol-list.settings-group {
   display: block;
   margin: 1rem 0;
 }
 
-.symbol-list.lf-group > .symbol-row {
+.symbol-list.settings-group > .symbol-row {
   flex-wrap: nowrap;
   padding: 0.35rem 0.6rem 0.35rem 0.35rem;
 }
@@ -639,7 +639,7 @@
   left: 0;
 }
 
-.symbol-foot > .lf-help {
+.symbol-foot > .settings-help {
   margin: 0;
   font-variant-numeric: tabular-nums;
 }
@@ -662,38 +662,38 @@
   width: 100%;
 }
 
-.lf-row .font-size-row {
+.settings-row .font-size-row {
   flex-wrap: nowrap;
 }
 
-.lf-row .font-size-range {
+.settings-row .font-size-range {
   width: 6.5rem;
   min-width: 0;
   flex: none;
 }
 
 @container (max-width: 40rem) {
-  .lf-split {
+  .settings-split {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .lf-preview-col {
+  .settings-preview-col {
     position: static;
   }
 
-  .lf-group-two {
+  .settings-group-two {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .lf-group-two > :nth-child(2) {
+  .settings-group-two > :nth-child(2) {
     border-top: 1px solid var(--pm-border-soft);
   }
 
-  .lf-group-two > :nth-child(even) {
+  .settings-group-two > :nth-child(even) {
     border-left: 0;
   }
 
-  .symbol-list.lf-group > .symbol-row {
+  .symbol-list.settings-group > .symbol-row {
     flex-wrap: wrap;
   }
 
@@ -718,11 +718,11 @@
 }
 
 @media (max-width: 700px), (pointer: coarse) {
-  .lf-row {
+  .settings-row {
     min-height: var(--pm-hit);
   }
 
-  .lf-chip {
+  .settings-chip {
     min-height: var(--pm-hit);
   }
 }

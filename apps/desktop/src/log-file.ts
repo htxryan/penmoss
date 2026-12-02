@@ -18,19 +18,8 @@
  *
  * Only the app writes it: the CLI (`cli-mode.ts`) and the MCP server keep logging to stderr.
  */
-import { createReadStream, createWriteStream } from 'node:fs';
-import {
-  mkdir,
-  open,
-  readdir,
-  rename,
-  stat,
-  unlink,
-  utimes,
-  type FileHandle,
-} from 'node:fs/promises';
+import { mkdir, open, readdir, rename, stat, unlink, type FileHandle } from 'node:fs/promises';
 import { join } from 'node:path';
-import { pipeline } from 'node:stream/promises';
 import {
   createScrubber,
   DEFAULT_LIMITS,
@@ -43,14 +32,16 @@ import {
   type ScrubKnown,
   type Scrubber,
 } from '@penmoss/core/analytics';
+import { dropHead, lineAfter, linesBackwards, offsetFrom, sizeOf } from './log-lines';
+
+export { linesBackwards, offsetFrom } from './log-lines';
+export { LineBudget } from './line-budget';
 
 export type LogLevel = 'info' | 'warn' | 'error';
 
 export type LogLimits = Pick<Limits, 'logs.fileKb' | 'logs.files' | 'logs.days'>;
 
 const LOG_FILE = 'penmoss.log';
-/** Bytes read at a time, backwards or forwards. */
-const CHUNK = 64 * 1024;
 /** The longest message a line keeps (characters). */
 const MAX_MESSAGE = 4000;
 /** A scrubber numbers repositories and ids; a fresh one after this many lines keeps it small. */
@@ -78,123 +69,6 @@ interface LogFileOptions {
 export interface ReportLogs {
   readonly lines: readonly string[];
   readonly bytes: number;
-}
-
-/** The lines of `path`, newest first, read backwards a chunk at a time. */
-export async function* linesBackwards(path: string, chunk = CHUNK): AsyncGenerator<string> {
-  let handle: FileHandle;
-  try {
-    handle = await open(path, 'r');
-  } catch {
-    return;
-  }
-  try {
-    const { size } = await handle.stat();
-    let position = size;
-    let rest = Buffer.alloc(0);
-    while (position > 0) {
-      const length = Math.min(chunk, position);
-      position -= length;
-      const buffer = Buffer.alloc(length);
-      await handle.read(buffer, 0, length, position);
-      const data = rest.length > 0 ? Buffer.concat([buffer, rest]) : buffer;
-      let end = data.length;
-      for (let index = data.length - 1; index >= 0; index--) {
-        if (data[index] !== 0x0a) continue;
-        if (index + 1 < end) yield data.toString('utf8', index + 1, end);
-        end = index;
-      }
-      rest = Buffer.from(data.subarray(0, end));
-    }
-    if (rest.length > 0) yield rest.toString('utf8');
-  } finally {
-    await handle.close();
-  }
-}
-
-/**
- * Where the first line at or after `cutoff` starts in `path` (a line without a time belongs to
- * the line before it), reading forwards from the start; the file's size when every line is older.
- */
-export async function offsetFrom(path: string, cutoff: number): Promise<number> {
-  const handle = await open(path, 'r');
-  try {
-    const { size } = await handle.stat();
-    let position = 0;
-    let lineStart = 0;
-    let pending = Buffer.alloc(0);
-    while (position < size) {
-      const length = Math.min(CHUNK, size - position);
-      const buffer = Buffer.alloc(length);
-      await handle.read(buffer, 0, length, position);
-      position += length;
-      const data = pending.length > 0 ? Buffer.concat([pending, buffer]) : buffer;
-      let start = 0;
-      for (let index = 0; index < data.length; index++) {
-        if (data[index] !== 0x0a) continue;
-        const time = lineTime(data.toString('utf8', start, Math.min(index, start + 40)) + ' ');
-        if (time !== null && time >= cutoff) return lineStart;
-        lineStart += index + 1 - start;
-        start = index + 1;
-      }
-      pending = Buffer.from(data.subarray(start));
-    }
-    if (pending.length > 0) {
-      const time = lineTime(pending.toString('utf8', 0, Math.min(pending.length, 40)) + ' ');
-      if (time !== null && time >= cutoff) return lineStart;
-    }
-    return size;
-  } finally {
-    await handle.close();
-  }
-}
-
-/** Where the line after byte `from` starts (so a cut keeps whole lines); the size if none. */
-async function lineAfter(path: string, from: number): Promise<number> {
-  const handle = await open(path, 'r');
-  try {
-    const { size } = await handle.stat();
-    let position = Math.max(0, from);
-    while (position < size) {
-      const length = Math.min(CHUNK, size - position);
-      const buffer = Buffer.alloc(length);
-      await handle.read(buffer, 0, length, position);
-      const index = buffer.indexOf(0x0a);
-      if (index !== -1) return position + index + 1;
-      position += length;
-    }
-    return size;
-  } finally {
-    await handle.close();
-  }
-}
-
-/**
- * Keeps `path` from byte `offset` on, by a streaming copy renamed over it. The copy keeps the
- * file's times: its newest line is as old as it was.
- */
-async function dropHead(path: string, offset: number): Promise<void> {
-  if (offset <= 0) return;
-  const info = await stat(path);
-  if (offset >= info.size) {
-    await unlink(path);
-    return;
-  }
-  const temporary = `${path}.trim`;
-  await pipeline(
-    createReadStream(path, { start: offset }),
-    createWriteStream(temporary, { mode: 0o600 }),
-  );
-  await utimes(temporary, info.atime, info.mtime);
-  await rename(temporary, path);
-}
-
-async function sizeOf(path: string): Promise<number> {
-  try {
-    return (await stat(path)).size;
-  } catch {
-    return 0;
-  }
 }
 
 export class LogFile {
@@ -530,35 +404,5 @@ export class LogFile {
     await this.flushed();
     this.closed = true;
     await this.run(() => this.closeCurrent());
-  }
-}
-
-/** At most `perMinute` lines a minute from one source (the pages' console and error ring). */
-export class LineBudget {
-  private readonly recent: number[] = [];
-  private dropped = 0;
-
-  constructor(
-    private readonly perMinute = 50,
-    private readonly now: () => number = Date.now,
-  ) {}
-
-  /** Whether one more line may be written now; counts it when it may. */
-  take(): boolean {
-    const now = this.now();
-    while (this.recent.length > 0 && now - this.recent[0]! >= 60_000) this.recent.shift();
-    if (this.recent.length >= this.perMinute) {
-      this.dropped += 1;
-      return false;
-    }
-    this.recent.push(now);
-    return true;
-  }
-
-  /** How many were refused since the last call (to say so once in the log). */
-  takeDropped(): number {
-    const dropped = this.dropped;
-    this.dropped = 0;
-    return dropped;
   }
 }

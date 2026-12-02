@@ -11,7 +11,7 @@ import { hasTabs, navigate, notePath, openPath } from '../router';
 import { useWorkspaceState } from '../workspace/hooks';
 import { GraphInputCache } from './data';
 import { graphPath } from './path';
-import './graph.css';
+import '@penmoss/ui/app/graph/graph.css';
 import { addressOf } from '../address';
 
 export interface GraphPageProps {

@@ -6,9 +6,11 @@
  * which icon a stored value draws (an old name its twin, an alias its icon, a name this build
  * lacks nothing, so the badge shows its letter), Lucide's names and aliases, some icons' shapes
  * as the badge draws them, and what the picker's search finds. The Kotlin `NotebookBadgesTest`
- * reads the same file, and checks the icons the phone ships against it.
+ * reads the same file, and checks the icons the phone ships against it. The badge's settings
+ * keys, presets, inks and old icons aren't cases but data, so they are generated as Kotlin
+ * (`BadgeCore.kt`, A1736) rather than compared.
  *
- * After changing the badge model or Lucide, write the file again:
+ * After changing the badge model or Lucide, write the files again:
  * `PENMOSS_WRITE_CONTRACTS=1 pnpm --filter @penmoss/web test android-badge-contract`.
  */
 import { createHash } from 'node:crypto';
@@ -16,6 +18,12 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { lucideDynamicIconImports } from '@lucide/icons/dynamic';
 import { findGlyphs } from '@penmoss/core/glyph-search';
+import {
+  generated,
+  kotlinFile,
+  kotlinLiteral,
+  kotlinString,
+} from '@penmoss/core/node/kotlin-source';
 import { describe, expect, it } from 'vitest';
 import { ICONS } from '../../src/shell/lucide-catalog';
 import {
@@ -35,6 +43,12 @@ import {
 import { LUCIDE_PREFIX } from '../../src/shell/lucide';
 
 const FILE = fileURLToPath(new URL('../../../android/contract/badge-v1.json', import.meta.url));
+const KOTLIN = fileURLToPath(
+  new URL(
+    '../../../android/engine-bridge/src/main/kotlin/app/penmoss/engine/settings/BadgeCore.kt',
+    import.meta.url,
+  ),
+);
 const WEB = JSON.parse(
   readFileSync(fileURLToPath(new URL('../../package.json', import.meta.url)), 'utf8'),
 ) as { dependencies: Record<string, string> };
@@ -158,14 +172,8 @@ async function expected() {
   const [id, name] = NOTEBOOKS[0]!;
   return {
     $comment:
-      "The web's notebook badges (apps/web/src/sources/badge.ts) and Lucide, for the phone's (A1579). Written by apps/web/test/unit/android-badge-contract.test.ts; read by the Kotlin NotebookBadgesTest.",
+      "The web's notebook badges (apps/web/src/sources/badge.ts) and Lucide, for the phone's (A1579): the cases the phone replays; the keys, presets, inks and old icons are generated as BadgeCore.kt. Written by apps/web/test/unit/android-badge-contract.test.ts; read by the Kotlin NotebookBadgesTest.",
     version: 1,
-    keys: { color: BADGE_COLOR_SETTING, glyph: BADGE_GLYPH_SETTING },
-    lucidePrefix: LUCIDE_PREFIX,
-    firstIcon: FIRST_BADGE_ICON,
-    ink: { light: INK_LIGHT, dark: INK_DARK },
-    presets: BADGE_PRESETS.map(({ id: preset, label, hex }) => ({ id: preset, label, hex })),
-    oldIcons: APP_ICON_IN_LUCIDE,
     defaults: NOTEBOOKS.map(([each, called]) => ({
       id: each,
       name: called,
@@ -199,6 +207,49 @@ async function expected() {
     }),
   };
 }
+
+const INDENT = '    ';
+
+function kotlin(): string {
+  const constant = (doc: string, name: string, value: string) =>
+    `${INDENT}/** ${doc} */\n${INDENT}const val ${name} = ${kotlinString(value)}`;
+  const presets = BADGE_PRESETS.map(
+    ({ id, label, hex }) =>
+      `${INDENT}${INDENT}BadgePreset(${[id, label, hex].map(kotlinString).join(', ')}),\n`,
+  ).join('');
+  return kotlinFile({
+    pkg: 'app.penmoss.engine.settings',
+    writer: { package: '@penmoss/web', test: 'test/unit/android-badge-contract.test.ts' },
+    about: ['Notebook badges’ data, as the web keeps it: `apps/web/src/sources/badge.ts` (A1579).'],
+    declarations: [
+      [
+        'internal object BadgeCore {',
+        constant('The notebook setting holding the badge’s colour.', 'COLOR', BADGE_COLOR_SETTING),
+        constant('The notebook setting holding the badge’s glyph.', 'GLYPH', BADGE_GLYPH_SETTING),
+        constant(
+          'How a Lucide icon is stored: `lucide:` and its name.',
+          'LUCIDE_PREFIX',
+          LUCIDE_PREFIX,
+        ),
+        constant('The icon a new Icon badge starts with.', 'FIRST_ICON', FIRST_BADGE_ICON),
+        constant('The glyph’s ink on a dark colour.', 'INK_LIGHT', INK_LIGHT),
+        constant('The glyph’s ink on a light colour.', 'INK_DARK', INK_DARK),
+        `${INDENT}/** The presets, in the picker’s order (\`NOTEBOOK_BADGE_COLOURS\`). */`,
+        `${INDENT}val PRESETS: List<BadgePreset> = listOf(\n${presets}${INDENT})`,
+        `${INDENT}/** The icons from before Lucide, still read, each drawn as its Lucide twin (A1568). */`,
+        `${INDENT}val OLD_ICONS: Map<String, String> = ${kotlinLiteral(APP_ICON_IN_LUCIDE, INDENT)}`,
+        '}',
+      ].join('\n'),
+    ],
+  });
+}
+
+describe('BadgeCore.kt', () => {
+  it('is the web’s badge keys, presets, inks and old icons', () => {
+    const text = kotlin();
+    expect(generated(KOTLIN, text)).toBe(text);
+  });
+});
 
 describe('badge contract v1', () => {
   it('is the web’s badge model and Lucide, as the phone must show them', async () => {

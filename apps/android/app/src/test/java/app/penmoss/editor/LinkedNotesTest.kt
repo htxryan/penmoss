@@ -274,7 +274,7 @@ class LinkedNotesTest {
         val info = FromEditor.NoteInfo("n", "2026-10-23T10:00:00-05:00", "note", null, listOf(InfoField("id", "n")), listOf("garden"))
         page(controller, info)
         assertEquals(info, controller.info.value)
-        waitFor { runBlocking { store.linksOf("n") } == listOf("garden") }
+        waitFor { runBlocking { store.index.linksOf("n") } == listOf("garden") }
         // Another note's details are not this screen's.
         page(controller, info.copy(noteId = "other", links = listOf("beds")))
         assertEquals(info, controller.info.value)

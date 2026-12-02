@@ -6,20 +6,32 @@
  * Android editor page dispatches its keys from it, and the Kotlin tests check the native
  * dispatcher, the recorder's normaliser, the conflict rules and Settings → Keyboard shortcuts
  * against it, so the phone cannot drift from the web. A command added here and not given an
- * Android entry fails the Kotlin coverage test (`AndroidCommandsTest`).
+ * Android entry fails the Kotlin coverage test (`AndroidCommandsTest`). The rules' data (the
+ * limits, the named keys, the modifiers' order, the names shown and the settings prefix) is
+ * generated as Kotlin instead (`ShortcutsCore.kt`, A1736).
  *
- * After changing a command, its keys or the rules, write the file again:
+ * After changing a command, its keys or the rules, write the files again:
  * `PENMOSS_WRITE_CONTRACTS=1 pnpm --filter @penmoss/web test shortcuts-contract`.
  */
 import { writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
+  generated,
+  kotlinFile,
+  kotlinLiteral,
+  kotlinString,
+} from '@penmoss/core/node/kotlin-source';
+import {
+  BINDING_PREFIX,
   bindingProblem,
   bindingValueProblem,
   comboFromEvent,
   formatCombo,
   MAX_COMBO_CHARS,
   MAX_COMBOS_PER_COMMAND,
+  MODIFIER_ORDER,
+  NAMED_KEYS,
+  OTHER_NAMES,
   RESERVED_COMBOS,
   usableBindings,
 } from '@penmoss/editor/keys';
@@ -114,7 +126,6 @@ function shortcutsContract() {
   return {
     version: 1,
     platform: 'other',
-    limits: { combosPerCommand: MAX_COMBOS_PER_COMMAND, comboChars: MAX_COMBO_CHARS },
     commands: COMMANDS.map((command) => ({
       id: command.id,
       title: command.title,
@@ -152,6 +163,61 @@ function shortcutsContract() {
     })),
   };
 }
+
+const KOTLIN = resolve(
+  import.meta.dirname,
+  '../../../android/engine-bridge/src/main/kotlin/app/penmoss/engine/keys/ShortcutsCore.kt',
+);
+const INDENT = '    ';
+
+function kotlin(): string {
+  const value = (doc: string, declaration: string) =>
+    `${INDENT}/** ${doc} */\n${INDENT}${declaration}`;
+  return kotlinFile({
+    pkg: 'app.penmoss.engine.keys',
+    writer: { package: '@penmoss/web', test: 'test/unit/shortcuts-contract.test.ts' },
+    about: [
+      'Keyboard shortcuts’ rules as data, as the editor keeps them: `@penmoss/editor/keys` (A491, A492).',
+    ],
+    declarations: [
+      [
+        'internal object ShortcutsCore {',
+        value(
+          'The most combinations one command may store (A491).',
+          `const val MAX_PER_COMMAND = ${MAX_COMBOS_PER_COMMAND}`,
+        ),
+        value(
+          'The most characters one combination may have (A491).',
+          `const val MAX_CHARS = ${MAX_COMBO_CHARS}`,
+        ),
+        value(
+          'Synced settings hold each command’s bindings under this prefix.',
+          `const val BINDING_PREFIX = ${kotlinString(BINDING_PREFIX)}`,
+        ),
+        value(
+          'A combination’s modifiers, in the order it is written.',
+          `val MODIFIER_ORDER: List<String> = ${kotlinLiteral([...MODIFIER_ORDER], INDENT)}`,
+        ),
+        value(
+          'The keys a combination may end in besides letters, digits and F-keys (the web’s `CODE_KEYS`).',
+          `val NAMED_KEYS: Set<String> = ${kotlinLiteral([...NAMED_KEYS], INDENT)}.toSet()`,
+        ),
+        value(
+          'The names a combination’s parts show off Apple platforms.',
+          `val NAMES: Map<String, String> = ${kotlinLiteral(OTHER_NAMES, INDENT)}`,
+        ),
+        '}',
+      ].join('\n'),
+    ],
+  });
+}
+
+describe('ShortcutsCore.kt', () => {
+  it('is the editor’s shortcut rules as data', () => {
+    const text = kotlin();
+    expect(generated(KOTLIN, text)).toBe(text);
+  });
+});
 
 describe('shortcuts contract v1', () => {
   it('is the registry and the binding rules off Apple platforms, exactly', () => {

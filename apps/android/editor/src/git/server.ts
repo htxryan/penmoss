@@ -1,24 +1,23 @@
 /**
- * A git notebook's notes server, inside the engine page (T50 G7, A874): the app's Kotlin talks
- * to it exactly as it talks to the Penmoss API, through `HttpPenmossApi` with a local origin
- * (`https://git.invalid/<localId>/`) whose requests never leave the phone: an OkHttp interceptor
- * hands each one to this page. So Room, the sync engine, the note screens, the Senders and the
- * editor work unchanged for a git notebook, and Kotlin still never reads Yjs (A11).
+ * A git notebook's notes, inside the engine page (T50 G7, A874), as the app's Kotlin calls them:
+ * one named operation per `PenmossApi` method, over the engine's channel (T9 of PEN-219, A1753).
+ * So Room, the sync engine, the note screens, the Senders and the editor work for a git notebook,
+ * and Kotlin still never reads Yjs (A11).
  *
- * - `/sync/tree`, `/sync/changes` and `/sync/batch` answer from the engine's replica: the tree
- *   from the WorkspaceDoc, each note's index row from its doc, and its content as Yjs updates.
- *   Uploads are taken in as local changes (`adopt`, A851), saved before the answer, and pushed
- *   once edits settle. Each note's change clock is its replica `rev` seen here, so whatever a
- *   sync brought (a push that failed after its fetch included) reaches the phone at its next
- *   pass, after a crash too: the revs are saved with the replica (A859's delivery rule).
- * - `/api/*` answers as the server does, through `LocalNotebook` (the CLI's local notes API),
- *   with the shapes the phone reads. Delete for good and History's restore ask the phone's
- *   owner first, in the app's own words (A877).
+ * - `tree`, `changes` and `batch` answer from the engine's replica: the tree from the
+ *   WorkspaceDoc, each note's index row from its doc, and its content as Yjs updates. Uploads are
+ *   taken in as local changes (`adopt`, A851), saved before the answer, and pushed once edits
+ *   settle. Each note's change clock is its replica `rev` seen here, so whatever a sync brought (a
+ *   push that failed after its fetch included) reaches the phone at its next pass, after a crash
+ *   too: the revs are saved with the replica (A859's delivery rule).
+ * - The rest answer through `LocalNotebook` (the CLI's local notes API), with the shapes the phone
+ *   reads. Delete for good and History's restore ask the phone's owner first, in the app's own
+ *   words (A877).
  *
  * The epoch (A1735) is the engine store's own: a store made afresh (its data lost) has a new one,
  * so every copy on the phone is replaced from git instead of being merged into nothing.
  */
-import { isNotebookSetting, type SettingsPlatform } from '@penmoss/core/settings';
+import { isNotebookSetting } from '@penmoss/core/settings';
 import {
   isPurged,
   isUpdate,
@@ -33,7 +32,6 @@ import {
   bundleFromJson,
   bundleToJson,
   LocalError,
-  localFetch,
   type LocalNotebook,
   type TransferItems,
 } from '@penmoss/git-notebook/local';
@@ -83,20 +81,27 @@ import { sha256Hex, sha256HexText } from '@penmoss/core/attachments';
 import { displayTitle } from '@penmoss/core/titles';
 import { copyNote } from '@penmoss/model/records';
 
-/** What the interceptor hands over: the path after the notebook's origin, with its query. */
-export interface LocalRequest {
-  readonly method: string;
-  /** `/sync/tree?since=…`, `/api/notes/<id>/move`. */
-  readonly path: string;
-  readonly headers: Readonly<Record<string, string>>;
-  readonly body: Uint8Array | null;
+/** One of the app's calls (A1753): its operation, its arguments, and the bytes of an upload. */
+export interface NotebookCall {
+  /** `PenmossApi`'s method: `tree`, `moveNote`, `putAttachment`… */
+  readonly op: string;
+  readonly args: Readonly<Record<string, unknown>>;
+  readonly bytes: Uint8Array | null;
 }
 
-export interface LocalReply {
-  readonly status: number;
-  readonly headers: Readonly<Record<string, string>>;
-  readonly body: Uint8Array;
-}
+/**
+ * The answer: its value (and an attachment's bytes), or a refusal, which the app reads as an
+ * `ApiException` with its status and code (and a refused settings change's keys and settings).
+ */
+export type NotebookAnswer =
+  | { readonly ok: true; readonly value: unknown; readonly bytes?: Uint8Array }
+  | {
+      readonly ok: false;
+      readonly status: number;
+      readonly code: string;
+      readonly message: string;
+      readonly [detail: string]: unknown;
+    };
 
 /** What the server needs from the engine host and the app. */
 export interface ServerHooks {
@@ -174,37 +179,29 @@ export async function captureNoteId(captureId: string): Promise<string> {
 }
 const SHA256 = /^[0-9a-f]{64}$/;
 
-/** The app's own route for them: only Penmoss's Kotlin reaches this server (never an agent). */
-const DEVICE_SETTINGS_PATH = '/android/device-settings';
-/** Every phone shares the phones' copy of the look and layout (PEN-156, A1605). */
-const SETTINGS_PLATFORM: SettingsPlatform = 'mobile';
-/**
- * The agent sessions the WorkspaceDoc lists (T60, A1060, A1076), for Send to… and the gone check:
- * the app's own route, as the device settings'.
- */
-const AGENT_SESSIONS_PATH = '/android/agent-sessions';
-/** At most this many settings in one change, as the server's `PUT /api/settings`. */
+/** At most this many settings in one change, as `putSettings`. */
 const DEVICE_SETTINGS_PER_CHANGE = 50;
 const SETTING_KEY = /^[A-Za-z0-9._-]{1,200}$/;
 
 const EPOCH_MISMATCH = 'Epoch mismatch';
 const GONE = 'Gone';
 
-const encoder = new TextEncoder();
-const decoder = new TextDecoder();
-
 type Body = Record<string, unknown>;
 
-const json = (status: number, value: unknown): LocalReply => ({
+const done = (value: unknown): NotebookAnswer => ({ ok: true, value });
+
+const refusal = (
+  status: number,
+  code: string,
+  message: string,
+  extra: Body = {},
+): NotebookAnswer => ({
+  ...extra,
+  ok: false,
   status,
-  headers: { 'content-type': 'application/json' },
-  body: encoder.encode(JSON.stringify(value)),
+  code,
+  message,
 });
-
-const empty = (status: number): LocalReply => ({ status, headers: {}, body: new Uint8Array() });
-
-const refusal = (status: number, code: string, message: string, extra: Body = {}) =>
-  json(status, { error: { code, message, ...extra } });
 
 function newEpoch(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(12));
@@ -223,7 +220,6 @@ export type RecoverAnswer =
 
 export class LocalServer {
   private state: ServerState;
-  private readonly rest: ReturnType<typeof localFetch>;
   /**
    * Room's copies from a store Android cleared (A886) wait here: an exchange of one from another
    * epoch is deferred, so Room keeps it, until the app has had the page bring back what git
@@ -246,7 +242,6 @@ export class LocalServer {
     private readonly saveState: (state: ServerState) => Promise<void>,
   ) {
     this.state = state;
-    this.rest = localFetch(notebook);
   }
 
   get epoch(): string {
@@ -282,29 +277,14 @@ export class LocalServer {
     return this.engine.replica.workspace;
   }
 
-  /** Answers one request; never throws (a failure is a 500 with what went wrong). */
-  async handle(request: LocalRequest): Promise<LocalReply> {
-    const method = request.method.toUpperCase();
-    const url = new URL(request.path, 'https://git.invalid');
+  /** Answers one of the app's calls; never throws (a failure is a refusal saying what went wrong). */
+  async call(call: NotebookCall): Promise<NotebookAnswer> {
     try {
-      let body: Body = {};
-      const raw = request.body;
-      const binary = url.pathname.startsWith('/api/attachments/');
-      if (!binary && raw && raw.byteLength > 0) {
-        const parsed: unknown = JSON.parse(decoder.decode(raw));
-        if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-          return refusal(400, 'invalid_request', 'The request body must be a JSON object');
-        }
-        body = parsed as Body;
-      }
-      const reply = await this.route(method, url, body, request);
-      return reply;
+      return await this.operate(call.op, call.args, call.bytes);
     } catch (error) {
       if (error instanceof LocalError) {
         return refusal(error.status, error.code, error.message, error.details ?? {});
       }
-      if (error instanceof SyntaxError)
-        return refusal(400, 'invalid_request', 'The body is not JSON');
       const coded = error as { status?: unknown; code?: unknown; message?: unknown };
       if (typeof coded?.status === 'number' && typeof coded.code === 'string') {
         return refusal(
@@ -352,204 +332,222 @@ export class LocalServer {
     };
   }
 
-  private async route(
-    method: string,
-    url: URL,
-    body: Body,
-    request: LocalRequest,
-  ): Promise<LocalReply> {
-    const path = url.pathname;
-    const query = url.searchParams;
-    if (path === '/sync/tree' && method === 'GET') return json(200, this.tree(query.get('since')));
-    if (path === '/sync/changes' && method === 'GET') {
-      const since = Number(query.get('since') ?? 0);
-      if (!Number.isSafeInteger(since) || since < 0) {
-        return refusal(400, 'invalid_request', 'since must be a clock value');
+  /** One operation by its name (`PenmossApi`'s method), with its arguments. */
+  private async operate(op: string, args: Body, bytes: Uint8Array | null): Promise<NotebookAnswer> {
+    switch (op) {
+      case 'tree':
+        return done(this.tree(typeof args['since'] === 'string' ? args['since'] : null));
+      case 'changes': {
+        const since = args['since'] ?? 0;
+        if (typeof since !== 'number' || !Number.isSafeInteger(since) || since < 0) {
+          return refusal(400, 'invalid_request', 'since must be a clock value');
+        }
+        return done(await this.changes(since));
       }
-      return json(200, await this.changes(since));
-    }
-    if (path === '/sync/batch' && method === 'POST') return this.batch(body);
-    if (path === '/api/capture' && method === 'POST') return json(200, await this.capture(body));
-    if (path === '/api/sample-notes' && method === 'POST') {
-      return json(200, await this.sampleNotes());
-    }
-    if (path === '/api/daily' && method === 'POST') {
-      const reply = await this.write(() =>
-        this.notebook.daily({
-          period: body['period'] === 'weekly' ? 'weekly' : 'daily',
-          ...(typeof body['date'] === 'string' ? { date: body['date'] } : {}),
-        }),
-      );
-      return json(200, { id: reply.id, created: reply.created });
-    }
-    if (path === '/api/trash' && method === 'GET') return json(200, { notes: this.trashList() });
-    if (path === '/api/folders/trash' && method === 'GET') {
-      return json(200, { folders: this.folderTrash() });
-    }
-    if (path === '/api/folders' && method === 'POST') return this.createFolder(body);
-    if (path === '/api/folders/root' && method === 'PATCH') {
-      return json(
-        200,
-        await this.write(() => this.notebook.patchRoot(sortModeOf(body['sortMode']))),
-      );
-    }
-    if (path.startsWith('/api/ai/')) return this.ai(method, path, body);
-    // Move to Notebook… and Copy to Notebook… (PEN-217): the app takes a bundle from this
-    // notebook's page, gives it to the other notebook's, then for a move removes the originals.
-    if (path === '/api/transfer/bundle' && method === 'POST') {
-      const items = transferItems(body);
-      const bundle = await this.engine.exclusive(() => this.notebook.transferBundle(items));
-      return json(200, { bundle: bundleToJson(bundle) });
-    }
-    if (path === '/api/transfer/take' && method === 'POST') {
-      const bundle = bundleFromJson(body['bundle']);
-      const folderId = body['folderId'] ?? null;
-      if (folderId !== null && (typeof folderId !== 'string' || !FOLDER_ID.test(folderId))) {
-        return refusal(400, 'invalid_request', 'folderId must be a folder id or null');
+      case 'batch':
+        return this.batch(args);
+      case 'capture':
+        return done(await this.capture(args));
+      case 'sampleNotes':
+        return done(await this.sampleNotes());
+      case 'dailyNote': {
+        const reply = await this.write(() =>
+          this.notebook.daily({
+            period: args['period'] === 'weekly' ? 'weekly' : 'daily',
+            ...(typeof args['date'] === 'string' ? { date: args['date'] } : {}),
+          }),
+        );
+        return done({ id: reply.id, created: reply.created });
       }
-      const taken = await this.write(() =>
-        this.notebook.takeBundle(bundle, folderId, { tags: body['tags'] !== false }),
-      );
-      return json(200, taken);
-    }
-    if (path === '/api/transfer/remove' && method === 'POST') {
-      const items = transferItems(body);
-      return json(200, await this.write(() => this.notebook.removeTransferred(items)));
-    }
-    const folderRestore = /^\/api\/folders\/([0-9A-Z]{26})\/restore$/.exec(path);
-    if (folderRestore && method === 'POST')
-      return json(200, await this.restoreFolder(folderRestore[1]!));
-    const folder = /^\/api\/folders\/([0-9A-Z]{26})$/.exec(path);
-    if (folder && method === 'PATCH') return json(200, await this.patchFolder(folder[1]!, body));
-    if (folder && method === 'DELETE') {
-      return json(200, await this.write(() => this.notebook.deleteFolder(folder[1]!)));
-    }
-    const note = /^\/api\/notes\/([^/]+)(?:\/([a-z]+))?$/.exec(path);
-    if (note && NOTE_ID.test(decodeURIComponent(note[1]!))) {
-      const id = decodeURIComponent(note[1]!);
-      const action = note[2];
-      if (action === undefined && method === 'DELETE') return this.purge(id);
-      if (action === 'move' && method === 'POST') return this.move(id, body);
+      case 'trash':
+        return done({ notes: this.trashList() });
+      case 'folderTrash':
+        return done({ folders: this.folderTrash() });
+      case 'createFolder':
+        return this.createFolder(args);
+      case 'setRootSortMode':
+        return done(await this.write(() => this.notebook.patchRoot(sortModeOf(args['sortMode']))));
+      case 'aiSetting':
+      case 'setAiSetting':
+        return this.aiSetting(op === 'setAiSetting', args);
+      case 'describeTag':
+      case 'tagsToDescribe':
+      case 'describeAllTags':
+        return this.tagDescriptions(op, args);
+      case 'aiNote':
+      case 'describeNow':
+      case 'describeAll':
+        return this.noteDescriptions(op, args);
+      // Move to Notebook… and Copy to Notebook… (PEN-217): the app takes a bundle from this
+      // notebook's page, gives it to the other notebook's, then for a move removes the originals.
+      case 'transferBundle': {
+        const items = transferItems(args);
+        const bundle = await this.engine.exclusive(() => this.notebook.transferBundle(items));
+        return done({ bundle: bundleToJson(bundle) });
+      }
+      case 'transferTake': {
+        const bundle = bundleFromJson(args['bundle']);
+        const folderId = args['folderId'] ?? null;
+        if (folderId !== null && (typeof folderId !== 'string' || !FOLDER_ID.test(folderId))) {
+          return refusal(400, 'invalid_request', 'folderId must be a folder id or null');
+        }
+        return done(
+          await this.write(() =>
+            this.notebook.takeBundle(bundle, folderId, { tags: args['tags'] !== false }),
+          ),
+        );
+      }
+      case 'transferRemove': {
+        const items = transferItems(args);
+        return done(await this.write(() => this.notebook.removeTransferred(items)));
+      }
+      case 'restoreFolder':
+        return done(await this.restoreFolder(folderIdOf(args)));
+      case 'patchFolder':
+        return done(await this.patchFolder(folderIdOf(args), args));
+      case 'deleteFolder': {
+        const id = folderIdOf(args);
+        return done(await this.write(() => this.notebook.deleteFolder(id)));
+      }
+      case 'purgeNote':
+        return this.purge(noteIdOf(args));
+      case 'moveNote':
+        return this.move(noteIdOf(args), args);
       // Duplicate (PEN-217): the copy just after it, as the Mac's Duplicate.
-      if (action === 'duplicate' && method === 'POST') {
-        return json(200, await this.write(() => this.notebook.duplicateNote(id)));
+      case 'duplicateNote': {
+        const id = noteIdOf(args);
+        return done(await this.write(() => this.notebook.duplicateNote(id)));
       }
-      if (action === 'trash' && method === 'POST') return json(200, await this.trash(id));
-      if (action === 'restore' && method === 'POST') return json(200, await this.restore(id, body));
-      if (action === 'backlinks' && method === 'GET') return json(200, this.notebook.backlinks(id));
-    }
-    const version = /^\/api\/notes\/([^/]+)\/versions\/(\d+)\/(restore|revert)$/.exec(path);
-    if (version && method === 'POST') {
-      const id = decodeURIComponent(version[1]!);
-      const number = Number(version[2]);
-      try {
-        await this.hooks.confirmRestore(id, number, version[3] === 'revert');
-      } catch (error) {
-        return ownerRefusal(error);
+      case 'trashNote':
+        return done(await this.trash(noteIdOf(args)));
+      case 'restoreNote':
+        return done(await this.restore(noteIdOf(args), args));
+      case 'backlinks':
+        return done(this.notebook.backlinks(noteIdOf(args)));
+      case 'restoreVersion':
+      case 'revertVersion':
+        return this.restoreVersion(noteIdOf(args), versionOf(args), op === 'revertVersion');
+      // History (G6, A831): the commits that touched the note's logs.
+      case 'history':
+        return done(await this.notebook.versions(this.notebook.noteIdOf(noteIdOf(args))));
+      case 'versionDetail':
+        return done(
+          await this.notebook.versionDetail(
+            this.notebook.noteIdOf(noteIdOf(args)),
+            versionOf(args),
+          ),
+        );
+      case 'saveVersion': {
+        const saved = await this.notebook.saveVersion(this.notebook.noteIdOf(noteIdOf(args)));
+        if (!saved.version) return refusal(404, 'not_found', 'Nothing committed yet');
+        return done(saved.version);
       }
-      // Not inside `write`: a restore saves the note as it is first, which syncs (A831).
-      const done =
-        version[3] === 'restore'
-          ? await this.notebook.restoreVersion(id, number)
-          : await this.notebook.revertVersion(id, number);
-      await this.engine.exclusive(() => this.hooks.changed());
-      return json(200, done);
-    }
-    const attachment = /^\/api\/attachments\/([0-9a-f]{64})$/.exec(path);
-    if (attachment) return this.attachment(method, attachment[1]!, query, request.body);
-    if (path === '/api/tags/rename' && method === 'POST') {
-      const done = await this.write(() =>
-        this.notebook.renameTag({
-          from: textOf(body['from']),
-          to: textOf(body['to']),
-          merge: true,
-        }),
-      );
-      return json(202, done);
-    }
-    // Delete… and Merge Into… on the Tags screen (PEN-216), as the Mac's Tags page: the change in
-    // every note that has the tag, the descriptions moved, and an undo id for the snackbar's Undo.
-    if (path === '/api/tags/change' && method === 'POST') {
-      const raw = Array.isArray(body['changes']) ? (body['changes'] as unknown[]) : [];
-      const changes = raw.map((each) => {
-        const change = (typeof each === 'object' && each !== null ? each : {}) as Record<
-          string,
-          unknown
-        >;
-        return {
-          from: textOf(change['from']),
-          // Kotlin leaves a null out (explicitNulls = false): no `to` deletes.
-          to: typeof change['to'] === 'string' ? change['to'] : null,
-        };
-      });
-      if (changes.length === 0) return refusal(400, 'invalid_request', 'No tag changes');
-      const done = await this.write(() => this.notebook.changeTags(changes));
-      return json(200, done);
-    }
-    if (path === '/api/tags/undo' && method === 'POST') {
-      const done = await this.write(() => this.notebook.undoTagChange(textOf(body['undo'])));
-      return json(200, done);
-    }
-    // What a tag means (PEN-68, A1677): the Tags screen writes it here, as the Mac's Tags page
-    // writes the WorkspaceDoc; blank text clears it.
-    if (path === '/api/tags/description' && method === 'PUT') {
-      const tag = normaliseTag(textOf(body['tag']));
-      if (!tag) return refusal(400, 'invalid_request', 'Not a valid tag');
-      const text = typeof body['description'] === 'string' ? body['description'] : '';
-      await this.write(() => setTagDescription(this.workspace, tag, text));
-      return json(200, { tag, description: readTagDescriptions(this.workspace)[tag] ?? null });
-    }
-    if (path === '/api/settings' && method === 'PUT') {
+      case 'putAttachment':
+      case 'attachmentSize':
+      case 'attachment':
+        return this.attachment(op, args, bytes);
+      case 'tags':
+        return done(this.notebook.tags());
+      case 'renameTag':
+        return done(
+          await this.write(() =>
+            this.notebook.renameTag({
+              from: textOf(args['from']),
+              to: textOf(args['to']),
+              merge: true,
+            }),
+          ),
+        );
+      // Delete… and Merge Into… on the Tags screen (PEN-216), as the Mac's Tags page: the change
+      // in every note that has the tag, the descriptions moved, and an undo id for the Undo.
+      case 'changeTags': {
+        const raw = Array.isArray(args['changes']) ? (args['changes'] as unknown[]) : [];
+        const changes = raw.map((each) => {
+          const change = (typeof each === 'object' && each !== null ? each : {}) as Record<
+            string,
+            unknown
+          >;
+          return {
+            from: textOf(change['from']),
+            // Kotlin leaves a null out (explicitNulls = false): no `to` deletes.
+            to: typeof change['to'] === 'string' ? change['to'] : null,
+          };
+        });
+        if (changes.length === 0) return refusal(400, 'invalid_request', 'No tag changes');
+        return done(await this.write(() => this.notebook.changeTags(changes)));
+      }
+      case 'undoTagChange':
+        return done(await this.write(() => this.notebook.undoTagChange(textOf(args['undo']))));
+      // What a tag means (PEN-68, A1677): the Tags screen writes it here, as the Mac's Tags page
+      // writes the WorkspaceDoc; blank text clears it.
+      case 'setTagDescription': {
+        const tag = normaliseTag(textOf(args['tag']));
+        if (!tag) return refusal(400, 'invalid_request', 'Not a valid tag');
+        const text = typeof args['description'] === 'string' ? args['description'] : '';
+        await this.write(() => setTagDescription(this.workspace, tag, text));
+        return done({ tag, description: readTagDescriptions(this.workspace)[tag] ?? null });
+      }
       // The notebook's own settings only: the CLI's local API refuses the apps' (A827).
-      const done = await this.write(() => this.notebook.changeSettings(body));
-      return json(200, done);
+      case 'putSettings':
+        return done(await this.write(() => this.notebook.changeSettings(args)));
+      // The device's settings in this notebook's device map (A1014), for the app's own Settings:
+      // never through `LocalNotebook`, whose agents may not change them.
+      case 'deviceSettings':
+        return done({ device: this.deviceSettings() });
+      case 'changeDeviceSettings':
+        return this.changeDeviceSettings(args);
+      case 'agentSessions':
+        return done(this.agentSessions());
+      // Agent activity (#172, A920), read from the branch; an undo is a change like the others.
+      case 'agentActivity':
+        return done(await this.notebook.agentActivity());
+      case 'undoAgentActivity': {
+        const id = args['id'];
+        if (typeof id !== 'number' || !Number.isSafeInteger(id) || id < 1) {
+          return refusal(400, 'invalid_request', 'Invalid activity id');
+        }
+        return done(await this.write(() => this.notebook.undoAgentActivity(id)));
+      }
+      default:
+        return refusal(404, 'not_found', `No such operation: ${op}`);
     }
-    // The device's settings in this notebook's device map (A1014), for the app's own Settings
-    // when it has no account: never through `LocalNotebook`, whose agents may not change them.
-    if (path === DEVICE_SETTINGS_PATH && method === 'GET') {
-      return json(200, { device: this.deviceSettings() });
+  }
+
+  /**
+   * History's restore or revert (A877): the owner check first, as for Delete for good. Not inside
+   * `write`: a restore saves the note as it is first, which syncs (A831).
+   */
+  private async restoreVersion(
+    id: string,
+    version: number,
+    revert: boolean,
+  ): Promise<NotebookAnswer> {
+    try {
+      await this.hooks.confirmRestore(id, version, revert);
+    } catch (error) {
+      return ownerRefusal(error);
     }
-    if (path === DEVICE_SETTINGS_PATH && method === 'PUT') return this.changeDeviceSettings(body);
-    if (path === AGENT_SESSIONS_PATH && method === 'GET') return json(200, this.agentSessions());
-    // Everything else as the CLI's local notes API answers it (the same shapes as the server).
-    const run = () =>
-      this.rest(`${path}${url.search}`, {
-        method,
-        headers: { ...request.headers },
-        ...(request.body && request.body.byteLength > 0
-          ? { body: decoder.decode(request.body) }
-          : {}),
-      });
-    const reply =
-      method === 'GET' || path.includes('/versions')
-        ? await run()
-        : await this.engine.exclusive(async () => {
-            const done = await run();
-            await this.hooks.changed();
-            return done;
-          });
-    return {
-      status: reply.status,
-      headers: { 'content-type': 'application/json' },
-      body: encoder.encode(await reply.text()),
-    };
+    const restored = revert
+      ? await this.notebook.revertVersion(id, version)
+      : await this.notebook.restoreVersion(id, version);
+    await this.engine.exclusive(() => this.hooks.changed());
+    return done(restored);
   }
 
   /**
    * The device map (A1014): every `device/<key>`, the notebook's own keys left out as the Mac does,
-   * with the phones' own copy of the look and layout over the shared one (PEN-156, A1605).
+   * one copy for every Mac and phone (A1741).
    */
   deviceSettings(): Record<string, unknown> {
-    return deviceSettings(this.workspace, SETTINGS_PLATFORM);
+    return deviceSettings(this.workspace);
   }
 
   /**
    * `PUT /android/device-settings` `{ set: { key: value | null } }` (A1014): each written as the
    * Mac writes it (`writeSetting`, the JSON value as it is), a null removing it so its default
-   * shows. The look and layout go to the phones' own copy (`mobile/<key>`, A1605), the Macs' and
-   * the shared value left alone. Answers the device map after the change.
+   * shows. Answers the device map after the change.
    */
-  private async changeDeviceSettings(body: Body): Promise<LocalReply> {
+  private async changeDeviceSettings(body: Body): Promise<NotebookAnswer> {
     const set = body['set'];
     if (typeof set !== 'object' || set === null || Array.isArray(set)) {
       return refusal(400, 'invalid_request', 'Expected { set }');
@@ -577,18 +575,12 @@ export class LocalServer {
       await this.write(() => {
         this.workspace.transact(() => {
           for (const [key, value] of writes) {
-            writeSetting(
-              this.workspace,
-              key,
-              value === null ? undefined : value,
-              null,
-              SETTINGS_PLATFORM,
-            );
+            writeSetting(this.workspace, key, value === null ? undefined : value);
           }
         });
       });
     }
-    return json(200, { device: this.deviceSettings(), changed: writes.length > 0 });
+    return done({ device: this.deviceSettings(), changed: writes.length > 0 });
   }
 
   // --- /sync ---
@@ -749,7 +741,7 @@ export class LocalServer {
   }
 
   /** `POST /sync/batch`: each note's uploads taken in, then what the phone lacks of it. */
-  private async batch(body: Body): Promise<LocalReply> {
+  private async batch(body: Body): Promise<NotebookAnswer> {
     const entries = body['notes'];
     if (!Array.isArray(entries) || entries.length > BATCH_MAX_NOTES) {
       return refusal(
@@ -790,7 +782,7 @@ export class LocalServer {
     };
     // Uploads are saved before the answer confirms them (the phone then forgets its copies).
     const notes = uploads ? await this.write(run) : await run();
-    return json(200, { notes });
+    return done({ notes });
   }
 
   private async exchange(entry: Body) {
@@ -922,7 +914,7 @@ export class LocalServer {
   }
 
   /** `POST /api/notes/:id/move`, with the phone's precondition and place (A359, NT7). */
-  private async move(id: string, body: Body): Promise<LocalReply> {
+  private async move(id: string, body: Body): Promise<NotebookAnswer> {
     const target = body['folderId'] ?? null;
     if (target !== null && (typeof target !== 'string' || !FOLDER_ID.test(target))) {
       return refusal(400, 'invalid_request', 'folderId must be a folder id or null');
@@ -960,7 +952,7 @@ export class LocalServer {
       if (!entry) registerNote(this.workspace, { id, folderId, position });
       else if (entry.folderId !== folderId || place !== undefined)
         moveNote(this.workspace, id, folderId, position);
-      return json(200, { id, folderId });
+      return done({ id, folderId });
     });
   }
 
@@ -1039,7 +1031,7 @@ export class LocalServer {
     });
   }
 
-  private async createFolder(body: Body): Promise<LocalReply> {
+  private async createFolder(body: Body): Promise<NotebookAnswer> {
     const parentId = body['parentId'] ?? null;
     if (parentId !== null && typeof parentId !== 'string') {
       return refusal(400, 'invalid_request', 'parentId must be a folder id or null');
@@ -1047,21 +1039,20 @@ export class LocalServer {
     const made = await this.write(() =>
       this.notebook.createFolder({ id: textOf(body['id']), name: textOf(body['name']), parentId }),
     );
-    return json(made.status, made.folder);
+    return done(made.folder);
   }
 
   /**
-   * AI Descriptions on the phone (PEN-161, A1656): a folder's and the notebook's setting, a
-   * note's setting as it comes to and from where, Describe Now and Describe Notes Now.
+   * AI Descriptions on the phone (PEN-161, A1656): the notebook's setting (no `folderId`) or a
+   * folder's, read or set.
    */
-  private async ai(method: string, path: string, body: Body): Promise<LocalReply> {
-    const value = (raw: unknown): AiSetting | null =>
-      raw === 'inherit' || raw === 'on' || raw === 'off' ? raw : null;
+  private async aiSetting(set: boolean, args: Body): Promise<NotebookAnswer> {
     const workspace = this.ops.workspace;
-    if (path === '/api/ai/notebook') {
-      if (method === 'PATCH') {
-        const next = value(body['value']);
-        if (!next) return refusal(400, 'invalid_request', 'value must be inherit, on or off');
+    const next = set ? aiValueOf(args['value']) : null;
+    if (set && !next) return refusal(400, 'invalid_request', 'value must be inherit, on or off');
+    const folderId = args['folderId'] ?? null;
+    if (folderId === null) {
+      if (next) {
         await this.write(() =>
           writeSetting(
             workspace,
@@ -1070,56 +1061,49 @@ export class LocalServer {
           ),
         );
       }
-      return json(200, {
+      return done({
         value: parseAiSetting(mergedSettings(workspace)[AI_DESCRIPTION_NOTEBOOK_SETTING]),
       });
     }
-    const folder = /^\/api\/ai\/folders\/([0-9A-Z]{26})$/.exec(path);
-    if (folder) {
-      const id = folder[1]!;
-      const read = () => readWorkspace(workspace).folders.find((each) => each.id === id);
-      if (!read()) return refusal(404, 'folder_not_found', 'No such folder');
-      if (method === 'PATCH') {
-        const next = value(body['value']);
-        if (!next) return refusal(400, 'invalid_request', 'value must be inherit, on or off');
-        await this.write(() => setFolderAiDescription(workspace, id, next));
-      }
-      return json(200, { value: parseAiSetting(read()?.aiDescription) });
+    const id = folderIdOf(args);
+    const read = () => readWorkspace(workspace).folders.find((each) => each.id === id);
+    if (!read()) return refusal(404, 'folder_not_found', 'No such folder');
+    if (next) await this.write(() => setFolderAiDescription(workspace, id, next));
+    return done({ value: parseAiSetting(read()?.aiDescription) });
+  }
+
+  /** A tag's description (A1677): one tag now, what Generate All… covers, or Generate All. */
+  private async tagDescriptions(op: string, args: Body): Promise<NotebookAnswer> {
+    const tags = this.tagDescriber;
+    if (!tags) return refusal(503, 'unavailable', 'AI Descriptions is not running here');
+    if (op === 'describeTag') {
+      const tag = normaliseTag(textOf(args['tag']));
+      if (!tag) return refusal(400, 'invalid_request', 'Not a valid tag');
+      return done(await tags.describe(tag));
     }
-    // A tag's description (A1677): one tag now, or Generate All in the background.
-    if (path.startsWith('/api/ai/tags/')) {
-      const tags = this.tagDescriber;
-      if (!tags) return refusal(503, 'unavailable', 'AI Descriptions is not running here');
-      if (path === '/api/ai/tags/describe' && method === 'POST') {
-        const tag = normaliseTag(textOf(body['tag']));
-        if (!tag) return refusal(400, 'invalid_request', 'Not a valid tag');
-        return json(200, await tags.describe(tag));
-      }
-      // What Generate All… covers, asked before anything is sent: core's set, so the
-      // dialog's number is the one /describe-all then describes (A1677).
-      if (path === '/api/ai/tags/to-describe' && method === 'GET') {
-        return json(200, { missing: tags.wanted(false).length, all: tags.wanted(true).length });
-      }
-      if (path === '/api/ai/tags/describe-all' && method === 'POST') {
-        const wanted = tags.wanted(body['replace'] === true);
-        // In the background: the answer says how many go, and each is written as it comes.
-        void tags.batch(wanted);
-        return json(200, { count: wanted.length });
-      }
-      return refusal(404, 'not_found', 'No such route');
+    // Asked before anything is sent: core's set, so the dialog's number is the one Generate All
+    // then describes (A1677).
+    if (op === 'tagsToDescribe') {
+      return done({ missing: tags.wanted(false).length, all: tags.wanted(true).length });
     }
+    const wanted = tags.wanted(args['replace'] === true);
+    // In the background: the answer says how many go, and each is written as it comes.
+    void tags.batch(wanted);
+    return done({ count: wanted.length });
+  }
+
+  /** A note's description (PEN-161): its status, Describe Now, and Describe Notes Now. */
+  private async noteDescriptions(op: string, args: Body): Promise<NotebookAnswer> {
     const describer = this.describer;
     if (!describer) return refusal(503, 'unavailable', 'AI Descriptions is not running here');
-    const note = /^\/api\/ai\/notes\/([0-9A-Z]{26})(\/describe)?$/.exec(path);
-    if (note && method === 'GET' && !note[2]) {
-      const status = await describer.status(note[1]!);
+    if (op === 'aiNote') {
+      const status = await describer.status(noteIdOf(args));
       if (!status) return refusal(404, 'note_not_found', 'No such note');
-      return json(200, status);
+      return done(status);
     }
-    if (note && method === 'POST' && note[2]) {
-      const answer = await describer.describeNow(note[1]!);
-      return json(
-        200,
+    if (op === 'describeNow') {
+      const answer = await describer.describeNow(noteIdOf(args));
+      return done(
         answer ?? {
           ok: false,
           code: 'not-sent',
@@ -1127,20 +1111,17 @@ export class LocalServer {
         },
       );
     }
-    if (path === '/api/ai/describe-all' && method === 'POST') {
-      const folderId = typeof body['folderId'] === 'string' ? body['folderId'] : null;
-      const snapshot = readWorkspace(workspace);
-      const inside = folderId ? this.subtree(snapshot.folders, folderId) : null;
-      const ids: string[] = [];
-      for (const each of snapshot.notes) {
-        if (inside && !inside.has(each.folderId ?? '')) continue;
-        if (await describer.wants(each.id)) ids.push(each.id);
-      }
-      // In the background: the answer says how many go, and each is written as it comes.
-      void describer.batch(ids);
-      return json(200, { count: ids.length });
+    const folderId = typeof args['folderId'] === 'string' ? args['folderId'] : null;
+    const snapshot = readWorkspace(this.ops.workspace);
+    const inside = folderId ? this.subtree(snapshot.folders, folderId) : null;
+    const ids: string[] = [];
+    for (const each of snapshot.notes) {
+      if (inside && !inside.has(each.folderId ?? '')) continue;
+      if (await describer.wants(each.id)) ids.push(each.id);
     }
-    return refusal(404, 'not_found', 'No such route');
+    // In the background: the answer says how many go, and each is written as it comes.
+    void describer.batch(ids);
+    return done({ count: ids.length });
   }
 
   /** A folder and every folder under it. */
@@ -1189,8 +1170,8 @@ export class LocalServer {
    * Delete for good (A828, A855): the owner check first, named from the branch by the app; then
    * the mark, which the app's commit check lets through only for this confirmed note.
    */
-  private async purge(id: string): Promise<LocalReply> {
-    if (isPurged(this.workspace, id)) return empty(204);
+  private async purge(id: string): Promise<NotebookAnswer> {
+    if (isPurged(this.workspace, id)) return done(null);
     if (!this.ops.note(id)) return refusal(404, 'note_not_found', 'No such note');
     try {
       await this.hooks.confirmPurge(id);
@@ -1198,7 +1179,7 @@ export class LocalServer {
       return ownerRefusal(error);
     }
     await this.write(() => this.ops.purge(id));
-    return empty(204);
+    return done(null);
   }
 
   /**
@@ -1389,45 +1370,27 @@ export class LocalServer {
 
   /** Attachments (A828): kept in the engine's store and committed under `attachments/`. */
   private async attachment(
-    method: string,
-    sha256: string,
-    query: URLSearchParams,
-    body: Uint8Array | null,
-  ): Promise<LocalReply> {
+    op: string,
+    args: Body,
+    bytes: Uint8Array | null,
+  ): Promise<NotebookAnswer> {
+    const sha256 = textOf(args['sha256']);
     if (!SHA256.test(sha256)) return refusal(400, 'invalid_request', 'Not an attachment');
-    if (method === 'PUT') {
-      const bytes = body ?? new Uint8Array();
-      const ext = (query.get('ext') ?? 'bin').toLowerCase();
+    if (op === 'putAttachment') {
+      const ext = (typeof args['ext'] === 'string' ? args['ext'] : 'bin').toLowerCase();
       if (!/^[a-z0-9]{1,10}$/.test(ext))
         return refusal(400, 'invalid_request', 'Not a file extension');
-      const kept = await this.write(() => this.ops.keepAttachment(bytes, ext));
+      const kept = await this.write(() => this.ops.keepAttachment(bytes ?? new Uint8Array(), ext));
       if (kept.sha256 !== sha256)
         return refusal(400, 'hash_mismatch', 'The file does not have that SHA-256');
-      return json(201, { sha256, path: kept.path });
+      return done({ sha256, path: kept.path });
     }
     const file = await this.findAttachment(sha256);
-    if (method === 'HEAD') {
-      return file
-        ? {
-            status: 200,
-            headers: { 'content-length': String(file.byteLength) },
-            body: new Uint8Array(),
-          }
-        : empty(404);
-    }
-    if (method === 'GET') {
-      return file
-        ? {
-            status: 200,
-            headers: {
-              'content-type': 'application/octet-stream',
-              'content-length': String(file.byteLength),
-            },
-            body: file,
-          }
-        : refusal(404, 'not_found', 'No such attachment');
-    }
-    return refusal(405, 'method_not_allowed', `${method} attachments`);
+    // Its size, or null when the notebook doesn't have it.
+    if (op === 'attachmentSize') return done({ size: file ? file.byteLength : null });
+    return file
+      ? { ok: true, value: null, bytes: file }
+      : refusal(404, 'not_found', 'No such attachment');
   }
 
   /**
@@ -1556,7 +1519,7 @@ export class LocalServer {
 }
 
 /** The owner check said no (or could not ask): nothing was changed. */
-function ownerRefusal(error: unknown): LocalReply {
+function ownerRefusal(error: unknown): NotebookAnswer {
   const coded = error as { code?: unknown; message?: unknown } | null;
   return refusal(
     403,
@@ -1614,4 +1577,32 @@ function transferItems(body: Body): TransferItems {
     throw new LocalError(400, 'invalid_request', 'Name at least one note or folder');
   }
   return { notes, folders };
+}
+
+/** The note a call names (`id`). */
+function noteIdOf(args: Body): string {
+  const id = args['id'];
+  if (typeof id !== 'string' || !NOTE_ID.test(id))
+    throw new LocalError(400, 'invalid_request', 'id must be a note id');
+  return id;
+}
+
+/** The folder a call names (`id`, or `folderId` for a folder's AI setting). */
+function folderIdOf(args: Body): string {
+  const id = args['id'] ?? args['folderId'];
+  if (typeof id !== 'string' || !FOLDER_ID.test(id))
+    throw new LocalError(400, 'invalid_request', 'Not a folder id');
+  return id;
+}
+
+/** The version a History call names. */
+function versionOf(args: Body): number {
+  const version = args['version'];
+  if (typeof version !== 'number' || !Number.isSafeInteger(version) || version < 1)
+    throw new LocalError(400, 'invalid_request', 'Invalid version id');
+  return version;
+}
+
+function aiValueOf(raw: unknown): AiSetting | null {
+  return raw === 'inherit' || raw === 'on' || raw === 'off' ? raw : null;
 }

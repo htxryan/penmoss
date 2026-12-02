@@ -6,46 +6,33 @@
  * notebook's own settings and salted periodic notes. Nothing here reaches the network; the next
  * sync carries every change.
  *
- * `LocalNotebook` is the one facade. Notes, settings and attachments are here; search and
- * backlinks (`search.ts`), tags (`tags.ts`), folders (`folders.ts`), History and agent activity
- * (`versions.ts`) and comment threads (`comments.ts`) are its parts, over the notes it holds
- * (`catalog.ts`).
+ * `LocalNotebook` is the one facade. Writing notes is here; reading them (`note-content.ts`),
+ * settings (`settings.ts`), attachments (`attachments.ts`), search and backlinks (`search.ts`),
+ * tags (`tags.ts`), folders (`folders.ts`), History and agent activity (`versions.ts`) and comment
+ * threads (`comments.ts`) are its parts, over the notes it holds (`catalog.ts`).
  *
  * Search is by words unless the caller gives meaning (an embedder, a cache and an index, A1156);
  * `baseVersion` is the note's local change counter, and a base this process never read is
  * `base_unknown`; agent limits and folder scopes do not exist here.
  */
-import { TEMPLATE_MAX_CHARS, templateSetting, TIME_ZONE_SETTING } from '@penmoss/core/settings';
 import { MATCH_END, MATCH_START, type MeaningNote } from '@penmoss/core/search';
-import {
-  attachmentPath,
-  filePath,
-  isImageType,
-  MAX_ATTACHMENT_BYTES,
-  sha256Hex,
-  sniffFileType,
-} from '@penmoss/core/attachments';
-import { findSection } from '@penmoss/core/diff-apply';
 import { summarise } from '@penmoss/core/diff';
 import { matchNoteRef, notebookTag, noteRefNamer, parseNoteRef } from '@penmoss/core/note-ref';
-import { isTimeZone, type PeriodKind } from '@penmoss/core/periodic';
+import type { PeriodKind } from '@penmoss/core/periodic';
 import type { TagPromptNote } from '@penmoss/core/ai-description';
 import type { DescribedTag } from '@penmoss/core/tags';
 import type { SortMode } from '@penmoss/core/workspace';
 import {
   applyPlan,
   baseConflict,
-  bodyText,
-  headingRefs,
   incomingMarkdown,
   SETTABLE_PROPERTIES,
   planCreate,
   planEdit,
   unknownProperties,
-  unsupportedNotice,
   type EditOp,
 } from '@penmoss/model/edit-engine';
-import { bodyDelta, readNoteState, renderNote, versionMarkdown } from '@penmoss/model/markdown';
+import { bodyDelta, versionMarkdown } from '@penmoss/model/markdown';
 import type { CommentChange, StatusFilter } from '@penmoss/model/comment-delivery';
 import { setBody } from '@penmoss/model/history';
 import { setFrontmatterTag, type TagChange } from '@penmoss/model/tags';
@@ -57,7 +44,6 @@ import type { GitHistory, GitVersion } from '../history';
 import type { NotebookOps } from '../ops';
 import type { AgentSession } from '../sessions';
 import { isPurged } from '../purge';
-import { changedAtOf } from '../render';
 import { LocalError, NoteCatalog, fail, type NoteInfo } from './catalog';
 import { LocalComments } from './comments';
 import { LocalFolders, type FolderPatch, type LocalFolder } from './folders';
@@ -75,10 +61,14 @@ import {
   type TransferItems,
 } from './transfer';
 import { LocalVersions, type ServedTo } from './versions';
+import { LocalAttachments } from './attachments';
+import { LocalNoteReader, type LocalNoteContent } from './note-content';
+import { LocalSettings } from './settings';
+
+export type { LocalNoteContent } from './note-content';
 import { formatBytes } from '@penmoss/core/words';
 import { ulid } from '@penmoss/core/ids';
 import { noteExcerpt } from '@penmoss/core/note-text';
-import { isRecord } from '@penmoss/core/guards';
 
 export { LocalError, type NoteInfo } from './catalog';
 export type { FolderPatch, LocalFolder } from './folders';
@@ -99,57 +89,13 @@ export interface LocalEditReply {
   readonly version: null;
 }
 
-/** A note as `GET /api/notes/:id/content` gives it (A121). */
-export interface LocalNoteContent {
-  readonly id: string;
-  readonly title: string;
-  readonly tags: string[];
-  /** The note's description, or null (A1656). */
-  readonly description: string | null;
-  readonly markdown: string;
-  readonly body: string;
-  readonly headings: string[];
-  readonly baseVersion: number;
-  readonly deleted: boolean;
-  /**
-   * Set when the note holds content from a newer Penmoss (A1493): `markdown` and `body` are
-   * then only its text, and edits to its body are refused.
-   */
-  readonly notice?: string;
-}
-
-/** What one read gives an agent at once (A150). */
-const READ_PART_BYTES = 60_000;
-/** At most this many linked notes in read_note's `links` (A1656). */
-const MAX_LINKED = 50;
 /** Markdown in one edit: 256 KB as every size is written (A1690). */
 export const MAX_MARKDOWN_BYTES = 256_000;
 /** A create replayed with the same derived key within this returns its note. */
 export const CREATE_RETRY_WINDOW_MS = 10 * 60_000;
 
-/** The settings a git notebook keeps (A827): its time zone and templates. */
-const NOTEBOOK_SETTING_KEYS = [
-  TIME_ZONE_SETTING,
-  templateSetting('daily'),
-  templateSetting('weekly'),
-] as const;
-
 const encoder = new TextEncoder();
 const utf8 = (text: string) => encoder.encode(text).byteLength;
-
-/** At most `maxBytes` of `text` from `offset`, ending at a line break when one is near (A150). */
-function readPart(
-  text: string,
-  offset: number,
-  maxBytes = READ_PART_BYTES,
-): { text: string; nextOffset: number | null } {
-  const window = text.slice(offset, offset + maxBytes);
-  const { read } = encoder.encodeInto(window, new Uint8Array(maxBytes));
-  if (offset + read >= text.length) return { text: window.slice(0, read), nextOffset: null };
-  const lineEnd = window.lastIndexOf('\n', read - 1);
-  const end = lineEnd >= read / 2 ? lineEnd + 1 : read;
-  return { text: window.slice(0, end), nextOffset: offset + end };
-}
 
 /** Exact title match, ignoring the case of A–Z only (SQLite NOCASE, A175). */
 const nocase = (text: string) => text.replace(/[A-Z]/g, (c) => c.toLowerCase());
@@ -162,6 +108,9 @@ export class LocalNotebook {
   private readonly versioner: LocalVersions;
   private readonly comments: LocalComments;
   private readonly transfer: LocalTransfer;
+  private readonly reader: LocalNoteReader;
+  private readonly settingsOf: LocalSettings;
+  private readonly files: LocalAttachments;
   /** Idempotency keys of creates this process made (A135): key → note id, when. */
   private readonly creates = new Map<string, { id: string; at: number; ttl: number | null }>();
 
@@ -186,6 +135,9 @@ export class LocalNotebook {
     this.folderer = new LocalFolders(this.notes);
     this.versioner = new LocalVersions(this.notes, clock, commitNow, served);
     this.comments = new LocalComments(this.notes, clock);
+    this.reader = new LocalNoteReader(this.notes, (id) => this.engine.replica.state.dirty[id] ?? 0);
+    this.settingsOf = new LocalSettings(ops);
+    this.files = new LocalAttachments(this.notes, ops, (id, op) => this.edit(id, op, null));
     this.transfer = new LocalTransfer(
       this.notes,
       ops,
@@ -199,20 +151,8 @@ export class LocalNotebook {
    * An attachment's bytes by its path (`attachments/<sha256>.<ext>`): kept on this device, else
    * read from the branch's head (another writer's), as a note shows it. Null when neither has it.
    */
-  async attachmentAt(path: string): Promise<Uint8Array | null> {
-    const name = path.startsWith('attachments/') ? path.slice('attachments/'.length) : path;
-    if (!/^[0-9a-f]{64}\.[a-z0-9]{1,10}$/.test(name)) return null;
-    const engine = this.engine;
-    const local = await engine.storage.readAttachment(name).catch(() => null);
-    if (local) return local;
-    const head = engine.replica.state.lastHead;
-    if (!head) return null;
-    const file = `${engine.transport.root}attachments/${name}`;
-    try {
-      return (await engine.transport.read(head, [file])).get(file) ?? null;
-    } catch {
-      return null;
-    }
+  attachmentAt(path: string): Promise<Uint8Array | null> {
+    return this.files.attachmentAt(path);
   }
 
   // --- duplicate, move and copy (PEN-217) ---
@@ -372,53 +312,7 @@ export class LocalNotebook {
 
   /** `GET /api/notes/:id/content` (A121). */
   content(id: string): LocalNoteContent {
-    const { doc, info } = this.notes.require(id);
-    const state = readNoteState(doc);
-    const links = this.notes.resolver(doc);
-    return {
-      id,
-      title: state.title,
-      tags: info.tags,
-      description: info.description,
-      // `updated` as the note's file has it (A1024): its last change, not the
-      // list's time, which is never before `created` (a day's note made ahead of its day).
-      markdown: renderNote(
-        state,
-        id,
-        Math.max(changedAtOf(doc), this.engine.replica.state.dirty[id] ?? 0),
-        { links },
-      ).markdown,
-      body: bodyText(state.body, links),
-      headings: headingRefs(state.body),
-      baseVersion: this.notes.remember(id, doc),
-      deleted: info.deleted,
-      // Only the text of a body this build cannot read, and said so (A1493).
-      ...(state.unsupported ? { notice: unsupportedNotice(state.unsupported) } : {}),
-    };
-  }
-
-  /**
-   * The notes this one links to, each with its description when it has one (A1656): what an
-   * agent reads to choose which link to follow. In the order they first appear, at most 50.
-   */
-  private linkedNotes(info: NoteInfo) {
-    const wanted = [...new Set(info.links.map((link) => link.noteId))].filter(
-      (each): each is string => typeof each === 'string' && each !== info.id,
-    );
-    if (wanted.length === 0) return [];
-    const live = new Map(this.notes.live().map((note) => [note.id, note]));
-    const linked: Array<{ id: string; title: string; description?: string }> = [];
-    for (const noteId of wanted) {
-      const note = live.get(noteId);
-      if (!note) continue;
-      linked.push({
-        id: note.id,
-        title: note.title,
-        ...(note.description ? { description: note.description } : {}),
-      });
-      if (linked.length === MAX_LINKED) break;
-    }
-    return linked;
+    return this.reader.content(id);
   }
 
   /** read_note's view (A150): the body or one section, at most `maxBytes` from `offset`. */
@@ -426,68 +320,7 @@ export class LocalNotebook {
     id: string,
     options: { readonly heading?: string; readonly offset?: number; readonly maxBytes?: number },
   ) {
-    const { doc, info } = this.notes.require(id);
-    const state = readNoteState(doc);
-    const links = this.notes.resolver(doc);
-    let text = bodyText(state.body, links);
-    let heading: string | undefined;
-    if (options.heading !== undefined && state.unsupported) {
-      // Its text has no sections to find; only its whole text can be read (A1493).
-      throw new LocalError(
-        409,
-        'unsupported_content',
-        'This note holds content from a newer Penmoss; update Penmoss to read it by section. Read it without a heading for its text.',
-        { nodeTypes: state.unsupported },
-      );
-    }
-    if (options.heading !== undefined) {
-      const lookup = findSection(state.body, options.heading);
-      if (!lookup.ok) {
-        const headings =
-          lookup.reason === 'ambiguous'
-            ? lookup.matches.map((m) => `${'#'.repeat(m.level)} ${m.text}`)
-            : headingRefs(state.body);
-        throw new LocalError(
-          422,
-          lookup.reason === 'ambiguous' ? 'heading_ambiguous' : 'heading_not_found',
-          lookup.reason === 'ambiguous'
-            ? `More than one heading reads “${options.heading}”; add its level`
-            : `No heading reads “${options.heading}”`,
-          { headings },
-        );
-      }
-      const { section } = lookup;
-      const blocks = [];
-      for (let i = section.heading; i < section.end; i++) blocks.push(state.body.child(i));
-      text = bodyText(state.body.type.create(state.body.attrs, blocks), links);
-      heading = `${'#'.repeat(section.level)} ${section.text}`;
-    }
-    const offset = options.offset ?? 0;
-    if (offset > text.length) {
-      throw new LocalError(
-        422,
-        'offset_past_end',
-        `offset ${offset} is past the end of the text (${text.length} characters)`,
-        { length: text.length },
-      );
-    }
-    const part = readPart(text, offset, options.maxBytes ?? READ_PART_BYTES);
-    return {
-      id,
-      title: state.title,
-      tags: info.tags,
-      description: info.description,
-      links: this.linkedNotes(info),
-      headings: headingRefs(state.body),
-      baseVersion: this.notes.remember(id, doc),
-      deleted: info.deleted,
-      ...(heading === undefined ? {} : { heading }),
-      text: part.text,
-      offset,
-      length: text.length,
-      nextOffset: part.nextOffset,
-      ...(state.unsupported ? { notice: unsupportedNotice(state.unsupported) } : {}),
-    };
+    return this.reader.view(id, options);
   }
 
   /**
@@ -773,128 +606,23 @@ export class LocalNotebook {
 
   /** `GET /api/settings`: the notebook's own (A827). */
   settings(): { settings: Record<string, unknown> } {
-    const all = this.ops.settings();
-    return {
-      settings: Object.fromEntries(
-        NOTEBOOK_SETTING_KEYS.filter((key) => all[key] !== undefined).map((key) => [key, all[key]]),
-      ),
-    };
+    return this.settingsOf.settings();
   }
 
   /** `PUT /api/settings` (A410): `{ set, base }`, refused when one changed since its base. */
   changeSettings(body: { readonly set?: unknown; readonly base?: unknown }) {
-    const set = body.set;
-    const base = body.base;
-    if (!isRecord(set) || !isRecord(base))
-      throw new LocalError(400, 'invalid_request', 'Expected { set, base }');
-    const keys = Object.keys(set);
-    if (keys.length === 0) throw new LocalError(400, 'invalid_request', 'set names no setting');
-    const now = this.ops.settings();
-    for (const key of keys) {
-      if (!(NOTEBOOK_SETTING_KEYS as readonly string[]).includes(key)) {
-        throw new LocalError(
-          403,
-          'setting_not_allowed',
-          `A git notebook keeps only ${NOTEBOOK_SETTING_KEYS.join(', ')}; ${key} is a setting of the apps`,
-        );
-      }
-      if (!(key in base))
-        throw new LocalError(400, 'invalid_request', `base must say what ${key} was`);
-      const value = set[key];
-      if (value === null) continue;
-      if (
-        key === 'timeZone' &&
-        !(typeof value === 'string' && value.length <= 64 && isTimeZone(value))
-      ) {
-        throw new LocalError(
-          400,
-          'invalid_setting',
-          'timeZone must be an IANA time zone, like America/Chicago',
-          { key },
-        );
-      }
-      if (
-        key !== 'timeZone' &&
-        !(typeof value === 'string' && value.length <= TEMPLATE_MAX_CHARS)
-      ) {
-        throw new LocalError(
-          400,
-          'invalid_setting',
-          `${key} must be text of at most ${TEMPLATE_MAX_CHARS} characters`,
-          { key },
-        );
-      }
-    }
-    // A notebook that never set its time zone reports the default one (the sync tree, A827), so a
-    // base naming that default is the unset value it saw, not a change made since (A1557).
-    const unchanged = (key: string) =>
-      (now[key] ?? null) === (base[key] ?? null) ||
-      (key === 'timeZone' && now[key] === undefined && base[key] === this.ops.timeZone());
-    const changedSince = keys.filter((key) => !unchanged(key));
-    if (changedSince.length > 0) {
-      throw new LocalError(
-        409,
-        'setting_changed',
-        `Changed on another device since: ${changedSince.join(', ')}`,
-        {
-          keys: changedSince,
-        },
-      );
-    }
-    const writes = keys.filter((key) => (now[key] ?? null) !== (set[key] ?? null));
-    for (const key of writes) this.ops.setSetting(key, set[key] === null ? undefined : set[key]);
-    return { ...this.settings(), changed: writes.length > 0 };
+    return this.settingsOf.change(body);
   }
 
   /** `POST /api/notes/:id/attachments` (T42): stored for the next sync, which commits it (A828). */
-  async attach(input: {
+  attach(input: {
     readonly id: string;
     readonly name: string;
     readonly data: string;
     readonly alt?: string;
     readonly heading?: string;
   }) {
-    const { doc } = this.notes.writable(input.id);
-    let bytes: Uint8Array;
-    try {
-      const binary = atob(input.data.replace(/\s+/g, ''));
-      bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
-    } catch {
-      throw new LocalError(400, 'invalid_request', 'data must be the file in base64');
-    }
-    if (bytes.length === 0) throw new LocalError(400, 'invalid_request', 'The file is empty');
-    if (bytes.length > MAX_ATTACHMENT_BYTES) {
-      throw new LocalError(
-        413,
-        'file_too_large',
-        `The file is ${formatBytes(bytes.length)}; a git notebook keeps files of at most ${formatBytes(MAX_ATTACHMENT_BYTES)}`,
-      );
-    }
-    const contentType = sniffFileType(bytes.subarray(0, 64));
-    const sha256 = await sha256Hex(bytes as Uint8Array<ArrayBuffer>);
-    const path = isImageType(contentType)
-      ? attachmentPath(sha256, contentType)
-      : filePath(sha256, contentType, input.name);
-    const label = (input.alt ?? input.name).replace(/[[\]\n\r]/g, ' ').trim();
-    const markdown = isImageType(contentType)
-      ? `![${label}](${path})`
-      : `[${label || path}](${path})`;
-    const file = { id: input.id, sha256, path, contentType, bytes: bytes.length, markdown };
-    if (versionMarkdown(doc).includes(`(${path})`)) {
-      return { ...file, added: false, baseVersion: this.notes.remember(input.id, doc) };
-    }
-    const op: EditOp = {
-      op: 'append',
-      markdown,
-      ...(input.heading === undefined ? {} : { heading: input.heading }),
-    };
-    // The heading must be there before the file is kept.
-    const dry = planEdit(doc, op, this.notes.resolver(doc));
-    if (!dry.ok) return fail(dry);
-    const ext = path.slice(path.lastIndexOf('.') + 1);
-    await this.notes.op(() => this.ops.keepAttachment(bytes, ext));
-    const reply = this.edit(input.id, op, null);
-    return { ...file, added: true, baseVersion: reply.baseVersion };
+    return this.files.attach(input);
   }
 
   // --- History (G6, A831, A858): versions are the commits that touched a note's logs ---

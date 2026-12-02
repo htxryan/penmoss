@@ -3,9 +3,9 @@
  * fed by the app over `penmossNative`. Loaded from the APK through
  * WebViewAssetLoader beside the editor page, with the same CSP.
  */
-import '../../../web/src/theme/defaults.css';
-import '../../../web/src/shell/type.css';
-import '../../../web/src/graph/graph.css';
+import '@penmoss/ui/app/theme/defaults.css';
+import '@penmoss/ui/app/shell/type.css';
+import '@penmoss/ui/app/graph/graph.css';
 import './graph.css';
 import { GraphHost } from './graph-host';
 import { encodeFromGraph, type FromGraph } from './graph-protocol';

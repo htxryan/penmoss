@@ -1,6 +1,4 @@
-import { ariaKeyShortcuts, withKeys } from '@penmoss/editor/keys';
-import { Icon } from '@penmoss/ui/icons';
-import { useCommands, useKeys } from '../commands/hooks';
+import { CommandButton } from './CommandButton';
 import { useHistoryPlace } from '../router';
 import { useEveryOpenNoteList } from '../sources/lists';
 import { pageTitle } from '../tabs/describe';
@@ -55,39 +53,28 @@ function Nav({
   readonly backTip: string;
   readonly forwardTip: string;
 }) {
-  const commands = useCommands();
   const place = useHistoryPlace();
-  const backKeys = useKeys('window.back');
-  const forwardKeys = useKeys('window.forward');
   return (
     <nav className={testIdPrefix === 'window' ? 'window-nav' : 'history-nav'} aria-label="History">
       <span className="history-pair">
-        <button
-          type="button"
+        <CommandButton
+          command="window.back"
           className="icon-btn history-half"
-          data-command="window.back"
-          aria-label="Back"
-          aria-keyshortcuts={ariaKeyShortcuts(backKeys) || undefined}
-          data-tip={withKeys(backTip, backKeys)}
+          label="Back"
+          tip={backTip}
+          icon="navBack"
           disabled={!place.back}
           data-testid={`${testIdPrefix}-back`}
-          onClick={() => commands.run('window.back')}
-        >
-          <Icon name="navBack" size={16} />
-        </button>
-        <button
-          type="button"
+        />
+        <CommandButton
+          command="window.forward"
           className="icon-btn history-half"
-          data-command="window.forward"
-          aria-label="Forward"
-          aria-keyshortcuts={ariaKeyShortcuts(forwardKeys) || undefined}
-          data-tip={withKeys(forwardTip, forwardKeys)}
+          label="Forward"
+          tip={forwardTip}
+          icon="navForward"
           disabled={!place.forward}
           data-testid={`${testIdPrefix}-forward`}
-          onClick={() => commands.run('window.forward')}
-        >
-          <Icon name="navForward" size={16} />
-        </button>
+        />
       </span>
     </nav>
   );

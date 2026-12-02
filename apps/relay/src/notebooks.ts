@@ -7,6 +7,7 @@
  * takes a new token. A token shows only its last four characters. Only the owner, signed in,
  * reaches any of it.
  */
+import { appJson, appRefusal } from './answers';
 import { ADD_FLOW_JS } from './add-flow.gen';
 import type { Answer } from './github-api';
 import type { AppSummary } from './app';
@@ -165,25 +166,23 @@ async function addPage(session: Session, store: NotebooksStore): Promise<Respons
   );
 }
 
-/** One of the page's bridge calls: `{ name, args }` in, its answer (JSON) out. */
+/** One of the page's bridge calls: `{ name, args }` in, `{ ok: true, value }` out (A1747). */
 async function addCall(
   request: Request,
   session: Session,
   store: NotebooksStore,
 ): Promise<Response> {
-  const json = (body: unknown, status = 200) =>
-    Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
   if (!callIsOwn(request, session)) {
-    return json({ refused: 'Open Add Notebook again and try once more.' }, 403);
+    return appRefusal(403, 'not_own', 'Open Add Notebook again and try once more.');
   }
   const body = (await request.json().catch(() => null)) as {
     name?: unknown;
     args?: unknown;
   } | null;
   if (typeof body?.name !== 'string' || !Array.isArray(body.args)) {
-    return json({ refused: 'That call isn’t one Add Notebook makes.' }, 400);
+    return appRefusal(400, 'invalid_request', 'That call isn’t one Add Notebook makes.');
   }
-  return json({ answer: await store.addCall(body.name, body.args) });
+  return appJson(200, { ok: true, value: await store.addCall(body.name, body.args) });
 }
 
 async function named(store: NotebooksStore, key: string | null): Promise<NotebookRow | null> {

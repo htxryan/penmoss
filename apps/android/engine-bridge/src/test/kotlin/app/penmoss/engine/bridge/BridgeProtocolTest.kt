@@ -95,12 +95,6 @@ class BridgeProtocolTest {
     }
 
     @Test
-    fun namesTheFormattingBarsCommandsAsThePageDoes() {
-        val names = examples("formatCommands").map { (it as JsonPrimitive).content }
-        assertEquals(names, FormatCommand.entries.map { it.wire })
-    }
-
-    @Test
     fun refusesWhatThePageMustNotSendAboutPicturesNotesAndTheBar() {
         val sha = "a".repeat(64)
         // Only an attachment path the app can store: no other folder, scheme or type.

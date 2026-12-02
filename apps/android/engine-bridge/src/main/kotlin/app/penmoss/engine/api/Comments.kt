@@ -4,7 +4,7 @@ import kotlinx.serialization.Serializable
 
 /**
  * Send to… (T60, D50, A1060, A1076): the agent sessions a git notebook's WorkspaceDoc lists,
- * `GET /android/agent-sessions` on its notes server in the engine page, never a Penmoss server.
+ * the `agentSessions` call to the notebook in its engine page (A1753), never a Penmoss server.
  * The threads themselves live in the note's own document, which the editor page reads and
  * writes; only the list of sessions is the notebook's.
  */

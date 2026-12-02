@@ -16,13 +16,7 @@ import {
 } from '@penmoss/git-notebook';
 import { readTitle, initNote, setTitle } from '@penmoss/model/note';
 import { readThreads } from '@penmoss/model/comments';
-import {
-  mergedSettings,
-  readSettings,
-  readWorkspace,
-  setSetting,
-  writeSetting,
-} from '@penmoss/model/workspace';
+import { mergedSettings, readSettings, readWorkspace, setSetting } from '@penmoss/model/workspace';
 import { recordAgentSession, sessionKey } from '@penmoss/model/agent-sessions';
 import { fromBase64, toBase64 } from 'lib0/buffer';
 import * as Y from '@y/y';
@@ -41,7 +35,7 @@ import {
   describeAndroidFailure as describeFailure,
   type GitSyncStatus,
 } from '../src/git/host';
-import { captureNoteId } from '../src/git/server';
+import { captureNoteId, type NotebookAnswer } from '../src/git/server';
 import contract from '../../contract/git-engine-v1.json';
 import settingsContract from '../../contract/settings-v1.json';
 
@@ -192,20 +186,17 @@ function fakeApp(options: {
   app.on('changed', () => changed.count++);
   const kv = memoryEngineKv();
   serveEngine(pagePort, { open: () => Promise.resolve(kv), forget: () => Promise.resolve() });
-  const http = async (method: string, path: string, body?: unknown) => {
-    const reply = (await app.call('http', {
-      method,
-      path,
-      headers: {},
-      body: body === undefined ? null : new TextEncoder().encode(JSON.stringify(body)),
-    })) as { status: number; body: Uint8Array };
-    const text = new TextDecoder().decode(reply.body);
+  /** One of the app's calls to the notebook (A1753), as `{ status, json }`: 200 when it's done. */
+  const call = async (op: string, args: Record<string, unknown> = {}) => {
+    const answer = (await app.call('notebook', { op, args })) as NotebookAnswer;
+    if (answer.ok) return { status: 200, json: answer.value as Record<string, unknown> | null };
+    const { code, message, keys, settings } = answer;
     return {
-      status: reply.status,
-      json: text ? (JSON.parse(text) as Record<string, unknown>) : null,
+      status: answer.status,
+      json: { error: { code, message, keys, settings } } as Record<string, unknown>,
     };
   };
-  return { app, http, purges, restores, cancels, statuses, changed, base, kv, withheld, keeps };
+  return { app, call, purges, restores, cancels, statuses, changed, base, kv, withheld, keeps };
 }
 
 /** A note as the phone's editor makes one: its own doc, its own client id. */
@@ -268,17 +259,17 @@ describe('the notes server (A874)', () => {
     });
     const first = await settle(phone.app);
     expect(first.phase).toBe('synced');
-    const tree = await phone.http('GET', '/sync/tree');
+    const tree = await phone.call('tree');
     expect(tree.status).toBe(200);
     expect(tree.json?.['folders']).toEqual([]);
-    const made = await phone.http('POST', '/api/folders', {
+    const made = await phone.call('createFolder', {
       id: FOLDER,
       name: 'Plans',
       parentId: null,
     });
-    expect(made.status).toBe(201);
+    expect(made.status).toBe(200);
     const doc = editorNote('Plan');
-    const batch = await phone.http('POST', '/sync/batch', {
+    const batch = await phone.call('batch', {
       notes: [
         { id: NOTE, update: [toBase64(Y.encodeStateAsUpdate(doc))], folderId: FOLDER, text: true },
       ],
@@ -323,13 +314,13 @@ describe('the notes server (A874)', () => {
     const before = phone.changed.count;
     await settle(phone.app);
     expect(phone.changed.count).toBeGreaterThan(before);
-    const changes = await phone.http('GET', '/sync/changes?since=0');
+    const changes = await phone.call('changes', { since: 0 });
     const row = (changes.json?.['notes'] as Array<Record<string, unknown>>).find(
       (each) => each['id'] === NOTE,
     )!;
     expect(row['title']).toBe('Plan B');
     const cursor = reply['stateVector'] as string;
-    const again = await phone.http('POST', '/sync/batch', {
+    const again = await phone.call('batch', {
       notes: [{ id: NOTE, stateVector: cursor, epoch: reply['epoch'] }],
     });
     const delta = (again.json?.['notes'] as Array<Record<string, unknown>>)[0]!;
@@ -383,27 +374,20 @@ describe('the notes server (A874)', () => {
     await mac.push(commit!);
     await settle(phone.app);
     const get = async (sha: string) =>
-      (await phone.app.call('http', {
-        method: 'GET',
-        path: `/api/attachments/${sha}`,
-        headers: {},
-        body: null,
-      })) as {
-        status: number;
-        body: Uint8Array;
-      };
+      (await phone.app.call('notebook', {
+        op: 'attachment',
+        args: { sha256: sha },
+      })) as NotebookAnswer;
     const first = await get(names[0]!);
-    expect(first.status).toBe(200);
-    expect(new TextDecoder().decode(first.body)).toBe('png one');
+    expect(first.ok && new TextDecoder().decode(first.bytes)).toBe('png one');
     // The clone is gone (made again past its size): the one read shows still; the other is "not here", never a 500.
     broken = true;
     const again = await get(names[0]!);
-    expect(again.status).toBe(200);
-    expect(new TextDecoder().decode(again.body)).toBe('png one');
-    expect((await get(names[1]!)).status).toBe(404);
+    expect(again.ok && new TextDecoder().decode(again.bytes)).toBe('png one');
+    expect(await get(names[1]!)).toMatchObject({ ok: false, status: 404 });
     // Back, the other is read and kept too.
     broken = false;
-    expect((await get(names[1]!)).status).toBe(200);
+    expect((await get(names[1]!)).ok).toBe(true);
   });
 
   it('a copy made on another store (its epoch) is replaced, never merged (A1735)', async () => {
@@ -412,10 +396,10 @@ describe('the notes server (A874)', () => {
     await phone.app.call('open', { notebookId: NOTEBOOK, name: 'Work', create: true });
     await settle(phone.app);
     const doc = editorNote('Kept');
-    await phone.http('POST', '/sync/batch', {
+    await phone.call('batch', {
       notes: [{ id: NOTE, update: [toBase64(Y.encodeStateAsUpdate(doc))] }],
     });
-    const stale = await phone.http('POST', '/sync/batch', {
+    const stale = await phone.call('batch', {
       notes: [
         {
           id: NOTE,
@@ -437,7 +421,7 @@ describe('the notes server (A874)', () => {
     const phone = fakeApp({ remote, confirm: () => allow });
     await phone.app.call('open', { notebookId: NOTEBOOK, name: 'Work', create: true });
     await settle(phone.app);
-    await phone.http('POST', '/sync/batch', {
+    await phone.call('batch', {
       notes: [
         {
           id: NOTE,
@@ -447,19 +431,19 @@ describe('the notes server (A874)', () => {
       ],
     });
     await settle(phone.app);
-    const refused = await phone.http('DELETE', `/api/notes/${NOTE}`);
+    const refused = await phone.call('purgeNote', { id: NOTE });
     expect(refused.status).toBe(403);
     expect((refused.json?.['error'] as { code: string }).code).toBe('not_confirmed');
     allow = true;
-    const done = await phone.http('DELETE', `/api/notes/${NOTE}`);
-    expect(done.status).toBe(204);
+    const done = await phone.call('purgeNote', { id: NOTE });
+    expect(done.status).toBe(200);
     expect(phone.purges).toEqual([NOTE]);
-    const changes = await phone.http('GET', '/sync/changes?since=0');
+    const changes = await phone.call('changes', { since: 0 });
     const row = (changes.json?.['notes'] as Array<Record<string, unknown>>).find(
       (each) => each['id'] === NOTE,
     )!;
     expect(row['purged']).toBe(true);
-    const gone = await phone.http('POST', '/sync/batch', {
+    const gone = await phone.call('batch', {
       notes: [{ id: NOTE, epoch: 'x', update: [] }],
     });
     expect((gone.json?.['notes'] as Array<Record<string, unknown>>)[0]!['error']).toBe('Gone');
@@ -470,15 +454,15 @@ describe('the notes server (A874)', () => {
     const phone = fakeApp({ remote });
     await phone.app.call('open', { notebookId: NOTEBOOK, name: 'Work', create: true });
     await settle(phone.app);
-    await phone.http('POST', '/sync/batch', {
+    await phone.call('batch', {
       notes: [
         { id: NOTE, update: [toBase64(Y.encodeStateAsUpdate(editorNote('Kept')))], folderId: null },
       ],
     });
     await settle(phone.app);
-    expect((await phone.http('DELETE', `/api/notes/${NOTE}`)).status).toBe(204);
+    expect((await phone.call('purgeNote', { id: NOTE })).status).toBe(200);
     const purged = async () => {
-      const changes = await phone.http('GET', '/sync/changes?since=0');
+      const changes = await phone.call('changes', { since: 0 });
       return (
         (changes.json?.['notes'] as Array<Record<string, unknown>>).find(
           (each) => each['id'] === NOTE,
@@ -520,24 +504,24 @@ describe('the notes server (A874)', () => {
       capturedAt: Date.UTC(2026, 9, 29, 15),
       timeZone: 'America/Chicago',
     };
-    const first = await phone.http('POST', '/api/capture', capture);
+    const first = await phone.call('capture', capture);
     expect(first.json).toMatchObject({ changed: true, destination: 'inbox' });
-    const retry = await phone.http('POST', '/api/capture', capture);
+    const retry = await phone.call('capture', capture);
     expect(retry.json).toMatchObject({ changed: false, noteId: first.json?.['noteId'] });
-    const daily = await phone.http('POST', '/api/capture', {
+    const daily = await phone.call('capture', {
       ...capture,
       id: '01JBCAPTURE000000000000002',
       destination: 'daily',
     });
     expect(daily.json).toMatchObject({ changed: true, destination: 'daily' });
-    const tree = await phone.http('GET', '/sync/tree');
+    const tree = await phone.call('tree');
     const folders = (tree.json?.['folders'] as Array<{ name: string }>)
       .map((folder) => folder.name)
       .sort();
     expect(folders).toEqual(['10', '2026', 'Inbox', 'Journal']);
     // The phone's own capture ids are its drafts' UUIDs: taken, the note's id a ULID made from it.
     const uuid = '3f2b8c1e-9d4a-4b7e-8f00-1a2b3c4d5e6f';
-    const shared = await phone.http('POST', '/api/capture', {
+    const shared = await phone.call('capture', {
       ...capture,
       id: uuid,
       text: 'A link\nhttps://example.com',
@@ -547,7 +531,7 @@ describe('the notes server (A874)', () => {
     expect(noteId).toMatch(/^[0-7][0-9A-HJKMNP-TV-Z]{25}$/);
     expect(await captureNoteId(uuid)).toBe(noteId);
     expect(await captureNoteId('01JBN0000000000000000000P1')).toBe('01JBN0000000000000000000P1');
-    expect((await phone.http('POST', '/api/capture', { ...capture, id: '../x' })).status).toBe(400);
+    expect((await phone.call('capture', { ...capture, id: '../x' })).status).toBe(400);
   });
 
   it('the first run’s sample notes: the guide and the garden note, its drawing, pushed; once (PEN-211)', async () => {
@@ -555,18 +539,18 @@ describe('the notes server (A874)', () => {
     const phone = fakeApp({ remote });
     await phone.app.call('open', { notebookId: NOTEBOOK, name: 'Work', create: true });
     await settle(phone.app);
-    const wrote = await phone.http('POST', '/api/sample-notes', {});
+    const wrote = await phone.call('sampleNotes', {});
     expect(wrote.status).toBe(200);
     const guide = String(wrote.json?.['id']);
     expect(guide).toMatch(/^[0-9A-HJKMNP-TV-Z]{26}$/);
     // Room gets them by sync, as any note.
-    const changes = await phone.http('GET', '/sync/changes?since=0');
+    const changes = await phone.call('changes', { since: 0 });
     const titles = (changes.json?.['notes'] as Array<Record<string, unknown>>)
       .map((row) => row['title'])
       .sort();
     expect(titles).toEqual(['Garden Plan', 'Welcome to Penmoss']);
     // Once only: a notebook with notes gets none.
-    expect((await phone.http('POST', '/api/sample-notes', {})).json).toEqual({ id: null });
+    expect((await phone.call('sampleNotes', {})).json).toEqual({ id: null });
     await settle(phone.app);
     // The Mac reads the guide, in the phone's words, with its comment, and the drawing's files.
     const mac = await GitNotebookEngine.open({
@@ -625,7 +609,7 @@ describe('the notes server (A874)', () => {
     const id = ops.createNote({ title: 'From the Mac', markdown: 'hello' });
     await mac.sync();
     // The phone has an edit to push (so the push runs and fails), and the fetch brings the Mac's.
-    await phone.http('POST', '/sync/batch', {
+    await phone.call('batch', {
       notes: [{ id: NOTE, update: [toBase64(Y.encodeStateAsUpdate(editorNote('Mine')))] }],
     });
     const changedBefore = phone.changed.count;
@@ -634,7 +618,7 @@ describe('the notes server (A874)', () => {
     expect(status.detail).toContain("Can't reach github.com");
     expect(status.nextRetryAt).toBeGreaterThan(Date.now());
     expect(phone.changed.count).toBeGreaterThan(changedBefore);
-    const changes = await phone.http('GET', '/sync/changes?since=0');
+    const changes = await phone.call('changes', { since: 0 });
     expect(
       (changes.json?.['notes'] as Array<{ id: string; title: string }>).find((row) => row.id === id)
         ?.title,
@@ -689,10 +673,10 @@ describe('AI Descriptions on the phone (PEN-161)', () => {
       front: true,
     });
     await settle(phone.app);
-    await phone.http('POST', '/api/folders', { id: FOLDER, name: 'Plans', parentId: null });
+    await phone.call('createFolder', { id: FOLDER, name: 'Plans', parentId: null });
     const planNote = editorNote('Plan');
     setBody(planNote, docToDelta(parseMarkdown('Groceries and the garden.').doc));
-    await phone.http('POST', '/sync/batch', {
+    await phone.call('batch', {
       notes: [
         {
           id: NOTE,
@@ -702,44 +686,42 @@ describe('AI Descriptions on the phone (PEN-161)', () => {
         },
       ],
     });
-    expect((await phone.http('GET', `/api/ai/folders/${FOLDER}`)).json).toEqual({
+    expect((await phone.call('aiSetting', { folderId: FOLDER })).json).toEqual({
       value: 'inherit',
     });
-    expect((await phone.http('GET', `/api/ai/notes/${NOTE}`)).json).toMatchObject({
+    expect((await phone.call('aiNote', { id: NOTE })).json).toMatchObject({
       ready: true,
       effective: { on: false, source: { level: 'global' } },
     });
     // The notebook says On; then the folder says Off, which is closer.
-    expect((await phone.http('PATCH', '/api/ai/notebook', { value: 'on' })).json).toEqual({
+    expect((await phone.call('setAiSetting', { value: 'on' })).json).toEqual({
       value: 'on',
     });
-    expect((await phone.http('GET', `/api/ai/notes/${NOTE}`)).json).toMatchObject({
+    expect((await phone.call('aiNote', { id: NOTE })).json).toMatchObject({
       effective: { on: true, source: { level: 'notebook', name: 'Work' } },
     });
-    await phone.http('PATCH', `/api/ai/folders/${FOLDER}`, { value: 'off' });
-    expect((await phone.http('GET', `/api/ai/notes/${NOTE}`)).json).toMatchObject({
+    await phone.call('setAiSetting', { folderId: FOLDER, value: 'off' });
+    expect((await phone.call('aiNote', { id: NOTE })).json).toMatchObject({
       effective: { on: false, source: { level: 'folder', id: FOLDER, name: 'Plans' } },
     });
-    expect((await phone.http('PATCH', '/api/ai/folders/nope', { value: 'on' })).status).toBe(404);
-    expect((await phone.http('PATCH', `/api/ai/folders/${FOLDER}`, { value: 'yes' })).status).toBe(
-      400,
-    );
+    expect((await phone.call('setAiSetting', { folderId: 'nope', value: 'on' })).status).toBe(400);
+    expect((await phone.call('setAiSetting', { folderId: FOLDER, value: 'yes' })).status).toBe(400);
     // Off: Describe Now sends nothing.
-    expect((await phone.http('POST', `/api/ai/notes/${NOTE}/describe`)).json).toMatchObject({
+    expect((await phone.call('describeNow', { id: NOTE })).json).toMatchObject({
       ok: false,
       code: 'not-sent',
     });
     expect(ai.prompts).toEqual([]);
-    await phone.http('PATCH', `/api/ai/folders/${FOLDER}`, { value: 'on' });
-    expect((await phone.http('POST', `/api/ai/notes/${NOTE}/describe`)).json).toEqual({
+    await phone.call('setAiSetting', { folderId: FOLDER, value: 'on' });
+    expect((await phone.call('describeNow', { id: NOTE })).json).toEqual({
       ok: true,
       text: 'The plan for the week.',
     });
     expect(ai.prompts).toEqual(['About Plan']);
     // Described: Describe Notes Now has nothing left to send.
-    expect((await phone.http('POST', '/api/ai/describe-all', {})).json).toEqual({ count: 0 });
+    expect((await phone.call('describeAll', {})).json).toEqual({ count: 0 });
     // Back to Inherit takes the notebook's value away.
-    expect((await phone.http('PATCH', '/api/ai/notebook', { value: 'inherit' })).json).toEqual({
+    expect((await phone.call('setAiSetting', { value: 'inherit' })).json).toEqual({
       value: 'inherit',
     });
   });
@@ -763,7 +745,7 @@ describe('tag descriptions on the phone (A1677)', () => {
       setBody(doc, docToDelta(parseMarkdown(markdown).doc));
       return { id, update: [toBase64(Y.encodeStateAsUpdate(doc))], folderId: null, text: true };
     };
-    await phone.http('POST', '/sync/batch', {
+    await phone.call('batch', {
       notes: [
         note(NOTE, 'Beds', 'Raised #garden beds, #summer only'),
         note(SECOND_NOTE, 'Seeds', 'Order #garden/seeds'),
@@ -772,20 +754,20 @@ describe('tag descriptions on the phone (A1677)', () => {
 
     // By hand: kept as typed, a blank one clears it, and the tree carries what is kept.
     const put = (tag: unknown, description: unknown) =>
-      phone.http('PUT', '/api/tags/description', { tag, description });
+      phone.call('setTagDescription', { tag, description });
     expect((await put('#Summer', 'Hot months.')).json).toEqual({
       tag: 'summer',
       description: 'Hot months.',
     });
     expect((await put('not a tag', 'x')).status).toBe(400);
-    expect((await phone.http('GET', '/sync/tree')).json?.['tagDescriptions']).toEqual({
+    expect((await phone.call('tree')).json?.['tagDescriptions']).toEqual({
       summer: 'Hot months.',
     });
     expect((await put('summer', '   ')).json).toEqual({ tag: 'summer', description: null });
-    expect((await phone.http('GET', '/sync/tree')).json?.['tagDescriptions']).toEqual({});
+    expect((await phone.call('tree')).json?.['tagDescriptions']).toEqual({});
 
     // No provider on this phone: nothing is sent.
-    expect((await phone.http('POST', '/api/ai/tags/describe', { tag: 'garden' })).json).toEqual({
+    expect((await phone.call('describeTag', { tag: 'garden' })).json).toEqual({
       ok: false,
       code: 'no-provider',
       message: 'Choose an AI provider in Settings → AI Descriptions.',
@@ -794,7 +776,7 @@ describe('tag descriptions on the phone (A1677)', () => {
 
     // With one: the default tag prompt, with the notes and the other tags, and the answer kept.
     ai.config.ready = true;
-    expect((await phone.http('POST', '/api/ai/tags/describe', { tag: 'garden' })).json).toEqual({
+    expect((await phone.call('describeTag', { tag: 'garden' })).json).toEqual({
       ok: true,
       text: 'Raised beds and what grows in them.',
     });
@@ -805,36 +787,32 @@ describe('tag descriptions on the phone (A1677)', () => {
     expect(ai.prompts[0]).toContain('Other tags on these notes: #garden/seeds (1), #summer (1)');
     expect(ai.prompts[0]).toContain('- Beds: Raised #garden beds, #summer only');
     expect(ai.prompts[0]).toContain('- Seeds: Order #garden/seeds');
-    expect((await phone.http('GET', '/sync/tree')).json?.['tagDescriptions']).toEqual({
+    expect((await phone.call('tree')).json?.['tagDescriptions']).toEqual({
       garden: 'Raised beds and what grows in them.',
     });
 
     // Generate All: the tags with none, or every tag when replacing; each written as it comes.
     // Its dialog asks first how many, from the same set.
-    expect((await phone.http('GET', '/api/ai/tags/to-describe')).json).toEqual({
+    expect((await phone.call('tagsToDescribe')).json).toEqual({
       missing: 2,
       all: 3,
     });
-    expect((await phone.http('POST', '/api/ai/tags/describe-all', {})).json).toEqual({
+    expect((await phone.call('describeAllTags', {})).json).toEqual({
       count: 2,
     });
     await vi.waitFor(async () =>
       expect(
-        Object.keys(
-          (await phone.http('GET', '/sync/tree')).json?.['tagDescriptions'] as object,
-        ).sort(),
+        Object.keys((await phone.call('tree')).json?.['tagDescriptions'] as object).sort(),
       ).toEqual(['garden', 'garden/seeds', 'summer']),
     );
-    expect((await phone.http('GET', '/api/ai/tags/to-describe')).json).toEqual({
+    expect((await phone.call('tagsToDescribe')).json).toEqual({
       missing: 0,
       all: 3,
     });
-    expect((await phone.http('POST', '/api/ai/tags/describe-all', {})).json).toEqual({
+    expect((await phone.call('describeAllTags', {})).json).toEqual({
       count: 0,
     });
-    expect((await phone.http('POST', '/api/ai/tags/describe-all', { replace: true })).json).toEqual(
-      { count: 3 },
-    );
+    expect((await phone.call('describeAllTags', { replace: true })).json).toEqual({ count: 3 });
   });
 });
 
@@ -850,16 +828,16 @@ describe('deleting and merging tags on the phone (PEN-216)', () => {
       setBody(doc, docToDelta(parseMarkdown(markdown).doc));
       return { id, update: [toBase64(Y.encodeStateAsUpdate(doc))], folderId: null, text: true };
     };
-    await phone.http('POST', '/sync/batch', {
+    await phone.call('batch', {
       notes: [
         note(NOTE, 'Beds', 'Raised #garden beds, #summer only'),
         note(SECOND_NOTE, 'Seeds', 'Order #garden/seeds'),
       ],
     });
-    await phone.http('PUT', '/api/tags/description', { tag: 'garden', description: 'The plot.' });
-    const tree = async () => (await phone.http('GET', '/sync/tree')).json;
+    await phone.call('setTagDescription', { tag: 'garden', description: 'The plot.' });
+    const tree = async () => (await phone.call('tree')).json;
 
-    const deleted = await phone.http('POST', '/api/tags/change', {
+    const deleted = await phone.call('changeTags', {
       changes: [{ from: 'garden' }],
     });
     expect(deleted.status).toBe(200);
@@ -867,23 +845,21 @@ describe('deleting and merging tags on the phone (PEN-216)', () => {
     expect(deleted.json?.['descriptions']).toEqual({ garden: '' });
     expect((await tree())?.['tagDescriptions']).toEqual({});
 
-    const undone = await phone.http('POST', '/api/tags/undo', { undo: deleted.json?.['undo'] });
+    const undone = await phone.call('undoTagChange', { undo: deleted.json?.['undo'] });
     expect((undone.json?.['notes'] as string[]).sort()).toEqual([NOTE, SECOND_NOTE].sort());
     expect(undone.json?.['descriptions']).toEqual({ garden: 'The plot.' });
     expect((await tree())?.['tagDescriptions']).toEqual({ garden: 'The plot.' });
-    expect(
-      (await phone.http('POST', '/api/tags/undo', { undo: deleted.json?.['undo'] })).status,
-    ).toBe(404);
+    expect((await phone.call('undoTagChange', { undo: deleted.json?.['undo'] })).status).toBe(404);
 
-    const merged = await phone.http('POST', '/api/tags/change', {
+    const merged = await phone.call('changeTags', {
       changes: [{ from: 'garden', to: 'summer' }],
     });
     expect((merged.json?.['notes'] as string[]).sort()).toEqual([NOTE, SECOND_NOTE].sort());
     expect(merged.json?.['descriptions']).toEqual({ garden: '', summer: 'The plot.' });
-    expect((await phone.http('POST', '/api/tags/change', { changes: [] })).status).toBe(400);
+    expect((await phone.call('changeTags', { changes: [] })).status).toBe(400);
     expect(
       (
-        await phone.http('POST', '/api/tags/change', {
+        await phone.call('changeTags', {
           changes: [{ from: 'summer', to: 'summer/x' }],
         })
       ).status,
@@ -909,8 +885,8 @@ describe('duplicate, and moving or copying between notebooks on the phone (PEN-2
       setBody(doc, docToDelta(parseMarkdown(markdown).doc));
       return { id, update: [toBase64(Y.encodeStateAsUpdate(doc))], folderId, text: true };
     };
-    await work.http('POST', '/api/folders', { id: FOLDER, name: 'Plans', parentId: null });
-    await work.http('POST', '/sync/batch', {
+    await work.call('createFolder', { id: FOLDER, name: 'Plans', parentId: null });
+    await work.call('batch', {
       notes: [
         note(NOTE, 'Beds', 'Raised #garden beds', null),
         note(SECOND_NOTE, 'Seeds', 'Order #garden/seeds', FOLDER),
@@ -918,17 +894,17 @@ describe('duplicate, and moving or copying between notebooks on the phone (PEN-2
     });
 
     // Duplicate: just after it, "(copy)".
-    const duplicated = await work.http('POST', `/api/notes/${NOTE}/duplicate`);
+    const duplicated = await work.call('duplicateNote', { id: NOTE });
     expect(duplicated.status).toBe(200);
     expect(duplicated.json).toMatchObject({ title: 'Beds (copy)', folderId: null });
 
     // Copy the folder to Home, its notes' tags left behind.
-    expect((await work.http('POST', '/api/transfer/bundle', {})).status).toBe(400);
-    const bundled = await work.http('POST', '/api/transfer/bundle', { folders: [FOLDER] });
+    expect((await work.call('transferBundle', {})).status).toBe(400);
+    const bundled = await work.call('transferBundle', { folders: [FOLDER] });
     expect(bundled.status).toBe(200);
     const bundle = bundled.json!['bundle'] as { notes: Array<{ id: string }> };
     expect(bundle.notes.map((each) => each.id)).toEqual([SECOND_NOTE]);
-    const taken = await home.http('POST', '/api/transfer/take', {
+    const taken = await home.call('transferTake', {
       bundle,
       folderId: null,
       tags: false,
@@ -937,7 +913,7 @@ describe('duplicate, and moving or copying between notebooks on the phone (PEN-2
     const made = taken.json as { notes: Record<string, string>; folders: Record<string, string> };
     const copyId = made.notes[SECOND_NOTE]!;
     expect(copyId).not.toBe(SECOND_NOTE);
-    const tree = (await home.http('GET', '/sync/tree')).json as {
+    const tree = (await home.call('tree')).json as {
       folders: Array<{ id: string; name: string }>;
     };
     expect(tree.folders).toEqual([
@@ -945,12 +921,12 @@ describe('duplicate, and moving or copying between notebooks on the phone (PEN-2
     ]);
 
     // A move then puts the originals in Trash where they were.
-    const removed = await work.http('POST', '/api/transfer/remove', {
+    const removed = await work.call('transferRemove', {
       notes: [SECOND_NOTE],
       folders: [FOLDER],
     });
     expect(removed.json).toEqual({ notes: [SECOND_NOTE], folders: [FOLDER] });
-    const trash = (await work.http('GET', '/api/trash')).json as { notes: Array<{ id: string }> };
+    const trash = (await work.call('trash')).json as { notes: Array<{ id: string }> };
     expect(trash.notes.map((each) => each.id)).toContain(SECOND_NOTE);
   });
 });
@@ -961,7 +937,7 @@ describe('the guard (A876)', () => {
     const phone = fakeApp({ remote, confirm: () => true });
     await phone.app.call('open', { notebookId: NOTEBOOK, name: 'Work', create: true });
     await settle(phone.app);
-    await phone.http('POST', '/sync/batch', {
+    await phone.call('batch', {
       notes: [
         {
           id: NOTE,
@@ -1115,14 +1091,14 @@ describe('bringing back Room’s old copies (A886)', () => {
     }) as Promise<{ status: string; id: string; title: string }>;
   /** The phone's editor types into a note: its body becomes `markdown`, uploaded as Room does. */
   const typeInto = async (phone: ReturnType<typeof fakeApp>, noteId: string, markdown: string) => {
-    const down = await phone.http('POST', '/sync/batch', { notes: [{ id: noteId }] });
+    const down = await phone.call('batch', { notes: [{ id: noteId }] });
     const held = (down.json?.['notes'] as Array<Record<string, unknown>>)[0]!;
     const doc = new Y.Doc();
     doc.clientID = 4343;
     Y.applyUpdate(doc, fromBase64(held['update'] as string));
     const before = Y.encodeStateVector(doc);
     setBody(doc, docToDelta(parseMarkdown(markdown).doc));
-    const up = await phone.http('POST', '/sync/batch', {
+    const up = await phone.call('batch', {
       notes: [
         {
           id: noteId,
@@ -1204,7 +1180,7 @@ describe('bringing back Room’s old copies (A886)', () => {
     expect(copy).toMatchObject({ status: 'recovered', title: 'Passwords NEWEDIT (recovered)' });
     expect((await typeInto(phone, copy.id, 'hunter2\n\nTYPEDLATER'))['error']).toBeNull();
     // The person deletes the stale original for good; the owner check names only the original.
-    expect((await phone.http('DELETE', `/api/notes/${id}`)).status).toBe(204);
+    expect((await phone.call('purgeNote', { id: id })).status).toBe(200);
     expect(phone.purges).toEqual([id]);
     expect((await settle(phone.app)).phase).toBe('synced');
     // The copy and what was typed on it are pushed: the person chose to delete only the original.
@@ -1237,7 +1213,7 @@ describe('bringing back Room’s old copies (A886)', () => {
     const copy = await recoverOn(phone, id, oldCopyOf(mac, id, 'Passwords NEWEDIT'), 'p');
     expect((await typeInto(phone, copy.id, 'hunter2\n\nTYPEDLATER'))['error']).toBeNull();
     // Room has listed it, as its passes do.
-    await phone.http('GET', '/sync/changes?since=0');
+    await phone.call('changes', { since: 0 });
     // Offline from the phone, another device deletes the original for good.
     ops.purge(id);
     await mac.sync();
@@ -1253,7 +1229,7 @@ describe('bringing back Room’s old copies (A886)', () => {
     expect(
       headText(remote).some((text) => text.includes('hunter2') || text.includes('TYPEDLATER')),
     ).toBe(false);
-    const changes = await phone.http('GET', '/sync/changes?since=0');
+    const changes = await phone.call('changes', { since: 0 });
     expect(
       (changes.json?.['notes'] as Array<Record<string, unknown>>).find(
         (row) => row['id'] === copy.id,
@@ -1265,7 +1241,7 @@ describe('bringing back Room’s old copies (A886)', () => {
     Y.applyUpdate(editor, kept.update);
     const seen = Y.encodeStateVector(editor);
     setBody(editor, docToDelta(parseMarkdown('hunter2\n\nTYPEDLATER\n\nAND MORE').doc));
-    const late = await phone.http('POST', '/sync/batch', {
+    const late = await phone.call('batch', {
       notes: [
         {
           id: copy.id,
@@ -1433,7 +1409,7 @@ function slowPush(ms: { push: number }) {
 async function typed(phone: ReturnType<typeof fakeApp>, id: string, title: string) {
   const doc = new Y.Doc();
   initNote(doc, { id, created: '2026-10-29T10:00:00-05:00', kind: 'note' }, title);
-  const sent = await phone.http('POST', '/sync/batch', {
+  const sent = await phone.call('batch', {
     notes: [{ id, update: [toBase64(Y.encodeStateAsUpdate(doc))], folderId: null, text: true }],
   });
   expect(sent.status).toBe(200);
@@ -1718,7 +1694,7 @@ describe('the device settings in the Journal notebook (A1014)', () => {
 
     // The phone's Settings and Quick Access, with no account: the JSON values as they are.
     const pins = [NOTE, SECOND];
-    const changed = await phone.http('PUT', '/android/device-settings', {
+    const changed = await phone.call('changeDeviceSettings', {
       set: { 'capture.destination': 'inbox', 'quickAccess.notes': pins, 'editor.fontSize': 17 },
     });
     expect(changed.status).toBe(200);
@@ -1755,7 +1731,7 @@ describe('the device settings in the Journal notebook (A1014)', () => {
     setSetting(mac.replica.workspace, 'device', 'theme.id', 'nord');
     await mac.sync();
     await settle(phone.app);
-    const tree = await phone.http('GET', '/sync/tree');
+    const tree = await phone.call('tree');
     expect(tree.json?.['device']).toEqual({
       'capture.destination': 'inbox',
       'quickAccess.notes': [SECOND],
@@ -1764,12 +1740,12 @@ describe('the device settings in the Journal notebook (A1014)', () => {
     });
     // The Mac's shared theme shows while the phones have no copy of their own (A1605); a null
     // puts the phones back to the default, and the read route says the same.
-    await phone.http('PUT', '/android/device-settings', { set: { 'theme.id': null } });
-    const read = await phone.http('GET', '/android/device-settings');
+    await phone.call('changeDeviceSettings', { set: { 'theme.id': null } });
+    const read = await phone.call('deviceSettings');
     expect(read.json?.['device']).not.toHaveProperty('theme.id');
   });
 
-  it('keeps the phones’ look and layout apart from the Macs’, the shared value showing until either has its own (PEN-156, A1605)', async () => {
+  it('keeps one copy of the device settings for every Mac and phone, the Macs’ old shortcuts showing until one is changed (A1741)', async () => {
     const remote = new MemoryRemote();
     const phone = fakeApp({ remote });
     await phone.app.call('open', {
@@ -1793,66 +1769,54 @@ describe('the device settings in the Journal notebook (A1014)', () => {
       writer: { kind: 'device', label: 'Penmoss for Mac' },
     });
     await mac.sync();
-    // What every device shared before A1605: the theme and the hidden sections.
+    // The shared map, and the shortcuts the Macs and the phones kept apart before A1741.
     setSetting(mac.replica.workspace, 'device', 'theme.id', 'nord');
-    setSetting(mac.replica.workspace, 'device', 'sidebar.hiddenSections', ['tags']);
+    setSetting(mac.replica.workspace, 'device', 'keys.app.search', ['Mod+F']);
+    setSetting(mac.replica.workspace, 'desktop', 'keys.app.search', ['Mod+K']);
+    setSetting(mac.replica.workspace, 'mobile', 'keys.app.search', ['Mod+J']);
+    setSetting(mac.replica.workspace, 'mobile', 'keys.app.quickOpen', ['Mod+P']);
+    setSetting(mac.replica.workspace, 'mobile', 'theme.id', 'paper');
     await mac.sync();
     await settle(phone.app);
 
-    // The phone has no copy of its own: the shared values show.
-    const before = await phone.http('GET', '/android/device-settings');
+    // One copy: the Macs' old shortcut wins over the phones' and the shared one, and the phones'
+    // old look is not read.
+    const before = await phone.call('deviceSettings');
     expect(before.json?.['device']).toEqual({
       'theme.id': 'nord',
-      'sidebar.hiddenSections': ['tags'],
+      'keys.app.search': ['Mod+K'],
+      'keys.app.quickOpen': ['Mod+P'],
     });
+    expect(mergedSettings(mac.replica.workspace)['keys.app.search']).toEqual(['Mod+K']);
 
-    // The phone changes its theme, its sections and a shortcut: its own copy, `mobile/<key>`.
-    const changed = await phone.http('PUT', '/android/device-settings', {
-      set: {
-        'theme.id': 'paper',
-        'sidebar.hiddenSections': ['calendar'],
-        'keys.app.search': ['Mod+J'],
-        'quickAccess.notes': [NOTE],
-      },
+    // Changing a shortcut on the phone changes it everywhere and clears the old copies.
+    const changed = await phone.call('changeDeviceSettings', {
+      set: { 'keys.app.search': ['Mod+L'], 'quickAccess.notes': [NOTE] },
     });
     expect(changed.json?.['device']).toEqual({
-      'theme.id': 'paper',
-      'sidebar.hiddenSections': ['calendar'],
-      'keys.app.search': ['Mod+J'],
+      'theme.id': 'nord',
+      'keys.app.search': ['Mod+L'],
+      'keys.app.quickOpen': ['Mod+P'],
       'quickAccess.notes': [NOTE],
     });
     await settle(phone.app);
-
-    // The Mac reads the shared values for its look, and the phone's pins, which stay shared.
     await mac.sync();
-    const onMac = mergedSettings(mac.replica.workspace, 'desktop');
-    expect(onMac['theme.id']).toBe('nord');
-    expect(onMac['sidebar.hiddenSections']).toEqual(['tags']);
-    expect(onMac).not.toHaveProperty('keys.app.search');
+    const onMac = mergedSettings(mac.replica.workspace);
+    expect(onMac['keys.app.search']).toEqual(['Mod+L']);
     expect(onMac['quickAccess.notes']).toEqual([NOTE]);
+    expect(readSettings(mac.replica.workspace, 'desktop')).toEqual({});
     expect(readSettings(mac.replica.workspace, 'mobile')).toEqual({
+      'keys.app.quickOpen': ['Mod+P'],
       'theme.id': 'paper',
-      'sidebar.hiddenSections': ['calendar'],
-      'keys.app.search': ['Mod+J'],
     });
 
-    // The Mac picks a theme of its own; the phone keeps its, and the shared value is untouched.
-    writeSetting(mac.replica.workspace, 'theme.id', 'slate', null, 'desktop');
-    await mac.sync();
+    // Back to the default is back to the default on every device.
+    await phone.call('changeDeviceSettings', { set: { 'keys.app.quickOpen': null } });
+    const read = await phone.call('deviceSettings');
+    expect(read.json?.['device']).not.toHaveProperty('keys.app.quickOpen');
     await settle(phone.app);
-    const tree = await phone.http('GET', '/sync/tree');
-    expect((tree.json?.['device'] as Record<string, unknown>)['theme.id']).toBe('paper');
-    expect(readSettings(mac.replica.workspace, 'device')['theme.id']).toBe('nord');
-
-    // Back to the default on the phone hides the shared value there, not on the Mac.
-    await phone.http('PUT', '/android/device-settings', {
-      set: { 'sidebar.hiddenSections': null },
-    });
-    const read = await phone.http('GET', '/android/device-settings');
-    expect(read.json?.['device']).not.toHaveProperty('sidebar.hiddenSections');
-    expect(mergedSettings(mac.replica.workspace, 'desktop')['sidebar.hiddenSections']).toEqual([
-      'tags',
-    ]);
+    await mac.sync();
+    expect(mergedSettings(mac.replica.workspace)).not.toHaveProperty('keys.app.quickOpen');
   });
 
   /**
@@ -1871,15 +1835,15 @@ describe('the device settings in the Journal notebook (A1014)', () => {
     await settle(phone.app);
     const { request, conflict } = settingsContract;
     // What the request's base says the notebook held.
-    const before = await phone.http('PUT', '/api/settings', {
+    const before = await phone.call('putSettings', {
       set: { 'template.daily': request.base['template.daily'] },
       base: { 'template.daily': null },
     });
     expect(before.status).toBe(200);
-    const taken = await phone.http('PUT', '/api/settings', request);
+    const taken = await phone.call('putSettings', request);
     expect(taken.status).toBe(200);
     expect(taken.json).toMatchObject({ changed: true });
-    const refused = await phone.http('PUT', '/api/settings', request);
+    const refused = await phone.call('putSettings', request);
     expect({ status: refused.status, body: refused.json }).toEqual(conflict);
   });
 
@@ -1894,15 +1858,15 @@ describe('the device settings in the Journal notebook (A1014)', () => {
       front: true,
     });
     await settle(phone.app);
-    const own = await phone.http('PUT', '/android/device-settings', {
+    const own = await phone.call('changeDeviceSettings', {
       set: { timeZone: 'Europe/Paris' },
     });
     expect(own.status).toBe(403);
-    expect(await phone.http('PUT', '/android/device-settings', { set: {} })).toMatchObject({
+    expect(await phone.call('changeDeviceSettings', { set: {} })).toMatchObject({
       status: 400,
     });
     // The CLI's local notes API (what agents use) never writes a device setting.
-    const agents = await phone.http('PUT', '/api/settings', {
+    const agents = await phone.call('putSettings', {
       set: { 'theme.mode': 'dark' },
       base: { 'theme.mode': null },
     });
@@ -1953,7 +1917,7 @@ describe('Send to…’s sessions from the WorkspaceDoc (T60, A1060, A1076)', ()
     await agent.sync();
     await settle(phone.app);
 
-    const listed = await phone.http('GET', '/android/agent-sessions');
+    const listed = await phone.call('agentSessions');
     expect(listed.status).toBe(200);
     expect(listed.json?.['synced']).toBe(true);
     const sessions = listed.json?.['sessions'] as Array<Record<string, unknown>>;
@@ -1979,7 +1943,7 @@ describe('Send to…’s sessions from the WorkspaceDoc (T60, A1060, A1076)', ()
         }),
     });
     await cold.app.call('open', { notebookId: NOTEBOOK, name: 'Work', host: 'github.com' });
-    const early = await cold.http('GET', '/android/agent-sessions');
+    const early = await cold.call('agentSessions');
     expect(early.status).toBe(200);
     expect(early.json).toMatchObject({ synced: false, sessions: [] });
     await cold.app.call('stop');

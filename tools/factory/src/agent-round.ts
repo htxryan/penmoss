@@ -3,6 +3,7 @@
  * continuing a session that ended without `result.json` (A1346), and the Release note it wrote
  * (PEN-105), with the prompt sections the rounds add (Ryan's comments, A1347).
  */
+import { section } from './prompt.ts';
 import { USAGE_LIMIT_WAIT, usageLimitReset } from './limits.ts';
 import type { AgentResult } from './result.ts';
 import type { IssueComment } from './issue.ts';
@@ -45,27 +46,19 @@ function ownerCommentLines(comments: readonly IssueComment[]): string {
 
 /** Ryan's card comments that arrived while the run went on, for the next round (A1347). */
 function ownerCommentsSection(comments: readonly IssueComment[]): string {
-  return `## Ryan's new comments on the issue\n\nRyan, the repository's owner, commented on the issue after this run read it. His comments are instructions, like the issue's; take them into account in this round:\n\n${ownerCommentLines(comments)}`;
+  return section('owner-comments', { comments: ownerCommentLines(comments) });
 }
 
 /** Ryan's replies after a run whose agent had finished stopped (A1347), for its next round. */
 export function repliesSection(branch: string, comments: readonly IssueComment[]): string {
-  return `## Ryan's reply after the run stopped\n\nThis run stopped after its agent had finished, and Ryan, the repository's owner, commented on the issue since. His comments are instructions, like the issue's:\n\n${ownerCommentLines(comments)}\n\nThe earlier work is committed on \`${branch}\`: build on it, do what he asks, commit, and write \`.factory/result.json\` again. ${STALE_MAIN}`;
+  return section('owner-reply', { comments: ownerCommentLines(comments), branch });
 }
 
-/**
- * In a sandbox, main is `origin/main` (the host's fetch); the clone's local `main` is stale, and an
- * agent that diffed against it saw every factory change since the run began (PEN-70's run).
- */
-export const STALE_MAIN =
-  'Main is `origin/main` here; the local `main` branch is stale, so diff and rebase against `origin/main` (`git diff origin/main...HEAD`).';
-
 /** What a session that ended without `result.json` is told when it is continued (A1346). */
-export const CONTINUE_MESSAGE =
-  'Your session ended before you wrote `.factory/result.json`, so the factory has nothing to check yet. Continue the task from where you stopped, and write `.factory/result.json` when you are done, as the prompt says.';
+export const CONTINUE_MESSAGE = section('continue');
 
 /** What a new session is told when the last one, which wrote no `result.json`, can't be resumed. */
-export const CONTINUE_NOTE = `## The last session ended early\n\nA session on this task ended before it wrote \`.factory/result.json\` (its final message may have been a malformed tool call). What it did is in this worktree and on the branch: read \`git status\` and \`git log origin/main..HEAD\` first. Continue the task from there, and write \`.factory/result.json\` when you are done.`;
+export const CONTINUE_NOTE = section('continue-note');
 
 /**
  * What a session that ended with uncommitted work is told (PEN-141): PEN-140's agent started its
@@ -75,7 +68,7 @@ export const CONTINUE_NOTE = `## The last session ended early\n\nA session on th
 export function commitMessage(files: readonly string[]): string {
   const shown = files.slice(0, 10).map((f) => `\`${f}\``);
   const more = files.length > shown.length ? `, and ${files.length - shown.length} more` : '';
-  return `Your session ended with work on the branch that isn't committed (${shown.join(', ')}${more}), so the gate would refuse it. Anything you left running in the background stopped when your turn ended. Run the checks again in the foreground and wait for them to finish, fix what they find, commit your work, and write \`.factory/result.json\` again. Don't end your turn while a command is still running.`;
+  return section('uncommitted', { files: `${shown.join(', ')}${more}` });
 }
 
 /** The paths in `git status --porcelain` output (a rename names where it went). */
@@ -247,5 +240,5 @@ export function releaseNoteOf(
 
 /** The prompt for a round that only fixes the Release note. */
 export function releaseNotePrompt(prompt: string, errors: readonly string[]): string {
-  return `${prompt}\n\n## Your Release note\n\nYour work is committed and needs no change, but the PR's Release note isn't right:\n\n${errors.map((e) => `- ${e}`).join('\n')}\n\nWrite \`.factory/result.json\` again, the same as before, with \`releaseNote\` set as "When you're done" says above. Don't change or commit anything else.`;
+  return `${prompt}\n\n${section('release-note', { errors: errors.map((e) => `- ${e}`).join('\n') })}`;
 }

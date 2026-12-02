@@ -99,7 +99,7 @@ class JournalSyncTest {
         // Airplane mode: Today makes the note here (what the editor page stores), unsent.
         online = false
         runBlocking {
-            store.addPeriodicNote(PageNote("daily1", "2026-10-21", "U09VUA=="), "daily", "2026-10-21", "daily", "2026-10-21")
+            store.periodic.addPeriodicNote(PageNote("daily1", "2026-10-21", "U09VUA=="), "daily", "2026-10-21", "daily", "2026-10-21")
         }
         pass()
         assertTrue(penmoss.dailyCalls.isEmpty())
@@ -109,11 +109,11 @@ class JournalSyncTest {
         assertEquals(listOf("2026-10-21" to "daily"), penmoss.dailyCalls.toList())
         // The tree files it under Journal/2026/10, and the calendar marks it.
         pass()
-        assertEquals("Journal/2026/10", runBlocking { store.note("daily1") }!!.folderId)
-        val folders = runBlocking { store.observeFolders().first().map { it.name }.toSet() }
+        assertEquals("Journal/2026/10", runBlocking { store.editor.note("daily1") }!!.folderId)
+        val folders = runBlocking { store.folders.observeFolders().first().map { it.name }.toSet() }
         assertTrue(folders.containsAll(setOf("Journal", "2026", "10")))
-        assertEquals(setOf("2026-10-21"), runBlocking { store.observeJournalMarks().first().map { it.period }.toSet() })
-        assertTrue(runBlocking { store.readyToFile().isEmpty() })
+        assertEquals(setOf("2026-10-21"), runBlocking { store.periodic.observeJournalMarks().first().map { it.period }.toSet() })
+        assertTrue(runBlocking { store.placement.readyToFile().isEmpty() })
     }
 
     @Test
@@ -121,15 +121,15 @@ class JournalSyncTest {
         penmoss.dailyNoteId = { _, _ -> "weekly1" }
         online = false
         runBlocking {
-            store.addPeriodicNote(PageNote("weekly1", "2026-W43", "U09VUA=="), "weekly", "2026-W43", "weekly", "2026-10-19")
+            store.periodic.addPeriodicNote(PageNote("weekly1", "2026-W43", "U09VUA=="), "weekly", "2026-W43", "weekly", "2026-10-19")
         }
         pass()
         online = true
         pass()
         assertEquals(listOf("2026-10-19" to "weekly"), penmoss.dailyCalls.toList())
         pass()
-        assertEquals("Journal/2026/Weekly", runBlocking { store.note("weekly1") }!!.folderId)
-        assertEquals(setOf("2026-W43"), runBlocking { store.observeJournalMarks().first().map { it.period }.toSet() })
+        assertEquals("Journal/2026/Weekly", runBlocking { store.editor.note("weekly1") }!!.folderId)
+        assertEquals(setOf("2026-W43"), runBlocking { store.periodic.observeJournalMarks().first().map { it.period }.toSet() })
     }
 
     @Test
@@ -139,13 +139,13 @@ class JournalSyncTest {
         penmoss.dailyNoteId = { _, _ -> "daily1" }
         // Today on the phone (the page rebuilds the same note): stored here, filed next pass.
         runBlocking {
-            store.addPeriodicNote(PageNote("daily1", "2026-10-21", "U09VUA=="), "daily", "2026-10-21", "daily", "2026-10-21")
+            store.periodic.addPeriodicNote(PageNote("daily1", "2026-10-21", "U09VUA=="), "daily", "2026-10-21", "daily", "2026-10-21")
         }
         pass()
         assertEquals(listOf("2026-10-21" to "daily"), penmoss.dailyCalls.toList())
         // Restored: back in the tree, out of Trash, under Journal.
         pass()
-        val note = runBlocking { store.note("daily1") }!!
+        val note = runBlocking { store.editor.note("daily1") }!!
         assertEquals("Journal/2026/10", note.folderId)
     }
 
@@ -159,17 +159,17 @@ class JournalSyncTest {
         penmoss.journal("daily1", "daily", "2026-10-21")
         penmoss.dailyNoteId = { _, _ -> "daily1" }
         pass()
-        assertTrue(runBlocking { store.holds("daily1") })
+        assertTrue(runBlocking { store.editor.holds("daily1") })
         penmoss.trash("daily1")
         pass()
-        assertTrue(runBlocking { store.note("daily1") }!!.deleted)
+        assertTrue(runBlocking { store.editor.note("daily1") }!!.deleted)
         // Offline, Today rebuilds the same note: held, so nothing is stored, but it leaves Trash here.
         online = false
         runBlocking {
-            assertFalse(store.addPeriodicNote(PageNote("daily1", "2026-10-21", "U09VUA=="), "daily", "2026-10-21", "daily", "2026-10-21"))
+            assertFalse(store.periodic.addPeriodicNote(PageNote("daily1", "2026-10-21", "U09VUA=="), "daily", "2026-10-21", "daily", "2026-10-21"))
         }
-        assertFalse(runBlocking { store.note("daily1") }!!.deleted)
-        assertEquals(setOf("2026-10-21"), runBlocking { store.observeJournalMarks().first().map { it.period }.toSet() })
+        assertFalse(runBlocking { store.editor.note("daily1") }!!.deleted)
+        assertEquals(setOf("2026-10-21"), runBlocking { store.periodic.observeJournalMarks().first().map { it.period }.toSet() })
         pass()
         assertTrue(penmoss.dailyCalls.isEmpty())
         // Online: the daily intent files it (and the restore goes too), out of Trash on the server.
@@ -177,11 +177,11 @@ class JournalSyncTest {
         pass()
         pass()
         assertEquals(listOf("2026-10-21" to "daily"), penmoss.dailyCalls.toList())
-        val note = runBlocking { store.note("daily1") }!!
+        val note = runBlocking { store.editor.note("daily1") }!!
         assertFalse(note.deleted)
         assertEquals(0, note.trashChange)
         assertEquals("Journal/2026/10", note.folderId)
-        assertTrue(runBlocking { store.readyToFile().isEmpty() })
+        assertTrue(runBlocking { store.placement.readyToFile().isEmpty() })
     }
 
     /**
@@ -196,12 +196,12 @@ class JournalSyncTest {
         penmoss.journal("daily1", "daily", "2026-10-21")
         penmoss.dailyNoteId = { _, _ -> "daily1" }
         runBlocking { sync.backgroundPass(prefetch = false, maxBatches = SyncEngine.MAX_BATCHES) }
-        assertTrue(runBlocking { store.note("daily1") } != null)
-        assertFalse(runBlocking { store.holds("daily1") })
+        assertTrue(runBlocking { store.editor.note("daily1") } != null)
+        assertFalse(runBlocking { store.editor.holds("daily1") })
         val before = penmoss.updates("daily1")
         // The page answers with bytes built from a newer template on this phone.
         val made = runBlocking {
-            store.addPeriodicNote(PageNote("daily1", "2026-10-21", "TkVXVEVNUExBVEU="), "daily", "2026-10-21", "daily", "2026-10-21")
+            store.periodic.addPeriodicNote(PageNote("daily1", "2026-10-21", "TkVXVEVNUExBVEU="), "daily", "2026-10-21", "daily", "2026-10-21")
         }
         pass()
         // Nothing of the page's went: the server's note is exactly as it was, and no intent was sent.
@@ -210,8 +210,8 @@ class JournalSyncTest {
         assertFalse(made)
         // The note's screen fetches what it does not hold: the phone ends up with the server's content.
         runBlocking { sync.syncNote("daily1") }
-        assertEquals(listOf("T0xEVEVNUExBVEVfQU5EX0VESVRT"), runBlocking { store.editorContent("daily1") }.synced.map { it.update })
-        assertTrue(runBlocking { store.pendingCount("daily1") } == 0)
+        assertEquals(listOf("T0xEVEVNUExBVEVfQU5EX0VESVRT"), runBlocking { store.editor.editorContent("daily1") }.synced.map { it.update })
+        assertTrue(runBlocking { store.editor.pendingCount("daily1") } == 0)
         assertEquals(before, penmoss.updates("daily1"))
     }
 
@@ -223,7 +223,7 @@ class JournalSyncTest {
         penmoss.journal("weekly1", "weekly", "2026-W43")
         penmoss.edit("plain1", "U09VUA==", "Plain")
         pass()
-        val marks = runBlocking { store.observeJournalMarks().first() }
+        val marks = runBlocking { store.periodic.observeJournalMarks().first() }
         assertEquals(setOf("2026-10-21"), marks.filter { it.kind == "daily" }.map { it.period }.toSet())
         assertEquals(setOf("2026-W43"), marks.filter { it.kind == "weekly" }.map { it.period }.toSet())
     }

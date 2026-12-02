@@ -48,27 +48,27 @@ class FolderParentGoneTest {
 
     @Test
     fun aCreateUnderAParentGoneWithNoSafePlaceIsDroppedNeverRetriedAtTheTopLevel() = runTest {
-        val id = store.createFolder("Drafts", "p")!!
-        store.renameFolder(id, "Drafts 2")
+        val id = store.folders.createFolder("Drafts", "p")!!
+        store.folders.renameFolder(id, "Drafts 2")
         api.onCreateFolder = { _, _, _ -> throw ApiException(422, "folder_not_found", "No such folder") }
         FolderSender(store, api).sendDue()
         // Asked once, under its parent; never again at the top level, nor its rename sent.
         assertEquals(listOf(Triple(id, "Drafts", "p")), api.createdFolders.toList())
         assertTrue(api.patchedFolders.isEmpty())
-        assertTrue(store.folderOpsDue().isEmpty())
-        assertEquals(1, store.observeFolderNotices().first().size)
-        assertTrue(store.observeFolderNotices().first().single().contains("was going into was deleted on another device"))
+        assertTrue(store.folders.folderOpsDue().isEmpty())
+        assertEquals(1, store.folders.observeFolderNotices().first().size)
+        assertTrue(store.folders.observeFolderNotices().first().single().contains("was going into was deleted on another device"))
     }
 
     @Test
     fun aCreateTheServerPlacedElsewhereIsDoneAsAnswered() = runTest {
-        val id = store.createFolder("Drafts", "p")!!
+        val id = store.folders.createFolder("Drafts", "p")!!
         // The server made it in the nearest live folder above (201 with its real parent).
         api.onCreateFolder = { folder, name, _ -> app.penmoss.engine.api.FolderRef(folder, name, "w") }
         FolderSender(store, api).sendDue()
         assertEquals(listOf<String?>("p"), api.createdFolders.map { it.third })
-        assertTrue(store.folderOpsDue().isEmpty())
-        assertTrue(store.observeFolderNotices().first().isEmpty())
+        assertTrue(store.folders.folderOpsDue().isEmpty())
+        assertTrue(store.folders.observeFolderNotices().first().isEmpty())
         assertEquals(id, api.createdFolders.single().first)
     }
 
@@ -84,8 +84,8 @@ class FolderParentGoneTest {
                 ),
             ),
         )
-        store.moveFolder("p", "a")
-        store.renameFolder("p", "Old projects")
+        store.folders.moveFolder("p", "a")
+        store.folders.renameFolder("p", "Old projects")
         api.onPatchFolder = { id, patch ->
             if (patch.changeParent) throw ApiException(422, "folder_not_found", "No such folder")
             app.penmoss.engine.api.FolderRef(id, patch.name ?: "Projects")
@@ -95,8 +95,8 @@ class FolderParentGoneTest {
         assertEquals(listOf(true, false), api.patchedFolders.map { it.second.changeParent })
         assertEquals(listOf("a", null), api.patchedFolders.map { it.second.parentId })
         assertEquals("Old projects", api.patchedFolders[1].second.name)
-        assertTrue(store.folderOpsDue().isEmpty())
-        assertEquals(1, store.observeFolderNotices().first().size)
+        assertTrue(store.folders.folderOpsDue().isEmpty())
+        assertEquals(1, store.folders.observeFolderNotices().first().size)
     }
 
     @Test
@@ -104,12 +104,12 @@ class FolderParentGoneTest {
         store.saveTree(
             SyncTree("h2", folders = listOf(TreeFolder("w", "Work", position = "a0"), TreeFolder("p", "Projects", position = "a1"), TreeFolder("a", "Archive", position = "a2"))),
         )
-        store.moveFolder("p", "a")
+        store.folders.moveFolder("p", "a")
         api.onPatchFolder = { id, _ -> app.penmoss.engine.api.FolderRef(id, "Projects", null) }
         FolderSender(store, api).sendDue()
         assertEquals(1, api.patchedFolders.size)
-        assertTrue(store.folderOpsDue().isEmpty())
-        assertTrue(store.observeFolderNotices().first().isEmpty())
+        assertTrue(store.folders.folderOpsDue().isEmpty())
+        assertTrue(store.folders.observeFolderNotices().first().isEmpty())
     }
 
     /**
@@ -120,10 +120,10 @@ class FolderParentGoneTest {
     fun aDefaultNotebookRenameOrNotebookFlagLeftQueuedIsDroppedUnsent() = runTest {
         db.folderOps().insert(FolderOpEntity(folderId = null, kind = FolderOpEntity.ROOT_NAME, name = "Home"))
         db.folderOps().insert(FolderOpEntity(folderId = "w", kind = FolderOpEntity.NOTEBOOK, label = "Work"))
-        store.renameFolder("p", "Plans")
+        store.folders.renameFolder("p", "Plans")
         FolderSender(store, api).sendDue()
         assertEquals(listOf("p" to "Plans"), api.patchedFolders.map { it.first to it.second.name })
-        assertTrue(store.folderOpsDue().isEmpty())
-        assertTrue(store.observeFolderNotices().first().isEmpty())
+        assertTrue(store.folders.folderOpsDue().isEmpty())
+        assertTrue(store.folders.observeFolderNotices().first().isEmpty())
     }
 }

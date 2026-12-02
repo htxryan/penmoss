@@ -4,43 +4,15 @@ import java.text.Normalizer
 
 /**
  * One action Search can run (T40 P6, FD6, A466): a web command's id and title, from
- * `apps/android/contract/commands-v1.json`, whose `{"search": true}` entries are exactly these
- * (`SearchActionsTest`). What each does is the app's ([app.penmoss.ui.search.runSearchAction]).
+ * `apps/android/contract/commands-v1.json`, whose `{"search": true}` entries these are, generated
+ * as `SearchActionsCore.kt`. What each does is the app's ([app.penmoss.ui.search.runSearchAction]).
  */
 data class SearchAction(val id: String, val title: String)
 
 /** Search's Actions section (FD6): the web palette's commands a phone runs from Search. */
 object SearchActions {
     /** In the registry's order, which the ranking keeps for equal scores (as the palette's sort). */
-    val ALL: List<SearchAction> = listOf(
-        SearchAction("app.cheatsheet", "Keyboard Shortcuts"),
-        SearchAction("app.settings", "Settings"),
-        SearchAction("app.shortcuts", "Customise Keyboard Shortcuts"),
-        // Git notebooks (T50 G7, A856): Settings → All Notebooks, as on the Mac.
-        SearchAction("app.gitNotebooks", "Notebook Settings"),
-        // The GitHub sign-in Send Feedback files with: Settings → GitHub (T59, A1046; PEN-148).
-        SearchAction("app.status", "GitHub Settings"),
-        SearchAction("app.privacy", "Privacy Settings"),
-        // In-app feedback (T49, D41): the same form as the overflow menu's, captured first.
-        SearchAction("app.sendFeedback", "Send Feedback"),
-        SearchAction("app.home", "Close the Note"),
-        SearchAction("app.graph", "Graph"),
-        SearchAction("note.new", "New Note"),
-        SearchAction("app.capture", "Quick Capture…"),
-        SearchAction("app.trash", "Trash"),
-        // The notebook's tags and their descriptions (A1677).
-        SearchAction("app.tags", "Tags"),
-        SearchAction("journal.today", "Today's Note"),
-        SearchAction("journal.thisWeek", "This Week's Note"),
-        SearchAction("journal.calendar", "Show the Calendar"),
-        SearchAction("journal.settings", "Time Zone and Templates"),
-        SearchAction("folder.new", "New Folder"),
-        SearchAction("app.appearance", "Appearance and Themes"),
-        SearchAction("app.display", "Sidebar Settings"),
-        SearchAction("app.symbols", "Edit Line Symbols"),
-        SearchAction("theme.switch", "Switch Theme…"),
-        SearchAction("theme.toggleDark", "Toggle Dark Mode"),
-    )
+    val ALL: List<SearchAction> = SearchActionsCore.ALL
 
     /** At most this many above the notes while typing (the palette's limit is 40 for both). */
     const val SHOWN = 5

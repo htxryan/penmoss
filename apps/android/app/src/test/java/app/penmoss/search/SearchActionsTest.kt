@@ -15,8 +15,8 @@ import java.io.File
 /**
  * Search's actions are the commands contract's (T40 P6, FD6, A466): `commands-v1.json` lists
  * every web command with how a phone reaches it, and its web test fails when one has no entry.
- * Here: the phone offers exactly the `{"search": true}` entries, in the registry's order, with
- * the web's titles, and ranks them as the palette's `fuzzyMatch` does.
+ * The `{"search": true}` entries are generated as `SearchActionsCore.kt`; here the phone ranks
+ * them as the palette's `fuzzyMatch` does.
  */
 class SearchActionsTest {
     private val contract: JsonObject = run {
@@ -27,13 +27,6 @@ class SearchActionsTest {
 
     private val commands = contract.getValue("commands").jsonArray.map { it.jsonObject }
 
-
-    @Test
-    fun offersExactlyTheContractsSearchActionsInItsOrderWithTheWebsTitles() {
-        val search = commands.filter { (it["android"] as? JsonObject)?.containsKey("search") == true }
-            .map { SearchAction(it.getValue("id").jsonPrimitive.content, it.getValue("title").jsonPrimitive.content) }
-        assertEquals(search, SearchActions.ALL)
-    }
 
     @Test
     fun everyWebCommandSaysHowAPhoneReachesIt() {

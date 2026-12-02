@@ -23,7 +23,7 @@ import app.penmoss.engine.api.PenmossApi
 class NoteFiler(private val store: NoteStore, private val api: PenmossApi) {
     suspend fun fileDue(): Int {
         var filed = 0
-        for (note in store.readyToFile()) {
+        for (note in store.placement.readyToFile()) {
             // A periodic note made here (T40 P5) files through the daily intent, not the move
             // route, with the explicit day it was made for (never today-at-filing-time, so a
             // midnight between making and filing files the same note). A144 merges it into one
@@ -38,9 +38,9 @@ class NoteFiler(private val store: NoteStore, private val api: PenmossApi) {
                 when (outcome) {
                     null -> continue
                     // Filed under Journal (the note sits at the top level until the tree says so).
-                    is Outcome.Filed -> store.markFiled(note.id, note.fileIn, outcome.landed)
+                    is Outcome.Filed -> store.placement.markFiled(note.id, note.fileIn, outcome.landed)
                     // Refused for good: dropped, and the next pass shows the note as it is.
-                    Outcome.Dropped -> store.dropMove(note.id, note.fileIn)
+                    Outcome.Dropped -> store.placement.dropMove(note.id, note.fileIn)
                 }
                 filed++
                 continue
@@ -59,11 +59,11 @@ class NoteFiler(private val store: NoteStore, private val api: PenmossApi) {
             when (outcome) {
                 null -> continue
                 // Unless it was moved again meanwhile: that move is filed next, from where this one put it.
-                is Outcome.Filed -> store.markFiled(note.id, note.fileIn, outcome.landed)
+                is Outcome.Filed -> store.placement.markFiled(note.id, note.fileIn, outcome.landed)
                 // In Trash, or moved elsewhere since (A358, A359), or into a folder gone with no
                 // safe place (A757): the move is dropped and the next pass shows the note where the
                 // server has it; it is never put back in the tree, nor at the top level.
-                Outcome.Dropped -> store.dropMove(note.id, note.fileIn)
+                Outcome.Dropped -> store.placement.dropMove(note.id, note.fileIn)
             }
             filed++
         }
@@ -94,7 +94,7 @@ class NoteFiler(private val store: NoteStore, private val api: PenmossApi) {
 
     /** Files one note: what came of it, or null to try next pass. */
     private suspend fun move(noteId: String, folderId: String?, from: InFolder?): Outcome? = try {
-        val note = store.note(noteId)
+        val note = store.editor.note(noteId)
         val place = if (note?.filePlaceBefore != null || note?.filePlaceAfter != null) {
             NotePlace(before = note.filePlaceBefore, after = note.filePlaceAfter)
         } else {

@@ -499,7 +499,7 @@ internal fun SearchRoute(
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var filters by rememberSaveable(stateSaver = SearchFilterUi.Saver) { mutableStateOf(SearchFilterUi()) }
-    val hub = remember(graph) { runCatching { graph.git }.getOrNull() }
+    val hub = remember(graph) { runCatching { graph.device.git }.getOrNull() }
     val views by remember(hub) { hub?.list ?: kotlinx.coroutines.flow.MutableStateFlow(emptyList()) }.collectAsStateWithLifecycle()
     // Every notebook on the phone, in Settings' order; this one alone until the list is read.
     val listed = remember(views, graph) { views.map { it.localId to it.name }.ifEmpty { listOf(graph.localId to graph.name) } }
@@ -517,10 +517,10 @@ internal fun SearchRoute(
             graphs[id]?.let { each ->
                 // Coalesced while a first fill writes notes many times a second (review nit).
                 combine(
-                    each.store.observeRootSortMode(),
-                    each.store.observeFolders(),
-                    each.store.observeTagCounts().conflate(),
-                    each.store.observeTagList(),
+                    each.store.folders.observeRootSortMode(),
+                    each.store.folders.observeFolders(),
+                    each.store.index.observeTagCounts().conflate(),
+                    each.store.index.observeTagList(),
                 ) { sort, folders, local, tags ->
                     NotebookFolders(id, name, Items.folderChoices(sort, folders), tagOptions(local.map { it.tag } + tags.map { it.name }))
                 }

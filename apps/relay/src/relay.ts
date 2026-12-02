@@ -29,7 +29,7 @@ import {
   LocalNotebook,
   HEARTBEAT_MS,
   keepAgentSession,
-  NotebookBusy,
+  SlotQueue,
   PARSE_ERROR,
   rpcError,
   servedNames,
@@ -37,6 +37,7 @@ import {
   type ServedNotebook,
 } from '@penmoss/git-notebook/local';
 import { notebookTag } from '@penmoss/core/note-ref';
+import { mcpJson, mcpRefusal } from './answers';
 import { SERVER_ICONS } from './icon';
 import { placeKey, type NotebookPlace, type Place, type RelayConfig } from './config';
 import { AppTokens, tokenSource } from './github-auth';
@@ -98,12 +99,6 @@ interface Open {
   readonly notebook: LocalNotebook;
 }
 
-const json = (status: number, body: unknown, headers: Record<string, string> = {}) =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: { 'content-type': 'application/json', ...headers },
-  });
-
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /** Where a copy's keys live in the relay's storage. */
@@ -115,7 +110,7 @@ const SYNCED_AT = 'synced-at';
 /** One notebook's copy: its engine over its repository, its queue and its sync. */
 class Copy {
   private open: Open | null = null;
-  private queue: Promise<unknown> = Promise.resolve();
+  private readonly queue = new SlotQueue();
   private lastSync = 0;
   private first: Promise<void> | null = null;
   private failedAt = -Infinity;
@@ -222,26 +217,9 @@ class Copy {
     });
   }
 
-  /** One thing at a time, on this copy. With `waitMs`, a queue not free in time is busy. */
+  /** One thing at a time, on this copy. With `busy`, a queue not free in time is busy. */
   exclusive<T>(run: () => Promise<T>, busy?: { readonly waitMs: number; readonly name: string }) {
-    let started = false;
-    let abandoned = false;
-    const next = this.queue.then(() => {
-      if (abandoned) return undefined as T;
-      started = true;
-      return run();
-    });
-    this.queue = next.catch(() => undefined);
-    if (!busy) return next;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const late = new Promise<never>((_, reject) => {
-      timer = setTimeout(() => {
-        if (started) return;
-        abandoned = true;
-        reject(new NotebookBusy(busy.name));
-      }, busy.waitMs);
-    });
-    return Promise.race([next, late]).finally(() => clearTimeout(timer));
+    return this.queue.run(run, busy);
   }
 
   private async opened(): Promise<Open> {
@@ -614,13 +592,13 @@ export class Relay {
   /** MCP's Streamable HTTP, answering with JSON (no server-sent stream, no sessions). */
   async handle(request: Request): Promise<Response> {
     if (request.method !== 'POST') {
-      return json(405, { error: 'POST JSON-RPC messages to this endpoint.' }, { allow: 'POST' });
+      return mcpRefusal(405, 'POST JSON-RPC messages to this endpoint.', { allow: 'POST' });
     }
     let body: unknown;
     try {
       body = await request.json();
     } catch {
-      return json(400, rpcError(null, PARSE_ERROR, 'Parse error'));
+      return mcpJson(400, rpcError(null, PARSE_ERROR, 'Parse error'));
     }
     const messages = Array.isArray(body) ? body : [body];
     const replies: object[] = [];
@@ -629,6 +607,6 @@ export class Relay {
       if (reply) replies.push(reply);
     }
     if (replies.length === 0) return new Response(null, { status: 202 });
-    return json(200, Array.isArray(body) ? replies : replies[0]);
+    return mcpJson(200, Array.isArray(body) ? replies : replies[0]);
   }
 }

@@ -33,7 +33,7 @@ export function NoteSettings() {
   const metadata = useNoteMetadataSettings();
   return (
     <section
-      className="settings-section note-settings lf-page"
+      className="settings-section note-settings settings-pane"
       aria-labelledby={`${id}-h`}
       data-testid="note-settings"
     >
@@ -44,7 +44,7 @@ export function NoteSettings() {
         settings={
           <>
             <GroupHead id={`${id}-layout`}>Layout</GroupHead>
-            <div className="lf-group" role="group" aria-labelledby={`${id}-layout`}>
+            <div className="settings-group" role="group" aria-labelledby={`${id}-layout`}>
               <NoteWidthSetting name={`${id}-width`} />
               <NotePanelSetting name={`${id}-panel`} />
             </div>
@@ -53,7 +53,7 @@ export function NoteSettings() {
               Title Bar Buttons
             </GroupHead>
             <div
-              className="lf-group lf-group-two"
+              className="settings-group settings-group-two"
               role="group"
               aria-labelledby={`${id}-bar`}
               data-setting="title-bar-buttons"
@@ -85,13 +85,13 @@ export function NoteSettings() {
                 );
               })}
             </div>
-            <p className="lf-help">Each is also in the note’s ⋯ menu, which always shows.</p>
+            <p className="settings-help">Each is also in the note’s ⋯ menu, which always shows.</p>
 
             <GroupHead id={`${id}-under`} scope>
               Under the Title
             </GroupHead>
             <div
-              className="lf-chips"
+              className="settings-chips"
               role="group"
               aria-labelledby={`${id}-under`}
               data-setting="under-the-title"
@@ -114,7 +114,7 @@ export function NoteSettings() {
               In the Status Bar
             </GroupHead>
             <div
-              className="lf-chips"
+              className="settings-chips"
               role="group"
               aria-labelledby={`${id}-status`}
               data-setting="in-the-status-bar"
@@ -132,7 +132,7 @@ export function NoteSettings() {
                 />
               ))}
             </div>
-            <p className="lf-help">
+            <p className="settings-help">
               The status bar shows only what cannot be edited there, so Tags stay under the title or
               in the Metadata tab. The save status always shows at its start.
             </p>
@@ -140,7 +140,7 @@ export function NoteSettings() {
         }
         preview={
           <>
-            <p className="lf-help" data-testid="note-preview-caption">
+            <p className="settings-help" data-testid="note-preview-caption">
               A note as the app draws it, with these settings. Change them on Settings.
             </p>
             {/* The note itself (A1564): its title bar, the details under its title, its width,
@@ -174,7 +174,7 @@ function Chip({
   readonly 'data-event'?: string;
 }) {
   return (
-    <label className="lf-chip">
+    <label className="settings-chip">
       <input
         type="checkbox"
         data-event={tracked ?? 'settings.note.field'}

@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import {
   copyFileSync,
+  symlinkSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -142,6 +143,8 @@ test('the command line runs the check from a checkout whose path has a space', (
   try {
     for (const f of ['runner-policy.mjs', 'workflow-yaml.mjs'])
       copyFileSync(join(here, f), join(dir, f));
+    // The YAML parser (A1749), from the workspace's own packages.
+    symlinkSync(join(here, '..', '..', 'node_modules'), join(dir, 'node_modules'));
     const file = join(dir, 'ci.yml');
     writeFileSync(file, workflow('  a:\n    runs-on: ubuntu-latest-8-cores\n'));
     const r = spawnSync('node', [join(dir, 'runner-policy.mjs'), file], { encoding: 'utf8' });

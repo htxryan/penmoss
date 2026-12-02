@@ -298,6 +298,8 @@ dependencies {
     testImplementation(libs.androidx.test.junit)
     testImplementation(libs.coroutines.test)
     testImplementation(libs.okhttp.mockwebserver)
+    // HttpPenmossApi: the tests' scripted notebook on a MockWebServer (A1753).
+    testImplementation(testFixtures(project(":engine-bridge")))
     testImplementation(libs.work.testing)
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.compose.ui.test.junit4)
@@ -313,4 +315,17 @@ dependencies {
     androidTestImplementation(libs.okhttp.mockwebserver)
     // A bare repository on the emulator, for a notebook the real launcher opens (PEN-174's proof).
     androidTestImplementation(libs.jgit)
+}
+
+// The instrumented tests' runner (UTP) is resolved as the tests start, from Maven Central. CI's
+// six emulator shards did that at once and one was refused, and Gradle then kept the refusal
+// for its retries (2 Dec 2026, A1748). The job that saves CI's Gradle cache resolves it here, so
+// the shards find it in the cache.
+tasks.register("resolveTestPlatform") {
+    description = "Resolves the instrumented tests' runner (UTP), for CI's Gradle cache"
+    val utp = configurations.matching {
+        it.name.startsWith("unified-test-platform") || it.name.startsWith("_internal-unified-test-platform")
+    }
+    inputs.files(utp)
+    doLast { logger.lifecycle("The test runner's jars are in the Gradle cache.") }
 }

@@ -182,7 +182,7 @@ describe('Workspace', () => {
     expect(workspace.settings()).toEqual({ theme: 'dark' });
   });
 
-  it('keeps the look and layout on this device, the synced value showing until it has its own (A1605, A1626)', async () => {
+  it('keeps the look and layout on this device, the synced value showing until it has its own (A1626, A1741)', async () => {
     const { workspace } = setup();
     await workspace.start();
     // What every device shared before: an older app, or the phone before A1605.
@@ -191,12 +191,13 @@ describe('Workspace', () => {
     expect(workspace.settings()['theme.id']).toBe('nord');
 
     // A change of the look stays on this device: nothing in the notebook changes. The keyboard
-    // shortcuts are still the Macs' own copy, synced.
+    // shortcuts are one copy for every Mac and phone, synced (A1741).
     workspace.setSetting('theme.id', 'paper');
     workspace.setSetting('keys.app.search', ['Mod+J']);
     expect(workspace.settings()['theme.id']).toBe('paper');
     expect(readSettings(workspace.doc, DEVICE_MAP)['theme.id']).toBe('nord');
-    expect(readSettings(workspace.doc, 'desktop')).toEqual({ 'keys.app.search': ['Mod+J'] });
+    expect(readSettings(workspace.doc, DEVICE_MAP)['keys.app.search']).toEqual(['Mod+J']);
+    expect(readSettings(workspace.doc, 'desktop')).toEqual({});
 
     // Another device's change, a phone's or an older Mac's, doesn't show here once it has its own.
     setSetting(workspace.doc, 'mobile', 'sidebar.hiddenSections', ['calendar']);

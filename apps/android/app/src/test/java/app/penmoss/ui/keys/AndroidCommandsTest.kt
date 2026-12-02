@@ -4,7 +4,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.penmoss.engine.bridge.FromEditor
-import app.penmoss.engine.bridge.ToEditor
+import app.penmoss.engine.bridge.PeriodKind
 import app.penmoss.engine.keys.ShortcutCatalogue
 import app.penmoss.ui.DeepLinkInbox
 import app.penmoss.ui.RecentSwitch
@@ -81,7 +81,7 @@ class AndroidCommandsTest {
     )
 
     private val nav = FromEditor.PeriodicNavData(
-        ToEditor.PeriodKind.DAILY,
+        PeriodKind.DAILY,
         "2026-10-21",
         "Wednesday 21 October 2026",
         FromEditor.NavTarget("2026-10-20", "2026-10-20", "Tuesday 20 October 2026", "2026-10-20"),

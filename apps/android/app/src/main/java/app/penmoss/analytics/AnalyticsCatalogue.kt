@@ -109,21 +109,17 @@ class AnalyticsCatalogue(
     }
 
     companion object {
-        private val VERSION = Regex("^\\d{1,4}\\.\\d{1,4}\\.\\d{1,4}(?:-[a-z0-9.]{1,20})?$")
-        private val OS_VERSION = Regex("^\\d{1,4}(?:\\.\\d{1,4})?$")
+        private val VERSION = Regex(AnalyticsCore.VERSION_PATTERN)
+        private val OS_VERSION = Regex(AnalyticsCore.OS_VERSION_PATTERN)
 
         /** A normalised key combination: modifiers, then one key name ("Mod+Alt+N", "Ctrl+/"). */
-        val KEYS = Regex(
-            "^(?:(?:Mod|Ctrl|Alt|Shift|Meta|Cmd|Option)\\+){0,4}(?:[A-Z0-9]|F\\d{1,2}|[\\[\\]\\\\;',./`=-]|Enter|Escape|Tab|Space|Backspace|Delete|ArrowUp|ArrowDown|ArrowLeft|ArrowRight|Home|End|PageUp|PageDown)$",
-        )
+        val KEYS = Regex(AnalyticsCore.KEYS_PATTERN)
         private val FLAG = Regex("^[a-z][a-z0-9-]{0,31}$")
 
         val BUILTIN_THEMES = listOf("penmoss", "paper", "slate", "nord", "solarized", "gruvbox", "rose-pine", "high-contrast")
         val FIRSTRUN_ERRORS = listOf("offline", "auth", "notFound", "conflict", "gitMissing", "refused", "other")
         val CLI_EXITS = listOf("OK", "ERROR", "USAGE", "AUTH", "NOT_FOUND", "CONFLICT", "AMBIGUOUS", "REFUSED")
-        val AGENT_CLIENTS = listOf(
-            "claude-code", "claude-desktop", "codex", "cursor", "vscode", "windsurf", "zed", "gemini", "goose", "cline", "continue", "penmoss", "other",
-        )
+        val AGENT_CLIENTS = AnalyticsCore.AGENT_CLIENTS
 
         private fun oneOf(values: List<String>): (JsonElement) -> Boolean = { value -> value.stringOrNull in values }
 
@@ -217,8 +213,8 @@ class AnalyticsCatalogue(
             "tree.collapse" to mapOf("folder" to REF, "depth" to INDEX, "source" to oneOf(listOf("click", "key", "reveal"))),
             "tree.open" to mapOf("note" to REF, "folder" to REF, "depth" to INDEX, "source" to oneOf(listOf("click", "key"))),
         )
-        const val MAX_FLAGS = 16
-        const val MAX_SETTING_NUMBER = 10_000_000L
+        const val MAX_FLAGS = AnalyticsCore.MAX_FLAGS
+        const val MAX_SETTING_NUMBER = AnalyticsCore.MAX_SETTING_NUMBER
 
         /** Reads the contract: its `catalogue` (kind → names), `settingValues`, `cliFlags` and `kindClients`. */
         fun parse(text: String): AnalyticsCatalogue {

@@ -114,10 +114,10 @@ test('notebooks get default badges, and one is changed in Settings (PEN-140, AC1
   const group = page.getByTestId('git-panel-overview');
   await group.getByTestId('badge-row').scrollIntoViewIfNeeded();
   // Its rows in the Overview's first group, right after the notebook's name (PEN-146's page).
-  const rows = group.locator('.lf-group').first().locator('> .lf-row');
+  const rows = group.locator('.settings-group').first().locator('> .settings-row');
   await expect(rows.nth(0)).toHaveAttribute('data-setting', 'notebook-name');
   await expect(rows.nth(1)).toHaveAttribute('data-setting', 'badge');
-  await expect(group.getByTestId('badge-row').locator('.lf-row-label')).toHaveText('Badge');
+  await expect(group.getByTestId('badge-row').locator('.settings-row-label')).toHaveText('Badge');
   await expect(group.getByTestId('badge-row')).toBeVisible();
   // Ten presets and Custom…, Letter / Number / Icon, Reset to Default (greyed out: nothing set).
   await expect(group.getByRole('radiogroup', { name: 'Colour' }).getByRole('radio')).toHaveCount(

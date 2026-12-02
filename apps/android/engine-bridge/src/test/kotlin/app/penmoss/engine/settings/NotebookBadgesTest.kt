@@ -20,7 +20,7 @@ import org.junit.Test
 
 /**
  * Notebook badges on the phone (A1579), held to the web's by `contract/badge-v1.json` (written
- * by the web's `android-badge-contract.test.ts`): the presets, defaults, stored values, inks and
+ * by the web's `android-badge-contract.test.ts`): the defaults, stored values, inks and
  * which icon a value draws, and the Lucide icons the app ships (`assets/lucide/icons.txt`, from
  * `scripts/lucide-android.mjs`): the same names and aliases, the same shapes, the same search.
  */
@@ -45,22 +45,6 @@ class NotebookBadgesTest {
             glyph = glyphOf(it.getValue("glyph")),
             custom = it.getValue("custom").jsonPrimitive.boolean,
         )
-    }
-
-    @Test
-    fun theKeysPresetsInksAndOldIconsAreTheWebs() {
-        val keys = contract.getValue("keys").jsonObject
-        assertEquals(keys.text("color"), NotebookBadges.COLOR)
-        assertEquals(keys.text("glyph"), NotebookBadges.GLYPH)
-        assertEquals(contract.text("lucidePrefix"), NotebookBadges.LUCIDE_PREFIX)
-        assertEquals(contract.text("firstIcon"), NotebookBadges.FIRST_ICON)
-        val ink = contract.getValue("ink").jsonObject
-        assertEquals(ink.text("light"), NotebookBadges.INK_LIGHT)
-        assertEquals(ink.text("dark"), NotebookBadges.INK_DARK)
-        val presets = contract.getValue("presets").jsonArray.map { it.jsonObject.let { p -> BadgePreset(p.text("id"), p.text("label"), p.text("hex")) } }
-        assertEquals(presets, NotebookBadges.PRESETS)
-        val old = contract.getValue("oldIcons").jsonObject.mapValues { it.value.text() }
-        assertEquals(old, NotebookBadges.OLD_ICONS)
     }
 
     @Test

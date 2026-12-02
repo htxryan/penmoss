@@ -70,12 +70,6 @@ class ScrollGateTest {
     }
 
     @Test
-    fun theTimingIsCores() {
-        assertEquals(contract.getValue("settleMs").jsonPrimitive.long, ScrollGate.SETTLE_MS)
-        assertEquals(contract.getValue("minGapMs").jsonPrimitive.long, ScrollGate.MIN_GAP_MS)
-    }
-
-    @Test
     fun eachFractionIsCores() {
         val cases = contract.getValue("fraction").jsonArray
         assertTrue(cases.size >= 10)

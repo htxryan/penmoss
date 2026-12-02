@@ -69,7 +69,7 @@ test('every theme colour token is in tokens.json, with the Penmoss theme’s val
 
 test("every stylesheet the page loads is in the bundle, in the page's order", () => {
   const sheets = appStylesheets();
-  assert.ok(sheets.includes('apps/web/src/shell/controls.css'));
+  assert.ok(sheets.includes('packages/ui/src/app/shell/controls.css'));
   assert.ok(!sheets.some((s) => s.endsWith('theme/defaults.css')));
   let at = -1;
   for (const path of sheets) {

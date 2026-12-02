@@ -98,7 +98,7 @@ class OrganiseControllerTest {
         assertTrue(open.editable)
         // Stored to upload and file in the folder chosen, and listed there at once.
         assertEquals(listOf("WHOLE"), pending("new"))
-        val note = runBlocking { store.note("new")!! }
+        val note = runBlocking { store.editor.note("new")!! }
         assertTrue(note.toFile)
         assertEquals("garden", note.fileIn)
         assertEquals("garden", note.folderId)
@@ -128,7 +128,7 @@ class OrganiseControllerTest {
     @Test
     fun aNewNoteAlreadyStoredOpensAsItIs() {
         // The screen was rebuilt (the process came back) after the note was made.
-        runBlocking { store.addLocalNote(PageNote("new", "Draft", "WHOLE"), "garden") }
+        runBlocking { store.periodic.addLocalNote(PageNote("new", "Draft", "WHOLE"), "garden") }
         val controller = controller("new", NewNoteRequest("garden"))
         page(controller, FromEditor.Ready)
         waitFor { sent.isNotEmpty() }
@@ -204,20 +204,20 @@ class OrganiseControllerTest {
         controller.setTag("refused", on = true)
         // The page set one and refused the other (a rule the phone missed, or read-only by now).
         page(controller, FromEditor.Tags("n", listOf("dinner")))
-        waitFor { runBlocking { store.observeTagList().first() }.isNotEmpty() }
+        waitFor { runBlocking { store.index.observeTagList().first() }.isNotEmpty() }
         runBlocking(thread) {}
-        assertEquals(listOf("dinner"), runBlocking { store.observeTagList().first() }.map { it.name })
+        assertEquals(listOf("dinner"), runBlocking { store.index.observeTagList().first() }.map { it.name })
     }
 
     @Test
     fun aNewNoteWhoseIdIsTakenByARowWithNoContentIsNotOpenedEmpty() {
         // A row left without content under this id (deleted for good with edits kept apart).
         runBlocking {
-            store.addLocalNote(PageNote("new", "", "WHOLE"), null)
+            store.periodic.addLocalNote(PageNote("new", "", "WHOLE"), null)
             db.updates().deleteSynced("new")
             db.updates().keepPendingApart("new", null)
         }
-        assertFalse(runBlocking { store.holds("new") })
+        assertFalse(runBlocking { store.editor.holds("new") })
         val controller = controller("new", NewNoteRequest(null))
         page(controller, FromEditor.Ready)
         waitFor { sent.isNotEmpty() }

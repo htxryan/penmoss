@@ -47,7 +47,7 @@ class NoteFilerTest {
     fun close() = db.close()
 
     private suspend fun made(id: String, folder: String?, uploaded: Boolean = true) {
-        store.addLocalNote(PageNote(id, "Title", "WHOLE"), folder)
+        store.periodic.addLocalNote(PageNote(id, "Title", "WHOLE"), folder)
         if (!uploaded) return
         val sent = store.content(id)
         store.saveExchange(Exchange.decide(sent, Exchange.entry(sent), BatchNoteReply(id, "e", "", "SV", null)))
@@ -62,8 +62,8 @@ class NoteFilerTest {
         assertEquals(setOf("link" to "f", "copy" to null), api.moves.toSet())
         assertEquals(0, filer.fileDue())
         // Not uploaded yet: still to file.
-        assertTrue(store.note("waiting")!!.toFile)
-        assertTrue(store.readyToFile().isEmpty())
+        assertTrue(store.editor.note("waiting")!!.toFile)
+        assertTrue(store.placement.readyToFile().isEmpty())
     }
 
     /**
@@ -78,7 +78,7 @@ class NoteFilerTest {
         assertEquals(1, filer.fileDue())
         assertEquals(listOf("n" to "gone-folder"), api.moves.toList())
         // Filed: the next tree shows it in the folder the server chose.
-        assertTrue(store.readyToFile().isEmpty())
+        assertTrue(store.placement.readyToFile().isEmpty())
         assertEquals(0, filer.fileDue())
     }
 
@@ -86,12 +86,12 @@ class NoteFilerTest {
     @Test
     fun aFiledNotesMoveIntoAFolderGoneWithNoSafePlaceIsDroppedNotSentToTheTopLevel() = runTest {
         synced()
-        store.moveNote("soup", "garden")
+        store.placement.moveNote("soup", "garden")
         api.onMove = { _, _ -> throw ApiException(422, "folder_not_found", "No such folder") }
         assertEquals(1, filer.fileDue())
         assertEquals(listOf("soup" to "garden"), api.moves.toList())
-        assertTrue(store.readyToFile().isEmpty())
-        assertFalse(store.note("soup")!!.toFile)
+        assertTrue(store.placement.readyToFile().isEmpty())
+        assertFalse(store.editor.note("soup")!!.toFile)
         // Nothing more is sent: the next tree shows it where the server has it.
         assertEquals(0, filer.fileDue())
         assertEquals(1, api.moves.size)
@@ -106,10 +106,10 @@ class NoteFilerTest {
             else throw ApiException(400, "invalid", "No")
         }
         assertEquals(1, filer.fileDue())
-        assertEquals(listOf("later"), store.readyToFile().map { it.id })
+        assertEquals(listOf("later"), store.placement.readyToFile().map { it.id })
         api.onMove = { _, _ -> }
         assertEquals(1, filer.fileDue())
-        assertTrue(store.readyToFile().isEmpty())
+        assertTrue(store.placement.readyToFile().isEmpty())
     }
 
     @Test
@@ -119,7 +119,7 @@ class NoteFilerTest {
         api.onMove = { id, _ -> if (id == "n") throw ApiException(503, "unavailable", "Down") }
         // Neither thrown out of the pass nor stopping the notes after it, nor tried at the top level.
         assertEquals(1, filer.fileDue())
-        assertEquals(listOf("n"), store.readyToFile().map { it.id })
+        assertEquals(listOf("n"), store.placement.readyToFile().map { it.id })
         assertTrue(api.moves.contains("other" to null))
         assertFalse(api.moves.contains("n" to null))
     }
@@ -129,15 +129,15 @@ class NoteFilerTest {
         // A note the server has (indexed, in the tree), moved on the phone in airplane mode (T38).
         store.saveChanges(ChangesPage(1, notes = listOf(ChangedNote("soup", 1, "Soup", "", 10))))
         store.saveTree(SyncTree("h", folders = listOf(TreeFolder("garden", "Garden")), notes = listOf(TreeNote("soup", null, "a0"))))
-        store.moveNote("soup", "garden")
+        store.placement.moveNote("soup", "garden")
         api.onMove = { _, _ -> throw java.io.IOException("airplane mode") }
         assertEquals(0, filer.fileDue())
-        assertEquals(listOf("soup"), store.readyToFile().map { it.id })
+        assertEquals(listOf("soup"), store.placement.readyToFile().map { it.id })
         // Online: filed where it was moved to, once.
         api.onMove = { _, _ -> }
         assertEquals(1, filer.fileDue())
         assertEquals(listOf("soup" to "garden", "soup" to "garden"), api.moves.toList())
-        assertTrue(store.readyToFile().isEmpty())
+        assertTrue(store.placement.readyToFile().isEmpty())
     }
 
     /** A note the server has, at the top level, beside a Garden folder. */
@@ -151,7 +151,7 @@ class NoteFilerTest {
     @Test
     fun aMoveSaysWhereTheNoteWasAndANoteMadeHereDoesNot() = runTest {
         synced()
-        store.moveNote("soup", "garden")
+        store.placement.moveNote("soup", "garden")
         made("new", "home")
         assertEquals(2, filer.fileDue())
         // Moved from the top level (A359); the new note was never anywhere, so nothing to check.
@@ -166,8 +166,8 @@ class NoteFilerTest {
     @Test
     fun aNoteItsUploadFiledIsNotMovedAgainAndOneItDidNotIs() = runTest {
         store.saveTree(SyncTree("h", folders = listOf(TreeFolder("w", "Work"), TreeFolder("plans", "Plans", "w"))))
-        store.addLocalNote(PageNote("a", "A", "WHOLE"), "plans")
-        store.addLocalNote(PageNote("b", "B", "WHOLE"), "plans")
+        store.periodic.addLocalNote(PageNote("a", "A", "WHOLE"), "plans")
+        store.periodic.addLocalNote(PageNote("b", "B", "WHOLE"), "plans")
         val a = store.content("a")
         assertEquals(InFolder("plans"), a.fileOnUpload)
         val entry = Exchange.entry(a)
@@ -177,7 +177,7 @@ class NoteFilerTest {
         val b = store.content("b")
         store.saveExchange(Exchange.decide(b, Exchange.entry(b), BatchNoteReply("b", "e", "", "SV", null, applied = 1)))
         // Filed; the next tree lists it where the server put it, as after a move.
-        assertFalse(store.note("a")!!.toFile)
+        assertFalse(store.editor.note("a")!!.toFile)
         assertEquals(1, filer.fileDue())
         assertEquals(listOf("b" to "plans"), api.moves.toList())
         // Uploaded: nothing more to file with the next upload.
@@ -187,12 +187,12 @@ class NoteFilerTest {
     @Test
     fun aNoteTrashedElsewhereSinceIsNotFiledAndStaysInTrash() = runTest {
         synced()
-        store.moveNote("soup", "garden")
+        store.placement.moveNote("soup", "garden")
         // Trashed on the Mac after this pass's /sync/changes: the server refuses (A358).
         api.onMove = { _, _ -> throw ApiException(409, "in_trash", "The note is in Trash") }
         assertEquals(1, filer.fileDue())
-        assertTrue(store.readyToFile().isEmpty())
-        assertFalse(store.note("soup")!!.toFile)
+        assertTrue(store.placement.readyToFile().isEmpty())
+        assertFalse(store.editor.note("soup")!!.toFile)
         // Nothing here brings it back: the next /sync/changes says it is deleted.
         assertEquals(1, api.moves.size)
         assertEquals(0, filer.fileDue())
@@ -201,13 +201,13 @@ class NoteFilerTest {
     @Test
     fun aMoveOvertakenByOneMadeElsewhereIsDropped() = runTest {
         synced()
-        store.moveNote("soup", "garden")
+        store.placement.moveNote("soup", "garden")
         api.onMove = { _, _ -> throw ApiException(409, "note_moved", "Moved since") }
         assertEquals(1, filer.fileDue())
-        assertTrue(store.readyToFile().isEmpty())
+        assertTrue(store.placement.readyToFile().isEmpty())
         // The next tree places it where the other device put it, and nothing is sent again.
         store.saveTree(SyncTree("h2", folders = listOf(TreeFolder("garden", "Garden"), TreeFolder("home", "Home")), notes = listOf(TreeNote("soup", "home", "a5"))))
-        assertEquals("home", store.folderOf("soup"))
+        assertEquals("home", store.placement.folderOf("soup"))
         assertEquals(0, filer.fileDue())
         assertEquals(1, api.moves.size)
     }
@@ -215,9 +215,9 @@ class NoteFilerTest {
     @Test
     fun aMoveMadeWhileAnotherWasFiledIsCheckedAgainstWhereThatOnePutIt() = runTest {
         synced()
-        store.moveNote("soup", "garden")
+        store.placement.moveNote("soup", "garden")
         // Moved again on the phone while the first request is out.
-        api.onMove = { _, _ -> kotlinx.coroutines.runBlocking { store.moveNote("soup", "home") } }
+        api.onMove = { _, _ -> kotlinx.coroutines.runBlocking { store.placement.moveNote("soup", "home") } }
         assertEquals(1, filer.fileDue())
         api.onMove = { _, _ -> }
         assertEquals(1, filer.fileDue())
@@ -228,12 +228,12 @@ class NoteFilerTest {
     @Test
     fun aMoveToAFolderThatWentIsCheckedAgainstWhereTheServerPlacedItNext() = runTest {
         synced()
-        store.moveNote("soup", "garden")
+        store.placement.moveNote("soup", "garden")
         // The folder went, so the server filed the note in the nearest folder above (A757); a move
         // made meanwhile starts from there.
         api.filedIn = { _, folder -> if (folder == "garden") "home" else folder }
         api.onMove = { _, folder ->
-            if (folder == "garden") kotlinx.coroutines.runBlocking { store.moveNote("soup", null) }
+            if (folder == "garden") kotlinx.coroutines.runBlocking { store.placement.moveNote("soup", null) }
         }
         assertEquals(1, filer.fileDue())
         api.onMove = { _, _ -> }
@@ -252,12 +252,12 @@ class NoteFilerTest {
         } catch (error: ApiException) {
             assertTrue(error.unauthorized)
         }
-        assertEquals(listOf("n"), store.readyToFile().map { it.id })
+        assertEquals(listOf("n"), store.placement.readyToFile().map { it.id })
     }
 
     /** A periodic note made here files through the daily intent, not the move route (T40 P5). */
     private suspend fun madePeriodic(id: String, kind: String, period: String, date: String) {
-        store.addPeriodicNote(PageNote(id, period, "WHOLE"), kind, period, kind, date)
+        store.periodic.addPeriodicNote(PageNote(id, period, "WHOLE"), kind, period, kind, date)
         val sent = store.content(id)
         store.saveExchange(Exchange.decide(sent, Exchange.entry(sent), BatchNoteReply(id, "e", "", "SV", null)))
     }
@@ -270,7 +270,7 @@ class NoteFilerTest {
         assertEquals(listOf("2026-10-21" to "daily", "2026-10-19" to "weekly"), api.dailyCalls.toList())
         // No move filed for either.
         assertTrue(api.moves.isEmpty())
-        assertTrue(store.readyToFile().isEmpty())
+        assertTrue(store.placement.readyToFile().isEmpty())
     }
 
     @Test
@@ -278,12 +278,12 @@ class NoteFilerTest {
         madePeriodic("daily1", "daily", "2026-10-21", "2026-10-21")
         api.onDaily = { _, _ -> throw java.io.IOException("airplane mode") }
         assertEquals(0, filer.fileDue())
-        assertEquals(listOf("daily1"), store.readyToFile().map { it.id })
+        assertEquals(listOf("daily1"), store.placement.readyToFile().map { it.id })
         api.onDaily = { _, _ -> DailyNoteRef("daily1", created = true) }
         assertEquals(1, filer.fileDue())
         // The offline attempt and the filing, in order.
         assertEquals(listOf("2026-10-21" to "daily", "2026-10-21" to "daily"), api.dailyCalls.toList())
-        assertTrue(store.readyToFile().isEmpty())
+        assertTrue(store.placement.readyToFile().isEmpty())
     }
 
     @Test
@@ -291,7 +291,7 @@ class NoteFilerTest {
         madePeriodic("daily1", "daily", "2026-10-21", "2026-10-21")
         api.onDaily = { _, _ -> throw ApiException(400, "invalid_request", "No") }
         assertEquals(1, filer.fileDue())
-        assertTrue(store.readyToFile().isEmpty())
+        assertTrue(store.placement.readyToFile().isEmpty())
     }
 
     /** A 404 never clears by waiting (review N1): dropped, not tried on every pass for ever. */
@@ -300,7 +300,7 @@ class NoteFilerTest {
         madePeriodic("daily1", "daily", "2026-10-21", "2026-10-21")
         api.onDaily = { _, _ -> throw ApiException(404, "not_found", "No") }
         assertEquals(1, filer.fileDue())
-        assertTrue(store.readyToFile().isEmpty())
+        assertTrue(store.placement.readyToFile().isEmpty())
         assertEquals(0, filer.fileDue())
         assertEquals(1, api.dailyCalls.size)
     }

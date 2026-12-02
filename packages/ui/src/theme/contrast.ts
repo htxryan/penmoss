@@ -45,7 +45,8 @@ function derivedSurfaces(c: ThemeColours) {
   };
 }
 
-const CODE_TOKENS = [
+/** The code tokens checked on a code block, with their names. */
+export const CODE_TOKENS = [
   ['codeKeyword', 'Keywords'],
   ['codeString', 'Strings'],
   ['codeComment', 'Comments'],
@@ -57,7 +58,8 @@ const CODE_TOKENS = [
   ['codeTag', 'Tags'],
 ] as const;
 
-const CALLOUT_TOKENS = [
+/** The callout tokens checked as labels and markers, with their names. */
+export const CALLOUT_TOKENS = [
   ['calloutNote', 'Note'],
   ['calloutAbstract', 'Abstract'],
   ['calloutTip', 'Tip'],
@@ -69,7 +71,8 @@ const CALLOUT_TOKENS = [
   ['calloutQuote', 'Quote'],
 ] as const;
 
-const GRAPH_TOKENS = [
+/** The graph tokens checked on the page, with their names. */
+export const GRAPH_TOKENS = [
   ['graphFocus', 'focused note'],
   ['graphUngrouped', 'ungrouped notes'],
   ['graph1', 'group 1'],

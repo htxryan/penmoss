@@ -383,7 +383,7 @@ describe('the app’s scrollers (PEN-175)', () => {
 
   it('records nothing from Settings → Sidebar’s preview of it', () => {
     inApp(<SidebarSettings />);
-    const preview = host.querySelector('.lf-sidebar-preview');
+    const preview = host.querySelector('.settings-sidebar-preview');
     expect(preview).not.toBeNull();
     const found = scrollers(preview!);
     expect(found.sidebar).not.toBeNull();

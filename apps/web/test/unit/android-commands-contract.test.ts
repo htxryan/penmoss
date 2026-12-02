@@ -19,8 +19,15 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { COMMANDS } from '../../src/commands/definitions';
 import { fuzzyMatch } from '@penmoss/core/fuzzy';
+import { generated, kotlinFile, kotlinString } from '@penmoss/core/node/kotlin-source';
 
 const FILE = fileURLToPath(new URL('../../../android/contract/commands-v1.json', import.meta.url));
+const KOTLIN = fileURLToPath(
+  new URL(
+    '../../../android/app/src/main/java/app/penmoss/search/SearchActionsCore.kt',
+    import.meta.url,
+  ),
+);
 const PARITY = fileURLToPath(
   new URL('../../../android/contract/parity-matrix.md', import.meta.url),
 );
@@ -46,7 +53,7 @@ interface Contract {
 }
 
 const COMMENT =
-  'Every command of apps/web/src/commands/definitions.ts and how the Android app reaches it (T40 P6, FD6, A466): {"search": true} is an action in Search, {"elsewhere": …} another screen or menu, {"na": …} why it does not apply. Checked and written by apps/web/test/unit/android-commands-contract.test.ts; read by the Kotlin SearchActionsTest. `fuzzy`: the Search actions each query finds, best first, as the palette ranks them.';
+  'Every command of apps/web/src/commands/definitions.ts and how the Android app reaches it (T40 P6, FD6, A466): {"search": true} is an action in Search, {"elsewhere": …} another screen or menu, {"na": …} why it does not apply. Checked and written by apps/web/test/unit/android-commands-contract.test.ts; read by the Kotlin SearchActionsTest; its Search actions are generated as SearchActionsCore.kt. `fuzzy`: the Search actions each query finds, best first, as the palette ranks them.';
 
 function read(): Contract | null {
   try {
@@ -83,6 +90,35 @@ function contract(existing: Contract | null): Contract {
   };
 }
 
+const INDENT = '    ';
+
+/** Search's actions as Kotlin: the `{"search": true}` commands, in the registry's order, with their titles. */
+function kotlin(stored: Contract): string {
+  const actions = stored.commands
+    .filter((entry) => entry.android !== null && 'search' in entry.android)
+    .map(
+      (entry) =>
+        `${INDENT}${INDENT}SearchAction(${kotlinString(entry.id)}, ${kotlinString(entry.title)}),\n`,
+    )
+    .join('');
+  return kotlinFile({
+    pkg: 'app.penmoss.search',
+    writer: { package: '@penmoss/web', test: 'test/unit/android-commands-contract.test.ts' },
+    about: [
+      'Search’s actions (FD6): the commands `apps/android/contract/commands-v1.json` marks',
+      '`{"search": true}`, in the registry’s order, with the web’s titles.',
+    ],
+    declarations: [
+      [
+        'internal object SearchActionsCore {',
+        `${INDENT}/** In the registry’s order, which the ranking keeps for equal scores. */`,
+        `${INDENT}val ALL: List<SearchAction> = listOf(\n${actions}${INDENT})`,
+        '}',
+      ].join('\n'),
+    ],
+  });
+}
+
 const text = (value: Contract) => `${JSON.stringify(value, null, 2)}\n`;
 
 if (process.env['PENMOSS_WRITE_CONTRACTS'] === '1') writeFileSync(FILE, text(contract(read())));
@@ -93,6 +129,11 @@ describe('apps/android/contract/commands-v1.json (FD6)', () => {
   it('lists every command of the registry, in its order, with its title', () => {
     expect(stored).not.toBeNull();
     expect(stored).toEqual(contract(stored));
+  });
+
+  it('gives the phone Search’s actions as generated Kotlin (SearchActionsCore.kt)', () => {
+    const now = kotlin(stored!);
+    expect(generated(KOTLIN, now)).toBe(now);
   });
 
   it('says for every command how a phone reaches it, or why it does not apply', () => {

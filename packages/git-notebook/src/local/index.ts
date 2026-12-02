@@ -1,12 +1,12 @@
 /**
  * `@penmoss/git-notebook/local` (T50 G2): a git notebook's notes API on this device
- * (`LocalNotebook`), for the CLI, the local MCP server (as tools) and Android's local notes
- * server (as REST routes).
+ * (`LocalNotebook`), for the CLI, the local MCP server (as tools) and Android's engine page (as
+ * named calls, A1753).
  */
 export * from './notebook';
-export * from './rest';
 export * from './mcp';
 export * from './router';
+export * from './slot-queue';
 export * from './comment-tools';
 export * from './channel';
 export * from './session';

@@ -69,7 +69,7 @@ class Captures(
     private fun flowOf(draftId: String) = saves.getOrPut(draftId) { MutableStateFlow(null) }
 
     /** Where the next capture starts: the remembered choice (A336). */
-    suspend fun destination(): String = store.captureDestination()
+    suspend fun destination(): String = store.settings.captureDestination()
 
     /**
      * Saves the capture of the sheet `draftId`, once: a second call while the first is under
@@ -140,7 +140,7 @@ class Captures(
                 // Never remembered since T51 (A947): the sheet's choice is this capture's only.
                 remember = false,
                 pictures = paths.joinToString(" ") { it.removePrefix(ATTACHMENTS) },
-                timeZone = store.captureTimeZone() ?: zone(),
+                timeZone = store.settings.captureTimeZone() ?: zone(),
             ),
         )
         // Saved already, by a save of the same sheet that raced this one: one capture (A348).

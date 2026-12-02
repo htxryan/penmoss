@@ -52,8 +52,11 @@ export function relayCall(
         headers: { 'content-type': 'application/json', 'x-penmoss-csrf': csrf },
         body: JSON.stringify({ name, args }),
       });
-      const body = (await response.json().catch(() => null)) as { answer?: T } | null;
-      return body?.answer ?? null;
+      const body = (await response.json().catch(() => null)) as {
+        ok?: boolean;
+        value?: T;
+      } | null;
+      return body?.ok ? (body.value ?? null) : null;
     } catch {
       return null;
     }

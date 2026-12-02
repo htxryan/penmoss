@@ -37,6 +37,18 @@ describe('tick', () => {
     expect(t.start.map((s) => [s.item.number, s.slot.id, s.why])).toEqual([[3, 2, 'picked']]);
   });
 
+  it('gives review rounds the slots the starts leave, in board order', () => {
+    const t = tick(board([item(1)]), config, [], new Set(), new Set(), ['r7', 'r8']);
+    expect(t.start.map((s) => s.slot.id)).toEqual([1]);
+    expect(t.revise.map((r) => [r.review, r.slot.id])).toEqual([['r7', 2]]);
+  });
+
+  it('gives a review round no slot while every slot is busy', () => {
+    expect(
+      tick(board([]), config, [run(1, 1), run(2, 2)], new Set(), new Set(), ['r7']).revise,
+    ).toEqual([]);
+  });
+
   it('starts nothing while every slot is busy', () => {
     expect(tick(board([item(3)]), config, [run(1, 1), run(2, 2)], new Set()).start).toEqual([]);
   });

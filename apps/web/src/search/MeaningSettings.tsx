@@ -92,7 +92,7 @@ export function MeaningSettings() {
       data-testid="meaning-settings"
     >
       <SettingsHeader id={`${id}-h`} title="Semantic Search" />
-      <div className="lf-group">
+      <div className="settings-group">
         <SettingRow
           setting="semantic-search"
           label="Semantic Search"

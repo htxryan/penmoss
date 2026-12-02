@@ -210,7 +210,8 @@ describe('drawings on Android (PEN-189)', () => {
     expect(editors.closed).toBe(0);
     const notices = later.flatMap((each) => (each.type === 'notice' ? [each.message] : []));
     expect(notices.some((each) => each.startsWith("The drawing couldn't be saved"))).toBe(true);
-    expect(later.at(-1)).toEqual({
+    // The drawing's last state, not the last message: a usage event may follow it.
+    expect(later.filter((each) => each.type === 'drawing').at(-1)).toEqual({
       v: 1,
       type: 'drawing',
       title: 'New Excalidraw Diagram',

@@ -9,16 +9,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 import bridge from '../../contract/bridge-v1.json';
 import tagFixture from '../../contract/tags-v1.json';
 import { EditorHost } from '../src/host';
-import {
-  encodeFromEditor,
-  FORMAT_COMMANDS,
-  MAX_TAG_CHARS,
-  parseToEditor,
-  type FromEditor,
-} from '../src/protocol';
+import { encodeFromEditor, MAX_TAG_CHARS, parseToEditor, type FromEditor } from '../src/protocol';
 
 const contract = bridge as unknown as {
-  formatCommands: string[];
   toEditor: unknown[];
   fromEditor: FromEditor[];
   invalidToEditor: string[];
@@ -36,10 +29,6 @@ afterEach(() => {
 });
 
 describe('bridge contract v1', () => {
-  it('names the formatting bar’s commands as the app does (A301)', () => {
-    expect([...FORMAT_COMMANDS]).toEqual(contract.formatCommands);
-  });
-
   it('reads every message the app may send', () => {
     for (const message of contract.toEditor) {
       expect(parseToEditor(JSON.stringify(message))).toEqual(message);

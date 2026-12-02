@@ -68,15 +68,15 @@ class NoNotebooksInsideTest {
     fun aTopLevelFolderIsAPlainFolder() = runTest {
         synced()
         // Moved like any folder: into another, with no notebook rule.
-        assertEquals(NoteStore.FolderMove.MOVED, store.moveFolder("w", "p"))
-        assertTrue(store.deleteFolder("w"))
+        assertEquals(NoteStore.FolderMove.MOVED, store.folders.moveFolder("w", "p"))
+        assertTrue(store.folders.deleteFolder("w"))
         for (id in listOf("n1", "n2")) {
-            val note = store.note(id)!!
+            val note = store.editor.note(id)!!
             assertFalse(note.deleted)
             assertEquals(0, note.trashChange)
         }
         // Up into the folder it was in.
-        assertEquals("p", store.note("n1")!!.folderId)
+        assertEquals("p", store.editor.note("n1")!!.folderId)
         // The delete replaces the move still queued for it, as for any folder.
         assertEquals(listOf(FolderOpEntity.DELETE), db.folderOps().all().map { it.kind })
     }
@@ -85,17 +85,17 @@ class NoNotebooksInsideTest {
     @Test
     fun movesAreFiledAndAnUnplacedNoteIsNeverFiled() = runTest {
         synced()
-        assertTrue(store.addLocalNote(PageNote("made", "", "WHOLE"), "c"))
-        assertEquals(NoteStore.Move.MOVED, store.moveNote("n3", "c"))
-        assertEquals(NoteStore.Move.MOVED, store.moveNote("n1", "p"))
+        assertTrue(store.periodic.addLocalNote(PageNote("made", "", "WHOLE"), "c"))
+        assertEquals(NoteStore.Move.MOVED, store.placement.moveNote("n3", "c"))
+        assertEquals(NoteStore.Move.MOVED, store.placement.moveNote("n1", "p"))
         // A reorder files the note where it is.
-        assertTrue(store.reorderNote("n4", null, null))
-        assertTrue(store.note("n4")!!.toFile)
+        assertTrue(store.placement.reorderNote("n4", null, null))
+        assertTrue(store.editor.note("n4")!!.toFile)
 
         // A note the server's changes list and its tree does not place: listed, never filed here.
         store.saveChanges(ChangesPage(5, notes = listOf(ChangedNote("n5", 5, "Stray", "", 50, seq = 9))))
-        assertFalse(store.reorderNote("n5", null, "n4"))
-        assertFalse(store.note("n5")!!.toFile)
-        assertEquals(setOf("n1", "n2", "n3", "n4", "n5", "made"), store.observeList().first().map { it.id }.toSet())
+        assertFalse(store.placement.reorderNote("n5", null, "n4"))
+        assertFalse(store.editor.note("n5")!!.toFile)
+        assertEquals(setOf("n1", "n2", "n3", "n4", "n5", "made"), store.editor.observeList().first().map { it.id }.toSet())
     }
 }

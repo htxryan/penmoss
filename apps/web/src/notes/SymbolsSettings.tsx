@@ -134,17 +134,17 @@ export function SymbolsSettings() {
   };
   return (
     <section
-      className="settings-section symbols-settings lf-page"
+      className="settings-section symbols-settings settings-pane"
       aria-labelledby={`${id}-h`}
       data-testid="symbols-settings"
     >
       <SettingsHeader id={`${id}-h`} title="Symbols" />
-      <ol className="symbol-list lf-group" aria-label="Your Symbols" data-setting="symbols">
+      <ol className="symbol-list settings-group" aria-label="Your Symbols" data-setting="symbols">
         {symbols.map((symbol, index) => {
           const grip = (
             <button
               type="button"
-              className="icon-btn lf-grip"
+              className="icon-btn settings-grip"
               data-ui="item"
               data-untracked="a drag handle with no click; the move is the change the settings record"
               aria-label={`Move ${symbol.kind ? symbol.name : symbolSpokenName(symbol)}, Symbol ${index + 1} of ${symbols.length}`}
@@ -197,7 +197,7 @@ export function SymbolsSettings() {
                   <Icon name={KINDS[symbol.kind].icon} size={16} />
                 </span>
                 <span className="symbol-kind-name">{symbol.name}</span>
-                <span className="lf-help symbol-kind-does">{KINDS[symbol.kind].does}</span>
+                <span className="settings-help symbol-kind-does">{KINDS[symbol.kind].does}</span>
                 {remove}
               </li>
             );
@@ -245,7 +245,7 @@ export function SymbolsSettings() {
               {locked ? (
                 <span
                   id={`${id}-locked-${index + 1}`}
-                  className="lf-help symbol-colour-note"
+                  className="settings-help symbol-colour-note"
                   data-testid={`symbol-colour-note-${index + 1}`}
                 >
                   {COLOUR_LOCKED_NOTE}
@@ -305,7 +305,7 @@ export function SymbolsSettings() {
             );
           })}
         </Menu>
-        <span className="lf-help" data-testid="symbols-count">
+        <span className="settings-help" data-testid="symbols-count">
           {symbols.length} of {MAX_SYMBOLS}
         </span>
         <span className="symbol-foot-end">

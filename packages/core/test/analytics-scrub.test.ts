@@ -316,7 +316,6 @@ interface ScrubCase {
 interface ScrubContract {
   readonly $comment: string;
   readonly version: 1;
-  readonly minKnownName: number;
   readonly cases: readonly ScrubCase[];
 }
 
@@ -418,13 +417,12 @@ const CASE_INPUTS: ReadonlyArray<Omit<ScrubCase, 'expected'>> = [
 ];
 
 const CONTRACT_COMMENT =
-  'Kotlin’s ErrorScrub follows core’s scrubLogLine (packages/core/src/analytics/scrub.ts, PEN-137): for each case, one scrubber made with `known` turns each line of `input` into the same line of `expected` (numbering carries from line to line). Known names shorter than `minKnownName` are ignored. Written and checked by packages/core/test/analytics-scrub.test.ts.';
+  'Kotlin’s ErrorScrub follows core’s scrubLogLine (packages/core/src/analytics/scrub.ts, PEN-137): for each case, one scrubber made with `known` turns each line of `input` into the same line of `expected` (numbering carries from line to line). Known names shorter than core’s MIN_KNOWN_NAME (AnalyticsCore.kt) are ignored. Written and checked by packages/core/test/analytics-scrub.test.ts.';
 
 function contract(): ScrubContract {
   return {
     $comment: CONTRACT_COMMENT,
     version: 1,
-    minKnownName: MIN_KNOWN_NAME,
     cases: CASE_INPUTS.map((each) => {
       const scrub = createScrubber(each.known);
       return { ...each, expected: each.input.map((line) => scrub.line(line)) };

@@ -24,11 +24,11 @@ export function GitTab({
   const [token, setToken] = useState('');
   const id = useId();
   return (
-    <div className="lf-group nset-first-group">
-      <div className="lf-row nset-stack" data-setting="commit-name-and-email">
-        <div className="lf-row-text">
-          <span className="lf-row-label">Commit Name and Email</span>
-          <span className="lf-row-help">
+    <div className="settings-group nset-first-group">
+      <div className="settings-row nset-stack" data-setting="commit-name-and-email">
+        <div className="settings-row-text">
+          <span className="settings-row-label">Commit Name and Email</span>
+          <span className="settings-row-help">
             This notebook’s own, over git’s; a GitHub no-reply address keeps yours private
           </span>
         </div>
@@ -60,12 +60,12 @@ export function GitTab({
           }
         />
       </SettingRow>
-      <div className="lf-row nset-stack" data-setting="sign-in">
-        <div className="lf-row-text">
-          <label className="lf-row-label" htmlFor={`${id}-token`}>
+      <div className="settings-row nset-stack" data-setting="sign-in">
+        <div className="settings-row-text">
+          <label className="settings-row-label" htmlFor={`${id}-token`}>
             Sign-In
           </label>
-          <span className="lf-row-help" data-testid="git-sign-in">
+          <span className="settings-row-help" data-testid="git-sign-in">
             {info.hasToken
               ? 'A personal access token, kept in the Keychain'
               : 'Git’s own credentials, or a personal access token for an HTTPS host that needs one'}

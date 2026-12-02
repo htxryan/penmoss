@@ -10,25 +10,25 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const web = join(here, '../../web/src');
+const root = join(here, '../../..');
 export const SOURCES = [
-  'shell/base.css',
-  'shell/sr-only.css',
-  'shell/type.css',
-  'shell/shell.css',
-  'shell/controls.css',
-  'theme/look-settings.css',
-  'pages/settings.css',
+  'packages/ui/src/app/shell/base.css',
+  'packages/ui/src/app/shell/sr-only.css',
+  'packages/ui/src/app/shell/type.css',
+  'packages/ui/src/app/shell/shell.css',
+  'packages/ui/src/app/shell/controls.css',
+  'apps/web/src/theme/look-settings.css',
+  'packages/ui/src/app/pages/settings.css',
   // Add Notebook's screens are the app's (A1701).
-  'sources/sources.css',
+  'apps/web/src/sources/sources.css',
 ];
 export const OUT = join(here, '../src/app-css.gen.ts');
 
 export function generate() {
   const css = SOURCES.map(
-    (file) => `/* apps/web/src/${file} */\n${readFileSync(join(web, file), 'utf8')}`,
+    (file) => `/* ${file} */\n${readFileSync(join(root, file), 'utf8')}`,
   ).join('\n');
-  return `// Written by scripts/app-css.mjs from apps/web's stylesheets: don't edit it by hand.\nexport const APP_CSS = ${JSON.stringify(css)};\n`;
+  return `// Written by scripts/app-css.mjs from the app's stylesheets: don't edit it by hand.\nexport const APP_CSS = ${JSON.stringify(css)};\n`;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

@@ -73,7 +73,7 @@ class RoomOldCopiesTest {
         val store = NoteStore(db, now = { 1_000 })
         note("C", "new", UpdateEntity.SYNCED to "c1", UpdateEntity.PENDING to "c2")
         copies.withhold(listOf(WithheldCopy("C", "O", "Passwords NEWEDIT (recovered)", null, listOf("page"))))
-        store.addPending("C", "c3", "new")
+        store.editor.addPending("C", "c3", "new")
         val sent = store.content("C")
         store.saveExchange(Exchange.decide(sent, Exchange.entry(sent), BatchNoteReply("C", error = "Gone")))
         // Never kept apart for a conflict copy, which would make a new note of it, even before the tombstone.
@@ -84,9 +84,9 @@ class RoomOldCopiesTest {
         assertEquals("Passwords NEWEDIT (recovered)", held.title)
         assertEquals(setOf("c1", "c2", "page", "c3"), held.updates.toSet())
         // Nothing to send, nothing kept apart for a conflict copy, out of every list.
-        assertEquals(0, store.unsentCount())
+        assertEquals(0, store.editor.unsentCount())
         assertEquals(0, db.updates().count("C", UpdateEntity.CONFLICT))
-        assertTrue(store.note("C")!!.gone)
+        assertTrue(store.editor.note("C")!!.gone)
         // Never a recovery pass's: not waiting, not kept.
         assertEquals(emptyList<String>(), copies.before("new").map { it.noteId })
         assertEquals(0 to 0, copies.counts("new"))
@@ -94,6 +94,6 @@ class RoomOldCopiesTest {
         // Deleted for good or kept and synced: gone from the phone's store.
         copies.drop("C")
         assertEquals(emptyList<WithheldCopy>(), copies.withheld())
-        assertNull(store.note("C"))
+        assertNull(store.editor.note("C"))
     }
 }

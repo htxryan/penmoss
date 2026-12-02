@@ -248,10 +248,10 @@ test.describe('Settings → Privacy', () => {
     const section = page.getByTestId('privacy-settings');
     await expect(section.getByRole('heading', { level: 1 })).toHaveText('Privacy');
     await expect(section.getByTestId('settings-intro')).toHaveCount(0);
-    await expect(section.locator('.lf-group > [data-setting]')).toHaveCount(4);
+    await expect(section.locator('.settings-group > [data-setting]')).toHaveCount(4);
     expect(
       await section
-        .locator('.lf-group > [data-setting], [data-setting="advanced"]')
+        .locator('.settings-group > [data-setting], [data-setting="advanced"]')
         .evaluateAll((all) => all.map((row) => row.getAttribute('data-setting'))),
     ).toEqual(['share-usage-data', 'view-analytics-data', 'analytics-id', 'logs', 'advanced']);
     await expect(page.getByRole('switch', { name: 'Share Usage Data' })).not.toBeChecked();
@@ -445,7 +445,10 @@ test.describe('Settings → Privacy', () => {
 
     // Inside the group, inset from its edges as main's other confirmations are.
     await button.click();
-    await expectInside(confirm, page.getByTestId('privacy-settings').locator('.lf-group').first());
+    await expectInside(
+      confirm,
+      page.getByTestId('privacy-settings').locator('.settings-group').first(),
+    );
     await confirm.scrollIntoViewIfNeeded();
     await page.mouse.move(0, 0);
     await holdForProof(page, 2_000);
@@ -625,7 +628,7 @@ test.describe('Analytics Data (ac36)', () => {
     const data = page.getByTestId('analytics-data');
     await expect(data.getByRole('heading', { level: 1 })).toHaveText('Analytics Data');
     await expect(data.getByTestId('settings-intro')).toHaveText(
-      /^On this Mac, kept 7 days\. ID [0-9a-f]{8}…[0-9a-f]{4}\. Sharing since \d+ \w+ \d{4}\.$/,
+      /^On this Mac, kept 7 days\. ID [0-9a-f]{8}…[0-9a-f]{4}\. Sharing since \w+ \d+, \d{4}\.$/,
     );
     // The counts by state, under the summary, as the Privacy row says them.
     const record = await fake(page);

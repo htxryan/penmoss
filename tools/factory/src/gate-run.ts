@@ -40,9 +40,11 @@ import { whenVmFree } from './vm-wait.ts';
  * The rebased branch's dependencies, before its check (A1251). The rebase can bring main's
  * changed lockfile into a worktree the agent installed earlier; `task lint` then starts with a
  * filtered `pnpm exec`, whose own install pruned every other package's modules, and ESLint
- * failed on 100,000 unresolved types (PEN-70's gate, twice).
+ * failed on 100,000 unresolved types (PEN-70's gate, twice). Through corepack, so the pnpm is the
+ * repository's own (`packageManager`): the same command every sandbox runs as it starts
+ * (`SANDBOX_READY`), so the gate's sandbox has proved it on every run.
  */
-const GATE_INSTALL = 'pnpm install --frozen-lockfile --prefer-offline';
+const GATE_INSTALL = 'corepack pnpm install --frozen-lockfile --prefer-offline';
 
 /**
  * One of the gate's long commands, within `gateMinutes` (F2): out of time, what runs in the

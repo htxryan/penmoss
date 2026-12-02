@@ -6,12 +6,14 @@
  * `KeyboardEvent.code`, so ⌥ on macOS (which changes `key`) and keyboard
  * layouts do not change the combination.
  */
+import { SHORTCUT_SETTING_PREFIX } from '@penmoss/core/settings';
 
 export const isApplePlatform = (): boolean =>
   typeof navigator !== 'undefined' &&
   /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 
-const MODIFIER_ORDER = ['Mod', 'Ctrl', 'Alt', 'Shift'] as const;
+/** A combination's modifiers, in the order it is written. */
+export const MODIFIER_ORDER = ['Mod', 'Ctrl', 'Alt', 'Shift'] as const;
 type Modifier = (typeof MODIFIER_ORDER)[number];
 
 const CODE_KEYS: Readonly<Record<string, string>> = {
@@ -138,7 +140,8 @@ const APPLE_GLYPHS: Readonly<Record<string, string>> = {
   Backspace: '⌫',
   Delete: '⌦',
 };
-const OTHER_NAMES: Readonly<Record<string, string>> = {
+/** The names a combination's parts show off Apple platforms, where they differ from their own. */
+export const OTHER_NAMES: Readonly<Record<string, string>> = {
   Mod: 'Ctrl',
   Up: '↑',
   Down: '↓',
@@ -276,7 +279,7 @@ export const BROWSER_RESERVED: ReadonlySet<string> = new Set([
 ]);
 
 /** Synced settings hold each command's bindings under this prefix: `keys.<command id>` (A70). */
-export const BINDING_PREFIX = 'keys.';
+export const BINDING_PREFIX = SHORTCUT_SETTING_PREFIX;
 
 /**
  * The bindings this device can use (A90), shared by the web, the Mac app and the Android
@@ -321,7 +324,7 @@ export const MAX_COMBOS_PER_COMMAND = 4;
 export const MAX_COMBO_CHARS = 40;
 
 /** The keys a combination may end in: what `comboFromEvent` reports for a real key. */
-const NAMED_KEYS: ReadonlySet<string> = new Set(Object.values(CODE_KEYS));
+export const NAMED_KEYS: ReadonlySet<string> = new Set(Object.values(CODE_KEYS));
 const isComboKey = (key: string) =>
   /^[A-Z0-9]$/.test(key) ||
   /^F([1-9]|1\d|2[0-4])$/.test(key) ||

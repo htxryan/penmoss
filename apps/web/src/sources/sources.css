@@ -269,14 +269,6 @@
   color: var(--pm-danger);
 }
 
-.settings-card .settings-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 0.6rem 1rem;
-  margin: 0.6rem 0 0;
-}
-
 .settings-card .settings-actions {
   display: flex;
   flex-wrap: wrap;

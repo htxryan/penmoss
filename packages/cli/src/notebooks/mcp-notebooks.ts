@@ -2,6 +2,9 @@
  * `penmoss mcp` with no `--notebook` (PEN-139, PEN-151): one local MCP server for every git
  * notebook on this machine that has an agent copy, routed by `NotebookRouter` (A1584).
  *
+ * `penmoss mcp --notebook <name>` (A830) is the same server with one slot, `only`: its tools take
+ * no notebook, and its logs name none (T18 of PEN-219).
+ *
  * Each notebook is a slot of its own: its agent copy's clone, opened on first use; its own queue,
  * so a sync of one notebook never delays a call to another; its edits, pushed a minute after they
  * settle; a sync when first opened, and a pull every two minutes while it is in use, skipped
@@ -18,7 +21,9 @@ import {
   LocalMcpServer,
   LocalNotebook,
   NotebookBusy,
+  SlotQueue,
   type LocalMeaning,
+  type LocalServerPresentation,
   type NotebookSet,
   type ServedNotebook,
 } from '@penmoss/git-notebook/local';
@@ -106,9 +111,7 @@ class Slot implements MeaningTarget {
   private meaning: LocalMeaning | null = null;
   /** Edits not pushed yet: this server's, or a stopped one's left on disk. */
   pending = false;
-  private queue: Promise<unknown> = Promise.resolve();
-  /** Calls and syncs queued or running. */
-  private queued = 0;
+  private readonly queue = new SlotQueue();
   private started: Promise<void> | null = null;
   private push: ReturnType<typeof setTimeout> | null = null;
   /** When an agent's call last used it. */
@@ -122,7 +125,14 @@ class Slot implements MeaningTarget {
     readonly name: string,
     readonly entry: StoredNotebook,
     private readonly host: SlotHost,
+    /** Its logs name it: there are several (`penmoss mcp`), not one (`--notebook`). */
+    private readonly named = true,
   ) {}
+
+  /** What its log lines start with after `penmoss: `. */
+  private get prefix(): string {
+    return this.named ? `${this.name}: ` : '';
+  }
 
   get key(): string {
     return this.entry.localId;
@@ -147,15 +157,32 @@ class Slot implements MeaningTarget {
     return id ? notebookTag(id) : null;
   }
 
+  private leftBehind: Promise<void> | null = null;
+
   /** Its first sync, once: what other writers pushed, and what a stopped server left behind. */
   start(): Promise<void> {
     this.started ??= (async () => {
-      const storage = new FileStorage(this.host.clones.dir(this.entry));
-      const saved = (await storage.load().catch(() => null))?.meta;
-      this.pending = saved ? pendingCount(saved) > 0 : false;
+      await this.loadLeftBehind();
       await this.sync('start');
     })();
     return this.started;
+  }
+
+  /**
+   * Once started, whether a stopped server left edits unsynced (its detached sync may have
+   * failed): known before the server exits, so they are handed on even when it never synced.
+   */
+  readLeftBehind(): Promise<void> {
+    return this.started ? this.loadLeftBehind() : Promise.resolve();
+  }
+
+  private loadLeftBehind(): Promise<void> {
+    this.leftBehind ??= (async () => {
+      const storage = new FileStorage(this.host.clones.dir(this.entry));
+      const saved = (await storage.load().catch(() => null))?.meta;
+      if (saved && pendingCount(saved) > 0) this.pending = true;
+    })();
+    return this.leftBehind;
   }
 
   /** Whether any process synced the clone within a pull's interval. */
@@ -198,65 +225,57 @@ class Slot implements MeaningTarget {
   }
 
   /** One thing at a time, under the clone's lock, on the latest state on disk. */
-  private async exclusive<T>(
+  private exclusive<T>(
     what: string,
     run: (current: Held) => Promise<T>,
     waitMs?: number,
   ): Promise<T> {
-    if (waitMs !== undefined && this.queued > 0) {
-      const ahead = this.queue.then(() => 'ready' as const);
-      if ((await Promise.race([ahead, late(waitMs)])) === 'late') throw new NotebookBusy(this.name);
-    }
     const { clones } = this.host;
     const entry = this.entry;
-    this.queued++;
-    const next = this.queue.then(() =>
-      clones
-        .withLock(
-          entry,
-          what,
-          async () => {
-            const storage = new FileStorage(clones.dir(entry));
-            const generation = await storage.generation();
-            if (!this.held || this.held.generation !== generation) {
-              const opened = await clones.open(entry);
-              this.held = {
-                ...opened,
-                // save_version commits now (G6), through the same checks as any sync (A841).
-                notebook: new LocalNotebook(
-                  new NotebookOps(opened.engine),
-                  Date.now,
-                  async () => {
-                    await clones.sync(entry, opened);
-                  },
-                  { side: 'mcp' },
-                ),
-                generation,
-              };
-              if (this.meaning) this.held.notebook.useMeaning(this.meaning);
-            }
-            const current = this.held;
-            try {
-              return await run(current);
-            } finally {
-              await current.engine.save();
-              current.generation = await current.storage.generation();
-            }
-          },
-          waitMs ?? LOCK_WAIT_MS,
-        )
-        .catch((error: unknown) => {
-          // Another process holds the clone for longer than a read across notebooks waits.
-          if (waitMs !== undefined && error instanceof CliError && error.code === 'notebook_busy')
-            throw new NotebookBusy(this.name);
-          throw error;
-        }),
+    return this.queue.run(
+      () =>
+        clones
+          .withLock(
+            entry,
+            what,
+            async () => {
+              const storage = new FileStorage(clones.dir(entry));
+              const generation = await storage.generation();
+              if (!this.held || this.held.generation !== generation) {
+                const opened = await clones.open(entry);
+                this.held = {
+                  ...opened,
+                  // save_version commits now (G6), through the same checks as any sync (A841).
+                  notebook: new LocalNotebook(
+                    new NotebookOps(opened.engine),
+                    Date.now,
+                    async () => {
+                      await clones.sync(entry, opened);
+                    },
+                    { side: 'mcp' },
+                  ),
+                  generation,
+                };
+                if (this.meaning) this.held.notebook.useMeaning(this.meaning);
+              }
+              const current = this.held;
+              try {
+                return await run(current);
+              } finally {
+                await current.engine.save();
+                current.generation = await current.storage.generation();
+              }
+            },
+            waitMs ?? LOCK_WAIT_MS,
+          )
+          .catch((error: unknown) => {
+            // Another process holds the clone for longer than a read across notebooks waits.
+            if (waitMs !== undefined && error instanceof CliError && error.code === 'notebook_busy')
+              throw new NotebookBusy(this.name);
+            throw error;
+          }),
+      waitMs === undefined ? undefined : { waitMs, name: this.name },
     );
-    this.queue = next.then(
-      () => (this.queued -= 1),
-      () => (this.queued -= 1),
-    );
-    return next;
   }
 
   /** Syncs under the lock and logs what it found; a failure is logged, never thrown. */
@@ -267,13 +286,13 @@ class Slot implements MeaningTarget {
       this.syncedOnce = true;
       const meta = current.engine.replica.state;
       this.pending = pendingCount(meta) > 0;
-      for (const warning of done.warnings) io.log(`penmoss: ${this.name}: ${warning}`);
+      for (const warning of done.warnings) io.log(`penmoss: ${this.prefix}${warning}`);
       for (const [path, reason] of Object.entries(done.skipped)) {
-        io.log(`penmoss: ${this.name}: skipped ${path}: ${reason}`);
+        io.log(`penmoss: ${this.prefix}skipped ${path}: ${reason}`);
       }
       if (done.copies.length > 0) {
         io.log(
-          `penmoss: ${this.name}: left alone, copies of notes made by hand: ${done.copies.join(', ')}`,
+          `penmoss: ${this.prefix}left alone, copies of notes made by hand: ${done.copies.join(', ')}`,
         );
       }
       return done;
@@ -299,7 +318,7 @@ class Slot implements MeaningTarget {
   /** Waits for its first sync and what is queued: a call, a sync. */
   async idle(): Promise<void> {
     await this.started;
-    await this.queue;
+    await this.queue.idle();
   }
 }
 
@@ -321,6 +340,8 @@ export class McpNotebooks {
     private readonly options: McpSessionOptions,
     /** `--channel` (PEN-154): comments sent to this session from any served notebook. */
     private readonly channelOptions?: { readonly name?: string },
+    /** `--notebook`: this notebook alone, whatever `notebooks.json` holds. */
+    private readonly only?: StoredNotebook,
   ) {
     this.host = {
       clones,
@@ -334,6 +355,7 @@ export class McpNotebooks {
 
   /** The served notebooks, re-read when `notebooks.json` changed. */
   private async refresh(): Promise<readonly Slot[]> {
+    if (this.only) return this.served.length > 0 ? this.served : this.serveOnly(this.only);
     const registryFile = join(this.home, 'notebooks.json');
     const stamp = (await stat(registryFile).catch(() => null))?.mtimeMs ?? null;
     if (stamp === this.registryStamp) return this.served;
@@ -359,6 +381,16 @@ export class McpNotebooks {
     this.served = next;
     this.meaning?.served();
     return next;
+  }
+
+  /** The one slot of `--notebook`, synced at once (#165); a channel then lists its session. */
+  private serveOnly(entry: StoredNotebook): readonly Slot[] {
+    const slot = new Slot(entry.name, entry, this.host, false);
+    slot.channel = this.openChannel(slot);
+    this.slots.set(entry.localId, slot);
+    void slot.start().then(() => this.heartbeat(slot));
+    this.served = [slot];
+    return this.served;
   }
 
   /** Whether the client said `notifications/initialized`: channels deliver from then on. */
@@ -387,8 +419,10 @@ export class McpNotebooks {
             ? heads.remoteHead()
             : Promise.reject(new Error('the notebook has not synced yet')),
         sync: (why) => slot.sync(why),
-        notify: (note) => io.write(JSON.stringify(withNotebook(note, slot.name))),
-        log: (text) => io.log(text.replace(/^penmoss: /, `penmoss: ${slot.name}: `)),
+        notify: (note) =>
+          io.write(JSON.stringify(this.only ? note : withNotebook(note, slot.name))),
+        log: (text) =>
+          io.log(this.only ? text : text.replace(/^penmoss: /, `penmoss: ${slot.name}: `)),
       },
       channelIdentity(this.channelOptions.name, this.client),
     );
@@ -447,7 +481,7 @@ export class McpNotebooks {
       use: (name, write, run, use = {}) => this.use(this.slotNamed(name), write, run, use.waitMs),
     };
     const channels = this.channelOptions !== undefined;
-    const server = new LocalMcpServer(set, 'penmoss', (text) => io.log(text), {
+    const presentation: LocalServerPresentation = {
       env: this.options.env ?? {},
       meaning: meaningOn,
       ...(io.onToolCall ? { onToolCall: (call) => io.onToolCall?.(call) } : {}),
@@ -467,7 +501,22 @@ export class McpNotebooks {
             },
           }
         : {}),
-    });
+    };
+    const only = this.only ? this.served[0]! : null;
+    const log = (text: string) => io.log(text);
+    const server = only
+      ? new LocalMcpServer({ use: (write, run) => this.use(only, write, run) }, only.name, log, {
+          ...presentation,
+          // A short reference of another notebook on this machine (PEN-69): its name, for the
+          // refusal to say which server reads it.
+          notebookNamed: async (tag: string) => {
+            const other = (await this.registry.read()).notebooks.find(
+              (each) => each.notebookId !== undefined && notebookTag(each.notebookId) === tag,
+            );
+            return other ? (other.notebookName ?? other.name) : null;
+          },
+        })
+      : new LocalMcpServer(set, 'penmoss', log, presentation);
     const pulls = setInterval(() => {
       for (const slot of this.served) void slot.pull();
     }, this.host.pullEveryMs);
@@ -493,6 +542,7 @@ export class McpNotebooks {
       await this.meaning?.close();
     });
     // Each notebook's edits go to a detached sync of its own; the edits are on disk either way.
+    await Promise.all([...this.slots.values()].map((slot) => slot.readLeftBehind()));
     const left = [...this.slots.values()].filter(
       (slot) =>
         slot.pending &&

@@ -1331,10 +1331,12 @@ test.describe('Playback, drawn at twice the pixels', () => {
     // theme cards, Customize, Text, Window), so 0.42 lands where it does in the app: at 1,440 ×
     // 900 the app's Text heading is then about two thirds of the way down the window (0.72 in
     // the web app, about 0.68 on the Mac, whose Window group makes the page longer).
-    await expect(pb.frame.locator('.lf-tabs .lf-tab[aria-selected="true"]')).toHaveText('Settings');
+    await expect(pb.frame.locator('.settings-tabs .settings-tab[aria-selected="true"]')).toHaveText(
+      'Settings',
+    );
     await expect(pb.frame.locator('.theme-grid .theme-card')).toHaveCount(8);
     const textTop = await pb.frame
-      .locator('.lf-sub-name', { hasText: /^Text$/ })
+      .locator('.settings-sub-name', { hasText: /^Text$/ })
       .evaluate((node) => node.getBoundingClientRect().top / window.innerHeight);
     expect(textTop).toBeGreaterThan(0.55);
     expect(textTop).toBeLessThan(0.8);

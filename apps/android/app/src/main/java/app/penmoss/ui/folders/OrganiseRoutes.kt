@@ -21,7 +21,7 @@ import kotlinx.serialization.SerializationException
 @Composable
 fun FolderPickerFor(graph: NotebookGraph, title: String, current: String?, onPick: (String?) -> Unit, onDismiss: () -> Unit) {
     val choices by remember {
-        combine(graph.store.observeFolders(), graph.store.observeRootSortMode()) { folders, mode ->
+        combine(graph.store.folders.observeFolders(), graph.store.folders.observeRootSortMode()) { folders, mode ->
             Items.folderChoices(mode, folders)
         }.flowOn(Dispatchers.Default)
     }.collectAsStateWithLifecycle(listOf(FolderChoice(null, Items.TOP_LEVEL, 0)))
@@ -32,7 +32,7 @@ fun FolderPickerFor(graph: NotebookGraph, title: String, current: String?, onPic
 @Composable
 fun FolderPickerForMove(graph: NotebookGraph, title: String, current: String?, exclude: String, onPick: (String?) -> Unit, onDismiss: () -> Unit) {
     val choices by remember(exclude) {
-        combine(graph.store.observeFolders(), graph.store.observeRootSortMode()) { folders, mode ->
+        combine(graph.store.folders.observeFolders(), graph.store.folders.observeRootSortMode()) { folders, mode ->
             Items.folderChoicesExcluding(mode, folders, exclude)
         }.flowOn(Dispatchers.Default)
     }.collectAsStateWithLifecycle(listOf(FolderChoice(null, Items.TOP_LEVEL, 0)))
@@ -44,9 +44,9 @@ fun FolderPickerForMove(graph: NotebookGraph, title: String, current: String?, e
  * online, after the next pass that reaches Penmoss offline. Returns what to tell the person.
  */
 suspend fun moveNoteAndSay(graph: NotebookGraph, noteId: String, folderId: String?): Said {
-    val result = graph.store.moveNote(noteId, folderId)
+    val result = graph.store.placement.moveNote(noteId, folderId)
     if (result == NoteStore.Move.MOVED) graph.sync.requestSync()
-    val name = folderId?.let { id -> graph.store.observeFolders().first().firstOrNull { it.id == id }?.name?.ifBlank { null } }
+    val name = folderId?.let { id -> graph.store.folders.observeFolders().first().firstOrNull { it.id == id }?.name?.ifBlank { null } }
         ?: if (folderId == null) Items.TOP_LEVEL else "the folder"
     return oneMoveSaid(result, name)
 }
@@ -70,21 +70,21 @@ private const val FOLDER_GONE = "That folder isn't on this phone any more."
  * server, offline too; the pass is asked for now. Returns what to tell the person.
  */
 suspend fun createFolderAndSay(graph: NotebookGraph, name: String, parentId: String?): Said {
-    val id = graph.store.createFolder(name, parentId)
+    val id = graph.store.folders.createFolder(name, parentId)
     if (id != null) graph.sync.requestSync()
     return if (id == null) Said("That folder isn't on this phone yet.", SnackbarTone.Error) else Said("Made the folder “$name”.", SnackbarTone.Done)
 }
 
 suspend fun renameFolderAndSay(graph: NotebookGraph, id: String, name: String): Said {
-    val ok = graph.store.renameFolder(id, name)
+    val ok = graph.store.folders.renameFolder(id, name)
     if (ok) graph.sync.requestSync()
     return if (ok) Said("Renamed to “$name”.", SnackbarTone.Done) else Said(FOLDER_GONE, SnackbarTone.Error)
 }
 
 suspend fun moveFolderAndSay(graph: NotebookGraph, id: String, parentId: String?): Said {
-    val result = graph.store.moveFolder(id, parentId)
+    val result = graph.store.folders.moveFolder(id, parentId)
     if (result == NoteStore.FolderMove.MOVED) graph.sync.requestSync()
-    val name = parentId?.let { pid -> graph.store.observeFolders().first().firstOrNull { it.id == pid }?.name?.ifBlank { null } }
+    val name = parentId?.let { pid -> graph.store.folders.observeFolders().first().firstOrNull { it.id == pid }?.name?.ifBlank { null } }
         ?: if (parentId == null) Items.TOP_LEVEL else "the folder"
     return when (result) {
         NoteStore.FolderMove.MOVED -> Said("Moved to $name.", SnackbarTone.Done)
@@ -98,13 +98,13 @@ internal fun folderDeletedMessage(name: String?): String =
     "Moved ${name?.let { "“${Items.folderName(it)}”" } ?: "the folder"} to Trash. Its notes moved up."
 
 suspend fun deleteFolderAndSay(graph: NotebookGraph, id: String, name: String? = null): Said {
-    val ok = graph.store.deleteFolder(id)
+    val ok = graph.store.folders.deleteFolder(id)
     if (ok) graph.sync.requestSync()
     return if (!ok) Said(FOLDER_GONE, SnackbarTone.Error) else Said(folderDeletedMessage(name), SnackbarTone.Trash)
 }
 
 suspend fun sortFolderAndSay(graph: NotebookGraph, id: String?, mode: String): Said {
-    val ok = graph.store.setSortMode(id, mode)
+    val ok = graph.store.folders.setSortMode(id, mode)
     if (ok) graph.sync.requestSync()
     if (!ok) return Said(FOLDER_GONE, SnackbarTone.Error)
     val sorted = when (mode) {
@@ -116,11 +116,11 @@ suspend fun sortFolderAndSay(graph: NotebookGraph, id: String?, mode: String): S
 }
 
 suspend fun reorderFolderAndSay(graph: NotebookGraph, id: String, before: String?, after: String?) {
-    if (graph.store.reorderFolder(id, before, after)) graph.sync.requestSync()
+    if (graph.store.folders.reorderFolder(id, before, after)) graph.sync.requestSync()
 }
 
 suspend fun reorderNoteAndSay(graph: NotebookGraph, id: String, before: String?, after: String?) {
-    if (graph.store.reorderNote(id, before, after)) graph.sync.requestSync()
+    if (graph.store.placement.reorderNote(id, before, after)) graph.sync.requestSync()
 }
 
 /**
@@ -129,7 +129,7 @@ suspend fun reorderNoteAndSay(graph: NotebookGraph, id: String, before: String?,
  */
 suspend fun refreshTagList(graph: NotebookGraph) {
     try {
-        graph.store.saveTagList(graph.api.tags())
+        graph.store.index.saveTagList(graph.api.tags())
     } catch (offline: IOException) {
         // Offline, or the server said no: the cached list serves.
     } catch (unreadable: SerializationException) {

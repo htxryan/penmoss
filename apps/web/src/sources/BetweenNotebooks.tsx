@@ -66,7 +66,7 @@ export function BetweenNotebooks() {
   return (
     <>
       <GroupHead>Between Notebooks</GroupHead>
-      <div className="lf-group">
+      <div className="settings-group">
         <PrimaryPicker />
         {several ? (
           <SettingRow

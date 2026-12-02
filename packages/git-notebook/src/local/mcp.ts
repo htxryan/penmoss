@@ -15,41 +15,29 @@
  * commit that touched the note.
  */
 import { agentClientOf, type AgentClient } from '@penmoss/core/analytics';
-import { sha256HexText } from '@penmoss/core/attachments';
 import { ulid } from '@penmoss/core/ids';
 import {
   checkArguments,
   commentToolDefinitions,
   describeRefusal,
+  folderArguments,
+  inOldWords,
+  OLD_FOLDER_WORDS,
   toolDefinitions,
   type ToolDefinition,
 } from './tools';
-import { normaliseTag } from '@penmoss/core/tags';
-import type { SortMode } from '@penmoss/core/workspace';
-import type { EditOp, SectionMode } from '@penmoss/model/edit-engine';
 import { callSession, type AgentSession } from '../sessions';
-import { COMMENT_HANDLERS } from './comment-tools';
 import {
   NotebookBusy,
   NotebookRouter,
-  TRANSFER_BUNDLE,
-  TRANSFER_REMOVE,
-  TRANSFER_TAKE,
   agentInstructions,
   notebooksInstructions,
   withNotebookArgument,
   type NotebookSet,
   type ServedNotebook,
 } from './router';
-import {
-  CREATE_RETRY_WINDOW_MS,
-  LocalError,
-  markdownMarks,
-  propertiesOp,
-  type LocalNotebook,
-} from './notebook';
+import { LocalError, type LocalNotebook } from './notebook';
 import type { LocalToolOutcome, ToolResult } from './outcome';
-import type { TransferBundle, TransferItems } from './transfer';
 
 export type { LocalToolOutcome, ToolResult } from './outcome';
 
@@ -123,487 +111,7 @@ export interface NotebookAccess {
   use<T>(write: boolean, run: (notebook: LocalNotebook) => Promise<T> | T): Promise<T>;
 }
 
-type Args = Record<string, unknown>;
-type Handler = (
-  notebook: LocalNotebook,
-  args: Args,
-) => Promise<LocalToolOutcome> | LocalToolOutcome;
-
-const iso = (ms: number | null | undefined) =>
-  typeof ms === 'number' && ms > 0 ? new Date(ms).toISOString() : null;
-
-function pick(args: Args, keys: readonly string[]): Args {
-  const out: Args = {};
-  for (const key of keys) if (args[key] !== undefined) out[key] = args[key];
-  return out;
-}
-
-function time(value: unknown): number | undefined {
-  return typeof value === 'string' ? Date.parse(value) : undefined;
-}
-
-/** create_note's idempotency key: the agent's own, or one derived from the arguments (A135). */
-async function createKey(args: Args): Promise<{ key: string; ttlMs: number | null }> {
-  if (typeof args['idempotencyKey'] === 'string')
-    return { key: args['idempotencyKey'], ttlMs: null };
-  const canonical = JSON.stringify([
-    args['title'] ?? null,
-    args['markdown'] ?? '',
-    args['tags'] ?? [],
-    args['folderId'] ?? null,
-  ]);
-  const hex = (await sha256HexText(canonical)).slice(0, 32);
-  return { key: `mcp-auto:${hex}`, ttlMs: CREATE_RETRY_WINDOW_MS };
-}
-
-/** A note as read_note and get_daily_note give it: metadata as JSON, then the text (A150). */
-function noteOutcome(note: ReturnType<LocalNotebook['view']>, extra: Args = {}): LocalToolOutcome {
-  const partial = note.offset > 0 || note.nextOffset !== null;
-  const meta = {
-    id: note.id,
-    title: note.title,
-    tags: note.tags,
-    ...(note.description ? { description: note.description } : {}),
-    ...(note.links.length > 0 ? { links: note.links } : {}),
-    headings: note.headings,
-    baseVersion: note.baseVersion,
-    ...(note.deleted ? { deleted: true } : {}),
-    ...(note.heading === undefined ? {} : { heading: note.heading }),
-    ...(partial ? { offset: note.offset, length: note.length } : {}),
-    ...(note.nextOffset === null ? {} : { truncated: true, nextOffset: note.nextOffset }),
-    // Content from a newer Penmoss: the body is only its text (A1493).
-    ...(note.notice === undefined ? {} : { notice: note.notice }),
-    ...extra,
-  };
-  return { data: { ...meta, body: note.text }, text: [JSON.stringify(meta), note.text] };
-}
-
-function edited(reply: { id: string; changed: boolean; baseVersion: number; summary?: string }) {
-  return {
-    data: {
-      id: reply.id,
-      changed: reply.changed,
-      baseVersion: reply.baseVersion,
-      ...(reply.summary ? { summary: reply.summary } : {}),
-    },
-  };
-}
-
-const edit =
-  (op: (args: Args) => EditOp, requireBase = false): Handler =>
-  (notebook, args) => {
-    const base = (args['baseVersion'] as number | undefined) ?? null;
-    if (requireBase && base === null) {
-      throw new LocalError(428, 'base_required', 'baseVersion is required');
-    }
-    return edited(notebook.edit(args['id'] as string, op(args), base));
-  };
-
-/** At most this many changed lines in get_history's version detail. */
-const MAX_CHANGES = 200;
-
-/** What copy_folder and a move or copy of a folder between notebooks answer. */
-function transferredFolder(
-  taken: { readonly notes: Record<string, string>; readonly folders: Record<string, string> },
-  id: string,
-  parentId: string | null,
-): Record<string, unknown> {
-  return {
-    folderId: taken.folders[id],
-    parentId,
-    notes: Object.keys(taken.notes).length,
-    folders: Object.keys(taken.folders).length,
-    ...('missingFiles' in taken && typeof taken.missingFiles === 'number' && taken.missingFiles > 0
-      ? { missingFiles: taken.missingFiles }
-      : {}),
-  };
-}
-
-const HANDLERS: Readonly<Record<string, Handler>> = {
-  // --- History (G6), from the git log ---
-  get_history: async (notebook, args) => {
-    const id = args['id'] as string;
-    const versionId = args['versionId'] as number | undefined;
-    if (versionId !== undefined) {
-      const detail = await notebook.versionDetail(id, versionId);
-      const changes = detail.diff
-        .filter((op) => op.op !== 'same')
-        .map((op) => `${op.op === 'add' ? '+' : '-'} ${op.line}`);
-      return {
-        data: {
-          id,
-          versionId: detail.id,
-          previousId: detail.previousId,
-          markdown: detail.markdown,
-          changes: changes.slice(0, MAX_CHANGES),
-          ...(changes.length > MAX_CHANGES ? { truncated: true } : {}),
-        },
-      };
-    }
-    const limit = (args['limit'] as number | undefined) ?? 20;
-    const history = await notebook.versions(id, limit + 1);
-    const labels = (authors: ReadonlyArray<{ label: string }>) => authors.map((a) => a.label);
-    return {
-      data: {
-        id,
-        versions: history.versions.slice(0, limit).map((version) => ({
-          id: version.id,
-          createdAt: iso(version.createdAt),
-          reason: version.reason,
-          summary: version.summary,
-          authors: labels(version.authors),
-        })),
-        unversioned: history.unversioned
-          ? { since: iso(history.unversioned.since), authors: labels(history.unversioned.authors) }
-          : null,
-        ...(history.versions.length > limit ? { more: true } : {}),
-      },
-    };
-  },
-  save_version: async (notebook, args) => ({
-    data: await notebook.saveVersion(args['id'] as string),
-  }),
-  restore_version: async (notebook, args) => ({
-    data: await notebook.restoreVersion(args['id'] as string, args['versionId'] as number),
-  }),
-  revert_edit: async (notebook, args) => ({
-    data: await notebook.revertVersion(args['id'] as string, args['versionId'] as number),
-  }),
-
-  search_notes: async (notebook, args) => {
-    const query = (args['query'] as string).trim();
-    if (!query) return { error: 'query must not be empty.' };
-    const after = time(args['updatedAfter']);
-    const before = time(args['updatedBefore']);
-    if (Number.isNaN(after) || Number.isNaN(before)) {
-      return { error: 'updatedAfter and updatedBefore must be ISO 8601 dates, e.g. 2026-10-01.' };
-    }
-    const tag = args['tag'] === undefined ? null : normaliseTag(args['tag'] as string);
-    if (args['tag'] !== undefined && !tag) return { error: 'tag is not a valid tag name.' };
-    const named = notebook.refNamer();
-    const found = await notebook.search({
-      q: query,
-      mode: (args['mode'] as string | undefined) ?? 'hybrid',
-      limit: (args['limit'] as number | undefined) ?? 10,
-      tag,
-      folderId: (args['folderId'] as string | undefined) ?? null,
-      after: after ?? null,
-      before: before ?? null,
-    });
-    return {
-      data: {
-        mode: found.mode,
-        results: found.results.map((hit) => ({
-          id: hit.id,
-          shortId: named(hit.id),
-          title: hit.title,
-          snippet: markdownMarks(hit.snippet),
-          ...(hit.heading ? { heading: hit.heading } : {}),
-          tags: hit.tags,
-          ...(hit.description ? { description: hit.description } : {}),
-          updatedAt: iso(hit.updatedAt),
-          foundBy: hit.sources,
-        })),
-        ...(found.coverage ? { coverage: found.coverage } : {}),
-        ...(found.notice ? { notice: found.notice } : {}),
-      },
-    };
-  },
-  read_note: (notebook, args) =>
-    noteOutcome(
-      notebook.view(args['id'] as string, {
-        ...(args['heading'] !== undefined ? { heading: args['heading'] as string } : {}),
-        ...(args['offset'] !== undefined ? { offset: args['offset'] as number } : {}),
-      }),
-    ),
-  list_folder: (notebook, args) => {
-    try {
-      const listed = notebook.listFolder(pick(args, ['folderId', 'path']));
-      const named = notebook.refNamer();
-      return {
-        data: {
-          ...listed,
-          notes: listed.notes.map((note) => ({
-            ...note,
-            shortId: named(note.id),
-            updatedAt: iso(note.updatedAt),
-          })),
-        },
-      };
-    } catch (error) {
-      if (error instanceof LocalError && error.status === 404) {
-        return {
-          error: `${error.message}. Call list_folder with no arguments to start at the top.`,
-        };
-      }
-      throw error;
-    }
-  },
-  list_tags: (notebook, args) => {
-    if (args['tag'] === undefined) return { data: notebook.tags() };
-    const tag = normaliseTag(args['tag'] as string);
-    if (!tag) return { error: 'tag is not a valid tag name.' };
-    const listed = notebook.tagged(tag);
-    return {
-      data: {
-        ...listed,
-        notes: listed.notes.map((note) => ({ ...note, updatedAt: iso(note.updatedAt) })),
-      },
-    };
-  },
-  describe_tags: (notebook, args) => {
-    try {
-      return { data: notebook.describeTags(args['tags'] as string[] | undefined) };
-    } catch (error) {
-      if (error instanceof LocalError && error.status === 400) {
-        return { error: `${error.message}. A tag is letters, digits, - and _, nested with /.` };
-      }
-      throw error;
-    }
-  },
-  get_backlinks: (notebook, args) => {
-    const id = args['id'] as string;
-    const links = notebook.backlinks(id);
-    return {
-      data: {
-        id,
-        title: links.title,
-        linked: links.linked.map((link) => ({ ...link, updatedAt: iso(link.updatedAt) })),
-        unlinked: links.unlinked.map((note) => ({
-          ...note,
-          updatedAt: iso(note.updatedAt),
-          snippet: markdownMarks(note.snippet),
-        })),
-      },
-    };
-  },
-  list_recent: (notebook, args) => {
-    const { notes } = notebook.listNotes({ limit: (args['limit'] as number | undefined) ?? 20 });
-    const named = notebook.refNamer();
-    return {
-      data: {
-        notes: notes.map((note) => ({
-          id: note.id,
-          shortId: named(note.id),
-          title: note.title,
-          kind: note.kind,
-          ...(note.period ? { period: note.period } : {}),
-          tags: note.tags,
-          ...(note.description ? { description: note.description } : {}),
-          excerpt: note.excerpt,
-          updatedAt: iso(note.updatedAt),
-        })),
-      },
-    };
-  },
-  get_daily_note: (notebook, args) => {
-    const period = (args['period'] as 'daily' | 'weekly' | undefined) ?? 'daily';
-    const day = notebook.daily({
-      period,
-      ...(typeof args['date'] === 'string' ? { date: args['date'] } : {}),
-    });
-    return noteOutcome(notebook.view(day.id, {}), {
-      kind: day.kind,
-      ...('date' in day ? { date: day.date } : { week: day.week }),
-      timeZone: day.timeZone,
-      created: day.created,
-      ...(day.restoredFromTrash ? { restoredFromTrash: true } : {}),
-    });
-  },
-  create_note: async (notebook, args) => {
-    const { key, ttlMs } = await createKey(args);
-    const made = notebook.create(
-      {
-        title: args['title'] as string | undefined,
-        markdown: (args['markdown'] as string | undefined) ?? '',
-        tags: (args['tags'] as string[] | undefined) ?? [],
-        folderId: (args['folderId'] as string | undefined) ?? null,
-      },
-      key,
-      ttlMs,
-    );
-    return { data: { ...edited(made.reply).data, created: made.status === 201 } };
-  },
-  append_to_note: edit((args) => ({
-    op: 'append',
-    markdown: args['markdown'] as string,
-    ...(args['heading'] !== undefined ? { heading: args['heading'] as string } : {}),
-  })),
-  update_section: edit(
-    (args) => ({
-      op: 'section',
-      heading: args['heading'] as string,
-      markdown: args['markdown'] as string,
-      mode: (args['mode'] as SectionMode | undefined) ?? 'replace',
-    }),
-    true,
-  ),
-  replace_text: edit(
-    (args) => ({
-      op: 'replace',
-      find: args['find'] as string,
-      replace: args['replace'] as string,
-      all: args['all'] === true,
-      scope: (args['scope'] as 'text' | 'markdown' | undefined) ?? 'text',
-    }),
-    true,
-  ),
-  set_properties: edit((args) => propertiesOp(pick(args, ['title', 'tags', 'description']))),
-  tag_note: edit((args) => ({
-    op: 'tag',
-    add: (args['add'] as string[] | undefined) ?? [],
-    remove: (args['remove'] as string[] | undefined) ?? [],
-  })),
-  move_note: (notebook, args) => ({
-    data: notebook.move(args['id'] as string, args['folderId'] as string | null),
-  }),
-  duplicate_note: (notebook, args) => {
-    const made = notebook.duplicateNote(args['id'] as string);
-    return { data: { ...made, shortId: notebook.refNamer()(made.id) } };
-  },
-  copy_note: async (notebook, args) => {
-    const id = args['id'] as string;
-    const folderId = (args['folderId'] as string | null | undefined) ?? null;
-    const copied = await notebook.copyItems({ notes: [id] }, folderId, {
-      tags: args['tags'] !== false,
-    });
-    const copy = copied.notes[id]!;
-    return {
-      data: {
-        id: copy,
-        shortId: notebook.refNamer()(copy),
-        copiedFromId: id,
-        folderId,
-        ...(copied.missingFiles > 0 ? { missingFiles: copied.missingFiles } : {}),
-      },
-    };
-  },
-  copy_folder: async (notebook, args) => {
-    const id = args['folderId'] as string;
-    const parentId = (args['parentId'] as string | null | undefined) ?? null;
-    const copied = await notebook.copyItems({ folders: [id] }, parentId, {
-      tags: args['tags'] !== false,
-    });
-    return { data: transferredFolder(copied, id, parentId) };
-  },
-  // Internal steps of a move or copy between two notebooks (PEN-217): the router runs each on
-  // its notebook, under its lock and as the calling session. Never listed.
-  [TRANSFER_BUNDLE]: async (notebook, args) => {
-    const id = args['id'];
-    return {
-      data: {
-        bundle: await notebook.transferBundle(
-          typeof id === 'string' ? { notes: [id] } : { folders: [args['folderId'] as string] },
-        ),
-      },
-    };
-  },
-  [TRANSFER_TAKE]: async (notebook, args) => {
-    const taken = await notebook.takeBundle(
-      args['bundle'] as TransferBundle,
-      (args['folderId'] as string | null | undefined) ?? null,
-      { tags: args['tags'] !== false },
-    );
-    const named = notebook.refNamer();
-    return {
-      data: {
-        ...taken,
-        shortIds: Object.fromEntries(Object.values(taken.notes).map((id) => [id, named(id)])),
-      },
-    };
-  },
-  [TRANSFER_REMOVE]: (notebook, args) => ({
-    data: notebook.removeTransferred(args['items'] as TransferItems),
-  }),
-  trash_note: (notebook, args) => ({ data: notebook.trash(args['id'] as string) }),
-  restore_note: (notebook, args) => ({ data: notebook.restore(args['id'] as string) }),
-  create_folder: (notebook, args) => {
-    const name = (args['name'] as string).trim();
-    if (!name) return { error: 'name must not be blank.' };
-    if (name.includes('/')) {
-      return {
-        error:
-          'name is one folder’s name, without /: make nested folders one level at a time (pass parentPath).',
-      };
-    }
-    let parentId = (args['parentId'] as string | undefined) ?? null;
-    if (args['parentPath'] !== undefined) {
-      parentId = notebook.listFolder({ path: args['parentPath'] as string }, 0).folder?.id ?? null;
-    }
-    const made = notebook.createFolder({ id: ulid(), name, parentId, reuseName: true });
-    return { data: { ...made.folder, created: made.status === 201 } };
-  },
-  rename_folder: (notebook, args) => {
-    const name = (args['name'] as string).trim();
-    if (!name) return { error: 'name must not be blank.' };
-    const expected = args['expectedName'] as string | undefined;
-    return {
-      data: notebook.patchFolder(args['folderId'] as string, {
-        name,
-        ...(expected === undefined ? {} : { expectedName: expected }),
-      }),
-    };
-  },
-  move_folder: (notebook, args) => {
-    const before = args['before'] as string | undefined;
-    const after = args['after'] as string | undefined;
-    if (before !== undefined && after !== undefined)
-      return { error: 'Pass before or after, not both.' };
-    const moving = Object.hasOwn(args, 'parentId');
-    if (!moving && before === undefined && after === undefined) {
-      return { error: 'Pass parentId to move the folder, or before or after to reorder it.' };
-    }
-    const expecting = Object.hasOwn(args, 'expectedParentId');
-    return {
-      data: notebook.patchFolder(args['folderId'] as string, {
-        ...(moving ? { parentId: args['parentId'] as string | null, changeParent: true } : {}),
-        ...(expecting
-          ? { expectParent: true, expectedParentId: args['expectedParentId'] as string | null }
-          : {}),
-        ...(before !== undefined ? { place: { before } } : {}),
-        ...(after !== undefined ? { place: { after } } : {}),
-      }),
-    };
-  },
-  set_folder_sort: (notebook, args) => {
-    const sortMode = args['sortMode'] as SortMode;
-    const folderId = args['folderId'] as string | null;
-    const reply =
-      folderId === null
-        ? notebook.patchRoot(sortMode)
-        : notebook.patchFolder(folderId, { sortMode });
-    return { data: { folderId, ...reply } };
-  },
-  delete_folder: (notebook, args) => ({ data: notebook.deleteFolder(args['folderId'] as string) }),
-  attach_file: async (notebook, args) => ({
-    data: await notebook.attach({
-      id: args['id'] as string,
-      name: args['name'] as string,
-      data: args['data'] as string,
-      ...(args['alt'] === undefined ? {} : { alt: args['alt'] as string }),
-      ...(args['heading'] === undefined ? {} : { heading: args['heading'] as string }),
-    }),
-  }),
-  get_settings: (notebook) => ({ data: notebook.settings() }),
-  set_settings: (notebook, args) => {
-    const set = args['set'] as Record<string, unknown>;
-    let base = args['base'] as Record<string, unknown> | undefined;
-    if (base === undefined) {
-      const now = notebook.settings().settings;
-      base = Object.fromEntries(Object.keys(set).map((key) => [key, now[key] ?? null]));
-    }
-    return { data: notebook.changeSettings({ set, base }) };
-  },
-  rename_tag: (notebook, args) => ({
-    data: notebook.renameTag({
-      from: args['from'] as string,
-      to: args['to'] as string,
-      merge: args['merge'] === true,
-    }),
-  }),
-  delete_tag: (notebook, args) => ({ data: notebook.deleteTag({ tag: args['tag'] as string }) }),
-  ...COMMENT_HANDLERS,
-};
+import { HANDLERS } from './handlers';
 
 /** The tools this server has: the shared definitions and the comment tools, each handled here. */
 export function localTools(meaning = false): readonly ToolDefinition[] {
@@ -864,12 +372,20 @@ export class LocalMcpServer {
     args: unknown,
     session: AgentSession | null = null,
   ): Promise<LocalToolOutcome> {
-    const checked = checkArguments(tool.inputSchema, args ?? {});
+    const given =
+      typeof args === 'object' && args !== null && !Array.isArray(args)
+        ? folderArguments(tool.name, args as Record<string, unknown>)
+        : (args ?? {});
+    const checked = checkArguments(tool.inputSchema, given);
     if ('problem' in checked) {
       return {
         error: `Invalid arguments for ${tool.name}: ${checked.problem}.${tool.hint ? ` ${tool.hint}` : ''}`,
         result: 'invalid',
       };
+    }
+    // The answer uses the words the call came in (A-NEW).
+    if (inOldWords(given as Record<string, unknown>)) {
+      Object.assign(checked.args, { [OLD_FOLDER_WORDS]: true });
     }
     if (this.router) return this.router.call(tool, checked.args, session);
     return this.run(

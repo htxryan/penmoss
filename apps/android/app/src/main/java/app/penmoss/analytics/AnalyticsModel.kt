@@ -3,33 +3,42 @@ package app.penmoss.analytics
 import java.util.Locale
 
 /*
- * Usage analytics' format on the phone (PEN-137), ported from core's `events.ts` and `limits.ts`:
- * an event's states, buckets and sizes, and the adjustable limits. `AnalyticsContractTest` checks
- * these against `apps/android/contract/analytics-v1.json`, which core writes.
+ * Usage analytics' format on the phone (PEN-137), from core's `events.ts` and `limits.ts`: an
+ * event's states, buckets and sizes, and the adjustable limits. Their values are core's own,
+ * generated as `AnalyticsCore` (A1736); the bucketing and the rest are ported, and
+ * `AnalyticsContractTest` replays core's cases.
  */
 
 /** An event's state on the phone, set when it is recorded from the answer in force then. */
-enum class EventState(val code: Int, val label: String) {
+enum class EventState {
     /** No answer yet: sent only if the first answer is Yes. */
-    PENDING(0, "Waiting for Your Answer"),
+    PENDING,
 
     /** Recorded under No: never leaves the phone. */
-    LOCAL(1, "Not Shared"),
+    LOCAL,
 
     /** Recorded under Yes: sent next. */
-    WAITING(2, "Waiting to Send"),
-    SENT(3, "Sent"),
-    REFUSED(4, "Refused"),
+    WAITING,
+    SENT,
+    REFUSED,
     ;
 
     /** The name core and the CLI give it (`pending`, `local`, …). */
     val wire: String get() = name.lowercase(Locale.ROOT)
 
+    private val core: Triple<String, Int, String> get() = AnalyticsCore.STATES.first { it.first == wire }
+
+    /** How it is stored. */
+    val code: Int get() = core.second
+
+    /** Its words. */
+    val label: String get() = core.third
+
     companion object {
         fun of(code: Int): EventState = entries.firstOrNull { it.code == code } ?: LOCAL
 
         /** The order counts are written in: "Waiting to Send 2 · Sent 41 · Not Shared 212". */
-        val ORDER = listOf(PENDING, WAITING, SENT, LOCAL, REFUSED)
+        val ORDER: List<EventState> = AnalyticsCore.STATE_ORDER.map { wire -> entries.first { it.wire == wire } }
     }
 }
 
@@ -45,22 +54,22 @@ enum class ConsentAnswer(val wire: String) {
 }
 
 object AnalyticsFormat {
-    const val BATCH_VERSION = 1
-    const val MAX_BATCH_EVENTS = 200
-    const val MAX_BATCH_BYTES = 64 * 1024
-    const val SEND_EVERY_MS = 60_000L
-    const val SEND_AT_WAITING = 25
-    const val SEND_TIMEOUT_MS = 10_000L
-    const val MAX_BACKOFF_MS = 60 * 60_000L
+    const val BATCH_VERSION = AnalyticsCore.BATCH_VERSION
+    const val MAX_BATCH_EVENTS = AnalyticsCore.MAX_BATCH_EVENTS
+    const val MAX_BATCH_BYTES = AnalyticsCore.MAX_BATCH_BYTES
+    const val SEND_EVERY_MS = AnalyticsCore.SEND_EVERY_MS
+    const val SEND_AT_WAITING = AnalyticsCore.SEND_AT_WAITING
+    const val SEND_TIMEOUT_MS = AnalyticsCore.SEND_TIMEOUT_MS
+    const val MAX_BACKOFF_MS = AnalyticsCore.MAX_BACKOFF_MS
 
-    val CLIENTS = listOf("mac", "android", "cli", "mcp", "browser")
-    val ACTORS = listOf("person", "agent", "script")
-    val CHANNELS = listOf("stable", "alpha", "dev")
-    val OSES = listOf("macos", "android", "linux", "windows", "other")
-    val SIZE_CLASSES = listOf("compact", "medium", "expanded")
-    val KINDS = listOf("app", "command", "screen", "dialog", "click", "menu", "setting", "firstrun", "feedback", "sync", "cli", "tool", "scroll", "note", "input", "tree")
+    val CLIENTS = AnalyticsCore.CLIENTS
+    val ACTORS = AnalyticsCore.ACTORS
+    val CHANNELS = AnalyticsCore.CHANNELS
+    val OSES = AnalyticsCore.OSES
+    val SIZE_CLASSES = AnalyticsCore.SIZE_CLASSES
+    val KINDS = AnalyticsCore.KINDS
 
-    val COUNT_BUCKETS = listOf("0", "1", "2–4", "5–9", "10–49", "50–99", "100–499", "500–999", "1000–4999", "5000+")
+    val COUNT_BUCKETS = AnalyticsCore.COUNT_BUCKETS
     private val COUNT_EDGES = listOf(5000 to "5000+", 1000 to "1000–4999", 500 to "500–999", 100 to "100–499", 50 to "50–99", 10 to "10–49", 5 to "5–9", 2 to "2–4", 1 to "1")
 
     /** The bucket a count falls in: counts are sent as buckets, never as numbers. */
@@ -69,7 +78,7 @@ object AnalyticsFormat {
         return COUNT_EDGES.firstOrNull { count >= it.first }?.second ?: "0"
     }
 
-    val DURATION_BUCKETS = listOf("<1s", "1–2s", "2–5s", "5–15s", "15–60s", "1–5m", "5–30m", "30m+")
+    val DURATION_BUCKETS = AnalyticsCore.DURATION_BUCKETS
     private val DURATION_EDGES = listOf(
         30 * 60_000L to "30m+",
         5 * 60_000L to "5–30m",
@@ -86,8 +95,8 @@ object AnalyticsFormat {
         return DURATION_EDGES.firstOrNull { ms >= it.first }?.second ?: "<1s"
     }
 
-    val INSTALL = Regex("^[0-9a-f]{32}$")
-    val SESSION = Regex("^[0-9a-f]{16}$")
+    val INSTALL = Regex(AnalyticsCore.INSTALL_PATTERN)
+    val SESSION = Regex(AnalyticsCore.SESSION_PATTERN)
 
     private val random = java.security.SecureRandom()
 
@@ -111,7 +120,7 @@ object AnalyticsFormat {
     }
 
     /** The longest a window's side is recorded as (PEN-174), in dp. */
-    const val MAX_LENGTH = 10_000
+    const val MAX_LENGTH = AnalyticsCore.MAX_LENGTH
 
     /** A length as it is recorded: rounded to the nearest 10 and held to 0–[MAX_LENGTH]. */
     fun lengthOf(dp: Float): Int {
@@ -208,16 +217,8 @@ data class Limits(val values: Map<String, Int>) {
         const val REPORT_LINES = "report.lines"
         const val REPORT_KB = "report.kb"
 
-        val SPECS = listOf(
-            LimitSpec(EVENTS_DAYS, 7, 1, 360, "days", "usage"),
-            LimitSpec(EVENTS_MAX, 200_000, 500, 2_000_000, "events", "usage"),
-            LimitSpec(LOGS_FILE_KB, 1000, 250, 80_000, "KB", "logs"),
-            LimitSpec(LOGS_FILES, 2, 1, 5, "files", "logs"),
-            LimitSpec(LOGS_DAYS, 7, 1, 360, "days", "logs"),
-            LimitSpec(REPORT_HOURS, 24, 1, 168, "hours", "report"),
-            LimitSpec(REPORT_LINES, 300, 50, 2000, "lines", "report"),
-            LimitSpec(REPORT_KB, 16, 4, 40, "KB", "report"),
-        )
+        /** Core's limits, in its order (`AnalyticsCore`); the keys above name them. */
+        val SPECS: List<LimitSpec> = AnalyticsCore.LIMITS
 
         val KEYS = SPECS.map { it.key }
 

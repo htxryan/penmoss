@@ -203,7 +203,7 @@ internal fun TransferPickerFor(
                 others.map { view ->
                     // Opening another notebook's graph reads its database: never on the main thread.
                     kotlinx.coroutines.flow.flow { emit(graphOf(view.localId)) }.flowOn(Dispatchers.IO).flatMapLatest { graph ->
-                        combine(graph.store.observeFolders(), graph.store.observeRootSortMode()) { folders, mode ->
+                        combine(graph.store.folders.observeFolders(), graph.store.folders.observeRootSortMode()) { folders, mode ->
                             transferChoices(view.localId, view.name, Items.folderChoices(mode, folders))
                         }
                     }

@@ -18,7 +18,7 @@ import {
   drawingNotSaved,
   drawingTitle,
 } from '@penmoss/core/drawing';
-import { prepareExcalidraw } from '@penmoss/web/src/drawing/font-faces';
+import { prepareExcalidraw } from '@penmoss/ui/drawing/font-faces';
 import type { OpenDrawing } from './drawing-editor';
 import type { DrawingShown } from './protocol';
 

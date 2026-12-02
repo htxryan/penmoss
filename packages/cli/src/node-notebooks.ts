@@ -2,7 +2,7 @@
  * Git notebooks for the CLI in Node (T50 G2, #150): the registry in `~/.penmoss/notebooks.json`
  * (`notebooks/registry.ts`), each clone in `~/.penmoss/git/<localId>/` (a bare partial clone and
  * the notebook's state, `notebooks/clone.ts`), a lock per clone shared with the local MCP server
- * (`notebooks/mcp-session.ts`), and the tokens and writer secrets in the keychain or
+ * (`notebooks/mcp-notebooks.ts`), and the tokens and writer secrets in the keychain or
  * `~/.penmoss/credentials.json` (0600). `PENMOSS_HOME` moves all of it.
  *
  * Only git talks to the notebook's host; nothing else is reached (A820). Penmoss does not ask
@@ -29,7 +29,6 @@ import type { MeaningIo, NotebookIo, NotebookStatus, OpenedMeaning, TokenStore }
 import { Clones, type ClonesOptions } from './notebooks/clone';
 import { cliError } from './notebooks/errors';
 import { McpNotebooks } from './notebooks/mcp-notebooks';
-import { McpSession } from './notebooks/mcp-session';
 import {
   NotebookRegistry,
   publicEntry,
@@ -40,7 +39,7 @@ import { nodeTokenStore } from './token-store';
 
 /**
  * A one-shot search embeds at most this long of the chunks the cache lacks (A1157, A1160).
- * `penmoss mcp` has its own budgets (`notebooks/mcp-session.ts`).
+ * `penmoss mcp` has its own budgets (`notebooks/mcp-meaning.ts`).
  */
 const CLI_MEANING_BUDGET_MS = 1_500;
 const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
@@ -480,7 +479,15 @@ export function nodeNotebooks(options: NodeNotebooksOptions): NotebookIo {
         return;
       }
       const entry = await registry.resolve(asked, 'agent');
-      await new McpSession(entry, clones, registry, io, options, serveOptions.channel).serve();
+      await new McpNotebooks(
+        clones,
+        registry,
+        home,
+        io,
+        options,
+        serveOptions.channel,
+        entry,
+      ).serve();
     },
   };
 }

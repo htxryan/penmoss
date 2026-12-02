@@ -190,7 +190,7 @@ describe('the compact title bar (T47, A722, A724, A725)', () => {
     expect(TITLE_BAR_INSET - (TRAFFIC_LIGHTS.x + TRAFFIC_LIGHTS.width)).toBeGreaterThanOrEqual(12);
     // The page's CSS says the same (its compact title bar's, desktop/titlebar.css).
     const css = readFileSync(
-      new URL('../../../web/src/desktop/titlebar.css', import.meta.url),
+      new URL('../../../../packages/ui/src/app/desktop/titlebar.css', import.meta.url),
       'utf8',
     );
     expect(css).toContain(`--pm-titlebar-inset: ${TITLE_BAR_INSET}px;`);

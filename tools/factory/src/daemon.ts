@@ -21,9 +21,12 @@ import { sweep } from './janitor.ts';
 import { expandHome, type FactoryConfig } from './config.ts';
 import { actionable, labelProblems, tick, type Running } from './dispatcher.ts';
 import { formatMarker } from './marker.ts';
-import { optedInBoard, parseIssueSpec } from './labels.ts';
+import { optedInBoard, parseIssueSpec, type IssueSpec } from './labels.ts';
+import type { BoardItem } from './board.ts';
 import { executePlanning, executeRun, openFactory, planAgreed, runnable } from './start.ts';
-import { executeMerge, executeRevise, findPr, nextReviewAction } from './watch.ts';
+import { executeMerge } from './merge-run.ts';
+import { findPr, nextReviewAction, type FactoryPr, type ReviewAction } from './review-decisions.ts';
+import { executeRevise } from './revise-run.ts';
 import { codeDir, commitOf, ownCheckout, updatePending } from './code.ts';
 import type { DaemonStatus } from './status.ts';
 import { issueOf, parseLedger } from './ledger.ts';
@@ -161,7 +164,37 @@ export async function runDaemon(
           .then(() => factory.tracker.setBlocked(item))
           .catch((e: unknown) => log(`${item.key}: ${errorMessage(e)}`));
       }
-      const t = tick(board, config, [...running.values()], claimed, agreed);
+      // In review cards: a merge on approval now, which needs no slot; a review round, rebase or
+      // CI repair goes to tick, which gives it a slot the starts leave.
+      const reviews: {
+        readonly item: BoardItem;
+        readonly spec: IssueSpec;
+        readonly pr: FactoryPr;
+        readonly action: Exclude<ReviewAction, { kind: 'none' | 'merge' }>;
+      }[] = [];
+      for (const item of hold ? [] : board.items) {
+        if (!actionable(item, [config.status.review], config)) continue;
+        if (running.has(item.number) || merging.has(item.number)) continue;
+        const parsed = parseIssueSpec(item.labels, config);
+        if (!parsed.ok) continue;
+        const pr = await findPr(factory, item);
+        if (!pr) continue;
+        const action = await nextReviewAction(factory, pr, new Date());
+        if (action.kind === 'none') continue;
+        if (action.kind === 'merge') {
+          merging.add(item.number);
+          log(
+            `${item.key}: ${pr.state === 'MERGED' ? 'merged; verifying main for' : 'approved, merging'} ${pr.url}`,
+          );
+          void executeMerge(factory, item, pr, (line) => log(`${item.key}: ${line}`))
+            .then((kind) => log(`${item.key}: ${kind}`))
+            .catch((error: unknown) => log(`${item.key}: merge failed: ${errorMessage(error)}`))
+            .finally(() => merging.delete(item.number));
+          continue;
+        }
+        reviews.push({ item, spec: parsed.spec, pr, action });
+      }
+      const t = tick(board, config, [...running.values()], claimed, agreed, reviews);
       // Planning steps are short CLI calls: one card after another, in this loop.
       for (const item of hold ? [] : t.plan) {
         await executePlanning(factory, item, (line) => log(`${item.key}: ${line}`))
@@ -203,31 +236,8 @@ export async function runDaemon(
           .catch((error: unknown) => log(`${item.key}: ${errorMessage(error)}`))
           .finally(() => running.delete(item.number));
       }
-      // In review cards: a review round or CI repair in a free slot, or a merge on approval.
-      const busySlots = new Set([...running.values()].map((r) => r.slot));
-      for (const item of hold ? [] : board.items) {
-        if (!actionable(item, [config.status.review], config)) continue;
-        if (running.has(item.number) || merging.has(item.number)) continue;
-        const parsed = parseIssueSpec(item.labels, config);
-        if (!parsed.ok) continue;
-        const pr = await findPr(factory, item);
-        if (!pr) continue;
-        const action = await nextReviewAction(factory, pr, new Date());
-        if (action.kind === 'none') continue;
-        if (action.kind === 'merge') {
-          merging.add(item.number);
-          log(
-            `${item.key}: ${pr.state === 'MERGED' ? 'merged; verifying main for' : 'approved, merging'} ${pr.url}`,
-          );
-          void executeMerge(factory, item, pr, (line) => log(`${item.key}: ${line}`))
-            .then((kind) => log(`${item.key}: ${kind}`))
-            .catch((error: unknown) => log(`${item.key}: merge failed: ${errorMessage(error)}`))
-            .finally(() => merging.delete(item.number));
-          continue;
-        }
-        const slot = config.slots.find((s) => !busySlots.has(s.id));
-        if (!slot || running.size >= config.maxConcurrent) continue;
-        busySlots.add(slot.id);
+      for (const { review, slot } of hold ? [] : t.revise) {
+        const { item, spec, pr, action } = review;
         running.set(item.number, {
           issue: item.number,
           slot: slot.id,
@@ -241,7 +251,7 @@ export async function runDaemon(
           factory,
           board,
           item,
-          parsed.spec,
+          spec,
           slot,
           pr,
           action,

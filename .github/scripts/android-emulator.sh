@@ -8,6 +8,9 @@
 #   bash .github/scripts/android-emulator.sh test   boot it on emulator-5580, run the tests, kill it
 #   bash .github/scripts/android-emulator.sh stop   kill this runner's emulator and adb, if left
 #
+# PENMOSS_EMULATOR_SHARD=<i>/<n> (1-based, as Playwright's --shard) runs the i-th of n slices of
+# the tests (AndroidJUnitRunner's numShards and shardIndex): CI runs them on n runners at once.
+#
 # Always console port 5580 (emulator-5580) and adb server port 5050: never the factory's slots
 # (emulators 5560 and 5562, adb servers 5040 and 5041, docs/android.md) or the default 5037 that
 # Ryan's own adb uses. The ports are fixed, so runners sharing a machine take turns: `test` waits
@@ -16,7 +19,10 @@
 # Gradle call names emulator-5580 (ANDROID_SERIAL), so a slot's emulator, which this adb server
 # can also see, is never touched. Settings from F0.4, as the factory's proof (proof.sh): software
 # rendering through ANGLE, and the build before the boot, since a Gradle build beside a
-# software-rendered emulator stops System UI responding.
+# software-rendered emulator stops System UI responding. On a hosted Linux runner with KVM,
+# PENMOSS_EMULATOR_BUILD=1 builds the APKs while the emulator boots instead (A1748): the boot and
+# the build each took over a minute one after the other, and the settling after the build answers
+# any "isn't responding" the build caused before a test runs.
 set -euo pipefail
 
 PORT=5580
@@ -41,6 +47,8 @@ BOOT_SECONDS="${PENMOSS_EMULATOR_BOOT_SECONDS:-300}"
 REGISTER_SECONDS="${PENMOSS_EMULATOR_REGISTER_SECONDS:-60}"
 LOCK="${PENMOSS_EMULATOR_LOCK:-/tmp/penmoss-ci-emulator-$PORT.lock}"
 LOCK_SECONDS="${PENMOSS_EMULATOR_LOCK_SECONDS:-1500}"
+SHARD="${PENMOSS_EMULATOR_SHARD:-}"
+BUILD="${PENMOSS_EMULATOR_BUILD:-}"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 LOG="${PENMOSS_EMULATOR_LOG:-${RUNNER_TEMP:-${TMPDIR:-/tmp}}/emulator.log}"
 # Settling the emulator, answering "isn't responding" dialogs, and `pause`, every fixed wait here,
@@ -139,6 +147,13 @@ run_tests() {
     > "$LOG" 2>&1 &
   emulator_pid=$!
 
+  if [ "$BUILD" = 1 ]; then
+    say "building the debug and test APKs while $SERIAL boots"
+    (cd "$ROOT/apps/android" && ./gradlew --console=plain :app:assembleDebug :app:assembleDebugAndroidTest) ||
+      fail "the APKs didn't build"
+    kill -0 "$emulator_pid" 2> /dev/null || fail "the emulator exited while the APKs built; see $LOG"
+  fi
+
   local waited=0
   until registered; do
     if [ "$waited" -ge "$REGISTER_SECONDS" ]; then
@@ -175,12 +190,34 @@ run_tests() {
   "$ADB" -s "$SERIAL" uninstall "$APP.test" > /dev/null 2>&1 || true
   "$ADB" -s "$SERIAL" uninstall "$APP" > /dev/null 2>&1 || true
 
-  say "instrumented tests on $SERIAL (all but $NOT_ON_CI)"
+  local runner=-Pandroid.testInstrumentationRunnerArguments
+  local args=("$runner.notClass=$NOT_ON_CI")
+  if [ -n "$SHARD" ]; then
+    local index="${SHARD%/*}" count="${SHARD#*/}"
+    [[ "$index" =~ ^[0-9]+$ && "$count" =~ ^[0-9]+$ && "$index" -ge 1 && "$index" -le "$count" ]] ||
+      fail "PENMOSS_EMULATOR_SHARD is $SHARD: give <i>/<n>, 1 <= i <= n"
+    args+=("$runner.numShards=$count" "$runner.shardIndex=$((index - 1))")
+  fi
+  say "instrumented tests on $SERIAL (all but $NOT_ON_CI${SHARD:+, slice $SHARD})"
   # A dialog that comes up while the tests run takes their focus too: answer it with Wait.
   watch_dialogs 'the tests' &
   watcher=$!
-  (cd "$ROOT/apps/android" && ./gradlew --console=plain :app:connectedDebugAndroidTest \
-    "-Pandroid.testInstrumentationRunnerArguments.notClass=$NOT_ON_CI")
+  # The tests' runner (UTP) resolves its own jars as the task starts, which the build's Gradle
+  # cache doesn't hold; with six shards at once Maven Central sometimes answers 429. A run that
+  # failed resolving them, before any test ran, goes again once a minute later.
+  local log="${RUNNER_TEMP:-/tmp}/connected-test-$$.log" tries=0
+  while :; do
+    tries=$((tries + 1))
+    if (cd "$ROOT/apps/android" && ./gradlew --console=plain :app:connectedDebugAndroidTest "${args[@]}") 2>&1 | tee "$log"; then
+      return 0
+    fi
+    if [ "$tries" -lt 3 ] && grep -qE 'Could not resolve|status code 429' "$log" && ! grep -q 'Running tests on devices' "$log"; then
+      say "the test runner's jars could not be downloaded; trying again in 60s ($tries of 3)"
+      sleep 60
+      continue
+    fi
+    return 1
+  done
 }
 
 # The lock: one CI emulator on this Mac at a time, since every runner uses the same two ports.

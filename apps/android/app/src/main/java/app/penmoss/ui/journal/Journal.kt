@@ -5,7 +5,7 @@ import androidx.navigation.compose.composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.penmoss.engine.bridge.ToEditor
+import app.penmoss.engine.bridge.PeriodKind
 import app.penmoss.engine.settings.SettingDefaults
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -112,16 +112,16 @@ internal fun NavGraphBuilder.journalRoutes(root: RootUi) {
     composable("journal") { entry ->
         val settings by graph.settings.collectAsStateWithLifecycle()
         val marks by remember {
-            graph.store.observeJournalMarks().map(::journalMarksOf)
+            graph.store.periodic.observeJournalMarks().map(::journalMarksOf)
                 .distinctUntilChanged().flowOn(Dispatchers.Default)
         }.collectAsStateWithLifecycle(JournalMarks())
         JournalScreen(
             timeZone = settings.settings.timeZone,
             marks = marks,
             onBack = { root.nav.leave(entry) },
-            onOpenDay = { day -> root.openPeriodic(ToEditor.PeriodKind.DAILY, day) },
-            onOpenWeek = { monday -> root.openPeriodic(ToEditor.PeriodKind.WEEKLY, monday) },
-            onOpenToday = { root.openPeriodic(ToEditor.PeriodKind.DAILY, null) },
+            onOpenDay = { day -> root.openPeriodic(PeriodKind.DAILY, day) },
+            onOpenWeek = { monday -> root.openPeriodic(PeriodKind.WEEKLY, monday) },
+            onOpenToday = { root.openPeriodic(PeriodKind.DAILY, null) },
         )
     }
 }

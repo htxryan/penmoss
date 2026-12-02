@@ -10,8 +10,6 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import okhttp3.OkHttpClient
-import okhttp3.Request
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -19,7 +17,6 @@ import org.junit.Assert.fail
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
-import java.io.IOException
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 
@@ -164,24 +161,6 @@ class GitTrustTest {
         assertEquals("not_asked", port.call(4, "owner.purge", args).header["e"]!!.jsonObject["code"]!!.jsonPrimitive.content)
         // A git call the app does not make for pages is refused too.
         assertEquals("err", port.call(5, "git.remove", JsonObject(emptyMap())).header["k"]!!.jsonPrimitive.content)
-    }
-
-    @Test
-    fun aNotebookSApiNeverLeavesItsOwnOrigin() {
-        val api = OkHttpClient.Builder().addInterceptor { error("reached the network") }.build()
-        val client = LocalGitApi.api("01JBL0000000000000000000L1", api, OwnerAsks()) { error("no page") }
-        assertEquals("https://git.invalid/01JBL0000000000000000000L1/", LocalGitApi.origin("01JBL0000000000000000000L1").toString())
-        // The client inside the API is private; the interceptor is checked through a request of its own kind.
-        val field = client.javaClass.getDeclaredField("client").apply { isAccessible = true }
-        val http = field.get(client) as OkHttpClient
-        for (url in listOf("https://penmoss.app/api/notes", "https://git.invalid/01JBL0000000000000000000L2/sync/tree", "http://git.invalid/01JBL0000000000000000000L1/sync/tree")) {
-            try {
-                http.newCall(Request.Builder().url(url).build()).execute().close()
-                fail("reached $url")
-            } catch (expected: IOException) {
-                assertTrue(expected.message, expected.message!!.contains("answers only on"))
-            }
-        }
     }
 
     @Test

@@ -1,5 +1,6 @@
 package app.penmoss.engine.git
 
+import app.penmoss.engine.api.ApiException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -53,8 +54,8 @@ sealed interface RecoverAnswer {
 /** What could be read of an old copy, for the person to save (A886). */
 data class OldCopyText(val title: String, val markdown: String)
 
-/** One answer of the notes server: a status, headers and the body's bytes. */
-class LocalHttpAnswer(val status: Int, val headers: Map<String, String>, val body: ByteArray)
+/** A call to the notebook answered (A1753): its value, and an attachment's bytes. */
+class NotebookReply(val value: JsonElement, val bytes: ByteArray?)
 
 /**
  * The owner checks a notebook's page may ask for, only while the app's own request for them is
@@ -141,7 +142,7 @@ class OwnerAsks {
 /**
  * One notebook's engine page (T50 G7, A872), as the app drives it: the page calls the app's git
  * ([GitNotebooks.op], behind its checks), the writer's secret and the owner checks; the app calls
- * the page's engine and its notes server ([http], which `LocalGitApi` uses).
+ * the page's engine and its notebook ([notebook], which [GitNotebookApi] uses).
  */
 class GitEngine(
     val localId: String,
@@ -284,7 +285,7 @@ class GitEngine(
      * They go in parts of at most [partChars], an update cut across parts when it is longer, so
      * no frame passes its limit.
      */
-    suspend fun recover(noteId: String, updates: List<String>, folderId: String?, partChars: Int = PART_CHARS, timeoutMs: Long = HTTP_MS): RecoverAnswer {
+    suspend fun recover(noteId: String, updates: List<String>, folderId: String?, partChars: Int = PART_CHARS, timeoutMs: Long = NOTEBOOK_MS): RecoverAnswer {
         val answer = parts("recover", noteId, updates, partChars, timeoutMs, mapOf("folderId" to (folderId?.let(::JsonPrimitive) ?: JsonNull)))
         val value = answer.value as? JsonObject ?: throw GitRefusal("error", "The page gave no answer for the note.")
         return when (value["status"].text()) {
@@ -298,7 +299,7 @@ class GitEngine(
     }
 
     /** What the page can read of an old copy (A886), for the person to save; null when none of it. */
-    suspend fun oldCopyText(noteId: String, updates: List<String>, partChars: Int = PART_CHARS, timeoutMs: Long = HTTP_MS): OldCopyText? {
+    suspend fun oldCopyText(noteId: String, updates: List<String>, partChars: Int = PART_CHARS, timeoutMs: Long = NOTEBOOK_MS): OldCopyText? {
         val value = parts("recover.text", noteId, updates, partChars, timeoutMs, emptyMap()).value as? JsonObject ?: return null
         return OldCopyText(value["title"].text() ?: "Untitled", value["markdown"].text() ?: return null)
     }
@@ -307,7 +308,7 @@ class GitEngine(
      * Keep and sync (A886): a withheld copy back in the notebook, after the person's owner check
      * ([GitNotebooks.confirmKeepCopy]); its rows go in parts, as an old copy's do. The title it has.
      */
-    suspend fun keepCopy(copy: WithheldCopy, partChars: Int = PART_CHARS, timeoutMs: Long = HTTP_MS): String {
+    suspend fun keepCopy(copy: WithheldCopy, partChars: Int = PART_CHARS, timeoutMs: Long = NOTEBOOK_MS): String {
         val extra = mapOf("origin" to JsonPrimitive(copy.origin), "folderId" to (copy.folderId?.let(::JsonPrimitive) ?: JsonNull))
         val value = parts("copy.keep", copy.noteId, copy.updates, partChars, timeoutMs, extra).value as? JsonObject
         if (value?.get("status").text() != "kept") throw GitRefusal("error", "The page did not take the copy back.")
@@ -321,12 +322,12 @@ class GitEngine(
 
     /** An old copy kept in Room, not brought back (A886): Room's exchange of the note goes ahead. */
     suspend fun releaseOldCopy(noteId: String) {
-        channel.call("recover.release", HTTP_MS) { JsonObject(mapOf("noteId" to JsonPrimitive(noteId))) }
+        channel.call("recover.release", NOTEBOOK_MS) { JsonObject(mapOf("noteId" to JsonPrimitive(noteId))) }
     }
 
     /** No old copy waits any more (A886). */
     suspend fun endOldCopies() {
-        channel.call("recover.end", HTTP_MS) { JsonNull }
+        channel.call("recover.end", NOTEBOOK_MS) { JsonNull }
     }
 
     private val sequences = AtomicLong(0)
@@ -361,22 +362,31 @@ class GitEngine(
         return channel.call(op, timeoutMs) { args(grouped.size - 1, last) }
     }
 
-    /** One request to the notebook's notes server. */
-    suspend fun http(method: String, path: String, headers: Map<String, String>, body: ByteArray?, timeoutMs: Long? = HTTP_MS): LocalHttpAnswer {
-        val answer = channel.call("http", timeoutMs) { frame ->
+    /**
+     * One of the app's calls to the notebook (A1753): [op] is the `PenmossApi` method, [args] its
+     * arguments. A refusal is an [ApiException] with the notebook's status and code.
+     */
+    suspend fun notebook(op: String, args: JsonObject, bytes: ByteArray? = null, timeoutMs: Long? = NOTEBOOK_MS): NotebookReply {
+        val answer = channel.call("notebook", timeoutMs) { frame ->
             JsonObject(
-                buildMap {
-                    put("method", JsonPrimitive(method))
-                    put("path", JsonPrimitive(path))
-                    put("headers", JsonObject(headers.mapValues { JsonPrimitive(it.value) }))
-                    put("body", body?.let(frame::blob) ?: JsonNull)
-                },
+                mapOf(
+                    "op" to JsonPrimitive(op),
+                    "args" to args,
+                    "bytes" to (bytes?.let(frame::blob) ?: JsonNull),
+                ),
             )
         }
-        val value = answer.value as? JsonObject ?: throw GitRefusal("error", "The notes server gave no answer.")
-        val status = (value["status"] as? JsonPrimitive)?.intOrNull ?: 500
-        val headers = (value["headers"] as? JsonObject)?.mapNotNull { (key, each) -> each.text()?.let { key to it } }?.toMap().orEmpty()
-        return LocalHttpAnswer(status, headers, answer.bytes(value["body"]) ?: ByteArray(0))
+        val value = answer.value as? JsonObject ?: throw GitRefusal("error", "The notebook gave no answer.")
+        if ((value["ok"] as? JsonPrimitive)?.booleanOrNull == true) {
+            return NotebookReply(value["value"] ?: JsonNull, answer.bytes(value["bytes"]))
+        }
+        throw ApiException(
+            status = (value["status"] as? JsonPrimitive)?.intOrNull ?: 500,
+            code = value["code"].text(),
+            message = value["message"].text() ?: "The notebook refused",
+            keys = (value["keys"] as? JsonArray)?.mapNotNull { it.text() }.orEmpty(),
+            settings = value["settings"] as? JsonObject,
+        )
     }
 
     /** Syncs now and waits for it (and any asked for meanwhile): a background run, Sync now. */
@@ -437,7 +447,8 @@ class GitEngine(
 
     companion object {
         const val OPEN_MS = 120_000L
-        const val HTTP_MS = 120_000L
+        /** How long a call to the notebook (or an old copy's recovery) may take. */
+        const val NOTEBOOK_MS = 120_000L
 
         /** Base64 characters of an old copy in one call (A886): well under the frame header's 16 MB. */
         const val PART_CHARS = 4 * 1024 * 1024

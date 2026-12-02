@@ -51,7 +51,7 @@ class FeedbackContextTest {
         val body = "Buy eggs and milk. The secret code is MARKER-7f3a9c, which nobody should ever see in an issue."
         db.folders().put(FolderEntity("f1", "Projects", null, "a0", "manual"))
         db.notes().insert(NoteEntity("n1", title = "Shopping list", excerpt = "MARKER-7f3a9c in the excerpt", updatedAt = 1_793_113_200_000, folderId = "f1", epoch = "e2"))
-        NoteStore(db).savePageText("n1", body, tags = listOf("home"))
+        NoteStore(db).index.savePageText("n1", body, tags = listOf("home"))
         db.noteLinks().insertAll(listOf(NoteLinkEntity("other", "n1"), NoteLinkEntity("n1", "other")))
         db.historyCache().put(
             HistoryCacheEntity(
@@ -128,7 +128,7 @@ class FeedbackContextTest {
         db.folders().put(FolderEntity("w", "Acme Work", null, "a0", "manual"))
         db.folders().put(FolderEntity("c", "Clients Zeta", "w", "a0", "manual"))
         db.notes().insert(NoteEntity(id, title = "Secret merger plan", folderId = "c", updatedAt = 1_793_113_200_000, epoch = "epoch-of-the-secret-store"))
-        NoteStore(db).savePageText(id, "Quarterly numbers", tags = listOf("confidential-tag"))
+        NoteStore(db).index.savePageText(id, "Quarterly numbers", tags = listOf("confidential-tag"))
         db.historyCache().put(HistoryCacheEntity(id, """{"versions":[{"id":1,"createdAt":1793113200000,"reason":"auto","summary":"+1 −0 line","authors":[{"id":"d1","kind":"device","label":"Ryan's Pixel"}]}]}"""))
         val errors = RecentErrors()
         errors.report(java.io.IOException("could not read Secret merger plan"))

@@ -27,12 +27,12 @@ class SettingsSender(private val store: NoteStore, private val api: PenmossApi) 
         // rest, and a rebased one (a choice made while its request was out), go in the next. The
         // bound is only a guard.
         repeat(MAX_ROUNDS) {
-            val rows = store.settingsToSend()
+            val rows = store.settings.settingsToSend()
             if (rows.isEmpty()) return taken
-            val change = SettingsChange(JsonObject(rows.associate { it.key to json(it.value) }), JsonObject(rows.associate { it.key to store.baseToSend(it) }))
+            val change = SettingsChange(JsonObject(rows.associate { it.key to json(it.value) }), JsonObject(rows.associate { it.key to store.settings.baseToSend(it) }))
             try {
                 val reply = api.putSettings(change)
-                store.settingsSent(rows, reply.settings)
+                store.settings.settingsSent(rows, reply.settings)
                 taken += rows.size
             } catch (error: ApiException) {
                 val named = error.keys.filter { key -> rows.any { it.key == key } }
@@ -41,15 +41,15 @@ class SettingsSender(private val store: NoteStore, private val api: PenmossApi) 
                     error.unauthorized -> throw error
                     // Changed elsewhere since: those go (or are rebased, when it was this phone's own
                     // change); the rest are sent again in the next round. None named: malformed.
-                    error.status == 409 && named.isNotEmpty() -> store.settingsOvertaken(named, error.settings)
+                    error.status == 409 && named.isNotEmpty() -> store.settings.settingsOvertaken(named, error.settings)
                     // Not a value the server takes, too large, or refused for this phone: dropped,
                     // and Settings says which and why.
                     error.status == 400 || error.status == 409 || error.status == 413 -> {
-                        store.settingsRefused(named.ifEmpty { all }, error.message ?: "Penmoss would not take it")
+                        store.settings.settingsRefused(named.ifEmpty { all }, error.message ?: "Penmoss would not take it")
                         if (named.isEmpty()) return taken
                     }
                     error.status == 403 -> {
-                        store.settingsRefused(all, error.message ?: "This phone may not change settings")
+                        store.settings.settingsRefused(all, error.message ?: "This phone may not change settings")
                         return taken
                     }
                     // A busy notes server, or the page not answering: the next pass tries again.

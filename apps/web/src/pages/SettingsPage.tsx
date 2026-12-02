@@ -1,5 +1,4 @@
 import { Icon } from '@penmoss/ui/icons';
-import { deviceStorage } from '../shell/device-pref';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ShortcutsSettings } from '../commands/ShortcutsSettings';
 import { desktop, onRelay } from '../desktop/bridge';
@@ -15,7 +14,7 @@ import { AgentsSettings } from '../sources/AgentsSettings';
 import { JournalScope } from '../sources/JournalScope';
 import { NotebookNavEntries } from '../sources/NotebookNavEntries';
 import { mainTabs } from '../tabs/controller';
-import { lastOpenedNote, readOpened } from '../notes/recent';
+import { lastOpenedNote, openedNotes } from '../notes/recent';
 import {
   isPlainLeftClick,
   linkHandler,
@@ -94,7 +93,7 @@ export function SettingsPage({
     else if (end > row.scrollLeft + row.clientWidth) row.scrollLeft = end - row.clientWidth + 16;
   }, [section, item]);
   // In the Mac app, back to the note open before Settings, not the empty home page (B13).
-  const last = desktop() ? lastOpenedNote(list, readOpened(deviceStorage())) : null;
+  const last = desktop() ? lastOpenedNote(list, openedNotes.read()) : null;
   const back = last ? notePath(last) : '/';
   const pages = SETTINGS_PAGES.filter((page) => shown.includes(page.id));
   // How far down the page and the list of pages are (PEN-175): `scroll settings` (the window's
@@ -148,7 +147,7 @@ export function SettingsPage({
                     data-group={group.id}
                   >
                     <p id={headingId} className="settings-nav-heading">
-                      {group.id === 'mac' && onRelay() ? 'This Browser' : group.label}
+                      {group.id === 'device' && onRelay() ? 'This Browser' : group.label}
                       {group.scope ? (
                         <span className="settings-nav-scope"> · {group.scope}</span>
                       ) : null}

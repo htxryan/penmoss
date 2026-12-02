@@ -188,8 +188,8 @@ function CustomThemeEditor({ theme, themes }: { theme: Theme; themes: readonly T
   const otherNames = themes.filter((each) => each.id !== theme.id).map((each) => each.name);
 
   return (
-    <div className="custom-theme lf-split" data-testid="custom-theme-editor">
-      <div className="lf-controls">
+    <div className="custom-theme settings-split" data-testid="custom-theme-editor">
+      <div className="settings-controls">
         <fieldset className="theme-editor-head">
           <legend className="sr-only">Name and Variant</legend>
           <label className="settings-field theme-name">
@@ -317,8 +317,8 @@ function CustomThemeEditor({ theme, themes }: { theme: Theme; themes: readonly T
           </div>
         )}
       </div>
-      <aside className="lf-preview-col" aria-label="Preview">
-        <p className="lf-label">Preview</p>
+      <aside className="settings-preview-col" aria-label="Preview">
+        <p className="settings-label">Preview</p>
         <PreviewZoom name="Theme" testId="theme-preview-zoom">
           {(enlarged) => (
             <AppPreview

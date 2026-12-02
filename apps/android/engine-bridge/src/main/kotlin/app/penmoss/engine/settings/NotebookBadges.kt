@@ -10,63 +10,27 @@ import kotlinx.serialization.json.JsonPrimitive
  * notebook's colour holding a letter, a number 0–99 or one of Lucide's icons, kept in the
  * notebook's own synced settings (`badge.color`, `badge.glyph`), so the phone shows and changes
  * the badge every Mac shows. A value that fails these checks reads as the default: a preset from
- * a hash of the notebook's id and the name's first letter or digit. Held to the web's by
- * `contract/badge-v1.json`.
+ * a hash of the notebook's id and the name's first letter or digit. Its data is generated from the
+ * web's (`BadgeCore.kt`); its behaviour is held to the web's by `contract/badge-v1.json`.
  */
 object NotebookBadges {
-    const val COLOR = "badge.color"
-    const val GLYPH = "badge.glyph"
+    const val COLOR = BadgeCore.COLOR
+    const val GLYPH = BadgeCore.GLYPH
 
     /** How a Lucide icon is stored: `lucide:` and its name. */
-    const val LUCIDE_PREFIX = "lucide:"
+    const val LUCIDE_PREFIX = BadgeCore.LUCIDE_PREFIX
 
     /** The icon a new Icon badge starts with. */
-    const val FIRST_ICON = "lucide:notebook"
+    const val FIRST_ICON = BadgeCore.FIRST_ICON
 
-    const val INK_LIGHT = "#ffffff"
-    const val INK_DARK = "#1b1d1f"
+    const val INK_LIGHT = BadgeCore.INK_LIGHT
+    const val INK_DARK = BadgeCore.INK_DARK
 
     /** The ten presets, in the picker's order (`NOTEBOOK_BADGE_COLOURS`). */
-    val PRESETS: List<BadgePreset> = listOf(
-        BadgePreset("moss", "Moss", "#3c7a4b"),
-        BadgePreset("teal", "Teal", "#1f7a7a"),
-        BadgePreset("blue", "Blue", "#2f5d8a"),
-        BadgePreset("indigo", "Indigo", "#4a4fa3"),
-        BadgePreset("violet", "Violet", "#7448a0"),
-        BadgePreset("rose", "Rose", "#a8436b"),
-        BadgePreset("red", "Red", "#b23a3a"),
-        BadgePreset("orange", "Orange", "#a8541a"),
-        BadgePreset("ochre", "Ochre", "#8a6d12"),
-        BadgePreset("slate", "Slate", "#4f5966"),
-    )
+    val PRESETS: List<BadgePreset> = BadgeCore.PRESETS
 
     /** The 24 icons from before Lucide, still read, each drawn as its Lucide twin (A1568). */
-    val OLD_ICONS: Map<String, String> = linkedMapOf(
-        "notebook" to "notebook",
-        "journal" to "book-text",
-        "calendar" to "calendar",
-        "inbox" to "inbox",
-        "folder" to "folder",
-        "file" to "file",
-        "star" to "star",
-        "pin" to "pin",
-        "globe" to "globe",
-        "code" to "code",
-        "terminal" to "terminal",
-        "branch" to "git-branch",
-        "brush" to "brush",
-        "palette" to "palette",
-        "pencil" to "pencil",
-        "checklist" to "list-checks",
-        "comment" to "message-square",
-        "graph" to "waypoints",
-        "key" to "key",
-        "laptop" to "laptop",
-        "phone" to "smartphone",
-        "sun" to "sun",
-        "moon" to "moon",
-        "pulse" to "activity",
-    )
+    val OLD_ICONS: Map<String, String> = BadgeCore.OLD_ICONS
 
     private val NAME = Regex("^[a-z0-9]+(?:-[a-z0-9]+)*$")
     private val HEX = Regex("^#[0-9a-f]{6}$")

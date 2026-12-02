@@ -140,7 +140,7 @@ val LocalLayoutEvents = staticCompositionLocalOf<LayoutEvents?> { null }
 @Composable
 fun TrackLayout(graph: NotebookGraph, content: @Composable () -> Unit) {
     val layout = remember { LayoutEvents() }
-    val appearance by graph.appearance.collectAsStateWithLifecycle()
+    val appearance by graph.device.appearance.collectAsStateWithLifecycle()
     val fullWidth by remember(graph) { graph.device.settings.map { it.settings.fullWidth }.distinctUntilChanged() }.collectAsStateWithLifecycle(null)
     LaunchedEffect(layout, fullWidth, appearance.mode) { fullWidth?.let { layout.settings(it, appearance.mode) } }
     DisposableEffect(layout) { onDispose { layout.stop() } }

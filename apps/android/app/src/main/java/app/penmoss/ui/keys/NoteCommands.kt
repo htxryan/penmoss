@@ -9,7 +9,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.penmoss.editor.NoteEditorController
 import app.penmoss.engine.bridge.FromEditor
-import app.penmoss.engine.bridge.ToEditor
+import app.penmoss.engine.bridge.PeriodKind
 
 /** What the open note's commands do (T40 P9): the note screen's own actions. */
 data class NoteActions(
@@ -18,7 +18,7 @@ data class NoteActions(
     val history: () -> Unit,
     val saveVersion: () -> Unit,
     val tags: () -> Unit,
-    val openPeriodic: (ToEditor.PeriodKind, String) -> Unit,
+    val openPeriodic: (PeriodKind, String) -> Unit,
     /** Copy as Markdown and as rich text, and the Markdown source (T40 P8, ED9, ED17). */
     val copyMarkdown: () -> Unit = {},
     val copyRich: () -> Unit = {},
@@ -122,7 +122,7 @@ internal fun NoteCommandSet(
         period?.let { actions.openPeriodic(it.kind, it.next.date) }
     }
     RegisterCommand("journal.week", enabled = { period?.week != null }) {
-        period?.week?.let { actions.openPeriodic(ToEditor.PeriodKind.WEEKLY, it.date) }
+        period?.week?.let { actions.openPeriodic(PeriodKind.WEEKLY, it.date) }
     }
 }
 

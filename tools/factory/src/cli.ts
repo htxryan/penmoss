@@ -17,11 +17,10 @@ import {
   codeDir,
   ownCheckout,
   installAgents,
-  startFactory,
   updateFactory,
   type UpdateDeps,
-  type AgentDeps,
 } from './code.ts';
+import { startFactory, type AgentDeps } from './launch-agents.ts';
 import { runUpdater } from './updater.ts';
 import { runDaemon } from './daemon.ts';
 import { formatStatus, readStatus } from './status.ts';

@@ -12,7 +12,6 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
-import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -93,7 +92,7 @@ class GitAskTimeTest {
 
     /**
      * The engine page's side of a Delete for good, as `server.ts` does it: the owner check first
-     * (the app's `owner.purge`), then the mark, and 204; a refused check is the request's error.
+     * (the app's `owner.purge`), then the mark; a refused check is the call's refusal.
      */
     private class PurgingPage : FramePort {
         private lateinit var app: (ByteArray) -> Unit
@@ -124,22 +123,25 @@ class GitAskTimeTest {
                     continue
                 }
                 val id = header["id"]!!.jsonPrimitive.longOrNull!!
-                val path = header["a"]!!.jsonObject["path"]!!.jsonPrimitive.content
-                val noteId = path.removePrefix("/api/notes/")
+                val noteId = header["a"]!!.jsonObject["args"]!!.jsonObject["id"]!!.jsonPrimitive.content
                 thread(isDaemon = true) {
                     app(frame(mapOf("k" to JsonPrimitive("call"), "id" to JsonPrimitive(id + 1000), "op" to JsonPrimitive("owner.purge"), "a" to JsonObject(mapOf("noteId" to JsonPrimitive(noteId))))))
                     val owner = answers.poll(30, TimeUnit.SECONDS) ?: return@thread
                     val ok = owner.header["k"]!!.jsonPrimitive.content == "ok"
                     if (ok) marked += noteId
                     answered += noteId
-                    val status = if (ok) 204 else 403
-                    app(frame(mapOf("k" to JsonPrimitive("ok"), "id" to JsonPrimitive(id), "v" to JsonObject(mapOf("status" to JsonPrimitive(status), "headers" to JsonObject(emptyMap()), "body" to JsonNull)))))
+                    val answer = if (ok) {
+                        mapOf("ok" to JsonPrimitive(true), "value" to JsonNull)
+                    } else {
+                        mapOf("ok" to JsonPrimitive(false), "status" to JsonPrimitive(403), "code" to JsonPrimitive("not_confirmed"), "message" to JsonPrimitive("Not confirmed on this phone."))
+                    }
+                    app(frame(mapOf("k" to JsonPrimitive("ok"), "id" to JsonPrimitive(id), "v" to JsonObject(answer))))
                 }
             }
         }
     }
 
-    private suspend fun setUp(limits: LocalGitApi.Limits): Triple<GitNotebooks, PurgingPage, app.penmoss.engine.api.HttpPenmossApi> {
+    private suspend fun setUp(limits: GitNotebookApi.Limits): Triple<GitNotebooks, PurgingPage, GitNotebookApi> {
         val notebooks = notebooks()
         val remote = GitTestRepos.bare(temp.newFolder("remote.git"))
         val added = notebooks.add(GitTestRepos.url(remote), null, null, "Work") as AddResult.Added
@@ -147,7 +149,7 @@ class GitAskTimeTest {
         val page = PurgingPage()
         val asks = OwnerAsks()
         val engine = GitEngine(added.notebook.localId, page, notebooks, scope, asks)
-        val api = LocalGitApi.api(added.notebook.localId, OkHttpClient(), asks, limits) { engine }
+        val api = GitNotebookApi(asks, limits) { engine }
         return Triple(notebooks, page, api)
     }
 
@@ -155,7 +157,7 @@ class GitAskTimeTest {
 
     @Test
     fun aConfirmationSlowerThanTheRequestStillDeletesAndTheAppSaysItDid() = runBlocking {
-        val (notebooks, page, api) = setUp(LocalGitApi.Limits(requestMs = 300, askedMs = 10_000, afterMs = 5_000, stepMs = 20))
+        val (notebooks, page, api) = setUp(GitNotebookApi.Limits(requestMs = 300, askedMs = 10_000, afterMs = 5_000, stepMs = 20))
         promptMs = 1_200
         api.purgeNote(note)
         assertEquals(1, asked.size)
@@ -165,7 +167,7 @@ class GitAskTimeTest {
 
     @Test
     fun aRequestThatRunsOutBeforeTheConfirmationIsWithdrawnAndTheLateConfirmationDoesNothing() = runBlocking {
-        val (notebooks, page, api) = setUp(LocalGitApi.Limits(requestMs = 300, askedMs = 700, afterMs = 5_000, stepMs = 20))
+        val (notebooks, page, api) = setUp(GitNotebookApi.Limits(requestMs = 300, askedMs = 700, afterMs = 5_000, stepMs = 20))
         promptMs = 1_500
         try {
             api.purgeNote(note)
@@ -182,7 +184,7 @@ class GitAskTimeTest {
 
     @Test
     fun aRequestThatRunsOutBeforeItsPromptNeverShowsOne() = runBlocking {
-        val (notebooks, page, api) = setUp(LocalGitApi.Limits(requestMs = 300, askedMs = 10_000, afterMs = 5_000, stepMs = 20))
+        val (notebooks, page, api) = setUp(GitNotebookApi.Limits(requestMs = 300, askedMs = 10_000, afterMs = 5_000, stepMs = 20))
         // Naming the note from the branch takes longer than the request may.
         titlesMs = 1_000
         try {
@@ -214,7 +216,7 @@ class GitAskTimeTest {
     @Test
     fun removeNamesRoomsOldCopiesItWouldLose() = runBlocking {
         // Room's copies from before the store was cleared (A886, PR #167 delta check), with the changes not pushed.
-        val (notebooks, _, _) = setUp(LocalGitApi.Limits())
+        val (notebooks, _, _) = setUp(GitNotebookApi.Limits())
         val localId = notebooks.entries().single().localId
         notebooks.remove(localId, unpushed = 2, oldCopies = 3)
         assertTrue(asked.single(), asked.single().endsWith(" from this phone and lose 2 changes never pushed and 3 notes from before its storage was cleared"))
@@ -223,7 +225,7 @@ class GitAskTimeTest {
     @Test
     fun aCommitAddingACopyOfANoteDeletedForGoodIsRefused() = runBlocking {
         // A page script sends one past the engine (A886): the commit check names it, and the app refuses it.
-        val (notebooks, _, _) = setUp(LocalGitApi.Limits())
+        val (notebooks, _, _) = setUp(GitNotebookApi.Limits())
         val localId = notebooks.entries().single().localId
         raced = listOf("01JBN0000000000000000000C1")
         val args = kotlinx.serialization.json.JsonArray(listOf(JsonNull, kotlinx.serialization.json.JsonArray(emptyList()), JsonPrimitive("A copy of a secret")))
@@ -239,7 +241,7 @@ class GitAskTimeTest {
     @Test
     fun anAgentWritersCommitThatMarksAChangeUndoneIsRefusedAPersonsIsNot() = runBlocking {
         // #174 delta review: only a person's writer marks an agent's change undone.
-        val (notebooks, _, _) = setUp(LocalGitApi.Limits())
+        val (notebooks, _, _) = setUp(GitNotebookApi.Limits())
         val localId = notebooks.entries().single().localId
         marks = listOf("4b825dc642cb6eb9a060e54bf8d69288fbee4904")
         val agent = "Penmoss: 1 note\n\nPenmoss-Writer: 01JBN0000000000000000000W1 (agent \"Claude Code\")\n"
@@ -271,7 +273,7 @@ class GitAskTimeTest {
     fun keepAndSyncConfirmedLetsThatCopyThroughOnceAndNoOther() = runBlocking {
         // A copy withheld from the push (A886): only the person's confirmation for that copy lets a
         // commit add it, and the confirmation is spent once its push lands.
-        val (notebooks, _, _) = setUp(LocalGitApi.Limits())
+        val (notebooks, _, _) = setUp(GitNotebookApi.Limits())
         val localId = notebooks.entries().single().localId
         val copy = "01JBN0000000000000000000C1"
         val other = "01JBN0000000000000000000C2"

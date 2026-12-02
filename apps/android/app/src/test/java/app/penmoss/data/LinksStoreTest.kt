@@ -36,13 +36,13 @@ class LinksStoreTest {
     private fun row(id: String, clock: Long, links: List<String>, updatedAt: Long = clock, deleted: Boolean = false) =
         ChangedNote(id, clock, id.replaceFirstChar { it.uppercase() }, "", updatedAt, deleted = deleted, seq = clock, links = links)
 
-    private suspend fun linkingHere(id: String) = store.observeBacklinkSources(id).first().map { it.id }
+    private suspend fun linkingHere(id: String) = store.index.observeBacklinkSources(id).first().map { it.id }
 
     @Test
     fun theIndexsLinksFillTheTableAndALaterRowReplacesThem() = runTest {
         store.saveChanges(ChangesPage(3, notes = listOf(row("garden", 1, emptyList()), row("beds", 2, emptyList()), row("review", 3, listOf("beds", "garden")))))
         assertEquals(listOf("review"), linkingHere("garden"))
-        assertEquals(listOf("beds", "garden"), store.linksOf("review"))
+        assertEquals(listOf("beds", "garden"), store.index.linksOf("review"))
         // The review was edited elsewhere: its link to the garden went.
         store.saveChanges(ChangesPage(4, notes = listOf(row("review", 4, listOf("beds")))))
         assertTrue(linkingHere("garden").isEmpty())
@@ -53,10 +53,10 @@ class LinksStoreTest {
     fun aNoteWithEditsNotSentKeepsTheLinksThePageReported() = runTest {
         store.saveChanges(ChangesPage(2, notes = listOf(row("garden", 1, emptyList()), row("review", 2, emptyList()))))
         // Typed here, offline: the page reports the new link, and it shows at once.
-        store.addPending("review", "AAA=", null)
-        store.setOwnLinks("review", listOf("garden", "review"))
+        store.editor.addPending("review", "AAA=", null)
+        store.index.setOwnLinks("review", listOf("garden", "review"))
         assertEquals(listOf("review"), linkingHere("garden"))
-        assertEquals(listOf("garden"), store.linksOf("review"))
+        assertEquals(listOf("garden"), store.index.linksOf("review"))
         // An index row from before those edits does not take the link away.
         store.saveChanges(ChangesPage(3, notes = listOf(row("review", 3, emptyList()))))
         assertEquals(listOf("review"), linkingHere("garden"))
@@ -85,11 +85,11 @@ class LinksStoreTest {
     @Test
     fun aPurgedNoteLinksNowhereAndItsBacklinksReadGo() = runTest {
         store.saveChanges(ChangesPage(2, notes = listOf(row("garden", 1, emptyList()), row("review", 2, listOf("garden")))))
-        store.cacheBacklinks("review", """{"title":"Review"}""")
+        store.index.cacheBacklinks("review", """{"title":"Review"}""")
         store.saveChanges(ChangesPage(3, notes = listOf(ChangedNote("review", 3, purged = true, deleted = true))))
         assertTrue(linkingHere("garden").isEmpty())
-        assertTrue(store.linksOf("review").isEmpty())
-        assertNull(store.cachedBacklinks("review"))
+        assertTrue(store.index.linksOf("review").isEmpty())
+        assertNull(store.index.cachedBacklinks("review"))
     }
 
     @Test
@@ -99,24 +99,24 @@ class LinksStoreTest {
         // under the same id shows no backlinks the server no longer resolves.
         store.saveChanges(ChangesPage(2, notes = listOf(row("garden", 1, emptyList()), row("review", 2, listOf("garden")))))
         store.saveChanges(ChangesPage(3, notes = listOf(ChangedNote("garden", 3, purged = true, deleted = true))))
-        assertTrue(store.linksOf("review").isEmpty())
+        assertTrue(store.index.linksOf("review").isEmpty())
     }
 
     @Test
     fun theBacklinksReadAreKeptForOfflineAndReplacedOnEachLoad() = runTest {
-        assertNull(store.cachedBacklinks("garden"))
-        store.cacheBacklinks("garden", "first")
-        store.cacheBacklinks("garden", "second")
-        val cached = store.cachedBacklinks("garden")!!
+        assertNull(store.index.cachedBacklinks("garden"))
+        store.index.cacheBacklinks("garden", "first")
+        store.index.cacheBacklinks("garden", "second")
+        val cached = store.index.cachedBacklinks("garden")!!
         assertEquals("second", cached.json)
         assertEquals(1_000, cached.fetchedAt)
     }
 
     @Test
     fun theContentStampMovesWithWhatThePageReads() = runTest {
-        val before = store.observeContentStamp("garden").first()
-        store.addPending("garden", "AAA=", null)
-        val after = store.observeContentStamp("garden").first()
+        val before = store.editor.observeContentStamp("garden").first()
+        store.editor.addPending("garden", "AAA=", null)
+        val after = store.editor.observeContentStamp("garden").first()
         assertTrue(before != after)
     }
 }

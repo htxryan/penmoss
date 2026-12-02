@@ -60,13 +60,6 @@ export function isNotebookSetting(key: string): boolean {
   );
 }
 
-/**
- * The platforms whose devices keep their own copy of the look and layout (PEN-156, A1605): every
- * Mac and browser is `desktop`, every Android phone `mobile`.
- */
-export const SETTINGS_PLATFORMS = ['desktop', 'mobile'] as const;
-export type SettingsPlatform = (typeof SETTINGS_PLATFORMS)[number];
-
 /** The longest Daily or Weekly template a notebook takes, in characters. */
 export const TEMPLATE_MAX_CHARS = 10_000;
 
@@ -83,43 +76,16 @@ const SIDEBAR_LAYOUT_KEYS: readonly string[] = [
   QUICK_ACCESS_IN_DRAWER_SETTING,
 ];
 
-/**
- * The per-platform keys with no prefix (PEN-156, A1605): the theme and its mode , the fonts and the note text's size, the sidebar's (Home's)
- * shortcut buttons (and the phone's own, A1613), its sections' order and visibility, Recent Notes' length and Quick Access's
- * notebook names. Custom themes (`theme.custom.*`) stay shared, so a theme made on one is there
- * to pick on the other.
- */
-export const PLATFORM_SETTING_KEYS: readonly string[] = [
-  THEME_SETTING,
-  MODE_SETTING,
-  ...FONT_SETTING_KEYS,
-  ...DISPLAY_SETTING_KEYS,
-  ...PHONE_SHORTCUT_SETTING_KEYS,
-  ...SIDEBAR_LAYOUT_KEYS,
-];
-
-/** The per-platform keys by prefix: the keyboard shortcuts (`@penmoss/editor/keys`' `keys.<command>`). */
-export const PLATFORM_SETTING_PREFIXES: readonly string[] = ['keys.'];
-
-/**
- * A device setting each platform keeps its own copy of (PEN-156, A1605): the Macs one, the phones
- * another, in the primary notebook beside the shared device map. While a platform has no copy of
- * one, the shared value shows. Every other device setting (Daily Notes, Quick Capture, Quick
- * Access pins, Symbols, …) stays shared by every device.
- */
-export function isPlatformSetting(key: string): boolean {
-  return (
-    PLATFORM_SETTING_KEYS.includes(key) ||
-    PLATFORM_SETTING_PREFIXES.some((prefix) => key.startsWith(prefix))
-  );
-}
+/** Synced settings hold each command's keyboard shortcuts under this prefix: `keys.<command id>` (A70). */
+export const SHORTCUT_SETTING_PREFIX = 'keys.';
 
 /**
  * The look and layout (Ryan, 18 Nov 2026, A1626): the theme and its mode, the fonts and note text's
  * size, the tooltips' delay and the dad jokes (Appearance), the sidebar's or Home's shortcuts and
  * sections, Recent Notes' length and Quick Access's display (Sidebar, Home), and the note's width,
  * title-bar buttons and fields (Note). Each device keeps its own, never synced, so a notebook's
- * look never follows another device's. Symbols, custom themes and the keyboard shortcuts stay synced.
+ * look never follows another device's. Symbols, custom themes and the keyboard shortcuts stay
+ * synced, one copy for every Mac and phone (A1741).
  */
 export const LOCAL_SETTING_KEYS: readonly string[] = [
   THEME_SETTING,

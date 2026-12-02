@@ -61,14 +61,14 @@ class NoteStoreTest {
         )
         assertEquals(9L, store.changesClock())
         assertEquals("h", store.treeHash())
-        assertEquals("alpha", store.observeRootSortMode().first())
+        assertEquals("alpha", store.folders.observeRootSortMode().first())
         // Trash is left out; a note filed before it was indexed is listed.
-        val listed = store.observeList().first()
+        val listed = store.editor.observeList().first()
         assertEquals(listOf("a", "c"), listed.map { it.id })
         assertEquals("f", listed.first { it.id == "a" }.folderId)
         // The tree does not touch metadata, and metadata does not touch placements.
         store.saveChanges(ChangesPage(10, notes = listOf(ChangedNote("a", 10, "Groceries!", "", 200))))
-        assertEquals("f", store.note("a")?.folderId)
+        assertEquals("f", store.editor.note("a")?.folderId)
     }
 
     @Test
@@ -80,7 +80,7 @@ class NoteStoreTest {
             ),
         )
         db.notes().updateContentState("held", "SV", "e", contentClock = 3, gone = false)
-        store.addPending("edited", "EDIT", null)
+        store.editor.addPending("edited", "EDIT", null)
         val due = store.dueContent(limit = 10, prefetch = true, skip = emptySet())
         assertEquals(listOf("edited", "held", "new"), due.map { it.noteId })
         assertEquals(listOf("EDIT"), due.first().pending.map { it.update })
@@ -91,16 +91,16 @@ class NoteStoreTest {
     @Test
     fun aReplyStoresItsUpdateAndCursorTogetherAndConfirmsTheEdits() = runTest {
         store.saveChanges(ChangesPage(4, notes = listOf(ChangedNote("n", 4))))
-        store.addPending("n", "EDIT", null)
+        store.editor.addPending("n", "EDIT", null)
         val sent = store.content("n")
         store.saveExchange(Exchange.decide(sent, Exchange.entry(sent), BatchNoteReply("n", "e", "WHOLE", "SV1", null)))
         assertEquals(listOf("WHOLE"), stored("n", UpdateEntity.SYNCED))
         assertEquals(emptyList<String>(), stored("n", UpdateEntity.PENDING))
-        val note = store.note("n")!!
+        val note = store.editor.note("n")!!
         assertEquals("SV1", note.cursor)
         assertEquals("e", note.epoch)
         assertEquals(4L, note.contentClock)
-        assertTrue(store.holds("n"))
+        assertTrue(store.editor.holds("n"))
         // Caught up: not due again for its content.
         assertEquals(emptyList<String>(), store.dueContent(10, prefetch = false, skip = emptySet()).map { it.noteId })
         // That exchange asked for no text (a metered pass, A328): the next pass that may prefetch
@@ -114,32 +114,32 @@ class NoteStoreTest {
     @Test
     fun aRestoreReplacesTheCopyAndKeepsTheEditsApart() = runTest {
         store.saveExchange(Exchange.decide(store.content("n"), Exchange.entry(store.content("n")), BatchNoteReply("n", "e1", "OLD", "SV1", null)))
-        store.addPending("n", "EDIT", null)
+        store.editor.addPending("n", "EDIT", null)
         val sent = store.content("n")
         store.saveExchange(Exchange.decide(sent, Exchange.entry(sent), BatchNoteReply("n", "e2", "RESTORED", "SV9", "Epoch mismatch")))
         assertEquals(listOf("RESTORED"), stored("n", UpdateEntity.SYNCED))
         assertEquals(listOf("EDIT"), stored("n", UpdateEntity.CONFLICT))
         assertEquals(emptyList<String>(), stored("n", UpdateEntity.PENDING))
-        assertEquals("e2", store.note("n")?.epoch)
-        assertEquals(1, store.unsentCount())
+        assertEquals("e2", store.editor.note("n")?.epoch)
+        assertEquals(1, store.editor.unsentCount())
     }
 
     @Test
     fun compactionSwapsOnlyUpdatesStillStoredAsTheyWere() = runTest {
         val a = db.updates().insert(UpdateEntity(noteId = "n", state = UpdateEntity.SYNCED, update = "A"))
         val b = db.updates().insert(UpdateEntity(noteId = "n", state = UpdateEntity.SYNCED, update = "B"))
-        assertTrue(store.compact("n", Compacted(listOf(a, b), "AB"), UpdateEntity.SYNCED))
+        assertTrue(store.editor.compact("n", Compacted(listOf(a, b), "AB"), UpdateEntity.SYNCED))
         assertEquals(listOf("AB"), stored("n", UpdateEntity.SYNCED))
         // An id already replaced (an exchange got there first): nothing changes.
-        val p = store.addPending("n", "P", null)
-        assertFalse(store.compact("n", Compacted(listOf(a, p), "AP"), UpdateEntity.PENDING))
+        val p = store.editor.addPending("n", "P", null)
+        assertFalse(store.editor.compact("n", Compacted(listOf(a, p), "AP"), UpdateEntity.PENDING))
         assertEquals(listOf("P"), stored("n", UpdateEntity.PENDING))
     }
 
     @Test
     fun aPurgedNoteGoesButNeverAnUnsentEdit() = runTest {
         store.saveChanges(ChangesPage(1, notes = listOf(ChangedNote("gone", 1), ChangedNote("kept", 1), ChangedNote("apart", 1))))
-        store.addPending("kept", "EDIT", null)
+        store.editor.addPending("kept", "EDIT", null)
         // Edits kept apart by a restore (S4): the only copy until T33 makes them a conflict note.
         db.updates().insert(UpdateEntity(noteId = "apart", state = UpdateEntity.SYNCED, update = "SERVER"))
         db.updates().insert(UpdateEntity(noteId = "apart", state = UpdateEntity.CONFLICT, update = "MINE"))
@@ -149,13 +149,13 @@ class NoteStoreTest {
                 notes = listOf(ChangedNote("gone", 2, purged = true), ChangedNote("kept", 2, purged = true), ChangedNote("apart", 2, purged = true)),
             ),
         )
-        assertNull(store.note("gone"))
+        assertNull(store.editor.note("gone"))
         // Kept, as an edit kept apart now: it can never upload, and becomes a conflict copy (A310).
         assertEquals(listOf("EDIT"), stored("kept", UpdateEntity.CONFLICT))
         assertEquals(listOf("MINE"), stored("apart", UpdateEntity.CONFLICT))
         assertEquals(emptyList<String>(), stored("apart", UpdateEntity.SYNCED))
-        assertTrue(store.note("apart") != null)
-        assertEquals(2, store.unsentCount())
+        assertTrue(store.editor.note("apart") != null)
+        assertEquals(2, store.editor.unsentCount())
     }
 
     @Test
@@ -164,46 +164,46 @@ class NoteStoreTest {
         // The open note's poll asked earlier and is stored after the pass (nit 4).
         store.saveChanges(ChangesPage(7, notes = listOf(ChangedNote("n", 7, "Old title", "", 700))))
         assertEquals(9L, store.changesClock())
-        assertEquals("New title", store.note("n")?.title)
-        assertEquals(9L, store.note("n")?.clock)
+        assertEquals("New title", store.editor.note("n")?.title)
+        assertEquals(9L, store.editor.note("n")?.clock)
     }
 
     @Test
     fun aTitleTypedStraightAfterNewNoteIsNotUndoneByAnOlderPage() = runTest {
         // Made here and sent once with no title; the person types one at once (PEN-177).
         store.saveChanges(ChangesPage(1, notes = listOf(ChangedNote("n", 1, "", "", 10), ChangedNote("m", 1, "", "", 10))))
-        store.setLocalTitle("n", "Bean Rows in May")
-        store.addPending("n", "TITLE", null)
+        store.editor.setLocalTitle("n", "Bean Rows in May")
+        store.editor.addPending("n", "TITLE", null)
         // The open note's poll asks for changes before it sends the edits: the server still has none.
         store.saveChanges(ChangesPage(2, notes = listOf(ChangedNote("n", 2, "", "", 20))))
-        assertEquals("Bean Rows in May", store.note("n")?.title)
-        assertEquals(2L, store.note("n")?.clock)
-        assertEquals("Bean Rows in May", store.observeList().first().first { it.id == "n" }.title)
+        assertEquals("Bean Rows in May", store.editor.note("n")?.title)
+        assertEquals(2L, store.editor.note("n")?.clock)
+        assertEquals("Bean Rows in May", store.editor.observeList().first().first { it.id == "n" }.title)
         // A note with nothing waiting takes the server's title, a rename elsewhere included.
-        store.setLocalTitle("m", "Typed here")
+        store.editor.setLocalTitle("m", "Typed here")
         store.saveChanges(ChangesPage(3, notes = listOf(ChangedNote("m", 3, "Renamed elsewhere", "", 30))))
-        assertEquals("Renamed elsewhere", store.note("m")?.title)
+        assertEquals("Renamed elsewhere", store.editor.note("m")?.title)
     }
 
     @Test
     fun editsMadeOnACopyARestoreReplacedAreKeptApartWhenEverTheyArrive() = runTest {
         // Synced at e1; the editor has the e1 copy open.
         store.saveExchange(Exchange.decide(store.content("n"), Exchange.entry(store.content("n")), BatchNoteReply("n", "e1", "OLD", "SV1", null)))
-        store.addPending("n", "SENT", "e1")
+        store.editor.addPending("n", "SENT", "e1")
         val sent = store.content("n")
         // While that request is out, the editor stores another edit of the e1 copy (S3).
-        store.addPending("n", "TYPED-MEANWHILE", "e1")
+        store.editor.addPending("n", "TYPED-MEANWHILE", "e1")
         store.saveExchange(Exchange.decide(sent, Exchange.entry(sent), BatchNoteReply("n", "e2", "RESTORED", "SV9", "Epoch mismatch")))
         assertEquals(listOf("SENT", "TYPED-MEANWHILE"), stored("n", UpdateEntity.CONFLICT))
         assertEquals(emptyList<String>(), stored("n", UpdateEntity.PENDING))
         // The page's last edits of the old copy, flushed as it reopens, arrive after the reset.
-        store.addPending("n", "FLUSHED-ON-REOPEN", "e1")
+        store.editor.addPending("n", "FLUSHED-ON-REOPEN", "e1")
         // Edits of the restored copy are ordinary pending edits.
-        store.addPending("n", "ON-THE-NEW-COPY", "e2")
+        store.editor.addPending("n", "ON-THE-NEW-COPY", "e2")
         assertEquals(listOf("SENT", "TYPED-MEANWHILE", "FLUSHED-ON-REOPEN"), stored("n", UpdateEntity.CONFLICT))
         assertEquals(listOf("ON-THE-NEW-COPY"), stored("n", UpdateEntity.PENDING))
         // The editor reopens on the restored copy and this device's edits of it, never the old ones.
-        val opened = store.editorContent("n")
+        val opened = store.editor.editorContent("n")
         assertEquals(listOf("RESTORED"), opened.synced.map { it.update })
         assertEquals(listOf("ON-THE-NEW-COPY"), opened.pending.map { it.update })
         assertEquals("e2", opened.epoch)
@@ -213,13 +213,13 @@ class NoteStoreTest {
     @Test
     fun compactsPendingEditsOfOneCopyOnly() = runTest {
         store.saveExchange(Exchange.decide(store.content("n"), Exchange.entry(store.content("n")), BatchNoteReply("n", "e1", "OLD", "SV1", null)))
-        val a = store.addPending("n", "A", "e1")
-        val b = store.addPending("n", "B", "e1")
-        assertTrue(store.compact("n", Compacted(listOf(a, b), "AB"), UpdateEntity.PENDING))
+        val a = store.editor.addPending("n", "A", "e1")
+        val b = store.editor.addPending("n", "B", "e1")
+        assertTrue(store.editor.compact("n", Compacted(listOf(a, b), "AB"), UpdateEntity.PENDING))
         assertEquals(listOf("e1"), db.updates().updates("n", UpdateEntity.PENDING).map { it.epoch })
-        val c = store.addPending("n", "C", null)
+        val c = store.editor.addPending("n", "C", null)
         val ab = db.updates().ids("n", UpdateEntity.PENDING).first()
-        assertFalse(store.compact("n", Compacted(listOf(ab, c), "ABC"), UpdateEntity.PENDING))
+        assertFalse(store.editor.compact("n", Compacted(listOf(ab, c), "ABC"), UpdateEntity.PENDING))
     }
 
     // --- T33 ---
@@ -231,45 +231,45 @@ class NoteStoreTest {
     fun aRestoreKeepsTheReplacedCopyAsTheBaseOfTheEditsMadeOnIt() = runTest {
         syncedAt("n", "e1", "OLD")
         // An edit stored before the editor knew the copy's epoch is still known to be made on e1.
-        store.addPending("n", "EDIT", null)
+        store.editor.addPending("n", "EDIT", null)
         val sent = store.content("n")
         store.saveExchange(Exchange.decide(sent, Exchange.entry(sent), BatchNoteReply("n", "e2", "RESTORED", "SV9", "Epoch mismatch")))
         assertEquals(listOf("OLD"), stored("n", UpdateEntity.BASE))
         assertEquals(listOf("e1"), db.updates().updates("n", UpdateEntity.BASE).map { it.epoch })
         assertEquals(listOf("e1"), db.updates().updates("n", UpdateEntity.CONFLICT).map { it.epoch })
         // Base rows are what the server had: never counted as unsent.
-        assertEquals(1, store.unsentCount())
-        val set = store.conflictSet("n")!!
+        assertEquals(1, store.editor.unsentCount())
+        val set = store.conflicts.conflictSet("n")!!
         assertEquals(listOf("OLD"), set.base.map { it.update })
         assertEquals(listOf("EDIT"), set.edits.map { it.update })
-        assertEquals(listOf("n"), store.notesWithConflicts())
-        assertEquals(1, store.observeConflictCount().first())
+        assertEquals(listOf("n"), store.conflicts.notesWithConflicts())
+        assertEquals(1, store.conflicts.observeConflictCount().first())
     }
 
     @Test
     fun editsTheServerRefusedForGoodAreCopiedOnTheCopyItHas() = runTest {
         syncedAt("n", "e1", "SERVER")
         db.updates().insert(UpdateEntity(noteId = "n", state = UpdateEntity.CONFLICT, update = "REFUSED", epoch = "e1"))
-        val set = store.conflictSet("n")!!
+        val set = store.conflicts.conflictSet("n")!!
         assertEquals(listOf("SERVER"), set.base.map { it.update })
         assertEquals(listOf("REFUSED"), set.edits.map { it.update })
-        assertNull(store.conflictSet("other"))
+        assertNull(store.conflicts.conflictSet("other"))
     }
 
     @Test
     fun conflictsAreCopiedOneReplacedCopyAtATime() = runTest {
         syncedAt("n", "e1", "ONE")
-        store.addPending("n", "ON-ONE", "e1")
+        store.editor.addPending("n", "ON-ONE", "e1")
         var sent = store.content("n")
         store.saveExchange(Exchange.decide(sent, Exchange.entry(sent), BatchNoteReply("n", "e2", "TWO", "SV2", "Epoch mismatch")))
-        store.addPending("n", "ON-TWO", "e2")
+        store.editor.addPending("n", "ON-TWO", "e2")
         sent = store.content("n")
         store.saveExchange(Exchange.decide(sent, Exchange.entry(sent), BatchNoteReply("n", "e3", "THREE", "SV3", "Epoch mismatch")))
-        val first = store.conflictSet("n")!!
+        val first = store.conflicts.conflictSet("n")!!
         assertEquals(listOf("ONE"), first.base.map { it.update })
         assertEquals(listOf("ON-ONE"), first.edits.map { it.update })
-        assertTrue(store.saveConflictCopy("n", PageNote("copy1", "Note (conflict)", "COPY1"), first.edits.map { it.id }))
-        val second = store.conflictSet("n")!!
+        assertTrue(store.conflicts.saveConflictCopy("n", PageNote("copy1", "Note (conflict)", "COPY1"), first.edits.map { it.id }))
+        val second = store.conflicts.conflictSet("n")!!
         assertEquals(listOf("TWO"), second.base.map { it.update })
         assertEquals(listOf("ON-TWO"), second.edits.map { it.update })
     }
@@ -277,19 +277,19 @@ class NoteStoreTest {
     @Test
     fun aConflictCopyIsStoredWithTheEditsItHoldsInOneGo() = runTest {
         syncedAt("n", "e1", "OLD")
-        store.addPending("n", "EDIT", "e1")
+        store.editor.addPending("n", "EDIT", "e1")
         val sent = store.content("n")
         store.saveExchange(Exchange.decide(sent, Exchange.entry(sent), BatchNoteReply("n", "e2", "RESTORED", "SV9", "Epoch mismatch")))
-        val set = store.conflictSet("n")!!
+        val set = store.conflicts.conflictSet("n")!!
         val ids = set.edits.map { it.id }
         // Rows of another note, or ones that are not edits kept apart, refuse the copy.
-        val other = store.addPending("x", "X", null)
-        assertFalse(store.saveConflictCopy("n", PageNote("c", "T", "U"), ids + other))
-        assertFalse(store.saveConflictCopy("n", PageNote("c", "T", "U"), set.base.map { it.id }))
-        assertFalse(store.saveConflictCopy("n", PageNote("c", "T", "U"), emptyList()))
-        assertNull(store.note("c"))
+        val other = store.editor.addPending("x", "X", null)
+        assertFalse(store.conflicts.saveConflictCopy("n", PageNote("c", "T", "U"), ids + other))
+        assertFalse(store.conflicts.saveConflictCopy("n", PageNote("c", "T", "U"), set.base.map { it.id }))
+        assertFalse(store.conflicts.saveConflictCopy("n", PageNote("c", "T", "U"), emptyList()))
+        assertNull(store.editor.note("c"))
 
-        assertTrue(store.saveConflictCopy("n", PageNote("c", "Note (conflict)", "COPY"), ids))
+        assertTrue(store.conflicts.saveConflictCopy("n", PageNote("c", "Note (conflict)", "COPY"), ids))
         assertEquals(emptyList<String>(), stored("n", UpdateEntity.CONFLICT))
         // Marked, never deleted (A309): a later edit of e1 may build on them.
         assertEquals(listOf("EDIT"), stored("n", UpdateEntity.COPIED))
@@ -297,13 +297,13 @@ class NoteStoreTest {
         assertEquals(listOf("OLD"), stored("n", UpdateEntity.BASE))
         assertEquals(listOf("RESTORED"), stored("n", UpdateEntity.SYNCED))
         assertEquals(listOf("COPY"), stored("c", UpdateEntity.PENDING))
-        val copy = store.note("c")!!
+        val copy = store.editor.note("c")!!
         assertEquals("Note (conflict)", copy.title)
         assertTrue(copy.toFile)
         assertNull(copy.fileIn)
         assertEquals(1_000L, copy.updatedAt)
         // The same copy twice: refused.
-        assertFalse(store.saveConflictCopy("n", PageNote("c", "Again", "COPY"), ids))
+        assertFalse(store.conflicts.saveConflictCopy("n", PageNote("c", "Again", "COPY"), ids))
     }
 
     /**
@@ -316,43 +316,43 @@ class NoteStoreTest {
             SyncTree("h1", folders = listOf(TreeFolder("w", "Work", position = "a0"), TreeFolder("plans", "Plans", "w")), notes = listOf(TreeNote("n", "plans", "a0"))),
         )
         syncedAt("n", "e1", "OLD")
-        store.addPending("n", "EDIT", "e1")
+        store.editor.addPending("n", "EDIT", "e1")
         val sent = store.content("n")
         store.saveExchange(Exchange.decide(sent, Exchange.entry(sent), BatchNoteReply("n", "e2", "RESTORED", "SV9", "Epoch mismatch")))
-        val set = store.conflictSet("n")!!
-        assertTrue(store.saveConflictCopy("n", PageNote("c", "Note (conflict)", "COPY"), set.edits.map { it.id }))
-        val copy = store.note("c")!!
+        val set = store.conflicts.conflictSet("n")!!
+        assertTrue(store.conflicts.saveConflictCopy("n", PageNote("c", "Note (conflict)", "COPY"), set.edits.map { it.id }))
+        val copy = store.editor.note("c")!!
         assertTrue(copy.toFile)
         assertEquals("plans", copy.fileIn)
         // Listed there at once, offline too.
-        assertEquals("plans", store.folderOf("c"))
+        assertEquals("plans", store.placement.folderOf("c"))
 
         // A note moved here and not filed yet: the copy goes where the move takes it.
-        store.moveNote("n", "w")
-        store.addPending("n", "LATER", "e2")
+        store.placement.moveNote("n", "w")
+        store.editor.addPending("n", "LATER", "e2")
         val again = store.content("n")
         store.saveExchange(Exchange.decide(again, Exchange.entry(again), BatchNoteReply("n", "e3", "NEWER", "SV10", "Epoch mismatch")))
-        val second = store.conflictSet("n")!!
-        assertTrue(store.saveConflictCopy("n", PageNote("c2", "Note (conflict 2)", "COPY2"), second.edits.map { it.id }))
-        assertEquals("w", store.note("c2")!!.fileIn)
+        val second = store.conflicts.conflictSet("n")!!
+        assertTrue(store.conflicts.saveConflictCopy("n", PageNote("c2", "Note (conflict 2)", "COPY2"), second.edits.map { it.id }))
+        assertEquals("w", store.editor.note("c2")!!.fileIn)
     }
 
     @Test
     fun aDeletedNotesLastEditsBecomeACopyAndTheNoteStaysGone() = runTest {
         syncedAt("n", "e1", "OLD")
-        store.addPending("n", "EDIT", "e1")
+        store.editor.addPending("n", "EDIT", "e1")
         val sent = store.content("n")
         store.saveExchange(Exchange.decide(sent, Exchange.entry(sent), BatchNoteReply("n", error = "Gone")))
-        assertTrue(store.note("n")!!.gone)
+        assertTrue(store.editor.note("n")!!.gone)
         assertEquals(listOf("OLD"), stored("n", UpdateEntity.BASE))
-        val set = store.conflictSet("n")!!
-        assertTrue(store.saveConflictCopy("n", PageNote("c", "Copy", "COPY"), set.edits.map { it.id }))
+        val set = store.conflicts.conflictSet("n")!!
+        assertTrue(store.conflicts.saveConflictCopy("n", PageNote("c", "Copy", "COPY"), set.edits.map { it.id }))
         // A tombstone (A310): listed nowhere, and a late edit of it joins its copy instead of reviving it.
-        assertTrue(store.note("n")!!.gone)
-        assertFalse(store.observeList().first().any { it.id == "n" })
-        store.addPending("n", "LATE", "e1")
+        assertTrue(store.editor.note("n")!!.gone)
+        assertFalse(store.editor.observeList().first().any { it.id == "n" })
+        store.editor.addPending("n", "LATE", "e1")
         assertEquals(listOf("LATE"), stored("n", UpdateEntity.CONFLICT))
-        assertEquals(2, store.unsentCount())
+        assertEquals(2, store.editor.unsentCount())
     }
 
     @Test
@@ -361,10 +361,10 @@ class NoteStoreTest {
         db.updates().insert(UpdateEntity(noteId = "apart", state = UpdateEntity.CONFLICT, update = "MINE", epoch = "e1"))
         store.saveChanges(ChangesPage(2, notes = listOf(ChangedNote("apart", 2, purged = true))))
         assertEquals(listOf("SERVER"), stored("apart", UpdateEntity.BASE))
-        assertEquals(listOf("SERVER"), store.conflictSet("apart")!!.base.map { it.update })
+        assertEquals(listOf("SERVER"), store.conflicts.conflictSet("apart")!!.base.map { it.update })
         // Deleted for good elsewhere: it leaves every list (S5).
-        assertTrue(store.note("apart")!!.gone)
-        assertFalse(store.observeList().first().any { it.id == "apart" })
+        assertTrue(store.editor.note("apart")!!.gone)
+        assertFalse(store.editor.observeList().first().any { it.id == "apart" })
     }
 
     @Test
@@ -375,27 +375,27 @@ class NoteStoreTest {
         store.saveExchange(Exchange.decide(sent, Exchange.entry(sent), BatchNoteReply("n", "e2", "RESTORED", "SV9", "Epoch mismatch")))
         assertEquals(listOf("OLD"), stored("n", UpdateEntity.BASE))
         syncedAt("m", "f1", "M-OLD")
-        store.addPending("m", "M-EDIT", "f1")
+        store.editor.addPending("m", "M-EDIT", "f1")
         val m = store.content("m")
         store.saveExchange(Exchange.decide(m, Exchange.entry(m), BatchNoteReply("m", "f2", "M-NEW", "SV9", "Epoch mismatch")))
-        assertEquals(1, store.dropUnneededBases())
+        assertEquals(1, store.conflicts.dropUnneededBases())
         assertEquals(emptyList<String>(), stored("n", UpdateEntity.BASE))
         assertEquals(listOf("M-OLD"), stored("m", UpdateEntity.BASE))
     }
 
     @Test
     fun aNoteTheEditorMadeIsStoredToUploadThenFile() = runTest {
-        assertTrue(store.addLocalNote(PageNote("new", "Plans", "WHOLE"), fileIn = "f"))
-        assertFalse(store.addLocalNote(PageNote("new", "Again", "X"), fileIn = null))
+        assertTrue(store.periodic.addLocalNote(PageNote("new", "Plans", "WHOLE"), fileIn = "f"))
+        assertFalse(store.periodic.addLocalNote(PageNote("new", "Again", "X"), fileIn = null))
         assertEquals(listOf("WHOLE"), stored("new", UpdateEntity.PENDING))
-        assertEquals("Plans", store.note("new")?.title)
+        assertEquals("Plans", store.editor.note("new")?.title)
         // Not filed until the server has its content.
-        assertEquals(emptyList<String>(), store.readyToFile().map { it.id })
+        assertEquals(emptyList<String>(), store.placement.readyToFile().map { it.id })
         val sent = store.content("new")
         store.saveExchange(Exchange.decide(sent, Exchange.entry(sent), BatchNoteReply("new", "e", "", "SV", null)))
-        assertEquals(listOf("f"), store.readyToFile().map { it.fileIn })
-        store.markFiled("new", "f")
-        assertEquals(emptyList<String>(), store.readyToFile().map { it.id })
+        assertEquals(listOf("f"), store.placement.readyToFile().map { it.fileIn })
+        store.placement.markFiled("new", "f")
+        assertEquals(emptyList<String>(), store.placement.readyToFile().map { it.id })
     }
 
     @Test
@@ -413,7 +413,7 @@ class NoteStoreTest {
         store.saveTree(SyncTree(hash = "h", rootSortMode = "manual", folders = listOf(TreeFolder("f", "Projects")), notes = listOf(TreeNote("a", "f", "a0"))))
         assertEquals(
             listOf(DirectoryEntry("b", "Beta", null), DirectoryEntry("a", "Alpha", "Projects")),
-            store.observeDirectory().first(),
+            store.periodic.observeDirectory().first(),
         )
     }
 
@@ -422,7 +422,7 @@ class NoteStoreTest {
     /** Synced at e1, edited, then the server restored it (e2): the edits kept apart, and their base. */
     private suspend fun restoredAfter(vararg edits: String) {
         syncedAt("n", "e1", "OLD")
-        edits.forEach { store.addPending("n", it, "e1") }
+        edits.forEach { store.editor.addPending("n", it, "e1") }
         val sent = store.content("n")
         store.saveExchange(Exchange.decide(sent, Exchange.entry(sent), BatchNoteReply("n", "e2", "RESTORED", "SV9", "Epoch mismatch")))
     }
@@ -431,23 +431,23 @@ class NoteStoreTest {
     fun aLateEditOfACopiedCopyBuildsOnEverythingAndMergesIntoTheCopy() = runTest {
         // Trigger (a): the page's last seconds of typing arrive after the copy was made.
         restoredAfter("EDIT")
-        val first = store.conflictSet("n")!!
-        assertTrue(store.saveConflictCopy("n", PageNote("c", "Note (conflict copy)", "COPY"), first.edits.map { it.id }))
-        store.addPending("n", "FLUSHED-LATE", "e1")
-        val late = store.conflictSet("n")!!
+        val first = store.conflicts.conflictSet("n")!!
+        assertTrue(store.conflicts.saveConflictCopy("n", PageNote("c", "Note (conflict copy)", "COPY"), first.edits.map { it.id }))
+        store.editor.addPending("n", "FLUSHED-LATE", "e1")
+        val late = store.conflicts.conflictSet("n")!!
         assertEquals("e1", late.epoch)
         // Never an empty base: what the server had of e1 and the edit already copied.
         assertEquals(listOf("OLD", "EDIT"), late.base.map { it.update })
         assertEquals(listOf("FLUSHED-LATE"), late.edits.map { it.update })
         assertEquals("c", late.into?.noteId)
         assertEquals(listOf("COPY"), late.into?.updates?.map { it.update })
-        assertTrue(store.saveConflictCopy("n", PageNote("c", "Note (conflict copy)", "MERGED"), late.edits.map { it.id }, merged = true))
+        assertTrue(store.conflicts.saveConflictCopy("n", PageNote("c", "Note (conflict copy)", "MERGED"), late.edits.map { it.id }, merged = true))
         assertEquals(listOf("COPY", "MERGED"), stored("c", UpdateEntity.PENDING))
         assertEquals(listOf("EDIT", "FLUSHED-LATE"), stored("n", UpdateEntity.COPIED))
         // A merge into a copy the phone does not have is refused.
-        store.addPending("n", "LATER", "e1")
-        val later = store.conflictSet("n")!!
-        assertFalse(store.saveConflictCopy("n", PageNote("missing", "T", "U"), later.edits.map { it.id }, merged = true))
+        store.editor.addPending("n", "LATER", "e1")
+        val later = store.conflicts.conflictSet("n")!!
+        assertFalse(store.conflicts.saveConflictCopy("n", PageNote("missing", "T", "U"), later.edits.map { it.id }, merged = true))
     }
 
     @Test
@@ -455,10 +455,10 @@ class NoteStoreTest {
         // Trigger (b): refused for good on the current copy, one per exchange.
         syncedAt("n", "e1", "SERVER")
         db.updates().insert(UpdateEntity(noteId = "n", state = UpdateEntity.CONFLICT, update = "REFUSED-1", epoch = "e1"))
-        val first = store.conflictSet("n")!!
-        assertTrue(store.saveConflictCopy("n", PageNote("c1", "T", "C1"), first.edits.map { it.id }))
+        val first = store.conflicts.conflictSet("n")!!
+        assertTrue(store.conflicts.saveConflictCopy("n", PageNote("c1", "T", "C1"), first.edits.map { it.id }))
         db.updates().insert(UpdateEntity(noteId = "n", state = UpdateEntity.CONFLICT, update = "REFUSED-2", epoch = "e1"))
-        val second = store.conflictSet("n")!!
+        val second = store.conflicts.conflictSet("n")!!
         assertEquals(listOf("SERVER", "REFUSED-1"), second.base.map { it.update })
         assertEquals(listOf("REFUSED-2"), second.edits.map { it.update })
     }
@@ -467,17 +467,17 @@ class NoteStoreTest {
     fun aPurgeWithPendingEditsKeepsTheirBaseThroughThePassThatFollows() = runTest {
         // Trigger (c): purged while edits were still pending.
         syncedAt("n", "e1", "SERVER")
-        store.addPending("n", "PENDING", "e1")
+        store.editor.addPending("n", "PENDING", "e1")
         store.saveChanges(ChangesPage(2, notes = listOf(ChangedNote("n", 2, purged = true))))
-        assertEquals(0, store.dropUnneededBases())
+        assertEquals(0, store.conflicts.dropUnneededBases())
         assertEquals(listOf("SERVER"), stored("n", UpdateEntity.BASE))
         // Kept apart at once: they can never upload. And the note leaves the lists (S5).
         assertEquals(listOf("PENDING"), stored("n", UpdateEntity.CONFLICT))
-        assertTrue(store.note("n")!!.gone)
+        assertTrue(store.editor.note("n")!!.gone)
         // Still due if anything else sent them: the server's Gone keeps the base too.
         val sent = store.content("n")
         store.saveExchange(Exchange.decide(sent, Exchange.entry(sent), BatchNoteReply("n", error = "Gone")))
-        assertEquals(listOf("SERVER"), store.conflictSet("n")!!.base.map { it.update })
+        assertEquals(listOf("SERVER"), store.conflicts.conflictSet("n")!!.base.map { it.update })
     }
 
     @Test
@@ -486,23 +486,23 @@ class NoteStoreTest {
         val sent = store.content("n")
         store.saveExchange(Exchange.decide(sent, Exchange.entry(sent), BatchNoteReply("n", "e2", "RESTORED", "SV9", "Epoch mismatch")))
         // An open editor may still flush its last edits of e1.
-        assertEquals(0, store.dropUnneededBases { noteId, epoch -> noteId == "n" && epoch == "e1" })
+        assertEquals(0, store.conflicts.dropUnneededBases { noteId, epoch -> noteId == "n" && epoch == "e1" })
         assertEquals(listOf("OLD"), stored("n", UpdateEntity.BASE))
         // A pending edit of e1 (stored as the reply landed) keeps it too.
         val pending = db.updates().insert(UpdateEntity(noteId = "n", state = UpdateEntity.PENDING, update = "P", epoch = "e1"))
-        assertEquals(0, store.dropUnneededBases())
+        assertEquals(0, store.conflicts.dropUnneededBases())
         db.updates().delete(listOf(pending))
-        assertEquals(1, store.dropUnneededBases())
+        assertEquals(1, store.conflicts.dropUnneededBases())
     }
 
     @Test
     fun copiedEditsGoOnlyOnceNothingOfTheirCopyCanCome() = runTest {
         restoredAfter("EDIT")
-        val set = store.conflictSet("n")!!
-        store.saveConflictCopy("n", PageNote("c", "T", "COPY"), set.edits.map { it.id })
-        assertEquals(0, store.dropUnneededBases { _, epoch -> epoch == "e1" })
+        val set = store.conflicts.conflictSet("n")!!
+        store.conflicts.saveConflictCopy("n", PageNote("c", "T", "COPY"), set.edits.map { it.id })
+        assertEquals(0, store.conflicts.dropUnneededBases { _, epoch -> epoch == "e1" })
         assertEquals(listOf("EDIT"), stored("n", UpdateEntity.COPIED))
-        assertEquals(2, store.dropUnneededBases())
+        assertEquals(2, store.conflicts.dropUnneededBases())
         assertEquals(emptyList<String>(), stored("n", UpdateEntity.COPIED))
         assertEquals(emptyList<String>(), stored("n", UpdateEntity.BASE))
         // The copy is not touched.
@@ -514,30 +514,30 @@ class NoteStoreTest {
         // Trigger (d): conflict rows from schema 2, made on e1, with no base rows; the note is at e2.
         syncedAt("n", "e2", "RESTORED")
         db.updates().insert(UpdateEntity(noteId = "n", state = UpdateEntity.CONFLICT, update = "T32-EDIT", epoch = "e1"))
-        val set = store.conflictSet("n")!!
+        val set = store.conflicts.conflictSet("n")!!
         assertEquals(emptyList<String>(), set.base.map { it.update })
         assertNull(set.into)
         // The page refuses such a copy; the edits are kept, counted, and not asked about again.
-        assertTrue(store.saveNoCopy("n", set.edits.map { it.id }, NoteStore.NoCopy.INCOMPLETE))
+        assertTrue(store.conflicts.saveNoCopy("n", set.edits.map { it.id }, NoteStore.NoCopy.INCOMPLETE))
         assertEquals(listOf("T32-EDIT"), stored("n", UpdateEntity.KEPT))
-        assertEquals(1, store.observeKeptCount().first())
-        assertEquals(1, store.unsentCount())
-        assertEquals(emptyList<String>(), store.notesWithConflicts())
-        assertNull(store.conflictSet("n"))
+        assertEquals(1, store.conflicts.observeKeptCount().first())
+        assertEquals(1, store.editor.unsentCount())
+        assertEquals(emptyList<String>(), store.conflicts.notesWithConflicts())
+        assertNull(store.conflicts.conflictSet("n"))
         // Never dropped.
-        store.dropUnneededBases()
+        store.conflicts.dropUnneededBases()
         assertEquals(listOf("T32-EDIT"), stored("n", UpdateEntity.KEPT))
     }
 
     @Test
     fun editsThatLeaveNothingToKeepAreMarkedCopiedWithNoCopy() = runTest {
         restoredAfter("TYPED-AND-DELETED")
-        val set = store.conflictSet("n")!!
-        assertTrue(store.saveNoCopy("n", set.edits.map { it.id }, NoteStore.NoCopy.EMPTY))
+        val set = store.conflicts.conflictSet("n")!!
+        assertTrue(store.conflicts.saveNoCopy("n", set.edits.map { it.id }, NoteStore.NoCopy.EMPTY))
         assertEquals(listOf<String?>(null), db.updates().updates("n", UpdateEntity.COPIED).map { it.copiedTo })
-        assertEquals(0, store.unsentCount())
-        assertEquals(0, store.observeKeptCount().first())
+        assertEquals(0, store.editor.unsentCount())
+        assertEquals(0, store.conflicts.observeKeptCount().first())
         // Rows no longer kept apart refuse a second answer.
-        assertFalse(store.saveNoCopy("n", set.edits.map { it.id }, NoteStore.NoCopy.INCOMPLETE))
+        assertFalse(store.conflicts.saveNoCopy("n", set.edits.map { it.id }, NoteStore.NoCopy.INCOMPLETE))
     }
 }

@@ -19,7 +19,7 @@ java {
 }
 
 dependencies {
-    // LocalGitApi answers engine-bridge's API client, so its types are part of this module's.
+    // GitNotebookApi implements engine-bridge's NotebookApi, so its types are part of this module's.
     api(project(":engine-bridge"))
     implementation(libs.jgit)
 

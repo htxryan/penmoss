@@ -89,7 +89,7 @@ class PicturesFirstTest {
     @Test
     fun aNotesOwnExchangeSendsItsPictureFirst() = runBlocking {
         attachments.add(png, "n")
-        store.addPending("n", "EDIT-NAMING-THE-PICTURE", null)
+        store.editor.addPending("n", "EDIT-NAMING-THE-PICTURE", null)
         sync.syncNote("n")
         assertEquals(listOf("picture", "batch:n"), calls.toList())
     }
@@ -97,7 +97,7 @@ class PicturesFirstTest {
     @Test
     fun aPassSendsPicturesBeforeAnyNote() = runBlocking {
         attachments.add(png, "n")
-        store.addPending("n", "EDIT-NAMING-THE-PICTURE", null)
+        store.editor.addPending("n", "EDIT-NAMING-THE-PICTURE", null)
         sync.start()
         sync.setForeground(true)
         withTimeout(5_000) { while (calls.none { it.startsWith("batch") }) delay(10) }

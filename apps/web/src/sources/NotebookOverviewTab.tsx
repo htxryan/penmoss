@@ -92,7 +92,7 @@ export function OverviewTab({
 
   return (
     <>
-      <div className="lf-group nset-first-group">
+      <div className="settings-group nset-first-group">
         <NotebookName source={source} />
         {/* Its badge (PEN-140, ac17), right after its name. */}
         <BadgeSettings source={source} />

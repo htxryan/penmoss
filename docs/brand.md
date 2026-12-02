@@ -54,7 +54,7 @@ Before and after screenshots are in [`docs/evidence/logo/`](https://github.com/h
 
 Claude designs Penmoss's decks, mock-ups and prototypes from one design system, [Penmoss Design System](https://claude.ai/artifact/XPQB6vQP5Q8zYv7mJNmcCW) (A1658). It holds the app and penmoss.app as two surfaces with one logo and one set of writing rules: the app's `pm-*` tokens and components, the site's `site-*` ones, the logo files above, the brand book, and two checks that set a screen built from the system beside the real one.
 
-Its tokens, type scale, stylesheet and the built-in themes come from the code. When a theme, `apps/web/src/shell/base.css` or `type.css`, a stylesheet the web app loads, `site/src/styles/` or the logo's palette changes, publish them again:
+Its tokens, type scale, stylesheet and the built-in themes come from the code. When a theme, `packages/ui/src/app/shell/base.css` or `type.css`, a stylesheet the web app loads, `site/src/styles/` or the logo's palette changes, publish them again:
 
 1. Run `task design-system`. It writes `tokens.json`, `tokens.css`, `components/bundle.css` and `themes.md` under `dist/design-system/project/` (`scripts/design-system.mjs`; `task design-system:test` fails when a token the CSS declares is missing from them).
 2. Ask Claude to publish those four files to the design system (its `project/` paths, as they are), and to re-capture any component preview whose markup changed.

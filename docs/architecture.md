@@ -148,7 +148,7 @@ Dependencies point one way: `core` at the bottom, the apps on top.
 | `packages/editor`          | TipTap extensions, clipboard, slash menu, the editor's collaboration binding                                 |
 | `packages/model`           | Yjs documents, records, comments, tags, history, search index, a note as markdown and its edits (subpaths)   |
 | `packages/git-notebook`    | The git-notebook engine, History, the local notes API and MCP tools, the transports                          |
-| `packages/ui`              | Shared React components and themes                                                                           |
+| `packages/ui`              | Shared React components and themes, the app's stylesheets (`src/app`) and the drawing editor                 |
 | `packages/embed`           | Search by meaning on the Mac: the model store, the ONNX embedder, the vector cache and the embedding service |
 | `packages/cli`             | The penmoss CLI                                                                                              |
 | `apps/web`                 | The React app, loaded by the Mac app and the test harness; its IndexedDB store (`src/store`)                 |

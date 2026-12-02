@@ -10,21 +10,15 @@ import java.io.File
 
 /**
  * The phone folds text as the server's tokenizer does (T40 P6, review B1):
- * `contract/search-fold-v1.json` holds unicode61's tables and the folded words core's
- * `tokenize(text, { stem: false })` makes of sample text (written by the page's
- * `search-contract.test.ts`); [SearchFold] must hold the same tables and make the same words,
- * and [SearchStem] the same stems as core's `stemTerm`.
+ * `contract/search-fold-v1.json` holds the folded words core's `tokenize(text, { stem: false })`
+ * makes of sample text (written by the page's `search-contract.test.ts`, which also generates
+ * unicode61's tables as `SearchFoldCore.kt`); [SearchFold] must make the same words, and
+ * [SearchStem] the same stems as core's `stemTerm`.
  */
 class SearchFoldTest {
     private val contract = Json.parseToJsonElement(
         (System.getProperty("penmoss.contract")?.let { File(it).resolveSibling("search-fold-v1.json") } ?: File("../contract/search-fold-v1.json")).readText(),
     ).jsonObject
-
-    @Test
-    fun holdsCoresUnicode61Tables() {
-        assertEquals(contract.getValue("separatorRanges").jsonPrimitive.content, UnicodeFoldTable.SEPARATOR_RANGES)
-        assertEquals(contract.getValue("foldExceptions").jsonPrimitive.content, UnicodeFoldTable.FOLD_EXCEPTIONS)
-    }
 
     @Test
     fun foldsEverySampleIntoCoresWords() {

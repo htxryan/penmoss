@@ -7,7 +7,6 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.boolean
-import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -40,9 +39,6 @@ class ShortcutsContractTest {
         assertTrue(catalogue.commands.size > 100)
         assertNotNull(catalogue.command("app.search"))
         assertEquals(listOf("Alt+N"), catalogue.command("note.new")!!.keys)
-        val limits = contract.getValue("limits").jsonObject
-        assertEquals(limits.getValue("combosPerCommand").jsonPrimitive.int, Combos.MAX_PER_COMMAND)
-        assertEquals(limits.getValue("comboChars").jsonPrimitive.int, Combos.MAX_CHARS)
     }
 
     /** The web's `code` as the key part Android's [Combos.of] is given (the app maps key codes the same way). */

@@ -19,7 +19,7 @@ import { changedAtOf } from '../render';
 
 /**
  * A refusal, as the notes API answers one: a status and `{ error: { code, message, details } }`
- * (A843's REST routes, the MCP tools and the CLI all read it).
+ * (Android's engine page, the MCP tools and the CLI all read it).
  */
 export class LocalError extends Error {
   constructor(

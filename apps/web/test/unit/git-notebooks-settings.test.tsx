@@ -167,7 +167,7 @@ describe('All Notebooks (PEN-146)', () => {
       'commit-identity',
     ]);
     // A1558: Primary Notebook is Between Notebooks' first row, not a group of its own.
-    const between = find(root, 'git-primary')!.closest('.lf-group')!;
+    const between = find(root, 'git-primary')!.closest('.settings-group')!;
     expect(between.previousElementSibling?.textContent).toBe('Between Notebooks');
     expect(
       [...between.querySelectorAll<HTMLElement>('[data-setting]')].map(

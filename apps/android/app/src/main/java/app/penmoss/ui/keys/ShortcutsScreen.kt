@@ -214,7 +214,7 @@ fun ShortcutsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { app.penmoss.ui.settings.PlatformHeadline("Keyboard Shortcuts", many = true) },
+                title = { Text("Keyboard Shortcuts") },
                 navigationIcon = { BackButton(onBack) },
             )
         },
@@ -226,7 +226,7 @@ fun ShortcutsScreen(
             item(key = "intro") {
                 Column(Modifier.settingRow("keyboard-shortcuts").padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        "For a hardware keyboard. Changes reach your other Android phones; your Macs keep their own. Shortcuts need Ctrl or Alt so typing never runs a command. " +
+                        "For a hardware keyboard. Changes reach your Macs and your other phones. Shortcuts need Ctrl or Alt so typing never runs a command. " +
                             "Meta+/ lists the ones that work where you are.",
                         style = MaterialTheme.roles.help,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,

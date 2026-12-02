@@ -23,7 +23,7 @@ import androidx.navigation.NavHostController
 import app.penmoss.NotebookGraph
 import app.penmoss.capture.Captures
 import app.penmoss.data.NoteStore
-import app.penmoss.engine.bridge.ToEditor
+import app.penmoss.engine.bridge.PeriodKind
 import app.penmoss.feedback.FeedbackRoutes
 import app.penmoss.feedback.FeedbackWhere
 import app.penmoss.feedback.NoteExtras
@@ -130,7 +130,7 @@ internal class RootUi(
      * the notebook's process scope with its failure reported (A1467), on the main thread. What
      * it did is said on the screens' snackbar ([say]).
      */
-    private fun keep(block: suspend CoroutineScope.() -> Unit) = graph.launchReporting(Dispatchers.Main.immediate, block)
+    private fun keep(block: suspend CoroutineScope.() -> Unit) = graph.device.launchReporting(Dispatchers.Main.immediate, block)
 
     fun openNote(id: String) = nav.open("note/$id")
 
@@ -141,7 +141,7 @@ internal class RootUi(
     fun newNote(folder: String?) = nav.startNewNote(folder)
 
     /** Opens Today, a calendar day or a week's note: made by the editor page, offline too (T40 P5). */
-    fun openPeriodic(kind: ToEditor.PeriodKind, day: String?) {
+    fun openPeriodic(kind: PeriodKind, day: String?) {
         // Today and This week go to the Journal notebook (T50 G7, A827): a git one opens there.
         nav.open(periodicNoteRoute(kind.wire, day))
     }
@@ -160,22 +160,22 @@ internal class RootUi(
 
     /** Opens the folder picker on the folder [note] is in. */
     fun moveFromList(note: NoteItem) {
-        screenScope.launch { choosing = Choosing.Move(note.id, note.title, graph.store.folderOf(note.id)) }
+        screenScope.launch { choosing = Choosing.Move(note.id, note.title, graph.store.placement.folderOf(note.id)) }
     }
 
     /** Opens the folder picker for the notes chosen, marking the folder they share. */
     fun moveSelected(picked: List<Picked>) {
         screenScope.launch {
-            val folders = picked.map { graph.store.folderOf(it.id) }.distinct()
+            val folders = picked.map { graph.store.placement.folderOf(it.id) }.distinct()
             choosing = Choosing.MoveMany(picked, folders.toSet())
         }
     }
 
     // Outlives the screen: the move to Trash the person asked for, and its Undo, over every screen.
-    fun trashNote(id: String) = graph.scope.moveToTrashWithUndo(graph.store, { graph.sync.requestSync() }, snackbar, id)
+    fun trashNote(id: String) = graph.device.scope.moveToTrashWithUndo(graph.store, { graph.sync.requestSync() }, snackbar, id)
 
     // Outlives the screen, as one note's move to Trash does.
-    fun trashNotes(ids: List<String>) = graph.scope.moveNotesToTrashWithUndo(graph.store, { graph.sync.requestSync() }, snackbar, ids)
+    fun trashNotes(ids: List<String>) = graph.device.scope.moveNotesToTrashWithUndo(graph.store, { graph.sync.requestSync() }, snackbar, ids)
 
     /** Copy Agent Reference from a list (T52 item 4): read from Room, said over every screen. */
     fun copyAgentReference(id: String) {
@@ -189,12 +189,12 @@ internal class RootUi(
 
     /** A new note beside [noteId], in its folder (T53 item 12). */
     fun newNoteBeside(noteId: String) {
-        screenScope.launch { newNote(graph.store.folderOf(noteId)) }
+        screenScope.launch { newNote(graph.store.placement.folderOf(noteId)) }
     }
 
     /** A new folder beside [noteId], in its folder (T53 item 12). */
     fun newFolderBeside(noteId: String) {
-        screenScope.launch { folderNaming = FolderNaming.Create(graph.store.folderOf(noteId)) }
+        screenScope.launch { folderNaming = FolderNaming.Create(graph.store.placement.folderOf(noteId)) }
     }
 
     /**
@@ -309,7 +309,7 @@ internal class RootUi(
 
     /** Moves or copies [job] to another notebook's [folder] (null: its top level), and says so. */
     fun transfer(job: TransferJob, toLocalId: String, folder: String?, tags: Boolean) {
-        val hub = graph.git
+        val hub = graph.device.git
         val toName = hub.list.value.firstOrNull { it.localId == toLocalId }?.name ?: "the other notebook"
         if (job.move) selection.clear()
         // Outlives the screen: a move or copy the person asked for.
@@ -329,7 +329,7 @@ internal class RootUi(
     fun moveNotes(picked: List<Picked>, folder: String?) {
         // Outlives the screen: a move the person asked for.
         keep {
-            val name = folder?.let { id -> graph.store.observeFolders().first().firstOrNull { it.id == id }?.name?.ifBlank { null } }
+            val name = folder?.let { id -> graph.store.folders.observeFolders().first().firstOrNull { it.id == id }?.name?.ifBlank { null } }
                 ?: if (folder == null) Items.TOP_LEVEL else "the folder"
             say(moveNotesAndSay(graph.store, picked.map { it.id }, folder, name) { graph.sync.requestSync() })
         }
@@ -338,7 +338,7 @@ internal class RootUi(
     /** Asks before deleting [folderId] (T40 P4, NT4), as Room has it now. */
     fun askDeleteFolder(folderId: String) {
         screenScope.launch {
-            folderDeleting = graph.store.observeFolders().first()
+            folderDeleting = graph.store.folders.observeFolders().first()
                 .firstOrNull { it.id == folderId }
                 ?.let { FolderItem(it.id, it.name) }
         }
@@ -355,7 +355,7 @@ internal class RootUi(
             val entry = nav.currentBackStackEntry
             val pattern = entry?.destination?.route
             val args = entry?.arguments
-            val folderId = if (pattern?.startsWith("folder/") == true) args?.getString("id") else noteId?.let { graph.store.folderOf(it) }
+            val folderId = if (pattern?.startsWith("folder/") == true) args?.getString("id") else noteId?.let { graph.store.placement.folderOf(it) }
             val where = WhereFacts(
                 route = FeedbackWhere.route(pattern) { args?.getString(it) },
                 screen = FeedbackWhere.screen(pattern),
@@ -418,9 +418,9 @@ internal fun RootNotices(root: RootUi) {
     // A move to Trash a restore elsewhere overruled (409 `restored_since`, A430): said once,
     // also when a background pass met it while the app was closed (kept in the database).
     LaunchedEffect(graph.store) {
-        graph.store.observeTrashNotices().collect { notices ->
+        graph.store.trash.observeTrashNotices().collect { notices ->
             val notice = notices.firstOrNull() ?: return@collect
-            graph.store.trashNoticeShown(notice.id)
+            graph.store.trash.trashNoticeShown(notice.id)
             root.snackbar.say(trashRefusedMessage(notice.title), SnackbarTone.Error, duration = SnackbarDuration.Long)
         }
     }
@@ -440,9 +440,9 @@ internal fun RootNotices(root: RootUi) {
     // A folder change the server refused because the folder is gone there (dropped, A443): said
     // once, also when a background pass met it while the app was closed (kept in the database).
     LaunchedEffect(graph.store) {
-        graph.store.observeFolderNotices().collect { notices ->
+        graph.store.folders.observeFolderNotices().collect { notices ->
             val notice = notices.firstOrNull() ?: return@collect
-            graph.store.dismissFolderNotice(notice)
+            graph.store.folders.dismissFolderNotice(notice)
             root.snackbar.say(notice, SnackbarTone.Error, duration = SnackbarDuration.Long)
         }
     }
@@ -506,7 +506,7 @@ internal fun RootSelectionBar(root: RootUi, modifier: Modifier = Modifier) {
  */
 @Composable
 internal fun transferOffer(root: RootUi): List<app.penmoss.engine.git.GitNotebookView>? {
-    val hub = remember(root.graph) { runCatching { root.graph.git }.getOrNull() } ?: return null
+    val hub = remember(root.graph) { runCatching { root.graph.device.git }.getOrNull() } ?: return null
     val notebooks by hub.list.collectAsStateWithLifecycle()
     return notebooks.filter { it.localId != root.graph.localId }.takeIf { it.isNotEmpty() }
 }
@@ -633,7 +633,7 @@ internal fun RootDialogs(root: RootUi) {
         val settings by device.settings.collectAsStateWithLifecycle()
         TransferPickerFor(
             others = others.orEmpty(),
-            graphOf = { graph.git.graph(it) },
+            graphOf = { graph.device.git.graph(it) },
             job = job,
             copyTagsDefault = settings.settings.values[app.penmoss.git.COPY_TAGS_SETTING] != kotlinx.serialization.json.JsonPrimitive(false),
             onPick = { localId, folder, tags ->
@@ -684,7 +684,7 @@ internal fun RootDialogs(root: RootUi) {
         )
         is Choosing.MoveFolder -> {
             // The mark starts where the folder is (null: the top level).
-            val parents by remember { graph.store.observeFolders() }.collectAsStateWithLifecycle(emptyList())
+            val parents by remember { graph.store.folders.observeFolders() }.collectAsStateWithLifecycle(emptyList())
             val current = remember(parents) { parents.firstOrNull { it.id == choice.folderId }?.parentId }
             FolderPickerForMove(
                 graph,
@@ -705,7 +705,7 @@ internal fun RootDialogs(root: RootUi) {
 @Composable
 private fun FolderDeleteHost(root: RootUi, folder: FolderItem, onDone: () -> Unit) {
     val summary by produceState<NoteStore.FolderDeleteSummary?>(initialValue = null, folder.id) {
-        value = root.graph.store.folderDeleteSummary(folder.id)
+        value = root.graph.store.folders.folderDeleteSummary(folder.id)
     }
     val counted = summary ?: return
     FolderDeleteDialog(

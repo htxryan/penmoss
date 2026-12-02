@@ -54,7 +54,7 @@ export function PreviewTabs({
   return (
     <>
       <div
-        className="lf-tabs"
+        className="settings-tabs"
         role="tablist"
         aria-label={name}
         data-testid={testId}
@@ -69,7 +69,7 @@ export function PreviewTabs({
             }}
             type="button"
             role="tab"
-            className="lf-tab"
+            className="settings-tab"
             data-ui="option"
             data-event={tab === 'settings' ? 'settings.tabs.settings' : 'settings.tabs.preview'}
             id={`${id}-${tab}-tab`}
@@ -85,17 +85,17 @@ export function PreviewTabs({
         ))}
       </div>
       <div
-        className="lf-tabpanel"
+        className="settings-tabpanel"
         role="tabpanel"
         id={`${id}-settings`}
         aria-labelledby={`${id}-settings-tab`}
         hidden={shown !== 'settings'}
         data-testid={`${testId}-settings-panel`}
       >
-        <div className="lf-controls">{settings}</div>
+        <div className="settings-controls">{settings}</div>
       </div>
       <div
-        className="lf-tabpanel lf-preview-panel"
+        className="settings-tabpanel settings-preview-panel"
         role="tabpanel"
         id={`${id}-preview`}
         aria-labelledby={`${id}-preview-tab`}

@@ -17,7 +17,7 @@ internal object PrivacyLogs {
      */
     suspend fun share(context: Context, device: DeviceGraph): Boolean {
         val names = withContext(Dispatchers.IO) {
-            device.gitIfAny?.madeGraphs().orEmpty().flatMap { graph -> runCatching { graph.store.names() }.getOrDefault(emptyList()) }
+            device.gitIfAny?.madeGraphs().orEmpty().flatMap { graph -> runCatching { graph.store.editor.names() }.getOrDefault(emptyList()) }
         }
         val known = (PenmossLog.files?.known ?: ErrorScrub.Known()).withNames(names)
         return LogShare.share(context, known)

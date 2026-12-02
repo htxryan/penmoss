@@ -209,8 +209,12 @@ async function owner() {
       },
       body: JSON.stringify({ name, args }),
     });
-    const body = await response.json<{ answer?: Answer; refused?: string }>();
-    return { status: response.status, answer: body.answer!, refused: body.refused };
+    const body = await response.json<{
+      ok: boolean;
+      value?: Answer;
+      error?: { code: string; message: string };
+    }>();
+    return { status: response.status, answer: body.value!, error: body.error };
   };
   return { get, post, bridge, csrf, github };
 }

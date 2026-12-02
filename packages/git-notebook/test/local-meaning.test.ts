@@ -1,6 +1,6 @@
 /**
  * Search by meaning in a git notebook on this device (T74, A1154–A1156): `LocalNotebook.search`
- * with an embedder, a cache and an index, through the REST route and the MCP tool. A concept
+ * with an embedder, a cache and an index, called directly and through the MCP tool. A concept
  * embedder makes meaning deterministic: words of one concept land on one axis.
  */
 import { parseMarkdown } from '@penmoss/core';
@@ -15,13 +15,7 @@ import {
   type Embedder,
 } from '@penmoss/core/search';
 import { describe, expect, it } from 'vitest';
-import {
-  LocalMcpServer,
-  LocalNotebook,
-  coverageNotice,
-  localFetch,
-  LOCAL_ORIGIN,
-} from '../src/local';
+import { LocalMcpServer, LocalNotebook, coverageNotice, LocalError } from '../src/local';
 import { testNotebook } from './support/notebooks';
 
 const CONCEPTS: Readonly<Record<string, number>> = {
@@ -60,38 +54,47 @@ interface Result {
   sources: string[];
 }
 
+interface Answer {
+  mode: string;
+  results: Result[];
+  coverage?: { indexed: number; total: number };
+  notice?: string;
+}
+
 async function setup(budgetMs = 10_000) {
   const nb = testNotebook();
   const clone = await nb.open('Agent', { create: true, kind: 'agent' });
   const notebook = new LocalNotebook(clone.ops, nb.clock);
   const meaning = new MeaningIndex(concepts, new MemoryVectorCache());
   notebook.useMeaning({ index: meaning, budgetMs });
-  const fetch = localFetch(notebook, () => undefined);
-  const call = async (method: string, path: string, body?: unknown) => {
-    const response = await fetch(`${LOCAL_ORIGIN}${path}`, {
-      method,
-      headers: {},
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    });
-    return {
-      status: response.status,
-      body: JSON.parse(await response.text()) as {
-        mode: string;
-        results: Result[];
-        coverage?: { indexed: number; total: number };
-        notice?: string;
-        id: string;
-        error: { code: string };
-      },
-    };
+  /** `notebook.search` as a caller asks it: hybrid, ten results, no filters unless given. */
+  const search = async (
+    q: string,
+    options: { mode?: string; tag?: string; limit?: number } = {},
+  ): Promise<{ status: number; body: Answer }> => {
+    try {
+      const body = (await notebook.search({
+        q,
+        mode: options.mode ?? 'hybrid',
+        limit: options.limit ?? 10,
+        tag: options.tag ?? null,
+        folderId: null,
+        after: null,
+        before: null,
+      })) as Answer;
+      return { status: 200, body };
+    } catch (error) {
+      if (error instanceof LocalError) return { status: error.status, body: {} as Answer };
+      throw error;
+    }
   };
-  const proxmox = await call('POST', '/api/notes', {
+  const proxmox = notebook.create({
     title: 'Proxmox upgrade',
     markdown: 'Upgrade the cluster to 9.1',
     tags: ['homelab'],
     folderId: null,
   });
-  const shopping = await call('POST', '/api/notes', {
+  const shopping = notebook.create({
     title: 'Saturday',
     markdown: 'Some intro.\n\n## Market\n\nMilk and eggs',
     tags: [],
@@ -102,15 +105,15 @@ async function setup(budgetMs = 10_000) {
     clone,
     notebook,
     meaning,
-    call,
-    ids: { proxmox: proxmox.body.id, shopping: shopping.body.id },
+    search,
+    ids: { proxmox: proxmox.reply.id, shopping: shopping.reply.id },
   };
 }
 
 describe('search by meaning in a git notebook (A1156)', () => {
   it('hybrid finds a note by meaning alone, at its best section', async () => {
-    const { call, ids } = await setup();
-    const found = await call('GET', '/api/search?q=groceries');
+    const { search, ids } = await setup();
+    const found = await search('groceries');
     expect(found.body.mode).toBe('hybrid');
     expect(found.body.coverage).toEqual({ indexed: 2, total: 2 });
     expect(found.body.notice).toBeUndefined();
@@ -126,33 +129,31 @@ describe('search by meaning in a git notebook (A1156)', () => {
   });
 
   it('fuses a note found both ways, and keeps unrelated meaning out by the floor', async () => {
-    const { call, ids } = await setup();
-    const both = await call('GET', '/api/search?q=cluster');
+    const { search, ids } = await setup();
+    const both = await search('cluster');
     expect(both.body.results.map((r) => [r.id, r.sources])).toEqual([
       [ids.proxmox, ['full-text', 'semantic']],
     ]);
     expect(both.body.results[0]!.snippet).toContain('\u0002cluster\u0003');
-    expect((await call('GET', '/api/search?q=zebra')).body.results).toEqual([]);
+    expect((await search('zebra')).body.results).toEqual([]);
   });
 
   it('answers semantic by meaning, with the filters', async () => {
-    const { call, ids } = await setup();
-    const semantic = await call('GET', '/api/search?q=servers&mode=semantic');
+    const { search, ids } = await setup();
+    const semantic = await search('servers', { mode: 'semantic' });
     expect(semantic.body.mode).toBe('semantic');
     expect(semantic.body.results.map((r) => r.id)).toEqual([ids.proxmox, ids.shopping]);
-    const tagged = await call('GET', '/api/search?q=servers&mode=semantic&tag=homelab');
+    const tagged = await search('servers', { mode: 'semantic', tag: 'homelab' });
     expect(tagged.body.results.map((r) => r.id)).toEqual([ids.proxmox]);
-    expect(
-      (await call('GET', '/api/search?q=servers&mode=semantic&limit=1')).body.results,
-    ).toHaveLength(1);
+    expect((await search('servers', { mode: 'semantic', limit: 1 })).body.results).toHaveLength(1);
     // Full-text stays words only.
-    const words = await call('GET', '/api/search?q=groceries&mode=full-text');
+    const words = await search('groceries', { mode: 'full-text' });
     expect(words.body).toMatchObject({ mode: 'full-text', results: [] });
   });
 
   it('says how far meaning covers while it is indexing, and still answers by words', async () => {
-    const { call, ids } = await setup(0);
-    const found = await call('GET', '/api/search?q=cluster');
+    const { search, ids } = await setup(0);
+    const found = await search('cluster');
     expect(found.body.coverage).toEqual({ indexed: 0, total: 2 });
     expect(found.body.notice).toBe(coverageNotice({ indexed: 0, total: 2 }));
     expect(found.body.notice).toBe('Meaning covers 0 of 2 notes so far.');
@@ -162,9 +163,9 @@ describe('search by meaning in a git notebook (A1156)', () => {
   });
 
   it('follows edits and Trash', async () => {
-    const { call, notebook, ids } = await setup();
-    await call('POST', `/api/notes/${ids.shopping}/trash`);
-    expect((await call('GET', '/api/search?q=groceries')).body.results).toEqual([]);
+    const { search, notebook, ids } = await setup();
+    notebook.trash(ids.shopping);
+    expect((await search('groceries')).body.results).toEqual([]);
     expect(notebook.meaningNotes().map((n) => n.id)).toEqual([ids.proxmox]);
   });
 
@@ -183,15 +184,15 @@ describe('search by meaning in a git notebook (A1156)', () => {
   });
 
   it('without meaning, behaves as before', async () => {
-    const { call, notebook } = await setup();
+    const { search, notebook } = await setup();
     notebook.useMeaning(null);
-    const hybrid = await call('GET', '/api/search?q=cluster');
+    const hybrid = await search('cluster');
     expect(hybrid.body).toMatchObject({
       mode: 'full-text',
       notice: expect.stringMatching(/words only/) as string,
     });
     expect(hybrid.body.coverage).toBeUndefined();
-    expect((await call('GET', '/api/search?q=cluster&mode=semantic')).status).toBe(422);
+    expect((await search('cluster', { mode: 'semantic' })).status).toBe(422);
   });
 });
 

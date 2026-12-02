@@ -25,7 +25,7 @@ describe('runImplement', () => {
       'open factory/42-fix-the-typo-in-docs-cli',
       'exec 2: git status --porcelain --untracked-files=no',
       'rebase /wt/2',
-      'exec 2: pnpm install --frozen-lockfile --prefer-offline',
+      'exec 2: corepack pnpm install --frozen-lockfile --prefer-offline',
       'exec 2: git diff origin/main...HEAD',
       'exec 2: task lint',
       // What the gate numbered on the branch, for the PR body.

@@ -81,31 +81,31 @@ class SearchSyncTest {
     fun aMeteredPassAsksForNoTextAndTheNextFrontPassCatchesUp() = runBlocking {
         penmoss.write("a", "Plan", "first draft")
         engine.sync(prefetch = true)
-        val firstHash = store.note("a")!!.textHash
+        val firstHash = store.editor.note("a")!!.textHash
         penmoss.write("a", "Plan", "second draft with otters")
         penmoss.textAsks.clear()
         // A metered background run: content, but no text (A328).
         engine.sync(prefetch = false)
         assertTrue(penmoss.textAsks.isEmpty())
-        assertTrue(store.note("a")!!.textDue)
+        assertTrue(store.editor.note("a")!!.textDue)
         assertEquals(emptyList<String>(), ids("otters"))
         // The next pass that may prefetch asks again, naming the copy it holds.
         engine.sync(prefetch = true)
         assertEquals(listOf("a" to firstHash), penmoss.textAsks.toList())
         assertEquals(listOf("a"), ids("otters"))
-        assertFalse(store.note("a")!!.textDue)
+        assertFalse(store.editor.note("a")!!.textDue)
     }
 
     @Test
     fun anUnchangedNoteIsNotSentAgainAndTheServerSendsOnlyItsHash() = runBlocking {
         penmoss.write("a", "Plan", "steady text")
         engine.sync(prefetch = true)
-        val held = store.note("a")!!.textHash
+        val held = store.editor.note("a")!!.textHash
         // Opening the note exchanges it in front: the hash goes, the text does not come back.
         penmoss.textAsks.clear()
         engine.syncNote("a")
         assertEquals(listOf("a" to held), penmoss.textAsks.toList())
-        assertEquals(held, store.note("a")!!.textHash)
+        assertEquals(held, store.editor.note("a")!!.textHash)
         assertEquals(listOf("a"), ids("steady"))
         // A pass with nothing changed exchanges nothing.
         penmoss.textAsks.clear()
@@ -120,7 +120,7 @@ class SearchSyncTest {
         engine.sync(prefetch = true)
         penmoss.textAsks.clear()
         penmoss.batchEntries.clear()
-        store.addPending("a", "UEhPTkU=", store.note("a")!!.epoch)
+        store.editor.addPending("a", "UEhPTkU=", store.editor.note("a")!!.epoch)
         val result = engine.syncNote("a")!!
         assertEquals(listOf("a" to false), penmoss.batchEntries.toList())
         assertTrue(penmoss.textAsks.isEmpty())
@@ -135,7 +135,7 @@ class SearchSyncTest {
         penmoss.write("a", "Recipes", "Desserts lemon tart", headings = "Desserts")
         engine.sync(prefetch = true)
         assertEquals("Desserts", db.search().text("a")!!.headings)
-        assertEquals(app.penmoss.data.textHash("Desserts lemon tart", "Desserts"), store.note("a")!!.textHash)
+        assertEquals(app.penmoss.data.textHash("Desserts lemon tart", "Desserts"), store.editor.note("a")!!.textHash)
     }
 
     @Test
@@ -145,8 +145,8 @@ class SearchSyncTest {
         engine.sync(prefetch = true)
         // An older server sends no text and no tags: asked once, not every pass.
         assertEquals(listOf("a" to null), penmoss.textAsks.toList())
-        assertFalse(store.note("a")!!.textDue)
-        assertNull(store.note("a")!!.textHash)
+        assertFalse(store.editor.note("a")!!.textDue)
+        assertNull(store.editor.note("a")!!.textHash)
         engine.sync(prefetch = true)
         assertEquals(1, penmoss.textAsks.size)
         // Its title is still found, as before.

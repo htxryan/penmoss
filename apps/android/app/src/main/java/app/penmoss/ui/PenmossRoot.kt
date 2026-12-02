@@ -27,7 +27,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import app.penmoss.NotebookGraph
 import app.penmoss.editor.NewNoteRequest
-import app.penmoss.engine.bridge.ToEditor
+import app.penmoss.engine.bridge.PeriodKind
 import app.penmoss.engine.notes.Ulid
 import app.penmoss.sync.SyncStatus
 import app.penmoss.ui.common.LocalNoteSelection
@@ -198,7 +198,7 @@ private fun rememberSyncLine(graph: NotebookGraph): SyncLine {
 private fun rememberActionTargets(root: RootUi): ActionTargets {
     val nav = root.nav
     val context = root.context
-    val appearance by root.graph.appearance.collectAsStateWithLifecycle()
+    val appearance by root.graph.device.appearance.collectAsStateWithLifecycle()
     val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
     return ActionTargets(
         open = { route -> nav.navigate(route) { popUpTo(SEARCH_ROUTE) { inclusive = true } } },
@@ -266,7 +266,7 @@ fun periodicNoteRoute(kind: String, day: String?): String =
     if (day == null) "periodic?kind=$kind" else "periodic?kind=$kind&day=${Uri.encode(day)}"
 
 /** The controller's key on a periodic screen: one screen per kind and day (T40 P5). */
-fun periodicScreenId(kind: ToEditor.PeriodKind, day: String?): String = "periodic/${kind.wire}/${day ?: "today"}"
+fun periodicScreenId(kind: PeriodKind, day: String?): String = "periodic/${kind.wire}/${day ?: "today"}"
 
 internal val noteArguments = listOf(
     navArgument("id") { type = NavType.StringType },

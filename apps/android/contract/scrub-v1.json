@@ -1,7 +1,6 @@
 {
-  "$comment": "Kotlin’s ErrorScrub follows core’s scrubLogLine (packages/core/src/analytics/scrub.ts, PEN-137): for each case, one scrubber made with `known` turns each line of `input` into the same line of `expected` (numbering carries from line to line). Known names shorter than `minKnownName` are ignored. Written and checked by packages/core/test/analytics-scrub.test.ts.",
+  "$comment": "Kotlin’s ErrorScrub follows core’s scrubLogLine (packages/core/src/analytics/scrub.ts, PEN-137): for each case, one scrubber made with `known` turns each line of `input` into the same line of `expected` (numbering carries from line to line). Known names shorter than core’s MIN_KNOWN_NAME (AnalyticsCore.kt) are ignored. Written and checked by packages/core/test/analytics-scrub.test.ts.",
   "version": 1,
-  "minKnownName": 3,
   "cases": [
     {
       "name": "canaries, scrub #1",

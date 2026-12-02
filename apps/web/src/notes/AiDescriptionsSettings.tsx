@@ -75,7 +75,7 @@ export function AiDescriptionsSettings() {
       data-testid="ai-descriptions-settings"
     >
       <SettingsHeader id={`${id}-h`} title="AI Descriptions" />
-      <div className="lf-group">
+      <div className="settings-group">
         <SettingRow
           setting="describe-notes"
           label="Describe Notes"
@@ -185,14 +185,14 @@ export function AiDescriptionsSettings() {
       {describing ? (
         <DescribeNotesDialog groups={describing} onClose={() => setDescribing(null)} />
       ) : null}
-      <GroupHead scope="device">AI Provider</GroupHead>
-      <div className="lf-group">
+      <GroupHead scope>AI Provider</GroupHead>
+      <div className="settings-group">
         <SettingRow
           setting="ai-provider"
           label="AI Provider"
           labelFor={`${id}-provider`}
           help="Penmoss uses only the provider you pick, and never switches on its own. Keys stay on this Mac, encrypted. This choice doesn’t sync."
-          scope="device"
+          scope
           testId="ai-provider-setting"
         >
           <Select
@@ -288,7 +288,7 @@ function ProviderDetail({
   const ai = desktop()?.ai;
   if (provider === 'none') {
     return (
-      <p className="lf-help ai-via" data-testid="ai-via">
+      <p className="settings-help ai-via" data-testid="ai-via">
         <b>Not set up: nothing is sent.</b> Pick a provider to describe notes on this Mac. Until
         then, notes set to On wait.
       </p>
@@ -319,7 +319,7 @@ function ProviderDetail({
         help={<span data-testid="ai-claude-code-status">{words}</span>}
         extra={
           said ? (
-            <span className="lf-row-note" role="status" data-testid="ai-test-result">
+            <span className="settings-row-note" role="status" data-testid="ai-test-result">
               {said.text}
             </span>
           ) : null
@@ -356,7 +356,7 @@ function ProviderDetail({
       }
       extra={
         said ? (
-          <span className="lf-row-note" role="status" data-testid="ai-test-result">
+          <span className="settings-row-note" role="status" data-testid="ai-test-result">
             {said.text}
           </span>
         ) : null
@@ -516,10 +516,10 @@ function PromptEditor({
       data-setting={kind.setting}
       data-testid={`${kind.testId}-setting`}
     >
-      <label className="lf-row-label" htmlFor={`${id}-prompt`}>
+      <label className="settings-row-label" htmlFor={`${id}-prompt`}>
         {kind.label}
       </label>
-      <p className="lf-help">{kind.help}</p>
+      <p className="settings-help">{kind.help}</p>
       <textarea
         ref={area}
         id={`${id}-prompt`}

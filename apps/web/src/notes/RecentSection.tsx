@@ -1,12 +1,12 @@
 import { Icon } from '@penmoss/ui/icons';
-import { deviceStorage } from '../shell/device-pref';
 import { useId, useMemo, type ReactNode } from 'react';
 import { REVEAL, linkAuxHandler, linkHandler, notePath } from '../router';
 import { useStoredCollapse } from '../shell/collapsed';
 import { useEveryOpenNoteList } from '../sources/lists';
 import { displayTitle } from './list';
 import { NOTE_DRAG_TYPE } from './note-drag';
-import { readOpened, recentNotes } from './recent';
+import { useDevicePref } from '../shell/device-pref';
+import { openedNotes, recentNotes } from './recent';
 import { SectionHead } from '../shell/SectionHead';
 import { addressOf } from '../address';
 
@@ -33,12 +33,9 @@ export function RecentSection({
   const list = useEveryOpenNoteList();
   const [collapsed, toggle] = useStoredCollapse(RECENT_COLLAPSED_KEY);
   const id = useId();
-  // Read again as the open note changes: opening one records it (NoteView).
-  const notes = useMemo(
-    () => recentNotes(list, readOpened(deviceStorage()), null, count),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- activeId: a note was opened
-    [list, count, activeId],
-  );
+  // Followed as notes are opened: opening one records it (NoteView).
+  const [opened] = useDevicePref(openedNotes);
+  const notes = useMemo(() => recentNotes(list, opened, null, count), [list, count, opened]);
   return (
     <section
       className="sb-section sb-recent"

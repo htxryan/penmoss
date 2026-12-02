@@ -177,20 +177,20 @@ export function serveEngine(port: FramePort, storage: PageStorage): Channel {
       opened = notebookId;
       return started;
     },
-    http: async (args) => {
+    // One of the app's calls to the notebook, by its `PenmossApi` method (A1753).
+    notebook: async (args) => {
       const input = record(args);
-      const headers = (
-        typeof input['headers'] === 'object' && input['headers'] !== null ? input['headers'] : {}
-      ) as Record<string, unknown>;
-      const reply = await need().request({
-        method: text(input['method'], 'method'),
-        path: text(input['path'], 'path'),
-        headers: Object.fromEntries(
-          Object.entries(headers).map(([key, value]) => [key, String(value)]),
-        ),
-        body: input['body'] instanceof Uint8Array ? input['body'] : null,
+      const answer = await need().call({
+        op: text(input['op'], 'op'),
+        args:
+          typeof input['args'] === 'object' &&
+          input['args'] !== null &&
+          !Array.isArray(input['args'])
+            ? (input['args'] as Record<string, unknown>)
+            : {},
+        bytes: input['bytes'] instanceof Uint8Array ? input['bytes'] : null,
       });
-      return { status: reply.status, headers: reply.headers, body: reply.body };
+      return answer;
     },
     sync: async (args) => {
       const input = args === null ? {} : record(args);

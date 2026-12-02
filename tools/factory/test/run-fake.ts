@@ -166,7 +166,7 @@ export function fake(overrides: {
           });
         if (command.startsWith(`cd 'apps/web' && node - `))
           return Promise.resolve({ exitCode: 0, stdout: overrides.rendered ?? '', stderr: '' });
-        if (command.startsWith('pnpm install'))
+        if (command.startsWith('corepack pnpm install'))
           return Promise.resolve({ exitCode: overrides.installExit ?? 0, stdout: '', stderr: '' });
         if (command.startsWith('git status'))
           return Promise.resolve({

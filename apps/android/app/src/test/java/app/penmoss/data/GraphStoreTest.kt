@@ -42,7 +42,7 @@ class GraphStoreTest {
                 notes = listOf(row("garden", 1, listOf("beds")), row("beds", 2, emptyList()), row("bin", 3, emptyList(), deleted = true)),
             ),
         )
-        val source = store.observeGraph().first()
+        val source = store.index.observeGraph().first()
         assertEquals(listOf("beds", "garden"), source.notes.map { it.id })
         assertEquals(listOf(NoteLinkEntity("garden", "beds")), source.links)
         assertEquals(listOf("f1"), source.folders.map { it.id })

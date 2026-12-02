@@ -159,9 +159,9 @@ internal const val GRAPH_BATCH_MS = 250L
 @Composable
 fun GraphRoute(graph: NotebookGraph, note: String?, onBack: () -> Unit, onOpen: (String) -> Unit) {
     val model by remember {
-        graph.store.observeGraph().atMostEvery(GRAPH_BATCH_MS).map(GraphInput::model).distinctUntilChanged().flowOn(Dispatchers.Default)
+        graph.store.index.observeGraph().atMostEvery(GRAPH_BATCH_MS).map(GraphInput::model).distinctUntilChanged().flowOn(Dispatchers.Default)
     }.collectAsStateWithLifecycle(null)
-    val appearance by graph.appearance.collectAsStateWithLifecycle()
+    val appearance by graph.device.appearance.collectAsStateWithLifecycle()
     val dark = appearance.isDark(isSystemInDarkTheme())
     GraphScreen(model, appearance.theme, dark, note, onBack, onOpen)
 }

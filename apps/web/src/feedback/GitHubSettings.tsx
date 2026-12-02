@@ -125,7 +125,7 @@ function GitHubSection({
       ) : (
         <SettingsHeader id={`${id}-h`} title="GitHub" />
       )}
-      <div className="lf-group">
+      <div className="settings-group">
         {status === null ? null : accounts.length > 0 ? (
           accounts.map((account, at) => (
             <SettingRow
@@ -260,7 +260,7 @@ function GitHubSection({
       {embedded ? null : (
         <>
           <GroupHead>Used For</GroupHead>
-          <div className="lf-group">
+          <div className="settings-group">
             <SettingRow
               setting="adding-notebooks"
               label="Adding Notebooks"

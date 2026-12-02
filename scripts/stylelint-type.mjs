@@ -1,7 +1,7 @@
 // @ts-check
 /**
  * `penmoss/type-tokens` (A1561): a stylesheet's text sizes, weights and line heights come from
- * the type roles and scale in apps/web/src/shell/type.css, never written out. A value passes
+ * the type roles and scale in packages/ui/src/app/shell/type.css, never written out. A value passes
  * when, once its `var(…)`s are taken out, nothing is left but `calc()`'s arithmetic or one of
  * the keywords below; a number, a length or a size keyword (`small`, `bold`) fails. The `font`
  * shorthand may only be `inherit`: write the longhands, each with its token. type.css itself is
@@ -18,9 +18,9 @@ export const ruleName = 'penmoss/type-tokens';
 
 const messages = ruleMessages(ruleName, {
   raw: (/** @type {string} */ property, /** @type {string} */ value) =>
-    `"${property}: ${value}" writes a value out: use a type role or step from apps/web/src/shell/type.css, such as var(--pm-text-help) (A1561)`,
+    `"${property}: ${value}" writes a value out: use a type role or step from packages/ui/src/app/shell/type.css, such as var(--pm-text-help) (A1561)`,
   shorthand: (/** @type {string} */ value) =>
-    `"font: ${value}" sets a size, weight or line height: write font-family and the longhands, each with a token from apps/web/src/shell/type.css (A1561)`,
+    `"font: ${value}" sets a size, weight or line height: write font-family and the longhands, each with a token from packages/ui/src/app/shell/type.css (A1561)`,
 });
 
 /** What each property may say besides tokens. */

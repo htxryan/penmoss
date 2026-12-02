@@ -8,7 +8,7 @@
  * choice made while signed out is sent as the synced setting once it can be.
  */
 import { FULL_WIDTH_SETTING, fullWidthOf } from '@penmoss/core/settings';
-import { deviceStorage } from '../shell/device-pref';
+import { devicePref } from '../shell/device-pref';
 import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import { useCommand } from '../commands/hooks';
 import { useAppSettings } from '../sources/hooks';
@@ -34,39 +34,21 @@ export function widthPlan(facts: {
   return { full, send: null, cache: synced !== null && synced !== cached ? synced : null };
 }
 
-const listeners = new Set<() => void>();
+/** This device's copy of the choice. */
+const fullWidthCopy = devicePref(FULL_WIDTH_KEY, {
+  parse: (stored) => stored === 'full',
+  serialise: (full) => (full ? 'full' : null),
+});
 
-function readLocal(): boolean {
-  try {
-    return deviceStorage()?.getItem(FULL_WIDTH_KEY) === 'full';
-  } catch {
-    return false;
-  }
-}
+/** Whether that copy waits to be sent to the synced setting. */
+const fullWidthPending = devicePref(FULL_WIDTH_PENDING_KEY, {
+  parse: (stored) => stored === '1',
+  serialise: (pending) => (pending ? '1' : null),
+});
 
 function writeLocal(full: boolean, pending = false): void {
-  try {
-    if (full) deviceStorage()?.setItem(FULL_WIDTH_KEY, 'full');
-    else deviceStorage()?.removeItem(FULL_WIDTH_KEY);
-    if (pending) deviceStorage()?.setItem(FULL_WIDTH_PENDING_KEY, '1');
-    else deviceStorage()?.removeItem(FULL_WIDTH_PENDING_KEY);
-  } catch {
-    // Private mode: the synced setting still holds it.
-  }
-  for (const listener of listeners) listener();
-}
-
-function pendingLocal(): boolean {
-  try {
-    return deviceStorage()?.getItem(FULL_WIDTH_PENDING_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-
-function subscribeLocal(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
+  fullWidthPending.write(pending);
+  fullWidthCopy.write(full);
 }
 
 /**
@@ -75,9 +57,9 @@ function subscribeLocal(listener: () => void): () => void {
  */
 export function useFullWidth(): readonly [boolean, (full: boolean) => void] {
   const { workspace, settings } = useAppSettings();
-  const cached = useSyncExternalStore(subscribeLocal, readLocal, () => false);
+  const cached = useSyncExternalStore(fullWidthCopy.subscribe, fullWidthCopy.read, () => false);
   const synced = fullWidthOf(settings);
-  const pending = pendingLocal();
+  const pending = fullWidthPending.read();
   const { full, send, cache } = widthPlan({ canSync: true, synced, cached, pending });
   // After render, never during it: a choice an older build kept here goes to the setting;
   // otherwise this device's copy follows the notebook's.

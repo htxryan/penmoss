@@ -40,7 +40,7 @@ export function SidebarSettings() {
   const id = useId();
   return (
     <section
-      className="settings-section sidebar-settings lf-page"
+      className="settings-section sidebar-settings settings-pane"
       aria-labelledby={`${id}-h`}
       data-testid="settings-sidebar"
     >
@@ -54,7 +54,7 @@ export function SidebarSettings() {
               Shortcuts
             </GroupHead>
             <div
-              className="lf-group"
+              className="settings-group"
               role="group"
               aria-labelledby={`${id}-shortcuts`}
               data-testid="display-settings"
@@ -100,7 +100,7 @@ export function SidebarSettings() {
                 </SettingRow>
               ))}
             </div>
-            <p className="lf-help">
+            <p className="settings-help">
               New Note, Settings, Feedback and Trash are always on the sidebar. A hidden shortcut
               still works from its keys and the command palette.
             </p>
@@ -110,7 +110,7 @@ export function SidebarSettings() {
         }
         preview={
           <>
-            <p className="lf-help" data-testid="sidebar-preview-caption">
+            <p className="settings-help" data-testid="sidebar-preview-caption">
               The sidebar as the app draws it, at its own width. Change it on Settings.
             </p>
             <SidebarPreview layout={layout} />
@@ -138,14 +138,14 @@ function SectionSettings({ layout }: { readonly layout: SidebarLayout }) {
         Sections
       </GroupHead>
       <ol
-        className="lf-group lf-reorder"
+        className="settings-group settings-reorder"
         aria-labelledby={`${id}-h`}
         data-testid="section-settings"
       >
         {layout.order.map((section, index) => {
           const name = SIDEBAR_SECTION_NAMES[section];
           return (
-            <li key={section} className="lf-reorder-item" {...reorder.rowProps(section)}>
+            <li key={section} className="settings-reorder-item" {...reorder.rowProps(section)}>
               <SettingRow
                 setting={sectionSetting(section)}
                 label={name}
@@ -153,7 +153,7 @@ function SectionSettings({ layout }: { readonly layout: SidebarLayout }) {
                 lead={
                   <button
                     type="button"
-                    className="icon-btn lf-grip"
+                    className="icon-btn settings-grip"
                     data-ui="item"
                     data-event="settings.sidebar.section.move"
                     aria-label={`Move ${name}, ${index + 1} of ${layout.order.length}`}
@@ -198,7 +198,7 @@ function SectionSettings({ layout }: { readonly layout: SidebarLayout }) {
 /** Show Notebook Names, under Quick Access (A984). */
 function QuickAccessNotebook({ layout }: { readonly layout: SidebarLayout }) {
   return (
-    <label className="lf-suboption" data-setting="show-notebook-names">
+    <label className="settings-suboption" data-setting="show-notebook-names">
       <input
         type="checkbox"
         data-event="settings.sidebar.show-notebook-names"
@@ -218,7 +218,7 @@ function RecentCount({ layout }: { readonly layout: SidebarLayout }) {
   const step = (by: number) =>
     layout.setRecentCount(Math.min(RECENT_COUNT_MAX, Math.max(RECENT_COUNT_MIN, count + by)));
   return (
-    <span className="lf-stepper" role="group" aria-label="Notes in Recent Notes">
+    <span className="settings-stepper" role="group" aria-label="Notes in Recent Notes">
       <button
         type="button"
         className="btn quiet"
@@ -232,7 +232,7 @@ function RecentCount({ layout }: { readonly layout: SidebarLayout }) {
       >
         <Icon name="minus" size={14} />
       </button>
-      <output className="lf-stepper-value" aria-live="polite" data-testid="recent-count">
+      <output className="settings-stepper-value" aria-live="polite" data-testid="recent-count">
         {count}
       </output>
       <button
@@ -264,9 +264,9 @@ function SidebarPreview({ layout }: { readonly layout: SidebarLayout }) {
   return (
     <PreviewCommands>
       <div
-        className="lf-preview lf-sidebar-preview"
+        className="settings-preview settings-sidebar-preview"
         data-testid="sidebar-preview"
-        style={{ '--lf-sidebar-width': `${width}rem` } as CSSProperties}
+        style={{ '--settings-sidebar-width': `${width}rem` } as CSSProperties}
         inert
         aria-hidden="true"
       >

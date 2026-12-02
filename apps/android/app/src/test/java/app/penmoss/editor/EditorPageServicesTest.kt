@@ -186,7 +186,7 @@ class EditorPageServicesTest {
     private fun restoredWithAnEdit(noteId: String) = runBlocking {
         val first = store.content(noteId)
         store.saveExchange(Exchange.decide(first, Exchange.entry(first), BatchNoteReply(noteId, "e1", "OLD", "SV1", null)))
-        store.addPending(noteId, "EDIT", "e1")
+        store.editor.addPending(noteId, "EDIT", "e1")
         val sent = store.content(noteId)
         store.saveExchange(Exchange.decide(sent, Exchange.entry(sent), BatchNoteReply(noteId, "e2", "RESTORED", "SV9", "Epoch mismatch")))
     }
@@ -227,7 +227,7 @@ class EditorPageServicesTest {
         assertEquals(emptyList<PageNote>(), copied.toList())
         runBlocking {
             assertEquals(listOf("EDIT"), db.updates().updates("n", UpdateEntity.KEPT).map { it.update })
-            assertNull(store.conflictSet("n"))
+            assertNull(store.conflicts.conflictSet("n"))
         }
         // Not asked again.
         Thread.sleep(100)
@@ -243,7 +243,7 @@ class EditorPageServicesTest {
         page(FromEditor.CopyFailed("n", CopyFailure.EMPTY, ask.edits.map { it.id }))
         waitFor { runBlocking { db.updates().updates("n", UpdateEntity.COPIED).isNotEmpty() } }
         assertEquals(emptyList<PageNote>(), copied.toList())
-        runBlocking { assertEquals(0, store.unsentCount()) }
+        runBlocking { assertEquals(0, store.editor.unsentCount()) }
     }
 
     @Test
@@ -257,7 +257,7 @@ class EditorPageServicesTest {
         Thread.sleep(150)
         assertEquals(0, sent.count { it is ToEditor.CopyConflicts })
         // Those last edits arrive, then the page says `opened`: one copy holds them all.
-        runBlocking { store.addPending("n", "FLUSHED", "e1") }
+        runBlocking { store.editor.addPending("n", "FLUSHED", "e1") }
         editors.set(owner, "n", setOf("e2"))
         waitFor { sent.any { it is ToEditor.CopyConflicts } }
         val ask = sent.first { it is ToEditor.CopyConflicts } as ToEditor.CopyConflicts
@@ -303,7 +303,7 @@ class EditorPageServicesTest {
         page(FromEditor.ConflictCopy("n", PageNote("copy", "C", "C"), ask.base.map { it.id }))
         Thread.sleep(100)
         assertEquals(emptyList<PageNote>(), copied.toList())
-        runBlocking { assertNull(store.note("copy")) }
-        assertTrue(runBlocking { store.note("x") } == null)
+        runBlocking { assertNull(store.editor.note("copy")) }
+        assertTrue(runBlocking { store.editor.note("x") } == null)
     }
 }

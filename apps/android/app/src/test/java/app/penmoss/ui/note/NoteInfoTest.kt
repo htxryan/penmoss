@@ -257,10 +257,10 @@ class NoteInfoTest {
                 ),
             )
             // Typed on this phone: Seeds no longer links to the garden.
-            store.addPending("01JD3A0000000000000000SEED", "AAA=", null)
-            store.setOwnLinks("01JD3A0000000000000000SEED", emptyList())
+            store.editor.addPending("01JD3A0000000000000000SEED", "AAA=", null)
+            store.index.setOwnLinks("01JD3A0000000000000000SEED", emptyList())
             withTimeout(5_000) {
-                while ("01JD3A0000000000000000SEED" !in store.observeRecentLinkers().first()) kotlinx.coroutines.delay(10)
+                while ("01JD3A0000000000000000SEED" !in store.index.observeRecentLinkers().first()) kotlinx.coroutines.delay(10)
             }
         }
     }

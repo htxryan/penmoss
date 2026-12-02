@@ -105,7 +105,7 @@ class HistoryModelTest {
         val detail = until { it.detail?.id == 3L }
         assertEquals(listOf("same", "add"), detail.detail!!.diff.map { it.op })
         // Cached for reading offline.
-        val cached = runBlocking { store.cachedHistory("n") }
+        val cached = runBlocking { store.editor.cachedHistory("n") }
         assertTrue(cached != null && cached.json.contains("\"summary\":\"Appended\""))
     }
 
@@ -228,12 +228,12 @@ class HistoryModelTest {
 
     // --- T40 P3b fixup: unsent edits, failed exchanges, retained detail ---
 
-    private suspend fun pendingUpdates() = store.pending("n").map { it.update }
+    private suspend fun pendingUpdates() = store.editor.pending("n").map { it.update }
 
     @Test
     fun restoreKeepsUnsentEdits() = withModel {
         answers["POST /api/notes/n/versions/3/restore"] = 200 to """{"version":{"id":4},"changed":true}"""
-        store.addPending("n", "EDIT", "e1")
+        store.editor.addPending("n", "EDIT", "e1")
         model.load()
         until { it.history != null }
         events.clear()
@@ -247,7 +247,7 @@ class HistoryModelTest {
     @Test
     fun revertKeepsUnsentEdits() = withModel {
         answers["POST /api/notes/n/versions/3/revert"] = 200 to """{"version":{"id":4},"changed":true,"conflicts":[]}"""
-        store.addPending("n", "EDIT", "e1")
+        store.editor.addPending("n", "EDIT", "e1")
         model.load()
         until { it.history != null }
         events.clear()
@@ -261,7 +261,7 @@ class HistoryModelTest {
     @Test
     fun saveKeepsUnsentEdits() = withModel {
         answers["POST /api/notes/n/versions"] = 201 to """{}"""
-        store.addPending("n", "EDIT", "e1")
+        store.editor.addPending("n", "EDIT", "e1")
         model.load()
         until { it.history != null }
         events.clear()
@@ -275,7 +275,7 @@ class HistoryModelTest {
     @Test
     fun restoreFailureKeepsUnsentEditsAndSkipsTheExchange() = withModel {
         answers["POST /api/notes/n/versions/3/restore"] = 500 to """{"error":{"code":"boom","message":"Broken"}}"""
-        store.addPending("n", "EDIT", "e1")
+        store.editor.addPending("n", "EDIT", "e1")
         model.load()
         until { it.history != null }
         events.clear()
@@ -290,7 +290,7 @@ class HistoryModelTest {
     @Test
     fun revertFailureKeepsUnsentEditsAndSkipsTheExchange() = withModel {
         answers["POST /api/notes/n/versions/3/revert"] = 500 to """{"error":{"code":"boom","message":"Broken"}}"""
-        store.addPending("n", "EDIT", "e1")
+        store.editor.addPending("n", "EDIT", "e1")
         model.load()
         until { it.history != null }
         events.clear()
@@ -304,7 +304,7 @@ class HistoryModelTest {
     @Test
     fun saveFailureKeepsUnsentEdits() = withModel {
         answers["POST /api/notes/n/versions"] = 500 to """{"error":{"code":"boom","message":"Broken"}}"""
-        store.addPending("n", "EDIT", "e1")
+        store.editor.addPending("n", "EDIT", "e1")
         model.load()
         until { it.history != null }
         events.clear()
@@ -318,7 +318,7 @@ class HistoryModelTest {
     @Test
     fun saveAbortsWhenTheExchangeDidNotGoThrough() = withModel {
         answers["POST /api/notes/n/versions"] = 201 to """{}"""
-        store.addPending("n", "EDIT", "e1")
+        store.editor.addPending("n", "EDIT", "e1")
         model.load()
         until { it.history != null }
         events.clear()
@@ -336,7 +336,7 @@ class HistoryModelTest {
     @Test
     fun restoreSaysTheContentIsStillComingWhenTheExchangeFails() = withModel {
         answers["POST /api/notes/n/versions/3/restore"] = 200 to """{"version":{"id":4},"changed":true}"""
-        store.addPending("n", "EDIT", "e1")
+        store.editor.addPending("n", "EDIT", "e1")
         model.load()
         until { it.history != null }
         events.clear()
@@ -382,7 +382,7 @@ class HistoryModelTest {
 
     @Test
     fun offlineShowsTheCachedListAndSaysSo() = runBlocking {
-        store.cacheHistory("n", listJson)
+        store.editor.cacheHistory("n", listJson)
         val closed = HttpPenmossApi("http://127.0.0.1:9/", OkHttpClient())
         val job = SupervisorJob()
         val model = HistoryModel(
