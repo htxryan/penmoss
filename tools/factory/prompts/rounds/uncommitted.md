@@ -1,0 +1,1 @@
+Your session ended with work on the branch that isn't committed ({{files}}), so the gate would refuse it. Anything you left running in the background stopped when your turn ended. Run the checks again in the foreground and wait for them to finish, fix what they find, commit your work, and write `.factory/result.json` again. Don't end your turn while a command is still running.

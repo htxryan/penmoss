@@ -8,6 +8,7 @@
  * The round's marker comment goes up when the round starts, so anything Ryan adds while it
  * runs is after it, and the next round picks it up.
  */
+import { section } from './prompt.ts';
 import type { BoardItem } from './board.ts';
 import type { IssueSpec } from './labels.ts';
 import { numberText } from './decisions.ts';
@@ -18,7 +19,7 @@ import type { AgentResult } from './result.ts';
 import type { RoundItem } from './review.ts';
 import { gateAndProve } from './gate-run.ts';
 import { refreshBranch } from './refresh.ts';
-import { runAndRead, STALE_MAIN } from './agent-round.ts';
+import { runAndRead } from './agent-round.ts';
 import { watchCi } from './ci-watch.ts';
 import type { RunDeps } from './run-deps.ts';
 
@@ -135,7 +136,7 @@ export async function runRevise(deps: ReviseDeps, input: ReviseInput): Promise<R
         'gate-failed',
         `The review round's gate failed after ${round + 1} round(s): ${verdict.feedback}`,
       );
-    prompt = `${input.prompt}\n\n## The gate's feedback (round ${round + 1})\n\n${verdict.feedback}\n\n${STALE_MAIN}`;
+    prompt = `${input.prompt}\n\n${section('gate-feedback', { round: String(round + 1), feedback: verdict.feedback })}`;
   }
 }
 

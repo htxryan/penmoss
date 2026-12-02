@@ -31,7 +31,7 @@ describe('main moves while the PR waits for CI (F6)', () => {
       `open ${BR}`,
       'exec 3: git status --porcelain --untracked-files=no',
       'rebase /wt/3',
-      'exec 3: pnpm install --frozen-lockfile --prefer-offline',
+      'exec 3: corepack pnpm install --frozen-lockfile --prefer-offline',
       'exec 3: git diff origin/main...HEAD',
       'exec 3: task lint',
       'close 3',

@@ -9,7 +9,7 @@ import { formatStatus } from '../src/status.ts';
 import { tick } from '../src/dispatcher.ts';
 import { renderPlist } from '../src/launchd.ts';
 import { buildReport } from '../src/report.ts';
-import { mergeLog } from '../src/watch.ts';
+import { mergeLog } from '../src/merge-run.ts';
 import { finishedRound, newestComment, recoveryInput, resumeFrom } from '../src/start.ts';
 import type { Issue } from '../src/issue.ts';
 import { item, testConfig } from './helpers.ts';

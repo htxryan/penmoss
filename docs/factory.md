@@ -241,3 +241,55 @@ The token is kept in the state folder (`ui-token`, mode 600), so the link stays 
 There is no pause button for the whole factory yet: pause one card with Blocked, or stop the daemon (Turning it off). The page shows a run's folder as a path to copy rather than revealing it in Finder.
 
 The page's own check runs headless Chromium against a fake state folder: `pnpm --filter @penmoss/factory e2e` (A1234). It never opens a window on the Mac. CI runs it in its `factory-ui` job whenever the factory changes (A1519).
+
+## Older references
+
+The code and the older decisions cite the factory's first plans by code: the [Software factory plan](https://claude.ai/artifact/FBaHHFVmaktLTFDpZPPmDN) (tasks F, requirements R, decisions FD) and the [Factory on Linear plan](https://claude.ai/artifact/6XRAsNFaqfgpDDhzX7zxws) (LD). Each maps to the A-rows that record it (A1752). An R2 in the code is Cloudflare's R2 bucket, not a requirement. F1, F2 and the F9 that splits files are findings of the 15 Nov code review (A1480, A1534).
+
+| Code | What it is                                                                   | A-rows                                   |
+| ---- | ---------------------------------------------------------------------------- | ---------------------------------------- |
+| F0   | The spikes: headless agents, the Mac VM, the Seatbelt sandbox, planning chat | A1174, A1227, A1275, A1286               |
+| F3   | The core: config, gh, the board, labels, the path classifier                 | A1752                                    |
+| F4   | A run's lifecycle                                                            | A1752                                    |
+| F5   | Web proof, and the PR body with its attachments                              | A1223, A1528                             |
+| F6   | Keeping the PR mergeable and green (rebase, gate)                            | A1228, A1278, A1312, A1313               |
+| F7   | The Mac app's proof, in the test VM                                          | A1223, A1229                             |
+| F8   | Android proof on each slot's own emulator                                    | A1227, A1229, A1330                      |
+| F9   | CI's emulator job, `changes`, `ci-ok`, the runner lint                       | A1218, A1227                             |
+| F10  | The daemon: launchd, slots, recovery                                         | A1226, A1229                             |
+| F11  | The review loop: CI failures and Ryan's comments in the same PR              | A1312, A1328                             |
+| F12  | The OpenCode adapter, and routing by agent and model labels                  | A1752                                    |
+| F13  | Guardrails                                                                   | A1314                                    |
+| F14  | The runbook, decisions and the report                                        | A1240                                    |
+| F15  | The planning session                                                         | A1648, A1649                             |
+| F16  | The plan and design artifacts, and Ryan's agreement                          | A1259, A1649                             |
+| F17  | The agent's toolchain and credentials in the sandbox                         | A1225, A1242, A1683                      |
+| F18  | Merge on approval, verify main, deploy, Done                                 | A1225, A1315                             |
+| F19  | Validation, and the review against the plan and mockups                      | A1317, A1323, A1324, A1330, A1650        |
+| F20  | The Factory UI's status and links                                            | A1233                                    |
+| F21  | The Factory UI's replies, answers and Blocked                                | A1233                                    |
+| FD21 | The factory runs whenever the Mac is awake, on battery too                   | A1752                                    |
+| FD22 | Agents run in Sandcastle's Seatbelt sandbox, behind an adapter               | A1752                                    |
+| FD23 | Scoped tokens from `factory.env`, never Ryan's logins                        | A1752                                    |
+| FD24 | Deploys only after a merge, then a smoke check                               | A1225, A1683, A1752                      |
+| FD25 | Each run is self-contained in its sandbox: agent, gate, emulator, proof      | A1752                                    |
+| LD1  | One tracker port, with GitHub and Linear adapters                            | A1221                                    |
+| LD3  | Blocked is a label: the factory only adds it                                 | A1221                                    |
+| LD4  | The factory acts as a Linear app; neither key enters a sandbox               | A1221, A1261                             |
+| LD5  | Run events in the local ledger, not hidden comment markers                   | A1221                                    |
+| LD6  | Linear links PRs by branch; its automatic moves are off                      | A1221                                    |
+| LD8  | An unfinished "blocked by" issue keeps a card from starting                  | A1221                                    |
+| LD9  | The GitHub adapter stays as the way back                                     | A1221                                    |
+| LD11 | Pickup order uses Linear's priority field                                    | A1752                                    |
+| R3   | At most `maxConcurrent` runs                                                 | A1752                                    |
+| R4   | A validated, gated run opens its PR and moves to In Review                   | A1752                                    |
+| R5   | After its rounds, a run comments, sets Blocked and notifies                  | A1752                                    |
+| R9   | Every PR shows harness-recorded proof for each platform in scope             | A1335                                    |
+| R12  | Every run left in flight is resumed or Blocked, never dropped                | A1232, A1237, A1239, A1240, A1266, A1347 |
+| R13  | A usage limit pauses a run without using a round                             | A1273, A1274, A1287, A1334, A1376        |
+| R14  | Only Ryan's words are instructions; everyone else's are data                 | A1221, A1261, A1347                      |
+| R17  | Only Ryan's yes ends planning                                                | A1752                                    |
+| R18  | Every write is the factory's own                                             | A1752                                    |
+| R19  | Every run has the full toolchain with scoped tokens                          | A1752                                    |
+| R20  | Merge on approval, verify main, deploy, smoke check, then Done               | A1221                                    |
+| R23  | While Blocked, the factory does nothing on the card and never clears it      | A1221, A1239                             |

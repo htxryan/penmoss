@@ -7,6 +7,7 @@
  * The harness owns every side effect (R18): the agent only commits. A run that needs Ryan, or
  * that fails, says why on the issue and sets Blocked; the card keeps its status (R5).
  */
+import { section } from './prompt.ts';
 import type { BoardItem } from './board.ts';
 import type { Platform } from './config.ts';
 import { classify, type Scope } from './platforms.ts';
@@ -18,13 +19,7 @@ import { settleRisks } from './risks.ts';
 import type { AgentResult } from './result.ts';
 import { branchName, prTitle } from './pr-title.ts';
 import type { RunDeps, RunInput, RunOutcome } from './run-deps.ts';
-import {
-  repliesSection,
-  STALE_MAIN,
-  agentRound,
-  releaseNoteOf,
-  releaseNotePrompt,
-} from './agent-round.ts';
+import { repliesSection, agentRound, releaseNoteOf, releaseNotePrompt } from './agent-round.ts';
 import { oneLine, gateCommand, type Carried, gateAndProve } from './gate-run.ts';
 import { bringUpToDate } from './refresh.ts';
 import { stopRun, awaitReview } from './ci-watch.ts';
@@ -218,7 +213,7 @@ export async function runImplement(deps: RunDeps, input: RunInput): Promise<RunO
     }
     // Another round: the agent sees exactly what the gate saw.
     await deps.step(`gate-fix round ${round + 1}`);
-    prompt = `${input.prompt}\n\n## The gate's feedback (round ${round + 1})\n\nYour last attempt was committed on \`${branch}\`, but the gate refused it: ${verdict.feedback}\n\nFix that, commit, and write \`.factory/result.json\` again. ${STALE_MAIN}`;
+    prompt = `${input.prompt}\n\n${section('gate-refused', { round: String(round + 1), branch, feedback: verdict.feedback })}`;
   }
 }
 

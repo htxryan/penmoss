@@ -14,7 +14,8 @@ import {
 } from '../src/merge.ts';
 import type { Gh } from '../src/github.ts';
 import type { Factory } from '../src/start.ts';
-import { findPr, nextReviewAction, roundPrompt } from '../src/watch.ts';
+import { findPr, nextReviewAction } from '../src/review-decisions.ts';
+import { roundPrompt } from '../src/revise-run.ts';
 import { item, testConfig } from './helpers.ts';
 
 const config = testConfig();

@@ -142,7 +142,7 @@ describe('runRebase: a PR in review that main moved past (F6)', () => {
       'fetch main',
       'exec 1: git status --porcelain --untracked-files=no',
       'rebase /wt/1',
-      'exec 1: pnpm install --frozen-lockfile --prefer-offline',
+      'exec 1: corepack pnpm install --frozen-lockfile --prefer-offline',
       'exec 1: git diff origin/main...HEAD',
       'exec 1: task lint',
       `push ${BRANCH}`,

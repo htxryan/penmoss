@@ -17,7 +17,7 @@ export interface Running {
   readonly waitingFor?: { readonly reason: string; readonly since: string };
 }
 
-export interface Tick {
+export interface Tick<R = never> {
   readonly start: readonly {
     readonly item: BoardItem;
     readonly slot: SlotConfig;
@@ -29,6 +29,8 @@ export interface Tick {
   /** Cards whose planning the daemon advances this tick: it takes no slot. */
   readonly plan: readonly BoardItem[];
   readonly skipped: readonly { readonly issue: number; readonly reason: string }[];
+  /** In review cards whose round, rebase or repair takes a slot this tick, after `start`. */
+  readonly revise: readonly { readonly review: R; readonly slot: SlotConfig }[];
 }
 
 /** A card in one of `statuses` the factory may act on: open, in its repo, and not Blocked (R23). */
@@ -79,14 +81,19 @@ export function labelProblems(
   });
 }
 
-export function tick(
+export function tick<R = never>(
   board: Board,
   config: FactoryConfig,
   running: readonly Running[],
   claimed: ReadonlySet<number>,
   /** Planning cards whose plan is agreed: they implement next, ahead of new Ready cards. */
   agreed: ReadonlySet<number> = new Set(),
-): Tick {
+  /**
+   * In review cards with a round, rebase or CI repair to run, in board order: each takes a slot
+   * the starts leave, while there is room.
+   */
+  reviews: readonly R[] = [],
+): Tick<R> {
   const busy = new Set(running.map((r) => r.slot));
   const free = config.slots.filter((s) => !busy.has(s.id));
   const room = Math.max(0, Math.min(free.length, config.maxConcurrent - running.length));
@@ -122,5 +129,9 @@ export function tick(
       start.push({ item: pick.item, slot: free[start.length]!, why: 'picked', pick });
     else waiting.push(pick.item.number);
   }
-  return { start, waiting, skipped, plan };
+  const left = free.slice(start.length);
+  const revise = reviews
+    .slice(0, Math.max(0, room - start.length))
+    .flatMap((review, i) => (left[i] ? [{ review, slot: left[i] }] : []));
+  return { start, waiting, skipped, plan, revise };
 }

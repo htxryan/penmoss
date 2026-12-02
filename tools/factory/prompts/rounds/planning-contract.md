@@ -1,0 +1,1 @@
+Ryan agreed ("{{quote}}", in the {{channel}}), but before the factory can build from the plan, fix it: {{problems}}. Change nothing else. Republish the same artifact, save plan.html, and write state.json with status "agreed" and the same quote.
