@@ -17,13 +17,19 @@ import {
   setDeleted,
   type TrashInfo,
 } from './note';
-import { linksField, withoutLinks, type NoteMeta, type NoteRecord } from './record';
+import {
+  linksField,
+  withoutLinks,
+  type NoteMeta,
+  type NoteRecord,
+  type PropertyTypes,
+} from './record';
 
 export { LINKS_VERSION, linksField, needsLinks, withoutLinks } from './record';
 import { NOTE_META } from './note';
 import { NOTE_ROOT } from './replica';
 import { META_TAG_PREFIX, noteTags } from './tags';
-import { isPropertyAttr } from './properties';
+import { isPropertyAttr, propertyTypesOf } from './properties';
 import { bodyJson, createYjs14Replica } from './yjs14';
 import { noteExcerpt } from '@penmoss/core/note-text';
 import { displayTitle } from '@penmoss/core/titles';
@@ -53,6 +59,11 @@ export interface RecordFields {
 }
 
 /** The record for a document (title, text and deleted flag read from it). */
+/** `propertyTypes` when there are any, as records and metas carry it. */
+function propertyTypesField(types: PropertyTypes): { propertyTypes?: PropertyTypes } {
+  return Object.keys(types).length > 0 ? { propertyTypes: types } : {};
+}
+
 export function recordFromDoc(noteId: string, doc: Y.Doc, fields: RecordFields): NoteRecord {
   const replica = createYjs14Replica(doc);
   const deleted = isDeleted(doc);
@@ -68,6 +79,7 @@ export function recordFromDoc(noteId: string, doc: Y.Doc, fields: RecordFields):
     ...linksField(extractLinks(body)),
     tags: noteTags(doc),
     headings: noteHeadings(body),
+    ...propertyTypesField(propertyTypesOf(doc)),
     ...(deleted ? { deleted: true } : {}),
     ...(trash.at !== undefined ? { deletedAt: trash.at } : {}),
     ...(trash.folderId !== undefined ? { deletedFrom: trash.folderId } : {}),
@@ -278,6 +290,7 @@ export function toMeta(record: NoteRecord): NoteMeta {
     title: title.slice(0, TITLE_LENGTH),
     excerpt: noteExcerpt(body),
     tags: record.tags ?? [],
+    ...propertyTypesField(record.propertyTypes ?? {}),
     updatedAt: record.updatedAt,
     unsynced: record.unsynced,
     deleted: record.deleted ?? false,

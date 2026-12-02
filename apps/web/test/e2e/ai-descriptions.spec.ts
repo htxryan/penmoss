@@ -40,6 +40,7 @@ test('the Metadata tab: Tags, Description with AI Description, Details, Backlink
   expect(headings.map((text) => text.trim().toLowerCase())).toEqual([
     'metadata',
     'tags',
+    'properties',
     'description',
     'ai description',
     'details',

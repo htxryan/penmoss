@@ -25,6 +25,10 @@ A tag is a word after `#`, such as `#ideas`. Tags nest with `/`: `#work/plans` i
 
 **Rename…**, **Merge Into…** and **Delete…** on the **Tags** page change a tag in every note; on Android, long-press the tag. Renaming it to a tag that exists merges the two.
 
+## Properties
+
+Properties are a note's own fields, such as `status: reading`, kept at the top of its file as Obsidian keeps them. **Add Property…** in the note's **Metadata** adds one; click a property's name to rename it, change its type or remove it.
+
 ## Quick Access
 
 **Pin to Quick Access** keeps up to 20 notes at the top of the sidebar, on every device.

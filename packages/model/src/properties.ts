@@ -8,9 +8,12 @@
 import {
   isPropertyValue,
   PROPERTY_LIMITS,
+  PROPERTY_TYPES,
   propertyNameProblem,
+  propertyTypeOf,
   propertyValueProblem,
   type Property,
+  type PropertyType,
   type PropertyValue,
 } from '@penmoss/core/properties';
 import { keyBetween } from '@penmoss/core/workspace';
@@ -19,22 +22,39 @@ import { NOTE_META } from './note';
 
 const META_PROPERTY_PREFIX = 'props/';
 
+type SettableType = (typeof PROPERTY_TYPES)[number];
+
+/** `t`: an empty property's given type (`Property.type`), only while `v` is null. */
 interface Stored {
   readonly v: PropertyValue;
   readonly o: string;
+  readonly t?: SettableType;
+}
+
+function isSettableType(type: unknown): type is SettableType {
+  return (PROPERTY_TYPES as readonly unknown[]).includes(type);
 }
 
 function stored(value: unknown): Stored | null {
   if (typeof value !== 'object' || value === null) return null;
-  const { v, o } = value as { v?: unknown; o?: unknown };
-  return typeof o === 'string' && isPropertyValue(v === undefined ? null : v)
-    ? { v: (v ?? null) as PropertyValue, o }
-    : null;
+  const { v, o, t } = value as { v?: unknown; o?: unknown; t?: unknown };
+  if (typeof o !== 'string' || !isPropertyValue(v === undefined ? null : v)) return null;
+  const v2 = (v ?? null) as PropertyValue;
+  return { v: v2, o, ...(v2 === null && isSettableType(t) ? { t } : {}) };
+}
+
+/** What a property's attribute holds: its value, order key, and an empty one's type. */
+function entry(v: PropertyValue, o: string, t: SettableType | undefined): Stored {
+  return { v, o, ...(v === null && t && t !== 'text' ? { t } : {}) };
+}
+
+function asProperty(name: string, { v, t }: Stored): Property {
+  return { name, value: v, ...(t ? { type: t } : {}) };
 }
 
 /** Every property with its order key, in order (by key, then name, so ties read alike). */
-function storedEntries(doc: Y.Doc): Array<{ name: string; v: PropertyValue; o: string }> {
-  const out: Array<{ name: string; v: PropertyValue; o: string }> = [];
+function storedEntries(doc: Y.Doc): Array<Stored & { name: string }> {
+  const out: Array<Stored & { name: string }> = [];
   for (const [key, value] of doc.get(NOTE_META).attrEntries()) {
     const attr = String(key);
     if (!attr.startsWith(META_PROPERTY_PREFIX)) continue;
@@ -48,7 +68,15 @@ function storedEntries(doc: Y.Doc): Array<{ name: string; v: PropertyValue; o: s
 
 /** The note's properties, in order. */
 export function readProperties(doc: Y.Doc): Property[] {
-  return storedEntries(doc).map(({ name, v }) => ({ name, value: v }));
+  return storedEntries(doc).map((each) => asProperty(each.name, each));
+}
+
+/** Each property's name, in order, with the type its value reads as (the note list's records). */
+export function propertyTypesOf(doc: Y.Doc): Record<string, PropertyType> {
+  const out: Record<string, PropertyType> = {};
+  for (const each of storedEntries(doc))
+    out[each.name] = propertyTypeOf(asProperty(each.name, each));
+  return out;
 }
 
 /** One property's value, or undefined when the note has none of that name. */
@@ -67,14 +95,16 @@ export function propertyProblem(doc: Y.Doc, name: string, value: unknown): strin
 }
 
 /**
- * Sets one property: an existing one keeps its place, a new one goes last. Returns false (and
- * changes nothing) when `propertyProblem` refuses it.
+ * Sets one property: an existing one keeps its place, a new one goes last. `type` is what an
+ * empty value (`null`) is to be (an empty Number); without it, an empty one keeps its type.
+ * Returns false (and changes nothing) when `propertyProblem` refuses it.
  */
 export function setProperty(
   doc: Y.Doc,
   name: string,
   value: PropertyValue,
   origin: unknown = null,
+  type?: SettableType,
 ): boolean {
   if (propertyProblem(doc, name, value) !== null) return false;
   doc.transact(() => {
@@ -82,7 +112,7 @@ export function setProperty(
     const current = stored(meta.getAttr(`${META_PROPERTY_PREFIX}${name}`));
     const entries = storedEntries(doc);
     const order = current?.o ?? keyBetween(entries.at(-1)?.o ?? null, null);
-    meta.setAttr(`${META_PROPERTY_PREFIX}${name}`, { v: value, o: order });
+    meta.setAttr(`${META_PROPERTY_PREFIX}${name}`, entry(value, order, type ?? current?.t));
   }, origin);
   return true;
 }
@@ -113,7 +143,7 @@ export function renameProperty(
   }
   doc.transact(() => {
     meta.deleteAttr(`${META_PROPERTY_PREFIX}${from}`);
-    meta.setAttr(`${META_PROPERTY_PREFIX}${to}`, { v: current.v, o: current.o });
+    meta.setAttr(`${META_PROPERTY_PREFIX}${to}`, current);
   }, origin);
   return true;
 }
@@ -147,15 +177,14 @@ export function replaceProperties(
     for (const entry of storedEntries(doc)) {
       if (!keep.has(entry.name)) meta.deleteAttr(`${META_PROPERTY_PREFIX}${entry.name}`);
     }
-    for (const { name, value } of accepted) {
+    for (const { name, value, type } of accepted) {
       const order: string = keyBetween(previous, null);
       previous = order;
       const attr = `${META_PROPERTY_PREFIX}${name}`;
       const current = stored(meta.getAttr(attr));
-      if (current && current.o === order && JSON.stringify(current.v) === JSON.stringify(value)) {
-        continue;
-      }
-      meta.setAttr(attr, { v: value, o: order });
+      const next = entry(value, order, type);
+      if (current && JSON.stringify(current) === JSON.stringify(next)) continue;
+      meta.setAttr(attr, next);
     }
   }, origin);
   return refused;

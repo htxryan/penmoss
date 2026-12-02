@@ -20,6 +20,11 @@ export type PropertyValue =
 export interface Property {
   readonly name: string;
   readonly value: PropertyValue;
+  /**
+   * The type an empty property (`null`) was given in the app, so an empty Number stays a Number
+   * field until it is filled in. Kept in the note, not the file (`rating:` is empty either way).
+   */
+  readonly type?: Exclude<PropertyType, 'other'>;
 }
 
 /** A property's type, as the apps show and set it. */
@@ -113,6 +118,11 @@ export function propertyType(value: PropertyValue): PropertyType {
     return value.every((item) => typeof item === 'string') ? 'list' : 'other';
   }
   return 'other';
+}
+
+/** A property's type: an empty one's given type, or the type its value reads as. */
+export function propertyTypeOf(property: Property): PropertyType {
+  return property.value === null && property.type ? property.type : propertyType(property.value);
 }
 
 /** A value as one line of text (a list's items joined; Other as JSON), for a type change. */
