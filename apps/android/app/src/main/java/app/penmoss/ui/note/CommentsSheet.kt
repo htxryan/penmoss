@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.material3.AlertDialog
 import app.penmoss.ui.common.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -78,6 +77,8 @@ import java.io.IOException
 import app.penmoss.ui.common.shortWhen
 import app.penmoss.ui.open
 import app.penmoss.ui.common.ConfirmDialog
+import app.penmoss.ui.common.DialogButton
+import app.penmoss.ui.common.PenmossDialog
 
 /*
  * The Comments sheet (T48, D40, A770–A784): the note's threads in document order, orphans last,
@@ -591,17 +592,17 @@ internal fun SendToDialog(
     onDismiss: () -> Unit,
 ) {
     val tracked = rememberTrackedDialog("sendTo")
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Send To…") },
-        text = {
+    PenmossDialog(
+        onDismiss = onDismiss,
+        title = "Send To…",
+        content = {
             LazyColumn(Modifier.fillMaxWidth().testTag("sendToList")) {
                 if (ui.loading) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
                 ui.problem?.let { problem ->
                     item {
                         Column {
                             Text(problem, style = MaterialTheme.roles.body)
-                            TextButton(onClick = trackedClick("comments.send-to.retry", onRetry)) { Text("Try Again") }
+                            DialogButton("Try Again", event = "comments.send-to.retry", onClick = onRetry)
                         }
                     }
                 }
@@ -630,7 +631,7 @@ internal fun SendToDialog(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = trackedClick("dialog.close", onDismiss)) { Text("Close") } },
+        confirm = { DialogButton("Close", event = "dialog.close", onClick = onDismiss) },
     )
 }
 

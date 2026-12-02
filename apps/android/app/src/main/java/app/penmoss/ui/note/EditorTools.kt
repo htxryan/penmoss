@@ -21,7 +21,6 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -32,7 +31,6 @@ import androidx.compose.material3.ModalBottomSheet
 import app.penmoss.ui.common.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import app.penmoss.ui.common.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
@@ -72,6 +70,8 @@ import app.penmoss.editor.NoteCounts
 import app.penmoss.engine.bridge.BlockAction
 import app.penmoss.engine.bridge.BlockEntry
 import app.penmoss.engine.bridge.BlockPurpose
+import app.penmoss.ui.common.DialogButton
+import app.penmoss.ui.common.PenmossDialog
 import app.penmoss.ui.common.SheetTitle
 import app.penmoss.ui.common.roles
 import app.penmoss.ui.open
@@ -85,23 +85,22 @@ import app.penmoss.ui.open
 @Composable
 internal fun WordCountDialog(counts: NoteCounts?, onDismiss: () -> Unit) {
     rememberTrackedDialog("wordCount")
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Word Count") },
-        text = {
-            Column(Modifier.testTag("wordCount"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (counts == null) {
-                    Text("Counting…")
-                } else {
-                    Text(NoteCounts.wordsLabel(counts.words))
-                    Text(NoteCounts.charactersLabel(counts.characters))
-                    NoteCounts.readingLabel(counts.minutes)?.let { Text(it) }
-                    counts.selectionLabel?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
-                }
+    PenmossDialog(
+        title = "Word Count",
+        onDismiss = onDismiss,
+        confirm = { DialogButton("OK", event = "dialog.close", onClick = onDismiss) },
+    ) {
+        Column(Modifier.testTag("wordCount"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (counts == null) {
+                Text("Counting…")
+            } else {
+                Text(NoteCounts.wordsLabel(counts.words))
+                Text(NoteCounts.charactersLabel(counts.characters))
+                NoteCounts.readingLabel(counts.minutes)?.let { Text(it) }
+                counts.selectionLabel?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
             }
-        },
-        confirmButton = { TextButton(onClick = trackedClick("dialog.close", onDismiss)) { Text("OK") } },
-    )
+        }
+    }
 }
 
 /** What the find bar searches (ED18): the editor's WebView, or a fake in tests. */

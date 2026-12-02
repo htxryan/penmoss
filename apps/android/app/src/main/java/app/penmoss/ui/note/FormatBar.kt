@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -19,7 +18,6 @@ import androidx.compose.material3.MaterialTheme
 import app.penmoss.ui.common.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import app.penmoss.ui.common.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -51,6 +49,8 @@ import app.penmoss.analytics.typedLength
 import app.penmoss.editor.FormatState
 import app.penmoss.engine.bridge.FormatCommand
 import app.penmoss.engine.settings.LineSymbol
+import app.penmoss.ui.common.DialogButton
+import app.penmoss.ui.common.PenmossDialog
 import app.penmoss.ui.common.roles
 import app.penmoss.ui.common.symbolColour
 import app.penmoss.ui.open
@@ -300,34 +300,31 @@ fun LinkDialog(current: String?, onApply: (String) -> Unit, onDismiss: () -> Uni
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     val tracked = rememberTrackedDialog("link")
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (current == null) "Add a Link" else "Edit the Link") },
-        text = {
-            OutlinedTextField(
-                value = address,
-                onValueChange = { address = it },
-                label = { Text("Address") },
-                placeholder = { Text("penmoss.app") },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = {
-                    if (address.isNotBlank()) {
-                        tracked.done()
-                        onApply(address)
-                    }
-                }),
-                modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag("link-address").typedLength("link", "url", address),
-            )
-        },
-        confirmButton = {
-            TextButton(onClick = trackedClick("editor.link.apply", tracked.done { onApply(address) }), enabled = address.isNotBlank()) { Text("Link") }
-        },
-        dismissButton = {
+    PenmossDialog(
+        title = if (current == null) "Add a Link" else "Edit the Link",
+        onDismiss = onDismiss,
+        confirm = { DialogButton("Link", event = "editor.link.apply", onClick = tracked.done { onApply(address) }, enabled = address.isNotBlank()) },
+        dismiss = {
             Row {
-                if (current != null) TextButton(onClick = trackedClick("editor.link.remove", tracked.done { onApply("") })) { Text("Remove Link") }
-                TextButton(onClick = trackedClick("editor.link.cancel", onDismiss)) { Text("Cancel") }
+                if (current != null) DialogButton("Remove Link", event = "editor.link.remove", onClick = tracked.done { onApply("") })
+                DialogButton("Cancel", event = "editor.link.cancel", onClick = onDismiss)
             }
         },
-    )
+    ) {
+        OutlinedTextField(
+            value = address,
+            onValueChange = { address = it },
+            label = { Text("Address") },
+            placeholder = { Text("penmoss.app") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = {
+                if (address.isNotBlank()) {
+                    tracked.done()
+                    onApply(address)
+                }
+            }),
+            modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag("link-address").typedLength("link", "url", address),
+        )
+    }
 }

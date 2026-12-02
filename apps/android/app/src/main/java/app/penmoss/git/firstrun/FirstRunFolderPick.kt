@@ -41,6 +41,7 @@ import app.penmoss.analytics.typedLength
 import app.penmoss.ui.common.LucideAssets
 import app.penmoss.ui.common.LucideGlyph
 import app.penmoss.ui.common.OutlinedTextField
+import app.penmoss.ui.common.PenmossDialog
 import app.penmoss.ui.common.rememberLucideIcons
 import app.penmoss.ui.common.roles
 
@@ -300,17 +301,17 @@ private fun NewFolderDialog(inside: String, onDismiss: () -> Unit, onMake: (Stri
     var name by remember { mutableStateOf("") }
     var problem by remember { mutableStateOf<String?>(null) }
     val tracked = rememberTrackedDialog("newFolder")
-    androidx.compose.material3.AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("New Folder in ${folderWords(inside)}") },
-        text = {
+    PenmossDialog(
+        onDismiss = onDismiss,
+        title = "New Folder in ${folderWords(inside)}",
+        content = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(name, { name = it; problem = null }, Modifier.fillMaxWidth().testTag("first-run-new-folder").typedLength("newFolder", "name", name), label = { Text("Folder Name") }, singleLine = true)
                 problem?.let { Problem(it, "first-run-new-folder-problem") }
                 Lead("Made at the first sync.", small = true)
             }
         },
-        confirmButton = {
+        confirm = {
             Plain("Add Folder", "first-run-new-folder-add", "folder-plus", event = "firstrun.folder.add-folder") {
                 val words = folderNameProblem(name)
                 if (words != null) {
@@ -321,7 +322,7 @@ private fun NewFolderDialog(inside: String, onDismiss: () -> Unit, onMake: (Stri
                 }
             }
         },
-        dismissButton = { Plain("Cancel", "first-run-new-folder-cancel", "x", onClick = onDismiss, event = "firstrun.folder.cancel") },
+        dismiss = { Plain("Cancel", "first-run-new-folder-cancel", "x", onClick = onDismiss, event = "firstrun.folder.cancel") },
         shape = androidx.compose.ui.graphics.RectangleShape,
     )
 }

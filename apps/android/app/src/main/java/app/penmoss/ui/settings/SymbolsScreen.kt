@@ -8,18 +8,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
@@ -45,17 +41,18 @@ import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.DialogProperties
 import app.penmoss.analytics.rememberTrackedDialog
 import app.penmoss.analytics.trackedClick
 import app.penmoss.analytics.typedLength
 import app.penmoss.engine.settings.ColourLock
 import app.penmoss.engine.settings.LineSymbol
 import app.penmoss.engine.settings.LineSymbols
+import app.penmoss.ui.common.DialogButton
 import app.penmoss.ui.common.IconButton
 import app.penmoss.ui.common.LocalSymbolColours
 import app.penmoss.ui.common.OutlinedButton
 import app.penmoss.ui.common.OutlinedTextField
+import app.penmoss.ui.common.PenmossDialog
 import app.penmoss.ui.common.TextButton
 import app.penmoss.ui.common.Tip
 import app.penmoss.ui.common.roles
@@ -327,14 +324,13 @@ private fun SymbolDialog(
         )
     }
     val tracked = rememberTrackedDialog("symbolEditor")
-    AlertDialog(
-        onDismissRequest = onDismiss,
+    PenmossDialog(
+        onDismiss = onDismiss,
         // Clear of the keyboard (T51 manual pass): the dialog shrinks above it and its body
         // scrolls, so Remove, Cancel and Save stay in reach while the glyph or hex is typed.
-        modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing),
-        properties = DialogProperties(decorFitsSystemWindows = false),
-        title = { Text(if (isNew) "Add a Symbol" else "Edit ${initial.glyph}") },
-        text = {
+        clearOfKeyboard = true,
+        title = if (isNew) "Add a Symbol" else "Edit ${initial.glyph}",
+        content = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Glyph", style = MaterialTheme.roles.listHead)
                 // The symbol picker (A1569): every symbol and emoji, searched by name.
@@ -400,19 +396,15 @@ private fun SymbolDialog(
                 refused?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         },
-        confirmButton = {
-            TextButton(
-                onClick = trackedClick("settings.symbols.edit.save") {
-                    // A symbol goes by its glyph (A940): a changed glyph is its name too.
-                    val name = if (LineSymbols.glyphKey(glyph) == LineSymbols.glyphKey(initial.glyph) && !isNew) initial.name else glyph
-                    refused = onSave(LineSymbol(glyph, name, colour))
-                    if (refused == null) tracked.done()
-                },
-                enabled = glyphProblem == null,
-                modifier = Modifier.testTag("symbol-save"),
-            ) { Text(if (isNew) "Add" else "Save") }
+        confirm = {
+            DialogButton(if (isNew) "Add" else "Save", event = "settings.symbols.edit.save", onClick = {
+                // A symbol goes by its glyph (A940): a changed glyph is its name too.
+                val name = if (LineSymbols.glyphKey(glyph) == LineSymbols.glyphKey(initial.glyph) && !isNew) initial.name else glyph
+                refused = onSave(LineSymbol(glyph, name, colour))
+                if (refused == null) tracked.done()
+            }, enabled = glyphProblem == null, modifier = Modifier.testTag("symbol-save"))
         },
-        dismissButton = {
+        dismiss = {
             Row {
                 if (onRemove != null) {
                     TextButton(onClick = trackedClick("settings.symbols.edit.remove", tracked.done(onRemove)), modifier = Modifier.testTag("symbol-remove")) {
@@ -420,7 +412,7 @@ private fun SymbolDialog(
                         Text("Remove")
                     }
                 }
-                TextButton(onClick = trackedClick("settings.symbols.edit.cancel", onDismiss)) { Text("Cancel") }
+                DialogButton("Cancel", event = "settings.symbols.edit.cancel", onClick = onDismiss)
             }
         },
     )

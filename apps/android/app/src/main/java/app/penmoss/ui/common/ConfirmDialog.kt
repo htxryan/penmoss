@@ -1,11 +1,8 @@
 package app.penmoss.ui.common
 
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import app.penmoss.analytics.rememberTrackedDialog
 import app.penmoss.analytics.trackedClick
@@ -37,18 +34,15 @@ fun ConfirmDialog(
     recordOutsideDismiss: Boolean = false,
 ) {
     val tracked = rememberTrackedDialog(dialog)
-    AlertDialog(
-        onDismissRequest = if (recordOutsideDismiss) trackedClick(cancelEvent, onDismiss) else onDismiss,
-        title = { Text(title) },
-        text = { Text(body, bodyTag?.let { Modifier.testTag(it) } ?: Modifier, style = MaterialTheme.roles.body) },
-        confirmButton = {
-            TextButton(onClick = trackedClick(confirmEvent, tracked.done(onConfirm)), modifier = confirmTag?.let { Modifier.testTag(it) } ?: Modifier) {
-                Text(confirmLabel, color = if (destructive) MaterialTheme.colorScheme.error else Color.Unspecified)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = trackedClick(cancelEvent, onDismiss), modifier = cancelTag?.let { Modifier.testTag(it) } ?: Modifier) { Text(cancelLabel) }
-        },
+    PenmossDialog(
+        title = title,
+        onDismiss = if (recordOutsideDismiss) trackedClick(cancelEvent, onDismiss) else onDismiss,
         modifier = modifier,
-    )
+        confirm = {
+            DialogButton(confirmLabel, event = confirmEvent, onClick = tracked.done(onConfirm), modifier = confirmTag?.let { Modifier.testTag(it) } ?: Modifier, destructive = destructive)
+        },
+        dismiss = { DialogButton(cancelLabel, event = cancelEvent, onClick = onDismiss, modifier = cancelTag?.let { Modifier.testTag(it) } ?: Modifier) },
+    ) {
+        Text(body, bodyTag?.let { Modifier.testTag(it) } ?: Modifier)
+    }
 }

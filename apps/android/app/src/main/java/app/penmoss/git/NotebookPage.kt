@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
@@ -34,7 +33,9 @@ import androidx.compose.ui.unit.dp
 import app.penmoss.analytics.rememberTrackedDialog
 import app.penmoss.analytics.trackedClick
 import app.penmoss.ui.common.Button
+import app.penmoss.ui.common.DialogButton
 import app.penmoss.ui.common.FilledTonalButton
+import app.penmoss.ui.common.PenmossDialog
 import app.penmoss.ui.common.TextButton
 import app.penmoss.ui.settings.GroupTitle
 import app.penmoss.ui.settings.Help
@@ -403,10 +404,10 @@ private fun RemoveDialog(row: GitRow, actions: GitNotebooksActions, onDismiss: (
     val pending = counted ?: row.status?.pending?.size?.takeIf { it > 0 }
     val old = row.oldCopies?.takeIf { it.total > 0 }
     val tracked = rememberTrackedDialog("confirm")
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Remove ${row.view.name}?") },
-        text = {
+    PenmossDialog(
+        onDismiss = onDismiss,
+        title = "Remove ${row.view.name}?",
+        content = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     "Its clone and its notes on this phone go; the repository keeps them. " + when {
@@ -419,21 +420,19 @@ private fun RemoveDialog(row: GitRow, actions: GitNotebooksActions, onDismiss: (
                     Modifier.testTag("gitRemoveWords"),
                 )
                 if (old != null) {
-                    TextButton(onClick = trackedClick("settings.git-notebooks.remove.save-text") { actions.onSaveUnrecovered(row.view.localId) }, Modifier.testTag("gitRemoveSave")) { Text("Save Their Text First") }
+                    DialogButton("Save Their Text First", event = "settings.git-notebooks.remove.save-text", onClick = { actions.onSaveUnrecovered(row.view.localId) }, modifier = Modifier.testTag("gitRemoveSave"))
                 }
             }
         },
-        confirmButton = {
+        confirm = {
             // Changes not pushed (or not known yet): Push First, as on the Mac (T39 pass 3 review, A913).
             val unpushed = pending != 0
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (unpushed) TextButton(onClick = trackedClick("settings.git-notebooks.remove.push-first", onPushFirst), Modifier.testTag("gitRemovePushFirst")) { Text("Push First") }
-                TextButton(onClick = trackedClick(if (unpushed) "settings.git-notebooks.remove.anyway" else "settings.git-notebooks.remove.confirm", tracked.done(onRemove)), Modifier.testTag("gitRemoveConfirm")) {
-                    Text(if (unpushed) "Remove Anyway" else "Remove", color = MaterialTheme.colorScheme.error)
-                }
+                if (unpushed) DialogButton("Push First", event = "settings.git-notebooks.remove.push-first", onClick = onPushFirst, modifier = Modifier.testTag("gitRemovePushFirst"))
+                DialogButton(if (unpushed) "Remove Anyway" else "Remove", event = if (unpushed) "settings.git-notebooks.remove.anyway" else "settings.git-notebooks.remove.confirm", onClick = tracked.done(onRemove), modifier = Modifier.testTag("gitRemoveConfirm"), destructive = true)
             }
         },
         // "Keep It", as the Mac's Remove asks (GitNotebooksSettings).
-        dismissButton = { TextButton(onClick = trackedClick("settings.git-notebooks.remove.keep", onDismiss)) { Text("Keep It") } },
+        dismiss = { DialogButton("Keep It", event = "settings.git-notebooks.remove.keep", onClick = onDismiss) },
     )
 }

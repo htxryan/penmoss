@@ -42,7 +42,7 @@ object ControlScan {
 
     private val MODIFIERS = Regex("\\.(clickable|combinedClickable|toggleable|triStateToggleable|selectable)\\b")
 
-    private val DIALOGS = Regex(QUALIFIED + "(AlertDialog|BasicAlertDialog|Dialog|ModalBottomSheet|DatePickerDialog|TimePickerDialog)\\s*\\(")
+    private val DIALOGS = Regex(QUALIFIED + "(AlertDialog|BasicAlertDialog|PenmossDialog|Dialog|ModalBottomSheet|DatePickerDialog|TimePickerDialog)\\s*\\(")
 
     /** Text fields (PEN-177): in a dialog or sheet, each records its typed length (`typedLength`). */
     private val TEXT_FIELDS = Regex(QUALIFIED + "(OutlinedTextField|TextField|BasicTextField)\\s*\\(")
@@ -63,10 +63,10 @@ object ControlScan {
     private val TAP_GESTURES = Regex("\\bdetectTapGestures\\b")
 
     /**
-     * The first run's own buttons and choices (FirstRunFrame.kt), which have no id of their own:
-     * each call names its `event =` (PEN-175).
+     * The first run's own buttons and choices (FirstRunFrame.kt), and a dialog's answers
+     * (`DialogButton`), which have no id of their own: each call names its `event =` (PEN-175).
      */
-    private val WRAPPERS = Regex(QUALIFIED + "(Primary|Plain|Options|Link)\\s*\\(")
+    private val WRAPPERS = Regex(QUALIFIED + "(Primary|Plain|Options|Link|DialogButton)\\s*\\(")
 
     /** A named lambda argument that is a control's content (`text = { … }`), not what it does (`onClick = { … }`). */
     private val CONTENT_ARG = Regex("^\\s*(\\w+)\\s*=\\s*\\{")
