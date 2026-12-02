@@ -11,85 +11,24 @@
  */
 import { mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type {
-  DesktopReleaseNote,
-  DesktopReleaseNotes,
-  DesktopReleaseNotesRelease,
-} from '../../web/src/desktop/bridge';
+import {
+  NOTES_FILE,
+  parseReleaseNotesFile,
+  type ReleaseNotesFile,
+} from '@penmoss/core/release-notes';
 import { FEED_URLS, type UpdateChannel, type UpdateMode } from './updater';
 import { writeFileAtomic } from './atomic-file';
 
-export const NOTES_FILE = 'release-notes.json';
+export { NOTES_FILE, type ReleaseNotesFile };
 export const NOTES_EVERY_MS = 60 * 60 * 1000;
 /** The largest file read: the record grows by a few notes a build, so this is years of them. */
 const NOTES_MAX_BYTES = 4 * 1024 * 1024;
 
-type ReleaseNote = DesktopReleaseNote;
-type NoteKind = ReleaseNote['kind'];
-type NotePlatform = NonNullable<ReleaseNote['platform']>;
-type ReleaseNotesRelease = DesktopReleaseNotesRelease;
-/** What the page gets: the page's own type (ipc-contract.ts). */
-export type ReleaseNotesFile = DesktopReleaseNotes;
-
-// The kinds .github/scripts/release-note.mjs writes; site/src/releases.mjs and the web's
-// updates/notes.ts list them in the same order.
-const KINDS: readonly unknown[] = ['new', 'improved', 'fixed'];
-const PLATFORMS: readonly unknown[] = ['mac', 'android', null];
-
-const isBuild = (value: unknown): value is number =>
-  typeof value === 'number' && Number.isInteger(value) && value >= 0;
-
-function note(value: unknown): ReleaseNote | null {
-  const v = value as Partial<Record<keyof ReleaseNote, unknown>> | null;
-  if (!v || typeof v !== 'object') return null;
-  if (!isBuild(v.build) || !isBuild(v.pr) || !KINDS.includes(v.kind)) return null;
-  if (!PLATFORMS.includes(v.platform ?? null) || typeof v.text !== 'string') return null;
-  return {
-    build: v.build,
-    pr: v.pr,
-    kind: v.kind as NoteKind,
-    platform: (v.platform ?? null) as NotePlatform | null,
-    text: v.text,
-  };
-}
-
-function release(value: unknown): ReleaseNotesRelease | null {
-  const v = value as Partial<Record<keyof ReleaseNotesRelease, unknown>> | null;
-  if (!v || typeof v !== 'object') return null;
-  if (typeof v.version !== 'string' || typeof v.tag !== 'string' || !isBuild(v.build)) return null;
-  return {
-    version: v.version,
-    tag: v.tag,
-    build: v.build,
-    date: typeof v.date === 'string' ? v.date : '',
-  };
-}
-
 /**
- * A notes file as the page may read it, or null when it isn't one. A newer schema is kept as
- * just its number, so the page says to read the notes on GitHub; schema 1 must be whole.
+ * A notes file as the page may read it, or null when it isn't one (core's schema, PEN-227). A
+ * newer schema is kept as just its number, so the page says to read the notes on GitHub.
  */
-export function parseNotes(text: string): ReleaseNotesFile | null {
-  let value: unknown;
-  try {
-    value = JSON.parse(text);
-  } catch {
-    return null;
-  }
-  const v = value as { schema?: unknown; generated?: unknown; notes?: unknown; releases?: unknown };
-  if (!v || typeof v !== 'object' || !isBuild(v.schema) || v.schema < 1) return null;
-  if (v.schema > 1) return { schema: v.schema, generated: '', notes: [], releases: [] };
-  if (!Array.isArray(v.notes) || !Array.isArray(v.releases)) return null;
-  const notes = v.notes.map(note);
-  const releases = v.releases.map(release);
-  if (notes.includes(null) || releases.includes(null)) return null;
-  return {
-    schema: 1,
-    generated: typeof v.generated === 'string' ? v.generated : '',
-    notes: notes as ReleaseNote[],
-    releases: releases as ReleaseNotesRelease[],
-  };
-}
+export const parseNotes = parseReleaseNotesFile;
 
 interface ReleaseNotesOptions {
   /** Where the cache is kept: the app's userData. */

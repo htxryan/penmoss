@@ -20,19 +20,13 @@ import type {
   DesktopReleaseNotes,
   DesktopReleaseNotesRelease,
 } from '../desktop/bridge';
+import {
+  NOTE_KIND_LABELS,
+  NOTE_KINDS,
+  NOTES_SCHEMA,
+  type NoteKind,
+} from '@penmoss/core/release-notes';
 import { capitalise, counted } from '@penmoss/core/words';
-
-/** The `release-notes.json` schema this app reads; a newer file shows a link instead. */
-const NOTES_SCHEMA = 1;
-
-const KIND_ORDER = ['new', 'improved', 'fixed'] as const;
-type NoteKind = (typeof KIND_ORDER)[number];
-
-const KIND_LABELS: Readonly<Record<NoteKind, string>> = {
-  new: 'New',
-  improved: 'Improved',
-  fixed: 'Fixed',
-};
 
 interface NoteGroup {
   readonly kind: NoteKind;
@@ -106,9 +100,9 @@ function range(
 }
 
 function groupNotes(notes: readonly DesktopReleaseNote[]): NoteGroup[] {
-  return KIND_ORDER.map((kind) => ({
+  return NOTE_KINDS.map((kind) => ({
     kind,
-    label: KIND_LABELS[kind],
+    label: NOTE_KIND_LABELS[kind],
     notes: notes.filter((note) => note.kind === kind),
   })).filter((group) => group.notes.length > 0);
 }
