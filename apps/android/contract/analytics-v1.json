@@ -262,6 +262,40 @@
     "tree": {}
   },
   "nameProps": {
+    "app.clip": {
+      "result": {
+        "type": "enum",
+        "values": ["saved", "link-only", "failed"]
+      },
+      "reason": {
+        "type": "enum",
+        "values": [
+          "scheme",
+          "address",
+          "network",
+          "offline",
+          "timeout",
+          "status",
+          "redirects",
+          "type",
+          "size",
+          "screenshot",
+          "busy"
+        ]
+      },
+      "text": {
+        "type": "bool"
+      },
+      "screenshot": {
+        "type": "bool"
+      },
+      "pictures": {
+        "type": "count"
+      },
+      "took": {
+        "type": "duration"
+      }
+    },
     "app.window": {
       "window": {
         "type": "enum",
@@ -442,7 +476,7 @@
     "tree": ["mac", "android", "browser"]
   },
   "catalogue": {
-    "app": ["launch", "quit", "foreground", "background", "window", "layout"],
+    "app": ["launch", "quit", "foreground", "background", "window", "layout", "clip"],
     "command": [
       "app.palette",
       "app.quickOpen",
@@ -783,7 +817,11 @@
       "calendar.week",
       "capture.cancel",
       "capture.destination",
+      "capture.link-only",
+      "capture.page-text",
       "capture.save",
+      "capture.screenshot",
+      "capture.try-again",
       "cheatsheet.close",
       "colour-picker.open",
       "colour-picker.swatch",
@@ -948,6 +986,8 @@
       "settings.quick-capture.hotkey.cancel",
       "settings.quick-capture.hotkey.change",
       "settings.quick-capture.notebook-link",
+      "settings.quick-capture.page-text",
+      "settings.quick-capture.screenshot",
       "settings.search.result",
       "settings.shortcuts.clear-keys",
       "settings.shortcuts.conflict.cancel",
@@ -1128,6 +1168,7 @@
       "capture.refused.discard",
       "capture.refused.discard.cancel",
       "capture.refused.discard.confirm",
+      "capture.refused.link-only",
       "capture.refused.retry",
       "capture.refused.without-pictures",
       "colour-picker.custom",
@@ -1642,6 +1683,8 @@
       "template.daily",
       "template.weekly",
       "capture.destination",
+      "capture.pageText",
+      "capture.screenshot",
       "note.fullWidth",
       "ai.description",
       "ai.description.global",

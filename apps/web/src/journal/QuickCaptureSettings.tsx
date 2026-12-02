@@ -1,6 +1,10 @@
 import {
   CAPTURE_DESTINATION_SETTING,
+  CAPTURE_PAGE_TEXT_SETTING,
+  CAPTURE_SCREENSHOT_SETTING,
   captureDestinationOf,
+  capturePageTextOf,
+  captureScreenshotOf,
   type CaptureDestination,
 } from '@penmoss/core/settings';
 import { Icon } from '@penmoss/ui/icons';
@@ -12,7 +16,7 @@ import { gitNotebookPath, linkHandler } from '../router';
 import { SourcesContext } from '../sources/hooks';
 import type { SourcesState } from '../sources/registry';
 import { useWorkspace, useWorkspaceState } from '../workspace/hooks';
-import { GroupHead, SettingRow } from '../pages/settings-rows';
+import { GroupHead, SettingRow, Switch } from '../pages/settings-rows';
 import './writing.css';
 import { SettingsHeader } from '../pages/SettingsHeader';
 import { addressOf } from '../address';
@@ -101,6 +105,7 @@ export function QuickCaptureSettings() {
         The capture window can choose the other place for a single capture.
       </p>
       <PrimaryNotebookRow />
+      <ClipSettings />
       {onMac() ? (
         <>
           <GroupHead>This Mac</GroupHead>
@@ -146,5 +151,66 @@ function PrimaryNotebookRow() {
         ) : null}
       </SettingRow>
     </div>
+  );
+}
+
+/**
+ * Links (PEN-213): whether a capture holding a link starts with Save Page Text and Save
+ * Screenshot ticked. Synced, as where captures save is; the form's choice is for one capture.
+ */
+function ClipSettings() {
+  const workspace = useWorkspace();
+  useWorkspaceState(); // follow the switches as they change, here or by sync
+  const settings = workspace.settings();
+  const id = useId();
+  return (
+    <>
+      <GroupHead>Links</GroupHead>
+      <div className="settings-group" data-testid="capture-clip-settings">
+        <SettingRow
+          setting="save-page-text"
+          label="Save Page Text"
+          labelFor={`${id}-text`}
+          help={
+            <span>
+              When a capture holds a link, start with its page’s text and pictures saved in a new
+              note.
+            </span>
+          }
+          helpId={`${id}-text-help`}
+          testId="capture-page-text-setting"
+        >
+          <Switch
+            id={`${id}-text`}
+            checked={capturePageTextOf(settings)}
+            aria-describedby={`${id}-text-help`}
+            data-event="settings.quick-capture.page-text"
+            data-testid="capture-page-text-switch"
+            onChange={(event) =>
+              workspace.setSetting(CAPTURE_PAGE_TEXT_SETTING, event.target.checked)
+            }
+          />
+        </SettingRow>
+        <SettingRow
+          setting="save-screenshot"
+          label="Save Screenshot"
+          labelFor={`${id}-shot`}
+          help={<span>Start with a full-length picture of the page saved too.</span>}
+          helpId={`${id}-shot-help`}
+          testId="capture-screenshot-setting"
+        >
+          <Switch
+            id={`${id}-shot`}
+            checked={captureScreenshotOf(settings)}
+            aria-describedby={`${id}-shot-help`}
+            data-event="settings.quick-capture.screenshot"
+            data-testid="capture-screenshot-switch"
+            onChange={(event) =>
+              workspace.setSetting(CAPTURE_SCREENSHOT_SETTING, event.target.checked)
+            }
+          />
+        </SettingRow>
+      </div>
+    </>
   );
 }

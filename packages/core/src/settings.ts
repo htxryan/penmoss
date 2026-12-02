@@ -38,6 +38,10 @@ export const TIME_ZONE_SETTING = 'timeZone';
 export const templateSetting = (kind: PeriodKind): `template.${PeriodKind}` => `template.${kind}`;
 /** Where Quick Capture's form starts (A947): `daily` or `inbox`. */
 export const CAPTURE_DESTINATION_SETTING = 'capture.destination';
+/** Whether a capture holding a link starts with Save Page Text ticked (PEN-213): on unless `false`. */
+export const CAPTURE_PAGE_TEXT_SETTING = 'capture.pageText';
+/** Whether a capture holding a link starts with Save Screenshot ticked (PEN-213): only for `true`. */
+export const CAPTURE_SCREENSHOT_SETTING = 'capture.screenshot';
 /** Full-width notes (T41, A501): `true`, or the theme's width. */
 export const FULL_WIDTH_SETTING = 'note.fullWidth';
 /** Whether a button shows in the note's title bar (`noteBar.<button>`). */
@@ -136,6 +140,16 @@ export type CaptureDestination = 'daily' | 'inbox';
 /** Where Quick Capture's form starts (A947): today's note while unset. */
 export function captureDestinationOf(settings: Settings): CaptureDestination {
   return settings[CAPTURE_DESTINATION_SETTING] === 'inbox' ? 'inbox' : 'daily';
+}
+
+/** Whether Quick Capture's Save Page Text box starts ticked: on unless turned off. */
+export function capturePageTextOf(settings: Settings): boolean {
+  return settings[CAPTURE_PAGE_TEXT_SETTING] !== false;
+}
+
+/** Whether Quick Capture's Save Screenshot box starts ticked: off unless turned on. */
+export function captureScreenshotOf(settings: Settings): boolean {
+  return settings[CAPTURE_SCREENSHOT_SETTING] === true;
 }
 
 /** Whether the empty window's heading is a dad joke: on unless turned off (`false`). */

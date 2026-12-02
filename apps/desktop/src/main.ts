@@ -56,6 +56,7 @@ import { IpcHandlers } from './ipc';
 import { registerAgentsIpc } from './ipc/agents';
 import { registerAiIpc } from './ipc/ai';
 import { registerAnalyticsIpc } from './ipc/analytics';
+import { registerClipIpc } from './ipc/clip';
 import { registerFeedbackIpc } from './ipc/feedback';
 import { registerGitIpc } from './ipc/git';
 import { registerGitHubIpc } from './ipc/github';
@@ -120,6 +121,7 @@ function registerIpc(): void {
   registerMeaningIpc(ipc);
   registerUpdatesIpc(ipc);
   registerFeedbackIpc(ipc);
+  registerClipIpc(ipc);
   registerAnalyticsIpc(ipc);
   registerAiIpc(ipc);
 }

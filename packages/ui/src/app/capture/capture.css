@@ -62,6 +62,41 @@
   accent-color: var(--pm-accent);
 }
 
+/* A page is always its own Inbox note (PEN-213): while a clip box is ticked, the choice rests. */
+.capture-dest:disabled label {
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* Save Page Text and Save Screenshot, when the capture holds a link (PEN-213). */
+.capture-clip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.9rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--pm-muted);
+  font-size: var(--pm-text-item);
+}
+
+.capture-clip label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  cursor: pointer;
+}
+
+.capture-clip input {
+  accent-color: var(--pm-accent);
+}
+
+.capture-hint {
+  margin: 0;
+  color: var(--pm-muted);
+  font-size: var(--pm-text-help);
+}
+
 /* Which notebook a capture goes into, when there is more than one (A888, A914). */
 .capture-into {
   display: flex;

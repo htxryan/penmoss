@@ -53,6 +53,11 @@ interface DesktopConfig {
    */
   readonly testMacWindow: boolean;
   /**
+   * Web clips may fetch from this Mac's loopback address (PEN-213): the suite's fixture site
+   * (`PENMOSS_TEST_CLIP_LOCAL=1`, dev builds only). Never in a packaged app.
+   */
+  readonly testClipLocal: boolean;
+  /**
    * Search by meaning's service (T76): `off` does not start it, `no-download` never downloads
    * the model (`PENMOSS_TEST_MEANING`, unpackaged builds only; the Electron suite).
    */
@@ -143,6 +148,7 @@ export function desktopConfig(options: {
       dev('PENMOSS_TEST_GIT_CONFIG'),
     ),
     testMacWindow: dev('PENMOSS_TEST_MAC_WINDOW') === '1',
+    testClipLocal: dev('PENMOSS_TEST_CLIP_LOCAL') === '1',
     testMeaning: ((value) => (value === 'off' || value === 'no-download' ? value : null))(
       dev('PENMOSS_TEST_MEANING'),
     ),

@@ -51,16 +51,25 @@ export function sanitizeClipboardHTML(
   const ctx: Context = {
     out,
     walk: { children: cleanChildren, node: cleanNode },
-    options: { localImages: options.localImages ?? 'drop' },
+    options: {
+      localImages: options.localImages ?? 'drop',
+      remoteImages: options.remoteImages ?? 'link',
+    },
     fromPenmoss,
     marker: fromPenmoss ? trusted : null,
     rules: styleRules(source),
     localImages: [],
+    remoteImages: [],
   };
   const body = out.body;
   cleanChildren(source.body, body, ctx, { marks: NO_MARKS, inLink: false });
   tidyBlocks(body, ctx);
-  return { html: body.innerHTML, localImages: ctx.localImages, fromPenmoss };
+  return {
+    html: body.innerHTML,
+    localImages: ctx.localImages,
+    remoteImages: ctx.remoteImages,
+    fromPenmoss,
+  };
 }
 
 function cleanChildren(from: Node, to: Element, ctx: Context, scope: Scope): void {

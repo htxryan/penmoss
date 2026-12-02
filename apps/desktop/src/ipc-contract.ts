@@ -51,6 +51,7 @@ import type {
   RepoList,
   ReportLogs,
 } from '../../web/src/desktop/bridge';
+import type { ClipPageAnswer, ClipPictureAnswer, ClipRenderAnswer } from '@penmoss/core/clip';
 import type { StoreReply, StoreRequest } from './store-requests';
 
 /**
@@ -122,6 +123,12 @@ interface Invokes {
   menuBarIconGet: Call<[], boolean | null>;
   menuBarIconSet: Call<[shown: boolean], boolean | null>;
   feedbackCapture: Call<[], Uint8Array | null>;
+  clipPage: Call<[url: string], ClipPageAnswer>;
+  clipPicture: Call<[url: string], ClipPictureAnswer>;
+  clipRender: Call<
+    [url: string, want: { readonly html: boolean; readonly screenshot: boolean }],
+    ClipRenderAnswer
+  >;
   feedbackFile: Call<
     [
       payload: string,
@@ -294,6 +301,11 @@ export const INVOKE = {
   // Send feedback (T49, A798): a PNG of the asking window; filed with the person's GitHub token
   // (T57, A1010, A1012), which is never sent back to a page.
   feedbackCapture: { channel: 'penmoss:feedback:capture', from: 'window' },
+  // Web clips (PEN-213): any app page, the capture window's too, asks main for a page, its
+  // pictures and a screenshot; main fetches only public addresses, with no cookies.
+  clipPage: { channel: 'penmoss:clip:page', from: 'app' },
+  clipPicture: { channel: 'penmoss:clip:picture', from: 'app' },
+  clipRender: { channel: 'penmoss:clip:render', from: 'app' },
   feedbackFile: { channel: 'penmoss:feedback:file', from: 'window' },
   githubTokenStatus: { channel: 'penmoss:github-token:status', from: 'window' },
   githubTokenSave: {

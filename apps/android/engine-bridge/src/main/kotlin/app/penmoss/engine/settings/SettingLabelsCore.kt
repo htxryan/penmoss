@@ -17,6 +17,8 @@ internal object SettingLabelsCore {
         "template.daily" to "Daily Template",
         "template.weekly" to "Weekly Template",
         "capture.destination" to "Quick Capture",
+        "capture.pageText" to "Save Page Text",
+        "capture.screenshot" to "Save Screenshot",
         "note.fullWidth" to "Note Width",
         "symbols.list" to "Symbols",
         "font.interface" to "Interface Font",

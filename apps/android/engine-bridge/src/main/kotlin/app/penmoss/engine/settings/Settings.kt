@@ -46,6 +46,10 @@ object SettingKeys {
     /** Android's drawer lists Quick Access's notes themselves (A1622): the phones' alone. */
     const val QUICK_ACCESS_IN_DRAWER = "quickAccess.inDrawer"
 
+    /** Whether a capture holding a link starts with Save Page Text and Save Screenshot ticked (PEN-213). */
+    const val CAPTURE_PAGE_TEXT = "capture.pageText"
+    const val CAPTURE_SCREENSHOT = "capture.screenshot"
+
     /** A custom theme, validated by the server, is sent under this prefix and its id. */
     const val CUSTOM_THEME_PREFIX = "theme.custom."
 
@@ -54,6 +58,7 @@ object SettingKeys {
         THEME, MODE, TIME_ZONE, DAILY_TEMPLATE, WEEKLY_TEMPLATE, CAPTURE, FULL_WIDTH, SYMBOLS,
         INTERFACE_FONT, NOTE_FONT, NOTE_FONT_SIZE, QUICK_ACCESS,
         SECTION_ORDER, HIDDEN_SECTIONS, RECENT_COUNT, QUICK_ACCESS_NOTEBOOK, QUICK_ACCESS_IN_DRAWER,
+        CAPTURE_PAGE_TEXT, CAPTURE_SCREENSHOT,
     )
 }
 
@@ -107,6 +112,8 @@ object SettingDefaults {
         SettingKeys.RECENT_COUNT to JsonPrimitive(SidebarLayout.RECENT_DEFAULT),
         SettingKeys.QUICK_ACCESS_NOTEBOOK to JsonPrimitive(false),
         SettingKeys.QUICK_ACCESS_IN_DRAWER to JsonPrimitive(false),
+        SettingKeys.CAPTURE_PAGE_TEXT to JsonPrimitive(true),
+        SettingKeys.CAPTURE_SCREENSHOT to JsonPrimitive(false),
     )
 }
 
@@ -194,6 +201,14 @@ data class Settings(val values: JsonObject = JsonObject(emptyMap())) {
     /** Whether Android's drawer lists Quick Access's notes themselves (A1622). */
     val quickAccessInDrawer: Boolean
         get() = (values[SettingKeys.QUICK_ACCESS_IN_DRAWER] as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull == true
+
+    /** Whether a capture holding a link starts with Save Page Text ticked (PEN-213): on unless `false`. */
+    val capturePageText: Boolean
+        get() = (values[SettingKeys.CAPTURE_PAGE_TEXT] as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull != false
+
+    /** Whether a capture holding a link starts with Save Screenshot ticked (PEN-213): only for `true`. */
+    val captureScreenshot: Boolean
+        get() = (values[SettingKeys.CAPTURE_SCREENSHOT] as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull == true
 
     /** Whether the Display shortcut [key] shows (A576): only `false` hides one, as core's `sidebarShows`. */
     fun shows(key: String): Boolean {
