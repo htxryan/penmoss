@@ -190,6 +190,7 @@ internal fun NavGraphBuilder.homeRoutes(root: RootUi, sync: SyncLine) {
             // Each outlives the screen: a capture sent again, or discarded, as the person asked.
             onRetry = { graph.device.launchReporting(Dispatchers.Main.immediate) { graph.captures.retry(it.id) } },
             onWithoutPictures = { graph.device.launchReporting(Dispatchers.Main.immediate) { graph.captures.sendWithoutMissingPictures(it.id) } },
+            onLinkOnly = { graph.device.launchReporting(Dispatchers.Main.immediate) { graph.captures.linkOnly(it.id) } },
             onDiscard = { graph.device.launchReporting(Dispatchers.Main.immediate) { graph.captures.discard(it.id) } },
         )
     }

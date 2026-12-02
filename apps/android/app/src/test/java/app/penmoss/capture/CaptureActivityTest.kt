@@ -7,7 +7,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertWidthIsAtLeast
@@ -39,6 +42,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -127,12 +131,35 @@ class CaptureActivityTest {
                 .putExtra(Intent.EXTRA_SUBJECT, "Penmoss for Android"),
         )
         compose.onNodeWithTag("captureText").assert(hasText("Penmoss for Android\n<https://penmoss.app/android>"))
-        compose.onNodeWithTag("captureDaily").assertIsSelected()
+        // A link: its page is saved (PEN-213), Save Page Text ticked as Settings starts it, so the
+        // destination rests on a new note in Inbox.
+        compose.onNodeWithTag("capturePageText").assertIsOn()
+        compose.onNodeWithTag("captureScreenshot").assertIsOff()
+        compose.onNodeWithTag("captureInbox").assertIsSelected().assertIsNotEnabled()
+        compose.onNodeWithText("Pages always go in a new note in Inbox.").assertExists()
         compose.onNodeWithTag("captureSave").performClick()
         await { stored().isNotEmpty() }
         val capture = stored().single()
         assertEquals("Penmoss for Android\n<https://penmoss.app/android>", capture.text)
+        assertEquals("https://penmoss.app/android", capture.clipUrl)
+        assertTrue(capture.clipText)
+        assertFalse(capture.clipShot)
+        // Where it was meant to go, should the page not be saved and the person save the link only.
         assertEquals(CaptureRequest.DAILY, capture.destination)
+        awaitClosed()
+        assertEquals("Saving the page as a new note in Inbox.", ShadowToast.getTextOfLatestToast())
+    }
+
+    @Test
+    fun aLinkWithBothBoxesClearedIsSavedAsTypedWhereChosen() {
+        phone()
+        launch(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "https://penmoss.app/android"))
+        compose.onNodeWithTag("capturePageText").performClick().assertIsOff()
+        compose.onNodeWithTag("captureDaily").assertIsSelected().assertIsEnabled()
+        compose.onNodeWithText("Pages always go in a new note in Inbox.").assertDoesNotExist()
+        compose.onNodeWithTag("captureSave").performClick()
+        await { stored().isNotEmpty() }
+        assertNull(stored().single().clipUrl)
         awaitClosed()
         assertEquals("Saved to today’s note.", ShadowToast.getTextOfLatestToast())
     }

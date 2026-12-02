@@ -34,6 +34,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -513,6 +515,33 @@ class SettingsScreensTest {
         compose.onNodeWithText("Your primary notebook · change it on All Notebooks").assertIsDisplayed()
         compose.onNodeWithTag("captureNotebook").performClick()
         assertEquals(1, notebooks)
+    }
+
+    @Test
+    fun quickCaptureLinksSetWhereTheBoxesStart() {
+        var pageText by mutableStateOf(true)
+        var screenshot by mutableStateOf(false)
+        compose.setContent {
+            PenmossTheme {
+                QuickCaptureScreen(
+                    "daily",
+                    enabled = true,
+                    onChoose = {},
+                    onBack = {},
+                    notebook = "Personal",
+                    pageText = pageText,
+                    screenshot = screenshot,
+                    onPageText = { pageText = it },
+                    onScreenshot = { screenshot = it },
+                )
+            }
+        }
+        compose.onNodeWithText("Links").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("capturePageTextSetting").performScrollTo().assertIsOn().performClick()
+        assertEquals(false, pageText)
+        compose.onNodeWithTag("captureScreenshotSetting").performScrollTo().assertIsOff().performClick()
+        assertEquals(true, screenshot)
+        compose.onNodeWithTag("captureScreenshotSetting").assertIsOn()
     }
 
     @Test

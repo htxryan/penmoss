@@ -609,6 +609,14 @@ interface CaptureDao {
     @Query("UPDATE captures SET text = :text, pictures = :pictures WHERE id = :id")
     suspend fun rewrite(id: String, text: String, pictures: String)
 
+    /** A clip's page saved (PEN-213): the note's text, the pictures it names, its title and source. */
+    @Query("UPDATE captures SET text = :text, pictures = :pictures, clipTitle = :title, clipSource = :source WHERE id = :id")
+    suspend fun clipped(id: String, text: String, pictures: String, title: String, source: String)
+
+    /** Save Link Only (PEN-213): the capture goes as typed, where it was meant to. */
+    @Query("UPDATE captures SET clipUrl = NULL, clipText = 0, clipShot = 0, clipTitle = NULL, clipSource = NULL WHERE id = :id")
+    suspend fun linkOnly(id: String)
+
     @Query("SELECT COUNT(*) FROM captures WHERE refused IS NULL")
     fun observeWaiting(): Flow<Int>
 

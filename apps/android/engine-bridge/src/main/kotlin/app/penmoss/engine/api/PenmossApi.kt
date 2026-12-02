@@ -255,6 +255,16 @@ interface PenmossApi {
     suspend fun capture(request: CaptureRequest): CaptureReply
 
     /**
+     * Reads a fetched web page (PEN-213) as the Mac does (`@penmoss/editor/clip`): its title,
+     * credit, article and the pictures it shows. The phone fetches; the engine page reads.
+     */
+    suspend fun clipRead(url: String, contentType: String?, bytes: ByteArray): ClipRead =
+        throw UnsupportedOperationException("clipRead")
+
+    /** Puts a web clip's note together (PEN-213), as every client does. */
+    suspend fun clipCompose(request: ClipComposeRequest): ClipNote = throw UnsupportedOperationException("clipCompose")
+
+    /**
      * The sample notes the first run's new git notebook starts with (`POST /api/sample-notes`,
      * PEN-211): the notebook page writes them as the Mac does. The guide's id, or null when the
      * notebook had notes already and nothing was written.

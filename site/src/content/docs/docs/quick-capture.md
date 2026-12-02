@@ -17,4 +17,6 @@ Share text, a link or pictures to **Penmoss** from any app, or add the **Capture
 
 When a capture holds a link, **Save Page Text** keeps the page's text and pictures, and **Save Screenshot** keeps a picture of the whole page. Either one saves the page as a new note in `Inbox`, with the link at the top. If the page can't be saved, **Save Link Only** keeps the capture as you typed it.
 
+On Android the page is saved when the capture is sent, so one made offline waits until you're back online. One whose page can't be saved waits on Home, with **Save Link Only**.
+
 **Settings → Quick Capture → Links** sets which boxes start ticked.

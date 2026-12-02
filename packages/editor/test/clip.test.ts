@@ -4,7 +4,15 @@ import { join } from 'node:path';
 import * as core from '@penmoss/core';
 import { CLIP_LIMITS, decodePage } from '@penmoss/core/clip';
 import { describe, expect, it } from 'vitest';
-import { clipNote, hostAndPath, ownWords, pageMarkdown, readPage } from '../src/clip';
+import {
+  clipNote,
+  composeClip,
+  hostAndPath,
+  ownWords,
+  pageMarkdown,
+  readPage,
+  type ReadPage,
+} from '../src/clip';
 
 const fixture = (name: string) =>
   new Uint8Array(readFileSync(join(import.meta.dirname, 'clip-fixtures', name)));
@@ -188,5 +196,49 @@ describe('hostAndPath', () => {
   it('names a page by its host and path', () => {
     expect(hostAndPath('https://www.example.com/a/b/')).toBe('example.com/a/b');
     expect(hostAndPath('https://example.com/caf%C3%A9')).toBe('example.com/café');
+  });
+});
+
+describe('composeClip', () => {
+  it('makes the note from a page read elsewhere and sent as JSON (Android’s engine page)', () => {
+    const sent = JSON.parse(JSON.stringify(read(page('article.html')))) as ReadPage;
+    const note = composeClip(
+      {
+        url: 'https://garden.example/moved',
+        finalUrl: ADDRESS,
+        text: 'https://garden.example/moved\nFor the beds',
+        read: sent,
+        stored: new Map([[sent.pictures[0]!, path(0)]]),
+        screenshot: { path: path(9), cut: false },
+      },
+      new DOMParser(),
+      core,
+    );
+    expect(note.title).toBe('How to Grow Tomatoes');
+    expect(note.source).toBe(ADDRESS);
+    expect(note.body).toMatch(/^<https:\/\/garden\.example\/moved>\n\n\*Ada Gardener/);
+    expect(note.body).toContain('For the beds');
+    expect(note.body).toContain(`![Tomato seedlings|800x600](${path(0)})`);
+    expect(note.body).toContain(
+      `## Screenshot\n\n![Screenshot of How to Grow Tomatoes](${path(9)})`,
+    );
+  });
+
+  it('names the page by its address when only a screenshot was asked for', () => {
+    const note = composeClip(
+      {
+        url: ADDRESS,
+        finalUrl: ADDRESS,
+        text: ADDRESS,
+        read: null,
+        stored: new Map(),
+        screenshot: { path: path(1), cut: true },
+      },
+      new DOMParser(),
+      core,
+    );
+    expect(note.title).toBe('garden.example/veg/tomatoes');
+    expect(note.body).not.toContain('No readable text');
+    expect(note.body).toContain('the page is longer');
   });
 });

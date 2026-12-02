@@ -327,6 +327,18 @@ data class CaptureEntity(
     val timeZone: String? = null,
     /** The server's last answer to it, when not a success: Home says why it waits (A345). */
     val lastStatus: Int? = null,
+    /**
+     * A web clip (PEN-213): the link whose page is saved, as a new Inbox note, before it is sent.
+     * Null for a plain capture, and once the person chose Save Link Only.
+     */
+    val clipUrl: String? = null,
+    /** Save Page Text was ticked. */
+    @androidx.room.ColumnInfo(defaultValue = "0") val clipText: Boolean = false,
+    /** Save Screenshot was ticked. */
+    @androidx.room.ColumnInfo(defaultValue = "0") val clipShot: Boolean = false,
+    /** Set once the page is saved into [text]: the note's title, and the page's address after redirects. */
+    val clipTitle: String? = null,
+    val clipSource: String? = null,
 )
 
 /** What Home says about captures waiting to be sent (A345). */

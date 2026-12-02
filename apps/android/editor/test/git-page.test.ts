@@ -534,6 +534,71 @@ describe('the notes server (A874)', () => {
     expect((await phone.call('capture', { ...capture, id: '../x' })).status).toBe(400);
   });
 
+  it('a web clip: the page read and composed here, then a new Inbox note with its source (PEN-213)', async () => {
+    const remote = new MemoryRemote();
+    const phone = fakeApp({ remote });
+    await phone.app.call('open', { notebookId: NOTEBOOK, name: 'Work', create: true });
+    await settle(phone.app);
+    const html =
+      '<html><head><title>Raised Beds</title><meta property="og:site_name" content="Plot"></head>' +
+      '<body><article><h1>Raised Beds</h1><p>Raised beds warm up early in spring and drain well, ' +
+      'so seedlings go in sooner. Fill them with good compost and topsoil.</p><h2>Building</h2>' +
+      '<p>Use untreated timber, four boards high, and line the base with card to stop weeds.</p>' +
+      '<img src="/bed.png" alt="A finished bed"></article></body></html>';
+    const read = (await phone.app.call('notebook', {
+      op: 'clipRead',
+      args: { url: 'https://plot.example/beds', contentType: 'text/html; charset=utf-8' },
+      bytes: new TextEncoder().encode(html),
+    })) as NotebookAnswer;
+    expect(read.ok).toBe(true);
+    const page = (read.ok ? read.value : null) as { page: { title: string; pictures: string[] } };
+    expect(page.page.title).toBe('Raised Beds');
+    expect(page.page.pictures).toEqual(['https://plot.example/bed.png']);
+    const path = `attachments/${'b'.repeat(64)}.png`;
+    const composed = await phone.call('clipCompose', {
+      url: 'https://plot.example/beds',
+      finalUrl: 'https://plot.example/beds',
+      text: 'https://plot.example/beds for the allotment',
+      page: page.page,
+      stored: { 'https://plot.example/bed.png': path },
+      screenshot: null,
+    });
+    expect(composed.json).toMatchObject({
+      title: 'Raised Beds',
+      source: 'https://plot.example/beds',
+    });
+    const body = String(composed.json?.['body']);
+    expect(body).toContain('for the allotment');
+    expect(body).toContain('## Building');
+    expect(body).toContain(`![A finished bed](${path})`);
+    // Sent as the phone sends a capture: always a new Inbox note, whatever the destination.
+    const sent = await phone.call('capture', {
+      id: '01JBCAPTURE00000000000CLIP',
+      text: body,
+      destination: 'daily',
+      capturedAt: Date.UTC(2026, 11, 2, 15),
+      clip: { title: 'Raised Beds', source: 'https://plot.example/beds' },
+    });
+    expect(sent.json).toMatchObject({ changed: true, destination: 'inbox' });
+    await settle(phone.app);
+    const head = remote.branches.get('main')!;
+    const tree = remote.commits.get(head)!.tree;
+    const file = [...tree.keys()].find((name) => name.endsWith('Raised Beds.md'));
+    expect(file).toMatch(/^Inbox\//);
+    const markdown = new TextDecoder().decode(remote.blobs.get(tree.get(file!)!));
+    expect(markdown).toContain('source: https://plot.example/beds');
+    expect(markdown).toMatch(/^## Building$/m);
+    // A clip with no title or a source that isn't a web address is refused.
+    const bad = await phone.call('capture', {
+      id: '01JBCAPTURE00000000000CLI2',
+      text: 'x',
+      destination: 'inbox',
+      capturedAt: Date.UTC(2026, 11, 2, 15),
+      clip: { title: 'X', source: 'file:///etc/passwd' },
+    });
+    expect(bad.status).toBe(400);
+  });
+
   it('the first run’s sample notes: the guide and the garden note, its drawing, pushed; once (PEN-211)', async () => {
     const remote = new MemoryRemote();
     const phone = fakeApp({ remote });

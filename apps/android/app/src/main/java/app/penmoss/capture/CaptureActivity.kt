@@ -75,10 +75,18 @@ class CaptureActivity : ComponentActivity() {
         } ?: CaptureDraft()
         ui = ui.copy(text = savedInstanceState?.getString(TEXT) ?: draft.text, pictures = draft.pictures.size)
         val chosen = savedInstanceState?.getString(DESTINATION)
+        val pageText = savedInstanceState?.takeIf { it.containsKey(PAGE_TEXT) }?.getBoolean(PAGE_TEXT)
+        val screenshot = savedInstanceState?.takeIf { it.containsKey(SCREENSHOT) }?.getBoolean(SCREENSHOT)
         lifecycleScope.launch {
             // Read first: `ui` is copied once it is known, never a copy from before the read.
             val destination = chosen ?: graph.store.captureDestination()
-            ui = ui.copy(destination = destination)
+            // Web clips' boxes start from Settings → Quick Capture → Links (PEN-213).
+            val settings = graph.store.settingsNow().settings
+            ui = ui.copy(
+                destination = destination,
+                pageText = pageText ?: settings.capturePageText,
+                screenshot = screenshot ?: settings.captureScreenshot,
+            )
         }
         // Which notebook (A888): named on the sheet, changeable; with several git notebooks and
         // no Journal notebook picked, the person chooses. Followed as notebooks come and go.
@@ -124,6 +132,8 @@ class CaptureActivity : ComponentActivity() {
                         ui = ui.copy(notebook = it, message = null)
                     },
                     onSave = ::save,
+                    onPageText = { ui = ui.copy(pageText = it) },
+                    onScreenshot = { ui = ui.copy(screenshot = it) },
                     onCancel = ::cancel,
                     onKeepEditing = { ui = ui.copy(discarding = false) },
                     onDiscard = ::finish,
@@ -144,6 +154,8 @@ class CaptureActivity : ComponentActivity() {
         outState.putString(TEXT, ui.text)
         outState.putString(DESTINATION, ui.destination)
         outState.putString(NOTEBOOK, ui.notebook)
+        outState.putBoolean(PAGE_TEXT, ui.pageText)
+        outState.putBoolean(SCREENSHOT, ui.screenshot)
     }
 
     /**
@@ -164,6 +176,8 @@ class CaptureActivity : ComponentActivity() {
         if (ui.busy) return
         val text = ui.text
         val destination = ui.destination
+        // A web clip (PEN-213): its page is saved when the capture is sent, offline included.
+        val clip = ui.link?.takeIf { ui.clipping }?.let { Captures.Clip(it, ui.pageText, ui.screenshot) }
         val uris = draft.pictures
         val name = ui.notebooks.firstOrNull { it.key == ui.notebook }?.name
         val graph = graphOf(ui.notebook) ?: return
@@ -175,9 +189,13 @@ class CaptureActivity : ComponentActivity() {
         graph.device.launchReporting(Dispatchers.Main.immediate) {
             // Each picture read only when the one before is stored (A348).
             val sources = uris.map { uri -> suspend { withContext(Dispatchers.IO) { PickedPictures.read(resolver, uri) } } }
-            val saved = graph.captures.saveDraft(draftId, text, sources, destination) ?: return@launchReporting
+            val saved = graph.captures.saveDraft(draftId, text, sources, destination, clip) ?: return@launchReporting
             val into = if (named && name != null) " in $name" else ""
-            val where = if (saved.destination == CaptureRequest.INBOX) "Saved as a new note in Inbox$into" else "Saved to today’s note$into"
+            val where = when {
+                clip != null -> "Saving the page as a new note in Inbox$into"
+                saved.destination == CaptureRequest.INBOX -> "Saved as a new note in Inbox$into"
+                else -> "Saved to today’s note$into"
+            }
             val unread = saved.refusedPictures
             val pictures = if (unread > 0) " ${if (unread == 1) "A picture" else "$unread pictures"} could not be read." else ""
             val cut = if (saved.cut) " It was too long, so its end was cut." else ""
@@ -193,6 +211,8 @@ class CaptureActivity : ComponentActivity() {
         const val TEXT = "text"
         const val DESTINATION = "destination"
         const val NOTEBOOK = "notebook"
+        const val PAGE_TEXT = "pageText"
+        const val SCREENSHOT = "screenshot"
         const val TOO_LONG = "That is more than a capture can hold, so the end is cut."
     }
 }

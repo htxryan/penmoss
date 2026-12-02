@@ -120,16 +120,11 @@ async function clip(
       throw new ClipError('screenshot');
     }
   }
-  const page = read
-    ? {
-        title: read.title,
-        byline: read.byline,
-        site: read.site,
-        published: read.published,
-        markdown: reader.pageMarkdown(read, stored, parser, core),
-      }
-    : null;
-  const note = reader.clipNote({ url: ask.url, finalUrl, text: ask.text, page, screenshot });
+  const note = reader.composeClip(
+    { url: ask.url, finalUrl, text: ask.text, read, stored, screenshot },
+    parser,
+    core,
+  );
   return { note, pictures: stored.size };
 }
 

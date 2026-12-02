@@ -151,6 +151,38 @@ export function clipNote(input: ClipInput): ClipNote {
   return { title, body: parts.join('\n\n'), source: input.finalUrl ?? input.url };
 }
 
+/** A clip as a host gathered it: the page read (or none), the pictures it stored, the screenshot. */
+export interface Gathered {
+  readonly url: string;
+  readonly finalUrl: string;
+  readonly text: string;
+  readonly read: ReadPage | null;
+  /** Each picture stored: its address → its `attachments/…` path. */
+  readonly stored: ReadonlyMap<string, string>;
+  readonly screenshot: { readonly path: string; readonly cut: boolean } | null;
+}
+
+/** The note a gathered clip makes: every client composes it here, alike. */
+export function composeClip(gathered: Gathered, parser: DOMParser, codec: Codec): ClipNote {
+  const read = gathered.read;
+  const page = read
+    ? {
+        title: read.title,
+        byline: read.byline,
+        site: read.site,
+        published: read.published,
+        markdown: pageMarkdown(read, gathered.stored, parser, codec),
+      }
+    : null;
+  return clipNote({
+    url: gathered.url,
+    finalUrl: gathered.finalUrl,
+    text: gathered.text,
+    page,
+    screenshot: gathered.screenshot,
+  });
+}
+
 /**
  * The capture without its link, and without a first line that is the page's title (Chrome on
  * Android shares the title, then the address).

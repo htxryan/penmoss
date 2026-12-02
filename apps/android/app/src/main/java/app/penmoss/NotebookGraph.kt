@@ -107,11 +107,19 @@ class NotebookGraph(
     val openEditors = OpenEditors()
 
     /** Quick captures (T34): stored here, sent by each pass after the pictures they name. */
-    val captures = Captures(database.captures(), store, attachments, api, onSaved = {
-        sync.requestSync()
-        // A run soon, even if the app closes now (G8).
-        device.git.storedForLater()
-    })
+    val captures = Captures(
+        database.captures(),
+        store,
+        attachments,
+        api,
+        onSaved = {
+            sync.requestSync()
+            // A run soon, even if the app closes now (G8).
+            device.git.storedForLater()
+        },
+        // Web clips (PEN-213): the page fetched here, read and composed by the notebook's engine page.
+        clipper = app.penmoss.capture.Clipper(device.pageFetcher, api, attachments, device.pageRenderer),
+    )
 
     /**
      * Feedback waiting to be sent, or refused (T49, A796): sent at Send, after each pass, when it

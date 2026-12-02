@@ -169,6 +169,8 @@ data class CaptureRequest(
     val remember: Boolean = false,
     /** The time zone the day and time are read in, as it was when the capture was made (A344). */
     val timeZone: String? = null,
+    /** A web clip (PEN-213): always a new Inbox note, titled by the page, its address kept as `source`. */
+    val clip: CaptureClip? = null,
 ) {
     companion object {
         /** Today's note, under `## Captures`. */
@@ -178,6 +180,42 @@ data class CaptureRequest(
         const val INBOX = "inbox"
     }
 }
+
+/** A web clip's note (PEN-213): its title, and the page's address after redirects. */
+@Serializable
+data class CaptureClip(val title: String, val source: String)
+
+/** A page read by the engine page (PEN-213, `@penmoss/editor/clip`'s ReadPage): sent back to compose. */
+@Serializable
+data class ClipRead(val page: kotlinx.serialization.json.JsonObject) {
+    /** The pictures the page shows, by address: the phone fetches and stores them. */
+    val pictures: List<String>
+        get() = (page["pictures"] as? kotlinx.serialization.json.JsonArray).orEmpty()
+            .mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { p -> p.isString }?.content }
+
+    /** Whether Readability found an article; a page its scripts draw has none. */
+    val hasText: Boolean
+        get() = (page["html"] as? kotlinx.serialization.json.JsonPrimitive)?.isString == true
+}
+
+/** What the engine page composes a clip's note from (PEN-213). */
+@Serializable
+data class ClipComposeRequest(
+    val url: String,
+    val finalUrl: String,
+    val text: String,
+    val page: kotlinx.serialization.json.JsonObject? = null,
+    /** Each picture stored: its address → its `attachments/…` path. */
+    val stored: Map<String, String> = emptyMap(),
+    val screenshot: ClipShot? = null,
+)
+
+@Serializable
+data class ClipShot(val path: String, val cut: Boolean)
+
+/** A clip's note: title, Markdown body, and the `source` property. */
+@Serializable
+data class ClipNote(val title: String, val body: String, val source: String)
 
 @Serializable
 data class CaptureReply(val id: String, val noteId: String, val destination: String, val changed: Boolean = false)
