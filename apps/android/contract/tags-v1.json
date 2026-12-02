@@ -1,6 +1,5 @@
 {
-  "$comment": "Tag names (T18 rules, packages/core/src/tags.ts) as the Android app checks them before the editor page sets them (T38, A361): each raw text with its canonical tag, or null when it is not a tag; and the longest tag either side sends. Checked by apps/android/editor/test/contract.test.ts with the shared normaliseTag, and by the Kotlin TagsTest.",
-  "maxChars": 1000,
+  "$comment": "Tag names (T18 rules, packages/core/src/tags.ts) as the Android app checks them before the editor page sets them (T38, A361): each raw text with its canonical tag, or null when it is not a tag. The longest tag either side sends is generated for the app as EditorPageCore.kt (A1736). Checked by apps/android/editor/test/contract.test.ts with the shared normaliseTag, and by the Kotlin TagsTest.",
   "normalise": [
     {
       "raw": "soup",
@@ -67,11 +66,11 @@
       "tag": "日本語"
     },
     {
-      "raw": "\u00a0soup\u00a0",
+      "raw": " soup ",
       "tag": "soup"
     },
     {
-      "raw": "\ufeffsoup",
+      "raw": "﻿soup",
       "tag": "soup"
     },
     {
@@ -83,7 +82,7 @@
       "tag": null
     },
     {
-      "raw": "\u2028soup\u2029",
+      "raw": " soup ",
       "tag": "soup"
     },
     {

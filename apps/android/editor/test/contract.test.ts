@@ -26,7 +26,6 @@ const contract = bridge as unknown as {
 };
 
 const tags = tagFixture as unknown as {
-  maxChars: number;
   normalise: { raw: string; tag: string | null }[];
 };
 
@@ -103,7 +102,6 @@ describe('tag names (T38, A361)', () => {
   });
 
   it('sends tags of the same greatest length as the app', () => {
-    expect(MAX_TAG_CHARS).toBe(tags.maxChars);
     const longest = 'x'.repeat(MAX_TAG_CHARS);
     const message = { v: 1, type: 'setTag', noteId: 'n1', tag: longest, on: false };
     expect(parseToEditor(JSON.stringify(message))).toEqual(message);

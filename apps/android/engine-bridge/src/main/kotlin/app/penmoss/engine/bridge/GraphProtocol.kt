@@ -63,8 +63,8 @@ sealed interface FromGraph {
 object GraphProtocol {
     private val NOTE_ID = Regex("^[A-Za-z0-9_-]{1,80}$")
 
-    /** The depths a local graph offers on the phone: 1 to 3 links (LK8). */
-    val DEPTHS = listOf(1, 2, 3)
+    /** The depths a local graph offers on the phone: 1 to 3 links (LK8), the page's own. */
+    val DEPTHS = EditorPageCore.GRAPH_DEPTHS
 
     /** More than any vault Penmoss is built for (D20 tests 2,000 notes). */
     const val MAX_NOTES = 20_000

@@ -1,34 +1,4 @@
 {
-  "limits": {
-    "titleMax": 256,
-    "descriptionMax": 20000,
-    "versionMax": 80,
-    "screenshots": 6,
-    "screenshotBytes": 10000000,
-    "requestBytes": 41943040,
-    "perHour": 20,
-    "longSide": 2560,
-    "jpegQuality": 0.85,
-    "groupRows": 40,
-    "columns": 6,
-    "cell": 400,
-    "recent": 10
-  },
-  "imageRefusals": {
-    "type": "Screenshots must be PNG, JPEG, WebP or GIF images.",
-    "size": "Each screenshot must be 10 MB or less.",
-    "empty": "That image is empty."
-  },
-  "types": {
-    "bug": "Bug report",
-    "feature": "Feature request"
-  },
-  "priorities": {
-    "1": "P1 Highest",
-    "2": "P2 High",
-    "3": "P3 Normal",
-    "4": "P4 Lowest"
-  },
   "labels": [
     {
       "type": "bug",

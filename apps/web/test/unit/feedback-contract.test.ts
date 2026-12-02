@@ -5,7 +5,11 @@
  * Android app renders the same markdown in Kotlin (`FeedbackMarkdownTest` reads this file), so
  * what each form previews is what the issue holds.
  *
- * After changing the rendering, write the file again:
+ * The data both forms use (the limits, the types' and priorities' names, the groups' titles and
+ * columns, the image types and refusals) is not compared: it is generated as Kotlin, `FeedbackCore.kt`
+ * (A1736, PEN-222).
+ *
+ * After changing the rendering or the data, write both again:
  * `PENMOSS_WRITE_CONTRACTS=1 pnpm --filter @penmoss/web test feedback-contract`, then
  * `pnpm exec prettier --write apps/android/contract/feedback-v1.json`.
  */
@@ -17,18 +21,31 @@ import {
   ERROR_COLUMNS,
   feedbackIssueBody,
   feedbackLabels,
-  fieldGroup,
+  FEEDBACK_GROUP_IDS,
+  FEEDBACK_GROUP_TITLES,
+  FEEDBACK_IMAGE_REFUSALS,
+  FEEDBACK_IMAGE_TYPES,
   FEEDBACK_LIMITS,
+  FEEDBACK_PRIORITIES,
   FEEDBACK_PRIORITY_LABELS,
   FEEDBACK_TYPE_LABELS,
+  FEEDBACK_TYPES,
+  FIELD_COLUMNS,
+  fieldGroup,
   type FeedbackContext,
   type FeedbackIssueInput,
-  FEEDBACK_IMAGE_REFUSALS,
   redactSecrets,
 } from '@penmoss/core/feedback';
+import { generated, kotlinFile, kotlinLiteral } from '@penmoss/core/node/kotlin-source';
 import { describe, expect, it } from 'vitest';
 
 const FILE = fileURLToPath(new URL('../../../android/contract/feedback-v1.json', import.meta.url));
+const KOTLIN = fileURLToPath(
+  new URL(
+    '../../../android/app/src/main/java/app/penmoss/feedback/FeedbackCore.kt',
+    import.meta.url,
+  ),
+);
 
 const full: FeedbackContext = {
   groups: [
@@ -188,10 +205,6 @@ const REDACTION_CASES: readonly string[] = [
 ];
 
 interface Contract {
-  readonly limits: typeof FEEDBACK_LIMITS;
-  readonly imageRefusals: typeof FEEDBACK_IMAGE_REFUSALS;
-  readonly types: typeof FEEDBACK_TYPE_LABELS;
-  readonly priorities: typeof FEEDBACK_PRIORITY_LABELS;
   readonly labels: Array<{ type: 'bug' | 'feature'; priority: 1 | 2 | 3 | 4; labels: string[] }>;
   readonly contexts: Array<{ name: string; context: FeedbackContext; markdown: string }>;
   readonly bodies: Array<{ name: string; input: FeedbackIssueInput; body: string }>;
@@ -201,10 +214,6 @@ interface Contract {
 
 function build(): Contract {
   return {
-    limits: FEEDBACK_LIMITS,
-    imageRefusals: FEEDBACK_IMAGE_REFUSALS,
-    types: FEEDBACK_TYPE_LABELS,
-    priorities: FEEDBACK_PRIORITY_LABELS,
     labels: (['bug', 'feature'] as const).flatMap((type) =>
       ([1, 2, 3, 4] as const).map((priority) => ({
         type,
@@ -241,5 +250,96 @@ describe('the feedback contract (feedback-v1.json)', () => {
     const ids = new Set(stored.contexts.flatMap(({ context }) => context.groups.map((g) => g.id)));
     expect([...ids].sort()).toEqual(['app', 'edits', 'errors', 'note', 'sync', 'where']);
     expect(stored.contexts.some(({ markdown }) => markdown === '')).toBe(true);
+  });
+});
+
+const INDENT = '    ';
+const L = FEEDBACK_LIMITS;
+
+/** Android's copy of feedback's data, as Kotlin (A1736). */
+function kotlin(): string {
+  const constant = (doc: string, name: string, value: string) =>
+    `${INDENT}/** ${doc} */\n${INDENT}const val ${name} = ${value}`;
+  const list = (
+    doc: string,
+    name: string,
+    type: string,
+    value: Parameters<typeof kotlinLiteral>[0],
+  ) => `${INDENT}/** ${doc} */\n${INDENT}val ${name}: ${type} = ${kotlinLiteral(value, INDENT)}`;
+  const members = [
+    constant('The longest title.', 'TITLE_MAX', String(L.titleMax)),
+    constant('The longest description.', 'DESCRIPTION_MAX', String(L.descriptionMax)),
+    constant('The longest version.', 'VERSION_MAX', String(L.versionMax)),
+    constant('The most screenshots.', 'SCREENSHOTS', String(L.screenshots)),
+    constant(
+      'Each image before it is scaled down and encoded again.',
+      'SCREENSHOT_BYTES',
+      `${L.screenshotBytes}L`,
+    ),
+    constant('The whole request.', 'REQUEST_BYTES', `${L.requestBytes}L`),
+    constant(
+      'Images are scaled to at most this on their long side.',
+      'LONG_SIDE',
+      String(L.longSide),
+    ),
+    constant(
+      'A JPEG’s quality, in percent.',
+      'JPEG_QUALITY',
+      String(Math.round(L.jpegQuality * 100)),
+    ),
+    constant('Rows a group keeps.', 'GROUP_ROWS', String(L.groupRows)),
+    constant('The longest cell.', 'CELL', String(L.cell)),
+    constant('Recent edits and recent errors keep this many each.', 'RECENT', String(L.recent)),
+    list('The types, by wire name, with their words.', 'TYPES', 'Map<String, String>', {
+      ...Object.fromEntries(FEEDBACK_TYPES.map((type) => [type, FEEDBACK_TYPE_LABELS[type]])),
+    }),
+    list(
+      'The priorities’ words, P1 first.',
+      'PRIORITY_LABELS',
+      'List<String>',
+      FEEDBACK_PRIORITIES.map((priority) => FEEDBACK_PRIORITY_LABELS[priority]),
+    ),
+    list(
+      'The groups, by wire name, in order, with their titles.',
+      'GROUP_TITLES',
+      'Map<String, String>',
+      {
+        ...Object.fromEntries(FEEDBACK_GROUP_IDS.map((id) => [id, FEEDBACK_GROUP_TITLES[id]])),
+      },
+    ),
+    list('A group of named values’ columns.', 'FIELD_COLUMNS', 'List<String>', [...FIELD_COLUMNS]),
+    list('The recent-edits table’s columns.', 'EDIT_COLUMNS', 'List<String>', [...EDIT_COLUMNS]),
+    list('The recent-errors table’s columns.', 'ERROR_COLUMNS', 'List<String>', [...ERROR_COLUMNS]),
+    list(
+      'The images GitHub attaches, with each one’s extension.',
+      'IMAGE_TYPES',
+      'Map<String, String>',
+      {
+        ...FEEDBACK_IMAGE_TYPES,
+      },
+    ),
+    list(
+      'Why a screenshot is refused: `type`, `size` and `empty`.',
+      'IMAGE_REFUSALS',
+      'Map<String, String>',
+      {
+        ...FEEDBACK_IMAGE_REFUSALS,
+      },
+    ),
+  ];
+  return kotlinFile({
+    pkg: 'app.penmoss.feedback',
+    writer: { package: '@penmoss/web', test: 'test/unit/feedback-contract.test.ts' },
+    about: [
+      'In-app feedback’s data as core keeps it (A792, A794): `packages/core/src/feedback.ts`.',
+    ],
+    declarations: [['internal object FeedbackCore {', members.join('\n\n'), '}'].join('\n')],
+  });
+}
+
+describe('FeedbackCore.kt', () => {
+  it('is what core’s feedback data writes', () => {
+    const text = kotlin();
+    expect(generated(KOTLIN, text)).toBe(text);
   });
 });

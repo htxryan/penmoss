@@ -12,14 +12,12 @@ package app.penmoss.ui
  * `DialogTitleCaseTest` hold the phone's Settings and dialogs to it.
  */
 object TitleCase {
-    /** Words kept lower case in the middle of a title. */
-    val SHORT_WORDS: Set<String> = linkedSetOf(
-        "a", "an", "the", "and", "or", "but", "nor", "as", "at", "by", "for", "from", "in", "into", "of", "on", "per", "to", "with",
-    )
+    /** Words kept lower case in the middle of a title (core's, `TitleCaseCore.kt`). */
+    val SHORT_WORDS: Set<String> = TITLE_SHORT_WORDS
 
     /** Verbs whose particle is capitalised: "Sign In", "Turn Off", "Back Up". */
-    private val PARTICLE_VERBS = setOf("sign", "signed", "log", "logged", "turn", "turned", "set", "back", "opt", "check", "zoom")
-    private val PARTICLES = setOf("in", "on", "off", "up", "out")
+    private val PARTICLE_VERBS = TITLE_PARTICLE_VERBS
+    private val PARTICLES = TITLE_PARTICLES
 
     /** What JavaScript's `\s` matches (Java's own `\s` is ASCII only). */
     private const val SPACE = "\\t\\n\\u000B\\f\\r \\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF"

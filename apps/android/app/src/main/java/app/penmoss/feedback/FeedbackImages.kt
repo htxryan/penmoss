@@ -16,12 +16,12 @@ import java.io.IOException
  */
 object FeedbackImages {
     /** The types GitHub attaches, and each one's extension (core's FEEDBACK_IMAGE_TYPES). */
-    val TYPES = mapOf("image/png" to "png", "image/jpeg" to "jpg", "image/gif" to "gif", "image/webp" to "webp")
+    val TYPES = FeedbackCore.IMAGE_TYPES
 
     /** Why a screenshot is refused, in core's words (`FEEDBACK_IMAGE_REFUSALS`, feedback-v1.json). */
-    const val NOT_A_SCREENSHOT = "Screenshots must be PNG, JPEG, WebP or GIF images."
-    const val TOO_LARGE = "Each screenshot must be 10 MB or less."
-    const val EMPTY = "That image is empty."
+    val NOT_A_SCREENSHOT = FeedbackCore.IMAGE_REFUSALS.getValue("type")
+    val TOO_LARGE = FeedbackCore.IMAGE_REFUSALS.getValue("size")
+    val EMPTY = FeedbackCore.IMAGE_REFUSALS.getValue("empty")
 
     fun accepts(mime: String?): Boolean = mime?.lowercase()?.substringBefore(';')?.trim() in TYPES
 

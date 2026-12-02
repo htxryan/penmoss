@@ -6,18 +6,22 @@ import kotlinx.serialization.Serializable
  * In-app feedback's shared rules on Android (T49, D41, A791, A794): the captured context's six
  * groups and the markdown the issue holds for them, ported from core's `feedback.ts` so the form
  * previews exactly what is sent. `FeedbackMarkdownTest` checks this against
- * `apps/android/contract/feedback-v1.json`, which core writes.
+ * `apps/android/contract/feedback-v1.json`, which core writes; the limits, names, titles and
+ * columns are core's own, generated as `FeedbackCore` (A1736).
  */
 
 /** The groups, in the order the issue lists them. */
-enum class FeedbackGroupId(val wire: String, val title: String) {
-    APP("app", "App"),
-    WHERE("where", "Where you are"),
-    SYNC("sync", "Sync"),
-    NOTE("note", "This note"),
-    EDITS("edits", "Recent edits to this note"),
-    ERRORS("errors", "Recent errors"),
+enum class FeedbackGroupId(val wire: String) {
+    APP("app"),
+    WHERE("where"),
+    SYNC("sync"),
+    NOTE("note"),
+    EDITS("edits"),
+    ERRORS("errors"),
     ;
+
+    /** Its heading in the issue, core's. */
+    val title: String get() = FeedbackCore.GROUP_TITLES.getValue(wire)
 
     companion object {
         fun of(wire: String): FeedbackGroupId? = entries.firstOrNull { it.wire == wire }
@@ -39,23 +43,26 @@ data class FeedbackContextData(val groups: List<FeedbackGroup> = emptyList()) {
 
 /** The limits every client and the Worker share (A792), as core's FEEDBACK_LIMITS. */
 object FeedbackLimits {
-    const val TITLE_MAX = 256
-    const val DESCRIPTION_MAX = 20_000
-    const val VERSION_MAX = 80
-    const val SCREENSHOTS = 6
-    const val SCREENSHOT_BYTES = 10_000_000L
-    const val REQUEST_BYTES = 40L * 1024 * 1024
-    const val LONG_SIDE = 2560
-    const val JPEG_QUALITY = 85
-    const val GROUP_ROWS = 40
-    const val CELL = 400
-    const val RECENT = 10
+    const val TITLE_MAX = FeedbackCore.TITLE_MAX
+    const val DESCRIPTION_MAX = FeedbackCore.DESCRIPTION_MAX
+    const val VERSION_MAX = FeedbackCore.VERSION_MAX
+    const val SCREENSHOTS = FeedbackCore.SCREENSHOTS
+    const val SCREENSHOT_BYTES = FeedbackCore.SCREENSHOT_BYTES
+    const val REQUEST_BYTES = FeedbackCore.REQUEST_BYTES
+    const val LONG_SIDE = FeedbackCore.LONG_SIDE
+    const val JPEG_QUALITY = FeedbackCore.JPEG_QUALITY
+    const val GROUP_ROWS = FeedbackCore.GROUP_ROWS
+    const val CELL = FeedbackCore.CELL
+    const val RECENT = FeedbackCore.RECENT
 }
 
-enum class FeedbackType(val wire: String, val label: String) {
-    BUG("bug", "Bug report"),
-    FEATURE("feature", "Feature request"),
+enum class FeedbackType(val wire: String) {
+    BUG("bug"),
+    FEATURE("feature"),
     ;
+
+    /** How the form names it, core's. */
+    val label: String get() = FeedbackCore.TYPES.getValue(wire)
 
     companion object {
         fun of(wire: String?): FeedbackType? = entries.firstOrNull { it.wire == wire }
@@ -64,15 +71,9 @@ enum class FeedbackType(val wire: String, val label: String) {
 
 /** How the form names each priority (P1 Highest … P4 Lowest). */
 object FeedbackPriority {
-    val all = listOf(1, 2, 3, 4)
+    val all = FeedbackCore.PRIORITY_LABELS.indices.map { it + 1 }
 
-    fun label(priority: Int): String = when (priority) {
-        1 -> "P1 Highest"
-        2 -> "P2 High"
-        3 -> "P3 Normal"
-        4 -> "P4 Lowest"
-        else -> "P$priority"
-    }
+    fun label(priority: Int): String = FeedbackCore.PRIORITY_LABELS.getOrNull(priority - 1) ?: "P$priority"
 }
 
 /** The labels an issue gets (A794): the feedback label, its type and its priority. */
@@ -80,10 +81,10 @@ fun feedbackLabels(type: FeedbackType, priority: Int): List<String> =
     listOf("in-app feedback", if (type == FeedbackType.BUG) "bug" else "feature request", "P$priority")
 
 /** A group of named values' columns. */
-val FIELD_COLUMNS = listOf("Field", "Value")
+val FIELD_COLUMNS = FeedbackCore.FIELD_COLUMNS
 
 /** The recent-errors table's columns (group 6). */
-val ERROR_COLUMNS = listOf("Time", "Message", "Stack")
+val ERROR_COLUMNS = FeedbackCore.ERROR_COLUMNS
 
 /**
  * A group of named values; a value of null is left out, a boolean is yes or no (core's

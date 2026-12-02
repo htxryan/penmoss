@@ -8,7 +8,6 @@ import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.long
 import kotlinx.serialization.json.longOrNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -121,33 +120,12 @@ class FeedbackMarkdownTest {
     }
 
     @Test
-    fun theLabelsTypesPrioritiesAndLimitsAreCores() {
+    fun theLabelsAreCores() {
         for (case in contract.getValue("labels").jsonArray.map { it.jsonObject }) {
             val type = FeedbackType.of(case.getValue("type").jsonPrimitive.content)!!
             val priority = case.getValue("priority").jsonPrimitive.int
             assertEquals(case.getValue("labels").jsonArray.map { it.jsonPrimitive.content }, feedbackLabels(type, priority))
         }
-        val types = contract.getValue("types").jsonObject
-        for (type in FeedbackType.entries) assertEquals(types.getValue(type.wire).jsonPrimitive.content, type.label)
-        val priorities = contract.getValue("priorities").jsonObject
-        assertEquals(FeedbackPriority.all.map(Int::toString), priorities.keys.toList())
-        for (priority in FeedbackPriority.all) assertEquals(priorities.getValue("$priority").jsonPrimitive.content, FeedbackPriority.label(priority))
-        val refusals = contract.getValue("imageRefusals").jsonObject
-        assertEquals(refusals.getValue("type").jsonPrimitive.content, FeedbackImages.NOT_A_SCREENSHOT)
-        assertEquals(refusals.getValue("size").jsonPrimitive.content, FeedbackImages.TOO_LARGE)
-        assertEquals(refusals.getValue("empty").jsonPrimitive.content, FeedbackImages.EMPTY)
-        val limits = contract.getValue("limits").jsonObject
-        assertEquals(limits.getValue("titleMax").jsonPrimitive.int, FeedbackLimits.TITLE_MAX)
-        assertEquals(limits.getValue("descriptionMax").jsonPrimitive.int, FeedbackLimits.DESCRIPTION_MAX)
-        assertEquals(limits.getValue("versionMax").jsonPrimitive.int, FeedbackLimits.VERSION_MAX)
-        assertEquals(limits.getValue("screenshots").jsonPrimitive.int, FeedbackLimits.SCREENSHOTS)
-        assertEquals(limits.getValue("screenshotBytes").jsonPrimitive.long, FeedbackLimits.SCREENSHOT_BYTES)
-        assertEquals(limits.getValue("requestBytes").jsonPrimitive.long, FeedbackLimits.REQUEST_BYTES)
-        assertEquals(limits.getValue("longSide").jsonPrimitive.int, FeedbackLimits.LONG_SIDE)
-        assertEquals(limits.getValue("jpegQuality").jsonPrimitive.content.toDouble(), FeedbackLimits.JPEG_QUALITY / 100.0, 0.0)
-        assertEquals(limits.getValue("groupRows").jsonPrimitive.int, FeedbackLimits.GROUP_ROWS)
-        assertEquals(limits.getValue("cell").jsonPrimitive.int, FeedbackLimits.CELL)
-        assertEquals(limits.getValue("recent").jsonPrimitive.int, FeedbackLimits.RECENT)
     }
 
     @Test
