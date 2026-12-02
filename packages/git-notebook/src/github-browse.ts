@@ -6,19 +6,14 @@
  * Platform-free: an injected `fetch` that sees the method, the body and the response's headers
  * (Link paging, rate limits). The token is given per call and goes only to `api`.
  */
-import { githubHeaders } from '@penmoss/core/github-rest';
+import { GITHUB_API, githubCall, type GitHubInit } from '@penmoss/core/github-rest';
 import { fromBase64 } from './github';
 
 /** A fetch as this module needs it: `globalThis.fetch` and Electron's `net.fetch` both fit. */
 export type BrowseFetch = (
   url: string,
-  init: {
-    readonly method?: string;
-    readonly headers: Record<string, string>;
-    readonly body?: string;
-    /** Always 'error': a token is never carried to wherever a redirect points. */
-    readonly redirect?: 'error';
-  },
+  /** Its `redirect` is always 'error': a token is never carried to wherever a redirect points. */
+  init: GitHubInit,
 ) => Promise<{
   readonly status: number;
   readonly headers: { get(name: string): string | null };
@@ -107,7 +102,6 @@ const PAGE = 100;
 const MAX_BRANCHES = 300;
 /** The notebook names read from one tree. */
 const MAX_NOTEBOOKS = 20;
-const GITHUB_API_BASE = 'https://api.github.com';
 
 /**
  * GitHub's characters for an owner (a user or an organisation). Older accounts may have a
@@ -186,21 +180,6 @@ function nextLink(link: string | null): string | null {
   return null;
 }
 
-/** GitHub's own words from an error body, when it has some. */
-async function messageOf(response: { json(): Promise<unknown> }): Promise<string | null> {
-  try {
-    const body = (await response.json()) as {
-      message?: unknown;
-      errors?: Array<{ message?: unknown; field?: unknown; code?: unknown }>;
-    };
-    const first = body.errors?.find((each) => typeof each.message === 'string')?.message;
-    if (typeof first === 'string') return first;
-    return typeof body.message === 'string' ? body.message : null;
-  } catch {
-    return null;
-  }
-}
-
 export interface GitHubBrowseOptions {
   readonly fetch: BrowseFetch;
   /** The API's origin (default `https://api.github.com`; tests point it at a fake). */
@@ -211,14 +190,7 @@ export class GitHubBrowse {
   private readonly api: string;
 
   constructor(private readonly options: GitHubBrowseOptions) {
-    this.api = (options.api ?? GITHUB_API_BASE).replace(/\/+$/, '');
-  }
-
-  private headers(token: string, json = false): Record<string, string> {
-    return {
-      ...githubHeaders('Penmoss', token),
-      ...(json ? { 'content-type': 'application/json' } : {}),
-    };
+    this.api = (options.api ?? GITHUB_API).replace(/\/+$/, '');
   }
 
   /** One call; a refusal as a reason and GitHub's words. */
@@ -238,15 +210,13 @@ export class GitHubBrowse {
         error: { reason: 'github', message: 'GitHub answered with another host.' },
       };
     }
-    let response: Awaited<ReturnType<BrowseFetch>>;
-    try {
-      response = await this.options.fetch(url, {
-        ...(init.method ? { method: init.method } : {}),
-        headers: this.headers(token, init.body !== undefined),
-        ...(init.body !== undefined ? { body: JSON.stringify(init.body) } : {}),
-        redirect: 'error',
-      });
-    } catch {
+    const answer = await githubCall(this.options.fetch, url, {
+      userAgent: 'Penmoss',
+      token,
+      ...init,
+      redirect: 'error',
+    });
+    if (answer.kind === 'unreached') {
       return {
         ok: false,
         status: 0,
@@ -256,14 +226,11 @@ export class GitHubBrowse {
         },
       };
     }
-    if (response.status >= 200 && response.status < 300) {
-      return { ok: true, status: response.status, response };
+    if (answer.kind === 'answered') {
+      return { ok: true, status: answer.response.status, response: answer.response };
     }
-    const said = await messageOf(response);
-    const status = response.status;
-    const limited =
-      (status === 403 || status === 429) &&
-      (response.headers.get('x-ratelimit-remaining') === '0' || /rate limit/i.test(said ?? ''));
+    const { status, limited } = answer.refusal;
+    const said = answer.refusal.detail || answer.refusal.message || null;
     const error: BrowseError = limited
       ? {
           reason: 'rate_limited',

@@ -5,7 +5,7 @@
  * secrets. The App is kept only when GitHub says the owner made it, and only once: a relay that
  * has its App shows what is done and can't make a second one.
  */
-import { githubHeaders } from '@penmoss/core/github-rest';
+import { githubInit } from '@penmoss/core/github-rest';
 import { readJson } from './read-json';
 import { manifest, type AppSummary, type StoredApp } from './app';
 import { sameLogin, type RelayBasics } from './config';
@@ -135,10 +135,10 @@ async function finish(
     );
   }
   await kv.delete(`setup:${state}`);
-  const response = await fetch(`${basics.api}/app-manifests/${code}/conversions`, {
-    method: 'POST',
-    headers: githubHeaders('penmoss-relay'),
-  });
+  const response = await fetch(
+    `${basics.api}/app-manifests/${code}/conversions`,
+    githubInit({ userAgent: 'penmoss-relay', method: 'POST' }),
+  );
   if (response.status !== 201) {
     await response.body?.cancel();
     return page(

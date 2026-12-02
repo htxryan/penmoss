@@ -12,7 +12,7 @@
  * Both sign-ins go through the stored App's web flow and come back to `/callback`. They ask for no
  * scopes: only who the person is. Anything refused gets a page saying why.
  */
-import { githubHeaders } from '@penmoss/core/github-rest';
+import { githubInit } from '@penmoss/core/github-rest';
 import type { AuthRequest } from '@cloudflare/workers-oauth-provider';
 import { readBasics, redirectAllowed, sameLogin, type RelayBasics } from './config';
 import { notebooksRoute } from './notebooks';
@@ -211,9 +211,10 @@ export const loginHandler = {
       );
       const token = answer?.token;
       if (!token) return page(502, 'GitHub Didn’t Sign You In', para('Start again in a moment.'));
-      const user = await fetch(`${basics.api}/user`, {
-        headers: githubHeaders('penmoss-relay', token),
-      });
+      const user = await fetch(
+        `${basics.api}/user`,
+        githubInit({ userAgent: 'penmoss-relay', token }),
+      );
       const login = ((await user.json().catch(() => ({}))) as { login?: string }).login;
       const clearState = setCookie(STATE_COOKIE, '', '/callback', 0);
       if (!sameLogin(login, basics.owner)) return notTheOwner(basics, login);

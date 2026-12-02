@@ -3,7 +3,7 @@
  * branches (the default first), and the notebook's own `.penmoss/notebook.json` there. Each answer
  * is a value or a sentence the page shows.
  */
-import { githubHeaders } from '@penmoss/core/github-rest';
+import { githubInit, githubRefusal } from '@penmoss/core/github-rest';
 import { readJson } from './read-json';
 import { encodeNotebookInfo, RENDER_VERSION } from '@penmoss/git-notebook';
 import { fromBase64, toBase64 } from '@penmoss/git-notebook/github';
@@ -18,8 +18,6 @@ export interface GitHubCall {
 
 /** An answer, or what went wrong in a sentence: the relay's internal shape. */
 export type Answer<T> = T | { readonly problem: string };
-
-const headers = (token: string) => githubHeaders('penmoss-relay', token);
 
 async function send(
   call: GitHubCall,
@@ -37,13 +35,7 @@ async function send(
   try {
     return await call.fetch(
       `${call.api}${path}`,
-      init.method === 'GET'
-        ? { headers: headers(token) }
-        : {
-            method: init.method,
-            headers: { ...headers(token), 'content-type': 'application/json' },
-            body: JSON.stringify(init.body),
-          },
+      githubInit({ userAgent: 'penmoss-relay', token, ...init }),
     );
   } catch {
     return { problem: 'GitHub could not be reached. Try again in a moment.' };
@@ -142,6 +134,6 @@ export async function makeNotebookFile(
     await made.body?.cancel();
     return null;
   }
-  const said = ((await made.json().catch(() => ({}))) as { message?: string }).message;
+  const said = (await githubRefusal(made)).message;
   return `GitHub wouldn’t make the notebook (${made.status}${said ? `: ${said}` : ''}).`;
 }

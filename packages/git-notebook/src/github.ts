@@ -12,7 +12,12 @@
  * call per file, so a notebook of a thousand notes costs a few calls, not a thousand (PEN-196).
  * Each file is checked against its blob id, and any the tarball lacks are read one by one.
  */
-import { githubHeaders } from '@penmoss/core/github-rest';
+import {
+  GITHUB_API,
+  githubCall,
+  githubRefusal,
+  type GitHubRefusal,
+} from '@penmoss/core/github-rest';
 import { gitBlobSha } from '@penmoss/core/mirror';
 import { readTar } from './tarball';
 import {
@@ -99,7 +104,7 @@ export class GitHubTransport implements GitTransport {
       throw new GitTransportError('git', `A notebook directory ends with /: ${options.root}`);
     }
     this.root = options.root;
-    this.api = (options.api ?? 'https://api.github.com').replace(/\/$/, '');
+    this.api = (options.api ?? GITHUB_API).replace(/\/$/, '');
     this.call = options.fetch ?? ((input, init) => fetch(input, init));
   }
 
@@ -114,52 +119,35 @@ export class GitHubTransport implements GitTransport {
     ok: readonly number[] = [200, 201],
   ): Promise<Response> {
     const token = await this.options.token();
-    const headers = githubHeaders('penmoss-relay', token);
-    if (init.accept) headers['accept'] = init.accept;
-    if (init.body !== undefined) headers['content-type'] = 'application/json';
-    let response: Response;
     this.stats.requests++;
-    try {
-      response = await this.call(path.startsWith('http') ? path : `${this.repo}${path}`, {
-        method: init.method ?? 'GET',
-        headers,
-        ...(init.body !== undefined ? { body: JSON.stringify(init.body) } : {}),
-      });
-    } catch (error) {
+    const answer = await githubCall(
+      this.call,
+      path.startsWith('http') ? path : `${this.repo}${path}`,
+      { userAgent: 'penmoss-relay', token, ...init },
+      (status) => ok.includes(status),
+    );
+    if (answer.kind === 'answered') return answer.response;
+    if (answer.kind === 'unreached') {
+      const error = answer.error;
       throw new GitTransportError(
         'network',
         `GitHub could not be reached: ${error instanceof Error ? error.message : String(error)}`,
       );
     }
-    if (ok.includes(response.status)) return response;
-    throw await this.failure(response);
+    throw this.failure(answer.refusal);
   }
 
-  private async failure(response: Response): Promise<GitTransportError> {
-    const text = await response.text().catch(() => '');
-    let message = text;
-    try {
-      const parsed = JSON.parse(text) as { message?: unknown };
-      if (typeof parsed.message === 'string') message = parsed.message;
-    } catch {
-      // Not JSON: keep the text.
-    }
-    const said = message.slice(0, 500);
-    const limited =
-      (response.status === 403 || response.status === 429) &&
-      (response.headers.get('x-ratelimit-remaining') === '0' || /rate limit/i.test(message));
-    if (limited) {
-      const reset = Number(response.headers.get('x-ratelimit-reset'));
-      return new GitTransportError('network', limitWords(reset, this.now()), said);
-    }
+  private failure(refusal: GitHubRefusal): GitTransportError {
+    const { status, message: said, limited, reset } = refusal;
+    if (limited) return new GitTransportError('network', limitWords(reset ?? 0, this.now()), said);
     let code: GitErrorCode = 'git';
-    if (response.status === 401) code = 'auth';
-    else if (response.status === 403) code = 'auth';
-    else if (response.status === 404) code = 'not_found';
-    else if (response.status >= 500) code = 'network';
-    else if (/protected branch/i.test(message)) code = 'protected';
-    else if (/rule|secret/i.test(message)) code = 'rules';
-    return new GitTransportError(code, `GitHub answered ${response.status}: ${said}`, said);
+    if (status === 401) code = 'auth';
+    else if (status === 403) code = 'auth';
+    else if (status === 404) code = 'not_found';
+    else if (status >= 500) code = 'network';
+    else if (/protected branch/i.test(said)) code = 'protected';
+    else if (/rule|secret/i.test(said)) code = 'rules';
+    return new GitTransportError(code, `GitHub answered ${status}: ${said}`, said);
   }
 
   private now(): number {
@@ -470,7 +458,7 @@ export class GitHubTransport implements GitTransport {
       await update.body?.cancel();
       return 'pushed';
     }
-    const refusal = await this.failure(update);
+    const refusal = this.failure(await githubRefusal(update));
     if (/fast.?forward/i.test(refusal.message)) return 'rejected';
     if (!/reference does not exist|not found/i.test(refusal.message)) throw refusal;
     // A new branch: make it, unless someone else made it first.
@@ -483,7 +471,7 @@ export class GitHubTransport implements GitTransport {
       await made.body?.cancel();
       return 'pushed';
     }
-    const exists = await this.failure(made);
+    const exists = this.failure(await githubRefusal(made));
     if (/already exists/i.test(exists.message)) return 'rejected';
     throw exists;
   }
