@@ -10,7 +10,8 @@
  * The screenshot comes from a window that is never shown: sandboxed, no preload (so its page
  * cannot reach IPC, `security.ts` checks the sender's URL too), muted, refusing every permission,
  * download and new window. Chromium's DevTools protocol draws the whole page 1280 px wide at a
- * scale of 1, cut at `CLIP_LIMITS.screenshotHeight`.
+ * scale of 1, cut at `CLIP_LIMITS.screenshotHeight`; the window draws offscreen, since one never
+ * shown draws nothing.
  */
 import { lookup } from 'node:dns/promises';
 import {
@@ -24,11 +25,13 @@ import {
 } from '@penmoss/core/clip';
 import { app, BrowserWindow, net, session, type Session, type WebContents } from 'electron';
 import { config } from './app-state';
-import { ClipGuard, readAtMost, reasonOfError } from './clip-guard';
+import { ClipGuard, Collected, reasonOfError } from './clip-guard';
 
 const PARTITION = 'penmoss-clip';
 /** Pictures larger than this are refused here; the store's own limit may be lower. */
 const PICTURE_BYTES = 20 * 1024 * 1024;
+/** How long DevTools may take to draw the page before the window is drawn whole instead. */
+const DEVTOOLS_MS = 10_000;
 
 let clipSession: Session | null = null;
 const guard = new ClipGuard(
@@ -72,14 +75,20 @@ function failure(error: unknown, since: number, signal: AbortSignal): ClipRefusa
   return refusal(reasonOfError(error instanceof Error ? `${error.name} ${error.message}` : ''));
 }
 
-async function get(
-  address: string,
-  accept: string,
-  limit: number,
-  ms: number,
-): Promise<
-  { ok: true; url: string; contentType: string | null; bytes: Uint8Array | null } | ClipRefusal
-> {
+type Got =
+  | { readonly ok: true; url: string; contentType: string | null; bytes: Uint8Array | null }
+  | ClipRefusal;
+
+/** One request's answer: where it redirects, or its status, type and bytes (null: too long). */
+type Asked =
+  | { readonly redirect: string }
+  | {
+      readonly status: number;
+      readonly contentType: string | null;
+      readonly bytes: Uint8Array | null;
+    };
+
+async function get(address: string, accept: string, limit: number, ms: number): Promise<Got> {
   if (!net.isOnline()) return refusal('offline');
   const since = Date.now();
   const signal = AbortSignal.timeout(ms);
@@ -89,34 +98,73 @@ async function get(
     for (let hop = 0; ; hop++) {
       const early = await guard.check(url);
       if (early) return refusal(early);
-      const response = await clips().fetch(url, {
-        headers: { accept },
-        credentials: 'omit',
-        cache: 'no-store',
-        redirect: 'manual',
-        signal,
-      });
-      const location = response.headers.get('location');
-      if (response.status >= 300 && response.status < 400 && location) {
-        void response.body?.cancel();
+      const asked = await ask(url, accept, limit, signal);
+      if ('redirect' in asked) {
         if (hop >= CLIP_LIMITS.redirects) return refusal('redirects');
-        url = new URL(location, url).href;
+        url = new URL(asked.redirect, url).href;
         continue;
       }
-      if (!response.ok) {
-        void response.body?.cancel();
-        return refusal('status', response.status);
-      }
-      return {
-        ok: true,
-        url,
-        contentType: response.headers.get('content-type'),
-        bytes: await readAtMost(response.body, limit),
-      };
+      if (asked.status < 200 || asked.status >= 300) return refusal('status', asked.status);
+      return { ok: true, url, contentType: asked.contentType, bytes: asked.bytes };
     }
   } catch (error) {
     return failure(error, since, signal);
   }
+}
+
+/**
+ * Asks for `url` once, through the clip session: a redirect is answered, never followed (`net`'s
+ * `fetch` gives a manual redirect no address), so `get` can check where it leads first.
+ */
+function ask(url: string, accept: string, limit: number, signal: AbortSignal): Promise<Asked> {
+  return new Promise((resolve, reject) => {
+    const request = net.request({
+      url,
+      session: clips(),
+      redirect: 'manual',
+      credentials: 'omit',
+      useSessionCookies: false,
+      cache: 'no-store',
+    });
+    request.setHeader('accept', accept);
+    let settled = false;
+    const settle = (finish: () => void) => {
+      if (settled) return;
+      settled = true;
+      signal.removeEventListener('abort', aborted);
+      finish();
+    };
+    const aborted = () => {
+      settle(() => reject(new Error('aborted')));
+      request.abort();
+    };
+    if (signal.aborted) return aborted();
+    signal.addEventListener('abort', aborted, { once: true });
+    request.on('redirect', (_status, _method, redirectUrl) => {
+      settle(() => resolve({ redirect: redirectUrl }));
+      request.abort();
+    });
+    request.on('response', (response) => {
+      const type = response.headers['content-type'];
+      const contentType = (Array.isArray(type) ? type[0] : type) ?? null;
+      const status = response.statusCode;
+      if (status < 200 || status >= 300) {
+        settle(() => resolve({ status, contentType, bytes: null }));
+        request.abort();
+        return;
+      }
+      const body = new Collected(limit);
+      response.on('data', (chunk: Buffer) => {
+        if (body.add(new Uint8Array(chunk))) return;
+        settle(() => resolve({ status, contentType, bytes: null }));
+        request.abort();
+      });
+      response.on('end', () => settle(() => resolve({ status, contentType, bytes: body.bytes() })));
+      response.on('error', (error: Error) => settle(() => reject(error)));
+    });
+    request.on('error', (error) => settle(() => reject(error)));
+    request.end();
+  });
 }
 
 /** The page at `address`: its final address, type and bytes. */
@@ -156,6 +204,8 @@ export async function clipRender(
   if (early) return refusal(early);
   if (!net.isOnline()) return refusal('offline');
   const ses = clips();
+  // Drawn offscreen: a window never shown draws nothing on its own, so a screenshot of it waits
+  // for a frame that never comes.
   const window = new BrowserWindow({
     show: false,
     width: SCREEN_WIDTH,
@@ -163,6 +213,7 @@ export async function clipRender(
     paintWhenInitiallyHidden: true,
     webPreferences: {
       session: ses,
+      offscreen: true,
       sandbox: true,
       contextIsolation: true,
       nodeIntegration: false,
@@ -180,26 +231,28 @@ export async function clipRender(
   });
   const since = Date.now();
   const signal = AbortSignal.timeout(CLIP_LIMITS.screenshotMs);
+  // One deadline for the whole render: loading, scrolling, reading and drawing.
+  const deadline = new Promise<never>((_resolve, reject) =>
+    signal.addEventListener('abort', () => reject(new Error('timeout')), { once: true }),
+  );
+  deadline.catch(() => undefined);
+  const within = <T>(work: Promise<T>): Promise<T> => Promise.race([work, deadline]);
   try {
-    await Promise.race([
-      contents.loadURL(address),
-      new Promise((_resolve, reject) =>
-        signal.addEventListener('abort', () => reject(new Error('timeout'))),
-      ),
-    ]);
+    await within(contents.loadURL(address));
     if (status >= 400) return refusal('status', status);
     // Lazy pictures load as they come into view: down the page and back, then a moment.
-    await contents.executeJavaScript(
-      `(async () => { const step = innerHeight; for (let y = 0; y < Math.min(document.documentElement.scrollHeight, ${CLIP_LIMITS.screenshotHeight}); y += step) { scrollTo(0, y); await new Promise((r) => setTimeout(r, 60)); } scrollTo(0, 0); await new Promise((r) => setTimeout(r, 400)); })()`,
-      false,
+    await within(
+      contents.executeJavaScript(
+        `(async () => { const step = innerHeight; for (let y = 0; y < Math.min(document.documentElement.scrollHeight, ${CLIP_LIMITS.screenshotHeight}); y += step) { scrollTo(0, y); await new Promise((r) => setTimeout(r, 60)); } scrollTo(0, 0); await new Promise((r) => setTimeout(r, 400)); })()`,
+        false,
+      ),
     );
     const html = want.html
-      ? String(await contents.executeJavaScript('document.documentElement.outerHTML', false)).slice(
-          0,
-          CLIP_LIMITS.pageBytes,
-        )
+      ? String(
+          await within(contents.executeJavaScript('document.documentElement.outerHTML', false)),
+        ).slice(0, CLIP_LIMITS.pageBytes)
       : null;
-    const shot = want.screenshot ? await screenshot(contents) : null;
+    const shot = want.screenshot ? await within(screenshot(window)) : null;
     if (want.screenshot && !shot) return refusal('screenshot');
     return { ok: true, url: contents.getURL() || address, html, shot };
   } catch (error) {
@@ -211,10 +264,52 @@ export async function clipRender(
   }
 }
 
-/** The whole page, 1280 px wide at a scale of 1, as a JPEG; null when Chromium can't draw it. */
-async function screenshot(
-  contents: WebContents,
-): Promise<{ readonly bytes: Uint8Array; readonly cut: boolean } | null> {
+type Shot = { readonly bytes: Uint8Array; readonly cut: boolean };
+
+/**
+ * The whole page, 1280 px wide at a scale of 1, as a JPEG; null when Chromium can't draw it.
+ * DevTools draws beyond the viewport; failing that, the offscreen window is made as tall as the
+ * page and drawn whole.
+ */
+async function screenshot(window: BrowserWindow): Promise<Shot | null> {
+  const contents = window.webContents;
+  const height = await pageHeight(contents);
+  if (height === null) return null;
+  const tall = Math.min(height, CLIP_LIMITS.screenshotHeight);
+  const cut = height > CLIP_LIMITS.screenshotHeight;
+  const drawn = await Promise.race([
+    devToolsShot(contents, tall),
+    new Promise<null>((resolve) => setTimeout(() => resolve(null), DEVTOOLS_MS)),
+  ]);
+  if (contents.debugger.isAttached()) contents.debugger.detach();
+  if (drawn) return { bytes: drawn, cut };
+  try {
+    window.setContentSize(SCREEN_WIDTH, tall);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    const image = await contents.capturePage();
+    if (image.isEmpty()) return null;
+    return { bytes: new Uint8Array(image.toJPEG(80)), cut };
+  } catch {
+    return null;
+  }
+}
+
+/** How tall the page is, in CSS pixels at 1280 px wide. */
+async function pageHeight(contents: WebContents): Promise<number | null> {
+  try {
+    const height = Number(
+      await contents.executeJavaScript(
+        'Math.max(document.documentElement.scrollHeight, document.body ? document.body.scrollHeight : 0)',
+        false,
+      ),
+    );
+    return Number.isFinite(height) ? Math.max(1, Math.ceil(height)) : null;
+  } catch {
+    return null;
+  }
+}
+
+async function devToolsShot(contents: WebContents, height: number): Promise<Uint8Array | null> {
   const tools = contents.debugger;
   try {
     tools.attach('1.3');
@@ -224,22 +319,13 @@ async function screenshot(
       deviceScaleFactor: 1,
       mobile: false,
     });
-    const metrics = (await tools.sendCommand('Page.getLayoutMetrics')) as {
-      cssContentSize?: { height: number };
-      contentSize: { height: number };
-    };
-    const tall = Math.ceil((metrics.cssContentSize ?? metrics.contentSize).height);
-    const height = Math.max(1, Math.min(tall, CLIP_LIMITS.screenshotHeight));
     const shot = (await tools.sendCommand('Page.captureScreenshot', {
       format: 'jpeg',
       quality: 80,
       captureBeyondViewport: true,
       clip: { x: 0, y: 0, width: SCREEN_WIDTH, height, scale: 1 },
     })) as { data: string };
-    return {
-      bytes: new Uint8Array(Buffer.from(shot.data, 'base64')),
-      cut: tall > CLIP_LIMITS.screenshotHeight,
-    };
+    return new Uint8Array(Buffer.from(shot.data, 'base64'));
   } catch {
     return null;
   } finally {

@@ -114,7 +114,15 @@ test('a captured link saves the page’s text, pictures and a screenshot in a ne
   );
   await holdForProof(capture);
   await capture.keyboard.press(SAVE);
-  await expect.poll(() => captureVisible(app), { timeout: 45_000 }).toBe(false);
+  // Saved, the window hides; a failure keeps it, saying why.
+  const outcome = async () =>
+    (await captureVisible(app))
+      ? ((await capture
+          .getByRole('alert')
+          .textContent({ timeout: 200 })
+          .catch(() => null)) ?? 'saving')
+      : 'saved';
+  await expect.poll(outcome, { timeout: 45_000 }).toBe('saved');
 
   // The note: in Inbox, titled by the page, the link first, its text, pictures and screenshot.
   const tree = page.getByRole('tree', { name: 'Folders and notes' });
@@ -134,6 +142,7 @@ test('a captured link saves the page’s text, pictures and a screenshot in a ne
     editor.getByRole('img', { name: 'Screenshot of How to Grow Tomatoes' }),
   ).toBeVisible();
   const info = page.getByRole('complementary', { name: 'Metadata' });
+  if (!(await info.isVisible())) await page.getByTestId('note-tab-info').click();
   await expect(
     info.locator('[data-testid="property"][data-property="source"] [data-testid="property-value"]'),
   ).toHaveValue(`${origin}/veg/tomatoes`);
@@ -147,9 +156,10 @@ test('a captured link saves the page’s text, pictures and a screenshot in a ne
   const markdown = repositoryFile(remote, file);
   expect(markdown).toContain(`source: ${origin}/veg/tomatoes`);
   expect(markdown).toContain(`<${origin}/moved>`);
-  expect(markdown).toContain('## Sowing');
+  expect(markdown).toMatch(/^## Sowing$/m);
+  expect(markdown).toMatch(/^## Screenshot$/m);
   expect(markdown).toMatch(
-    /!\[Screenshot of How to Grow Tomatoes\]\(attachments\/[0-9a-f]{64}\.jpg\)/,
+    /!\[Screenshot of How to Grow Tomatoes\]\(\.\.\/attachments\/[0-9a-f]{64}\.jpg\)/,
   );
   expect(
     repositoryFiles(remote).filter((path) => /attachments\/[0-9a-f]{64}\.png$/.test(path)),

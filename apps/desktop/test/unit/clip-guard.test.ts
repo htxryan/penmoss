@@ -1,6 +1,6 @@
 /** Web clips on the Mac (PEN-213): which addresses the clip session may reach. */
 import { describe, expect, it } from 'vitest';
-import { ClipGuard, readAtMost, reasonOfError } from '../../src/clip-guard';
+import { ClipGuard, Collected, reasonOfError } from '../../src/clip-guard';
 
 const dns: Record<string, readonly string[]> = {
   'example.com': ['93.184.216.34'],
@@ -81,18 +81,13 @@ describe('reasonOfError', () => {
   });
 });
 
-describe('readAtMost', () => {
-  const stream = (...parts: number[]) =>
-    new ReadableStream<Uint8Array>({
-      start(controller) {
-        for (const size of parts) controller.enqueue(new Uint8Array(size).fill(1));
-        controller.close();
-      },
-    });
-
-  it('reads a body up to its limit, and refuses a longer one', async () => {
-    expect((await readAtMost(stream(3, 4), 7))?.byteLength).toBe(7);
-    expect(await readAtMost(stream(3, 5), 7)).toBeNull();
-    expect((await readAtMost(null, 7))?.byteLength).toBe(0);
+describe('Collected', () => {
+  it('keeps a body up to its limit, and refuses a longer one', () => {
+    const body = new Collected(7);
+    expect(body.add(new Uint8Array(3).fill(1))).toBe(true);
+    expect(body.add(new Uint8Array(4).fill(2))).toBe(true);
+    expect([...body.bytes()]).toEqual([1, 1, 1, 2, 2, 2, 2]);
+    expect(body.add(new Uint8Array(1))).toBe(false);
+    expect(new Collected(7).bytes().byteLength).toBe(0);
   });
 });

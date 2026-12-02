@@ -148,7 +148,7 @@ async function saveClip(
   workspace.fileInInbox(noteId);
   await Promise.all([
     notes.editNote(noteId, (doc) => {
-      capture.appendMarkdown(doc, note.body);
+      capture.appendMarkdown(doc, note.body, true);
       properties.setProperty(doc, 'source', note.source);
     }),
     workspace.flush(),
