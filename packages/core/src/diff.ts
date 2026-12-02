@@ -22,6 +22,19 @@ export interface Hunk {
 
 /** The shortest edit script from `a` to `b`, as kept, deleted and added lines in order. */
 export function diffLines(a: readonly string[], b: readonly string[]): DiffOp[] {
+  return diffWithin(a, b, Infinity)!;
+}
+
+/**
+ * `diffLines` over any sequence of strings (words, tokens), or null when it takes more than
+ * `maxEdits` deletions and additions: the caller then treats the changed middle as one run. Memory
+ * grows with the square of the edits, never with the length of what is compared.
+ */
+export function diffWithin(
+  a: readonly string[],
+  b: readonly string[],
+  maxEdits: number,
+): DiffOp[] | null {
   let prefix = 0;
   while (prefix < a.length && prefix < b.length && a[prefix] === b[prefix]) prefix++;
   let suffix = 0;
@@ -32,24 +45,35 @@ export function diffLines(a: readonly string[], b: readonly string[]): DiffOp[] 
   ) {
     suffix++;
   }
+  const middle = myers(
+    a.slice(prefix, a.length - suffix),
+    b.slice(prefix, b.length - suffix),
+    maxEdits,
+  );
+  if (!middle) return null;
   const out: DiffOp[] = a.slice(0, prefix).map((line) => ({ op: 'same', line }));
-  out.push(...myers(a.slice(prefix, a.length - suffix), b.slice(prefix, b.length - suffix)));
+  out.push(...middle);
   for (const line of a.slice(a.length - suffix)) out.push({ op: 'same', line });
   return out;
 }
 
-function myers(a: readonly string[], b: readonly string[]): DiffOp[] {
+/**
+ * Myers' algorithm. Each step's frontier is kept only over the diagonals that step can reach
+ * (`-d - 1` to `d + 1`), so the trace for the walk back is O(D²), not O((N+M)·D).
+ */
+function myers(a: readonly string[], b: readonly string[], maxEdits: number): DiffOp[] | null {
   const n = a.length;
   const m = b.length;
-  if (n === 0) return b.map((line) => ({ op: 'add', line }));
-  if (m === 0) return a.map((line) => ({ op: 'del', line }));
-  const max = n + m;
+  if (n === 0) return m > maxEdits ? null : b.map((line) => ({ op: 'add', line }));
+  if (m === 0) return n > maxEdits ? null : a.map((line) => ({ op: 'del', line }));
+  const max = Math.min(n + m, maxEdits);
   const offset = max + 1;
-  let v: Int32Array = new Int32Array(2 * max + 3);
+  const v = new Int32Array(2 * max + 3);
+  /** The frontier before each step d, over diagonals -d-1 to d+1. */
   const trace: Int32Array[] = [];
   let found = false;
   for (let d = 0; d <= max && !found; d++) {
-    trace.push(v.slice());
+    trace.push(v.slice(offset - d - 1, offset + d + 2));
     for (let k = -d; k <= d; k += 2) {
       let x =
         k === -d || (k !== d && v[offset + k - 1]! < v[offset + k + 1]!)
@@ -67,16 +91,16 @@ function myers(a: readonly string[], b: readonly string[]): DiffOp[] {
       }
     }
   }
-  trace.push(v);
-  // Walk back through the saved frontiers.
+  if (!found) return null;
+  // Walk back through the saved frontiers; step d's is read at diagonal k as `at(d, k)`.
+  const at = (d: number, k: number) => trace[d]![k + d + 1]!;
   const ops: DiffOp[] = [];
   let x = n;
   let y = m;
-  for (let d = trace.length - 2; d >= 0; d--) {
-    v = trace[d]!;
+  for (let d = trace.length - 1; d >= 0; d--) {
     const k = x - y;
-    const prevK = k === -d || (k !== d && v[offset + k - 1]! < v[offset + k + 1]!) ? k + 1 : k - 1;
-    const prevX = d === 0 ? 0 : v[offset + prevK]!;
+    const prevK = k === -d || (k !== d && at(d, k - 1) < at(d, k + 1)) ? k + 1 : k - 1;
+    const prevX = d === 0 ? 0 : at(d, prevK);
     const prevY = d === 0 ? 0 : prevX - prevK;
     while (x > prevX && y > prevY) {
       ops.push({ op: 'same', line: a[--x]! });
