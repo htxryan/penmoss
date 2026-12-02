@@ -67,10 +67,12 @@ export const importCommand: Command = {
       },
       () => [
         notes === 0
-          ? `Nothing new in “${plan.vault}”: its ${counted(plan.skipped, 'note')} were imported before.`
-          : `Imported ${counted(notes, 'note')} into “${plan.vault}”, with ${counted(plan.files.size, 'picture or file', 'pictures and files')}.`,
+          ? `Nothing new in “${plan.vault}”: ${plan.skipped === 1 ? 'its one note was' : `all ${counted(plan.skipped, 'note')} were`} brought in before.`
+          : `Imported ${counted(notes, 'note')} into “${plan.vault}”${plan.files.size > 0 ? `, with ${counted(plan.files.size, 'picture or file', 'pictures and files')}` : ''}.`,
         ...(notes > 0 && plan.skipped > 0
-          ? [`${counted(plan.skipped, 'note')} imported before stayed as they were.`]
+          ? [
+              `${counted(plan.skipped, 'note')} brought in before stayed as ${plan.skipped === 1 ? 'it was' : 'they were'}.`,
+            ]
           : []),
         ...(plan.unresolved > 0
           ? [

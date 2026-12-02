@@ -273,7 +273,9 @@ export function ImportObsidianDialog({
     >
       <p data-testid="import-obsidian-result">
         {notes.length === 0
-          ? `All ${counted(plan.skipped, 'note')} in “${plan.vault}” were brought in before.`
+          ? plan.skipped === 1
+            ? `The one note in “${plan.vault}” was brought in before.`
+            : `All ${counted(plan.skipped, 'note')} in “${plan.vault}” were brought in before.`
           : `They’re in “${plan.vault}”, in ${step.notebook}` +
             (plan.files.size > 0
               ? `, with ${counted(plan.files.size, 'picture or file', 'pictures and files')}.`
