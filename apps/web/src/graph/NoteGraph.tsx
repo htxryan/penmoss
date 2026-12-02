@@ -17,7 +17,7 @@ import { devicePref, useDevicePref } from '../shell/device-pref';
 import { useWorkspaceState } from '../workspace/hooks';
 import { GraphInputCache } from './data';
 import { graphPath } from './path';
-import './graph.css';
+import '@penmoss/ui/app/graph/graph.css';
 import { counted } from '@penmoss/core/words';
 import { addressOf } from '../address';
 

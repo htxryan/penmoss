@@ -6,11 +6,11 @@
 import type { ExcalidrawInitialDataState } from '@excalidraw/excalidraw/types';
 import { createRoot } from 'react-dom/client';
 import { DrawingDialog, type DrawingStep } from './DrawingDialog';
-import { parseScene, type DrawingResult } from './scene';
+import { parseScene, type DrawingResult } from '@penmoss/ui/drawing/scene';
 import { DRAWING_UNREADABLE } from '@penmoss/core/drawing';
 
 export type { DrawingStep } from './DrawingDialog';
-export type { DrawingResult } from './scene';
+export type { DrawingResult } from '@penmoss/ui/drawing/scene';
 
 /** How the editor closed: Done's files (null on Cancel), and Back or Forward if one closed it. */
 export interface DrawingOutcome {

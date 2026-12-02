@@ -7,7 +7,7 @@
 //   - tokens.json: the app's colours from the Penmoss theme (packages/ui/src/theme/builtins.ts),
 //     light and dark, with the stylesheet's derived colours (base.css's color-mix) worked out for
 //     each; the site's colours (site/src/styles/tokens.css) as `site-*`; the logo's own colours;
-//     the type scale and roles (apps/web/src/shell/type.css); the font stacks; sizes, radii,
+//     the type scale and roles (packages/ui/src/app/shell/type.css); the font stacks; sizes, radii,
 //     shadows and timings from base.css and site.css.
 //   - components/bundle.css: the app's real stylesheets in the order the page loads them, then
 //     the site's, nested under `.pm-site` with its tokens renamed `--site-*`, so a preview built
@@ -54,8 +54,8 @@ const { themeVariables } = await import(pathToFileURL(join(themeDir, 'css.ts')).
 
 /** The sources, relative to the repository, for meta.paths and the test. */
 export const SOURCES = {
-  appBase: 'apps/web/src/shell/base.css',
-  appType: 'apps/web/src/shell/type.css',
+  appBase: 'packages/ui/src/app/shell/base.css',
+  appType: 'packages/ui/src/app/shell/type.css',
   appEntry: 'apps/web/src/main.tsx',
   siteTokens: 'site/src/styles/tokens.css',
   siteStyles: ['site/src/styles/site.css', 'site/src/styles/docs.css'],
@@ -725,14 +725,20 @@ export function appStylesheets() {
         add(join(dirname(path), String(i[1])));
     } else if (!out.includes(path)) out.push(path);
   };
-  for (const m of read(SOURCES.appEntry).matchAll(/^import '(\.\.?\/[\w/.-]+\.css)';/gm)) {
-    add(join(dirname(SOURCES.appEntry), String(m[1])));
+  // A stylesheet a module imports: by its path, or from `@penmoss/ui/app/`, where the app's
+  // shared stylesheets live (T5 of PEN-219).
+  const imported = /^import '((?:\.\.?|@penmoss\/ui\/app)\/[\w/.-]+\.css)';/gm;
+  /** @param {string} file @param {string} spec */
+  const resolve = (file, spec) =>
+    spec.startsWith('@penmoss/ui/app/')
+      ? join('packages/ui/src/app', spec.slice('@penmoss/ui/app/'.length))
+      : join(dirname(file), spec);
+  for (const m of read(SOURCES.appEntry).matchAll(imported)) {
+    add(resolve(SOURCES.appEntry, String(m[1])));
   }
   const later = [];
   for (const file of sourceFiles('apps/web/src')) {
-    for (const m of read(file).matchAll(/^import '(\.\.?\/[\w/.-]+\.css)';/gm)) {
-      later.push(join(dirname(file), String(m[1])));
-    }
+    for (const m of read(file).matchAll(imported)) later.push(resolve(file, String(m[1])));
   }
   for (const path of [...new Set(later)].sort()) add(path);
   return out;

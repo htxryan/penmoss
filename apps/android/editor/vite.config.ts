@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
-import { excalidrawAssets } from '../../web/excalidraw-assets';
+import { excalidrawAssets } from '@penmoss/ui/excalidraw-assets';
 
 /**
  * The editor page the Android app serves from its APK through

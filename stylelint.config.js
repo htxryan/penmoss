@@ -10,7 +10,7 @@ import { typeTokens } from './scripts/stylelint-type.mjs';
  *
  * And every text size, weight and line height from a type role or step
  * (A1561, scripts/stylelint-type.mjs): the values live in
- * apps/web/src/shell/type.css.
+ * packages/ui/src/app/shell/type.css.
  *
  * @type {import('stylelint').Config}
  */
@@ -38,7 +38,7 @@ export default {
     {
       // Penmoss's variables for a first visit's first paint (A251), generated from
       // builtins.ts and held equal to it by apps/web/test/unit/theme-boot.test.ts.
-      files: ['apps/web/src/theme/defaults.css'],
+      files: ['packages/ui/src/app/theme/defaults.css'],
       rules: { 'color-no-hex': null },
     },
     {
@@ -54,7 +54,7 @@ export default {
     },
     {
       // Where the type scale and its roles are written (A1561).
-      files: ['apps/web/src/shell/type.css'],
+      files: ['packages/ui/src/app/shell/type.css'],
       rules: { 'penmoss/type-tokens': null },
     },
     {

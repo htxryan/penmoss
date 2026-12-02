@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 import { ports } from '../../scripts/ports.mjs';
 import { contentSecurityPolicy } from './csp';
-import { excalidrawAssets } from './excalidraw-assets';
+import { excalidrawAssets } from '@penmoss/ui/excalidraw-assets';
 
 const page = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 

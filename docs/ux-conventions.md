@@ -23,7 +23,7 @@ A design for Penmoss (a plan's mockups, a prototype, a deck, a page of the site)
 ## Type
 
 - **Text sizes come from type roles only** (A1561):
-  - on the web, `apps/web/src/shell/type.css`: `--pm-text-*`, `--pm-weight-*`, `--pm-leading-*`, `--pm-color-*`, or the `.t-*` classes;
+  - on the web, `packages/ui/src/app/shell/type.css`: `--pm-text-*`, `--pm-weight-*`, `--pm-leading-*`, `--pm-color-*`, or the `.t-*` classes;
   - on Android, `TextRoles.kt`.
 - No raw font size, weight or line height. The stylelint rule `penmoss/type-tokens` refuses them.
 - Choose a role by the text's place in the page's hierarchy, not by how it looks. Help text under a setting is smaller than the setting's label.

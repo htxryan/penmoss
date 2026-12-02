@@ -4,7 +4,7 @@
   "private": true,
   "license": "MIT",
   "type": "module",
-  "description": "Shared React components: the theme model, the graph, Backlinks, icons and controls",
+  "description": "Shared React components: the theme model, the graph, Backlinks, icons and controls, the app's stylesheets and the drawing editor",
   "exports": {
     "./analytics/clicks": "./src/analytics/clicks.ts",
     "./panels/Backlinks": "./src/panels/Backlinks.tsx",
@@ -19,7 +19,12 @@
     "./icons": "./src/icons/Icon.tsx",
     "./theme": "./src/theme/index.ts",
     "./theme/builtins": "./src/theme/builtins.ts",
-    "./theme/css": "./src/theme/css.ts"
+    "./theme/css": "./src/theme/css.ts",
+    "./app/*": "./src/app/*",
+    "./drawing/DrawingCanvas": "./src/drawing/DrawingCanvas.tsx",
+    "./drawing/scene": "./src/drawing/scene.ts",
+    "./drawing/font-faces": "./src/drawing/font-faces.ts",
+    "./excalidraw-assets": "./excalidraw-assets.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p .",
@@ -27,16 +32,19 @@
     "budgets": "PENMOSS_BUDGETS=1 vitest run"
   },
   "dependencies": {
+    "@excalidraw/excalidraw": "0.18.1",
     "@penmoss/core": "workspace:*",
     "d3-force": "3.0.0",
     "react": "19.3.1"
   },
   "devDependencies": {
     "@types/d3-force": "3.0.10",
+    "@types/node": "24.19.2",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "happy-dom": "21.0.4",
     "react-dom": "19.3.1",
+    "vite": "8.3.5",
     "vitest": "5.0.5"
   }
 }

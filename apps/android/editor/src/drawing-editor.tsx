@@ -10,10 +10,10 @@ import type {
   ExcalidrawInitialDataState,
 } from '@excalidraw/excalidraw/types';
 import { createRoot } from 'react-dom/client';
-import { DrawingCanvas } from '@penmoss/web/src/drawing/DrawingCanvas';
-import { parseScene, takeDrawing, type DrawingResult } from '@penmoss/web/src/drawing/scene';
+import { DrawingCanvas } from '@penmoss/ui/drawing/DrawingCanvas';
+import { parseScene, takeDrawing, type DrawingResult } from '@penmoss/ui/drawing/scene';
 
-export type { DrawingResult } from '@penmoss/web/src/drawing/scene';
+export type { DrawingResult } from '@penmoss/ui/drawing/scene';
 
 /** The drawing editor over the note, until `close`. */
 export interface OpenDrawing {

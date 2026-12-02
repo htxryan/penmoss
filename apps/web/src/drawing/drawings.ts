@@ -11,7 +11,7 @@
  */
 import type { DrawingFiles, DrawingServices } from '@penmoss/editor';
 import type { DrawingStep } from './editor';
-import { prepareExcalidraw } from './font-faces';
+import { prepareExcalidraw } from '@penmoss/ui/drawing/font-faces';
 import { DRAWING_EDITOR_UNLOADED, drawingMissing, drawingNotSaved } from '@penmoss/core/drawing';
 
 /** Where the drawing's files are kept: this device's attachment store (A1032). */

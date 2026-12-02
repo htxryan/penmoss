@@ -118,7 +118,7 @@ tasks:
       - node --test scripts/design-system.test.mjs
 
   stylelint:test:
-    desc: 'The type rule (A1561): a raw font size, weight or line height fails stylelint outside apps/web/src/shell/type.css'
+    desc: 'The type rule (A1561): a raw font size, weight or line height fails stylelint outside packages/ui/src/app/shell/type.css'
     cmds:
       - node --test scripts/stylelint-type.test.mjs
 

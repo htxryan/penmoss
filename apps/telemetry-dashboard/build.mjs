@@ -45,7 +45,7 @@ async function frameData() {
 function frameStylesheet() {
   const sheets = [
     // The Penmoss theme's first paint, before the frame's theme is set (main.tsx loads it first).
-    'apps/web/src/theme/defaults.css',
+    'packages/ui/src/app/theme/defaults.css',
     ...appStylesheets(),
   ].map((path) => join(repo, path));
   sheets.push(join(here, 'src', 'client', 'replay', 'frame.css'));

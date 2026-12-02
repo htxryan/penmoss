@@ -18,8 +18,8 @@ import type {
 import { useCallback, useRef, useState } from 'react';
 import { macWindowStore, useMacWindowState } from '../desktop/mac-window';
 import { historyPlace } from '../router';
-import { DrawingCanvas } from './DrawingCanvas';
-import { takeDrawing, type DrawingResult } from './scene';
+import { DrawingCanvas } from '@penmoss/ui/drawing/DrawingCanvas';
+import { takeDrawing, type DrawingResult } from '@penmoss/ui/drawing/scene';
 import { drawingNotSaved, drawingTitle } from '@penmoss/core/drawing';
 import { useTrackedDialog } from '../analytics/dialog';
 

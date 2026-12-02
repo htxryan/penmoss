@@ -4,10 +4,10 @@
  * told apart yet, A1511) and theme tokens, and the bridge to the app. Loaded from the APK
  * through WebViewAssetLoader; the `penmossNative` listener exists only there.
  */
-import '../../../web/src/theme/defaults.css';
-import '../../../web/src/styles.css';
-import '../../../web/src/blocks.css';
-import '../../../web/src/links.css';
+import '@penmoss/ui/app/theme/defaults.css';
+import '@penmoss/ui/app/styles.css';
+import '@penmoss/ui/app/blocks.css';
+import '@penmoss/ui/app/links.css';
 import './android.css';
 import { EditorHost, type HostElements } from './host';
 import { encodeFromEditor, type FromEditor } from './protocol';

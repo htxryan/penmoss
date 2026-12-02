@@ -8,7 +8,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 
 /**
- * The text roles (A1561): the web's type roles (apps/web/src/shell/type.css) on Material's
+ * The text roles (A1561): the web's type roles (packages/ui/src/app/shell/type.css) on Material's
  * scale, in the interface font. A screen names the role its text plays, not a size, so a group's
  * title is never smaller than the rows under it and a note under a setting is the size of every
  * other setting's help. Material's own sizes stay (a phone reads larger than the Mac); the

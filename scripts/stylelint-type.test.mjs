@@ -55,7 +55,7 @@ test('a raw size, weight or line height fails, with the property named', async (
       'font-size: 1em',
     ],
   );
-  assert.match(warnings[0].text, /apps\/web\/src\/shell\/type\.css/);
+  assert.match(warnings[0].text, /packages\/ui\/src\/app\/shell\/type\.css/);
 });
 
 test('a font shorthand with a size fails; write the longhands', async () => {
@@ -66,12 +66,15 @@ test('a font shorthand with a size fails; write the longhands', async () => {
 
 test('type.css, where the values are written, and the site are left alone', async () => {
   assert.deepEqual(
-    await lint(':root { --x: 1rem; } .t { font-size: 0.72rem; }', 'apps/web/src/shell/type.css'),
+    await lint(
+      ':root { --x: 1rem; } .t { font-size: 0.72rem; }',
+      'packages/ui/src/app/shell/type.css',
+    ),
     [],
   );
   assert.deepEqual(await lint('h1 { font-size: 2rem; }', 'site/src/styles/site.css'), []);
   assert.equal(
-    (await lint('h1 { font-size: 2rem; }', 'apps/web/src/pages/settings.css')).length,
+    (await lint('h1 { font-size: 2rem; }', 'packages/ui/src/app/pages/settings.css')).length,
     1,
   );
   assert.equal((await lint('h1 { font-size: 2rem; }', 'apps/android/editor/src/x.css')).length, 1);

@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const SRC = join(dirname(fileURLToPath(import.meta.url)), '../../../src');
+const SRC = join(dirname(fileURLToPath(import.meta.url)), '../../../../../packages/ui/src/app');
 
 /** Every file `styles.css` imports, joined in order. */
 export function appCss(): string {

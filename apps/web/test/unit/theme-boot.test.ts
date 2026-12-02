@@ -155,7 +155,7 @@ describe('Penmoss in the stylesheet, for a first visit (T28, A251)', () => {
   }
 
   it('sets every Penmoss variable in :root, light, and dark when the system is dark', () => {
-    const css = read('../../src/theme/defaults.css');
+    const css = read('../../../../packages/ui/src/app/theme/defaults.css');
     expect(block(css, ':root')).toEqual(themeVariables(PENMOSS, 'light'));
     expect(block(css, '@media (prefers-color-scheme: dark)')).toEqual(
       Object.fromEntries(

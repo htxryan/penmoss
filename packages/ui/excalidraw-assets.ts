@@ -5,7 +5,7 @@ import type { Plugin } from 'vite';
 
 /**
  * Excalidraw's fonts as files of the page's own bundle (PEN-28), at `excalidraw/fonts/…`, where
- * src/drawing/drawings.ts points `EXCALIDRAW_ASSET_PATH`: the drawing editor never fetches a font
+ * the apps' drawings.ts point `EXCALIDRAW_ASSET_PATH`: the drawing editor never fetches a font
  * from a CDN (the Mac app works offline, and its CSP allows only its own files). Copied at build,
  * served from node_modules in dev. All of them, Xiaolai too (Excalidraw's Chinese, Japanese and
  * Korean hand-drawn font, 12 MB of the 13 in many small files): Excalidraw reads it for any text it
