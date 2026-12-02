@@ -1,0 +1,1 @@
+{"types": {"rating": "number", "pages": "number", "reviewed": "checkbox", "started": "date"}}

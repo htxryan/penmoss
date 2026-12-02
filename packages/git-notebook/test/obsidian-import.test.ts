@@ -1,0 +1,74 @@
+/**
+ * An Obsidian vault into a notebook (PEN-208 T4), as the CLI does it: core's fixture vault in,
+ * the files the notebook renders out, with folders, properties, tags, links and pictures; then a
+ * second run that brings in only a new note, in the folder made before, linked to the old ones.
+ */
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import type { Vault } from '@penmoss/core/obsidian';
+import { describe, expect, it } from 'vitest';
+import { LocalNotebook } from '../src/local';
+import { testNotebook } from './support/notebooks';
+
+const ROOT = join(import.meta.dirname, '../../core/test/fixtures/obsidian-vault');
+
+function vault(more: Record<string, string> = {}): Vault {
+  const entries = readdirSync(ROOT, { recursive: true, encoding: 'utf8' })
+    .filter((path) => statSync(join(ROOT, path)).isFile())
+    .map((path) => ({
+      path: path.split('\\').join('/'),
+      size: statSync(join(ROOT, path)).size,
+      created: Date.UTC(2024, 0, 2),
+    }));
+  for (const [path, text] of Object.entries(more))
+    entries.push({ path, size: text.length, created: 0 });
+  return {
+    name: 'Garden Vault',
+    entries,
+    read: (path) =>
+      Promise.resolve(
+        more[path] !== undefined
+          ? new TextEncoder().encode(more[path])
+          : new Uint8Array(readFileSync(join(ROOT, path))),
+      ),
+  };
+}
+
+describe('importing an Obsidian vault', () => {
+  it('renders the vault as a folder of notes, and a second run adds only what is new', async () => {
+    const nb = testNotebook();
+    const clone = await nb.open('Agent', { create: true, kind: 'agent' });
+    const notebook = new LocalNotebook(clone.ops, nb.clock);
+
+    const { plan, taken } = await notebook.importObsidian(vault());
+    expect(Object.keys(taken.notes)).toHaveLength(6);
+    expect(Object.keys(taken.folders)).toHaveLength(3);
+    expect(taken.missingFiles).toBe(0);
+    await clone.engine.sync();
+    const files = nb.rendered();
+    const home = files.get('Garden Vault/Home.md')!;
+    expect(home).toBeDefined();
+    // Penmoss's keys, then the properties in the vault's order, each of its type.
+    expect(home).toMatch(
+      /^---\nid: \S+\ntitle: Home\ndescription: Where the reading starts\.\ncreated: 2025-03-1[34]T[^\n]+\nupdated: [^\n]+\ntags: \[books, reading\]\naliases: \[Start\]\nstatus: reading\nrating: 4\.5\nlent: false\nstarted: 2026-11-30\nfinished: 2026-12-01T09:30\nshelves: \[fiction, trees\]\nsource:\n {2}shop: Daunt\n {2}price: 10\.99\npages: 320\nreviewed:\n---\n/,
+    );
+    expect(home).toContain('[[The Overstory#Chestnut|the chestnut chapter]]');
+    expect(home).toMatch(/!\[\|300\]\(\.\.\/attachments\/[0-9a-f]{64}\.png\)/);
+    expect(files.has('Garden Vault/Books/The Overstory.md')).toBe(true);
+    expect(files.has('Garden Vault/Projects/Plan Two.md')).toBe(true);
+    for (const path of plan.files.keys()) expect(nb.files()).toContain(path);
+    // Where it came from is kept in the note, not written to its file.
+    expect(home).not.toContain('obsidian');
+
+    const again = await notebook.importObsidian(vault({ 'Projects/Next.md': 'After [[Home]].\n' }));
+    expect(again.plan.skipped).toBe(6);
+    expect(again.plan.folders).toEqual([]);
+    expect(Object.keys(again.taken.notes)).toHaveLength(1);
+    await clone.engine.sync();
+    const next = nb.rendered().get('Garden Vault/Projects/Next.md');
+    expect(next).toContain('After [[Home]].');
+    expect(
+      [...nb.rendered().keys()].filter((path) => path.startsWith('Garden Vault')),
+    ).toHaveLength(7);
+  });
+});
