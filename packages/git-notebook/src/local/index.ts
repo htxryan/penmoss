@@ -7,6 +7,7 @@ export * from './notebook';
 export * from './rest';
 export * from './mcp';
 export * from './router';
+export * from './slot-queue';
 export * from './comment-tools';
 export * from './channel';
 export * from './session';

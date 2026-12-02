@@ -29,7 +29,7 @@ import {
   LocalNotebook,
   HEARTBEAT_MS,
   keepAgentSession,
-  NotebookBusy,
+  SlotQueue,
   PARSE_ERROR,
   rpcError,
   servedNames,
@@ -115,7 +115,7 @@ const SYNCED_AT = 'synced-at';
 /** One notebook's copy: its engine over its repository, its queue and its sync. */
 class Copy {
   private open: Open | null = null;
-  private queue: Promise<unknown> = Promise.resolve();
+  private readonly queue = new SlotQueue();
   private lastSync = 0;
   private first: Promise<void> | null = null;
   private failedAt = -Infinity;
@@ -222,26 +222,9 @@ class Copy {
     });
   }
 
-  /** One thing at a time, on this copy. With `waitMs`, a queue not free in time is busy. */
+  /** One thing at a time, on this copy. With `busy`, a queue not free in time is busy. */
   exclusive<T>(run: () => Promise<T>, busy?: { readonly waitMs: number; readonly name: string }) {
-    let started = false;
-    let abandoned = false;
-    const next = this.queue.then(() => {
-      if (abandoned) return undefined as T;
-      started = true;
-      return run();
-    });
-    this.queue = next.catch(() => undefined);
-    if (!busy) return next;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const late = new Promise<never>((_, reject) => {
-      timer = setTimeout(() => {
-        if (started) return;
-        abandoned = true;
-        reject(new NotebookBusy(busy.name));
-      }, busy.waitMs);
-    });
-    return Promise.race([next, late]).finally(() => clearTimeout(timer));
+    return this.queue.run(run, busy);
   }
 
   private async opened(): Promise<Open> {
