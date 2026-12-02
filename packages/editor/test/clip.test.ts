@@ -189,6 +189,8 @@ describe('ownWords', () => {
     expect(ownWords(`How to Grow Tomatoes\n${ADDRESS}`, ADDRESS, 'How to grow tomatoes')).toBe('');
     expect(ownWords(`${ADDRESS}\n\n\nFor the beds  `, ADDRESS, 'X')).toBe('For the beds');
     expect(ownWords(`Read this: ${ADDRESS} soon`, ADDRESS, null)).toBe('Read this:  soon');
+    // Android's share sheet writes the link as an autolink.
+    expect(ownWords(`For the beds\n<${ADDRESS}>`, ADDRESS, null)).toBe('For the beds');
   });
 });
 

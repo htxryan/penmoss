@@ -6,19 +6,15 @@ import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebView
-import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assertIsOff
-import androidx.compose.ui.test.assertIsOn
-import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
-import androidx.compose.ui.test.onAllNodesWithTag
-import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.state.ToggleableState
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.penmoss.DeviceGraph
+import app.penmoss.analytics.OnScreen
 import app.penmoss.engine.git.AddResult
 import app.penmoss.git.GitNotebookActivity
 import app.penmoss.graph
@@ -35,8 +31,8 @@ import org.eclipse.jgit.revwalk.RevWalk
 import org.eclipse.jgit.treewalk.TreeWalk
 import org.json.JSONTokener
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
@@ -54,9 +50,6 @@ import java.util.concurrent.TimeUnit
  */
 @RunWith(AndroidJUnit4::class)
 class WebClipInstrumentedTest {
-    @get:Rule
-    val compose = createEmptyComposeRule()
-
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context = instrumentation.targetContext
     private val graph: DeviceGraph get() = context.graph
@@ -86,19 +79,24 @@ class WebClipInstrumentedTest {
             .setAction(Intent.ACTION_SEND)
             .setType("text/plain")
             .putExtra(Intent.EXTRA_TEXT, "$link\nFor the allotment")
-        ActivityScenario.launch<CaptureActivity>(share).use {
+        ActivityScenario.launch<CaptureActivity>(share).use { scenario ->
+            val screen = OnScreen.of(scenario)
             // With several notebooks on the phone, this proof's.
-            if (compose.onAllNodesWithTag("captureNotebook").fetchSemanticsNodes().isNotEmpty()) {
-                compose.onNodeWithTag("captureNotebook").performClick()
-                compose.onNodeWithTag("captureNotebook-$localId").performClick()
+            if (screen.nodes().any { it.config.getOrNull(SemanticsProperties.TestTag) == "captureNotebook" }) {
+                screen.tap("captureNotebook")
+                screen.tap("captureNotebook-$localId")
             }
-            compose.onNodeWithTag("capturePageText").assertIsOn()
-            compose.onNodeWithTag("captureScreenshot").assertIsOff().performClick().assertIsOn()
-            compose.onNodeWithTag("captureInbox").assertIsSelected().assertIsNotEnabled()
-            compose.onNodeWithText("Pages always go in a new note in Inbox.").assertExists()
+            assertEquals(ToggleableState.On, screen.tagged("capturePageText").toggled())
+            assertEquals(ToggleableState.Off, screen.tagged("captureScreenshot").toggled())
+            screen.tap("captureScreenshot")
+            screen.waitFor("Save Screenshot ticked") { screen.tagged("captureScreenshot").takeIf { it.toggled() == ToggleableState.On } }
+            val inbox = screen.tagged("captureInbox")
+            assertEquals(true, inbox.config.getOrNull(SemanticsProperties.Selected))
+            assertTrue(SemanticsProperties.Disabled in inbox.config)
+            screen.text("Pages always go in a new note in Inbox.")
             SystemClock.sleep(1_500)
             ProofShot.take()
-            compose.onNodeWithTag("captureSave").performClick()
+            screen.tap("captureSave")
         }
 
         // The notebook's passes: the page saved, its picture and screenshot uploaded, then sent and pushed.
@@ -107,9 +105,10 @@ class WebClipInstrumentedTest {
             headFile(bare) { it.startsWith("Inbox/") && it.endsWith("Raised Beds.md") }
         }
         assertTrue(file.second, file.second.contains("source: ${server.url("/beds")}"))
-        assertTrue(file.second, file.second.contains("For the allotment"))
+        assertTrue(file.second, file.second.contains("For the allotment\n\n"))
+        assertTrue(file.second, !file.second.contains("<>"))
         assertTrue(file.second, Regex("^## Building$", RegexOption.MULTILINE).containsMatchIn(file.second))
-        assertTrue(file.second, Regex("!\\[A finished bed]\\(\\.\\./attachments/[0-9a-f]{64}\\.png\\)").containsMatchIn(file.second))
+        assertTrue(file.second, Regex("!\\[A finished bed(\\|\\d+x\\d+)?]\\(\\.\\./attachments/[0-9a-f]{64}\\.png\\)").containsMatchIn(file.second))
         assertTrue(file.second, Regex("!\\[Screenshot of Raised Beds]\\(\\.\\./attachments/[0-9a-f]{64}\\.jpg\\)").containsMatchIn(file.second))
         val noteId = Regex("^id: (\\S+)$", RegexOption.MULTILINE).find(file.second)!!.groupValues[1]
 
@@ -149,6 +148,8 @@ class WebClipInstrumentedTest {
                 }
             }
         }
+
+    private fun SemanticsNode.toggled(): ToggleableState? = config.getOrNull(SemanticsProperties.ToggleableState)
 
     private fun inFront(): Activity? =
         androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
@@ -190,12 +191,12 @@ class WebClipInstrumentedTest {
     }
 
     private companion object {
-        /** A 2×2 PNG. */
-        val PNG: ByteArray = byteArrayOf(
-            -119, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 2, 0, 0, 0, 2, 8, 2, 0, 0, 0, -3,
-            -44, -102, 115, 0, 0, 0, 22, 73, 68, 65, 84, 120, -100, 99, -8, -49, -64, -64, -64, -64, -64, -60, -64,
-            -64, -64, -64, -64, 0, 0, 13, 29, 1, 3, 106, -62, -101, -23, 0, 0, 0, 0, 73, 69, 78, 68, -82, 66, 96, -126,
-        ).map { it.toByte() }.toByteArray()
+        /** A plain green picture, 400 by 300, drawn here. */
+        val PNG: ByteArray by lazy {
+            val bitmap = android.graphics.Bitmap.createBitmap(400, 300, android.graphics.Bitmap.Config.ARGB_8888)
+            bitmap.eraseColor(0xFF5B8C5A.toInt())
+            java.io.ByteArrayOutputStream().also { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+        }
 
         val ARTICLE = """
             <!doctype html><html><head><title>Raised Beds</title>
@@ -205,7 +206,7 @@ class WebClipInstrumentedTest {
             <p>Raised beds warm up early in spring and drain well after rain, so seedlings can go in weeks sooner than in open ground. They also keep paths tidy and save your back at weeding time.</p>
             <h2>Building</h2>
             <p>Use untreated timber, four boards high, and screw the corners to posts driven well into the soil. Line the base with cardboard to smother the weeds, then fill with a mix of good compost and topsoil.</p>
-            <img src="/bed.png" alt="A finished bed" width="800" height="600">
+            <img src="/bed.png" alt="A finished bed" width="400" height="300">
             <h2>Planting</h2>
             <p>Plant closer than you would in rows: a square foot each for lettuce, four to a square for onions, and one courgette to a whole bed. Water at the roots in the morning, and mulch in summer.</p>
             </article><footer>About · Privacy</footer></body></html>

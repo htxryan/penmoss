@@ -188,7 +188,9 @@ export function composeClip(gathered: Gathered, parser: DOMParser, codec: Codec)
  * Android shares the title, then the address).
  */
 export function ownWords(text: string, url: string, title: string | null): string {
-  const lines = text.replace(/\r\n?/g, '\n').replace(url, '').split('\n');
+  // Android's share sheet writes a shared link as an autolink, `<https://…>`.
+  const bare = text.replace(/\r\n?/g, '\n').replace(`<${url}>`, '').replace(url, '');
+  const lines = bare.split('\n');
   const first = lines.findIndex((line) => line.trim() !== '');
   if (first >= 0 && title && same(lines[first]!, title)) lines.splice(first, 1);
   return lines
