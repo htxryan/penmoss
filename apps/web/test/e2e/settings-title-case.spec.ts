@@ -73,12 +73,12 @@ async function names(page: Page, where: string): Promise<Name[]> {
     found.push({ where, role: match[1]!, name: JSON.parse(`"${match[2]}"`) as string });
   }
   const texts = await settings
-    .locator('legend, .lf-row-label, .lf-sub-name, summary, .chip')
+    .locator('legend, .settings-row-label, .settings-sub-name, summary, .chip')
     .evaluateAll((elements) =>
       elements.map((element) => {
         // A summary's hint (Privacy's Advanced) is a sentence beside its title, so not read.
         const label = element.cloneNode(true) as Element;
-        for (const hint of label.querySelectorAll('.lf-sub-hint')) hint.remove();
+        for (const hint of label.querySelectorAll('.settings-sub-hint')) hint.remove();
         return [element.tagName.toLowerCase(), label.textContent ?? ''];
       }),
     );

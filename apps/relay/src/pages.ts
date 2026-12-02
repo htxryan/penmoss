@@ -30,11 +30,11 @@ const PAGE_CSS = `:root{${vars('light')};color-scheme:light}
 .relay-head h1{margin:0}
 .relay p{margin:0}
 .relay form{margin:0}
-.relay .lf-group{display:block}
+.relay .settings-group{display:block}
 .relay-steps{counter-reset:step}
 .relay-steps>li{counter-increment:step}
-.relay-steps .lf-row-label{display:block}
-.relay-steps .lf-row-label::before{content:counter(step) ". ";color:var(--pm-muted)}
+.relay-steps .settings-row-label{display:block}
+.relay-steps .settings-row-label::before{content:counter(step) ". ";color:var(--pm-muted)}
 .relay-done{color:var(--pm-success);font-size:var(--pm-text-help);font-weight:var(--pm-weight-semibold)}
 .relay-who{color:var(--pm-muted);font-size:var(--pm-text-help)}
 .relay-who form{display:inline}
@@ -45,7 +45,7 @@ const PAGE_CSS = `:root{${vars('light')};color-scheme:light}
 .relay-state.bad{color:var(--pm-danger)}
 .relay-state.bad::before{background:var(--pm-danger)}
 .relay-form{display:grid;gap:1rem}
-.relay-form .lf-row-control{flex:1 1 16rem}
+.relay-form .settings-row-control{flex:1 1 16rem}
 .relay-actions{display:flex;flex-wrap:wrap;gap:.5rem}
 .relay-choices{display:flex;flex-wrap:wrap;gap:.75rem;font-size:var(--pm-text-row-label)}
 .relay-choice{display:inline-flex;align-items:center;gap:.35rem;cursor:pointer}
@@ -104,14 +104,14 @@ export const para = (html: string) => `<p class="t-body">${html}</p>`;
 
 /** A Settings Group row: its label, its help, and its control. */
 export function row(label: string, help: string, control = '', tag = 'div', extra = '') {
-  return `<${tag} class="lf-row"><div class="lf-row-text"><span class="lf-row-label">${escape(label)}</span>${help ? `<span class="lf-row-help">${help}</span>` : ''}${extra}</div>${control ? `<div class="lf-row-control">${control}</div>` : ''}</${tag}>`;
+  return `<${tag} class="settings-row"><div class="settings-row-text"><span class="settings-row-label">${escape(label)}</span>${help ? `<span class="settings-row-help">${help}</span>` : ''}${extra}</div>${control ? `<div class="settings-row-control">${control}</div>` : ''}</${tag}>`;
 }
 
 /** A Settings Group: rows in a bordered list, numbered when they are steps. */
 export const group = (rows: readonly string[], steps = false) =>
   steps
-    ? `<ol class="lf-group relay-steps">${rows.join('')}</ol>`
-    : `<div class="lf-group">${rows.join('')}</div>`;
+    ? `<ol class="settings-group relay-steps">${rows.join('')}</ol>`
+    : `<div class="settings-group">${rows.join('')}</div>`;
 
 /** A link drawn as a button. */
 export const linkButton = (href: string, label: string, primary = false) =>

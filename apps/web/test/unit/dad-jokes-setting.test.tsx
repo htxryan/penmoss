@@ -76,9 +76,9 @@ describe('Settings → Appearance → Dad Jokes', () => {
     expect(toggle().getAttribute('role')).toBe('switch');
     expect(toggle().checked).toBe(true);
     expect(toggle().labels?.[0]?.textContent).toContain('Dad Jokes');
-    const row = toggle().closest('.lf-row')!;
+    const row = toggle().closest('.settings-row')!;
     expect(row.getAttribute('data-setting')).toBe('dad-jokes');
-    const help = row.querySelector('.lf-row-help')!;
+    const help = row.querySelector('.settings-row-help')!;
     expect(help.textContent).toBe('A joke in place of the heading when no note is open.');
     expect(toggle().getAttribute('aria-describedby')).toBe(help.id);
   });

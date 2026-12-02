@@ -166,7 +166,7 @@ describe('the other screens', () => {
     );
     expect(root.querySelector('.settings-head-title')?.textContent).toBe('Appearance');
     expect(
-      [...root.querySelectorAll('.lf-controls [data-setting]')].map((row) =>
+      [...root.querySelectorAll('.settings-controls [data-setting]')].map((row) =>
         row.getAttribute('data-setting'),
       ),
     ).toEqual(
@@ -175,7 +175,7 @@ describe('the other screens', () => {
     // As AppearanceSettings lays it out: the Settings and Preview tabs, Settings shown; then Mode,
     // the built-in themes' cards (the drawn one checked) and Customize, before Text.
     expect(
-      [...root.querySelectorAll('.lf-tabs .lf-tab')].map((tab) => [
+      [...root.querySelectorAll('.settings-tabs .settings-tab')].map((tab) => [
         tab.textContent,
         tab.getAttribute('aria-selected'),
       ]),
@@ -183,13 +183,13 @@ describe('the other screens', () => {
       ['Settings', 'true'],
       ['Preview', 'false'],
     ]);
-    expect(iconsIn(root, '.lf-tabs')).toEqual(['settings', 'eye']);
-    expect(root.querySelector('.lf-tabpanel > .lf-controls')).not.toBeNull();
+    expect(iconsIn(root, '.settings-tabs')).toEqual(['settings', 'eye']);
+    expect(root.querySelector('.settings-tabpanel > .settings-controls')).not.toBeNull();
     expect(root.querySelectorAll('.theme-grid .theme-card')).toHaveLength(BUILT_IN_THEMES.length);
     expect(
       root.querySelector('.theme-card:has(input:checked)')?.getAttribute('data-theme-id'),
     ).toBe('penmoss');
-    expect(root.querySelector('.lf-actions .btn')?.textContent).toBe('Customize Penmoss…');
+    expect(root.querySelector('.settings-action-row .btn')?.textContent).toBe('Customize Penmoss…');
     expect(root.querySelector('.settings-head-bar')?.hasAttribute('data-pinned')).toBe(true);
   });
 
@@ -204,7 +204,7 @@ describe('the other screens', () => {
     const base = mac.frameAt(30_000);
     const storage = draw({ ...base, screen: 'settings.storage' });
     expect(storage.querySelector('.settings-head-title')?.textContent).toBe('Storage');
-    expect(storage.querySelectorAll('.lf-row')).toHaveLength(0);
+    expect(storage.querySelectorAll('.settings-row')).toHaveLength(0);
     const data = draw({ ...base, screen: 'settings.privacy-data' });
     expect(data.querySelector('[data-entry="privacy-data"]')?.getAttribute('aria-current')).toBe(
       'page',

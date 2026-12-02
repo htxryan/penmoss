@@ -1,13 +1,14 @@
 import { ariaKeyShortcuts, withKeys } from '@penmoss/editor/keys';
 import { BrandMark, Icon } from '@penmoss/ui/icons';
 import type { KeyboardEvent, RefObject } from 'react';
-import { useCommands, useKeys } from '../commands/hooks';
+import { useKeys } from '../commands/hooks';
 import { onRelay } from '../desktop/bridge';
 import { KeepOnTopButton } from '../desktop/KeepOnTopButton';
 import { SyncAnnouncer } from '../notes/SyncAnnouncer';
 import { linkHandler } from '../router';
 import { SidebarUpdateNotice } from '../updates/UpdatesSettings';
 import type { UpdateNoticeModel } from '../updates/notice';
+import { CommandButton } from './CommandButton';
 import { HistoryNav } from './HistoryNav';
 import { PaneResizer } from './PaneResizer';
 import { SidebarBody, type SidebarNotebooks, type SidebarPlace } from './SidebarBody';
@@ -57,9 +58,7 @@ export function ShellSidebar({
   readonly previewWidth: (rem: number) => void;
   readonly commitWidth: (rem: number) => void;
 }) {
-  const commands = useCommands();
   const layout = useSidebarLayout();
-  const sidebarKeys = useKeys('app.toggleSidebar');
   const settingsKeys = useKeys('app.settings');
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.key !== 'Escape' || !drawerOpen || event.defaultPrevented) return;
@@ -70,17 +69,13 @@ export function ShellSidebar({
   // a browser (PEN-20, v1).
   const feedbackShown = !onRelay();
   const feedbackButton = (
-    <button
-      type="button"
-      className="icon-btn"
-      data-command="app.sendFeedback"
+    <CommandButton
+      command="app.sendFeedback"
+      label="Send Feedback"
+      icon="feedback"
+      iconSize={18}
       data-testid="sidebar-feedback"
-      aria-label="Send Feedback"
-      data-tip="Send Feedback"
-      onClick={() => commands.run('app.sendFeedback', { source: 'button' })}
-    >
-      <Icon name="feedback" size={18} />
-    </button>
+    />
   );
   return (
     <aside
@@ -101,20 +96,15 @@ export function ShellSidebar({
         </h1>
         {/* The main window's pin, in the Mac app (T46, A720). */}
         {navInTitleBar ? null : <KeepOnTopButton />}
-        <button
-          type="button"
+        <CommandButton
+          command="app.toggleSidebar"
           className="icon-btn sb-collapse"
-          data-command="app.toggleSidebar"
-          aria-label={rail ? 'Expand the Sidebar' : 'Collapse the Sidebar'}
+          label={rail ? 'Expand the Sidebar' : 'Collapse the Sidebar'}
+          icon="panelL"
           aria-expanded={!rail}
           aria-controls="app-sidebar"
-          aria-keyshortcuts={ariaKeyShortcuts(sidebarKeys) || undefined}
-          data-tip={withKeys(rail ? 'Expand the Sidebar' : 'Collapse the Sidebar', sidebarKeys)}
           data-testid="toggle-sidebar"
-          onClick={() => commands.run('app.toggleSidebar')}
-        >
-          <Icon name="panelL" />
-        </button>
+        />
         <button
           type="button"
           className="icon-btn drawer-close"

@@ -1,6 +1,4 @@
-import { Icon } from '@penmoss/ui/icons';
 import { lazy, Suspense } from 'react';
-import { useCommands } from '../commands/hooks';
 import { NoteRoute } from '../notes/NoteRoute';
 import { linkHandler, type Route } from '../router';
 import { tagSearch } from '../search/show-tag';
@@ -10,6 +8,7 @@ import { NoteSourceScope } from '../sources/NoteSourceScope';
 import { TagsPage, type ShowTag } from '../tags/TagsPage';
 import { TrashView } from '../trash/TrashView';
 import { AppBar } from './AppBar';
+import { CommandButton } from './CommandButton';
 import { Home } from './Home';
 import { TitleNav } from './ShellSidebar';
 import { TitleBarLead } from './title-lead';
@@ -39,7 +38,6 @@ export function ShellPage({
   /** Back, Forward and the pin start the note's title bar (beside the rail, with no tab strip). */
   readonly titleNav: boolean;
 }) {
-  const commands = useCommands();
   const sourcesRegistry = useSourcesRegistry();
   const sourcesState = useSourcesState();
   const graphNote = route.name === 'graph' ? params.get('note') : null;
@@ -117,16 +115,13 @@ export function ShellPage({
       <AppBar title="Penmoss" brand />
       <Home />
       {phone ? (
-        <button
-          type="button"
+        <CommandButton
+          command="note.new"
           className="fab"
-          data-command="note.new"
-          aria-label="New Note"
-          data-tip="New Note"
-          onClick={() => commands.run('note.new')}
-        >
-          <Icon name="plus" size={24} />
-        </button>
+          label="New Note"
+          icon="plus"
+          iconSize={24}
+        />
       ) : null}
     </>
   );

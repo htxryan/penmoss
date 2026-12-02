@@ -40,7 +40,7 @@ export function SyncTab({
     (status.handEdits.length > 0 ? 1 : 0);
   return (
     <>
-      <div className="lf-group nset-first-group">
+      <div className="settings-group nset-first-group">
         <SettingRow
           setting="push-changes"
           label="Push Changes"

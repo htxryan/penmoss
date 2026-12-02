@@ -6,14 +6,8 @@
  * default, chosen in Settings → Appearance. In a pane too narrow for a readable column beside the
  * panel (60rem), the open panel lies over the note's text instead of pushing it.
  */
-import {
-  useCallback,
-  useLayoutEffect,
-  useState,
-  useSyncExternalStore,
-  type RefObject,
-} from 'react';
-import { deviceStorage } from '../shell/device-pref';
+import { useCallback, useLayoutEffect, useState, type RefObject } from 'react';
+import { devicePref, deviceStorage, useDevicePref } from '../shell/device-pref';
 import type { KeyValueStore } from '../shell/key-value';
 import { useNarrowWindow } from '../shell/media';
 
@@ -131,30 +125,17 @@ function writeNotePanelMode(
   }
 }
 
-const listeners = new Set<() => void>();
-
-function subscribeDefault(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-}
+/** This device's default, as chosen in Settings (null: none chosen). */
+const defaultPanel = devicePref<NotePanelMode | null>(PANEL_DEFAULT_KEY, {
+  parse: readPanelMode,
+  serialise: (mode) => mode,
+});
 
 /** Settings → Appearance → Note Panel: this device's default, and a way to change it. */
 export function useDefaultPanelMode(): readonly [NotePanelMode, (mode: NotePanelMode) => void] {
   const phone = useNarrowWindow();
-  const mode = useSyncExternalStore<NotePanelMode>(
-    subscribeDefault,
-    () => readDefaultPanelMode(deviceStorage(), phone),
-    () => unchosenPanelMode(phone),
-  );
-  const set = useCallback((next: NotePanelMode) => {
-    try {
-      deviceStorage()?.setItem(PANEL_DEFAULT_KEY, next);
-    } catch {
-      // Private mode: as above.
-    }
-    for (const listener of listeners) listener();
-  }, []);
-  return [mode, set] as const;
+  const [chosen, choose] = useDevicePref(defaultPanel);
+  return [chosen ?? unchosenPanelMode(phone), choose] as const;
 }
 
 /**

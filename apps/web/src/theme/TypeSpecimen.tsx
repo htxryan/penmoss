@@ -80,7 +80,7 @@ export function TypeSpecimen({
   });
   return (
     <>
-      <p className="lf-label" id={`${id}-label`}>
+      <p className="settings-label" id={`${id}-label`}>
         Fonts at Real Size
       </p>
       <div
@@ -93,7 +93,7 @@ export function TypeSpecimen({
       >
         {interfaceText ? (
           <div className="type-specimen-group">
-            <p className="lf-label">Interface</p>
+            <p className="settings-label">Interface</p>
             {INTERFACE.map((sample) => (
               <div key={sample.role} className="type-specimen-row" data-specimen={sample.role}>
                 <span className={sample.className} data-specimen-text aria-hidden="true">
@@ -106,7 +106,7 @@ export function TypeSpecimen({
         ) : null}
         {note ? (
           <div className="type-specimen-group">
-            <p className="lf-label">Note</p>
+            <p className="settings-label">Note</p>
             <div className="note-body type-specimen-note">
               {NOTE.filter((sample) => sample.tag === 'title').map((sample) => (
                 <div key={sample.role} className="type-specimen-row" data-specimen={sample.role}>

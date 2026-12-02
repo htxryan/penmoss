@@ -1,5 +1,4 @@
 import { buildTree } from '@penmoss/core/workspace';
-import { deviceStorage } from '../shell/device-pref';
 import { useSettingsInStep } from '../sources/settings-in-step';
 import { openLightboxNow, setLightboxHooks } from '@penmoss/editor';
 import { TrashedToast } from '../trash/TrashedToast';
@@ -21,7 +20,7 @@ import { FeedbackToasts } from '../feedback/FeedbackToasts';
 import { captureWindow, openedFromLabel, openingFacts } from '../feedback/open';
 import { useFeedback } from '../feedback/service';
 import { useNoteList, useNotes } from '../notes/hooks';
-import { readOpened, recentNotes } from '../notes/recent';
+import { openedNotes, recentNotes } from '../notes/recent';
 import { NoScrollRecording } from '../analytics/scroll';
 import { desktop } from '../desktop/bridge';
 import { useSourcesSearch } from '../search/use-sources-search';
@@ -202,7 +201,7 @@ export function CommandOverlays({ currentNoteId }: { currentNoteId: string | nul
       ms: MOVED_MS,
     });
 
-  const mru = () => recentNotes(openList, readOpened(deviceStorage()), currentNoteId, RECENT_LIMIT);
+  const mru = () => recentNotes(openList, openedNotes.read(), currentNoteId, RECENT_LIMIT);
 
   const open = (next: Exclude<Overlay, null>) => {
     // Recorded unless an overlay already holds where focus was. A command the palette ran
@@ -429,7 +428,7 @@ export function CommandOverlays({ currentNoteId }: { currentNoteId: string | nul
           <Palette
             key={overlay.mode}
             mode={overlay.mode}
-            notes={recentNotes(openList, readOpened(deviceStorage()), null, openList.length)}
+            notes={recentNotes(openList, openedNotes.read(), null, openList.length)}
             onClose={() => (overlay.mode === 'newTab' ? leaveNewTab() : close())}
             onOpenNote={overlay.mode === 'newTab' ? openInNewTab : openNote}
             onRunCommand={(id) => {

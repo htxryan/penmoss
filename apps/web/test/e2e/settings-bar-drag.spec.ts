@@ -46,7 +46,7 @@ test('PEN-65: Settings’ bar still drags the Mac window once its sections scrol
   // under it (A1633), nor the preview, the app's own buttons drawn inert (A1564).
   const control = page
     .locator(
-      '.settings-content :is(button, select, input):not(.settings-head-bar *, .lf-tabs *, [inert] *)',
+      '.settings-content :is(button, select, input):not(.settings-head-bar *, .settings-tabs *, [inert] *)',
     )
     .first();
   await expect(control).toBeVisible();

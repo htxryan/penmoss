@@ -129,43 +129,47 @@ export function settingsScreen(draw: Draw): string {
   const settingRow = (row: (typeof entries)[number]) =>
     h(
       'div',
-      { class: 'lf-row', 'data-setting': row.id },
+      { class: 'settings-row', 'data-setting': row.id },
       h(
         'div',
-        { class: 'lf-row-text' },
-        h('span', { class: 'lf-row-label' }, text(row.label)),
-        row.help ? h('span', { class: 'lf-row-help' }, text(row.help)) : '',
+        { class: 'settings-row-text' },
+        h('span', { class: 'settings-row-label' }, text(row.label)),
+        row.help ? h('span', { class: 'settings-row-help' }, text(row.help)) : '',
       ),
       h(
         'div',
-        { class: 'lf-row-control' },
+        { class: 'settings-row-control' },
         h('span', { class: 'pf-control', 'aria-hidden': 'true' }),
       ),
     );
   const content = groups.map((group) =>
     [
       group.name
-        ? h('div', { class: 'lf-sub' }, h('h3', { class: 'lf-sub-name' }, text(group.name)))
+        ? h(
+            'div',
+            { class: 'settings-sub' },
+            h('h3', { class: 'settings-sub-name' }, text(group.name)),
+          )
         : '',
       // Appearance's Theme group as AppearanceSettings lays it out: Mode, then the theme cards,
       // then Customize, so the page is its real height and a recorded scroll lands where it did.
       page === 'appearance' && group.name === 'Theme'
         ? appearanceTheme(draw, group.rows.filter((row) => row.label === 'Mode').map(settingRow))
-        : h('div', { class: 'lf-group', role: 'group' }, ...group.rows.map(settingRow)),
+        : h('div', { class: 'settings-group', role: 'group' }, ...group.rows.map(settingRow)),
     ].join(''),
   );
   // Appearance, Sidebar and Note have Settings and Preview tabs (PreviewTabs, A1633), Settings shown.
   const controls = PREVIEW_TAB_PAGES.has(page)
     ? h(
         'div',
-        { class: 'lf-tabs', role: 'tablist', 'aria-label': title },
+        { class: 'settings-tabs', role: 'tablist', 'aria-label': title },
         ...PREVIEW_TABS.map(({ tab, label, icon: name }) =>
           h(
             'button',
             {
               type: 'button',
               role: 'tab',
-              class: 'lf-tab',
+              class: 'settings-tab',
               'aria-selected': String(tab === 'settings'),
               tabindex: -1,
             },
@@ -176,10 +180,10 @@ export function settingsScreen(draw: Draw): string {
       ) +
       h(
         'div',
-        { class: 'lf-tabpanel', role: 'tabpanel' },
-        h('div', { class: 'lf-controls' }, ...content),
+        { class: 'settings-tabpanel', role: 'tabpanel' },
+        h('div', { class: 'settings-controls' }, ...content),
       )
-    : h('div', { class: 'lf-controls' }, ...content);
+    : h('div', { class: 'settings-controls' }, ...content);
   const scrolled = (frame.scroll['settings'] ?? 0) > 0;
   const search = frame.settingsSearch;
   return h(
@@ -221,7 +225,7 @@ export function settingsScreen(draw: Draw): string {
           { class: 'settings-content', 'data-pf-area': 'settings' },
           h(
             'section',
-            { class: 'settings-section lf-page' },
+            { class: 'settings-section settings-pane' },
             h(
               'div',
               { class: 'settings-head-bar', 'data-pinned': scrolled ? '' : undefined },
@@ -265,7 +269,7 @@ const PREVIEW_TAB_PAGES = new Set(['appearance', 'sidebar', 'note']);
 function appearanceTheme(draw: Draw, modeRows: readonly string[]): string {
   const shown = themeOf(draw.frame);
   return (
-    h('div', { class: 'lf-group', role: 'group' }, ...modeRows) +
+    h('div', { class: 'settings-group', role: 'group' }, ...modeRows) +
     h(
       'div',
       { class: 'theme-grid', role: 'radiogroup', 'aria-label': 'Theme', 'data-setting': 'theme' },
@@ -336,14 +340,14 @@ function appearanceTheme(draw: Draw, modeRows: readonly string[]): string {
     ) +
     h(
       'div',
-      { class: 'lf-actions', 'data-setting': 'customize-theme' },
+      { class: 'settings-action-row', 'data-setting': 'customize-theme' },
       h(
         'button',
         { type: 'button', class: 'btn', tabindex: -1 },
         icon(draw, 'brush', 14),
         text(`Customize ${shown.name}…`),
       ),
-      h('span', { class: 'lf-help' }, 'Edits a copy, which syncs to your other devices.'),
+      h('span', { class: 'settings-help' }, 'Edits a copy, which syncs to your other devices.'),
     )
   );
 }

@@ -58,7 +58,7 @@ export function AppearanceSettings() {
   if (editing !== null && editing === state.theme.id && !builtIn) {
     return (
       <section
-        className="settings-section appearance lf-page"
+        className="settings-section appearance settings-pane"
         aria-labelledby={`${id}-h`}
         data-testid="appearance-settings"
       >
@@ -86,7 +86,7 @@ export function AppearanceSettings() {
 
   return (
     <section
-      className="settings-section appearance lf-page"
+      className="settings-section appearance settings-pane"
       aria-labelledby={`${id}-h`}
       data-testid="appearance-settings"
     >
@@ -100,7 +100,7 @@ export function AppearanceSettings() {
             <GroupHead id={`${id}-theme`} scope>
               Theme
             </GroupHead>
-            <div className="lf-group" role="group" aria-labelledby={`${id}-theme`}>
+            <div className="settings-group" role="group" aria-labelledby={`${id}-theme`}>
               <SettingRow
                 setting="mode"
                 label="Mode"
@@ -143,7 +143,7 @@ export function AppearanceSettings() {
                 />
               ))}
             </div>
-            <div className="lf-actions" data-setting="customize-theme">
+            <div className="settings-action-row" data-setting="customize-theme">
               <button
                 type="button"
                 className="btn"
@@ -155,7 +155,7 @@ export function AppearanceSettings() {
                 <Icon name="brush" size={14} />
                 {`Customize ${state.theme.name}…`}
               </button>
-              <span className="lf-help">
+              <span className="settings-help">
                 {builtIn
                   ? 'Edits a copy, which syncs to your other devices.'
                   : 'Its colours, fonts and note width.'}
@@ -166,7 +166,7 @@ export function AppearanceSettings() {
               Text
             </GroupHead>
             <div
-              className="lf-group"
+              className="settings-group"
               role="group"
               aria-labelledby={`${id}-text`}
               data-testid="font-settings"
@@ -175,7 +175,7 @@ export function AppearanceSettings() {
               <TooltipDelaySetting />
               <DadJokesSetting />
             </div>
-            <p className="lf-help">
+            <p className="settings-help">
               Fonts lie over the theme’s own. Code keeps the theme’s monospace font. A custom font
               shows where it is installed, else the system’s.
             </p>
@@ -185,7 +185,7 @@ export function AppearanceSettings() {
                 <GroupHead id={`${id}-window`} scope>
                   Window
                 </GroupHead>
-                <div className="lf-group" role="group" aria-labelledby={`${id}-window`}>
+                <div className="settings-group" role="group" aria-labelledby={`${id}-window`}>
                   <CompactTitleBarSetting />
                 </div>
               </>
@@ -194,7 +194,7 @@ export function AppearanceSettings() {
         }
         preview={
           <>
-            <p className="lf-help" data-testid="appearance-preview-caption">
+            <p className="settings-help" data-testid="appearance-preview-caption">
               {`${state.theme.name}, ${state.variant}, as the app draws it. Change it on Settings.`}
             </p>
             {/* The tab is the larger view (A1633): the window as large as the page allows. */}

@@ -88,7 +88,7 @@ test('Privacy is the last page of This Mac; Analytics Data pages the record; Off
   await expect(section.getByTestId('settings-intro')).toHaveCount(0);
   expect(
     await section
-      .locator('.lf-group > [data-setting], [data-setting="advanced"]')
+      .locator('.settings-group > [data-setting], [data-setting="advanced"]')
       .evaluateAll((all) => all.map((row) => row.getAttribute('data-setting'))),
   ).toEqual(['share-usage-data', 'view-analytics-data', 'analytics-id', 'logs', 'advanced']);
   const share = page.getByRole('switch', { name: 'Share Usage Data' });
@@ -243,7 +243,7 @@ test('Delete My Shared Data asks first, naming the ID; only Delete forgets it (a
   // Inside the group, inset from its edges as main's other confirmations are.
   const group = (await page
     .getByTestId('privacy-settings')
-    .locator('.lf-group')
+    .locator('.settings-group')
     .first()
     .boundingBox())!;
   const box = (await confirm.boundingBox())!;

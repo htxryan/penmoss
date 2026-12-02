@@ -199,18 +199,18 @@ export function ShortcutsSettings() {
     return (
       <div
         key={command.id}
-        className={`lf-row kb-row${listening ? ' capturing' : ''}${custom ? ' changed' : ''}`}
+        className={`settings-row kb-row${listening ? ' capturing' : ''}${custom ? ' changed' : ''}`}
         data-command-row={command.id}
         data-setting={settingId(command.title)}
       >
-        <div className="lf-row-text">
-          <span className="lf-row-label">
+        <div className="settings-row-text">
+          <span className="settings-row-label">
             {command.title}
             {command.pending ? (
               <span className="muted"> · arrives with {command.pending}</span>
             ) : null}
           </span>
-          {help ? <span className="lf-row-help">{help}</span> : null}
+          {help ? <span className="settings-row-help">{help}</span> : null}
           {rowNotice?.kind === 'conflict' ? (
             <ConfirmBlock
               className="kb-conflict"
@@ -252,7 +252,7 @@ export function ShortcutsSettings() {
             </div>
           ) : null}
         </div>
-        <div className="lf-row-control">
+        <div className="settings-row-control">
           {keys.length > 0 && !listening ? (
             <button
               type="button"
@@ -434,7 +434,7 @@ export function ShortcutsSettings() {
         <div key={group.area} data-area={group.area}>
           <GroupHead id={`${id}-${settingId(group.label)}`}>{group.label}</GroupHead>
           <div
-            className="lf-group"
+            className="settings-group"
             role="group"
             aria-labelledby={`${id}-${settingId(group.label)}`}
           >

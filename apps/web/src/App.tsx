@@ -1,8 +1,7 @@
-import { deviceStorage } from './shell/device-pref';
 import { useEffect, useRef } from 'react';
 import { DesktopIntegration } from './desktop/DesktopIntegration';
 import { CommandOverlays, CommandsProvider } from './commands/CommandsRoot';
-import { lastOpenedNote, readOpened } from './notes/recent';
+import { lastOpenedNote, openedNotes } from './notes/recent';
 import { FullWidthCommand, useFullWidth } from './notes/width';
 import { SettingsPage } from './pages/SettingsPage';
 import { NotesShell } from './shell/NotesShell';
@@ -45,7 +44,7 @@ export function App({ location }: { location?: RouteLocation | undefined }) {
     }
     if (list.length === 0) return;
     resumed.current = true;
-    const last = lastOpenedNote(list, readOpened(deviceStorage()));
+    const last = lastOpenedNote(list, openedNotes.read());
     if (last) navigate(notePath(last), { replace: true });
   }, [list, route.name]);
 

@@ -253,15 +253,15 @@
 }
 
 /* Keyboard Shortcuts: a command's row, one line at every width: its name shrinks beside its keys. */
-.lf-row.kb-row {
+.settings-row.kb-row {
   flex-wrap: nowrap;
 }
 
-.kb-row > .lf-row-text {
+.kb-row > .settings-row-text {
   flex: 1 1 0;
 }
 
-.kb-row > .lf-row-control {
+.kb-row > .settings-row-control {
   flex: none;
 }
 
@@ -273,7 +273,7 @@
   background: var(--pm-accent-softer);
 }
 
-.kb-row .lf-row-label {
+.kb-row .settings-row-label {
   font-weight: var(--pm-weight-regular);
 }
 

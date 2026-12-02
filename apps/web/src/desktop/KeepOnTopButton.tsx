@@ -1,6 +1,4 @@
-import { ariaKeyShortcuts, withKeys } from '@penmoss/editor/keys';
-import { Icon } from '@penmoss/ui/icons';
-import { useCommands, useKeys } from '../commands/hooks';
+import { CommandButton } from '../shell/CommandButton';
 import { macWindowStore, useMacWindowState } from './mac-window';
 
 /**
@@ -9,24 +7,19 @@ import { macWindowStore, useMacWindowState } from './mac-window';
  * `window.keepOnTop`, as View → Keep on top and the palette do, so all three stay in step.
  */
 export function KeepOnTopButton() {
-  const commands = useCommands();
-  const keys = useKeys('window.keepOnTop');
   const { keepOnTop } = useMacWindowState();
   if (!macWindowStore()) return null;
   const tip = keepOnTop ? 'Kept on top of other apps: click to stop' : 'Keep on Top of Other Apps';
   return (
-    <button
-      type="button"
+    <CommandButton
+      command="window.keepOnTop"
       className="icon-btn keep-on-top"
-      data-command="window.keepOnTop"
-      aria-label="Keep on Top"
+      label="Keep on Top"
+      tip={tip}
+      icon="pin"
+      iconSize={18}
       aria-pressed={keepOnTop}
-      aria-keyshortcuts={ariaKeyShortcuts(keys) || undefined}
-      data-tip={withKeys(tip, keys)}
       data-testid="keep-on-top"
-      onClick={() => commands.run('window.keepOnTop')}
-    >
-      <Icon name="pin" size={18} />
-    </button>
+    />
   );
 }

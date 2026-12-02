@@ -86,7 +86,7 @@ test('Settings, menus, Trash and search keep their columns, and choosing moves n
   // Settings → Sidebar: every row's label in one type, and each group as far under its
   // subhead (A988, in PEN-146's rows).
   await page.goto('/settings/sidebar');
-  const labels = page.locator('.settings-content .lf-row-label');
+  const labels = page.locator('.settings-content .settings-row-label');
   await expect(labels.first()).toBeVisible();
   const type = await labels.evaluateAll((all) =>
     all.map((el) => {
@@ -96,12 +96,14 @@ test('Settings, menus, Trash and search keep their columns, and choosing moves n
   );
   expect(type.length).toBeGreaterThan(2);
   expect(new Set(type).size).toBe(1);
-  const above = await page.locator('.settings-content .lf-sub + .lf-group').evaluateAll((all) =>
-    all.map((el) => {
-      const prev = el.previousElementSibling!.getBoundingClientRect();
-      return Math.round(el.getBoundingClientRect().top - prev.bottom);
-    }),
-  );
+  const above = await page
+    .locator('.settings-content .settings-sub + .settings-group')
+    .evaluateAll((all) =>
+      all.map((el) => {
+        const prev = el.previousElementSibling!.getBoundingClientRect();
+        return Math.round(el.getBoundingClientRect().top - prev.bottom);
+      }),
+    );
   expect(above.length).toBe(2);
   expect(new Set(above).size).toBe(1);
   // A section's actions are one height. (Settings → Notebooks, whose link drawn as a button this

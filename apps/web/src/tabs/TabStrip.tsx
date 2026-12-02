@@ -1,3 +1,4 @@
+import { CommandButton } from '../shell/CommandButton';
 import { isApplePlatform, withKeys } from '@penmoss/editor/keys';
 import { BrandMark, Icon } from '@penmoss/ui/icons';
 import {
@@ -10,7 +11,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
-import { useCommands, useKeys } from '../commands/hooks';
+import { useKeys } from '../commands/hooks';
 import { NOTE_DRAG_TYPE } from '../notes/note-drag';
 import { notePath } from '../router';
 import { NotebookBadge } from '../sources/NotebookBadge';
@@ -119,8 +120,6 @@ export function TabStrip({
   const tabs = useTabs();
   const state = useTabsState();
   const faces = useTabFaces(state, badgeLook);
-  const commands = useCommands();
-  const newKeys = useKeys('tab.new');
   const closeKeys = useKeys('tab.close');
   const apple = isApplePlatform();
   const scroller = useRef<HTMLDivElement>(null);
@@ -357,17 +356,14 @@ export function TabStrip({
           {unpinned.map(renderTab)}
         </div>
       </div>
-      <button
-        type="button"
+      <CommandButton
+        command="tab.new"
         className="icon-btn tab-new"
-        data-command="tab.new"
-        aria-label="New Tab"
-        data-tip={withKeys('New Tab…', newKeys)}
+        label="New Tab"
+        tip="New Tab…"
+        icon="plus"
         data-testid="tab-new"
-        onClick={() => commands.run('tab.new')}
-      >
-        <Icon name="plus" size={16} />
-      </button>
+      />
       {faces.length > 0 ? (
         <button
           ref={allButton}

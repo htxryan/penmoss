@@ -83,9 +83,9 @@
   }
 
   /* Settings → Sidebar's preview is the sidebar drawn in place (A1564), never a drawer. */
-  .lf-sidebar-preview > .sidebar {
+  .settings-sidebar-preview > .sidebar {
     position: static;
-    width: var(--lf-sidebar-width);
+    width: var(--settings-sidebar-width);
     padding: 0;
     transform: none;
     visibility: visible;
@@ -358,7 +358,7 @@
   }
 
   /* Settings and Preview (A1633) under it, across the screen, as Android's Appearance has them. */
-  .lf-tabs {
+  .settings-tabs {
     top: calc(var(--pm-bar) + var(--pm-hit) + 2px);
     margin-inline: -1rem;
   }

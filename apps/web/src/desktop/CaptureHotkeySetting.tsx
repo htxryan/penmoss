@@ -74,7 +74,7 @@ export function CaptureHotkeySetting() {
       data-accelerator={current.accelerator}
       extra={
         message ? (
-          <p className="lf-row-note" role={message.error ? 'alert' : 'status'}>
+          <p className="settings-row-note" role={message.error ? 'alert' : 'status'}>
             {message.text}
           </p>
         ) : null
@@ -87,7 +87,7 @@ export function CaptureHotkeySetting() {
       ) : (
         <span data-testid="capture-hotkey-keys">
           {unset ? (
-            <span className="lf-none">None</span>
+            <span className="settings-none">None</span>
           ) : (
             <Kbd combo={acceleratorToCombo(current.accelerator)} />
           )}

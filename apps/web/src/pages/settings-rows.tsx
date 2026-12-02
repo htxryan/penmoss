@@ -1,7 +1,7 @@
 /**
  * The rows every Settings page is built from (PEN-146; one set since PEN-148, Writing's too): a
  * group's subhead, with a laptop mark when what it holds is this device's own; a bordered group
- * of rows (`lf-group`), each a label (and a line of help) on the left and its control on the
+ * of rows (`settings-group`), each a label (and a line of help) on the left and its control on the
  * right; and a switch, a native checkbox drawn as on and off. Every row carries `data-setting`,
  * its label in kebab case, which Search Settings scrolls to.
  */
@@ -20,7 +20,7 @@ function ScopeMarker({ many = false }: { readonly many?: boolean }) {
   const tip = deviceOnlyTip(many);
   return (
     <span
-      className="lf-scope"
+      className="settings-scope"
       role="img"
       tabIndex={0}
       aria-label={tip}
@@ -51,12 +51,12 @@ export function GroupHead({
   readonly id?: string | undefined;
 }) {
   return (
-    <div className="lf-sub">
-      <h3 className="lf-sub-name" id={id}>
+    <div className="settings-sub">
+      <h3 className="settings-sub-name" id={id}>
         {children}
       </h3>
       {scope ? <ScopeMarker many /> : null}
-      {hint ? <span className="lf-sub-hint">{hint}</span> : null}
+      {hint ? <span className="settings-sub-hint">{hint}</span> : null}
     </div>
   );
 }
@@ -88,26 +88,26 @@ export function SettingRow({
   readonly testId?: string | undefined;
   /** The row alone is this device's own (A1559). */
   readonly scope?: boolean | undefined;
-  /** Under the help: a status line or an alert about the row (`lf-row-note`). */
+  /** Under the help: a status line or an alert about the row (`settings-row-note`). */
   readonly extra?: ReactNode | undefined;
   readonly children?: ReactNode | undefined;
 } & { readonly [key: `data-${string}`]: string | undefined }) {
   const name = labelFor ? (
-    <label className="lf-row-label" htmlFor={labelFor} id={labelId}>
+    <label className="settings-row-label" htmlFor={labelFor} id={labelId}>
       {label}
     </label>
   ) : (
-    <span className="lf-row-label" id={labelId}>
+    <span className="settings-row-label" id={labelId}>
       {label}
     </span>
   );
   return (
-    <div className="lf-row" data-setting={setting} data-testid={testId} {...data}>
+    <div className="settings-row" data-setting={setting} data-testid={testId} {...data}>
       {lead}
-      <div className="lf-row-text">
+      <div className="settings-row-text">
         {/* The mark beside the label, not in it: the control's name stays the label (A1559). */}
         {scope ? (
-          <span className="lf-row-name">
+          <span className="settings-row-name">
             {name}
             <ScopeMarker />
           </span>
@@ -115,13 +115,13 @@ export function SettingRow({
           name
         )}
         {help ? (
-          <span className="lf-row-help" id={helpId}>
+          <span className="settings-row-help" id={helpId}>
             {help}
           </span>
         ) : null}
         {extra}
       </div>
-      {children !== undefined ? <div className="lf-row-control">{children}</div> : null}
+      {children !== undefined ? <div className="settings-row-control">{children}</div> : null}
     </div>
   );
 }
@@ -137,6 +137,12 @@ export function Switch({
   readonly 'data-event': string;
 }) {
   return (
-    <input {...props} type="checkbox" role="switch" className="lf-switch" data-event={event} />
+    <input
+      {...props}
+      type="checkbox"
+      role="switch"
+      className="settings-switch"
+      data-event={event}
+    />
   );
 }

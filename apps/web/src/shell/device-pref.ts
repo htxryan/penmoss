@@ -24,6 +24,8 @@ export interface DevicePrefOptions<T> {
   readonly serialise: (value: T) => string | null;
   /** Follows the other windows' writes too (the `storage` event). Off unless asked. */
   readonly crossWindow?: boolean;
+  /** Where it is kept: this page's `localStorage` unless a test gives its own. */
+  readonly storage?: () => KeyValueStore | null;
 }
 
 export interface DevicePref<T> {
@@ -41,11 +43,12 @@ export function devicePref<T>(key: string, options: DevicePrefOptions<T>): Devic
   /** What a refusing storage could not keep, for this page (undefined: none). */
   let kept: string | null | undefined;
   let cache: { readonly stored: string | null; readonly value: T } | null = null;
+  const storage = options.storage ?? deviceStorage;
 
   const stored = (): string | null => {
     if (kept !== undefined) return kept;
     try {
-      return deviceStorage()?.getItem(key) ?? null;
+      return storage()?.getItem(key) ?? null;
     } catch {
       return null;
     }
@@ -65,10 +68,10 @@ export function devicePref<T>(key: string, options: DevicePrefOptions<T>): Devic
     write: (value) => {
       const text = options.serialise(value);
       try {
-        const storage = deviceStorage();
-        if (!storage) throw new Error('No storage');
-        if (text === null) storage.removeItem(key);
-        else storage.setItem(key, text);
+        const store = storage();
+        if (!store) throw new Error('No storage');
+        if (text === null) store.removeItem(key);
+        else store.setItem(key, text);
         kept = undefined;
       } catch {
         // Private mode: the choice lasts for this page only.

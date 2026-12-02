@@ -1,5 +1,5 @@
+import { CommandButton } from '../shell/CommandButton';
 import { formatBarState, TURN_INTO_ITEMS, turnInto, type FormatBarState } from '@penmoss/editor';
-import { Icon } from '@penmoss/ui/icons';
 import { useEffect, useState, type PointerEvent } from 'react';
 import { useCommands, useCommandsVersion } from '../commands/hooks';
 import { Menu, MenuItem } from '../shell/Menu';
@@ -173,20 +173,16 @@ export function PhoneFormatBar() {
     const label = each.label ?? title(command);
     const pressed = TOGGLES.has(command) ? (state?.active.includes(command) ?? false) : undefined;
     return (
-      <button
+      <CommandButton
         key={command}
-        type="button"
-        className="icon-btn"
-        data-command={command}
-        aria-label={label}
+        command={command}
+        label={label}
+        icon={each.icon}
+        iconSize={20}
         aria-pressed={pressed}
-        data-tip={label}
         disabled={!enabled(command, state) || !commands.available(command)}
         onPointerDown={keepFocus}
-        onClick={() => commands.run(command, { source: 'button' })}
-      >
-        <Icon name={each.icon} size={20} />
-      </button>
+      />
     );
   };
 

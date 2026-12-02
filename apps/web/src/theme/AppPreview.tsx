@@ -2,8 +2,7 @@ import { useLayoutEffect, useRef, useState, type CSSProperties, type RefObject }
 import { PreviewCommands } from '../commands/CommandsRoot';
 import { NoteSourceScope } from '../sources/NoteSourceScope';
 import { NoteView } from '../notes/NoteView';
-import { lastOpenedNote, readOpened } from '../notes/recent';
-import { deviceStorage } from '../shell/device-pref';
+import { lastOpenedNote, openedNotes } from '../notes/recent';
 import { usePaneSize } from '../shell/pane-widths';
 import { PreviewSidebarBody } from '../shell/SidebarBody';
 import { useSidebarLayout } from '../shell/sidebar-layout-state';
@@ -110,7 +109,7 @@ export function AppPreview({
 /** The note the preview shows: the one this device opened last, else the first there is. */
 function usePreviewNote(): string | null {
   const list = useEveryOpenNoteList();
-  const [opened] = useState(() => readOpened(deviceStorage()));
+  const [opened] = useState(() => openedNotes.read());
   return lastOpenedNote(list, opened) ?? list[0]?.id ?? null;
 }
 

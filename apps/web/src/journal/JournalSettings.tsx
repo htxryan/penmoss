@@ -52,7 +52,7 @@ export function JournalSettings() {
       data-testid="journal-settings"
     >
       <SettingsHeader id={`${id}-h`} title="Daily Notes" />
-      <div className="lf-group">
+      <div className="settings-group">
         <TimeZoneRow settings={settings} />
       </div>
       <TemplateEditor settings={settings} />

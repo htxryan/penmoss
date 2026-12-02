@@ -138,13 +138,18 @@ test.describe('in Quanta, with two folders and two notes', () => {
     await expect(
       page1.getByRole('heading', { level: 1 }).getByTestId('notebook-badge'),
     ).toBeVisible();
-    const overview = page1.getByTestId('git-panel-overview').locator('.lf-group').first();
-    await expect(overview.locator('> .lf-row').nth(0)).toHaveAttribute(
+    const overview = page1.getByTestId('git-panel-overview').locator('.settings-group').first();
+    await expect(overview.locator('> .settings-row').nth(0)).toHaveAttribute(
       'data-setting',
       'notebook-name',
     );
-    await expect(overview.locator('> .lf-row').nth(1)).toHaveAttribute('data-setting', 'badge');
-    await expect(overview.getByTestId('badge-row').locator('.lf-row-label')).toHaveText('Badge');
+    await expect(overview.locator('> .settings-row').nth(1)).toHaveAttribute(
+      'data-setting',
+      'badge',
+    );
+    await expect(overview.getByTestId('badge-row').locator('.settings-row-label')).toHaveText(
+      'Badge',
+    );
     // Three tabs (PEN-146); the commit name and email are on Git, one width, one under the other.
     await expect(page1.getByRole('tab')).toHaveText(['Overview', 'Sync', 'Git']);
     await page1.getByRole('tab', { name: 'Git' }).click();
@@ -306,10 +311,10 @@ test.describe('in Quanta, with a folder, a long note and a source', () => {
         return [style.fontSize, style.fontWeight, style.lineHeight, style.color].join(' ');
       });
     const note = copy.getByText(/^Replaces Work’s settings with Quanta’s/);
-    const help = page.locator('.settings-content .lf-row-help').first();
+    const help = page.locator('.settings-content .settings-row-help').first();
     await expect(help).toBeVisible();
     expect(await type(note)).toBe(await type(help));
-    const label = page.locator('.settings-content .lf-row-label').first();
+    const label = page.locator('.settings-content .settings-row-label').first();
     const px = async (locator: Locator) =>
       parseFloat(await locator.evaluate((element) => getComputedStyle(element).fontSize));
     expect(await px(note)).toBeLessThan(await px(label));

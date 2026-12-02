@@ -162,11 +162,11 @@
 }
 
 /* This Mac's pages (GitHub, Semantic Search, Updates): their groups and cards apart. */
-.settings-content .settings-section > :is(.lf-group, .updates-card, .github-token) {
+.settings-content .settings-section > :is(.settings-group, .updates-card, .github-token) {
   margin-top: 1rem;
 }
 
-.settings-content .settings-section > .lf-group + .lf-group {
+.settings-content .settings-section > .settings-group + .settings-group {
   margin-top: 1rem;
 }
 

@@ -167,15 +167,18 @@ export function AdvancedLimits({
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
       <summary
-        className="lf-sub privacy-advanced-summary"
+        className="settings-sub privacy-advanced-summary"
         data-event="privacy.advanced"
         data-testid="privacy-advanced-summary"
       >
         <Icon name="chevR" size={14} className="privacy-advanced-chevron" />
-        <h3 className="lf-sub-name" id={`${id}-h`}>
+        <h3 className="settings-sub-name" id={`${id}-h`}>
           {copy('privacy.advanced.label')}
         </h3>
-        <span className="lf-sub-hint privacy-advanced-hint" data-testid="privacy-advanced-hint">
+        <span
+          className="settings-sub-hint privacy-advanced-hint"
+          data-testid="privacy-advanced-hint"
+        >
           {copy('privacy.advanced.hint')}
         </span>
       </summary>

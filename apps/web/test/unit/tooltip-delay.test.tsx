@@ -192,9 +192,9 @@ describe('Settings → Appearance → Show Tooltips After (PEN-70, PEN-146)', ()
     expect(select().className).toContain('pm-select');
     expect(select().labels[0]!.textContent).toContain('Show Tooltips After');
     // A row Search Settings finds, its help line under the label describing the select.
-    const row = select().closest('.lf-row')!;
+    const row = select().closest('.settings-row')!;
     expect(row.getAttribute('data-setting')).toBe('show-tooltips-after');
-    const help = row.querySelector('.lf-row-help')!;
+    const help = row.querySelector('.settings-row-help')!;
     expect(help.textContent).toMatch(
       /^How long the pointer rests on a button before its name shows\. Tabbing to a button shows\s+it at once\.$/,
     );

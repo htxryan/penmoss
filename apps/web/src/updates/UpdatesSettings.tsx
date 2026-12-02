@@ -119,7 +119,7 @@ export function UpdatesSettings() {
         ) : null}
       </div>
       <OpenSourceNotices />
-      <div className="lf-group">
+      <div className="settings-group">
         <SettingRow
           setting="update-automatically"
           label="Update Automatically"

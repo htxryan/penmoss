@@ -182,7 +182,7 @@ function AllNotebooks({
           {onRelay() ? null : (
             <>
               <GroupHead scope>Commit Identity</GroupHead>
-              <div className="lf-group">
+              <div className="settings-group">
                 <SettingRow
                   setting="commit-identity"
                   testId="git-identity"

@@ -1,7 +1,6 @@
-import { ariaKeyShortcuts, withKeys } from '@penmoss/editor/keys';
+import { CommandButton } from './CommandButton';
 import { BrandMark, Icon } from '@penmoss/ui/icons';
 import { Fragment, useContext, type ReactNode } from 'react';
-import { useCommands, useKeys } from '../commands/hooks';
 import { DrawerContext } from './drawer';
 import { TabsButton } from '../tabs/TabsSheet';
 import { displayTitle } from '@penmoss/core/titles';
@@ -35,8 +34,6 @@ export function AppBar({
   readonly children?: ReactNode;
 }) {
   const drawer = useContext(DrawerContext);
-  const commands = useCommands();
-  const searchKeys = useKeys('app.search');
   return (
     <header className="app-bar" data-testid="app-bar">
       {drawer ? (
@@ -79,17 +76,7 @@ export function AppBar({
       )}
       {/* The main window's tabs, at 700 px and narrower, before Search (PEN-140, A1502, ac13). */}
       <TabsButton />
-      <button
-        type="button"
-        className="icon-btn"
-        data-command="app.search"
-        aria-label="Search Notes"
-        aria-keyshortcuts={ariaKeyShortcuts(searchKeys) || undefined}
-        data-tip={withKeys('Search Notes', searchKeys)}
-        onClick={() => commands.run('app.search')}
-      >
-        <Icon name="search" />
-      </button>
+      <CommandButton command="app.search" label="Search Notes" icon="search" />
       {children}
     </header>
   );

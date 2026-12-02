@@ -13,14 +13,14 @@ test('Settings → Note draws each title bar button on one row, its switch at th
   for (const width of [1440, 1000, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/settings/note');
-    const cells = page.getByTestId('note-bar-settings').locator(':scope > .lf-row');
+    const cells = page.getByTestId('note-bar-settings').locator(':scope > .settings-row');
     await expect(cells).toHaveCount(9);
     const rows = await cells.evaluateAll((all) =>
       all.map((cell) => {
         const box = (el: Element) => el.getBoundingClientRect();
         const row = box(cell);
-        const icon = box(cell.querySelector('.lf-row-label svg')!);
-        const name = box(cell.querySelector('.lf-row-label')!);
+        const icon = box(cell.querySelector('.settings-row-label svg')!);
+        const name = box(cell.querySelector('.settings-row-label')!);
         const toggle = box(cell.querySelector('[role="switch"]')!);
         const mid = (r: DOMRect) => r.top + r.height / 2;
         return {
