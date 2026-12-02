@@ -1,0 +1,235 @@
+package app.penmoss.ui.note
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.penmoss.editor.EditorUiState
+import app.penmoss.editor.FormatState
+import app.penmoss.ui.common.Items
+import app.penmoss.ui.common.roles
+import app.penmoss.ui.graph.GRAPH_BATCH_MS
+import app.penmoss.ui.graph.GraphInput
+import app.penmoss.ui.graph.atMostEvery
+import app.penmoss.ui.history.HistoryRoute
+import app.penmoss.ui.home.CenteredMessage
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+
+// The note's panel and Info tab, and the note's body under the bars.
+/** The note panel over the note (T51, A936): its Metadata (the Info sheet), Comments, Version History and Local Graph. */
+@Composable
+internal fun NotePanelHost(note: NoteScreenState, tab: PanelTab, openComments: Int, onOpenNote: (String) -> Unit, onLocalGraph: () -> Unit) {
+    val graph = note.graph
+    val noteId = note.noteId
+    NotePanel(
+        tab = tab,
+        onTab = note::openPanel,
+        onClose = note::closePanel,
+        openComments = openComments,
+    ) { shown ->
+        when (shown) {
+            PanelTab.METADATA -> NoteInfoTab(note, onOpenNote)
+            PanelTab.COMMENTS -> {
+                val comments = note.comments
+                // Leaving the tab ends a draft and the highlight, as closing the sheet did.
+                DisposableEffect(comments) {
+                    onDispose {
+                        comments.cancelDraft()
+                        comments.setActive(null)
+                    }
+                }
+                NoteCommentsSheet(graph, noteId, comments, editable = note.editable, onDismiss = note::closePanel, embedded = true)
+            }
+            // Back leaves the panel, not the note; history actions flush the editor first, then
+            // the exchange reaches the same page (T40 P3b, NT18–NT20).
+            PanelTab.HISTORY -> HistoryRoute(
+                graph,
+                noteId,
+                flushEditor = { note.controller.flushAndWait() },
+                exchangeNow = { graph.sync.syncNote(noteId) },
+                onBack = note::closePanel,
+                embedded = true,
+            )
+            PanelTab.GRAPH -> {
+                val model by remember {
+                    graph.store.index.observeGraph().atMostEvery(GRAPH_BATCH_MS).map(GraphInput::model).flowOn(Dispatchers.Default)
+                }.collectAsStateWithLifecycle(null)
+                LocalGraphPanel(
+                    title = note.editor.title,
+                    neighbours = remember(model, noteId) { model?.let { neighbours(it, noteId) } },
+                    onOpen = { id ->
+                        note.closePanel()
+                        onOpenNote(id)
+                    },
+                    // The whole local graph, on its own screen (the note's page closes for it, A418).
+                    onOpenGraph = {
+                        note.closePanel()
+                        onLocalGraph()
+                    },
+                )
+            }
+        }
+    }
+}
+
+/** The panel's Metadata tab (LK5, LK6, A502, A656): the note's details, its tags and the notes linking here. */
+@Composable
+internal fun NoteInfoTab(note: NoteScreenState, onOpenNote: (String) -> Unit) {
+    val graph = note.graph
+    val noteId = note.noteId
+    val backlinksUi by note.backlinks.ui.collectAsStateWithLifecycle()
+    val directory by remember { graph.store.periodic.observeDirectory() }.collectAsStateWithLifecycle(emptyList())
+    val titles = remember(directory) { directory.associate { it.id to it.title.ifBlank { Items.UNTITLED } } }
+    // Read again each time the tab shows, with the title as the phone has it (LK6).
+    LaunchedEffect(Unit) { note.backlinks.load(note.editor.title) }
+    // Its tags as Room has them, frontmatter and inline (A656): the inline ones listed apart (A502).
+    val allTags by remember(noteId) { graph.store.index.observeTagsOf(noteId) }.collectAsStateWithLifecycle(emptyList())
+    val tags = note.tags
+    val info = note.info
+    // AI Descriptions (PEN-161): where the note's setting comes from, read again as it changes.
+    var aiEffective by remember(noteId) { mutableStateOf<app.penmoss.engine.api.AiNoteStatus?>(null) }
+    var describing by remember(noteId) { mutableStateOf(false) }
+    var describeSaid by remember(noteId) { mutableStateOf<String?>(null) }
+    val describeScope = rememberCoroutineScope()
+    LaunchedEffect(noteId, info?.ai, info?.description) {
+        aiEffective = runCatching { graph.api.aiNote(noteId) }.getOrNull()
+    }
+    InfoSheet(
+        noteId = noteId,
+        rows = infoRows(note.crumbs.map { it.name }, info, note.placed?.updatedAt, saved = note.noteSync, counts = note.counts),
+        kind = infoKind(info),
+        tags = tags,
+        inline = remember(allTags, tags) { inlineTags(allTags, tags) },
+        canTag = note.ready,
+        fields = info?.fields,
+        description = info?.let { known ->
+            val settings by graph.device.settings.collectAsStateWithLifecycle()
+            val key by graph.device.aiDescriptions.key.collectAsStateWithLifecycle()
+            DescriptionUi(
+                text = known.description,
+                by = known.descriptionBy,
+                ai = known.ai,
+                asks = known.descriptionAsks,
+                ready = key.saved && !key.refused && graph.device.aiDescriptions.provider == app.penmoss.ai.AiKeys.ANTHROPIC,
+                global = (settings.settings.values[app.penmoss.ai.AiKeys.GLOBAL] as? kotlinx.serialization.json.JsonPrimitive)?.content == "true",
+                editable = note.ready && !note.editor.readOnly,
+                onText = { note.controller.setDescription(it) },
+                onAi = { note.controller.setAiDescription(it) },
+                onAnswer = { keep -> note.controller.answerDescription(keep) },
+                effective = aiEffective,
+                describing = describing,
+                said = describeSaid,
+                onDescribeNow = {
+                    describeScope.launch {
+                        describing = true
+                        describeSaid = null
+                        val answer = runCatching { graph.api.describeNow(noteId) }.getOrNull()
+                        describing = false
+                        describeSaid = when {
+                            answer == null -> "Couldn’t reach the notebook. Try again."
+                            answer.ok -> "Described just now"
+                            else -> answer.message ?: "The description failed."
+                        }
+                    }
+                },
+            )
+        },
+        backlinks = backlinksUi,
+        titleOf = { titles[it] },
+        onTags = { note.tagging = true },
+        onOpen = { id ->
+            note.closePanel()
+            onOpenNote(id)
+        },
+        onDismiss = note::closePanel,
+        embedded = true,
+    )
+}
+
+/**
+ * The note's slot: the [editor] and, over it, the progress bar and the state's message, or
+ * the message alone with Try again when the note can't be shown (T39).
+ *
+ * The editor stays composed in every phase while its page is alive (T39 review): a note that
+ * couldn't be fetched hides the one WebView ([editor] gets `visible = false`) instead of
+ * dropping it, so Try again, or a sync bringing the note, opens it on that same page. Built
+ * anew, a second WebView took the open while the first, detached page still ran, and the
+ * first one leaked. Only a page whose renderer is gone ([editorAlive] false) leaves for good.
+ *
+ * The editor is not made while the theme editor's preview is alive ([previewOpen], A418): a
+ * phone holds one editor WebView at a time. Once made it stays.
+ */
+@Composable
+internal fun NoteBody(
+    state: EditorUiState,
+    editorAlive: Boolean,
+    onRetry: () -> Unit,
+    previewOpen: Boolean = false,
+    editor: @Composable (visible: Boolean) -> Unit,
+) {
+    val unavailable = state.phase == EditorUiState.Phase.UNAVAILABLE || state.phase == EditorUiState.Phase.GONE
+    var made by remember { mutableStateOf(false) }
+    if (!previewOpen) made = true
+    Box(Modifier.fillMaxSize()) {
+        if (editorAlive && made) editor(!unavailable)
+        if (!made && !unavailable) {
+            Text(
+                "The note opens once the theme preview has closed.",
+                Modifier.padding(16.dp).testTag("noteWaiting"),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (unavailable) {
+            // Opaque and touch-blocking (Surface), so nothing of the hidden page shows or takes a tap.
+            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                CenteredMessage(state.message, action = if (state.canRetry) "Try Again" to onRetry else null)
+            }
+        } else {
+            Column(Modifier.fillMaxWidth()) {
+                if (state.phase == EditorUiState.Phase.LOADING) LinearProgressIndicator(Modifier.fillMaxWidth())
+                state.message?.let {
+                    Text(
+                        it,
+                        Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        style = MaterialTheme.roles.meta,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Whether the formatting bar rides on the keyboard (A301): in an editable note shown as a
+ * document, and not while the caret is in the title, where its buttons act on nothing (T39
+ * pass 1's proposal 5, settled in pass 3, A554).
+ */
+internal fun showsFormatBar(editable: Boolean, source: Boolean, format: FormatState): Boolean =
+    editable && !source && !format.inTitle
+
+/** A hardware keyboard is connected and in use (T40 P6 review R3). */
+internal fun hasHardwareKeyboard(configuration: android.content.res.Configuration): Boolean =
+    configuration.keyboard == android.content.res.Configuration.KEYBOARD_QWERTY &&
+        configuration.hardKeyboardHidden == android.content.res.Configuration.HARDKEYBOARDHIDDEN_NO

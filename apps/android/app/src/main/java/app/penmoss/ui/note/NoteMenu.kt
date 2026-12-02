@@ -1,0 +1,126 @@
+package app.penmoss.ui.note
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import app.penmoss.analytics.trackedClick
+import app.penmoss.engine.bridge.CopyFormat
+import app.penmoss.ui.common.TipIconButton
+import app.penmoss.ui.open
+
+// The note's ⋮ menu.
+/**
+ * The note's ⋮ menu (T51, A937), in the web's groups with the phone's own tools: the panel's
+ * tabs and Markdown source; the copies (with Copy Agent Reference, T52 item 4); Find in Note and Word Count; then Pin to Quick Access,
+ * Move to Folder… and Move to Trash, last as on the web (T39 pass 3, A890). Tags are in the
+ * Metadata tab and Send Feedback in Home's ⋮ and Settings → About.
+ */
+@Composable
+internal fun NoteMenu(
+    open: Boolean,
+    onOpen: (Boolean) -> Unit,
+    /** The note is open in the editor: the tools, Version History and Move to Trash wait for it. */
+    ready: Boolean,
+    onPanel: (PanelTab) -> Unit,
+    /** Whether the Markdown source shows (View Note then), and showing it or the note. */
+    source: Boolean = false,
+    onSource: (Boolean) -> Unit = {},
+    onCopy: (CopyFormat) -> Unit = {},
+    onFind: () -> Unit = {},
+    onCount: () -> Unit = {},
+    /** Whether the note is in Quick Access (T51, A946); none offered when null (a git notebook's note). */
+    pinned: Boolean? = null,
+    onPin: () -> Unit = {},
+    canMove: Boolean = true,
+    onMove: () -> Unit = {},
+    onTrash: () -> Unit = {},
+    /** The note's open comment threads (T48), shown beside Comments; null until the page says. */
+    openComments: Int? = null,
+    /** Copy Agent Reference (T52 item 4), in the copies; none offered when null (no note yet). */
+    onCopyAgentReference: (() -> Unit)? = null,
+) {
+    Box {
+        TipIconButton(Icons.Default.MoreVert, "Note Actions", onClick = trackedClick("note.actions.open") { onOpen(true) }, modifier = Modifier.testTag("noteMore"))
+        DropdownMenu(expanded = open, onDismissRequest = { onOpen(false) }) {
+            val close = { onOpen(false) }
+            NoteMenuItem("View Metadata", "noteMetadata", true, close, event = "note.menu.metadata") { onPanel(PanelTab.METADATA) }
+            DropdownMenuItem(
+                text = { Text("Comments") },
+                trailingIcon = { if (openComments != null && openComments > 0) Text(openComments.toString()) },
+                onClick = trackedClick("note.menu.comments") {
+                    onOpen(false)
+                    onPanel(PanelTab.COMMENTS)
+                },
+                modifier = Modifier.testTag("noteComments"),
+            )
+            NoteMenuItem("Version History", "noteHistory", ready, close, event = "note.menu.history") { onPanel(PanelTab.HISTORY) }
+            NoteMenuItem("Local Graph", "noteLocalGraph", true, close, event = "note.menu.local-graph") { onPanel(PanelTab.GRAPH) }
+            // Markdown Source, as the web names it, ticked while it shows (a second tap shows the note).
+            DropdownMenuItem(
+                text = { Text("Markdown Source") },
+                enabled = ready,
+                trailingIcon = { if (source) Icon(Icons.Default.Check, contentDescription = null) },
+                onClick = trackedClick("note.menu.source") {
+                    onOpen(false)
+                    onSource(!source)
+                },
+                modifier = Modifier.testTag("noteSource").semantics {
+                    role = Role.Checkbox
+                    selected = source
+                },
+            )
+            HorizontalDivider()
+            NoteMenuItem("Copy Note as Markdown", "noteCopyMarkdown", ready, close, event = "note.menu.copy-markdown") { onCopy(CopyFormat.MARKDOWN) }
+            NoteMenuItem("Copy Note as Rich Text", "noteCopyRich", ready, close, event = "note.menu.copy-rich") { onCopy(CopyFormat.RICH) }
+            if (onCopyAgentReference != null) {
+                NoteMenuItem("Copy Agent Reference", "noteCopyAgentReference", true, close, event = "note.menu.copy-agent-reference", action = onCopyAgentReference)
+            }
+            HorizontalDivider()
+            NoteMenuItem("Find in Note", "noteFind", ready, close, event = "note.menu.find", action = onFind)
+            NoteMenuItem("Word Count", "noteWordCount", ready, close, event = "note.menu.word-count", action = onCount)
+            HorizontalDivider()
+            if (pinned != null) {
+                NoteMenuItem(
+                    if (pinned) "Unpin from Quick Access" else "Pin to Quick Access",
+                    "notePin",
+                    true,
+                    close,
+                    event = if (pinned) "note.menu.quick-access.unpin" else "note.menu.quick-access.pin",
+                    action = onPin,
+                )
+            }
+            NoteMenuItem("Move to Folder…", "noteMove", canMove, close, event = "note.menu.move", action = onMove)
+            NoteMenuItem("Move to Trash", "noteTrash", ready, close, event = "note.menu.trash", action = onTrash)
+        }
+    }
+}
+
+/** One item of the note's ⋮ menu: it closes the menu, then does [action], counted as [event]. */
+@Composable
+internal fun NoteMenuItem(label: String, tag: String, enabled: Boolean, close: () -> Unit, event: String, action: () -> Unit) {
+    DropdownMenuItem(
+        text = { Text(label) },
+        enabled = enabled,
+        onClick = trackedClick(event) {
+            close()
+            action()
+        },
+        modifier = Modifier.testTag(tag),
+    )
+}
