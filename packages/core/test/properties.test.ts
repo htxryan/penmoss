@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   convertPropertyValue,
+  propertyFromInput,
   propertyNameProblem,
   propertyType,
   propertyValueProblem,
@@ -59,5 +60,22 @@ describe('changing a property’s type', () => {
     });
     expect(convertPropertyValue(null, 'checkbox')).toEqual({ value: false, lossless: true });
     expect(convertPropertyValue('', 'number')).toEqual({ value: null, lossless: true });
+  });
+});
+
+describe('a property from what was typed (the apps’ fields)', () => {
+  it('reads each type, empty as null, and refuses what can’t be one', () => {
+    expect(propertyFromInput('text', ' Richard Powers ')).toBe('Richard Powers');
+    expect(propertyFromInput('text', '  ')).toBeNull();
+    expect(propertyFromInput('number', '4.5')).toBe(4.5);
+    expect(propertyFromInput('number', 'soon')).toBeUndefined();
+    expect(propertyFromInput('number', '')).toBeNull();
+    expect(propertyFromInput('checkbox', 'true')).toBe(true);
+    expect(propertyFromInput('checkbox', '')).toBe(false);
+    expect(propertyFromInput('date', '2026-11-30')).toBe('2026-11-30');
+    expect(propertyFromInput('date', '30/11/2026')).toBeUndefined();
+    expect(propertyFromInput('datetime', '2026-11-30T09:30')).toBe('2026-11-30T09:30');
+    expect(propertyFromInput('list', ['a', ' b ', '', 'a'])).toEqual(['a', 'b']);
+    expect(propertyFromInput('list', 'a, b')).toEqual(['a', 'b']);
   });
 });

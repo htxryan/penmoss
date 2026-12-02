@@ -19,6 +19,8 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -35,6 +37,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -275,19 +278,38 @@ fun SheetTitle(text: String, modifier: Modifier = Modifier, padded: Boolean = tr
 
 /**
  * One action in a long-press sheet (a note's, a folder's, a tag's): a full-width row of the
- * action's name, tapped to run [onClick], counted as [event] and found by tests as [tag].
+ * action's name, tapped to run [onClick], counted as [event] and found by tests as [tag]. A
+ * choice among several ([checked] not null, as a property's types) shows a check by the chosen
+ * one, as the Mac's menu does.
  */
 @Composable
-fun SheetAction(text: String, tag: String, event: String, onClick: () -> Unit) {
-    Text(
-        text,
+fun SheetAction(text: String, tag: String, event: String, onClick: () -> Unit, checked: Boolean? = null) {
+    if (checked == null) {
+        Text(
+            text,
+            Modifier
+                .fillMaxWidth()
+                .combinedClickable(role = Role.Button, onClick = trackedClick(event, onClick))
+                .padding(horizontal = 24.dp, vertical = 16.dp)
+                .testTag(tag),
+            style = MaterialTheme.roles.rowLabel,
+        )
+        return
+    }
+    Row(
         Modifier
             .fillMaxWidth()
-            .combinedClickable(role = Role.Button, onClick = trackedClick(event, onClick))
+            .combinedClickable(role = Role.RadioButton, onClick = trackedClick(event, onClick))
+            .semantics { selected = checked }
             .padding(horizontal = 24.dp, vertical = 16.dp)
             .testTag(tag),
-        style = MaterialTheme.roles.rowLabel,
-    )
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+    ) {
+        androidx.compose.foundation.layout.Box(Modifier.width(32.dp)) {
+            if (checked) Icon(Icons.Default.Check, contentDescription = null, Modifier.size(20.dp))
+        }
+        Text(text, style = MaterialTheme.roles.rowLabel)
+    }
 }
 
 @Composable

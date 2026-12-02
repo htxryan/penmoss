@@ -1,6 +1,6 @@
 import type { NoteMeta } from '@penmoss/model/record';
 import { describe, expect, it } from 'vitest';
-import { applyLive, displayTitle, mergeNotes, toMillis } from '../../src/notes/list';
+import { applyLive, displayTitle, mergeNotes, sameListing, toMillis } from '../../src/notes/list';
 
 const local = (noteId: string, overrides: Partial<NoteMeta> = {}): NoteMeta => ({
   noteId,
@@ -44,6 +44,17 @@ describe('mergeNotes', () => {
       title: 'Renamed elsewhere',
       updatedAt: 7,
     });
+  });
+
+  it('carries each note’s property names and types, live edits or not (PEN-208)', () => {
+    const propertyTypes = { rating: 'number', shelves: 'list' } as const;
+    const live = new Map([['a', { title: 'Typing…', updatedAt: 10 }]]);
+    const entries = mergeNotes([local('a', { propertyTypes }), local('b')], live);
+    expect(entries.find((entry) => entry.id === 'a')?.propertyTypes).toEqual(propertyTypes);
+    expect(entries.find((entry) => entry.id === 'b')).not.toHaveProperty('propertyTypes');
+    // A property added or retyped is a change the list shows.
+    expect(sameListing(local('a', { propertyTypes }), local('a'))).toBe(false);
+    expect(sameListing(local('a', { propertyTypes }), local('a', { propertyTypes }))).toBe(true);
   });
 });
 

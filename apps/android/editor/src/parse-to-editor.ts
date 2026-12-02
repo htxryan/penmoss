@@ -45,7 +45,8 @@ import {
   WEB_PICTURE_MODES,
   type WebPictureMode,
 } from './protocol-basics';
-import { type ToEditor } from './to-editor';
+import { type PropertySetType, type ToEditor } from './to-editor';
+import { PROPERTY_LIMITS, PROPERTY_TYPES } from '@penmoss/core/properties';
 import { CONTENT_STATES, type ContentState, MAX_HEADING_CHARS } from './from-editor';
 
 const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
@@ -60,6 +61,15 @@ const ATTACHMENT_PATH = /^attachments\/[0-9a-f]{64}\.(png|jpg|gif|webp|avif)$/;
 export const MAX_TAG_CHARS = 1000;
 /** The longest description the app may send (core's `DESCRIPTION_MAX_CHARS`). */
 const MAX_DESCRIPTION_CHARS = 600;
+
+/** A property's name as the app may send one (PEN-208): text no longer than core allows. */
+function isPropertyName(name: unknown): name is string {
+  return isString(name) && name !== '' && [...name].length <= PROPERTY_LIMITS.name;
+}
+
+function isPropertyType(type: unknown): type is PropertySetType {
+  return (PROPERTY_TYPES as readonly unknown[]).includes(type);
+}
 
 /** A note's remembered toggles, or null when malformed or too many (T40 P8, ED8). */
 function foldsOf(value: unknown): Record<string, boolean> | null {
@@ -322,6 +332,39 @@ export function parseToEditor(raw: string): ToEditor | null {
       const { answer } = value;
       if (answer !== 'keep' && answer !== 'update') return null;
       return { v: 1, type: 'answerDescription', noteId, answer };
+    }
+    case 'setProperty': {
+      const { name, propertyType, input, items } = value;
+      if (!isPropertyName(name) || !isPropertyType(propertyType)) return null;
+      if (!isString(input) || input.length > PROPERTY_LIMITS.value) return null;
+      if (!Array.isArray(items) || items.length > PROPERTY_LIMITS.count) return null;
+      if (!items.every((item) => isString(item) && item.length <= PROPERTY_LIMITS.value)) {
+        return null;
+      }
+      return {
+        v: 1,
+        type: 'setProperty',
+        noteId,
+        name,
+        propertyType,
+        input,
+        items: items as string[],
+      };
+    }
+    case 'renameProperty': {
+      const { from, to } = value;
+      if (!isPropertyName(from) || !isPropertyName(to)) return null;
+      return { v: 1, type: 'renameProperty', noteId, from, to };
+    }
+    case 'retypeProperty': {
+      const { name, propertyType } = value;
+      if (!isPropertyName(name) || !isPropertyType(propertyType)) return null;
+      return { v: 1, type: 'retypeProperty', noteId, name, propertyType };
+    }
+    case 'removeProperty': {
+      const { name } = value;
+      if (!isPropertyName(name)) return null;
+      return { v: 1, type: 'removeProperty', noteId, name };
     }
     case 'copy': {
       const { format, scope } = value;

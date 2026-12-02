@@ -323,6 +323,8 @@ internal fun InfoSheet(
     inline: List<String> = emptyList(),
     /** Its description and AI Description (PEN-161); null leaves the sections out. */
     description: DescriptionUi? = null,
+    /** Its properties (PEN-208 T3), between Tags and Description as on the Mac; null leaves them out. */
+    properties: PropertiesUi? = null,
 ) {
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = false)
     SheetOrPanel(embedded, onDismiss, sheet, "infoSheet") {
@@ -388,6 +390,7 @@ internal fun InfoSheet(
                     )
                 }
             }
+            if (properties != null) item { PropertiesSection(properties) }
             if (description != null) descriptionItems(description)
             item { SheetHeading("Frontmatter") }
             val fieldKeys = fields.orEmpty().map { it.key }

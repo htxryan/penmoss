@@ -163,6 +163,8 @@ sealed interface FromEditor {
         val descriptionBy: String? = null,
         val ai: String = "inherit",
         val descriptionAsks: Boolean = false,
+        /** Its properties (PEN-208 T3), in order. */
+        val properties: List<InfoProperty> = emptyList(),
     ) : FromEditor
 
     /**

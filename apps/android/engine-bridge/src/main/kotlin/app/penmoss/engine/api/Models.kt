@@ -271,6 +271,13 @@ data class TagCount(val name: String, val notes: Int = 0)
 @Serializable
 data class TagList(val tags: List<TagCount> = emptyList())
 
+/** A property the notebook's notes use (PEN-208): its name, its usual type, and how many notes have it. */
+@Serializable
+data class PropertyName(val name: String, val type: String = "text", val notes: Int = 0)
+
+@Serializable
+data class PropertyNameList(val properties: List<PropertyName> = emptyList())
+
 /** `POST /api/notes/:id/duplicate`'s answer (PEN-217): the copy, just after the note in its folder. */
 @Serializable
 data class DuplicatedNote(val id: String, val title: String = "", val folderId: String? = null)

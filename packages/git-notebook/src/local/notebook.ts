@@ -37,7 +37,7 @@ import type { CommentChange, StatusFilter } from '@penmoss/model/comment-deliver
 import { setBody } from '@penmoss/model/history';
 import { setFrontmatterTag, type TagChange } from '@penmoss/model/tags';
 import { replaceProperties } from '@penmoss/model/properties';
-import type { PropertyValue } from '@penmoss/core/properties';
+import type { PropertyType, PropertyValue } from '@penmoss/core/properties';
 import { isRecord } from '@penmoss/core/guards';
 import { readWorkspace } from '@penmoss/model/workspace';
 import * as Y from '@y/y';
@@ -524,6 +524,30 @@ export class LocalNotebook {
    */
   tags(): { tags: Array<{ name: string; notes: number; description?: string }> } {
     return this.tagger.tags();
+  }
+
+  /**
+   * The properties the notebook's notes use (PEN-208): each name with the type most of its notes
+   * give it and how many notes have it, by name. Add Property… suggests them on Android.
+   */
+  propertyNames(): { properties: Array<{ name: string; type: PropertyType; notes: number }> } {
+    const seen = new Map<string, Map<PropertyType, number>>();
+    for (const note of this.notes.live()) {
+      for (const [name, type] of Object.entries(note.propertyTypes)) {
+        const types = seen.get(name) ?? new Map<PropertyType, number>();
+        types.set(type, (types.get(type) ?? 0) + 1);
+        seen.set(name, types);
+      }
+    }
+    return {
+      properties: [...seen]
+        .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
+        .map(([name, types]) => {
+          const ranked = [...types].sort((a, b) => b[1] - a[1]);
+          const notes = ranked.reduce((sum, [, count]) => sum + count, 0);
+          return { name, type: ranked[0]![0], notes };
+        }),
+    };
   }
 
   /**

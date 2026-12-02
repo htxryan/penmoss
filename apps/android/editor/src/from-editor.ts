@@ -31,6 +31,20 @@ export interface InfoField {
   readonly value: string;
 }
 
+/**
+ * One of the note's properties as the Metadata sheet shows it (PEN-208 T3): its name, its type
+ * (core's, `other` read-only), its value as one line of text (a checkbox's `true` or `false`,
+ * Other's JSON), a list's items, and the types a change to would lose its value, so the app asks
+ * first.
+ */
+export interface InfoProperty {
+  readonly name: string;
+  readonly propertyType: string;
+  readonly text: string;
+  readonly items: readonly string[];
+  readonly lossy: readonly string[];
+}
+
 /** A conflict copy already made, with every update the phone holds of it (A309). */
 export interface CopyInto {
   readonly noteId: string;
@@ -366,6 +380,8 @@ export type FromEditor =
       readonly descriptionBy: 'ai' | 'hand' | null;
       readonly ai: 'inherit' | 'on' | 'off';
       readonly descriptionAsks: boolean;
+      /** Its properties (PEN-208 T3), in order. */
+      readonly properties: readonly InfoProperty[];
     }
   /**
    * The open note's plain text, capped as the server caps it (`capNoteText`), for the

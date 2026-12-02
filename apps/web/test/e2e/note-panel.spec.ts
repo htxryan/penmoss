@@ -700,7 +700,8 @@ test('the note panel keeps one set of columns, rows and gaps on every tab', asyn
   const info = await measure();
   expect(new Set(info.heights).size, JSON.stringify(info.heights)).toBe(1);
   expect(new Set(info.values).size, JSON.stringify(info.values)).toBe(1);
-  expect(info.heads.length).toBe(3);
+  // Properties (PEN-208), Description, Details and Backlinks: the same gap above each.
+  expect(info.heads.length).toBe(4);
   expect(new Set(info.heads).size, JSON.stringify(info.heads)).toBe(1);
   expect(errors).toEqual([]);
 });

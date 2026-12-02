@@ -20,6 +20,11 @@ export type PropertyValue =
 export interface Property {
   readonly name: string;
   readonly value: PropertyValue;
+  /**
+   * The type an empty property (`null`) was given in the app, so an empty Number stays a Number
+   * field until it is filled in. Kept in the note, not the file (`rating:` is empty either way).
+   */
+  readonly type?: Exclude<PropertyType, 'other'>;
 }
 
 /** A property's type, as the apps show and set it. */
@@ -46,7 +51,7 @@ export const PROPERTY_LIMITS = { name: 64, value: 4096, count: 100 } as const;
  * Penmoss's own frontmatter keys: never custom properties. `aliases` is not among them: it is
  * Obsidian's list of other names, kept as an ordinary list property.
  */
-const RESERVED_PROPERTY_NAMES: readonly string[] = [
+export const RESERVED_PROPERTY_NAMES: readonly string[] = [
   'id',
   'title',
   'description',
@@ -57,6 +62,28 @@ const RESERVED_PROPERTY_NAMES: readonly string[] = [
   'ai-description',
 ];
 
+/**
+ * Why a name can't be a property's, as the apps say it (Android's are generated from these,
+ * `PropertiesCore.kt`); `{name}` is the name.
+ */
+export const PROPERTY_NAME_PROBLEMS = {
+  empty: 'A property needs a name.',
+  padded: 'A property’s name can’t start or end with a space.',
+  long: `A property’s name can be at most ${PROPERTY_LIMITS.name} characters.`,
+  breaks: 'A property’s name can’t hold a line break or a slash.',
+  reserved: '“{name}” is one of Penmoss’s own fields, not a property.',
+  taken: 'This note already has a property called “{name}”.',
+  count: `A note can have at most ${PROPERTY_LIMITS.count} properties.`,
+} as const;
+
+/** A problem's words with the name in them. */
+export function propertyNameMessage(
+  problem: keyof typeof PROPERTY_NAME_PROBLEMS,
+  name: string,
+): string {
+  return PROPERTY_NAME_PROBLEMS[problem].replace('{name}', name);
+}
+
 const DATE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 const DATETIME =
   /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])T([01]\d|2[0-3]):[0-5]\d(:[0-5]\d(\.\d+)?)?(Z|[+-]([01]\d|2[0-3]):[0-5]\d)?$/;
@@ -64,14 +91,12 @@ const DATETIME =
 /** Why a name can't be a property's, or null when it can. */
 export function propertyNameProblem(name: string): string | null {
   const trimmed = name.trim();
-  if (trimmed === '') return 'A property needs a name.';
-  if (trimmed !== name) return 'A property’s name can’t start or end with a space.';
-  if ([...name].length > PROPERTY_LIMITS.name) {
-    return `A property’s name can be at most ${PROPERTY_LIMITS.name} characters.`;
-  }
-  if (/[\r\n/]/.test(name)) return 'A property’s name can’t hold a line break or a slash.';
+  if (trimmed === '') return PROPERTY_NAME_PROBLEMS.empty;
+  if (trimmed !== name) return PROPERTY_NAME_PROBLEMS.padded;
+  if ([...name].length > PROPERTY_LIMITS.name) return PROPERTY_NAME_PROBLEMS.long;
+  if (/[\r\n/]/.test(name)) return PROPERTY_NAME_PROBLEMS.breaks;
   if (RESERVED_PROPERTY_NAMES.includes(name.toLowerCase())) {
-    return `“${name}” is one of Penmoss’s own fields, not a property.`;
+    return propertyNameMessage('reserved', name);
   }
   return null;
 }
@@ -113,6 +138,11 @@ export function propertyType(value: PropertyValue): PropertyType {
     return value.every((item) => typeof item === 'string') ? 'list' : 'other';
   }
   return 'other';
+}
+
+/** A property's type: an empty one's given type, or the type its value reads as. */
+export function propertyTypeOf(property: Property): PropertyType {
+  return property.value === null && property.type ? property.type : propertyType(property.value);
 }
 
 /** A value as one line of text (a list's items joined; Other as JSON), for a type change. */
@@ -161,6 +191,39 @@ export function convertPropertyValue(
       if (Array.isArray(value))
         return { value: value.map((item) => asText(item as PropertyValue)), lossless: false };
       return { value: empty ? [] : [text], lossless: true };
+  }
+}
+
+/**
+ * What a person typed into a property's field, as a value of `type` (the apps' controls): text,
+ * a number, `'true'` or `'false'`, a date or date and time as ISO 8601, or a list's items. An
+ * empty field is an empty property (`null`). Undefined when it can't be one (`soon` as a Number).
+ */
+export function propertyFromInput(
+  type: Exclude<PropertyType, 'other'>,
+  input: string | readonly string[],
+): PropertyValue | undefined {
+  if (type === 'list') {
+    const items = (typeof input === 'string' ? input.split(',') : input)
+      .map((item) => item.trim())
+      .filter((item) => item !== '');
+    return [...new Set(items)];
+  }
+  if (typeof input !== 'string') return undefined;
+  const text = input.trim();
+  if (type === 'checkbox') return text === 'true';
+  if (text === '') return null;
+  switch (type) {
+    case 'text':
+      return text;
+    case 'number': {
+      const number = Number(text);
+      return Number.isFinite(number) ? number : undefined;
+    }
+    case 'date':
+      return DATE.test(text) ? text : undefined;
+    case 'datetime':
+      return DATETIME.test(text) ? text : undefined;
   }
 }
 

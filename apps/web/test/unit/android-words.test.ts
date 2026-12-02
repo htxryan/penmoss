@@ -15,6 +15,16 @@ import { describe, expect, it } from 'vitest';
 const ROOT = join(import.meta.dirname, '../../../..');
 
 const WORDS: Readonly<Record<string, readonly string[]>> = {
+  // A note's properties (PEN-208, A1758): the Metadata section, a name's menu or sheet, a type change.
+  Properties: [
+    'Add Property…',
+    'Remove Property',
+    'Change Type',
+    'Change “{}” to {}?',
+    'Its value, “{}”, can’t be kept as {} and will be cleared.',
+    'Remove “{}”?',
+    'Its value, “{}”, goes with it.',
+  ],
   'First run': [
     'Welcome to Penmoss',
     'Get Started',

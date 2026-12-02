@@ -136,6 +136,8 @@ export function setFrontmatterFields(
     }
     const node = document.createNode(value);
     if (isSeq(node)) node.flow = true;
+    // An empty value is written `key:`, as Obsidian writes an empty property, not `key: null`.
+    if (isScalar(node) && node.value === null) node.source = '';
     document.set(key, node);
   }
   return { source: frontmatter.source, document, modified: true, errors: [] };
