@@ -16,6 +16,7 @@ import {
   type StateName,
   type StoredEvent,
 } from '@penmoss/core/analytics';
+import { exactWhen, fullDay } from '@penmoss/core/words';
 import { Icon } from '@penmoss/ui/icons';
 import { Fragment, useEffect, useId, useState } from 'react';
 import { desktop, type DesktopAnalyticsStatus } from '../desktop/bridge';
@@ -50,17 +51,6 @@ function clientLabel(event: StoredEvent): string {
   if (event.client === 'cli') return copy('viewer.filter.cli.label');
   if (event.client === 'mcp') return copy('viewer.filter.mcp.label');
   return copy('viewer.filter.app.label');
-}
-
-/** When, to the second, in this Mac's time. */
-function timeOf(at: number): string {
-  return new Date(at).toLocaleString('en-GB', {
-    day: 'numeric',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-  });
 }
 
 /**
@@ -99,11 +89,7 @@ function summary(status: DesktopAnalyticsStatus): string {
   const sharing =
     status.consent === 'yes'
       ? copy('viewer.sharing.on', {
-          date: new Date(status.sharingSince ?? Date.now()).toLocaleDateString('en-GB', {
-            day: 'numeric',
-            month: 'long',
-            year: 'numeric',
-          }),
+          date: fullDay(status.sharingSince ?? Date.now()),
         })
       : status.consent === 'no'
         ? copy('viewer.sharing.off')
@@ -238,7 +224,7 @@ export function AnalyticsData() {
             <tbody>
               {events.map((event) => (
                 <tr key={event.id} data-testid="analytics-data-row" data-state={event.state}>
-                  <td className="privacy-table-time">{timeOf(event.at)}</td>
+                  <td className="privacy-table-time">{exactWhen(event.at)}</td>
                   <td>{clientLabel(event)}</td>
                   <td>{event.kind}</td>
                   <td className="privacy-table-name">

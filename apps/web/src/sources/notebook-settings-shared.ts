@@ -1,9 +1,8 @@
 /** What the Notebooks settings pages (GitNotebooksSettings.tsx) and their tabs share. */
+import { shortWhen } from '@penmoss/core/words';
 
-export const when = (at: number | null) =>
-  at === null
-    ? 'never'
-    : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(at);
+/** When something last happened, as Settings writes a moment (core's `shortWhen`), or "never". */
+export const when = (at: number | null): string => shortWhen(at);
 
 /** How often "Synced 2 min ago" is worked out again. */
 export const TICK_MS = 30_000;

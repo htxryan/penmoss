@@ -46,24 +46,19 @@ import app.penmoss.analytics.trackedClick
 import app.penmoss.analytics.trackedId
 import app.penmoss.ui.common.TextButton
 import app.penmoss.ui.common.roles
-import java.time.Instant
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import app.penmoss.ui.common.BackButton
+import app.penmoss.ui.common.exactWhen
+import app.penmoss.ui.common.fullDay
 
-/** When an event happened, in the phone's time zone: `2026-11-19 11:54:16`. */
-private val TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
-
-fun eventTime(at: Long, zone: ZoneId = ZoneId.systemDefault()): String = TIME.format(Instant.ofEpochMilli(at).atZone(zone))
-
-/** The date sharing began, as the summary says it. */
-private val DATE = DateTimeFormatter.ofPattern("d MMM yyyy", java.util.Locale.UK)
+/** When an event happened, in the phone's time zone, to the second (core's `exactWhen`). */
+fun eventTime(at: Long, zone: ZoneId = ZoneId.systemDefault()): String = exactWhen(at, zone)
 
 /** The viewer's summary: where the record is, how long it is kept, the ID, and whether it is shared. */
 fun viewerSummary(days: Int, install: String, sharing: Boolean?, since: Long?, zone: ZoneId = ZoneId.systemDefault()): String {
     val state = when {
         sharing == null -> AnalyticsCopy.text("viewer.sharing.unanswered")
-        sharing && since != null -> AnalyticsCopy.text("viewer.sharing.on", "date" to DATE.format(Instant.ofEpochMilli(since).atZone(zone)))
+        sharing && since != null -> AnalyticsCopy.text("viewer.sharing.on", "date" to fullDay(since, zone))
         sharing -> AnalyticsCopy.text("viewer.sharing.on", "date" to "now")
         else -> AnalyticsCopy.text("viewer.sharing.off")
     }

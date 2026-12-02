@@ -6,10 +6,7 @@ import app.penmoss.data.NoteListRow
 import app.penmoss.engine.tree.FolderRow
 import app.penmoss.engine.tree.FolderTree
 import app.penmoss.engine.tree.NoteRow
-import java.time.Instant
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 /**
  * A note as the lists show it, with every string worked out before it reaches
@@ -188,20 +185,7 @@ object Items {
     private val WHITESPACE = Regex("\\s+")
 }
 
-/** "3:42 PM" today, "Oct 21" this year, "Oct 21, 2025" before. */
-class DateLabels(now: Long, private val zone: ZoneId) {
-    private val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
-    private val time = DateTimeFormatter.ofPattern("h:mm a", Locale.getDefault())
-    private val day = DateTimeFormatter.ofPattern("MMM d", Locale.getDefault())
-    private val full = DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.getDefault())
-
-    fun label(at: Long): String {
-        val moment = Instant.ofEpochMilli(at).atZone(zone)
-        val date = moment.toLocalDate()
-        return when {
-            date == today -> time.format(moment)
-            date.year == today.year -> day.format(moment)
-            else -> full.format(moment)
-        }
-    }
+/** "3:42 PM" today, "Oct 21" this year, "Oct 21, 2025" before (core's `listDate`). */
+class DateLabels(private val now: Long, private val zone: ZoneId) {
+    fun label(at: Long): String = listDate(at, now, zone)
 }
