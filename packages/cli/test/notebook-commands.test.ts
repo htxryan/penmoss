@@ -6,7 +6,7 @@
  * hooks, identity, rewrites, a hung fetch) is `notebook-git.test.ts`, over system git.
  */
 import { join } from 'node:path';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import {
   GitNotebookEngine,
   MemorySecrets,
@@ -196,6 +196,35 @@ describe('penmoss notebook', () => {
     expect(history.code).toBe(0);
     expect((history.json()['versions'] as unknown[]).length).toBeGreaterThan(0);
     expect((await cli(['ls', '--notebook', 'nope'])).code).toBe(4);
+  });
+
+  it('imports an Obsidian vault, then only what is new (PEN-208)', async () => {
+    const cli = machine('m');
+    const url = remote('vault');
+    await cli(['notebook', 'add', url, '--name', 'nb']);
+    const vault = join(import.meta.dirname, '../../core/test/fixtures/obsidian-vault');
+    const first = await cli(['import', 'obsidian', vault, '--notebook', 'nb']);
+    expect(first.stderr).toBe('');
+    expect(first.code).toBe(0);
+    expect(first.stdout).toContain(
+      'Imported 6 notes into “obsidian-vault”, with 2 pictures and files.',
+    );
+    expect(first.stdout).toContain('1 link points at notes that weren’t in the vault');
+    expect(first.stdout).toContain('Left out (7):');
+    expect(first.stdout).toContain('  Beds.canvas: a canvas');
+    const files = hosts.files(url).join('\n');
+    expect(files).toContain('obsidian-vault/Home.md');
+    expect(files).toContain('obsidian-vault/Books/The Overstory.md');
+    expect(files).toMatch(/attachments\/[0-9a-f]{64}\.pdf/);
+    const again = await cli(['import', 'obsidian', vault, '--notebook', 'nb', '--json']);
+    expect(again.json()).toMatchObject({ vault: 'obsidian-vault', notes: 0, skipped: 6 });
+    // A folder with no notes isn't a vault.
+    const empty = join(root.path, 'empty');
+    mkdirSync(empty);
+    const refused = await cli(['import', 'obsidian', empty, '--notebook', 'nb']);
+    expect(refused.code).toBe(7);
+    expect(refused.stderr).toContain('has no notes (.md files): is it an Obsidian vault?');
+    expect((await cli(['import', 'evernote', vault, '--notebook', 'nb'])).code).toBe(2);
   });
 
   it('attaches a file of 50 MB, as the app does, and refuses one byte more (A1533)', async () => {

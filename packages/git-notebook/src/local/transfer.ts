@@ -21,34 +21,9 @@ import { LocalError, type NoteCatalog } from './catalog';
 import type { NotebookOps } from '../ops';
 import { fromBase64, toBase64 } from '../github';
 import { isRecord } from '@penmoss/core/guards';
+import type { BundleFolder, BundleNote, TransferBundle } from '@penmoss/model/bundle';
 
-/** A folder in a bundle: its id where it came from, name, parent's id in the bundle and sort. */
-interface BundleFolder {
-  readonly id: string;
-  readonly name: string;
-  /** Its parent's id in the bundle; null: the place the bundle goes. */
-  readonly parent: string | null;
-  readonly sortMode: SortMode;
-}
-
-/** A note in a bundle: its id where it came from, title, folder's id, and its whole document. */
-interface BundleNote {
-  readonly id: string;
-  readonly title: string;
-  readonly parent: string | null;
-  /** The note's document as one update (`encodeStateAsUpdate`). */
-  readonly state: Uint8Array;
-}
-
-/** What crosses: the folders (parents first), the notes, and the files the notes show. */
-export interface TransferBundle {
-  readonly folders: readonly BundleFolder[];
-  readonly notes: readonly BundleNote[];
-  /** Each file by its path as notes write it (`attachments/<sha256>.<ext>`). */
-  readonly files: Readonly<Record<string, Uint8Array>>;
-  /** Files the notes show that neither this device nor the notebook had, so not copied. */
-  readonly missingFiles: number;
-}
+export type { TransferBundle } from '@penmoss/model/bundle';
 
 /** What taking a bundle in made: each note's and folder's copy by its original id. */
 export interface TakenBundle {
@@ -184,7 +159,8 @@ export class LocalTransfer {
    * Takes a bundle in, into `folderId` here (null: the top level), each item at the end, in
    * order: folders first, parents before children, then the files, then each note under a new
    * id, links between them pointed at the copies. `tags` false leaves the notes' frontmatter
-   * tags behind (A1353: Copy Tags); a move always keeps them.
+   * tags behind (A1353: Copy Tags); a move always keeps them. A `fresh` note (an import's) goes
+   * in as it is, under its own id; a parent that isn't in the bundle is a folder here.
    */
   async take(
     bundle: TransferBundle,
@@ -193,10 +169,15 @@ export class LocalTransfer {
   ): Promise<TakenBundle> {
     this.notes.op(() => this.ops.requireFolder(folderId));
     const placed = new Map<string | null, string | null>([[null, folderId]]);
+    const place = (parent: string | null): string | null => {
+      if (placed.has(parent)) return placed.get(parent)!;
+      // A folder already here (a second import's): there, unless it has gone since.
+      return parent !== null && this.notes.folder(parent) ? parent : folderId;
+    };
     const folders: Record<string, string> = {};
     for (const folder of bundle.folders) {
       const id = this.notes.op(() =>
-        this.ops.createFolder({ name: folder.name, parentId: placed.get(folder.parent) ?? null }),
+        this.ops.createFolder({ name: folder.name, parentId: place(folder.parent) }),
       );
       if (folder.sortMode !== 'manual') setSortMode(this.workspace, id, folder.sortMode);
       placed.set(folder.id, id);
@@ -208,9 +189,17 @@ export class LocalTransfer {
       const kept = await this.ops.keepAttachment(bytes, ext).catch(() => null);
       if (kept?.path !== path) missingFiles++;
     }
-    const links = new Map(bundle.notes.map((note) => [note.id, this.newId()]));
+    const links = new Map(
+      bundle.notes.filter((note) => !note.fresh).map((note) => [note.id, this.newId()]),
+    );
     const notes: Record<string, string> = {};
     for (const note of bundle.notes) {
+      if (note.fresh) {
+        this.ops.engine.replica.adopt(note.id, note.state);
+        registerNote(this.workspace, { id: note.id, folderId: place(note.parent) });
+        notes[note.id] = note.id;
+        continue;
+      }
       const copyId = links.get(note.id)!;
       const record = copyNote(note.state, {
         id: copyId,
@@ -220,7 +209,7 @@ export class LocalTransfer {
         tags: options.tags !== false,
       });
       this.ops.engine.replica.adopt(copyId, record.update);
-      registerNote(this.workspace, { id: copyId, folderId: placed.get(note.parent) ?? null });
+      registerNote(this.workspace, { id: copyId, folderId: place(note.parent) });
       notes[note.id] = copyId;
     }
     return { notes, folders, missingFiles };
@@ -291,6 +280,7 @@ export function bundleFromJson(value: unknown): TransferBundle {
         title: typeof note['title'] === 'string' ? note['title'] : '',
         parent: nullableText(note['parent'], 'note parent'),
         state: fromBase64(text(note['state'], 'note state')),
+        ...(note['fresh'] === true ? { fresh: true } : {}),
       };
     }),
     files: Object.fromEntries(

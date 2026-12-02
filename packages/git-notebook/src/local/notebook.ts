@@ -71,6 +71,14 @@ import { LocalSettings } from './settings';
 export type { LocalNoteContent } from './note-content';
 import { formatBytes } from '@penmoss/core/words';
 import { ulid } from '@penmoss/core/ids';
+import {
+  importedBefore,
+  MAX_NOTE_MARKDOWN_BYTES,
+  planObsidianImport,
+  type ObsidianPlan,
+  type Vault,
+} from '@penmoss/core/obsidian';
+import { obsidianBundle, readObsidianSource } from '@penmoss/model/obsidian';
 import { noteExcerpt } from '@penmoss/core/note-text';
 
 export { LocalError, type NoteInfo } from './catalog';
@@ -92,8 +100,8 @@ export interface LocalEditReply {
   readonly version: null;
 }
 
-/** Markdown in one edit: 256 KB as every size is written (A1690). */
-export const MAX_MARKDOWN_BYTES = 256_000;
+/** Markdown in one edit: 256 KB as every size is written (A1690); an imported note's too. */
+export const MAX_MARKDOWN_BYTES = MAX_NOTE_MARKDOWN_BYTES;
 /** A create replayed with the same derived key within this returns its note. */
 export const CREATE_RETRY_WINDOW_MS = 10 * 60_000;
 
@@ -177,6 +185,31 @@ export class LocalNotebook {
     options: { readonly tags?: boolean } = {},
   ): Promise<TakenBundle> {
     return this.transfer.take(bundle, folderId, options);
+  }
+
+  /**
+   * Brings an Obsidian vault in (PEN-208): a folder named after it at the top, holding its
+   * folders, notes, pictures and files. A second run on the same vault adds only the notes not
+   * imported before (in Trash or not), in the folders made before.
+   */
+  async importObsidian(
+    vault: Vault,
+    options: { readonly progress?: (done: number, total: number) => void } = {},
+  ): Promise<{ readonly plan: ObsidianPlan; readonly taken: TakenBundle }> {
+    const sources = this.notes.all().flatMap((info) => {
+      const source = readObsidianSource(this.notes.require(info.id).doc);
+      return source?.vault === vault.name
+        ? [{ id: info.id, path: source.path, folder: info.folderId }]
+        : [];
+    });
+    const before = importedBefore(sources, (id) => this.notes.folder(id)?.parentId ?? null);
+    const plan = await planObsidianImport(vault, {
+      newId: () => ulid(this.clock()),
+      before,
+      ...(options.progress ? { progress: options.progress } : {}),
+    });
+    const bundle = obsidianBundle(plan, { now: new Date(this.clock()) });
+    return { plan, taken: await this.transfer.take(bundle, null) };
   }
 
   /** After a move into another notebook: the originals to Trash here. */

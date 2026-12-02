@@ -131,6 +131,13 @@
       "keys": ["Mod+Shift+K"]
     },
     {
+      "id": "app.importObsidian",
+      "title": "Import Obsidian Vault…",
+      "area": "Note",
+      "scope": "global",
+      "keys": []
+    },
+    {
       "id": "note.toggleSource",
       "title": "Toggle Markdown Source",
       "area": "Note",

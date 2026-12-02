@@ -61,6 +61,7 @@ object AndroidCommands {
         "app.graph" to Coverage.Native(ANYWHERE),
         "note.new" to Coverage.Native(FOLDERS),
         "app.capture" to Coverage.Native(ANYWHERE),
+        "app.importObsidian" to Coverage.NotHere("A vault is a folder on a computer: the Mac app and the CLI import it (A1760), and the phone shows what came in."),
         "note.toggleSource" to Coverage.Native(NOTE),
         "note.delete" to Coverage.Native(NOTE),
         "note.move" to Coverage.Native(NOTE),

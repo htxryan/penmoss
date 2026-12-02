@@ -29,7 +29,9 @@
     "./stats": "./src/stats.ts",
     "./note-fields": "./src/note-fields.ts",
     "./unsupported": "./src/unsupported.ts",
-    "./description": "./src/description.ts"
+    "./description": "./src/description.ts",
+    "./bundle": "./src/bundle.ts",
+    "./obsidian": "./src/obsidian.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p .",

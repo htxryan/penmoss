@@ -9,6 +9,10 @@ Search covers every notebook. Links, embeds, tags and the graph stay inside one.
 
 **Move to Notebook…** and **Copy to Notebook…** put notes and folders in another notebook as new notes, with their pictures and files. A move puts the originals in Trash. On Android, long-press the note or folder.
 
+### Obsidian Vaults
+
+**File → Import Obsidian Vault…** (or `penmoss import obsidian <vault>`) brings a vault's notes, folders, pictures, tags and properties into a new folder named after it. Running it again on the same vault adds only the notes added since.
+
 ### The Primary Notebook
 
 Your **Primary Notebook** holds your daily and weekly notes, captures and app settings. Each device chooses its own in **Settings → All Notebooks**.
