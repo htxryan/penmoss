@@ -103,6 +103,7 @@ describe('Quick Capture’s clip boxes (PEN-213)', () => {
     expect($<HTMLInputElement>('capture-page-text')!.checked).toBe(true);
     expect($<HTMLInputElement>('capture-screenshot')!.checked).toBe(false);
     expect($<HTMLFieldSetElement>('capture-dest')!.disabled).toBe(true);
+    expect(box.querySelector<HTMLInputElement>('input[value="inbox"]')!.checked).toBe(true);
     expect($('capture-clip-hint')!.textContent).toBe('Pages always go in a new note in Inbox.');
     render(null);
     expect($('capture-clip')).toBeNull();
@@ -130,6 +131,10 @@ describe('Quick Capture’s clip boxes (PEN-213)', () => {
     expect($('capture-save')).toBeNull();
     expect($('capture-try-again')!.textContent).toBe('Try Again');
     expect($<HTMLTextAreaElement>('capture-text')!.value).toBe('https://example.com/a');
+    // Save Link Only saves where chosen: the destination is back, the hint gone.
+    expect($<HTMLFieldSetElement>('capture-dest')!.disabled).toBe(false);
+    expect(box.querySelector<HTMLInputElement>('input[value="daily"]')!.checked).toBe(true);
+    expect($('capture-clip-hint')).toBeNull();
     act(() => $('capture-link-only')!.click());
     await until(() => saved.length > 0);
     expect(saved).toEqual([{ text: 'https://example.com/a', destination: 'daily' }]);

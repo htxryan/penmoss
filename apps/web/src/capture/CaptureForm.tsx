@@ -127,6 +127,12 @@ export function CaptureForm({
   const link = host ? linkIn(text) : null;
   const canShoot = Boolean(host?.render);
   const clipping = link !== null && (pageText || (canShoot && screenshot));
+  /**
+   * The destination rests while a page will be saved: a page always goes in a new Inbox note. Once
+   * it couldn't be, Save Link Only saves the capture where chosen, so the choice is back.
+   */
+  const resting = clipping && !clipFailed;
+  const shown: CaptureDestination = resting ? 'inbox' : destination;
 
   /** Saves the capture as typed, to the destination chosen (`linkOnly`: after a clip failed). */
   const saveText = async (linkOnly = false) => {
@@ -282,7 +288,7 @@ export function CaptureForm({
         </label>
       ) : null}
       <div className="capture-foot">
-        <fieldset className="capture-dest" disabled={clipping} data-testid="capture-dest">
+        <fieldset className="capture-dest" disabled={resting} data-testid="capture-dest">
           <legend className="sr-only">Save to</legend>
           <label>
             <input
@@ -290,7 +296,7 @@ export function CaptureForm({
               data-event="capture.destination"
               name={`${id}-dest`}
               value="daily"
-              checked={destination === 'daily'}
+              checked={shown === 'daily'}
               onChange={() => setDestination('daily')}
             />
             Today’s Note
@@ -301,7 +307,7 @@ export function CaptureForm({
               data-event="capture.destination"
               name={`${id}-dest`}
               value="inbox"
-              checked={destination === 'inbox'}
+              checked={shown === 'inbox'}
               onChange={() => setDestination('inbox')}
             />
             New Note in Inbox
@@ -361,7 +367,7 @@ export function CaptureForm({
           )}
         </div>
       </div>
-      {clipping ? (
+      {resting ? (
         <p className="capture-hint" data-testid="capture-clip-hint">
           Pages always go in a new note in Inbox.
         </p>

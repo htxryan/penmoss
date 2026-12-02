@@ -40,6 +40,11 @@
   gap: 0.6rem;
 }
 
+/* Cancel and Save keep to the right, on a line of their own when they wrap (Save Link Only). */
+.capture-foot > .row {
+  margin-left: auto;
+}
+
 .capture-dest {
   display: flex;
   flex-wrap: wrap;

@@ -90,6 +90,11 @@ async function openCapture(app: ElectronApplication): Promise<Page> {
   return page;
 }
 
+/** The capture window as it is, for the proof: the recording shows only the main window. */
+async function still(page: Page, name: string): Promise<void> {
+  await test.info().attach(name, { body: await page.screenshot(), contentType: 'image/png' });
+}
+
 async function fileNamed(remote: string, name: string): Promise<string> {
   const find = () => repositoryFiles(remote).find((path) => path.endsWith(name)) ?? null;
   await expect.poll(find, { timeout: 30_000 }).not.toBeNull();
@@ -109,10 +114,12 @@ test('a captured link saves the page’s text, pictures and a screenshot in a ne
   await boxes.getByRole('checkbox', { name: 'Save Screenshot' }).check();
   // The destination rests: its fieldset is disabled, so are its choices.
   await expect(capture.getByRole('radio', { name: 'Today’s Note' })).toBeDisabled();
+  await expect(capture.getByRole('radio', { name: 'New Note in Inbox' })).toBeChecked();
   await expect(capture.getByTestId('capture-clip-hint')).toHaveText(
     'Pages always go in a new note in Inbox.',
   );
   await holdForProof(capture);
+  await still(capture, 'capture-window');
   await capture.keyboard.press(SAVE);
   // Saved, the window hides; a failure keeps it, saying why.
   const outcome = async () =>
@@ -183,6 +190,7 @@ test('a page that can’t be saved keeps the capture; Save Link Only saves it as
   await expect(capture.getByTestId('capture-try-again')).toHaveText('Try Again');
   await expect(capture.getByTestId('capture-text')).toHaveValue(`${origin}/gone ${tag}`);
   await holdForProof(capture);
+  await still(capture, 'capture-window');
   await capture.getByTestId('capture-link-only').click();
   await expect.poll(() => captureVisible(app)).toBe(false);
   await app.close();
