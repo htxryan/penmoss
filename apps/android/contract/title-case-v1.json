@@ -1,27 +1,6 @@
 {
   "$comment": "Title Case as core writes it (PEN-137, A938 as amended): each case is a text and what packages/core/src/title-case.ts titleCase() makes of it. Written and checked by packages/core/test/title-case-contract.test.ts; Android’s TitleCase.kt replays every case (TitleCaseTest).",
   "version": 1,
-  "shortWords": [
-    "a",
-    "an",
-    "the",
-    "and",
-    "or",
-    "but",
-    "nor",
-    "as",
-    "at",
-    "by",
-    "for",
-    "from",
-    "in",
-    "into",
-    "of",
-    "on",
-    "per",
-    "to",
-    "with"
-  ],
   "cases": [
     ["Move to Folder", "Move to Folder"],
     ["Search by Meaning", "Search by Meaning"],

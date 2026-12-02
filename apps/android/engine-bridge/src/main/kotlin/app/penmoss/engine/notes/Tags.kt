@@ -15,10 +15,10 @@ object Tags {
 
     /**
      * The longest tag the phone sends the page (A361): far above any tag typed, so a tag set on
-     * the web, which has no limit, can still be removed here. Shared with the page through
-     * `apps/android/contract/tags-v1.json`.
+     * the web, which has no limit, can still be removed here. The page's own number, generated as
+     * `EditorPageCore` (A1736).
      */
-    const val MAX_CHARS = 1000
+    const val MAX_CHARS = app.penmoss.engine.bridge.EditorPageCore.MAX_TAG_CHARS
 
     /**
      * The canonical form of a tag, or null when it is not a valid tag (as `normaliseTag`; both are

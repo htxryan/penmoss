@@ -2,7 +2,7 @@
  * The graph page (T40 P7, LK7, LK8; A478, A479): the web's graph model and
  * layout under touch, fed by the app. Checks the bridge against
  * apps/android/contract/graph-v1.json (the Kotlin GraphProtocolTest reads the
- * same file), the layout of a fixture, the local graph's depths, and that a tap
+ * same file), the layout of a fixture, and that a tap
  * on a note shows its chip and a tap on the chip asks the app to open it.
  */
 import { buildGraph } from '@penmoss/ui/graph/model';
@@ -11,14 +11,12 @@ import contractJson from '../../contract/graph-v1.json';
 import { GraphHost } from '../src/graph-host';
 import {
   encodeFromGraph,
-  GRAPH_DEPTHS,
   parseToGraph,
   type FromGraph,
   type GraphNote,
 } from '../src/graph-protocol';
 
 const contract = contractJson as unknown as {
-  depths: number[];
   toGraph: unknown[];
   fromGraph: FromGraph[];
   invalidToGraph: string[];
@@ -116,10 +114,6 @@ function showAll(h: Harness) {
 }
 
 describe('graph contract v1 (T40 P7, A478)', () => {
-  it('offers the depths the app offers', () => {
-    expect([...GRAPH_DEPTHS]).toEqual(contract.depths);
-  });
-
   it('reads every message the app may send', () => {
     for (const message of contract.toGraph) {
       expect(parseToGraph(JSON.stringify(message))).toEqual(message);

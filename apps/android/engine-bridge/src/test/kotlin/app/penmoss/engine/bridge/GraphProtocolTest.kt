@@ -4,10 +4,8 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -53,11 +51,6 @@ class GraphProtocolTest {
             val raw = (example as JsonPrimitive).content
             assertNull("accepted: $raw", GraphProtocol.decodeFromGraph(raw))
         }
-    }
-
-    @Test
-    fun offersTheDepthsThePageOffers() {
-        assertEquals(examples("depths").map { it.jsonPrimitive.int }, GraphProtocol.DEPTHS)
     }
 
     @Test

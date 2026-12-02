@@ -3,7 +3,6 @@ package app.penmoss.engine.notes
 import app.penmoss.engine.bridge.BridgeProtocol
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
-import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -33,7 +32,6 @@ class TagsTest {
     fun normalisesEveryCaseOfTheSharedFixtureAsThePageDoes() {
         val contract = System.getProperty("penmoss.contract")?.let { File(it).resolveSibling("tags-v1.json") } ?: File("../contract/tags-v1.json")
         val fixture = Json.parseToJsonElement(contract.readText()).jsonObject
-        assertEquals(fixture.getValue("maxChars").jsonPrimitive.int, Tags.MAX_CHARS)
         assertEquals(Tags.MAX_CHARS, BridgeProtocol.MAX_TAG_CHARS)
         val cases = fixture.getValue("normalise").jsonArray
         for (case in cases) {

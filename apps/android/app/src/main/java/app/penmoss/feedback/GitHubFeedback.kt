@@ -419,7 +419,7 @@ object FeedbackSubmissions {
     }
 
     /** Each image type's file extension (core's FEEDBACK_IMAGE_TYPES). */
-    val IMAGE_TYPES = mapOf("image/png" to "png", "image/jpeg" to "jpg", "image/gif" to "gif", "image/webp" to "webp")
+    val IMAGE_TYPES = FeedbackCore.IMAGE_TYPES
 
     /** One screenshot's type, checked against its size and first bytes (core's `checkFeedbackImage`). */
     fun checkImage(type: String, size: Long, head: ByteArray): String {

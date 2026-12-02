@@ -35,7 +35,7 @@ export const SHORT_WORDS: ReadonlySet<string> = new Set([
 ]);
 
 /** Verbs whose particle is capitalised: "Sign In", "Turn Off", "Back Up". */
-const PARTICLE_VERBS: ReadonlySet<string> = new Set([
+export const PARTICLE_VERBS: ReadonlySet<string> = new Set([
   'sign',
   'signed',
   'log',
@@ -48,7 +48,8 @@ const PARTICLE_VERBS: ReadonlySet<string> = new Set([
   'check',
   'zoom',
 ]);
-const PARTICLES: ReadonlySet<string> = new Set(['in', 'on', 'off', 'up', 'out']);
+/** The particles such a verb takes. */
+export const PARTICLES: ReadonlySet<string> = new Set(['in', 'on', 'off', 'up', 'out']);
 
 /** A word written its own way: code, a command, a name with inner capitals, a shortcut. */
 function keepsSpelling(raw: string): boolean {

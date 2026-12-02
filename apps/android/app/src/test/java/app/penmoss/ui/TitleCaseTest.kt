@@ -28,7 +28,6 @@ class TitleCaseTest {
         val wrong = cases.filter { (text, want) -> TitleCase.titleCase(text) != want }
             .map { (text, want) -> "\"$text\": core \"$want\", Kotlin \"${TitleCase.titleCase(text)}\"" }
         assertEquals(emptyList<String>(), wrong)
-        assertEquals(contract.getValue("shortWords").jsonArray.map { it.jsonPrimitive.content }, TitleCase.SHORT_WORDS.toList())
     }
 
     @Test

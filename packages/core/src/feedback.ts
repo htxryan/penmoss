@@ -27,7 +27,7 @@ export const FEEDBACK_GROUP_TITLES: Readonly<Record<FeedbackGroupId, string>> = 
 };
 
 /** A group of named values: two columns, one row per value. */
-const FIELD_COLUMNS: readonly string[] = ['Field', 'Value'];
+export const FIELD_COLUMNS: readonly string[] = ['Field', 'Value'];
 /** The recent-edits table's columns (group 5). */
 export const EDIT_COLUMNS: readonly string[] = ['Time', 'Actor', 'Kind', 'Change'];
 /** The recent-errors table's columns (group 6). */
