@@ -2,8 +2,9 @@
 // triggers, default permissions, and each job's name, runs-on, if:, needs and permissions
 // (A1481; the name and needs for required-checks.mjs).
 //
-// The workflows are Prettier-formatted YAML, so this reads them line by line (two-space indents)
-// rather than adding a YAML parser to the root of the workspace.
+// Read with a YAML parser (T21 of PEN-219, A1749): the hand-written line reader before it knew
+// only Prettier's two-space layout.
+import { parse } from 'yaml';
 
 /** The `if:` every self-hosted job carries in a workflow that runs on pull requests. */
 export const FORK_GUARD =
@@ -22,111 +23,53 @@ export const GITHUB_HOSTED = /^(ubuntu|macos|windows)-[\w.-]+$/i;
  */
 
 /**
- * The value of `key:` at `indent` spaces on line `i`, with any block scalar (`>-`, `|`) or list
- * that follows it folded into one line.
- * @param {string[]} lines
- * @param {number} i
- * @param {number} indent
- */
-function valueAt(lines, i, indent) {
-  const at = lines[i] ?? '';
-  const inline = at.slice(at.indexOf(':') + 1).trim();
-  const parts = /^[>|][-+]?$/.test(inline) || inline === '' ? [] : [inline];
-  for (let j = i + 1; j < lines.length; j++) {
-    const line = lines[j] ?? '';
-    if (line.trim() === '' || line.trim().startsWith('#')) continue;
-    if (line.length - line.trimStart().length <= indent) break;
-    parts.push(line.trim().replace(/^- /, ''));
-  }
-  return parts.join(' ').replace(/\s+/g, ' ').trim();
-}
-
-/** Strips a trailing `# comment` that is not inside quotes. @param {string} line */
-function stripComment(line) {
-  let quote = '';
-  for (let k = 0; k < line.length; k++) {
-    const c = line[k];
-    if (quote) {
-      if (c === quote) quote = '';
-    } else if (c === "'" || c === '"') {
-      quote = c;
-    } else if (c === '#' && (k === 0 || /\s/.test(line[k - 1] ?? ''))) {
-      return line.slice(0, k).trimEnd();
-    }
-  }
-  return line;
-}
-
-/** A scalar without its surrounding quotes. @param {string} value */
-function unquote(value) {
-  const m = /^(['"])(.*)\1$/.exec(value);
-  return m ? (m[2] ?? '') : value;
-}
-
-/**
- * Reads the parts of a workflow the fork guard depends on.
+ * Reads the parts of a workflow the checks depend on, with a YAML parser (T21 of PEN-219, A1749).
  * @param {string} text
  * @param {string} [file]
  * @returns {Workflow}
  */
 export function parseWorkflow(text, file = '<workflow>') {
-  const lines = text.split('\n').map(stripComment);
-  /** @type {Workflow} */
-  const workflow = { file, triggers: [], permissions: null, jobs: [] };
-  /** @type {'on' | 'jobs' | null} */
-  let section = null;
-  /** @type {Job | null} */
-  let job = null;
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i] ?? '';
-    if (line.trim() === '') continue;
-    const top = /^([\w-]+|'on'|"on"):(.*)$/.exec(line);
-    if (top) {
-      const key = (top[1] ?? '').replace(/['"]/g, '');
-      const rest = top[2] ?? '';
-      section = key === 'on' ? 'on' : key === 'jobs' ? 'jobs' : null;
-      job = null;
-      if (key === 'on' && rest.trim()) {
-        workflow.triggers = rest
-          .replace(/[[\]]/g, '')
-          .split(',')
-          .map((t) => t.trim())
-          .filter(Boolean);
-      }
-      if (key === 'permissions') workflow.permissions = valueAt(lines, i, 0);
-      continue;
-    }
-    const second = /^ {2}([\w-]+):/.exec(line);
-    if (second?.[1] && section === 'on') workflow.triggers.push(second[1]);
-    if (second?.[1] && section === 'jobs') {
-      /** @type {Job} */
-      const created = {
-        name: second[1],
-        title: second[1],
-        runsOn: '',
-        if: null,
-        needs: [],
-        permissions: null,
-      };
-      job = created;
-      workflow.jobs.push(created);
-      continue;
-    }
-    const third = /^ {4}([\w-]+):/.exec(line);
-    if (third && job) {
-      if (third[1] === 'runs-on') job.runsOn = valueAt(lines, i, 4);
-      if (third[1] === 'if') job.if = valueAt(lines, i, 4);
-      if (third[1] === 'permissions') job.permissions = valueAt(lines, i, 4);
-      if (third[1] === 'name') job.title = unquote(valueAt(lines, i, 4));
-      if (third[1] === 'needs') {
-        job.needs = valueAt(lines, i, 4)
-          .replace(/[[\]]/g, ' ')
-          .split(/[\s,]+/)
-          .filter(Boolean);
-      }
-    }
+  const doc = /** @type {Record<string, unknown> | null} */ (parse(text)) ?? {};
+  const on = doc['on'];
+  const triggers =
+    typeof on === 'string'
+      ? [on]
+      : Array.isArray(on)
+        ? on.map(String)
+        : on && typeof on === 'object'
+          ? Object.keys(on)
+          : [];
+  const jobs = /** @type {Record<string, Record<string, unknown>>} */ (doc['jobs'] ?? {});
+  return {
+    file,
+    triggers,
+    permissions: flat(doc['permissions']),
+    jobs: Object.entries(jobs).map(([name, job]) => ({
+      name,
+      title: typeof job['name'] === 'string' ? job['name'] : name,
+      runsOn: flat(job['runs-on']) ?? '',
+      if: flat(job['if']),
+      needs: [job['needs'] ?? []].flat().map(String),
+      permissions: flat(job['permissions']),
+    })),
+  };
+}
+
+/**
+ * A value as one line: a list's items and a map's `key: value` pairs joined by spaces, as the
+ * checks compare them; null when absent.
+ * @param {unknown} value
+ * @returns {string | null}
+ */
+function flat(value) {
+  if (value === undefined || value === null) return null;
+  if (Array.isArray(value)) return value.map((each) => flat(each) ?? '').join(' ');
+  if (typeof value === 'object') {
+    return Object.entries(value)
+      .map(([key, each]) => `${key}: ${flat(each) ?? ''}`)
+      .join(' ');
   }
-  return workflow;
+  return String(value).replace(/\s+/g, ' ').trim();
 }
 
 /** @param {Job} job */

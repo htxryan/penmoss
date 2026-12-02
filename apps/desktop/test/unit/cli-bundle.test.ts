@@ -20,7 +20,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { afterPack, CLI_BUNDLE_ID, makeCliBundle } from '../../scripts/cli-bundle.mjs';
-import { CLI_EXECUTABLE } from '../../src/local-agents';
+import { CLI_EXECUTABLE } from '../../src/cli-command';
 
 const PLIST = `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
