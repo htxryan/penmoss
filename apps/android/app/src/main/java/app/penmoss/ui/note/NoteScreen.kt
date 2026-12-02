@@ -81,6 +81,7 @@ import app.penmoss.engine.bridge.DrawingFromEditor
 import app.penmoss.engine.bridge.DrawingToEditor
 import app.penmoss.engine.bridge.FormatCommand
 import app.penmoss.engine.bridge.FromEditor
+import app.penmoss.engine.bridge.PeriodKind
 import app.penmoss.engine.bridge.ToEditor
 import app.penmoss.engine.notes.Tags
 import app.penmoss.ui.common.BackButton
@@ -154,7 +155,7 @@ fun NoteRoute(
     /** The note [periodic] asked for is stored (or was held): open it instead of this screen. */
     onPeriodicMade: (String) -> Unit = {},
     /** A neighbour of the open periodic note (T40 P5, JR4): its kind and an explicit day. */
-    onOpenPeriodic: (ToEditor.PeriodKind, String) -> Unit = { _, _ -> },
+    onOpenPeriodic: (PeriodKind, String) -> Unit = { _, _ -> },
     /** The heading a link opened this note at (T40 P7, LK3): scrolled to once it shows. */
     heading: String? = null,
     /** A link followed to a heading (T40 P7, LK3): the note, at the heading when there is one. */
@@ -849,7 +850,7 @@ internal fun CopyNotice(copyTitle: String, onOpen: () -> Unit, onDismiss: () -> 
 internal fun periodicTitle(periodic: PeriodicNoteRequest?): String {
     if (periodic == null) return ""
     if (periodic.day != null) return periodic.day
-    return if (periodic.kind == ToEditor.PeriodKind.DAILY) "Today" else "This Week"
+    return if (periodic.kind == PeriodKind.DAILY) "Today" else "This Week"
 }
 
 /**
@@ -861,11 +862,11 @@ internal fun periodicTitle(periodic: PeriodicNoteRequest?): String {
 @Composable
 internal fun PeriodNavRow(
     nav: FromEditor.PeriodicNavData,
-    onOpenPeriodic: (ToEditor.PeriodKind, String) -> Unit,
+    onOpenPeriodic: (PeriodKind, String) -> Unit,
     /** The days and weeks whose notes the phone holds (T40 P9, P5 review N4): their chips are marked. */
     marks: JournalMarks = JournalMarks(),
 ) {
-    val kind = if (nav.kind == ToEditor.PeriodKind.DAILY) ToEditor.PeriodKind.DAILY else ToEditor.PeriodKind.WEEKLY
+    val kind = if (nav.kind == PeriodKind.DAILY) PeriodKind.DAILY else PeriodKind.WEEKLY
     // One column of its own: the two rows stack wherever the row is placed, so the chips never
     // sit over the previous and next buttons (a bare test host stacked them at the origin).
     Column(Modifier.fillMaxWidth()) {
@@ -898,12 +899,12 @@ internal fun PeriodNavRow(
             ) {
                 if (week != null) {
                     PeriodChip(week, held = week.period in marks.weeks, tag = "periodWeek", event = "journal.period-nav.week") {
-                        onOpenPeriodic(ToEditor.PeriodKind.WEEKLY, week.date)
+                        onOpenPeriodic(PeriodKind.WEEKLY, week.date)
                     }
                 }
                 days?.forEach { day ->
                     PeriodChip(day, held = day.period in marks.days, tag = "periodDay-${day.date}", event = "journal.period-nav.day") {
-                        onOpenPeriodic(ToEditor.PeriodKind.DAILY, day.date)
+                        onOpenPeriodic(PeriodKind.DAILY, day.date)
                     }
                 }
             }

@@ -1,6 +1,6 @@
 package app.penmoss.ui.search
 
-import app.penmoss.engine.bridge.ToEditor
+import app.penmoss.engine.bridge.PeriodKind
 import app.penmoss.ui.graph.graphRoute
 import app.penmoss.ui.open
 import app.penmoss.ui.settings.SettingsRoutes
@@ -22,7 +22,7 @@ internal class ActionTargets(
     /** The quick-capture sheet (T34), as the tile and widget open it. */
     val capture: () -> Unit,
     /** Today's or this week's note, made from the template offline too (JR1, JR2). */
-    val periodic: (ToEditor.PeriodKind) -> Unit,
+    val periodic: (PeriodKind) -> Unit,
     /** Light if dark is shown, dark otherwise, as the web's `toggleDarkMode` (ST3). */
     val toggleDark: () -> Unit,
     /** Send feedback (T49, D41): the screen behind is captured, then the form opens. */
@@ -47,8 +47,8 @@ internal fun runSearchAction(id: String, to: ActionTargets): Boolean {
         "note.new" -> to.newNote()
         "app.capture" -> to.capture()
         "app.trash" -> to.open(TrashRoutes.TRASH)
-        "journal.today" -> to.periodic(ToEditor.PeriodKind.DAILY)
-        "journal.thisWeek" -> to.periodic(ToEditor.PeriodKind.WEEKLY)
+        "journal.today" -> to.periodic(PeriodKind.DAILY)
+        "journal.thisWeek" -> to.periodic(PeriodKind.WEEKLY)
         "journal.calendar" -> to.open("journal")
         "journal.settings" -> to.open(SettingsRoutes.DAILY)
         "folder.new" -> to.newFolder()

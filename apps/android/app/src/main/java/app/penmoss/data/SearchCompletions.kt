@@ -15,7 +15,7 @@ internal object SearchCompletions {
     const val MIN_LENGTH = 3
 
     /** Words looked at per prefix (core's `COMPLETION_SCAN`). */
-    const val SCAN = 64
+    const val SCAN = SearchFoldCore.COMPLETION_SCAN
 
     /** Completions kept per prefix (core's `MAX_COMPLETIONS`). */
     const val MAX = 16

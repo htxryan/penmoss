@@ -15,22 +15,18 @@ import kotlinx.serialization.json.booleanOrNull
  * `@penmoss/editor/keys`, checked against `contract/shortcuts-v1.json` (T40 P9, A492).
  */
 object Combos {
-    private val ORDER = listOf("Mod", "Ctrl", "Alt", "Shift")
+    private val ORDER = ShortcutsCore.MODIFIER_ORDER
     private val SPLIT = Regex("\\+(?!$)")
     private val FUNCTION_KEY = Regex("^F\\d{1,2}$")
     private val STORED_FUNCTION_KEY = Regex("^F([1-9]|1\\d|2[0-4])$")
     private val LETTER_OR_DIGIT = Regex("^[A-Z0-9]$")
 
     /** What the web's `CODE_KEYS` names keys that are not letters, digits or F-keys. */
-    val NAMED_KEYS: Set<String> = setOf(
-        "/", ".", ",", "\\", "[", "]", ";", "'", "-", "=", "`",
-        "Space", "Enter", "Escape", "Tab", "Backspace", "Delete", "Home", "End", "PageUp", "PageDown",
-        "Up", "Down", "Left", "Right",
-    )
+    val NAMED_KEYS: Set<String> = ShortcutsCore.NAMED_KEYS
 
     /** The most combinations one command may store, and characters one may have (A491). */
-    const val MAX_PER_COMMAND = 4
-    const val MAX_CHARS = 40
+    const val MAX_PER_COMMAND = ShortcutsCore.MAX_PER_COMMAND
+    const val MAX_CHARS = ShortcutsCore.MAX_CHARS
 
     data class Parts(val modifiers: List<String>, val key: String)
 
@@ -90,7 +86,7 @@ object Combos {
         return null
     }
 
-    private val NAMES = mapOf("Mod" to "Ctrl", "Up" to "↑", "Down" to "↓", "Left" to "←", "Right" to "→", "Escape" to "Esc")
+    private val NAMES = ShortcutsCore.NAMES
 
     /** A combination as the phone shows it: `Ctrl+Shift+E`, `Alt+↑` (`formatCombo` off Apple). */
     fun format(combo: String): String {
@@ -245,7 +241,7 @@ class Bindings(val catalogue: ShortcutCatalogue, raw: Map<String, JsonElement>) 
 
     companion object {
         /** Synced settings hold each command's bindings under this prefix: `keys.<command id>`. */
-        const val PREFIX = "keys."
+        const val PREFIX = ShortcutsCore.BINDING_PREFIX
 
         /** The bindings in a user's settings values. */
         fun of(catalogue: ShortcutCatalogue, settings: JsonObject): Bindings =

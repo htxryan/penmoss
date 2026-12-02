@@ -12,7 +12,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import app.penmoss.engine.bridge.FromEditor
-import app.penmoss.engine.bridge.ToEditor
+import app.penmoss.engine.bridge.PeriodKind
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -89,7 +89,7 @@ class JournalScreensTest {
     }
 
     private fun dailyNav() = FromEditor.PeriodicNavData(
-        ToEditor.PeriodKind.DAILY,
+        PeriodKind.DAILY,
         "2026-10-21",
         "Wednesday 21 October 2026",
         FromEditor.NavTarget("2026-10-20", "2026-10-20", "Tuesday 20 October 2026", "2026-10-20"),
@@ -122,7 +122,7 @@ class JournalScreensTest {
             FromEditor.NavTarget("2026-10-$day", "Oct $day", "October $day 2026", "2026-10-$day")
         }
         val nav = FromEditor.PeriodicNavData(
-            ToEditor.PeriodKind.WEEKLY,
+            PeriodKind.WEEKLY,
             "2026-W43",
             "Week 2026-W43",
             FromEditor.NavTarget("2026-10-12", "2026-W42", "Week of Monday 12 October 2026", "2026-W42"),
@@ -147,7 +147,7 @@ class JournalScreensTest {
             FromEditor.NavTarget("2026-10-$day", "Oct $day", "October $day 2026", "2026-10-$day")
         }
         val weekly = FromEditor.PeriodicNavData(
-            ToEditor.PeriodKind.WEEKLY,
+            PeriodKind.WEEKLY,
             "2026-W43",
             "Week 2026-W43",
             FromEditor.NavTarget("2026-10-12", "2026-W42", "Week of Monday 12 October 2026", "2026-W42"),

@@ -1,5 +1,5 @@
 {
-  "$comment": "Every command of apps/web/src/commands/definitions.ts and how the Android app reaches it (T40 P6, FD6, A466): {\"search\": true} is an action in Search, {\"elsewhere\": …} another screen or menu, {\"na\": …} why it does not apply. Checked and written by apps/web/test/unit/android-commands-contract.test.ts; read by the Kotlin SearchActionsTest. `fuzzy`: the Search actions each query finds, best first, as the palette ranks them.",
+  "$comment": "Every command of apps/web/src/commands/definitions.ts and how the Android app reaches it (T40 P6, FD6, A466): {\"search\": true} is an action in Search, {\"elsewhere\": …} another screen or menu, {\"na\": …} why it does not apply. Checked and written by apps/web/test/unit/android-commands-contract.test.ts; read by the Kotlin SearchActionsTest; its Search actions are generated as SearchActionsCore.kt. `fuzzy`: the Search actions each query finds, best first, as the palette ranks them.",
   "version": 1,
   "commands": [
     {

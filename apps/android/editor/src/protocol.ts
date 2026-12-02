@@ -38,7 +38,12 @@ import {
 export const BRIDGE_VERSION = 1;
 
 /** Daily and weekly notes (T40 P5): the period kinds, as `@penmoss/core` names them. */
-type PeriodKind = 'daily' | 'weekly';
+export const PERIOD_KINDS = ['daily', 'weekly'] as const;
+
+type PeriodKind = (typeof PERIOD_KINDS)[number];
+
+const isPeriodKind = (value: unknown): value is PeriodKind =>
+  PERIOD_KINDS.includes(value as PeriodKind);
 
 /** A calendar date (`2026-10-21`), as the page's day cells and labels use it. */
 const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -511,7 +516,7 @@ export type ToEditor =
   | CommentAuthorMessage;
 
 /** What the app has of another note the page asked for (T40 P7, A470). */
-const CONTENT_STATES = ['ok', 'missing', 'tooLarge'] as const;
+export const CONTENT_STATES = ['ok', 'missing', 'tooLarge'] as const;
 
 type ContentState = (typeof CONTENT_STATES)[number];
 
@@ -533,8 +538,13 @@ export interface CopyInto {
   readonly updates: readonly StoredUpdate[];
 }
 
-/** Why no copy was made of edits kept apart (A309). */
-export type CopyFailure = 'incomplete' | 'unreadable' | 'empty';
+/**
+ * Why no copy was made of edits kept apart (A309): they build on something not sent, their bytes
+ * can't be read, or they change nothing a copy would show.
+ */
+export const COPY_FAILURES = ['incomplete', 'unreadable', 'empty'] as const;
+
+export type CopyFailure = (typeof COPY_FAILURES)[number];
 
 /** One neighbour of a periodic note: an explicit day, what the row shows, and its full name. */
 export interface NavTarget {
@@ -1071,7 +1081,7 @@ export function parseToEditor(raw: string): ToEditor | null {
     }
     case 'createPeriodic': {
       const { kind, day, at, timeZone, template } = value;
-      if (kind !== 'daily' && kind !== 'weekly') return null;
+      if (!isPeriodKind(kind)) return null;
       if (day !== null && (!isString(day) || !DAY_PATTERN.test(day))) return null;
       if (typeof at !== 'number' || !Number.isFinite(at) || at < 0) return null;
       if (!isString(timeZone) || !timeZone || timeZone.length > 256) return null;

@@ -12,6 +12,7 @@ import app.penmoss.engine.bridge.Compacted
 import app.penmoss.engine.bridge.FormatCommand
 import app.penmoss.engine.bridge.PageNote
 import app.penmoss.engine.bridge.FromEditor
+import app.penmoss.engine.bridge.PeriodKind
 import app.penmoss.engine.bridge.ToEditor
 import app.penmoss.engine.sync.ExchangeResult
 import app.penmoss.stopScope
@@ -917,7 +918,7 @@ class NoteEditorControllerTest {
     private val made = CopyOnWriteArrayList<String>()
 
     private fun periodicController(
-        kind: ToEditor.PeriodKind = ToEditor.PeriodKind.DAILY,
+        kind: PeriodKind = PeriodKind.DAILY,
         day: String? = null,
         waitMs: Long = 60_000,
     ) = NoteEditorController(
@@ -956,7 +957,7 @@ class NoteEditorControllerTest {
         page(controller, FromEditor.Ready)
         waitFor { sent.filterIsInstance<ToEditor.CreatePeriodic>().isNotEmpty() }
         val asked = sent.filterIsInstance<ToEditor.CreatePeriodic>().single()
-        assertEquals(ToEditor.PeriodKind.DAILY, asked.kind)
+        assertEquals(PeriodKind.DAILY, asked.kind)
         assertEquals("2026-10-21", asked.day)
         // The synced zone and template, never the phone's zone; `at` is about now.
         assertEquals("Pacific/Auckland", asked.timeZone)
@@ -974,7 +975,7 @@ class NoteEditorControllerTest {
         waitFor { sent.filterIsInstance<ToEditor.CreatePeriodic>().isNotEmpty() }
         page(
             controller,
-            FromEditor.CreatedPeriodic(PageNote("d1", "2026-10-21", "U1"), ToEditor.PeriodKind.DAILY, "2026-10-21", "2026-10-21"),
+            FromEditor.CreatedPeriodic(PageNote("d1", "2026-10-21", "U1"), PeriodKind.DAILY, "2026-10-21", "2026-10-21"),
         )
         waitFor { made.isNotEmpty() }
         assertEquals(listOf("d1"), made.toList())
@@ -987,7 +988,7 @@ class NoteEditorControllerTest {
         // A rebuild of the same note is answered once: nothing is stored or opened twice.
         page(
             controller,
-            FromEditor.CreatedPeriodic(PageNote("d1", "2026-10-21", "U1"), ToEditor.PeriodKind.DAILY, "2026-10-21", "2026-10-21"),
+            FromEditor.CreatedPeriodic(PageNote("d1", "2026-10-21", "U1"), PeriodKind.DAILY, "2026-10-21", "2026-10-21"),
         )
         assertEquals(1, runBlocking { db.updates().updates("d1", UpdateEntity.PENDING).size })
     }
@@ -1022,7 +1023,7 @@ class NoteEditorControllerTest {
         // The page then answers the request: the note is made and opens.
         page(
             controller,
-            FromEditor.CreatedPeriodic(PageNote("d1", "2026-10-21", "U1"), ToEditor.PeriodKind.DAILY, "2026-10-21", "2026-10-21"),
+            FromEditor.CreatedPeriodic(PageNote("d1", "2026-10-21", "U1"), PeriodKind.DAILY, "2026-10-21", "2026-10-21"),
         )
         waitFor { made.isNotEmpty() }
         assertEquals(listOf("d1"), made.toList())
@@ -1050,7 +1051,7 @@ class NoteEditorControllerTest {
         waitFor { sent.filterIsInstance<ToEditor.CreatePeriodic>().isNotEmpty() }
         page(
             controller,
-            FromEditor.CreatedPeriodic(PageNote("d1", "2026-10-21", "U1"), ToEditor.PeriodKind.DAILY, "2026-10-21", "2026-10-21"),
+            FromEditor.CreatedPeriodic(PageNote("d1", "2026-10-21", "U1"), PeriodKind.DAILY, "2026-10-21", "2026-10-21"),
         )
         waitFor { made.isNotEmpty() }
         Thread.sleep(600)
@@ -1067,7 +1068,7 @@ class NoteEditorControllerTest {
         waitFor { sent.filterIsInstance<ToEditor.PeriodicNav>().isNotEmpty() }
         assertEquals(listOf(ToEditor.PeriodicNav("n")), sent.filterIsInstance<ToEditor.PeriodicNav>())
         val nav = FromEditor.PeriodicNavData(
-            ToEditor.PeriodKind.DAILY, "2026-10-21", "Wednesday 21 October 2026",
+            PeriodKind.DAILY, "2026-10-21", "Wednesday 21 October 2026",
             FromEditor.NavTarget("2026-10-20", "2026-10-20", "Tuesday 20 October 2026", "2026-10-20"),
             FromEditor.NavTarget("2026-10-22", "2026-10-22", "Thursday 22 October 2026", "2026-10-22"),
             FromEditor.NavTarget("2026-10-19", "Week 2026-W43", "Week of Monday 19 October 2026", "2026-W43"),

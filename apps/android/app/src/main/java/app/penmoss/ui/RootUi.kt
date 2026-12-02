@@ -23,7 +23,7 @@ import androidx.navigation.NavHostController
 import app.penmoss.NotebookGraph
 import app.penmoss.capture.Captures
 import app.penmoss.data.NoteStore
-import app.penmoss.engine.bridge.ToEditor
+import app.penmoss.engine.bridge.PeriodKind
 import app.penmoss.feedback.FeedbackRoutes
 import app.penmoss.feedback.FeedbackWhere
 import app.penmoss.feedback.NoteExtras
@@ -141,7 +141,7 @@ internal class RootUi(
     fun newNote(folder: String?) = nav.startNewNote(folder)
 
     /** Opens Today, a calendar day or a week's note: made by the editor page, offline too (T40 P5). */
-    fun openPeriodic(kind: ToEditor.PeriodKind, day: String?) {
+    fun openPeriodic(kind: PeriodKind, day: String?) {
         // Today and This week go to the Journal notebook (T50 G7, A827): a git one opens there.
         nav.open(periodicNoteRoute(kind.wire, day))
     }

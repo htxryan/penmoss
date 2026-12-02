@@ -36,45 +36,6 @@ import kotlinx.serialization.json.putJsonObject
  */
 const val BRIDGE_VERSION = 1
 
-/** What the native formatting bar can ask the page for (A301), by the page's names. */
-enum class FormatCommand(val wire: String) {
-    BOLD("bold"),
-    ITALIC("italic"),
-    STRIKE("strike"),
-    CODE("code"),
-    HIGHLIGHT("highlight"),
-    PARAGRAPH("paragraph"),
-    HEADING1("heading1"),
-    HEADING2("heading2"),
-    HEADING3("heading3"),
-    BULLET_LIST("bulletList"),
-    ORDERED_LIST("orderedList"),
-    TASK_LIST("taskList"),
-    BLOCKQUOTE("blockquote"),
-    CODE_BLOCK("codeBlock"),
-    INDENT("indent"),
-    OUTDENT("outdent"),
-    UNDO("undo"),
-    REDO("redo"),
-
-    /** Carries the address; an empty one removes the link. */
-    LINK("link"),
-
-    // T40 P8 (ED4, ED6): the rest of the text styles, and the table buttons.
-    HEADING4("heading4"),
-    HEADING5("heading5"),
-    HEADING6("heading6"),
-    NEXT_CELL("nextCell"),
-    PREVIOUS_CELL("previousCell"),
-    ADD_ROW("addRow"),
-    ADD_COLUMN("addColumn"),
-    ;
-
-    companion object {
-        fun of(wire: String?): FormatCommand? = entries.firstOrNull { it.wire == wire }
-    }
-}
-
 /** One note of the phone's list, for wikilink titles and `[[` completion (A303). */
 data class DirectoryEntry(val id: String, val title: String, val folder: String? = null)
 
@@ -188,17 +149,6 @@ sealed interface ToEditor {
     /** Keep Your Description?'s answer (PEN-161): `keep` (Off for the note) or `update`. */
     data class AnswerDescription(val noteId: String, val answer: String) : ToEditor
 
-    /** A daily or weekly note's kind (T40 P5), as the page resolves and answers it. */
-    enum class PeriodKind(val wire: String) {
-        DAILY("daily"),
-        WEEKLY("weekly"),
-        ;
-
-        companion object {
-            fun of(wire: String?): PeriodKind? = entries.firstOrNull { it.wire == wire }
-        }
-    }
-
     /**
      * Make the daily or weekly note for [day] (or today in [timeZone] when null) from
      * [template], exactly as the web does (T40 P5): the page resolves the period with core's
@@ -255,44 +205,11 @@ sealed interface ToEditor {
     data class Symbol(val noteId: String, val index: Int) : ToEditor
 }
 
-/** What the app has of a note the page asked for (T40 P7, A470). */
-enum class ContentState(val wire: String) {
-    OK("ok"),
-
-    /** Not on the phone, and it could not be fetched. */
-    MISSING("missing"),
-
-    /** Past what the page reads in one go ([BridgeProtocol.MAX_CONTENT_CHARS]). */
-    TOO_LARGE("tooLarge"),
-    ;
-
-    companion object {
-        fun of(wire: String?): ContentState? = entries.firstOrNull { it.wire == wire }
-    }
-}
-
 /** One frontmatter field as the web's Info panel shows it (T40 P7, NT23). */
 data class InfoField(val key: String, val value: String)
 
 /** A conflict copy already made, with every update the phone holds of it (A309). */
 data class CopyInto(val noteId: String, val updates: List<StoredUpdate>)
-
-/** Why the page made no copy of edits kept apart (A309). */
-enum class CopyFailure(val wire: String) {
-    /** The edits build on something they were not sent: the page refuses rather than drop them. */
-    INCOMPLETE("incomplete"),
-
-    /** The edits' bytes cannot be read. */
-    UNREADABLE("unreadable"),
-
-    /** The edits change nothing a copy would show. */
-    EMPTY("empty"),
-    ;
-
-    companion object {
-        fun of(wire: String?): CopyFailure? = entries.firstOrNull { it.wire == wire }
-    }
-}
 
 /** Updates merged by the page, and the stored ids they replace. */
 data class Compacted(val replaces: List<Long>, val update: String)
@@ -394,7 +311,7 @@ sealed interface FromEditor {
      * Monday), which the daily intent sends so a midnight between making and filing files
      * the same note.
      */
-    data class CreatedPeriodic(val note: PageNote, val kind: ToEditor.PeriodKind, val period: String, val date: String) : FromEditor
+    data class CreatedPeriodic(val note: PageNote, val kind: PeriodKind, val period: String, val date: String) : FromEditor
 
     /** One neighbour of a periodic note: an explicit day, what the row shows, and its full name. */
     data class NavTarget(
@@ -411,7 +328,7 @@ sealed interface FromEditor {
      * and Kotlin never computes a period.
      */
     data class PeriodicNavData(
-        val kind: ToEditor.PeriodKind,
+        val kind: PeriodKind,
         val period: String,
         val label: String,
         val prev: NavTarget,
@@ -886,7 +803,7 @@ object BridgeProtocol {
         if (type == "drawing") return DrawingBridge.decodeShown(value)
         if (type == "createdPeriodic") {
             val note = noteOf(value["note"]) ?: return null
-            val kind = ToEditor.PeriodKind.of(value.string("kind")) ?: return null
+            val kind = PeriodKind.of(value.string("kind")) ?: return null
             val period = value.string("period")?.takeIf(PERIOD_PATTERN::matches) ?: return null
             val date = value.string("date")?.takeIf(DAY_PATTERN::matches) ?: return null
             // The note made is the period asked for: a periodic note's title is its period (T40 P5 review N8).
@@ -1069,7 +986,7 @@ object BridgeProtocol {
     private fun navDataOf(element: JsonElement?): FromEditor.PeriodicNavData? {
         if (element == null || element is JsonNull) return null
         val item = element as? JsonObject ?: return null
-        val kind = ToEditor.PeriodKind.of(item.string("kind")) ?: return null
+        val kind = PeriodKind.of(item.string("kind")) ?: return null
         return FromEditor.PeriodicNavData(
             kind,
             item.string("period")?.takeIf(PERIOD_PATTERN::matches) ?: return null,
@@ -1115,7 +1032,7 @@ object BridgeProtocol {
             "closeLightbox" -> return ToEditor.CloseLightbox
             "drawing" -> return DrawingBridge.decodeFinish(value)
             "createPeriodic" -> {
-                val kind = ToEditor.PeriodKind.of(value.string("kind")) ?: return null
+                val kind = PeriodKind.of(value.string("kind")) ?: return null
                 val day = when (val raw = value["day"]) {
                     null, is JsonNull -> null
                     else -> raw.stringOrNull?.takeIf(DAY_PATTERN::matches)

@@ -9,7 +9,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import app.penmoss.capture.RefusedCapturesScreen
 import app.penmoss.data.CapturesWaiting
-import app.penmoss.engine.bridge.ToEditor
+import app.penmoss.engine.bridge.PeriodKind
 import app.penmoss.engine.settings.DadJokes
 import app.penmoss.engine.settings.JokeDeck
 import app.penmoss.engine.settings.QuickAccess
@@ -146,8 +146,8 @@ internal fun NavGraphBuilder.homeRoutes(root: RootUi, sync: SyncLine) {
                     nav.open("folder/$it")
                 },
                 onOpen = root::openNote,
-                onToday = { root.openPeriodic(ToEditor.PeriodKind.DAILY, null) },
-                onThisWeek = { root.openPeriodic(ToEditor.PeriodKind.WEEKLY, null) },
+                onToday = { root.openPeriodic(PeriodKind.DAILY, null) },
+                onThisWeek = { root.openPeriodic(PeriodKind.WEEKLY, null) },
                 onJournal = { nav.open("journal") },
                 onGraph = { nav.open(graphRoute(null)) },
                 // From Home, the top level unless another folder is picked (T38).

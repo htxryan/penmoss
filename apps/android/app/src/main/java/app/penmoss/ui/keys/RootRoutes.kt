@@ -5,7 +5,7 @@ import android.content.res.Configuration
 import androidx.navigation.NavHostController
 import app.penmoss.NotebookGraph
 import app.penmoss.capture.CaptureTileService
-import app.penmoss.engine.bridge.ToEditor
+import app.penmoss.engine.bridge.PeriodKind
 import app.penmoss.engine.settings.SettingKeys
 import app.penmoss.ui.graph.GRAPH_ROUTE
 import app.penmoss.ui.SEARCH_ROUTE
@@ -30,7 +30,7 @@ internal fun rootActions(
     graph: NotebookGraph,
     nav: NavHostController,
     context: Context,
-    openPeriodic: (ToEditor.PeriodKind, String?) -> Unit,
+    openPeriodic: (PeriodKind, String?) -> Unit,
     newNote: (String?) -> Unit,
     /** The top level's sort order, set and said as Home's Sort Order… does. */
     sort: (String) -> Unit,
@@ -44,8 +44,8 @@ internal fun rootActions(
     search = { if (nav.currentDestination?.route != SEARCH_ROUTE) nav.open("search") },
     // Ctrl+K: Search with every action listed first (T40 P6, FD6, A466), unless Search is in front.
     palette = { if (nav.currentDestination?.route != SEARCH_ROUTE) nav.open("search?actions=true") },
-    today = { openPeriodic(ToEditor.PeriodKind.DAILY, null) },
-    thisWeek = { openPeriodic(ToEditor.PeriodKind.WEEKLY, null) },
+    today = { openPeriodic(PeriodKind.DAILY, null) },
+    thisWeek = { openPeriodic(PeriodKind.WEEKLY, null) },
     newNote = { newNote(null) },
     newFolder = newFolder,
     sort = sort,

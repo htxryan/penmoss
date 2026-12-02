@@ -5,15 +5,23 @@
  * apps/android/contract/theme-contrast-v1.json holds every check (what is read on what, its
  * kind and minimum) and, for every built-in variant and a few failing ones, each check's
  * colours and ratio, plus the colour functions' results; the Kotlin `ContrastContractTest` reads the same file. The phone's
- * check is advisory: the server's `parseTheme` decides what a theme may hold.
+ * check is advisory: the server's `parseTheme` decides what a theme may hold. The minimums and the
+ * token lists the checks walk are data, generated as Kotlin (`ContrastCore.kt`, A1736).
  *
- * After changing the checks or the built-ins, write the file again:
+ * After changing the checks or the built-ins, write the files again:
  * `PENMOSS_WRITE_CONTRACTS=1 pnpm --filter @penmoss/android-editor test theme-contrast`.
  */
 import { writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { generated, kotlinFile, kotlinString } from '@penmoss/core/node/kotlin-source';
 import {
   BUILT_IN_THEMES,
+  CALLOUT_TOKENS,
+  CODE_TOKENS,
+  EDGE_MIN,
+  GRAPH_TOKENS,
+  TEXT_MIN,
+  UI_MIN,
   contrast,
   contrastChecks,
   contrastProblems,
@@ -84,6 +92,58 @@ function contrastContract() {
   }));
   return JSON.parse(JSON.stringify({ version: 1, functions, checks, cases })) as unknown;
 }
+
+const KOTLIN = resolve(
+  import.meta.dirname,
+  '../../engine-bridge/src/main/kotlin/app/penmoss/engine/settings/ContrastCore.kt',
+);
+const INDENT = '    ';
+
+function kotlin(): string {
+  const double = (value: number) => (Number.isInteger(value) ? `${value}.0` : String(value));
+  const pairs = (doc: string, name: string, list: ReadonlyArray<readonly [string, string]>) =>
+    [
+      `${INDENT}/** ${doc} */`,
+      `${INDENT}val ${name}: List<Pair<String, String>> = listOf(`,
+      ...list.map(
+        ([key, label]) => `${INDENT}${INDENT}${kotlinString(key)} to ${kotlinString(label)},`,
+      ),
+      `${INDENT})`,
+    ].join('\n');
+  return kotlinFile({
+    pkg: 'app.penmoss.engine.settings',
+    writer: { package: '@penmoss/android-editor', test: 'test/theme-contrast-contract.test.ts' },
+    about: [
+      'The contrast checks’ data, as `@penmoss/ui` keeps it: `packages/ui/src/theme/contrast.ts` (A419).',
+    ],
+    declarations: [
+      [
+        'internal object ContrastCore {',
+        `${INDENT}/** WCAG’s minimum for text (1.4.3). */`,
+        `${INDENT}const val TEXT_MIN = ${double(TEXT_MIN)}`,
+        `${INDENT}/** WCAG’s minimum for non-text UI (1.4.11). */`,
+        `${INDENT}const val UI_MIN = ${double(UI_MIN)}`,
+        `${INDENT}/** Borders that can be seen at all. */`,
+        `${INDENT}const val EDGE_MIN = ${double(EDGE_MIN)}`,
+        pairs('The code tokens checked on a code block, with their names.', 'CODE', CODE_TOKENS),
+        pairs(
+          'The callout tokens checked as labels and markers, with their names.',
+          'CALLOUTS',
+          CALLOUT_TOKENS,
+        ),
+        pairs('The graph tokens checked on the page, with their names.', 'GRAPH', GRAPH_TOKENS),
+        '}',
+      ].join('\n'),
+    ],
+  });
+}
+
+describe('ContrastCore.kt', () => {
+  it('is the contrast checks’ minimums and tokens', () => {
+    const text = kotlin();
+    expect(generated(KOTLIN, text)).toBe(text);
+  });
+});
 
 describe('theme contrast contract v1', () => {
   it('is the web’s colour maths and contrast checks, exactly', () => {

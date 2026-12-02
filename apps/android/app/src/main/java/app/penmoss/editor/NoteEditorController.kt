@@ -14,6 +14,7 @@ import app.penmoss.engine.bridge.DrawingFromEditor
 import app.penmoss.engine.bridge.FormatCommand
 import app.penmoss.engine.bridge.FromEditor
 import app.penmoss.engine.bridge.ParityFromEditor
+import app.penmoss.engine.bridge.PeriodKind
 import app.penmoss.engine.bridge.ToEditor
 import app.penmoss.engine.settings.SettingKeys
 import app.penmoss.engine.sync.ExchangeResult
@@ -82,7 +83,7 @@ data class NewNoteRequest(val folderId: String?)
  * for today in the synced time zone setting (never the phone's zone); the page resolves the
  * period and answers with the note, which the app stores and files through the daily intent.
  */
-data class PeriodicNoteRequest(val kind: ToEditor.PeriodKind, val day: String?)
+data class PeriodicNoteRequest(val kind: PeriodKind, val day: String?)
 
 /**
  * One open note (T32, A282): it hands the editor page the note's stored
@@ -910,7 +911,7 @@ class NoteEditorController(
 
     private fun requestPeriodic(state: NoteStore.SettingsState) {
         val request = periodic ?: return
-        val templateKey = if (request.kind == ToEditor.PeriodKind.DAILY) {
+        val templateKey = if (request.kind == PeriodKind.DAILY) {
             SettingKeys.DAILY_TEMPLATE
         } else {
             SettingKeys.WEEKLY_TEMPLATE

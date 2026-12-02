@@ -1,10 +1,6 @@
 {
   "version": 1,
   "platform": "other",
-  "limits": {
-    "combosPerCommand": 4,
-    "comboChars": 40
-  },
   "commands": [
     {
       "id": "app.palette",
