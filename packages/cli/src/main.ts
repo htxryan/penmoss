@@ -14,6 +14,7 @@ import { mkdir, rename, rmdir, sort } from './commands/folders';
 import { attach, restore, retag, settings } from './commands/workspace';
 import { append, create, daily, edit, mv, prop, setTitle, tag, trash } from './commands/write';
 import { mcp, notebook } from './commands/notebook';
+import { importCommand } from './commands/import';
 import { models } from './commands/models';
 import { analytics } from './commands/analytics';
 import { recordRun, type RunSeen } from './analytics';
@@ -38,6 +39,7 @@ export const COMMANDS: readonly Command[] = [
   prop,
   retag,
   attach,
+  importCommand,
   mkdir,
   rename,
   rmdir,

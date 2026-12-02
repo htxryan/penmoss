@@ -4,9 +4,9 @@
  * (`notebook-git.test.ts`, `notebook-mcp.test.ts`), or over an in-memory host
  * (`MemoryHosts`, A1516) for what is the CLI's own logic, not git's (`notebook-commands.test.ts`).
  */
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { MemoryRemote, MemoryTransport } from '@penmoss/git-notebook';
 import { afterEach, beforeEach } from 'vitest';
 import type { AnalyticsIo, Io } from '../../src/io';
@@ -160,6 +160,13 @@ export function machine(
       openUrl: () => Promise.resolve(false),
       readFile: (path) => Promise.resolve(new Uint8Array(readFileSync(path))),
       fileSize: (path) => Promise.resolve(statSync(path).size),
+      readFolder: (path) =>
+        Promise.resolve({
+          name: basename(path),
+          entries: readdirSync(path, { recursive: true, encoding: 'utf8' })
+            .filter((each) => statSync(join(path, each)).isFile())
+            .map((each) => ({ path: each, size: statSync(join(path, each)).size, created: 0 })),
+        }),
       stdio: {
         lines: async function* () {
           for (const line of input.lines ?? []) {

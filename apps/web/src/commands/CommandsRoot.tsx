@@ -55,6 +55,8 @@ import { ThemePicker } from '../theme/ThemePicker';
 import { settingsBindings } from './bindings';
 import { CommandCenter, memoryBindings } from './center';
 import { Cheatsheet } from './Cheatsheet';
+import { ImportObsidianDialog } from '../workspace/ImportObsidianDialog';
+import { revealNote } from '../shell/reveal-notebooks';
 import { COMMANDS } from './definitions';
 import { CommandsContext, useCommand, useCommands } from './hooks';
 import { Palette, type PaletteMode } from './Palette';
@@ -156,6 +158,8 @@ type Overlay =
   | { readonly kind: 'search'; readonly tag?: TagSearch }
   | { readonly kind: 'themes' }
   | { readonly kind: 'capture' }
+  /** File → Import Obsidian Vault… (PEN-208 T5). */
+  | { readonly kind: 'importObsidian' }
   | { readonly kind: 'move'; readonly noteIds: readonly string[] }
   | { readonly kind: 'feedback'; readonly snapshot: FeedbackSnapshot }
   | null;
@@ -309,6 +313,9 @@ export function CommandOverlays({ currentNoteId }: { currentNoteId: string | nul
   useCommand('app.capture', () => {
     if (overlay?.kind === 'capture') close();
     else open({ kind: 'capture' });
+  });
+  useCommand('app.importObsidian', () => {
+    if (overlay?.kind !== 'importObsidian') open({ kind: 'importObsidian' });
   });
   useCommand('app.settings', () => navigate('/settings'));
   useCommand('app.trash', () => {
@@ -499,6 +506,17 @@ export function CommandOverlays({ currentNoteId }: { currentNoteId: string | nul
           <JournalScope>
             <CaptureDialog onClose={(restore) => close(restore)} />
           </JournalScope>
+        );
+      case 'importObsidian':
+        return (
+          <ImportObsidianDialog
+            notebookId={currentSource?.id ?? null}
+            onClose={(restore) => close(restore)}
+            onShow={(id) => {
+              openNote(id);
+              revealNote(id);
+            }}
+          />
         );
       case 'feedback':
         return <FeedbackDialog snapshot={overlay.snapshot} onClose={(restore) => close(restore)} />;
