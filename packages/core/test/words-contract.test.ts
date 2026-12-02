@@ -12,7 +12,16 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { clockTime, dayLabel, formatBytes, shortWhen, timeAgo } from '../src/words';
+import {
+  clockTime,
+  dayLabel,
+  exactWhen,
+  formatBytes,
+  fullDay,
+  listDate,
+  shortWhen,
+  timeAgo,
+} from '../src/words';
 
 const FILE = fileURLToPath(
   new URL('../../../apps/android/contract/words-v1.json', import.meta.url),
@@ -56,7 +65,7 @@ const AGES = [
 function contract() {
   return {
     $comment:
-      'Sizes and how long ago, as core writes them (PEN-188): `sizes` pairs bytes with packages/core/src/words.ts formatBytes(); `ago` pairs a time (epoch ms) with timeAgo(at, now, zone); `when` pairs one with shortWhen(at, now, zone), 0 for none; `days` with dayLabel(at, now, zone); `clock` with clockTime(at, zone). Written and checked by packages/core/test/words-contract.test.ts; Android’s Sizes.kt, TimeAgo.kt and ShortWhen.kt replay every case (WordsContractTest).',
+      'Sizes and how long ago, as core writes them (PEN-188): `sizes` pairs bytes with packages/core/src/words.ts formatBytes(); `ago` pairs a time (epoch ms) with timeAgo(at, now, zone); `when` pairs one with shortWhen(at, now, zone), 0 for none; `days` with dayLabel(at, now, zone); `clock` with clockTime(at, zone); `full` with fullDay(at, zone); `exact` with exactWhen(at, zone); `list` with listDate(at, now, zone). Written and checked by packages/core/test/words-contract.test.ts; Android’s Sizes.kt, TimeAgo.kt and ShortWhen.kt replay every case (WordsContractTest).',
     version: 1,
     sizes: SIZES.map((bytes) => [bytes, formatBytes(bytes)]),
     now: NOW,
@@ -65,6 +74,9 @@ function contract() {
     when: [0, ...AGES.map((age) => NOW - age)].map((at) => [at, shortWhen(at, NOW, ZONE)]),
     days: AGES.map((age) => [NOW - age, dayLabel(NOW - age, NOW, ZONE)]),
     clock: AGES.map((age) => [NOW - age, clockTime(NOW - age, ZONE)]),
+    full: AGES.map((age) => [NOW - age, fullDay(NOW - age, ZONE)]),
+    exact: AGES.map((age) => [NOW - age, exactWhen(NOW - age, ZONE)]),
+    list: AGES.map((age) => [NOW - age, listDate(NOW - age, NOW, ZONE)]),
   };
 }
 

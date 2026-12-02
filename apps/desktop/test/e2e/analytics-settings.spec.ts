@@ -137,7 +137,7 @@ test('Privacy is the last page of This Mac; Analytics Data pages the record; Off
   const data = page.getByTestId('analytics-data');
   await expect(data.getByRole('heading', { level: 1 })).toHaveText('Analytics Data');
   await expect(data.getByTestId('settings-intro')).toHaveText(
-    /^On this Mac, kept 7 days\. ID [0-9a-f]{8}…[0-9a-f]{4}\. Sharing since \d+ \w+ \d{4}\.$/,
+    /^On this Mac, kept 7 days\. ID [0-9a-f]{8}…[0-9a-f]{4}\. Sharing since \w+ \d+, \d{4}\.$/,
   );
   // The counts by state, under the summary, as the Privacy row says them.
   await expect(data.getByTestId('analytics-data-counts')).toHaveText(

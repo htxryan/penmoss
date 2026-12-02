@@ -484,8 +484,8 @@ export function IconPicker({
           {loading
             ? ''
             : query.trim() === ''
-              ? `${(tab === 'icons' ? lists.icons : lists.characters)?.length.toLocaleString() ?? ''} ${noun}`
-              : `${count.toLocaleString()} found`}
+              ? `${(tab === 'icons' ? lists.icons : lists.characters)?.length.toLocaleString('en-US') ?? ''} ${noun}`
+              : `${count.toLocaleString('en-US')} found`}
         </span>
         <span className="keys" aria-hidden="true">
           <kbd>↩</kbd> Pick

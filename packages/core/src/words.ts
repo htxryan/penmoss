@@ -98,6 +98,39 @@ export function clockTime(at: number, timeZone?: string): string {
     .replace(/\u202f/g, ' ');
 }
 
+/** A day with its year: "Nov 7, 2026" (when sharing began, a dated record). */
+export function fullDay(at: number, timeZone?: string): string {
+  return dayFormat(timeZone, true).format(at);
+}
+
+/**
+ * A moment to the second, with its day and year: "Nov 7, 2026, 4:48:02 PM", for a record read
+ * event by event (Analytics Data).
+ */
+export function exactWhen(at: number, timeZone?: string): string {
+  return new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    second: '2-digit',
+    ...(timeZone ? { timeZone } : {}),
+  })
+    .format(at)
+    .replace(/\u202f/g, ' ');
+}
+
+/**
+ * A note's date in a list (search results, the notes list): its time when it is today, "4:48 PM",
+ * else its day, "Nov 7", with its year when that is not this year, "Nov 7, 2024".
+ */
+export function listDate(at: number, now: number = Date.now(), timeZone?: string): string {
+  return dayNumber(at, timeZone) === dayNumber(now, timeZone)
+    ? clockTime(at, timeZone)
+    : shortDay(at, now, timeZone);
+}
+
 /** The calendar day `at` falls on in `timeZone`, as days since 1970-01-01. */
 function dayNumber(at: number, timeZone: string | undefined): number {
   const [year, month, day] = new Intl.DateTimeFormat('en-CA', {
