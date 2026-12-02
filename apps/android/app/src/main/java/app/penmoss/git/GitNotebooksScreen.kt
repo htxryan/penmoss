@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -39,8 +38,10 @@ import app.penmoss.engine.git.GitEngineStatus
 import app.penmoss.engine.git.GitNotebookView
 import app.penmoss.engine.git.PendingPurge
 import app.penmoss.ui.common.Button
+import app.penmoss.ui.common.DialogButton
 import app.penmoss.ui.common.DotState
 import app.penmoss.ui.common.OutlinedTextField
+import app.penmoss.ui.common.PenmossDialog
 import app.penmoss.ui.common.TextButton
 import app.penmoss.ui.common.Toggle
 import app.penmoss.ui.common.clockTime
@@ -295,10 +296,10 @@ fun GitNotebooksScreen(
     }
     if (picking) {
         val tracked = rememberTrackedDialog("primaryNotebook")
-        AlertDialog(
-            onDismissRequest = { picking = false },
-            title = { Text("Primary Notebook") },
-            text = {
+        PenmossDialog(
+            onDismiss = { picking = false },
+            title = "Primary Notebook",
+            content = {
                 Column(Modifier.selectableGroup()) {
                     Help("Where Today, This Week and captures from the share sheet, the tile and the widget go on this phone.", Modifier.padding(0.dp))
                     for (row in ui.rows) {
@@ -310,8 +311,7 @@ fun GitNotebooksScreen(
                     }
                 }
             },
-            confirmButton = {},
-            dismissButton = { TextButton(onClick = trackedClick("settings.git-notebooks.journal.cancel") { picking = false }) { Text("Cancel") } },
+            dismiss = { DialogButton("Cancel", event = "settings.git-notebooks.journal.cancel", onClick = { picking = false }) },
         )
     }
 }
@@ -392,10 +392,10 @@ internal fun CopySettingsDialog(rows: List<GitRow>, from: String, to: String?, o
     // chosen became From.
     val target = if (chosen == null) others.singleOrNull() else others.firstOrNull { it.view.localId == chosen } ?: others.firstOrNull()
     val tracked = rememberTrackedDialog("copySettings")
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Copy Settings") },
-        text = {
+    PenmossDialog(
+        onDismiss = onDismiss,
+        title = "Copy Settings",
+        content = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Picker("From", sourceRow.view.name, rows.map { it.view.localId to it.view.name }, "gitCopyFrom", event = "settings.git-notebooks.copy-settings.from") {
                     source = it ?: source
@@ -415,24 +415,20 @@ internal fun CopySettingsDialog(rows: List<GitRow>, from: String, to: String?, o
                 }
             }
         },
-        confirmButton = {
-            TextButton(
-                onClick = trackedClick("settings.git-notebooks.copy-settings.copy") {
-                    tracked.done()
-                    copying = true
-                    scope.launch {
-                        try {
-                            done = onCopy(sourceRow.view.localId, target?.view?.localId)
-                        } finally {
-                            copying = false
-                        }
+        confirm = {
+            DialogButton(if (copying) "Copying…" else "Copy Settings", event = "settings.git-notebooks.copy-settings.copy", onClick = {
+                tracked.done()
+                copying = true
+                scope.launch {
+                    try {
+                        done = onCopy(sourceRow.view.localId, target?.view?.localId)
+                    } finally {
+                        copying = false
                     }
-                },
-                enabled = others.isNotEmpty() && !copying,
-                modifier = Modifier.testTag("gitCopySettings"),
-            ) { Text(if (copying) "Copying…" else "Copy Settings") }
+                }
+            }, enabled = others.isNotEmpty() && !copying, modifier = Modifier.testTag("gitCopySettings"))
         },
-        dismissButton = { TextButton(onClick = trackedClick("settings.git-notebooks.copy-settings.cancel", onDismiss), Modifier.testTag("gitCopySettingsClose")) { Text(if (done != null) "Done" else "Cancel") } },
+        dismiss = { DialogButton(if (done != null) "Done" else "Cancel", event = "settings.git-notebooks.copy-settings.cancel", onClick = onDismiss, modifier = Modifier.testTag("gitCopySettingsClose")) },
     )
 }
 

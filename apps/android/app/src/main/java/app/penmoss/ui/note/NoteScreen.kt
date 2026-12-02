@@ -19,7 +19,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -85,8 +84,10 @@ import app.penmoss.engine.bridge.FromEditor
 import app.penmoss.engine.bridge.ToEditor
 import app.penmoss.engine.notes.Tags
 import app.penmoss.ui.common.BackButton
+import app.penmoss.ui.common.DialogButton
 import app.penmoss.ui.common.IconButton
 import app.penmoss.ui.common.Items
+import app.penmoss.ui.common.PenmossDialog
 import app.penmoss.ui.common.PenmossSnackbar
 import app.penmoss.ui.common.TextButton
 import app.penmoss.ui.common.TipIconButton
@@ -775,27 +776,28 @@ internal fun NoteSyncIcon(sync: NoteSync, onClick: () -> Unit) {
 internal fun NoteSyncExplanation(sync: NoteSync, onSyncStorage: () -> Unit, onRetryPictures: () -> Unit, onDismiss: () -> Unit) {
     val failed = sync.state == NoteSyncState.PICTURES_FAILED
     val tracked = rememberTrackedDialog("noteSync")
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(sync.label) },
-        text = { Text(sync.explanation, Modifier.testTag("noteSyncExplanation")) },
-        confirmButton = {
+    PenmossDialog(
+        title = sync.label,
+        onDismiss = onDismiss,
+        confirm = {
             if (failed) {
-                TextButton(onClick = trackedClick("note.status.retry-pictures", tracked.done {
+                DialogButton("Retry", event = "note.status.retry-pictures", onClick = tracked.done {
                     onDismiss()
                     onRetryPictures()
-                }), modifier = Modifier.testTag("retryNotePictures")) { Text("Retry") }
+                }, modifier = Modifier.testTag("retryNotePictures"))
             } else {
-                TextButton(onClick = trackedClick("dialog.close", onDismiss)) { Text("OK") }
+                DialogButton("OK", event = "dialog.close", onClick = onDismiss)
             }
         },
-        dismissButton = {
-            TextButton(onClick = trackedClick("note.status.notebook-sync", tracked.done {
+        dismiss = {
+            DialogButton("Notebook Sync", event = "note.status.notebook-sync", onClick = tracked.done {
                 onDismiss()
                 onSyncStorage()
-            }), modifier = Modifier.testTag("openSyncStorage")) { Text("Notebook Sync") }
+            }, modifier = Modifier.testTag("openSyncStorage"))
         },
-    )
+    ) {
+        Text(sync.explanation, Modifier.testTag("noteSyncExplanation"))
+    }
 }
 
 /**

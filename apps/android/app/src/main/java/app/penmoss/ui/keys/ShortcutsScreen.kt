@@ -20,7 +20,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import app.penmoss.ui.common.IconButton
@@ -68,6 +67,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import app.penmoss.ui.common.BackButton
+import app.penmoss.ui.common.DialogButton
+import app.penmoss.ui.common.PenmossDialog
 
 /** What recording a combination for a command came to (the web's `ShortcutsSettings` rules). */
 sealed interface Recorded {
@@ -490,10 +491,10 @@ fun recorderKey(event: AndroidKeyEvent, chars: KeyChars): RecorderKey {
 private fun RecordDialog(title: String, chars: KeyChars, onCombo: (combo: String, typed: Boolean) -> Unit, onDismiss: () -> Unit) {
     val focus = remember { FocusRequester() }
     val tracked = rememberTrackedDialog("shortcutRecorder")
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Change the Shortcut") },
-        text = {
+    PenmossDialog(
+        onDismiss = onDismiss,
+        title = "Change the Shortcut",
+        content = {
             Text(
                 "Press the new keys for “$title”. Esc cancels.",
                 Modifier
@@ -517,8 +518,7 @@ private fun RecordDialog(title: String, chars: KeyChars, onCombo: (combo: String
                     .semantics { contentDescription = "Listening: press the new keys for $title" },
             )
         },
-        confirmButton = {},
-        dismissButton = { TextButton(onClick = trackedClick("settings.shortcuts.record.cancel", onDismiss)) { Text("Cancel") } },
+        dismiss = { DialogButton("Cancel", event = "settings.shortcuts.record.cancel", onClick = onDismiss) },
     )
     // The dialog's own window takes focus a frame or two after it opens: asked earlier, the
     // recorder would stay unfocused and miss the keys.

@@ -2,7 +2,8 @@
 # lint:kotlin` (part of `task lint`) runs it with this config alone, never detekt's defaults, so
 # only the five rules below are on: an unused import, an unused private function, property or
 # class, and an import of a Material button the app wraps square (`ui/common/SquareControls.kt`,
-# T53 item 3). Formatting, naming and the rest stay with the compiler and review.
+# T53 item 3) or of Material's dialog, which `ui/common/PenmossDialog.kt` wraps (PEN-230).
+# Formatting, naming and the rest stay with the compiler and review.
 build:
   maxIssues: 0
 
@@ -54,6 +55,10 @@ style:
         reason: 'Square corners (T53 item 3): import app.penmoss.ui.common.TextButton.'
       - value: 'androidx.compose.material3.IconButton'
         reason: 'Square corners (T53 item 3): import app.penmoss.ui.common.IconButton.'
+      - value: 'androidx.compose.material3.AlertDialog'
+        reason: 'One dialog (PEN-230, A1737): use app.penmoss.ui.common.PenmossDialog.'
+      - value: 'androidx.compose.material3.BasicAlertDialog'
+        reason: 'One dialog (PEN-230, A1737): use app.penmoss.ui.common.PenmossDialog.'
   UnusedImports:
     active: true
   UnusedPrivateClass:

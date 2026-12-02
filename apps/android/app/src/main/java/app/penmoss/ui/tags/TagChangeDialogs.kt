@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
@@ -21,7 +20,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -33,8 +31,9 @@ import app.penmoss.analytics.rememberTrackedDialog
 import app.penmoss.analytics.trackedClick
 import app.penmoss.analytics.typedLength
 import app.penmoss.engine.notes.TagNode
+import app.penmoss.ui.common.DialogButton
 import app.penmoss.ui.common.OutlinedTextField
-import app.penmoss.ui.common.TextButton
+import app.penmoss.ui.common.PenmossDialog
 import app.penmoss.ui.common.noteCount
 import app.penmoss.ui.common.roles
 import kotlinx.coroutines.launch
@@ -138,10 +137,11 @@ fun DeleteTagDialog(
     var error by remember(tag) { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val tracked = rememberTrackedDialog("confirm")
-    AlertDialog(
-        onDismissRequest = { if (!busy) onDismiss() },
-        title = { Text("Delete #$tag?") },
-        text = {
+    PenmossDialog(
+        onDismiss = onDismiss,
+        busy = busy,
+        title = "Delete #$tag?",
+        content = {
             Column {
                 Text(TagChangeWords.deleteBody(tag, notes), Modifier.testTag("tagDeleteBody"), style = MaterialTheme.roles.body)
                 if (unsent > 0) {
@@ -150,27 +150,23 @@ fun DeleteTagDialog(
                 ChangeError(error)
             }
         },
-        confirmButton = {
+        confirm = {
             if (unsent > 0) {
-                TextButton(onClick = trackedClick("tags.delete.sync-now", onSyncNow), modifier = Modifier.testTag("tagChangeSync")) { Text("Sync Now") }
+                DialogButton("Sync Now", event = "tags.delete.sync-now", onClick = onSyncNow, modifier = Modifier.testTag("tagChangeSync"))
             } else {
-                TextButton(
-                    onClick = trackedClick("tags.delete.confirm") {
-                        busy = true
-                        error = null
-                        scope.launch {
-                            val failed = onDelete()
-                            busy = false
-                            if (failed == null) tracked.done() else error = failed
-                        }
-                    },
-                    enabled = !busy,
-                    modifier = Modifier.testTag("tagDeleteConfirm"),
-                ) { Text(if (busy) "Deleting…" else "Delete Tag", color = if (busy) Color.Unspecified else MaterialTheme.colorScheme.error) }
+                DialogButton(if (busy) "Deleting…" else "Delete Tag", event = "tags.delete.confirm", onClick = {
+                    busy = true
+                    error = null
+                    scope.launch {
+                        val failed = onDelete()
+                        busy = false
+                        if (failed == null) tracked.done() else error = failed
+                    }
+                }, enabled = !busy, modifier = Modifier.testTag("tagDeleteConfirm"), destructive = true)
             }
         },
-        dismissButton = {
-            TextButton(onClick = trackedClick("tags.delete.cancel", onDismiss), enabled = !busy, modifier = Modifier.testTag("tagDeleteCancel")) { Text("Cancel") }
+        dismiss = {
+            DialogButton("Cancel", event = "tags.delete.cancel", onClick = onDismiss, enabled = !busy, modifier = Modifier.testTag("tagDeleteCancel"))
         },
     )
 }
@@ -199,10 +195,11 @@ fun MergeTagDialog(
     val tracked = rememberTrackedDialog("confirm")
     val targets = TagChangeWords.targets(tree, from, query)
     val count = TagChangeWords.deleteCount(notes, from)
-    AlertDialog(
-        onDismissRequest = { if (!busy) onDismiss() },
-        title = { Text("Merge #$from Into…") },
-        text = {
+    PenmossDialog(
+        onDismiss = onDismiss,
+        busy = busy,
+        title = "Merge #$from Into…",
+        content = {
             Column {
                 Text("Every note tagged #$from gets the tag you pick instead.", style = MaterialTheme.roles.body)
                 Text("From #$from · ${noteCount(count)}", Modifier.padding(top = 8.dp), style = MaterialTheme.roles.meta, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -242,28 +239,24 @@ fun MergeTagDialog(
                 ChangeError(error)
             }
         },
-        confirmButton = {
+        confirm = {
             if (unsent > 0) {
-                TextButton(onClick = trackedClick("tags.merge.sync-now", onSyncNow), modifier = Modifier.testTag("tagChangeSync")) { Text("Sync Now") }
+                DialogButton("Sync Now", event = "tags.merge.sync-now", onClick = onSyncNow, modifier = Modifier.testTag("tagChangeSync"))
             } else {
-                TextButton(
-                    onClick = trackedClick("tags.merge.submit") {
-                        val target = picked ?: return@trackedClick
-                        busy = true
-                        error = null
-                        scope.launch {
-                            val failed = onMerge(target)
-                            busy = false
-                            if (failed == null) tracked.done() else error = failed
-                        }
-                    },
-                    enabled = picked != null && !busy,
-                    modifier = Modifier.testTag("tagMergeConfirm"),
-                ) { Text(if (busy) "Merging…" else "Merge Tags") }
+                DialogButton(if (busy) "Merging…" else "Merge Tags", event = "tags.merge.submit", onClick = {
+                    val target = picked ?: return@DialogButton
+                    busy = true
+                    error = null
+                    scope.launch {
+                        val failed = onMerge(target)
+                        busy = false
+                        if (failed == null) tracked.done() else error = failed
+                    }
+                }, enabled = picked != null && !busy, modifier = Modifier.testTag("tagMergeConfirm"))
             }
         },
-        dismissButton = {
-            TextButton(onClick = trackedClick("tags.merge.cancel", onDismiss), enabled = !busy, modifier = Modifier.testTag("tagMergeCancel")) { Text("Cancel") }
+        dismiss = {
+            DialogButton("Cancel", event = "tags.merge.cancel", onClick = onDismiss, enabled = !busy, modifier = Modifier.testTag("tagMergeCancel"))
         },
     )
 }

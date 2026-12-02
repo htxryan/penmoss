@@ -17,7 +17,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -74,6 +73,7 @@ import app.penmoss.engine.notes.Tags
 import app.penmoss.ui.RootUi
 import app.penmoss.ui.common.BackButton
 import app.penmoss.ui.common.ConfirmDialog
+import app.penmoss.ui.common.DialogButton
 import app.penmoss.ui.common.EmptyMessage
 import app.penmoss.ui.common.IconButton
 import app.penmoss.ui.common.Items
@@ -81,6 +81,7 @@ import app.penmoss.ui.common.KeepSelectionShown
 import app.penmoss.ui.common.NoteItem
 import app.penmoss.ui.common.NoteList
 import app.penmoss.ui.common.OutlinedTextField
+import app.penmoss.ui.common.PenmossDialog
 import app.penmoss.ui.common.PenmossSnackbar
 import app.penmoss.ui.common.SheetAction
 import app.penmoss.ui.common.SheetTitle
@@ -267,10 +268,10 @@ fun TagMenuSheet(
 fun TagDescriptionDialog(tag: String, initial: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
     var text by rememberSaveable(tag) { mutableStateOf(initial) }
     val tracked = rememberTrackedDialog("tagDescription")
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Description of #$tag") },
-        text = {
+    PenmossDialog(
+        onDismiss = onDismiss,
+        title = "Description of #$tag",
+        content = {
             OutlinedTextField(
                 value = text,
                 onValueChange = { text = it.take(TAG_DESCRIPTION_MAX) },
@@ -279,10 +280,10 @@ fun TagDescriptionDialog(tag: String, initial: String, onSave: (String) -> Unit,
                 modifier = Modifier.fillMaxWidth().testTag("tagDescriptionField").typedLength("tagDescription", "description", text),
             )
         },
-        confirmButton = {
-            TextButton(onClick = trackedClick("tags.description.save", tracked.done { onSave(text) }), enabled = text != initial, modifier = Modifier.testTag("tagDescriptionSave")) { Text("Save") }
+        confirm = {
+            DialogButton("Save", event = "tags.description.save", onClick = tracked.done { onSave(text) }, enabled = text != initial, modifier = Modifier.testTag("tagDescriptionSave"))
         },
-        dismissButton = { TextButton(onClick = trackedClick("tags.description.cancel", onDismiss)) { Text("Cancel") } },
+        dismiss = { DialogButton("Cancel", event = "tags.description.cancel", onClick = onDismiss) },
     )
 }
 
@@ -300,10 +301,10 @@ fun GenerateAllTagsDialog(covers: TagsToDescribe, onGenerate: (replace: Boolean)
     var replace by rememberSaveable { mutableStateOf(false) }
     val tracked = rememberTrackedDialog("tagsGenerate")
     val going = covers.count(replace)
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Generate All Tag Descriptions?") },
-        text = {
+    PenmossDialog(
+        onDismiss = onDismiss,
+        title = "Generate All Tag Descriptions?",
+        content = {
             Column {
                 Text(AiDescriptionCopy.generateAllWords(going, replace), Modifier.testTag("tagsGenerateCount"), style = MaterialTheme.roles.body)
                 Row(
@@ -317,14 +318,10 @@ fun GenerateAllTagsDialog(covers: TagsToDescribe, onGenerate: (replace: Boolean)
                 }
             }
         },
-        confirmButton = {
-            TextButton(
-                onClick = trackedClick("tags.generate.start", tracked.done { onGenerate(replace) }),
-                enabled = going > 0,
-                modifier = Modifier.testTag("tagsGenerateStart"),
-            ) { Text("Generate ${counted(going, "Description")}") }
+        confirm = {
+            DialogButton("Generate ${counted(going, "Description")}", event = "tags.generate.start", onClick = tracked.done { onGenerate(replace) }, enabled = going > 0, modifier = Modifier.testTag("tagsGenerateStart"))
         },
-        dismissButton = { TextButton(onClick = trackedClick("tags.generate.cancel", onDismiss)) { Text("Cancel") } },
+        dismiss = { DialogButton("Cancel", event = "tags.generate.cancel", onClick = onDismiss) },
     )
 }
 
@@ -437,10 +434,11 @@ fun RenameTagDialog(
             }
         }
     }
-    AlertDialog(
-        onDismissRequest = { if (!busy) onDone(null) },
-        title = { Text("Rename #$from") },
-        text = {
+    PenmossDialog(
+        onDismiss = { onDone(null) },
+        busy = busy,
+        title = "Rename #$from",
+        content = {
             Column {
                 OutlinedTextField(
                     value = value,
@@ -472,14 +470,14 @@ fun RenameTagDialog(
                 }
             }
         },
-        confirmButton = {
+        confirm = {
             if (unsent > 0) {
-                TextButton(onClick = trackedClick("tags.pane.rename.sync-now", onSyncNow), modifier = Modifier.testTag("tagRenameSync")) { Text("Sync Now") }
+                DialogButton("Sync Now", event = "tags.pane.rename.sync-now", onClick = onSyncNow, modifier = Modifier.testTag("tagRenameSync"))
             } else {
-                TextButton(onClick = trackedClick("tags.pane.rename.submit", submit), enabled = !busy, modifier = Modifier.testTag("tagRenameConfirm")) { Text(if (merge) "Merge" else "Rename") }
+                DialogButton(if (merge) "Merge" else "Rename", event = "tags.pane.rename.submit", onClick = submit, enabled = !busy, modifier = Modifier.testTag("tagRenameConfirm"))
             }
         },
-        dismissButton = { TextButton(onClick = trackedClick("tags.pane.rename.cancel") { onDone(null) }, enabled = !busy) { Text("Cancel") } },
+        dismiss = { DialogButton("Cancel", event = "tags.pane.rename.cancel", onClick = { onDone(null) }, enabled = !busy) },
     )
 }
 

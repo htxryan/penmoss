@@ -10,13 +10,11 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ListItem
 import app.penmoss.ui.common.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
-import app.penmoss.ui.common.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -37,6 +35,8 @@ import app.penmoss.analytics.rememberTrackedDialog
 import app.penmoss.analytics.trackedClick
 import app.penmoss.analytics.typedLength
 import app.penmoss.engine.settings.FontSettings
+import app.penmoss.ui.common.DialogButton
+import app.penmoss.ui.common.PenmossDialog
 import app.penmoss.ui.common.interfaceFontFamily
 import kotlin.math.roundToInt
 
@@ -117,10 +117,10 @@ private fun FontDialog(title: String, current: String, onPick: (String) -> Unit,
     var family by rememberSaveable { mutableStateOf(currentCustom.orEmpty()) }
     val problem = FontSettings.familyProblem(family)
     val tracked = rememberTrackedDialog("fontPicker")
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
+    PenmossDialog(
+        onDismiss = onDismiss,
+        title = title,
+        content = {
             Column(Modifier.verticalScroll(rememberScrollState()).selectableGroup(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 for ((key, label) in FontSettings.PRESETS) {
                     val selected = !custom && key == current
@@ -156,15 +156,11 @@ private fun FontDialog(title: String, current: String, onPick: (String) -> Unit,
                 }
             }
         },
-        confirmButton = {
+        confirm = {
             if (custom) {
-                TextButton(
-                    onClick = trackedClick("settings.appearance.font.use-custom", tracked.done { onPick(FontSettings.CUSTOM_PREFIX + family.trim()) }),
-                    enabled = problem == null,
-                    modifier = Modifier.testTag("font-custom-use"),
-                ) { Text("Use This Font") }
+                DialogButton("Use This Font", event = "settings.appearance.font.use-custom", onClick = tracked.done { onPick(FontSettings.CUSTOM_PREFIX + family.trim()) }, enabled = problem == null, modifier = Modifier.testTag("font-custom-use"))
             }
         },
-        dismissButton = { TextButton(onClick = trackedClick("settings.appearance.font.cancel", onDismiss)) { Text("Cancel") } },
+        dismiss = { DialogButton("Cancel", event = "settings.appearance.font.cancel", onClick = onDismiss) },
     )
 }

@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -76,11 +75,13 @@ import app.penmoss.engine.api.VersionDetail
 import app.penmoss.ui.common.BackButton
 import app.penmoss.ui.common.Button
 import app.penmoss.ui.common.ConfirmDialog
+import app.penmoss.ui.common.DialogButton
 import app.penmoss.ui.common.EmptyMessage
 import app.penmoss.ui.common.IconAndText
 import app.penmoss.ui.common.IconButton
 import app.penmoss.ui.common.LucideGlyph
 import app.penmoss.ui.common.OutlinedButton
+import app.penmoss.ui.common.PenmossDialog
 import app.penmoss.ui.common.PenmossSnackbar
 import app.penmoss.ui.common.SnackbarTone
 import app.penmoss.ui.common.TextButton
@@ -185,10 +186,10 @@ fun HistoryScreen(
     }
     if (ui.conflicts.isNotEmpty()) {
         val tracked = rememberTrackedDialog("revertConflicts")
-        AlertDialog(
-            onDismissRequest = onConflictsDismissed,
-            title = { Text("Some Changes Overlapped") },
-            text = {
+        PenmossDialog(
+            onDismiss = onConflictsDismissed,
+            title = "Some Changes Overlapped",
+            content = {
                 Column {
                     Text("Reverted what did not overlap later edits. What changed again since is kept:")
                     ui.conflicts.forEach { conflict ->
@@ -205,7 +206,7 @@ fun HistoryScreen(
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = trackedClick("history.conflicts.ok", tracked.done(onConflictsDismissed))) { Text("OK") } },
+            confirm = { DialogButton("OK", event = "history.conflicts.ok", onClick = tracked.done(onConflictsDismissed)) },
         )
     }
 }

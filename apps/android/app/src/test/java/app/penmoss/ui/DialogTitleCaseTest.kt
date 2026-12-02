@@ -7,7 +7,7 @@ import org.junit.Test
 import java.io.File
 
 /**
- * Every dialog's title is in Title Case (PEN-137, AC45; A938 as amended): each `AlertDialog`'s
+ * Every dialog's title is in Title Case (PEN-137, AC45; A938 as amended): each `PenmossDialog`'s
  * `title` in the app's sources, confirmation questions included ("Discard This Draft?", "Delete
  * “X” for Good?"). A title written as a string is read from the source; a placeholder in it
  * (`$name`, `${…}`) stands for a name, which keeps its own spelling. A failure names the file and
@@ -16,7 +16,7 @@ import java.io.File
 class DialogTitleCaseTest {
     private val sources = File("src/main/java")
 
-    private val dialog = Regex("(?<![\\w.])(?:[a-z][a-z0-9_]*\\.)*(AlertDialog|BasicAlertDialog)\\s*\\(")
+    private val dialog = Regex("(?<![\\w.])(?:[a-z][a-z0-9_]*\\.)*(AlertDialog|BasicAlertDialog|PenmossDialog)\\s*\\(")
     private val title = Regex("\\btitle\\s*=\\s*")
     private val name = Regex("\\$[A-Za-z_][A-Za-z0-9_]*")
 

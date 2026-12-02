@@ -15,7 +15,6 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
@@ -40,10 +39,12 @@ import app.penmoss.analytics.trackedClick
 import app.penmoss.engine.settings.BadgeGlyph
 import app.penmoss.engine.settings.NotebookBadge
 import app.penmoss.engine.settings.NotebookBadges
+import app.penmoss.ui.common.DialogButton
 import app.penmoss.ui.common.LucideAssets
 import app.penmoss.ui.common.NotebookBadgeView
 import app.penmoss.ui.common.OutlinedButton
 import app.penmoss.ui.common.OutlinedTextField
+import app.penmoss.ui.common.PenmossDialog
 import app.penmoss.ui.common.TextButton
 import app.penmoss.ui.common.badgeColour
 import app.penmoss.ui.common.rememberLucideIcons
@@ -196,17 +197,17 @@ fun BadgeSettings(
     }
     if (custom) {
         val tracked = rememberTrackedDialog("colourPicker")
-        AlertDialog(
-            onDismissRequest = { custom = false },
-            title = { Text("Custom Colour") },
-            text = {
+        PenmossDialog(
+            onDismiss = { custom = false },
+            title = "Custom Colour",
+            content = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     // A badge is opaque: the picker's opacity is left out.
                     ColourPicker(hex = badge.color, onChange = { setColour(it.take(7)) })
                     Help("A badge’s colour is the same in light and dark.", Modifier.padding(0.dp))
                 }
             },
-            confirmButton = { TextButton(onClick = trackedClick("colour-picker.done", tracked.done { custom = false }), modifier = Modifier.testTag("badgeCustomDone")) { Text("Done") } },
+            confirm = { DialogButton("Done", event = "colour-picker.done", onClick = tracked.done { custom = false }, modifier = Modifier.testTag("badgeCustomDone")) },
         )
     }
 }

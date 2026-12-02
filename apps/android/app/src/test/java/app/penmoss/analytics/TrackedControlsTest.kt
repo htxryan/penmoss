@@ -79,6 +79,18 @@ class TrackedControlsTest {
                 fun TextButton(onClick: () -> Unit) {}
                 """.trimIndent(),
             )
+            // PEN-230: the app's own dialog is tracked as a raw one is, and its answers name their ids.
+            File(dir, "Dialogs.kt").writeText(
+                """
+                package x
+                fun Screen() {
+                    PenmossDialog(title = "Rename", onDismiss = {}) { OutlinedTextField(value = n, onValueChange = { n = it }) }
+                    val d = rememberTrackedDialog("tagRename")
+                    PenmossDialog(title = "Rename", onDismiss = {}, confirm = { DialogButton("Save", onClick = save) }) {}
+                    PenmossDialog(title = "Rename", onDismiss = {}, confirm = { DialogButton("Save", event = "tags.pane.rename.submit", onClick = save) }) {}
+                }
+                """.trimIndent(),
+            )
             // PEN-177: a text field in a dialog or sheet records its typed length; one elsewhere needn't.
             File(dir, "Fields.kt").writeText(
                 """
@@ -136,6 +148,9 @@ class TrackedControlsTest {
                     "Bare.kt:5: clickable has no tracked id or command",
                     "Bare.kt:13: AlertDialog is not tracked by name (rememberTrackedDialog)",
                     "Bare.kt:15: \"x.y-${'$'}z\" is built from data",
+                    "Dialogs.kt:5: DialogButton has no event =",
+                    "Dialogs.kt:3: PenmossDialog is not tracked by name (rememberTrackedDialog)",
+                    "Dialogs.kt:3: OutlinedTextField in a dialog records no typed length (typedLength)",
                     "Fields.kt:5: OutlinedTextField in a dialog records no typed length (typedLength)",
                     "Fields.kt:8: TextField in a dialog records no typed length (typedLength)",
                     "More.kt:19: DropdownMenuItem has no tracked id or command",
@@ -159,6 +174,10 @@ class TrackedControlsTest {
             assertEquals(
                 listOf("click feedback.send", "click tags.row.show", "click settings.switch", "dialog confirm"),
                 result.uses.filter { it.where.startsWith("Bare.kt") }.map { "${it.kind} ${it.name}" },
+            )
+            assertEquals(
+                listOf("click tags.pane.rename.submit", "dialog tagRename"),
+                result.uses.filter { it.where.startsWith("Dialogs.kt") }.map { "${it.kind} ${it.name}" },
             )
             assertEquals(
                 listOf("dialog folderName", "input folderName"),

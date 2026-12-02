@@ -18,7 +18,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -77,13 +76,14 @@ import app.penmoss.ui.Choosing
 import app.penmoss.ui.FolderNaming
 import app.penmoss.ui.RootUi
 import app.penmoss.ui.common.ConfirmDialog
+import app.penmoss.ui.common.DialogButton
 import app.penmoss.ui.common.FolderItem
 import app.penmoss.ui.common.Items
 import app.penmoss.ui.common.NoteItem
 import app.penmoss.ui.common.OutlinedTextField
+import app.penmoss.ui.common.PenmossDialog
 import app.penmoss.ui.common.SheetAction
 import app.penmoss.ui.common.SheetTitle
-import app.penmoss.ui.common.TextButton
 import app.penmoss.ui.common.roles
 import app.penmoss.ui.home.FolderScreen
 import app.penmoss.ui.keys.FolderCommands
@@ -190,10 +190,10 @@ fun NewFolderDialog(onConfirm: (String) -> Unit, onDismiss: () -> Unit) =
 fun FolderNameDialog(title: String, initial: String = "", onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
     var name by rememberSaveable { mutableStateOf(initial) }
     val tracked = rememberTrackedDialog("folderName")
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
+    PenmossDialog(
+        onDismiss = onDismiss,
+        title = title,
+        content = {
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
@@ -208,12 +208,10 @@ fun FolderNameDialog(title: String, initial: String = "", onConfirm: (String) ->
                 }),
             )
         },
-        confirmButton = {
-            TextButton(onClick = trackedClick("tree.folder-name.save", tracked.done { onConfirm(name.trim()) }), enabled = name.isNotBlank(), modifier = Modifier.testTag("folderNameSave")) {
-                Text("Save")
-            }
+        confirm = {
+            DialogButton("Save", event = "tree.folder-name.save", onClick = tracked.done { onConfirm(name.trim()) }, enabled = name.isNotBlank(), modifier = Modifier.testTag("folderNameSave"))
         },
-        dismissButton = { TextButton(onClick = trackedClick("tree.folder-name.cancel", onDismiss)) { Text("Cancel") } },
+        dismiss = { DialogButton("Cancel", event = "tree.folder-name.cancel", onClick = onDismiss) },
     )
 }
 
