@@ -1,0 +1,12 @@
+{
+  // The Factory UI's page script (T23 of PEN-219, A1750): plain JavaScript the browser runs as it
+  // is, checked with the DOM's types and the view's own (src/ui/view.ts).
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true
+  },
+  "include": ["src/ui/page.js"]
+}

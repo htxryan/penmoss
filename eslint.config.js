@@ -84,6 +84,11 @@ export default defineConfig(
     languageOptions: { globals: globals.serviceworker },
   },
   {
+    // The Factory UI's page script, which the browser runs as it is (A1750).
+    files: ['tools/factory/src/ui/page.js'],
+    languageOptions: { globals: globals.browser },
+  },
+  {
     files: [
       'apps/web/**/*.tsx',
       'packages/ui/**/*.tsx',

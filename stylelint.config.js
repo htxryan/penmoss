@@ -62,6 +62,16 @@ export default {
       files: ['site/**/*.css'],
       rules: { 'penmoss/type-tokens': null },
     },
+    {
+      // The Factory UI is a contributor's tool, not the app: its palette and type are its own,
+      // written as variables at the top of its stylesheet (A1750).
+      files: ['tools/factory/src/ui/page.css'],
+      rules: {
+        'color-no-hex': null,
+        'function-disallowed-list': null,
+        'penmoss/type-tokens': null,
+      },
+    },
   ],
   ignoreFiles: [
     '**/node_modules/**',
