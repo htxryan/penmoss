@@ -629,16 +629,17 @@ jobs:
     secrets: inherit
 
   android-emulator-shard:
-    name: Android app on an emulator (shard ${{ matrix.shard }} of 4)
+    name: Android app on an emulator (shard ${{ matrix.shard }} of 6)
     # F9 (A1227): the instrumented tests (apps/android/app/src/androidTest) on a headless API 37
     # emulator, which the android job only compiles. Every instrumented test but NoteListJankTest,
     # a frame-rate measurement for the Pixel (A285). Required on main (A1723). A1235: on a
     # hosted runner with KVM, so the
     # x86_64 image of A1227's API 37 Google APIs image (the factory slots' is arm64-v8a, which an
     # x86_64 machine can't run natively). .github/scripts/android-emulator.sh still uses
-    # emulator-5580 and adb's server on 5050. A quarter of the tests on each of four runners at
-    # once (A1742): on one they took 8.5 of the job's 15 minutes on 1 Dec 2026. The required
-    # check is the `android-emulator` job below, which needs all four.
+    # emulator-5580 and adb's server on 5050. A sixth of the tests on each of six runners at once
+    # (A1742): on one they took 8.5 of the job's 15 minutes on 1 Dec 2026, and in four shards the
+    # slowest took 10.5, about 5.5 of it setup. The required check is the `android-emulator` job
+    # below, which needs them all.
     needs: pick
     if: needs.pick.outputs.android-app == 'true'
     runs-on: ubuntu-latest
@@ -648,7 +649,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6]
     steps:
       # As reactivecircus/android-emulator-runner documents: the runner's user may use /dev/kvm.
       - name: Enable KVM
@@ -683,7 +684,7 @@ jobs:
         # 5 minutes at most to boot, then the tests.
         timeout-minutes: 30
         env:
-          PENMOSS_EMULATOR_SHARD: ${{ matrix.shard }}/4
+          PENMOSS_EMULATOR_SHARD: ${{ matrix.shard }}/6
         run: bash .github/scripts/android-emulator.sh test
 
       - name: Upload the instrumented test reports and the emulator's log

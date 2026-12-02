@@ -417,8 +417,8 @@ describe("ci.yml's android-emulator jobs", () => {
     assert.equal(job.runsOn, 'ubuntu-latest');
     assert.equal(job.if, "needs.pick.outputs.android-app == 'true'");
     assert.match(own, /\n {4}needs: pick\n/);
-    assert.match(own, /\n {8}shard: \[1, 2, 3, 4\]\n/);
-    assert.match(own, /PENMOSS_EMULATOR_SHARD: \$\{\{ matrix\.shard \}\}\/4\n/);
+    assert.match(own, /\n {8}shard: \[1, 2, 3, 4, 5, 6\]\n/);
+    assert.match(own, /PENMOSS_EMULATOR_SHARD: \$\{\{ matrix\.shard \}\}\/6\n/);
   });
 
   it('keeps the required check, which passes only when every shard did (A1723)', () => {
