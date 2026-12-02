@@ -505,7 +505,9 @@ jobs:
       # build the editor page and configure the project again.
       - name: Android tests and the debug APK
         if: matrix.part != 'budgets'
-        run: task android:test -- :app:assembleDebug
+        # With the instrumented tests' runner (UTP), so the Gradle cache this job saves holds it and
+        # the six emulator shards don't each fetch it from Maven Central at once (A1748).
+        run: task android:test -- :app:assembleDebug :app:resolveTestPlatform
 
       # Alone in one fork, so other forks never skew them (A1539).
       - name: Android budgets
