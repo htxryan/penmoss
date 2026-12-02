@@ -9,7 +9,7 @@
  * difference is applied: blocks the old state shares with the current one
  * keep their Yjs items, so an edit another device makes to them concurrently
  * survives. The title gets the smallest text edit, and the frontmatter tags
- * one attribute each. Identity (`id`, `created`, `kind`, `period`) and the
+ * and properties (PEN-208) one attribute each. Identity (`id`, `created`, `kind`, `period`) and the
  * trash flag are never touched. The epoch stays the same (A1735): a restore is
  * an ordinary edit that syncs everywhere.
  */
@@ -18,6 +18,7 @@ import * as Y from '@y/y';
 import { NOTE_META, readTitle, setTitle } from './note';
 import { NOTE_ROOT } from './replica';
 import { META_TAG_PREFIX } from './tags';
+import { readProperties, replaceProperties } from './properties';
 import { isEmptyUpdate } from './yjs14';
 
 type AnyDelta = ReturnType<Y.Node['toDeltaDeep']>;
@@ -53,7 +54,7 @@ export function setTagKeys(doc: Y.Doc, keys: ReadonlySet<string>): void {
 }
 
 /**
- * Applies the content of `version` (body, title, frontmatter tags) to `doc` as
+ * Applies the content of `version` (body, title, frontmatter tags, properties) to `doc` as
  * one new change. Returns whether anything changed.
  */
 export function restoreContent(doc: Y.Doc, version: Y.Doc, origin: unknown = null): boolean {
@@ -67,6 +68,7 @@ export function restoreContent(doc: Y.Doc, version: Y.Doc, origin: unknown = nul
       setBody(doc, version.get(NOTE_ROOT).toDeltaDeep());
       setTitle(doc, readTitle(version));
       setTagKeys(doc, tagKeys(version));
+      replaceProperties(doc, readProperties(version));
     }, origin);
   } finally {
     doc.off('update', off);

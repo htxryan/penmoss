@@ -329,6 +329,55 @@ describe('penmoss notebook', () => {
     expect((await cli(['notebook', 'set', 'nb'])).code).toBe(2);
   });
 
+  it('lists, reads, sets and removes a note’s properties with prop (PEN-208)', async () => {
+    const cli = machine('m');
+    await cli(['notebook', 'add', remote('props'), '--name', 'nb']);
+    expect((await cli(['new', 'Overstory', '--notebook', 'nb', '--text', 'Read it.'])).code).toBe(
+      0,
+    );
+    const set = async (...args: string[]) => {
+      const out = await cli(['prop', 'Overstory', ...args, '--notebook', 'nb']);
+      expect(out.code, out.stderr).toBe(0);
+      return out;
+    };
+    expect((await set('status', 'reading')).stdout).toContain('Set status on');
+    await set('rating', '4.5');
+    await set('finished', '2026-11-28', '--type', 'date');
+    await set('genre', 'fiction, trees', '--type', 'list');
+    await set('lent', 'false');
+    expect((await set()).stdout).toBe(
+      'status: reading\nrating: 4.5\nfinished: 2026-11-28\ngenre: fiction, trees\nlent: false\n',
+    );
+    expect((await set('rating')).stdout).toBe('4.5\n');
+    const json = JSON.parse(
+      (await cli(['prop', 'Overstory', '--json', '--notebook', 'nb'])).stdout,
+    ) as {
+      properties: Record<string, unknown>;
+    };
+    expect(json.properties).toEqual({
+      status: 'reading',
+      rating: 4.5,
+      finished: '2026-11-28',
+      genre: ['fiction', 'trees'],
+      lent: false,
+    });
+    await set('--unset', 'lent', '--unset', 'genre');
+    expect(
+      Object.keys(
+        (
+          JSON.parse((await cli(['cat', 'Overstory', '--json', '--notebook', 'nb'])).stdout) as {
+            properties: object;
+          }
+        ).properties,
+      ),
+    ).toEqual(['status', 'rating', 'finished']);
+    expect((await cli(['prop', 'Overstory', 'created', 'x', '--notebook', 'nb'])).code).not.toBe(0);
+    expect(
+      (await cli(['prop', 'Overstory', 'when', 'soon', '--type', 'date', '--notebook', 'nb'])).code,
+    ).toBe(2);
+    expect((await cli(['prop', 'Overstory', 'missing', '--notebook', 'nb'])).code).toBe(4);
+  });
+
   it('changes a git note’s title with set-title, and edit --replace says the title is not its text (#170 F10)', async () => {
     const url = remote('titles');
     const cli = machine('m');

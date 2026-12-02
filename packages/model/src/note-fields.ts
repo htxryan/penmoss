@@ -7,6 +7,7 @@
 import { readIdentity, readTitle } from './note';
 import { frontmatterTags } from './tags';
 import { readAiSetting, readDescription } from './description';
+import { readProperties } from './properties';
 import type { Yjs14Replica } from './yjs14';
 import type * as Core from '@penmoss/core';
 import type { createFrontmatter, LinkResolver } from '@penmoss/core';
@@ -48,7 +49,10 @@ export function noteSourceMarkdown(
   body: unknown,
   links?: LinkResolver,
 ): string {
-  const frontmatter = codec.createFrontmatter(noteFields(noteId, replica));
+  const frontmatter = codec.createFrontmatter(
+    noteFields(noteId, replica),
+    readProperties(replica.doc),
+  );
   return codec.serializeMarkdown(
     { frontmatter, doc: codec.schema.nodeFromJSON(body) },
     links ? { links } : {},

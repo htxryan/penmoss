@@ -36,6 +36,9 @@ import { bodyDelta, versionMarkdown } from '@penmoss/model/markdown';
 import type { CommentChange, StatusFilter } from '@penmoss/model/comment-delivery';
 import { setBody } from '@penmoss/model/history';
 import { setFrontmatterTag, type TagChange } from '@penmoss/model/tags';
+import { replaceProperties } from '@penmoss/model/properties';
+import type { PropertyValue } from '@penmoss/core/properties';
+import { isRecord } from '@penmoss/core/guards';
 import { readWorkspace } from '@penmoss/model/workspace';
 import * as Y from '@y/y';
 import type { ActivityEntry } from '../agent-activity';
@@ -333,6 +336,8 @@ export class LocalNotebook {
       readonly markdown?: string | undefined;
       readonly tags?: readonly string[] | undefined;
       readonly folderId?: string | null | undefined;
+      /** Custom properties (PEN-208), besides any in the markdown's frontmatter. */
+      readonly properties?: Readonly<Record<string, unknown>> | undefined;
     },
     key: string | null = null,
     ttlMs: number | null = null,
@@ -364,7 +369,7 @@ export class LocalNotebook {
       throw new LocalError(422, 'folder_not_found', 'No such folder');
     }
     const plan = planCreate(
-      { title: input.title, markdown, tags: input.tags ?? [] },
+      { title: input.title, markdown, tags: input.tags ?? [], properties: input.properties },
       this.notes.resolver(null),
     );
     if (!plan.ok) return fail(plan);
@@ -373,6 +378,7 @@ export class LocalNotebook {
     doc.transact(() => {
       if (plan.body) setBody(doc, bodyDelta(plan.body));
       for (const tag of plan.tags) setFrontmatterTag(doc, tag, true);
+      if (plan.properties.length > 0) replaceProperties(doc, plan.properties);
     });
     if (key) this.creates.set(key, { id, at: now, ttl: ttlMs });
     return {
@@ -718,11 +724,12 @@ export class LocalNotebook {
 export const markdownMarks = (text: string): string =>
   text.replaceAll(MATCH_START, '**').replaceAll(MATCH_END, '**');
 
-/** Title, tags and description as set_properties sets them (A16, A73, A1656). */
+/** Title, tags, description and custom properties as set_properties sets them (A16, A73, A1656, PEN-208). */
 export function propertiesOp(input: {
   readonly title?: unknown;
   readonly tags?: unknown;
   readonly description?: unknown;
+  readonly properties?: unknown;
 }): EditOp {
   const keys = Object.keys(input).filter((key) => input[key as keyof typeof input] !== undefined);
   const unknown = keys.filter((key) => !SETTABLE_PROPERTIES.includes(key));
@@ -732,5 +739,8 @@ export function propertiesOp(input: {
     ...(typeof input.title === 'string' ? { title: input.title } : {}),
     ...(Array.isArray(input.tags) ? { tags: input.tags as string[] } : {}),
     ...(typeof input.description === 'string' ? { description: input.description } : {}),
+    ...(isRecord(input.properties)
+      ? { properties: input.properties as Readonly<Record<string, PropertyValue>> }
+      : {}),
   };
 }
