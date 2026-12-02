@@ -17,11 +17,11 @@
  */
 import { mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { GITHUB_API } from '@penmoss/core/github-rest';
 import {
   FEEDBACK_REPO,
   FeedbackGitHub,
   fileFeedback,
-  GITHUB_API,
   GITHUB_UPLOADS,
   TOKEN_MESSAGES,
   tokenIsWhole,

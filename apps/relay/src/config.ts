@@ -5,6 +5,7 @@
  * GitHub App setup made, and the notebooks it serves, each a repository, branch and directory
  * reached through the App or a fine-grained token of its own.
  */
+import { GITHUB_API } from '@penmoss/core/github-rest';
 import type { Place } from '@penmoss/git-notebook';
 
 /** What the relay reads from its environment. */
@@ -100,7 +101,7 @@ export function readBasics(env: RelaySettings): RelayBasics | { readonly problem
     owner,
     agentLabel: env.AGENT_LABEL?.trim() || 'claude.ai',
     redirectHosts,
-    api: (env.GITHUB_API?.trim() || 'https://api.github.com').replace(/\/+$/, ''),
+    api: (env.GITHUB_API?.trim() || GITHUB_API).replace(/\/+$/, ''),
     web: (env.GITHUB_WEB?.trim() || 'https://github.com').replace(/\/+$/, ''),
   };
 }

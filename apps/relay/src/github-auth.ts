@@ -4,7 +4,7 @@
  * that notebook's repository. Installation tokens last an hour; one is kept until five minutes
  * before it ends.
  */
-import { githubHeaders } from '@penmoss/core/github-rest';
+import { githubInit, githubRefusal } from '@penmoss/core/github-rest';
 import { readJson } from './read-json';
 import type { AppCredentials, GitHubAccess } from './config';
 
@@ -72,10 +72,9 @@ export async function appJwt(appId: string, key: CryptoKey, nowMs: number): Prom
   return `${head}.${body}.${base64url(new Uint8Array(signature))}`;
 }
 
-const headers = (jwt: string) => ({
-  ...githubHeaders('penmoss-relay', jwt),
-  'content-type': 'application/json',
-});
+/** A call as the App, with its JWT. */
+const asApp = (jwt: string, method = 'GET', body?: unknown) =>
+  githubInit({ userAgent: 'penmoss-relay', token: jwt, method, body });
 
 /** The owner's sign-in to the App (a user-to-server token), as the relay keeps it. */
 export interface OwnerToken {
@@ -151,7 +150,7 @@ export class AppTokens {
     if (known) return known;
     const response = await this.options.fetch(
       `${this.options.api}/repos/${repository}/installation`,
-      { headers: headers(await this.jwt()) },
+      asApp(await this.jwt()),
     );
     if (response.status === 404) {
       throw new Error(
@@ -159,9 +158,9 @@ export class AppTokens {
       );
     }
     if (response.status !== 200) {
-      const text = await response.text().catch(() => '');
+      const said = (await githubRefusal(response)).message.slice(0, 300);
       throw new Error(
-        `GitHub would not say where the App is installed on ${repository} (${response.status}): ${text.slice(0, 300)}`,
+        `GitHub would not say where the App is installed on ${repository} (${response.status}): ${said}`,
       );
     }
     const id = String((await readJson<{ id: number | string }>(response)).id);
@@ -173,22 +172,18 @@ export class AppTokens {
     const installation = await this.installation(repository);
     const response = await this.options.fetch(
       `${this.options.api}/app/installations/${encodeURIComponent(installation)}/access_tokens`,
-      {
-        method: 'POST',
-        headers: headers(await this.jwt()),
-        // Only this repository, and only what the notebook needs.
-        body: JSON.stringify({
-          repositories: [repository.split('/')[1]],
-          permissions: { contents: 'write', metadata: 'read' },
-        }),
-      },
+      // Only this repository, and only what the notebook needs.
+      asApp(await this.jwt(), 'POST', {
+        repositories: [repository.split('/')[1]],
+        permissions: { contents: 'write', metadata: 'read' },
+      }),
     );
     if (response.status !== 201) {
       // The App may have been moved to another installation: ask again next time.
       this.installations.delete(repository);
-      const text = await response.text().catch(() => '');
+      const said = (await githubRefusal(response)).message.slice(0, 300);
       throw new Error(
-        `GitHub refused the App's installation token for ${repository} (${response.status}): ${text.slice(0, 300)}`,
+        `GitHub refused the App's installation token for ${repository} (${response.status}): ${said}`,
       );
     }
     const data = await readJson<{ token: string; expires_at: string }>(response);
@@ -205,9 +200,10 @@ export class AppTokens {
    */
   async installationTokens(): Promise<string[]> {
     const jwt = await this.jwt();
-    const listed = await this.options.fetch(`${this.options.api}/app/installations?per_page=100`, {
-      headers: headers(jwt),
-    });
+    const listed = await this.options.fetch(
+      `${this.options.api}/app/installations?per_page=100`,
+      asApp(jwt),
+    );
     if (!listed.ok) {
       await listed.body?.cancel();
       return [];
@@ -216,11 +212,7 @@ export class AppTokens {
     for (const installation of await readJson<{ id: number }[]>(listed)) {
       const minted = await this.options.fetch(
         `${this.options.api}/app/installations/${installation.id}/access_tokens`,
-        {
-          method: 'POST',
-          headers: headers(jwt),
-          body: JSON.stringify({ permissions: { metadata: 'read' } }),
-        },
+        asApp(jwt, 'POST', { permissions: { metadata: 'read' } }),
       );
       if (minted.status !== 201) {
         await minted.body?.cancel();

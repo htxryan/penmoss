@@ -21,7 +21,7 @@
  * trying again later may work (GitHub's 5xx, a primary or secondary rate limit, no answer),
  * otherwise a refusal that only a change of token or request fixes (a 401, 403, 404 or 422).
  */
-import { githubHeaders } from '@penmoss/core/github-rest';
+import { githubCall, type GitHubRequest } from '@penmoss/core/github-rest';
 import { LIMIT_KB, limitSpec } from './analytics/limits';
 import { isUlid } from './ids';
 import {
@@ -42,7 +42,6 @@ import {
 
 /** The repository feedback is filed in (D41), and the id the attachment upload names it by. */
 export const FEEDBACK_REPO = { owner: 'htxryan', repo: 'penmoss', repoId: '1450019106' } as const;
-export const GITHUB_API = 'https://api.github.com';
 export const GITHUB_UPLOADS = 'https://uploads.github.com';
 
 export interface FeedbackGitHubConfig {
@@ -58,6 +57,9 @@ export interface FeedbackGitHubConfig {
 }
 
 type Fetch = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
+
+/** A call's method and body; the user agent, the token and the rest are the filer's. */
+type Call = Pick<GitHubRequest, 'method' | 'body' | 'file'>;
 
 class FeedbackGitHubError extends Error {
   constructor(
@@ -92,47 +94,34 @@ export class FeedbackGitHub {
     private readonly fetcher: Fetch = (input, init) => fetch(input, init),
   ) {}
 
-  private headers(extra: Record<string, string>): Record<string, string> {
-    return { ...githubHeaders('penmoss-feedback', this.config.token), ...extra };
-  }
-
-  private async send(what: string, url: string, init: RequestInit): Promise<unknown> {
-    let response: Response;
-    try {
-      response = await this.fetcher(url, {
-        ...init,
-        redirect: 'manual',
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-      });
-    } catch (error) {
-      const reason = error instanceof Error ? error.name : 'error';
+  private async send(what: string, url: string, call: Call): Promise<unknown> {
+    const answer = await githubCall(this.fetcher, url, {
+      ...call,
+      userAgent: 'penmoss-feedback',
+      token: this.config.token,
+      redirect: 'manual',
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    if (answer.kind === 'unreached') {
+      const reason = answer.error instanceof Error ? answer.error.name : 'error';
       throw new FeedbackGitHubError(`${what}: GitHub did not answer (${reason})`, 0, true);
     }
-    if (response.status < 200 || response.status >= 300) {
-      const detail = await reasonOf(response);
-      const after = Number(response.headers.get('retry-after'));
-      const retryAfter = Number.isFinite(after) && after > 0 ? Math.ceil(after) : null;
-      // A primary limit (remaining 0), or a secondary one: a 403 or 429 with Retry-After, or
-      // GitHub's "secondary rate limit" message.
-      const limited =
-        response.status === 429 ||
-        (response.status === 403 &&
-          (response.headers.get('x-ratelimit-remaining') === '0' ||
-            retryAfter !== null ||
-            /secondary rate limit|abuse/i.test(detail)));
-      const retryable = response.status >= 500 || limited;
+    if (answer.kind === 'refused') {
+      const { status, message, detail, limited, retryAfter } = answer.refusal;
+      const said = [message, detail].filter(Boolean).join(': ').slice(0, 200);
+      const retryable = status >= 500 || limited;
       const hint =
-        !retryable &&
-        (response.status === 401 || response.status === 403 || response.status === 404)
+        !retryable && (status === 401 || status === 403 || status === 404)
           ? ' (the token cannot write to the repository)'
           : '';
       throw new FeedbackGitHubError(
-        `${what}: GitHub answered ${response.status}${detail ? ` (${detail})` : ''}${hint}`,
-        response.status,
+        `${what}: GitHub answered ${status}${said ? ` (${said})` : ''}${hint}`,
+        status,
         retryable,
         retryAfter,
       );
     }
+    const response = answer.response;
     try {
       return await response.json();
     } catch {
@@ -147,11 +136,7 @@ export class FeedbackGitHub {
     url.searchParams.set('name', name);
     const body = (await this.send(`Uploading ${name}`, url.toString(), {
       method: 'POST',
-      headers: this.headers({
-        'Content-Type': contentType,
-        'Content-Length': String(image.size),
-      }),
-      body: image,
+      file: { data: image, type: contentType },
     })) as { url?: unknown } | null;
     const address = typeof body?.url === 'string' ? body.url : '';
     if (!/^https?:\/\/\S+$/.test(address)) {
@@ -170,11 +155,7 @@ export class FeedbackGitHub {
     const body = (await this.send(
       'Opening the issue',
       `${this.config.api}/repos/${owner}/${repo}/issues`,
-      {
-        method: 'POST',
-        headers: this.headers({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify(issue),
-      },
+      { method: 'POST', body: issue },
     )) as { number?: unknown; html_url?: unknown } | null;
     if (typeof body?.number !== 'number' || typeof body.html_url !== 'string') {
       throw new FeedbackGitHubError('Opening the issue: GitHub gave no number', 201, false);
@@ -196,10 +177,7 @@ export class FeedbackGitHub {
     url.searchParams.set('since', new Date(since).toISOString());
     url.searchParams.set('per_page', '100');
     url.searchParams.set('page', String(page));
-    const list = await this.send('Looking for an issue already filed', url.toString(), {
-      method: 'GET',
-      headers: this.headers({}),
-    });
+    const list = await this.send('Looking for an issue already filed', url.toString(), {});
     if (!Array.isArray(list)) {
       throw new FeedbackGitHubError('Looking for an issue already filed: not a list', 200, true);
     }
@@ -225,10 +203,9 @@ export class FeedbackGitHub {
     const { owner, repo } = this.config;
     let login: string | null = null;
     try {
-      const user = (await this.send('Checking the token', `${this.config.api}/user`, {
-        method: 'GET',
-        headers: this.headers({}),
-      })) as { login?: unknown } | null;
+      const user = (await this.send('Checking the token', `${this.config.api}/user`, {})) as {
+        login?: unknown;
+      } | null;
       login = typeof user?.login === 'string' ? user.login : null;
     } catch (error) {
       if (error instanceof FeedbackGitHubError && error.status === 401) {
@@ -243,7 +220,7 @@ export class FeedbackGitHub {
       const found = (await this.send(
         'Checking the repository',
         `${this.config.api}/repos/${owner}/${repo}`,
-        { method: 'GET', headers: this.headers({}) },
+        {},
       )) as { private?: unknown; permissions?: { push?: unknown; triage?: unknown } } | null;
       const permissions = found?.permissions;
       // The account's permissions: in a private repository, an account that cannot write cannot
@@ -329,28 +306,6 @@ async function findIssue(
     if (issues.length < 100) return null;
   }
   return null;
-}
-
-/** GitHub's own words for a refusal (`message`, and the first error's), cut short. */
-async function reasonOf(response: Response): Promise<string> {
-  try {
-    const body = (await response.json()) as {
-      message?: unknown;
-      errors?: Array<{ message?: unknown; code?: unknown }>;
-    };
-    const first = body.errors?.[0];
-    const parts = [
-      typeof body.message === 'string' ? body.message : '',
-      typeof first?.message === 'string'
-        ? first.message
-        : typeof first?.code === 'string'
-          ? first.code
-          : '',
-    ].filter(Boolean);
-    return parts.join(': ').slice(0, 200);
-  } catch {
-    return '';
-  }
 }
 
 // --- the submission, checked ---
