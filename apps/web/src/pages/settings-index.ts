@@ -3,34 +3,37 @@
  * there, and how a query finds it. A row on a page carries `data-setting="<id>"`, its label in
  * kebab case (`note-font-size`); opening a result goes to `/settings/<section>` and scrolls to
  * that row. The index is written by hand from the pages, so a new setting adds its line here.
- * The pages and their groups in the nav are here too, so a result can say where it is.
+ * The pages and their groups in the nav are here too, from core's registry, so a result can say
+ * where it is.
  */
 import { analyticsCopy } from '@penmoss/core/analytics';
+import {
+  SETTINGS_GROUP_SPECS,
+  settingsPagesOn,
+  type SettingsGroupId,
+} from '@penmoss/core/settings-pages';
 import type { IconName } from '@penmoss/ui/icons';
 import type { SettingsSection } from '../router';
 
-/** The nav's groups (PEN-146), each naming its scope once. */
-export type SettingsGroup = 'look' | 'writing' | 'notebooks' | 'agents' | 'mac';
+/** The nav's groups (PEN-146), each naming its scope once: core's, as the Mac names them. */
+export type SettingsGroup = SettingsGroupId;
 
 export const SETTINGS_GROUPS: ReadonlyArray<{
   readonly id: SettingsGroup;
   readonly label: string;
   /** Said once, at the group's heading: nothing under This Mac syncs. */
   readonly scope?: string;
-}> = [
-  { id: 'look', label: 'Look and Feel' },
-  { id: 'writing', label: 'Writing' },
-  { id: 'notebooks', label: 'Notebooks' },
-  { id: 'agents', label: 'Agents' },
-  { id: 'mac', label: 'This Mac', scope: 'Not Synced' },
-];
+}> = SETTINGS_GROUP_SPECS.map(({ id, label, scope }) => ({
+  id,
+  label,
+  ...(scope ? { scope } : {}),
+}));
 
 /**
  * Each section's name in the nav, its group, its icon and the command that opens it, in the
- * nav's order. One icon per section, the same on the phone (A902); the nav draws it, and so does
- * the usage dashboard's session player (PEN-178), which reads it from here. The commands keep
- * their ids from before PEN-146 (`app.display` opens Sidebar, `app.status` GitHub), so keys bound
- * to them still work.
+ * nav's order: core's registry (`@penmoss/core/settings-pages`), which Android's Settings reads
+ * too. One icon per section, the same on the phone (A902); the nav draws it, and so does the
+ * usage dashboard's session player (PEN-178), which reads it from here.
  */
 export const SETTINGS_PAGES: ReadonlyArray<{
   readonly id: SettingsSection;
@@ -38,64 +41,13 @@ export const SETTINGS_PAGES: ReadonlyArray<{
   readonly group: SettingsGroup;
   readonly icon: IconName;
   readonly command?: string;
-}> = [
-  {
-    id: 'appearance',
-    label: 'Appearance',
-    group: 'look',
-    icon: 'palette',
-    command: 'app.appearance',
-  },
-  // Display became Sidebar (PEN-146).
-  { id: 'sidebar', label: 'Sidebar', group: 'look', icon: 'panelL', command: 'app.display' },
-  { id: 'note', label: 'Note', group: 'look', icon: 'file' },
-  // T44 (A743): how notes look, beside Note.
-  { id: 'symbols', label: 'Symbols', group: 'look', icon: 'star', command: 'app.symbols' },
-  {
-    id: 'journal',
-    label: 'Daily Notes',
-    group: 'writing',
-    icon: 'journal',
-    command: 'journal.settings',
-  },
-  { id: 'quick-capture', label: 'Quick Capture', group: 'writing', icon: 'inbox' },
-  {
-    id: 'shortcuts',
-    label: 'Keyboard Shortcuts',
-    group: 'writing',
-    icon: 'keyboard',
-    command: 'app.shortcuts',
-  },
-  // PEN-161: a short description of each note, for agents.
-  { id: 'ai-descriptions', label: 'AI Descriptions', group: 'writing', icon: 'sparkle' },
-  // T50 (A856): git notebooks on this Mac.
-  {
-    id: 'git-notebooks',
-    label: 'All Notebooks',
-    group: 'notebooks',
-    icon: 'terminal',
-    command: 'app.gitNotebooks',
-  },
-  // The agents that reach them, and the penmoss command (Ryan's feedback, 5 Nov 2026; A1098).
-  { id: 'agents', label: 'Agents', group: 'agents', icon: 'agentRef' },
-  { id: 'agent-activity', label: 'Agent Activity', group: 'agents', icon: 'history' },
-  // The browser at a relay's /app (PEN-202, A1712): its storage and its sign-in.
-  { id: 'this-browser', label: 'This Browser', group: 'mac', icon: 'globe' },
-  // Search by meaning on this Mac (T78, A1158): the Mac app's.
-  { id: 'meaning', label: 'Semantic Search', group: 'mac', icon: 'search' },
-  // Status became GitHub (PEN-146): the sign-in Send Feedback and Add Notebook use.
-  { id: 'github', label: 'GitHub', group: 'mac', icon: 'key', command: 'app.status' },
-  // Auto-Update (T64 item 2, A1196): the Mac app's.
-  {
-    id: 'updates',
-    label: 'Updates',
-    group: 'mac',
-    icon: 'refresh',
-    command: 'app.checkForUpdates',
-  },
-  // Usage analytics and the logs (PEN-137): the Mac app's.
-  { id: 'privacy', label: 'Privacy', group: 'mac', icon: 'shield', command: 'app.privacy' },
-];
+}> = settingsPagesOn('mac').map(({ id, label, group, icon, command }) => ({
+  id: id as SettingsSection,
+  label,
+  group,
+  icon: icon as IconName,
+  ...(command ? { command } : {}),
+}));
 
 /** Analytics Data's icon, its entry set in under Privacy (PEN-137, PrivacyNavEntry). */
 export const PRIVACY_DATA_ICON: IconName = 'checklist';

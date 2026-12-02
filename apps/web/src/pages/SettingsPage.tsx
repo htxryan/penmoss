@@ -148,7 +148,7 @@ export function SettingsPage({
                     data-group={group.id}
                   >
                     <p id={headingId} className="settings-nav-heading">
-                      {group.id === 'mac' && onRelay() ? 'This Browser' : group.label}
+                      {group.id === 'device' && onRelay() ? 'This Browser' : group.label}
                       {group.scope ? (
                         <span className="settings-nav-scope"> · {group.scope}</span>
                       ) : null}

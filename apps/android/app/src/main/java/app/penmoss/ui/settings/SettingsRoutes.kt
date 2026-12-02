@@ -195,55 +195,45 @@ internal fun settingsGroups(
     privacy: String? = null,
     /** AI Descriptions (PEN-161): on or off, and with which provider. */
     ai: String = "Off",
-): List<SettingsGroup> = listOf(
-    SettingsGroup(
-        "Look and Feel",
-        listOf(
-            SettingsSection("appearance", "Appearance", "$themeName · ${modeLabel(settings.mode)}", SettingsIcons.Palette, SettingsRoutes.APPEARANCE),
-            SettingsSection("home", "Home", displaySummary(settings), SettingsIcons.PanelLeft, SettingsRoutes.DISPLAY),
-            SettingsSection("note", "Note", noteSummary(settings.fullWidth), SettingsIcons.Note, SettingsRoutes.NOTE),
-            SettingsSection("symbols", "Symbols", symbolsSummary(settings), SettingsIcons.Star, SettingsRoutes.SYMBOLS),
-        ),
-    ),
-    SettingsGroup(
-        "Writing",
-        listOf(
-            SettingsSection("daily", "Daily Notes", daily.timeZone, SettingsIcons.Journal, SettingsRoutes.DAILY),
-            SettingsSection("capture", "Quick Capture", destinationLabel(settings.captureDestination), SettingsIcons.Inbox, SettingsRoutes.CAPTURE),
-            // A hardware keyboard's shortcuts (T40 P9, ST8): how many the person changed.
-            SettingsSection("shortcuts", "Keyboard Shortcuts", shortcutsSummary(settings), SettingsIcons.Keyboard, CommandRoutes.SHORTCUTS),
-            SettingsSection("ai-descriptions", "AI Descriptions", ai, SettingsIcons.Sparkle, SettingsRoutes.AI),
-        ),
-    ),
-    SettingsGroup(
-        "Notebooks",
-        notebooks.map { notebook ->
-            SettingsSection(
-                "notebook-${notebook.localId}",
-                notebook.name,
-                if (notebook.primary) "Primary · ${notebook.status}" else notebook.status,
-                route = SettingsRoutes.notebook(notebook.localId),
-                dot = notebook.dot,
-                badge = notebook.badge,
-            )
-        } + SettingsSection("git", "All Notebooks", app.penmoss.git.gitSummary(notebooks.size), SettingsIcons.Terminal, CommandRoutes.GIT_NOTEBOOKS),
-    ),
-    SettingsGroup(
-        "Agents",
-        listOf(SettingsSection("agent-activity", "Agent Activity", agentActivity, SettingsIcons.Spark, SettingsRoutes.AGENT_ACTIVITY)),
-    ),
-    SettingsGroup(
-        "This Phone",
-        listOf(
-            SettingsSection("storage", "Storage", storage ?: "Counting…", SettingsIcons.Storage, SettingsRoutes.STORAGE),
-            SettingsSection("github", "GitHub", github, SettingsIcons.Account, SettingsRoutes.GITHUB),
-            SettingsSection("whatsnew", "What’s New", version, SettingsIcons.WhatsNew, SettingsRoutes.WHATS_NEW),
-        ) + listOfNotNull(
-            // Settings → Privacy (PEN-137): the last of This Phone, as on the Mac's This Mac.
-            privacy?.let { SettingsSection("privacy", "Privacy", it, SettingsIcons.Shield, SettingsRoutes.PRIVACY) },
-        ),
-    ),
-)
+): List<SettingsGroup> {
+    // Each page's summary and route, by its id in core's registry (SettingsCore); a page with
+    // none here (Privacy while it is off) is left out.
+    val rows: Map<String, Pair<String, String>> = buildMap {
+        put("appearance", "$themeName · ${modeLabel(settings.mode)}" to SettingsRoutes.APPEARANCE)
+        put("home", displaySummary(settings) to SettingsRoutes.DISPLAY)
+        put("note", noteSummary(settings.fullWidth) to SettingsRoutes.NOTE)
+        put("symbols", symbolsSummary(settings) to SettingsRoutes.SYMBOLS)
+        put("daily", daily.timeZone to SettingsRoutes.DAILY)
+        put("capture", destinationLabel(settings.captureDestination) to SettingsRoutes.CAPTURE)
+        // A hardware keyboard's shortcuts (T40 P9, ST8): how many the person changed.
+        put("shortcuts", shortcutsSummary(settings) to CommandRoutes.SHORTCUTS)
+        put("ai-descriptions", ai to SettingsRoutes.AI)
+        put("git", app.penmoss.git.gitSummary(notebooks.size) to CommandRoutes.GIT_NOTEBOOKS)
+        put("agent-activity", agentActivity to SettingsRoutes.AGENT_ACTIVITY)
+        put("storage", (storage ?: "Counting…") to SettingsRoutes.STORAGE)
+        put("github", github to SettingsRoutes.GITHUB)
+        put("whatsnew", version to SettingsRoutes.WHATS_NEW)
+        // Settings → Privacy (PEN-137): the last of This Phone, as on the Mac's This Mac.
+        privacy?.let { put("privacy", it to SettingsRoutes.PRIVACY) }
+    }
+    // The Notebooks group starts with each notebook, its sync dot and badge, before All Notebooks.
+    val notebookRows = notebooks.map { notebook ->
+        SettingsSection(
+            "notebook-${notebook.localId}",
+            notebook.name,
+            if (notebook.primary) "Primary · ${notebook.status}" else notebook.status,
+            route = SettingsRoutes.notebook(notebook.localId),
+            dot = notebook.dot,
+            badge = notebook.badge,
+        )
+    }
+    return SettingsCore.GROUPS.map { (group, title) ->
+        val pages = SettingsCore.PAGES.filter { it.group == group }.mapNotNull { page ->
+            rows[page.id]?.let { (summary, route) -> SettingsSection(page.id, page.title, summary, SettingsIcons.of(page.icon), route) }
+        }
+        SettingsGroup(title, (if (group == "notebooks") notebookRows else emptyList()) + pages)
+    }
+}
 
 /** What the Keyboard Shortcuts row says: how many commands' keys the person changed. */
 internal fun shortcutsSummary(settings: Settings): String {

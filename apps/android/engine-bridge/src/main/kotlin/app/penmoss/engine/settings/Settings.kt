@@ -121,31 +121,8 @@ object SettingLimits {
 
 /** Each setting's name in Title Case, as Settings' rows say it (a refusal names the settings it dropped). */
 object SettingLabels {
-    fun of(key: String): String = when (key) {
-        SettingKeys.THEME -> "Theme"
-        SettingKeys.MODE -> "Mode"
-        SettingKeys.TIME_ZONE -> "Time Zone"
-        SettingKeys.DAILY_TEMPLATE -> "Daily Template"
-        SettingKeys.WEEKLY_TEMPLATE -> "Weekly Template"
-        SettingKeys.CAPTURE -> "Quick Capture"
-        SettingKeys.FULL_WIDTH -> "Note Width"
-        SettingKeys.SYMBOLS -> "Symbols"
-        SettingKeys.INTERFACE_FONT -> "Interface Font"
-        SettingKeys.NOTE_FONT -> "Note Font"
-        SettingKeys.NOTE_FONT_SIZE -> "Note Font Size"
-        SettingKeys.QUICK_ACCESS -> "Quick Access"
-        SettingKeys.SECTION_ORDER -> "Section Order"
-        SettingKeys.HIDDEN_SECTIONS -> "Hidden Sections"
-        SettingKeys.RECENT_COUNT -> "Recent Notes"
-        SettingKeys.QUICK_ACCESS_NOTEBOOK -> "Show Notebook Names in Quick Access"
-        SettingKeys.QUICK_ACCESS_IN_DRAWER -> "Quick Access Notes in the Sidebar"
-        DisplayKeys.TAGS -> "Tags"
-        DisplayKeys.TODAY -> "Today"
-        DisplayKeys.THIS_WEEK -> "This Week"
-        DisplayKeys.GRAPH -> "Graph"
-        DisplayKeys.COMMANDS -> "Commands"
-        else -> key
-    }
+    /** A setting's name as Settings shows it (core's `SETTING_LABELS`), or its key when it has none. */
+    fun of(key: String): String = SettingLabelsCore.LABELS[key] ?: key
 }
 
 /** The choices the phone offers for the settings that have a fixed set. */

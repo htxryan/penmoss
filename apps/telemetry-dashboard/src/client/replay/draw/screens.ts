@@ -7,10 +7,10 @@ import {
   SETTINGS_INDEX,
   SETTINGS_PAGES,
 } from '@penmoss/web/src/pages/settings-index';
+import { SETTINGS_GROUP_SPECS, groupLabelOn } from '@penmoss/core/settings-pages';
 import { displayName } from '../../names';
 import { loremOf } from '../lorem';
 import {
-  ANDROID_DEVICE_GROUP,
   h,
   text,
   vars,
@@ -70,7 +70,8 @@ export function settingsScreen(draw: Draw): string {
     { class: 'settings-nav', 'aria-label': 'Settings Sections', 'data-pf-area': 'settings.nav' },
     ...SETTINGS_GROUPS.map((group) => {
       const pages = SETTINGS_PAGES.filter((p) => p.group === group.id);
-      const label = group.id === 'mac' && android ? ANDROID_DEVICE_GROUP : group.label;
+      const spec = SETTINGS_GROUP_SPECS.find((each) => each.id === group.id)!;
+      const label = groupLabelOn(spec, android ? 'phone' : 'mac');
       return h(
         'div',
         { role: 'group', class: 'settings-nav-group', 'data-group': group.id },

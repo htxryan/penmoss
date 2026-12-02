@@ -161,7 +161,7 @@ describe('the other screens', () => {
       'checklist',
     );
     expect(nav.querySelector('.nset-nav-entry .nb-badge')).not.toBeNull();
-    expect(nav.querySelector('[data-group="mac"] .settings-nav-heading')?.textContent).toBe(
+    expect(nav.querySelector('[data-group="device"] .settings-nav-heading')?.textContent).toBe(
       'This Mac · Not Synced',
     );
     expect(root.querySelector('.settings-head-title')?.textContent).toBe('Appearance');
@@ -195,7 +195,7 @@ describe('the other screens', () => {
 
   it('names the device group This Phone on Android', () => {
     const root = draw(android.frameAt(14_000));
-    expect(root.querySelector('[data-group="mac"] .settings-nav-heading')?.textContent).toBe(
+    expect(root.querySelector('[data-group="device"] .settings-nav-heading')?.textContent).toBe(
       'This Phone · Not Synced',
     );
   });
