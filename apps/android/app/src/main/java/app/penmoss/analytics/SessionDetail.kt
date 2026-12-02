@@ -17,31 +17,29 @@ import kotlinx.serialization.json.JsonPrimitive
  */
 object SessionDetail {
     /** The most a block index, a count of blocks or a depth may be. */
-    const val MAX_INDEX = 5000
+    const val MAX_INDEX = AnalyticsCore.MAX_INDEX
 
     /** The most a length in characters may be. */
-    const val MAX_CHARS = 1_000_000
+    const val MAX_CHARS = AnalyticsCore.MAX_CHARS
 
-    const val MAX_SHAPE_TOKENS = 5000
-    const val MAX_SHAPE_BYTES = 32 * 1024
-    const val MAX_TABLE_SIDE = 999
-    const val MAX_LIST_DEPTH = 9
+    const val MAX_SHAPE_TOKENS = AnalyticsCore.MAX_SHAPE_TOKENS
+    const val MAX_SHAPE_BYTES = AnalyticsCore.MAX_SHAPE_BYTES
+    const val MAX_TABLE_SIDE = AnalyticsCore.MAX_TABLE_SIDE
+    const val MAX_LIST_DEPTH = AnalyticsCore.MAX_LIST_DEPTH
 
     /** How long typing in a field must pause before its length is recorded. */
-    const val INPUT_SETTLE_MS = 500L
+    const val INPUT_SETTLE_MS = AnalyticsCore.INPUT_SETTLE_MS
 
     /** How many of a list prop's items the viewers show before "… +N". */
-    const val PROPS_LIST_SHOWN = 12
+    const val PROPS_LIST_SHOWN = AnalyticsCore.PROPS_LIST_SHOWN
 
-    val INPUT_FIELDS = listOf("query", "name", "title", "body", "url", "other")
+    val INPUT_FIELDS = AnalyticsCore.INPUT_FIELDS
 
     /** A note's or folder's ref: 16 lower-case hex characters. */
-    val REF = Regex("^[0-9a-f]{16}$")
+    val REF = Regex(AnalyticsCore.REF_PATTERN)
 
     /** A block's token (core's BLOCK_PATTERN): a kind, and for a block with text its length. */
-    val BLOCK = Regex(
-        "^(?:(?:p|h[1-6]|li\\.[bnt]\\.[1-9]|quote|code|callout|math|raw|table\\.\\d{1,3}x\\d{1,3}):\\d{1,7}|image|embed|hr|file|drawing|other)$",
-    )
+    val BLOCK = Regex(AnalyticsCore.BLOCK_PATTERN)
 
     /** A shape prop: at most [MAX_SHAPE_TOKENS] tokens, each a [BLOCK] of length ≤ [MAX_CHARS], at most [MAX_SHAPE_BYTES] as JSON. */
     fun isShape(value: JsonElement): Boolean {

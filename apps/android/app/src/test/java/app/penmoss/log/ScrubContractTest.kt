@@ -4,7 +4,6 @@ import app.penmoss.feedback.ErrorScrub
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -39,7 +38,6 @@ class ScrubContractTest {
 
     @Test
     fun everyCaseScrubsExactlyAsCoreDoes() {
-        assertEquals(contract.getValue("minKnownName").jsonPrimitive.int, ErrorScrub.MIN_KNOWN_NAME)
         val cases = contract.getValue("cases").jsonArray.map { it.jsonObject }
         assertTrue(cases.size >= 5)
         for (case in cases) {

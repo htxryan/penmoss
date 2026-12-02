@@ -1,81 +1,6 @@
 {
-  "$comment": "The usage analytics event format (PEN-137), written from packages/core/src/analytics by packages/core/test/analytics-contract.test.ts, which also checks it. Android records events in this format and checks them as validate.ts does: a name must be in `catalogue` under its kind, and each prop one of `props` for its kind (`enum`: one of `values`; `bool`; `count`: one of `countBuckets`; `duration`: one of `durationBuckets`; `keys`: matches `patterns.keys`; `flags`: at most `maxFlags` names, each one of `cliFlags`; `setting`: a boolean, a whole number 0 to `maxSettingNumber`, a count bucket, or one of the words `settingValues` lists for the event name (a setting not listed takes no word); `screen`: a name in `catalogue.screen`; `length`: a whole number, a multiple of 10, 0 to `maxLength`; `fraction`: a number from 0 to 1 that is a whole number of hundredths). An event whose `kind.name` is a key of `nameProps` takes the props of that entry instead of those of its kind, and no other name of the kind takes them. A kind listed in `kindClients` comes only from those clients. A `scroll` event is recorded `scroll.settleMs` after its area stops moving, at most one per area every `scroll.minGapMs` (scroll-v1.json pins the rules). Session detail (PEN-177): `ref` matches `patterns.ref` (16 hex characters, the first of hex(HMAC-SHA256(the key’s 32 bytes, type + \":\" + id)), `refVectors` pinning it); `index` is a whole number 0 to `detail.maxIndex`; `chars` a whole number 0 to `detail.maxChars`; `shape` a list of at most `detail.maxShapeTokens` tokens, each matching `patterns.block` with a length of at most `detail.maxChars`, and at most `detail.maxShapeBytes` as JSON. `clamp` holds clampUsage’s cases ([type, value, clamped]), `propsLine` the viewers’ line for each props object, and `eventCases` events of the new kinds with the problem eventProblem finds (null: valid). No control records a click id in `retiredClickNames`; they stay catalogued. States are stored as their `code`. The catalogue only grows.",
+  "$comment": "The usage analytics event format (PEN-137), written from packages/core/src/analytics by packages/core/test/analytics-contract.test.ts, which also checks it. The app ships this file and reads `catalogue`, `settingValues`, `cliFlags` and `kindClients`; the format’s data (kinds, buckets, states, patterns, limits, sending, session detail’s numbers, scroll timings, agent clients) is generated for it as AnalyticsCore.kt. A name must be in `catalogue` under its kind, and each prop one of `props` for its kind (`enum`: one of `values`; `bool`; `count`: a count bucket; `duration`: a duration bucket; `keys`: matches KEYS_PATTERN; `flags`: at most MAX_FLAGS names, each one of `cliFlags`; `setting`: a boolean, a whole number 0 to MAX_SETTING_NUMBER, a count bucket, or one of the words `settingValues` lists for the event name (a setting not listed takes no word); `screen`: a name in `catalogue.screen`; `length`: a whole number, a multiple of 10, 0 to MAX_LENGTH; `fraction`: a number from 0 to 1 that is a whole number of hundredths). An event whose `kind.name` is a key of `nameProps` takes the props of that entry instead of those of its kind, and no other name of the kind takes them. A kind listed in `kindClients` comes only from those clients. Session detail (PEN-177): `ref` matches REF_PATTERN (16 hex characters, the first of hex(HMAC-SHA256(the key’s 32 bytes, type + \":\" + id)), `refVectors` pinning it). `clamp` holds clampUsage’s cases ([type, value, clamped]), `propsLine` the viewers’ line for each props object, and `eventCases` events of the new kinds with the problem eventProblem finds (null: valid). No control records a click id in `retiredClickNames`; they stay catalogued. The catalogue only grows.",
   "version": 1,
-  "kinds": [
-    "app",
-    "command",
-    "screen",
-    "dialog",
-    "click",
-    "menu",
-    "setting",
-    "firstrun",
-    "feedback",
-    "sync",
-    "cli",
-    "tool",
-    "scroll",
-    "note",
-    "input",
-    "tree"
-  ],
-  "clients": ["mac", "android", "cli", "mcp", "browser"],
-  "actors": ["person", "agent", "script"],
-  "channels": ["stable", "alpha", "dev"],
-  "oses": ["macos", "android", "linux", "windows", "other"],
-  "sizeClasses": ["compact", "medium", "expanded"],
-  "countBuckets": [
-    "0",
-    "1",
-    "2–4",
-    "5–9",
-    "10–49",
-    "50–99",
-    "100–499",
-    "500–999",
-    "1000–4999",
-    "5000+"
-  ],
-  "durationBuckets": ["<1s", "1–2s", "2–5s", "5–15s", "15–60s", "1–5m", "5–30m", "30m+"],
-  "states": [
-    {
-      "name": "pending",
-      "code": 0,
-      "label": "Waiting for Your Answer"
-    },
-    {
-      "name": "local",
-      "code": 1,
-      "label": "Not Shared"
-    },
-    {
-      "name": "waiting",
-      "code": 2,
-      "label": "Waiting to Send"
-    },
-    {
-      "name": "sent",
-      "code": 3,
-      "label": "Sent"
-    },
-    {
-      "name": "refused",
-      "code": 4,
-      "label": "Refused"
-    }
-  ],
-  "stateOrder": ["pending", "waiting", "sent", "local", "refused"],
-  "patterns": {
-    "eventId": "^[a-z][a-z0-9-]*(\\.[a-z0-9-]+){1,4}$",
-    "install": "^[0-9a-f]{32}$",
-    "session": "^[0-9a-f]{16}$",
-    "version": "^\\d{1,4}\\.\\d{1,4}\\.\\d{1,4}(?:-[a-z0-9.]{1,20})?$",
-    "osVersion": "^\\d{1,4}(?:\\.\\d{1,4})?$",
-    "keys": "^(?:(?:Mod|Ctrl|Alt|Shift|Meta|Cmd|Option)\\+){0,4}(?:[A-Z0-9]|F\\d{1,2}|[\\x5B\\]\\\\;',./`=-]|Enter|Escape|Tab|Space|Backspace|Delete|ArrowUp|ArrowDown|ArrowLeft|ArrowRight|Home|End|PageUp|PageDown)$",
-    "ref": "^[0-9a-f]{16}$",
-    "block": "^(?:(?:p|h[1-6]|li\\.[bnt]\\.[1-9]|quote|code|callout|math|raw|table\\.\\d{1,3}x\\d{1,3}):\\d{1,7}|image|embed|hr|file|drawing|other)$"
-  },
-  "maxFlags": 16,
   "cliFlags": [
     "after",
     "agent",
@@ -131,8 +56,6 @@
     "weekly",
     "with"
   ],
-  "maxSettingNumber": 10000000,
-  "maxLength": 10000,
   "settingValues": {
     "theme.id": [
       "penmoss",
@@ -157,95 +80,6 @@
     "updates.channel": ["stable", "alpha"],
     "pictures.fromWeb": ["on", "wifi", "off"]
   },
-  "sending": {
-    "maxBatchEvents": 200,
-    "maxBatchBytes": 65536,
-    "everyMs": 60000,
-    "atWaiting": 25,
-    "timeoutMs": 10000,
-    "maxBackoffMs": 3600000
-  },
-  "agentClients": [
-    "claude-code",
-    "claude-desktop",
-    "codex",
-    "cursor",
-    "vscode",
-    "windsurf",
-    "zed",
-    "gemini",
-    "goose",
-    "cline",
-    "continue",
-    "penmoss",
-    "other"
-  ],
-  "limits": [
-    {
-      "key": "events.days",
-      "default": 7,
-      "min": 1,
-      "max": 360,
-      "unit": "days",
-      "group": "usage"
-    },
-    {
-      "key": "events.max",
-      "default": 200000,
-      "min": 500,
-      "max": 2000000,
-      "unit": "events",
-      "group": "usage"
-    },
-    {
-      "key": "logs.fileKb",
-      "default": 1000,
-      "min": 250,
-      "max": 80000,
-      "unit": "KB",
-      "group": "logs"
-    },
-    {
-      "key": "logs.files",
-      "default": 2,
-      "min": 1,
-      "max": 5,
-      "unit": "files",
-      "group": "logs"
-    },
-    {
-      "key": "logs.days",
-      "default": 7,
-      "min": 1,
-      "max": 360,
-      "unit": "days",
-      "group": "logs"
-    },
-    {
-      "key": "report.hours",
-      "default": 24,
-      "min": 1,
-      "max": 168,
-      "unit": "hours",
-      "group": "report"
-    },
-    {
-      "key": "report.lines",
-      "default": 300,
-      "min": 50,
-      "max": 2000,
-      "unit": "lines",
-      "group": "report"
-    },
-    {
-      "key": "report.kb",
-      "default": 16,
-      "min": 4,
-      "max": 40,
-      "unit": "KB",
-      "group": "report"
-    }
-  ],
   "props": {
     "app": {
       "notebooks": {
@@ -604,10 +438,6 @@
     "note": ["mac", "android", "browser"],
     "input": ["mac", "android", "browser"],
     "tree": ["mac", "android", "browser"]
-  },
-  "scroll": {
-    "settleMs": 300,
-    "minGapMs": 1000
   },
   "catalogue": {
     "app": ["launch", "quit", "foreground", "background", "window", "layout"],
@@ -2005,18 +1835,6 @@
     "time-machine.notebook",
     "time-machine.scrub"
   ],
-  "detail": {
-    "maxIndex": 5000,
-    "maxChars": 1000000,
-    "maxShapeTokens": 5000,
-    "maxShapeBytes": 32768,
-    "maxTableSide": 999,
-    "maxListDepth": 9,
-    "typingGapMs": 1000,
-    "inputSettleMs": 500,
-    "inputFields": ["query", "name", "title", "body", "url", "other"],
-    "propsListShown": 12
-  },
   "refVectors": [
     {
       "key": "0000000000000000000000000000000000000000000000000000000000000000",

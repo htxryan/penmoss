@@ -118,7 +118,7 @@ object ErrorScrub {
     }
 
     /** The shortest name scrubbed as a known name; shorter ones would eat ordinary words. */
-    const val MIN_KNOWN_NAME = 3
+    const val MIN_KNOWN_NAME = app.penmoss.analytics.AnalyticsCore.MIN_KNOWN_NAME
 
     /** One scrubber: it numbers what it replaces consistently (`‹repo-N›`, `‹id-N›`). */
     interface LineScrubber {

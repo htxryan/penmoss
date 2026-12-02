@@ -1,11 +1,14 @@
 /**
  * The event format Android records in (PEN-137): `apps/android/contract/analytics-v1.json` holds
- * the kinds, the fields' values, the buckets, the states, the id pattern, the catalogue by kind,
- * each kind's props, the limits and the agent clients, all from `@penmoss/core/analytics`. The
- * Kotlin `TrackedControlsTest` checks Android's ids against its catalogue, and Android's store
- * and validator follow the rest.
+ * the catalogue by kind, each kind's props, the setting words and CLI flags (which the app ships
+ * and reads), and the cases of behaviour Kotlin reimplements, all from `@penmoss/core/analytics`.
+ * The Kotlin `TrackedControlsTest` checks Android's ids against its catalogue.
  *
- * The catalogue only grows: after adding a name, write the contract again:
+ * The format's data (the kinds, the fields' values, the buckets, the states, the patterns, the
+ * limits, sending, session detail's numbers, the scroll timings and the agent clients) is
+ * generated as Kotlin instead, `AnalyticsCore.kt` (A1736, PEN-222).
+ *
+ * The catalogue only grows: after adding a name, or changing the data, write both again:
  * `PENMOSS_WRITE_CONTRACTS=1 pnpm --filter @penmoss/core exec vitest run test/analytics-contract`,
  * then `pnpm exec prettier --write apps/android/contract/analytics-v1.json`.
  */
@@ -26,7 +29,6 @@ import {
   CLIENTS,
   COUNT_BUCKETS,
   DURATION_BUCKETS,
-  EVENT_ID_PATTERN,
   INSTALL_PATTERN,
   KINDS,
   MAX_BACKOFF_MS,
@@ -57,13 +59,14 @@ import {
   MAX_SHAPE_TOKENS,
   MAX_TABLE_SIDE,
   REF_PATTERN,
-  TYPING_GAP_MS,
   type ClampType,
 } from '../src/analytics/detail';
 import { PROPS_LIST_SHOWN, propsLine } from '../src/analytics/viewer';
 import { refOf } from '../src/analytics/node/ref-key';
 import { DETAIL_CASES } from './support/detail-cases';
 import { SCROLL_MIN_GAP_MS, SCROLL_SETTLE_MS } from '../src/analytics/scroll';
+import { MIN_KNOWN_NAME } from '../src/analytics/scrub';
+import { generated, kotlinFile, kotlinLiteral, kotlinString } from '../src/node/kotlin-source';
 import {
   eventProblem,
   KEYS_PATTERN,
@@ -79,9 +82,15 @@ import {
 const FILE = fileURLToPath(
   new URL('../../../apps/android/contract/analytics-v1.json', import.meta.url),
 );
+const KOTLIN = fileURLToPath(
+  new URL(
+    '../../../apps/android/app/src/main/java/app/penmoss/analytics/AnalyticsCore.kt',
+    import.meta.url,
+  ),
+);
 
 const COMMENT =
-  'The usage analytics event format (PEN-137), written from packages/core/src/analytics by packages/core/test/analytics-contract.test.ts, which also checks it. Android records events in this format and checks them as validate.ts does: a name must be in `catalogue` under its kind, and each prop one of `props` for its kind (`enum`: one of `values`; `bool`; `count`: one of `countBuckets`; `duration`: one of `durationBuckets`; `keys`: matches `patterns.keys`; `flags`: at most `maxFlags` names, each one of `cliFlags`; `setting`: a boolean, a whole number 0 to `maxSettingNumber`, a count bucket, or one of the words `settingValues` lists for the event name (a setting not listed takes no word); `screen`: a name in `catalogue.screen`; `length`: a whole number, a multiple of 10, 0 to `maxLength`; `fraction`: a number from 0 to 1 that is a whole number of hundredths). An event whose `kind.name` is a key of `nameProps` takes the props of that entry instead of those of its kind, and no other name of the kind takes them. A kind listed in `kindClients` comes only from those clients. A `scroll` event is recorded `scroll.settleMs` after its area stops moving, at most one per area every `scroll.minGapMs` (scroll-v1.json pins the rules). Session detail (PEN-177): `ref` matches `patterns.ref` (16 hex characters, the first of hex(HMAC-SHA256(the key’s 32 bytes, type + ":" + id)), `refVectors` pinning it); `index` is a whole number 0 to `detail.maxIndex`; `chars` a whole number 0 to `detail.maxChars`; `shape` a list of at most `detail.maxShapeTokens` tokens, each matching `patterns.block` with a length of at most `detail.maxChars`, and at most `detail.maxShapeBytes` as JSON. `clamp` holds clampUsage’s cases ([type, value, clamped]), `propsLine` the viewers’ line for each props object, and `eventCases` events of the new kinds with the problem eventProblem finds (null: valid). No control records a click id in `retiredClickNames`; they stay catalogued. States are stored as their `code`. The catalogue only grows.';
+  'The usage analytics event format (PEN-137), written from packages/core/src/analytics by packages/core/test/analytics-contract.test.ts, which also checks it. The app ships this file and reads `catalogue`, `settingValues`, `cliFlags` and `kindClients`; the format\u2019s data (kinds, buckets, states, patterns, limits, sending, session detail\u2019s numbers, scroll timings, agent clients) is generated for it as AnalyticsCore.kt. A name must be in `catalogue` under its kind, and each prop one of `props` for its kind (`enum`: one of `values`; `bool`; `count`: a count bucket; `duration`: a duration bucket; `keys`: matches KEYS_PATTERN; `flags`: at most MAX_FLAGS names, each one of `cliFlags`; `setting`: a boolean, a whole number 0 to MAX_SETTING_NUMBER, a count bucket, or one of the words `settingValues` lists for the event name (a setting not listed takes no word); `screen`: a name in `catalogue.screen`; `length`: a whole number, a multiple of 10, 0 to MAX_LENGTH; `fraction`: a number from 0 to 1 that is a whole number of hundredths). An event whose `kind.name` is a key of `nameProps` takes the props of that entry instead of those of its kind, and no other name of the kind takes them. A kind listed in `kindClients` comes only from those clients. Session detail (PEN-177): `ref` matches REF_PATTERN (16 hex characters, the first of hex(HMAC-SHA256(the key\u2019s 32 bytes, type + ":" + id)), `refVectors` pinning it). `clamp` holds clampUsage\u2019s cases ([type, value, clamped]), `propsLine` the viewers\u2019 line for each props object, and `eventCases` events of the new kinds with the problem eventProblem finds (null: valid). No control records a click id in `retiredClickNames`; they stay catalogued. The catalogue only grows.';
 
 /** A pattern as Kotlin's Regex takes it: the source, no flags. */
 const source = (pattern: RegExp) => {
@@ -93,59 +102,13 @@ function contract() {
   return {
     $comment: COMMENT,
     version: BATCH_VERSION,
-    kinds: KINDS,
-    clients: CLIENTS,
-    actors: ACTORS,
-    channels: CHANNELS,
-    oses: OSES,
-    sizeClasses: SIZE_CLASSES,
-    countBuckets: COUNT_BUCKETS,
-    durationBuckets: DURATION_BUCKETS,
-    states: STATE_NAMES.map((name) => ({ name, code: STATES[name], label: STATE_LABELS[name] })),
-    stateOrder: STATE_ORDER,
-    patterns: {
-      eventId: source(EVENT_ID_PATTERN),
-      install: source(INSTALL_PATTERN),
-      session: source(SESSION_PATTERN),
-      version: source(VERSION_PATTERN),
-      osVersion: source(OS_VERSION_PATTERN),
-      keys: source(KEYS_PATTERN),
-      ref: source(REF_PATTERN),
-      block: source(BLOCK_PATTERN),
-    },
-    maxFlags: MAX_FLAGS,
     cliFlags: CLI_FLAGS,
-    maxSettingNumber: MAX_SETTING_NUMBER,
-    maxLength: MAX_LENGTH,
     settingValues: SETTING_VALUES,
-    sending: {
-      maxBatchEvents: MAX_BATCH_EVENTS,
-      maxBatchBytes: MAX_BATCH_BYTES,
-      everyMs: SEND_EVERY_MS,
-      atWaiting: SEND_AT_WAITING,
-      timeoutMs: SEND_TIMEOUT_MS,
-      maxBackoffMs: MAX_BACKOFF_MS,
-    },
-    agentClients: AGENT_CLIENTS,
-    limits: LIMITS,
     props: PROP_SPECS,
     nameProps: NAME_PROP_SPECS,
     kindClients: KIND_CLIENTS,
-    scroll: { settleMs: SCROLL_SETTLE_MS, minGapMs: SCROLL_MIN_GAP_MS },
     catalogue: CATALOGUE,
     retiredClickNames: RETIRED_CLICK_NAMES,
-    detail: {
-      maxIndex: MAX_INDEX,
-      maxChars: MAX_CHARS,
-      maxShapeTokens: MAX_SHAPE_TOKENS,
-      maxShapeBytes: MAX_SHAPE_BYTES,
-      maxTableSide: MAX_TABLE_SIDE,
-      maxListDepth: MAX_LIST_DEPTH,
-      typingGapMs: TYPING_GAP_MS,
-      inputSettleMs: INPUT_SETTLE_MS,
-      inputFields: INPUT_FIELDS,
-      propsListShown: PROPS_LIST_SHOWN,
-    },
     refVectors: REF_VECTORS.map(([key, type, id]) => ({
       key,
       type,
@@ -269,14 +232,132 @@ describe('apps/android/contract/analytics-v1.json', () => {
       }
     }
   });
+});
 
+const INDENT = '    ';
+const constant = (doc: string, name: string, value: number, long = false) =>
+  `${INDENT}/** ${doc} */\n${INDENT}const val ${name} = ${value}${long ? 'L' : ''}`;
+const words = (doc: string, name: string, list: readonly string[]) =>
+  `${INDENT}/** ${doc} */\n${INDENT}val ${name}: List<String> = ${kotlinLiteral([...list], INDENT)}`;
+const pattern = (doc: string, name: string, regex: RegExp) =>
+  `${INDENT}/** ${doc} */\n${INDENT}const val ${name} = ${kotlinString(source(regex))}`;
+
+/** The patterns Kotlin's Regex takes as they are: each one's words, its name and itself. */
+const PATTERNS: ReadonlyArray<readonly [string, string, RegExp]> = [
+  ['An install id.', 'INSTALL_PATTERN', INSTALL_PATTERN],
+  ['A session id.', 'SESSION_PATTERN', SESSION_PATTERN],
+  ['An app version.', 'VERSION_PATTERN', VERSION_PATTERN],
+  ['A system version: major, or major.minor.', 'OS_VERSION_PATTERN', OS_VERSION_PATTERN],
+  ['A normalised key combination.', 'KEYS_PATTERN', KEYS_PATTERN],
+  ['A note’s or folder’s ref.', 'REF_PATTERN', REF_PATTERN],
+  ['A block’s token.', 'BLOCK_PATTERN', BLOCK_PATTERN],
+];
+
+/** Android's copy of the event format's data (A1736). */
+function kotlin(): string {
+  const states = STATE_NAMES.map(
+    (name) =>
+      `${INDENT}${INDENT}Triple(${kotlinString(name)}, ${STATES[name]}, ${kotlinString(STATE_LABELS[name])}),\n`,
+  ).join('');
+  const limits = LIMITS.map(
+    (spec) =>
+      `${INDENT}${INDENT}LimitSpec(${[
+        spec.key,
+        spec.default,
+        spec.min,
+        spec.max,
+        spec.unit,
+        spec.group,
+      ]
+        .map((value) => (typeof value === 'string' ? kotlinString(value) : String(value)))
+        .join(', ')}),\n`,
+  ).join('');
+  const members = [
+    constant('The batch format’s version.', 'BATCH_VERSION', BATCH_VERSION),
+    constant('Events a batch carries at most.', 'MAX_BATCH_EVENTS', MAX_BATCH_EVENTS),
+    constant('Bytes a batch carries at most.', 'MAX_BATCH_BYTES', MAX_BATCH_BYTES),
+    constant('How often the waiting events are sent.', 'SEND_EVERY_MS', SEND_EVERY_MS, true),
+    constant('Waiting events that send at once.', 'SEND_AT_WAITING', SEND_AT_WAITING),
+    constant('How long a send may take.', 'SEND_TIMEOUT_MS', SEND_TIMEOUT_MS, true),
+    constant('The longest wait between tries.', 'MAX_BACKOFF_MS', MAX_BACKOFF_MS, true),
+    constant(
+      'The longest a window’s side is recorded as (PEN-174), in dp.',
+      'MAX_LENGTH',
+      MAX_LENGTH,
+    ),
+    constant('CLI flags an event names at most.', 'MAX_FLAGS', MAX_FLAGS),
+    constant(
+      'The largest number a setting’s value is recorded as.',
+      'MAX_SETTING_NUMBER',
+      MAX_SETTING_NUMBER,
+      true,
+    ),
+    constant(
+      'How long an area must be still before its position is recorded.',
+      'SCROLL_SETTLE_MS',
+      SCROLL_SETTLE_MS,
+      true,
+    ),
+    constant(
+      'The least time between two events for one area.',
+      'SCROLL_MIN_GAP_MS',
+      SCROLL_MIN_GAP_MS,
+      true,
+    ),
+    constant(
+      'Known names shorter than this are not scrubbed from logs.',
+      'MIN_KNOWN_NAME',
+      MIN_KNOWN_NAME,
+    ),
+    constant('The largest block index or span (PEN-177).', 'MAX_INDEX', MAX_INDEX),
+    constant('The longest text a length is recorded for.', 'MAX_CHARS', MAX_CHARS),
+    constant('Tokens a shape holds at most.', 'MAX_SHAPE_TOKENS', MAX_SHAPE_TOKENS),
+    constant('Bytes a shape takes at most, as JSON.', 'MAX_SHAPE_BYTES', MAX_SHAPE_BYTES),
+    constant('A table’s largest side.', 'MAX_TABLE_SIDE', MAX_TABLE_SIDE),
+    constant('A list’s deepest level.', 'MAX_LIST_DEPTH', MAX_LIST_DEPTH),
+    constant(
+      'How long typing pauses before a field’s length is recorded.',
+      'INPUT_SETTLE_MS',
+      INPUT_SETTLE_MS,
+      true,
+    ),
+    constant('A list prop’s items the viewers show.', 'PROPS_LIST_SHOWN', PROPS_LIST_SHOWN),
+    words('The kinds of event.', 'KINDS', KINDS),
+    words('The clients that record.', 'CLIENTS', CLIENTS),
+    words('Who acted.', 'ACTORS', ACTORS),
+    words('The release channels.', 'CHANNELS', CHANNELS),
+    words('The systems.', 'OSES', OSES),
+    words('The window size classes.', 'SIZE_CLASSES', SIZE_CLASSES),
+    words('The count buckets, smallest first.', 'COUNT_BUCKETS', COUNT_BUCKETS),
+    words('The duration buckets, shortest first.', 'DURATION_BUCKETS', DURATION_BUCKETS),
+    words('The agents an MCP client is named as.', 'AGENT_CLIENTS', AGENT_CLIENTS),
+    words('The fields an input’s length is recorded for.', 'INPUT_FIELDS', INPUT_FIELDS),
+    `${INDENT}/** Each state of a stored event: its name, its stored code and its words. */\n${INDENT}val STATES: List<Triple<String, Int, String>> = listOf(\n${states}${INDENT})`,
+    words('The order counts are written in.', 'STATE_ORDER', STATE_ORDER),
+    `${INDENT}/** The usage record’s and logs’ limits: key, default, least, most, unit, group. */\n${INDENT}val LIMITS: List<LimitSpec> = listOf(\n${limits}${INDENT})`,
+    ...PATTERNS.map(([doc, name, regex]) => pattern(doc, name, regex)),
+  ];
+  return kotlinFile({
+    pkg: 'app.penmoss.analytics',
+    writer: { package: '@penmoss/core', test: 'test/analytics-contract.test.ts' },
+    about: ['The usage analytics event format’s data (PEN-137): `packages/core/src/analytics`.'],
+    declarations: [['internal object AnalyticsCore {', members.join('\n\n'), '}'].join('\n')],
+  });
+}
+
+describe('AnalyticsCore.kt', () => {
   it('has patterns Kotlin can read as they are', () => {
-    for (const [name, pattern] of Object.entries(stored.patterns)) {
-      expect(() => new RegExp(pattern), name).not.toThrow();
+    for (const [, name, regex] of PATTERNS) {
+      const pattern = source(regex);
       // Kotlin's (Java's) Regex differs from JavaScript's for these; none is used.
       expect(pattern, name).not.toMatch(/\(\?<[!=]|\\p\{|\(\?<\w+>/);
       // A [ inside a class starts a nested class in Java: it must be escaped.
       expect(pattern, name).not.toMatch(/(?<!\\)\[(?:[^\]\\]|\\.)*(?<!\\)\[/);
     }
+  });
+
+  it('is the event format’s data', () => {
+    const text = kotlin();
+    expect(generated(KOTLIN, text)).toBe(text);
   });
 });
