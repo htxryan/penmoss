@@ -31,6 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,6 +51,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavType
 import androidx.navigation.compose.composable
@@ -68,7 +70,6 @@ import app.penmoss.engine.api.TagChange
 import app.penmoss.engine.api.TagChangeReply
 import app.penmoss.engine.api.TagsToDescribe
 import app.penmoss.engine.notes.TagNode
-import app.penmoss.engine.notes.TagTree
 import app.penmoss.engine.notes.Tags
 import app.penmoss.ui.RootUi
 import app.penmoss.ui.common.BackButton
@@ -98,12 +99,9 @@ import app.penmoss.ui.settings.SettingsRoutes
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -586,89 +584,42 @@ internal fun TagsRoute(
     /** How long Undo is offered; tests hold it open. */
     undoFor: Long = TAG_UNDO_MS,
 ) {
-    // One Room read for both the tree and the dialog's known tags, coalesced while a first fill writes (review nit).
-    val scope = rememberCoroutineScope()
-    val shared = remember(store) {
-        store.observeNoteTags().conflate().distinctUntilChanged().shareIn(scope, SharingStarted.WhileSubscribed(), replay = 1)
-    }
-    val noteTags by shared.collectAsStateWithLifecycle(emptyList())
-    val tree by remember(shared) { shared.map { TagTree.build(it) }.flowOn(Dispatchers.Default) }.collectAsStateWithLifecycle(emptyList())
-    val descriptions by remember(store) { store.observeTagDescriptions().distinctUntilChanged() }.collectAsStateWithLifecycle(emptyMap())
-    // Every edit this phone has not sent, to any note (review S4): one that typed the old tag
-    // offline is on a note no tag list here may name yet.
-    val unsent by remember(store) { store.observeUnsent().distinctUntilChanged() }.collectAsStateWithLifecycle(0)
+    // The work lives in a ViewModel (T10 of PEN-219): a rotation keeps it, leaving cancels it.
+    val model = viewModel { TagsModel(store, renamer, describer) }
+    val noteTags by model.noteTags.collectAsStateWithLifecycle()
+    val tree by model.tree.collectAsStateWithLifecycle()
+    val descriptions by model.descriptions.collectAsStateWithLifecycle()
+    val unsent by model.unsent.collectAsStateWithLifecycle()
+    val generating by model.generating.collectAsStateWithLifecycle()
+    val askingAll by model.askingAll.collectAsStateWithLifecycle()
+    val noProvider by model.noProvider.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
     var menu by rememberSaveable { mutableStateOf<String?>(null) }
     var renaming by rememberSaveable { mutableStateOf<String?>(null) }
     var merging by rememberSaveable { mutableStateOf<String?>(null) }
     var deleting by rememberSaveable { mutableStateOf<String?>(null) }
     var describing by rememberSaveable { mutableStateOf<String?>(null) }
-    var askingAll by remember { mutableStateOf<TagsToDescribe?>(null) }
-    var noProvider by rememberSaveable { mutableStateOf(false) }
-    var generating by remember { mutableStateOf(setOf<String>()) }
 
-    /**
-     * Says what a change did in the snackbar, as the Mac's tag toast; with [undo], offers Undo
-     * for [undoFor], and says what Undo did. A snackbar still showing goes first.
-     */
-    fun say(text: String, tone: SnackbarTone, undo: (suspend () -> String?)? = null) {
-        scope.launch {
-            snackbar.currentSnackbarData?.dismiss()
-            if (undo == null) {
-                snackbar.say(text, tone, duration = SnackbarDuration.Long)
-                return@launch
-            }
-            val undone = withTimeoutOrNull(undoFor) {
-                snackbar.say(text, tone, actionLabel = "Undo", duration = SnackbarDuration.Indefinite)
-            } == SnackbarResult.ActionPerformed
-            if (!undone) {
+    // What a change said, as the Mac's tag toast; with Undo, offered for [undoFor], and what Undo
+    // did. A snackbar still showing goes first.
+    LaunchedEffect(model) {
+        model.said.collect { said ->
+            scope.launch {
                 snackbar.currentSnackbarData?.dismiss()
-                return@launch
-            }
-            undo()?.let { snackbar.say(it, SnackbarTone.Done, duration = SnackbarDuration.Long) }
-        }
-    }
-
-    /** Writes [text] as [tag]'s description and shows it at once; false (and said) when it failed. */
-    suspend fun write(tag: String, text: String): Boolean {
-        val d = describer ?: return false
-        return try {
-            store.setTagDescriptionLocally(tag, d.setDescription(tag, text))
-            d.synced()
-            true
-        } catch (error: Exception) {
-            if (error is kotlinx.coroutines.CancellationException) throw error
-            say("Couldn’t save the description of #$tag: ${error.message ?: "the notebook didn’t answer"}", SnackbarTone.Error)
-            false
-        }
-    }
-
-    /** Undo for a description changed from [before]: writes it back, and says so. */
-    val undoTo = { tag: String, before: String -> suspend { if (write(tag, before)) "The description of #$tag is as it was." else null } }
-
-    fun generate(tag: String) {
-        val d = describer ?: return
-        if (!d.ready) {
-            noProvider = true
-            return
-        }
-        val before = descriptions[tag] ?: ""
-        generating = generating + tag
-        scope.launch {
-            val answer = try {
-                d.generate(tag)
-            } catch (error: Exception) {
-                if (error is kotlinx.coroutines.CancellationException) throw error
-                AiNowAnswer(ok = false, message = error.message ?: "The notebook didn’t answer.")
-            }
-            generating = generating - tag
-            val text = answer.text
-            if (answer.ok && text != null) {
-                store.setTagDescriptionLocally(tag, text)
-                d.synced()
-                say("Wrote a description of #$tag.", SnackbarTone.Done, undoTo(tag, before))
-            } else {
-                say("Couldn’t generate a description of #$tag: ${answer.message ?: "the AI provider didn’t answer"}", SnackbarTone.Error)
+                val undo = said.undo
+                if (undo == null) {
+                    snackbar.say(said.text, said.tone, duration = SnackbarDuration.Long)
+                    return@launch
+                }
+                val undone = withTimeoutOrNull(undoFor) {
+                    snackbar.say(said.text, said.tone, actionLabel = "Undo", duration = SnackbarDuration.Indefinite)
+                } == SnackbarResult.ActionPerformed
+                if (!undone) {
+                    snackbar.currentSnackbarData?.dismiss()
+                    return@launch
+                }
+                undo()?.let { snackbar.say(it, SnackbarTone.Done, duration = SnackbarDuration.Long) }
             }
         }
     }
@@ -681,24 +632,7 @@ internal fun TagsRoute(
         snackbar = snackbar,
         descriptions = descriptions,
         generating = generating,
-        onGenerateAll = describer?.let { d ->
-            {
-                if (d.ready) {
-                    // How many go, by core's set on the engine page, before the dialog asks.
-                    scope.launch {
-                        askingAll = try {
-                            d.toDescribe()
-                        } catch (error: Exception) {
-                            if (error is kotlinx.coroutines.CancellationException) throw error
-                            say(GENERATE_ALL_FAILED, SnackbarTone.Error)
-                            null
-                        }
-                    }
-                } else {
-                    noProvider = true
-                }
-            }
-        },
+        onGenerateAll = describer?.let { { model.askGenerateAll() } },
     )
     menu?.let { tag ->
         TagMenuSheet(
@@ -706,168 +640,63 @@ internal fun TagsRoute(
             described = descriptions[tag] != null,
             onRename = { menu = null; renaming = tag },
             onEditDescription = { menu = null; describing = tag },
-            onGenerate = { menu = null; generate(tag) },
-            onClear = {
-                menu = null
-                val before = descriptions[tag] ?: ""
-                scope.launch { if (write(tag, "")) say("Cleared the description of #$tag.", SnackbarTone.Done, undoTo(tag, before)) }
-            },
+            onGenerate = { menu = null; model.generate(tag) },
+            onClear = { menu = null; model.clearDescription(tag) },
             onDismiss = { menu = null },
             onMerge = { menu = null; merging = tag },
             onDelete = { menu = null; deleting = tag },
         )
     }
     describing?.let { tag ->
-        val before = descriptions[tag] ?: ""
         TagDescriptionDialog(
             tag = tag,
-            initial = before,
+            initial = descriptions[tag] ?: "",
             onSave = { text ->
                 describing = null
-                scope.launch {
-                    if (write(tag, text)) say(if (text.isBlank()) "Cleared the description of #$tag." else "Saved the description of #$tag.", SnackbarTone.Done, undoTo(tag, before))
-                }
+                model.saveDescription(tag, text)
             },
             onDismiss = { describing = null },
         )
     }
     askingAll?.let { covers ->
-        val d = describer ?: return@let
-        GenerateAllTagsDialog(
-            covers = covers,
-            onGenerate = { replace ->
-                askingAll = null
-                scope.launch {
-                    try {
-                        say(
-                            when (val count = d.generateAll(replace)) {
-                                0 -> "Nothing to describe: every tag has a description."
-                                1 -> "Generating a description of 1 tag in the background."
-                                else -> "Generating descriptions of $count tags in the background."
-                            },
-                            SnackbarTone.Info,
-                        )
-                    } catch (error: Exception) {
-                        if (error is kotlinx.coroutines.CancellationException) throw error
-                        say(GENERATE_ALL_FAILED, SnackbarTone.Error)
-                    }
-                }
-            },
-            onDismiss = { askingAll = null },
-        )
+        GenerateAllTagsDialog(covers = covers, onGenerate = model::generateAll, onDismiss = model::dismissGenerateAll)
     }
     if (noProvider) {
-        ChooseAiProviderDialog(onOpenSettings = { noProvider = false; onOpenAiSettings() }, onDismiss = { noProvider = false })
+        ChooseAiProviderDialog(onOpenSettings = { model.dismissNoProvider(); onOpenAiSettings() }, onDismiss = model::dismissNoProvider)
     }
     renaming?.let { from ->
         RenameTagDialog(
             from = from,
             known = noteTags.flatten().toSet(),
             unsent = unsent,
-            onRename = { to, merge ->
-                when (val outcome = renameTag(store, renamer, from, to)) {
-                    is Result.Success -> {
-                        say(tagRenamedMessage(from, to, merge, outcome.notes), SnackbarTone.Done)
-                        renaming = null
-                        null
-                    }
-                    is Result.Failure -> outcome.message
-                }
-            },
-            onSyncNow = renamer::syncNow,
+            onRename = { to, merge -> model.rename(from, to, merge).also { if (it == null) renaming = null } },
+            onSyncNow = model::syncNow,
             onDone = { renaming = null },
         )
     }
-    val notesTags = noteTags
     merging?.let { from ->
         MergeTagDialog(
             from = from,
             tree = tree,
-            notes = notesTags,
+            notes = noteTags,
             descriptions = descriptions,
             unsent = unsent,
-            onMerge = { target ->
-                changeTag(store, renamer, TagChange(from, target), { text, tone, undo -> say(text, tone, undo) }) { n -> TagChangeWords.merged(from, target, n) }
-                    .also { if (it == null) merging = null }
-            },
-            onSyncNow = renamer::syncNow,
+            onMerge = { target -> model.merge(from, target).also { if (it == null) merging = null } },
+            onSyncNow = model::syncNow,
             onDismiss = { merging = null },
         )
     }
     deleting?.let { tag ->
         DeleteTagDialog(
             tag = tag,
-            notes = notesTags,
+            notes = noteTags,
             unsent = unsent,
-            onDelete = {
-                changeTag(store, renamer, TagChange(tag, null), { text, tone, undo -> say(text, tone, undo) }) { n -> TagChangeWords.deleted(tag, n) }
-                    .also { if (it == null) deleting = null }
-            },
-            onSyncNow = renamer::syncNow,
+            onDelete = { model.delete(tag).also { if (it == null) deleting = null } },
+            onSyncNow = model::syncNow,
             onDismiss = { deleting = null },
         )
     }
 }
-
-/**
- * Makes [change] in every note through the notebook's page (PEN-216) and shows it here at once:
- * the notes' tags and the moved descriptions. Says [text] with the Mac's Undo, which puts them
- * back. Null once done, or why it failed.
- */
-private suspend fun changeTag(
-    store: NoteStore,
-    renamer: TagRenamer,
-    change: TagChange,
-    say: (String, SnackbarTone, (suspend () -> String?)?) -> Unit,
-    text: (notes: Int) -> String,
-): String? =
-    try {
-        val done = renamer.change(listOf(change))
-        store.changeTagLocally(change.from, change.to, done.notes)
-        for ((tag, description) in done.descriptions) store.setTagDescriptionLocally(tag, description.ifBlank { null })
-        renamer.syncAfterRename()
-        val undo = done.undo
-        say(text(done.notes.size), SnackbarTone.Done, undo?.let { id ->
-            suspend {
-                try {
-                    val back = renamer.undo(id)
-                    for ((tag, description) in back.descriptions) store.setTagDescriptionLocally(tag, description.ifBlank { null })
-                    renamer.syncAfterRename()
-                    TagChangeWords.undone(back.notes.size)
-                } catch (error: Exception) {
-                    if (error is kotlinx.coroutines.CancellationException) throw error
-                    "Could not undo: ${error.message ?: "the notebook didn’t answer"}"
-                }
-            }
-        })
-        null
-    } catch (error: Exception) {
-        if (error is kotlinx.coroutines.CancellationException) throw error
-        TagChangeWords.failed(error)
-    }
-
-/** What Generate All says when the engine page could not start it. */
-private const val GENERATE_ALL_FAILED = "Couldn’t start generating. Try again once the notebook is open."
-
-private sealed interface Result {
-    data class Success(val notes: Int) : Result
-    data class Failure(val message: String) : Result
-}
-
-/**
- * Asks the server to rename [from] in every note, naming those this phone holds; renames it here
- * at once on the notes the server named (review S5), then syncs.
- */
-private suspend fun renameTag(store: NoteStore, renamer: TagRenamer, from: String, to: String): Result =
-    try {
-        val renamed = renamer.rename(from, to, store.taggedIds(from))
-        store.renameTagLocally(from, to, renamed)
-        renamer.syncAfterRename()
-        Result.Success(renamed.size)
-    } catch (error: Exception) {
-        if (error is kotlinx.coroutines.CancellationException) throw error
-        Result.Failure(tagRenameError(error))
-    }
 
 /** A tag's notes' route (TG2). */
 @Composable
