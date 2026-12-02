@@ -75,7 +75,8 @@ class TagsModelTest {
         // What the ViewModel's scope does when the screen's back stack entry goes.
         scope.cancel()
         withTimeout(5_000) { describer.cancelled.await() }
-        assertTrue(model.generating.value.isEmpty())
+        // The model's finally runs just after the generation sees its cancellation.
+        withTimeout(5_000) { model.generating.first { it.isEmpty() } }
     }
 
     @Test

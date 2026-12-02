@@ -191,7 +191,22 @@ run_tests() {
   # A dialog that comes up while the tests run takes their focus too: answer it with Wait.
   watch_dialogs 'the tests' &
   watcher=$!
-  (cd "$ROOT/apps/android" && ./gradlew --console=plain :app:connectedDebugAndroidTest "${args[@]}")
+  # The tests' runner (UTP) resolves its own jars as the task starts, which the build's Gradle
+  # cache doesn't hold; with six shards at once Maven Central sometimes answers 429. A run that
+  # failed resolving them, before any test ran, goes again once a minute later.
+  local log="${RUNNER_TEMP:-/tmp}/connected-test-$$.log" tries=0
+  while :; do
+    tries=$((tries + 1))
+    if (cd "$ROOT/apps/android" && ./gradlew --console=plain :app:connectedDebugAndroidTest "${args[@]}") 2>&1 | tee "$log"; then
+      return 0
+    fi
+    if [ "$tries" -lt 3 ] && grep -qE 'Could not resolve|status code 429' "$log" && ! grep -q 'Running tests on devices' "$log"; then
+      say "the test runner's jars could not be downloaded; trying again in 60s ($tries of 3)"
+      sleep 60
+      continue
+    fi
+    return 1
+  done
 }
 
 # The lock: one CI emulator on this Mac at a time, since every runner uses the same two ports.

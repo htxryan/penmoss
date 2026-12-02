@@ -150,9 +150,7 @@ class SessionDetailTest {
             val blocks = until("note blocks") { notesOf(noteId, "blocks").firstOrNull() }
             assertEquals(ref, blocks.props.getValue("note").jsonPrimitive.content)
             // The note shown again: its shape, every block in order, by the same ref (AC2).
-            js(page, "document.activeElement?.blur()")
-            keyboardDown(scenario)
-            back()
+            leaveNote()
             until("the notebook's notes") { tag(OnScreen.inFront(), "homeMenu") }
             instrumentation.runOnMainSync { GitNotebookActivity.open(inFrontNow()!!, localId, note = noteId) }
             until("the note again") { editorPage()?.takeIf { js(it, "window.penmossEditor?.openNoteId") == "\"$noteId\"" } }
@@ -322,10 +320,7 @@ class SessionDetailTest {
             val noteId = JSONTokener(checkNotNull(made) { "no note made" }).nextValue() as? String ?: throw AssertionError("no note made: $made")
             val store = graph.git.graph(localId).store
             until("the titled note stored") { runBlocking { store.editor.noteTitle(noteId) }?.takeIf { it == TREE_NOTE } }
-            // The keyboard down first, so Back leaves the note rather than closing it.
-            js(page, "document.activeElement?.blur()")
-            keyboardDown(scenario)
-            back()
+            leaveNote()
             val home = OnScreen.inFront()
             until("the notebook's notes") { tag(home, "homeMenu") }
             val key = runBlocking { analytics.stateNow().refKey }
@@ -653,21 +648,16 @@ class SessionDetailTest {
     }
 
     /**
-     * Until the keyboard is down, hiding it if the editor's blur left it up: a Back while it shows
-     * only closes it, and the screen stays (the drawer tree's flake, 2 Dec 2026, after a fixed
-     * 1.5 s wait).
+     * Leaves the note by its top bar's Back: the system Back only closes the keyboard while it
+     * shows, and the new note's editor may bring it up at any moment (the drawer tree's flake,
+     * 2 Dec 2026, after a fixed wait and then a wait for the keyboard to go).
      */
-    private fun keyboardDown(scenario: ActivityScenario<MainActivity>) {
-        until("the keyboard down") {
-            var up = true
-            scenario.onActivity { activity ->
-                val view = activity.window.decorView
-                up = androidx.core.view.ViewCompat.getRootWindowInsets(view)
-                    ?.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()) == true
-                if (up) androidx.core.view.WindowCompat.getInsetsController(activity.window, view).hide(androidx.core.view.WindowInsetsCompat.Type.ime())
-            }
-            if (up) null else true
+    private fun leaveNote() {
+        val note = OnScreen.inFront()
+        val bar = note.waitFor("the note's Back") {
+            note.nodes().firstOrNull { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("Back") == true }
         }
+        note.tap(bar)
         instrumentation.waitForIdleSync()
     }
 
