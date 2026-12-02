@@ -8,6 +8,9 @@
 #   bash .github/scripts/android-emulator.sh test   boot it on emulator-5580, run the tests, kill it
 #   bash .github/scripts/android-emulator.sh stop   kill this runner's emulator and adb, if left
 #
+# PENMOSS_EMULATOR_SHARD=<i>/<n> (1-based, as Playwright's --shard) runs the i-th of n slices of
+# the tests (AndroidJUnitRunner's numShards and shardIndex): CI runs them on n runners at once.
+#
 # Always console port 5580 (emulator-5580) and adb server port 5050: never the factory's slots
 # (emulators 5560 and 5562, adb servers 5040 and 5041, docs/android.md) or the default 5037 that
 # Ryan's own adb uses. The ports are fixed, so runners sharing a machine take turns: `test` waits
@@ -41,6 +44,7 @@ BOOT_SECONDS="${PENMOSS_EMULATOR_BOOT_SECONDS:-300}"
 REGISTER_SECONDS="${PENMOSS_EMULATOR_REGISTER_SECONDS:-60}"
 LOCK="${PENMOSS_EMULATOR_LOCK:-/tmp/penmoss-ci-emulator-$PORT.lock}"
 LOCK_SECONDS="${PENMOSS_EMULATOR_LOCK_SECONDS:-1500}"
+SHARD="${PENMOSS_EMULATOR_SHARD:-}"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 LOG="${PENMOSS_EMULATOR_LOG:-${RUNNER_TEMP:-${TMPDIR:-/tmp}}/emulator.log}"
 # Settling the emulator, answering "isn't responding" dialogs, and `pause`, every fixed wait here,
@@ -175,12 +179,19 @@ run_tests() {
   "$ADB" -s "$SERIAL" uninstall "$APP.test" > /dev/null 2>&1 || true
   "$ADB" -s "$SERIAL" uninstall "$APP" > /dev/null 2>&1 || true
 
-  say "instrumented tests on $SERIAL (all but $NOT_ON_CI)"
+  local runner=-Pandroid.testInstrumentationRunnerArguments
+  local args=("$runner.notClass=$NOT_ON_CI")
+  if [ -n "$SHARD" ]; then
+    local index="${SHARD%/*}" count="${SHARD#*/}"
+    [[ "$index" =~ ^[0-9]+$ && "$count" =~ ^[0-9]+$ && "$index" -ge 1 && "$index" -le "$count" ]] ||
+      fail "PENMOSS_EMULATOR_SHARD is $SHARD: give <i>/<n>, 1 <= i <= n"
+    args+=("$runner.numShards=$count" "$runner.shardIndex=$((index - 1))")
+  fi
+  say "instrumented tests on $SERIAL (all but $NOT_ON_CI${SHARD:+, slice $SHARD})"
   # A dialog that comes up while the tests run takes their focus too: answer it with Wait.
   watch_dialogs 'the tests' &
   watcher=$!
-  (cd "$ROOT/apps/android" && ./gradlew --console=plain :app:connectedDebugAndroidTest \
-    "-Pandroid.testInstrumentationRunnerArguments.notClass=$NOT_ON_CI")
+  (cd "$ROOT/apps/android" && ./gradlew --console=plain :app:connectedDebugAndroidTest "${args[@]}")
 }
 
 # The lock: one CI emulator on this Mac at a time, since every runner uses the same two ports.

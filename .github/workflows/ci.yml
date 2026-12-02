@@ -134,17 +134,30 @@ jobs:
             [ -s "$files" ] && { echo; echo '```'; head -50 "$files"; echo '```'; }
           } >> "$GITHUB_STEP_SUMMARY" || true
 
-  check:
-    name: Check
+  check-part:
+    name: Check (${{ matrix.part }})
     if: needs.pick.outputs.check == 'true'
-    # Lint, typecheck and unit tests. The Playwright smoke suite runs in its own job below, in
-    # parallel, so neither nears its time limit as the suites grow (A371). About 8 minutes on a
-    # hosted runner on 24 Oct 2026 (docs/ci.md §6), more since.
+    # Lint, typecheck and unit tests (`task check`), in four parts on four runners at once
+    # (A1742): it took 7.5 minutes in one job on 1 Dec 2026, the parts about 2.5 each. The
+    # Playwright smoke suite runs in its own jobs below (A371). The required check is the `check`
+    # job below, which needs all four.
     needs: pick
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: lint
+            run: task lint
+          - part: types and tooling
+            run: task check:rest
+          - part: unit tests 1 of 2
+            run: task test:shard -- 1
+          - part: unit tests 2 of 2
+            run: task test:shard -- 2
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -152,12 +165,15 @@ jobs:
 
       - uses: ./.github/actions/setup
 
-      - name: Lint, typecheck and unit tests
-        run: task check
+      - name: ${{ matrix.part }}
+        env:
+          RUN: ${{ matrix.run }}
+        run: $RUN
 
       # A1723: every check a pull request runs is one ruleset "main: CI checks" requires. With the
       # job's read-only token, so reading main's rules isn't rate-limited.
       - name: Every check pull requests run is required
+        if: matrix.part == 'types and tooling'
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: node .github/scripts/required-checks.mjs
@@ -165,7 +181,27 @@ jobs:
       # PEN-195: the relay's template (what htxryan/penmoss-relay holds) builds, and deploys from
       # a folder holding only its own files, as the Deploy to Cloudflare button does (a dry run).
       - name: The relay's template deploys alone (dry run)
+        if: matrix.part == 'types and tooling'
         run: task relay:template -- "$RUNNER_TEMP/relay-template"
+
+  check:
+    name: Check
+    # The check by the name ruleset "main: CI checks" requires (A1181): it passes only when every
+    # part did, and is skipped, as they are, when nothing it checks changed.
+    needs: [pick, check-part]
+    if: always() && needs.pick.outputs.check == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Every part passed
+        env:
+          RESULT: ${{ needs.check-part.result }}
+        run: |
+          if [ "$RESULT" != success ]; then
+            echo "::error::Check's parts ended $RESULT: see the failed Check (…) job."
+            exit 1
+          fi
 
   site:
     name: Site (penmoss.app and its docs)
@@ -273,11 +309,12 @@ jobs:
           retention-days: 7
 
   e2e-shard:
-    name: E2E smoke (shard ${{ matrix.shard }} of 3)
+    name: E2E smoke (shard ${{ matrix.shard }} of 5)
     if: needs.pick.outputs.web == 'true'
-    # A1482: the smoke suite in three shards, each on a fresh hosted machine (A1235), so the
-    # default ports are free. `fullyParallel` splits by test, so the shards come out even. The
-    # required check is the `e2e` job below, which needs all three.
+    # A1482: the smoke suite in shards, each on a fresh hosted machine (A1235), so the default
+    # ports are free. `fullyParallel` splits by test count, not time: three shards took 4.5 to 9.5
+    # minutes on 1 Dec 2026, so five since (A1742). The required check is the `e2e` job below,
+    # which needs them all.
     needs: pick
     runs-on: ubuntu-latest
     # A620: on Ubuntu the whole suite took 14–16 minutes on 26 Oct 2026, and apt fetched
@@ -290,7 +327,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -305,8 +342,7 @@ jobs:
         uses: ./.github/actions/playwright
 
       - name: Playwright E2E (smoke), this shard
-        # Twice a third of the 16 minutes the whole suite took on Ubuntu (A620), with room for
-        # retries.
+        # The whole suite took 16 minutes on Ubuntu (A620): room for a fifth of it and retries.
         timeout-minutes: 20
         # The chromium project alone: it leaves out the timed specs. Frame-rate budgets (@perf)
         # are measured locally, as a shared 4-CPU runner's fps says nothing about Ryan's
@@ -318,7 +354,7 @@ jobs:
         env:
           PENMOSS_E2E_WORKERS: '2'
           SHARD: ${{ matrix.shard }}
-        run: pnpm --filter @penmoss/web exec playwright test --project=chromium --shard="$SHARD/3"
+        run: pnpm --filter @penmoss/web exec playwright test --project=chromium --shard="$SHARD/5"
 
       - name: Upload this shard's Playwright report
         if: failure()
@@ -330,8 +366,8 @@ jobs:
 
   e2e:
     name: E2E smoke
-    # The check ruleset "main: CI checks" requires (A1181, A1482): it passes only when all three
-    # shards passed, and fails when any failed or was cancelled. Skipped, as the shards are, when
+    # The check ruleset "main: CI checks" requires (A1181, A1482): it passes only when every
+    # shard passed, and fails when any failed or was cancelled. Skipped, as the shards are, when
     # the change can't affect the web app (A1095).
     needs: [pick, e2e-shard]
     if: always() && needs.pick.outputs.web == 'true'
@@ -393,13 +429,13 @@ jobs:
           retention-days: 7
 
   desktop-shard:
-    name: Mac app (Electron under xvfb, shard ${{ matrix.shard }} of 2)
+    name: Mac app (Electron under xvfb, shard ${{ matrix.shard }} of 3)
     # Its own job, so the web E2E job is not slowed: Electron's Playwright suite (T29, T30) runs
     # the bundled app under xvfb, with xdotool for the global hotkey. Off from A702 (no free Linux
     # runner) until A1235 put it back on a hosted runner. On a Mac the same suite runs only in
-    # the Tart VM (`task desktop:test`, W10). In two shards, each on a fresh hosted machine
-    # (A1521): one took 7.5 minutes, the longest job of a pull request that changes the Mac app.
-    # The check is the `desktop` job below, which needs both.
+    # the Tart VM (`task desktop:test`, W10). In shards, each on a fresh hosted machine (A1521):
+    # two took 4.5 and 6.5 minutes on 1 Dec 2026, so three since (A1742). The check is the
+    # `desktop` job below, which needs them all.
     needs: pick
     if: needs.pick.outputs.desktop == 'true'
     runs-on: ubuntu-latest
@@ -409,7 +445,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -459,7 +495,7 @@ jobs:
           SHARD: ${{ matrix.shard }}
         run: |
           export PENMOSS_TEST_MODELS="$HOME/.cache/penmoss-ci/models"
-          task desktop:test -- --shard="$SHARD/2"
+          task desktop:test -- --shard="$SHARD/3"
 
       - name: Upload this shard's Electron Playwright report
         if: failure()
@@ -563,21 +599,27 @@ jobs:
       artifact-name: penmoss-android-sideload
     secrets: inherit
 
-  android-emulator:
-    name: Android app on an emulator (instrumented tests)
+  android-emulator-shard:
+    name: Android app on an emulator (shard ${{ matrix.shard }} of 4)
     # F9 (A1227): the instrumented tests (apps/android/app/src/androidTest) on a headless API 37
     # emulator, which the android job only compiles. Every instrumented test but NoteListJankTest,
     # a frame-rate measurement for the Pixel (A285). Required on main (A1723). A1235: on a
     # hosted runner with KVM, so the
     # x86_64 image of A1227's API 37 Google APIs image (the factory slots' is arm64-v8a, which an
     # x86_64 machine can't run natively). .github/scripts/android-emulator.sh still uses
-    # emulator-5580 and adb's server on 5050.
+    # emulator-5580 and adb's server on 5050. A quarter of the tests on each of four runners at
+    # once (A1742): on one they took 8.5 of the job's 15 minutes on 1 Dec 2026. The required
+    # check is the `android-emulator` job below, which needs all four.
     needs: pick
     if: needs.pick.outputs.android-app == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 40
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
       # As reactivecircus/android-emulator-runner documents: the runner's user may use /dev/kvm.
       - name: Enable KVM
@@ -610,14 +652,16 @@ jobs:
 
       - name: Instrumented tests on emulator-5580
         # 5 minutes at most to boot, then the tests.
-        timeout-minutes: 40
+        timeout-minutes: 30
+        env:
+          PENMOSS_EMULATOR_SHARD: ${{ matrix.shard }}/4
         run: bash .github/scripts/android-emulator.sh test
 
       - name: Upload the instrumented test reports and the emulator's log
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: android-emulator-reports
+          name: android-emulator-reports-${{ matrix.shard }}
           path: |
             apps/android/app/build/reports/androidTests/connected/
             apps/android/app/build/outputs/androidTest-results/connected/
@@ -629,6 +673,25 @@ jobs:
         # Guarded: a failed checkout leaves no script. `stop` kills only the emulator and adb of
         # the SDK in this runner's tool cache, even when the job was cancelled mid-run.
         run: if [ -f .github/scripts/android-emulator.sh ]; then bash .github/scripts/android-emulator.sh stop; fi
+
+  android-emulator:
+    name: Android app on an emulator (instrumented tests)
+    # The check by the name ruleset "main: CI checks" requires (A1723): it passes only when every
+    # shard did, and is skipped, as they are, when the change can't affect the app.
+    needs: [pick, android-emulator-shard]
+    if: always() && needs.pick.outputs.android-app == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Every shard passed
+        env:
+          RESULT: ${{ needs.android-emulator-shard.result }}
+        run: |
+          if [ "$RESULT" != success ]; then
+            echo "::error::The instrumented tests' shards ended $RESULT: each failed shard's reports are its android-emulator-reports-<n> artifact."
+            exit 1
+          fi
 
   android-release:
     name: Publish the build's release (APK now, Mac app when the Mac has built it)

@@ -261,6 +261,22 @@ describe(
       assert.equal(f.emulatorRunning(), false);
     });
 
+    it('runs one slice of the tests when PENMOSS_EMULATOR_SHARD names it, and refuses a bad one', async () => {
+      const f = fixture();
+      await f.makeAvd();
+      const r = await f.run(['test'], { PENMOSS_EMULATOR_SHARD: '3/4' });
+      assert.equal(r.status, 0, r.stdout);
+      assert.equal(
+        r.calls.find((c) => c.startsWith('gradlew ')),
+        'gradlew --console=plain :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.notClass=app.penmoss.NoteListJankTest -Pandroid.testInstrumentationRunnerArguments.numShards=4 -Pandroid.testInstrumentationRunnerArguments.shardIndex=2',
+      );
+      const g = fixture();
+      await g.makeAvd();
+      const bad = await g.run(['test'], { PENMOSS_EMULATOR_SHARD: '5/4' });
+      assert.notEqual(bad.status, 0);
+      assert.match(bad.stdout, /PENMOSS_EMULATOR_SHARD is 5\/4/);
+    });
+
     it("lets the emulator settle before the tests, answering System UI's dialog with Wait (PEN-97)", async () => {
       const f = fixture();
       await f.makeAvd();
@@ -388,18 +404,28 @@ describe('android-emulator.sh stop', () => {
   });
 });
 
-describe("ci.yml's android-emulator job", () => {
+describe("ci.yml's android-emulator jobs", () => {
   const workflow = parseWorkflow(readFileSync(CI, 'utf8'), 'ci.yml');
-  const job = workflow.jobs.find((j) => j.name === 'android-emulator');
+  const job = workflow.jobs.find((j) => j.name === 'android-emulator-shard');
+  const check = workflow.jobs.find((j) => j.name === 'android-emulator');
   const text = readFileSync(CI, 'utf8');
-  const body = text.slice(text.indexOf('\n  android-emulator:\n'));
+  const body = text.slice(text.indexOf('\n  android-emulator-shard:\n'));
   const own = body.slice(0, body.slice(1).search(/\n {2}[\w-]+:\n/) + 1);
 
-  it('runs on a hosted Ubuntu runner when pick says Android changed (A1235)', () => {
+  it('runs on hosted Ubuntu runners when pick says Android changed (A1235), a slice of the tests on each (A1742)', () => {
     assert.ok(job);
     assert.equal(job.runsOn, 'ubuntu-latest');
     assert.equal(job.if, "needs.pick.outputs.android-app == 'true'");
     assert.match(own, /\n {4}needs: pick\n/);
+    assert.match(own, /\n {8}shard: \[1, 2, 3, 4\]\n/);
+    assert.match(own, /PENMOSS_EMULATOR_SHARD: \$\{\{ matrix\.shard \}\}\/4\n/);
+  });
+
+  it('keeps the required check, which passes only when every shard did (A1723)', () => {
+    assert.ok(check);
+    assert.equal(check.title, 'Android app on an emulator (instrumented tests)');
+    assert.ok(check.needs.includes('android-emulator-shard'));
+    assert.equal(check.if, "always() && needs.pick.outputs.android-app == 'true'");
   });
 
   it('enables KVM, makes the AVD, builds before the boot, runs the tests, and always stops the emulator', () => {
