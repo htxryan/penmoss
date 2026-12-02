@@ -312,3 +312,96 @@ test("a phone's formatting bar has Android's buttons, and + opens the blocks", a
   await page.keyboard.press('Escape');
   await expect(actions).toHaveCount(0);
 });
+
+/** A plain green PNG, made here. */
+async function greenPngOf(width: number, height: number): Promise<Buffer> {
+  const { deflateSync, crc32 } = await import('node:zlib');
+  const chunk = (type: string, data: Buffer) => {
+    const length = Buffer.alloc(4);
+    length.writeUInt32BE(data.length);
+    const body = Buffer.concat([Buffer.from(type, 'latin1'), data]);
+    const crc = Buffer.alloc(4);
+    crc.writeUInt32BE(crc32(body));
+    return Buffer.concat([length, body, crc]);
+  };
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header.set([8, 2, 0, 0, 0], 8);
+  const row = Buffer.concat([
+    Buffer.from([0]),
+    Buffer.from(Array(width).fill([0x5b, 0x8c, 0x5a]).flat()),
+  ]);
+  return Buffer.concat([
+    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+    chunk('IHDR', header),
+    chunk('IDAT', deflateSync(Buffer.concat(Array(height).fill(row)))),
+    chunk('IEND', Buffer.alloc(0)),
+  ]);
+}
+
+/** A web page on this computer for the clip test, with a picture. */
+async function fixtureSite(): Promise<{ readonly origin: string; readonly close: () => void }> {
+  const { createServer } = await import('node:http');
+  const article = `<!doctype html><html><head><title>Raised Beds</title></head><body><article>
+    <h1>Raised Beds</h1>
+    <p>Raised beds warm up early in spring and drain well after rain, so seedlings can go in weeks
+    sooner than in open ground. They also keep paths tidy and save your back at weeding time.</p>
+    <h2>Building</h2>
+    <p>Use untreated timber, four boards high, and screw the corners to posts driven well into the
+    soil. Line the base with cardboard to smother the weeds, then fill with compost and topsoil.</p>
+    <p><img src="/bed.png" alt="A finished bed" width="400" height="300"></p>
+    <h2>Planting</h2>
+    <p>Plant closer than you would in rows: a square foot each for lettuce, four to a square for
+    onions, and one courgette to a whole bed. Water at the roots in the morning.</p>
+  </article></body></html>`;
+  const picture = await greenPngOf(400, 300);
+  const server = createServer((request, response) => {
+    if (request.url === '/beds') {
+      response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(article);
+    } else if (request.url === '/bed.png') {
+      response.writeHead(200, { 'content-type': 'image/png' }).end(picture);
+    } else {
+      response.writeHead(404).end();
+    }
+  });
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  const address = server.address() as { port: number };
+  return { origin: `http://127.0.0.1:${address.port}`, close: () => server.close() };
+}
+
+// PEN-213 T4 (A1765): in the browser app, Quick Capture clips a link's page through the relay,
+// which fetches it and its picture; without Browser Rendering there is no Save Screenshot.
+test('Quick Capture saves a link’s page as a new note in Inbox, fetched by the relay', async ({
+  page,
+}, info) => {
+  test.skip(info.project.name === 'phone', 'One size is enough: the form is the Mac app’s own.');
+  const site = await fixtureSite();
+  try {
+    await openApp(page);
+    await visit(page, '/');
+    await page.keyboard.press('ControlOrMeta+Shift+KeyK');
+    const dialog = page.getByTestId('capture-dialog');
+    await dialog.getByTestId('capture-text').fill(`${site.origin}/beds\nFor the allotment`);
+    await expect(dialog.getByTestId('capture-page-text')).toBeChecked();
+    await expect(dialog.getByTestId('capture-screenshot')).toHaveCount(0);
+    await expect(dialog.getByRole('radio', { name: 'New Note in Inbox' })).toBeChecked();
+    await expect(dialog.getByTestId('capture-clip-hint')).toHaveText(
+      'Pages always go in a new note in Inbox.',
+    );
+    await page.screenshot({ path: info.outputPath('capture.png') });
+    await dialog.getByTestId('capture-save').click();
+    await expect(dialog).toHaveCount(0, { timeout: 30_000 });
+
+    await noteId(page, 'Raised Beds');
+    const note = page.getByTestId('note-view');
+    await expect(note.getByRole('heading', { name: 'Building' })).toBeVisible();
+    await expect(note.getByText('For the allotment')).toBeVisible();
+    await expect(note.getByRole('img', { name: 'A finished bed' })).toBeVisible({
+      timeout: 20_000,
+    });
+    await page.screenshot({ path: info.outputPath('note.png') });
+  } finally {
+    site.close();
+  }
+});

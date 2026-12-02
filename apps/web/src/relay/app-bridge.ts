@@ -12,9 +12,19 @@
  * - A kept browser's usage record is the relay's (`/app/analytics`, A1713): the Mac's own host and
  *   store, in an object of the browser's own, so the consent question and Settings → Privacy work
  *   as on a Mac. A shared computer has none, and records nothing.
+ * - Web clips (PEN-213, A1765): the relay fetches the page and its pictures (`/app/clip/…`), and
+ *   draws it for Save Screenshot when it has Browser Rendering.
  * - What needs the Mac is left off: Send Feedback, search by meaning, AI Descriptions, agents and
  *   the CLI, updates, the menu bar, the capture window (A1037). `menu` and `capture` answer nothing.
  */
+import {
+  isClipReason,
+  type ClipHost,
+  type ClipPageAnswer,
+  type ClipPictureAnswer,
+  type ClipRefusal,
+  type ClipRenderAnswer,
+} from '@penmoss/core/clip';
 import { decodeWire, encodeWire, placeKey, type WriterRecord } from '@penmoss/git-notebook';
 import type {
   DesktopAnalytics,
@@ -38,6 +48,8 @@ export interface AppSession {
   readonly relay: string;
   readonly version: string;
   readonly app: string | null;
+  /** Whether the relay can draw a clip's page (Browser Rendering): Save Screenshot (PEN-213). */
+  readonly screenshots?: boolean;
 }
 
 /** How often a browser pushes after edits settle, and pulls (minutes). */
@@ -280,6 +292,8 @@ export function appDesktop(options: Options): PenmossDesktop {
       })
     : null;
 
+  const clip = clipHost(http, own, session.screenshots === true);
+
   return {
     platform: 'relay',
     version: session.version,
@@ -292,6 +306,7 @@ export function appDesktop(options: Options): PenmossDesktop {
     theme: { set: () => undefined },
     git,
     ...(analytics ? { analytics } : {}),
+    clip,
     ...(relay.desktop.githubToken ? { githubToken: relay.desktop.githubToken } : {}),
     clipboard: {
       write: async (data) => {
@@ -407,5 +422,88 @@ function browserAnalytics(port: AnalyticsPort): DesktopAnalytics {
     setLimits: (changes) => status({ op: 'setLimits', changes }),
     showLogFile: () => Promise.resolve(false),
     reportLogs: () => Promise.resolve({ lines: [], bytes: 0 }),
+  };
+}
+
+/**
+ * Web clips through the relay (PEN-213, A1765): `/app/clip/page` and `/app/clip/picture` answer
+ * bytes, a refusal JSON; `render` is there only when the relay can draw a page.
+ */
+export function clipHost(
+  http: typeof fetch,
+  own: Record<string, string>,
+  screenshots: boolean,
+): ClipHost {
+  const ask = async (path: string, body: Record<string, unknown>) => {
+    try {
+      return await http(`/app/clip/${path}`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { ...own, 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+    } catch {
+      return null;
+    }
+  };
+  const refusalIn = async (response: Response | null): Promise<ClipRefusal> => {
+    const answer = (await response?.json().catch(() => null)) as {
+      reason?: unknown;
+      status?: unknown;
+    } | null;
+    if (!isClipReason(answer?.reason)) return { ok: false, reason: 'network' };
+    return typeof answer.status === 'number'
+      ? { ok: false, reason: answer.reason, status: answer.status }
+      : { ok: false, reason: answer.reason };
+  };
+  const isBytes = (response: Response | null): response is Response =>
+    response !== null &&
+    response.ok &&
+    response.headers.get('content-type') === 'application/octet-stream';
+  const host: ClipHost = {
+    page: async (url): Promise<ClipPageAnswer> => {
+      const response = await ask('page', { url });
+      if (!isBytes(response)) return refusalIn(response);
+      const header = (name: string) => decodeURIComponent(response.headers.get(name) ?? '');
+      return {
+        ok: true,
+        url: header('x-penmoss-clip-url') || url,
+        contentType: header('x-penmoss-clip-type') || null,
+        bytes: new Uint8Array(await response.arrayBuffer()),
+      };
+    },
+    picture: async (url): Promise<ClipPictureAnswer> => {
+      const response = await ask('picture', { url });
+      if (!isBytes(response)) return refusalIn(response);
+      return { ok: true, bytes: new Uint8Array(await response.arrayBuffer()) };
+    },
+  };
+  if (!screenshots) return host;
+  return {
+    ...host,
+    render: async (url, want): Promise<ClipRenderAnswer> => {
+      const response = await ask('render', { url, html: want.html, screenshot: want.screenshot });
+      const answer = (await response?.json().catch(() => null)) as {
+        ok?: unknown;
+        url?: unknown;
+        html?: unknown;
+        shot?: { jpeg?: unknown; cut?: unknown } | null;
+      } | null;
+      if (answer?.ok !== true || typeof answer.url !== 'string') {
+        return refusalIn(new Response(JSON.stringify(answer)));
+      }
+      const jpeg = typeof answer.shot?.jpeg === 'string' ? answer.shot.jpeg : null;
+      return {
+        ok: true,
+        url: answer.url,
+        html: typeof answer.html === 'string' ? answer.html : null,
+        shot: jpeg
+          ? {
+              bytes: Uint8Array.from(atob(jpeg), (c) => c.charCodeAt(0)),
+              cut: answer.shot?.cut === true,
+            }
+          : null,
+      };
+    },
   };
 }

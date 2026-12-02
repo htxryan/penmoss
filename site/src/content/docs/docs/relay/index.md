@@ -68,4 +68,4 @@ Everything stays in your Cloudflare account, in the relay's own storage, encrypt
 - your GitHub App's key and secret, your GitHub sign-in, and any notebook tokens;
 - the usage record of each browser you keep notebooks in ([Usage data](/docs/help/usage-data/)).
 
-It never shows a key or token. The relay connects to GitHub and to the sites in `ALLOWED_REDIRECT_HOSTS`. A browser that chose **Share Usage Data** has the relay pass its usage on to Penmoss.
+It never shows a key or token. The relay connects to GitHub, to the sites in `ALLOWED_REDIRECT_HOSTS`, and to the web pages you clip in a browser. A browser that chose **Share Usage Data** has the relay pass its usage on to Penmoss.

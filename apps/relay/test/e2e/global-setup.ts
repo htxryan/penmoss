@@ -71,6 +71,9 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
       `GITHUB_API:${githubOrigin}`,
       '--var',
       `GITHUB_WEB:${githubOrigin}`,
+      // Web clips may reach the suite's fixture site on this computer (PEN-213, A1765).
+      '--var',
+      'PENMOSS_TEST_CLIP_LOCAL:1',
     ],
     {
       cwd: relayDir,

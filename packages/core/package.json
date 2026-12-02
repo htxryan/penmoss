@@ -63,6 +63,7 @@
     "./release-notes": "./src/release-notes.ts",
     "./obsidian": "./src/obsidian.ts",
     "./clip": "./src/clip.ts",
+    "./clip-guard": "./src/clip-guard.ts",
     "./public-address": "./src/public-address.ts"
   },
   "scripts": {

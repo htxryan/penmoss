@@ -32,6 +32,10 @@ export interface LoginEnv extends RelaySettings {
   readonly NOTEBOOK: DurableObjectNamespace;
   /** The app's files (PEN-200, A1710): Workers static assets, absent in a relay built without. */
   readonly ASSETS?: Fetcher;
+  /** Cloudflare Browser Rendering, when the relay has it: a web clip's screenshot (PEN-213). */
+  readonly BROWSER?: BrowserRun;
+  /** The browser app's end-to-end suite only: clips may reach this computer (A1765). */
+  readonly PENMOSS_TEST_CLIP_LOCAL?: string;
 }
 
 /** The one Durable Object: the notebooks, and the relay's settings. */

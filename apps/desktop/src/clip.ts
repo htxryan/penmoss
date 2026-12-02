@@ -25,7 +25,8 @@ import {
 } from '@penmoss/core/clip';
 import { app, BrowserWindow, net, session, type Session, type WebContents } from 'electron';
 import { config } from './app-state';
-import { ClipGuard, Collected, reasonOfError } from './clip-guard';
+import { ClipGuard, Collected } from '@penmoss/core/clip-guard';
+import { reasonOfError } from './clip-guard';
 
 const PARTITION = 'penmoss-clip';
 /** Pictures larger than this are refused here; the store's own limit may be lower. */
