@@ -15,7 +15,6 @@ import app.penmoss.engine.git.GitNotebookView
 import app.penmoss.engine.git.GitNotebooks
 import app.penmoss.engine.git.GitRecovery
 import app.penmoss.engine.git.GitRefusal
-import app.penmoss.engine.git.LocalGitApi
 import app.penmoss.engine.git.OwnerConfirm
 import app.penmoss.engine.git.PageGuard
 import app.penmoss.engine.git.PendingPurge
@@ -53,7 +52,7 @@ import kotlinx.serialization.json.JsonObject
 /**
  * Git notebooks on this phone (T50 G7, G8; A870–A889): the registry and its checks
  * ([GitNotebooks], with JGit), each open notebook's engine page and its own [NotebookGraph] (its own
- * Room database, its notes server through [LocalGitApi]), the commit check page, and the runs the
+ * Room database, its notebook calls through [GitNotebookApi]), the commit check page, and the runs the
  * app and WorkManager make.
  *
  * The page is trusted with nothing the app checks: git calls go through [GitNotebooks.op], the

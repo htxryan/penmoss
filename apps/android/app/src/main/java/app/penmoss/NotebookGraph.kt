@@ -5,7 +5,7 @@ import app.penmoss.capture.Captures
 import app.penmoss.data.Attachments
 import app.penmoss.data.NoteStore
 import app.penmoss.data.PenmossDatabase
-import app.penmoss.engine.api.HttpPenmossApi
+import app.penmoss.engine.api.NotebookApi
 import app.penmoss.engine.api.PenmossApi
 import app.penmoss.editor.OpenEditors
 import app.penmoss.engine.sync.SyncEngine
@@ -40,7 +40,7 @@ class NotebookGraph(
     val notebookId: String,
     val name: String,
     /** Its notes server on the phone. */
-    internal val notesServer: HttpPenmossApi,
+    internal val notesServer: NotebookApi,
 ) {
     companion object {
         /**

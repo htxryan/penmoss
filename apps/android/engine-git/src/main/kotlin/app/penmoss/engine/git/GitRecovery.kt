@@ -82,7 +82,7 @@ class GitRecovery(
     private val engine: GitEngine,
     private val copies: OldCopies,
     private val partChars: Int = GitEngine.PART_CHARS,
-    private val callMs: Long = GitEngine.HTTP_MS,
+    private val callMs: Long = GitEngine.NOTEBOOK_MS,
     private val log: (String) -> Unit = {},
 ) {
     /** One pass: null when there was nothing to bring back. [onEach] hears of each note as it comes back. */

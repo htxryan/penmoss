@@ -1,11 +1,11 @@
 /**
- * Short note references (PEN-69): the local MCP server and the REST routes the CLI calls take a
+ * Short note references (PEN-69): the local MCP server and `LocalNotebook`, which the CLI calls, take a
  * note's short reference (`K7QD-9HTF2CXA`, any case) wherever they take its id, refuse one of
  * another notebook by naming that notebook's server, and list notes with their short ids.
  */
 import { noteRefNamer, notebookTag, shortNoteRef } from '@penmoss/core/note-ref';
 import { describe, expect, it } from 'vitest';
-import { LocalMcpServer, LocalNotebook, localFetch, LOCAL_ORIGIN } from '../src/local';
+import { LocalError, LocalMcpServer, LocalNotebook } from '../src/local';
 import { NOTEBOOK_ID, testNotebook } from './support/notebooks';
 
 interface ToolResult {
@@ -20,15 +20,6 @@ async function setup() {
   const nb = testNotebook();
   const clone = await nb.open('Agent', { create: true, kind: 'agent' });
   const notebook = new LocalNotebook(clone.ops, nb.clock);
-  const fetch = localFetch(notebook);
-  const call = async (method: string, path: string, body?: unknown) => {
-    const response = await fetch(`${LOCAL_ORIGIN}${path}`, {
-      method,
-      headers: {},
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    });
-    return { status: response.status, body: JSON.parse(await response.text()) as never };
-  };
   const mcp = new LocalMcpServer({ use: async (_write, run) => run(notebook) }, 'Work', () => {}, {
     notebookNamed: (tag) => (tag === notebookTag(OTHER_NOTEBOOK) ? 'Personal' : null),
   });
@@ -46,7 +37,7 @@ async function setup() {
   };
   const made = (await tool('create_note', { title: 'Roadmap', markdown: 'Ship short ids.' }))
     .structuredContent as { id: string };
-  return { notebook, call, tool, id: made.id };
+  return { notebook, tool, id: made.id };
 }
 
 describe('short note references (PEN-69)', () => {
@@ -120,16 +111,19 @@ describe('short note references (PEN-69)', () => {
     expect(await titleOf(`${tag}-${later}`)).toBe('Later');
   });
 
-  it('the REST routes take a short id, and find a note by it for the CLI', async () => {
-    const { call, id } = await setup();
+  it('the notebook takes a short id, and finds a note by it for the CLI', async () => {
+    const { notebook, id } = await setup();
     const ref = shortNoteRef(NOTEBOOK_ID, id);
-    const content = await call('GET', `/api/notes/${ref}/content`);
-    expect(content.status).toBe(200);
-    expect(content.body).toMatchObject({ id });
-    const listed = await call('GET', `/api/notes?ref=${ref.toLowerCase()}`);
-    expect(listed.body).toMatchObject({ notes: [{ id, title: 'Roadmap' }] });
-    const other = await call('GET', `/api/notes?ref=${shortNoteRef(OTHER_NOTEBOOK, id)}`);
-    expect(other.status).toBe(404);
-    expect(other.body).toMatchObject({ error: { code: 'other_notebook' } });
+    expect(notebook.content(notebook.noteIdOf(ref))).toMatchObject({ id });
+    expect(notebook.noteIdOf(ref.toLowerCase())).toBe(id);
+    expect(notebook.describe(id)).toMatchObject({ title: 'Roadmap' });
+    let other: unknown;
+    try {
+      notebook.noteIdOf(shortNoteRef(OTHER_NOTEBOOK, id));
+    } catch (error) {
+      other = error;
+    }
+    expect(other).toBeInstanceOf(LocalError);
+    expect(other).toMatchObject({ status: 404, code: 'other_notebook' });
   });
 });

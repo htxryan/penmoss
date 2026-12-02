@@ -6,7 +6,7 @@ import app.penmoss.engine.git.GitEngine
 import app.penmoss.engine.git.GitEngineStatus
 import app.penmoss.engine.git.GitRecovery
 import app.penmoss.engine.git.GitRefusal
-import app.penmoss.engine.git.LocalGitApi
+import app.penmoss.engine.git.GitNotebookApi
 import app.penmoss.engine.git.OwnerAsks
 import app.penmoss.sync.PassOutcome
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -68,7 +68,7 @@ class GitSource internal constructor(private val hub: GitNotebookHub, val localI
                 val entry = hub.notebooks.entry(localId) ?: throw GitRefusal("not_found", "No such git notebook.")
                 (
                     hub.makeGraph?.invoke(localId, entry.notebookId, entry.name) ?: run {
-                        val api = LocalGitApi.api(localId, hub.main().http, asks) { engine() }
+                        val api = GitNotebookApi(asks) { engine() }
                         NotebookGraph(hub.context, hub.main(), PenmossDatabase.open(hub.context, GitNotebookHub.databaseName(localId)), localId, entry.notebookId, entry.name, api)
                     }
                 ).also { graph ->

@@ -9,9 +9,20 @@ import { createFolder, NOTEBOOK_MAP, readSettings, readWorkspace } from '@penmos
 import { describe, expect, it } from 'vitest';
 import { AgentActivity, isPurged, purgedIds } from '../src';
 import { commitPurges } from '../src/purge-check';
-import { LocalNotebook, localFetch, LOCAL_ORIGIN } from '../src/local';
+import { LocalError, LocalNotebook } from '../src/local';
 import type { CommitInfo } from '../src/transport';
 import { testNotebook, type TestClone } from './support/notebooks';
+
+/** The `LocalError` `run` throws: its status and code, as a caller sees them. */
+async function refusalOf(run: () => unknown): Promise<LocalError> {
+  try {
+    await run();
+  } catch (error) {
+    if (error instanceof LocalError) return error;
+    throw error;
+  }
+  throw new Error('expected a refusal');
+}
 
 const activityOf = (clone: TestClone) =>
   new AgentActivity(clone.engine.transport, clone.engine.layout);
@@ -232,48 +243,28 @@ describe('Agent activity in a git notebook (#172, A920)', () => {
     expect([...purgedIds(mac.engine.replica.workspace)]).toEqual([note]);
   });
 
-  it('is for the person: an agent writer is refused, over the same REST shapes as the server', async () => {
+  it('is for the person: an agent writer is refused, in the same shapes as the server', async () => {
     const { nb, mac, agent, projects } = await world();
     agent.ops.renameFolder(projects, 'Work');
     await agent.engine.sync();
     await mac.engine.sync();
-    const fetchAs = (clone: TestClone) => localFetch(new LocalNotebook(clone.ops, nb.clock));
-    const asAgent = fetchAs(agent);
-    const refused = await asAgent(`${LOCAL_ORIGIN}/api/agent-activity`, {
-      method: 'GET',
-      headers: {},
-    });
-    expect(refused.status).toBe(403);
-    expect(JSON.parse(await refused.text())).toMatchObject({
-      error: { code: 'agent_not_allowed' },
+    const asAgent = new LocalNotebook(agent.ops, nb.clock);
+    expect(await refusalOf(() => asAgent.agentActivity())).toMatchObject({
+      status: 403,
+      code: 'agent_not_allowed',
     });
 
-    const asMac = fetchAs(mac);
-    const listed = await asMac(`${LOCAL_ORIGIN}/api/agent-activity`, {
-      method: 'GET',
-      headers: {},
-    });
-    const { entries } = JSON.parse(await listed.text()) as { entries: Array<{ id: number }> };
+    const asMac = new LocalNotebook(mac.ops, nb.clock);
+    const { entries } = await asMac.agentActivity();
     expect(entries).toHaveLength(1);
-    const undone = await asMac(`${LOCAL_ORIGIN}/api/agent-activity/${entries[0]!.id}/undo`, {
-      method: 'POST',
-      headers: {},
-      body: '{}',
-    });
-    expect(undone.status).toBe(200);
-    expect(JSON.parse(await undone.text())).toEqual({
+    expect(await asMac.undoAgentActivity(entries[0]!.id)).toEqual({
       id: entries[0]!.id,
       undone: true,
       alreadyUndone: false,
       notice: null,
     });
     expect(folderNamed(mac, 'Projects')).toBeDefined();
-    const byAgent = await asAgent(`${LOCAL_ORIGIN}/api/agent-activity/${entries[0]!.id}/undo`, {
-      method: 'POST',
-      headers: {},
-      body: '{}',
-    });
-    expect(byAgent.status).toBe(403);
+    expect((await refusalOf(() => asAgent.undoAgentActivity(entries[0]!.id))).status).toBe(403);
   });
   it('never files again a note deleted for good, here or at head: skipped, and said (#174 review)', async () => {
     const { nb, mac, agent, note } = await world();
@@ -410,11 +401,7 @@ describe('Agent activity in a git notebook (#172, A920)', () => {
     await mac.engine.sync();
     const [entry] = (await activityOf(mac).list(mac.engine.replica.workspace, nb.clock())).entries;
     const undo = (notebook: LocalNotebook) =>
-      localFetch(notebook)(`${LOCAL_ORIGIN}/api/agent-activity/${entry!.id}/undo`, {
-        method: 'POST',
-        headers: {},
-        body: '{}',
-      });
+      refusalOf(() => notebook.undoAgentActivity(entry!.id));
     // The agent that made it, after it has synced the change.
     await agent.engine.sync();
     const own = await undo(new LocalNotebook(agent.ops, nb.clock));
@@ -422,10 +409,7 @@ describe('Agent activity in a git notebook (#172, A920)', () => {
     // A person's clone, served to the CLI or an MCP client (agents' sides): refused as well.
     for (const side of ['cli', 'mcp'] as const) {
       const served = await undo(new LocalNotebook(mac.ops, nb.clock, undefined, { side }));
-      expect(served.status).toBe(403);
-      expect(JSON.parse(await served.text())).toMatchObject({
-        error: { code: 'agent_not_allowed' },
-      });
+      expect(served).toMatchObject({ status: 403, code: 'agent_not_allowed' });
     }
     expect(folderNamed(mac, 'Work')).toBeDefined();
     expect(readWorkspace(mac.engine.replica.workspace).folders).toHaveLength(2);

@@ -1,0 +1,393 @@
+package app.penmoss.engine.git
+
+import app.penmoss.engine.api.ActivityUndone
+import app.penmoss.engine.api.AgentActivityList
+import app.penmoss.engine.api.AgentSessionList
+import app.penmoss.engine.api.AiNoteStatus
+import app.penmoss.engine.api.AiNowAnswer
+import app.penmoss.engine.api.BacklinksReply
+import app.penmoss.engine.api.BatchEntry
+import app.penmoss.engine.api.BatchReply
+import app.penmoss.engine.api.BatchRequest
+import app.penmoss.engine.api.CaptureReply
+import app.penmoss.engine.api.CaptureRequest
+import app.penmoss.engine.api.ChangesPage
+import app.penmoss.engine.api.DailyNoteRef
+import app.penmoss.engine.api.DeviceSettingsReply
+import app.penmoss.engine.api.DuplicatedNote
+import app.penmoss.engine.api.FiledNote
+import app.penmoss.engine.api.FolderPatch
+import app.penmoss.engine.api.FolderRef
+import app.penmoss.engine.api.FolderTrashList
+import app.penmoss.engine.api.InFolder
+import app.penmoss.engine.api.NoteHistory
+import app.penmoss.engine.api.NotePlace
+import app.penmoss.engine.api.NotebookApi
+import app.penmoss.engine.api.PenmossJson
+import app.penmoss.engine.api.RemovedItems
+import app.penmoss.engine.api.RestoredFolder
+import app.penmoss.engine.api.RestoredNote
+import app.penmoss.engine.api.RestoredVersion
+import app.penmoss.engine.api.RevertedVersion
+import app.penmoss.engine.api.SampleNotesRef
+import app.penmoss.engine.api.SettingsChange
+import app.penmoss.engine.api.SettingsReply
+import app.penmoss.engine.api.SyncTree
+import app.penmoss.engine.api.TagChange
+import app.penmoss.engine.api.TagChangeReply
+import app.penmoss.engine.api.TagChanges
+import app.penmoss.engine.api.TagList
+import app.penmoss.engine.api.TagRenameReply
+import app.penmoss.engine.api.TagsToDescribe
+import app.penmoss.engine.api.TakenBundle
+import app.penmoss.engine.api.TransferBundleReply
+import app.penmoss.engine.api.TrashedNote
+import app.penmoss.engine.api.TrashList
+import app.penmoss.engine.api.VersionDetail
+import app.penmoss.engine.api.AgentActivityEntry
+import app.penmoss.engine.api.TrashListed
+import app.penmoss.engine.api.TrashedFolderListed
+import app.penmoss.engine.api.TagCount
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import java.io.File
+import java.io.IOException
+
+/**
+ * A git notebook's API on the phone (A874, A1753): each `PenmossApi` method is one named call to
+ * the notebook's engine page ([GitEngine.notebook]), with its arguments and answer as JSON. So
+ * Room's sync, the Senders, the note screens and the editor work for a git notebook, and nothing
+ * about it leaves the phone but through git (A828). [engine] is the notebook's page, opened when
+ * the first call comes. Delete for good and History's restore go to the page, which asks the
+ * owner through [GitNotebooks.confirmPurge] in the notebook's own words (A877).
+ */
+class GitNotebookApi(
+    private val asks: OwnerAsks,
+    private val limits: Limits = Limits(),
+    private val engine: suspend () -> GitEngine,
+) : NotebookApi {
+    /**
+     * How long a call may take (A887): [requestMs] of the notebook's own time; for one that asks
+     * the person, the time they are asked does not count, up to [askedMs] in all; and once they
+     * confirmed, [afterMs] more for the page to finish what they confirmed.
+     */
+    data class Limits(
+        val requestMs: Long = GitEngine.NOTEBOOK_MS,
+        val askedMs: Long = 10 * 60_000L,
+        val afterMs: Long = GitEngine.NOTEBOOK_MS,
+        val stepMs: Long = 250,
+    )
+
+    override suspend fun changes(since: Long): ChangesPage =
+        read("changes", ChangesPage.serializer()) { put("since", since) }
+
+    override suspend fun batch(notes: List<BatchEntry>): BatchReply =
+        read("batch", BatchReply.serializer(), encode(BatchRequest.serializer(), BatchRequest(notes)))
+
+    override suspend fun tree(since: String?): SyncTree =
+        read("tree", SyncTree.serializer()) { if (since != null) put("since", since) }
+
+    override suspend fun dailyNote(date: String?, period: String): DailyNoteRef =
+        read("dailyNote", DailyNoteRef.serializer()) {
+            if (date != null) put("date", date)
+            put("period", period)
+        }
+
+    override suspend fun capture(request: CaptureRequest): CaptureReply =
+        read("capture", CaptureReply.serializer(), encode(CaptureRequest.serializer(), request))
+
+    override suspend fun sampleNotes(): String? = read("sampleNotes", SampleNotesRef.serializer()).id
+
+    override suspend fun tags(): List<TagCount> = read("tags", TagList.serializer()).tags
+
+    override suspend fun renameTag(from: String, to: String, noteIds: List<String>): TagRenameReply =
+        read("renameTag", TagRenameReply.serializer()) {
+            put("from", from)
+            put("to", to)
+            put("noteIds", JsonArray(noteIds.map(::JsonPrimitive)))
+        }
+
+    override suspend fun duplicateNote(noteId: String): DuplicatedNote =
+        read("duplicateNote", DuplicatedNote.serializer()) { put("id", noteId) }
+
+    override suspend fun transferBundle(notes: List<String>, folders: List<String>): JsonObject =
+        read("transferBundle", TransferBundleReply.serializer(), transferItems(notes, folders)).bundle
+
+    override suspend fun transferTake(bundle: JsonObject, folderId: String?, tags: Boolean): TakenBundle =
+        read("transferTake", TakenBundle.serializer()) {
+            put("bundle", bundle)
+            put("folderId", nullable(folderId))
+            put("tags", tags)
+        }
+
+    override suspend fun transferRemove(notes: List<String>, folders: List<String>): RemovedItems =
+        read("transferRemove", RemovedItems.serializer(), transferItems(notes, folders))
+
+    private fun transferItems(notes: List<String>, folders: List<String>) = buildJsonObject {
+        put("notes", JsonArray(notes.map(::JsonPrimitive)))
+        put("folders", JsonArray(folders.map(::JsonPrimitive)))
+    }
+
+    override suspend fun putSettings(change: SettingsChange): SettingsReply =
+        read("putSettings", SettingsReply.serializer(), encode(SettingsChange.serializer(), change))
+
+    override suspend fun deviceSettings(): DeviceSettingsReply = read("deviceSettings", DeviceSettingsReply.serializer())
+
+    override suspend fun changeDeviceSettings(set: JsonObject): DeviceSettingsReply =
+        read("changeDeviceSettings", DeviceSettingsReply.serializer()) { put("set", set) }
+
+    override suspend fun agentSessions(): AgentSessionList = read("agentSessions", AgentSessionList.serializer())
+
+    override suspend fun moveNote(noteId: String, folderId: String?, from: InFolder?, place: NotePlace?): FiledNote {
+        // `folderId` is sent even when null, which files the note at the top level; so is
+        // `fromFolderId` when there is one, null meaning the top level.
+        val reply = call("moveNote") {
+            put("id", noteId)
+            put("folderId", nullable(folderId))
+            if (from != null) put("fromFolderId", nullable(from.folderId))
+            if (place != null) put("place", placeOf(place.before, place.after))
+        }.value as? JsonObject
+        // The folder the notebook filed it in (a gone folder's safe place, A757).
+        val used = reply?.get("folderId") ?: return FiledNote(folderId)
+        return FiledNote(if (used is JsonNull) null else used.jsonPrimitive.content)
+    }
+
+    override suspend fun createFolder(id: String, name: String, parentId: String?): FolderRef =
+        read("createFolder", FolderRef.serializer()) {
+            put("id", id)
+            put("name", name)
+            put("parentId", nullable(parentId))
+        }
+
+    override suspend fun patchFolder(id: String, patch: FolderPatch): FolderRef {
+        val from = buildJsonObject {
+            if (patch.checkName) put("name", patch.fromName ?: "")
+            if (patch.checkParent) put("parentId", nullable(patch.fromParentId))
+        }
+        return read("patchFolder", FolderRef.serializer()) {
+            put("id", id)
+            patch.name?.let { put("name", it) }
+            if (patch.changeParent) put("parentId", nullable(patch.parentId))
+            patch.sortMode?.let { put("sortMode", it) }
+            if (from.isNotEmpty()) put("from", from)
+            patch.place?.let { put("place", placeOf(it.before, it.after)) }
+        }
+    }
+
+    override suspend fun setRootSortMode(sortMode: String) {
+        call("setRootSortMode") { put("sortMode", sortMode) }
+    }
+
+    override suspend fun aiSetting(folderId: String?): String =
+        read("aiSetting", AiValue.serializer()) { if (folderId != null) put("folderId", folderId) }.value
+
+    override suspend fun setAiSetting(folderId: String?, value: String): String =
+        read("setAiSetting", AiValue.serializer()) {
+            if (folderId != null) put("folderId", folderId)
+            put("value", value)
+        }.value
+
+    override suspend fun aiNote(noteId: String): AiNoteStatus = read("aiNote", AiNoteStatus.serializer()) { put("id", noteId) }
+
+    override suspend fun describeNow(noteId: String): AiNowAnswer =
+        read("describeNow", AiNowAnswer.serializer()) { put("id", noteId) }
+
+    override suspend fun describeAll(folderId: String?): Int =
+        read("describeAll", AiCount.serializer()) { put("folderId", nullable(folderId)) }.count
+
+    override suspend fun setTagDescription(tag: String, description: String): String? =
+        read("setTagDescription", TagDescribed.serializer()) {
+            put("tag", tag)
+            put("description", description)
+        }.description
+
+    override suspend fun changeTags(changes: List<TagChange>): TagChangeReply =
+        read("changeTags", TagChangeReply.serializer(), encode(TagChanges.serializer(), TagChanges(changes)))
+
+    override suspend fun undoTagChange(undo: String): TagChangeReply =
+        read("undoTagChange", TagChangeReply.serializer()) { put("undo", undo) }
+
+    override suspend fun describeTag(tag: String): AiNowAnswer = read("describeTag", AiNowAnswer.serializer()) { put("tag", tag) }
+
+    override suspend fun describeAllTags(replace: Boolean): Int =
+        read("describeAllTags", AiCount.serializer()) { put("replace", replace) }.count
+
+    override suspend fun tagsToDescribe(): TagsToDescribe = read("tagsToDescribe", TagsToDescribe.serializer())
+
+    override suspend fun deleteFolder(id: String): Boolean = read("deleteFolder", FolderDeleted.serializer()) { put("id", id) }.deleted
+
+    override suspend fun trashNote(noteId: String, knownSeq: Long): TrashedNote =
+        read("trashNote", TrashedNote.serializer()) {
+            put("id", noteId)
+            put("knownSeq", knownSeq)
+        }
+
+    override suspend fun restoreNote(noteId: String): RestoredNote = read("restoreNote", RestoredNote.serializer()) { put("id", noteId) }
+
+    override suspend fun trash(): List<TrashListed> = read("trash", TrashList.serializer()).notes
+
+    override suspend fun folderTrash(): List<TrashedFolderListed> = read("folderTrash", FolderTrashList.serializer()).folders
+
+    override suspend fun restoreFolder(id: String): RestoredFolder = read("restoreFolder", RestoredFolder.serializer()) { put("id", id) }
+
+    override suspend fun agentActivity(): List<AgentActivityEntry> = read("agentActivity", AgentActivityList.serializer()).entries
+
+    override suspend fun undoAgentActivity(id: Long): ActivityUndone =
+        read("undoAgentActivity", ActivityUndone.serializer()) { put("id", id) }
+
+    override suspend fun history(noteId: String): NoteHistory = read("history", NoteHistory.serializer()) { put("id", noteId) }
+
+    override suspend fun backlinks(noteId: String, title: String): BacklinksReply =
+        read("backlinks", BacklinksReply.serializer()) { put("id", noteId) }
+
+    override suspend fun versionDetail(noteId: String, version: Long): VersionDetail =
+        read("versionDetail", VersionDetail.serializer(), version(noteId, version))
+
+    override suspend fun restoreVersion(noteId: String, version: Long): RestoredVersion =
+        decode(RestoredVersion.serializer(), call("restoreVersion", version(noteId, version), ask = OwnerAsks.restore(noteId, version)))
+
+    override suspend fun revertVersion(noteId: String, version: Long): RevertedVersion =
+        decode(RevertedVersion.serializer(), call("revertVersion", version(noteId, version), ask = OwnerAsks.restore(noteId, version)))
+
+    override suspend fun saveVersion(noteId: String) {
+        call("saveVersion") { put("id", noteId) }
+    }
+
+    override suspend fun purgeNote(noteId: String) {
+        call("purgeNote", buildJsonObject { put("id", noteId) }, ask = OwnerAsks.purge(noteId))
+    }
+
+    private fun version(noteId: String, version: Long) = buildJsonObject {
+        put("id", noteId)
+        put("version", version)
+    }
+
+    override suspend fun putAttachment(sha256: String, file: File, noteId: String?, ext: String?) {
+        val args = buildJsonObject {
+            put("sha256", sha256)
+            if (noteId != null) put("note", noteId)
+            if (ext != null) put("ext", ext)
+        }
+        call("putAttachment", args, file.readBytes())
+    }
+
+    override suspend fun attachmentSize(sha256: String): Long? =
+        read("attachmentSize", AttachmentSize.serializer()) { put("sha256", sha256) }.size?.takeIf { it >= 0 }
+
+    override suspend fun attachment(sha256: String): ByteArray =
+        call("attachment") { put("sha256", sha256) }.bytes ?: ByteArray(0)
+
+    private suspend fun <T> read(op: String, serializer: KSerializer<T>, args: JsonObject = EMPTY): T =
+        decode(serializer, call(op, args))
+
+    private suspend fun <T> read(
+        op: String,
+        serializer: KSerializer<T>,
+        args: kotlinx.serialization.json.JsonObjectBuilder.() -> Unit,
+    ): T = read(op, serializer, buildJsonObject(args))
+
+    private suspend fun call(op: String, args: kotlinx.serialization.json.JsonObjectBuilder.() -> Unit): NotebookReply =
+        call(op, buildJsonObject(args))
+
+    private fun <T> decode(serializer: KSerializer<T>, reply: NotebookReply): T =
+        PenmossJson.decodeFromJsonElement(serializer, reply.value)
+
+    private fun <T> encode(serializer: KSerializer<T>, value: T): JsonObject =
+        PenmossJson.encodeToJsonElement(serializer, value).jsonObject
+
+    /**
+     * One call to the page, within [Limits]. A refusal is the notebook's [ApiException]; a page
+     * that can't answer (closed, not open, out of time) is an [IOException], as a network failure
+     * was, so the sync tries again later. [ask]: the owner check the page may ask for while it runs.
+     */
+    private suspend fun call(op: String, args: JsonObject, bytes: ByteArray? = null, ask: String? = null): NotebookReply {
+        val asked = ask?.let(asks::begin)
+        try {
+            return if (asked == null) {
+                withTimeout(limits.requestMs) { engine().notebook(op, args, bytes) }
+            } else {
+                asking(asked) { engine().notebook(op, args, bytes, timeoutMs = null) }
+            }
+        } catch (error: TimeoutCancellationException) {
+            throw IOException("The notebook did not answer in time", error)
+        } catch (error: GitChannelException) {
+            throw IOException("The notebook could not answer: ${error.message}", error)
+        } catch (error: GitRefusal) {
+            throw IOException("The notebook could not open: ${error.message}", error)
+        } finally {
+            asked?.let { asks.end(it) }
+        }
+    }
+
+    /**
+     * A call that may ask the person (A887): its own time runs only while they are not being
+     * asked. Out of time before they confirmed: withdrawn, so a later confirmation does nothing,
+     * and the app says it failed. Confirmed: it goes on, and the page has [Limits.afterMs] to
+     * finish it; past that the app cannot tell, and says so.
+     */
+    private suspend fun <T> asking(ask: OwnerAsks.Ask, call: suspend () -> T): T = coroutineScope {
+        val work = async { call() }
+        val began = System.currentTimeMillis()
+        var confirmedAt = -1L
+        while (true) {
+            val done = withTimeoutOrNull(limits.stepMs) { work.await() }
+            if (done != null || work.isCompleted) return@coroutineScope done ?: work.await()
+            val now = System.currentTimeMillis()
+            if (ask.committed) {
+                if (confirmedAt < 0) confirmedAt = now
+                if (now - confirmedAt > limits.afterMs) {
+                    work.cancel()
+                    throw IOException("The notebook did not answer after you confirmed. It may have done it: check before trying again.")
+                }
+                continue
+            }
+            val own = now - began - ask.promptedMs()
+            if ((own > limits.requestMs || now - began > limits.askedMs) && ask.withdraw()) {
+                work.cancel()
+                throw IOException("The notebook did not answer in time, so nothing was done.")
+            }
+        }
+        @Suppress("UNREACHABLE_CODE")
+        error("unreachable")
+    }
+
+    private fun nullable(value: String?): JsonElement = value?.let(::JsonPrimitive) ?: JsonNull
+
+    private fun placeOf(before: String?, after: String?) = buildJsonObject {
+        before?.let { put("before", it) }
+        after?.let { put("after", it) }
+    }
+
+    @Serializable
+    private data class TagDescribed(val tag: String = "", val description: String? = null)
+
+    @Serializable
+    private data class AiValue(val value: String)
+
+    @Serializable
+    private data class AiCount(val count: Int = 0)
+
+    @Serializable
+    private data class FolderDeleted(val deleted: Boolean = false)
+
+    @Serializable
+    private data class AttachmentSize(val size: Long? = null)
+
+    private companion object {
+        val EMPTY = JsonObject(emptyMap())
+    }
+}

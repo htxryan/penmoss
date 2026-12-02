@@ -9,7 +9,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
-import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -24,7 +23,7 @@ import java.io.File
 
 /**
  * Android's git notebooks against the Node engine (T50 G7, A878): Kotlin's `GitNotebooks`,
- * `JGitTransport` and `LocalGitApi`, with Room's `SyncEngine` (its in-memory store), drive the
+ * `JGitTransport` and `GitNotebookApi`, with Room's `SyncEngine` (its in-memory store), drive the
  * engine page the APK ships, under Node; the CLI's own commands (the Mac's and the CLI's engine,
  * over system git) sync the same bare repository. Each side reads what the other wrote, both ways.
  */
@@ -153,7 +152,7 @@ class GitCrossEngineTest {
         assertTrue("a first open is a fresh store", engine.fresh)
         // The page could not ask to be kept (no StorageManager under Node): null, as recorded.
         assertEquals(null, engine.persisted)
-        val api = LocalGitApi.api(localId, OkHttpClient(), phone.asks) { engine }
+        val api = GitNotebookApi(phone.asks) { engine }
         val store = InMemorySyncStore()
         val copies = StoreCopies(store)
         val sync = SyncEngine(api, store) { _: ExchangeResult -> }
@@ -251,7 +250,7 @@ class GitCrossEngineTest {
         val entry = phone.notebooks.entry(localId)!!
         val engine = phone.engine(localId)
         engine.open(entry, label, front = false)
-        val api = LocalGitApi.api(localId, OkHttpClient(), phone.asks) { engine }
+        val api = GitNotebookApi(phone.asks) { engine }
         val store = InMemorySyncStore()
         val sync = SyncEngine(api, store) { _: ExchangeResult -> }
         val roadmap = "01JBN0000000000000000000T1"
@@ -297,7 +296,7 @@ class GitCrossEngineTest {
         val state = File(phone.dir, "page")
         var engine = phone.engine(localId, state)
         engine.open(entry, label, front = false)
-        val api = LocalGitApi.api(localId, OkHttpClient(), phone.asks) { engine }
+        val api = GitNotebookApi(phone.asks) { engine }
         val store = InMemorySyncStore()
         val copies = StoreCopies(store)
         val sync = SyncEngine(api, store) { _: ExchangeResult -> }
@@ -343,7 +342,7 @@ class GitCrossEngineTest {
         val state = File(phone.dir, "page")
         var engine = phone.engine(localId, state)
         engine.open(entry, label, front = false)
-        val api = LocalGitApi.api(localId, OkHttpClient(), phone.asks) { engine }
+        val api = GitNotebookApi(phone.asks) { engine }
         val store = InMemorySyncStore()
         val copies = StoreCopies(store)
         val sync = SyncEngine(api, store) { _: ExchangeResult -> }
@@ -434,7 +433,7 @@ class GitCrossEngineTest {
         assertTrue(line, line.startsWith("ecdsa-sha2-nistp256 "))
         val engine = phone.engine(localId)
         engine.open(phone.notebooks.entry(localId)!!, "Penmoss for Android (Pixel)", front = false)
-        val api = LocalGitApi.api(localId, OkHttpClient(), phone.asks) { engine }
+        val api = GitNotebookApi(phone.asks) { engine }
         val store = InMemorySyncStore()
         val sync = SyncEngine(api, store)
         val note = "01JBN0000000000000000000S1"
@@ -487,7 +486,7 @@ class GitCrossEngineTest {
         assertNull(added.notebook.author)
         val engine = phone.engine(localId)
         engine.open(phone.notebooks.entry(localId)!!, "Penmoss for Android (Pixel)", front = false)
-        val api = LocalGitApi.api(localId, OkHttpClient(), phone.asks) { engine }
+        val api = GitNotebookApi(phone.asks) { engine }
         val store = InMemorySyncStore()
         val sync = SyncEngine(api, store)
         val authorOf = { SignatureChecks.run(remote, "git", "log", "-1", "--format=%an <%ae>", "main").second.trim() }
@@ -536,7 +535,7 @@ class GitCrossEngineTest {
         val localId = added.notebook.localId
         val engine = phone.engine(localId)
         engine.open(phone.notebooks.entry(localId)!!, "Penmoss for Android (Pixel)", front = false)
-        val api = LocalGitApi.api(localId, OkHttpClient(), phone.asks) { engine }
+        val api = GitNotebookApi(phone.asks) { engine }
         assertEquals("synced", engine.sync().phase)
 
         // Ryan adds the repository at the terminal; an agent's clone of it on the same machine.
@@ -571,7 +570,7 @@ class GitCrossEngineTest {
         val added = phone.notebooks.add(GitTestRepos.url(remote), "main", "", "Journal") as AddResult.Added
         val engine = phone.engine(added.notebook.localId)
         engine.open(phone.notebooks.entry(added.notebook.localId)!!, "Penmoss for Android (Pixel)", front = false)
-        val api = LocalGitApi.api(added.notebook.localId, OkHttpClient(), phone.asks) { engine }
+        val api = GitNotebookApi(phone.asks) { engine }
         assertEquals("synced", engine.sync().phase)
         val pins = kotlinx.serialization.json.JsonArray(listOf(kotlinx.serialization.json.JsonPrimitive("01JBN0000000000000000000P1")))
         val changed = api.changeDeviceSettings(
@@ -585,7 +584,7 @@ class GitCrossEngineTest {
         val joined = other.notebooks.add(GitTestRepos.url(remote), "main", "", "Journal") as AddResult.Added
         val otherEngine = other.engine(joined.notebook.localId)
         otherEngine.open(other.notebooks.entry(joined.notebook.localId)!!, "Penmoss for Android (Tablet)", front = false)
-        val otherApi = LocalGitApi.api(joined.notebook.localId, OkHttpClient(), other.asks) { otherEngine }
+        val otherApi = GitNotebookApi(other.asks) { otherEngine }
         assertEquals("synced", otherEngine.sync().phase)
         val read = otherApi.tree(null).device!!
         assertEquals(kotlinx.serialization.json.JsonPrimitive("dark"), read["theme.mode"])
@@ -614,7 +613,7 @@ class GitCrossEngineTest {
         val entry = phone.notebooks.entry(localId)!!
         val engine = phone.engine(localId)
         engine.open(entry, "Penmoss for Android (Pixel)", front = false)
-        val api = LocalGitApi.api(localId, OkHttpClient(), phone.asks) { engine }
+        val api = GitNotebookApi(phone.asks) { engine }
         val store = InMemorySyncStore()
         val texts = mutableMapOf<String, String>()
         val sync = SyncEngine(api, store) { result: ExchangeResult -> result.text?.let { texts[result.noteId] = it } }
@@ -673,7 +672,7 @@ class GitCrossEngineTest {
         val localId = added.notebook.localId
         val engine = phone.engine(localId)
         engine.open(phone.notebooks.entry(localId)!!, "Penmoss for Android (Pixel)", front = false)
-        val api = LocalGitApi.api(localId, OkHttpClient(), phone.asks) { engine }
+        val api = GitNotebookApi(phone.asks) { engine }
         val store = InMemorySyncStore()
         val sync = SyncEngine(api, store)
         engine.sync()
@@ -743,7 +742,7 @@ class GitCrossEngineTest {
         val second = phone.engine(localId, state)
         val epoch = second.open(phone.notebooks.entry(localId)!!, "Penmoss for Android (Pixel)", front = false)
         assertEquals("the same store: the same epoch", first.epoch, epoch)
-        val api = LocalGitApi.api(localId, OkHttpClient(), phone.asks) { second }
+        val api = GitNotebookApi(phone.asks) { second }
         val store = InMemorySyncStore()
         SyncEngine(api, store).sync()
         assertEquals(setOf("First", "Second"), store.notes.values.map { it.title }.toSet())
@@ -763,7 +762,7 @@ class GitCrossEngineTest {
         // The repository can't be reached (the phone is offline): the capture is kept, never sent anywhere else.
         val away = File(remote.parentFile, "away.git")
         assertTrue(remote.renameTo(away))
-        val api = LocalGitApi.api(localId, OkHttpClient(), phone.asks) { engine }
+        val api = GitNotebookApi(phone.asks) { engine }
         val reply = api.capture(
             app.penmoss.engine.api.CaptureRequest("cap-1", "Call the plumber\nabout the boiler", app.penmoss.engine.api.CaptureRequest.INBOX, clock, timeZone = "America/Chicago"),
         )

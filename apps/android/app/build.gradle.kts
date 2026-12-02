@@ -298,6 +298,8 @@ dependencies {
     testImplementation(libs.androidx.test.junit)
     testImplementation(libs.coroutines.test)
     testImplementation(libs.okhttp.mockwebserver)
+    // HttpPenmossApi: the tests' scripted notebook on a MockWebServer (A1753).
+    testImplementation(testFixtures(project(":engine-bridge")))
     testImplementation(libs.work.testing)
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.compose.ui.test.junit4)
