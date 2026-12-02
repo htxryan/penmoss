@@ -42,8 +42,11 @@ case "$1 $2" in
   'shell getprop') if alive && [ -z "\${STUB_NEVER_BOOTS:-}" ]; then echo 1; else echo 0; fi ;;
   'shell dumpsys')
     # STUB_ANR_LOOKS: how many looks see System UI's "isn't responding" dialog first.
+    # STUB_ANR_FIRST_BOOT: the first boot's System UI never answers again; the next one does.
     n="$(cat "$STUB_DIR/anr" 2>/dev/null || echo "\${STUB_ANR_LOOKS:-0}")"
-    if [ "$n" -gt 0 ]; then
+    if [ -n "\${STUB_ANR_FIRST_BOOT:-}" ] && [ "$(cat "$STUB_DIR/boots")" = 1 ]; then
+      echo '  mCurrentFocus=Window{1 u0 Application Not Responding: com.android.systemui}'
+    elif [ "$n" -gt 0 ]; then
       echo $((n - 1)) >"$STUB_DIR/anr"
       echo '  mCurrentFocus=Window{1 u0 Application Not Responding: com.android.systemui}'
     else
@@ -59,6 +62,7 @@ const EMULATOR = `#!/bin/sh
 echo "emulator $*" >>"$STUB_LOG"
 echo "emulator-env ANDROID_AVD_HOME=$ANDROID_AVD_HOME ANDROID_ADB_SERVER_PORT=$ANDROID_ADB_SERVER_PORT" >>"$STUB_LOG"
 [ -n "\${STUB_EMULATOR_DIES:-}" ] && exit 1
+echo $(( $(cat "$STUB_DIR/boots" 2>/dev/null || echo 0) + 1 )) >"$STUB_DIR/boots"
 echo $$ >"$STUB_DIR/emulator.pid"
 exec sleep 60
 `;
@@ -288,6 +292,28 @@ describe(
       assert.ok(idle >= 0 && idle < tap && tap < gradle, r.calls.join('\n'));
       assert.match(r.stdout, /com\.android\.systemui wasn't responding after \d+s: pressed Wait/);
       assert.match(r.stdout, /\[emulator\] settled in \d+s/);
+    });
+
+    it('boots the emulator again, once, when System UI never settles, then runs the tests (A1761)', async () => {
+      const f = fixture();
+      await f.makeAvd();
+      const r = await f.run(['test'], {
+        STUB_ANR_FIRST_BOOT: '1',
+        PENMOSS_EMULATOR_SETTLE_SECONDS: '3',
+        PENMOSS_EMULATOR_BUILD: '1',
+      });
+      assert.equal(r.status, 0, r.stdout);
+      assert.match(r.stdout, /didn't settle in 3s/);
+      assert.match(r.stdout, /::warning::emulator-5580 didn't settle; starting it again/);
+      const boots = r.calls.flatMap((c, i) => (c.startsWith('emulator ') ? [i] : []));
+      const kill = r.calls.indexOf('adb -s emulator-5580 emu kill');
+      const tests = r.calls.findIndex((c) => c.includes(':app:connectedDebugAndroidTest'));
+      assert.equal(boots.length, 2, r.calls.join('\n'));
+      assert.ok(boots[0] < kill && kill < boots[1] && boots[1] < tests, r.calls.join('\n'));
+      // The APKs build once, beside the first boot.
+      assert.equal(r.calls.filter((c) => c.includes(':app:assembleDebug ')).length, 1);
+      assert.match(r.stdout, /\[emulator\] settled in \d+s/);
+      assert.doesNotMatch(r.stdout, /the second time either/);
     });
 
     it("uses 5580 and adb's 5050 even when a slot's settings are in the environment", async () => {

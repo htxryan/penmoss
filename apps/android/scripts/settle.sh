@@ -17,6 +17,9 @@ pause() {
 waited=0
 pressed=-10
 focus=''
+# 1 once settle_device saw the device settle: read by its callers (A1761).
+# shellcheck disable=SC2034
+settled=0
 
 # The window that has the input focus now, as dumpsys names it.
 focus_now() {
@@ -52,8 +55,11 @@ press_wait() {
 # broadcasts to drain, then for the launcher to hold the focus, with no dialog in front, for
 # QUIET_SECONDS in a row, answering any "isn't responding" dialog with Wait (press_wait). Hiding
 # error dialogs instead is worse: Android then restarts System UI, whose theme overlays change
-# the configuration and recreate the activity under test.
+# the configuration and recreate the activity under test. Sets `settled` to 1 if it did, else 0,
+# for a caller that boots the emulator again rather than test on it (A1761).
+# shellcheck disable=SC2034
 settle_device() {
+  settled=0
   "$ADB" -s "$ANDROID_SERIAL" shell am wait-for-broadcast-idle >/dev/null 2>&1 &
   idle=$!
   waited=0
@@ -68,7 +74,7 @@ settle_device() {
   while [ "$quiet" -lt "$QUIET_SECONDS" ]; do
     if [ "$waited" -ge "$SETTLE_SECONDS" ]; then
       echo "$SETTLE_TAG the emulator didn't settle in ${SETTLE_SECONDS}s; the focus is on: ${focus:-nothing}" >&2
-      break
+      return 0
     fi
     focus="$(focus_now)"
     case "$focus" in
@@ -80,6 +86,7 @@ settle_device() {
     pause 1
     waited=$((waited + 1))
   done
+  settled=1
   echo "$SETTLE_TAG settled in ${waited}s"
 }
 
