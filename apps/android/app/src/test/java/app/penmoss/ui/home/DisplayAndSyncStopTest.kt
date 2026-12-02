@@ -177,7 +177,7 @@ class DisplayAndSyncStopTest {
         compose.onNodeWithText("Shows 10").assertExists()
     }
 
-    /** PEN-156, A1605: Home's shortcuts and sections are kept for the phones, and the phone marks both groups. */
+    /** A1626: Home's shortcuts and sections stay on this phone, and the laptop marks both groups. */
     @Test
     fun homesGroupsCarryTheThisPhoneOnlyMark() {
         compose.setContent {

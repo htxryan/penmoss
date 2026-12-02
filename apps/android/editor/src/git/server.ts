@@ -18,7 +18,7 @@
  * The epoch (A1735) is the engine store's own: a store made afresh (its data lost) has a new one,
  * so every copy on the phone is replaced from git instead of being merged into nothing.
  */
-import { isNotebookSetting, type SettingsPlatform } from '@penmoss/core/settings';
+import { isNotebookSetting } from '@penmoss/core/settings';
 import {
   isPurged,
   isUpdate,
@@ -176,8 +176,6 @@ const SHA256 = /^[0-9a-f]{64}$/;
 
 /** The app's own route for them: only Penmoss's Kotlin reaches this server (never an agent). */
 const DEVICE_SETTINGS_PATH = '/android/device-settings';
-/** Every phone shares the phones' copy of the look and layout (PEN-156, A1605). */
-const SETTINGS_PLATFORM: SettingsPlatform = 'mobile';
 /**
  * The agent sessions the WorkspaceDoc lists (T60, A1060, A1076), for Send to… and the gone check:
  * the app's own route, as the device settings'.
@@ -537,17 +535,16 @@ export class LocalServer {
 
   /**
    * The device map (A1014): every `device/<key>`, the notebook's own keys left out as the Mac does,
-   * with the phones' own copy of the look and layout over the shared one (PEN-156, A1605).
+   * one copy for every Mac and phone (A1741).
    */
   deviceSettings(): Record<string, unknown> {
-    return deviceSettings(this.workspace, SETTINGS_PLATFORM);
+    return deviceSettings(this.workspace);
   }
 
   /**
    * `PUT /android/device-settings` `{ set: { key: value | null } }` (A1014): each written as the
    * Mac writes it (`writeSetting`, the JSON value as it is), a null removing it so its default
-   * shows. The look and layout go to the phones' own copy (`mobile/<key>`, A1605), the Macs' and
-   * the shared value left alone. Answers the device map after the change.
+   * shows. Answers the device map after the change.
    */
   private async changeDeviceSettings(body: Body): Promise<LocalReply> {
     const set = body['set'];
@@ -577,13 +574,7 @@ export class LocalServer {
       await this.write(() => {
         this.workspace.transact(() => {
           for (const [key, value] of writes) {
-            writeSetting(
-              this.workspace,
-              key,
-              value === null ? undefined : value,
-              null,
-              SETTINGS_PLATFORM,
-            );
+            writeSetting(this.workspace, key, value === null ? undefined : value);
           }
         });
       });

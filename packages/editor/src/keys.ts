@@ -6,6 +6,7 @@
  * `KeyboardEvent.code`, so ⌥ on macOS (which changes `key`) and keyboard
  * layouts do not change the combination.
  */
+import { SHORTCUT_SETTING_PREFIX } from '@penmoss/core/settings';
 
 export const isApplePlatform = (): boolean =>
   typeof navigator !== 'undefined' &&
@@ -278,7 +279,7 @@ export const BROWSER_RESERVED: ReadonlySet<string> = new Set([
 ]);
 
 /** Synced settings hold each command's bindings under this prefix: `keys.<command id>` (A70). */
-export const BINDING_PREFIX = 'keys.';
+export const BINDING_PREFIX = SHORTCUT_SETTING_PREFIX;
 
 /**
  * The bindings this device can use (A90), shared by the web, the Mac app and the Android

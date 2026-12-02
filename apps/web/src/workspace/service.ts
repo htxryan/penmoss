@@ -7,7 +7,7 @@
  */
 import { ulid } from '@penmoss/core/ids';
 import type { PeriodKind } from '@penmoss/core/periodic';
-import { isLocalSetting, type SettingsPlatform } from '@penmoss/core/settings';
+import { isLocalSetting } from '@penmoss/core/settings';
 import { type SortMode } from '@penmoss/core/workspace';
 import type { ReplicaStore } from '@penmoss/model/record';
 import { ReplicaKeeper } from '../store/keeper';
@@ -43,9 +43,6 @@ import { createYjs14Replica, type Yjs14Replica } from '@penmoss/model/yjs14';
 import { LocalSettings } from './local-settings';
 import { recordSetting } from '../analytics/track';
 import type { MovePlan } from './model';
-
-/** The web and the Mac app share the Macs' copy of the look and layout (PEN-156, A1605). */
-const SETTINGS_PLATFORM: SettingsPlatform = 'desktop';
 
 /** Where captures filed as new notes go (T30). */
 export { INBOX } from '@penmoss/model/workspace';
@@ -373,12 +370,11 @@ export class Workspace {
   }
 
   /**
-   * The settings: the device's, with the notebook's own over them (A827), the Macs' own copy of
-   * the look and layout over the shared one (PEN-156, A1605), and this device's own over that
-   * (A1626).
+   * The settings: the device's, with the notebook's own over them (A827, A1741), and this
+   * device's own look and layout over that (A1626).
    */
   settings(): Record<string, unknown> {
-    return this.local.over(mergedSettings(this.doc, SETTINGS_PLATFORM));
+    return this.local.over(mergedSettings(this.doc));
   }
 
   /**
@@ -392,7 +388,7 @@ export class Workspace {
       this.local.set(key, value);
       return;
     }
-    writeSetting(this.doc, key, value, null, SETTINGS_PLATFORM);
+    writeSetting(this.doc, key, value);
   }
 
   /** The salt of derived folder ids (A820): a git notebook's id, or its own (A1021). */

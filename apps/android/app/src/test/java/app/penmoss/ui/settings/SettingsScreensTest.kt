@@ -192,7 +192,7 @@ class SettingsScreensTest {
         compose.onNodeWithText("Always light, whatever the phone’s setting.").assertIsDisplayed()
     }
 
-    /** PEN-156, A1605: the phone marks Appearance's Theme group, kept for the phones apart from the Macs. */
+    /** A1626: the laptop marks Appearance's Theme group, kept on this phone. */
     @Test
     fun theThemeCarriesTheLaptopMarkAndSaysItIsKeptOnThisPhone() {
         compose.setContent {
@@ -202,8 +202,6 @@ class SettingsScreensTest {
         }
         // Unmerged, as BetweenNotebooksScreenTest finds the laptop: the mark is inside its row's semantics.
         compose.onAllNodesWithTag("deviceOnly", useUnmergedTree = true).onFirst().assertContentDescriptionEquals(app.penmoss.ui.settings.DEVICE_ONLY_GROUP_TIP)
-        // The phone mark (the phones apart from the Macs, A1605) is the keyboard shortcuts' alone.
-        compose.onAllNodesWithTag("platformOnly", useUnmergedTree = true).assertCountEquals(0)
     }
 
     /** A1582, A1619: on the Preview tab, the interface's text at its real size, labelled, and the note's font and size. */

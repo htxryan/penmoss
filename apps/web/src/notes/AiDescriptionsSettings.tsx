@@ -185,14 +185,14 @@ export function AiDescriptionsSettings() {
       {describing ? (
         <DescribeNotesDialog groups={describing} onClose={() => setDescribing(null)} />
       ) : null}
-      <GroupHead scope="device">AI Provider</GroupHead>
+      <GroupHead scope>AI Provider</GroupHead>
       <div className="lf-group">
         <SettingRow
           setting="ai-provider"
           label="AI Provider"
           labelFor={`${id}-provider`}
           help="Penmoss uses only the provider you pick, and never switches on its own. Keys stay on this Mac, encrypted. This choice doesn’t sync."
-          scope="device"
+          scope
           testId="ai-provider-setting"
         >
           <Select

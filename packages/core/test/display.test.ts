@@ -8,7 +8,7 @@ import {
   SIDEBAR_ITEMS,
   sidebarShows,
 } from '../src/display';
-import { isPlatformSetting } from '../src/settings';
+import { isLocalSetting } from '../src/settings';
 
 describe('Display settings (T42, A576)', () => {
   it('names a setting for each shortcut that may be hidden, never Search', () => {
@@ -24,11 +24,11 @@ describe('Display settings (T42, A576)', () => {
     expect(isDisplaySetting('sidebar.search')).toBe(false);
   });
 
-  it("keeps the phone's own shortcuts per platform, apart from the Mac's sidebar (A1613)", () => {
+  it("keeps the phone's own shortcuts on the device, apart from the Mac's sidebar (A1613, A1626)", () => {
     expect(PHONE_SHORTCUT_ITEMS).toEqual(['journal', 'capture']);
     expect(PHONE_SHORTCUT_SETTING_KEYS).toEqual(['sidebar.journal', 'sidebar.capture']);
     for (const key of PHONE_SHORTCUT_SETTING_KEYS) {
-      expect(isPlatformSetting(key)).toBe(true);
+      expect(isLocalSetting(key)).toBe(true);
       expect(isDisplaySetting(key)).toBe(false);
     }
   });

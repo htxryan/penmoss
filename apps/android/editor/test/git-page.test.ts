@@ -16,13 +16,7 @@ import {
 } from '@penmoss/git-notebook';
 import { readTitle, initNote, setTitle } from '@penmoss/model/note';
 import { readThreads } from '@penmoss/model/comments';
-import {
-  mergedSettings,
-  readSettings,
-  readWorkspace,
-  setSetting,
-  writeSetting,
-} from '@penmoss/model/workspace';
+import { mergedSettings, readSettings, readWorkspace, setSetting } from '@penmoss/model/workspace';
 import { recordAgentSession, sessionKey } from '@penmoss/model/agent-sessions';
 import { fromBase64, toBase64 } from 'lib0/buffer';
 import * as Y from '@y/y';
@@ -1769,7 +1763,7 @@ describe('the device settings in the Journal notebook (A1014)', () => {
     expect(read.json?.['device']).not.toHaveProperty('theme.id');
   });
 
-  it('keeps the phones’ look and layout apart from the Macs’, the shared value showing until either has its own (PEN-156, A1605)', async () => {
+  it('keeps one copy of the device settings for every Mac and phone, the Macs’ old shortcuts showing until one is changed (A1741)', async () => {
     const remote = new MemoryRemote();
     const phone = fakeApp({ remote });
     await phone.app.call('open', {
@@ -1793,66 +1787,54 @@ describe('the device settings in the Journal notebook (A1014)', () => {
       writer: { kind: 'device', label: 'Penmoss for Mac' },
     });
     await mac.sync();
-    // What every device shared before A1605: the theme and the hidden sections.
+    // The shared map, and the shortcuts the Macs and the phones kept apart before A1741.
     setSetting(mac.replica.workspace, 'device', 'theme.id', 'nord');
-    setSetting(mac.replica.workspace, 'device', 'sidebar.hiddenSections', ['tags']);
+    setSetting(mac.replica.workspace, 'device', 'keys.app.search', ['Mod+F']);
+    setSetting(mac.replica.workspace, 'desktop', 'keys.app.search', ['Mod+K']);
+    setSetting(mac.replica.workspace, 'mobile', 'keys.app.search', ['Mod+J']);
+    setSetting(mac.replica.workspace, 'mobile', 'keys.app.quickOpen', ['Mod+P']);
+    setSetting(mac.replica.workspace, 'mobile', 'theme.id', 'paper');
     await mac.sync();
     await settle(phone.app);
 
-    // The phone has no copy of its own: the shared values show.
+    // One copy: the Macs' old shortcut wins over the phones' and the shared one, and the phones'
+    // old look is not read.
     const before = await phone.http('GET', '/android/device-settings');
     expect(before.json?.['device']).toEqual({
       'theme.id': 'nord',
-      'sidebar.hiddenSections': ['tags'],
+      'keys.app.search': ['Mod+K'],
+      'keys.app.quickOpen': ['Mod+P'],
     });
+    expect(mergedSettings(mac.replica.workspace)['keys.app.search']).toEqual(['Mod+K']);
 
-    // The phone changes its theme, its sections and a shortcut: its own copy, `mobile/<key>`.
+    // Changing a shortcut on the phone changes it everywhere and clears the old copies.
     const changed = await phone.http('PUT', '/android/device-settings', {
-      set: {
-        'theme.id': 'paper',
-        'sidebar.hiddenSections': ['calendar'],
-        'keys.app.search': ['Mod+J'],
-        'quickAccess.notes': [NOTE],
-      },
+      set: { 'keys.app.search': ['Mod+L'], 'quickAccess.notes': [NOTE] },
     });
     expect(changed.json?.['device']).toEqual({
-      'theme.id': 'paper',
-      'sidebar.hiddenSections': ['calendar'],
-      'keys.app.search': ['Mod+J'],
+      'theme.id': 'nord',
+      'keys.app.search': ['Mod+L'],
+      'keys.app.quickOpen': ['Mod+P'],
       'quickAccess.notes': [NOTE],
     });
     await settle(phone.app);
-
-    // The Mac reads the shared values for its look, and the phone's pins, which stay shared.
     await mac.sync();
-    const onMac = mergedSettings(mac.replica.workspace, 'desktop');
-    expect(onMac['theme.id']).toBe('nord');
-    expect(onMac['sidebar.hiddenSections']).toEqual(['tags']);
-    expect(onMac).not.toHaveProperty('keys.app.search');
+    const onMac = mergedSettings(mac.replica.workspace);
+    expect(onMac['keys.app.search']).toEqual(['Mod+L']);
     expect(onMac['quickAccess.notes']).toEqual([NOTE]);
+    expect(readSettings(mac.replica.workspace, 'desktop')).toEqual({});
     expect(readSettings(mac.replica.workspace, 'mobile')).toEqual({
+      'keys.app.quickOpen': ['Mod+P'],
       'theme.id': 'paper',
-      'sidebar.hiddenSections': ['calendar'],
-      'keys.app.search': ['Mod+J'],
     });
 
-    // The Mac picks a theme of its own; the phone keeps its, and the shared value is untouched.
-    writeSetting(mac.replica.workspace, 'theme.id', 'slate', null, 'desktop');
-    await mac.sync();
-    await settle(phone.app);
-    const tree = await phone.http('GET', '/sync/tree');
-    expect((tree.json?.['device'] as Record<string, unknown>)['theme.id']).toBe('paper');
-    expect(readSettings(mac.replica.workspace, 'device')['theme.id']).toBe('nord');
-
-    // Back to the default on the phone hides the shared value there, not on the Mac.
-    await phone.http('PUT', '/android/device-settings', {
-      set: { 'sidebar.hiddenSections': null },
-    });
+    // Back to the default is back to the default on every device.
+    await phone.http('PUT', '/android/device-settings', { set: { 'keys.app.quickOpen': null } });
     const read = await phone.http('GET', '/android/device-settings');
-    expect(read.json?.['device']).not.toHaveProperty('sidebar.hiddenSections');
-    expect(mergedSettings(mac.replica.workspace, 'desktop')['sidebar.hiddenSections']).toEqual([
-      'tags',
-    ]);
+    expect(read.json?.['device']).not.toHaveProperty('keys.app.quickOpen');
+    await settle(phone.app);
+    await mac.sync();
+    expect(mergedSettings(mac.replica.workspace)).not.toHaveProperty('keys.app.quickOpen');
   });
 
   /**

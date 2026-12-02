@@ -8,7 +8,7 @@ import {
 import { Icon } from '@penmoss/ui/icons';
 import { useId, useRef, useState, useSyncExternalStore } from 'react';
 import { onMac } from '../desktop/bridge';
-import { GroupHead, ScopeMarker } from '../pages/settings-rows';
+import { GroupHead } from '../pages/settings-rows';
 import '../journal/writing.css';
 import { settingId } from '../pages/settings-index';
 import { linkHandler, settingsPath } from '../router';
@@ -353,8 +353,6 @@ export function ShortcutsSettings() {
       <SettingsHeader
         id={`${id}-title`}
         title="Keyboard Shortcuts"
-        // Kept for the Macs, apart from the phones (PEN-156, A1605).
-        beside={<ScopeMarker many kind="platform" />}
         actions={resetToDefaults('top')}
       />
       {clashes.length > 0 ? (

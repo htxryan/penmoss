@@ -32,8 +32,8 @@ export interface RemoteNotebook {
   /** A note's title, or null when the remote has no such note. */
   title(id: string): string | null;
   /**
-   * A setting as the Mac app reads it (the notebook's own, the device's, and the Macs' own copy of
-   * the look and layout over them, A827, A1605), or one map's alone when `map` names it.
+   * A setting as the Mac app reads it (the notebook's own over the device's, A827, A1741), or one
+   * map's alone when `map` names it.
    */
   setting(key: string, map?: 'notebook' | 'device' | 'desktop' | 'mobile'): unknown;
 }
@@ -77,7 +77,7 @@ export async function readRemote(host: GitHost, remote: string): Promise<RemoteN
         return doc ? readTitle(doc) : null;
       },
       setting: (key, map) =>
-        map ? readSettings(ops.workspace, map)[key] : mergedSettings(ops.workspace, 'desktop')[key],
+        map ? readSettings(ops.workspace, map)[key] : mergedSettings(ops.workspace)[key],
     };
   } finally {
     rmSync(dir, { recursive: true, force: true });

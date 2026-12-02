@@ -214,8 +214,8 @@ class TrackedControlsTest {
     @Test
     fun everySettingAndroidHasIsRecorded() {
         val settings = json.getValue("catalogue").jsonObject.getValue("setting").jsonArray.map { it.jsonPrimitive.content }
-        // The engine's keys too (SettingKeys), but not LocalSettings' list, which only mirrors core's.
-        val engine = kotlinFiles(File("../engine-bridge/src/main/kotlin")).filter { it.first.name != "LocalSettings.kt" }
+        // The engine's keys too (SettingKeys), but not the local settings' list, generated from core's (A1741).
+        val engine = kotlinFiles(File("../engine-bridge/src/main/kotlin")).filter { it.first.name !in setOf("LocalSettings.kt", "LocalSettingsCore.kt") }
         val texts = (kotlinFiles() + engine).map { it.second }
         val literals = texts.flatMap { text -> LITERAL.findAll(text).map { it.groupValues[1] } }.toSet()
         val templates = texts.flatMap { text -> TEMPLATE.findAll(text).map { it.groupValues[1] } }.toSet()

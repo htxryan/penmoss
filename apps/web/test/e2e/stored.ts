@@ -94,7 +94,7 @@ export async function storedDocumentText(
  * Setting `key` as the Mac app reads it: the look and layout from this device's own copy in
  * `localStorage` when it has one (A1626), else the notebook this browser stored, the notebook's
  * own (`timeZone`, `template.*`) or this device's, which a git notebook keeps under `device`
- * (A827), with the Macs' own copy over it (`desktop`, the web's `SETTINGS_PLATFORM`, A1605).
+ * (A827), one copy for every device (A1741).
  */
 export async function storedSetting(
   page: Page,
@@ -108,9 +108,5 @@ export async function storedSetting(
     );
     if (key in local) return local[key] ?? undefined;
   }
-  return storedWorkspace(
-    page,
-    (replica) => mergedSettings(replica.doc, 'desktop')[key],
-    notebookId,
-  );
+  return storedWorkspace(page, (replica) => mergedSettings(replica.doc)[key], notebookId);
 }
