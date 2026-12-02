@@ -65,7 +65,7 @@ class TagsModelTest {
     }
 
     @Test
-    fun aGenerationInFlightIsCancelledWhenTheScreenLeaves() = runBlocking {
+    fun aGenerationInFlightIsCancelledWhenTheScreenLeaves(): Unit = runBlocking {
         val describer = Hanging()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val model = TagsModel(store, renamer, describer, scope)
