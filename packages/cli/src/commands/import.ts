@@ -1,0 +1,89 @@
+/**
+ * `penmoss import obsidian <vault>` (PEN-208 T5, A1759): an Obsidian vault into a folder named
+ * after it in the notebook, as the Mac's File → Import Obsidian Vault… does. Running it again on
+ * the same vault adds only the notes added to it since.
+ */
+import { leftOutWhy, notAVault, type Vault } from '@penmoss/core/obsidian';
+import { counted } from '@penmoss/core/words';
+import { UsageError } from '../args';
+import type { Command } from '../command';
+import { CliError, EXIT } from '../errors';
+
+const SOURCES = ['obsidian'];
+
+export const importCommand: Command = {
+  name: 'import',
+  onNotebook: 'change',
+  summary: 'Bring an Obsidian vault into the notebook',
+  usage: ['import obsidian <vault>'],
+  description: [
+    'Brings the vault’s notes, folders, pictures, files, tags and properties into a new folder named after the vault, its links pointing at the notes they named. Running it again on the same vault adds only the notes added to it since, in the folders made before.',
+    'The vault’s settings (.obsidian), its trash, canvases, bases, notes over 256 KB, files over 50 MB and files no note shows are left out, and listed.',
+  ],
+  flags: [],
+  examples: [
+    'penmoss import obsidian ~/Documents/Garden',
+    'penmoss import obsidian ~/Garden --notebook work',
+  ],
+  async run(context) {
+    const [source, folder, extra] = context.positionals;
+    if (source === undefined || !SOURCES.includes(source)) {
+      throw new UsageError(
+        source === undefined ? 'missing source: obsidian' : `unknown source “${source}” (obsidian)`,
+      );
+    }
+    if (folder === undefined) throw new UsageError('missing vault (the vault’s folder)');
+    if (extra !== undefined) throw new UsageError(`unexpected argument “${extra}”`);
+    const { readFolder, readFile } = context.io;
+    if (!readFolder || !readFile)
+      throw new CliError(EXIT.ERROR, 'This CLI cannot read files here.');
+    let listed: Awaited<ReturnType<typeof readFolder>>;
+    try {
+      listed = await readFolder(folder);
+    } catch {
+      throw new UsageError(`cannot read the folder “${folder}”`);
+    }
+    if (!listed.entries.some((entry) => /\.md$/i.test(entry.path) && !entry.path.startsWith('.'))) {
+      throw new CliError(EXIT.REFUSED, notAVault(listed.name), 'not_a_vault');
+    }
+    const base = folder.replace(/[\\/]+$/, '');
+    const vault: Vault = {
+      name: listed.name,
+      entries: listed.entries,
+      read: (path) => readFile(`${base}/${path}`),
+    };
+    const { plan, taken } = await context.write((notebook) => notebook.importObsidian(vault));
+    const notes = Object.keys(taken.notes).length;
+    const leftOut = plan.leftOut.map((item) => ({ ...item, why: leftOutWhy(item) }));
+    context.emit(
+      {
+        vault: plan.vault,
+        notes,
+        folders: Object.keys(taken.folders).length,
+        files: plan.files.size,
+        skipped: plan.skipped,
+        unresolved: plan.unresolved,
+        leftOut,
+      },
+      () => [
+        notes === 0
+          ? `Nothing new in “${plan.vault}”: its ${counted(plan.skipped, 'note')} were imported before.`
+          : `Imported ${counted(notes, 'note')} into “${plan.vault}”, with ${counted(plan.files.size, 'picture or file', 'pictures and files')}.`,
+        ...(notes > 0 && plan.skipped > 0
+          ? [`${counted(plan.skipped, 'note')} imported before stayed as they were.`]
+          : []),
+        ...(plan.unresolved > 0
+          ? [
+              `${counted(plan.unresolved, 'link')} ${plan.unresolved === 1 ? 'points' : 'point'} at notes that weren’t in the vault; they stay links to notes not made yet.`,
+            ]
+          : []),
+        ...(leftOut.length > 0
+          ? [
+              `Left out (${leftOut.length}):`,
+              ...leftOut.map((item) => `  ${item.path}: ${item.why}`),
+            ]
+          : []),
+      ],
+    );
+  },
+};

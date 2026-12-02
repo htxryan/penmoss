@@ -103,6 +103,21 @@ function constant(file: ts.SourceFile, name: string): ts.Expression | undefined 
  */
 function texts(node: ts.Node, file: ts.SourceFile): string[] | null {
   if (ts.isJsxExpression(node)) return node.expression ? texts(node.expression, file) : null;
+  // A title with a person's words marked in it (`Import “<span data-user-text>{name}</span>”?`):
+  // the marked words are "X", the rest as written (PEN-208's import, A1760).
+  if (ts.isJsxElement(node) && attribute(node.openingElement, 'data-user-text')) return ['X'];
+  if (ts.isJsxFragment(node) || ts.isJsxElement(node)) {
+    let out = [''];
+    for (const child of node.children) {
+      if (ts.isJsxText(child) && child.containsOnlyTriviaWhiteSpaces) continue;
+      const inner = ts.isJsxText(child)
+        ? [child.text.replace(/^\s*\n\s*|\s*\n\s*$/g, '').replace(/\s*\n\s*/g, ' ')]
+        : texts(child, file);
+      if (!inner) return null;
+      out = out.flatMap((start) => inner.map((part) => start + part));
+    }
+    return out;
+  }
   if (ts.isStringLiteralLike(node)) return [node.text];
   if (ts.isParenthesizedExpression(node) || ts.isAsExpression(node)) {
     return texts(node.expression, file);

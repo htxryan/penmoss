@@ -105,6 +105,8 @@ const APP_COMMANDS: readonly CommandDefinition[] = [
   // T30. To today's note under ## Captures, or a new note in Inbox. The Mac app also has a
   // system-wide hotkey for its capture window (A226).
   global('app.capture', 'Quick Capture…', 'Note', ['Mod+Shift+K']),
+  // PEN-208 T5 (A1759): a vault's notes into a folder named after it.
+  global('app.importObsidian', 'Import Obsidian Vault…', 'Note'),
   global('note.toggleSource', 'Toggle Markdown Source', 'Note', ['Mod+Shift+M']),
   global('note.delete', 'Move to Trash', 'Note'),
   // T39. A note into another folder without dragging it (keyboard, phone); no default key.

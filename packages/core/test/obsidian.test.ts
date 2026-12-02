@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 import {
   MAX_NOTE_MARKDOWN_BYTES,
   importedBefore,
+  leftOutWhy,
   planObsidianImport,
   type ObsidianPlan,
   type PlannedNote,
@@ -195,6 +196,15 @@ describe('planObsidianImport', () => {
       ]),
     );
     expect(plan.leftOut).toHaveLength(9);
+    expect(plan.leftOut.map((item) => `${item.path}: ${leftOutWhy(item)}`)).toEqual(
+      expect.arrayContaining([
+        '.obsidian/: Obsidian’s settings and plugins',
+        'Home.md: “id” is one of Penmoss’s own fields',
+        'Huge.md: a note over 256 KB',
+        'Survey.mov: over 50 MB',
+        'Unused.png: no note shows or links it',
+      ]),
+    );
     // Frontmatter that isn't YAML is kept, at the top of the note.
     expect(markdownOf(plan, note(plan, 'Broken.md'))).toBe(
       "```yaml\ntitle: [unclosed\n```\n\nIts frontmatter isn't YAML.\n",

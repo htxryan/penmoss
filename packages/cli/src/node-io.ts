@@ -1,7 +1,8 @@
 /** The CLI's `Io` in Node: process streams, the opener and git notebooks. */
 import { spawn } from 'node:child_process';
 import { closeSync, openSync, renameSync, statSync, writeSync } from 'node:fs';
-import { readFile, stat } from 'node:fs/promises';
+import { readdir, readFile, stat } from 'node:fs/promises';
+import { basename, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import type { Io, MeaningIo, StdioIo } from './io';
 import { nodeAnalytics, type NodeAnalyticsOptions } from './node-analytics';
@@ -36,6 +37,7 @@ export function nodeIo(
     openUrl,
     readFile: async (path) => new Uint8Array(await readFile(path)),
     fileSize: async (path) => (await stat(path)).size,
+    readFolder,
     stdio: nodeStdio(),
     analytics: nodeAnalytics({ ...options.analytics, env }),
     ...(options.meaning ? { meaning: options.meaning } : {}),
@@ -48,6 +50,18 @@ export function nodeIo(
       ...(process.getuid ? { uid: process.getuid() } : {}),
     }),
   };
+}
+
+/** A folder's name and its files, every level down (`penmoss import`). */
+async function readFolder(path: string) {
+  const dir = resolve(path);
+  const entries = [];
+  for (const name of await readdir(dir, { recursive: true })) {
+    const info = await stat(join(dir, name)).catch(() => null);
+    if (!info?.isFile()) continue;
+    entries.push({ path: name.split('\\').join('/'), size: info.size, created: info.birthtimeMs });
+  }
+  return { name: basename(dir), entries };
 }
 
 /** Whether this process has a controlling terminal a person can type at (never stdin). */

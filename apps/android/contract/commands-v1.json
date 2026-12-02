@@ -165,6 +165,15 @@
       }
     },
     {
+      "id": "app.importObsidian",
+      "title": "Import Obsidian Vault…",
+      "area": "Note",
+      "scope": "global",
+      "android": {
+        "na": "A vault is a folder on a computer: the Mac app and the CLI import it (A1760), and the phone shows what came in."
+      }
+    },
+    {
       "id": "note.toggleSource",
       "title": "Toggle Markdown Source",
       "area": "Note",

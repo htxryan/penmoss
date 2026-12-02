@@ -49,6 +49,7 @@ export const COMMAND_NAMES: readonly string[] = [
   'app.graph',
   'note.new',
   'app.capture',
+  'app.importObsidian',
   'note.toggleSource',
   'note.delete',
   'note.move',
@@ -333,7 +334,6 @@ export const DIALOG_NAMES: readonly string[] = [
   'symbolEditor',
   'tagFilter',
   'tagRename',
-  // A tag's description (A1677): its menu, the description, Generate All, no provider.
   // A note's properties on Android (PEN-208 T3): a property's sheet, Add and Rename, a lossy type change, the pickers.
   'propertyMenu',
   'propertyAdd',
@@ -342,6 +342,9 @@ export const DIALOG_NAMES: readonly string[] = [
   'propertyRemove',
   'propertyDate',
   'propertyTime',
+  // File → Import Obsidian Vault… (PEN-208 T5).
+  'importObsidian',
+  // A tag's description (A1677): its menu, the description, Generate All, no provider.
   'tagMenu',
   'tagDescription',
   'tagsGenerate',
@@ -1110,6 +1113,14 @@ export const CLICK_NAMES: readonly string[] = [
   'tree.more.new-folder',
   'tree.more.reorder',
   'tree.reorder.done',
+  // File → Import Obsidian Vault… (PEN-208 T5): its dialog's buttons and notebook.
+  'import.obsidian.cancel',
+  'import.obsidian.choose',
+  'import.obsidian.confirm',
+  'import.obsidian.done',
+  'import.obsidian.left-out',
+  'import.obsidian.notebook',
+  'import.obsidian.show-folder',
   // Properties (PEN-208): the Metadata tab's Properties section, on the Mac and Android.
   'note.properties.add',
   'note.properties.add-type',
@@ -1437,6 +1448,7 @@ export const CLI_NAMES: readonly string[] = [
   'prop',
   'retag',
   'attach',
+  'import',
   'mkdir',
   'rename',
   'rmdir',

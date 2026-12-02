@@ -12,6 +12,8 @@ import type { LocalNotebook, ToolCallRecord } from '@penmoss/git-notebook/local'
 
 export type TokenLocation = 'keychain' | 'file';
 
+import type { VaultEntry } from '@penmoss/core/obsidian';
+
 /**
  * Where secrets are kept between runs: git notebooks' tokens and writer secrets (T50), in the OS
  * keychain, else a 0600 file (A160).
@@ -308,6 +310,14 @@ export interface Io {
   readonly readFile?: (path: string) => Promise<Uint8Array>;
   /** A file's size in bytes, so `penmoss attach` refuses one too large before reading it. */
   readonly fileSize?: (path: string) => Promise<number>;
+  /**
+   * A folder's name and every file in it and its folders, `/` between folders (`penmoss import`);
+   * refused when it is not a folder.
+   */
+  readonly readFolder?: (path: string) => Promise<{
+    readonly name: string;
+    readonly entries: readonly VaultEntry[];
+  }>;
   /** For `penmoss mcp` and background syncs; absent where the CLI cannot run a stdio server. */
   readonly stdio?: StdioIo;
   /** Git notebooks (T50); absent where the CLI has no git or files. */

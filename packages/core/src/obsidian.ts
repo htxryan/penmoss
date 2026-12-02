@@ -23,6 +23,7 @@ import { parseMarkdown } from './markdown/parse';
 import { parseWikiReference } from './markdown/wikilink-syntax';
 import {
   PROPERTY_LIMITS,
+  RESERVED_PROPERTY_NAMES,
   propertyFromInput,
   propertyNameProblem,
   propertyType,
@@ -32,6 +33,7 @@ import {
 } from './properties';
 import { schema } from './schema';
 import { normaliseTag } from './tags';
+import { formatBytes } from './words';
 
 /** The most markdown one note takes, on every path that writes a note (agents too). */
 export const MAX_NOTE_MARKDOWN_BYTES = 256_000;
@@ -108,16 +110,54 @@ type LeftOutReason =
   | 'unused'
   /** A frontmatter field that is Penmoss's own or can't be a property's name (`detail`). */
   | 'field'
-  /** A property whose value is too big, or one past the 100 a note can have (`detail`). */
+  /** A property whose value is too big (`detail`). */
   | 'property'
+  /** A property past the 100 a note can have (`detail`). */
+  | 'count'
   /** Frontmatter that isn't YAML: kept at the top of the note as a code block. */
   | 'frontmatter';
 
-interface LeftOut {
+export interface LeftOut {
   readonly path: string;
   readonly reason: LeftOutReason;
   /** The field's or property's name, for `field` and `property`. */
   readonly detail?: string;
+}
+
+/** Why it stayed behind, in the words the Mac's summary and `penmoss import` show. */
+export function leftOutWhy(item: LeftOut): string {
+  const name = item.detail ?? '';
+  switch (item.reason) {
+    case 'settings':
+      return 'Obsidian’s settings and plugins';
+    case 'trash':
+      return 'Obsidian’s trash';
+    case 'canvas':
+      return 'a canvas';
+    case 'base':
+      return 'a base';
+    case 'large':
+      return `over ${formatBytes(MAX_ATTACHMENT_BYTES)}`;
+    case 'long':
+      return `a note over ${formatBytes(MAX_NOTE_MARKDOWN_BYTES)}`;
+    case 'unused':
+      return 'no note shows or links it';
+    case 'field':
+      return RESERVED_PROPERTY_NAMES.includes(name.toLowerCase())
+        ? `“${name}” is one of Penmoss’s own fields`
+        : `“${name}” can’t be a property’s name`;
+    case 'property':
+      return `its property “${name}” is over ${PROPERTY_LIMITS.value / 1024} kB`;
+    case 'count':
+      return `its property “${name}” is past the ${PROPERTY_LIMITS.count} a note can have`;
+    case 'frontmatter':
+      return 'its frontmatter isn’t YAML: kept as a code block at the top';
+  }
+}
+
+/** What the Mac and `penmoss import` say of a folder with no notes in it. */
+export function notAVault(name: string): string {
+  return `“${name}” has no notes (.md files): is it an Obsidian vault?`;
 }
 
 /** A folder to make: its key, name and parent (a key here, an existing folder's id, or null). */
@@ -442,7 +482,7 @@ export async function planObsidianImport(
         if (propertyValueProblem(property.value) !== null) {
           leftOut.push({ path: entry.path, reason: 'property', detail: property.name });
         } else if (properties.length >= PROPERTY_LIMITS.count) {
-          leftOut.push({ path: entry.path, reason: 'property', detail: property.name });
+          leftOut.push({ path: entry.path, reason: 'count', detail: property.name });
         } else {
           properties.push(typed(property, types.get(property.name)));
         }
