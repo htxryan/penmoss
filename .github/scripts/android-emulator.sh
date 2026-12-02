@@ -101,6 +101,12 @@ watcher=''
 # then adb's server.
 stop_started() {
   [ -z "$watcher" ] || kill "$watcher" 2> /dev/null || true
+  stop_emulator
+  "$ADB" kill-server > /dev/null 2>&1 || true
+}
+
+# Stops this job's emulator through its console, then by pid.
+stop_emulator() {
   if [ -n "$emulator_pid" ]; then
     "$ADB" -s "$SERIAL" emu kill > /dev/null 2>&1 || true
     local waited=0
@@ -110,8 +116,8 @@ stop_started() {
     done
     kill -KILL "$emulator_pid" 2> /dev/null || true
     say "stopped $SERIAL"
+    emulator_pid=''
   fi
-  "$ADB" kill-server > /dev/null 2>&1 || true
 }
 
 registered() {
@@ -122,24 +128,9 @@ booted() {
   [ "$("$ADB" -s "$SERIAL" shell getprop sys.boot_completed 2> /dev/null | tr -d '\r')" = 1 ]
 }
 
-run_tests() {
-  sdk_env
-  [ -f "$ANDROID_AVD_HOME/$AVD.ini" ] || fail "no AVD $AVD in $ANDROID_AVD_HOME: run \`$0 avd\` first"
-  if command -v lsof > /dev/null; then
-    local holder
-    holder="$(lsof -nP -t -iTCP:"$PORT" -sTCP:LISTEN 2> /dev/null | head -n 1 || true)"
-    [ -z "$holder" ] || fail "port $PORT is held by pid $holder, which this job did not start: leaving it"
-  fi
-  trap stop_started EXIT
-  trap 'exit 130' INT
-  trap 'exit 143' TERM
-
-  # Whatever holds the adb port now is a CI leftover: this job holds the lock for both ports.
-  "$ADB" kill-server > /dev/null 2>&1 || true
-  # ADB_EMU=0: this server doesn't scan 5555-5585 for emulators, so it never connects to a
-  # slot's. The emulator tells it about itself as it starts (ANDROID_ADB_SERVER_PORT).
-  ADB_EMU=0 "$ADB" start-server
-
+# Boots the emulator, waits for it and lets it settle (settle.sh sets `settled`). $1 is 1 on the
+# first boot, which also builds the APKs when PENMOSS_EMULATOR_BUILD is 1.
+boot_emulator() {
   say "booting $AVD on $SERIAL (adb server :$ADB_PORT); its log is $LOG"
   "$ANDROID_HOME/emulator/emulator" -avd "$AVD" -port "$PORT" \
     -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics \
@@ -147,7 +138,7 @@ run_tests() {
     > "$LOG" 2>&1 &
   emulator_pid=$!
 
-  if [ "$BUILD" = 1 ]; then
+  if [ "$1" = 1 ] && [ "$BUILD" = 1 ]; then
     say "building the debug and test APKs while $SERIAL boots"
     (cd "$ROOT/apps/android" && ./gradlew --console=plain :app:assembleDebug :app:assembleDebugAndroidTest) ||
       fail "the APKs didn't build"
@@ -185,6 +176,37 @@ run_tests() {
   # Booted isn't idle: wait for the launcher to hold the focus with no "isn't responding" dialog
   # in front, as the factory's proof does (PEN-97: a test timed out waiting for window focus).
   settle_device
+}
+
+run_tests() {
+  sdk_env
+  [ -f "$ANDROID_AVD_HOME/$AVD.ini" ] || fail "no AVD $AVD in $ANDROID_AVD_HOME: run \`$0 avd\` first"
+  if command -v lsof > /dev/null; then
+    local holder
+    holder="$(lsof -nP -t -iTCP:"$PORT" -sTCP:LISTEN 2> /dev/null | head -n 1 || true)"
+    [ -z "$holder" ] || fail "port $PORT is held by pid $holder, which this job did not start: leaving it"
+  fi
+  trap stop_started EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+
+  # Whatever holds the adb port now is a CI leftover: this job holds the lock for both ports.
+  "$ADB" kill-server > /dev/null 2>&1 || true
+  # ADB_EMU=0: this server doesn't scan 5555-5585 for emulators, so it never connects to a
+  # slot's. The emulator tells it about itself as it starts (ANDROID_ADB_SERVER_PORT).
+  ADB_EMU=0 "$ADB" start-server
+
+  boot_emulator 1
+  if [ "$settled" != 1 ]; then
+    # System UI can stay "not responding" for good after a boot: its dialog keeps the focus, and
+    # the tests' first UiAutomation can find the dialog watcher's `uiautomator dump` holding the
+    # one connection, which fails every test after it in that process. A fresh boot comes up
+    # clean, so start again once rather than test on it (A1761).
+    echo "::warning::$SERIAL didn't settle; starting it again"
+    stop_emulator
+    boot_emulator 0
+    [ "$settled" = 1 ] || echo "::warning::$SERIAL didn't settle the second time either; running the tests anyway"
+  fi
   # The AVD keeps the last run's app. This runner's debug key signed it, but a removed app
   # can't fail the install.
   "$ADB" -s "$SERIAL" uninstall "$APP.test" > /dev/null 2>&1 || true
