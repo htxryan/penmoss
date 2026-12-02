@@ -179,6 +179,69 @@ describe('GitHubTransport', () => {
     });
     await expect(missing.fetch()).rejects.toMatchObject({ code: 'not_found' });
   });
+
+  it('makes a blob again when GitHub fails it, and says which file it never took', async () => {
+    const remote = new MemoryRemote();
+    await remote.commitAs('main', { 'a.md': 'a' });
+    const fake = fakeGitHub(remote);
+    /** How many of the next blob writes GitHub fails, with its HTML error page. */
+    let failing = 0;
+    const calls: string[] = [];
+    const transport = new GitHubTransport({
+      repository: FAKE_REPO,
+      branch: 'main',
+      root: '',
+      token: () => Promise.resolve(FAKE_TOKEN),
+      author: { name: 'Penmoss relay', email: 'relay@penmoss.invalid' },
+      api: FAKE_API,
+      retryMs: [0, 0],
+      fetch: (input, init) => {
+        const url =
+          typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+        const call = `${init?.method ?? 'GET'} ${new URL(url).pathname.replace(/^.*\/git\//, '/git/')}`;
+        calls.push(call);
+        if (call === 'POST /git/blobs' && failing > 0) {
+          failing--;
+          return Promise.resolve(
+            new Response('<!DOCTYPE html><title>Unicorn!</title>', {
+              status: 500,
+              headers: { 'content-type': 'text/html' },
+            }),
+          );
+        }
+        if (call.startsWith('PATCH /git/refs') && failing < 0) {
+          failing++;
+          return Promise.resolve(new Response('{"message":"Server Error"}', { status: 502 }));
+        }
+        return fake.fetch(input, init);
+      },
+    });
+    const head = await transport.fetch();
+    // Twice in a row: the third try takes it, and the commit and push go on.
+    failing = 2;
+    const commit = await transport.commit(head, new Map([['b.md', bytes('b')]]), 'b');
+    expect(calls.filter((each) => each === 'POST /git/blobs')).toHaveLength(3);
+    expect(await transport.push(commit!)).toBe('pushed');
+    // Every time: the error names the call and the file, never GitHub's page.
+    failing = 3;
+    const error = await transport
+      .commit(commit, new Map([['c.md', bytes('c')]]), 'c')
+      .catch((thrown: unknown) => thrown);
+    expect(error).toBeInstanceOf(GitTransportError);
+    expect(error).toMatchObject({
+      code: 'network',
+      message: 'GitHub answered 500 to POST /git/blobs. (c.md)',
+    });
+    // A ref update is never made twice: the next sync tries it.
+    const again = await transport.commit(commit, new Map([['c.md', bytes('c')]]), 'c');
+    failing = -1;
+    calls.length = 0;
+    await expect(transport.push(again!)).rejects.toMatchObject({
+      code: 'network',
+      message: 'GitHub answered 502 to PATCH /git/refs/heads/main: Server Error',
+    });
+    expect(calls.filter((each) => each.startsWith('PATCH'))).toHaveLength(1);
+  });
 });
 
 describe('a first sync from one tarball (PEN-196)', () => {

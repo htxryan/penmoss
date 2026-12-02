@@ -51,7 +51,17 @@ export interface GitHubTransportOptions {
   /** Blob reads at once (default 8). */
   readonly concurrency?: number;
   readonly clock?: () => number;
+  /** How long to wait before each retry of a call GitHub failed (default 0.5 s, then 2 s). */
+  readonly retryMs?: readonly number[];
 }
+
+/**
+ * Calls safe to make again when GitHub fails them (5xx, or no answer): reads, and the writes it
+ * keys by their content (a blob, tree or commit made twice is the same object). A ref update is
+ * never repeated: a sync tries it again.
+ */
+const RETRIED = /^(GET |POST \/git\/(blobs|trees|commits)$)/;
+const RETRY_MS = [500, 2000];
 
 /** A read of at least this many files not yet held takes them from the commit's tarball. */
 export const TARBALL_AT = 25;
@@ -118,14 +128,25 @@ export class GitHubTransport implements GitTransport {
     init: { method?: string; body?: unknown; accept?: string } = {},
     ok: readonly number[] = [200, 201],
   ): Promise<Response> {
-    const token = await this.options.token();
-    this.stats.requests++;
-    const answer = await githubCall(
-      this.call,
-      path.startsWith('http') ? path : `${this.repo}${path}`,
-      { userAgent: 'penmoss-relay', token, ...init },
-      (status) => ok.includes(status),
-    );
+    const call = `${init.method ?? 'GET'} ${path.split('?')[0]}`;
+    const waits = RETRIED.test(call) ? (this.options.retryMs ?? RETRY_MS) : [];
+    let answer: Awaited<ReturnType<typeof githubCall<Response>>>;
+    for (let attempt = 0; ; attempt++) {
+      const token = await this.options.token();
+      this.stats.requests++;
+      answer = await githubCall(
+        this.call,
+        path.startsWith('http') ? path : `${this.repo}${path}`,
+        { userAgent: 'penmoss-relay', token, ...init },
+        (status) => ok.includes(status),
+      );
+      // GitHub fails a write now and then (its 500 page): once more, after a moment.
+      const failed =
+        answer.kind === 'unreached' || (answer.kind === 'refused' && answer.refusal.status >= 500);
+      const wait = waits[attempt];
+      if (!failed || wait === undefined) break;
+      await new Promise((done) => setTimeout(done, wait));
+    }
     if (answer.kind === 'answered') return answer.response;
     if (answer.kind === 'unreached') {
       const error = answer.error;
@@ -134,10 +155,11 @@ export class GitHubTransport implements GitTransport {
         `GitHub could not be reached: ${error instanceof Error ? error.message : String(error)}`,
       );
     }
-    throw this.failure(answer.refusal);
+    // Which call, so a refusal mid-commit says whether a blob, the tree or the commit failed.
+    throw this.failure(answer.refusal, call);
   }
 
-  private failure(refusal: GitHubRefusal): GitTransportError {
+  private failure(refusal: GitHubRefusal, call: string): GitTransportError {
     const { status, message: said, limited, reset } = refusal;
     if (limited) return new GitTransportError('network', limitWords(reset ?? 0, this.now()), said);
     let code: GitErrorCode = 'git';
@@ -147,7 +169,13 @@ export class GitHubTransport implements GitTransport {
     else if (status >= 500) code = 'network';
     else if (/protected branch/i.test(said)) code = 'protected';
     else if (/rule|secret/i.test(said)) code = 'rules';
-    return new GitTransportError(code, `GitHub answered ${status}: ${said}`, said);
+    // A 5xx is often GitHub's HTML error page: its status says enough.
+    const words = /^\s*</.test(said) ? '' : said;
+    return new GitTransportError(
+      code,
+      `GitHub answered ${status} to ${call}${words ? `: ${words}` : '.'}`,
+      words || undefined,
+    );
   }
 
   private now(): number {
@@ -412,6 +440,10 @@ export class GitHubTransport implements GitTransport {
         await this.request('/git/blobs', {
           method: 'POST',
           body: { content: toBase64(bytes), encoding: 'base64' },
+        }).catch((error: unknown) => {
+          // Which file GitHub wouldn't take.
+          if (!(error instanceof GitTransportError)) throw error;
+          throw new GitTransportError(error.code, `${error.message} (${path})`, error.hostMessage);
         })
       ).json()) as { sha: string };
       this.blobs.set(made.sha, bytes.slice());
@@ -458,7 +490,7 @@ export class GitHubTransport implements GitTransport {
       await update.body?.cancel();
       return 'pushed';
     }
-    const refusal = this.failure(await githubRefusal(update));
+    const refusal = this.failure(await githubRefusal(update), 'PATCH /git/refs');
     if (/fast.?forward/i.test(refusal.message)) return 'rejected';
     if (!/reference does not exist|not found/i.test(refusal.message)) throw refusal;
     // A new branch: make it, unless someone else made it first.
@@ -471,7 +503,7 @@ export class GitHubTransport implements GitTransport {
       await made.body?.cancel();
       return 'pushed';
     }
-    const exists = this.failure(await githubRefusal(made));
+    const exists = this.failure(await githubRefusal(made), 'POST /git/refs');
     if (/already exists/i.test(exists.message)) return 'rejected';
     throw exists;
   }
