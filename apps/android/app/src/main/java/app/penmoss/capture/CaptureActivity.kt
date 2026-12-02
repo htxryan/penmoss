@@ -172,7 +172,7 @@ class CaptureActivity : ComponentActivity() {
         val app = applicationContext
         // The app's scope: the capture is stored even if this sheet is gone by then, and a
         // failure is reported (A1467).
-        graph.launchReporting(Dispatchers.Main.immediate) {
+        graph.device.launchReporting(Dispatchers.Main.immediate) {
             // Each picture read only when the one before is stored (A348).
             val sources = uris.map { uri -> suspend { withContext(Dispatchers.IO) { PickedPictures.read(resolver, uri) } } }
             val saved = graph.captures.saveDraft(draftId, text, sources, destination) ?: return@launchReporting

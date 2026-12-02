@@ -198,7 +198,7 @@ private fun rememberSyncLine(graph: NotebookGraph): SyncLine {
 private fun rememberActionTargets(root: RootUi): ActionTargets {
     val nav = root.nav
     val context = root.context
-    val appearance by root.graph.appearance.collectAsStateWithLifecycle()
+    val appearance by root.graph.device.appearance.collectAsStateWithLifecycle()
     val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
     return ActionTargets(
         open = { route -> nav.navigate(route) { popUpTo(SEARCH_ROUTE) { inclusive = true } } },

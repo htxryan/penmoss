@@ -86,7 +86,7 @@ class MigrationTest {
         val db = Room.databaseBuilder(context, PenmossDatabase::class.java, name).build()
         try {
             val store = NoteStore(db)
-            val note = store.note("n")!!
+            val note = store.editor.note("n")!!
             assertEquals("Trip", note.title)
             assertEquals("e2", note.epoch)
             assertFalse(note.toFile)
@@ -94,7 +94,7 @@ class MigrationTest {
             assertEquals(listOf("SERVER"), db.updates().updates("n", UpdateEntity.SYNCED).map { it.update })
             assertEquals(listOf("PENDING"), db.updates().updates("n", UpdateEntity.PENDING).map { it.update })
             assertEquals(listOf<String?>(null), db.updates().updates("n", UpdateEntity.SYNCED).map { it.copiedTo })
-            assertEquals(2, store.unsentCount())
+            assertEquals(2, store.editor.unsentCount())
             assertEquals(0, db.attachments().waitingCount())
             // Schema 4 (T34): the captures table, empty.
             assertEquals(0, db.captures().count())
@@ -104,12 +104,12 @@ class MigrationTest {
 
             // No base for e1 on this phone: the edit is offered with nothing made up for it,
             // and the page (which refuses such a copy) leaves it kept.
-            val set = store.conflictSet("n")!!
+            val set = store.conflicts.conflictSet("n")!!
             assertEquals(listOf("T32-CONFLICT"), set.edits.map { it.update })
             assertTrue(set.base.isEmpty())
-            assertTrue(store.saveNoCopy("n", set.edits.map { it.id }, NoteStore.NoCopy.INCOMPLETE))
-            assertEquals(1, store.observeKeptCount().first())
-            assertEquals(2, store.unsentCount())
+            assertTrue(store.conflicts.saveNoCopy("n", set.edits.map { it.id }, NoteStore.NoCopy.INCOMPLETE))
+            assertEquals(1, store.conflicts.observeKeptCount().first())
+            assertEquals(2, store.editor.unsentCount())
         } finally {
             db.close()
         }
@@ -127,11 +127,11 @@ class MigrationTest {
         val db = Room.databaseBuilder(context, PenmossDatabase::class.java, name).build()
         try {
             val store = NoteStore(db)
-            val note = store.note("made")!!
+            val note = store.editor.note("made")!!
             assertTrue(note.toFile)
             assertEquals("garden", note.fileIn)
             assertFalse(note.checkFrom)
-            assertEquals(listOf("made"), store.readyToFile().map { it.id })
+            assertEquals(listOf("made"), store.placement.readyToFile().map { it.id })
         } finally {
             db.close()
         }
@@ -149,10 +149,10 @@ class MigrationTest {
             val store = NoteStore(db)
             // Schema 6 (T40 P1, A411): the pending_settings table, empty.
             assertEquals(0, db.pendingSettings().count())
-            assertEquals(0, store.unsentCount())
-            assertEquals("inbox", store.captureDestination())
+            assertEquals(0, store.editor.unsentCount())
+            assertEquals("inbox", store.settings.captureDestination())
             // Until a tree with settings comes, nothing is known to change.
-            assertFalse(store.settingsNow().known)
+            assertFalse(store.settings.settingsNow().known)
         } finally {
             db.close()
         }
@@ -173,12 +173,12 @@ class MigrationTest {
         try {
             val store = NoteStore(db)
             // Schema 7 (T40 P3a, A430): no move to Trash or restore asked here.
-            assertEquals(0, store.note("old")!!.trashChange)
-            assertEquals(0, store.trashChangesWaiting())
-            assertEquals(0, store.unsentCount())
-            assertEquals(listOf("old"), store.observeTrash().first().map { it.id })
-            assertTrue(store.moveToTrash("soup"))
-            assertEquals(1, store.unsentCount())
+            assertEquals(0, store.editor.note("old")!!.trashChange)
+            assertEquals(0, store.trash.trashChangesWaiting())
+            assertEquals(0, store.editor.unsentCount())
+            assertEquals(listOf("old"), store.trash.observeTrash().first().map { it.id })
+            assertTrue(store.trash.moveToTrash("soup"))
+            assertEquals(1, store.editor.unsentCount())
             // Schema 8 (A431): the next pass reads every index row again, so each note's seq is
             // filled, not left at 0 for a note unchanged since.
             assertEquals(0, store.changesClock())
@@ -203,15 +203,15 @@ class MigrationTest {
         try {
             val store = NoteStore(db)
             // Its queued move to Trash is kept, never tried; nothing to say.
-            val old = store.note("old")!!
+            val old = store.editor.note("old")!!
             assertEquals(NoteEntity.TRASH_QUEUED, old.trashChange)
             assertFalse(old.trashTried)
-            assertEquals(0, store.observeTrashNotices().first().size)
-            assertEquals(1, store.trashChangesWaiting())
+            assertEquals(0, store.trash.observeTrashNotices().first().size)
+            assertEquals(1, store.trash.trashChangesWaiting())
             // Read from the start again: the rows the server sends fill every seq, the
             // unchanged note's too.
             assertEquals(0, store.changesClock())
-            assertEquals(0, store.note("soup")!!.seq)
+            assertEquals(0, store.editor.note("soup")!!.seq)
             store.saveChanges(
                 ChangesPage(
                     9,
@@ -221,10 +221,10 @@ class MigrationTest {
                     ),
                 ),
             )
-            assertEquals(15, store.note("soup")!!.seq)
-            assertEquals(12, store.note("old")!!.seq)
+            assertEquals(15, store.editor.note("soup")!!.seq)
+            assertEquals(12, store.editor.note("old")!!.seq)
             // The move asked before the upgrade still holds the note in Trash here.
-            assertTrue(store.note("old")!!.deleted)
+            assertTrue(store.editor.note("old")!!.deleted)
             assertEquals(9, store.changesClock())
         } finally {
             db.close()
@@ -238,9 +238,9 @@ class MigrationTest {
         val db = Room.databaseBuilder(context, PenmossDatabase::class.java, name).build()
         try {
             val store = NoteStore(db)
-            assertNull(store.cachedHistory("n"))
-            store.cacheHistory("n", """{"versions":[],"unversioned":null}""")
-            assertEquals("""{"versions":[],"unversioned":null}""", store.cachedHistory("n")!!.json)
+            assertNull(store.editor.cachedHistory("n"))
+            store.editor.cacheHistory("n", """{"versions":[],"unversioned":null}""")
+            assertEquals("""{"versions":[],"unversioned":null}""", store.editor.cachedHistory("n")!!.json)
         } finally {
             db.close()
         }
@@ -253,8 +253,8 @@ class MigrationTest {
         val db = Room.databaseBuilder(context, PenmossDatabase::class.java, name).build()
         try {
             val store = NoteStore(db)
-            assertEquals(0, store.folderOpsWaiting())
-            assertTrue(store.observeFolderNotices().first().isEmpty())
+            assertEquals(0, store.folders.folderOpsWaiting())
+            assertTrue(store.folders.observeFolderNotices().first().isEmpty())
         } finally {
             db.close()
         }
@@ -272,11 +272,11 @@ class MigrationTest {
         val db = Room.databaseBuilder(context, PenmossDatabase::class.java, name).build()
         try {
             val store = NoteStore(db)
-            val ops = store.folderOpsDue()
+            val ops = store.folders.folderOpsDue()
             assertEquals(1, ops.size)
             assertEquals(FolderOpEntity.CREATE, ops[0].kind)
             assertFalse(ops[0].tried)
-            assertEquals(1, store.folderOpsWaiting())
+            assertEquals(1, store.folders.folderOpsWaiting())
         } finally {
             db.close()
         }
@@ -296,20 +296,20 @@ class MigrationTest {
         val db = Room.databaseBuilder(context, PenmossDatabase::class.java, name).build()
         try {
             val store = NoteStore(db)
-            val note = store.note("n1")!!
+            val note = store.editor.note("n1")!!
             assertEquals("note", note.kind)
             assertNull(note.period)
             assertNull(note.fileKind)
             assertNull(note.fileDate)
-            assertTrue(store.readyToFile().isEmpty())
-            assertTrue(store.observeJournalMarks().first().isEmpty())
+            assertTrue(store.placement.readyToFile().isEmpty())
+            assertTrue(store.periodic.observeJournalMarks().first().isEmpty())
             // The whole tree is read again, so the journal notes it lists are marked (review S1).
             // Schema 12 left the changes cursor standing; schema 14 (T40 P7, A473), which this
             // database also passes through, starts it again so every row's links are read.
             assertNull(store.treeHash())
             assertEquals(0, store.changesClock())
             store.saveTree(SyncTree("h-with-kinds", notes = listOf(TreeNote("n1", null, "a0"), TreeNote("d1", null, "a1", kind = "daily", period = "2026-10-21"))))
-            assertEquals(listOf("2026-10-21"), store.observeJournalMarks().first().map { it.period })
+            assertEquals(listOf("2026-10-21"), store.periodic.observeJournalMarks().first().map { it.period })
         } finally {
             db.close()
         }
@@ -326,7 +326,7 @@ class MigrationTest {
         }
         val db = Room.databaseBuilder(context, PenmossDatabase::class.java, name).build()
         try {
-            assertEquals("Plain", NoteStore(db).note("n1")!!.title)
+            assertEquals("Plain", NoteStore(db).editor.note("n1")!!.title)
             val folds = FoldStore(db.folds())
             assertTrue(folds.folds("n1").isEmpty())
             folds.save("n1", mapOf("note|Details|0" to true))
@@ -357,8 +357,8 @@ class MigrationTest {
         try {
             val store = NoteStore(db)
             assertEquals(0, store.changesClock())
-            assertTrue(store.observeBacklinkSources("a").first().isEmpty())
-            assertNull(store.cachedBacklinks("a"))
+            assertTrue(store.index.observeBacklinkSources("a").first().isEmpty())
+            assertNull(store.index.cachedBacklinks("a"))
             store.saveChanges(
                 ChangesPage(
                     9,
@@ -368,7 +368,7 @@ class MigrationTest {
                     ),
                 ),
             )
-            assertEquals(listOf("b"), store.observeBacklinkSources("a").first().map { it.id })
+            assertEquals(listOf("b"), store.index.observeBacklinkSources("a").first().map { it.id })
             assertEquals(9, store.changesClock())
         } finally {
             db.close()
@@ -391,7 +391,7 @@ class MigrationTest {
         val db = Room.databaseBuilder(context, PenmossDatabase::class.java, name).build()
         try {
             val store = NoteStore(db)
-            val note = store.note("n1")!!
+            val note = store.editor.note("n1")!!
             assertTrue(note.textDue)
             assertNull(note.textHash)
             assertEquals(0L, note.openedAt)
@@ -401,7 +401,7 @@ class MigrationTest {
             assertTrue(store.dueContent(10, prefetch = false, skip = emptySet()).isEmpty())
             // Until then its title and first line are found; the new index works.
             assertEquals(listOf("n1"), OfflineSearch(db).search("first").map { it.noteId })
-            store.savePageText("n1", "a body word")
+            store.index.savePageText("n1", "a body word")
             assertEquals(listOf("n1"), OfflineSearch(db).search("body").map { it.noteId })
         } finally {
             db.close()
@@ -425,13 +425,13 @@ class MigrationTest {
         val db = Room.databaseBuilder(context, PenmossDatabase::class.java, name).build()
         try {
             val store = NoteStore(db)
-            assertEquals(listOf("b"), store.observeBacklinkSources("a").first().map { it.id })
-            assertTrue(store.note("a")!!.textDue)
+            assertEquals(listOf("b"), store.index.observeBacklinkSources("a").first().map { it.id })
+            assertTrue(store.editor.note("a")!!.textDue)
             assertEquals(0L, store.changesClock())
             val folds = FoldStore(db.folds())
             folds.save("a", mapOf("note|Details|0" to true))
             assertEquals(mapOf("note|Details|0" to true), folds.folds("a"))
-            store.savePageText("a", "a body word")
+            store.index.savePageText("a", "a body word")
             assertEquals(listOf("a"), OfflineSearch(db).search("body").map { it.noteId })
         } finally {
             db.close()
@@ -475,7 +475,7 @@ class MigrationTest {
             assertEquals("happiness notes on", db.search().text("joy")!!.fwords)
             // Still found by its stems, and kept current as the text changes.
             assertEquals(listOf("joy"), search.search("happiness", prefixLast = false).map { it.noteId })
-            NoteStore(db).savePageText("joy", "Conditioning")
+            NoteStore(db).index.savePageText("joy", "Conditioning")
             assertEquals(listOf("joy"), search.search("conditio").map { it.noteId })
             assertEquals("happiness conditioning", db.search().text("joy")!!.fwords)
             val raw = db.openHelper.readableDatabase
@@ -507,7 +507,7 @@ class MigrationTest {
         }
         val db = Room.databaseBuilder(context, PenmossDatabase::class.java, name).build()
         try {
-            assertEquals("Trip", NoteStore(db).note("kept")!!.title)
+            assertEquals("Trip", NoteStore(db).editor.note("kept")!!.title)
             val outbox = db.feedback()
             assertEquals(0, outbox.count())
             assertEquals(1L, outbox.insert(app.penmoss.feedback.FeedbackOutboxEntity("01JBXYZ0000000000000000001", "{}", "Sync broke", createdAt = 5)))
@@ -565,11 +565,11 @@ class MigrationTest {
         val db = Room.databaseBuilder(context, PenmossDatabase::class.java, name).build()
         try {
             val store = NoteStore(db)
-            val note = store.note("kept")!!
+            val note = store.editor.note("kept")!!
             assertEquals(true, note.toFile)
             assertEquals("p", note.fileIn)
             assertEquals(listOf(FolderOpEntity.MOVE), db.folderOps().all().map { it.kind })
-            assertEquals(NoteStore.FolderMove.MOVED, store.moveFolder("p", "q"))
+            assertEquals(NoteStore.FolderMove.MOVED, store.folders.moveFolder("p", "q"))
             assertEquals(listOf(FolderOpEntity.MOVE, FolderOpEntity.MOVE), db.folderOps().all().map { it.kind })
         } finally {
             db.close()
@@ -623,11 +623,11 @@ class MigrationTest {
                     filePlaceBefore = "n0", filePlaceAfter = "n2", kind = "note", period = null, fileKind = "daily", fileDate = "2026-11-15",
                     openedAt = 45, textDue = false, textHash = "h1",
                 ),
-                store.note("trip"),
+                store.editor.note("trip"),
             )
             assertEquals(
                 NoteEntity("day", title = "2026-11-15", updatedAt = 60, clock = 2, position = "a2", contentClock = 2, kind = "daily", period = "2026-11-15"),
-                store.note("day"),
+                store.editor.note("day"),
             )
             // Its text, its index and its edits waiting to be sent.
             val text = db.search().text("trip")!!

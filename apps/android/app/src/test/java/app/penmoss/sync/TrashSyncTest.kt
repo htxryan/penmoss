@@ -112,11 +112,11 @@ class TrashSyncTest {
 
     private fun pass(): PassOutcome = runBlocking { sync.backgroundPass(prefetch = true, maxBatches = SyncEngine.MAX_BATCHES) }
 
-    private fun listed(id: String) = runBlocking { store.observeList().first().any { it.id == id } }
+    private fun listed(id: String) = runBlocking { store.editor.observeList().first().any { it.id == id } }
 
-    private fun inTrashHere(id: String) = runBlocking { store.observeTrash().first().any { it.id == id } }
+    private fun inTrashHere(id: String) = runBlocking { store.trash.observeTrash().first().any { it.id == id } }
 
-    private fun folderOnPhone(id: String) = runBlocking { store.observeList().first().first { it.id == id }.folderId }
+    private fun folderOnPhone(id: String) = runBlocking { store.editor.observeList().first().first { it.id == id }.folderId }
 
     private fun soupInGarden() {
         penmoss.folder("garden")
@@ -131,10 +131,10 @@ class TrashSyncTest {
         soupInGarden()
         online = false
         runBlocking {
-            store.addPending("soup", "TEFTVA==", store.note("soup")!!.epoch)
-            assertTrue(store.moveToTrash("soup"))
+            store.editor.addPending("soup", "TEFTVA==", store.editor.note("soup")!!.epoch)
+            assertTrue(store.trash.moveToTrash("soup"))
             // Waiting: signing out keeps it, and Settings counts it.
-            assertEquals(2, store.unsentCount())
+            assertEquals(2, store.editor.unsentCount())
         }
         // Out of every list at once, and in Trash here, offline.
         assertFalse(listed("soup"))
@@ -150,14 +150,14 @@ class TrashSyncTest {
         assertTrue(penmoss.inTrash("soup"))
         assertFalse(penmoss.inTree("soup"))
         runBlocking {
-            assertEquals(0, store.unsentCount())
-            assertEquals(NoteEntity.TRASH_SENT, store.note("soup")!!.trashChange)
+            assertEquals(0, store.editor.unsentCount())
+            assertEquals(NoteEntity.TRASH_SENT, store.editor.note("soup")!!.trashChange)
         }
         // The next pass's index agrees, and settles it; nothing more is sent.
         assertEquals(PassOutcome.SYNCED, pass())
         assertEquals(1, penmoss.trashCalls.size)
         assertTrue(inTrashHere("soup"))
-        runBlocking { assertEquals(0, store.note("soup")!!.trashChange) }
+        runBlocking { assertEquals(0, store.editor.note("soup")!!.trashChange) }
     }
 
     @Test
@@ -165,9 +165,9 @@ class TrashSyncTest {
         soupInGarden()
         online = false
         runBlocking {
-            assertTrue(store.moveToTrash("soup"))
-            assertEquals(NoteStore.Restore.CANCELLED, store.restoreFromTrash("soup"))
-            assertEquals(0, store.unsentCount())
+            assertTrue(store.trash.moveToTrash("soup"))
+            assertEquals(NoteStore.Restore.CANCELLED, store.trash.restoreFromTrash("soup"))
+            assertEquals(0, store.editor.unsentCount())
         }
         assertTrue(listed("soup"))
         online = true
@@ -180,15 +180,15 @@ class TrashSyncTest {
     @Test
     fun aRestoreAfterTheMoveWasSentFilesTheNoteBackInItsFolder() {
         soupInGarden()
-        runBlocking { store.moveToTrash("soup") }
+        runBlocking { store.trash.moveToTrash("soup") }
         assertEquals(PassOutcome.SYNCED, pass())
         assertTrue(penmoss.inTrash("soup"))
 
         online = false
-        runBlocking { assertEquals(NoteStore.Restore.QUEUED, store.restoreFromTrash("soup")) }
+        runBlocking { assertEquals(NoteStore.Restore.QUEUED, store.trash.restoreFromTrash("soup")) }
         assertTrue(listed("soup"))
         assertFalse(inTrashHere("soup"))
-        runBlocking { assertEquals(1, store.unsentCount()) }
+        runBlocking { assertEquals(1, store.editor.unsentCount()) }
         assertEquals(PassOutcome.FAILED, pass())
 
         online = true
@@ -197,22 +197,22 @@ class TrashSyncTest {
         assertFalse(penmoss.inTrash("soup"))
         assertEquals("garden", penmoss.folderOf("soup"))
         assertEquals("garden", folderOnPhone("soup"))
-        runBlocking { assertEquals(0, store.unsentCount()) }
+        runBlocking { assertEquals(0, store.editor.unsentCount()) }
         // Settled by the next pass, and still where it was.
         assertEquals(PassOutcome.SYNCED, pass())
         assertEquals("garden", folderOnPhone("soup"))
         assertTrue(penmoss.inTree("soup"))
-        runBlocking { assertEquals(0, store.note("soup")!!.trashChange) }
+        runBlocking { assertEquals(0, store.editor.note("soup")!!.trashChange) }
     }
 
     @Test
     fun aRestoreWhoseFolderWasDeletedMeanwhileEndsAtTheTopLevel() {
         soupInGarden()
-        runBlocking { store.moveToTrash("soup") }
+        runBlocking { store.trash.moveToTrash("soup") }
         assertEquals(PassOutcome.SYNCED, pass())
         penmoss.forgetFolder("garden")
         assertEquals(PassOutcome.SYNCED, pass())
-        runBlocking { store.restoreFromTrash("soup") }
+        runBlocking { store.trash.restoreFromTrash("soup") }
         assertEquals(PassOutcome.SYNCED, pass())
         assertEquals(PassOutcome.SYNCED, pass())
         assertNull(folderOnPhone("soup"))
@@ -224,7 +224,7 @@ class TrashSyncTest {
     fun aRestoreMadeElsewhereAfterThisPhonesMoveToTrashWins() {
         soupInGarden()
         online = false
-        runBlocking { store.moveToTrash("soup") }
+        runBlocking { store.trash.moveToTrash("soup") }
         // The Mac trashes it and restores it while the phone is offline.
         penmoss.trash("soup")
         penmoss.restoreFromTrash("soup")
@@ -234,10 +234,10 @@ class TrashSyncTest {
         assertFalse(penmoss.inTrash("soup"))
         // The phone's request was dropped: the note is back in its lists, and the phone says why.
         assertTrue(listed("soup"))
-        assertEquals(listOf(TrashNotice("soup", "Soup")), runBlocking { store.observeTrashNotices().first() })
+        assertEquals(listOf(TrashNotice("soup", "Soup")), runBlocking { store.trash.observeTrashNotices().first() })
         runBlocking {
-            assertEquals(0, store.unsentCount())
-            assertEquals(0, store.note("soup")!!.trashChange)
+            assertEquals(0, store.editor.unsentCount())
+            assertEquals(0, store.editor.note("soup")!!.trashChange)
         }
         assertEquals(PassOutcome.SYNCED, pass())
         assertEquals(1, penmoss.trashCalls.size)
@@ -246,7 +246,7 @@ class TrashSyncTest {
     @Test
     fun aNoteTrashedHereStaysInTrashWhileTheMacKeepsEditingIt() {
         soupInGarden()
-        runBlocking { store.moveToTrash("soup") }
+        runBlocking { store.trash.moveToTrash("soup") }
         assertEquals(PassOutcome.SYNCED, pass())
         penmoss.edit("soup", "TUFD", "Soup from the Mac")
         assertEquals(PassOutcome.SYNCED, pass())
@@ -257,16 +257,16 @@ class TrashSyncTest {
     @Test
     fun aRestoreOfANoteDeletedForGoodMeanwhileDropsItsCopy() {
         soupInGarden()
-        runBlocking { store.moveToTrash("soup") }
+        runBlocking { store.trash.moveToTrash("soup") }
         assertEquals(PassOutcome.SYNCED, pass())
         penmoss.forget("soup")
-        runBlocking { store.restoreFromTrash("soup") }
+        runBlocking { store.trash.restoreFromTrash("soup") }
         assertEquals(PassOutcome.SYNCED, pass())
         assertEquals(listOf("trash:soup", "restore:soup"), penmoss.trashCalls.toList())
         assertFalse(listed("soup"))
         runBlocking {
-            assertNull(store.note("soup"))
-            assertEquals(0, store.unsentCount())
+            assertNull(store.editor.note("soup"))
+            assertEquals(0, store.editor.unsentCount())
         }
     }
 
@@ -277,12 +277,12 @@ class TrashSyncTest {
         penmoss.moveOnWeb("soup", "garden")
         penmoss.trash("soup")
         // A phone that never had it (signed in after it went to Trash, say) restores it from the list.
-        runBlocking { assertEquals(NoteStore.Restore.QUEUED, store.restoreFromTrash("soup", "Soup")) }
+        runBlocking { assertEquals(NoteStore.Restore.QUEUED, store.trash.restoreFromTrash("soup", "Soup")) }
         assertEquals(PassOutcome.SYNCED, pass())
         assertEquals(PassOutcome.SYNCED, pass())
         assertEquals("garden", folderOnPhone("soup"))
         assertEquals(listOf("U09VUA=="), penmoss.updates("soup"))
-        runBlocking { assertTrue(store.note("soup")!!.cursor != null) }
+        runBlocking { assertTrue(store.editor.note("soup")!!.cursor != null) }
     }
 
     // --- Review of #94 ---
@@ -291,15 +291,15 @@ class TrashSyncTest {
     fun undoWhileTheMoveToTrashIsInFlightEndsWithTheNoteRestoredOnTheServer() {
         soupInGarden()
         // The person taps Undo while the request is on its way: the server has applied it.
-        penmoss.onTrashAnswered = { id -> runBlocking { assertEquals(NoteStore.Restore.QUEUED, store.restoreFromTrash(id)) } }
-        runBlocking { store.moveToTrash("soup") }
+        penmoss.onTrashAnswered = { id -> runBlocking { assertEquals(NoteStore.Restore.QUEUED, store.trash.restoreFromTrash(id)) } }
+        runBlocking { store.trash.moveToTrash("soup") }
         assertEquals(PassOutcome.SYNCED, pass())
         penmoss.onTrashAnswered = null
         assertTrue(listed("soup"))
         runBlocking {
-            assertEquals(NoteEntity.RESTORE_QUEUED, store.note("soup")!!.trashChange)
+            assertEquals(NoteEntity.RESTORE_QUEUED, store.editor.note("soup")!!.trashChange)
             // Waiting to be sent: Settings counts it, and signing out keeps it.
-            assertEquals(1, store.trashChangesWaiting())
+            assertEquals(1, store.trash.trashChangesWaiting())
         }
         // The next pass sends the restore: the server has the note back, in its folder.
         assertEquals(PassOutcome.SYNCED, pass())
@@ -309,17 +309,17 @@ class TrashSyncTest {
         assertEquals(PassOutcome.SYNCED, pass())
         assertTrue(listed("soup"))
         assertEquals("garden", folderOnPhone("soup"))
-        runBlocking { assertEquals(0, store.unsentCount()) }
+        runBlocking { assertEquals(0, store.editor.unsentCount()) }
     }
 
     @Test
     fun aMoveToTrashWhileTheRestoreIsInFlightEndsWithTheNoteInTrashFromItsFolder() {
         soupInGarden()
-        runBlocking { store.moveToTrash("soup") }
+        runBlocking { store.trash.moveToTrash("soup") }
         assertEquals(PassOutcome.SYNCED, pass())
         // Restored, then moved to Trash again while the restore is on its way.
-        penmoss.onRestoreAnswered = { id -> runBlocking { assertTrue(store.moveToTrash(id)) } }
-        runBlocking { store.restoreFromTrash("soup") }
+        penmoss.onRestoreAnswered = { id -> runBlocking { assertTrue(store.trash.moveToTrash(id)) } }
+        runBlocking { store.trash.restoreFromTrash("soup") }
         assertEquals(PassOutcome.SYNCED, pass())
         penmoss.onRestoreAnswered = null
         assertEquals(PassOutcome.SYNCED, pass())
@@ -329,7 +329,7 @@ class TrashSyncTest {
         assertTrue(penmoss.inTrash("soup"))
         assertEquals("garden", penmoss.deletedFrom("soup"))
         assertFalse(listed("soup"))
-        runBlocking { assertEquals(0, store.unsentCount()) }
+        runBlocking { assertEquals(0, store.editor.unsentCount()) }
     }
 
     /**
@@ -339,18 +339,18 @@ class TrashSyncTest {
     @Test
     fun trashUndoTrashIsNeverRefusedOverThePhonesOwnRestore() {
         soupInGarden()
-        runBlocking { store.moveToTrash("soup") }
+        runBlocking { store.trash.moveToTrash("soup") }
         assertEquals(PassOutcome.SYNCED, pass())
-        runBlocking { store.restoreFromTrash("soup") }
+        runBlocking { store.trash.restoreFromTrash("soup") }
         assertEquals(PassOutcome.SYNCED, pass())
-        runBlocking { store.moveToTrash("soup") }
+        runBlocking { store.trash.moveToTrash("soup") }
         assertEquals(PassOutcome.SYNCED, pass())
         assertTrue(penmoss.inTrash("soup"))
         assertFalse(listed("soup"))
         assertEquals(PassOutcome.SYNCED, pass())
         assertFalse(listed("soup"))
-        runBlocking { assertEquals(0, store.unsentCount()) }
-        assertEquals(emptyList<TrashNotice>(), runBlocking { store.observeTrashNotices().first() })
+        runBlocking { assertEquals(0, store.editor.unsentCount()) }
+        assertEquals(emptyList<TrashNotice>(), runBlocking { store.trash.observeTrashNotices().first() })
     }
 
     @Test
@@ -359,15 +359,15 @@ class TrashSyncTest {
         soupInGarden()
         online = false
         runBlocking {
-            assertEquals(NoteStore.Move.MOVED, store.moveNote("soup", "kitchen"))
-            store.moveToTrash("soup")
+            assertEquals(NoteStore.Move.MOVED, store.placement.moveNote("soup", "kitchen"))
+            store.trash.moveToTrash("soup")
         }
         online = true
         assertEquals(PassOutcome.SYNCED, pass())
         // Filed first, then trashed: the server records Kitchen, as the web would.
         assertEquals(listOf("soup" to "kitchen"), penmoss.moves.toList())
         assertEquals("kitchen", penmoss.deletedFrom("soup"))
-        runBlocking { store.restoreFromTrash("soup") }
+        runBlocking { store.trash.restoreFromTrash("soup") }
         assertEquals(PassOutcome.SYNCED, pass())
         assertEquals(PassOutcome.SYNCED, pass())
         assertEquals("kitchen", penmoss.folderOf("soup"))
@@ -380,15 +380,15 @@ class TrashSyncTest {
         assertEquals(PassOutcome.SYNCED, pass())
         online = false
         runBlocking {
-            assertTrue(store.addLocalNote(PageNote("new", "", "TkVX"), "kitchen"))
-            assertTrue(store.moveToTrash("new"))
+            assertTrue(store.periodic.addLocalNote(PageNote("new", "", "TkVX"), "kitchen"))
+            assertTrue(store.trash.moveToTrash("new"))
         }
         online = true
         assertEquals(PassOutcome.SYNCED, pass())
         assertEquals(listOf("TkVX"), penmoss.updates("new"))
         assertTrue(penmoss.inTrash("new"))
         assertEquals("kitchen", penmoss.deletedFrom("new"))
-        runBlocking { store.restoreFromTrash("new") }
+        runBlocking { store.trash.restoreFromTrash("new") }
         assertEquals(PassOutcome.SYNCED, pass())
         assertEquals(PassOutcome.SYNCED, pass())
         assertEquals("kitchen", penmoss.folderOf("new"))
@@ -398,12 +398,12 @@ class TrashSyncTest {
     fun aMoveToTrashOfANoteTheServerDoesNotHaveDropsTheCopy() {
         soupInGarden()
         penmoss.forget("soup")
-        runBlocking { store.moveToTrash("soup") }
+        runBlocking { store.trash.moveToTrash("soup") }
         assertEquals(PassOutcome.SYNCED, pass())
         assertEquals(listOf("trash:soup"), penmoss.trashCalls.toList())
         runBlocking {
-            assertNull(store.note("soup"))
-            assertEquals(0, store.unsentCount())
+            assertNull(store.editor.note("soup"))
+            assertEquals(0, store.editor.unsentCount())
         }
     }
 
@@ -412,16 +412,16 @@ class TrashSyncTest {
     /** The move to Trash reaches the server and its answer is lost ([lose]); then Restore offline. */
     private fun restoreAfterAMoveWithNoAnswer(lose: () -> Unit) {
         soupInGarden()
-        runBlocking { store.moveToTrash("soup") }
+        runBlocking { store.trash.moveToTrash("soup") }
         lose()
         pass()
         answerLost = null
         // The server has it in Trash; the phone was never told, and queued the move again.
         assertTrue(penmoss.inTrash("soup"))
-        runBlocking { assertEquals(NoteEntity.TRASH_QUEUED, store.note("soup")!!.trashChange) }
+        runBlocking { assertEquals(NoteEntity.TRASH_QUEUED, store.editor.note("soup")!!.trashChange) }
         online = false
         // Restore: queued, never a cancel, as the server may have the move.
-        runBlocking { assertEquals(NoteStore.Restore.QUEUED, store.restoreFromTrash("soup")) }
+        runBlocking { assertEquals(NoteStore.Restore.QUEUED, store.trash.restoreFromTrash("soup")) }
         assertTrue(listed("soup"))
         online = true
         assertEquals(PassOutcome.SYNCED, pass())
@@ -431,7 +431,7 @@ class TrashSyncTest {
         assertEquals("garden", penmoss.folderOf("soup"))
         assertTrue(listed("soup"))
         assertEquals("garden", folderOnPhone("soup"))
-        runBlocking { assertEquals(0, store.unsentCount()) }
+        runBlocking { assertEquals(0, store.editor.unsentCount()) }
     }
 
     @Test
@@ -445,16 +445,16 @@ class TrashSyncTest {
     @Test
     fun aMoveToTrashInFlightWhenTheAppStoppedThenRestoredEndsRestoredOnTheServer() {
         soupInGarden()
-        runBlocking { store.moveToTrash("soup") }
+        runBlocking { store.trash.moveToTrash("soup") }
         // A pass marked it in flight and sent it, the server applied it, and the app stopped
         // before the answer came.
-        runBlocking { assertTrue(store.trashSending("soup")) }
+        runBlocking { assertTrue(store.trash.trashSending("soup")) }
         penmoss.trash("soup")
         // The next pass, offline, queues it again.
         online = false
         pass()
-        runBlocking { assertEquals(NoteEntity.TRASH_QUEUED, store.note("soup")!!.trashChange) }
-        runBlocking { assertEquals(NoteStore.Restore.QUEUED, store.restoreFromTrash("soup")) }
+        runBlocking { assertEquals(NoteEntity.TRASH_QUEUED, store.editor.note("soup")!!.trashChange) }
+        runBlocking { assertEquals(NoteStore.Restore.QUEUED, store.trash.restoreFromTrash("soup")) }
         online = true
         assertEquals(PassOutcome.SYNCED, pass())
         assertEquals(PassOutcome.SYNCED, pass())
@@ -462,23 +462,23 @@ class TrashSyncTest {
         assertFalse(penmoss.inTrash("soup"))
         assertTrue(listed("soup"))
         assertEquals("garden", folderOnPhone("soup"))
-        runBlocking { assertEquals(0, store.unsentCount()) }
+        runBlocking { assertEquals(0, store.editor.unsentCount()) }
     }
 
     @Test
     fun aRestoreThatNeverArrivedWithTrashAndUndoMeanwhileIsSentAgain() {
         soupInGarden()
-        runBlocking { store.moveToTrash("soup") }
+        runBlocking { store.trash.moveToTrash("soup") }
         assertEquals(PassOutcome.SYNCED, pass())
         assertTrue(penmoss.inTrash("soup"))
-        runBlocking { store.restoreFromTrash("soup") }
+        runBlocking { store.trash.restoreFromTrash("soup") }
         // While the restore is on its way, Move to Trash and then Undo; then the connection
         // drops before the server sees the restore.
         var undone: NoteStore.Restore? = null
         onTheWay = { path ->
             path.endsWith("/restore") && runBlocking {
-                store.moveToTrash("soup")
-                undone = store.restoreFromTrash("soup")
+                store.trash.moveToTrash("soup")
+                undone = store.trash.restoreFromTrash("soup")
                 true
             }
         }
@@ -487,26 +487,26 @@ class TrashSyncTest {
         assertEquals(NoteStore.Restore.QUEUED, undone)
         assertTrue(penmoss.inTrash("soup"))
         assertTrue(listed("soup"))
-        runBlocking { assertEquals(NoteEntity.RESTORE_QUEUED, store.note("soup")!!.trashChange) }
+        runBlocking { assertEquals(NoteEntity.RESTORE_QUEUED, store.editor.note("soup")!!.trashChange) }
         // The restore goes again: the server ends as the phone shows it.
         assertEquals(PassOutcome.SYNCED, pass())
         assertEquals(PassOutcome.SYNCED, pass())
         assertFalse(penmoss.inTrash("soup"))
         assertTrue(listed("soup"))
         assertEquals("garden", folderOnPhone("soup"))
-        runBlocking { assertEquals(0, store.unsentCount()) }
+        runBlocking { assertEquals(0, store.editor.unsentCount()) }
     }
 
     @Test
     fun aMoveToTrashThatNeverArrivedWithUndoAndTrashMeanwhileIsSentAgain() {
         soupInGarden()
-        runBlocking { store.moveToTrash("soup") }
+        runBlocking { store.trash.moveToTrash("soup") }
         // While the move is on its way, Undo and then Move to Trash; then the connection drops.
         var trashedAgain = false
         onTheWay = { path ->
             path.endsWith("/trash") && runBlocking {
-                store.restoreFromTrash("soup")
-                trashedAgain = store.moveToTrash("soup")
+                store.trash.restoreFromTrash("soup")
+                trashedAgain = store.trash.moveToTrash("soup")
                 true
             }
         }
@@ -515,39 +515,39 @@ class TrashSyncTest {
         assertTrue(trashedAgain)
         assertFalse(penmoss.inTrash("soup"))
         assertFalse(listed("soup"))
-        runBlocking { assertEquals(NoteEntity.TRASH_QUEUED, store.note("soup")!!.trashChange) }
+        runBlocking { assertEquals(NoteEntity.TRASH_QUEUED, store.editor.note("soup")!!.trashChange) }
         assertEquals(PassOutcome.SYNCED, pass())
         assertEquals(PassOutcome.SYNCED, pass())
         assertTrue(penmoss.inTrash("soup"))
         assertEquals("garden", penmoss.deletedFrom("soup"))
         assertFalse(listed("soup"))
-        runBlocking { assertEquals(0, store.unsentCount()) }
+        runBlocking { assertEquals(0, store.editor.unsentCount()) }
     }
 
     @Test
     fun aNotFoundPageThatIsNotJsonLeavesTheMoveToTrashWaitingAndTheNoteKept() {
         soupInGarden()
         penmoss.proxyNotFound = true
-        runBlocking { store.moveToTrash("soup") }
+        runBlocking { store.trash.moveToTrash("soup") }
         pass()
         // Not "No such note": nothing is dropped, and the move waits for the next pass.
-        runBlocking { assertEquals(NoteEntity.TRASH_QUEUED, store.note("soup")!!.trashChange) }
+        runBlocking { assertEquals(NoteEntity.TRASH_QUEUED, store.editor.note("soup")!!.trashChange) }
         assertTrue(inTrashHere("soup"))
         assertEquals(PassOutcome.SYNCED, pass())
         assertEquals(listOf("trash:soup (proxy 404)", "trash:soup"), penmoss.trashCalls.toList())
         assertTrue(penmoss.inTrash("soup"))
-        runBlocking { assertEquals(0, store.unsentCount()) }
+        runBlocking { assertEquals(0, store.editor.unsentCount()) }
     }
 
     @Test
     fun aNotFoundPageThatIsNotJsonLeavesTheRestoreWaitingAndTheNoteKept() {
         soupInGarden()
-        runBlocking { store.moveToTrash("soup") }
+        runBlocking { store.trash.moveToTrash("soup") }
         assertEquals(PassOutcome.SYNCED, pass())
         penmoss.proxyNotFound = true
-        runBlocking { store.restoreFromTrash("soup") }
+        runBlocking { store.trash.restoreFromTrash("soup") }
         pass()
-        runBlocking { assertEquals(NoteEntity.RESTORE_QUEUED, store.note("soup")!!.trashChange) }
+        runBlocking { assertEquals(NoteEntity.RESTORE_QUEUED, store.editor.note("soup")!!.trashChange) }
         assertTrue(listed("soup"))
         assertEquals(PassOutcome.SYNCED, pass())
         assertEquals(PassOutcome.SYNCED, pass())

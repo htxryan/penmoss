@@ -62,7 +62,7 @@ class RootSnackbarTest {
         root.snackbar.currentSnackbarData?.dismiss()
         screens.cancel()
         // The app's work has ended before the database closes, never against a closed pool (A610, A690).
-        stopMainScope(graph.scope)
+        stopMainScope(graph.device.scope)
         graph.database.close()
         graph.device.database.close()
     }
@@ -87,7 +87,7 @@ class RootSnackbarTest {
         return shown()
     }
 
-    private fun folderNamed(name: String): String = runBlocking { graph.store.observeFolders().first().single { it.name == name }.id }
+    private fun folderNamed(name: String): String = runBlocking { graph.store.folders.observeFolders().first().single { it.name == name }.id }
 
     @Test
     fun theFolderActionsSayWhatTheyDidOnTheSnackbar() {

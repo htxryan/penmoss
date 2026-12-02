@@ -45,7 +45,7 @@ class NoteCountsTest {
     @After
     fun close() {
         // The app’s work has ended before the database closes, never against a closed pool (A610, A690).
-        stopMainScope(graph.scope)
+        stopMainScope(graph.device.scope)
         graph.database.close()
         graph.device.database.close()
     }
@@ -79,8 +79,8 @@ class NoteCountsTest {
     fun aNotesOwnCountsAreItsOwn() = runBlocking<Unit> {
         seed()
         // Pending and kept apart; kept edits are never sent, so not waiting (S2).
-        graph.store.observeUnsentCount("n1").settlesOn(3)
-        graph.store.observeUnsentCount("n2").settlesOn(0)
+        graph.store.editor.observeUnsentCount("n1").settlesOn(3)
+        graph.store.editor.observeUnsentCount("n2").settlesOn(0)
         graph.attachments.observeWaiting("n1").settlesOn(1)
         graph.attachments.observeFailed("n1").settlesOn(1)
         graph.attachments.observeFailed("n2").settlesOn(1)
@@ -90,6 +90,6 @@ class NoteCountsTest {
     @Test
     fun theNamesAreEveryTitleAndFolderName() = runBlocking<Unit> {
         seed()
-        assertEquals(setOf("Trip to Lisbon", "Deleted plan", "Old", "Trashed here", "Restored here", "Sent", "Health"), graph.store.names().toSet())
+        assertEquals(setOf("Trip to Lisbon", "Deleted plan", "Old", "Trashed here", "Restored here", "Sent", "Health"), graph.store.editor.names().toSet())
     }
 }

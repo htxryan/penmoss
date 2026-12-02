@@ -112,7 +112,7 @@ internal fun NavGraphBuilder.journalRoutes(root: RootUi) {
     composable("journal") { entry ->
         val settings by graph.settings.collectAsStateWithLifecycle()
         val marks by remember {
-            graph.store.observeJournalMarks().map(::journalMarksOf)
+            graph.store.periodic.observeJournalMarks().map(::journalMarksOf)
                 .distinctUntilChanged().flowOn(Dispatchers.Default)
         }.collectAsStateWithLifecycle(JournalMarks())
         JournalScreen(

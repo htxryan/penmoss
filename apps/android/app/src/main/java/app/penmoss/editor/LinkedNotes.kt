@@ -72,13 +72,13 @@ class LinkedNotes(
 
     private suspend fun answer(noteId: String) {
         // Not on the phone: fetched as opening it would be (if its notebook doesn't answer, it stays missing).
-        if (!store.holds(noteId)) runCatching { sync.syncNote(noteId) }
+        if (!store.editor.holds(noteId)) runCatching { sync.syncNote(noteId) }
         // Read before the content: a change from here on shows as another stamp to the watch.
-        store.observeContentStamp(noteId).first().let { stamp -> synchronized(answeredAt) { answeredAt[noteId] = stamp } }
-        val message = if (!store.holds(noteId)) {
+        store.editor.observeContentStamp(noteId).first().let { stamp -> synchronized(answeredAt) { answeredAt[noteId] = stamp } }
+        val message = if (!store.editor.holds(noteId)) {
             ToEditor.NoteContent(noteId, ContentState.MISSING, emptyList())
         } else {
-            val content = store.editorContent(noteId)
+            val content = store.editor.editorContent(noteId)
             // Ids only: the page reads the bytes, never the epoch the pending rows carry.
             val updates = (content.synced + content.pending).map { StoredUpdate(it.id, it.update) }
             if (updates.sumOf { it.update.length.toLong() } > maxChars) {
@@ -102,7 +102,7 @@ class LinkedNotes(
                 // Any change to what the page reads of it, after the first (what it read already),
                 // unless the first is already past what the page was answered.
                 var first = true
-                store.observeContentStamp(noteId).distinctUntilChanged().collect { stamp ->
+                store.editor.observeContentStamp(noteId).distinctUntilChanged().collect { stamp ->
                     val answered = synchronized(answeredAt) { answeredAt[noteId] }
                     val read = first && (answered == null || answered == stamp)
                     first = false
@@ -113,7 +113,7 @@ class LinkedNotes(
                 // Changed on the server, as the open note's poll and every pass find out: fetched
                 // now, while the app is in front, once per change.
                 var fetchedAt = Long.MIN_VALUE
-                store.observeNote(noteId).collect { note ->
+                store.editor.observeNote(noteId).collect { note ->
                     if (note == null || note.gone || note.contentClock < 0) return@collect
                     if (note.clock > note.contentClock && note.clock != fetchedAt && sync.foreground.value) {
                         fetchedAt = note.clock

@@ -15,8 +15,6 @@ import app.penmoss.sync.PassWork
 import app.penmoss.sync.SettingsSender
 import app.penmoss.sync.SyncCoordinator
 import app.penmoss.sync.TrashSender
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -24,7 +22,6 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 import java.io.File
-import kotlin.coroutines.CoroutineContext
 
 /**
  * One git notebook's graph (T50 G7, A880; architecture review A1, A1469): its own Room database,
@@ -54,21 +51,7 @@ class NotebookGraph(
             listOf("penmoss.vault", "penmoss.mirror", "penmoss.notebooks", "penmoss.session", "penmoss.background").map { "git.$localId.$it" }
     }
 
-    // The device's, shared by every notebook's screens.
-    val scope: CoroutineScope get() = device.scope
-    val activities get() = device.activities
-    val errors get() = device.errors
-    val notePages get() = device.notePages
-    val githubToken get() = device.githubToken
-    val githubFeedback get() = device.githubFeedback
-    val webPictures get() = device.webPictures
-    val appearance get() = device.appearance
-    val git get() = device.git
-    val onlineAgain get() = device.onlineAgain
-
-    /** As the device's: work no screen owns, its failure reported (A1467). */
-    fun launchReporting(context: CoroutineContext = Dispatchers.IO, block: suspend CoroutineScope.() -> Unit) =
-        device.launchReporting(context, block)
+    // What every notebook's screens share is the device's: `graph.device.scope` (T12 of PEN-219).
 
     /** A git notebook's files are its own (A826): under its local id. */
     private val filesRoot: File = File(context.filesDir, "git-graphs/$localId")
@@ -104,18 +87,18 @@ class NotebookGraph(
      * (T40 P1, A411): the last tree's, with the changes made here and not sent yet laid over them.
      * The device's are [DeviceGraph.settings].
      */
-    val settings: StateFlow<NoteStore.SettingsState> = store.observeSettings()
-        .stateIn(scope, SharingStarted.Eagerly, NoteStore.SettingsState())
+    val settings: StateFlow<NoteStore.SettingsState> = store.settings.observeSettings()
+        .stateIn(device.scope, SharingStarted.Eagerly, NoteStore.SettingsState())
 
     /** Changes one of the notebook's own settings (null: back to its default), sent by the next pass (A411). */
     fun changeSetting(key: String, value: JsonElement?) {
         app.penmoss.analytics.SettingEvents.record(key, value)
-        scope.launch { if (store.changeSetting(key, value)) sync.requestSync() }
+        device.scope.launch { if (store.settings.changeSetting(key, value)) sync.requestSync() }
     }
 
     /** Settings has said which changes the notes server refused; the person has read it. */
     fun dismissSettingsRefusal() {
-        scope.launch { store.dismissSettingsRefusal() }
+        device.scope.launch { store.settings.dismissSettingsRefusal() }
     }
 
     private val filer = NoteFiler(store, api)
@@ -127,7 +110,7 @@ class NotebookGraph(
     val captures = Captures(database.captures(), store, attachments, api, onSaved = {
         sync.requestSync()
         // A run soon, even if the app closes now (G8).
-        git.storedForLater()
+        device.git.storedForLater()
     })
 
     /**
@@ -140,7 +123,7 @@ class NotebookGraph(
         device.githubFeedback,
         onRetry = {
             sync.requestSync()
-            launchReporting { feedbackOutbox.sendDue() }
+            device.launchReporting { feedbackOutbox.sendDue() }
         },
     )
 
@@ -150,12 +133,12 @@ class NotebookGraph(
     val offlineSearch = app.penmoss.data.OfflineSearch(database)
 
     val sync: SyncCoordinator = SyncCoordinator(
-        scope = scope,
+        scope = device.scope,
         engine = { engine },
         beforePass = work::beforePass,
         afterPass = work::afterPass,
         beforeNote = work::beforeNote,
-        onFailure = { errors.report(it) },
+        onFailure = { device.errors.report(it) },
     )
 
     private val engine = SyncEngine(api, store) { sync.publish(it) }
@@ -172,10 +155,10 @@ class NotebookGraph(
         drafts = app.penmoss.feedback.FeedbackDrafts(File(filesRoot, "feedback/draft")) { app.penmoss.engine.notes.Ulid.next() },
         collector = app.penmoss.feedback.FeedbackCollector(
             database,
-            errors,
-            names = store::names,
+            device.errors,
+            names = store.editor::names,
             app = {
-                val shown = appearance.value
+                val shown = device.appearance.value
                 app.penmoss.feedback.FeedbackAppFacts.of(
                     appContext,
                     feedbackVersion,
@@ -189,7 +172,7 @@ class NotebookGraph(
         ),
         captures = File(cacheRoot, "feedback/capture"),
         version = feedbackVersion,
-        scope = scope,
+        scope = device.scope,
     )
 
     private val feedbackVersion: String get() = app.penmoss.feedback.FeedbackService.version(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE)
@@ -210,7 +193,7 @@ class NotebookGraph(
         val failure = sync.lastFailure
         return app.penmoss.feedback.SyncFacts(
             // The device's: only the app's graph hears the network (A331).
-            online = onlineAgain.online.value,
+            online = device.onlineAgain.online.value,
             sync = state,
             socket = "none (git notebooks pull and push, A825)",
             lastSynced = lastSynced.get().takeIf { it > 0 },
@@ -231,6 +214,6 @@ class NotebookGraph(
      * pass, then the engine's commit, push and pull), with no push delay.
      */
     fun syncNotebookNow() {
-        launchReporting { git.syncNow(localId) }
+        device.launchReporting { device.git.syncNow(localId) }
     }
 }

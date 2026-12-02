@@ -36,111 +36,111 @@ class SettingsStoreTest {
     @Test
     fun aChangeShowsAtOnceIsCountedAsUnsentAndKeepsWhatThePhoneSawFirst() = runTest {
         store.saveTree(tree("h1", SettingKeys.MODE to "light"))
-        assertTrue(store.changeSetting(SettingKeys.MODE, JsonPrimitive("dark")))
-        assertTrue(store.changeSetting(SettingKeys.MODE, JsonPrimitive("system")))
+        assertTrue(store.settings.changeSetting(SettingKeys.MODE, JsonPrimitive("dark")))
+        assertTrue(store.settings.changeSetting(SettingKeys.MODE, JsonPrimitive("system")))
         val row = db.pendingSettings().get(SettingKeys.MODE)!!
         assertEquals("\"system\"", row.value)
         assertEquals("\"light\"", row.base)
-        assertEquals("system", store.observeSettings().first().settings.mode)
+        assertEquals("system", store.settings.observeSettings().first().settings.mode)
         // Counted with every other unsent change, so signing out keeps it (A360).
-        assertEquals(1, store.unsentCount())
-        assertEquals(1, store.pendingSettingsCount())
+        assertEquals(1, store.editor.unsentCount())
+        assertEquals(1, store.settings.pendingSettingsCount())
     }
 
     @Test
     fun aChangeMadeAgainWhileTheFirstWasSentStaysToSendBasedOnWhatWasSent() = runTest {
         store.saveTree(tree("h1"))
-        store.changeSetting(SettingKeys.MODE, JsonPrimitive("dark"))
-        val sent = store.pendingSettings()
+        store.settings.changeSetting(SettingKeys.MODE, JsonPrimitive("dark"))
+        val sent = store.settings.pendingSettings()
         // While the request is out, Ryan picks Light.
-        store.changeSetting(SettingKeys.MODE, JsonPrimitive("light"))
-        store.settingsSent(sent, JsonObject(mapOf(SettingKeys.MODE to JsonPrimitive("dark"))))
+        store.settings.changeSetting(SettingKeys.MODE, JsonPrimitive("light"))
+        store.settings.settingsSent(sent, JsonObject(mapOf(SettingKeys.MODE to JsonPrimitive("dark"))))
         val row = db.pendingSettings().get(SettingKeys.MODE)!!
         assertEquals("\"light\"", row.value)
         assertEquals("\"dark\"", row.base)
-        assertEquals("light", store.settingsNow().settings.mode)
+        assertEquals("light", store.settings.settingsNow().settings.mode)
         // A tree that shows what was sent keeps it; one that shows something else drops it.
         store.saveTree(tree("h2", SettingKeys.MODE to "dark"))
-        assertEquals(1, store.pendingSettingsCount())
+        assertEquals(1, store.settings.pendingSettingsCount())
         store.saveTree(tree("h3", SettingKeys.MODE to "system"))
-        assertEquals(0, store.pendingSettingsCount())
-        assertEquals("system", store.settingsNow().settings.mode)
+        assertEquals(0, store.settings.pendingSettingsCount())
+        assertEquals("system", store.settings.settingsNow().settings.mode)
     }
 
     @Test
     fun theCaptureDestinationChosenInSettingsIsWhereTheSheetStartsUntilSent() = runTest {
         store.saveTree(tree("h1", SettingKeys.CAPTURE to "daily"))
-        store.changeSetting(SettingKeys.CAPTURE, JsonPrimitive("inbox"))
-        assertEquals("inbox", store.captureDestination())
+        store.settings.changeSetting(SettingKeys.CAPTURE, JsonPrimitive("inbox"))
+        assertEquals("inbox", store.settings.captureDestination())
         // A tree that still says daily (sent before the change reached the server) leaves it be.
         store.saveTree(SyncTree(hash = "h2", capture = app.penmoss.engine.api.CaptureSetting("daily"), settings = tree("x", SettingKeys.CAPTURE to "daily").settings))
-        assertEquals("inbox", store.captureDestination())
+        assertEquals("inbox", store.settings.captureDestination())
     }
 
     @Test
     fun nothingCanBeChangedBeforeTheServerHasSentAnySettings() = runTest {
-        assertFalse(store.settingsNow().known)
-        assertFalse(store.changeSetting(SettingKeys.MODE, JsonPrimitive("dark")))
-        assertEquals(0, store.unsentCount())
+        assertFalse(store.settings.settingsNow().known)
+        assertFalse(store.settings.changeSetting(SettingKeys.MODE, JsonPrimitive("dark")))
+        assertEquals(0, store.editor.unsentCount())
     }
 
     @Test
     fun aRefusedSettingIsDroppedAndTheOthersStay() = runTest {
         store.saveTree(tree("h1"))
-        store.changeSetting(SettingKeys.MODE, JsonPrimitive("dark"))
-        store.changeSetting(SettingKeys.TIME_ZONE, JsonPrimitive("Asia/Tokyo"))
-        store.dropSettings(listOf(SettingKeys.MODE))
-        assertEquals(listOf(SettingKeys.TIME_ZONE), store.pendingSettings().map { it.key })
-        assertEquals("system", store.settingsNow().settings.mode)
+        store.settings.changeSetting(SettingKeys.MODE, JsonPrimitive("dark"))
+        store.settings.changeSetting(SettingKeys.TIME_ZONE, JsonPrimitive("Asia/Tokyo"))
+        store.settings.dropSettings(listOf(SettingKeys.MODE))
+        assertEquals(listOf(SettingKeys.TIME_ZONE), store.settings.pendingSettings().map { it.key })
+        assertEquals("system", store.settings.settingsNow().settings.mode)
     }
 
     @Test
     fun aChangeBackToTheBaseWhileOneIsOutStaysToPutTheBaseBack() = runTest {
         store.saveTree(tree("h1", SettingKeys.MODE to "system"))
-        store.changeSetting(SettingKeys.MODE, JsonPrimitive("dark"))
-        val out = store.settingsToSend()
+        store.settings.changeSetting(SettingKeys.MODE, JsonPrimitive("dark"))
+        val out = store.settings.settingsToSend()
         // Before the server answers, System again: the server may already hold Dark.
-        store.changeSetting(SettingKeys.MODE, JsonPrimitive("system"))
-        assertEquals(setOf(SettingKeys.MODE), store.settingsNow().unsent)
-        store.settingsSent(out, JsonObject(mapOf(SettingKeys.MODE to JsonPrimitive("dark"))))
+        store.settings.changeSetting(SettingKeys.MODE, JsonPrimitive("system"))
+        assertEquals(setOf(SettingKeys.MODE), store.settings.settingsNow().unsent)
+        store.settings.settingsSent(out, JsonObject(mapOf(SettingKeys.MODE to JsonPrimitive("dark"))))
         val row = db.pendingSettings().get(SettingKeys.MODE)!!
         assertEquals("\"system\"" to "\"dark\"", row.value to row.base)
         // Never sent, a change back to the base leaves nothing to send.
-        store.changeSetting(SettingKeys.THEME, JsonPrimitive("nord"))
-        store.changeSetting(SettingKeys.THEME, null)
+        store.settings.changeSetting(SettingKeys.THEME, JsonPrimitive("nord"))
+        store.settings.changeSetting(SettingKeys.THEME, null)
         assertNull(db.pendingSettings().get(SettingKeys.THEME))
     }
 
     @Test
     fun aTreeShowingAValueSentWithoutAnAnswerIsThePhonesOwnChange() = runTest {
         store.saveTree(tree("h1", SettingKeys.MODE to "light"))
-        store.changeSetting(SettingKeys.MODE, JsonPrimitive("dark"))
-        store.settingsToSend() // and the reply is lost
-        store.changeSetting(SettingKeys.MODE, JsonPrimitive("system"))
+        store.settings.changeSetting(SettingKeys.MODE, JsonPrimitive("dark"))
+        store.settings.settingsToSend() // and the reply is lost
+        store.settings.changeSetting(SettingKeys.MODE, JsonPrimitive("system"))
         store.saveTree(tree("h2", SettingKeys.MODE to "dark"))
         val row = db.pendingSettings().get(SettingKeys.MODE)!!
         assertEquals("\"system\"" to "\"dark\"", row.value to row.base)
         assertNull(row.sent)
         // A 409 showing it does the same; one showing another value drops the change.
-        store.changeSetting(SettingKeys.TIME_ZONE, JsonPrimitive("Asia/Tokyo"))
-        store.settingsToSend()
-        assertEquals(0, store.settingsOvertaken(listOf(SettingKeys.TIME_ZONE), JsonObject(mapOf(SettingKeys.TIME_ZONE to JsonPrimitive("Asia/Tokyo")))))
+        store.settings.changeSetting(SettingKeys.TIME_ZONE, JsonPrimitive("Asia/Tokyo"))
+        store.settings.settingsToSend()
+        assertEquals(0, store.settings.settingsOvertaken(listOf(SettingKeys.TIME_ZONE), JsonObject(mapOf(SettingKeys.TIME_ZONE to JsonPrimitive("Asia/Tokyo")))))
         assertNull(db.pendingSettings().get(SettingKeys.TIME_ZONE))
-        store.settingsToSend()
-        assertEquals(0, store.settingsOvertaken(listOf(SettingKeys.MODE), JsonObject(mapOf(SettingKeys.MODE to JsonPrimitive("light")))))
+        store.settings.settingsToSend()
+        assertEquals(0, store.settings.settingsOvertaken(listOf(SettingKeys.MODE), JsonObject(mapOf(SettingKeys.MODE to JsonPrimitive("light")))))
         assertNull(db.pendingSettings().get(SettingKeys.MODE))
     }
 
     @Test
     fun aRefusalDropsTheChangesAndIsShownUntilDismissed() = runTest {
         store.saveTree(tree("h1"))
-        store.changeSetting(SettingKeys.DAILY_TEMPLATE, JsonPrimitive("## Plan\n"))
-        store.settingsRefused(listOf(SettingKeys.DAILY_TEMPLATE), "Too large")
-        val state = store.observeSettings().first()
+        store.settings.changeSetting(SettingKeys.DAILY_TEMPLATE, JsonPrimitive("## Plan\n"))
+        store.settings.settingsRefused(listOf(SettingKeys.DAILY_TEMPLATE), "Too large")
+        val state = store.settings.observeSettings().first()
         assertEquals(NoteStore.SettingsRefusal(listOf(SettingKeys.DAILY_TEMPLATE), "Too large"), state.refused)
         assertEquals(emptySet<String>(), state.unsent)
-        store.dismissSettingsRefusal()
-        assertNull(store.settingsNow().refused)
+        store.settings.dismissSettingsRefusal()
+        assertNull(store.settings.settingsNow().refused)
     }
 
     @Test
@@ -148,7 +148,7 @@ class SettingsStoreTest {
         // A capture made before the server had the settings channel carries `remember` (A346).
         db.captures().insert(CaptureEntity(id = "c1", text = "Buy mulch", destination = "inbox", capturedAt = 1, remember = true))
         store.saveTree(tree("h1", SettingKeys.CAPTURE to "inbox"))
-        store.changeSetting(SettingKeys.CAPTURE, JsonPrimitive("daily"))
+        store.settings.changeSetting(SettingKeys.CAPTURE, JsonPrimitive("daily"))
         assertFalse(db.captures().get("c1")!!.remember)
         assertEquals(0, db.captures().rememberingCount())
     }
@@ -159,11 +159,11 @@ class SettingsStoreTest {
         db.notes().insert(app.penmoss.data.NoteEntity("n1", title = "Plan"))
         db.notes().insert(app.penmoss.data.NoteEntity("n2", title = "Seeds"))
         db.notes().insert(app.penmoss.data.NoteEntity("n3", title = "Old", deleted = true))
-        assertEquals(emptyList<String>(), store.observeQuickAccess().first().map { it.id })
+        assertEquals(emptyList<String>(), store.editor.observeQuickAccess().first().map { it.id })
         store.saveTree(tree("h1"))
-        assertTrue(store.changeSetting(SettingKeys.QUICK_ACCESS, app.penmoss.engine.settings.QuickAccess.toJson(listOf("n2", "n3", "gone", "n1"))))
-        assertEquals(listOf("Seeds", "Plan"), store.observeQuickAccess().first().map { it.title })
+        assertTrue(store.settings.changeSetting(SettingKeys.QUICK_ACCESS, app.penmoss.engine.settings.QuickAccess.toJson(listOf("n2", "n3", "gone", "n1"))))
+        assertEquals(listOf("Seeds", "Plan"), store.editor.observeQuickAccess().first().map { it.title })
         // Still pinned, so it comes back with the note.
-        assertEquals(listOf("n2", "n3", "gone", "n1"), store.settingsNow().settings.quickAccess)
+        assertEquals(listOf("n2", "n3", "gone", "n1"), store.settings.settingsNow().settings.quickAccess)
     }
 }

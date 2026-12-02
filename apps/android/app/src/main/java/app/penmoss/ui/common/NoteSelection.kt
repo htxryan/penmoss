@@ -253,7 +253,7 @@ fun SelectionBar(
  * phone is named as the reason, not the notes (#137, A658).
  */
 internal suspend fun moveNotesAndSay(store: NoteStore, ids: List<String>, folderId: String?, folderName: String, requestSync: () -> Unit): Said {
-    val results = ids.map { store.moveNote(it, folderId) }
+    val results = ids.map { store.placement.moveNote(it, folderId) }
     if (NoteStore.Move.MOVED in results) requestSync()
     val moved = results.count { it == NoteStore.Move.MOVED }
     val gone = results.count { it == NoteStore.Move.REFUSED }
@@ -295,7 +295,7 @@ internal fun CoroutineScope.moveNotesToTrashWithUndo(
     sayFor: Long = UNDO_MS,
     onDone: (TrashOutcome) -> Unit = {},
 ) = launch {
-    val moved = ids.filter { store.moveToTrash(it) }
+    val moved = ids.filter { store.trash.moveToTrash(it) }
     if (moved.isEmpty()) {
         // Said, not silent (#137, A658): each was gone from the phone already, so nothing to undo.
         requestSync()
@@ -311,7 +311,7 @@ internal fun CoroutineScope.moveNotesToTrashWithUndo(
     } == SnackbarResult.ActionPerformed
     var undoSaid: String? = null
     if (undone) {
-        val failed = moved.count { store.restoreFromTrash(it) == NoteStore.Restore.NOT_IN_TRASH }
+        val failed = moved.count { store.trash.restoreFromTrash(it) == NoteStore.Restore.NOT_IN_TRASH }
         undoSaid = if (failed == 0) {
             "Restored ${noteCount(moved.size)}"
         } else {

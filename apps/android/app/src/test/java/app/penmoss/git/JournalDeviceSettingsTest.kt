@@ -83,7 +83,7 @@ class JournalDeviceSettingsTest {
     private suspend fun pass(hash: String) = journal.saveTree(SyncTree(hash = hash, device = JsonObject(notebook)))
 
     private suspend fun shows(check: (app.penmoss.engine.settings.Settings) -> Boolean) = withTimeout(5_000) {
-        device.observeSettings().first { it.known && check(it.settings) }
+        device.settings.observeSettings().first { it.known && check(it.settings) }
     }
 
     @Test
@@ -168,14 +168,14 @@ class JournalDeviceSettingsTest {
         val note = "01JBGITN0TE00000000000000A"
         val other = "01JBGITN0TE00000000000000B"
         for (id in listOf(note, other)) {
-            val pins = QuickAccess.toggled(device.settingsNow().settings.quickAccess, id)!!
+            val pins = QuickAccess.toggled(device.settings.settingsNow().settings.quickAccess, id)!!
             assertTrue(settings.change(mapOf(SettingKeys.QUICK_ACCESS to QuickAccess.toJson(pins))))
         }
         assertEquals(JsonArray(listOf(JsonPrimitive(note), JsonPrimitive(other))), notebook[SettingKeys.QUICK_ACCESS])
         assertEquals(listOf(note, other), shows { it.quickAccess.size == 2 }.settings.quickAccess)
 
         // Unpinned on the phone: gone from the notebook too.
-        val unpinned = QuickAccess.toggled(device.settingsNow().settings.quickAccess, note)!!
+        val unpinned = QuickAccess.toggled(device.settings.settingsNow().settings.quickAccess, note)!!
         settings.change(mapOf(SettingKeys.QUICK_ACCESS to QuickAccess.toJson(unpinned)))
         assertEquals(JsonArray(listOf(JsonPrimitive(other))), notebook[SettingKeys.QUICK_ACCESS])
         assertEquals(listOf(other), shows { it.quickAccess == listOf(other) }.settings.quickAccess)
@@ -227,7 +227,7 @@ class JournalDeviceSettingsTest {
         refuse = true
         assertFalse(settings.change(mapOf(copyTags to JsonPrimitive(true))))
         // What the notebook holds shows again.
-        assertEquals(JsonPrimitive(false), device.settingsNow().settings.values[copyTags])
+        assertEquals(JsonPrimitive(false), device.settings.settingsNow().settings.values[copyTags])
         assertTrue(written.isEmpty())
     }
 }

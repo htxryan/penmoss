@@ -287,7 +287,7 @@ fun NoteRoute(
             val nav = note.periodicNav
             if (!note.makingPeriodic && nav != null && !note.lightbox && note.drawing == null) {
                 // Its Week and day chips marked where the phone holds the note (T40 P9, N4).
-                val marks by remember { graph.store.observeJournalMarks().map(::journalMarksOf).distinctUntilChanged() }
+                val marks by remember { graph.store.periodic.observeJournalMarks().map(::journalMarksOf).distinctUntilChanged() }
                     .collectAsStateWithLifecycle(JournalMarks())
                 PeriodNavRow(nav, onOpenPeriodic = onOpenPeriodic, marks = marks)
             }
@@ -298,7 +298,7 @@ fun NoteRoute(
                 NoteBody(state, editorAlive = !note.rendererGone, onRetry = controller::retry, previewOpen = note.previewOpen) { visible ->
                     AndroidView(
                         factory = { context ->
-                            graph.notePages.create(
+                            graph.device.notePages.create(
                                 context,
                                 noteId,
                                 note.channel,
@@ -336,7 +336,7 @@ fun NoteRoute(
                                     },
                                     onPickImages = note.pickPictures,
                                     onPickFiles = note.pickFiles,
-                                    remote = graph.webPictures::respond,
+                                    remote = graph.device.webPictures::respond,
                                 ),
                             ).also {
                                 it.setBackgroundColor(background)
@@ -420,7 +420,7 @@ private fun NoteDialogs(note: NoteScreenState, onSyncStorage: () -> Unit) {
         // Every tag on any note (A577, A656): the phone's index, then what `/api/tags` adds; never
         // the note's own, frontmatter or inline.
         val known by remember(noteId) {
-            combine(graph.store.observeTagCounts(), graph.store.observeTagList(), graph.store.observeTagsOf(noteId)) { indexed, listed, ownTags ->
+            combine(graph.store.index.observeTagCounts(), graph.store.index.observeTagList(), graph.store.index.observeTagsOf(noteId)) { indexed, listed, ownTags ->
                 val own = ownTags.toSet()
                 Tags.everyTag(indexed.map { it.tag to it.notes }, listed.map { it.name to it.notes }).filter { it.first !in own }
             }
@@ -489,7 +489,7 @@ private fun NotePanelHost(note: NoteScreenState, tab: PanelTab, openComments: In
             )
             PanelTab.GRAPH -> {
                 val model by remember {
-                    graph.store.observeGraph().atMostEvery(GRAPH_BATCH_MS).map(GraphInput::model).flowOn(Dispatchers.Default)
+                    graph.store.index.observeGraph().atMostEvery(GRAPH_BATCH_MS).map(GraphInput::model).flowOn(Dispatchers.Default)
                 }.collectAsStateWithLifecycle(null)
                 LocalGraphPanel(
                     title = note.editor.title,
@@ -515,12 +515,12 @@ private fun NoteInfoTab(note: NoteScreenState, onOpenNote: (String) -> Unit) {
     val graph = note.graph
     val noteId = note.noteId
     val backlinksUi by note.backlinks.ui.collectAsStateWithLifecycle()
-    val directory by remember { graph.store.observeDirectory() }.collectAsStateWithLifecycle(emptyList())
+    val directory by remember { graph.store.periodic.observeDirectory() }.collectAsStateWithLifecycle(emptyList())
     val titles = remember(directory) { directory.associate { it.id to it.title.ifBlank { Items.UNTITLED } } }
     // Read again each time the tab shows, with the title as the phone has it (LK6).
     LaunchedEffect(Unit) { note.backlinks.load(note.editor.title) }
     // Its tags as Room has them, frontmatter and inline (A656): the inline ones listed apart (A502).
-    val allTags by remember(noteId) { graph.store.observeTagsOf(noteId) }.collectAsStateWithLifecycle(emptyList())
+    val allTags by remember(noteId) { graph.store.index.observeTagsOf(noteId) }.collectAsStateWithLifecycle(emptyList())
     val tags = note.tags
     val info = note.info
     // AI Descriptions (PEN-161): where the note's setting comes from, read again as it changes.

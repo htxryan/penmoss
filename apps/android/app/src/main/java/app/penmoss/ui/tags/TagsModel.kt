@@ -46,17 +46,17 @@ internal class TagsModel(
 
     /** Every note's tags: one Room read for both the tree and the dialogs' known tags, coalesced while a first fill writes. */
     val noteTags: StateFlow<List<List<String>>> =
-        store.observeNoteTags().conflate().distinctUntilChanged().stateIn(work, SharingStarted.WhileSubscribed(5_000), emptyList())
+        store.index.observeNoteTags().conflate().distinctUntilChanged().stateIn(work, SharingStarted.WhileSubscribed(5_000), emptyList())
     val tree: StateFlow<List<TagNode>> =
         noteTags.map { TagTree.build(it) }.flowOn(Dispatchers.Default).stateIn(work, SharingStarted.WhileSubscribed(5_000), emptyList())
     val descriptions: StateFlow<Map<String, String>> =
-        store.observeTagDescriptions().distinctUntilChanged().stateIn(work, SharingStarted.WhileSubscribed(5_000), emptyMap())
+        store.settings.observeTagDescriptions().distinctUntilChanged().stateIn(work, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     /**
      * Every edit this phone has not sent, to any note (review S4): one that typed the old tag
      * offline is on a note no tag list here may name yet.
      */
-    val unsent: StateFlow<Int> = store.observeUnsent().distinctUntilChanged().stateIn(work, SharingStarted.WhileSubscribed(5_000), 0)
+    val unsent: StateFlow<Int> = store.index.observeUnsent().distinctUntilChanged().stateIn(work, SharingStarted.WhileSubscribed(5_000), 0)
 
     private val generatingNow = MutableStateFlow(setOf<String>())
 
@@ -88,7 +88,7 @@ internal class TagsModel(
     private suspend fun write(tag: String, text: String): Boolean {
         val d = describer ?: return false
         return try {
-            store.setTagDescriptionLocally(tag, d.setDescription(tag, text))
+            store.settings.setTagDescriptionLocally(tag, d.setDescription(tag, text))
             d.synced()
             true
         } catch (error: Exception) {
@@ -138,7 +138,7 @@ internal class TagsModel(
             }
             val text = answer.text
             if (answer.ok && text != null) {
-                store.setTagDescriptionLocally(tag, text)
+                store.settings.setTagDescriptionLocally(tag, text)
                 d.synced()
                 say("Wrote a description of #$tag.", SnackbarTone.Done, undoTo(tag, before))
             } else {
@@ -201,8 +201,8 @@ internal class TagsModel(
      */
     suspend fun rename(from: String, to: String, merge: Boolean): String? =
         try {
-            val renamed = renamer.rename(from, to, store.taggedIds(from))
-            store.renameTagLocally(from, to, renamed)
+            val renamed = renamer.rename(from, to, store.index.taggedIds(from))
+            store.index.renameTagLocally(from, to, renamed)
             renamer.syncAfterRename()
             say(tagRenamedMessage(from, to, merge, renamed.size), SnackbarTone.Done)
             null
@@ -226,8 +226,8 @@ internal class TagsModel(
     private suspend fun change(change: TagChange, text: (notes: Int) -> String): String? =
         try {
             val done = renamer.change(listOf(change))
-            store.changeTagLocally(change.from, change.to, done.notes)
-            for ((tag, description) in done.descriptions) store.setTagDescriptionLocally(tag, description.ifBlank { null })
+            store.index.changeTagLocally(change.from, change.to, done.notes)
+            for ((tag, description) in done.descriptions) store.settings.setTagDescriptionLocally(tag, description.ifBlank { null })
             renamer.syncAfterRename()
             say(text(done.notes.size), SnackbarTone.Done, done.undo?.let { id -> suspend { undoChange(id) } })
             null
@@ -239,7 +239,7 @@ internal class TagsModel(
     private suspend fun undoChange(id: String): String =
         try {
             val back = renamer.undo(id)
-            for ((tag, description) in back.descriptions) store.setTagDescriptionLocally(tag, description.ifBlank { null })
+            for ((tag, description) in back.descriptions) store.settings.setTagDescriptionLocally(tag, description.ifBlank { null })
             renamer.syncAfterRename()
             TagChangeWords.undone(back.notes.size)
         } catch (error: Exception) {

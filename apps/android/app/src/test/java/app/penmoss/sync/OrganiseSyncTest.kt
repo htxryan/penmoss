@@ -92,7 +92,7 @@ class OrganiseSyncTest {
     /** One sync pass, as the app runs in front or WorkManager in the background. */
     private fun pass(): PassOutcome = runBlocking { sync.backgroundPass(prefetch = true, maxBatches = SyncEngine.MAX_BATCHES) }
 
-    private fun folderOnPhone(id: String) = runBlocking { store.observeList().first().first { it.id == id }.folderId }
+    private fun folderOnPhone(id: String) = runBlocking { store.editor.observeList().first().first { it.id == id }.folderId }
 
     @Test
     fun aMoveAndATagMadeOfflineReachTheServerOnTheFirstPassOnline() {
@@ -105,8 +105,8 @@ class OrganiseSyncTest {
         // to the note's document, which the phone stores as opaque bytes like any typing.
         online = false
         runBlocking {
-            assertEquals(NoteStore.Move.MOVED, store.moveNote("soup", "garden"))
-            store.addPending("soup", "VEFHR0VE", store.note("soup")!!.epoch)
+            assertEquals(NoteStore.Move.MOVED, store.placement.moveNote("soup", "garden"))
+            store.editor.addPending("soup", "VEFHR0VE", store.editor.note("soup")!!.epoch)
         }
         assertEquals(PassOutcome.FAILED, pass())
         // Shown where it is going meanwhile, through passes that cannot reach Penmoss.
@@ -120,8 +120,8 @@ class OrganiseSyncTest {
         assertEquals("garden", penmoss.folderOf("soup"))
         assertTrue("VEFHR0VE" in penmoss.updates("soup"))
         runBlocking {
-            assertFalse(store.note("soup")!!.toFile)
-            assertEquals(0, store.pendingCount())
+            assertFalse(store.editor.note("soup")!!.toFile)
+            assertEquals(0, store.editor.pendingCount())
         }
         // The next pass's tree, the server's own, agrees; nothing more is sent.
         assertEquals(PassOutcome.SYNCED, pass())
@@ -135,7 +135,7 @@ class OrganiseSyncTest {
         assertEquals(PassOutcome.SYNCED, pass())
         online = false
         // What the editor page made for New note in Garden (the controller stores it so).
-        runBlocking { assertTrue(store.addLocalNote(PageNote("new", "", "TkVX"), "garden")) }
+        runBlocking { assertTrue(store.periodic.addLocalNote(PageNote("new", "", "TkVX"), "garden")) }
         assertEquals(PassOutcome.FAILED, pass())
         assertEquals("garden", folderOnPhone("new"))
         assertFalse(penmoss.has("new"))
@@ -148,7 +148,7 @@ class OrganiseSyncTest {
         assertEquals(listOf("new" to "garden"), penmoss.uploadFolders.toList())
         assertEquals(listOf("new" to "garden"), penmoss.moves.toList())
         assertEquals("garden", penmoss.folderOf("new"))
-        runBlocking { assertFalse(store.note("new")!!.toFile) }
+        runBlocking { assertFalse(store.editor.note("new")!!.toFile) }
     }
 
     /**
@@ -162,8 +162,8 @@ class OrganiseSyncTest {
         assertEquals(PassOutcome.SYNCED, pass())
         online = false
         runBlocking {
-            assertTrue(store.addLocalNote(PageNote("new", "", "TkVX"), "garden"))
-            assertTrue(store.addLocalNote(PageNote("top", "", "VE9Q"), null))
+            assertTrue(store.periodic.addLocalNote(PageNote("new", "", "TkVX"), "garden"))
+            assertTrue(store.periodic.addLocalNote(PageNote("top", "", "VE9Q"), null))
         }
         assertEquals(PassOutcome.FAILED, pass())
 
@@ -174,11 +174,11 @@ class OrganiseSyncTest {
         assertEquals(null, penmoss.folderOf("top"))
         assertTrue(penmoss.moves.isEmpty())
         runBlocking {
-            assertFalse(store.note("new")!!.toFile)
-            assertFalse(store.note("top")!!.toFile)
+            assertFalse(store.editor.note("new")!!.toFile)
+            assertFalse(store.editor.note("top")!!.toFile)
         }
         // Later uploads name no folder.
-        runBlocking { store.addPending("new", "TU9SRQ==", store.note("new")!!.epoch) }
+        runBlocking { store.editor.addPending("new", "TU9SRQ==", store.editor.note("new")!!.epoch) }
         assertEquals(PassOutcome.SYNCED, pass())
         assertEquals(2, penmoss.uploadFolders.size)
         assertEquals("garden", folderOnPhone("new"))
@@ -191,7 +191,7 @@ class OrganiseSyncTest {
         penmoss.edit("soup", "U09VUA==", "Soup")
         assertEquals(PassOutcome.SYNCED, pass())
         online = false
-        runBlocking { store.moveNote("soup", "garden") }
+        runBlocking { store.placement.moveNote("soup", "garden") }
         // The web deletes the folder before the phone is back.
         penmoss.forgetFolder("garden")
         online = true
@@ -228,18 +228,18 @@ class OrganiseSyncTest {
         penmoss.edit("soup", "U09VUA==", "Soup")
         assertEquals(PassOutcome.SYNCED, pass())
         runBlocking {
-            store.moveNote("soup", "garden")
-            store.addPending("soup", "RURJVA==", store.note("soup")!!.epoch)
+            store.placement.moveNote("soup", "garden")
+            store.editor.addPending("soup", "RURJVA==", store.editor.note("soup")!!.epoch)
         }
         // The pass has read /sync/changes (not deleted yet) when the Mac trashes the note.
         assertEquals(PassOutcome.SYNCED, passWhile { penmoss.trash("soup") })
         // The move was asked for and refused (A358): the note stays in Trash, out of the tree.
         assertEquals(listOf("soup" to "garden"), penmoss.moves.toList())
         assertFalse(penmoss.inTree("soup"))
-        runBlocking { assertFalse(store.note("soup")!!.toFile) }
+        runBlocking { assertFalse(store.editor.note("soup")!!.toFile) }
         // The next pass says it is in Trash; nothing is asked again.
         assertEquals(PassOutcome.SYNCED, pass())
-        runBlocking { assertTrue(store.note("soup")!!.deleted) }
+        runBlocking { assertTrue(store.editor.note("soup")!!.deleted) }
         assertEquals(1, penmoss.moves.size)
         assertFalse(penmoss.inTree("soup"))
     }
@@ -252,7 +252,7 @@ class OrganiseSyncTest {
         assertEquals(PassOutcome.SYNCED, pass())
         // On the subway, Ryan files Soup in Recipes on the phone...
         online = false
-        runBlocking { store.moveNote("soup", "recipes") }
+        runBlocking { store.placement.moveNote("soup", "recipes") }
         assertEquals(PassOutcome.FAILED, pass())
         // ...then in Cooking on the Mac. The phone comes back online hours later.
         penmoss.moveOnWeb("soup", "cooking")
@@ -262,7 +262,7 @@ class OrganiseSyncTest {
         assertTrue(penmoss.moves.isEmpty())
         assertEquals("cooking", penmoss.folderOf("soup"))
         assertEquals("cooking", folderOnPhone("soup"))
-        runBlocking { assertFalse(store.note("soup")!!.toFile) }
+        runBlocking { assertFalse(store.editor.note("soup")!!.toFile) }
     }
 
     @Test
@@ -272,8 +272,8 @@ class OrganiseSyncTest {
         penmoss.edit("soup", "U09VUA==", "Soup")
         assertEquals(PassOutcome.SYNCED, pass())
         runBlocking {
-            store.moveNote("soup", "recipes")
-            store.addPending("soup", "RURJVA==", store.note("soup")!!.epoch)
+            store.placement.moveNote("soup", "recipes")
+            store.editor.addPending("soup", "RURJVA==", store.editor.note("soup")!!.epoch)
         }
         // The pass has read the tree (Soup at the top level) when the Mac files it in Cooking.
         assertEquals(PassOutcome.SYNCED, passWhile { penmoss.moveOnWeb("soup", "cooking") })

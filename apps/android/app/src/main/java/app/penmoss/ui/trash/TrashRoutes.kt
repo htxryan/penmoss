@@ -142,7 +142,7 @@ class TrashModel(
     private val remote = MutableStateFlow<List<TrashListed>>(emptyList())
     private val state = MutableStateFlow(TrashUi())
 
-    val ui: StateFlow<TrashUi> = combine(store.observeTrash(), remote, state) { local, listed, current ->
+    val ui: StateFlow<TrashUi> = combine(store.trash.observeTrash(), remote, state) { local, listed, current ->
         current.copy(entries = trashEntries(local, listed, now()))
     }.stateIn(work, SharingStarted.Eagerly, TrashUi())
 
@@ -165,7 +165,7 @@ class TrashModel(
     /** Takes a note out of Trash (NT14): at once on the phone, sent with the next pass. */
     fun restore(entry: TrashEntryUi) {
         work.launch {
-            val said = when (store.restoreFromTrash(entry.id, entry.title)) {
+            val said = when (store.trash.restoreFromTrash(entry.id, entry.title)) {
                 NoteStore.Restore.CANCELLED -> Said("Restored “${entry.title}”.", SnackbarTone.Done)
                 NoteStore.Restore.QUEUED -> {
                     requestSync()
@@ -211,7 +211,7 @@ class TrashModel(
     }
 
     private suspend fun gone(entry: TrashEntryUi): String {
-        store.purged(entry.id)
+        store.trash.purged(entry.id)
         remote.update { list -> list.filterNot { it.id == entry.id } }
         return deletedForGoodMessage(entry.title)
     }
@@ -295,8 +295,8 @@ internal fun CoroutineScope.moveToTrashWithUndo(
     noteId: String,
     undoFor: Long = UNDO_MS,
 ) = launch {
-    val title = Items.noteTitle(store.noteTitle(noteId).orEmpty())
-    if (!store.moveToTrash(noteId)) {
+    val title = Items.noteTitle(store.editor.noteTitle(noteId).orEmpty())
+    if (!store.trash.moveToTrash(noteId)) {
         // Said, not silent (#137, A658).
         snackbar.currentSnackbarData?.dismiss()
         snackbar.say(noneToTrash(1), SnackbarTone.Error)
@@ -308,7 +308,7 @@ internal fun CoroutineScope.moveToTrashWithUndo(
     val undone = withTimeoutOrNull(undoFor) {
         snackbar.say("Moved “$title” to Trash", SnackbarTone.Trash, actionLabel = "Undo", duration = SnackbarDuration.Indefinite)
     } == SnackbarResult.ActionPerformed
-    if (undone) store.restoreFromTrash(noteId)
+    if (undone) store.trash.restoreFromTrash(noteId)
     requestSync()
 }
 
@@ -382,7 +382,7 @@ class TrashFoldersModel(
     private val listed = MutableStateFlow<List<TrashedFolderListed>>(emptyList())
     private val state = MutableStateFlow(TrashFoldersUi())
 
-    val ui: StateFlow<TrashFoldersUi> = combine(listed, store.observeFolders(), state) { folders, here, current ->
+    val ui: StateFlow<TrashFoldersUi> = combine(listed, store.folders.observeFolders(), state) { folders, here, current ->
         val names = here.associate { it.id to it.name }
         current.copy(folders = trashFolders(folders, names::get, now()))
     }.stateIn(work, SharingStarted.Eagerly, TrashFoldersUi())
@@ -420,7 +420,7 @@ class TrashFoldersModel(
         // The tree comes from the server: the folder and its notes show after this sync.
         requestSync()
         // Where it came back, named as this phone's tree has that folder (A757).
-        val names = store.observeFolders().first().associate { it.id to it.name }
+        val names = store.folders.observeFolders().first().associate { it.id to it.name }
         return restoredFolderMessage(folder.name, result) { id -> names[id] }
     }
 

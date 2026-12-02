@@ -59,15 +59,15 @@ internal fun NavGraphBuilder.homeRoutes(root: RootUi, sync: SyncLine) {
     composable("home") {
         val home by remember {
             // Recent: opened here or edited anywhere, whichever is later (T40 P6, FD7).
-            combine(graph.store.observeRecent(RECENT), graph.store.observeList(), graph.store.observeFolders(), graph.store.observeRootSortMode()) { recent, notes, folders, mode ->
+            combine(graph.store.editor.observeRecent(RECENT), graph.store.editor.observeList(), graph.store.folders.observeFolders(), graph.store.folders.observeRootSortMode()) { recent, notes, folders, mode ->
                 val now = System.currentTimeMillis()
                 // The notes list (A1608): the top level's folders, then its notes.
                 val (top, filed) = Items.folder(null, mode, folders, notes, now)
                 HomeView(Items.notes(recent, now), top, filed)
             }.distinctUntilChanged().flowOn(Dispatchers.Default)
         }.collectAsStateWithLifecycle(HomeView())
-        val rootSort by remember { graph.store.observeRootSortMode().distinctUntilChanged() }.collectAsStateWithLifecycle("manual")
-        val keptApart by remember { graph.store.observeConflictNotes().distinctUntilChanged() }.collectAsStateWithLifecycle(0)
+        val rootSort by remember { graph.store.folders.observeRootSortMode().distinctUntilChanged() }.collectAsStateWithLifecycle("manual")
+        val keptApart by remember { graph.store.conflicts.observeConflictNotes().distinctUntilChanged() }.collectAsStateWithLifecycle(0)
         val capturesWaiting by remember { graph.captures.observeWaitingSummary().distinctUntilChanged() }.collectAsStateWithLifecycle(CapturesWaiting())
         val capturesRefused by remember { graph.captures.observeRefused().distinctUntilChanged() }.collectAsStateWithLifecycle(0)
         val settingsNow by graph.device.settings.collectAsStateWithLifecycle()
@@ -76,7 +76,7 @@ internal fun NavGraphBuilder.homeRoutes(root: RootUi, sync: SyncLine) {
         // Quick Access (T51, A946): the notes pinned, in pin order.
         val quickAccess by remember {
             // The device's pins (A1014), this notebook's notes.
-            graph.store.observeQuickAccess(graph.device.settings.map { it.settings.quickAccess }).map { Items.notes(it, System.currentTimeMillis()) }.distinctUntilChanged().flowOn(Dispatchers.Default)
+            graph.store.editor.observeQuickAccess(graph.device.settings.map { it.settings.quickAccess }).map { Items.notes(it, System.currentTimeMillis()) }.distinctUntilChanged().flowOn(Dispatchers.Default)
         }.collectAsStateWithLifecycle(emptyList())
         val layout = HomeLayout.of(settingsNow.settings)
         /** A change to the sidebar's layout, once the phone knows the settings (A411). */
@@ -188,9 +188,9 @@ internal fun NavGraphBuilder.homeRoutes(root: RootUi, sync: SyncLine) {
             onBack = { nav.leave(entry) },
             onCopy = { root.copyCaptures(listOf(it)) },
             // Each outlives the screen: a capture sent again, or discarded, as the person asked.
-            onRetry = { graph.launchReporting(Dispatchers.Main.immediate) { graph.captures.retry(it.id) } },
-            onWithoutPictures = { graph.launchReporting(Dispatchers.Main.immediate) { graph.captures.sendWithoutMissingPictures(it.id) } },
-            onDiscard = { graph.launchReporting(Dispatchers.Main.immediate) { graph.captures.discard(it.id) } },
+            onRetry = { graph.device.launchReporting(Dispatchers.Main.immediate) { graph.captures.retry(it.id) } },
+            onWithoutPictures = { graph.device.launchReporting(Dispatchers.Main.immediate) { graph.captures.sendWithoutMissingPictures(it.id) } },
+            onDiscard = { graph.device.launchReporting(Dispatchers.Main.immediate) { graph.captures.discard(it.id) } },
         )
     }
 }

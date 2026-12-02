@@ -151,7 +151,7 @@ class GitNotebookHub(
     private fun badgeOf(view: GitNotebookView): Flow<Pair<String, NotebookBadge>> {
         val graph = runCatching { graph(view.localId) }.getOrNull()
             ?: return flowOf(view.localId to NotebookBadges.defaultBadge(view.notebookId, view.name))
-        return graph.store.observeSettings().map { state ->
+        return graph.store.settings.observeSettings().map { state ->
             view.localId to NotebookBadges.badgeOf(view.notebookId, view.name, state.settings.values)
         }
     }
@@ -367,7 +367,7 @@ class GitNotebookHub(
 
     private suspend fun idsEndingWith(localId: String, end: String): List<String> {
         val made = sources[localId]?.madeGraph
-        if (made != null) return made.store.idsEndingWith(end)
+        if (made != null) return made.store.editor.idsEndingWith(end)
         if (!context.getDatabasePath(databaseName(localId)).exists()) return emptyList()
         val db = PenmossDatabase.open(context, databaseName(localId))
         try {
@@ -380,7 +380,7 @@ class GitNotebookHub(
     /** Whether the notebook's Room cache has [noteId]: its graph's if made, else its file read once (no page, no sync). */
     private suspend fun holds(localId: String, noteId: String): Boolean = runCatching {
         val made = sources[localId]?.madeGraph
-        if (made != null) return@runCatching made.store.note(noteId) != null
+        if (made != null) return@runCatching made.store.editor.note(noteId) != null
         if (!context.getDatabasePath(databaseName(localId)).exists()) return@runCatching false
         val db = PenmossDatabase.open(context, databaseName(localId))
         try {
@@ -420,8 +420,8 @@ class GitNotebookHub(
      * pass read them, a pass running first if none has); null while they cannot be read.
      */
     private suspend fun settingsOf(graph: NotebookGraph): NotebookSettings? {
-        if (!graph.store.settingsNow().known) passNow(graph)
-        val own = graph.store.settingsNow().takeIf { it.known } ?: return null
+        if (!graph.store.settings.settingsNow().known) passNow(graph)
+        val own = graph.store.settings.settingsNow().takeIf { it.known } ?: return null
         val device = graph.notesServer.deviceSettings().device
         return NotebookSettings(device, JsonObject(own.settings.values.filterKeys(SettingsCopy::isOwn)))
     }
@@ -448,10 +448,10 @@ class GitNotebookHub(
         for (chunk in changes.device.entries.chunked(DEVICE_PER_CHANGE)) {
             val reply = graph.notesServer.changeDeviceSettings(JsonObject(chunk.associate { (key, value) -> key to (value ?: JsonNull) }))
             // The primary's device map is the device's settings (A1014): they show it at once.
-            graph.store.putDeviceMap(reply.device)
+            graph.store.settings.putDeviceMap(reply.device)
         }
         var queued = false
-        for ((key, value) in changes.own) if (graph.store.changeSetting(key, value)) queued = true
+        for ((key, value) in changes.own) if (graph.store.settings.changeSetting(key, value)) queued = true
         if (queued) passNow(graph)
         return changes.size
     }
@@ -473,7 +473,7 @@ class GitNotebookHub(
      * once when the choice is turned on or a notebook is added. Runs until cancelled.
      */
     suspend fun keepInStep(primary: NotebookGraph) {
-        val settings = combine(primary.store.observeDeviceMap(), primary.store.observeSettings()) { device, own ->
+        val settings = combine(primary.store.settings.observeDeviceMap(), primary.store.settings.observeSettings()) { device, own ->
             if (device == null || !own.known) null else NotebookSettings(device, JsonObject(own.settings.values.filterKeys(SettingsCopy::isOwn)))
         }
         val others = list.map { views -> views.map { it.localId }.filter { it != primary.localId } }
@@ -489,7 +489,7 @@ class GitNotebookHub(
     suspend fun noteCount(localId: String): Int? = withContext(Dispatchers.IO) {
         runCatching {
             val made = sources[localId]?.madeGraph
-            if (made != null) return@runCatching made.store.noteCount()
+            if (made != null) return@runCatching made.store.editor.noteCount()
             if (!context.getDatabasePath(databaseName(localId)).exists()) return@runCatching null
             val db = PenmossDatabase.open(context, databaseName(localId))
             try {
@@ -823,7 +823,7 @@ class GitNotebookHub(
             val engine = opened() ?: return null
             val graph = made ?: return null
             val inEngine = runCatching { withTimeoutOrNull(5_000) { engine.pending().size } }.getOrNull() ?: return null
-            val inRoom = runCatching { graph.store.unsentCount() }.getOrNull() ?: return null
+            val inRoom = runCatching { graph.store.editor.unsentCount() }.getOrNull() ?: return null
             return inEngine + inRoom
         }
 

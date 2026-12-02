@@ -115,10 +115,10 @@ class SettingsSyncTest {
 
     private fun pass(): PassOutcome = runBlocking { sync.backgroundPass(prefetch = true, maxBatches = SyncEngine.MAX_BATCHES) }
 
-    private fun shown() = runBlocking { store.settingsNow() }
+    private fun shown() = runBlocking { store.settings.settingsNow() }
 
     private fun change(key: String, value: Any?) = runBlocking {
-        store.changeSetting(key, when (value) {
+        store.settings.changeSetting(key, when (value) {
             null -> null
             is Boolean -> JsonPrimitive(value)
             else -> JsonPrimitive(value.toString())
@@ -144,7 +144,7 @@ class SettingsSyncTest {
         assertEquals("nord", ThemeCatalogue.bundled.resolve(offline.settings).id)
         assertEquals(PassOutcome.FAILED, pass())
         assertTrue(penmoss.settingsChanges.isEmpty())
-        assertEquals(3, runBlocking { store.unsentCount() })
+        assertEquals(3, runBlocking { store.editor.unsentCount() })
 
         // Back online: one pass sends all three with what the phone saw before, and the web has them.
         online = true
@@ -156,7 +156,7 @@ class SettingsSyncTest {
         val after = shown()
         assertEquals(emptySet<String>(), after.unsent)
         assertEquals("nord", after.settings.themeId)
-        assertEquals(0, runBlocking { store.unsentCount() })
+        assertEquals(0, runBlocking { store.editor.unsentCount() })
     }
 
     /**
@@ -225,7 +225,7 @@ class SettingsSyncTest {
         assertEquals(1, penmoss.settingsChanges.size)
         assertEquals(emptySet<String>(), shown().unsent)
         assertEquals("daily", shown().settings.captureDestination)
-        assertEquals("daily", runBlocking { store.captureDestination() })
+        assertEquals("daily", runBlocking { store.settings.captureDestination() })
         // Nothing is left to send once the route is back.
         penmoss.settingsDown = false
         assertEquals(PassOutcome.SYNCED, pass())
@@ -329,7 +329,7 @@ class SettingsSyncTest {
         // Not sent again for ever.
         assertEquals(PassOutcome.SYNCED, pass())
         assertEquals(1, penmoss.settingsChanges.size)
-        runBlocking { store.dismissSettingsRefusal() }
+        runBlocking { store.settings.dismissSettingsRefusal() }
         assertNull(shown().refused)
 
         // A 400 naming one setting drops that one, says so, and the others still go.
@@ -362,7 +362,7 @@ class SettingsSyncTest {
         assertEquals(1, penmoss.captures.size)
         assertEquals(CaptureRequest.INBOX, penmoss.settings[SettingKeys.CAPTURE])
         assertEquals(CaptureRequest.INBOX, shown().settings.captureDestination)
-        assertEquals(CaptureRequest.INBOX, runBlocking { store.captureDestination() })
+        assertEquals(CaptureRequest.INBOX, runBlocking { store.settings.captureDestination() })
     }
 
     @Test
@@ -372,7 +372,7 @@ class SettingsSyncTest {
         val nord = ThemeCatalogue.bundled.builtIn("nord")!!
         val ids = (0 until 24).map { "custom-t%02d".format(it) }
         for (id in ids) {
-            assertTrue(runBlocking { store.changeSetting(ThemeEdits.key(id), ThemeEdits.duplicate(nord, id, "Copy $id", ThemeCatalogue.bundled)) })
+            assertTrue(runBlocking { store.settings.changeSetting(ThemeEdits.key(id), ThemeEdits.duplicate(nord, id, "Copy $id", ThemeCatalogue.bundled)) })
         }
         change(SettingKeys.THEME, ids.last())
         change(SettingKeys.MODE, "dark")

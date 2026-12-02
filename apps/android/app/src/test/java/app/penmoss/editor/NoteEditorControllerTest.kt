@@ -267,7 +267,7 @@ class NoteEditorControllerTest {
         runBlocking {
             assertEquals(listOf("EDIT"), db.updates().updates("n", UpdateEntity.PENDING).map { it.update })
         }
-        waitFor { runBlocking { store.note("n")?.title } == "New title" }
+        waitFor { runBlocking { store.editor.note("n")?.title } == "New title" }
         assertEquals("New title", controller.state.value.title)
     }
 
@@ -718,7 +718,7 @@ class NoteEditorControllerTest {
     @Test
     fun thePagesTextIsIndexedAndOpeningMarksTheNoteRecent() {
         val controller = openedController()
-        waitFor { runBlocking { store.note("n")!!.openedAt > 0 } }
+        waitFor { runBlocking { store.editor.note("n")!!.openedAt > 0 } }
         page(controller, FromEditor.Text("n", "typed here about otters"))
         page(controller, FromEditor.Text("other", "not this note"))
         val search = app.penmoss.data.OfflineSearch(db)
@@ -806,7 +806,7 @@ class NoteEditorControllerTest {
         runBlocking { db.notes().place("n", "folder", "a0") }
         page(controller, FromEditor.NewNote("n", PageNote("made", "Plans", "WHOLE")))
         waitFor { sync.edited.contains("made") }
-        val made = runBlocking { store.note("made") }!!
+        val made = runBlocking { store.editor.note("made") }!!
         assertEquals("folder", made.fileIn)
         assertTrue(made.toFile)
         assertEquals(listOf("WHOLE"), runBlocking { db.updates().updates("made", UpdateEntity.PENDING).map { it.update } })
@@ -890,7 +890,7 @@ class NoteEditorControllerTest {
     @Test
     fun aNoteOpenedBeforeItHadAnEpochTakesTheOneTheServerNames() {
         // A link's new note, made on the phone: no epoch until its first exchange.
-        runBlocking { store.addLocalNote(PageNote("n", "New", "WHOLE"), null) }
+        runBlocking { store.periodic.addLocalNote(PageNote("n", "New", "WHOLE"), null) }
         val controller = controller()
         page(controller, FromEditor.Ready)
         waitFor { sent.isNotEmpty() }
@@ -904,14 +904,14 @@ class NoteEditorControllerTest {
 
     @Test
     fun aLinksNewNoteGoesWhereItsUnfiledSourceWillBeFiled() {
-        runBlocking { store.addLocalNote(PageNote("n", "Made here", "WHOLE"), "projects") }
+        runBlocking { store.periodic.addLocalNote(PageNote("n", "Made here", "WHOLE"), "projects") }
         val controller = controller()
         page(controller, FromEditor.Ready)
         waitFor { sent.isNotEmpty() }
         page(controller, FromEditor.Opened("n", "Made here", null, null))
         page(controller, FromEditor.NewNote("n", PageNote("child", "Child", "C")))
-        waitFor { runBlocking { store.note("child") } != null }
-        assertEquals("projects", runBlocking { store.note("child") }!!.fileIn)
+        waitFor { runBlocking { store.editor.note("child") } != null }
+        assertEquals("projects", runBlocking { store.editor.note("child") }!!.fileIn)
     }
 
     /** A daily or weekly note's screen (T40 P5): the controller's periodic side. */
@@ -979,7 +979,7 @@ class NoteEditorControllerTest {
         )
         waitFor { made.isNotEmpty() }
         assertEquals(listOf("d1"), made.toList())
-        val note = runBlocking { store.note("d1") }!!
+        val note = runBlocking { store.editor.note("d1") }!!
         assertEquals("daily", note.kind)
         assertEquals("2026-10-21", note.period)
         assertEquals("daily", note.fileKind)

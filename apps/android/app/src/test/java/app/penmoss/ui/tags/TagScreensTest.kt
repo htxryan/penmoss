@@ -182,7 +182,7 @@ class TagScreensTest {
                     ),
                 )
                 // An edit on a note no tag list here names: it may have typed #soup offline.
-                store.addPending("b", "EDIT", "e1")
+                store.editor.addPending("b", "EDIT", "e1")
             }
             val renamed = mutableListOf<Triple<String, String, List<String>>>()
             var synced = 0

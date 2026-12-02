@@ -55,8 +55,8 @@ internal suspend fun agentReferenceOf(
     noteId: String,
     notebookId: String? = null,
 ): String? {
-    val note = store.note(noteId)?.takeUnless { it.deleted } ?: return null
-    val others = if (notebookId == null) emptyList() else store.idsEndingWith(note.id.takeLast(NoteRef.NOTE_LENGTH))
+    val note = store.editor.note(noteId)?.takeUnless { it.deleted } ?: return null
+    val others = if (notebookId == null) emptyList() else store.editor.idsEndingWith(note.id.takeLast(NoteRef.NOTE_LENGTH))
     return AgentReference.text(note.id, notebookId, others)
 }
 

@@ -207,18 +207,18 @@ class TrashScreensTest {
             }
             assertEquals("Moved “Soup” to Trash", shown.visuals.message)
             assertEquals("Undo", shown.visuals.actionLabel)
-            assertFalse(store.observeList().first().any { it.id == "soup" })
+            assertFalse(store.editor.observeList().first().any { it.id == "soup" })
             shown.performAction()
             undo.join()
-            assertTrue(store.observeList().first().any { it.id == "soup" })
-            assertEquals(0, store.unsentCount())
+            assertTrue(store.editor.observeList().first().any { it.id == "soup" })
+            assertEquals(0, store.editor.unsentCount())
             assertEquals(1, syncs)
 
             // Not undone in time: it stays in Trash, and is sent.
             scope.moveToTrashWithUndo(store, { syncs++ }, snackbar, "tea", undoFor = 50).join()
-            assertTrue(store.observeTrash().first().any { it.id == "tea" })
+            assertTrue(store.trash.observeTrash().first().any { it.id == "tea" })
             assertEquals(null, snackbar.currentSnackbarData)
-            assertEquals(1, store.unsentCount())
+            assertEquals(1, store.editor.unsentCount())
             assertEquals(2, syncs)
         } finally {
             db.close()
@@ -244,10 +244,10 @@ class TrashScreensTest {
             val second = scope.moveToTrashWithUndo(store, {}, snackbar, "b", undoFor = 60_000)
             val shownB = showing("Moved “B” to Trash")
             first.join()
-            assertTrue(store.observeTrash().first().any { it.id == "a" })
+            assertTrue(store.trash.observeTrash().first().any { it.id == "a" })
             shownB.performAction()
             second.join()
-            assertTrue(store.observeList().first().any { it.id == "b" })
+            assertTrue(store.editor.observeList().first().any { it.id == "b" })
         } finally {
             db.close()
         }

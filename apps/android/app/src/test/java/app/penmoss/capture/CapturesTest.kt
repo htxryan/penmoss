@@ -101,7 +101,7 @@ class CapturesTest {
         assertEquals(1, saved)
         assertEquals(1, captures.observeWaiting().first())
         // Signing out keeps a phone with captures not sent yet (A284).
-        assertEquals(1, store.unsentCount())
+        assertEquals(1, store.editor.unsentCount())
         assertEquals(emptyList<String>(), calls.toList())
     }
 
@@ -212,7 +212,7 @@ class CapturesTest {
         val listed = captures.observeRefusedList().first().single()
         assertEquals("text is larger than 256 KB", listed.reason)
         // Signing out does not keep the whole cache for it (A345); the sign-out dialog warns first.
-        assertEquals(0, store.unsentCount())
+        assertEquals(0, store.editor.unsentCount())
         captures.discard(listed.id)
         assertEquals(emptyList<Captures.Refused>(), captures.observeRefusedList().first())
     }
@@ -314,7 +314,7 @@ class CapturesTest {
         api.onCapture = { throw IOException("offline") }
         captures.save("To the Inbox", emptyList(), CaptureRequest.INBOX)
         assertEquals(CaptureRequest.DAILY, captures.destination())
-        assertEquals(0, store.pendingSettingsCount())
+        assertEquals(0, store.settings.pendingSettingsCount())
         // The tree's word stands while the capture waits.
         store.saveTree(SyncTree(hash = "h", capture = CaptureSetting(CaptureRequest.INBOX)))
         assertEquals(CaptureRequest.INBOX, captures.destination())
@@ -359,7 +359,7 @@ class CapturesTest {
         assertEquals(0, captures.sendDue())
         assertEquals(listOf("c1", "c2"), api.captures.map { it.id })
         // Not counted as unsent: it would keep the whole cache at every sign-out (A345).
-        assertEquals(0, store.unsentCount())
+        assertEquals(0, store.editor.unsentCount())
         assertEquals(1, captures.observeRefusedList().first().size)
     }
 

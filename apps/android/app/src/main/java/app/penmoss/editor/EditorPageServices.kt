@@ -132,14 +132,14 @@ class EditorPageServices(
         ime?.let { send(BridgeProtocol.encode(it)) }
         jobs += scope.launch {
             // At once, then at most every directoryEveryMs while sync files notes in.
-            store.observeDirectory().distinctUntilChanged().conflate().collect { notes ->
+            store.periodic.observeDirectory().distinctUntilChanged().conflate().collect { notes ->
                 send(BridgeProtocol.encode(ToEditor.Directory(notes)))
                 delay(directoryEveryMs)
             }
         }
         jobs += scope.launch {
             // Again whenever an editor lets go of a copy: its group may now be complete.
-            combine(store.observeConflictCount(), openEditors?.held ?: flowOf(Unit)) { count, _ -> count }
+            combine(store.conflicts.observeConflictCount(), openEditors?.held ?: flowOf(Unit)) { count, _ -> count }
                 .conflate()
                 .collect { count -> if (count > 0) copyConflicts() }
         }
@@ -149,8 +149,8 @@ class EditorPageServices(
     private suspend fun copyConflicts() {
         val tried = mutableSetOf<String>()
         repeat(MAX_COPIES_PER_RUN) {
-            val noteId = store.notesWithConflicts().firstOrNull { it !in tried } ?: return
-            val set = store.conflictSet(noteId)
+            val noteId = store.conflicts.notesWithConflicts().firstOrNull { it !in tried } ?: return
+            val set = store.conflicts.conflictSet(noteId)
             // An editor may still send edits of that copy: they belong in the same copy (A309).
             if (set == null || openEditors?.holds(noteId, set.epoch) == true) {
                 tried += noteId
@@ -166,11 +166,11 @@ class EditorPageServices(
             // Stored only for the edits asked about, and only if each is still kept apart.
             val saved = when {
                 answer is FromEditor.ConflictCopy && answer.replaces.toSet() == replaces.toSet() ->
-                    store.saveConflictCopy(noteId, answer.note, answer.replaces, answer.merged).also {
+                    store.conflicts.saveConflictCopy(noteId, answer.note, answer.replaces, answer.merged).also {
                         if (it) onCopied(noteId, answer.note, answer.merged)
                     }
                 answer is FromEditor.CopyFailed && answer.replaces.toSet() == replaces.toSet() ->
-                    store.saveNoCopy(noteId, answer.replaces, answer.reason.noCopy())
+                    store.conflicts.saveNoCopy(noteId, answer.replaces, answer.reason.noCopy())
                 else -> false
             }
             if (!saved) tried += noteId

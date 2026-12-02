@@ -336,7 +336,7 @@ class NoteEditorController(
 
     /** Reads the note, fetching it when the phone does not hold it, and opens it once the page is ready. */
     private suspend fun load() {
-        val row = store.note(noteId)
+        val row = store.editor.note(noteId)
         row?.title?.let { title -> _state.update { it.copy(title = title) } }
         // The folder session detail names by its ref (PEN-177); null at the top level.
         usageFolder = row?.folderId
@@ -348,14 +348,14 @@ class NoteEditorController(
             return
         }
         // New note: made by the page, offline too, unless an earlier start already stored it.
-        if (create != null && !store.holds(noteId)) {
+        if (create != null && !store.editor.holds(noteId)) {
             awaitingCreate = true
             if (pageReady) requestCreate()
             return
         }
-        if (!store.holds(noteId)) sync.syncNote(noteId)
-        if (!store.holds(noteId)) {
-            val gone = store.note(noteId)?.gone == true
+        if (!store.editor.holds(noteId)) sync.syncNote(noteId)
+        if (!store.editor.holds(noteId)) {
+            val gone = store.editor.note(noteId)?.gone == true
             missing = !gone
             _state.value = EditorUiState(
                 if (gone) EditorUiState.Phase.GONE else EditorUiState.Phase.UNAVAILABLE,
@@ -412,10 +412,10 @@ class NoteEditorController(
                 awaitingCreate = false
                 scope.launch {
                     // Stored once whatever happens to the page; a note stored already is left as it is.
-                    if (store.addLocalNote(message.note, create.folderId)) {
+                    if (store.periodic.addLocalNote(message.note, create.folderId)) {
                         sync.noteEdited(noteId)
                         onCreated()
-                    } else if (!store.holds(noteId)) {
+                    } else if (!store.editor.holds(noteId)) {
                         // A row with no content under this id (a note deleted for good, its edits
                         // kept apart): never opened as an empty document with no identity.
                         _state.update { it.copy(phase = EditorUiState.Phase.UNAVAILABLE, message = "The note could not be made.") }
@@ -430,7 +430,7 @@ class NoteEditorController(
                 scope.launch {
                     // Stored once whatever happens to the page; a note stored already is left as
                     // it is (Today twice offline makes one note). Either way it opens now.
-                    val made = store.addPeriodicNote(
+                    val made = store.periodic.addPeriodicNote(
                         message.note,
                         message.kind.wire,
                         message.period,
@@ -447,12 +447,12 @@ class NoteEditorController(
                 val set = adding.filter { it in message.tags }
                 if (set.isNotEmpty()) {
                     adding.removeAll(set.toSet())
-                    scope.launch { set.forEach { store.rememberTag(it) } }
+                    scope.launch { set.forEach { store.index.rememberTag(it) } }
                 }
             }
             // This phone's own text for the offline index (T40 P6, FD4), found before it uploads.
             is FromEditor.Text -> if (message.noteId == noteId) {
-                scope.launch { store.savePageText(noteId, message.text, message.headings, message.tags) }
+                scope.launch { store.index.savePageText(noteId, message.text, message.headings, message.tags) }
             }
             is FromEditor.Opened -> if (message.noteId == noteId) {
                 // Edits from here on are made on the copy this open sent. Any the page sent
@@ -467,8 +467,8 @@ class NoteEditorController(
                 }
                 files.opened()
                 scope.launch {
-                    message.compacted?.let { store.compact(noteId, it, UpdateEntity.SYNCED) }
-                    message.compactedPending?.let { store.compact(noteId, it, UpdateEntity.PENDING) }
+                    message.compacted?.let { store.editor.compact(noteId, it, UpdateEntity.SYNCED) }
+                    message.compactedPending?.let { store.editor.compact(noteId, it, UpdateEntity.PENDING) }
                 }
                 // What period the open note is, for the row under its top bar (T40 P5, JR4).
                 requestPeriodicNav()
@@ -481,7 +481,7 @@ class NoteEditorController(
             is FromEditor.NoteInfo -> if (message.noteId == noteId) {
                 _info.value = message
                 // The phone's own links show in backlinks before the server indexes them (A473).
-                scope.launch { store.setOwnLinks(noteId, message.links) }
+                scope.launch { store.index.setOwnLinks(noteId, message.links) }
             }
             is FromEditor.PeriodicNav -> if (message.noteId == noteId) {
                 _periodicNav.value = message.nav
@@ -493,7 +493,7 @@ class NoteEditorController(
                 publishHeld()
                 scope.launch {
                     try {
-                        store.addPending(noteId, message.update, epoch)
+                        store.editor.addPending(noteId, message.update, epoch)
                     } finally {
                         val left = (storing[epoch] ?: 1) - 1
                         if (left == 0) storing.remove(epoch) else storing[epoch] = left
@@ -505,13 +505,13 @@ class NoteEditorController(
             }
             is FromEditor.Merged -> if (message.noteId == noteId) {
                 scope.launch {
-                    store.compact(noteId, message.compacted, UpdateEntity.PENDING)
+                    store.editor.compact(noteId, message.compacted, UpdateEntity.PENDING)
                     compacting = false
                 }
             }
             is FromEditor.Title -> if (message.noteId == noteId) {
                 _state.update { it.copy(title = message.title) }
-                scope.launch { store.setLocalTitle(noteId, message.title) }
+                scope.launch { store.editor.setLocalTitle(noteId, message.title) }
             }
             is FromEditor.Unsupported -> _state.update {
                 it.copy(readOnly = true, message = "This note has content a newer Penmoss wrote; it shows read-only.")
@@ -551,9 +551,9 @@ class NoteEditorController(
                 scope.launch {
                     // Filed beside the note its link is in, as the web app does (T16); where that
                     // one will be filed, when it was made here too and is not filed yet.
-                    val source = store.note(noteId)
+                    val source = store.editor.note(noteId)
                     val folder = source?.folderId ?: source?.fileIn?.takeIf { source.toFile }
-                    if (store.addLocalNote(message.note, folder)) sync.noteEdited(message.note.id)
+                    if (store.periodic.addLocalNote(message.note, folder)) sync.noteEdited(message.note.id)
                 }
             }
             is FromEditor.Notice -> if (message.noteId == noteId) _notices.tryEmit(message.message)
@@ -886,8 +886,8 @@ class NoteEditorController(
         compacting = true
         while (compactRequested) {
             compactRequested = false
-            if (store.pendingCount(noteId) < COMPACT_AT) continue
-            val pending = store.pending(noteId).filter { it.epoch == editorEpoch }
+            if (store.editor.pendingCount(noteId) < COMPACT_AT) continue
+            val pending = store.editor.pending(noteId).filter { it.epoch == editorEpoch }
             if (pending.size >= COMPACT_AT) {
                 // `compacting` stays set until the page answers.
                 send(BridgeProtocol.encode(ToEditor.Compact(noteId, pending)))
@@ -904,7 +904,7 @@ class NoteEditorController(
     /** Asks the page for the period's note with the synced time zone and template (T40 P5). */
     private fun requestPeriodicSoon() {
         jobs += scope.launch {
-            val settings = periodicSettings ?: store.settingsNow().also { periodicSettings = it }
+            val settings = periodicSettings ?: store.settings.settingsNow().also { periodicSettings = it }
             requestPeriodic(settings)
         }
     }
@@ -970,9 +970,9 @@ class NoteEditorController(
         opening = true
         heldRemotes.clear()
         scope.launch {
-            val content = store.editorContent(noteId)
+            val content = store.editor.editorContent(noteId)
             // Opened here: Recent and Ctrl+E rank it by this (T40 P6, FD7).
-            store.markOpened(noteId)
+            store.editor.markOpened(noteId)
             openEpochs.addLast(content.epoch)
             publishHeld()
             // Toggles open as this phone left them (T40 P8, ED8): the page reads them as it opens.

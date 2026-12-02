@@ -53,7 +53,7 @@ internal fun rootActions(
     // The opposite of the variant shown, as the web's `toggleDarkMode` does.
     toggleDark = {
         val systemDark = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-        val dark = graph.appearance.value.isDark(systemDark)
+        val dark = graph.device.appearance.value.isDark(systemDark)
         graph.changeSetting(SettingKeys.MODE, JsonPrimitive(if (dark) "light" else "dark"))
     },
     toggleFullWidth = { graph.changeSetting(SettingKeys.FULL_WIDTH, JsonPrimitive(!graph.settings.value.settings.fullWidth)) },

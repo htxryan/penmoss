@@ -108,9 +108,9 @@ class SelectionRootTest {
         condition()
     }
 
-    private fun listed(): List<String> = runBlocking { graph.store.observeList().first().map { it.id }.sorted() }
+    private fun listed(): List<String> = runBlocking { graph.store.editor.observeList().first().map { it.id }.sorted() }
 
-    private fun inTrash(): List<String> = runBlocking { graph.store.observeTrash().first().map { it.id }.sorted() }
+    private fun inTrash(): List<String> = runBlocking { graph.store.trash.observeTrash().first().map { it.id }.sorted() }
 
     @Test
     fun theBarsMoveToTrashTakesEveryChosenNoteWithOneUndo() {
@@ -167,7 +167,7 @@ class SelectionRootTest {
         compose.onNodeWithText("Tea").performClick()
         compose.onNodeWithTag("selectionCount").assertTextEquals("2 selected")
         // Tea goes to Trash elsewhere: the bar now acts on Soup alone.
-        runBlocking { graph.store.moveToTrash("b") }
+        runBlocking { graph.store.trash.moveToTrash("b") }
         await { !exists(hasText("Tea")) }
         await { exists(hasText("1 selected")) }
         compose.onNodeWithTag("selectionTrash").performClick()

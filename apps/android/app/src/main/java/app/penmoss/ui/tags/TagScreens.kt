@@ -507,13 +507,13 @@ private class GraphTagRenamer(private val graph: NotebookGraph) : TagRenamer {
 
     override fun syncNow() {
         // Outlives the screen: a sync the person asked for.
-        graph.launchReporting(Dispatchers.Main.immediate) { graph.sync.syncNow() }
+        graph.device.launchReporting(Dispatchers.Main.immediate) { graph.sync.syncNow() }
     }
 
     override fun syncAfterRename() {
         graph.sync.requestSync()
         // Outlives the screen: the rename's second sync, once the server has rewritten the notes.
-        graph.launchReporting(Dispatchers.Main.immediate) {
+        graph.device.launchReporting(Dispatchers.Main.immediate) {
             delay(RENAME_RESYNC_MS)
             graph.sync.requestSync()
         }
@@ -702,7 +702,7 @@ internal fun TagsRoute(
 @Composable
 internal fun TaggedRoute(graph: NotebookGraph, tag: String, onBack: () -> Unit, onOpen: (String) -> Unit, onNoteLongPress: (NoteItem) -> Unit) {
     val notes by remember(graph, tag) {
-        graph.store.observeTagged(tag).map { Items.notes(it, System.currentTimeMillis()) }.distinctUntilChanged().flowOn(Dispatchers.Default)
+        graph.store.index.observeTagged(tag).map { Items.notes(it, System.currentTimeMillis()) }.distinctUntilChanged().flowOn(Dispatchers.Default)
     }.collectAsStateWithLifecycle(emptyList())
     TaggedNotesScreen(tag, notes, onBack, onOpen, onNoteLongPress)
 }

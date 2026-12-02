@@ -253,7 +253,7 @@ internal class NoteScreenState(
 
     fun retryPictures() {
         // Outlives the screen: the pictures' upload the person asked for again.
-        graph.launchReporting(Dispatchers.Main.immediate) {
+        graph.device.launchReporting(Dispatchers.Main.immediate) {
             graph.attachments.retryFailed()
             graph.sync.requestSync()
         }
@@ -271,13 +271,13 @@ internal class NoteScreenState(
 
     /** Opens the move picker on the folder the note is in. */
     fun startMove() {
-        screenScope.launch { moving = MovePick(graph.store.folderOf(noteId)) }
+        screenScope.launch { moving = MovePick(graph.store.placement.folderOf(noteId)) }
     }
 
     /** Moves the note to [folder] (null: the top level), and says so. */
     fun moveTo(folder: String?) {
         // Outlives the screen: a move the person asked for.
-        graph.launchReporting(Dispatchers.Main.immediate) { controller.notify(moveNoteAndSay(graph, noteId, folder).text) }
+        graph.device.launchReporting(Dispatchers.Main.immediate) { controller.notify(moveNoteAndSay(graph, noteId, folder).text) }
     }
 
     /**
@@ -285,11 +285,11 @@ internal class NoteScreenState(
      * they go before the Trash request (A432). On the app's scope: Back meanwhile leaves the screen
      * but keeps the move.
      */
-    fun trash(onTrash: () -> Unit) = graph.scope.trashAfterClosing(controller::close, onTrash)
+    fun trash(onTrash: () -> Unit) = graph.device.scope.trashAfterClosing(controller::close, onTrash)
 
     fun saveVersion() {
         // Outlives the screen: the version the person asked for, after the last edits are stored.
-        graph.launchReporting(Dispatchers.Main.immediate) {
+        graph.device.launchReporting(Dispatchers.Main.immediate) {
             controller.notify(
                 saveVersionNow(
                     flush = controller::flushAndWait,
@@ -348,7 +348,7 @@ internal fun rememberNoteScreenState(
             noteId,
             graph.store,
             graph.sync,
-            graph.scope,
+            graph.device.scope,
             channel::send,
             onOpenNote,
             onOpenTag = onOpenTag,
@@ -361,10 +361,10 @@ internal fun rememberNoteScreenState(
             },
             periodic = periodic,
             onPeriodicMade = onPeriodicMade,
-            onPageError = { graph.errors.report(it) },
+            onPageError = { graph.device.errors.report(it) },
             folds = graph.folds,
             files = graph.attachments,
-            webPictures = graph.webPictures::mode,
+            webPictures = graph.device.webPictures::mode,
             onOpenAt = onOpenNoteAt,
             heading = heading,
             // Send to… (T60, A1078): the notebook syncs at once, no push delay.
@@ -372,13 +372,13 @@ internal fun rememberNoteScreenState(
         )
     }
     /** Other notes for the page's `[[Title#` headings and live embeds (T40 P7, LK2, LK4). */
-    val linked = remember(noteId) { LinkedNotes(graph.store, graph.sync, graph.scope, channel::send) }
+    val linked = remember(noteId) { LinkedNotes(graph.store, graph.sync, graph.device.scope, channel::send) }
     val copies = remember(noteId) { MutableSharedFlow<Pair<PageNote, Boolean>>(extraBufferCapacity = 4) }
     val ownCopy = remember(noteId) { mutableStateOf<PageNote?>(null) }
     val services = remember(noteId) {
         EditorPageServices(
             graph.store,
-            graph.scope,
+            graph.device.scope,
             channel::send,
             onCopied = { source, copy, merged ->
                 graph.sync.noteEdited(copy.id)
@@ -407,7 +407,7 @@ internal fun rememberNoteScreenState(
             linked.stop()
             // The page's last edits are stored before the WebView goes (NoteEditorController.close):
             // outlives the screen, which is going.
-            graph.launchReporting(Dispatchers.Main.immediate) {
+            graph.device.launchReporting(Dispatchers.Main.immediate) {
                 controller.close()
                 (holder[0] as? WebView)?.let(EditorWebView::destroy)
             }
@@ -415,7 +415,7 @@ internal fun rememberNoteScreenState(
     }
 
     // The theme chosen in Settings → Appearance, on the page too (A305).
-    val appearance by graph.appearance.collectAsStateWithLifecycle()
+    val appearance by graph.device.appearance.collectAsStateWithLifecycle()
     // Never beside the theme editor's preview (A418): the note's WebView waits for it to go.
     val previewOpen = EditorWebView.previewOpen.collectAsStateWithLifecycle()
     val dark = appearance.isDark(isSystemInDarkTheme())
@@ -457,7 +457,7 @@ internal fun rememberNoteScreenState(
             return@rememberLauncherForActivityResult
         }
         // Outlives the screen: the pictures the person picked are stored even if they leave meanwhile.
-        graph.launchReporting(Dispatchers.Main.immediate) {
+        graph.device.launchReporting(Dispatchers.Main.immediate) {
             val pictures = withContext(Dispatchers.IO) { uris.map { PickedPictures.read(context.contentResolver, it) } }
             if (pictures.any { it == null }) controller.notify("A picture could not be read, or is over 50 MB.")
             holder[0]?.requestFocus()
@@ -468,7 +468,7 @@ internal fun rememberNoteScreenState(
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(controller) { controller.notices.collect { snackbar.showSnackbar(it) } }
     // Files through the app (T40 P8, ED12): the document picker, and a chip's Open and Save a copy.
-    val pickFiles = rememberNoteFiles(controller.files, graph.scope, snackbar, onRefocus = { holder[0]?.requestFocus() })
+    val pickFiles = rememberNoteFiles(controller.files, graph.device.scope, snackbar, onRefocus = { holder[0]?.requestFocus() })
     LaunchedEffect(services) {
         copies.collect { (copy, merged) ->
             val shown = snackbar.showSnackbar(
@@ -484,12 +484,12 @@ internal fun rememberNoteScreenState(
     // This note's pictures given up on (AC8, A428): said each time one more fails, with Retry.
     val picturesFailed = remember(noteId) { graph.attachments.observeFailed(noteId) }.collectAsStateWithLifecycle(null as Int?)
     val syncStatus = graph.sync.status.collectAsStateWithLifecycle()
-    val unsent = remember(noteId) { graph.store.observeUnsentCount(noteId) }.collectAsStateWithLifecycle(0)
+    val unsent = remember(noteId) { graph.store.editor.observeUnsentCount(noteId) }.collectAsStateWithLifecycle(0)
     val picturesWaiting = remember(noteId) { graph.attachments.observeWaiting(noteId) }.collectAsStateWithLifecycle(0)
     val explaining = rememberSaveable(noteId) { mutableStateOf(false) }
 
-    val folders = remember { graph.store.observeFolders() }.collectAsStateWithLifecycle(emptyList())
-    val placed = remember(noteId) { graph.store.observeNote(noteId) }.collectAsStateWithLifecycle(null)
+    val folders = remember { graph.store.folders.observeFolders() }.collectAsStateWithLifecycle(emptyList())
+    val placed = remember(noteId) { graph.store.editor.observeNote(noteId) }.collectAsStateWithLifecycle(null)
 
     val periodicNav = controller.periodicNav.collectAsStateWithLifecycle()
     val linking = rememberSaveable(noteId) { mutableStateOf(false) }
@@ -498,14 +498,14 @@ internal fun rememberNoteScreenState(
     val tags = controller.tags.collectAsStateWithLifecycle()
     val info = controller.info.collectAsStateWithLifecycle()
     // The notes linking here, offline from Room (LK5): the Info button's badge and the sheet's list.
-    val linkingHere = remember(noteId) { graph.store.observeBacklinkSources(noteId) }.collectAsStateWithLifecycle(emptyList())
+    val linkingHere = remember(noteId) { graph.store.index.observeBacklinkSources(noteId) }.collectAsStateWithLifecycle(emptyList())
     // The screen's own scope: the backlinks are read only to show them.
     val screenScope = rememberCoroutineScope()
     val backlinks = remember(noteId) {
         BacklinksModel(noteId, graph.store, graph.api, screenScope)
     }
     // Notes edited here the index may not have: Room alone says whether they link here (S3).
-    val recentLinkers by remember { graph.store.observeRecentLinkers() }.collectAsStateWithLifecycle(emptySet())
+    val recentLinkers by remember { graph.store.index.observeRecentLinkers() }.collectAsStateWithLifecycle(emptySet())
     LaunchedEffect(backlinks, linkingHere.value, recentLinkers) { backlinks.localChanged(linkingHere.value, recentLinkers) }
     // A new note opens with the caret in its title (A356) and, since the page cannot raise the
     // keyboard by itself, the app raises it once the note is made (T39).

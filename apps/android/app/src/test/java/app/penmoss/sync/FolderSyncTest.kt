@@ -93,7 +93,7 @@ class FolderSyncTest {
     private fun pass(): PassOutcome = runBlocking { sync.backgroundPass(prefetch = true, maxBatches = SyncEngine.MAX_BATCHES) }
 
     private fun foldersOnPhone(parentId: String? = null) =
-        runBlocking { store.observeFolders().first().filter { it.parentId == parentId }.sortedBy { it.position }.map { it.id } }
+        runBlocking { store.folders.observeFolders().first().filter { it.parentId == parentId }.sortedBy { it.position }.map { it.id } }
 
     @Test
     fun changesMadeOfflineReachTheServerInOrder() {
@@ -105,10 +105,10 @@ class FolderSyncTest {
         // Airplane mode: a create, a rename, a move and a sort.
         online = false
         val made = runBlocking {
-            val id = store.createFolder("Projects", "a")!!
-            store.renameFolder("b", "B2")
-            store.moveFolder(id, null)
-            store.setSortMode("a", "alpha")
+            val id = store.folders.createFolder("Projects", "a")!!
+            store.folders.renameFolder("b", "B2")
+            store.folders.moveFolder(id, null)
+            store.folders.setSortMode("a", "alpha")
             id
         }
         assertEquals(PassOutcome.FAILED, pass())
@@ -118,11 +118,11 @@ class FolderSyncTest {
         online = true
         assertEquals(PassOutcome.SYNCED, pass())
         assertEquals(listOf("POST /api/folders", "PATCH b", "PATCH $made", "PATCH a"), penmoss.folderCalls.toList())
-        runBlocking { assertTrue(store.folderOpsDue().isEmpty()) }
+        runBlocking { assertTrue(store.folders.folderOpsDue().isEmpty()) }
         // And the next pass's tree, the server's own, agrees.
         assertEquals(PassOutcome.SYNCED, pass())
         assertTrue(made in foldersOnPhone(null))
-        runBlocking { assertEquals("alpha", store.observeFolders().first().first { it.id == "a" }.sortMode) }
+        runBlocking { assertEquals("alpha", store.folders.observeFolders().first().first { it.id == "a" }.sortMode) }
     }
 
     @Test
@@ -130,8 +130,8 @@ class FolderSyncTest {
         assertEquals(PassOutcome.SYNCED, pass())
         online = false
         runBlocking {
-            val id = store.createFolder("Projects", null)!!
-            store.addLocalNote(PageNote("new", "", "TkVX"), id)
+            val id = store.folders.createFolder("Projects", null)!!
+            store.periodic.addLocalNote(PageNote("new", "", "TkVX"), id)
         }
         assertEquals(PassOutcome.FAILED, pass())
 
@@ -139,23 +139,23 @@ class FolderSyncTest {
         assertEquals(PassOutcome.SYNCED, pass())
         // The folder first, then the note filed into it.
         assertEquals("POST /api/folders", penmoss.folderCalls.first())
-        assertTrue(penmoss.moves.contains("new" to runBlocking { store.note("new")!!.folderId }))
-        runBlocking { assertEquals(0, store.folderOpsWaiting()) }
+        assertTrue(penmoss.moves.contains("new" to runBlocking { store.editor.note("new")!!.folderId }))
+        runBlocking { assertEquals(0, store.folders.folderOpsWaiting()) }
     }
 
     @Test
     fun aRenameOvertakenOnTheWebIsDropped() {
         penmoss.folder("a", name = "A", position = "a0")
         assertEquals(PassOutcome.SYNCED, pass())
-        runBlocking { store.renameFolder("a", "A2") }
+        runBlocking { store.folders.renameFolder("a", "A2") }
         // The web renames it meanwhile.
         penmoss.renameFolderOnWeb("a", "A3")
         assertEquals(PassOutcome.SYNCED, pass())
         runBlocking {
-            assertTrue(store.folderOpsDue().isEmpty())
-            assertEquals("A3", store.observeFolders().first().first { it.id == "a" }.name)
+            assertTrue(store.folders.folderOpsDue().isEmpty())
+            assertEquals("A3", store.folders.observeFolders().first().first { it.id == "a" }.name)
             // The notice names the rename, not a deletion (T40 P4 review B2).
-            val notices = store.observeFolderNotices().first()
+            val notices = store.folders.observeFolderNotices().first()
             assertEquals(1, notices.size)
             assertTrue(notices[0].contains("renamed"))
         }
@@ -166,8 +166,8 @@ class FolderSyncTest {
         penmoss.folder("a", name = "A", position = "a0")
         assertEquals(PassOutcome.SYNCED, pass())
         runBlocking {
-            store.renameFolder("a", "A2")
-            store.setSortMode("a", "alpha")
+            store.folders.renameFolder("a", "A2")
+            store.folders.setSortMode("a", "alpha")
         }
         // The rename reached the server but its answer was lost: the tree shows the rename's
         // own end state, as an applied retry would. The retry must answer 200 — not drop the
@@ -175,9 +175,9 @@ class FolderSyncTest {
         penmoss.renameFolderOnWeb("a", "A2")
         assertEquals(PassOutcome.SYNCED, pass())
         runBlocking {
-            assertTrue(store.folderOpsDue().isEmpty())
-            assertEquals("alpha", store.observeFolders().first().first { it.id == "a" }.sortMode)
-            assertTrue(store.observeFolderNotices().first().isEmpty())
+            assertTrue(store.folders.folderOpsDue().isEmpty())
+            assertEquals("alpha", store.folders.observeFolders().first().first { it.id == "a" }.sortMode)
+            assertTrue(store.folders.observeFolderNotices().first().isEmpty())
             // Both changes were sent: the rename's retry answered 200, not 409.
             assertEquals(listOf("PATCH a", "PATCH a"), penmoss.folderCalls.toList())
         }
@@ -189,17 +189,17 @@ class FolderSyncTest {
         penmoss.folder("b", name = "B", position = "a1")
         assertEquals(PassOutcome.SYNCED, pass())
         runBlocking {
-            store.moveFolder("a", "b")
-            store.setSortMode("a", "alpha")
+            store.folders.moveFolder("a", "b")
+            store.folders.setSortMode("a", "alpha")
         }
         // The move reached the server but its answer was lost: the tree shows the move's own
         // end state, as an applied retry would (T40 P4 review B1).
         penmoss.moveFolderOnWeb("a", "b")
         assertEquals(PassOutcome.SYNCED, pass())
         runBlocking {
-            assertTrue(store.folderOpsDue().isEmpty())
-            assertEquals("alpha", store.observeFolders().first().first { it.id == "a" }.sortMode)
-            assertTrue(store.observeFolderNotices().first().isEmpty())
+            assertTrue(store.folders.folderOpsDue().isEmpty())
+            assertEquals("alpha", store.folders.observeFolders().first().first { it.id == "a" }.sortMode)
+            assertTrue(store.folders.observeFolderNotices().first().isEmpty())
         }
     }
 
@@ -208,20 +208,20 @@ class FolderSyncTest {
         assertEquals(PassOutcome.SYNCED, pass())
         // The create is applied but its answer never comes back: the op stays queued, tried.
         penmoss.folderCreateAppliedThenFails = 500
-        val made = runBlocking { store.createFolder("Temporary", null)!! }
+        val made = runBlocking { store.folders.createFolder("Temporary", null)!! }
         assertEquals(PassOutcome.SYNCED, pass())
-        runBlocking { assertEquals(1, store.folderOpsWaiting()) }
+        runBlocking { assertEquals(1, store.folders.folderOpsWaiting()) }
         // Deleted locally before the retry: the delete is queued instead of cancelling both,
         // so the folder the server holds does not reappear (T40 P4 review B3).
         runBlocking {
-            assertTrue(store.deleteFolder(made))
-            assertEquals(listOf(FolderOpEntity.DELETE), store.folderOpsDue().map { it.kind })
+            assertTrue(store.folders.deleteFolder(made))
+            assertEquals(listOf(FolderOpEntity.DELETE), store.folders.folderOpsDue().map { it.kind })
         }
         assertEquals(PassOutcome.SYNCED, pass())
-        runBlocking { assertTrue(store.folderOpsDue().isEmpty()) }
+        runBlocking { assertTrue(store.folders.folderOpsDue().isEmpty()) }
         // The next tree agrees: the server's copy is gone, not reappeared.
         assertEquals(PassOutcome.SYNCED, pass())
-        runBlocking { assertTrue(store.observeFolders().first().none { it.id == made }) }
+        runBlocking { assertTrue(store.folders.observeFolders().first().none { it.id == made }) }
     }
 
     @Test
@@ -230,15 +230,15 @@ class FolderSyncTest {
         penmoss.folder("b", name = "B", position = "a1")
         assertEquals(PassOutcome.SYNCED, pass())
         runBlocking {
-            store.renameFolder("a", "A2")
-            store.setSortMode("b", "alpha")
+            store.folders.renameFolder("a", "A2")
+            store.folders.setSortMode("b", "alpha")
         }
         penmoss.forgetFolder("a")
         assertEquals(PassOutcome.SYNCED, pass())
         runBlocking {
             // The rename went with its folder; the sort landed.
-            assertTrue(store.folderOpsDue().isEmpty())
-            val notices = store.observeFolderNotices().first()
+            assertTrue(store.folders.folderOpsDue().isEmpty())
+            val notices = store.folders.observeFolderNotices().first()
             assertEquals(1, notices.size)
             assertTrue(notices[0].contains("A2"))
             // The folder is gone, not overtaken: the notice says deleted (T40 P4 review B2).
@@ -254,18 +254,18 @@ class FolderSyncTest {
         assertEquals(PassOutcome.SYNCED, pass())
         runBlocking {
             // Both start at the top level; file them, then reorder.
-            store.moveNote("n1", "a")
-            store.moveNote("n2", "a")
+            store.placement.moveNote("n1", "a")
+            store.placement.moveNote("n2", "a")
         }
         assertEquals(PassOutcome.SYNCED, pass())
-        runBlocking { store.reorderNote("n1", before = null, after = "n2") }
+        runBlocking { store.placement.reorderNote("n1", before = null, after = "n2") }
         assertEquals(PassOutcome.SYNCED, pass())
         // The two filings carried no reorder; the reorder sends its anchor (after n2).
         assertEquals(null to "n2", penmoss.places.last())
         // The next pass's tree, filed at the anchor, agrees.
         assertEquals(PassOutcome.SYNCED, pass())
         runBlocking {
-            val order = store.observeList().first().filter { it.folderId == "a" }.sortedBy { it.position }.map { it.id }
+            val order = store.editor.observeList().first().filter { it.folderId == "a" }.sortedBy { it.position }.map { it.id }
             assertEquals(listOf("n2", "n1"), order)
         }
     }
@@ -273,7 +273,7 @@ class FolderSyncTest {
     @Test
     fun theTopLevelsSortModeIsSent() {
         assertEquals(PassOutcome.SYNCED, pass())
-        runBlocking { store.setSortMode(null, "alpha") }
+        runBlocking { store.folders.setSortMode(null, "alpha") }
         assertEquals(PassOutcome.SYNCED, pass())
         assertEquals(listOf("ROOT"), penmoss.folderCalls.toList())
         assertEquals("alpha", penmoss.rootSortMode)
@@ -284,12 +284,12 @@ class FolderSyncTest {
         penmoss.folder("p", name = "P", position = "a0")
         assertEquals(PassOutcome.SYNCED, pass())
         online = false
-        val made = runBlocking { store.createFolder("Projects", "p")!! }
+        val made = runBlocking { store.folders.createFolder("Projects", "p")!! }
         penmoss.forgetFolder("p")
         online = true
         assertEquals(PassOutcome.SYNCED, pass())
         runBlocking {
-            assertTrue(store.folderOpsDue().isEmpty())
+            assertTrue(store.folders.folderOpsDue().isEmpty())
             assertTrue(made in foldersOnPhone(null))
         }
     }
@@ -300,20 +300,20 @@ class FolderSyncTest {
         assertEquals(PassOutcome.SYNCED, pass())
         penmoss.foldersRouteMissing = true
         runBlocking {
-            store.createFolder("Projects", null)
-            store.renameFolder("a", "A2")
-            store.setSortMode("a", "alpha")
-            store.setSortMode(null, "modified")
+            store.folders.createFolder("Projects", null)
+            store.folders.renameFolder("a", "A2")
+            store.folders.setSortMode("a", "alpha")
+            store.folders.setSortMode(null, "modified")
         }
         assertEquals(PassOutcome.SYNCED, pass())
         // Nothing dropped, nothing said: only `folder_not_found` drops a change (A449).
         runBlocking {
-            assertEquals(4, store.folderOpsWaiting())
-            assertTrue(store.observeFolderNotices().first().isEmpty())
+            assertEquals(4, store.folders.folderOpsWaiting())
+            assertTrue(store.folders.observeFolderNotices().first().isEmpty())
         }
         penmoss.foldersRouteMissing = false
         assertEquals(PassOutcome.SYNCED, pass())
-        runBlocking { assertEquals(0, store.folderOpsWaiting()) }
+        runBlocking { assertEquals(0, store.folders.folderOpsWaiting()) }
     }
 
     @Test
@@ -321,14 +321,14 @@ class FolderSyncTest {
         penmoss.folder("a", name = "A", position = "a0")
         assertEquals(PassOutcome.SYNCED, pass())
         online = false
-        runBlocking { store.renameFolder("a", "A2") }
+        runBlocking { store.folders.renameFolder("a", "A2") }
         assertEquals(PassOutcome.FAILED, pass())
         runBlocking {
-            assertTrue(store.unsentCount() > 0)
-            assertTrue(store.folderOpsWaiting() > 0)
+            assertTrue(store.editor.unsentCount() > 0)
+            assertTrue(store.folders.folderOpsWaiting() > 0)
         }
         online = true
         assertEquals(PassOutcome.SYNCED, pass())
-        runBlocking { assertEquals(0, store.folderOpsWaiting()) }
+        runBlocking { assertEquals(0, store.folders.folderOpsWaiting()) }
     }
 }
