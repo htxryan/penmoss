@@ -328,6 +328,7 @@ export function CaptureForm({
               <button
                 type="button"
                 className="btn"
+                data-ui="submit"
                 data-event="capture.link-only"
                 data-testid="capture-link-only"
                 disabled={saving !== null}
