@@ -45,6 +45,7 @@ const reading: BaseDefinition = {
   ],
 };
 
+/** As Obsidian writes it: a view's keys in its order, lists as blocks. */
 const READING_YAML = `filters:
   and:
     - file.inFolder("Reading")
@@ -60,7 +61,14 @@ properties:
 views:
   - type: table
     name: All Books
-    order: [file.name, status, rating, author, finished, genres, formula.recommend]
+    order:
+      - file.name
+      - status
+      - rating
+      - author
+      - finished
+      - genres
+      - formula.recommend
     sort:
       - property: rating
         direction: DESC
@@ -71,17 +79,28 @@ views:
     filters:
       and:
         - status == "To Read"
-    order: [file.name, status, author, genres]
+    order:
+      - file.name
+      - status
+      - author
+      - genres
     sort:
       - property: file.name
         direction: ASC
   - type: kanban
     name: By Status
-    order: [file.name, author, rating]
     groupBy:
       property: status
       direction: ASC
-    groupOrder: [To Read, Reading, Finished, null]
+    groupOrder:
+      - To Read
+      - Reading
+      - Finished
+      - null
+    order:
+      - file.name
+      - author
+      - rating
   - type: cards
     name: Covers
     image: cover

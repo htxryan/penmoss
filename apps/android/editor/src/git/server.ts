@@ -441,6 +441,23 @@ export class LocalServer {
         return done(await this.restore(noteIdOf(args), args));
       case 'backlinks':
         return done(this.notebook.backlinks(noteIdOf(args)));
+      case 'queryBase': {
+        // `GET /bases/:id/rows` (PEN-268): a view's rows, groups and summaries, run here by the
+        // same engine as every client's, so Kotlin draws them and never evaluates.
+        const view = textOf(args['view']);
+        const thisId = textOf(args['thisId']);
+        const offset = args['offset'];
+        const limit = args['limit'];
+        return done(
+          this.notebook.queryBase({
+            id: noteIdOf(args),
+            ...(view ? { view } : {}),
+            ...(thisId ? { thisId } : {}),
+            ...(typeof offset === 'number' ? { offset } : {}),
+            ...(typeof limit === 'number' ? { limit } : {}),
+          }),
+        );
+      }
       case 'restoreVersion':
       case 'revertVersion':
         return this.restoreVersion(noteIdOf(args), versionOf(args), op === 'revertVersion');

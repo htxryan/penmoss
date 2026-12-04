@@ -1,0 +1,83 @@
+/**
+ * The notes a base can show, as its expressions see them (PEN-268): each client's records made
+ * into `BaseFile`s, links resolved to paths and backlinks worked out, once per query.
+ */
+import type { NoteLink } from '../links';
+import type { PropertyType, PropertyValue } from '../properties';
+import type { BaseFile } from './expr';
+
+/** What every client knows of a note from its records, without opening it. */
+export interface BaseNote {
+  readonly id: string;
+  readonly title: string;
+  /** `note`, `daily`, `base` …: bases are left out. */
+  readonly kind?: string;
+  /** Its folder's names from the top, joined with `/`; `''` at the top level. */
+  readonly folderPath: string;
+  /** Its rendered file's path in the notebook, when it has been rendered (`storedNotePath`). */
+  readonly path?: string | null | undefined;
+  readonly createdAt: number;
+  readonly updatedAt: number;
+  /** Its size in bytes, as near as the client knows it. */
+  readonly size: number;
+  readonly tags: readonly string[];
+  readonly links?: readonly NoteLink[] | undefined;
+  readonly properties?: Readonly<Record<string, PropertyValue>> | undefined;
+  readonly propertyTypes?: Readonly<Record<string, PropertyType>> | undefined;
+}
+
+/** Characters a file name can't hold on the platforms notebooks sync to. */
+const UNSAFE = /[\\/:*?"<>|#^[\]]/g;
+
+/** A title as a file name, before the renderer has given the note one. */
+function fileNameOf(title: string): string {
+  const name = title.replace(UNSAFE, ' ').replace(/\s+/g, ' ').trim();
+  return name === '' ? 'Untitled' : name.slice(0, 200);
+}
+
+function pathOf(note: BaseNote): string {
+  if (note.path) return note.path;
+  const name = `${fileNameOf(note.title)}.md`;
+  return note.folderPath ? `${note.folderPath}/${name}` : name;
+}
+
+/** The notes as files: bases left out, each link to a note as that note's path. */
+export function baseFilesOf(notes: Iterable<BaseNote>): BaseFile[] {
+  const live = [...notes].filter((note) => note.kind !== 'base');
+  const paths = new Map(live.map((note) => [note.id, pathOf(note)] as const));
+  const backlinks = new Map<string, Set<string>>();
+  for (const note of live) {
+    for (const link of note.links ?? []) {
+      if (link.embed || link.noteId === null || link.noteId === note.id) continue;
+      let from = backlinks.get(link.noteId);
+      if (!from) backlinks.set(link.noteId, (from = new Set()));
+      from.add(paths.get(note.id)!);
+    }
+  }
+  return live.map((note) => {
+    const path = paths.get(note.id)!;
+    const slash = path.lastIndexOf('/');
+    const name = path.slice(slash + 1);
+    const dot = name.lastIndexOf('.');
+    const target = (link: NoteLink) => (link.noteId && paths.get(link.noteId)) || link.target;
+    const links: string[] = [];
+    const embeds: string[] = [];
+    for (const link of note.links ?? []) (link.embed ? embeds : links).push(target(link));
+    return {
+      id: note.id,
+      name,
+      path,
+      folder: slash === -1 ? '' : path.slice(0, slash),
+      ext: dot > 0 ? name.slice(dot + 1) : '',
+      size: note.size,
+      ctime: note.createdAt,
+      mtime: note.updatedAt,
+      tags: note.tags.map((tag) => tag.replace(/^#/, '')),
+      links: [...new Set(links)],
+      embeds,
+      backlinks: [...(backlinks.get(note.id) ?? [])],
+      properties: note.properties ?? {},
+      ...(note.propertyTypes ? { propertyTypes: note.propertyTypes } : {}),
+    };
+  });
+}

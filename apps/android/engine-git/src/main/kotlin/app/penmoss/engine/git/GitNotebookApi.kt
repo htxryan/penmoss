@@ -3,6 +3,7 @@ package app.penmoss.engine.git
 import app.penmoss.engine.api.ActivityUndone
 import app.penmoss.engine.api.AgentActivityList
 import app.penmoss.engine.api.AgentSessionList
+import app.penmoss.engine.api.BaseQueryReply
 import app.penmoss.engine.api.AiNoteStatus
 import app.penmoss.engine.api.AiNowAnswer
 import app.penmoss.engine.api.PropertyName
@@ -153,6 +154,15 @@ class GitNotebookApi(
 
     override suspend fun propertySchema(): List<SchemaProperty> =
         read("propertySchema", PropertySchemaList.serializer()).properties
+
+    override suspend fun queryBase(baseId: String, view: String?, offset: Int, limit: Int?, thisId: String?): BaseQueryReply =
+        read("queryBase", BaseQueryReply.serializer()) {
+            put("id", baseId)
+            view?.let { put("view", it) }
+            put("offset", offset)
+            limit?.let { put("limit", it) }
+            thisId?.let { put("thisId", it) }
+        }
 
     override suspend fun setPropertySchema(
         name: String,

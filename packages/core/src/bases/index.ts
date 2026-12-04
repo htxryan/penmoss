@@ -2,3 +2,6 @@
 export * from './definition';
 export * from './yaml';
 export * from './expr';
+export * from './query';
+export * from './summaries';
+export * from './files';

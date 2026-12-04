@@ -5,6 +5,7 @@
 import { emptyBase } from '@penmoss/core/bases';
 import { readBase, setView } from '@penmoss/model/base';
 import { readTitle, setTitle } from '@penmoss/model/note';
+import { setProperty } from '@penmoss/model/properties';
 import { describe, expect, it } from 'vitest';
 import { RENDER_VERSION } from '../src';
 import { LocalNotebook } from '../src/local';
@@ -38,7 +39,8 @@ formulas:
 views:
   - type: table
     name: Table
-    order: [file.name]
+    order:
+      - file.name
 `);
     // A second device reads the same base, and renders it byte for byte.
     const b = await nb.open('B');
@@ -159,5 +161,72 @@ describe('the note tools leave bases out, or name them (PEN-27)', () => {
         expect.objectContaining({ status: 422, code: 'is_base' }) as unknown,
       );
     }
+  });
+});
+
+describe('a base’s rows (PEN-268)', () => {
+  it('runs a view over the notebook’s notes: filters, formulas, sorts, groups, summaries, paged', async () => {
+    const nb = testNotebook();
+    const clone = await nb.open('Mac', { create: true });
+    const notebook = new LocalNotebook(clone.ops, nb.clock);
+    const reading = clone.ops.createFolder({ name: 'Reading', parentId: null });
+    const people = clone.ops.createFolder({ name: 'People', parentId: null });
+    const herbertId = clone.ops.createNote({
+      title: 'Frank Herbert',
+      markdown: 'author',
+      folderId: people,
+    });
+    const book = (title: string, status: string, rating: number, body = '') => {
+      const note = clone.ops.createNote({ title, markdown: body, folderId: reading });
+      const doc = clone.engine.replica.note(note)!;
+      setProperty(doc, 'status', status);
+      setProperty(doc, 'rating', rating);
+      return note;
+    };
+    const dune = book('Dune', 'Reading', 5, 'By [[Frank Herbert]]');
+    book('Piranesi', 'Finished', 4);
+    book('Overstory', 'Finished', 3);
+    const id = notebook.createBase({ folderId: reading, title: 'Books' });
+    const doc = clone.engine.replica.note(id)!;
+    setView(doc, {
+      ...readBase(doc).views[0]!,
+      name: 'All Books',
+      order: ['file.name', 'rating', 'formula.stars', 'file.links'],
+      sort: [{ property: 'rating', direction: 'DESC' }],
+      groupBy: { property: 'status', direction: 'ASC' },
+      summaries: { rating: 'Average' },
+    });
+    await clone.engine.sync();
+
+    const result = notebook.queryBase({ id, view: 'all books', limit: 2 });
+    expect(result.base).toEqual({ id, title: 'Books' });
+    expect(result.view.name).toBe('All Books');
+    expect(result.total).toBe(3);
+    expect(result.rows.map((row) => row.path)).toEqual(['Reading/Dune.md', 'Reading/Piranesi.md']);
+    expect(result.rows[0]!.values['file.links']).toEqual(['[[Frank Herbert]]']);
+    expect(result.next).toBe(2);
+    expect(result.groups!.map((g) => [g.label, g.count])).toEqual([
+      ['Finished', 2],
+      ['Reading', 1],
+    ]);
+    expect(result.summaries['rating']).toEqual({ name: 'Average', value: 4 });
+    expect(result.problems).toEqual([
+      expect.objectContaining({
+        where: 'formula',
+        name: 'stars',
+        message: "There's no formula called “stars”.",
+      }),
+    ]);
+    // `this` is the base, or the note it is seen beside.
+    setView(doc, { ...readBase(doc).views[0]!, filters: 'file.hasLink(this)' });
+    expect(notebook.queryBase({ id, thisId: herbertId }).rows.map((row) => row.id)).toEqual([dune]);
+    expect(notebook.queryBase({ id }).total).toBe(0);
+
+    expect(() => notebook.queryBase({ id, view: 'Nope' })).toThrow(
+      expect.objectContaining({ status: 404, code: 'view_not_found' }) as unknown,
+    );
+    expect(() => notebook.queryBase({ id: dune })).toThrow(
+      expect.objectContaining({ status: 422, code: 'not_a_base' }) as unknown,
+    );
   });
 });

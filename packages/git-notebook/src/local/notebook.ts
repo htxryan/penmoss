@@ -22,7 +22,17 @@ import type { PeriodKind } from '@penmoss/core/periodic';
 import type { TagPromptNote } from '@penmoss/core/ai-description';
 import type { DescribedTag } from '@penmoss/core/tags';
 import { folderPath, type SortMode } from '@penmoss/core/workspace';
-import { emptyBase, folderFilter } from '@penmoss/core/bases';
+import {
+  type BaseNote,
+  type QueryJson,
+  baseFilesOf,
+  emptyBase,
+  folderFilter,
+  queryBase,
+  queryJson,
+} from '@penmoss/core/bases';
+import { readBase } from '@penmoss/model/base';
+import { storedNotePath } from '../names';
 import {
   applyPlan,
   baseConflict,
@@ -786,6 +796,70 @@ export class LocalNotebook {
   }
 
   // --- folders ---
+
+  /**
+   * Runs one view of a base (PEN-268, B4): its rows, groups and summaries, the rows paged. The
+   * view is picked by name or id (the first when none is given); `thisId` is the note the base is
+   * seen beside, else the base itself is `this`.
+   */
+  queryBase(input: {
+    readonly id: string;
+    readonly view?: string;
+    readonly offset?: number;
+    readonly limit?: number;
+    readonly thisId?: string;
+  }): QueryJson & { readonly base: { readonly id: string; readonly title: string } } {
+    const { doc, info } = this.notes.require(input.id);
+    if (info.kind !== 'base') throw new LocalError(422, 'not_a_base', 'That note is not a base');
+    const base = readBase(doc);
+    if (input.view !== undefined) {
+      const wanted = input.view.toLowerCase();
+      if (!base.views.some((v) => v.id === input.view || v.name.toLowerCase() === wanted)) {
+        throw new LocalError(404, 'view_not_found', 'The base has no view by that name', {
+          views: base.views.map((v) => v.name),
+        });
+      }
+    }
+    const folders = readWorkspace(this.workspace).folders;
+    const encoder = new TextEncoder();
+    const asNote = (note: NoteInfo, path?: string | null): BaseNote => ({
+      id: note.id,
+      title: note.title,
+      kind: note.kind,
+      folderPath: (note.folderId && folderPath(folders, note.folderId)) || '',
+      path: path ?? storedNotePath(this.workspace, note.id),
+      createdAt: note.createdAt,
+      updatedAt: note.updatedAt,
+      size: encoder.encode(note.text).byteLength,
+      tags: note.tags,
+      links: note.links,
+      properties: note.properties,
+      propertyTypes: note.propertyTypes,
+    });
+    const files = baseFilesOf(this.notes.live().map((note) => asNote(note)));
+    let self = input.thisId ? files.find((file) => file.id === input.thisId) : undefined;
+    if (!self) {
+      // The base's own file, as Obsidian's `this` is in the main area.
+      const own = asNote(info);
+      const folder = own.folderPath ? `${own.folderPath}/` : '';
+      const path =
+        storedNotePath(this.workspace, info.id) ?? `${folder}${info.title || 'Untitled'}.base`;
+      self = baseFilesOf([{ ...own, kind: 'note', path }])[0];
+    }
+    const result = queryBase({
+      base,
+      ...(input.view !== undefined ? { view: input.view } : {}),
+      files,
+      this: self ?? null,
+      now: this.clock(),
+    });
+    if (!result) throw new LocalError(422, 'no_views', 'The base has no views');
+    const page = {
+      ...(input.offset !== undefined ? { offset: input.offset } : {}),
+      ...(input.limit !== undefined ? { limit: input.limit } : {}),
+    };
+    return { base: { id: info.id, title: info.title }, ...queryJson(result, page) };
+  }
 
   /** `GET /api/folders`: a folder's subfolders and notes in app order (by id or path). */
   listFolder(input: { readonly folderId?: string; readonly path?: string }, limit?: number) {

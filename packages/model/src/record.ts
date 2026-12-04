@@ -19,7 +19,7 @@ export type PropertyValues = Readonly<Record<string, PropertyValue>>;
  * Bumped when records gain fields read from the document that a base needs (B5): records below it
  * are filled in once, in the background, as `needsLinks` records are.
  */
-export const VALUES_VERSION = 1;
+export const VALUES_VERSION = 2;
 
 export interface NoteRecord {
   readonly noteId: string;
@@ -52,7 +52,9 @@ export interface NoteRecord {
   readonly properties?: PropertyValues;
   /** What it is (`meta.kind`): absent in records written before B5, which read as a note. */
   readonly kind?: NoteKind;
-  /** `VALUES_VERSION` when `properties` and `kind` were read; absent before B5. */
+  /** When it was made (`meta.created`, epoch ms), a base's `file.ctime`; absent when unknown. */
+  readonly createdAt?: number;
+  /** `VALUES_VERSION` when `properties`, `kind` and `createdAt` were read; absent before B5. */
   readonly valuesVersion?: number;
   readonly updatedAt: number;
   /**
@@ -92,6 +94,8 @@ export interface NoteMeta {
   readonly properties?: PropertyValues;
   /** What it is; absent reads as a note (a record from before B5, or a plain note's meta). */
   readonly kind?: NoteKind;
+  /** As in the record: when it was made; absent when unknown. */
+  readonly createdAt?: number;
   /** As in the record: absent when its values were never read. */
   readonly valuesVersion?: number;
   readonly updatedAt: number;
@@ -188,10 +192,12 @@ export function needsValues(record: Pick<NoteRecord, 'valuesVersion'>): boolean 
 export function valuesField(
   properties: PropertyValues,
   kind: NoteKind,
-): { properties?: PropertyValues; kind: NoteKind; valuesVersion: number } {
+  createdAt?: number,
+): { properties?: PropertyValues; kind: NoteKind; createdAt?: number; valuesVersion: number } {
   return {
     ...(Object.keys(properties).length > 0 ? { properties } : {}),
     kind,
+    ...(createdAt !== undefined && Number.isFinite(createdAt) ? { createdAt } : {}),
     valuesVersion: VALUES_VERSION,
   };
 }

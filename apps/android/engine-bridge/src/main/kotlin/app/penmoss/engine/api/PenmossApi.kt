@@ -68,6 +68,14 @@ interface PenmossApi {
     suspend fun propertySchema(): List<SchemaProperty> = emptyList()
 
     /**
+     * A base's view (PEN-268, `/bases/:id/rows`): its rows, groups and summaries as the engine
+     * page's query engine works them out, [limit] rows from [offset]. [view] is its name or id
+     * (the first view when null); [thisId] the note the base is seen beside.
+     */
+    suspend fun queryBase(baseId: String, view: String? = null, offset: Int = 0, limit: Int? = null, thisId: String? = null): BaseQueryReply =
+        throw UnsupportedOperationException("Bases need a git notebook's engine page")
+
+    /**
      * Gives property [name] a type for every note, or none ([type] null). For a Select or
      * Multi-select, [options] (in order) replace its options: one left out is cleared from its
      * notes, one in [renames] (old → new) renamed in them, as the Mac's Edit Options… does; without

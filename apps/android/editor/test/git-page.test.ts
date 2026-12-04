@@ -2043,3 +2043,34 @@ describe('Send to…’s sessions from the WorkspaceDoc (T60, A1060, A1076)', ()
     await phone.app.call('stop');
   });
 });
+
+describe('a base’s rows on the engine page (PEN-268)', () => {
+  it('runs a view with the same engine as every client, paged, and refuses a note', async () => {
+    const remote = new MemoryRemote();
+    const phone = fakeApp({ remote });
+    await phone.app.call('open', { notebookId: NOTEBOOK, name: 'Work', create: true });
+    await settle(phone.app);
+    const notes = ['Dune', 'Piranesi', 'Overstory'].map((title, i) => {
+      const doc = new Y.Doc();
+      const id = `01JBOOK${i}AAAAAAAAAAAAAAAAAA`;
+      initNote(doc, { id, created: '2026-10-29T10:00:00-05:00', kind: 'note' }, title);
+      setProperty(doc, 'rating', 5 - i);
+      return { id, update: [toBase64(Y.encodeStateAsUpdate(doc))], folderId: null };
+    });
+    await phone.call('batch', { notes });
+    const made = await phone.call('createBase', { folderId: null });
+    const baseId = made.json?.['id'] as string;
+    const rows = await phone.call('queryBase', { id: baseId, offset: 1, limit: 1 });
+    expect(rows.status).toBe(200);
+    expect(rows.json).toMatchObject({
+      view: { name: 'Table', type: 'table' },
+      columns: [{ id: 'file.name', label: 'Name' }],
+      total: 3,
+      offset: 1,
+      next: 2,
+      rows: [{ id: notes[2]!.id, values: { 'file.name': 'Overstory.md' } }],
+    });
+    const refused = await phone.call('queryBase', { id: notes[0]!.id });
+    expect((refused.json?.['error'] as { code: string }).code).toBe('not_a_base');
+  });
+});

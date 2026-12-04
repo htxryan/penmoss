@@ -156,8 +156,41 @@ class Evaluator {
   }
 
   run(node: ExprNode): Evaluated {
+    return this.guard(node, () => this.eval(node, this.ctx.vars ?? {}));
+  }
+
+  /** A view's property by its id: `file.name`, `formula.age`, `note.status` or `status`. */
+  property(id: string): Evaluated {
+    const at = { start: 0, end: id.length };
+    if (id.startsWith('formula.')) {
+      // A formula's column: its own problem, placed in its own text, not at this id.
+      const name = id.slice('formula.'.length);
+      const result = this.guard(at, () => this.formula(name, at));
+      const own = this.cache.get(name);
+      if (result.ok || !own || own.ok) return result;
+      const prefix = `In formula “${name}”: `;
+      const message = own.error.message.startsWith(prefix)
+        ? own.error.message.slice(prefix.length)
+        : own.error.message;
+      return { ok: false, error: { ...own.error, message } };
+    }
+    return this.guard(at, () => {
+      const file = this.ctx.file;
+
+      if (!file) return null;
+      if (id.startsWith('file.')) {
+        const value = fileField(file, id.slice('file.'.length));
+        return value === undefined
+          ? this.fail(`A file has no field called “${id.slice(5)}”.`, at)
+          : value;
+      }
+      return propertyOf(file, id.startsWith('note.') ? id.slice('note.'.length) : id);
+    });
+  }
+
+  private guard(at: Span, work: () => Value): Evaluated {
     try {
-      return { ok: true, value: this.eval(node, this.ctx.vars ?? {}) };
+      return { ok: true, value: work() };
     } catch (problem) {
       if (problem instanceof EvalProblem) {
         return { ok: false, error: { message: problem.message, ...problem.span } };
@@ -165,7 +198,7 @@ class Evaluator {
       // A bug of ours, or a runaway (a stack too deep): said, never thrown out.
       const message =
         problem instanceof RangeError ? 'This is too much to work out.' : String(problem);
-      return { ok: false, error: { message, start: node.start, end: node.end } };
+      return { ok: false, error: { message, start: at.start, end: at.end } };
     }
   }
 
@@ -541,6 +574,11 @@ function capital(text: string): string {
 }
 
 /** Evaluates a parsed expression. */
+/** A view's property for a note, by its id: `file.name`, `formula.age`, `note.status`, `status`. */
+export function evaluateProperty(id: string, ctx: EvalContext): Evaluated {
+  return new Evaluator(ctx).property(id);
+}
+
 export function evaluate(node: ExprNode, ctx: EvalContext): Evaluated {
   return new Evaluator(ctx).run(node);
 }

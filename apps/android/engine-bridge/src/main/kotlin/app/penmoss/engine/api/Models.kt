@@ -571,3 +571,59 @@ data class TagsToDescribe(val missing: Int = 0, val all: Int = 0) {
 /** What Describe Now came to: the description, or why not (`not-sent`, `offline`, `refused`…). */
 @Serializable
 data class AiNowAnswer(val ok: Boolean = false, val text: String? = null, val code: String? = null, val message: String? = null)
+
+/** A base's column (PEN-268): its id as the view's `order` writes it, and its name. */
+@Serializable
+data class BaseQueryColumn(val id: String, val label: String)
+
+/**
+ * A row of a base's view: the note, its path, each column's value as JSON, and the type of each
+ * value whose JSON is text standing for more (`date`, `link`, `url`, `duration` …).
+ */
+@Serializable
+data class BaseQueryRow(
+    val id: String,
+    val path: String,
+    val values: Map<String, JsonElement> = emptyMap(),
+    val types: Map<String, String> = emptyMap(),
+    val errors: Map<String, String> = emptyMap(),
+)
+
+@Serializable
+data class BaseQuerySummary(val name: String, val value: JsonElement = JsonNull, val type: String? = null, val error: String? = null)
+
+/** A group of a view: the value its rows share (null: none), its rows on this page, its summaries. */
+@Serializable
+data class BaseQueryGroup(
+    val key: JsonElement = JsonNull,
+    val label: String,
+    val count: Int,
+    val rows: List<String> = emptyList(),
+    val summaries: Map<String, BaseQuerySummary> = emptyMap(),
+)
+
+/** A filter, formula, sort, group or summary that couldn't be worked out, and where in its text. */
+@Serializable
+data class BaseQueryProblem(val where: String, val text: String, val name: String? = null, val message: String, val start: Int, val end: Int)
+
+@Serializable
+data class BaseQueryView(val id: String, val name: String, val type: String)
+
+@Serializable
+data class BaseQueryBase(val id: String, val title: String)
+
+/** `queryBase`'s answer (PEN-268). */
+@Serializable
+data class BaseQueryReply(
+    val base: BaseQueryBase,
+    val view: BaseQueryView,
+    val columns: List<BaseQueryColumn> = emptyList(),
+    val rows: List<BaseQueryRow> = emptyList(),
+    val groups: List<BaseQueryGroup>? = null,
+    val summaries: Map<String, BaseQuerySummary> = emptyMap(),
+    val total: Int,
+    val shown: Int,
+    val offset: Int = 0,
+    val next: Int? = null,
+    val problems: List<BaseQueryProblem> = emptyList(),
+)
