@@ -856,6 +856,8 @@ export class LocalNotebook {
     readonly id: string;
     readonly view?: string;
     readonly format: 'markdown' | 'csv';
+    readonly offset?: number;
+    readonly limit?: number;
   }) {
     return this.bases.export(input);
   }

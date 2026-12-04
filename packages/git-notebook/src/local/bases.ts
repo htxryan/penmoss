@@ -488,10 +488,18 @@ export class LocalBases {
     readonly id: string;
     readonly view?: string;
     readonly format: 'markdown' | 'csv';
+    /** Only these rows (`penmoss base query`'s page); every row without them. */
+    readonly offset?: number;
+    readonly limit?: number;
   }): {
     readonly text: string;
   } {
-    const { result } = this.run(input.id, input.view);
+    const { result: all } = this.run(input.id, input.view);
+    const from = Math.max(0, input.offset ?? 0);
+    const result =
+      input.offset === undefined && input.limit === undefined
+        ? all
+        : { ...all, rows: all.rows.slice(from, from + (input.limit ?? all.rows.length)) };
     const titleOf = (noteId: string) => this.host.notes.cached(noteId)?.title || 'Untitled';
     return { text: input.format === 'csv' ? csvOf(result, titleOf) : tableText(result, titleOf) };
   }

@@ -110,13 +110,13 @@ async function show(context: Context, ref: string): Promise<void> {
 async function query(context: Context, ref: string): Promise<void> {
   const base = await resolveBase(context, ref);
   const view = context.string('view');
+  const offset = context.number('offset');
+  const page = {
+    ...(offset !== undefined ? { offset } : {}),
+    limit: context.number('limit') ?? 100,
+  };
   const result = await context.read((notebook) =>
-    notebook.queryBase({
-      id: base.id,
-      ...(view !== undefined ? { view } : {}),
-      ...(context.number('offset') !== undefined ? { offset: context.number('offset')! } : {}),
-      limit: context.number('limit') ?? 100,
-    }),
+    notebook.queryBase({ id: base.id, ...(view !== undefined ? { view } : {}), ...page }),
   );
   if (context.json) {
     context.emit(result, () => '');
@@ -127,11 +127,18 @@ async function query(context: Context, ref: string): Promise<void> {
       id: base.id,
       ...(view !== undefined ? { view } : {}),
       format: 'markdown',
+      ...page,
     }),
   );
+  const first = (offset ?? 0) + 1;
+  const last = Math.min(result.total, (offset ?? 0) + page.limit);
   context.emit(result, () => [
-    `${result.view.name}: ${result.total} ${result.total === 1 ? 'note' : 'notes'}`,
+    `${result.view.name}: ${result.total} ${result.total === 1 ? 'note' : 'notes'}` +
+      (first > 1 || last < result.total
+        ? `, ${first === last ? `row ${first}` : `rows ${first}–${last}`} shown`
+        : ''),
     table.text,
+    ...(last < result.total ? [`Next: --offset ${last}`] : []),
   ]);
 }
 
