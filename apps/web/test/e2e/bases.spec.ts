@@ -1,0 +1,543 @@
+/**
+ * A base's page on the Mac and the web (PEN-269): view tabs (Add View, Rename, Duplicate,
+ * Delete View… asked first), the Options menu's tools (Filter… with groups and both scopes,
+ * Sort…, Group…, Properties… with Add Formula…, Results…), sorting and filtering from the
+ * headers, the Table's editors and keyboard grid, its summary row and row height, New Note
+ * filled from the filter, and Base Settings… with New Notes Go In. Each change lands in the
+ * base's document and the notes' own.
+ */
+import { expect, type Locator, type Page, seeded, test } from './fixtures';
+import { collectErrors } from './support/app';
+import { remoteFiles, remoteMarkdown, remoteText } from './support/remote';
+import { syncNow } from './support/sync';
+
+const READING = {
+  filters: { and: ['file.inFolder("Reading")'] },
+  formulas: { recommend: 'if(rating >= 4, "Recommend", "")' },
+  properties: { 'formula.recommend': { displayName: 'Recommend' } },
+  summaries: {},
+  views: [
+    {
+      id: 'v1',
+      type: 'table',
+      name: 'All Books',
+      order: ['file.name', 'status', 'rating', 'author', 'genres', 'formula.recommend'],
+      sort: [{ property: 'rating', direction: 'DESC' as const }],
+      summaries: { rating: 'Average' },
+    },
+  ],
+};
+
+test.use({
+  seed: {
+    folders: ['Reading', 'Lists'],
+    schema: {
+      status: {
+        type: 'select',
+        options: [
+          { value: 'To Read', colour: 'slate' },
+          { value: 'Reading', colour: 'ochre' },
+          { value: 'Finished', colour: 'moss' },
+          { value: 'Abandoned', colour: 'red' },
+        ],
+      },
+      genres: {
+        type: 'multiselect',
+        options: [
+          { value: 'Fiction', colour: 'blue' },
+          { value: 'Climate', colour: 'moss' },
+          { value: 'Nature', colour: 'ochre' },
+        ],
+      },
+    },
+    notes: [
+      {
+        title: 'Reading List',
+        folder: 'Reading',
+        kind: 'base',
+        base: READING,
+      },
+      {
+        title: 'Dune',
+        folder: 'Reading',
+        properties: {
+          status: 'Reading',
+          rating: 5,
+          author: 'Frank Herbert',
+          genres: ['Fiction', 'Climate'],
+        },
+      },
+      {
+        title: 'Piranesi',
+        folder: 'Reading',
+        properties: {
+          status: 'Finished',
+          rating: 4,
+          author: 'Susanna Clarke',
+          genres: ['Fiction'],
+        },
+      },
+      {
+        title: 'The Overstory',
+        folder: 'Reading',
+        properties: {
+          status: 'Finished',
+          rating: 3,
+          author: 'Richard Powers',
+          genres: ['Climate'],
+        },
+      },
+      {
+        title: 'Braiding Sweetgrass',
+        folder: 'Reading',
+        properties: { status: 'To Read', author: 'Robin Wall Kimmerer', genres: ['Nature'] },
+      },
+      {
+        title: 'Middlemarch',
+        folder: 'Reading',
+        properties: { status: 'Abandoned', rating: 2, author: 'George Eliot' },
+      },
+      { title: 'Shopping', folder: 'Lists', properties: { status: 'To Read' } },
+    ],
+  },
+});
+
+const table = (page: Page) => page.getByTestId('base-table');
+const rows = (page: Page) => table(page).getByTestId('base-row');
+const names = (page: Page) => rows(page).locator('.bx-title span');
+const column = (page: Page, id: string) =>
+  table(page).locator(`[data-testid="base-column"][data-column="${id}"]`);
+const cell = (page: Page, title: string, id: string): Locator =>
+  rows(page)
+    .filter({ has: page.locator('.bx-title', { hasText: title }) })
+    .locator(`[role="gridcell"][data-column="${id}"]`);
+
+async function openTool(page: Page, item: string) {
+  await page.getByTestId('base-options').click();
+  await page.getByRole('menuitem', { name: new RegExp(`^${item}`) }).click();
+}
+
+async function openBase(page: Page, id: string) {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/notes/${id}`);
+  await expect(page.getByTestId('base-page')).toBeVisible({ timeout: 30_000 });
+  await expect(rows(page)).toHaveCount(5, { timeout: 30_000 });
+}
+
+test('a base shows its Table: sorted, filtered, summarised, each column named', async ({
+  page,
+  notebook,
+}) => {
+  test.setTimeout(120_000);
+  const errors = collectErrors(page);
+  const { noteIds } = seeded(notebook);
+  await openBase(page, noteIds[0]!);
+
+  await expect(page.getByRole('heading', { name: 'Reading List' })).toBeVisible();
+  await expect(page.getByTestId('base-view-tab')).toHaveText(['All Books']);
+  // Rating High to Low, then by name; the notes outside Reading are left out.
+  await expect(names(page)).toHaveText([
+    'Dune',
+    'Piranesi',
+    'The Overstory',
+    'Middlemarch',
+    'Braiding Sweetgrass',
+  ]);
+  await expect(column(page, 'rating')).toHaveAttribute('aria-sort', 'descending');
+  await expect(column(page, 'formula.recommend')).toContainText('Recommend');
+  await expect(cell(page, 'Dune', 'formula.recommend')).toHaveText('Recommend');
+  await expect(cell(page, 'Dune', 'status')).toContainText('Reading');
+  await expect(page.getByTestId('base-summaries')).toContainText('Average: 3.5');
+  await page.screenshot({ path: test.info().outputPath('table.png') });
+  expect(errors).toEqual([]);
+});
+
+test('the headers sort and filter: a click sorts, Shift adds a sort, a filter lights its button', async ({
+  page,
+  notebook,
+}) => {
+  test.setTimeout(120_000);
+  const errors = collectErrors(page);
+  await openBase(page, seeded(notebook).noteIds[0]!);
+
+  // A click sorts by that column alone; again reverses it.
+  await column(page, 'author')
+    .getByRole('button', { name: /^Sort by author/ })
+    .click();
+  await expect(column(page, 'author')).toHaveAttribute('aria-sort', 'ascending');
+  await expect(column(page, 'rating')).not.toHaveAttribute('data-sorted');
+  await expect(names(page)).toHaveText([
+    'Dune',
+    'Middlemarch',
+    'The Overstory',
+    'Braiding Sweetgrass',
+    'Piranesi',
+  ]);
+  await column(page, 'author')
+    .getByRole('button', { name: /^Sort by author/ })
+    .click();
+  await expect(column(page, 'author')).toHaveAttribute('aria-sort', 'descending');
+
+  // Shift-click adds a sort after it, numbered.
+  await column(page, 'status')
+    .getByRole('button', { name: /^Sort by status/ })
+    .click();
+  await column(page, 'rating')
+    .getByRole('button', { name: /^Sort by rating/ })
+    .click({ modifiers: ['Shift'] });
+  await expect(column(page, 'rating').locator('.bx-rank')).toHaveText('2');
+  // Status follows its options' order: To Read, Reading, Finished (High to Low), Abandoned.
+  await expect(names(page)).toHaveText([
+    'Braiding Sweetgrass',
+    'Dune',
+    'The Overstory',
+    'Piranesi',
+    'Middlemarch',
+  ]);
+
+  // The status column's filter: Is Finished. Its button stays lit, and Filter… shows it.
+  const filterButton = column(page, 'status').getByRole('button', { name: /^Filter status/ });
+  await filterButton.click();
+  const pop = page.getByTestId('base-column-filter');
+  await expect(pop.getByRole('heading', { name: 'Filter status' })).toBeVisible();
+  await expect(pop).toContainText('No condition on status yet.');
+  await pop.getByRole('button', { name: 'Add Condition' }).click();
+  await pop.getByRole('combobox', { name: 'Value' }).selectOption('Finished');
+  await expect(names(page)).toHaveText(['The Overstory', 'Piranesi']);
+  await page.keyboard.press('Escape');
+  await expect(pop).toBeHidden();
+  await expect(filterButton).toBeFocused();
+  await expect(filterButton).toHaveAttribute('data-on', 'true');
+  await expect(filterButton).toHaveAccessibleName('Filter status (1 condition)');
+  await expect(page.getByTestId('base-options')).toContainText('2');
+  await openTool(page, 'Filter');
+  const filter = page.getByTestId('base-filter');
+  await expect(filter.getByRole('radio', { name: 'All Books' })).toBeChecked();
+  await expect(filter.getByTestId('filter-condition')).toHaveCount(1);
+  await expect(filter.getByTestId('base-filter-count')).toHaveText('2 of 6 notes match');
+  await page.keyboard.press('Escape');
+
+  // Clear takes the column's conditions out.
+  await filterButton.click();
+  await pop.getByRole('button', { name: 'Clear' }).click();
+  await expect(rows(page)).toHaveCount(5);
+  await expect(filterButton).not.toHaveAttribute('data-on');
+  expect(errors).toEqual([]);
+});
+
+test('Filter… builds groups for all views or this one, and shows them as a formula', async ({
+  page,
+  notebook,
+}) => {
+  test.setTimeout(120_000);
+  const errors = collectErrors(page);
+  await openBase(page, seeded(notebook).noteIds[0]!);
+  await openTool(page, 'Filter');
+  const filter = page.getByTestId('base-filter');
+  // All Views holds the base's own filter: the folder.
+  await expect(filter.getByRole('radio', { name: 'All Views' })).toBeChecked();
+  const first = filter.getByTestId('filter-condition').first();
+  await expect(first.getByRole('combobox', { name: 'Property' })).toHaveValue('file.folder');
+  await expect(first.getByRole('combobox', { name: 'Operator' })).toHaveValue('inFolder');
+  await expect(first.getByRole('combobox', { name: 'Value' })).toHaveValue('Reading');
+
+  // A None group: none of them Abandoned.
+  await filter.getByRole('button', { name: 'Add Group' }).click();
+  const group = filter.locator('[data-testid="filter-group"][data-depth="1"]');
+  await group.getByRole('combobox', { name: 'Group Rule' }).selectOption('none');
+  await group.getByRole('combobox', { name: 'Property' }).selectOption('status');
+  await group.getByRole('combobox', { name: 'Value' }).selectOption('Abandoned');
+  await expect(rows(page)).toHaveCount(4);
+  await expect(filter.getByTestId('base-filter-count')).toHaveText('4 of 6 notes match');
+
+  // Edit as Formula shows the whole filter as one expression.
+  await filter.getByRole('button', { name: 'Edit as Formula' }).click();
+  await expect(filter.getByRole('textbox', { name: 'Filter as a Formula' })).toHaveValue(
+    'file.inFolder("Reading") && (!(status == "Abandoned"))',
+  );
+  await filter.getByRole('button', { name: 'Edit as Formula' }).click();
+
+  // This View: rating at least 4, joined to All Views' with And.
+  await filter.getByRole('radio', { name: 'All Books' }).check();
+  await expect(filter).toContainText('Joined to All Views’ filter with And.');
+  await filter.getByRole('button', { name: 'Add Condition' }).click();
+  const condition = filter.getByTestId('filter-condition');
+  await condition.getByRole('combobox', { name: 'Property' }).selectOption('rating');
+  await condition.getByRole('combobox', { name: 'Operator' }).selectOption('atLeast');
+  await condition.getByRole('spinbutton', { name: 'Value' }).fill('4');
+  await expect(names(page)).toHaveText(['Dune', 'Piranesi']);
+  // The folder, the None group's condition, and this view's.
+  await expect(page.getByTestId('base-options')).toContainText('3');
+  // An expression the builder can't show stays a formula row.
+  await filter.getByRole('button', { name: 'Edit as Formula' }).click();
+  await filter.getByRole('textbox', { name: 'Filter as a Formula' }).fill('rating * 2 > 9');
+  await filter.getByRole('button', { name: 'Apply' }).click();
+  await expect(filter.getByRole('textbox', { name: 'Formula' })).toHaveValue('rating * 2 > 9');
+  await expect(names(page)).toHaveText(['Dune']);
+  expect(errors).toEqual([]);
+});
+
+test('Sort…, Group…, Properties… and Results… change the view, each showing its setting', async ({
+  page,
+  notebook,
+}) => {
+  test.setTimeout(120_000);
+  const errors = collectErrors(page);
+  await openBase(page, seeded(notebook).noteIds[0]!);
+
+  // Sort…: the current sort, then another after it.
+  await page.getByTestId('base-options').click();
+  await expect(page.getByRole('menuitem', { name: /^Sort…/ })).toContainText('rating');
+  await page.getByRole('menuitem', { name: /^Sort…/ }).click();
+  const sort = page.getByTestId('base-sort');
+  await expect(sort.getByRole('combobox', { name: 'Direction' })).toHaveValue('DESC');
+  await expect(sort.getByRole('combobox', { name: 'Direction' }).locator('option')).toHaveText([
+    'Low to High',
+    'High to Low',
+  ]);
+  await sort.getByRole('button', { name: 'Remove Sort' }).click();
+  await sort.getByRole('button', { name: 'Add Sort' }).click();
+  await sort.getByRole('combobox', { name: 'Sort By' }).selectOption('author');
+  await expect(names(page).first()).toHaveText('Dune');
+  await page.keyboard.press('Escape');
+
+  // Group…: by status, the groups in its options' order.
+  await openTool(page, 'Group');
+  await page.getByTestId('base-group').getByLabel('Group By').selectOption('status');
+  await expect(table(page).getByTestId('base-group')).toHaveText([
+    /^To Read1/,
+    /^Reading1/,
+    /^Finished2/,
+    /^Abandoned1/,
+  ]);
+  await page.getByTestId('base-group').getByLabel('Group By').selectOption('');
+  await expect(table(page).getByTestId('base-group')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+
+  // Properties…: hide author, rename a column, add a formula checked as it is typed.
+  await openTool(page, 'Properties');
+  const props = page.getByTestId('base-properties');
+  await props.locator('[data-property="author"]').getByRole('checkbox').uncheck();
+  await expect(column(page, 'author')).toHaveCount(0);
+  await props.getByRole('button', { name: 'Rename rating' }).click();
+  await props.getByRole('textbox', { name: 'Display Name of rating' }).fill('Stars');
+  await props.getByRole('textbox', { name: 'Display Name of rating' }).press('Enter');
+  await expect(column(page, 'rating')).toContainText('Stars');
+  await props.getByRole('button', { name: 'Add Formula…' }).click();
+  const form = props.getByTestId('base-formula-form');
+  await form.getByLabel('Name').fill('shout');
+  await form.getByLabel('Formula').fill('author.lower(');
+  await expect(form.getByRole('status')).toContainText('Can’t read this formula');
+  await expect(form.getByRole('button', { name: 'Add Formula' })).toBeDisabled();
+  await form.getByLabel('Formula').fill('file.name.lower()');
+  await expect(form.getByRole('status')).toContainText('Text. On ');
+  await form.getByRole('button', { name: 'Add Formula' }).click();
+  await expect(cell(page, 'Dune', 'formula.shout')).toHaveText('dune.md');
+  await page.keyboard.press('Escape');
+  await page.getByTestId('base-options').click();
+  await expect(page.getByRole('menuitem', { name: /^Properties…/ })).toContainText('6 Shown');
+  await page.keyboard.press('Escape');
+
+  // Results…: at most 10, then all; Export CSV… downloads the rows.
+  await openTool(page, 'Results');
+  const results = page.getByTestId('base-results');
+  await results.getByLabel('Show at Most').selectOption('10');
+  await page.getByTestId('base-options').click();
+  await expect(page.getByRole('menuitem', { name: /^Results…/ })).toContainText('First 10');
+  await page.keyboard.press('Escape');
+  await openTool(page, 'Results');
+  const download = page.waitForEvent('download');
+  await page.getByTestId('base-results').getByRole('button', { name: 'Export CSV…' }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toBe('Reading List – All Books.csv');
+  expect(errors).toEqual([]);
+});
+
+test('views: Add View asks a unique name and a layout, Rename, Duplicate, Delete asks first', async ({
+  page,
+  notebook,
+}) => {
+  test.setTimeout(120_000);
+  const errors = collectErrors(page);
+  await openBase(page, seeded(notebook).noteIds[0]!);
+  const tabs = page.getByTestId('base-view-tab');
+
+  await page.getByTestId('base-add-view').click();
+  const add = page.getByTestId('base-new-view');
+  await expect(add.getByRole('button', { name: 'Add View' })).toBeDisabled();
+  await add.getByRole('textbox', { name: 'View Name' }).fill('all books');
+  await expect(add.getByRole('status')).toHaveText('This base already has a view with that name.');
+  await add.getByRole('textbox', { name: 'View Name' }).fill('To Read');
+  await add.getByRole('radio', { name: 'Table' }).check();
+  await add.getByRole('button', { name: 'Add View' }).click();
+  await expect(tabs).toHaveText(['All Books', 'To Read']);
+  await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
+
+  // Its own filter: only To Read, while All Books keeps every note.
+  await column(page, 'status')
+    .getByRole('button', { name: /^Filter status/ })
+    .click();
+  await page
+    .getByTestId('base-column-filter')
+    .getByRole('button', { name: 'Add Condition' })
+    .click();
+  await page
+    .getByTestId('base-column-filter')
+    .getByRole('combobox', { name: 'Value' })
+    .selectOption('To Read');
+  await page.keyboard.press('Escape');
+  await expect(names(page)).toHaveText(['Braiding Sweetgrass']);
+  await tabs.nth(0).click();
+  await expect(rows(page)).toHaveCount(5);
+
+  // Rename keeps names unique; Duplicate copies every setting as “Name Copy”.
+  await tabs.nth(1).click();
+  await page.getByTestId('base-view-menu').click();
+  await page.getByRole('menuitem', { name: 'Rename View' }).click();
+  await page.getByRole('textbox', { name: 'View Name' }).fill('Next Up');
+  await page.getByRole('textbox', { name: 'View Name' }).press('Enter');
+  await expect(tabs).toHaveText(['All Books', 'Next Up']);
+  await page.getByTestId('base-view-menu').click();
+  await page.getByRole('menuitem', { name: 'Duplicate View' }).click();
+  await expect(tabs).toHaveText(['All Books', 'Next Up', 'Next Up Copy']);
+  await expect(names(page)).toHaveText(['Braiding Sweetgrass']);
+
+  // Delete View… asks first.
+  await page.getByTestId('base-view-menu').click();
+  await page.getByRole('menuitem', { name: 'Delete View…' }).click();
+  const confirm = page.getByTestId('base-delete-view');
+  await expect(confirm.getByRole('heading')).toHaveText('Delete “Next Up Copy”?');
+  await confirm.getByRole('button', { name: 'Delete View' }).click();
+  await expect(tabs).toHaveText(['All Books', 'Next Up']);
+
+  // The arrow keys move between the tabs.
+  await tabs.nth(1).focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(tabs.nth(0)).toBeFocused();
+  await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'true');
+  expect(errors).toEqual([]);
+});
+
+test('the Table edits notes in place, from the mouse and the keyboard, and git has both files', async ({
+  page,
+  host,
+  notebook,
+}) => {
+  test.setTimeout(150_000);
+  const errors = collectErrors(page);
+  const { noteIds, remote } = seeded(notebook);
+  await openBase(page, noteIds[0]!);
+
+  // A text cell: click, type, Enter.
+  await cell(page, 'Dune', 'author').getByRole('button').click();
+  await cell(page, 'Dune', 'author').getByRole('textbox').fill('F. Herbert');
+  await cell(page, 'Dune', 'author').getByRole('textbox').press('Enter');
+  await expect(cell(page, 'Dune', 'author')).toHaveText('F. Herbert');
+  await expect(cell(page, 'Dune', 'author')).toBeFocused();
+
+  // A Select: its picker, from the chips.
+  await cell(page, 'Braiding Sweetgrass', 'status').getByTestId('option-picker').click();
+  await page.getByTestId('option-menu').getByRole('option', { name: 'Reading' }).click();
+  await expect(cell(page, 'Braiding Sweetgrass', 'status')).toHaveText('Reading');
+
+  // The keyboard: arrows move, Enter edits a number, Enter saves, Escape leaves it as it was.
+  await cell(page, 'Dune', 'author').focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(cell(page, 'Dune', 'rating')).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(cell(page, 'Piranesi', 'rating')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('ControlOrMeta+A');
+  await page.keyboard.type('4.5');
+  await page.keyboard.press('Enter');
+  await expect(cell(page, 'Piranesi', 'rating')).toHaveText('4.5');
+  await expect(cell(page, 'Piranesi', 'rating')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('1');
+  await page.keyboard.press('Escape');
+  await expect(cell(page, 'Piranesi', 'rating')).toHaveText('4.5');
+  await expect(page.getByTestId('base-summaries')).toContainText('Average: 3.63');
+
+  // In git: the note's file holds the new values, and the base's file its view.
+  const front = (id: string) => (remoteMarkdown(host, remote, id) ?? '').split('\n---\n')[0] ?? '';
+  await syncNow(page);
+  await expect.poll(() => front(noteIds[1]!)).toContain('author: F. Herbert');
+  expect(front(noteIds[2]!)).toContain('rating: 4.5');
+  expect(front(noteIds[4]!)).toContain('status: Reading');
+  const base = remoteFiles(host, remote).find((path) => path.endsWith('Reading List.base'));
+  expect(base).toBe('Reading/Reading List.base');
+  expect(remoteText(host, remote, base!)).toContain('name: All Books');
+  expect(errors).toEqual([]);
+});
+
+test('New Note fills in what the filter pins, in New Notes Go In’s folder, and says where', async ({
+  page,
+  notebook,
+}) => {
+  test.setTimeout(120_000);
+  const errors = collectErrors(page);
+  await openBase(page, seeded(notebook).noteIds[0]!);
+
+  // A view filtered to To Read: its new note is To Read, in Reading (the folder the filter names).
+  await column(page, 'status')
+    .getByRole('button', { name: /^Filter status/ })
+    .click();
+  await page
+    .getByTestId('base-column-filter')
+    .getByRole('button', { name: 'Add Condition' })
+    .click();
+  await page
+    .getByTestId('base-column-filter')
+    .getByRole('combobox', { name: 'Value' })
+    .selectOption('To Read');
+  await page.keyboard.press('Escape');
+  await page.getByTestId('base-new-note').click();
+  await expect(page.getByTestId('base-new-note-toast')).toHaveText(/New note in “Reading”/);
+  await expect(page.getByTestId('note-title')).toBeFocused();
+  await page.keyboard.type('Wolf Hall');
+  await page.getByRole('tab', { name: /Reading List/ }).click();
+  await expect(names(page)).toHaveText(['Braiding Sweetgrass', 'Wolf Hall']);
+  await expect(cell(page, 'Wolf Hall', 'status')).toHaveText('To Read');
+
+  // Base Settings…: New Notes Go In Lists.
+  await page.getByTestId('base-menu').click();
+  await page.getByRole('menuitem', { name: 'Base Settings…' }).click();
+  const settings = page.getByTestId('base-settings');
+  await expect(settings.getByTestId('base-new-in')).toHaveText('Automatic (Reading)');
+  await settings.getByTestId('base-new-in').click();
+  await page.getByRole('combobox').last().fill('Lists');
+  await page.keyboard.press('Enter');
+  await expect(settings.getByTestId('base-new-in')).toHaveText('Lists');
+  await page.keyboard.press('Escape');
+  await page.getByTestId('base-new-note').click();
+  await expect(page.getByText('New note in “Lists”')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('View Settings… sets the row height and the summary row; a summary is picked per column', async ({
+  page,
+  notebook,
+}) => {
+  test.setTimeout(120_000);
+  const errors = collectErrors(page);
+  await openBase(page, seeded(notebook).noteIds[0]!);
+  await page.getByTestId('base-view-menu').click();
+  await page.getByRole('menuitem', { name: 'View Settings…' }).click();
+  const settings = page.getByTestId('base-view-settings');
+  await settings.getByRole('radio', { name: 'Tall' }).check();
+  await expect(table(page)).toHaveAttribute('data-row-height', 'tall');
+  await expect(rows(page).first()).toHaveCSS('height', '72px');
+  await settings.getByRole('switch', { name: 'Summary Row' }).uncheck();
+  await expect(page.getByTestId('base-summaries')).toHaveCount(0);
+  await settings.getByRole('switch', { name: 'Summary Row' }).check();
+  await page.keyboard.press('Escape');
+
+  // A column's summary: Max for rating, then none.
+  await page.getByRole('button', { name: /^Summary of rating/ }).click();
+  await page.getByRole('menuitem', { name: 'Max' }).click();
+  await expect(page.getByTestId('base-summaries')).toContainText('Max: 5');
+  await page.getByRole('button', { name: /^Summary of author/ }).click();
+  await page.getByRole('menuitem', { name: 'Unique' }).click();
+  await expect(page.getByTestId('base-summaries')).toContainText('Unique: 5');
+  expect(errors).toEqual([]);
+});

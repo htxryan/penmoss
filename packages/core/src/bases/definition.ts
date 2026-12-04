@@ -53,7 +53,7 @@ export interface BaseDefinition {
   /** The base's own summaries: a name and its expression over `values`. */
   readonly summaries: Readonly<Record<string, string>>;
   readonly views: readonly BaseView[];
-  /** Where New Note puts notes: a folder id, or absent for Automatic (B10). */
+  /** Where New Note puts notes: a folder id, `/` for the top level, or absent for Automatic (B10). */
   readonly newNotesIn?: string;
   /** Top-level keys Penmoss doesn't know, kept as they were. */
   readonly extra?: Readonly<Record<string, JsonValue>>;

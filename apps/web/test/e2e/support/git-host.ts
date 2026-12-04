@@ -31,6 +31,10 @@ import {
   MemoryStorage,
   NotebookOps,
 } from '@penmoss/git-notebook';
+import type { BaseDefinition } from '@penmoss/core/bases';
+import type { PropertySchemaEntry, PropertyValue } from '@penmoss/core/properties';
+import { setProperty } from '@penmoss/model/properties';
+import { setPropertySchemaEntry } from '@penmoss/model/workspace';
 import { GitNotebooks } from '../../../../desktop/src/git-notebooks';
 import type { CredentialAnswer } from '../../../../desktop/src/git-credential';
 import { GitHubBrowseHost } from '../../../../desktop/src/github-browse-host';
@@ -208,6 +212,11 @@ export interface SeedNote {
   readonly folderId?: string | null;
   /** The seeded folder it is filed in, by its path (`Projects/Work`), when no `folderId`. */
   readonly folder?: string;
+  /** Its properties (PEN-268), as the Metadata tab would set them. */
+  readonly properties?: Readonly<Record<string, PropertyValue>>;
+  /** `base` for a base (PEN-27), with its definition. */
+  readonly kind?: 'base';
+  readonly base?: BaseDefinition;
 }
 
 /** A notebook another writer made and pushed, then added on the stand-in Mac. */
@@ -618,6 +627,8 @@ export class GitHost {
       readonly remote?: string;
       /** Image bytes kept as attachments (`attachments/<sha256>.png`), for notes to show. */
       readonly images?: readonly Uint8Array[];
+      /** The notebook's property schema (PEN-267): Selects with their options. */
+      readonly schema?: Readonly<Record<string, PropertySchemaEntry>>;
     } = {},
   ): Promise<SeededNotebook> {
     const name = options.name ?? 'Notes';
@@ -638,12 +649,16 @@ export class GitHost {
     };
     for (const folder of options.folders ?? []) folderAt(folder);
     for (const image of options.images ?? []) await ops.keepAttachment(image, 'png');
-    for (const { folder, ...note } of options.notes ?? []) {
-      noteIds.push(
-        ops.createNote(
-          folder && note.folderId === undefined ? { ...note, folderId: folderAt(folder) } : note,
-        ),
+    for (const [name, entry] of Object.entries(options.schema ?? {})) {
+      setPropertySchemaEntry(ops.workspace, name, entry);
+    }
+    for (const { folder, properties, ...note } of options.notes ?? []) {
+      const id = ops.createNote(
+        folder && note.folderId === undefined ? { ...note, folderId: folderAt(folder) } : note,
       );
+      const doc = engine.replica.ensureNote(id);
+      for (const [name, value] of Object.entries(properties ?? {})) setProperty(doc, name, value);
+      noteIds.push(id);
     }
     await engine.save();
     const report = await engine.sync();

@@ -155,6 +155,43 @@ const PATHS = {
   link: (
     <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />
   ),
+  // Bases (PEN-269): the Board and Cards layouts' tabs (a Table's is `base`), and the view's
+  // Options: Filter, Group, Properties (its columns) and Options itself (sliders).
+  board: (
+    <>
+      <rect x="3.5" y="4.5" width="5" height="15" rx="1.2" />
+      <rect x="9.5" y="4.5" width="5" height="10" rx="1.2" />
+      <rect x="15.5" y="4.5" width="5" height="12" rx="1.2" />
+    </>
+  ),
+  cards: (
+    <>
+      <rect x="3.5" y="4.5" width="7.5" height="7" rx="1.2" />
+      <rect x="13" y="4.5" width="7.5" height="7" rx="1.2" />
+      <rect x="3.5" y="13.5" width="7.5" height="6" rx="1.2" />
+      <rect x="13" y="13.5" width="7.5" height="6" rx="1.2" />
+    </>
+  ),
+  filter: <path d="M4 5.5h16l-6 7.5v5l-4 1.5v-6.5z" />,
+  group: (
+    <>
+      <rect x="3.5" y="4.5" width="17" height="6" rx="1.5" />
+      <rect x="3.5" y="13.5" width="17" height="6" rx="1.5" />
+    </>
+  ),
+  columns: (
+    <>
+      <rect x="3.5" y="4.5" width="17" height="15" rx="2" />
+      <path d="M9.5 4.5v15M14.5 4.5v15" />
+    </>
+  ),
+  sliders: (
+    <>
+      <path d="M4 7h10M18 7h2M4 17h4M12 17h8" />
+      <circle cx="16" cy="7" r="2" />
+      <circle cx="10" cy="17" r="2" />
+    </>
+  ),
   list: (
     <>
       <path d="M9.5 6.5H20M9.5 12H20M9.5 17.5H20" />

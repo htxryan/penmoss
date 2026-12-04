@@ -5,3 +5,4 @@ export * from './expr';
 export * from './query';
 export * from './summaries';
 export * from './files';
+export * from './conditions';

@@ -1,38 +1,75 @@
 /**
- * A base's page (PEN-27): its name and its views. The Table, Board and Cards, and the tools
- * around them, come with T6 and T7.
+ * A base's page (PEN-27, PEN-269): its name, its views as tabs, the shown view's Options and New
+ * Note in one bar, and the view itself. Base Actions, at the tab strip's end, has Base
+ * Settings… (New Notes Go In) and what a note's actions have for a base: Rename Base, Pin to
+ * Quick Access, Open in New Window, Move to Folder…, Copy Agent Reference and Move to Trash.
  */
-import { readBase } from '@penmoss/model/base';
-import { readTitle } from '@penmoss/model/note';
+import { type BaseFile, type BaseView, type QueryResult } from '@penmoss/core/bases';
+import { MAX_QUICK_ACCESS } from '@penmoss/core/quick-access';
+import {
+  type PropertyType,
+  type PropertyValue,
+  type PropertySchema,
+  isChoiceType,
+  optionValuesOf,
+} from '@penmoss/core/properties';
 import { displayTitle } from '@penmoss/core/titles';
-import { useEffect, useState, useSyncExternalStore } from 'react';
-import { useNotes } from '../notes/hooks';
-import type { OpenNote } from '../notes/open-note';
+import { folderPath } from '@penmoss/core/workspace';
+import { setNewNotesIn } from '@penmoss/model/base';
+import { setTitle } from '@penmoss/model/note';
+import { setProperty } from '@penmoss/model/properties';
+import { Icon } from '@penmoss/ui/icons';
+import type * as Y from '@y/y';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { useCommand, useCommands } from '../commands/hooks';
+import { EditOptionsDialog } from '../notes/EditOptions';
+import { COPIED_AGENT_REFERENCE, useCopyAgentReference } from '../notes/agent-reference';
+import { useNoteList, useNotes } from '../notes/hooks';
+import { useQuickAccess } from '../notes/quick-access';
+import { navigate, notePath } from '../router';
 import { AppBar } from '../shell/AppBar';
+import { Menu, MenuItem } from '../shell/Menu';
+import { useSource } from '../sources/hooks';
+import { useStripEnd, useTabs } from '../tabs/hooks';
+import { closeTabsOfTrashed } from '../tabs/trash';
+import { showToast } from '../toasts/toasts';
+import { trashedNote } from '../trash/trashed';
+import { openNoteWindow } from '../window/open';
+import { FolderPicker } from '../workspace/FolderPicker';
+import { folderChoices } from '../workspace/model';
+import { useWorkspace, useWorkspaceState } from '../workspace/hooks';
+import { useFolderTree } from '../workspace/tree';
+import { type BuilderContext, baseProperties, isShownLayout, useOpenBase } from './model';
+import {
+  TOP_LEVEL,
+  automaticPlace,
+  fillNewNote,
+  newNotePlace,
+  newNoteProperties,
+} from './new-note';
+import { BasePopover, PopRow } from './Popover';
+import { useBaseFiles, useBaseQuery } from './query';
+import { TableView } from './TableView';
+import {
+  FilterPanel,
+  GroupPanel,
+  OptionsMenu,
+  PropertiesPanel,
+  ResultsPanel,
+  SortPanel,
+  type Tool,
+} from './Tools';
+import { ViewTabs } from './ViewTabs';
+import { ViewSettings } from './ViewSettings';
+import './base.css';
+
+/** The view each base showed last in this window, so coming back keeps it. */
+const shownViews = new Map<string, string>();
 
 export function BaseRoute({ id }: { readonly id: string }) {
-  const notes = useNotes();
-  const [open, setOpen] = useState<OpenNote | null>(null);
-  useEffect(() => {
-    const note = notes.openNote(id);
-    let live = true;
-    void note.ready.then(() => {
-      if (live) setOpen(note);
-    });
-    return () => {
-      live = false;
-      note.close();
-    };
-  }, [notes, id]);
-  const read = () =>
-    open ? JSON.stringify([readTitle(open.replica.doc), readBase(open.replica.doc)]) : '';
-  const subscribe = (listener: () => void) => {
-    if (!open) return () => undefined;
-    open.replica.doc.on('update', listener);
-    return () => open.replica.doc.off('update', listener);
-  };
-  const state = useSyncExternalStore(subscribe, read, read);
-  if (!open || !state) {
+  const { open, title, base } = useOpenBase(id);
+  if (!open || !base) {
     return (
       <p className="graph-loading" role="status">
         <span className="spinner" aria-hidden="true" />
@@ -40,18 +77,549 @@ export function BaseRoute({ id }: { readonly id: string }) {
       </p>
     );
   }
-  const [title, base] = JSON.parse(state) as [string, ReturnType<typeof readBase>];
+  return <BasePage id={id} doc={open.replica.doc} title={title} base={base} />;
+}
+
+function BasePage({
+  id,
+  doc,
+  title,
+  base,
+}: {
+  readonly id: string;
+  readonly doc: Y.Doc;
+  readonly title: string;
+  readonly base: NonNullable<ReturnType<typeof useOpenBase>['base']>;
+}) {
+  const notes = useNotes();
+  const workspace = useWorkspace();
+  const { snapshot } = useWorkspaceState();
+  const list = useNoteList();
+  const files = useBaseFiles();
+  const schema: PropertySchema = useMemo(
+    () => snapshot.propertySchema ?? {},
+    [snapshot.propertySchema],
+  );
+  const [shown, setShown] = useState(() => shownViews.get(id) ?? base.views[0]?.id ?? '');
+  const view: BaseView | undefined = base.views.find((each) => each.id === shown) ?? base.views[0];
+  const pick = (next: string) => {
+    shownViews.set(id, next);
+    setShown(next);
+  };
+  const [tool, setTool] = useState<Tool | 'view' | 'base' | null>(null);
+  const [renaming, setRenaming] = useState(false);
+  const [editingOptions, setEditingOptions] = useState<string | null>(null);
+  const optionsAnchor = useRef<HTMLDivElement>(null);
+  const optionsButton = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    optionsButton.current =
+      optionsAnchor.current?.querySelector<HTMLElement>('[data-testid="base-options"]') ?? null;
+  });
+
+  // `this` in the base's formulas: the base's own file.
+  const self = useMemo((): BaseFile => {
+    const folderId = snapshot.notes.find((note) => note.id === id)?.folderId ?? null;
+    const folder = folderId ? (folderPath(snapshot.folders, folderId) ?? '') : '';
+    const name = `${displayTitle(title)}.base`;
+    return {
+      id,
+      name,
+      path: folder ? `${folder}/${name}` : name,
+      folder,
+      ext: 'base',
+      size: 0,
+      ctime: 0,
+      mtime: 0,
+      tags: [],
+      links: [],
+      properties: {},
+    };
+  }, [id, title, snapshot]);
+  const result: QueryResult | null = useBaseQuery(base, view?.id, self, files);
+  const properties = useMemo(() => baseProperties(base, files, schema), [base, files, schema]);
+  const folders = useMemo(
+    () =>
+      snapshot.folders
+        .map((folder) => folderPath(snapshot.folders, folder.id) ?? '')
+        .filter(Boolean)
+        .sort((a, b) => a.localeCompare(b)),
+    [snapshot.folders],
+  );
+  const context: BuilderContext = useMemo(
+    () => ({ properties, schema, folders }),
+    [properties, schema, folders],
+  );
+  const titles = useMemo(() => new Map(list.map((entry) => [entry.id, entry.title])), [list]);
+  const titleOf = (noteId: string) => displayTitle(titles.get(noteId) ?? '');
+
+  const saveCell = (noteId: string, name: string, value: PropertyValue, type: PropertyType) => {
+    if (isChoiceType(type)) workspace.addPropertyOptions(name, optionValuesOf(value));
+    notes
+      .editNote(noteId, (noteDoc) =>
+        setProperty(noteDoc, name, value, null, type === 'other' ? undefined : type),
+      )
+      .catch((error: unknown) =>
+        showToast({
+          text: `Couldn’t change ${name}: ${error instanceof Error ? error.message : String(error)}`,
+          tone: 'error',
+          testId: 'base-cell-error',
+        }),
+      );
+  };
+
+  const tabs = useTabs();
+  const newNote = (extra: Readonly<Record<string, PropertyValue>> = {}) => {
+    const place = newNotePlace(snapshot, base, view, id);
+    const properties = newNoteProperties(base, view, extra);
+    const noteId = notes.create(new Date());
+    workspace.registerNote(noteId, place.folderId);
+    if (Object.keys(properties).length) {
+      void notes.editNote(noteId, (noteDoc) => fillNewNote(noteDoc, properties));
+    }
+    showToast({
+      text: `New note in ${place.folderId === null ? place.name : `“${place.name}”`}`,
+      tone: 'done',
+      testId: 'base-new-note-toast',
+    });
+    if (tabs) tabs.open(notePath(noteId), false);
+    else navigate(notePath(noteId));
+  };
+
+  // What a note's actions do, for a base (the same commands as the palette's).
+  const quickAccess = useQuickAccess();
+  const copyAgentReference = useCopyAgentReference();
+  useCommand('note.delete', () => {
+    const done = notes.deleteNote(id);
+    if (!closeTabsOfTrashed([id])) navigate('/');
+    trashedNote.set({ notes: [{ id, title }], done, from: notes });
+  });
+  useCommand('note.copyAgentReference', () => {
+    void copyAgentReference(id).then((done) =>
+      showToast({
+        text: done ? COPIED_AGENT_REFERENCE : 'Could not copy the agent reference',
+        tone: done ? 'done' : 'error',
+        testId: 'copy-status',
+      }),
+    );
+  });
+  useCommand(
+    'note.pinQuickAccess',
+    () => {
+      if (!quickAccess.toggle(id)) {
+        showToast({
+          text: `Quick Access is full: it holds ${MAX_QUICK_ACCESS} notes. Unpin one to pin this base.`,
+          tone: 'error',
+        });
+      }
+    },
+    () => quickAccess.canChange,
+  );
+  useCommand('note.openInNewWindow', () => openNoteWindow(id));
+
+  const commands = useCommands();
+  const runCommand = (command: string) => commands.run(command);
+  const stripEnd = useStripEnd();
+  const pinned = quickAccess.ids.includes(id);
+  const actions = (
+    <div className="note-actions" data-testid="base-actions">
+      <Menu
+        label="Base Actions"
+        icon="more"
+        iconSize={18}
+        data-event="base.actions.open"
+        testId="base-menu"
+      >
+        <MenuItem icon="gear" data-event="base.actions.settings" onClick={() => setTool('base')}>
+          Base Settings…
+        </MenuItem>
+        <div className="menu-sep" role="separator" />
+        <MenuItem icon="pencil" data-event="base.actions.rename" onClick={() => setRenaming(true)}>
+          Rename Base
+        </MenuItem>
+        <MenuItem
+          icon="agentRef"
+          data-command="note.copyAgentReference"
+          onClick={() => runCommand('note.copyAgentReference')}
+        >
+          Copy Agent Reference
+        </MenuItem>
+        <div className="menu-sep" role="separator" />
+        <MenuItem
+          icon="pin"
+          data-command="note.pinQuickAccess"
+          onClick={() => runCommand('note.pinQuickAccess')}
+        >
+          {pinned ? 'Unpin from Quick Access' : 'Pin to Quick Access'}
+        </MenuItem>
+        <MenuItem
+          icon="windowNew"
+          data-command="note.openInNewWindow"
+          onClick={() => runCommand('note.openInNewWindow')}
+        >
+          Open in New Window
+        </MenuItem>
+        <MenuItem icon="folder" data-command="note.move" onClick={() => runCommand('note.move')}>
+          Move to Folder…
+        </MenuItem>
+        <MenuItem
+          icon="trash"
+          danger
+          data-command="note.delete"
+          onClick={() => runCommand('note.delete')}
+        >
+          Move to Trash
+        </MenuItem>
+      </Menu>
+    </div>
+  );
+
+  if (!view) {
+    return (
+      <>
+        <AppBar title={displayTitle(title)} />
+        <section className="bx-page" data-testid="base-page">
+          <p className="empty-state">This base has no views.</p>
+        </section>
+      </>
+    );
+  }
   return (
     <>
       <AppBar title={displayTitle(title)} />
-      <section className="base-page" data-testid="base-page">
-        <h2 className="t-page-title">{displayTitle(title)}</h2>
-        <ul aria-label="Views">
-          {base.views.map((view) => (
-            <li key={view.id}>{view.name}</li>
-          ))}
-        </ul>
+      {stripEnd ? createPortal(actions, stripEnd) : null}
+      <section className="bx-page" aria-label={displayTitle(title)} data-testid="base-page">
+        <div className="bx-head">
+          {renaming ? (
+            <BaseNameField
+              title={title}
+              onDone={(next) => {
+                setRenaming(false);
+                if (next !== null && next !== title) setTitle(doc, next);
+              }}
+            />
+          ) : (
+            <h2 className="t-page-title" data-user-text="">
+              {displayTitle(title)}
+            </h2>
+          )}
+          {result ? (
+            <span className="t-meta" data-testid="base-count">
+              {result.rows.length === result.total
+                ? `${result.total} ${result.total === 1 ? 'Note' : 'Notes'}`
+                : `${result.rows.length} of ${result.total} Notes`}
+            </span>
+          ) : null}
+          {stripEnd ? null : actions}
+        </div>
+        <div className="bx-bar">
+          <ViewTabs
+            doc={doc}
+            base={base}
+            active={view}
+            onPick={(next) => {
+              setTool(null);
+              pick(next);
+            }}
+            onSettings={() => setTool('view')}
+          />
+          <span className="bx-fill" />
+          <div className="bx-tools">
+            <div className="bx-anchor" ref={optionsAnchor}>
+              <OptionsMenu
+                base={base}
+                view={view}
+                result={result}
+                properties={properties}
+                onOpen={setTool}
+                onShow={() => setTool(null)}
+              />
+              {tool === 'filter' ? (
+                <FilterPanel
+                  doc={doc}
+                  base={base}
+                  view={view}
+                  context={context}
+                  result={result}
+                  total={files.length}
+                  opener={optionsButton}
+                  onClose={() => setTool(null)}
+                />
+              ) : tool === 'sort' ? (
+                <SortPanel
+                  doc={doc}
+                  view={view}
+                  properties={properties}
+                  opener={optionsButton}
+                  onClose={() => setTool(null)}
+                />
+              ) : tool === 'group' ? (
+                <GroupPanel
+                  doc={doc}
+                  view={view}
+                  properties={properties}
+                  opener={optionsButton}
+                  onClose={() => setTool(null)}
+                />
+              ) : tool === 'props' ? (
+                <PropertiesPanel
+                  doc={doc}
+                  base={base}
+                  view={view}
+                  properties={properties}
+                  result={result}
+                  opener={optionsButton}
+                  onClose={() => setTool(null)}
+                />
+              ) : tool === 'results' ? (
+                <ResultsPanel
+                  doc={doc}
+                  title={displayTitle(title)}
+                  view={view}
+                  result={result}
+                  titleOf={titleOf}
+                  opener={optionsButton}
+                  onClose={() => setTool(null)}
+                />
+              ) : null}
+            </div>
+            <button
+              data-ui="submit"
+              type="button"
+              className="bx-tool bx-primary"
+              data-event="base.new-note"
+              data-testid="base-new-note"
+              onClick={() => newNote()}
+            >
+              <Icon name="plus" size={14} />
+              <span>New Note</span>
+            </button>
+          </div>
+          {tool === 'view' ? (
+            <ViewSettings
+              doc={doc}
+              view={view}
+              properties={properties}
+              onClose={() => setTool(null)}
+            />
+          ) : null}
+        </div>
+        {tool === 'base' ? (
+          <BaseSettings
+            id={id}
+            title={displayTitle(title)}
+            doc={doc}
+            base={base}
+            view={view}
+            onClose={() => setTool(null)}
+          />
+        ) : null}
+        {!isShownLayout(view.type) ? (
+          <div className="bx-body">
+            <p className="bx-empty t-help" data-testid="base-not-shown">
+              Penmoss doesn’t show this layout yet. It stays in the base’s file as it was, so
+              Obsidian still shows it.
+            </p>
+          </div>
+        ) : result && view.type === 'table' ? (
+          <TableView
+            doc={doc}
+            base={base}
+            view={view}
+            result={result}
+            properties={properties}
+            context={context}
+            schema={schema}
+            titleOf={titleOf}
+            onSave={saveCell}
+            onCreateOption={(name, value) => workspace.addPropertyOptions(name, [value])}
+            onEditOptions={setEditingOptions}
+          />
+        ) : null}
       </section>
+      {editingOptions && isChoiceType(schema[editingOptions]?.type) ? (
+        <EditOptions
+          name={editingOptions}
+          schema={schema}
+          onClose={() => setEditingOptions(null)}
+        />
+      ) : null}
+    </>
+  );
+}
+
+/** Edit Options… for a Select of the notebook, from a cell's picker. */
+function EditOptions({
+  name,
+  schema,
+  onClose,
+}: {
+  readonly name: string;
+  readonly schema: PropertySchema;
+  readonly onClose: () => void;
+}) {
+  const notes = useNotes();
+  const workspace = useWorkspace();
+  const list = useNoteList();
+  const notebook = useSource()?.name ?? 'This Notebook';
+  const uses: Record<string, number> = {};
+  for (const entry of list) {
+    const held = entry.properties?.[name];
+    if (held === undefined) continue;
+    for (const each of new Set(optionValuesOf(held))) uses[each] = (uses[each] ?? 0) + 1;
+  }
+  return (
+    <EditOptionsDialog
+      name={name}
+      notebook={notebook}
+      options={schema[name]?.options ?? []}
+      uses={uses}
+      onCancel={onClose}
+      onSave={({ options, renames, deleted }) => {
+        onClose();
+        workspace.setPropertySchemaEntry(name, { type: schema[name]!.type, options });
+        if (Object.keys(renames).length === 0 && deleted.size === 0) return;
+        notes.changeOptions(name, renames, deleted).catch((error: unknown) => {
+          showToast({
+            text: `Couldn’t change every note’s ${name}: ${error instanceof Error ? error.message : String(error)}`,
+            tone: 'error',
+            testId: 'edit-options-error',
+          });
+        });
+      }}
+    />
+  );
+}
+
+/** Rename Base: the heading becomes a field; Enter or leaving it saves. */
+function BaseNameField({
+  title,
+  onDone,
+}: {
+  readonly title: string;
+  readonly onDone: (title: string | null) => void;
+}) {
+  const [name, setName] = useState(title);
+  const done = useRef(false);
+  const finish = (save: boolean) => {
+    if (done.current) return;
+    done.current = true;
+    onDone(save && name.trim() !== '' ? name.trim() : null);
+  };
+  return (
+    <input
+      className="input bx-titleinput t-page-title"
+      aria-label="Base Name"
+      data-event="base.rename-field"
+      autoFocus
+      maxLength={200}
+      value={name}
+      onChange={(event) => setName(event.target.value)}
+      onFocus={(event) => event.currentTarget.select()}
+      onBlur={() => finish(true)}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          finish(true);
+        } else if (event.key === 'Escape') {
+          event.preventDefault();
+          event.stopPropagation();
+          finish(false);
+        }
+      }}
+    />
+  );
+}
+
+/** Base Settings…: New Notes Go In, chosen with the app's folder picker, kept in the file. */
+function BaseSettings({
+  id,
+  title,
+  doc,
+  base,
+  view,
+  onClose,
+}: {
+  readonly id: string;
+  readonly title: string;
+  readonly doc: Y.Doc;
+  readonly base: NonNullable<ReturnType<typeof useOpenBase>['base']>;
+  readonly view: BaseView;
+  readonly onClose: () => void;
+}) {
+  const { snapshot } = useWorkspaceState();
+  const [picking, setPicking] = useState(false);
+  const tree = useFolderTree(picking)?.tree ?? null;
+  const chooser = useRef<HTMLButtonElement>(null);
+  const backToChooser = () => requestAnimationFrame(() => chooser.current?.focus());
+  const place = newNotePlace(snapshot, base, view, id);
+  const automatic = automaticPlace(snapshot, base, view, id);
+  const automaticName = automatic.folderId === null ? 'Top Level' : automatic.name;
+  const label = place.automatic
+    ? `Automatic (${automaticName})`
+    : place.folderId === null
+      ? 'Top Level'
+      : (folderPath(snapshot.folders, place.folderId) ?? place.name).replace(/\//g, ' / ');
+  return (
+    <>
+      <BasePopover
+        label={`${title} Settings`}
+        dialog="baseSettings"
+        className="bx-basesettings"
+        testId="base-settings"
+        onClose={() => {
+          if (!picking) onClose();
+        }}
+      >
+        <div className="settings-group">
+          <PopRow
+            label="New Notes Go In"
+            help="New Note and a Board lane’s New Note put notes here. Automatic is the folder the filter names, or else the base’s own folder."
+          >
+            <button
+              data-ui="submit"
+              ref={chooser}
+              type="button"
+              className="btn"
+              data-event="base.settings.new-in"
+              data-testid="base-new-in"
+              onClick={() => setPicking(true)}
+            >
+              <Icon name="folder" size={14} />
+              <span data-user-text="">{label}</span>
+            </button>
+            {place.automatic ? null : (
+              <button
+                data-ui="submit"
+                type="button"
+                className="btn quiet"
+                data-event="base.settings.automatic"
+                onClick={() => setNewNotesIn(doc, null)}
+              >
+                Use Automatic
+              </button>
+            )}
+          </PopRow>
+        </div>
+      </BasePopover>
+      {picking && tree ? (
+        <FolderPicker
+          title={title}
+          label="New Notes Go In"
+          placeholder="Find a folder…"
+          action="Choose"
+          choices={folderChoices(tree)}
+          currentId={place.automatic ? undefined : place.folderId}
+          onChoose={(folderId) => {
+            setPicking(false);
+            setNewNotesIn(doc, folderId ?? TOP_LEVEL);
+            backToChooser();
+          }}
+          onClose={() => {
+            setPicking(false);
+            backToChooser();
+          }}
+        />
+      ) : null}
     </>
   );
 }

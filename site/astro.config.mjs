@@ -68,6 +68,7 @@ export default defineConfig({
           items: [
             { label: 'The Editor', slug: 'docs/editor' },
             { label: 'Notebooks, Folders and Tags', slug: 'docs/organise' },
+            { label: 'Bases', slug: 'docs/bases' },
             { label: 'Daily and Weekly Notes', slug: 'docs/journal' },
             { label: 'Quick Capture', slug: 'docs/quick-capture' },
             { label: 'Links and the Graph', slug: 'docs/links' },

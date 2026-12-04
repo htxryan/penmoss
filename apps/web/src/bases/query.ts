@@ -39,6 +39,36 @@ export function baseFiles(notes: Notes, snapshot: WorkspaceSnapshot, workspace: 
   );
 }
 
+/** This device's notes as a base's files, worked out again as notes and the tree change. */
+export function useBaseFiles(): BaseFile[] {
+  const notes = useNotes();
+  const workspace = useWorkspace();
+  const list = useNoteList();
+  const { snapshot } = useWorkspaceState();
+  return useMemo(
+    () => baseFiles(notes, snapshot, workspace.doc),
+    // The list changes whenever a record does: its entries are what `baseNotes` reads.
+    [notes, list, snapshot, workspace],
+  );
+}
+
+/** Each Select's options in order, from the notebook's schema, for sorting and grouping. */
+function useOptionOrder(): Readonly<Record<string, readonly string[]>> {
+  const schema = useWorkspaceState().snapshot.propertySchema;
+  return useMemo(() => {
+    const out: Record<string, readonly string[]> = {};
+    for (const [name, entry] of Object.entries(schema ?? {})) {
+      if (entry.type === 'select' || entry.type === 'multiselect') {
+        Object.defineProperty(out, name, {
+          value: (entry.options ?? []).map((option) => option.value),
+          enumerable: true,
+        });
+      }
+    }
+    return out;
+  }, [schema]);
+}
+
 /**
  * One view of a base over this device's notes, worked out again as they change. `self` is what
  * `this` is: the base itself, or the note it is shown beside.
@@ -47,19 +77,20 @@ export function useBaseQuery(
   base: BaseDefinition | null,
   view: string | undefined,
   self: BaseFile | null = null,
+  files: readonly BaseFile[] = [],
 ): QueryResult | null {
-  const notes = useNotes();
-  const workspace = useWorkspace();
-  const list = useNoteList();
-  const { snapshot } = useWorkspaceState();
-  const files = useMemo(
-    () => baseFiles(notes, snapshot, workspace.doc),
-    // The list changes whenever a record does: its entries are what `baseNotes` reads.
-    [notes, list, snapshot, workspace],
-  );
+  const options = useOptionOrder();
   return useMemo(
     () =>
-      base ? queryBase({ base, ...(view !== undefined ? { view } : {}), files, this: self }) : null,
-    [base, view, files, self],
+      base
+        ? queryBase({
+            base,
+            ...(view !== undefined ? { view } : {}),
+            files,
+            this: self,
+            options,
+          })
+        : null,
+    [base, view, files, self, options],
   );
 }

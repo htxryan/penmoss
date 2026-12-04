@@ -14,7 +14,7 @@ import {
 } from './expr/values';
 
 /** Obsidian's built-in summaries, as their names are written in a `.base` file. */
-const BUILT_IN_SUMMARIES = [
+export const BUILT_IN_SUMMARIES = [
   'Average',
   'Min',
   'Max',

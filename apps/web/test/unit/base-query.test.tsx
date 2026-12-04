@@ -45,7 +45,7 @@ vi.mock('../../src/workspace/hooks', () => ({
   useWorkspaceState: () => ({ snapshot }),
 }));
 
-const { baseFiles, useBaseQuery } = await import('../../src/bases/query');
+const { baseFiles, useBaseFiles, useBaseQuery } = await import('../../src/bases/query');
 
 const base: BaseDefinition = {
   filters: 'file.inFolder("Reading")',
@@ -77,7 +77,7 @@ describe('a base on this device', () => {
   it('runs a view over them', () => {
     let result: QueryResult | null = null;
     function Probe() {
-      result = useBaseQuery(base, 'Books');
+      result = useBaseQuery(base, 'Books', null, useBaseFiles());
       return null;
     }
     const root = createRoot(document.createElement('div'));
