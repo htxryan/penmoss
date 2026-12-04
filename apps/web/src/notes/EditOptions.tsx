@@ -216,6 +216,8 @@ export function EditOptionsDialog({
                   className="input"
                   aria-label={`Name of Option ${index + 1}`}
                   data-testid="edit-option-name"
+                  data-typed="propertyOptions"
+                  data-typed-field="other"
                   maxLength={PROPERTY_OPTION_LIMITS.value}
                   value={row.value}
                   onChange={(event) => set(row.key, { value: event.target.value })}

@@ -168,7 +168,7 @@ internal fun OptionPickerSheet(
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet) {
         Row(Modifier.fillMaxWidth().padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             SheetTitle(name, Modifier.weight(1f))
-            TextButton(onClick = tracked.done(onDismiss), modifier = Modifier.testTag("optionDone")) { Text("Done") }
+            TextButton(onClick = trackedClick("note.properties.option-done", tracked.done(onDismiss)), modifier = Modifier.testTag("optionDone")) { Text("Done") }
         }
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp).testTag("optionSheet")) {
             OutlinedTextField(
@@ -368,7 +368,11 @@ internal fun EditOptionsSheet(
                         value = row.value,
                         onValueChange = { text -> rows[rows.indexOfFirst { it.key == row.key }] = row.copy(value = text.take(PropertiesCore.OPTION_MAX)) },
                         singleLine = true,
-                        modifier = Modifier.weight(1f).testTag("editOptionName-$index").semantics { contentDescription = "Name of Option ${index + 1}" },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("editOptionName-$index")
+                            .semantics { contentDescription = "Name of Option ${index + 1}" }
+                            .typedLength("propertyOptions", "other", row.value),
                     )
                     Text(
                         "$used ${if (used == 1) "note" else "notes"}",
