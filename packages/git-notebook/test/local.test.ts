@@ -400,6 +400,75 @@ describe('the local MCP server', () => {
     });
   });
 
+  it('gives a property a type and options, renames and clears them in every note (PEN-267)', async () => {
+    const { tool, nb, clone } = await server();
+    const make = async (title: string, status: string) =>
+      (await tool('create_note', { title, properties: { status } })).structuredContent[
+        'id'
+      ] as string;
+    const overstory = await make('Overstory', 'Reading');
+    const earthsea = await make('Earthsea', 'To Read');
+    // Made a Select: the values its notes hold become its options.
+    const typed = await tool('set_property_schema', { name: 'status', type: 'select' });
+    expect(typed.isError).toBeFalsy();
+    const schema = async () =>
+      (await tool('get_property_schema', {})).structuredContent['properties'] as unknown[];
+    expect(await schema()).toEqual([
+      {
+        name: 'status',
+        type: 'select',
+        options: [
+          { value: 'Reading', colour: 'moss', notes: 1 },
+          { value: 'To Read', colour: 'teal', notes: 1 },
+        ],
+      },
+    ]);
+    // A value set that isn't an option yet becomes one.
+    await tool('set_properties', { id: earthsea, properties: { status: 'Finished' } });
+    expect(((await schema())[0] as { options: unknown[] }).options).toHaveLength(3);
+    // New options in order: Reading renamed, To Read left out (no note holds it now).
+    const set = await tool('set_property_schema', {
+      name: 'status',
+      type: 'select',
+      options: [{ value: 'Finished', colour: 'blue' }, { value: 'In Progress' }],
+      renames: { Reading: 'In Progress' },
+    });
+    expect(set.structuredContent).toMatchObject({ notes: [overstory] });
+    expect((await tool('read_note', { id: overstory })).structuredContent['properties']).toEqual({
+      status: 'In Progress',
+    });
+    // Leaving Finished out clears it from Earthsea, which keeps the property, empty.
+    await tool('set_property_schema', {
+      name: 'status',
+      type: 'select',
+      options: [{ value: 'In Progress' }],
+    });
+    expect((await tool('read_note', { id: earthsea })).structuredContent['properties']).toEqual({
+      status: null,
+    });
+    // Bad input is said, and changes nothing.
+    const bad = await tool('set_property_schema', {
+      name: 'status',
+      type: 'select',
+      options: [{ value: 'A' }, { value: 'a' }],
+    });
+    expect(bad.isError).toBe(true);
+    expect(bad.content[0]!.text).toContain('“a” is in options twice');
+    const colour = await tool('set_property_schema', {
+      name: 'status',
+      type: 'select',
+      options: [{ value: 'A', colour: 'pink' }],
+    });
+    expect(colour.isError).toBe(true);
+    // The file holds the Select as text; Obsidian reads it as Text.
+    await clone.engine.sync();
+    const file = new TextDecoder().decode(nb.remote.read(nb.head()!, 'Overstory.md')!);
+    expect(file).toContain('\nstatus: In Progress\n---\n');
+    // No type: the name leaves the schema.
+    await tool('set_property_schema', { name: 'status', type: null });
+    expect(await schema()).toEqual([]);
+  });
+
   it("lists the remote server's tools and schemas, minus the documented absences", async () => {
     const { rpc } = await server();
     const init = await rpc('initialize', {
@@ -424,7 +493,8 @@ describe('the local MCP server', () => {
     }
     // G6 (A858): the four history tools are here now; T60 (A1064): the five comment tools too.
     // PEN-68: describe_tags. PEN-216: delete_tag. PEN-217: duplicate_note, copy_note, copy_folder.
-    expect(localTools().length).toBe(39);
+    // PEN-267: get_property_schema, set_property_schema.
+    expect(localTools().length).toBe(41);
     expect((await rpc('nope/nope')).error!.code).toBe(-32601);
     for (const name of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) {
       const reply = await rpc('tools/call', { name, arguments: {} });

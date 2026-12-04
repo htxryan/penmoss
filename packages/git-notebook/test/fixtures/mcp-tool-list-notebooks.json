@@ -517,7 +517,7 @@
         },
         "properties": {
           "type": "object",
-          "description": "Custom properties to set, each name to its value: text, a number, true or false, a date as YYYY-MM-DD, or a list of text. null removes one; properties not named are left as they are. Names are up to 64 characters, without / or a line break, and can’t be id, title, description, created, updated, tags, type or ai-description."
+          "description": "Custom properties to set, each name to its value: text, a number, true or false, a date as YYYY-MM-DD, or a list of text. A select is one option as text, a multiselect a list of options (get_property_schema); a value that isn’t an option yet becomes one. null removes one; properties not named are left as they are. Names are up to 64 characters, without / or a line break, and can’t be id, title, description, created, updated, tags, type or ai-description."
         },
         "baseVersion": {
           "type": "integer",
@@ -1112,6 +1112,70 @@
       "openWorldHint": false,
       "idempotentHint": true,
       "title": "Change settings"
+    }
+  },
+  {
+    "name": "get_property_schema",
+    "title": "Get the property schema",
+    "description": "The types each notebook gives its custom properties by name (pass notebook for one): text, number, checkbox, date, datetime, list, select, multiselect, and each select’s and multiselect’s options in order, with their colours and how many notes hold each. A name not listed is typed from each note’s value.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "notebook": {
+          "type": "string",
+          "description": "The notebook, by its name as Penmoss shows it or by the 4 characters its short ids start with. Leave it out when you name a note or folder by its id: the id finds its notebook. Searches and lists cover every notebook without it. A new note, folder or daily note needs it when more than one notebook is served."
+        }
+      },
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false,
+      "title": "Get the property schema"
+    }
+  },
+  {
+    "name": "set_property_schema",
+    "title": "Set a property’s type and options",
+    "description": "Give a custom property a type for every note in the notebook you pass, or none (type null: each note’s value says its type again). A select or multiselect has options: options, in order, replaces them; an option left out is cleared from the notes that hold it, and renames (old text to new) renames one in them instead. Without options it keeps its own and gains the values its notes hold. A select is written to the file as text, a multiselect as a list.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "The property’s name, e.g. status."
+        },
+        "type": {
+          "type": ["string", "null"],
+          "description": "Its type for every note: text, number, checkbox, date, datetime, list, select, multiselect; or null for none."
+        },
+        "options": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "type": "object",
+            "description": "An option: { value } (its text, up to 120 characters) or { value, colour }, colour one of moss, teal, blue, indigo, violet, rose, red, orange, ochre, slate."
+          },
+          "description": "A select’s or multiselect’s options in order. An option keeps its colour unless you give one."
+        },
+        "renames": {
+          "type": "object",
+          "description": "Options renamed, each old text to its new one (which is in options)."
+        },
+        "notebook": {
+          "type": "string",
+          "description": "The notebook, by its name as Penmoss shows it or by the 4 characters its short ids start with. Leave it out when you name a note or folder by its id: the id finds its notebook. Searches and lists cover every notebook without it. A new note, folder or daily note needs it when more than one notebook is served."
+        }
+      },
+      "required": ["name", "type"],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": false,
+      "title": "Set a property’s type and options"
     }
   },
   {

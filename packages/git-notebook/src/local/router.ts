@@ -165,6 +165,7 @@ const SPANS: ReadonlySet<string> = new Set([
   'describe_tags',
   'list_comment_threads',
   'get_settings',
+  'get_property_schema',
   'list_folder',
 ]);
 
@@ -751,7 +752,7 @@ export function agentInstructions(parts: InstructionParts): string {
     ? [
         "- A note's id or short id finds its notebook, so tools that take one need no notebook argument. A folder id finds its notebook too.",
         '- search_notes, list_recent, list_folder, list_tags, describe_tags, list_comment_threads and get_settings cover every notebook unless you pass notebook; each result names its notebook.',
-        '- With more than one notebook, pass notebook (its name) to create_note without a folderId, get_daily_note, create_folder without a folderId, set_settings, rename_tag, delete_tag, and set_folder_sort for the top level.',
+        '- With more than one notebook, pass notebook (its name) to create_note without a folderId, get_daily_note, create_folder without a folderId, set_settings, set_property_schema, rename_tag, delete_tag, and set_folder_sort for the top level.',
         '- move_note, move_folder, copy_note and copy_folder put a note or folder in another notebook when you pass toNotebook, or a folder of that notebook: there it is a new note or folder with new ids, its pictures and files copied, and a move puts the original in Trash where it was.',
       ]
     : [];

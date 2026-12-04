@@ -37,10 +37,31 @@ import { bodyDelta, versionMarkdown } from '@penmoss/model/markdown';
 import type { CommentChange, StatusFilter } from '@penmoss/model/comment-delivery';
 import { setBody } from '@penmoss/model/history';
 import { setFrontmatterTag, type TagChange } from '@penmoss/model/tags';
-import { replaceProperties } from '@penmoss/model/properties';
-import type { PropertyType, PropertyValue } from '@penmoss/core/properties';
+import { remapPropertyOptions, replaceProperties } from '@penmoss/model/properties';
+import {
+  cleanOptionValue,
+  findOption,
+  isChoiceType,
+  optionValuesOf,
+  PROPERTY_OPTION_COLOURS,
+  PROPERTY_OPTION_LIMITS,
+  PROPERTY_TYPES,
+  propertyNameProblem,
+  withOptions,
+  type PropertyOption,
+  type PropertyOptionColour,
+  type PropertySchemaEntry,
+  type PropertyType,
+  type PropertyValue,
+  type SettablePropertyType,
+} from '@penmoss/core/properties';
 import { isRecord } from '@penmoss/core/guards';
-import { readWorkspace } from '@penmoss/model/workspace';
+import {
+  addPropertyOptions,
+  readPropertySchema,
+  readWorkspace,
+  setPropertySchemaEntry,
+} from '@penmoss/model/workspace';
 import * as Y from '@y/y';
 import type { ActivityEntry } from '../agent-activity';
 import type { GitNotebookEngine } from '../engine';
@@ -466,6 +487,12 @@ export class LocalNotebook {
     const rev = this.engine.replica.rev(id);
     doc.transact(() => applyPlan(doc, plan));
     const changed = this.engine.replica.rev(id) !== rev;
+    // A value set that isn't an option of its Select or Multi-select yet becomes one (B6).
+    if (changed && op.op === 'properties' && op.properties) {
+      for (const [name, value] of Object.entries(op.properties)) {
+        if (value !== null) addPropertyOptions(this.workspace, name, optionValuesOf(value));
+      }
+    }
     return {
       id,
       changed,
@@ -581,6 +608,130 @@ export class LocalNotebook {
           const notes = ranked.reduce((sum, [, count]) => sum + count, 0);
           return { name, type: ranked[0]![0], notes };
         }),
+    };
+  }
+
+  /**
+   * `get_property_schema` (PEN-267, B6): each property name the notebook gives a type, with a
+   * Select's or Multi-select's options in order, their colours and how many notes hold each.
+   */
+  propertySchema(): {
+    properties: Array<{
+      name: string;
+      type: SettablePropertyType;
+      options?: Array<PropertyOption & { notes: number }>;
+    }>;
+  } {
+    const schema = readPropertySchema(this.workspace);
+    const live = this.notes.live();
+    return {
+      properties: Object.entries(schema)
+        .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
+        .map(([name, entry]) => {
+          if (!isChoiceType(entry.type)) return { name, type: entry.type };
+          const uses = new Map<string, number>();
+          for (const note of live) {
+            const value = note.properties[name];
+            if (value === undefined) continue;
+            for (const each of new Set(optionValuesOf(value))) {
+              uses.set(each, (uses.get(each) ?? 0) + 1);
+            }
+          }
+          return {
+            name,
+            type: entry.type,
+            options: (entry.options ?? []).map((option) => ({
+              ...option,
+              notes: uses.get(option.value) ?? 0,
+            })),
+          };
+        }),
+    };
+  }
+
+  /**
+   * `set_property_schema` (PEN-267, B6): gives property `name` a type for the whole notebook, or
+   * none (null). For a Select or Multi-select, `options` (in order) replace its options: one
+   * renamed (`renames`, old → new) is renamed in every note that holds it, and one left out is
+   * cleared from them, Trash included, as Edit Options… does. Without `options`, it keeps those
+   * it has and gains the values its notes hold.
+   */
+  setPropertySchema(input: {
+    readonly name: unknown;
+    readonly type: unknown;
+    readonly options?: unknown;
+    readonly renames?: unknown;
+  }): {
+    name: string;
+    type: SettablePropertyType | null;
+    options?: PropertyOption[];
+    notes: string[];
+  } {
+    const name = typeof input.name === 'string' ? input.name.trim() : '';
+    if (propertyNameProblem(name) !== null)
+      throw new LocalError(422, 'invalid_name', `“${name}” can’t be a property’s name`);
+    if (input.type !== null && !(PROPERTY_TYPES as readonly unknown[]).includes(input.type)) {
+      throw new LocalError(
+        422,
+        'invalid_type',
+        `type is one of ${PROPERTY_TYPES.join(', ')}, or null`,
+      );
+    }
+    const type = input.type as SettablePropertyType | null;
+    const workspace = this.workspace;
+    const current = readPropertySchema(workspace)[name];
+    if (type === null) {
+      setPropertySchemaEntry(workspace, name, null);
+      return { name, type, notes: [] };
+    }
+    if (!isChoiceType(type)) {
+      if (input.options !== undefined || input.renames !== undefined) {
+        throw new LocalError(422, 'invalid_options', 'Only a select or multiselect has options');
+      }
+      setPropertySchemaEntry(workspace, name, { type });
+      return { name, type, notes: [] };
+    }
+    const before = current?.options ?? [];
+    let entry: PropertySchemaEntry;
+    let renames: Record<string, string> = {};
+    let deleted = new Set<string>();
+    if (input.options === undefined) {
+      if (input.renames !== undefined) {
+        throw new LocalError(422, 'invalid_options', 'renames needs options, the list after them');
+      }
+      const held = this.notes.live().flatMap((note) => {
+        const value = note.properties[name];
+        return value === undefined ? [] : optionValuesOf(value);
+      });
+      entry = withOptions({ type, options: before }, held);
+    } else {
+      const options = readOptions(input.options, before);
+      renames = readRenames(input.renames, before, options);
+      const renamed = new Set(Object.keys(renames));
+      deleted = new Set(
+        before
+          .map((option) => option.value)
+          .filter((value) => !renamed.has(value) && !findOption(options, value)),
+      );
+      entry = { type, options };
+    }
+    setPropertySchemaEntry(workspace, name, entry);
+    const notes: string[] = [];
+    if (Object.keys(renames).length > 0 || deleted.size > 0) {
+      for (const note of this.notes.all()) {
+        const value = note.properties[name];
+        if (value === undefined) continue;
+        const held = optionValuesOf(value);
+        if (!held.some((each) => deleted.has(each) || Object.hasOwn(renames, each))) continue;
+        const doc = this.notes.require(note.id).doc;
+        if (remapPropertyOptions(doc, name, renames, deleted)) notes.push(note.id);
+      }
+    }
+    return {
+      name,
+      type,
+      options: [...(readPropertySchema(workspace)[name]?.options ?? [])],
+      notes,
     };
   }
 
@@ -817,4 +968,71 @@ export function propertiesOp(input: {
       ? { properties: input.properties as Readonly<Record<string, PropertyValue>> }
       : {}),
   };
+}
+
+/** `set_property_schema`'s options: each `{ value, colour? }`, in order, once. */
+function readOptions(input: unknown, before: readonly PropertyOption[]): PropertyOption[] {
+  if (!Array.isArray(input)) {
+    throw new LocalError(422, 'invalid_options', 'options is a list of options, in order');
+  }
+  if (input.length > PROPERTY_OPTION_LIMITS.count) {
+    throw new LocalError(
+      422,
+      'invalid_options',
+      `A property has at most ${PROPERTY_OPTION_LIMITS.count} options`,
+    );
+  }
+  const out: PropertyOption[] = [];
+  for (const each of input) {
+    const { value, colour } = (isRecord(each) ? each : {}) as {
+      value?: unknown;
+      colour?: unknown;
+    };
+    const text = typeof value === 'string' ? cleanOptionValue(value) : null;
+    if (text === null) {
+      throw new LocalError(422, 'invalid_options', 'Each option is { value } or { value, colour }');
+    }
+    if (findOption(out, text)) {
+      throw new LocalError(422, 'invalid_options', `“${text}” is in options twice`);
+    }
+    if (colour !== undefined && !(PROPERTY_OPTION_COLOURS as readonly unknown[]).includes(colour)) {
+      throw new LocalError(
+        422,
+        'invalid_options',
+        `colour is one of ${PROPERTY_OPTION_COLOURS.join(', ')}`,
+      );
+    }
+    const kept = findOption(before, text)?.colour;
+    out.push({
+      value: text,
+      colour:
+        (colour as PropertyOptionColour | undefined) ??
+        kept ??
+        PROPERTY_OPTION_COLOURS[out.length % PROPERTY_OPTION_COLOURS.length]!,
+    });
+  }
+  return out;
+}
+
+/** `set_property_schema`'s renames: each an option it had, to one of the new options. */
+function readRenames(
+  input: unknown,
+  before: readonly PropertyOption[],
+  options: readonly PropertyOption[],
+): Record<string, string> {
+  if (input === undefined) return {};
+  if (!isRecord(input)) {
+    throw new LocalError(422, 'invalid_renames', 'renames maps an option’s old text to its new');
+  }
+  const out: Record<string, string> = {};
+  for (const [from, to] of Object.entries(input)) {
+    const old = findOption(before, from);
+    const now = typeof to === 'string' ? findOption(options, to) : undefined;
+    if (!old) throw new LocalError(422, 'invalid_renames', `“${from}” isn’t one of its options`);
+    if (!now) {
+      throw new LocalError(422, 'invalid_renames', `Rename “${from}” to one of options`);
+    }
+    if (old.value !== now.value) out[old.value] = now.value;
+  }
+  return out;
 }

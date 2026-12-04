@@ -4,6 +4,7 @@
  * (`penmoss mcp --notebook`, and the relay) advertises them. They kept the deleted server's names
  * and schemas, so an agent's tool calls still mean the same. Also the advice given with a refusal.
  */
+import { PROPERTY_OPTION_COLOURS, PROPERTY_TYPES } from '@penmoss/core/properties';
 import { SEARCH_MODES } from '@penmoss/core/search';
 import { STATUS_FILTERS } from '@penmoss/model/comment-delivery';
 import type { ObjectSchema, Schema } from './schema';
@@ -533,7 +534,7 @@ export function toolDefinitions(meaning = false): readonly ToolDefinition[] {
           properties: {
             type: 'object',
             description:
-              'Custom properties to set, each name to its value: text, a number, true or false, a date as YYYY-MM-DD, or a list of text. null removes one; properties not named are left as they are. Names are up to 64 characters, without / or a line break, and can’t be id, title, description, created, updated, tags, type or ai-description.',
+              'Custom properties to set, each name to its value: text, a number, true or false, a date as YYYY-MM-DD, or a list of text. A select is one option as text, a multiselect a list of options (get_property_schema); a value that isn’t an option yet becomes one. null removes one; properties not named are left as they are. Names are up to 64 characters, without / or a line break, and can’t be id, title, description, created, updated, tags, type or ai-description.',
           },
           baseVersion: BASE_VERSION,
         },
@@ -850,6 +851,53 @@ export function toolDefinitions(meaning = false): readonly ToolDefinition[] {
       ),
       write: true,
       annotations: { ...WRITE, idempotentHint: true, title: 'Change settings' },
+    },
+    {
+      name: 'get_property_schema',
+      title: 'Get the property schema',
+      description:
+        'The types this notebook gives its custom properties by name (text, number, checkbox, date, datetime, list, select, multiselect), and each select’s and multiselect’s options in order, with their colours and how many notes hold each. A name not listed is typed from each note’s value.',
+      several:
+        'The types each notebook gives its custom properties by name (pass notebook for one): text, number, checkbox, date, datetime, list, select, multiselect, and each select’s and multiselect’s options in order, with their colours and how many notes hold each. A name not listed is typed from each note’s value.',
+      inputSchema: object({}),
+      write: false,
+      annotations: { ...READ, title: 'Get the property schema' },
+    },
+    {
+      name: 'set_property_schema',
+      title: 'Set a property’s type and options',
+      description:
+        'Give a custom property a type for every note in this notebook, or none (type null: each note’s value says its type again). ' +
+        'A select or multiselect has options: options, in order, replaces them; an option left out is cleared from the notes that hold it, and renames (old text to new) renames one in them instead. Without options it keeps its own and gains the values its notes hold. A select is written to the file as text, a multiselect as a list.',
+      several:
+        'Give a custom property a type for every note in the notebook you pass, or none (type null: each note’s value says its type again). ' +
+        'A select or multiselect has options: options, in order, replaces them; an option left out is cleared from the notes that hold it, and renames (old text to new) renames one in them instead. Without options it keeps its own and gains the values its notes hold. A select is written to the file as text, a multiselect as a list.',
+      inputSchema: object(
+        {
+          name: { type: 'string', maxLength: 64, description: 'The property’s name, e.g. status.' },
+          type: {
+            type: ['string', 'null'],
+            description: `Its type for every note: ${PROPERTY_TYPES.join(', ')}; or null for none.`,
+          },
+          options: {
+            type: 'array',
+            maxItems: 200,
+            items: {
+              type: 'object',
+              description: `An option: { value } (its text, up to 120 characters) or { value, colour }, colour one of ${PROPERTY_OPTION_COLOURS.join(', ')}.`,
+            },
+            description:
+              'A select’s or multiselect’s options in order. An option keeps its colour unless you give one.',
+          },
+          renames: {
+            type: 'object',
+            description: 'Options renamed, each old text to its new one (which is in options).',
+          },
+        },
+        ['name', 'type'],
+      ),
+      write: true,
+      annotations: { ...WRITE, destructiveHint: true, title: 'Set a property’s type and options' },
     },
     {
       name: 'rename_tag',

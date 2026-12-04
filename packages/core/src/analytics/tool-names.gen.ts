@@ -34,6 +34,8 @@ export const TOOL_NAMES: readonly string[] = [
   'attach_file',
   'get_settings',
   'set_settings',
+  'get_property_schema',
+  'set_property_schema',
   'rename_tag',
   'delete_tag',
   'tag_note',

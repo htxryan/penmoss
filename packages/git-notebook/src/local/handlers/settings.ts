@@ -1,4 +1,4 @@
-/** The local MCP server's settings and tag tools. */
+/** The local MCP server's settings, property schema and tag tools. */
 import { type Handler } from './shared';
 
 export const SETTINGS_HANDLERS: Readonly<Record<string, Handler>> = {
@@ -12,6 +12,15 @@ export const SETTINGS_HANDLERS: Readonly<Record<string, Handler>> = {
     }
     return { data: notebook.changeSettings({ set, base }) };
   },
+  get_property_schema: (notebook) => ({ data: notebook.propertySchema() }),
+  set_property_schema: (notebook, args) => ({
+    data: notebook.setPropertySchema({
+      name: args['name'],
+      type: args['type'],
+      options: args['options'],
+      renames: args['renames'],
+    }),
+  }),
   rename_tag: (notebook, args) => ({
     data: notebook.renameTag({
       from: args['from'] as string,

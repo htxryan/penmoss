@@ -411,7 +411,7 @@ function propertyArgument(raw: string, type: string | undefined): PropertyValue 
   if (type !== undefined && !(PROPERTY_TYPES as readonly string[]).includes(type)) {
     throw new UsageError(`--type must be one of ${PROPERTY_TYPES.join(', ')}`);
   }
-  if (type === 'list') {
+  if (type === 'list' || type === 'multiselect') {
     return raw
       .split(',')
       .map((item) => item.trim())
@@ -454,7 +454,7 @@ export const prop: Command = {
   ],
   description: [
     'A note’s properties are the fields in its frontmatter besides Penmoss’s own (status, rating, author …), as in Obsidian. With only a note, prop lists them; with a name, it prints that value.',
-    `With a value, it sets the property: true and false are a checkbox, a number is a number, anything else is text. --type says what the value is: ${PROPERTY_TYPES.join(', ')}; a list is its items separated by commas.`,
+    `With a value, it sets the property: true and false are a checkbox, a number is a number, anything else is text. --type says what the value is: ${PROPERTY_TYPES.join(', ')}; a list or multiselect is its items separated by commas. A property the notebook gives a type (penmoss prop-type) takes that type.`,
     'With --base, the change is refused (exit 5) if the property changed since that version (penmoss cat <note> --json shows it).',
     NOTE_HELP,
   ],
@@ -534,6 +534,110 @@ export const prop: Command = {
       () =>
         `${said.charAt(0).toUpperCase()}${said.slice(1)} on ${named(note.title, note.id)}${editTail(reply)}`,
     );
+  },
+};
+
+// --- prop-type ---
+
+/** A property's type and options as one line: `select: To Read, Reading`. */
+function schemaLine(entry: {
+  readonly name: string;
+  readonly type: string;
+  readonly options?: readonly { readonly value: string; readonly notes?: number }[];
+}): string {
+  const options = entry.options?.map((option) => option.value).join(', ');
+  return `${entry.name}  ${entry.type}${options ? `: ${options}` : ''}`;
+}
+
+export const propType: Command = {
+  name: 'prop-type',
+  onNotebook: 'change',
+  summary: 'Show or set the type a property has in every note',
+  usage: [
+    'prop-type',
+    'prop-type <name>',
+    'prop-type <name> <type> [--option <text>…] [--rename <old>=<new>…]',
+    'prop-type <name> --unset',
+  ],
+  description: [
+    'The notebook gives a property one type for every note (status a select, rating a number); a name without one is typed from each note’s value. With no name, prop-type lists them; with a name, it prints its type and, for a select or multiselect, its options in order, with how many notes hold each.',
+    `With a type (${PROPERTY_TYPES.join(', ')}), it sets it. A select or multiselect without --option keeps its options and gains the values its notes hold. --option, repeated, gives its options in order: one left out is cleared from the notes that hold it, and --rename old=new renames one in them instead. --unset takes the type away.`,
+    'A select is written to the file as text and a multiselect as a list, so Obsidian reads them as text and a list.',
+  ],
+  flags: [
+    { name: 'option', type: 'list', value: 'text', description: 'An option, in order (repeat)' },
+    {
+      name: 'rename',
+      type: 'list',
+      value: 'old=new',
+      description: 'Rename an option in every note (repeat)',
+    },
+    { name: 'unset', type: 'boolean', description: 'Take the property’s type away' },
+  ],
+  examples: [
+    'penmoss prop-type',
+    'penmoss prop-type status select',
+    'penmoss prop-type status select --option "To Read" --option Reading --option Finished',
+    'penmoss prop-type status select --option "To Read" --option "In Progress" --rename Reading="In Progress"',
+    'penmoss prop-type rating number',
+    'penmoss prop-type status --unset',
+  ],
+  async run(context) {
+    const [name, type] = context.args(['name', 'type'], 2);
+    const options = context.list('option');
+    const renames = context.list('rename');
+    const unset = context.bool('unset');
+    if (type === undefined && !unset) {
+      if (options.length > 0 || renames.length > 0) {
+        throw new UsageError('--option and --rename need a type');
+      }
+      const { properties } = await context.read((notebook) => notebook.propertySchema());
+      if (name === undefined) {
+        context.emit({ properties }, () =>
+          properties.length === 0
+            ? 'No property has a type of its own: each note’s value says its type.'
+            : properties.map(schemaLine),
+        );
+        return;
+      }
+      const entry = properties.find((each) => each.name === name);
+      context.emit(entry ?? { name, type: null }, () =>
+        entry
+          ? [
+              entry.type,
+              ...(entry.options ?? []).map(
+                (option) =>
+                  `  ${option.value}  ${option.notes} ${option.notes === 1 ? 'note' : 'notes'}`,
+              ),
+            ]
+          : `${name} has no type of its own: each note’s value says its type.`,
+      );
+      return;
+    }
+    if (name === undefined) throw new UsageError('missing a property name');
+    if (unset && type !== undefined) throw new UsageError('give a type or --unset, not both');
+    const renamed: Record<string, string> = {};
+    for (const each of renames) {
+      const at = each.indexOf('=');
+      if (at <= 0) throw new UsageError(`--rename takes old=new, not “${each}”`);
+      renamed[each.slice(0, at)] = each.slice(at + 1);
+    }
+    const reply = await context.write((notebook) =>
+      notebook.setPropertySchema({
+        name,
+        type: unset ? null : type,
+        ...(options.length > 0 ? { options: options.map((value) => ({ value })) } : {}),
+        ...(renames.length > 0 ? { renames: renamed } : {}),
+      }),
+    );
+    context.emit(reply, () => [
+      reply.type === null
+        ? `${reply.name} has no type of its own now.`
+        : schemaLine({ name: reply.name, type: reply.type, options: reply.options ?? [] }),
+      ...(reply.notes.length > 0
+        ? [`Changed ${reply.notes.length} ${reply.notes.length === 1 ? 'note' : 'notes'}.`]
+        : []),
+    ]);
   },
 };
 

@@ -11,6 +11,7 @@ import {
   type NotebookSet,
   type ServedNotebook,
 } from '../src/local';
+import { writeFileSync } from 'node:fs';
 import fixture from './fixtures/mcp-tool-list-notebooks.json';
 import { testNotebook } from './support/notebooks';
 
@@ -92,6 +93,12 @@ describe('one MCP server over several notebooks (PEN-150)', () => {
       expect(each.description, each.name).not.toMatch(/this git notebook/i);
     }
     // The list agents see: a change to it is a change to every agent's calls.
+    if (process.env['PENMOSS_WRITE_CONTRACTS'] === '1') {
+      writeFileSync(
+        new URL('./fixtures/mcp-tool-list-notebooks.json', import.meta.url),
+        JSON.stringify(tools, null, 2),
+      );
+    }
     expect(JSON.parse(JSON.stringify(tools))).toEqual(fixture);
   });
 
