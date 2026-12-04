@@ -64,22 +64,22 @@ Meaning needs the model on this Mac, and **Settings → Semantic Search** on whe
 
 ## Write
 
-| Tool             | What it does                                                                               | Arguments                                                                                     |
-| ---------------- | ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------- |
-| `create_note`    | Makes a note. The same call within 10 minutes returns the same note                        | `title`, `markdown`, `tags`, `properties`, `folderId`, `idempotencyKey`                       |
-| `append_to_note` | Adds markdown at the end, or at the end of a section                                       | `id`\*, `markdown`\*, `heading`, `baseVersion`                                                |
-| `update_section` | Replaces, or adds to, the section under a heading                                          | `id`\*, `heading`\*, `markdown`\*, `baseVersion`\*, `mode` (`replace`, `prepend` or `append`) |
-| `replace_text`   | Finds and replaces text                                                                    | `id`\*, `find`\*, `replace`\*, `baseVersion`\*, `all`, `scope` (`text` or `markdown`)         |
-| `set_properties` | Changes the title, the tags, the description or the note's properties (`null` removes one) | `id`\*, `title`, `tags`, `description`, `properties`, `baseVersion`                           |
-| `tag_note`       | Adds and removes tags                                                                      | `id`\*, `add`, `remove`, `baseVersion`                                                        |
-| `rename_tag`     | Renames a tag in every note, or merges it into another                                     | `from`\*, `to`\*, `merge`                                                                     |
-| `delete_tag`     | Deletes a tag, and the tags inside it, from every note                                     | `tag`\*                                                                                       |
-| `move_note`      | Moves a note to a folder, or the top level (`null`)                                        | `id`\*, `folderId`\*                                                                          |
-| `copy_note`      | Copies a note to a folder, or the top level, under a new id                                | `id`\*, `folderId`, `tags` (`false` leaves its tags behind)                                   |
-| `duplicate_note` | Copies a note just after itself, titled "(copy)"                                           | `id`\*                                                                                        |
-| `trash_note`     | Moves a note to Trash                                                                      | `id`\*                                                                                        |
-| `restore_note`   | Takes a note out of Trash                                                                  | `id`\*                                                                                        |
-| `attach_file`    | Adds a file of at most 50 MB, sent as base64                                               | `id`\*, `name`\*, `data`\*, `alt`, `heading`                                                  |
+| Tool             | What it does                                                                                                                                    | Arguments                                                                                     |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `create_note`    | Makes a note. The same call within 10 minutes returns the same note                                                                             | `title`, `markdown`, `tags`, `properties`, `folderId`, `idempotencyKey`                       |
+| `append_to_note` | Adds markdown at the end, or at the end of a section                                                                                            | `id`\*, `markdown`\*, `heading`, `baseVersion`                                                |
+| `update_section` | Replaces, or adds to, the section under a heading                                                                                               | `id`\*, `heading`\*, `markdown`\*, `baseVersion`\*, `mode` (`replace`, `prepend` or `append`) |
+| `replace_text`   | Finds and replaces text                                                                                                                         | `id`\*, `find`\*, `replace`\*, `baseVersion`\*, `all`, `scope` (`text` or `markdown`)         |
+| `set_properties` | Changes the title, the tags, the description or the note's properties (`null` removes one); a Select value that isn't an option yet becomes one | `id`\*, `title`, `tags`, `description`, `properties`, `baseVersion`                           |
+| `tag_note`       | Adds and removes tags                                                                                                                           | `id`\*, `add`, `remove`, `baseVersion`                                                        |
+| `rename_tag`     | Renames a tag in every note, or merges it into another                                                                                          | `from`\*, `to`\*, `merge`                                                                     |
+| `delete_tag`     | Deletes a tag, and the tags inside it, from every note                                                                                          | `tag`\*                                                                                       |
+| `move_note`      | Moves a note to a folder, or the top level (`null`)                                                                                             | `id`\*, `folderId`\*                                                                          |
+| `copy_note`      | Copies a note to a folder, or the top level, under a new id                                                                                     | `id`\*, `folderId`, `tags` (`false` leaves its tags behind)                                   |
+| `duplicate_note` | Copies a note just after itself, titled "(copy)"                                                                                                | `id`\*                                                                                        |
+| `trash_note`     | Moves a note to Trash                                                                                                                           | `id`\*                                                                                        |
+| `restore_note`   | Takes a note out of Trash                                                                                                                       | `id`\*                                                                                        |
+| `attach_file`    | Adds a file of at most 50 MB, sent as base64                                                                                                    | `id`\*, `name`\*, `data`\*, `alt`, `heading`                                                  |
 
 ### Edits and conflicts
 
@@ -111,10 +111,12 @@ Meaning needs the model on this Mac, and **Settings → Semantic Search** on whe
 
 ## Settings
 
-| Tool           | What it does                                                      | Arguments       |
-| -------------- | ----------------------------------------------------------------- | --------------- |
-| `get_settings` | The notebook's `timeZone`, `template.daily` and `template.weekly` |                 |
-| `set_settings` | Changes them                                                      | `set`\*, `base` |
+| Tool                  | What it does                                                                                                                                                                              | Arguments                                |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| `get_settings`        | The notebook's `timeZone`, `template.daily` and `template.weekly`                                                                                                                         |                                          |
+| `set_settings`        | Changes them                                                                                                                                                                              | `set`\*, `base`                          |
+| `get_property_schema` | Each property's type for the whole notebook, and each Select's and Multi-select's options with how many notes have each                                                                   |                                          |
+| `set_property_schema` | Sets a property's type (`null` for none). `options` replaces a Select's or Multi-select's options; one left out is cleared from its notes, and `renames` (old to new) renames one in them | `name`\*, `type`\*, `options`, `renames` |
 
 ## Comments
 

@@ -33,6 +33,8 @@ A tag is a word after `#`, such as `#ideas`. Tags nest with `/`: `#work/plans` i
 
 Properties are a note's own fields, such as `status: reading`, kept at the top of its file as Obsidian keeps them. **Add Property…** in the note's **Metadata** adds one; click or tap a property's name to rename it, change its type or remove it.
 
+A **Select** or **Multi-select** property picks from options shared by every note in the notebook. **Edit Options…** renames, recolours, reorders and deletes options; renaming or deleting one changes every note with it. In the file, a Select is text and a Multi-select a list.
+
 ## Quick Access
 
 **Pin to Quick Access** keeps up to 20 notes at the top of the sidebar, on every device.
