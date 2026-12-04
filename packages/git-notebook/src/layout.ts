@@ -35,7 +35,9 @@ export const FORMAT = 2;
 // back and forth with a newer one on every sync.
 // 4: a note's custom properties are written in its frontmatter (PEN-208). Raised so a client
 // from before renders nothing, instead of writing the files without them on every sync.
-export const RENDER_VERSION = 4;
+// 5: bases (PEN-27) render as `Name.base`. Raised so a client from before renders nothing,
+// instead of writing a base as an empty note.
+export const RENDER_VERSION = 5;
 /** Penmoss's own folder inside `<dir>`. */
 export const PENMOSS_DIR = '.penmoss';
 /** Attachments, as the mirror keeps them (A205). */

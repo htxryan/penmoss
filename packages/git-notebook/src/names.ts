@@ -26,6 +26,7 @@ import {
   type FolderName,
   type MirrorFolder,
 } from '@penmoss/core/mirror';
+import { isBase } from '@penmoss/model/base';
 import { isDeleted, readTitle } from '@penmoss/model/note';
 import { readWorkspace, WORKSPACE_FOLDERS, WORKSPACE_NOTES } from '@penmoss/model/workspace';
 import * as Y from '@y/y';
@@ -62,6 +63,19 @@ export interface Foreign {
   readonly copies: readonly string[];
 }
 
+/** A base's file extension (PEN-27, B3); every other document is a `.md` note. */
+export const BASE_EXT = '.base';
+
+/** Whether a file is one Penmoss renders: a note's `.md` or a base's `.base`. */
+function isRendered(rel: string): boolean {
+  return rel.endsWith('.md') || rel.endsWith(BASE_EXT);
+}
+
+/** A rendered file's name without its extension. */
+function stem(file: string): string {
+  return file.endsWith(BASE_EXT) ? file.slice(0, -BASE_EXT.length) : file.replace(/\.md$/, '');
+}
+
 const FRONTMATTER_ID = /^---\r?\nid: ([0-9A-Z]{26})\r?\n/;
 const decoder = new TextDecoder();
 
@@ -93,7 +107,7 @@ export function foreignOf(
     if (!path.startsWith(root)) continue;
     const rel = path.slice(root.length);
     if (rel.startsWith(`${PENMOSS_DIR}/`) || rel.startsWith(`${ATTACHMENTS_DIR}/`)) continue;
-    if (rel.endsWith('.md')) {
+    if (isRendered(rel)) {
       const id = idOf(path);
       if (id && known.has(id)) {
         if (owns(rel, id)) {
@@ -109,8 +123,9 @@ export function foreignOf(
     for (let i = 0; i < parts.length; i++) {
       reserved.add(`${parts.slice(0, i).join('/')}\0${nameKey(parts[i]!)}`);
     }
+    // A base's name and a note's share one namespace, so `[[Reading]]` names one of them.
     const last = parts.at(-1)!;
-    if (last.endsWith('.md')) noteKeys.add(nameKey(last.slice(0, -3)));
+    if (isRendered(last)) noteKeys.add(nameKey(stem(last)));
   }
   return { reserved, noteKeys, penmoss, paths: paths.sort(), copies: copies.sort() };
 }
@@ -237,7 +252,7 @@ export function assignNames(input: {
   // lost; the file it named is still at head, and keeps the note's name.
   const committed = new Map<string, string[]>();
   for (const [path, id] of foreign.penmoss) {
-    const file = path.slice(path.lastIndexOf('/') + 1, -'.md'.length);
+    const file = stem(path.slice(path.lastIndexOf('/') + 1));
     committed.set(id, [...(committed.get(id) ?? []), file]);
   }
   const names = new Map<string, NoteName & { title: string }>();
@@ -268,7 +283,11 @@ export function assignNames(input: {
   for (const entry of live) {
     if (isDeleted(notes.get(entry.id)!)) continue;
     const dir = entry.folderId === null ? '' : (dirs.get(entry.folderId) ?? '');
-    paths.set(entry.id, `${root}${notePath(dir, names.get(entry.id)!.name)}`);
+    const path = notePath(dir, names.get(entry.id)!.name);
+    paths.set(
+      entry.id,
+      `${root}${isBase(notes.get(entry.id)!) ? `${path.slice(0, -'.md'.length)}${BASE_EXT}` : path}`,
+    );
   }
   return { folders, dirs, names, paths };
 }

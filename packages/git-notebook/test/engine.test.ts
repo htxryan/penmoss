@@ -644,8 +644,8 @@ describe('render versions and determinism (A823)', () => {
     expect([...nb.rendered().keys()].some((path) => /\p{Cf}/u.test(path))).toBe(false);
   });
 
-  it('renders version 4 since properties are written in the frontmatter: an older client stops (PEN-208)', async () => {
-    expect(RENDER_VERSION).toBe(4);
+  it('renders version 4 or later since properties are written in the frontmatter: an older client stops (PEN-208)', async () => {
+    expect(RENDER_VERSION).toBeGreaterThanOrEqual(4);
     const nb = testNotebook();
     const a = await nb.open('A', { create: true });
     const id = a.ops.createNote({ title: 'Overstory', markdown: 'Read it.' });
@@ -655,7 +655,7 @@ describe('render versions and determinism (A823)', () => {
     const info = JSON.parse(
       decoder.decode(nb.remote.read(nb.head()!, '.penmoss/notebook.json')!),
     ) as Record<string, unknown>;
-    expect(info['renderVersion']).toBe(4);
+    expect(info['renderVersion']).toBe(RENDER_VERSION);
     const file = decoder.decode(nb.remote.read(nb.head()!, 'Overstory.md')!);
     expect(file).toMatch(/\nstatus: finished\nrating: 4\.5\n---\n/);
   });

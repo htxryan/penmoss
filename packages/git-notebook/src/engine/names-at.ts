@@ -5,7 +5,14 @@
 import { readWorkspace } from '@penmoss/model/workspace';
 import type * as Y from '@y/y';
 import type { Layout } from '../layout';
-import { assignNames, foreignOf, storedNotePath, type Foreign, type Named } from '../names';
+import {
+  assignNames,
+  BASE_EXT,
+  foreignOf,
+  storedNotePath,
+  type Foreign,
+  type Named,
+} from '../names';
 import type { NotebookReplica } from '../replica';
 
 /** The `.md` files at head under the notebook's directory, outside `.penmoss/`. */
@@ -26,12 +33,16 @@ export function foreignAt(
   idOf: (path: string) => string | null,
   purged: ReadonlySet<string>,
 ): Foreign {
-  const known = new Set([
-    ...replica.noteIds(),
-    ...purged,
-    ...readWorkspace(replica.workspace).notes.map((note) => note.id),
-  ]);
-  return foreignOf(files.keys(), idOf, layout.root, known, owner(replica.workspace, purged));
+  const registered = readWorkspace(replica.workspace).notes.map((note) => note.id);
+  const known = new Set([...replica.noteIds(), ...purged, ...registered]);
+  // A base's file has no frontmatter: it is Penmoss's where Penmoss last put it (B3).
+  const bases = new Map<string, string>();
+  for (const id of registered) {
+    const at = storedNotePath(replica.workspace, id);
+    if (at?.endsWith(BASE_EXT)) bases.set(`${layout.root}${at}`, id);
+  }
+  const ids = (path: string) => (path.endsWith(BASE_EXT) ? (bases.get(path) ?? null) : idOf(path));
+  return foreignOf(files.keys(), ids, layout.root, known, owner(replica.workspace, purged));
 }
 
 /** Every folder's and live note's name and path, around the foreign files. */

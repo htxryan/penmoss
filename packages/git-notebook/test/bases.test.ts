@@ -1,0 +1,103 @@
+/**
+ * Bases in a git notebook (PEN-27, B3): a base renders as `Name.base`, moves, renames, goes to
+ * Trash and comes back like a note, and an older client renders nothing rather than a note.
+ */
+import { emptyBase } from '@penmoss/core/bases';
+import { readBase, setView } from '@penmoss/model/base';
+import { readTitle, setTitle } from '@penmoss/model/note';
+import { describe, expect, it } from 'vitest';
+import { RENDER_VERSION } from '../src';
+import { testNotebook } from './support/notebooks';
+
+const decoder = new TextDecoder();
+
+describe('a base in a git notebook (B3)', () => {
+  it('renders as Name.base beside the notes, owned by where it was put, not frontmatter', async () => {
+    const nb = testNotebook();
+    const a = await nb.open('A', { create: true });
+    const reading = a.ops.createFolder({ name: 'Reading', parentId: null });
+    a.ops.createNote({ title: 'Dune', markdown: 'spice', folderId: reading });
+    const id = a.ops.createNote({
+      title: 'Reading',
+      kind: 'base',
+      folderId: reading,
+      base: {
+        ...emptyBase('v1', { and: ['file.inFolder("Reading")'] }),
+        formulas: { recommend: 'if(rating >= 4, "Recommend", "")' },
+      },
+    });
+    await a.engine.sync();
+    const files = nb.rendered();
+    expect([...files.keys()].sort()).toEqual(['Reading/Dune.md', 'Reading/Reading.base']);
+    expect(files.get('Reading/Reading.base')).toBe(`filters:
+  and:
+    - file.inFolder("Reading")
+formulas:
+  recommend: if(rating >= 4, "Recommend", "")
+views:
+  - type: table
+    name: Table
+    order: [file.name]
+`);
+    // A second device reads the same base, and renders it byte for byte.
+    const b = await nb.open('B');
+    await b.engine.sync();
+    expect(readBase(b.engine.replica.note(id)!).formulas).toEqual({
+      recommend: 'if(rating >= 4, "Recommend", "")',
+    });
+    expect((await b.engine.renderAll(nb.head()!)).wanted).toEqual(
+      (await a.engine.renderAll(nb.head()!)).wanted,
+    );
+  });
+
+  it('a view changed, a rename and a move rewrite its file; Trash removes it, restore brings it back', async () => {
+    const nb = testNotebook();
+    const a = await nb.open('A', { create: true });
+    const id = a.ops.createNote({ title: 'Projects', kind: 'base', base: emptyBase('v1') });
+    await a.engine.sync();
+    expect(nb.rendered().has('Projects.base')).toBe(true);
+
+    setView(a.engine.replica.note(id)!, { id: 'v1', type: 'kanban', name: 'Board' });
+    await a.engine.sync();
+    expect(nb.rendered().get('Projects.base')).toContain('type: kanban\n    name: Board');
+
+    setTitle(a.engine.replica.note(id)!, 'Work');
+    const archive = a.ops.createFolder({ name: 'Archive', parentId: null });
+    a.ops.move(id, archive);
+    await a.engine.sync();
+    expect([...nb.rendered().keys()]).toEqual(['Archive/Work.base']);
+
+    a.ops.trash(id);
+    await a.engine.sync();
+    expect([...nb.rendered().keys()]).toEqual([]);
+    a.ops.restore(id);
+    await a.engine.sync();
+    expect([...nb.rendered().keys()]).toEqual(['Archive/Work.base']);
+    expect(readTitle(a.engine.replica.note(id)!)).toBe('Work');
+  });
+
+  it('a .base file someone else wrote is theirs: a base never takes its name or rewrites it', async () => {
+    const nb = testNotebook();
+    const a = await nb.open('A', { create: true });
+    await a.engine.sync();
+    await nb.remote.commitAs(nb.branch, { 'Reading.base': 'views: []\n' });
+    a.ops.createNote({ title: 'Reading', kind: 'base' });
+    await a.engine.sync();
+    const files = nb.rendered();
+    expect(files.get('Reading.base')).toBe('views: []\n');
+    const mine = [...files.keys()].filter((path) => path !== 'Reading.base');
+    expect(mine).toEqual([expect.stringMatching(/^Reading \(\w+\)\.base$/)]);
+  });
+
+  it('a client from before bases renders nothing once a newer one has written the notebook', async () => {
+    expect(RENDER_VERSION).toBe(5);
+    const nb = testNotebook();
+    const a = await nb.open('A', { create: true });
+    a.ops.createNote({ title: 'Reading', kind: 'base' });
+    await a.engine.sync();
+    const info = JSON.parse(
+      decoder.decode(nb.remote.read(nb.head()!, '.penmoss/notebook.json')!),
+    ) as Record<string, unknown>;
+    expect(info['renderVersion']).toBe(5);
+  });
+});

@@ -14,6 +14,8 @@ import { parseAttachmentPath } from '@penmoss/core/attachments';
 import { blocksOf, reuseBlocks } from '@penmoss/core/diff-apply';
 import type { DocJson } from '@penmoss/core/links';
 import { noteHeadings, noteSections, type NoteSection } from '@penmoss/core/search';
+import { baseYaml } from '@penmoss/core/bases';
+import { isBase, readBase } from './base';
 import { NOTE_ROOT } from './replica';
 import { readAiSetting, readDescription, readIdentity, readTitle } from './note';
 import { frontmatterTags, noteTags } from './tags';
@@ -190,6 +192,9 @@ function searchParts(body: PMNode): { headings: string; sections: NoteSection[] 
  * as frontmatter, then the body. No id or dates, so only content differs.
  */
 export function versionMarkdown(doc: Y.Doc): string {
+  // A base's version is its `.base` file, shown as a YAML code block so History's views (the
+  // rendered version, the diff, Android's text) read it as the file (PEN-27, B3).
+  if (isBase(doc)) return `\`\`\`yaml\n${baseYaml(readBase(doc))}\`\`\`\n`;
   const title = readTitle(doc);
   const tags = frontmatterTags(doc);
   const frontmatter = createFrontmatter({

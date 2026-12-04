@@ -121,7 +121,11 @@ export function testNotebook(
       const out = new Map<string, string>();
       if (!head) return out;
       for (const [path, blob] of remote.commits.get(head)!.tree) {
-        if (!path.startsWith(root) || !path.endsWith('.md') || path.startsWith(`${root}.penmoss/`))
+        if (
+          !path.startsWith(root) ||
+          !(path.endsWith('.md') || path.endsWith('.base')) ||
+          path.startsWith(`${root}.penmoss/`)
+        )
           continue;
         out.set(path.slice(root.length), new TextDecoder().decode(remote.blobs.get(blob)));
       }

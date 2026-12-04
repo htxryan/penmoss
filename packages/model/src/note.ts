@@ -23,7 +23,11 @@ export const META_DESCRIPTION = 'description';
 /** A note's or a folder's own AI Descriptions value, `on` or `off` (absent is Inherit). */
 export const AI_DESCRIPTION_ATTR = 'aiDescription';
 
-export type NoteKind = 'note' | 'daily' | 'weekly';
+/**
+ * What a document is: a note, a daily or weekly note, or a base (PEN-27, B3), a saved query over
+ * notes whose definition `./base` keeps and which renders as `Name.base`, never as a note.
+ */
+export type NoteKind = 'note' | 'daily' | 'weekly' | 'base';
 
 export interface NoteIdentity {
   readonly id: string;
@@ -82,7 +86,9 @@ export function readIdentity(doc: Y.Doc): Partial<NoteIdentity> {
   return {
     ...(typeof id === 'string' ? { id } : {}),
     ...(typeof created === 'string' ? { created } : {}),
-    ...(kind === 'note' || kind === 'daily' || kind === 'weekly' ? { kind } : {}),
+    ...(kind === 'note' || kind === 'daily' || kind === 'weekly' || kind === 'base'
+      ? { kind }
+      : {}),
     ...(typeof period === 'string' ? { period } : {}),
   };
 }

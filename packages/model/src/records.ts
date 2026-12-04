@@ -32,6 +32,7 @@ import {
 import type { NoteKind } from './note';
 
 export { LINKS_VERSION, linksField, needsLinks, needsValues, withoutLinks } from './record';
+import { isBaseAttr } from './base';
 import { NOTE_META } from './note';
 import { NOTE_ROOT } from './replica';
 import { META_TAG_PREFIX, noteTags } from './tags';
@@ -256,7 +257,8 @@ function remapLinks(root: Y.Node, links: ReadonlyMap<string, string>): void {
 /**
  * A copy of a note as a new note (T68: Duplicate, #227, and a copy to another notebook, #230):
  * a new id and creation time, the title given, the body in fresh Yjs items (no shared history),
- * the frontmatter tags unless `tags` is false, and its properties (PEN-208). Comments stay with the original: they were
+ * the frontmatter tags unless `tags` is false, and its properties (PEN-208); a base's copy is a
+ * base with its definition (PEN-27). Comments stay with the original: they were
  * about that note.
  */
 export function copyNote(state: Uint8Array, options: NoteCopyOptions): NoteRecord {
@@ -266,7 +268,9 @@ export function copyNote(state: Uint8Array, options: NoteCopyOptions): NoteRecor
   const copy = new Y.Doc();
   try {
     copy.transact(() => {
-      initNote(copy, { id, created: isoWithOffset(now), kind: 'note' }, options.title);
+      // A base's copy is a base, with its definition (PEN-27); every other copy is a note.
+      const kind = readIdentity(source).kind === 'base' ? 'base' : 'note';
+      initNote(copy, { id, created: isoWithOffset(now), kind }, options.title);
       const meta = copy.get(NOTE_META);
       if (options.tags !== false) {
         for (const [key, value] of source.get(NOTE_META).attrEntries()) {
@@ -275,7 +279,9 @@ export function copyNote(state: Uint8Array, options: NoteCopyOptions): NoteRecor
       }
       // Properties always travel with the note (PEN-208): they are part of what it says.
       for (const [key, value] of source.get(NOTE_META).attrEntries()) {
-        if (isPropertyAttr(String(key))) meta.setAttr(String(key), value);
+        if (isPropertyAttr(String(key)) || isBaseAttr(String(key))) {
+          meta.setAttr(String(key), value);
+        }
       }
       copy.get(NOTE_ROOT).applyDelta(source.get(NOTE_ROOT).toDeltaDeep());
       if (options.links && options.links.size > 0) remapLinks(copy.get(NOTE_ROOT), options.links);

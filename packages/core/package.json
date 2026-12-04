@@ -31,6 +31,7 @@
     "./safe-href": "./src/markdown/safe-href.ts",
     "./tags": "./src/tags.ts",
     "./properties": "./src/properties.ts",
+    "./bases": "./src/bases/index.ts",
     "./periodic": "./src/periodic.ts",
     "./diff": "./src/diff.ts",
     "./frontmatter-fence": "./src/frontmatter-fence.ts",

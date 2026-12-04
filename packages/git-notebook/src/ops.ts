@@ -4,6 +4,8 @@
  * carries it. The rules are the apps': the same WorkspaceDoc and note helpers, ids from
  * `@penmoss/core`, and the notebook's own settings (A827: the `notebook/` keys).
  */
+import { emptyBase, type BaseDefinition } from '@penmoss/core/bases';
+import { writeBase } from '@penmoss/model/base';
 import { parseMarkdown } from '@penmoss/core';
 import { ulid } from '@penmoss/core/ids';
 import { isSha256, MAX_ATTACHMENT_BYTES, sha256Hex } from '@penmoss/core/attachments';
@@ -139,6 +141,8 @@ export class NotebookOps {
     readonly body?: Parameters<typeof docToDelta>[0] | null;
     readonly markdown?: string;
     readonly kind?: NoteKind;
+    /** A base's definition (kind `base`); without one, a base with one Table (PEN-27). */
+    readonly base?: BaseDefinition;
   }): string {
     const id = input.id ?? this.newId();
     const folderId = input.folderId ?? null;
@@ -158,6 +162,7 @@ export class NotebookOps {
       const body =
         input.body ?? (input.markdown === undefined ? null : parseMarkdown(input.markdown).doc);
       if (body) doc.get(NOTE_ROOT).applyDelta(docToDelta(body));
+      if (input.kind === 'base') writeBase(doc, input.base ?? emptyBase(this.newId()));
     });
     registerNote(this.workspace, { id, folderId });
     return id;
