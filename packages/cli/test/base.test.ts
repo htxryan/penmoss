@@ -81,6 +81,15 @@ describe('penmoss base (PEN-272)', () => {
     expect(table.stdout).toBe(
       'Table: 3 notes\n| Name | status | rating |\n| --- | --- | --- |\n| Dune | Reading | 5 |\n| Piranesi | Finished | 4 |\n| Overstory | To Read | 3 |\n',
     );
+    // The table shows one page too, and says where the next starts.
+    const firstPage = await penmoss(nb, ['base', 'query', 'Reading List', '--limit', '2']);
+    expect(firstPage.stdout).toBe(
+      'Table: 3 notes, rows 1–2 shown\n| Name | status | rating |\n| --- | --- | --- |\n| Dune | Reading | 5 |\n| Piranesi | Finished | 4 |\nNext: --offset 2\n',
+    );
+    const lastPage = await penmoss(nb, ['base', 'query', 'Reading List', '--offset', '2']);
+    expect(lastPage.stdout).toBe(
+      'Table: 3 notes, row 3 shown\n| Name | status | rating |\n| --- | --- | --- |\n| Overstory | To Read | 3 |\n',
+    );
     const page = await json(nb, ['base', 'query', 'Reading List', '--limit', '2']);
     expect(page).toMatchObject({ total: 3, next: 2 });
     expect((page['rows'] as { title: string }[]).map((row) => row.title)).toEqual([
