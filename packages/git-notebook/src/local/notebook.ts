@@ -21,7 +21,8 @@ import { matchNoteRef, notebookTag, noteRefNamer, parseNoteRef } from '@penmoss/
 import type { PeriodKind } from '@penmoss/core/periodic';
 import type { TagPromptNote } from '@penmoss/core/ai-description';
 import type { DescribedTag } from '@penmoss/core/tags';
-import type { SortMode } from '@penmoss/core/workspace';
+import { folderPath, type SortMode } from '@penmoss/core/workspace';
+import { emptyBase, folderFilter } from '@penmoss/core/bases';
 import {
   applyPlan,
   baseConflict,
@@ -638,6 +639,22 @@ export class LocalNotebook {
   /** `GET /api/folders`: a folder's subfolders and notes in app order (by id or path). */
   listFolder(input: { readonly folderId?: string; readonly path?: string }, limit?: number) {
     return this.folderer.listFolder(input, limit);
+  }
+
+  /**
+   * New Base (PEN-27, B2): a base with one Table in `folderId` (null: the top level), filtered to
+   * that folder's notes, as the Mac's New Base makes it. Returns its id.
+   */
+  createBase(input: { readonly folderId: string | null; readonly title?: string }): string {
+    const folderId = input.folderId;
+    const path =
+      folderId === null ? null : folderPath(readWorkspace(this.ops.workspace).folders, folderId);
+    if (folderId !== null && path === null) {
+      throw new LocalError(422, 'folder_not_found', 'No such folder');
+    }
+    const base = emptyBase(ulid(this.clock()), path ? folderFilter(path) : undefined);
+    const title = input.title?.replace(/[\r\n]+/g, ' ').trim() ?? '';
+    return this.notes.op(() => this.ops.createNote({ title, folderId, kind: 'base', base }));
   }
 
   /** `POST /api/folders`: idempotent by id, and with `reuseName` by name under the parent. */

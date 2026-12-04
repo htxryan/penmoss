@@ -1,12 +1,17 @@
 package app.penmoss.ui.note
 
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
+import app.penmoss.data.BASE_KIND
 import app.penmoss.editor.PeriodicNoteRequest
 import app.penmoss.engine.bridge.PeriodKind
 import app.penmoss.ui.NOTE_ROUTE
 import app.penmoss.ui.PERIODIC_ROUTE
 import app.penmoss.ui.RootUi
+import app.penmoss.ui.bases.BaseRoute
 import app.penmoss.ui.graph.graphRoute
 import app.penmoss.ui.leave
 import app.penmoss.ui.markNoteMade
@@ -17,6 +22,7 @@ import app.penmoss.ui.periodicArguments
 import app.penmoss.ui.periodicScreenId
 import app.penmoss.ui.replaceWithNote
 import app.penmoss.ui.settings.SettingsRoutes
+import kotlinx.coroutines.flow.map
 
 /** A note's screen (T32, T38), and Today, a calendar day or a week's note (T40 P5). */
 internal fun NavGraphBuilder.noteRoutes(root: RootUi) {
@@ -24,6 +30,17 @@ internal fun NavGraphBuilder.noteRoutes(root: RootUi) {
     val nav = root.nav
     composable(NOTE_ROUTE, arguments = noteArguments) { entry ->
         val id = entry.arguments?.getString("id") ?: return@composable
+        val create = newNoteRequest(entry)
+        // A base (PEN-27) opens to its own screen; a note to the editor. A new note is a note.
+        val kind by remember(id) { graph.store.editor.observeNote(id).map { it?.kind ?: "note" } }
+            .collectAsState(initial = if (create != null) "note" else null)
+        when (kind) {
+            null -> return@composable
+            BASE_KIND -> {
+                BaseRoute(graph, id, onBack = { nav.leave(entry) })
+                return@composable
+            }
+        }
         // New note (T38): the editor makes it with this id and it is filed in the folder chosen.
         NoteRoute(
             graph,
@@ -34,7 +51,7 @@ internal fun NavGraphBuilder.noteRoutes(root: RootUi) {
             onLocalGraph = { nav.open(graphRoute(id)) },
             heading = entry.arguments?.getString("heading"),
             onOpenTag = root::openTag,
-            create = newNoteRequest(entry),
+            create = create,
             onMade = entry::markNoteMade,
             onSyncStorage = { nav.open(SettingsRoutes.notebook(graph.localId, app.penmoss.git.NotebookTab.SYNC)) },
             // Leaves the note (its last edits are stored as it goes), then moves it to Trash.

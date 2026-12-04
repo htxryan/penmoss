@@ -73,7 +73,7 @@ class OfflineSearch(
                 SimpleSQLiteQuery(
                     "SELECT t.noteId AS noteId, matchinfo(note_text_fts, 'pcx') AS info, t.tokens AS tokens, n.title AS title, n.updatedAt AS updatedAt " +
                         "FROM note_text_fts JOIN note_texts t ON t.rowid = note_text_fts.rowid JOIN notes n ON n.id = t.noteId " +
-                        "WHERE note_text_fts MATCH ? AND n.deleted = 0 AND n.gone = 0$where",
+                        "WHERE note_text_fts MATCH ? AND n.deleted = 0 AND n.gone = 0 AND n.kind != 'base'$where",
                     args.toTypedArray(),
                 ),
             )
@@ -103,7 +103,7 @@ class OfflineSearch(
             val count = dao.count(
                 SimpleSQLiteQuery(
                     "SELECT COUNT(*) FROM note_text_fts JOIN note_texts t ON t.rowid = note_text_fts.rowid JOIN notes n ON n.id = t.noteId " +
-                        "WHERE note_text_fts MATCH ? AND n.deleted = 0 AND n.gone = 0",
+                        "WHERE note_text_fts MATCH ? AND n.deleted = 0 AND n.gone = 0 AND n.kind != 'base'",
                     arrayOf(unit.phrases.joinToString(" ")),
                 ),
             ).toDouble()
@@ -322,8 +322,8 @@ class OfflineSearch(
         args += limit + skip.size
         return dao.unindexed(
             SimpleSQLiteQuery(
-                "SELECT n.id AS id, n.title AS title, n.excerpt AS excerpt, n.updatedAt AS updatedAt, n.folderId AS folderId, n.position AS position " +
-                    "FROM notes n WHERE n.deleted = 0 AND n.gone = 0 " +
+                "SELECT n.id AS id, n.title AS title, n.excerpt AS excerpt, n.updatedAt AS updatedAt, n.folderId AS folderId, n.position AS position, n.kind AS kind " +
+                    "FROM notes n WHERE n.deleted = 0 AND n.gone = 0 AND n.kind != 'base' " +
                     "AND NOT EXISTS (SELECT 1 FROM note_texts t WHERE t.noteId = n.id) " +
                     "AND (n.title LIKE ? ESCAPE '\\' OR n.excerpt LIKE ? ESCAPE '\\')$where " +
                     "ORDER BY n.updatedAt DESC LIMIT ?",

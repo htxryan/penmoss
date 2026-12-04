@@ -103,7 +103,7 @@ export function TrashView() {
             return (
               <li key={entry.id} className="trash-item" data-note-id={entry.id}>
                 <div className="trash-info">
-                  <Icon name="file" />
+                  <Icon name={entry.base ? 'base' : 'file'} />
                   <span className="trash-title">{title}</span>
                   <span className="muted">
                     Deleted {shortWhen(entry.deletedAt)}

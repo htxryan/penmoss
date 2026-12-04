@@ -103,6 +103,28 @@ views:
   });
 });
 
+describe('New Base (PEN-27, B2)', () => {
+  it('makes a base with one Table, filtered to its folder, or over every note at the top level', async () => {
+    const nb = testNotebook();
+    const clone = await nb.open('Phone', { create: true });
+    const notebook = new LocalNotebook(clone.ops, nb.clock);
+    const books = clone.ops.createFolder({ name: 'Books', parentId: null });
+    const sf = clone.ops.createFolder({ name: 'Sci-fi', parentId: books });
+    const inFolder = notebook.createBase({ folderId: sf });
+    const top = notebook.createBase({ folderId: null });
+    const doc = clone.engine.replica.note(inFolder)!;
+    expect(readBase(doc).filters).toEqual({ and: ['file.inFolder("Books/Sci-fi")'] });
+    expect(readBase(doc).views.map((view) => [view.type, view.name])).toEqual([['table', 'Table']]);
+    expect(readBase(clone.engine.replica.note(top)!).filters).toBeUndefined();
+    expect(notebook.listFolder({ folderId: sf }).notes).toEqual([
+      expect.objectContaining({ id: inFolder, kind: 'base' }),
+    ]);
+    expect(() => notebook.createBase({ folderId: 'nowhere' })).toThrow(
+      expect.objectContaining({ status: 422, code: 'folder_not_found' }) as unknown,
+    );
+  });
+});
+
 describe('the note tools leave bases out, or name them (PEN-27)', () => {
   it('search, list_recent and tags skip a base; list_folder names it; read and edit refuse it', async () => {
     const nb = testNotebook();

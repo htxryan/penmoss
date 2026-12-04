@@ -1122,6 +1122,8 @@ export const CLICK_NAMES: readonly string[] = [
   'tree.folder-name.cancel',
   'tree.folder-name.save',
   'tree.more.new-folder',
+  // New Base in Android's overflow menu (PEN-27); the Mac's is the base.new command.
+  'tree.more.new-base',
   'tree.more.reorder',
   'tree.reorder.done',
   // File → Import Obsidian Vault… (PEN-208 T5): its dialog's buttons and notebook.

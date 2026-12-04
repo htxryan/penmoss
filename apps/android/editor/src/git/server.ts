@@ -372,6 +372,14 @@ export class LocalServer {
         return done({ folders: this.folderTrash() });
       case 'createFolder':
         return this.createFolder(args);
+      // New Base (PEN-27): a base with one Table, filtered to its folder, as the Mac makes it.
+      case 'createBase': {
+        const folderId = args['folderId'] ?? null;
+        if (folderId !== null && typeof folderId !== 'string') {
+          return refusal(400, 'invalid_request', 'folderId must be a folder id or null');
+        }
+        return done({ id: await this.write(() => this.notebook.createBase({ folderId })) });
+      }
       case 'setRootSortMode':
         return done(await this.write(() => this.notebook.patchRoot(sortModeOf(args['sortMode']))));
       case 'aiSetting':
@@ -606,11 +614,14 @@ export class LocalServer {
     for (const key of ['template.daily', 'template.weekly']) {
       if (typeof settings[key] === 'string') shown[key] = settings[key];
     }
-    const kinds = new Map<string, { kind: string; period: string }>();
+    const kinds = new Map<string, { kind: string; period?: string }>();
     for (const note of workspace.notes) {
       const info = this.notebook.describe(note.id, note.folderId);
       if (info && (info.kind === 'daily' || info.kind === 'weekly') && info.period) {
         kinds.set(note.id, { kind: info.kind, period: info.period });
+      } else if (info?.kind === 'base') {
+        // A base (PEN-27): its own row and icon, left out of the note lists.
+        kinds.set(note.id, { kind: 'base' });
       }
     }
     const tree = {
@@ -740,7 +751,9 @@ export class LocalServer {
         deleted: info.deleted,
         ...(info.kind === 'daily' || info.kind === 'weekly'
           ? { kind: info.kind, period: info.period }
-          : {}),
+          : info.kind === 'base'
+            ? { kind: 'base' }
+            : {}),
         links,
         // A note in Trash keeps no tags (T18), as the server's index.
         tags: info.deleted ? [] : [...info.tags].sort(),

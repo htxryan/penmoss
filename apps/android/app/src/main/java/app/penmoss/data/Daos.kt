@@ -66,13 +66,13 @@ interface NoteDao {
     suspend fun updateContentState(id: String, cursor: String?, epoch: String?, contentClock: Long, gone: Boolean)
 
     @Query(
-        "SELECT id, title, excerpt, updatedAt, folderId, position FROM notes " +
+        "SELECT id, title, excerpt, updatedAt, folderId, position, kind FROM notes " +
             "WHERE deleted = 0 AND gone = 0 ORDER BY updatedAt DESC, id",
     )
     fun observeList(): Flow<List<NoteListRow>>
 
-    /** How many live notes the phone holds, Trash left out: a notebook's page's Notes row (PEN-148). */
-    @Query("SELECT COUNT(*) FROM notes WHERE deleted = 0 AND gone = 0")
+    /** How many live notes the phone holds, Trash and bases left out: a notebook's page's Notes row (PEN-148). */
+    @Query("SELECT COUNT(*) FROM notes WHERE deleted = 0 AND gone = 0 AND kind != 'base'")
     suspend fun liveCount(): Int
 
     /** The ids of the notes held (in Trash or not) that end with [end]: a short reference's clashes (PEN-69). */
@@ -81,7 +81,7 @@ interface NoteDao {
 
     /** The live notes of [ids] (T51, A946: Quick Access), in no order; trashed and unknown ones left out. */
     @Query(
-        "SELECT id, title, excerpt, updatedAt, folderId, position FROM notes " +
+        "SELECT id, title, excerpt, updatedAt, folderId, position, kind FROM notes " +
             "WHERE deleted = 0 AND gone = 0 AND id IN (:ids)",
     )
     fun observeListOf(ids: List<String>): Flow<List<NoteListRow>>
@@ -107,7 +107,7 @@ interface NoteDao {
 
     /** Live notes most recently used first: opened here or edited anywhere, whichever is later (FD7). */
     @Query(
-        "SELECT id, title, excerpt, updatedAt, folderId, position FROM notes " +
+        "SELECT id, title, excerpt, updatedAt, folderId, position, kind FROM notes " +
             "WHERE deleted = 0 AND gone = 0 ORDER BY MAX(openedAt, updatedAt) DESC, id DESC LIMIT :limit",
     )
     fun observeRecent(limit: Int): Flow<List<NoteListRow>>
@@ -318,13 +318,13 @@ interface NoteDao {
 
     /** Trash as this phone knows it: every note it holds in Trash, newest first. */
     @Query(
-        "SELECT id, title, updatedAt, trashChange, trashChangeAt FROM notes WHERE deleted = 1 AND gone = 0 " +
+        "SELECT id, title, updatedAt, trashChange, trashChangeAt, kind FROM notes WHERE deleted = 1 AND gone = 0 " +
             "ORDER BY CASE WHEN trashChange IN (1, 2, 5) THEN trashChangeAt ELSE updatedAt END DESC, id",
     )
     fun observeTrash(): Flow<List<TrashRow>>
 
-    /** The phone's notes for wikilinks (A303), newest first. */
-    @Query("SELECT id, title, folderId FROM notes WHERE deleted = 0 AND gone = 0 ORDER BY updatedAt DESC, id")
+    /** The phone's notes for wikilinks (A303), newest first; bases are no link's target (PEN-27). */
+    @Query("SELECT id, title, folderId FROM notes WHERE deleted = 0 AND gone = 0 AND kind != 'base' ORDER BY updatedAt DESC, id")
     fun observeDirectory(): Flow<List<DirectoryRow>>
 }
 

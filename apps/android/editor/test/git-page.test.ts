@@ -1002,6 +1002,28 @@ describe('duplicate, and moving or copying between notebooks on the phone (PEN-2
   });
 });
 
+describe('bases on the phone (PEN-27)', () => {
+  it('makes a base filtered to its folder, and names it in the tree and the changes', async () => {
+    const phone = fakeApp({ remote: new MemoryRemote() });
+    await phone.app.call('open', { notebookId: NOTEBOOK, name: 'Work', create: true });
+    await settle(phone.app);
+    await phone.call('createFolder', { id: FOLDER, name: 'Plans', parentId: null });
+    expect((await phone.call('createBase', { folderId: 7 })).status).toBe(400);
+    const made = await phone.call('createBase', { folderId: FOLDER });
+    expect(made.status).toBe(200);
+    const id = made.json!['id'] as string;
+    const tree = (await phone.call('tree')).json as {
+      notes: Array<{ id: string; folderId: string | null; kind?: string; period?: string }>;
+    };
+    expect(tree.notes).toEqual([expect.objectContaining({ id, folderId: FOLDER, kind: 'base' })]);
+    expect(tree.notes[0]).not.toHaveProperty('period');
+    const changes = (await phone.call('changes', { since: 0 })).json as {
+      notes: Array<{ id: string; kind?: string; tags: string[] }>;
+    };
+    expect(changes.notes).toEqual([expect.objectContaining({ id, kind: 'base', tags: [] })]);
+  });
+});
+
 describe('the guard (A876)', () => {
   it('names the notes a commit deletes for good from the head the app reads, never the page', async () => {
     const remote = new MemoryRemote();

@@ -56,6 +56,12 @@ interface PenmossApi {
     suspend fun duplicateNote(noteId: String): DuplicatedNote = throw UnsupportedOperationException("duplicateNote")
 
     /**
+     * New Base (PEN-27): a base with one Table in [folderId] (null: the top level), filtered to
+     * that folder's notes, as the Mac's New Base makes it. Its id.
+     */
+    suspend fun createBase(folderId: String?): CreatedBase = throw UnsupportedOperationException("createBase")
+
+    /**
      * Move to Notebook… and Copy to Notebook… (PEN-217), in three steps on two notebooks' engine
      * pages: what crosses from this notebook (`POST /api/transfer/bundle`: the notes, folders with
      * everything in them, and the files they show), passed as it is to the other's [transferTake].

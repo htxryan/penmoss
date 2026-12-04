@@ -19,6 +19,7 @@ import app.penmoss.engine.api.ClipNote
 import app.penmoss.engine.api.ClipRead
 import app.penmoss.engine.api.DailyNoteRef
 import app.penmoss.engine.api.DeviceSettingsReply
+import app.penmoss.engine.api.CreatedBase
 import app.penmoss.engine.api.DuplicatedNote
 import app.penmoss.engine.api.FiledNote
 import app.penmoss.engine.api.FolderPatch
@@ -142,6 +143,9 @@ class GitNotebookApi(
 
     override suspend fun duplicateNote(noteId: String): DuplicatedNote =
         read("duplicateNote", DuplicatedNote.serializer()) { put("id", noteId) }
+
+    override suspend fun createBase(folderId: String?): CreatedBase =
+        read("createBase", CreatedBase.serializer()) { put("folderId", folderId?.let(::JsonPrimitive) ?: JsonNull) }
 
     override suspend fun transferBundle(notes: List<String>, folders: List<String>): JsonObject =
         read("transferBundle", TransferBundleReply.serializer(), transferItems(notes, folders)).bundle

@@ -173,6 +173,15 @@ fun HomeScreen(ui: HomeUi, actions: HomeActions) {
                                     },
                                     modifier = Modifier.testTag("homeNewFolder"),
                                 )
+                                // New Base (PEN-27): a base over every note, as the Mac's notebook menu makes it.
+                                DropdownMenuItem(
+                                    text = { Text("New Base") },
+                                    onClick = trackedClick("tree.more.new-base") {
+                                        more = false
+                                        actions.onNewBase()
+                                    },
+                                    modifier = Modifier.testTag("homeNewBase"),
+                                )
                                 // The notebook heading's actions (T52 item 10), now the heading is the title (A1613).
                                 DropdownMenuItem(
                                     text = { Text("Sort Order…") },

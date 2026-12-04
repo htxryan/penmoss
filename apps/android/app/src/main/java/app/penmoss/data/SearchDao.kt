@@ -50,7 +50,7 @@ interface SearchDao {
     fun observeTagsOf(noteId: String): Flow<List<String>>
 
     /** Each live note's tags (T40 P6, TG1): what the tag browser builds its tree from. */
-    @Query("SELECT t.noteId AS noteId, t.tag AS tag FROM note_tags t JOIN notes n ON n.id = t.noteId WHERE n.deleted = 0 AND n.gone = 0")
+    @Query("SELECT t.noteId AS noteId, t.tag AS tag FROM note_tags t JOIN notes n ON n.id = t.noteId WHERE n.deleted = 0 AND n.gone = 0 AND n.kind != 'base'")
     fun observeNoteTags(): Flow<List<NoteTagEntity>>
 
     /**
@@ -58,7 +58,7 @@ interface SearchDao {
      * than LIKE: `_` is a letter in a tag and a wildcard in LIKE.
      */
     @Query(
-        "SELECT id, title, excerpt, updatedAt, folderId, position FROM notes WHERE deleted = 0 AND gone = 0 AND id IN " +
+        "SELECT id, title, excerpt, updatedAt, folderId, position, kind FROM notes WHERE deleted = 0 AND gone = 0 AND kind != 'base' AND id IN " +
             "(SELECT noteId FROM note_tags WHERE tag = :tag OR substr(tag, 1, length(:tag) + 1) = :tag || '/') " +
             "ORDER BY updatedAt DESC, id",
     )
@@ -86,7 +86,7 @@ interface SearchDao {
     suspend fun tagsOfNotes(noteIds: List<String>): List<NoteTagEntity>
 
     /** How many live notes the index holds and their words in all (bm25's statistics). */
-    @Query("SELECT COUNT(*) AS notes, TOTAL(t.tokens) AS tokens FROM note_texts t JOIN notes n ON n.id = t.noteId WHERE n.deleted = 0 AND n.gone = 0")
+    @Query("SELECT COUNT(*) AS notes, TOTAL(t.tokens) AS tokens FROM note_texts t JOIN notes n ON n.id = t.noteId WHERE n.deleted = 0 AND n.gone = 0 AND n.kind != 'base'")
     suspend fun stats(): FtsStatsRow
 
     /** A count (the live notes a clause matches, for its idf). */

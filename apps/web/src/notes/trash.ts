@@ -35,6 +35,8 @@ export interface TrashEntry {
   readonly deletedAt: number;
   /** Its folder when deleted (null: top level; undefined: not recorded here). */
   readonly folderId?: string | null;
+  /** A base (PEN-27): its own icon. */
+  readonly base?: true;
 }
 
 /** What Trash needs from the notes service. */
@@ -95,6 +97,7 @@ export class Trash {
         title: meta.title,
         deletedAt: meta.deletedAt ?? meta.updatedAt,
         ...(meta.deletedFrom !== undefined ? { folderId: meta.deletedFrom } : {}),
+        ...(meta.kind === 'base' ? { base: true as const } : {}),
       }))
       .sort((a, b) => b.deletedAt - a.deletedAt);
   }

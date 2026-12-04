@@ -1,6 +1,7 @@
 package app.penmoss.ui.common
 
 import androidx.compose.runtime.Immutable
+import app.penmoss.data.BASE_KIND
 import app.penmoss.data.FolderEntity
 import app.penmoss.data.NoteListRow
 import app.penmoss.engine.tree.FolderRow
@@ -13,7 +14,15 @@ import java.time.ZoneId
  * Compose (off the main thread), so a row does no formatting while it scrolls.
  */
 @Immutable
-data class NoteItem(val id: String, val title: String, val excerpt: String, val date: String, val updatedAt: Long = 0)
+data class NoteItem(
+    val id: String,
+    val title: String,
+    val excerpt: String,
+    val date: String,
+    val updatedAt: Long = 0,
+    /** A base (PEN-27): its own icon, and it opens to its table. */
+    val base: Boolean = false,
+)
 
 /** A folder as the lists show it. */
 @Immutable
@@ -55,6 +64,7 @@ object Items {
         excerpt = row.excerpt.replace(WHITESPACE, " ").trim().take(EXCERPT_CHARS),
         date = if (row.updatedAt > 0) dates.label(row.updatedAt) else "",
         updatedAt = row.updatedAt,
+        base = row.kind == BASE_KIND,
     )
 
     /** A folder's subfolders and notes in the order every client shows them (A17). */

@@ -322,6 +322,10 @@ data class PropertyNameList(val properties: List<PropertyName> = emptyList())
 @Serializable
 data class DuplicatedNote(val id: String, val title: String = "", val folderId: String? = null)
 
+/** The engine page's `createBase` answer (PEN-27): the new base's id. */
+@Serializable
+data class CreatedBase(val id: String)
+
 /**
  * `POST /api/transfer/take`'s answer (PEN-217): each note's and folder's copy by its original's
  * id, and the files neither notebook had, so not copied.

@@ -75,7 +75,7 @@ export function RecentSection({
                   event.dataTransfer.effectAllowed = 'copyLink';
                 }}
               >
-                <Icon name="file" size={16} />
+                <Icon name={note.kind === 'base' ? 'base' : 'file'} size={16} />
                 <span className="label">{displayTitle(note.title)}</span>
               </a>
             </li>

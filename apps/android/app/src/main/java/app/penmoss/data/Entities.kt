@@ -382,6 +382,8 @@ data class TrashRow(
     val updatedAt: Long,
     val trashChange: Int,
     val trashChangeAt: Long,
+    /** `base` for a base (PEN-27): its icon in Trash. */
+    val kind: String = "note",
 )
 
 /** A move to Trash a restore elsewhere overruled, not said yet ([NoteEntity.trashNotice]). */
@@ -394,6 +396,8 @@ data class NoteListRow(
     val updatedAt: Long,
     val folderId: String?,
     val position: String,
+    /** `base` for a base (PEN-27): its own icon, and it opens to its table. Else a note's kind. */
+    val kind: String = "note",
 )
 
 /** A daily or weekly note's kind and period (T40 P5): what the Journal calendar marks. */
