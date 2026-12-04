@@ -24,7 +24,7 @@ import type { DescribedTag } from '@penmoss/core/tags';
 import { folderPath, type SortMode } from '@penmoss/core/workspace';
 import { type QueryJson, emptyBase, folderFilter } from '@penmoss/core/bases';
 import type { BaseChange } from '@penmoss/model/base-edit';
-import { type BaseScreen, LocalBases } from './bases';
+import { type BaseScreen, LocalBases, checkedBaseYaml } from './bases';
 import {
   applyPlan,
   baseConflict,
@@ -888,7 +888,11 @@ export class LocalNotebook {
    * New Base (PEN-27, B2): a base with one Table in `folderId` (null: the top level), filtered to
    * that folder's notes, as the Mac's New Base makes it. Returns its id.
    */
-  createBase(input: { readonly folderId: string | null; readonly title?: string }): string {
+  createBase(input: {
+    readonly folderId: string | null;
+    readonly title?: string;
+    readonly yaml?: string;
+  }): string {
     const folderId = input.folderId;
     const path =
       folderId === null ? null : folderPath(readWorkspace(this.ops.workspace).folders, folderId);
@@ -897,7 +901,38 @@ export class LocalNotebook {
     }
     const base = emptyBase(ulid(this.clock()), path ? folderFilter(path) : undefined);
     const title = input.title?.replace(/[\r\n]+/g, ' ').trim() ?? '';
-    return this.notes.op(() => this.ops.createNote({ title, folderId, kind: 'base', base }));
+    // A file that can't be a base is refused before anything is made.
+    if (input.yaml !== undefined) checkedBaseYaml(input.yaml, () => '');
+    const id = this.notes.op(() => this.ops.createNote({ title, folderId, kind: 'base', base }));
+    if (input.yaml !== undefined) this.bases.writeYaml(id, input.yaml);
+    return id;
+  }
+
+  /** The notebook's bases (`list_bases`): each one's title, folder, file and views. */
+  listBases(input: { readonly folderId?: string | null } = {}) {
+    return this.bases.list(input);
+  }
+
+  /** A base's title, folder, file and views. */
+  aboutBase(id: string) {
+    return this.bases.about(id);
+  }
+
+  /** A base's whole definition, as JSON and as its `.base` file's YAML (`read_base`). */
+  readBaseFile(id: string) {
+    return this.bases.read(id);
+  }
+
+  /** A base's YAML, changes and title at once, all or none (`update_base`). */
+  updateBase(
+    id: string,
+    input: {
+      readonly yaml?: string;
+      readonly changes?: readonly BaseChange[];
+      readonly title?: string;
+    },
+  ): void {
+    this.bases.update(id, input);
   }
 
   /** `POST /api/folders`: idempotent by id, and with `reuseName` by name under the parent. */

@@ -1,11 +1,11 @@
 ---
 title: MCP tools
-description: The 39 tools Penmoss's local MCP server gives an agent, with their arguments, and how search, edits and conflicts work.
+description: The 46 tools Penmoss's local MCP server gives an agent, with their arguments, and how search, edits and conflicts work.
 ---
 
 `penmoss mcp` is a stdio MCP server for every notebook on your Mac with an agent copy; `penmoss mcp --notebook <name>` serves one. To connect an agent, see [Connect an agent](/docs/agents/connect/). Your [relay](/docs/agents/claude-ai/) offers the same tools to Claude on the web.
 
-- **39 tools**, no resources and no prompts. Required arguments are marked \*.
+- **46 tools**, no resources and no prompts. Required arguments are marked \*.
 - **MCP versions** 2024-11-05 to 2025-11-25.
 
 ## More than one notebook
@@ -13,8 +13,8 @@ description: The 39 tools Penmoss's local MCP server gives an agent, with their 
 Without `--notebook`, the server reaches every notebook at once, and each tool also takes `notebook`: the notebook's name as Penmoss shows it, or the 4 characters its short ids start with.
 
 - **A note or folder id finds its notebook.** Tools that take an `id` or a folder id need no `notebook`. A `notebook` that doesn't match the id is refused.
-- **Searches and lists cover every notebook.** `search_notes`, `list_recent`, `list_folder`, `list_tags`, `describe_tags`, `list_comment_threads` and `get_settings` give results from every notebook, and each result names its `notebook`. Pass `notebook` to look in one. A notebook that stays busy syncing for 5 seconds is left out and listed under `skipped`.
-- **A new note, folder or daily note needs `notebook`** when there's more than one: `create_note` without a `folderId`, `get_daily_note`, `create_folder` without a `folderId`, `set_settings`, `rename_tag`, `delete_tag`, and `set_folder_sort` for the top level. Without it, the server says which notebooks there are.
+- **Searches and lists cover every notebook.** `search_notes`, `list_recent`, `list_folder`, `list_tags`, `describe_tags`, `list_bases`, `list_comment_threads` and `get_settings` give results from every notebook, and each result names its `notebook`. Pass `notebook` to look in one. A notebook that stays busy syncing for 5 seconds is left out and listed under `skipped`.
+- **A new note, folder or daily note needs `notebook`** when there's more than one: `create_note`, `create_folder` and `create_base` without a `folderId`, `get_daily_note`, `set_settings`, `rename_tag`, `delete_tag`, and `set_folder_sort` for the top level. Without it, the server says which notebooks there are.
 - **Moving or copying into another notebook.** `move_note`, `copy_note`, `move_folder` and `copy_folder` also take `toNotebook`, or a folder id of the other notebook. There it's a new note or folder with new ids, its pictures and files copied, and a move puts the original in Trash.
 - **Semantic search covers every notebook** when it's on in Settings → Semantic Search; `coverage` says how far each notebook's index has got.
 - **One channel for every notebook.** With `--channel`, the session is listed in every notebook, so **Send To…** offers it in each one. A thread arrives naming its notebook (`notebook`), and the agent's reply goes back to that notebook at once.
@@ -117,6 +117,18 @@ Meaning needs the model on this Mac, and **Settings → Semantic Search** on whe
 | `set_settings`        | Changes them                                                                                                                                                                              | `set`\*, `base`                          |
 | `get_property_schema` | Each property's type for the whole notebook, and each Select's and Multi-select's options with how many notes have each                                                                   |                                          |
 | `set_property_schema` | Sets a property's type (`null` for none). `options` replaces a Select's or Multi-select's options; one left out is cleared from its notes, and `renames` (old to new) renames one in them | `name`\*, `type`\*, `options`, `renames` |
+
+## Bases
+
+A [base](/docs/bases/) is kept as an Obsidian `.base` file. Views go by name, unique in the base.
+
+| Tool          | What it does                                                                                                                       | Arguments                                    |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| `list_bases`  | The bases, with their folders and views                                                                                            | `folderId`                                   |
+| `read_base`   | The whole base as `.base` YAML, or as JSON                                                                                         | `id`\*, `format` (`yaml` or `json`)          |
+| `query_base`  | One view's notes with every column's value, its groups and summaries                                                               | `id`\*, `view`, `offset`, `limit` (1 to 500) |
+| `create_base` | Makes a base: one Table of the folder's notes, or exactly the `yaml` given                                                         | `folderId`, `title`, `yaml`                  |
+| `update_base` | Replaces it with `yaml`, applies `changes` in order (`addView`, `setView`, `setFilter`, `setFormula`…), or renames it; all or none | `id`\*, `title`, `yaml`, `changes`           |
 
 ## Comments
 
