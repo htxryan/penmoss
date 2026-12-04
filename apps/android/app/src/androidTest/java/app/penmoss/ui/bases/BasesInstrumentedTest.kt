@@ -28,7 +28,8 @@ import org.junit.runner.RunWith
 /**
  * PEN-271's Android proof, in the real app on the real engine page: a base of three books shows
  * them as a Table (each property a column, the name fixed), as a Board in lanes by status, and as
- * Cards with a colour for a picture; the bar's Filter opens the builder on the view's filter. Run
+ * Cards with a colour for a picture; a cell's option picker sets a book's status; the bar's Filter
+ * opens the builder on the view's filter. Run
  * with `task proof:android -- app.penmoss.ui.bases.BasesInstrumentedTest`.
  */
 @RunWith(AndroidJUnit4::class)
@@ -40,7 +41,7 @@ class BasesInstrumentedTest {
     @Test
     fun aBaseShowsItsNotesAsATableABoardAndCards() {
         val localId = runBlocking { makeNotebook("Bases Proof ${System.nanoTime()}") }
-        val base = runBlocking { fill(localId) }
+        val (base, dune) = runBlocking { fill(localId) }
 
         ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_ALL_NOTEBOOKS, true)).use {
             instrumentation.runOnMainSync { GitNotebookActivity.open(inFront()!!, localId, note = base) }
@@ -54,9 +55,16 @@ class BasesInstrumentedTest {
             SystemClock.sleep(1_000)
             ProofShot.capture("pen-271-table")
 
+            // Editing: Dune's status, a Select, from its cell's option picker.
+            screen.tap("baseCell-$dune-status")
+            screen.dialogText("Find or Create an Option")
+            // An option no book holds yet, so the tap can only be the picker's.
+            screen.dialogTap("Abandoned")
+            screen.waitFor("Dune abandoned") { screen.texts().takeIf { "Abandoned" in it && "Reading" !in it } }
+
             screen.tap("baseView-By Status")
             screen.tagged("baseBoard")
-            screen.waitFor("the lanes") { screen.texts().takeIf { "To Read" in it && "Dune" in it } }
+            screen.waitFor("the lanes") { screen.texts().takeIf { "To Read" in it && "Overstory" in it } }
             SystemClock.sleep(1_000)
             ProofShot.capture("pen-271-board")
 
@@ -76,13 +84,14 @@ class BasesInstrumentedTest {
         }
     }
 
-    /** Three books with a status (a Select) and a rating, and a base with a Table, a Board and Cards. */
-    private suspend fun fill(localId: String): String {
+    /** Three books with a status (a Select) and a rating, and a base with a Table, a Board and Cards; the base's id and Dune's. */
+    private suspend fun fill(localId: String): Pair<String, String> {
         val api = graph.git.graph(localId).api
+        var dune = ""
         api.setPropertySchema(
             "status",
             "select",
-            listOf(PropertyOption("To Read", "blue"), PropertyOption("Reading", "ochre"), PropertyOption("Finished", "moss")),
+            listOf(PropertyOption("To Read", "blue"), PropertyOption("Reading", "ochre"), PropertyOption("Finished", "moss"), PropertyOption("Abandoned", "slate")),
         )
         for ((title, status, rating, cover) in listOf(
             listOf("Dune", "Reading", "5", "#b8862b"),
@@ -93,6 +102,7 @@ class BasesInstrumentedTest {
             api.setBaseCell(note, "status", JsonPrimitive(status))
             api.setBaseCell(note, "rating", JsonPrimitive(rating.toInt()))
             if (cover.isNotEmpty()) api.setBaseCell(note, "cover", JsonPrimitive(cover))
+            if (title == "Dune") dune = note
         }
         val base = api.createBase(null).id
         api.changeBase(base, BaseChanges.renameBase("Reading List"))
@@ -101,7 +111,7 @@ class BasesInstrumentedTest {
         api.changeBase(base, BaseChanges.addView("By Status", "kanban"))
         api.changeBase(base, BaseChanges.addView("Covers", "cards"))
         api.changeBase(base, BaseChanges.setSetting("Covers", "image", JsonPrimitive("cover")))
-        return base
+        return base to dune
     }
 
     /** A new notebook in an empty repository on the phone, as Setting Up makes one. */
