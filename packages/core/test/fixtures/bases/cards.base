@@ -1,0 +1,23 @@
+filters:
+  and:
+    - file.hasTag("recipes")
+views:
+  - type: cards
+    name: Recipes
+    order:
+      - file.name
+      - cuisine
+      - rating
+    sort:
+      - property: file.name
+        direction: ASC
+    image: note.cover
+    imageFit: contain
+    imageAspectRatio: 0.75
+    cardSize: 230
+  - type: cards
+    name: Pictures
+    order: []
+    image: file.file
+    imageFit: ""
+    cardSize: 70

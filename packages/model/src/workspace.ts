@@ -16,6 +16,9 @@
  * - `tagDescriptions`: tag (its full path, `project/penmoss`) → what it means, as text (PEN-68).
  *   A plain string per tag, so each tag's description merges on its own (the last edit wins);
  *   an empty description is no entry.
+ * - `propertySchema`: property name → `{ type, options? }` (PEN-267, B6): the type the notebook
+ *   gives that name, and Select's and Multi-select's options with their colours. One JSON value
+ *   per name, so each name merges on its own (the last edit wins).
  * - `settings`: `<map>/<key>` → JSON value (keybindings, theme, time zone, capture default…),
  *   where `<map>` is `notebook`, `device` or a platform's own copy. Flat on purpose: a lazily
  *   created node per map would be one map entry, so two devices writing a map's first setting
@@ -33,6 +36,14 @@ import {
 } from '@penmoss/core/workspace';
 import { journalFolderId, journalLevels, type PeriodKind } from '@penmoss/core/periodic';
 import { cleanTagDescription, normaliseTag } from '@penmoss/core/tags';
+import {
+  isChoiceType,
+  propertyNameProblem,
+  readSchemaEntry,
+  withOptions,
+  type PropertySchema,
+  type PropertySchemaEntry,
+} from '@penmoss/core/properties';
 import { parseAiSetting } from '@penmoss/core/ai-description';
 import { AI_DESCRIPTION_ATTR } from './note';
 import * as Y from '@y/y';
@@ -43,6 +54,8 @@ export const WORKSPACE_NOTES = 'notes';
 const WORKSPACE_ROOT = 'root';
 /** Each tag's description, by its full path (PEN-68). */
 const WORKSPACE_TAG_DESCRIPTIONS = 'tagDescriptions';
+/** Each property name's type and options (PEN-267). */
+const WORKSPACE_PROPERTY_SCHEMA = 'propertySchema';
 /** The WorkspaceDoc's key in the local NoteStore (A7); never a note id (those are ULIDs). */
 export const WORKSPACE_RECORD_KEY = 'workspace';
 
@@ -62,6 +75,8 @@ export interface WorkspaceSnapshot {
   readonly rootTogether?: true;
   /** Each described tag's description (PEN-68); absent while no tag has one. */
   readonly tagDescriptions?: Readonly<Record<string, string>>;
+  /** Each property name's type and options (PEN-267); absent while the schema is empty. */
+  readonly propertySchema?: PropertySchema;
 }
 
 export class WorkspaceError extends Error {
@@ -113,13 +128,65 @@ export function readWorkspace(doc: Y.Doc): WorkspaceSnapshot {
   }
   const root = doc.get(WORKSPACE_ROOT);
   const described = readTagDescriptions(doc);
+  const schema = readPropertySchema(doc);
   return {
     folders,
     notes,
     rootSortMode: sortMode(root.getAttr('sortMode')),
     ...(root.getAttr('together') === true ? { rootTogether: true as const } : {}),
     ...(Object.keys(described).length > 0 ? { tagDescriptions: described } : {}),
+    ...(Object.keys(schema).length > 0 ? { propertySchema: schema } : {}),
   };
+}
+
+/** The notebook's property schema (PEN-267): each named property's type and options. */
+export function readPropertySchema(doc: Y.Doc): Record<string, PropertySchemaEntry> {
+  const out: Record<string, PropertySchemaEntry> = {};
+  for (const [name, value] of doc.get(WORKSPACE_PROPERTY_SCHEMA).attrEntries()) {
+    const entry = readSchemaEntry(value);
+    if (entry) out[String(name)] = entry;
+  }
+  return out;
+}
+
+/**
+ * Sets what the schema says of property `name` (its type, and a choice's options in order);
+ * null removes it, so the name's type is read from each value again. Throws WorkspaceError for a
+ * name that can't be a property's.
+ */
+export function setPropertySchemaEntry(
+  doc: Y.Doc,
+  name: string,
+  entry: PropertySchemaEntry | null,
+  origin: unknown = null,
+): void {
+  if (propertyNameProblem(name) !== null) throw new WorkspaceError('Not a property name');
+  const map = doc.get(WORKSPACE_PROPERTY_SCHEMA);
+  const kept = entry === null ? null : readSchemaEntry(entry);
+  const current: unknown = map.getAttr(name);
+  if (JSON.stringify(current ?? null) === JSON.stringify(kept)) return;
+  doc.transact(() => {
+    if (kept === null) map.deleteAttr(name);
+    else map.setAttr(name, kept);
+  }, origin);
+}
+
+/**
+ * Makes each of `values` an option of `name`'s Select or Multi-select, when the schema has it as
+ * one (a value set in a note, by an agent or by an import, B6). True when options were added.
+ */
+export function addPropertyOptions(
+  doc: Y.Doc,
+  name: string,
+  values: readonly string[],
+  origin: unknown = null,
+): boolean {
+  const entry = readSchemaEntry(doc.get(WORKSPACE_PROPERTY_SCHEMA).getAttr(name));
+  if (!entry || !isChoiceType(entry.type)) return false;
+  const next = withOptions(entry, values);
+  if (next === entry) return false;
+  setPropertySchemaEntry(doc, name, next, origin);
+  return true;
 }
 
 /** Each described tag's description (PEN-68), by the tag's full path. */

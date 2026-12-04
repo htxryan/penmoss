@@ -1,7 +1,8 @@
 /**
  * Bringing an Obsidian vault into Penmoss (PEN-208, A-series P9 and P10 of the plan): the vault's
- * folders, notes, pictures and files as a plan of folders, notes and attachments in a new folder
- * named after the vault. Model's `obsidianBundle` builds the notes from the plan, and the Mac and
+ * folders, notes, pictures, files and bases (PEN-273) as a plan of folders, notes, bases and
+ * attachments in a new folder named after the vault, and `.obsidian/types.json` as the notebook's
+ * property schema. Model's `obsidianBundle` builds the notes from the plan, and the Mac and
  * the CLI take the bundle in as Copy to Notebook does.
  *
  * Pure: no file system and no Yjs. The caller lists the vault (`VaultEntry`) and reads a file's
@@ -18,6 +19,10 @@ import {
   sha256Hex,
   sniffFileType,
 } from './attachments';
+import { type BaseDefinition, type BaseFilter, uniqueViewName } from './bases/definition';
+import { type ExprNode, parseExpression } from './bases/expr/parser';
+import { isShownLayout } from './bases/views';
+import { parseBaseYaml } from './bases/yaml';
 import { frontmatterKeys, readFrontmatterProperties, readNoteMeta } from './frontmatter';
 import { parseMarkdown } from './markdown/parse';
 import { parseWikiReference } from './markdown/wikilink-syntax';
@@ -101,6 +106,7 @@ type LeftOutReason =
   /** `.trash/`: Obsidian's trash. */
   | 'trash'
   | 'canvas'
+  /** A `.base` file Penmoss can't read (`detail`: why). */
   | 'base'
   /** A file over 50 MB. */
   | 'large'
@@ -135,7 +141,7 @@ export function leftOutWhy(item: LeftOut): string {
     case 'canvas':
       return 'a canvas';
     case 'base':
-      return 'a base';
+      return name ? `a base Penmoss can’t read: ${name}` : 'a base Penmoss can’t read';
     case 'large':
       return `over ${formatBytes(MAX_ATTACHMENT_BYTES)}`;
     case 'long':
@@ -153,6 +159,26 @@ export function leftOutWhy(item: LeftOut): string {
     case 'frontmatter':
       return 'its frontmatter isn’t YAML: kept as a code block at the top';
   }
+}
+
+/**
+ * The types `.obsidian/types.json` gives that the notebook's schema doesn't have yet: the import
+ * sets these, and leaves a type the notebook already gives (with its options) as it is.
+ */
+export function newPropertyTypes(
+  plan: Pick<ObsidianPlan, 'schema'>,
+  schema: Readonly<Record<string, unknown>>,
+): [name: string, type: Exclude<PropertyType, 'other'>][] {
+  return Object.entries(plan.schema).filter(([name]) => !Object.hasOwn(schema, name));
+}
+
+/** A base's views in the summary: `Table, Board`, and those kept but not shown. */
+export function baseViewsText(base: PlannedBase): string {
+  const shown = base.definition.views
+    .filter((view) => !base.notShown.includes(view.name))
+    .map((view) => view.name);
+  const kept = base.notShown.length ? `${base.notShown.join(', ')} kept, not shown in Penmoss` : '';
+  return [shown.join(', '), kept].filter(Boolean).join('; ');
 }
 
 /** What the Mac and `penmoss import` say of a folder with no notes in it. */
@@ -184,12 +210,31 @@ export interface PlannedNote {
   readonly description: string | null;
 }
 
+/** A `.base` file as a base (PEN-273): its filters' and formulas' paths made the notebook's. */
+export interface PlannedBase {
+  readonly id: string;
+  /** Its path in the vault. */
+  readonly path: string;
+  /** As a note's. */
+  readonly folder: string | null;
+  /** Its file's name without `.base`, as Obsidian shows it. */
+  readonly title: string;
+  readonly created: number | null;
+  readonly definition: BaseDefinition;
+  /** Its views Penmoss doesn't show (Obsidian's List and Map, a plugin's): kept, Not Shown. */
+  readonly notShown: readonly string[];
+}
+
 export interface ObsidianPlan {
   readonly vault: string;
   /** New folders, parents first. */
   readonly folders: readonly PlannedFolder[];
   /** New notes, in the vault's order. */
   readonly notes: readonly PlannedNote[];
+  /** New bases, in the vault's order. */
+  readonly bases: readonly PlannedBase[];
+  /** `.obsidian/types.json`'s types, for the notebook's schema where it has none for a name. */
+  readonly schema: Readonly<Record<string, Exclude<PropertyType, 'other'>>>;
   /** Each file the notes show, by its path in the notebook (`attachments/<sha256>.<ext>`). */
   readonly files: ReadonlyMap<string, Uint8Array>;
   readonly leftOut: readonly LeftOut[];
@@ -203,6 +248,11 @@ export interface PlanOptions {
   /** A new note's id (a ULID where the notebook makes them). */
   readonly newId: () => string;
   readonly before?: ImportedBefore;
+  /**
+   * The vault's folder's path in the notebook, which a base's paths go under: an earlier run's
+   * folder's, wherever it is now. Without it, a new folder at the top named after the vault.
+   */
+  readonly rootPath?: string;
   /** Called after each note is read: how many of how many. */
   readonly progress?: (done: number, total: number) => void;
 }
@@ -366,6 +416,127 @@ function typed(property: Property, type: Exclude<PropertyType, 'other'> | undefi
   return converted === undefined ? property : { name: property.name, value: converted };
 }
 
+/**
+ * A vault path as the notebook's: inside the vault's folder, at `root`. A folder's ends without
+ * `/`; the start of a path (`startsWith`) keeps its own.
+ */
+function inNotebook(root: string, path: string, folder: boolean): string {
+  const clean = path.replace(folder ? /^\/+|\/+$/g : /^\/+/g, '');
+  return clean && clean !== '/' ? `${root}/${clean}` : root;
+}
+
+/** `file.folder` or `file.path`: the facts whose text is a path in the vault. */
+const isPathFact = (node: ExprNode): boolean =>
+  node.type === 'member' &&
+  (node.name === 'folder' || node.name === 'path') &&
+  node.object.type === 'name' &&
+  node.object.name === 'file';
+
+const isFolderFact = (node: ExprNode): boolean => node.type === 'member' && node.name === 'folder';
+
+/**
+ * A base's expression with the vault's paths made the notebook's (PEN-273): the text given to
+ * `inFolder(…)` and `file(…)`, compared with `file.folder` or `file.path`, or that `file.folder`
+ * or `file.path` starts with. An expression that doesn't parse stays as it was.
+ */
+export function notebookPaths(expression: string, root: string): string {
+  const parsed = parseExpression(expression);
+  if (!parsed.ok) return expression;
+  const found: { start: number; end: number; text: string }[] = [];
+  const path = (node: ExprNode | undefined, folder = true) => {
+    if (node?.type === 'string') {
+      found.push({
+        start: node.start,
+        end: node.end,
+        text: JSON.stringify(inNotebook(root, node.value, folder)),
+      });
+    }
+  };
+  const visit = (node: ExprNode): void => {
+    switch (node.type) {
+      case 'call': {
+        const callee = node.callee;
+        if (callee.type === 'member' && callee.name === 'inFolder') path(node.args[0]);
+        else if (
+          callee.type === 'member' &&
+          callee.name === 'startsWith' &&
+          isPathFact(callee.object)
+        )
+          path(node.args[0], false);
+        else if (callee.type === 'name' && callee.name === 'file') path(node.args[0], false);
+        visit(callee);
+        node.args.forEach(visit);
+        return;
+      }
+      case 'binary':
+        if (node.operator === '==' || node.operator === '!=') {
+          if (isPathFact(node.left)) path(node.right, isFolderFact(node.left));
+          else if (isPathFact(node.right)) path(node.left, isFolderFact(node.right));
+        }
+        visit(node.left);
+        visit(node.right);
+        return;
+      case 'member':
+        visit(node.object);
+        return;
+      case 'index':
+        visit(node.object);
+        visit(node.index);
+        return;
+      case 'unary':
+        visit(node.operand);
+        return;
+      case 'list':
+        node.items.forEach(visit);
+        return;
+      case 'object':
+        for (const entry of node.entries) visit(entry.value);
+        return;
+      default:
+        return;
+    }
+  };
+  visit(parsed.node);
+  let out = expression;
+  for (const each of found.sort((a, b) => b.start - a.start)) {
+    out = out.slice(0, each.start) + each.text + out.slice(each.end);
+  }
+  return out;
+}
+
+function filterPaths(filter: BaseFilter, root: string): BaseFilter {
+  if (typeof filter === 'string') return notebookPaths(filter, root);
+  if ('and' in filter) return { and: filter.and.map((each) => filterPaths(each, root)) };
+  if ('or' in filter) return { or: filter.or.map((each) => filterPaths(each, root)) };
+  return { not: filter.not.map((each) => filterPaths(each, root)) };
+}
+
+/**
+ * A `.base` file's definition as the notebook's: paths under the vault's folder, each view's name
+ * its own (Obsidian allows two the same), and a Table when it has no view.
+ */
+function importedBase(base: BaseDefinition, root: string, newId: () => string): BaseDefinition {
+  const views: BaseDefinition['views'][number][] = [];
+  for (const view of base.views) {
+    views.push({
+      ...view,
+      name: uniqueViewName(views, view.name),
+      ...(view.filters !== undefined ? { filters: filterPaths(view.filters, root) } : {}),
+    });
+  }
+  if (views.length === 0) {
+    views.push({ id: newId(), type: 'table', name: 'Table', order: ['file.name'] });
+  }
+  return {
+    ...base,
+    ...(base.filters !== undefined ? { filters: filterPaths(base.filters, root) } : {}),
+    formulas: Object.fromEntries(
+      Object.entries(base.formulas).map(([name, text]) => [name, notebookPaths(text, root)]),
+    ),
+    views,
+  };
+}
+
 const decoder = new TextDecoder();
 
 /**
@@ -380,6 +551,7 @@ export async function planObsidianImport(
   const leftOut: LeftOut[] = [];
   const noteEntries: VaultEntry[] = [];
   const fileEntries = new Map<string, VaultEntry>();
+  const baseEntries: VaultEntry[] = [];
   let settings = false;
   let trash = false;
   for (const entry of [...vault.entries].sort((a, b) => (a.path < b.path ? -1 : 1))) {
@@ -396,7 +568,7 @@ export async function planObsidianImport(
     if (parts.some((part) => part.startsWith('.'))) continue;
     const ext = extension(entry.path);
     if (ext === 'canvas') leftOut.push({ path: entry.path, reason: 'canvas' });
-    else if (ext === 'base') leftOut.push({ path: entry.path, reason: 'base' });
+    else if (ext === 'base') baseEntries.push(entry);
     else if (ext === 'md') noteEntries.push(entry);
     else fileEntries.set(entry.path, entry);
   }
@@ -567,6 +739,31 @@ export async function planObsidianImport(
     });
   }
 
+  // Bases (PEN-273), each where its file was, unless an earlier run brought it in.
+  const root = options.rootPath ?? vault.name;
+  const bases: PlannedBase[] = [];
+  for (const entry of baseEntries) {
+    if (before.notes.has(entry.path)) continue;
+    const { definition, problems } = parseBaseYaml(
+      decoder.decode(await vault.read(entry.path)),
+      options.newId,
+    );
+    if (problems.length > 0) {
+      leftOut.push({ path: entry.path, reason: 'base', detail: problems[0]! });
+      continue;
+    }
+    const base = importedBase(definition, root, options.newId);
+    bases.push({
+      id: options.newId(),
+      path: entry.path,
+      folder: place(dirname(entry.path)),
+      title: basename(entry.path).replace(/\.base$/i, ''),
+      created: entry.created ?? null,
+      definition: base,
+      notShown: base.views.filter((view) => !isShownLayout(view.type)).map((view) => view.name),
+    });
+  }
+
   /** The note's body with its links to files and pictures pointing at their stored copies. */
   function rewrite(node: DocJson, from: string): DocJson {
     if (!node.content) return node;
@@ -654,6 +851,8 @@ export async function planObsidianImport(
     vault: vault.name,
     folders,
     notes: planned,
+    bases,
+    schema: Object.fromEntries([...types].filter(([name]) => propertyNameProblem(name) === null)),
     files: out,
     leftOut,
     skipped,

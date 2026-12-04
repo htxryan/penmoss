@@ -59,6 +59,7 @@ import app.penmoss.analytics.trackedClick
 import app.penmoss.analytics.trackedToggle
 import app.penmoss.analytics.typedLength
 import app.penmoss.engine.api.PropertyName
+import app.penmoss.engine.api.PropertySchemaEntry
 import app.penmoss.engine.bridge.InfoProperty
 import app.penmoss.engine.bridge.PropertiesCore
 import app.penmoss.engine.bridge.PropertyNames
@@ -78,7 +79,8 @@ import java.time.ZoneOffset
  * The Metadata sheet's Properties (PEN-208 T3), as the Mac's section has them (A1758): each
  * property in the note's order with its type's control; its name opens a sheet with Rename…, the
  * types and Remove Property; a type change that would lose the value asks first; Add Property…
- * names one (suggesting the names the notebook's other notes use) and picks its type.
+ * names one (suggesting the names the notebook's other notes use) and picks its type. A Select or
+ * Multi-select picks from the notebook's options, and its sheet has Edit Options… (PEN-267, B6).
  */
 data class PropertiesUi(
     /** The note's properties, or null while the page hasn't said. */
@@ -90,7 +92,40 @@ data class PropertiesUi(
     val onRename: (from: String, to: String) -> Unit,
     val onRetype: (name: String, type: String) -> Unit,
     val onRemove: (name: String) -> Unit,
+    /** The notebook's property schema: each name's type and a choice's options (PEN-267). */
+    val schema: Map<String, PropertySchemaEntry> = emptyMap(),
+    /** The notebook's name, which Edit Options… says the options belong to. */
+    val notebook: String = "This Notebook",
+    /** How many notes hold each of [name]'s options, read when Edit Options… opens. */
+    val uses: suspend (name: String) -> Map<String, Int> = { emptyMap() },
+    /** A new option, made in the picker; it is set too. */
+    val onCreateOption: (name: String, value: String) -> Unit = { _, _ -> },
+    /** Edit Options…'s Save: the options in order, renamed and deleted ones changed in every note. */
+    val onEditOptions: (name: String, edit: OptionsEdit) -> Unit = { _, _ -> },
 )
+
+/** A choice type: Select or Multi-select (PEN-267). */
+internal fun isChoice(type: String?): Boolean = type == "select" || type == "multiselect"
+
+/**
+ * The type a property shows as: the schema's for its name when its value fits it (a Select's
+ * text, a Multi-select's list, or empty), else the type its value reads as, as core's
+ * `propertyTypeOf` decides on the Mac.
+ */
+internal fun shownType(property: InfoProperty, schema: Map<String, PropertySchemaEntry>): String {
+    val given = schema[property.name]?.type ?: return property.type
+    val empty = property.text.isEmpty() && property.items.isEmpty()
+    val fits = when (given) {
+        "select" -> property.type == "text" || property.type == "select"
+        "multiselect" -> property.type == "list" || property.type == "multiselect"
+        else -> given == property.type
+    }
+    return if (empty && property.type != "other" || fits) given else property.type
+}
+
+/** The options a choice holds now: a Select's text, a Multi-select's items. */
+internal fun chosenOf(property: InfoProperty): List<String> =
+    if (property.items.isNotEmpty()) property.items else listOfNotNull(property.text.takeIf { it.isNotBlank() })
 
 /** A property's value as one line, as its questions name it: a list's items joined. */
 private fun shownValue(property: InfoProperty): String = property.text.ifEmpty { property.items.joinToString(", ") }
@@ -106,6 +141,8 @@ internal fun PropertiesSection(ui: PropertiesUi) {
     var retyping by remember { mutableStateOf<Pair<InfoProperty, String>?>(null) }
     var removing by remember { mutableStateOf<InfoProperty?>(null) }
     var adding by remember { mutableStateOf(false) }
+    var choosing by remember { mutableStateOf<String?>(null) }
+    var editingOptions by remember { mutableStateOf<String?>(null) }
     val properties = ui.properties.orEmpty()
     Column(Modifier.fillMaxWidth().testTag("infoProperties")) {
         Text(
@@ -114,7 +151,7 @@ internal fun PropertiesSection(ui: PropertiesUi) {
             style = MaterialTheme.roles.listHead,
         )
         for (property in properties) {
-            PropertyRow(property, ui, onMenu = { menu = property })
+            PropertyRow(property, ui, onMenu = { menu = property }, onChoose = { choosing = property.name })
         }
         if (ui.editable && ui.properties != null) {
             AssistChip(
@@ -128,6 +165,8 @@ internal fun PropertiesSection(ui: PropertiesUi) {
     menu?.let { property ->
         PropertyMenuSheet(
             property,
+            type = shownType(property, ui.schema),
+            onEditOptions = { editingOptions = property.name },
             onRename = { renaming = property },
             onType = { to ->
                 if (to in property.lossy) retyping = property to to else ui.onRetype(property.name, to)
@@ -183,6 +222,52 @@ internal fun PropertiesSection(ui: PropertiesUi) {
             dialog = "propertyRetype",
         )
     }
+    choosing?.let { name ->
+        val property = properties.firstOrNull { it.name == name }
+        if (property == null) {
+            choosing = null
+            return@let
+        }
+        val type = shownType(property, ui.schema)
+        val chosen = chosenOf(property)
+        val multiple = type == "multiselect"
+        val save = { values: List<String> ->
+            if (multiple) ui.onSet(name, type, "", values) else ui.onSet(name, type, values.firstOrNull().orEmpty(), emptyList())
+        }
+        OptionPickerSheet(
+            name = name,
+            multiple = multiple,
+            options = ui.schema[name]?.options.orEmpty(),
+            chosen = chosen,
+            onPick = { value ->
+                save(if (!multiple) listOf(value) else if (value in chosen) chosen - value else chosen + value)
+            },
+            onCreate = { value ->
+                ui.onCreateOption(name, value)
+                save(if (multiple) chosen.filter { it != value } + value else listOf(value))
+            },
+            onClear = { save(emptyList()) },
+            onEditOptions = { editingOptions = name },
+            onDismiss = { choosing = null },
+        )
+    }
+    editingOptions?.let { name ->
+        val entry = ui.schema[name]
+        if (entry == null || !isChoice(entry.type)) {
+            editingOptions = null
+            return@let
+        }
+        var uses by remember(name) { mutableStateOf<Map<String, Int>>(emptyMap()) }
+        LaunchedEffect(name) { uses = runCatching { ui.uses(name) }.getOrDefault(emptyMap()) }
+        EditOptionsSheet(
+            name = name,
+            notebook = ui.notebook,
+            options = entry.options,
+            uses = uses,
+            onSave = { edit -> ui.onEditOptions(name, edit) },
+            onDismiss = { editingOptions = null },
+        )
+    }
     if (adding) {
         var known by remember { mutableStateOf(emptyList<PropertyName>()) }
         LaunchedEffect(Unit) { known = runCatching { ui.known() }.getOrDefault(emptyList()) }
@@ -204,7 +289,8 @@ internal fun PropertiesSection(ui: PropertiesUi) {
 /** One property: its name (opening its sheet) and its value's control. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun PropertyRow(property: InfoProperty, ui: PropertiesUi, onMenu: () -> Unit) {
+private fun PropertyRow(property: InfoProperty, ui: PropertiesUi, onMenu: () -> Unit, onChoose: () -> Unit) {
+    val type = shownType(property, ui.schema)
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp).testTag("property-${property.name}"),
         verticalAlignment = Alignment.CenterVertically,
@@ -224,7 +310,14 @@ private fun PropertyRow(property: InfoProperty, ui: PropertiesUi, onMenu: () -> 
         )
         Column(Modifier.weight(1f)) {
             val set = { input: String, items: List<String> -> ui.onSet(property.name, property.type, input, items) }
-            when (property.type) {
+            when (type) {
+                "select", "multiselect" -> ChoiceValue(
+                    property.name,
+                    chosenOf(property),
+                    ui.schema[property.name]?.options.orEmpty(),
+                    ui.editable,
+                    onChoose,
+                )
                 "checkbox" -> Checkbox(
                     checked = property.text == "true",
                     onCheckedChange = trackedToggle("note.properties.edit") { set(it.toString(), emptyList()) },
@@ -363,6 +456,8 @@ private fun DateValue(property: InfoProperty, editable: Boolean, onSave: (String
 @Composable
 private fun PropertyMenuSheet(
     property: InfoProperty,
+    type: String,
+    onEditOptions: () -> Unit,
     onRename: () -> Unit,
     onType: (String) -> Unit,
     onRemove: () -> Unit,
@@ -374,13 +469,16 @@ private fun PropertyMenuSheet(
         SheetTitle(property.name)
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp).testTag("propertyMenu")) {
             SheetAction("Rename…", "propertyAction-rename", "note.properties.rename", tracked.done { onDismiss(); onRename() })
-            for (type in PropertiesCore.TYPES) {
-                val current = type == property.type
+            if (isChoice(type)) {
+                SheetAction("Edit Options…", "propertyAction-options", "note.properties.edit-options", tracked.done { onDismiss(); onEditOptions() })
+            }
+            for (each in PropertiesCore.TYPES) {
+                val current = each == type
                 SheetAction(
-                    propertyTypeName(type),
-                    "propertyType-$type",
+                    propertyTypeName(each),
+                    "propertyType-$each",
                     "note.properties.type",
-                    tracked.done { onDismiss(); if (!current) onType(type) },
+                    tracked.done { onDismiss(); if (!current) onType(each) },
                     checked = current,
                 )
             }

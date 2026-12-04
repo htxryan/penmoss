@@ -16,10 +16,10 @@ import { ulid } from '@penmoss/core/ids';
 import type { DocJson, NoteLink } from '@penmoss/core/links';
 import { type NoteText } from '../store/idb';
 import { type NoteMeta, type NoteRecord, valuesField } from '@penmoss/model/record';
-import { toMeta } from '@penmoss/model/records';
+import { createdOf, toMeta } from '@penmoss/model/records';
 import { Attachments } from '../store/attachments';
 import { ReplicaKeeper, type ReplicaSnapshot } from '../store/keeper';
-import type { BaseDefinition } from '@penmoss/core/bases';
+import type { BaseDefinition, BaseNote } from '@penmoss/core/bases';
 import { writeBase } from '@penmoss/model/base';
 import { initNote, isoWithOffset, type NoteKind } from '@penmoss/model/note';
 import { periodicNoteId, periodicSalt, type PeriodKind } from '@penmoss/core/periodic';
@@ -34,6 +34,7 @@ import {
 import { type TagChange } from '@penmoss/model/tags';
 import { bodyJson, createYjs14Replica } from '@penmoss/model/yjs14';
 import { applyLive, mergeNotes, sameListing, type LiveNote, type NoteListEntry } from './list';
+import { changeOptions } from './option-changes';
 import { TagChanges } from './tag-changes';
 import {
   type AppSyncState,
@@ -443,7 +444,7 @@ export class Notes {
       text: '',
       title,
       ...linksField([]),
-      ...valuesField({}, kind),
+      ...valuesField({}, kind, createdOf(replica.doc)),
       updatedAt: now.getTime(),
       unsynced: true,
       rev: newRev(),
@@ -549,6 +550,36 @@ export class Notes {
         unsynced: meta.unsynced,
         // An open note's own, read as it changes, before its stored record catches up.
         links: this.live.get(meta.noteId)?.links ?? meta.links ?? [],
+      });
+    }
+    return out;
+  }
+
+  /**
+   * Every listed note as a base sees it (PEN-268): its record's values, kind, tags and links (an
+   * open note's own, as it changes), bases and Trash left out. `place` gives each its folder path
+   * and rendered path, which the workspace knows.
+   */
+  baseNotes(place: (id: string) => Pick<BaseNote, 'folderPath' | 'path'>): BaseNote[] {
+    const out: BaseNote[] = [];
+    for (const meta of this.local.values()) {
+      if (meta.deleted || meta.kind === 'base') continue;
+      if (this.deleted.has(meta.noteId) || isReserved(meta.noteId)) continue;
+      const live = this.live.get(meta.noteId);
+      out.push({
+        id: meta.noteId,
+        title: live?.title ?? meta.title,
+        ...(meta.kind !== undefined ? { kind: meta.kind } : {}),
+        ...place(meta.noteId),
+        // A record from before its created time was kept reads as made when last changed.
+        createdAt: meta.createdAt ?? meta.updatedAt,
+        updatedAt: Math.max(meta.updatedAt, live?.updatedAt ?? 0),
+        size: meta.bytes,
+        tags: live?.tags ?? meta.tags,
+        links: live?.links ?? meta.links ?? [],
+        properties: meta.properties,
+        propertyTypes: meta.propertyTypes,
+        ...(meta.picture !== undefined ? { picture: meta.picture } : {}),
       });
     }
     return out;
@@ -767,6 +798,30 @@ export class Notes {
   /** Tag renames, merges and deletes in this notebook's notes, with Undo (`TagChanges`). */
   changeTags(changes: readonly TagChange[]): Promise<TagChangeResult> {
     return this.tags.change(changes);
+  }
+
+  /**
+   * Edit Options… (PEN-267): renamed options' new text and deleted options gone in every note of
+   * this notebook whose `name` holds them. Resolves with the notes changed.
+   */
+  changeOptions(
+    name: string,
+    renames: Readonly<Record<string, string>>,
+    deleted: ReadonlySet<string>,
+  ): Promise<string[]> {
+    return changeOptions(
+      {
+        localStore: () => this.localStore(),
+        refreshLocal: () => this.refreshLocal(),
+        listed: () => this.entries,
+        openDoc: (id) =>
+          [...this.open].find((note) => note.id === id && note.isLoaded)?.replica.doc ?? null,
+        isReserved: (id) => isReserved(id),
+      },
+      name,
+      renames,
+      deleted,
+    );
   }
 
   /** Resolves once no tag rename is running (tests). */

@@ -38,6 +38,8 @@ object PropertiesCore {
         "date",
         "datetime",
         "list",
+        "select",
+        "multiselect",
     )
 
     /** Each type’s name, as the apps show it. */
@@ -48,8 +50,30 @@ object PropertiesCore {
         "date" to "Date",
         "datetime" to "Date and Time",
         "list" to "List",
+        "select" to "Select",
+        "multiselect" to "Multi-select",
         "other" to "Other",
     )
+
+    /** Select's and Multi-select's option colours, the badge palette's names, in order (PEN-267). */
+    val OPTION_COLOURS: List<String> = listOf(
+        "moss",
+        "teal",
+        "blue",
+        "indigo",
+        "violet",
+        "rose",
+        "red",
+        "orange",
+        "ochre",
+        "slate",
+    )
+
+    /** The longest option, in characters. */
+    const val OPTION_MAX = 120
+
+    /** The most options a property can have. */
+    const val OPTION_COUNT_MAX = 200
 }
 
 /** Why a name can’t be a property’s; `{name}` is the name. */

@@ -17,6 +17,7 @@
  * The epoch (A1735) is the engine store's own: a store made afresh (its data lost) has a new one,
  * so every copy on the phone is replaced from git instead of being merged into nothing.
  */
+import type { PropertyValue } from '@penmoss/core/properties';
 import { isNotebookSetting } from '@penmoss/core/settings';
 import {
   isPurged,
@@ -58,6 +59,8 @@ import {
   readWorkspace,
   registerNote,
   mergedSettings,
+  addPropertyOptions,
+  readPropertySchema,
   readTagDescriptions,
   setFolderAiDescription,
   setTagDescription,
@@ -439,6 +442,114 @@ export class LocalServer {
         return done(await this.restore(noteIdOf(args), args));
       case 'backlinks':
         return done(this.notebook.backlinks(noteIdOf(args)));
+      case 'queryBase': {
+        // `GET /bases/:id/rows` (PEN-268): a view's rows, groups and summaries, run here by the
+        // same engine as every client's, so Kotlin draws them and never evaluates.
+        const view = textOf(args['view']);
+        const thisId = textOf(args['thisId']);
+        const offset = args['offset'];
+        const limit = args['limit'];
+        return done(
+          this.notebook.queryBase({
+            id: noteIdOf(args),
+            ...(view ? { view } : {}),
+            ...(thisId ? { thisId } : {}),
+            ...(typeof offset === 'number' ? { offset } : {}),
+            ...(typeof limit === 'number' ? { limit } : {}),
+          }),
+        );
+      }
+      // A base's screen and its edits (PEN-271): Kotlin draws what this answers and sends each
+      // change as the Mac's page makes it, so the phone never evaluates or edits a base itself.
+      case 'baseScreen': {
+        const view = textOf(args['view']);
+        const offset = args['offset'];
+        const limit = args['limit'];
+        return done(
+          this.notebook.baseScreen({
+            id: noteIdOf(args),
+            ...(view ? { view } : {}),
+            ...(typeof offset === 'number' ? { offset } : {}),
+            ...(typeof limit === 'number' ? { limit } : {}),
+          }),
+        );
+      }
+      case 'changeBase': {
+        const change = args['change'];
+        if (!change || typeof change !== 'object' || typeof (change as Body)['op'] !== 'string') {
+          return refusal(400, 'invalid_request', 'change must be a base change');
+        }
+        const id = noteIdOf(args);
+        return done(
+          await this.write(() =>
+            this.notebook.changeBase(id, change as Parameters<LocalNotebook['changeBase']>[1]),
+          ),
+        );
+      }
+      case 'checkBaseFormula': {
+        const view = textOf(args['view']);
+        return done(
+          this.notebook.checkBaseFormula({
+            id: noteIdOf(args),
+            ...(view ? { view } : {}),
+            name: textOf(args['name']),
+            expression: textOf(args['expression']),
+          }),
+        );
+      }
+      case 'exportBase': {
+        const view = textOf(args['view']);
+        return done(
+          this.notebook.exportBase({
+            id: noteIdOf(args),
+            ...(view ? { view } : {}),
+            format: args['format'] === 'csv' ? 'csv' : 'markdown',
+          }),
+        );
+      }
+      case 'newNoteInBase': {
+        const view = textOf(args['view']);
+        const id = noteIdOf(args);
+        const lane = 'lane' in args ? (args['lane'] as PropertyValue) : undefined;
+        return done(
+          await this.write(() =>
+            this.notebook.newNoteInBase({
+              id,
+              ...(view ? { view } : {}),
+              ...(lane !== undefined ? { lane } : {}),
+            }),
+          ),
+        );
+      }
+      case 'moveBaseCard': {
+        const view = textOf(args['view']);
+        const id = noteIdOf(args);
+        const note = noteIdOf({ id: args['note'] });
+        return done(
+          await this.write(() =>
+            this.notebook.moveBaseCard({
+              id,
+              ...(view ? { view } : {}),
+              note,
+              lane: (args['lane'] ?? null) as PropertyValue,
+            }),
+          ),
+        );
+      }
+      case 'setBaseCell': {
+        const note = noteIdOf({ id: args['note'] });
+        const name = textOf(args['name']);
+        if (!name) return refusal(400, 'invalid_request', 'name must be a property name');
+        return done(
+          await this.write(() =>
+            this.notebook.setBaseCell({
+              note,
+              name,
+              value: (args['value'] ?? null) as PropertyValue | null,
+            }),
+          ),
+        );
+      }
       case 'restoreVersion':
       case 'revertVersion':
         return this.restoreVersion(noteIdOf(args), versionOf(args), op === 'revertVersion');
@@ -466,6 +577,31 @@ export class LocalServer {
       // Add Property…'s suggestions (PEN-208): the names the notebook's notes use, with their type.
       case 'propertyNames':
         return done(this.notebook.propertyNames());
+      // Select's and Multi-select's options (PEN-267, B6): the Metadata sheet's Edit Options…
+      // reads them with their notes, and sets a property's type and options as the Mac's does.
+      case 'propertySchema':
+        return done(this.notebook.propertySchema());
+      case 'setPropertySchema':
+        return done(
+          await this.write(() =>
+            this.notebook.setPropertySchema({
+              name: args['name'],
+              // Kotlin leaves a null out (explicitNulls = false): no `type` takes it away.
+              type: args['type'] ?? null,
+              options: args['options'],
+              renames: args['renames'],
+            }),
+          ),
+        );
+      // A value set in the sheet that isn't an option yet becomes one.
+      case 'addPropertyOptions': {
+        const values = Array.isArray(args['values'])
+          ? (args['values'] as unknown[]).filter((each): each is string => typeof each === 'string')
+          : [];
+        const name = textOf(args['name']);
+        const added = await this.write(() => addPropertyOptions(this.workspace, name, values));
+        return done({ added, schema: readPropertySchema(this.workspace)[name] ?? null });
+      }
       case 'renameTag':
         return done(
           await this.write(() =>
@@ -635,6 +771,8 @@ export class LocalServer {
       device: this.deviceSettings(),
       // What each tag means (PEN-68): the Tags screen shows them, offline too (A1677).
       tagDescriptions: readTagDescriptions(this.workspace),
+      // Each property name's type and options (PEN-267): the Metadata sheet's choices, offline too.
+      propertySchema: readPropertySchema(this.workspace),
       folders: workspace.folders
         .map((folder) => ({
           id: folder.id,

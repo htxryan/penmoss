@@ -166,27 +166,37 @@ export class TagChanges {
     return run;
   }
 
-  /**
-   * Edits one note's document: an open note's in its editor's replica, otherwise its stored
-   * record (`edit` says whether it changed anything). Returns whether it did.
-   */
-  private async editDoc(
+  private editDoc(
     store: LocalNotes,
     id: string,
     edit: (doc: NoteDoc) => boolean,
   ): Promise<boolean> {
-    const open = this.host.openDoc(id);
-    if (open) return edit(open);
-    let did = false;
-    await store.update(id, (record) => {
-      if (!record) return null;
-      let changed = false;
-      const next = changeRecord(record, (doc) => {
-        changed = edit(doc);
-      });
-      did = changed;
-      return changed ? { ...next, updatedAt: Date.now() } : null;
-    });
-    return did;
+    return editNoteDoc(this.host, store, id, edit);
   }
+}
+
+/**
+ * Edits one note's document: an open note's in its editor's replica, otherwise its stored record
+ * (`edit` says whether it changed anything). Returns whether it did. Tag changes and Edit
+ * Options… (PEN-267) change notes this way.
+ */
+export async function editNoteDoc(
+  host: Pick<TagChangesHost, 'openDoc'>,
+  store: LocalNotes,
+  id: string,
+  edit: (doc: NoteDoc) => boolean,
+): Promise<boolean> {
+  const open = host.openDoc(id);
+  if (open) return edit(open);
+  let did = false;
+  await store.update(id, (record) => {
+    if (!record) return null;
+    let changed = false;
+    const next = changeRecord(record, (doc) => {
+      changed = edit(doc);
+    });
+    did = changed;
+    return changed ? { ...next, updatedAt: Date.now() } : null;
+  });
+  return did;
 }

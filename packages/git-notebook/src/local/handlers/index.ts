@@ -1,5 +1,6 @@
 /** The local MCP server's tool handlers, by area (T19 of PEN-219). */
 import { COMMENT_HANDLERS } from '../comment-tools';
+import { BASE_HANDLERS } from './bases';
 import { FOLDERS_HANDLERS } from './folders';
 import { HISTORY_HANDLERS } from './history';
 import { READING_HANDLERS } from './reading';
@@ -15,5 +16,6 @@ export const HANDLERS: Readonly<Record<string, Handler>> = {
   ...WRITING_HANDLERS,
   ...FOLDERS_HANDLERS,
   ...SETTINGS_HANDLERS,
+  ...BASE_HANDLERS,
   ...COMMENT_HANDLERS,
 };

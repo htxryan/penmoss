@@ -1,11 +1,16 @@
 /**
  * The Metadata tab's Properties section (PEN-208 T2, A1756): the note's custom properties, in
  * their order, each with the control for its type, as Obsidian shows them. A property's name
- * opens its menu (Rename…, its type, Remove Property); Add Property… names a new one, suggesting
- * the names other notes in the notebook use. Android's Metadata sheet has the same section.
+ * opens its menu (Rename…, its type, Edit Options… for a Select or Multi-select, Remove
+ * Property); Add Property… names a new one, suggesting the names other notes in the notebook
+ * use. A Select or Multi-select picks from the notebook's options (PEN-267, B6), which its
+ * property schema keeps. Android's Metadata sheet has the same section.
  */
 import {
   convertPropertyValue,
+  isChoiceType,
+  optionValuesOf,
+  withOptions,
   PROPERTY_TYPE_NAMES,
   PROPERTY_TYPES,
   propertyFromInput,
@@ -13,8 +18,11 @@ import {
   propertyNameProblem,
   propertyTypeOf,
   type Property,
+  type PropertyOption,
+  type PropertySchema,
   type PropertyType,
   type PropertyValue,
+  type SettablePropertyType,
 } from '@penmoss/core/properties';
 import {
   propertyProblem,
@@ -30,10 +38,15 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { record } from '../analytics/record';
 import { ConfirmBlock } from '../shell/ConfirmBlock';
 import { Menu, MenuItem } from '../shell/Menu';
-import { useNoteList } from './hooks';
+import { useSource } from '../sources/hooks';
+import { showToast } from '../toasts/toasts';
+import { useWorkspace, useWorkspaceState } from '../workspace/hooks';
+import { EditOptionsDialog } from './EditOptions';
+import { useNoteList, useNotes } from './hooks';
+import { OptionChip, OptionPicker } from './OptionPicker';
 import './properties.css';
 
-type SettableType = (typeof PROPERTY_TYPES)[number];
+type SettableType = SettablePropertyType;
 
 /** The note's document, read again whenever it changes (a few attributes). */
 function useDocVersion(replica: Yjs14Replica | null): number {
@@ -48,7 +61,7 @@ function useDocVersion(replica: Yjs14Replica | null): number {
 /** A new property's first value: empty, as its type has it. */
 function emptyValue(type: SettableType): PropertyValue {
   if (type === 'checkbox') return false;
-  if (type === 'list') return [];
+  if (type === 'list' || type === 'multiselect') return [];
   return null;
 }
 
@@ -187,25 +200,92 @@ function ListValue({
   );
 }
 
+/** A Select's or Multi-select's value: its chips, a button that opens the option picker. */
+function ChoiceValue({
+  name,
+  value,
+  multiple,
+  options,
+  onSave,
+  onCreate,
+  onEditOptions,
+}: {
+  name: string;
+  value: PropertyValue;
+  multiple: boolean;
+  options: readonly PropertyOption[];
+  onSave: (value: PropertyValue) => void;
+  onCreate: (value: string) => void;
+  onEditOptions: () => void;
+}) {
+  const chosen = optionValuesOf(value);
+  return (
+    <OptionPicker
+      name={name}
+      multiple={multiple}
+      options={options}
+      selected={chosen}
+      buttonLabel={chosen.length > 0 ? `${name}: ${chosen.join(', ')}` : `${name}: Empty`}
+      className="opt-button prop-choice"
+      data-event="note.properties.choose"
+      face={
+        chosen.length > 0 ? (
+          <span className="opt-chips">
+            {chosen.map((each) => (
+              <OptionChip key={each} value={each} options={options} />
+            ))}
+          </span>
+        ) : (
+          <span className="opt-placeholder">Empty</span>
+        )
+      }
+      onPick={(picked) => {
+        if (!multiple) onSave(picked);
+        else
+          onSave(
+            chosen.includes(picked)
+              ? chosen.filter((each) => each !== picked)
+              : [...chosen, picked],
+          );
+      }}
+      onCreate={(text) => {
+        onCreate(text);
+        onSave(multiple ? [...chosen.filter((each) => each !== text), text] : text);
+      }}
+      onClear={() => onSave(multiple ? [] : null)}
+      onEditOptions={onEditOptions}
+    />
+  );
+}
+
 /** One property's row: its name (a menu) and its value's control. */
 function PropertyRow({
   doc,
   property,
+  schema,
+  onAddOptions,
   onRename,
   onRetype,
+  onEditOptions,
   onRemove,
 }: {
   doc: Yjs14Replica['doc'];
   property: Property;
+  schema: PropertySchema;
+  onAddOptions: (values: readonly string[]) => void;
   onRename: () => void;
   onRetype: (to: SettableType) => void;
+  onEditOptions: () => void;
   onRemove: () => void;
 }) {
   const { name, value } = property;
-  const type = propertyTypeOf(property);
+  const type = propertyTypeOf(property, schema);
   // An emptied field keeps its type (an empty Number is still a Number field).
-  const save = (next: PropertyValue) =>
+  const save = (next: PropertyValue) => {
+    // A value set here that isn't an option yet becomes one (B6).
+    if (isChoiceType(type)) onAddOptions(optionValuesOf(next));
     setProperty(doc, name, next, null, type === 'other' ? undefined : type);
+  };
   let control;
   if (type === 'checkbox') {
     control = (
@@ -221,6 +301,18 @@ function PropertyRow({
     );
   } else if (type === 'list') {
     control = <ListValue name={name} items={value as readonly string[]} onSave={save} />;
+  } else if (isChoiceType(type)) {
+    control = (
+      <ChoiceValue
+        name={name}
+        value={value}
+        multiple={type === 'multiselect'}
+        options={schema[name]?.options ?? []}
+        onSave={save}
+        onCreate={(text) => onAddOptions([text])}
+        onEditOptions={onEditOptions}
+      />
+    );
   } else if (type === 'other') {
     control = (
       <code
@@ -254,6 +346,16 @@ function PropertyRow({
         <MenuItem icon="pencil" data-event="note.properties.rename" onClick={onRename}>
           Rename…
         </MenuItem>
+        {isChoiceType(type) ? (
+          <MenuItem
+            icon="list"
+            data-event="note.properties.edit-options"
+            data-testid="property-edit-options"
+            onClick={onEditOptions}
+          >
+            Edit Options…
+          </MenuItem>
+        ) : null}
         <div className="menu-sep" role="separator" />
         {PROPERTY_TYPES.map((each) => (
           <button
@@ -422,10 +524,23 @@ function NameForm({
   );
 }
 
-export function PropertiesSection({ replica }: { replica: Yjs14Replica | null }) {
+export function PropertiesSection({
+  replica,
+  noteId,
+}: {
+  replica: Yjs14Replica | null;
+  /** The note's id, so its own values count as they are now, not as the list last saw them. */
+  noteId?: string;
+}) {
   const id = useId();
   useDocVersion(replica);
   const list = useNoteList();
+  const notes = useNotes();
+  const workspace = useWorkspace();
+  const stored = useWorkspaceState().snapshot.propertySchema;
+  const schema: PropertySchema = useMemo(() => stored ?? {}, [stored]);
+  const notebook = useSource()?.name ?? 'This Notebook';
+  const [editingOptions, setEditingOptions] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [retyping, setRetyping] = useState<{ name: string; to: SettableType } | null>(null);
@@ -435,13 +550,45 @@ export function PropertiesSection({ replica }: { replica: Yjs14Replica | null })
   // The names other notes use, with their types (the first seen wins), for Add Property….
   const known = useMemo(() => {
     const names = new Map<string, PropertyType>();
+    for (const [name, entry] of Object.entries(schema)) names.set(name, entry.type);
     for (const entry of list) {
       for (const [name, type] of Object.entries(entry.propertyTypes ?? {})) {
         if (!names.has(name)) names.set(name, type);
       }
     }
     return names;
-  }, [list]);
+  }, [list, schema]);
+  // Each option's notes, for Edit Options….
+  const uses = (name: string): Record<string, number> => {
+    const out: Record<string, number> = {};
+    const count = (held: PropertyValue | undefined) => {
+      if (held === undefined) return;
+      for (const each of new Set(optionValuesOf(held))) out[each] = (out[each] ?? 0) + 1;
+    };
+    for (const entry of list) if (entry.id !== noteId) count(entry.properties?.[name]);
+    count(properties.find((property) => property.name === name)?.value);
+    return out;
+  };
+  /**
+   * The schema made to give `name` type `to` (PEN-267): a Select or Multi-select keeps the
+   * options it has and gains the values notes hold now; another type leaves the schema, so each
+   * note's value says its type again.
+   */
+  const giveType = (name: string, to: SettableType, also: readonly string[] = []) => {
+    const current = schema[name];
+    if (isChoiceType(to)) {
+      const held = list.flatMap((entry) => {
+        const value = entry.properties?.[name];
+        return value === undefined ? [] : optionValuesOf(value);
+      });
+      workspace.setPropertySchemaEntry(
+        name,
+        withOptions({ type: to, options: current?.options ?? [] }, [...held, ...also]),
+      );
+    } else if (current) {
+      workspace.setPropertySchemaEntry(name, null);
+    }
+  };
   if (!doc) return null;
   const own = new Set(properties.map((property) => property.name));
   const suggestions = new Map([...known].filter(([name]) => !own.has(name)));
@@ -454,6 +601,7 @@ export function PropertiesSection({ replica }: { replica: Yjs14Replica | null })
       return;
     }
     setRetyping(null);
+    giveType(name, to, optionValuesOf(converted.value));
     setProperty(doc, name, converted.value, null, to);
   };
   // Removing one with a value asks first (it goes with it); an empty one goes at once.
@@ -504,8 +652,11 @@ export function PropertiesSection({ replica }: { replica: Yjs14Replica | null })
                 key={property.name}
                 doc={doc}
                 property={property}
+                schema={schema}
+                onAddOptions={(values) => workspace.addPropertyOptions(property.name, values)}
                 onRename={() => setRenaming(property.name)}
                 onRetype={(to) => retype(property.name, to)}
+                onEditOptions={() => setEditingOptions(property.name)}
                 onRemove={() => remove(property.name)}
               />
             ),
@@ -588,6 +739,7 @@ export function PropertiesSection({ replica }: { replica: Yjs14Replica | null })
             (own.has(name) ? propertyNameMessage('taken', name) : null)
           }
           onSubmit={(name, type) => {
+            if (isChoiceType(type) || schema[name]) giveType(name, type);
             setProperty(doc, name, emptyValue(type), null, type);
             setAdding(false);
           }}
@@ -606,6 +758,28 @@ export function PropertiesSection({ replica }: { replica: Yjs14Replica | null })
           Add Property…
         </button>
       )}
+      {editingOptions && isChoiceType(schema[editingOptions]?.type) ? (
+        <EditOptionsDialog
+          name={editingOptions}
+          notebook={notebook}
+          options={schema[editingOptions]?.options ?? []}
+          uses={uses(editingOptions)}
+          onCancel={() => setEditingOptions(null)}
+          onSave={({ options, renames, deleted }) => {
+            const name = editingOptions;
+            setEditingOptions(null);
+            workspace.setPropertySchemaEntry(name, { type: schema[name]!.type, options });
+            if (Object.keys(renames).length === 0 && deleted.size === 0) return;
+            notes.changeOptions(name, renames, deleted).catch((error: unknown) => {
+              showToast({
+                text: `Couldn’t change every note’s ${name}: ${error instanceof Error ? error.message : String(error)}`,
+                tone: 'error',
+                testId: 'edit-options-error',
+              });
+            });
+          }}
+        />
+      ) : null}
     </>
   );
 }

@@ -198,7 +198,7 @@ describe('penmoss notebook', () => {
     expect((await cli(['ls', '--notebook', 'nope'])).code).toBe(4);
   });
 
-  it('imports an Obsidian vault, then only what is new (PEN-208)', async () => {
+  it('imports an Obsidian vault and its bases, then only what is new (PEN-208, PEN-273)', async () => {
     const cli = machine('m');
     const url = remote('vault');
     await cli(['notebook', 'add', url, '--name', 'nb']);
@@ -207,17 +207,26 @@ describe('penmoss notebook', () => {
     expect(first.stderr).toBe('');
     expect(first.code).toBe(0);
     expect(first.stdout).toContain(
-      'Imported 6 notes into “obsidian-vault”, with 2 pictures and files.',
+      'Imported 6 notes and 1 base into “obsidian-vault”, with 2 pictures and files.',
+    );
+    expect(first.stdout).toContain(
+      'Bases (1):\n  Seeds: Seeds, Seeds 2; Plot kept, not shown in Penmoss',
     );
     expect(first.stdout).toContain('1 link points at notes that weren’t in the vault');
-    expect(first.stdout).toContain('Left out (7):');
+    expect(first.stdout).toContain('Left out (6):');
     expect(first.stdout).toContain('  Beds.canvas: a canvas');
     const files = hosts.files(url).join('\n');
     expect(files).toContain('obsidian-vault/Home.md');
     expect(files).toContain('obsidian-vault/Books/The Overstory.md');
     expect(files).toMatch(/attachments\/[0-9a-f]{64}\.pdf/);
+    expect(files).toContain('obsidian-vault/Seeds.base');
     const again = await cli(['import', 'obsidian', vault, '--notebook', 'nb', '--json']);
-    expect(again.json()).toMatchObject({ vault: 'obsidian-vault', notes: 0, skipped: 6 });
+    expect(again.json()).toMatchObject({
+      vault: 'obsidian-vault',
+      notes: 0,
+      bases: [],
+      skipped: 6,
+    });
     // A folder with no notes isn't a vault.
     const empty = join(root.path, 'empty');
     mkdirSync(empty);
@@ -405,6 +414,38 @@ describe('penmoss notebook', () => {
       (await cli(['prop', 'Overstory', 'when', 'soon', '--type', 'date', '--notebook', 'nb'])).code,
     ).toBe(2);
     expect((await cli(['prop', 'Overstory', 'missing', '--notebook', 'nb'])).code).toBe(4);
+    // prop-type gives status one type for every note (PEN-267): a Select of its values.
+    const type = async (...args: string[]) => {
+      const out = await cli(['prop-type', ...args, '--notebook', 'nb']);
+      expect(out.code, out.stderr).toBe(0);
+      return out.stdout;
+    };
+    expect(await type()).toContain('No property has a type of its own');
+    expect(await type('status', 'select')).toBe('status  select: reading\n');
+    expect(
+      await type(
+        'status',
+        'select',
+        '--option',
+        'To Read',
+        '--option',
+        'In Progress',
+        '--rename',
+        'reading=In Progress',
+      ),
+    ).toBe('status  select: To Read, In Progress\nChanged 1 note.\n');
+    expect(await type('status')).toBe('select\n  To Read  0 notes\n  In Progress  1 note\n');
+    expect((await set('status')).stdout).toBe('In Progress\n');
+    // A value set that isn't an option becomes one.
+    await set('status', 'Finished');
+    expect(await type()).toBe('status  select: To Read, In Progress, Finished\n');
+    const refused = await cli(['prop-type', 'status', 'colour', '--notebook', 'nb']);
+    expect(refused.code).toBe(7);
+    expect(refused.stderr).toContain('type is one of');
+    expect((await cli(['prop-type', 'status', '--rename', 'a=b', '--notebook', 'nb'])).code).toBe(
+      2,
+    );
+    expect(await type('status', '--unset')).toBe('status has no type of its own now.\n');
   });
 
   it('changes a git note’s title with set-title, and edit --replace says the title is not its text (#170 F10)', async () => {
@@ -517,7 +558,7 @@ describe('penmoss mcp, every notebook (PEN-151)', () => {
     expect(instructions).toContain('served together: Personal');
     expect(instructions).toContain('Work');
     expect(instructions).not.toContain('Diary');
-    expect(list!.result.tools).toHaveLength(39);
+    expect(list!.result.tools).toHaveLength(46);
     expect(refused!.result.isError).toBe(true);
     expect(JSON.stringify(refused!.result)).toContain('create_note needs notebook here');
     expect(groceries!.result.structuredContent).toMatchObject({ notebook: 'Personal' });
@@ -639,7 +680,7 @@ describe('penmoss mcp --notebook', () => {
       .split('\n')
       .map((line) => JSON.parse(line) as McpReply);
     expect(replies.map((reply) => reply.id)).toEqual([1, 2, 3, 4, 5]);
-    expect(replies[1]!.result.tools).toHaveLength(39);
+    expect(replies[1]!.result.tools).toHaveLength(46);
     expect(replies[2]!.result.structuredContent).toMatchObject({ created: true, changed: true });
     expect(replies[3]!.result.structuredContent?.results?.[0]?.title).toBe('From the agent');
     expect(replies[4]!.result.isError).toBe(true);
@@ -863,7 +904,7 @@ describe('penmoss mcp --notebook', () => {
       },
     ]);
     const tools = messages.find((m) => m['id'] === 2) as unknown as McpReply;
-    expect(tools.result.tools).toHaveLength(39);
+    expect(tools.result.tools).toHaveLength(46);
 
     // Read by Claude in a new run: seen, pushed at once (no detach, nothing left).
     const read = await cli(['mcp', '--notebook', 'nb', '--channel', '--name', 'laptop:/garden'], {

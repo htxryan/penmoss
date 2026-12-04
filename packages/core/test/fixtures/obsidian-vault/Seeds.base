@@ -1,1 +1,26 @@
-filters: {}
+filters:
+  and:
+    - file.inFolder("Books")
+    - 'file.folder != "Projects"'
+formulas:
+  shelf: 'if(file.path.startsWith("Books/"), "Shelf", "Elsewhere")'
+  rated: rating > 3
+properties:
+  rating:
+    displayName: Stars
+views:
+  - type: table
+    name: Seeds
+    order:
+      - file.name
+      - rating
+      - formula.shelf
+  - type: table
+    name: Seeds
+    filters:
+      or:
+        - file.path == "Books/Overstory.md"
+        - file.hasTag("idea")
+  - type: map
+    name: Plot
+    zoom: 4

@@ -135,6 +135,12 @@ data class SyncTree(
      * Tags screen shows them (A1677). Null from a page older than that: what Room has stands.
      */
     val tagDescriptions: JsonObject? = null,
+    /**
+     * Each property name's type and options (PEN-267, B6): the notebook's `propertySchema`, name
+     * → `{ type, options? }`, as the Metadata sheet's Select and Multi-select show them. Null from a
+     * page older than that: what Room has stands.
+     */
+    val propertySchema: JsonObject? = null,
 )
 
 /** A git notebook's device map after a read or a change (A1014). */
@@ -321,6 +327,34 @@ data class PropertyNameList(val properties: List<PropertyName> = emptyList())
 /** `POST /api/notes/:id/duplicate`'s answer (PEN-217): the copy, just after the note in its folder. */
 @Serializable
 data class DuplicatedNote(val id: String, val title: String = "", val folderId: String? = null)
+
+/** One of a Select's or Multi-select's options (PEN-267): its text and colour (a badge preset's id). */
+@Serializable
+data class PropertyOption(val value: String, val colour: String = "slate")
+
+/** What the notebook gives a property name (PEN-267): its type and, for a choice, its options. */
+@Serializable
+data class PropertySchemaEntry(val type: String, val options: List<PropertyOption> = emptyList())
+
+/** A property's option with how many notes hold it, as Edit Options… counts them. */
+@Serializable
+data class SchemaOption(val value: String, val colour: String = "slate", val notes: Int = 0)
+
+/** `get_property_schema`'s entry: a typed property name, and a choice's options with their notes. */
+@Serializable
+data class SchemaProperty(val name: String, val type: String, val options: List<SchemaOption> = emptyList())
+
+@Serializable
+data class PropertySchemaList(val properties: List<SchemaProperty> = emptyList())
+
+/** The engine page's `setPropertySchema` answer: the type and options now, and the notes changed. */
+@Serializable
+data class PropertySchemaSet(
+    val name: String,
+    val type: String? = null,
+    val options: List<PropertyOption> = emptyList(),
+    val notes: List<String> = emptyList(),
+)
 
 /** The engine page's `createBase` answer (PEN-27): the new base's id. */
 @Serializable
@@ -537,3 +571,59 @@ data class TagsToDescribe(val missing: Int = 0, val all: Int = 0) {
 /** What Describe Now came to: the description, or why not (`not-sent`, `offline`, `refused`…). */
 @Serializable
 data class AiNowAnswer(val ok: Boolean = false, val text: String? = null, val code: String? = null, val message: String? = null)
+
+/** A base's column (PEN-268): its id as the view's `order` writes it, and its name. */
+@Serializable
+data class BaseQueryColumn(val id: String, val label: String)
+
+/**
+ * A row of a base's view: the note, its path, each column's value as JSON, and the type of each
+ * value whose JSON is text standing for more (`date`, `link`, `url`, `duration` …).
+ */
+@Serializable
+data class BaseQueryRow(
+    val id: String,
+    val path: String,
+    val values: Map<String, JsonElement> = emptyMap(),
+    val types: Map<String, String> = emptyMap(),
+    val errors: Map<String, String> = emptyMap(),
+)
+
+@Serializable
+data class BaseQuerySummary(val name: String, val value: JsonElement = JsonNull, val type: String? = null, val error: String? = null)
+
+/** A group of a view: the value its rows share (null: none), its rows on this page, its summaries. */
+@Serializable
+data class BaseQueryGroup(
+    val key: JsonElement = JsonNull,
+    val label: String,
+    val count: Int,
+    val rows: List<String> = emptyList(),
+    val summaries: Map<String, BaseQuerySummary> = emptyMap(),
+)
+
+/** A filter, formula, sort, group or summary that couldn't be worked out, and where in its text. */
+@Serializable
+data class BaseQueryProblem(val where: String, val text: String, val name: String? = null, val message: String, val start: Int, val end: Int)
+
+@Serializable
+data class BaseQueryView(val id: String, val name: String, val type: String)
+
+@Serializable
+data class BaseQueryBase(val id: String, val title: String)
+
+/** `queryBase`'s answer (PEN-268). */
+@Serializable
+data class BaseQueryReply(
+    val base: BaseQueryBase,
+    val view: BaseQueryView,
+    val columns: List<BaseQueryColumn> = emptyList(),
+    val rows: List<BaseQueryRow> = emptyList(),
+    val groups: List<BaseQueryGroup>? = null,
+    val summaries: Map<String, BaseQuerySummary> = emptyMap(),
+    val total: Int,
+    val shown: Int,
+    val offset: Int = 0,
+    val next: Int? = null,
+    val problems: List<BaseQueryProblem> = emptyList(),
+)

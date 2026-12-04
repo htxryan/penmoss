@@ -40,15 +40,16 @@ const TOP_KEYS = new Set([
   NEW_NOTES_IN_KEY,
 ]);
 
+/** A view as Obsidian writes one: its keys in Obsidian's order, then its layout's settings. */
 function viewObject(view: BaseView): Record<string, unknown> {
   return {
     type: view.type,
     name: view.name,
     ...(view.filters !== undefined ? { filters: view.filters } : {}),
-    ...(view.order?.length ? { order: view.order } : {}),
-    ...(view.sort?.length ? { sort: view.sort } : {}),
     ...(view.groupBy ? { groupBy: view.groupBy } : {}),
-    ...(view.groupOrder?.length ? { groupOrder: view.groupOrder } : {}),
+    ...(view.groupOrder !== undefined ? { groupOrder: view.groupOrder } : {}),
+    ...(view.order !== undefined ? { order: view.order } : {}),
+    ...(view.sort?.length ? { sort: view.sort } : {}),
     ...(view.summaries && Object.keys(view.summaries).length ? { summaries: view.summaries } : {}),
     ...(view.limit !== undefined ? { limit: view.limit } : {}),
     ...view.settings,
@@ -68,15 +69,14 @@ export function baseYaml(base: BaseDefinition): string {
     if (!(key in out)) out[key] = value;
   }
   const doc = new Document(out);
-  // Columns and lane orders read best on one line, as Obsidian writes them.
-  const views = doc.get('views');
-  if (isSeq(views)) {
-    for (const view of views.items) {
-      if (!isMap(view)) continue;
-      for (const key of ['order', 'groupOrder']) {
-        const list = view.get(key, true);
-        if (isSeq(list)) list.flow = true;
-      }
+  // An empty list stays `[]` on one line, as Obsidian writes `order: []`; others are blocks.
+  for (const view of isSeq(doc.get('views'))
+    ? (doc.get('views') as { items: unknown[] }).items
+    : []) {
+    if (!isMap(view)) continue;
+    for (const key of ['order', 'groupOrder']) {
+      const list = view.get(key, true);
+      if (isSeq(list)) list.flow = list.items.length === 0;
     }
   }
   return doc.toString(TO_STRING);
@@ -98,7 +98,15 @@ function json(value: unknown): JsonValue {
   if (Array.isArray(value)) return value.map(json);
   if (isRecord(value)) {
     const out: Record<string, JsonValue> = {};
-    for (const [key, each] of Object.entries(value)) out[key] = json(each);
+    for (const [key, each] of Object.entries(value)) {
+      // `__proto__` stays a key like any other.
+      Object.defineProperty(out, key, {
+        value: json(each),
+        enumerable: true,
+        writable: true,
+        configurable: true,
+      });
+    }
     return out;
   }
   // Dates YAML read as timestamps, and anything else, go back as text.
@@ -112,6 +120,8 @@ function readFilter(value: unknown, problems: string[], where: string): BaseFilt
   if (typeof value === 'number' || typeof value === 'boolean') return String(value);
   if (isRecord(value)) {
     const keys = Object.keys(value);
+    // `filters: {}`, as Obsidian writes a filter with nothing in it: no filter.
+    if (keys.length === 0) return undefined;
     const key = keys[0];
     if (keys.length === 1 && (key === 'and' || key === 'or' || key === 'not')) {
       const items = value[key];

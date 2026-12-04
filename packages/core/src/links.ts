@@ -82,6 +82,19 @@ export function extractLinks(doc: DocJson): NoteLink[] {
   return links;
 }
 
+/** The first picture in a note's body, as its `src` (Cards' "The Note's First Picture", PEN-270). */
+export function firstPicture(doc: DocJson): string | undefined {
+  if (doc.type === 'image') {
+    const src = (doc.attrs as { src?: unknown } | undefined)?.src;
+    if (typeof src === 'string' && src !== '') return src;
+  }
+  for (const child of doc.content ?? []) {
+    const found = firstPicture(child);
+    if (found !== undefined) return found;
+  }
+  return undefined;
+}
+
 /** Links in one textblock, each with the block's text as context. */
 function textblockLinks(children: readonly DocJson[], out: NoteLink[]): void {
   const parts: ContextPart[] = [];

@@ -12,11 +12,23 @@ import { Context, type Command } from './command';
 import { cat, history, ls, open, search } from './commands/read';
 import { mkdir, rename, rmdir, sort } from './commands/folders';
 import { attach, restore, retag, settings } from './commands/workspace';
-import { append, create, daily, edit, mv, prop, setTitle, tag, trash } from './commands/write';
+import {
+  append,
+  create,
+  daily,
+  edit,
+  mv,
+  prop,
+  propType,
+  setTitle,
+  tag,
+  trash,
+} from './commands/write';
 import { mcp, notebook } from './commands/notebook';
 import { importCommand } from './commands/import';
 import { models } from './commands/models';
 import { analytics } from './commands/analytics';
+import { base } from './commands/base';
 import { recordRun, type RunSeen } from './analytics';
 import { CliError, EXIT } from './errors';
 import type { Io, NotebookIo } from './io';
@@ -37,6 +49,8 @@ export const COMMANDS: readonly Command[] = [
   tag,
   setTitle,
   prop,
+  propType,
+  base,
   retag,
   attach,
   importCommand,

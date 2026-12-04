@@ -13,6 +13,7 @@ import {
   describeRefusal,
   toolDefinitions,
 } from '../src/local/tools';
+import { writeFileSync } from 'node:fs';
 import fixture from './fixtures/mcp-tool-list.json';
 
 describe('shared MCP tool definitions', () => {
@@ -24,6 +25,13 @@ describe('shared MCP tool definitions', () => {
       inputSchema: tool.inputSchema,
       annotations: tool.annotations,
     }));
+    // After changing a tool: PENMOSS_WRITE_CONTRACTS=1 … vitest run mcp-tools router, then Prettier.
+    if (process.env['PENMOSS_WRITE_CONTRACTS'] === '1') {
+      writeFileSync(
+        new URL('./fixtures/mcp-tool-list.json', import.meta.url),
+        JSON.stringify(listed, null, 2),
+      );
+    }
     expect(JSON.stringify(listed)).toBe(JSON.stringify(fixture));
   });
 
