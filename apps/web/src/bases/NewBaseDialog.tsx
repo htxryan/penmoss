@@ -409,6 +409,8 @@ export function NewBaseDialog({
                 value={baseName}
                 spellCheck={false}
                 autoFocus
+                // The name it suggests is selected, so typing replaces it, as a rename's is.
+                onFocus={(event) => event.currentTarget.select()}
                 data-testid="new-base-name"
                 onChange={(event) => setName(event.target.value)}
                 onKeyDown={(event) => {
@@ -436,7 +438,7 @@ export function NewBaseDialog({
       <footer className="nb-foot">
         <button
           type="button"
-          className="btn quiet"
+          className="btn quiet nb-skip"
           data-ui="submit"
           data-event="base.new.blank"
           data-testid="new-base-blank"

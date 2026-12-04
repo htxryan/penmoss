@@ -4,12 +4,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -97,6 +99,11 @@ data class NewBaseAsk(val folderId: String?, val path: String?)
 
 private val STEPS = listOf("Notes", "Properties", "Layout", "Name")
 
+/** From this width the sheet is the Mac's dialog (42rem by 36rem, apps/web/src/bases/new-base.css). */
+private val WIDE_SHEET_DP = 720.dp
+private val SHEET_WIDTH = 672.dp
+private val SHEET_HEIGHT = 576.dp
+
 /** The Notes step's tree's ids: the first run's tree, with New Base's own. */
 private val NEW_BASE_TREE = FolderTreeIds(
     choose = "base.new.folder",
@@ -177,46 +184,56 @@ internal fun NewBaseSheet(
     }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(Modifier.fillMaxSize().testTag("new-base-dialog"), shape = RectangleShape, color = MaterialTheme.colorScheme.surface) {
-            Column {
-                Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("New Base", style = MaterialTheme.roles.dialogTitle, modifier = Modifier.weight(1f).semantics { heading() })
-                    IconButton(onClick = trackedClick("dialog.close", onDismiss)) { Icon(Icons.Default.Close, contentDescription = "Close New Base") }
-                }
-                Steps(step) { step = it }
-                HorizontalDivider()
-                Column(Modifier.weight(1f).fillMaxWidth()) {
-                    when (step) {
-                        0 -> NotesStep(facts, scope, folder, tag, source != null, { scope = it }, { folder = it }, { tag = it })
-                        1 -> Scrolls { PropertiesStep(facts, off) { off = it } }
-                        2 -> Scrolls { LayoutStep(facts, layout, laneId, pictureId, { layout = it }, { lanes = it }, { picture = it }) }
-                        else -> Scrolls { NameStep(graph, ask, facts, choice, name ?: facts?.name.orEmpty(), { name = it }, make) }
+        // A phone: the whole screen. A tablet: the Mac's dialog, 42rem wide and one height on every step.
+        BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            val wide = maxWidth >= WIDE_SHEET_DP
+            Surface(
+                (if (wide) Modifier.width(SHEET_WIDTH).height(minOf(SHEET_HEIGHT, maxHeight * 0.76f)) else Modifier.fillMaxSize())
+                    .testTag("new-base-dialog"),
+                shape = RectangleShape,
+                color = MaterialTheme.colorScheme.surface,
+                shadowElevation = if (wide) 8.dp else 0.dp,
+            ) {
+                Column {
+                    Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("New Base", style = MaterialTheme.roles.dialogTitle, modifier = Modifier.weight(1f).semantics { heading() })
+                        IconButton(onClick = trackedClick("dialog.close", onDismiss)) { Icon(Icons.Default.Close, contentDescription = "Close New Base") }
                     }
-                }
-                HorizontalDivider()
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    TextButton(
-                        onClick = trackedClick("base.new.blank") {
-                            tracked.done()
-                            onBlank()
-                        },
-                        modifier = Modifier.weight(1f).testTag("new-base-blank"),
-                    ) { Text("Skip and Make a Blank Base", maxLines = 2) }
-                    if (step > 0) {
-                        OutlinedButton(onClick = trackedClick("base.new.back") { step -= 1 }, modifier = Modifier.testTag("new-base-back")) { Text("Back") }
+                    Steps(step) { step = it }
+                    HorizontalDivider()
+                    Column(Modifier.weight(1f).fillMaxWidth()) {
+                        when (step) {
+                            0 -> NotesStep(facts, scope, folder, tag, source != null, { scope = it }, { folder = it }, { tag = it })
+                            1 -> Scrolls { PropertiesStep(facts, off) { off = it } }
+                            2 -> Scrolls { LayoutStep(facts, layout, laneId, pictureId, { layout = it }, { lanes = it }, { picture = it }) }
+                            else -> Scrolls { NameStep(graph, ask, facts, choice, name ?: facts?.name.orEmpty(), { name = it }, make) }
+                        }
                     }
-                    if (step < STEPS.lastIndex) {
-                        Button(
-                            onClick = trackedClick("base.new.next") { step += 1 },
-                            enabled = source != null && facts != null,
-                            modifier = Modifier.testTag("new-base-next"),
-                        ) { Text("Next") }
-                    } else {
-                        Button(onClick = trackedClick("base.new.make", make), enabled = choice != null, modifier = Modifier.testTag("new-base-make")) { Text("Make Base") }
+                    HorizontalDivider()
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        TextButton(
+                            onClick = trackedClick("base.new.blank") {
+                                tracked.done()
+                                onBlank()
+                            },
+                            modifier = Modifier.weight(1f).testTag("new-base-blank"),
+                        ) { Text("Skip and Make a Blank Base", maxLines = 2) }
+                        if (step > 0) {
+                            OutlinedButton(onClick = trackedClick("base.new.back") { step -= 1 }, modifier = Modifier.testTag("new-base-back")) { Text("Back") }
+                        }
+                        if (step < STEPS.lastIndex) {
+                            Button(
+                                onClick = trackedClick("base.new.next") { step += 1 },
+                                enabled = source != null && facts != null,
+                                modifier = Modifier.testTag("new-base-next"),
+                            ) { Text("Next") }
+                        } else {
+                            Button(onClick = trackedClick("base.new.make", make), enabled = choice != null, modifier = Modifier.testTag("new-base-make")) { Text("Make Base") }
+                        }
                     }
                 }
             }

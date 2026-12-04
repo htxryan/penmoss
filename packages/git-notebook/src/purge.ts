@@ -20,6 +20,11 @@ export const WORKSPACE_PURGED_FROM = 'purgedFrom';
 interface PurgedFrom {
   readonly folder: string | null;
   readonly position: string | null;
+  /**
+   * Where its file was rendered (`filePath`), for a base: a `.base` file has no frontmatter id,
+   * so the render that lands the purge finds the file it removes by this (#346).
+   */
+  readonly file?: string;
 }
 
 export function purgedIds(workspace: Y.Doc): Set<string> {
@@ -38,9 +43,11 @@ export function markPurged(workspace: Y.Doc, noteId: string, at: number, origin:
     if (entry instanceof Y.Node) {
       const folder: unknown = entry.getAttr('folder');
       const position: unknown = entry.getAttr('position');
+      const file: unknown = entry.getAttr('filePath');
       const from: PurgedFrom = {
         folder: typeof folder === 'string' ? folder : null,
         position: typeof position === 'string' ? position : null,
+        ...(typeof file === 'string' ? { file } : {}),
       };
       workspace.get(WORKSPACE_PURGED_FROM).setAttr(noteId, from);
     }
@@ -167,4 +174,12 @@ export function unregisterCopy(workspace: Y.Doc, copyId: string, origin: unknown
       workspace.get(WORKSPACE_RECOVERED_FROM).deleteAttr(copyId);
     }
   }, origin);
+}
+
+/** Where a purged note's file was, while its purge is still to land (null: not known). */
+export function purgedFile(workspace: Y.Doc, noteId: string): string | null {
+  const from: unknown = workspace.get(WORKSPACE_PURGED_FROM).getAttr(noteId);
+  if (typeof from !== 'object' || from === null) return null;
+  const { file } = from as Partial<PurgedFrom>;
+  return typeof file === 'string' ? file : null;
 }

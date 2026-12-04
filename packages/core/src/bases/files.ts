@@ -14,7 +14,11 @@ export interface BaseNote {
   readonly kind?: string;
   /** Its folder's names from the top, joined with `/`; `''` at the top level. */
   readonly folderPath: string;
-  /** Its rendered file's path in the notebook, when it has been rendered (`storedNotePath`). */
+  /**
+   * Its rendered file's path in the notebook, when it has been rendered (`storedNotePath`): only
+   * its file name counts. Its folder is `folderPath`, as Penmoss shows it, even where the folder's
+   * directory on disk carries an id suffix (#346).
+   */
   readonly path?: string | null | undefined;
   readonly createdAt: number;
   readonly updatedAt: number;
@@ -37,9 +41,11 @@ function fileNameOf(title: string): string {
   return name === '' ? 'Untitled' : name.slice(0, 200);
 }
 
+/** Its path as Penmoss shows it: its folder's path and its file's name (#346). */
 function pathOf(note: BaseNote): string {
-  if (note.path) return note.path;
-  const name = `${fileNameOf(note.title)}.md`;
+  const name = note.path
+    ? note.path.slice(note.path.lastIndexOf('/') + 1)
+    : `${fileNameOf(note.title)}.md`;
   return note.folderPath ? `${note.folderPath}/${name}` : name;
 }
 

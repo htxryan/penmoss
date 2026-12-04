@@ -1,7 +1,7 @@
 import { createRequire } from 'node:module';
 import { expect, test, type Page } from '@playwright/test';
 import { relayE2eGitHubPort } from '../../../../scripts/checkout-ports.mjs';
-import { TAG_COUNT, TITLES } from './seed';
+import { ALL_TAGS, BOOKS, TITLES } from './seed';
 
 /**
  * The browser app end to end (PEN-20): the relay serves the Mac app's own screens at `/app`, and
@@ -127,7 +127,7 @@ test('every screen passes the UI audit, the Tags page showing its tags', async (
 
   // The Tags page lists every tag, its list as tall as the window lets it be (A1717).
   await visit(page, '/tags');
-  await expect(page.getByTestId('tags-count')).toContainText(`${TAG_COUNT + 1} Tags`);
+  await expect(page.getByTestId('tags-count')).toContainText(`${ALL_TAGS} Tags`);
   const list = await page.getByTestId('tags-page-scroll').boundingBox();
   expect(list!.height).toBeGreaterThan(300);
   await expect(page.getByText('#topic0', { exact: true })).toBeVisible();
@@ -162,7 +162,7 @@ test('a reload shows the notes kept in this browser, in their theme, before the 
   try {
     await page.goto('/app/tags');
     // As the Mac shows its own copy at once (A1720): the tags, while the sync still runs.
-    await expect(page.getByTestId('tags-count')).toContainText(`${TAG_COUNT + 1} Tags`, {
+    await expect(page.getByTestId('tags-count')).toContainText(`${ALL_TAGS} Tags`, {
       timeout: 3000,
     });
     // The theme chosen stays from the first paint; it never falls back to the default.
@@ -404,4 +404,60 @@ test('Quick Capture saves a link’s page as a new note in Inbox, fetched by the
   } finally {
     site.close();
   }
+});
+
+test('New Base asks for its notes, properties, layout and name, and fits a phone (PEN-274)', async ({
+  page,
+}, info) => {
+  await openApp(page);
+  await visit(page, '/');
+  if (info.project.name === 'phone') {
+    await page.getByRole('button', { name: 'Open Navigation' }).click();
+  }
+  const head = page.locator('.sb-source > .sb-section-head').first();
+  await head.hover();
+  await head.getByTestId('notebook-more').click();
+  await page.getByTestId('notebook-more-new-base').click();
+  const dialog = page.getByTestId('new-base-dialog').getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  const box = (await dialog.boundingBox())!;
+  const viewport = page.viewportSize()!;
+  // On a phone the dialog is the screen, as every overlay there is.
+  if (info.project.name === 'phone') expect(box.height).toBeGreaterThan(viewport.height * 0.9);
+
+  // Notes: the books in Reading, from the tree.
+  await page.getByTestId('new-base-scope-folder').check();
+  await page.locator('[data-testid="new-base-folder-option"][data-path="Reading"]').click();
+  await expect(page.getByTestId('new-base-matches')).toContainText(`${BOOKS.length} notes match`);
+  await page.screenshot({ path: info.outputPath('notes.png') });
+
+  await page.getByTestId('new-base-next').click();
+  await expect(page.getByTestId('new-base-property')).toHaveText([
+    /author.*Text/,
+    /rating.*Number/,
+    /status.*Select/,
+  ]);
+  await page.getByTestId('new-base-next').click();
+  await page.getByTestId('new-base-layout-kanban').click();
+  await expect(page.getByTestId('new-base-lanes')).toHaveValue('status');
+  await page.getByTestId('new-base-next').click();
+  await page.keyboard.type('Books');
+  await page.screenshot({ path: info.outputPath('name.png') });
+  // Skip, Back and Make Base all fit across the footer, at either size.
+  for (const id of ['new-base-blank', 'new-base-back', 'new-base-make']) {
+    const button = (await page.getByTestId(id).boundingBox())!;
+    expect(button.x + button.width).toBeLessThanOrEqual(box.x + box.width);
+  }
+  expect((await dialog.boundingBox())!.height).toBe(box.height);
+  // The footer isn't a set of equal answers: Skip is the quiet way out and Make Base leads, as the
+  // reviewed design has them (docs/ux-conventions.md: unless the design says why one leads).
+  const { findings } = await audit(page);
+  expect(findings.filter((each) => !each.where.includes('button#new-base-blank'))).toEqual([]);
+  await page.getByTestId('new-base-make').click();
+
+  await expect(dialog).toBeHidden();
+  await expect(page.getByTestId('base-page')).toHaveAttribute('aria-label', 'Books');
+  await expect(page.getByTestId('base-lane').first()).toContainText('To Read');
+  for (const book of BOOKS) await expect(page.getByText(book.title).first()).toBeVisible();
+  await page.screenshot({ path: info.outputPath('board.png') });
 });

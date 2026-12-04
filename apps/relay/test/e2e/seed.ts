@@ -3,6 +3,8 @@
  * 2026 (the test notebook's clock), so an edit time that moves to today is plain to see. Enough
  * tags that the Tags page scrolls, folders two deep, a long note, a checklist and an empty note.
  */
+import { setProperty } from '@penmoss/model/properties';
+import { setPropertySchemaEntry } from '@penmoss/model/workspace';
 import type { NotebookOps } from '../../../../packages/git-notebook/src';
 
 export const TITLES = {
@@ -12,7 +14,17 @@ export const TITLES = {
   empty: 'Untitled',
 } as const;
 
-export const TAG_COUNT = 40;
+const TAG_COUNT = 40;
+
+/** Books in Reading, with a Status, for Guided New Base's steps (PEN-274): every one tagged #book. */
+export const BOOKS = [
+  { title: 'Dune', status: 'Reading', author: 'Frank Herbert', rating: 5 },
+  { title: 'Piranesi', status: 'Finished', author: 'Susanna Clarke', rating: 4 },
+  { title: 'Middlemarch', status: 'To Read', author: 'George Eliot', rating: 3 },
+] as const;
+
+/** The tags on the Tags page: the topics, #idea and #book. */
+export const ALL_TAGS = TAG_COUNT + 2;
 
 export function seedNotebook(ops: NotebookOps): void {
   const projects = ops.createFolder({ name: 'Projects', parentId: null });
@@ -29,4 +41,20 @@ export function seedNotebook(ops: NotebookOps): void {
   });
   ops.createNote({ title: TITLES.tasks, markdown: '- [ ] A task\n- [x] Done', folderId: deep });
   ops.createNote({ title: TITLES.empty });
+  setPropertySchemaEntry(ops.workspace, 'status', {
+    type: 'select',
+    options: [
+      { value: 'To Read', colour: 'slate' },
+      { value: 'Reading', colour: 'ochre' },
+      { value: 'Finished', colour: 'moss' },
+    ],
+  });
+  const reading = ops.createFolder({ name: 'Reading', parentId: null });
+  for (const { title, status, author, rating } of BOOKS) {
+    const id = ops.createNote({ title, markdown: `A book. #book`, folderId: reading });
+    const doc = ops.engine.replica.ensureNote(id);
+    setProperty(doc, 'status', status);
+    setProperty(doc, 'author', author);
+    setProperty(doc, 'rating', rating);
+  }
 }

@@ -140,6 +140,11 @@
   font-size: var(--pm-text-help);
 }
 
+.nb-note .chip {
+  flex: none;
+  white-space: nowrap;
+}
+
 .nb-empty {
   margin: 0;
   padding: 1.25rem 0.75rem;
@@ -216,4 +221,26 @@
 
 .nb-foot .grow {
   flex: 1;
+}
+
+/* A phone: the whole screen, as every overlay there (narrow.css), still one height on every step. */
+@media (max-width: 700px) {
+  .new-base-dlg {
+    height: calc(100dvh - 1rem);
+  }
+
+  /* Skip takes what Back and Next leave and wraps, as Android's footer does. */
+  .nb-foot .grow {
+    display: none;
+  }
+
+  .nb-foot .nb-skip {
+    flex: 1 1 0;
+    justify-content: flex-start;
+    min-width: 0;
+    height: auto;
+    min-height: var(--pm-control);
+    white-space: normal;
+    text-align: start;
+  }
 }

@@ -125,7 +125,9 @@ test('New Base Here… asks for notes, properties, a layout and a name, and make
   await expect(summary).toContainText('Name, author, status, rating');
   await expect(summary).toContainText('Board, lanes from status');
   await expect(summary).toContainText('Goes In');
-  await page.getByTestId('new-base-name').fill('Reading Board');
+  // The suggested name is selected, so typing replaces it.
+  await page.keyboard.type('Reading Board');
+  await expect(page.getByTestId('new-base-name')).toHaveValue('Reading Board');
   if (SHOTS) await dialog(page).screenshot({ path: `${SHOTS}/new-base-4-name.png` });
   // A finished step can be gone back to.
   await page.getByTestId('new-base-step-1').click();
