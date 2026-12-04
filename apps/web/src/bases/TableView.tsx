@@ -6,18 +6,31 @@
  * a keyboard grid. Rows past the screen render as they scroll.
  */
 import {
-  BUILT_IN_SUMMARIES,
   type BaseDefinition,
+  type BaseProperty,
   type BaseView,
   type FilterCondition,
   type QueryResult,
   type Value,
   addColumnCondition,
+  BUILT_IN_SUMMARIES,
+  cleanView,
+  columnSizeKey,
+  columnWidth,
   clearColumn,
   columnConditions,
+  directionWords,
+  displayText,
   filterOfTree,
   filterTree,
+  findProperty,
   newCondition,
+  noteProperty,
+  ROW_HEIGHTS,
+  rowHeightOf,
+  showsSummaries,
+  sortByColumn,
+  withSetting,
 } from '@penmoss/core/bases';
 import {
   type PropertyOption,
@@ -43,42 +56,11 @@ import { linkHandler, notePath } from '../router';
 import { Menu, MenuItem } from '../shell/Menu';
 import { ConditionRow } from './FilterBuilder';
 import { PropertyCell, TextCell } from './cells';
-import { displayText } from './export';
-import {
-  ROW_HEIGHTS,
-  type BaseProperty,
-  type BuilderContext,
-  cleanView,
-  directionWords,
-  findProperty,
-  kindOf,
-  noteProperty,
-  rowHeightOf,
-  saveView,
-  showsSummaries,
-  useWindowMenu,
-  withSetting,
-} from './model';
+import { type BuilderContext, kindOf, saveView, useWindowMenu } from './model';
 import { BasePopover } from './Popover';
 
 const GROUP_HEIGHT = 32;
 const OVERSCAN = 12;
-
-/** The file's `columnSize` key for a column: note properties with their `note.` prefix. */
-const sizeKey = (id: string) =>
-  id.startsWith('file.') || id.startsWith('formula.') || id.startsWith('note.') ? id : `note.${id}`;
-
-function widthOf(view: BaseView, id: string, property: BaseProperty | undefined): number {
-  const sizes = view.settings?.['columnSize'];
-  if (sizes && typeof sizes === 'object' && !Array.isArray(sizes)) {
-    const known = (sizes as Record<string, unknown>)[sizeKey(id)];
-    if (typeof known === 'number' && known >= 60) return Math.min(known, 800);
-  }
-  if (id === 'file.name') return 260;
-  if (property?.type === 'number' || property?.type === 'checkbox') return 110;
-  if (property?.type === 'date') return 130;
-  return 170;
-}
 
 type Item =
   | { readonly kind: 'group'; readonly index: number }
@@ -121,7 +103,7 @@ export function TableView({
     return {
       ...column,
       property,
-      width: widths[column.id] ?? widthOf(view, column.id, property),
+      width: widths[column.id] ?? columnWidth(view, column.id, property),
       numeric: property?.type === 'number',
     };
   });
@@ -236,21 +218,8 @@ export function TableView({
 
   // Sorting from a header.
   const sorts = view.sort ?? [];
-  const sortBy = (id: string, add: boolean) => {
-    const at = sorts.findIndex((sort) => sort.property === id);
-    let next;
-    if (at >= 0) {
-      const flipped = {
-        property: id,
-        direction: sorts[at]!.direction === 'ASC' ? ('DESC' as const) : ('ASC' as const),
-      };
-      next = add ? sorts.map((sort, index) => (index === at ? flipped : sort)) : [flipped];
-    } else {
-      const sort = { property: id, direction: 'ASC' as const };
-      next = add ? [...sorts, sort] : [sort];
-    }
-    saveView(doc, cleanView({ ...view, sort: next }));
-  };
+  const sortBy = (id: string, add: boolean) =>
+    saveView(doc, cleanView({ ...view, sort: sortByColumn(view, id, add) }));
 
   // Column widths: dragged at the header's right edge, kept in the file when let go.
   const startResize = (id: string, event: PointerEvent<HTMLSpanElement>) => {
@@ -281,7 +250,11 @@ export function TableView({
       current && typeof current === 'object' && !Array.isArray(current)
         ? { ...(current as Record<string, number>) }
         : {};
-    Object.defineProperty(sizes, sizeKey(id), { value: width, enumerable: true, writable: true });
+    Object.defineProperty(sizes, columnSizeKey(id), {
+      value: width,
+      enumerable: true,
+      writable: true,
+    });
     saveView(doc, withSetting(view, 'columnSize', sizes));
     setWidths((current) =>
       Object.fromEntries(Object.entries(current).filter(([key]) => key !== id)),

@@ -22,17 +22,9 @@ import type { PeriodKind } from '@penmoss/core/periodic';
 import type { TagPromptNote } from '@penmoss/core/ai-description';
 import type { DescribedTag } from '@penmoss/core/tags';
 import { folderPath, type SortMode } from '@penmoss/core/workspace';
-import {
-  type BaseNote,
-  type QueryJson,
-  baseFilesOf,
-  emptyBase,
-  folderFilter,
-  queryBase,
-  queryJson,
-} from '@penmoss/core/bases';
-import { readBase } from '@penmoss/model/base';
-import { storedNotePath } from '../names';
+import { type QueryJson, emptyBase, folderFilter } from '@penmoss/core/bases';
+import type { BaseChange } from '@penmoss/model/base-edit';
+import { type BaseScreen, LocalBases } from './bases';
 import {
   applyPlan,
   baseConflict,
@@ -154,6 +146,7 @@ export class LocalNotebook {
   private readonly reader: LocalNoteReader;
   private readonly settingsOf: LocalSettings;
   private readonly files: LocalAttachments;
+  private readonly bases: LocalBases;
   /** Idempotency keys of creates this process made (A135): key → note id, when. */
   private readonly creates = new Map<string, { id: string; at: number; ttl: number | null }>();
 
@@ -181,6 +174,15 @@ export class LocalNotebook {
     this.reader = new LocalNoteReader(this.notes, (id) => this.engine.replica.state.dirty[id] ?? 0);
     this.settingsOf = new LocalSettings(ops);
     this.files = new LocalAttachments(this.notes, ops, (id, op) => this.edit(id, op, null));
+    this.bases = new LocalBases({
+      notes: this.notes,
+      clock,
+      setProperties: (id, properties) =>
+        this.edit(id, { op: 'properties', properties: properties }, null),
+      move: (id, folderId) => this.move(id, folderId),
+      createNote: (folderId, properties) =>
+        this.create({ title: '', folderId, properties }).reply.id,
+    });
     this.transfer = new LocalTransfer(
       this.notes,
       ops,
@@ -809,56 +811,72 @@ export class LocalNotebook {
     readonly limit?: number;
     readonly thisId?: string;
   }): QueryJson & { readonly base: { readonly id: string; readonly title: string } } {
-    const { doc, info } = this.notes.require(input.id);
-    if (info.kind !== 'base') throw new LocalError(422, 'not_a_base', 'That note is not a base');
-    const base = readBase(doc);
-    if (input.view !== undefined) {
-      const wanted = input.view.toLowerCase();
-      if (!base.views.some((v) => v.id === input.view || v.name.toLowerCase() === wanted)) {
-        throw new LocalError(404, 'view_not_found', 'The base has no view by that name', {
-          views: base.views.map((v) => v.name),
-        });
-      }
-    }
-    const folders = readWorkspace(this.workspace).folders;
-    const encoder = new TextEncoder();
-    const asNote = (note: NoteInfo, path?: string | null): BaseNote => ({
-      id: note.id,
-      title: note.title,
-      kind: note.kind,
-      folderPath: (note.folderId && folderPath(folders, note.folderId)) || '',
-      path: path ?? storedNotePath(this.workspace, note.id),
-      createdAt: note.createdAt,
-      updatedAt: note.updatedAt,
-      size: encoder.encode(note.text).byteLength,
-      tags: note.tags,
-      links: note.links,
-      properties: note.properties,
-      propertyTypes: note.propertyTypes,
-    });
-    const files = baseFilesOf(this.notes.live().map((note) => asNote(note)));
-    let self = input.thisId ? files.find((file) => file.id === input.thisId) : undefined;
-    if (!self) {
-      // The base's own file, as Obsidian's `this` is in the main area.
-      const own = asNote(info);
-      const folder = own.folderPath ? `${own.folderPath}/` : '';
-      const path =
-        storedNotePath(this.workspace, info.id) ?? `${folder}${info.title || 'Untitled'}.base`;
-      self = baseFilesOf([{ ...own, kind: 'note', path }])[0];
-    }
-    const result = queryBase({
-      base,
-      ...(input.view !== undefined ? { view: input.view } : {}),
-      files,
-      this: self ?? null,
-      now: this.clock(),
-    });
-    if (!result) throw new LocalError(422, 'no_views', 'The base has no views');
-    const page = {
-      ...(input.offset !== undefined ? { offset: input.offset } : {}),
-      ...(input.limit !== undefined ? { limit: input.limit } : {}),
-    };
-    return { base: { id: info.id, title: info.title }, ...queryJson(result, page) };
+    return this.bases.query(input);
+  }
+
+  /** A base's screen for one view (PEN-271): what Android's Compose screen draws. */
+  baseScreen(input: {
+    readonly id: string;
+    readonly view?: string;
+    readonly offset?: number;
+    readonly limit?: number;
+  }): BaseScreen {
+    return this.bases.screen(input);
+  }
+
+  /** One change to a base (PEN-271, B13): a view's tools, the view tabs, Base Settings. */
+  changeBase(
+    id: string,
+    change: BaseChange | { readonly op: 'renameBase'; readonly title: string },
+  ): { readonly view: string | null } {
+    return this.bases.change(id, change);
+  }
+
+  /** Add Formula…'s check as you type. */
+  checkBaseFormula(input: {
+    readonly id: string;
+    readonly view?: string;
+    readonly name: string;
+    readonly expression: string;
+  }) {
+    return this.bases.checkFormula(input);
+  }
+
+  /** A view's rows as a Markdown table or CSV. */
+  exportBase(input: {
+    readonly id: string;
+    readonly view?: string;
+    readonly format: 'markdown' | 'csv';
+  }) {
+    return this.bases.export(input);
+  }
+
+  /** New Note in a base's view, or in a Board's lane. */
+  newNoteInBase(input: {
+    readonly id: string;
+    readonly view?: string;
+    readonly lane?: PropertyValue;
+  }) {
+    return this.bases.newNote(input);
+  }
+
+  /** A Board's card moved to another lane. */
+  moveBaseCard(input: {
+    readonly id: string;
+    readonly view?: string;
+    readonly note: string;
+    readonly lane: PropertyValue;
+  }) {
+    return this.bases.moveCard(input);
+  }
+
+  /** A base row's cell set (null clears it). */
+  setBaseCell(input: {
+    readonly note: string;
+    readonly name: string;
+    readonly value: PropertyValue | null;
+  }) {
+    return this.bases.setCell(input);
   }
 
   /** `GET /api/folders`: a folder's subfolders and notes in app order (by id or path). */

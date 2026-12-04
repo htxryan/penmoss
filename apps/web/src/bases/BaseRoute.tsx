@@ -4,7 +4,16 @@
  * Settings… (New Notes Go In) and what a note's actions have for a base: Rename Base, Pin to
  * Quick Access, Open in New Window, Move to Folder…, Copy Agent Reference and Move to Trash.
  */
-import { type BaseFile, type BaseView, type QueryResult } from '@penmoss/core/bases';
+import {
+  type BaseFile,
+  type BaseView,
+  type Lane,
+  type QueryResult,
+  baseProperties,
+  isShownLayout,
+  laneKind,
+  laneValue,
+} from '@penmoss/core/bases';
 import { MAX_QUICK_ACCESS } from '@penmoss/core/quick-access';
 import {
   type PropertyType,
@@ -16,6 +25,13 @@ import {
 import { displayTitle } from '@penmoss/core/titles';
 import { folderPath } from '@penmoss/core/workspace';
 import { setNewNotesIn } from '@penmoss/model/base';
+import {
+  TOP_LEVEL,
+  automaticPlace,
+  folderByPath,
+  newNotePlace,
+  newNoteProperties,
+} from '@penmoss/model/base-edit';
 import { setTitle } from '@penmoss/model/note';
 import { removeProperty, setProperty } from '@penmoss/model/properties';
 import { WorkspaceError } from '@penmoss/model/workspace';
@@ -43,16 +59,8 @@ import { useWorkspace, useWorkspaceState } from '../workspace/hooks';
 import { folderTreeOf, useFolderTree } from '../workspace/tree';
 import { BoardView } from './BoardView';
 import { CardsView } from './CardsView';
-import { type Lane, laneKind, laneValue } from './layouts';
-import { type BuilderContext, baseProperties, isShownLayout, useOpenBase } from './model';
-import {
-  TOP_LEVEL,
-  automaticPlace,
-  fillNewNote,
-  folderByPath,
-  newNotePlace,
-  newNoteProperties,
-} from './new-note';
+import { type BuilderContext, useOpenBase } from './model';
+import { fillNewNote } from './new-note';
 import { BasePopover, PopRow } from './Popover';
 import { useBaseFiles, useBaseQuery } from './query';
 import { TableView } from './TableView';

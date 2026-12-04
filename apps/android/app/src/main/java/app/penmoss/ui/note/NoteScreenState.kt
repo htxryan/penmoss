@@ -305,16 +305,21 @@ internal class NoteScreenState(
      * Quick Access (T51, A946): the device's pins, synced; in a git notebook only when the pins live
      * in the Journal notebook (no account, A1014), as on the Mac where a pin is any note's id.
      */
-    fun pin() {
-        val now = graph.device.settings.value
-        val next = QuickAccess.toggled(now.settings.quickAccess, noteId)
-        when {
-            !now.known -> controller.notify("Quick Access can be changed once the phone has synced with Penmoss.")
-            next == null -> controller.notify("Quick Access holds up to ${QuickAccess.MAX} notes. Unpin one to pin this one.")
-            else -> {
-                graph.device.changeSetting(SettingKeys.QUICK_ACCESS, QuickAccess.toJson(next))
-                controller.notify(if (noteId in next) "Pinned to Quick Access." else "Unpinned from Quick Access.")
-            }
+    fun pin() = controller.notify(toggleQuickAccess(graph, noteId))
+}
+
+/**
+ * Pins [noteId] to Quick Access or unpins it (T51, A946), a note's or a base's; what to say.
+ */
+internal fun toggleQuickAccess(graph: NotebookGraph, noteId: String): String {
+    val now = graph.device.settings.value
+    val next = QuickAccess.toggled(now.settings.quickAccess, noteId)
+    return when {
+        !now.known -> "Quick Access can be changed once the phone has synced with Penmoss."
+        next == null -> "Quick Access holds up to ${QuickAccess.MAX} notes. Unpin one to pin this one."
+        else -> {
+            graph.device.changeSetting(SettingKeys.QUICK_ACCESS, QuickAccess.toJson(next))
+            if (noteId in next) "Pinned to Quick Access." else "Unpinned from Quick Access."
         }
     }
 }

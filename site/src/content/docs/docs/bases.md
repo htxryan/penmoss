@@ -13,6 +13,10 @@ A view shows the notes that match both the filter for **All Views** and its own.
 
 Moving a card to another lane sets the property its lanes come from, or removes it in the None lane. Lanes from **Folder** move the note to that folder; lanes from a formula can't be moved between.
 
+## On Android
+
+The bar at the bottom holds the view's **Filter**, **Sort**, **Group** and **More**: **Properties…**, **Results…** and **View Settings…**. Tap a cell to change it. On a board, long-press a card and drag it to another lane, or tap its ⋮ and pick a lane under **Move To**.
+
 ## Formulas
 
 A formula, in **Edit as Formula** or **Properties… → Add Formula…**, is written as in Obsidian:

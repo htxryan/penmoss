@@ -20,6 +20,8 @@ import { readThreads } from '@penmoss/model/comments';
 import { mergedSettings, readSettings, readWorkspace, setSetting } from '@penmoss/model/workspace';
 import { recordAgentSession, sessionKey } from '@penmoss/model/agent-sessions';
 import { fromBase64, toBase64 } from 'lib0/buffer';
+import { writeFileSync } from 'node:fs';
+import { resolve as resolvePath } from 'node:path';
 import * as Y from '@y/y';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { memoryEngineKv } from '@penmoss/git-notebook/host';
@@ -39,6 +41,7 @@ import {
 import { captureNoteId, type NotebookAnswer } from '../src/git/server';
 import contract from '../../contract/git-engine-v1.json';
 import settingsContract from '../../contract/settings-v1.json';
+import baseScreenContract from '../../contract/base-screen-v1.json';
 
 // The engine's real git work (hashing, packing, two engines over one remote) takes about 0.2 s a
 // test alone and several seconds when the gate's other suites share the CPUs, past vitest's 5 s
@@ -2072,5 +2075,170 @@ describe('a base’s rows on the engine page (PEN-268)', () => {
     });
     const refused = await phone.call('queryBase', { id: notes[0]!.id });
     expect((refused.json?.['error'] as { code: string }).code).toBe('not_a_base');
+  });
+});
+
+describe('a base’s screen and its changes on the engine page (PEN-271)', () => {
+  it('draws a Board and Cards, and makes every change the phone’s sheets make', async () => {
+    const remote = new MemoryRemote();
+    const phone = fakeApp({ remote });
+    await phone.app.call('open', { notebookId: NOTEBOOK, name: 'Work', create: true });
+    await settle(phone.app);
+    const schema = await phone.call('setPropertySchema', {
+      name: 'status',
+      type: 'select',
+      options: [
+        { value: 'To Read', colour: 'blue' },
+        { value: 'Reading', colour: 'ochre' },
+        { value: 'Finished', colour: 'moss' },
+      ],
+    });
+    expect(schema.status).toBe(200);
+    const books: [string, string, number, string][] = [
+      ['Dune', 'Reading', 5, '#b8862b'],
+      ['Piranesi', 'Finished', 4, ''],
+      ['Overstory', 'To Read', 3, ''],
+    ];
+    const notes = books.map(([title, status, rating, cover], i) => {
+      const doc = new Y.Doc();
+      const id = `01JBOOK${i}AAAAAAAAAAAAAAAAAA`;
+      initNote(doc, { id, created: '2026-10-29T10:00:00-05:00', kind: 'note' }, title);
+      setProperty(doc, 'status', status);
+      setProperty(doc, 'rating', rating);
+      if (cover) setProperty(doc, 'cover', cover);
+      return { id, update: [toBase64(Y.encodeStateAsUpdate(doc))], folderId: null };
+    });
+    const [dune, piranesi] = [notes[0]!.id, notes[1]!.id];
+    await phone.call('batch', { notes });
+    const id = (await phone.call('createBase', { folderId: null })).json?.['id'] as string;
+    const change = async (body: Record<string, unknown>) =>
+      phone.call('changeBase', { id, change: body });
+
+    expect(
+      (
+        await change({
+          op: 'setView',
+          view: 'Table',
+          key: 'order',
+          value: ['file.name', 'status', 'rating'],
+        })
+      ).status,
+    ).toBe(200);
+    // A new Board's lanes come from the first Select among the columns.
+    const added = await change({ op: 'addView', name: 'By Status', layout: 'kanban' });
+    expect(added.json?.['view']).toEqual(expect.any(String));
+    const clash = await change({ op: 'addView', name: 'by status', layout: 'table' });
+    expect((clash.json?.['error'] as { code: string }).code).toBe('invalid_change');
+
+    const board = (await phone.call('baseScreen', { id, view: 'By Status' })).json!;
+    expect(board['laneKind']).toBe('property');
+    expect(
+      (board['lanes'] as { label: string; count: number }[]).map((l) => [l.label, l.count]),
+    ).toEqual([
+      ['To Read', 1],
+      ['Reading', 1],
+      ['Finished', 1],
+      ['', 0],
+    ]);
+    expect(board['titles']).toMatchObject({ [dune]: 'Dune' });
+    expect(board['properties']).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: 'status',
+          kind: 'select',
+          sourceName: 'Select',
+          directions: ['Options’ Order', 'Reverse Order'],
+        }),
+        expect.objectContaining({
+          id: 'rating',
+          kind: 'number',
+          directions: ['Low to High', 'High to Low'],
+        }),
+      ]),
+    );
+    expect(board['newNote']).toEqual({ folderId: null, name: 'the top level', automatic: true });
+
+    // Moving a card sets its property; New Note in a lane holds the lane's value.
+    await phone.call('moveBaseCard', { id, view: 'By Status', note: dune, lane: 'Finished' });
+    const made = await phone.call('newNoteInBase', { id, view: 'By Status', lane: 'Reading' });
+    expect(made.json).toMatchObject({ folderId: null, name: 'the top level' });
+    const moved = (await phone.call('baseScreen', { id, view: 'By Status' })).json!;
+    const lanes = moved['lanes'] as { label: string; rows: string[] }[];
+    expect(lanes.find((l) => l.label === 'Finished')!.rows).toEqual(
+      expect.arrayContaining([dune, piranesi]),
+    );
+    expect(lanes.find((l) => l.label === 'Reading')!.rows).toEqual([made.json?.['id']]);
+
+    // A cell, a header's sort, a view's filter as the builder writes it.
+    await phone.call('setBaseCell', { note: piranesi, name: 'rating', value: 1 });
+    await change({ op: 'sortColumn', view: 'Table', property: 'rating' });
+    await change({
+      op: 'setFilter',
+      scope: 'view',
+      view: 'Table',
+      tree: {
+        kind: 'group',
+        mode: 'all',
+        items: [{ kind: 'condition', property: 'rating', op: 'atMost', value: 4 }],
+      },
+    });
+    const table = (await phone.call('baseScreen', { id, view: 'Table' })).json!;
+    expect((table['rows'] as { id: string }[]).map((row) => row.id)).toEqual([
+      piranesi,
+      notes[2]!.id,
+    ]);
+    expect((table['filters'] as { viewText: string }).viewText).toBe('rating <= 4');
+    expect(table['definition']).toMatchObject({
+      views: [{ sort: [{ property: 'rating', direction: 'ASC' }] }, {}],
+    });
+
+    // Cards with a colour picture from a property.
+    await change({ op: 'addView', name: 'Covers', layout: 'cards' });
+    await change({ op: 'setSetting', view: 'Covers', key: 'image', value: 'cover' });
+    const cards = (await phone.call('baseScreen', { id, view: 'Covers' })).json!;
+    expect(cards['pictures']).toEqual({ [dune]: { kind: 'colour', colour: '#b8862b' } });
+
+    // The screens as the phone decodes and draws them (BaseScreenTest): a contract, with the
+    // base's and views' made-up ids named instead, so the Kotlin side reads what this page writes.
+    const views = (cards['definition'] as { views: { id: string; name: string }[] }).views;
+    let text = JSON.stringify({ table, board, cards });
+    for (const [from, to] of [
+      [id, 'BASE'],
+      [String(made.json?.['id']), 'NEWNOTE'],
+      ...views.map((view) => [view.id, `view-${view.name.toLowerCase().replace(/\s+/g, '-')}`]),
+    ] as [string, string][]) {
+      text = text.split(from).join(to);
+    }
+    const screens = JSON.parse(text) as unknown;
+    if (process.env['PENMOSS_WRITE_CONTRACTS']) {
+      writeFileSync(
+        resolvePath(process.cwd(), '../contract/base-screen-v1.json'),
+        `${JSON.stringify(screens, null, 2)}\n`,
+      );
+    }
+    expect(screens).toEqual(baseScreenContract);
+
+    // Results, Add Formula's check, views renamed, duplicated and deleted, the base renamed.
+    const copied = await phone.call('exportBase', { id, view: 'Table', format: 'markdown' });
+    expect(copied.json?.['text']).toBe(
+      '| Name | status | rating |\n| --- | --- | --- |\n| Piranesi | Finished | 1 |\n| Overstory | To Read | 3 |',
+    );
+    const check = await phone.call('checkBaseFormula', {
+      id,
+      view: 'Table',
+      name: 'double',
+      expression: 'rating * 2',
+    });
+    expect(check.json).toEqual({ ok: true, message: 'A number. On Piranesi: “2”.' });
+    await change({ op: 'duplicateView', view: 'Covers' });
+    await change({ op: 'renameView', view: 'Covers Copy', name: 'Shelf' });
+    await change({ op: 'deleteView', view: 'Covers' });
+    await change({ op: 'renameBase', title: 'Reading' });
+    const after = (await phone.call('baseScreen', { id })).json!;
+    expect(after['base']).toMatchObject({ title: 'Reading' });
+    expect((after['definition'] as { views: { name: string }[] }).views.map((v) => v.name)).toEqual(
+      ['Table', 'By Status', 'Shelf'],
+    );
+    await phone.app.call('stop');
   });
 });

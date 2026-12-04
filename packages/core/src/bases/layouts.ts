@@ -3,16 +3,11 @@
  * (`groupBy`, `groupOrder`, `image`, `imageFit`, `imageAspectRatio`, `cardSize`) or, where
  * Obsidian has no key, as Penmoss's own (`penmossLaneWidth`, `penmossNoneLane`, `penmossImage`).
  */
-import {
-  type BaseView,
-  type QueryResult,
-  type Value,
-  isList,
-  toText,
-  typeOf,
-} from '@penmoss/core/bases';
-import type { PropertyOption, PropertyValue } from '@penmoss/core/properties';
-import { noteProperty } from './model';
+import type { PropertyOption, PropertyValue } from '../properties';
+import type { BaseView } from './definition';
+import { type Value, isList, toText, typeOf } from './expr/values';
+import type { QueryResult } from './query';
+import { noteProperty } from './views';
 
 type QueryGroup = NonNullable<QueryResult['groups']>[number];
 type QueryRow = QueryResult['rows'][number];
@@ -133,6 +128,12 @@ export type Picture = { kind: 'image'; src: string } | { kind: 'colour'; colour:
 const COLOUR = /^(#[0-9a-f]{3,8}|(rgb|hsl)a?\([^)]*\))$/i;
 const NAMED = /^[a-z]{3,20}$/i;
 
+/** A CSS colour name (`teal`), as the page's own CSS knows them; none where there's no CSS. */
+function isNamedColour(text: string): boolean {
+  const css = (globalThis as { CSS?: { supports(property: string, value: string): boolean } }).CSS;
+  return css?.supports('color', text) ?? false;
+}
+
 /** What a card shows for its picture, or null for none. */
 export function pictureOf(row: QueryRow, source: PictureSource): Picture | null {
   let raw: unknown;
@@ -150,7 +151,7 @@ export function pictureOf(row: QueryRow, source: PictureSource): Picture | null 
     .replace(/^!?\[\[([^\]|]+)(\|[^\]]*)?\]\]$/, '$1');
   if (text === '') return null;
   if (COLOUR.test(text)) return { kind: 'colour', colour: text };
-  if (NAMED.test(text) && typeof CSS !== 'undefined' && CSS.supports('color', text)) {
+  if (NAMED.test(text) && isNamedColour(text)) {
     return { kind: 'colour', colour: text };
   }
   return { kind: 'image', src: text };

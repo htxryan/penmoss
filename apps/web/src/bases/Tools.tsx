@@ -7,20 +7,24 @@
  */
 import {
   type BaseDefinition,
+  type BaseProperty,
   type BaseSort,
   type BaseView,
   type FilterGroup,
   type QueryResult,
+  cleanView,
   conditionCount,
-  evaluateText,
+  csvOf,
+  directionWords,
   filterTree,
+  findProperty,
+  formulaCheck,
   itemFromExpression,
   parseExpression,
   propertyLabel,
-  toText,
+  sourceName,
+  tableText,
   treeExpression,
-  typeOf,
-  TYPE_WORDS,
 } from '@penmoss/core/bases';
 import { setFormula, setPropertyConfig } from '@penmoss/model/base';
 import { Select } from '@penmoss/ui/controls/Select';
@@ -32,20 +36,8 @@ import { useReorder } from '../shell/reorder';
 import { Segmented } from '../shell/Segmented';
 import { showToast } from '../toasts/toasts';
 import { GroupEditor } from './FilterBuilder';
-import {
-  type BaseProperty,
-  type BuilderContext,
-  type FilterScope,
-  cleanView,
-  directionWords,
-  findProperty,
-  saveTree,
-  saveView,
-  sourceName,
-  treeOf,
-} from './model';
+import { type BuilderContext, type FilterScope, saveTree, saveView, treeOf } from './model';
 import { BasePopover, PopRow } from './Popover';
-import { csvOf, tableText } from './export';
 
 export type Tool = 'filter' | 'sort' | 'group' | 'props' | 'results';
 
@@ -714,8 +706,6 @@ function DisplayNameField({
   );
 }
 
-const FORMULA_NAME = /^[A-Za-z_][\w]*$/;
-
 /** Add Formula…: a name and an expression, checked as it is typed, tried on the first row. */
 function FormulaForm({
   base,
@@ -732,30 +722,9 @@ function FormulaForm({
   const [name, setName] = useState('');
   const [expression, setExpression] = useState('');
   const trimmed = name.trim();
+  const { ok, message } = formulaCheck(base, name, expression, result?.rows[0]?.file ?? null);
+  const bad = !ok;
   const parsed = expression.trim() === '' ? null : parseExpression(expression);
-  const sample = result?.rows[0];
-  let message: string;
-  let bad = true;
-  if (trimmed === '') message = 'Give the formula a name, such as age.';
-  else if (!FORMULA_NAME.test(trimmed))
-    message = 'Use letters, digits and _ in a formula’s name, starting with a letter.';
-  else if (Object.hasOwn(base.formulas, trimmed))
-    message = `This base already has a formula called “${trimmed}”.`;
-  else if (parsed === null) message = 'Write a formula, such as file.ctime.relative().';
-  else if (!parsed.ok) message = `Can’t read this formula: ${parsed.error.message}`;
-  else {
-    bad = false;
-    if (sample) {
-      const tried = evaluateText(expression, {
-        file: sample.file,
-        formulas: base.formulas,
-        this: null,
-      });
-      message = tried.ok
-        ? `${capital(TYPE_WORDS[typeOf(tried.value)])}. On ${sample.file.name.replace(/\.md$/i, '')}: “${toText(tried.value)}”.`
-        : `On ${sample.file.name.replace(/\.md$/i, '')}: ${tried.error.message}`;
-    } else message = 'Reads as a formula.';
-  }
   return (
     <div className="bx-fedit" data-testid="base-formula-form">
       <label className="t-row-label" htmlFor={`${id}-name`}>
@@ -817,8 +786,6 @@ function FormulaForm({
     </div>
   );
 }
-
-const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 const LIMITS = [10, 25, 50, 100, 250, 500];
 

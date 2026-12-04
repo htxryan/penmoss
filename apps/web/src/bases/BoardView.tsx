@@ -6,9 +6,18 @@
  */
 import {
   type BaseDefinition,
+  type BaseProperty,
   type BaseView,
+  type Lane,
   type QueryResult,
+  boardLanes,
+  displayText,
+  findProperty,
   isList,
+  LANE_WIDTHS,
+  laneKind,
+  laneWidthOf,
+  noteProperty,
   propertyLabel,
 } from '@penmoss/core/bases';
 import { type PropertySchema, isChoiceType } from '@penmoss/core/properties';
@@ -17,9 +26,6 @@ import { useState, type CSSProperties, type DragEvent, type ReactNode } from 're
 import { OptionChip } from '../notes/OptionPicker';
 import { linkHandler, notePath } from '../router';
 import { Menu, MenuItem } from '../shell/Menu';
-import { displayText } from './export';
-import { type Lane, LANE_WIDTHS, boardLanes, laneKind, laneWidthOf } from './layouts';
-import { type BaseProperty, findProperty, noteProperty } from './model';
 
 type QueryRow = QueryResult['rows'][number];
 
