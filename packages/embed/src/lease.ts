@@ -119,7 +119,18 @@ export class Lease {
     // A few rounds: another taker can slip in between moving a stale lease aside and writing ours,
     // or hold the takeover lock for a moment.
     for (let attempt = 0; attempt < 8; attempt++) {
-      if (await createExclusive(path, JSON.stringify(holder), 0o644)) return start();
+      // Under the takeover lock too: a takeover moves the old lease aside before writing its own,
+      // and a lease written in that moment would be taken back at once.
+      const created = await withTakeoverGuard(
+        path,
+        () => createExclusive(path, JSON.stringify(holder), 0o644),
+        { staleMs: TAKEOVER_STALE_MS, now },
+      );
+      if (!created.ran) {
+        if (created.busy) await new Promise((resolve) => setTimeout(resolve, TAKEOVER_WAIT_MS));
+        continue;
+      }
+      if (created.value) return start();
       const found = await readHolder(path);
       if (!found) continue;
       const fresh = now() - found.mtimeMs <= staleMs;
