@@ -35,5 +35,7 @@ export interface Replica {
   plainText(): string;
   /** The note's wikilinks and embeds (T16), for the local backlinks and graph index. */
   links?(): NoteLink[];
+  /** The first picture in the note's body, its `src` (PEN-270). */
+  picture?(): string | undefined;
   destroy(): void;
 }

@@ -11,6 +11,7 @@ import {
 import { bodyJson } from '../src/yjs14';
 import {
   appendEmbed,
+  appendImage,
   appendLinkParagraph,
   appendParagraph,
   createReplica,
@@ -89,5 +90,23 @@ describe('embeds (T13)', () => {
     // The host stores a reference, never the embedded text.
     expect(record.text).toBe('This week');
     expect(record.text).not.toContain('tomatoes');
+  });
+});
+
+describe('a note’s first picture (PEN-270)', () => {
+  it('is read with its links into the record and the list metadata', () => {
+    const replica = createReplica();
+    appendParagraph(replica, 'Cover');
+    appendImage(replica, 'attachments/aa.png');
+    appendImage(replica, 'attachments/bb.png');
+    expect(replica.picture()).toBe('attachments/aa.png');
+    const record = recordFromDoc('a', replica.doc, { unsynced: false });
+    expect(record.picture).toBe('attachments/aa.png');
+    expect(toMeta(record).picture).toBe('attachments/aa.png');
+    expect(withLinks(withoutLinks(record)).picture).toBe('attachments/aa.png');
+
+    const plain = createReplica();
+    appendParagraph(plain, 'No picture');
+    expect('picture' in recordFromDoc('b', plain.doc, { unsynced: false })).toBe(false);
   });
 });

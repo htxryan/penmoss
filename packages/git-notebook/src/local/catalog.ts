@@ -4,7 +4,7 @@
  * against (A121); how a link resolves; and the refusal every part throws.
  */
 import { type LinkResolver } from '@penmoss/core';
-import { extractLinks, type DocJson, type NoteLink } from '@penmoss/core/links';
+import { extractLinks, firstPicture, type DocJson, type NoteLink } from '@penmoss/core/links';
 import { noteSections, type NoteSection } from '@penmoss/core/search';
 import { type FolderRecord } from '@penmoss/core/workspace';
 import { type EditFailure } from '@penmoss/model/edit-engine';
@@ -63,6 +63,8 @@ export interface NoteInfo {
   readonly propertyTypes: Readonly<Record<string, PropertyType>>;
   /** Its properties' values by name, in order (B5): what bases query. */
   readonly properties: Readonly<Record<string, PropertyValue>>;
+  /** Its first picture's `src` (PEN-270): Cards' The Note's First Picture. */
+  readonly picture?: string;
 }
 
 /** A note id as the notes API takes one. */
@@ -97,6 +99,8 @@ export class NoteCatalog {
     const identity = readIdentity(doc);
     const created = identity.created ? Date.parse(identity.created) : 0;
     const dirtyAt = this.engine.replica.state.dirty[id] ?? 0;
+    const body = state.body.toJSON() as DocJson;
+    const picture = firstPicture(body);
     const info: NoteInfo = {
       id,
       rev,
@@ -110,11 +114,12 @@ export class NoteCatalog {
       description: state.description ?? null,
       text: rendered.text,
       headings: rendered.headings,
-      sections: noteSections(state.body.toJSON() as DocJson),
+      sections: noteSections(body),
       deleted: isDeleted(doc),
-      links: extractLinks(state.body.toJSON() as DocJson),
+      links: extractLinks(body),
       propertyTypes: propertyTypesOf(doc),
       properties: propertyValuesOf(doc),
+      ...(picture ? { picture } : {}),
     };
     this.cache.set(id, info);
     return info;

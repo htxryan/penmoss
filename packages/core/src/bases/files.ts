@@ -24,6 +24,8 @@ export interface BaseNote {
   readonly links?: readonly NoteLink[] | undefined;
   readonly properties?: Readonly<Record<string, PropertyValue>> | undefined;
   readonly propertyTypes?: Readonly<Record<string, PropertyType>> | undefined;
+  /** Its first picture's `src`, for Cards (PEN-270). */
+  readonly picture?: string | undefined;
 }
 
 /** Characters a file name can't hold on the platforms notebooks sync to. */
@@ -78,6 +80,7 @@ export function baseFilesOf(notes: Iterable<BaseNote>): BaseFile[] {
       backlinks: [...(backlinks.get(note.id) ?? [])],
       properties: note.properties ?? {},
       ...(note.propertyTypes ? { propertyTypes: note.propertyTypes } : {}),
+      ...(note.picture ? { picture: note.picture } : {}),
     };
   });
 }

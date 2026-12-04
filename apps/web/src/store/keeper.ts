@@ -137,6 +137,7 @@ export class ReplicaKeeper {
     deletedAt?: number;
     deletedFrom?: string | null;
     links?: readonly NoteLink[] | undefined;
+    picture?: string | undefined;
     at: number;
   } | null = null;
   /** The last write reused an old text, so a refresh write is due. */
@@ -368,6 +369,7 @@ export class ReplicaKeeper {
         ...(tags ? { tags: tags() } : {}),
         deleted: deleted?.() ?? false,
         links: replica.links?.(),
+        picture: replica.picture?.(),
         at: now,
       };
       const trash = described.deleted ? trashInfo?.() : undefined;
@@ -391,7 +393,7 @@ export class ReplicaKeeper {
       ...(Object.keys(types).length > 0 ? { propertyTypes: types } : {}),
       ...(read ? valuesField(read.properties, read.kind, read.createdAt) : {}),
       ...(described.deleted ? { deleted: true } : {}),
-      ...linksField(described.links),
+      ...linksField(described.links, described.picture),
       ...(described.deletedAt !== undefined ? { deletedAt: described.deletedAt } : {}),
       ...(described.deletedFrom !== undefined ? { deletedFrom: described.deletedFrom } : {}),
       updatedAt: caughtUp ? now : (this.contentAt ?? now),

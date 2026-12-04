@@ -249,6 +249,30 @@ describe('the query engine', () => {
     expect(none.groups).toEqual([]);
   });
 
+  it("sorts and groups a Select by its options' order", () => {
+    const options = { status: ['To Read', 'Reading', 'Finished'] };
+    const sorted = queryBase({
+      base: reading([table({ sort: [{ property: 'status', direction: 'ASC' }] })]),
+      files: FILES,
+      now: NOW,
+      options,
+    })!;
+    expect(sorted.rows.map((r) => r.values['status'])).toEqual([
+      'To Read',
+      'Reading',
+      'Finished',
+      'Finished',
+      null,
+    ]);
+    const desc = queryBase({
+      base: reading([table({ groupBy: { property: 'status', direction: 'DESC' } })]),
+      files: FILES,
+      now: NOW,
+      options,
+    })!;
+    expect(desc.groups!.map((g) => g.label)).toEqual(['Finished', 'Reading', 'To Read', '']);
+  });
+
   it('groups by a link, a formula and a file fact', () => {
     const byAuthor = queryBase({
       base: reading([table({ groupBy: { property: 'author', direction: 'ASC' } })]),

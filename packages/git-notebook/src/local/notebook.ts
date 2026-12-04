@@ -22,17 +22,9 @@ import type { PeriodKind } from '@penmoss/core/periodic';
 import type { TagPromptNote } from '@penmoss/core/ai-description';
 import type { DescribedTag } from '@penmoss/core/tags';
 import { folderPath, type SortMode } from '@penmoss/core/workspace';
-import {
-  type BaseNote,
-  type QueryJson,
-  baseFilesOf,
-  emptyBase,
-  folderFilter,
-  queryBase,
-  queryJson,
-} from '@penmoss/core/bases';
-import { readBase } from '@penmoss/model/base';
-import { storedNotePath } from '../names';
+import { type QueryJson, emptyBase, folderFilter } from '@penmoss/core/bases';
+import type { BaseChange } from '@penmoss/model/base-edit';
+import { type BaseScreen, LocalBases, checkedBaseYaml } from './bases';
 import {
   applyPlan,
   baseConflict,
@@ -106,6 +98,7 @@ import { ulid } from '@penmoss/core/ids';
 import {
   importedBefore,
   MAX_NOTE_MARKDOWN_BYTES,
+  newPropertyTypes,
   planObsidianImport,
   type ObsidianPlan,
   type Vault,
@@ -154,6 +147,7 @@ export class LocalNotebook {
   private readonly reader: LocalNoteReader;
   private readonly settingsOf: LocalSettings;
   private readonly files: LocalAttachments;
+  private readonly bases: LocalBases;
   /** Idempotency keys of creates this process made (A135): key → note id, when. */
   private readonly creates = new Map<string, { id: string; at: number; ttl: number | null }>();
 
@@ -181,6 +175,15 @@ export class LocalNotebook {
     this.reader = new LocalNoteReader(this.notes, (id) => this.engine.replica.state.dirty[id] ?? 0);
     this.settingsOf = new LocalSettings(ops);
     this.files = new LocalAttachments(this.notes, ops, (id, op) => this.edit(id, op, null));
+    this.bases = new LocalBases({
+      notes: this.notes,
+      clock,
+      setProperties: (id, properties) =>
+        this.edit(id, { op: 'properties', properties: properties }, null),
+      move: (id, folderId) => this.move(id, folderId),
+      createNote: (folderId, properties) =>
+        this.create({ title: '', folderId, properties }).reply.id,
+    });
     this.transfer = new LocalTransfer(
       this.notes,
       ops,
@@ -221,27 +224,35 @@ export class LocalNotebook {
 
   /**
    * Brings an Obsidian vault in (PEN-208): a folder named after it at the top, holding its
-   * folders, notes, pictures and files. A second run on the same vault adds only the notes not
+   * folders, notes, pictures, files and bases (PEN-273), and its property types. A second run on the same vault adds only the notes not
    * imported before (in Trash or not), in the folders made before.
    */
   async importObsidian(
     vault: Vault,
     options: { readonly progress?: (done: number, total: number) => void } = {},
   ): Promise<{ readonly plan: ObsidianPlan; readonly taken: TakenBundle }> {
-    const sources = this.notes.all().flatMap((info) => {
+    const sources = this.notes.all({ bases: true }).flatMap((info) => {
       const source = readObsidianSource(this.notes.require(info.id).doc);
       return source?.vault === vault.name
         ? [{ id: info.id, path: source.path, folder: info.folderId }]
         : [];
     });
     const before = importedBefore(sources, (id) => this.notes.folder(id)?.parentId ?? null);
+    const root = before.folders.get('');
+    const rootPath = root ? folderPath(readWorkspace(this.workspace).folders, root) : null;
     const plan = await planObsidianImport(vault, {
       newId: () => ulid(this.clock()),
       before,
+      ...(rootPath ? { rootPath } : {}),
       ...(options.progress ? { progress: options.progress } : {}),
     });
     const bundle = obsidianBundle(plan, { now: new Date(this.clock()) });
-    return { plan, taken: await this.transfer.take(bundle, null) };
+    const taken = await this.transfer.take(bundle, null);
+    // `.obsidian/types.json`: a type for each property the notebook doesn't type yet.
+    for (const [name, type] of newPropertyTypes(plan, readPropertySchema(this.workspace))) {
+      setPropertySchemaEntry(this.workspace, name, { type });
+    }
+    return { plan, taken };
   }
 
   /** After a move into another notebook: the originals to Trash here. */
@@ -809,56 +820,72 @@ export class LocalNotebook {
     readonly limit?: number;
     readonly thisId?: string;
   }): QueryJson & { readonly base: { readonly id: string; readonly title: string } } {
-    const { doc, info } = this.notes.require(input.id);
-    if (info.kind !== 'base') throw new LocalError(422, 'not_a_base', 'That note is not a base');
-    const base = readBase(doc);
-    if (input.view !== undefined) {
-      const wanted = input.view.toLowerCase();
-      if (!base.views.some((v) => v.id === input.view || v.name.toLowerCase() === wanted)) {
-        throw new LocalError(404, 'view_not_found', 'The base has no view by that name', {
-          views: base.views.map((v) => v.name),
-        });
-      }
-    }
-    const folders = readWorkspace(this.workspace).folders;
-    const encoder = new TextEncoder();
-    const asNote = (note: NoteInfo, path?: string | null): BaseNote => ({
-      id: note.id,
-      title: note.title,
-      kind: note.kind,
-      folderPath: (note.folderId && folderPath(folders, note.folderId)) || '',
-      path: path ?? storedNotePath(this.workspace, note.id),
-      createdAt: note.createdAt,
-      updatedAt: note.updatedAt,
-      size: encoder.encode(note.text).byteLength,
-      tags: note.tags,
-      links: note.links,
-      properties: note.properties,
-      propertyTypes: note.propertyTypes,
-    });
-    const files = baseFilesOf(this.notes.live().map((note) => asNote(note)));
-    let self = input.thisId ? files.find((file) => file.id === input.thisId) : undefined;
-    if (!self) {
-      // The base's own file, as Obsidian's `this` is in the main area.
-      const own = asNote(info);
-      const folder = own.folderPath ? `${own.folderPath}/` : '';
-      const path =
-        storedNotePath(this.workspace, info.id) ?? `${folder}${info.title || 'Untitled'}.base`;
-      self = baseFilesOf([{ ...own, kind: 'note', path }])[0];
-    }
-    const result = queryBase({
-      base,
-      ...(input.view !== undefined ? { view: input.view } : {}),
-      files,
-      this: self ?? null,
-      now: this.clock(),
-    });
-    if (!result) throw new LocalError(422, 'no_views', 'The base has no views');
-    const page = {
-      ...(input.offset !== undefined ? { offset: input.offset } : {}),
-      ...(input.limit !== undefined ? { limit: input.limit } : {}),
-    };
-    return { base: { id: info.id, title: info.title }, ...queryJson(result, page) };
+    return this.bases.query(input);
+  }
+
+  /** A base's screen for one view (PEN-271): what Android's Compose screen draws. */
+  baseScreen(input: {
+    readonly id: string;
+    readonly view?: string;
+    readonly offset?: number;
+    readonly limit?: number;
+  }): BaseScreen {
+    return this.bases.screen(input);
+  }
+
+  /** One change to a base (PEN-271, B13): a view's tools, the view tabs, Base Settings. */
+  changeBase(
+    id: string,
+    change: BaseChange | { readonly op: 'renameBase'; readonly title: string },
+  ): { readonly view: string | null } {
+    return this.bases.change(id, change);
+  }
+
+  /** Add Formula…'s check as you type. */
+  checkBaseFormula(input: {
+    readonly id: string;
+    readonly view?: string;
+    readonly name: string;
+    readonly expression: string;
+  }) {
+    return this.bases.checkFormula(input);
+  }
+
+  /** A view's rows as a Markdown table or CSV. */
+  exportBase(input: {
+    readonly id: string;
+    readonly view?: string;
+    readonly format: 'markdown' | 'csv';
+  }) {
+    return this.bases.export(input);
+  }
+
+  /** New Note in a base's view, or in a Board's lane. */
+  newNoteInBase(input: {
+    readonly id: string;
+    readonly view?: string;
+    readonly lane?: PropertyValue;
+  }) {
+    return this.bases.newNote(input);
+  }
+
+  /** A Board's card moved to another lane. */
+  moveBaseCard(input: {
+    readonly id: string;
+    readonly view?: string;
+    readonly note: string;
+    readonly lane: PropertyValue;
+  }) {
+    return this.bases.moveCard(input);
+  }
+
+  /** A base row's cell set (null clears it). */
+  setBaseCell(input: {
+    readonly note: string;
+    readonly name: string;
+    readonly value: PropertyValue | null;
+  }) {
+    return this.bases.setCell(input);
   }
 
   /** `GET /api/folders`: a folder's subfolders and notes in app order (by id or path). */
@@ -870,7 +897,11 @@ export class LocalNotebook {
    * New Base (PEN-27, B2): a base with one Table in `folderId` (null: the top level), filtered to
    * that folder's notes, as the Mac's New Base makes it. Returns its id.
    */
-  createBase(input: { readonly folderId: string | null; readonly title?: string }): string {
+  createBase(input: {
+    readonly folderId: string | null;
+    readonly title?: string;
+    readonly yaml?: string;
+  }): string {
     const folderId = input.folderId;
     const path =
       folderId === null ? null : folderPath(readWorkspace(this.ops.workspace).folders, folderId);
@@ -879,7 +910,38 @@ export class LocalNotebook {
     }
     const base = emptyBase(ulid(this.clock()), path ? folderFilter(path) : undefined);
     const title = input.title?.replace(/[\r\n]+/g, ' ').trim() ?? '';
-    return this.notes.op(() => this.ops.createNote({ title, folderId, kind: 'base', base }));
+    // A file that can't be a base is refused before anything is made.
+    if (input.yaml !== undefined) checkedBaseYaml(input.yaml, () => '');
+    const id = this.notes.op(() => this.ops.createNote({ title, folderId, kind: 'base', base }));
+    if (input.yaml !== undefined) this.bases.writeYaml(id, input.yaml);
+    return id;
+  }
+
+  /** The notebook's bases (`list_bases`): each one's title, folder, file and views. */
+  listBases(input: { readonly folderId?: string | null } = {}) {
+    return this.bases.list(input);
+  }
+
+  /** A base's title, folder, file and views. */
+  aboutBase(id: string) {
+    return this.bases.about(id);
+  }
+
+  /** A base's whole definition, as JSON and as its `.base` file's YAML (`read_base`). */
+  readBaseFile(id: string) {
+    return this.bases.read(id);
+  }
+
+  /** A base's YAML, changes and title at once, all or none (`update_base`). */
+  updateBase(
+    id: string,
+    input: {
+      readonly yaml?: string;
+      readonly changes?: readonly BaseChange[];
+      readonly title?: string;
+    },
+  ): void {
+    this.bases.update(id, input);
   }
 
   /** `POST /api/folders`: idempotent by id, and with `reuseName` by name under the parent. */

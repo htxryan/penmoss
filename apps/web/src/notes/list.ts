@@ -141,6 +141,7 @@ export function sameListing(a: NoteMeta, b: NoteMeta): boolean {
     a.kind === b.kind &&
     a.valuesVersion === b.valuesVersion &&
     a.createdAt === b.createdAt &&
+    a.picture === b.picture &&
     JSON.stringify(a.properties ?? null) === JSON.stringify(b.properties ?? null) &&
     JSON.stringify(a.links ?? null) === JSON.stringify(b.links ?? null)
   );

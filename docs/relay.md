@@ -2,14 +2,14 @@
 
 The relay lets Claude on the web, desktop and mobile apps use [git notebooks](https://penmoss.app/docs/first-notebook/) (T55, D48). It is one Cloudflare Worker that serves the notebooks' MCP tools over HTTP and reads and writes each notebook's repository through GitHub's API. It stores no notes: each copy is a cache of its repository, rebuilt from GitHub whenever needed.
 
-|               | Relay                                                                      |
-| ------------- | -------------------------------------------------------------------------- |
-| Where it runs | `https://mcp.penmoss.app/mcp`                                              |
-| Notes         | Several git notebooks, each in a GitHub repository (A1695)                 |
-| Sign-in       | OAuth: GitHub, as the owner, through the relay's own App (A1697)           |
-| Tools         | The local MCP server's (A830), comments too; claude.ai in Send To… (A1707) |
-| Search        | By words (#192 adds search by meaning)                                     |
-| Code          | `apps/relay`; decisions A996–A1001, A1695–A1700                            |
+|               | Relay                                                                                        |
+| ------------- | -------------------------------------------------------------------------------------------- |
+| Where it runs | `https://mcp.penmoss.app/mcp`                                                                |
+| Notes         | Several git notebooks, each in a GitHub repository (A1695)                                   |
+| Sign-in       | OAuth: GitHub, as the owner, through the relay's own App (A1697)                             |
+| Tools         | The local MCP server's (A830), comments and bases (A1777) too; claude.ai in Send To… (A1707) |
+| Search        | By words (#192 adds search by meaning)                                                       |
+| Code          | `apps/relay`; decisions A996–A1001, A1695–A1700                                              |
 
 ## How it behaves
 

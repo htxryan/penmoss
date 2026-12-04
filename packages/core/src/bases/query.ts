@@ -42,6 +42,11 @@ export interface BaseQuery {
   readonly now?: number;
   /** Finds a link's file; by default, among `files` by path or name. */
   readonly resolve?: (target: string) => BaseFile | null;
+  /**
+   * Each Select's options in order, by property name (the notebook's schema): sorting and
+   * grouping by a Select follow its options' order, as the app lists them (PEN-269).
+   */
+  readonly options?: Readonly<Record<string, readonly string[]>>;
 }
 
 interface QueryColumn {
@@ -247,16 +252,39 @@ function formulaText(ctx: EvalContext, name: string): string {
     : `formula.${name}`;
 }
 
+/** A Select's options' order: a value's place, or undefined when it isn't one of them. */
+type OptionRank = (id: string, value: Value) => number | undefined;
+
+function optionRank(options: BaseQuery['options']): OptionRank {
+  const places = new Map<string, Map<string, number>>();
+  for (const [name, list] of Object.entries(options ?? {})) {
+    places.set(`note.${name}`, new Map(list.map((each, index) => [each, index] as const)));
+  }
+  return (id, value) =>
+    typeof value === 'string' ? places.get(canonicalProperty(id))?.get(value) : undefined;
+}
+
+/** Two values' order: by their options' order when both are options, else as values sort. */
+function orderOf(id: string, va: Value, vb: Value, rank: OptionRank): number {
+  const ra = rank(id, va);
+  const rb = rank(id, vb);
+  if (ra !== undefined && rb !== undefined) return ra - rb;
+  if (ra !== undefined && !isEmptyValue(vb)) return -1;
+  if (rb !== undefined && !isEmptyValue(va)) return 1;
+  return sortOrder(va, vb);
+}
+
 function compareRows(
   a: RowContext,
   b: RowContext,
   sorts: readonly { id: string; desc: boolean }[],
   problems: Problems,
+  rank: OptionRank,
 ): number {
   for (const sort of sorts) {
     const va = valueOf(a, sort.id, 'sort', problems);
     const vb = valueOf(b, sort.id, 'sort', problems);
-    let order = sortOrder(va, vb);
+    let order = orderOf(sort.id, va, vb, rank);
     // Empty values stay last whichever way a sort runs.
     if (sort.desc && order !== 0 && !isEmptyValue(va) && !isEmptyValue(vb)) order = -order;
     if (order !== 0) return order;
@@ -333,7 +361,8 @@ export function queryBase(query: BaseQuery): QueryResult | null {
   const sorts = (view.sort ?? []).map((s) => ({ id: s.property, desc: s.direction === 'DESC' }));
   // The rows' order without a sort (and between equals): by name, as the sidebar lists notes.
   sorts.push({ id: 'file.name', desc: false });
-  matched.sort((a, b) => compareRows(a, b, sorts, problems));
+  const rank = optionRank(query.options);
+  matched.sort((a, b) => compareRows(a, b, sorts, problems, rank));
 
   const total = matched.length;
   const limit = view.limit !== undefined && view.limit > 0 ? Math.floor(view.limit) : null;
@@ -372,7 +401,7 @@ export function queryBase(query: BaseQuery): QueryResult | null {
       const desc = view.groupBy.direction === 'DESC';
       ordered = [...buckets].sort((a, b) => {
         if (a.key === null || b.key === null) return a.key === b.key ? 0 : a.key === null ? 1 : -1;
-        const order = sortOrder(a.key, b.key);
+        const order = orderOf(by, a.key, b.key, rank);
         return desc ? -order : order;
       });
     }

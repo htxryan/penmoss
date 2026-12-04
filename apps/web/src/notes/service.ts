@@ -579,6 +579,7 @@ export class Notes {
         links: live?.links ?? meta.links ?? [],
         properties: meta.properties,
         propertyTypes: meta.propertyTypes,
+        ...(meta.picture !== undefined ? { picture: meta.picture } : {}),
       });
     }
     return out;

@@ -1,5 +1,6 @@
 package app.penmoss.engine.api
 
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import java.io.File
 import java.io.IOException
@@ -74,6 +75,33 @@ interface PenmossApi {
      */
     suspend fun queryBase(baseId: String, view: String? = null, offset: Int = 0, limit: Int? = null, thisId: String? = null): BaseQueryReply =
         throw UnsupportedOperationException("Bases need a git notebook's engine page")
+
+    /**
+     * A base's screen for one [view] (PEN-271): its definition, properties, filter trees, rows,
+     * a Board's lanes and Cards' pictures, worked out by the engine page as the Mac's page does.
+     */
+    suspend fun baseScreen(baseId: String, view: String? = null, offset: Int = 0, limit: Int? = null): BaseScreenReply =
+        throw UnsupportedOperationException("Bases need a git notebook's engine page")
+
+    /** One change to a base ([BaseChanges]); the id of the view it made or changed. */
+    suspend fun changeBase(baseId: String, change: JsonObject): BaseChanged = throw UnsupportedOperationException("changeBase")
+
+    /** Add Formula…'s check as you type. */
+    suspend fun checkBaseFormula(baseId: String, view: String?, name: String, expression: String): BaseFormulaCheck =
+        throw UnsupportedOperationException("checkBaseFormula")
+
+    /** A view's rows as a Markdown table (`markdown`) or CSV (`csv`). */
+    suspend fun exportBase(baseId: String, view: String?, format: String): BaseExport = throw UnsupportedOperationException("exportBase")
+
+    /** New Note in a view, or in a Board's lane ([lane]: its key). */
+    suspend fun newNoteInBase(baseId: String, view: String?, lane: JsonElement? = null): BaseNoteMade =
+        throw UnsupportedOperationException("newNoteInBase")
+
+    /** A Board's card moved to the lane whose key is [lane]. */
+    suspend fun moveBaseCard(baseId: String, view: String?, noteId: String, lane: JsonElement): Unit = throw UnsupportedOperationException("moveBaseCard")
+
+    /** A base row's cell set ([value] null clears it). */
+    suspend fun setBaseCell(noteId: String, name: String, value: JsonElement): Unit = throw UnsupportedOperationException("setBaseCell")
 
     /**
      * Gives property [name] a type for every note, or none ([type] null). For a Select or

@@ -35,6 +35,8 @@ export interface BaseFile {
   readonly properties: Readonly<Record<string, PropertyValue>>;
   /** Each property's type, so a Date property's text reads as a date. */
   readonly propertyTypes?: Readonly<Record<string, PropertyType>>;
+  /** Its first picture's `src`: Cards' "The Note's First Picture" (PEN-270), not a file fact. */
+  readonly picture?: string;
 }
 
 export interface DateValue {
