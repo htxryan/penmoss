@@ -47,6 +47,21 @@ const stateLabel = (state: StateName | 'all') =>
   state === 'all' ? copy('viewer.filter.all.label') : STATE_LABELS[state];
 
 /** Which client recorded an event, as the filter names it. */
+/**
+ * When an event happened, its date above its time: always two lines, so the column is as wide at
+ * 12:59:59 PM as at 1:00:00 PM, and a name beside it keeps its room whatever the hour.
+ */
+function EventTime({ at }: { at: number }) {
+  const text = exactWhen(at);
+  const cut = text.lastIndexOf(', ');
+  return (
+    <time dateTime={new Date(at).toISOString()}>
+      <span>{cut < 0 ? text : text.slice(0, cut)}</span>
+      {cut < 0 ? null : <span>{text.slice(cut + 2)}</span>}
+    </time>
+  );
+}
+
 function clientLabel(event: StoredEvent): string {
   if (event.client === 'cli') return copy('viewer.filter.cli.label');
   if (event.client === 'mcp') return copy('viewer.filter.mcp.label');
@@ -224,7 +239,9 @@ export function AnalyticsData() {
             <tbody>
               {events.map((event) => (
                 <tr key={event.id} data-testid="analytics-data-row" data-state={event.state}>
-                  <td className="privacy-table-time">{exactWhen(event.at)}</td>
+                  <td className="privacy-table-time">
+                    <EventTime at={event.at} />
+                  </td>
                   <td>{clientLabel(event)}</td>
                   <td>{event.kind}</td>
                   <td className="privacy-table-name">
