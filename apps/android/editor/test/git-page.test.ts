@@ -15,6 +15,7 @@ import {
   type GitTransport,
 } from '@penmoss/git-notebook';
 import { readTitle, initNote, setTitle } from '@penmoss/model/note';
+import { setProperty } from '@penmoss/model/properties';
 import { readThreads } from '@penmoss/model/comments';
 import { mergedSettings, readSettings, readWorkspace, setSetting } from '@penmoss/model/workspace';
 import { recordAgentSession, sessionKey } from '@penmoss/model/agent-sessions';
@@ -308,8 +309,11 @@ describe('the notes server (A874)', () => {
       );
     }
 
-    // The Mac renames it; the phone's next pass sees the change and fetches only what it lacks.
+    // The Mac renames it and sets two properties; the phone's next pass sees the change (with
+    // the values, in the note's order, for bases: B5) and fetches only what it lacks.
     setTitle(mac.replica.note(NOTE)!, 'Plan B');
+    setProperty(mac.replica.note(NOTE)!, 'status', 'Reading');
+    setProperty(mac.replica.note(NOTE)!, 'rating', 4);
     await mac.sync();
     const before = phone.changed.count;
     await settle(phone.app);
@@ -319,6 +323,8 @@ describe('the notes server (A874)', () => {
       (each) => each['id'] === NOTE,
     )!;
     expect(row['title']).toBe('Plan B');
+    expect(row['properties']).toEqual({ status: 'Reading', rating: 4 });
+    expect(Object.keys(row['properties'] as object)).toEqual(['status', 'rating']);
     const cursor = reply['stateVector'] as string;
     const again = await phone.call('batch', {
       notes: [{ id: NOTE, stateVector: cursor, epoch: reply['epoch'] }],

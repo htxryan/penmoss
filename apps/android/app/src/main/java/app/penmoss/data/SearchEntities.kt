@@ -82,6 +82,14 @@ data class NoteWordFts(val fwords: String)
 @Entity(tableName = "note_tags", primaryKeys = ["noteId", "tag"], indices = [Index("tag")])
 data class NoteTagEntity(val noteId: String, val tag: String)
 
+/**
+ * One property of one note (B5): its name, its place among the note's properties and its value
+ * as JSON, as `/sync/changes` last said, so bases list notes' values offline. Kept beside the
+ * note as its tags are; never read from the note's bytes here (A11).
+ */
+@Entity(tableName = "note_properties", primaryKeys = ["noteId", "name"], indices = [Index("name")])
+data class NotePropertyEntity(val noteId: String, val name: String, val position: Int, val value: String)
+
 /** One full-text match: the note, FTS4's `matchinfo('pcx')` and its row length, ranked in Kotlin as core ranks. */
 data class FtsMatchRow(val noteId: String, val info: ByteArray, val tokens: Int, val title: String, val updatedAt: Long) {
     override fun equals(other: Any?): Boolean = other is FtsMatchRow && other.noteId == noteId && other.info.contentEquals(info)

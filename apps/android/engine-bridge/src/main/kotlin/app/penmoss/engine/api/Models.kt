@@ -45,6 +45,8 @@ data class ChangedNote(
     val links: List<String> = emptyList(),
     /** The note's tags, frontmatter and inline, sorted (T40 P6, FD3, TG1); none for a note in Trash. */
     val tags: List<String> = emptyList(),
+    /** Its properties' values by name, in the note's order (B5); none for a note in Trash. */
+    val properties: JsonObject = JsonObject(emptyMap()),
 )
 
 @Serializable

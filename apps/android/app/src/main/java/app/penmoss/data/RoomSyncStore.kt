@@ -114,8 +114,11 @@ class RoomSyncStore(
             )
             // Its tags (T40 P6): only from the row that landed, never an older one, and never over
             // the page's own while this phone has edits the server lacks (review S5).
+            // Its property values (B5), on the same terms: a base shows the server's once the
+            // phone's own edits are in it.
             if (notes.note(changed.id)?.clock == changed.clock && updates.count(changed.id, UpdateEntity.PENDING) == 0) {
                 index.saveTags(changed.id, changed.tags)
+                index.saveProperties(changed.id, changed.properties)
             }
             trash.settleTrashChange(changed.id, changed.deleted, changed.seq)
             // Which notes it links to (T40 P7, A473). A note with edits not sent yet keeps what the

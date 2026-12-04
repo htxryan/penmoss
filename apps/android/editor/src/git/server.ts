@@ -744,6 +744,10 @@ export class LocalServer {
         links,
         // A note in Trash keeps no tags (T18), as the server's index.
         tags: info.deleted ? [] : [...info.tags].sort(),
+        // Its property values, in its order (B5): what Room keeps for bases. None in Trash.
+        ...(info.deleted || Object.keys(info.properties).length === 0
+          ? {}
+          : { properties: info.properties }),
       };
     });
     const hasMore = rows.length > CHANGES_PAGE;

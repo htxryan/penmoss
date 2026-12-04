@@ -10,6 +10,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 
 /**
  * What the phone knows of notes' words offline (T40 P6, P7, T38): the offline index's text and
@@ -67,6 +69,24 @@ class NoteIndex(
         }
         reindex(noteId)
     }
+
+    /**
+     * The note's properties (B5), in order, each value kept as its JSON: a base's rows read them.
+     * Nothing is written when they are as Room holds them.
+     */
+    internal suspend fun saveProperties(noteId: String, properties: JsonObject) {
+        val now = properties.entries.mapIndexed { index, (name, value) ->
+            NotePropertyEntity(noteId, name, index, PenmossJson.encodeToString(JsonElement.serializer(), value))
+        }
+        if (search.propertiesOf(noteId) == now) return
+        search.clearProperties(noteId)
+        if (now.isNotEmpty()) search.addProperties(now)
+    }
+
+    /** A note's properties as Room holds them (B5): each name to its value, in the note's order. */
+    suspend fun propertiesOf(noteId: String): JsonObject = JsonObject(
+        search.propertiesOf(noteId).associate { it.name to PenmossJson.parseToJsonElement(it.value) },
+    )
 
     /** The note's index row again, its text kept, with the title and tags Room holds now. */
     private suspend fun reindex(noteId: String) {
