@@ -2,7 +2,8 @@
  * A view's rows as text (PEN-269, Results…): a Markdown table for Copy as Table, which pastes
  * into a note as a table, and CSV for Export CSV….
  */
-import { type QueryResult, type Value, toText } from '@penmoss/core/bases';
+import { type Value, toText } from './expr/values';
+import type { QueryResult } from './query';
 
 /** A value as a cell shows it: numbers with at most two decimals, a list joined. */
 export function displayText(value: Value): string {

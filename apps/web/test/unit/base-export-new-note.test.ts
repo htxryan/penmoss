@@ -2,11 +2,10 @@
  * A base's rows as text, and where New Note goes (PEN-269): Copy as Table's Markdown, Export
  * CSV…'s quoting and formula guard, and New Note's folder and properties from the filters.
  */
-import { type QueryResult, emptyBase } from '@penmoss/core/bases';
+import { type QueryResult, csvOf, emptyBase, tableText } from '@penmoss/core/bases';
 import type { WorkspaceSnapshot } from '@penmoss/model/workspace';
 import { describe, expect, it } from 'vitest';
-import { csvOf, tableText } from '../../src/bases/export';
-import { TOP_LEVEL, newNotePlace, newNoteProperties } from '../../src/bases/new-note';
+import { TOP_LEVEL, newNotePlace, newNoteProperties } from '@penmoss/model/base-edit';
 
 const result = {
   columns: [

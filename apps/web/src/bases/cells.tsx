@@ -4,8 +4,7 @@
  * the option picker), and everything else (a file fact, a formula) shown as text. An edit opens
  * only that note and sets that one property.
  */
-import { type Value, isList, typeOf } from '@penmoss/core/bases';
-import { displayText } from './export';
+import { type Value, displayText, isList, typeOf } from '@penmoss/core/bases';
 import {
   type PropertyOption,
   type PropertyType,

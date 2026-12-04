@@ -357,6 +357,13 @@ export const DIALOG_NAMES: readonly string[] = [
   'baseViewSettings',
   'baseSettings',
   'baseDeleteView',
+  // Bases on Android (PEN-271): Base Actions, More, a card's Move To, a summary, a cell, a rename.
+  'baseActions',
+  'baseMore',
+  'baseCard',
+  'baseSummary',
+  'baseCell',
+  'baseRename',
   // File → Import Obsidian Vault… (PEN-208 T5).
   'importObsidian',
   // A tag's description (A1677): its menu, the description, Generate All, no provider.
@@ -1254,6 +1261,13 @@ export const CLICK_NAMES: readonly string[] = [
   'base.board.move-to',
   'base.board.open-tab',
   'base.cards.open',
+  // Bases on Android (PEN-271): a cell's sheet, a rename's dialog, and a sheet's Done.
+  'base.cell.save',
+  'base.cell.clear',
+  'base.cell.cancel',
+  'base.rename.save',
+  'base.rename.cancel',
+  'base.sheet.done',
   // Select and Multi-select (PEN-267): the option picker, and Edit Options… on the Mac and Android.
   'note.properties.choose',
   'note.properties.option',
@@ -1584,6 +1598,7 @@ export const CLI_NAMES: readonly string[] = [
   'set-title',
   'prop',
   'prop-type',
+  'base',
   'retag',
   'attach',
   'import',
@@ -1621,6 +1636,7 @@ export const CLI_FLAGS: readonly string[] = [
   'before',
   'body',
   'branch',
+  'change',
   'channel',
   'client',
   'date',
@@ -1640,6 +1656,7 @@ export const CLI_FLAGS: readonly string[] = [
   'no-sign',
   'no-sync',
   'notebook',
+  'offset',
   'option',
   'parents',
   'print',
@@ -1658,14 +1675,17 @@ export const CLI_FLAGS: readonly string[] = [
   'tag',
   'tags',
   'text',
+  'title',
   'token',
   'token-user',
   'type',
   'unset',
   'version',
+  'view',
   'wait',
   'weekly',
   'with',
+  'yaml',
 ];
 
 /** The local MCP server's tools, generated from their definitions (T19 of PEN-219). */

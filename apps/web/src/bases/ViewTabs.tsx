@@ -6,6 +6,12 @@
 import {
   type BaseDefinition,
   type BaseView,
+  type LayoutType,
+  duplicateView,
+  isShownLayout,
+  layoutIcon,
+  LAYOUTS,
+  newView,
   uniqueViewName,
   viewNameProblem,
 } from '@penmoss/core/bases';
@@ -18,15 +24,7 @@ import { ConfirmDialog } from '../shell/ConfirmDialog';
 import { Menu, MenuItem } from '../shell/Menu';
 import { Segmented } from '../shell/Segmented';
 import { showToast } from '../toasts/toasts';
-import {
-  LAYOUTS,
-  type LayoutType,
-  duplicateView,
-  isShownLayout,
-  layoutIcon,
-  newView,
-  useWindowMenu,
-} from './model';
+import { useWindowMenu } from './model';
 import { BasePopover } from './Popover';
 
 export function ViewTabs({

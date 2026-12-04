@@ -3,36 +3,35 @@
  * a Table's row height and summary row; a Board's lanes, their width and the None lane; Cards'
  * picture, its fit and shape, and the card size.
  */
-import type { BaseView } from '@penmoss/core/bases';
+import {
+  type BaseProperty,
+  type BaseView,
+  type JsonValue,
+  type CardSize,
+  type LaneWidth,
+  type PictureFit,
+  type PictureShape,
+  type RowHeight,
+  CARD_SIZES,
+  cardSizeOf,
+  cleanView,
+  findProperty,
+  laneWidthOf,
+  PICTURE_SHAPES,
+  pictureFitOf,
+  pictureShapeOf,
+  pictureSourceOf,
+  rowHeightOf,
+  showsNoneLane,
+  showsSummaries,
+  withSetting,
+} from '@penmoss/core/bases';
 import { Select } from '@penmoss/ui/controls/Select';
 import type * as Y from '@y/y';
 import { useId } from 'react';
 import { Switch } from '../pages/settings-rows';
 import { Segmented } from '../shell/Segmented';
-import {
-  CARD_SIZES,
-  type CardSize,
-  type LaneWidth,
-  PICTURE_SHAPES,
-  type PictureFit,
-  type PictureShape,
-  cardSizeOf,
-  laneWidthOf,
-  pictureFitOf,
-  pictureShapeOf,
-  pictureSourceOf,
-  showsNoneLane,
-} from './layouts';
-import {
-  type BaseProperty,
-  type RowHeight,
-  cleanView,
-  findProperty,
-  rowHeightOf,
-  saveView,
-  showsSummaries,
-  withSetting,
-} from './model';
+import { saveView } from './model';
 import { BasePopover, PopRow } from './Popover';
 
 export function ViewSettings({
@@ -47,7 +46,8 @@ export function ViewSettings({
   readonly onClose: () => void;
 }) {
   const id = useId();
-  const set = (key: string, value: unknown) => saveView(doc, withSetting(view, key, value));
+  const set = (key: string, value: JsonValue | undefined) =>
+    saveView(doc, withSetting(view, key, value));
   const lanesFrom = view.groupBy?.property;
   const lanesLabel = lanesFrom ? (findProperty(properties, lanesFrom)?.label ?? lanesFrom) : null;
   const source = pictureSourceOf(view);

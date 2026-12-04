@@ -1,0 +1,161 @@
+package app.penmoss.ui.bases
+
+import android.content.Context
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.penmoss.DeviceGraph
+import app.penmoss.NotebookGraph
+import app.penmoss.TestGraphs
+import app.penmoss.data.PenmossDatabase
+import app.penmoss.engine.api.BaseChanged
+import app.penmoss.engine.api.BaseScreenReply
+import app.penmoss.engine.api.HttpPenmossApi
+import app.penmoss.engine.api.NotebookApi
+import app.penmoss.stopMainScope
+import app.penmoss.ui.common.PenmossTheme
+import java.io.File
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
+import okhttp3.OkHttpClient
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * A base's screen on the phone (PEN-271), drawn from what the engine page answers
+ * (`apps/android/contract/base-screen-v1.json`, written by the page's own test): the Table with
+ * its header's sort, the Board's lanes, Cards, and the Filter sheet's conditions. Every change
+ * goes back to the page as a BaseChange.
+ */
+@RunWith(AndroidJUnit4::class)
+class BaseScreenTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val context: Context = ApplicationProvider.getApplicationContext()
+    private val contract = Json.parseToJsonElement(
+        (System.getProperty("penmoss.contract")?.let { File(it).resolveSibling("base-screen-v1.json") } ?: File("../contract/base-screen-v1.json")).readText(),
+    ).jsonObject
+
+    /** The page's answers, decoded as strictly as can be: a key Kotlin doesn't know fails here. */
+    private val strict = Json { ignoreUnknownKeys = false }
+    private val screens = listOf("table", "board", "cards").associateWith { strict.decodeFromJsonElement(BaseScreenReply.serializer(), contract.getValue(it)) }
+    /** Each view's answer with the base's definition as it ended (Covers was added last). */
+    private val byView = screens.values.map { it.copy(definition = screens.getValue("cards").definition) }.associateBy { it.view.id }
+    private val changes = CopyOnWriteArrayList<JsonObject>()
+    private val asked = CopyOnWriteArrayList<String?>()
+
+    private val api = object : NotebookApi by HttpPenmossApi("http://127.0.0.1:9/", OkHttpClient()) {
+        override suspend fun baseScreen(baseId: String, view: String?, offset: Int, limit: Int?): BaseScreenReply {
+            asked += view
+            return byView[view] ?: byView.getValue("view-table")
+        }
+
+        override suspend fun changeBase(baseId: String, change: JsonObject): BaseChanged {
+            changes += change
+            return BaseChanged(null)
+        }
+    }
+
+    private val device = DeviceGraph(context, database = PenmossDatabase.inMemory(context), box = TestGraphs.box)
+    private val graph = NotebookGraph(context, device, PenmossDatabase.inMemory(context), "local-test", "01JBN00000000000000000TEST", "Notes", api)
+
+    @After
+    fun close() {
+        stopMainScope(graph.device.scope)
+        graph.database.close()
+        graph.device.database.close()
+    }
+
+    private fun show() {
+        compose.setContent {
+            PenmossTheme {
+                BaseRoute(graph, "BASE", onBack = {}, onOpenNote = {}, onTrash = {}, onCopyAgentReference = {}, say = {})
+            }
+        }
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("baseTable").fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test
+    fun theEnginePagesAnswersDecode() {
+        val table = screens.getValue("table")
+        assertEquals(listOf("Table", "By Status", "Covers"), screens.getValue("cards").definition.views.map { it.name })
+        assertEquals(listOf("file.name", "status", "rating"), table.columns.map { it.id })
+        assertEquals("rating", table.filters.view.items!!.single().property)
+        assertEquals(listOf("To Read", "Reading", "Finished", ""), screens.getValue("board").lanes!!.map { it.label })
+        assertEquals("colour", screens.getValue("cards").pictures.values.single().kind)
+        assertTrue(table.operators.getValue("number").any { it.op == "atMost" })
+    }
+
+    @Test
+    fun theTableSortsByAHeaderAndItsTabsShowEachLayout() {
+        show()
+        compose.onNodeWithText("Piranesi").assertExists()
+        compose.onNodeWithText("Overstory").assertExists()
+        compose.onNodeWithTag("baseSort-status").performClick()
+        compose.waitUntil(5_000) { changes.isNotEmpty() }
+        assertEquals("""{"op":"sortColumn","view":"view-table","property":"status"}""", changes.single().toString())
+
+        compose.onNodeWithText("By Status").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("baseBoard").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("baseLane-To Read").assertExists()
+        compose.onNodeWithTag("baseLanes").performScrollToIndex(2)
+        compose.onNodeWithTag("baseLane-Finished").assertExists()
+
+        compose.onNodeWithText("Covers").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("baseCards").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithContentDescription("Colour of Dune").assertExists()
+    }
+
+    @Test
+    fun theFilterSheetShowsTheViewsConditionAndSavesAnEdit() {
+        show()
+        compose.onNodeWithTag("baseFootFilter").performClick()
+        compose.onNodeWithText("Joined to All Views’ filter with And.").assertExists()
+        compose.onNodeWithText("Is At Most").assertExists()
+        compose.onNodeWithContentDescription("Remove Condition").performClick()
+        compose.waitUntil(5_000) { changes.isNotEmpty() }
+        assertEquals("""{"op":"setFilter","scope":"view","view":"view-table","tree":{"kind":"group","mode":"all","items":[]}}""", changes.single().toString())
+    }
+
+    @Test
+    fun aColumnsFilterClearsItsOwnConditions() {
+        show()
+        compose.onNodeWithTag("baseColumnFilter-rating").performClick()
+        compose.onNodeWithText("Filter rating").assertExists()
+        compose.onNodeWithText("Only Table filters this way. Filter, in the bar at the bottom, holds rules for every view and groups of rules.").assertExists()
+        compose.onNodeWithTag("baseColumnClear").performClick()
+        compose.waitUntil(5_000) { changes.isNotEmpty() }
+        assertEquals("""{"op":"setFilter","scope":"view","view":"view-table","tree":{"kind":"group","mode":"all","items":[]}}""", changes.single().toString())
+    }
+
+    @Test
+    fun propertiesHidesAColumnAndViewSettingsSetsTheRowHeight() {
+        show()
+        compose.onNodeWithTag("baseFootMore").performClick()
+        compose.onNodeWithText("Properties…").performClick()
+        compose.onNodeWithTag("baseProperty-status").performClick()
+        compose.waitUntil(5_000) { changes.isNotEmpty() }
+        assertEquals("""{"op":"setView","view":"view-table","key":"order","value":["file.name","rating"]}""", changes.last().toString())
+        compose.onNodeWithTag("baseSheetDone").performClick()
+
+        compose.onNodeWithTag("baseFootMore").performClick()
+        compose.onNodeWithText("View Settings…").performClick()
+        compose.onNodeWithText("Table Settings").assertExists()
+        compose.onNodeWithTag("baseRowHeight-tall").performClick()
+        compose.waitUntil(5_000) { changes.size == 2 }
+        assertEquals("""{"op":"setSetting","view":"view-table","key":"rowHeight","value":"tall"}""", changes.last().toString())
+    }
+}

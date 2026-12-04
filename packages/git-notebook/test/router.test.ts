@@ -139,6 +139,34 @@ describe('one MCP server over several notebooks (PEN-150)', () => {
     expect(text(unknown)).toContain('No notebook here is called “Nowhere”');
   });
 
+  it('lists every notebook’s bases, and runs a base’s tools on its notebook (PEN-272)', async () => {
+    const { tool, used } = await served(['Personal', 'Work']);
+    expect(text(await tool('create_base', { title: 'Nowhere' }))).toContain(
+      'create_base needs notebook here',
+    );
+    const made = await tool('create_base', { notebook: 'Work', title: 'Projects' });
+    expect(made.structuredContent).toMatchObject({ notebook: 'Work', title: 'Projects' });
+    await tool('create_base', { notebook: 'Personal', title: 'Books' });
+    const listed = (await tool('list_bases', {})).structuredContent as {
+      bases: { title: string; notebook: string }[];
+    };
+    expect(listed.bases.map((base) => [base.notebook, base.title])).toEqual([
+      ['Personal', 'Books'],
+      ['Work', 'Projects'],
+    ]);
+    const id = (made.structuredContent as { id: string }).id;
+    used.length = 0;
+    const changed = await tool('update_base', {
+      id,
+      changes: [{ op: 'addView', name: 'By Status', layout: 'kanban' }],
+    });
+    expect(changed.isError).toBeUndefined();
+    // A full id is looked for in each notebook, then the change runs on its own.
+    expect(used.filter((each) => each.write)).toEqual([{ notebook: 'Work', write: true }]);
+    const query = await tool('query_base', { id, view: 'By Status' });
+    expect(query.structuredContent).toMatchObject({ notebook: 'Work', total: 0 });
+  });
+
   it('serving one notebook, needs no notebook argument', async () => {
     const { tool } = await served(['Personal']);
     const made = await tool('create_note', { title: 'Only one' });

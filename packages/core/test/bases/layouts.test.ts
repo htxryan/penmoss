@@ -3,9 +3,11 @@
  * ones and the None lane, what a lane's value sets, the settings as the file keeps them, and a
  * card's picture from a property (an attachment, a web address or a colour) or the first picture.
  */
-import { type BaseView, type QueryResult, type Value } from '@penmoss/core/bases';
 import { describe, expect, it } from 'vitest';
 import {
+  type BaseView,
+  type QueryResult,
+  type Value,
   boardLanes,
   cardSizeOf,
   laneKind,
@@ -14,7 +16,7 @@ import {
   pictureOf,
   pictureShapeOf,
   pictureSourceOf,
-} from '../../src/bases/layouts';
+} from '../../src/bases';
 
 type Row = QueryResult['rows'][number];
 const row = (id: string, values: Record<string, Value> = {}, more: object = {}): Row =>

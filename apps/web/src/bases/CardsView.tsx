@@ -3,23 +3,25 @@
  * picture, or a property holding a picture, a link to one, or a colour), Cover or Contain, a
  * shape, the card size, the view's fields, and sections when the view groups.
  */
-import { type BaseDefinition, type BaseView, type QueryResult } from '@penmoss/core/bases';
+import {
+  type BaseDefinition,
+  type BaseProperty,
+  type BaseView,
+  type Picture,
+  type QueryResult,
+  CARD_SIZES,
+  cardSizeOf,
+  PICTURE_SHAPES,
+  pictureFitOf,
+  pictureOf,
+  pictureShapeOf,
+  pictureSourceOf,
+} from '@penmoss/core/bases';
 import type { PropertySchema } from '@penmoss/core/properties';
 import { useEffect, useState, type CSSProperties } from 'react';
 import { useNotes } from '../notes/hooks';
 import { linkHandler, notePath } from '../router';
 import { CardFields } from './BoardView';
-import {
-  CARD_SIZES,
-  PICTURE_SHAPES,
-  type Picture,
-  cardSizeOf,
-  pictureFitOf,
-  pictureOf,
-  pictureShapeOf,
-  pictureSourceOf,
-} from './layouts';
-import type { BaseProperty } from './model';
 
 type QueryRow = QueryResult['rows'][number];
 

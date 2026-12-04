@@ -37,7 +37,18 @@ internal fun NavGraphBuilder.noteRoutes(root: RootUi) {
         when (kind) {
             null -> return@composable
             BASE_KIND -> {
-                BaseRoute(graph, id, onBack = { nav.leave(entry) })
+                BaseRoute(
+                    graph,
+                    id,
+                    onBack = { nav.leave(entry) },
+                    onOpenNote = root::openNote,
+                    onTrash = {
+                        nav.leave(entry)
+                        root.trashNote(id)
+                    },
+                    onCopyAgentReference = { root.copyAgentReference(id) },
+                    say = root::say,
+                )
                 return@composable
             }
         }

@@ -5,8 +5,6 @@
  * Filter popover shows a whole tree; a column's filter shows its conditions alone.
  */
 import {
-  CONDITION_OPS,
-  CONDITION_OP_NAMES,
   type ConditionKind,
   type ConditionOp,
   type ConditionValue,
@@ -14,15 +12,19 @@ import {
   type FilterGroup,
   type FilterItem,
   type FilterMode,
+  CONDITION_OP_NAMES,
+  CONDITION_OPS,
   emptyValueFor,
+  findProperty,
   newCondition,
+  noteProperty,
   opTakesValue,
   parseExpression,
 } from '@penmoss/core/bases';
 import { Select } from '@penmoss/ui/controls/Select';
 import { Icon } from '@penmoss/ui/icons';
 import { useState } from 'react';
-import { type BuilderContext, findProperty, kindOf, noteProperty } from './model';
+import { type BuilderContext, kindOf } from './model';
 
 const MODES: readonly { value: FilterMode; label: string }[] = [
   { value: 'all', label: 'All of the Following Are True' },
