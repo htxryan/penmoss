@@ -17,6 +17,7 @@ import {
   deleteFolder,
   endPosition,
   fallbackFolder,
+  addPropertyOptions,
   fileJournalNote,
   inboxFolder,
   moveFolder,
@@ -29,6 +30,7 @@ import {
   restoreFolder,
   setSortMode,
   setFolderAiDescription,
+  setPropertySchemaEntry,
   setTagDescription,
   setTogether,
   unregisterNote,
@@ -38,6 +40,7 @@ import {
   type TrashedFolder,
   type WorkspaceSnapshot,
 } from '@penmoss/model/workspace';
+import type { PropertySchemaEntry } from '@penmoss/core/properties';
 import { isPurged, markPurged, unmarkPurged } from '@penmoss/git-notebook';
 import { createYjs14Replica, type Yjs14Replica } from '@penmoss/model/yjs14';
 import { LocalSettings } from './local-settings';
@@ -367,6 +370,16 @@ export class Workspace {
   /** Sets what `tag` means (PEN-68); a description with no text removes it. */
   setTagDescription(tag: string, text: string): void {
     setTagDescription(this.doc, tag, text);
+  }
+
+  /** Sets property `name`'s type and options in the notebook's schema (PEN-267); null removes it. */
+  setPropertySchemaEntry(name: string, entry: PropertySchemaEntry | null): void {
+    setPropertySchemaEntry(this.doc, name, entry);
+  }
+
+  /** Makes each of `values` an option of `name`'s Select or Multi-select (PEN-267, B6). */
+  addPropertyOptions(name: string, values: readonly string[]): void {
+    addPropertyOptions(this.doc, name, values);
   }
 
   /**

@@ -343,6 +343,9 @@ export const DIALOG_NAMES: readonly string[] = [
   'propertyRemove',
   'propertyDate',
   'propertyTime',
+  // Select and Multi-select (PEN-267): choosing a property's options, and Edit Options….
+  'propertyChoose',
+  'propertyOptions',
   // File → Import Obsidian Vault… (PEN-208 T5).
   'importObsidian',
   // A tag's description (A1677): its menu, the description, Generate All, no provider.
@@ -1151,6 +1154,23 @@ export const CLICK_NAMES: readonly string[] = [
   'note.properties.retype-confirm',
   'note.properties.suggestion',
   'note.properties.type',
+  // Select and Multi-select (PEN-267): the option picker, and Edit Options… on the Mac and Android.
+  'note.properties.choose',
+  'note.properties.option',
+  'note.properties.option-create',
+  'note.properties.option-clear',
+  'note.properties.edit-options',
+  'property-options.colour',
+  'property-options.swatch',
+  'property-options.up',
+  'property-options.down',
+  'property-options.drag',
+  'property-options.delete',
+  'property-options.delete-confirm',
+  'property-options.delete-cancel',
+  'property-options.add',
+  'property-options.save',
+  'property-options.cancel',
   // AI Descriptions (PEN-161): the Metadata tab's control, Settings, the folder menu, the first run.
   'note.ai.clear',
   'note.ai.describe-now',

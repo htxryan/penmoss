@@ -346,7 +346,7 @@ export function InfoPanel({
           In the text: {inline.map((tag) => `#${tag}`).join(' ')}
         </p>
       ) : null}
-      <PropertiesSection replica={replica} />
+      <PropertiesSection replica={replica} noteId={noteId} />
       <DescriptionSection noteId={noteId} replica={replica} />
       <h3 className="info-subheading">Details</h3>
       <dl className="info-list" data-testid="note-details">

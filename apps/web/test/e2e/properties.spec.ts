@@ -145,3 +145,84 @@ test('properties: added by type, edited, renamed, retyped, removed, and written 
   );
   expect(errors).toEqual([]);
 });
+
+test('Select and Edit Options…: options shared by the notebook, renamed and deleted in every note (PEN-267)', async ({
+  page,
+  host,
+  notebook,
+}) => {
+  test.setTimeout(120_000);
+  const errors = collectErrors(page);
+  const { remote } = seeded(notebook);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  const panel = info(page);
+  const picker = (name: string) => property(page, name).getByTestId('option-picker');
+  const choose = async (name: string, option: string) => {
+    await picker(name).click();
+    const menu = page.getByTestId('option-menu');
+    if ((await menu.getByTestId('option').filter({ hasText: option }).count()) > 0) {
+      await menu.getByTestId('option').filter({ hasText: option }).click();
+    } else {
+      await menu.getByTestId('option-find').fill(option);
+      await menu.getByTestId('option-create').click();
+    }
+  };
+
+  // The first note makes Status a Select, and its options as it goes.
+  const first = await newNote(page, `Overstory ${RUN}`, 'Trees.');
+  await addProperty(page, 'status', 'Select');
+  await choose('status', 'To Read');
+  await expect(picker('status').locator('.opt-chip')).toHaveText('To Read');
+  await choose('status', 'Reading');
+  await expect(picker('status').locator('.opt-chip')).toHaveText('Reading');
+
+  // A second note picks from the same options.
+  const second = await newNote(page, `Earthsea ${RUN}`, 'Wizards.');
+  await addProperty(page, 'status', 'Select');
+  await picker('status').click();
+  await expect(page.getByTestId('option-menu').getByTestId('option')).toHaveText([
+    'To Read',
+    'Reading',
+  ]);
+  await page
+    .getByTestId('option-menu')
+    .getByTestId('option')
+    .filter({ hasText: 'To Read' })
+    .click();
+
+  // Edit Options…: rename Reading, delete To Read (asked first), add one.
+  await property(page, 'status').getByTestId('property-name').click();
+  await page.getByTestId('property-edit-options').click();
+  const dialog = page.getByTestId('edit-options');
+  await expect(dialog.getByRole('heading', { name: 'status Options' })).toBeVisible();
+  const rows = dialog.getByTestId('edit-option');
+  await expect(rows.locator('.opt-uses')).toHaveText(['1 note', '1 note']);
+  await rows.nth(1).getByTestId('edit-option-name').fill('In Progress');
+  await rows.nth(0).getByTestId('edit-option-delete').click();
+  await expect(dialog.getByTestId('edit-option-ask')).toContainText('Delete “To Read”?');
+  await dialog.getByTestId('edit-option-delete-confirm').click();
+  await dialog.getByTestId('edit-option-new').fill('Finished');
+  await dialog.getByTestId('edit-option-add').click();
+  await dialog.getByTestId('edit-options-save').click();
+  await expect(dialog).toHaveCount(0);
+
+  // This note lost To Read; the other note's Reading is In Progress, in its file too.
+  await expect(picker('status')).toHaveAccessibleName('status: Empty');
+  await page.goto(`/notes/${first}`);
+  await expect(picker('status').locator('.opt-chip')).toHaveText('In Progress');
+  await picker('status').click();
+  await expect(page.getByTestId('option-menu').getByTestId('option')).toHaveText([
+    'In Progress',
+    'Finished',
+  ]);
+  await page.keyboard.press('Escape');
+  await syncNow(page);
+  const front = (id: string) => () =>
+    (remoteMarkdown(host, remote, id) ?? '').split('\n---\n')[0] ?? '';
+  await expect.poll(front(first), { timeout: 40_000 }).toMatch(/\nstatus: In Progress$/);
+  // The deleted option leaves the property empty, as an emptied field does.
+  await expect.poll(front(second), { timeout: 40_000 }).toMatch(/\nstatus:$/);
+  await expect(panel).toBeVisible();
+  expect(errors).toEqual([]);
+});

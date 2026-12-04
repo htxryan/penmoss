@@ -34,6 +34,7 @@ import {
 import { type TagChange } from '@penmoss/model/tags';
 import { bodyJson, createYjs14Replica } from '@penmoss/model/yjs14';
 import { applyLive, mergeNotes, sameListing, type LiveNote, type NoteListEntry } from './list';
+import { changeOptions } from './option-changes';
 import { TagChanges } from './tag-changes';
 import {
   type AppSyncState,
@@ -767,6 +768,30 @@ export class Notes {
   /** Tag renames, merges and deletes in this notebook's notes, with Undo (`TagChanges`). */
   changeTags(changes: readonly TagChange[]): Promise<TagChangeResult> {
     return this.tags.change(changes);
+  }
+
+  /**
+   * Edit Options… (PEN-267): renamed options' new text and deleted options gone in every note of
+   * this notebook whose `name` holds them. Resolves with the notes changed.
+   */
+  changeOptions(
+    name: string,
+    renames: Readonly<Record<string, string>>,
+    deleted: ReadonlySet<string>,
+  ): Promise<string[]> {
+    return changeOptions(
+      {
+        localStore: () => this.localStore(),
+        refreshLocal: () => this.refreshLocal(),
+        listed: () => this.entries,
+        openDoc: (id) =>
+          [...this.open].find((note) => note.id === id && note.isLoaded)?.replica.doc ?? null,
+        isReserved: (id) => isReserved(id),
+      },
+      name,
+      renames,
+      deleted,
+    );
   }
 
   /** Resolves once no tag rename is running (tests). */
