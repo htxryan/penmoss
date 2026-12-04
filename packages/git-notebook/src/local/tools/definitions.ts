@@ -126,6 +126,15 @@ const ADVICE: Readonly<Record<string, string>> = {
     'Check with list_tags that merging the two tags is what the user wants, then call rename_tag again with merge: true.',
   setting_not_allowed:
     'A git notebook keeps only its time zone and its daily and weekly templates (timeZone, template.daily, template.weekly).',
+  // The base tools' (PEN-272).
+  is_base: 'That is a base: read it with read_base or query_base, change it with update_base.',
+  not_a_base: 'Find bases with list_bases.',
+  view_not_found: 'Call read_base to see the base’s views by name.',
+  invalid_change: 'Fix the change as the message says (read_base shows the base), then retry.',
+  last_view: 'Add another view first, or change this one.',
+  invalid_base:
+    'Fix the YAML as the message says: a .base file as read_base gives it, with at least one view and every view’s name different.',
+  no_views: 'Add a view with update_base (an addView change).',
   // The comment tools' (A775, A1064).
   thread_not_found:
     'Call list_comment_threads with the note id (status "all" includes resolved threads).',
@@ -299,7 +308,7 @@ export function toolDefinitions(meaning = false): readonly ToolDefinition[] {
         'List the folders and notes in a folder, in the order the app shows them. ' +
         'Give folderId, or path (folder names from the top, e.g. "Journal/2026"), or neither for the top level. ' +
         'Folder ids are what create_note, move_note and search_notes take. ' +
-        'A base (a saved view over notes, kind "base") is listed with its folder’s notes; the note tools don’t read or edit it.',
+        'A base (a saved view over notes, kind "base") is listed with its folder’s notes; read and change it with read_base, query_base and update_base.',
       inputSchema: object({
         folderId: { type: 'string', maxLength: 80, description: 'The folder id.' },
         path: {
@@ -898,6 +907,128 @@ export function toolDefinitions(meaning = false): readonly ToolDefinition[] {
       ),
       write: true,
       annotations: { ...WRITE, destructiveHint: true, title: 'Set a property’s type and options' },
+    },
+    {
+      name: 'list_bases',
+      title: 'List the bases',
+      description:
+        'The bases in this notebook: each one’s id, title, folder and views (name and layout). ' +
+        'A base is a saved view over notes and their properties, kept as an Obsidian .base file: read_base gives its definition, query_base its rows. Give folderId for one folder’s (null: the top level).',
+      several:
+        'The bases in every notebook (pass notebook for one): each one’s id, title, folder and views (name and layout). ' +
+        'A base is a saved view over notes and their properties, kept as an Obsidian .base file: read_base gives its definition, query_base its rows. Give folderId for one folder’s (null: the top level).',
+      inputSchema: object({ folderId: INTO_FOLDER('whose bases to list') }),
+      write: false,
+      annotations: { ...READ, title: 'List the bases' },
+    },
+    {
+      name: 'read_base',
+      title: 'Read a base',
+      description:
+        'A base’s whole definition, as its .base file’s YAML (format yaml, the default) or as JSON: its filters (and, or, not of expressions), formulas, property display names, summaries and views. ' +
+        'Each view has a name, unique in the base, a type (table, kanban for a Board, cards; list and map are kept, not shown), its own filters, order (the properties shown, e.g. file.name, status, formula.age), sort, groupBy, summaries, limit and settings.',
+      inputSchema: object(
+        {
+          id: { ...ID, description: 'The base’s id or short id, from list_bases.' },
+          format: {
+            type: 'string',
+            enum: ['yaml', 'json'],
+            description: 'yaml (default) or json.',
+          },
+        },
+        ['id'],
+      ),
+      write: false,
+      annotations: { ...READ, title: 'Read a base' },
+    },
+    {
+      name: 'query_base',
+      title: 'Query a base',
+      description:
+        'Run one view of a base, picked by its name (the first view when left out): the notes it shows, each with its id, title and the value of every column (properties, file facts and evaluated formulas), its groups, its summaries and how many notes match. ' +
+        'Rows come in pages: pass offset (from next) for the next one.',
+      inputSchema: object(
+        {
+          id: { ...ID, description: 'The base’s id or short id, from list_bases.' },
+          view: {
+            type: 'string',
+            maxLength: 200,
+            description: 'The view’s name, e.g. "By Status".',
+          },
+          offset: {
+            type: 'integer',
+            minimum: 0,
+            description: 'The first row to give (next from the last page).',
+          },
+          limit: {
+            type: 'integer',
+            minimum: 1,
+            maximum: 500,
+            description: 'How many rows (default 100).',
+          },
+        },
+        ['id'],
+      ),
+      write: false,
+      annotations: { ...READ, title: 'Query a base' },
+    },
+    {
+      name: 'create_base',
+      title: 'Create a base',
+      description:
+        'Make a base in a folder (folderId; null or left out: the top level). Without yaml it has one Table of the folder’s notes, as the app’s New Base makes it; with yaml, a .base file’s YAML (as read_base gives it and Obsidian writes it), it is exactly that. ' +
+        'Its title names its .base file.',
+      several:
+        'Make a base in a folder (folderId, which finds its notebook; null or left out: the top level of the notebook you pass). Without yaml it has one Table of the folder’s notes, as the app’s New Base makes it; with yaml, a .base file’s YAML (as read_base gives it and Obsidian writes it), it is exactly that. ' +
+        'Its title names its .base file.',
+      inputSchema: object({
+        folderId: INTO_FOLDER('to make the base in'),
+        title: {
+          type: 'string',
+          maxLength: 200,
+          description: 'The base’s title, e.g. Reading List.',
+        },
+        yaml: {
+          type: 'string',
+          maxLength: 100_000,
+          description: 'The whole base as a .base file’s YAML.',
+        },
+      }),
+      write: true,
+      annotations: { ...WRITE, title: 'Create a base' },
+    },
+    {
+      name: 'update_base',
+      title: 'Change a base',
+      description:
+        'Change any part of a base. yaml replaces its whole definition with a .base file’s YAML (read_base first; a view keeps its place in the apps while its name is kept). ' +
+        'changes are applied in order, each an object with op: ' +
+        'addView {name, layout: table, kanban or cards}; renameView {view, name}; duplicateView {view}; deleteView {view}; ' +
+        'setView {view, key: order, sort, groupBy, groupOrder, summaries or limit, value (null removes it)}; ' +
+        'setSetting {view, key, value} for other view settings (e.g. image, cardSize, rowHeight); ' +
+        'setFilter {scope: all (every view) or view, view, expression (e.g. status == "Reading"; empty or true clears it)}; ' +
+        'setFormula {name, expression (null removes it)}; setDisplayName {property, name}; setNewNotesIn {folderId, or "/" for the top level, or null}. ' +
+        'Views go by name, unique in the base. title renames the base.',
+      inputSchema: object(
+        {
+          id: { ...ID, description: 'The base’s id or short id, from list_bases.' },
+          title: { type: 'string', maxLength: 200, description: 'A new title for the base.' },
+          yaml: {
+            type: 'string',
+            maxLength: 100_000,
+            description: 'The whole base as a .base file’s YAML.',
+          },
+          changes: {
+            type: 'array',
+            maxItems: 100,
+            items: { type: 'object', description: 'One change: { op, … } as above.' },
+            description: 'Changes applied in order, after yaml when both are given.',
+          },
+        },
+        ['id'],
+      ),
+      write: true,
+      annotations: { ...WRITE, destructiveHint: true, title: 'Change a base' },
     },
     {
       name: 'rename_tag',

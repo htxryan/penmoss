@@ -1,7 +1,8 @@
 /**
  * The Obsidian vault converter (PEN-208 T4) on the fixture vault in `fixtures/obsidian-vault/`:
- * folders, notes, properties, tags, links, pictures and files, what stays behind and why, and a
- * second run that brings in only the new notes, linked to the ones imported before.
+ * folders, notes, properties, tags, links, pictures and files, bases and property types (PEN-273),
+ * what stays behind and why, and a second run that brings in only the new notes, linked to the
+ * ones imported before.
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -10,6 +11,7 @@ import {
   MAX_NOTE_MARKDOWN_BYTES,
   importedBefore,
   leftOutWhy,
+  notebookPaths,
   planObsidianImport,
   type ObsidianPlan,
   type PlannedNote,
@@ -79,6 +81,23 @@ function markdownOf(plan: ObsidianPlan, planned: PlannedNote): string {
     { links: { resolve: () => null, linkText: (id) => titles.get(id) ?? null } },
   );
 }
+
+describe('notebookPaths', () => {
+  it('puts the paths a base names under the vault’s folder, and nothing else', () => {
+    const at = (text: string) => notebookPaths(text, 'Vault');
+    expect(at('file.inFolder("Books")')).toBe('file.inFolder("Vault/Books")');
+    expect(at("file.inFolder('/Books/')")).toBe('file.inFolder("Vault/Books")');
+    expect(at('file.inFolder("")')).toBe('file.inFolder("Vault")');
+    expect(at('"Books" == file.folder && status == "Books"')).toBe(
+      '"Vault/Books" == file.folder && status == "Books"',
+    );
+    expect(at('file.hasLink(file("Books/Dune.md"))')).toBe(
+      'file.hasLink(file("Vault/Books/Dune.md"))',
+    );
+    expect(at('file.name.startsWith("Books")')).toBe('file.name.startsWith("Books")');
+    expect(at('file.inFolder(')).toBe('file.inFolder(');
+  });
+});
 
 describe('planObsidianImport', () => {
   it('makes a folder named after the vault, with a folder for each one holding notes', async () => {
@@ -187,7 +206,6 @@ describe('planObsidianImport', () => {
         { path: '.trash/', reason: 'trash' },
         { path: '.obsidian/', reason: 'settings' },
         { path: 'Beds.canvas', reason: 'canvas' },
-        { path: 'Seeds.base', reason: 'base' },
         { path: 'Unused.png', reason: 'unused' },
         { path: 'Broken.md', reason: 'frontmatter' },
         { path: 'Home.md', reason: 'field', detail: 'id' },
@@ -195,7 +213,7 @@ describe('planObsidianImport', () => {
         { path: 'Survey.mov', reason: 'large' },
       ]),
     );
-    expect(plan.leftOut).toHaveLength(9);
+    expect(plan.leftOut).toHaveLength(8);
     expect(plan.leftOut.map((item) => `${item.path}: ${leftOutWhy(item)}`)).toEqual(
       expect.arrayContaining([
         '.obsidian/: Obsidian’s settings and plugins',
@@ -211,6 +229,75 @@ describe('planObsidianImport', () => {
     );
   });
 
+  it('makes each .base file a base, its paths the notebook’s, its other views kept', async () => {
+    const plan = await planObsidianImport(vault(), { newId: counter() });
+    expect(plan.bases).toHaveLength(1);
+    const [seeds] = plan.bases;
+    expect(seeds).toMatchObject({
+      path: 'Seeds.base',
+      folder: 'obsidian:',
+      title: 'Seeds',
+      created: MADE,
+      notShown: ['Plot'],
+    });
+    const base = seeds!.definition;
+    expect(base.filters).toEqual({
+      and: ['file.inFolder("Garden Vault/Books")', 'file.folder != "Garden Vault/Projects"'],
+    });
+    expect(base.formulas).toEqual({
+      shelf: 'if(file.path.startsWith("Garden Vault/Books/"), "Shelf", "Elsewhere")',
+      rated: 'rating > 3',
+    });
+    expect(base.properties).toEqual({ rating: { displayName: 'Stars' } });
+    // Two views of one name: the second is renamed, as Penmoss's names are each a view's own.
+    expect(base.views.map((view) => [view.type, view.name])).toEqual([
+      ['table', 'Seeds'],
+      ['table', 'Seeds 2'],
+      ['map', 'Plot'],
+    ]);
+    expect(base.views[1]!.filters).toEqual({
+      or: ['file.path == "Garden Vault/Books/Overstory.md"', 'file.hasTag("idea")'],
+    });
+    // A view Penmoss doesn't show keeps every key, so the file writes it back.
+    expect(base.views[2]!.settings).toEqual({ zoom: 4 });
+    expect(new Set(base.views.map((view) => view.id)).size).toBe(3);
+  });
+
+  it('gives a base with no view a Table, and leaves out one it can’t read', async () => {
+    const plan = await planObsidianImport(
+      vault({ 'Empty.base': '', 'Bad.base': 'views: [unclosed\n' }),
+      { newId: counter() },
+    );
+    const empty = plan.bases.find((each) => each.path === 'Empty.base');
+    expect(empty?.definition.views.map((view) => [view.type, view.name])).toEqual([
+      ['table', 'Table'],
+    ]);
+    const bad = plan.leftOut.find((item) => item.path === 'Bad.base');
+    expect(bad).toMatchObject({ reason: 'base' });
+    expect(leftOutWhy(bad!)).toMatch(/^a base Penmoss can’t read: /);
+    expect(plan.bases.some((each) => each.path === 'Bad.base')).toBe(false);
+  });
+
+  it('puts a base’s paths under the folder an earlier run made, wherever it is now', async () => {
+    const plan = await planObsidianImport(vault(), {
+      newId: counter(),
+      rootPath: 'Archive/Garden',
+    });
+    expect(plan.bases[0]!.definition.filters).toEqual({
+      and: ['file.inFolder("Archive/Garden/Books")', 'file.folder != "Archive/Garden/Projects"'],
+    });
+  });
+
+  it('reads .obsidian/types.json as the notebook’s property types', async () => {
+    const plan = await planObsidianImport(vault(), { newId: counter() });
+    expect(plan.schema).toEqual({
+      rating: 'number',
+      pages: 'number',
+      reviewed: 'checkbox',
+      started: 'date',
+    });
+  });
+
   it('never reads a file it leaves out for its size', async () => {
     const source = vault({ 'Huge.md': MAX_NOTE_MARKDOWN_BYTES + 1, 'Survey.mov': 60_000_000 });
     const plan = await planObsidianImport(source, { newId: counter() });
@@ -222,7 +309,7 @@ describe('planObsidianImport', () => {
   it('a second run brings in only the new notes, in the folders made before, linked to the old', async () => {
     const first = await planObsidianImport(vault(), { newId: counter() });
     const before = {
-      notes: new Map(first.notes.map((each) => [each.path, each.id])),
+      notes: new Map([...first.notes, ...first.bases].map((each) => [each.path, each.id] as const)),
       folders: new Map([
         ['', 'FOLDER-TOP'],
         ['Projects', 'FOLDER-PROJECTS'],
@@ -241,6 +328,8 @@ describe('planObsidianImport', () => {
       },
     );
     expect(second.skipped).toBe(6);
+    // A base brought in before isn't brought in again.
+    expect(second.bases).toEqual([]);
     expect(second.notes.map((each) => [each.path, each.folder])).toEqual([
       ['Projects/Next.md', 'FOLDER-PROJECTS'],
       ['Reading/Queue.md', 'obsidian:Reading'],

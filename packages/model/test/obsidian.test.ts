@@ -1,11 +1,13 @@
 /**
  * An Obsidian import plan as a bundle (PEN-208 T4): each note built as its document, with its
- * title, created time, tags, properties, description and source, and its body's links as planned.
+ * title, created time, tags, properties, description and source, and its body's links as planned;
+ * each base (PEN-273) as a base's document.
  */
 import { parseMarkdown } from '@penmoss/core';
 import type { ObsidianPlan } from '@penmoss/core/obsidian';
 import * as Y from '@y/y';
 import { describe, expect, it } from 'vitest';
+import { readBase } from '../src/base';
 import { readDescription, readTitle } from '../src/note';
 import { obsidianBundle, readObsidianSource } from '../src/obsidian';
 import { readProperties } from '../src/properties';
@@ -36,6 +38,8 @@ const plan = (): ObsidianPlan => ({
       description: 'Trees.',
     },
   ],
+  bases: [],
+  schema: {},
   files: new Map([['attachments/' + 'a'.repeat(64) + '.png', new Uint8Array([1, 2])]]),
   leftOut: [],
   skipped: 0,
@@ -73,6 +77,44 @@ describe('obsidianBundle', () => {
     expect(readObsidianSource(doc)).toEqual({ vault: 'Garden Vault', path: 'Books/Overstory.md' });
     expect(bodyMarkdown(doc)).toBe('A novel about [[Home]].\n');
     expect(JSON.stringify(doc.get('prosemirror').toJSON())).toContain('01JBNOTE0000000000000000A2');
+    doc.destroy();
+  });
+
+  it('builds each base after the notes, with its definition and source', () => {
+    const definition = {
+      filters: { and: ['file.inFolder("Garden Vault/Books")'] },
+      formulas: { age: 'now() - file.ctime' },
+      properties: {},
+      summaries: {},
+      views: [
+        { id: 'V1', type: 'table', name: 'Table', order: ['file.name', 'rating'] },
+        { id: 'V2', type: 'map', name: 'Map', settings: { zoom: 3 } },
+      ],
+    };
+    const bundle = obsidianBundle({
+      ...plan(),
+      bases: [
+        {
+          id: '01JBNOTE0000000000000000B1',
+          path: 'Books/Reading.base',
+          folder: 'obsidian:Books',
+          title: 'Reading',
+          created: null,
+          definition,
+          notShown: ['Map'],
+        },
+      ],
+    });
+    expect(bundle.notes.map((each) => each.id)).toEqual([
+      '01JBNOTE0000000000000000A1',
+      '01JBNOTE0000000000000000B1',
+    ]);
+    const doc = new Y.Doc();
+    Y.applyUpdate(doc, bundle.notes[1]!.state);
+    expect(doc.get('meta').getAttr('kind')).toBe('base');
+    expect(readTitle(doc)).toBe('Reading');
+    expect(readBase(doc)).toEqual(definition);
+    expect(readObsidianSource(doc)).toEqual({ vault: 'Garden Vault', path: 'Books/Reading.base' });
     doc.destroy();
   });
 

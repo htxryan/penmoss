@@ -11,7 +11,7 @@ Search covers every notebook. Links, embeds, tags and the graph stay inside one.
 
 ### Obsidian Vaults
 
-**File → Import Obsidian Vault…** (or `penmoss import obsidian <vault>`) brings a vault's notes, folders, pictures, tags and properties into a new folder named after it. Running it again on the same vault adds only the notes added since.
+**File → Import Obsidian Vault…** (or `penmoss import obsidian <vault>`) brings a vault's notes, folders, pictures, tags, properties and [bases](/docs/bases/) into a new folder named after it, and gives each property the type Obsidian gave it. A base's List and Map views come along for Obsidian, but Penmoss doesn't show them. Running it again on the same vault adds only the notes and bases added since.
 
 ### The Primary Notebook
 

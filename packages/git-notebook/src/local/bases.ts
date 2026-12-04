@@ -22,6 +22,7 @@ import {
   columnWidth,
   findProperty,
   baseProperties,
+  baseYaml,
   boardLanes,
   csvOf,
   directionWords,
@@ -31,6 +32,7 @@ import {
   laneValue,
   noteProperty,
   opTakesValue,
+  parseBaseYaml,
   pictureOf,
   pictureSourceOf,
   propertyConditionKind,
@@ -47,8 +49,10 @@ import {
   isChoiceType,
   optionValuesOf,
 } from '@penmoss/core/properties';
+import { ulid } from '@penmoss/core/ids';
+import * as Y from '@y/y';
 import { folderPath } from '@penmoss/core/workspace';
-import { readBase } from '@penmoss/model/base';
+import { readBase, writeBase } from '@penmoss/model/base';
 import { setTitle } from '@penmoss/model/note';
 import {
   type BaseChange,
@@ -237,7 +241,7 @@ export class LocalBases {
     return { base, info, files, result, schema };
   }
 
-  /** One view's rows, groups and summaries, paged (agents' `query_base`, PEN-268). */
+  /** One view's rows, groups and summaries, paged (agents' `query_base`, PEN-268); each row titled. */
   query(input: {
     readonly id: string;
     readonly view?: string;
@@ -246,7 +250,82 @@ export class LocalBases {
     readonly thisId?: string;
   }): QueryJson & { readonly base: { readonly id: string; readonly title: string } } {
     const { info, result } = this.run(input.id, input.view, input.thisId);
-    return { base: { id: info.id, title: info.title }, ...queryJson(result, pageOf(input)) };
+    const json = queryJson(result, pageOf(input));
+    const rows = json.rows.map((row) => ({
+      ...row,
+      title: this.host.notes.cached(row.id)?.title ?? '',
+    }));
+    return { base: { id: info.id, title: info.title }, ...json, rows };
+  }
+
+  /** A base as agents see it: its title, its folder, and its views by name and layout. */
+  private summary(info: NoteInfo, base: BaseDefinition) {
+    const folders = readWorkspace(this.workspace).folders;
+    return {
+      id: info.id,
+      title: info.title,
+      folderId: info.folderId,
+      folder: (info.folderId && folderPath(folders, info.folderId)) || null,
+      views: base.views.map((view) => ({ name: view.name, type: view.type })),
+      updatedAt: info.updatedAt,
+    };
+  }
+
+  /** The notebook's bases not in Trash (in `folderId` alone when given; null: the top level), by title (`list_bases`). */
+  list(input: { readonly folderId?: string | null } = {}) {
+    return this.host.notes
+      .live({ bases: true })
+      .filter((info) => info.kind === 'base')
+      .filter((info) => input.folderId === undefined || info.folderId === input.folderId)
+      .map((info) => this.summary(info, readBase(this.base(info.id).doc)))
+      .sort((a, b) => a.title.localeCompare(b.title) || a.id.localeCompare(b.id));
+  }
+
+  /** A base's title, folder, file and views (what `create_base` and `update_base` answer). */
+  about(id: string) {
+    const { doc, info } = this.base(id);
+    return this.summary(info, readBase(doc));
+  }
+
+  /** A base's whole definition: as JSON (view ids left out: views go by name), and as its `.base` file's YAML (`read_base`). */
+  read(id: string) {
+    const { doc, info } = this.base(id);
+    const base = readBase(doc);
+    return {
+      ...this.summary(info, base),
+      definition: {
+        ...(base.filters !== undefined ? { filters: base.filters } : {}),
+        formulas: base.formulas,
+        properties: base.properties,
+        summaries: base.summaries,
+        views: base.views.map((view) => {
+          const shown: Record<string, unknown> = { ...view };
+          delete shown['id'];
+          return shown;
+        }),
+        ...(base.newNotesIn !== undefined ? { newNotesIn: base.newNotesIn } : {}),
+      },
+      yaml: baseYaml(base),
+    };
+  }
+
+  /**
+   * Makes a base's definition exactly what `text`, a `.base` file's YAML, says (`create_base`'s
+   * and `update_base`'s yaml). A view keeps its id when its name is kept, so the apps stay on it.
+   * Refused, unchanged, when the YAML can't be read or two views share a name.
+   */
+  writeYaml(id: string, text: string): void {
+    this.writeYamlTo(this.base(id).doc, text);
+  }
+
+  private writeYamlTo(doc: Y.Doc, text: string): void {
+    const before = readBase(doc);
+    const definition = checkedBaseYaml(text, () => ulid(this.host.clock()));
+    const views = definition.views.map((view) => {
+      const kept = findView(before, view.name);
+      return kept ? { ...view, id: kept.id } : view;
+    });
+    writeBase(doc, { ...definition, views });
   }
 
   /** Everything a base's screen draws for one view (PEN-271). */
@@ -349,8 +428,38 @@ export class LocalBases {
       setTitle(doc, change.title.replace(/[\r\n]+/g, ' ').trim());
       return { view: null };
     }
+    return { view: this.applyTo(doc, change) };
+  }
+
+  /**
+   * Several changes to a base at once (`update_base`): a whole `.base` YAML, then changes in
+   * order, then a title. All or none: they are tried on a copy of the base first, so one that is
+   * refused leaves the base as it was.
+   */
+  update(
+    id: string,
+    input: {
+      readonly yaml?: string;
+      readonly changes?: readonly BaseChange[];
+      readonly title?: string;
+    },
+  ): void {
+    const { doc } = this.base(id);
+    const trial = new Y.Doc();
+    Y.applyUpdate(trial, Y.encodeStateAsUpdate(doc));
+    const apply = (target: Y.Doc) => {
+      if (input.yaml !== undefined) this.writeYamlTo(target, input.yaml);
+      for (const change of input.changes ?? []) this.applyTo(target, change);
+      if (input.title !== undefined) setTitle(target, input.title.replace(/[\r\n]+/g, ' ').trim());
+    };
+    apply(trial);
+    apply(doc);
+  }
+
+  /** One change applied to a base's document, its refusal as a `LocalError`. */
+  private applyTo(doc: Y.Doc, change: BaseChange): string | null {
     try {
-      return { view: applyBaseChange(doc, change, this.schema()) };
+      return applyBaseChange(doc, change, this.schema());
     } catch (error) {
       if (error instanceof BaseChangeError) {
         throw new LocalError(
@@ -473,3 +582,26 @@ const pageOf = (input: { readonly offset?: number; readonly limit?: number }) =>
   ...(input.offset !== undefined ? { offset: input.offset } : {}),
   ...(input.limit !== undefined ? { limit: input.limit } : {}),
 });
+
+/**
+ * A `.base` file's YAML read for `create_base` and `update_base`: refused (`invalid_base`) when
+ * it can't be read, has no view, or two views share a name, which views go by.
+ */
+export function checkedBaseYaml(text: string, newId: () => string): BaseDefinition {
+  const { definition, problems } = parseBaseYaml(text, newId);
+  if (problems.length > 0) {
+    throw new LocalError(422, 'invalid_base', `Can’t read this base: ${problems[0]}`, { problems });
+  }
+  if (definition.views.length === 0) {
+    throw new LocalError(422, 'invalid_base', 'A base needs at least one view');
+  }
+  const names = new Set<string>();
+  for (const view of definition.views) {
+    const name = view.name.trim().toLowerCase();
+    if (names.has(name)) {
+      throw new LocalError(422, 'invalid_base', `Two views are named “${view.name}”`);
+    }
+    names.add(name);
+  }
+  return definition;
+}
