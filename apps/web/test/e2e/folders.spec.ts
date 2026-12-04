@@ -468,11 +468,12 @@ test('New Note on a notebook and a folder; New Folder Here and New Note Here bes
   await page.keyboard.type(inside);
   await expect(row(page, inside)).toHaveAttribute('aria-level', String(boxLevel + 1));
 
-  // The folder's menu has New Folder Here after New Note Here.
+  // The folder's menu starts New Note Here, New Base Here (PEN-27), New Folder Here.
   await row(page, box).click({ button: 'right' });
   const folderMenu = page.getByRole('menu');
   await expect(folderMenu.getByRole('menuitem').nth(0)).toHaveText(/New Note Here/);
-  await expect(folderMenu.getByRole('menuitem').nth(1)).toHaveText(/New Folder Here/);
+  await expect(folderMenu.getByRole('menuitem').nth(1)).toHaveText(/New Base Here/);
+  await expect(folderMenu.getByRole('menuitem').nth(2)).toHaveText(/New Folder Here/);
   await page.keyboard.press('Escape');
 
   // A note's menu has New Note Here and New Folder Here, under its open group (A1571), beside it
