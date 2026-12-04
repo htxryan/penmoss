@@ -1,0 +1,60 @@
+filters:
+  and:
+    - file.ext == "md"
+    - or:
+        - file.inFolder("Reading")
+        - file.hasTag("books")
+    - not:
+        - file.inFolder("Templates")
+formulas:
+  recommend: if(rating >= 4, "Recommend", "")
+  shelf: file.folder.split("/").reverse()[0]
+  due_soon: if(due != "", date(due) <= today() + "7d", false)
+properties:
+  formula.recommend:
+    displayName: Recommend
+  note.status:
+    displayName: Status
+  file.name:
+    displayName: Title
+summaries:
+  customAverage: values.mean().round(3)
+views:
+  - type: table
+    name: All Books
+    filters:
+      and:
+        - status != "Abandoned"
+    groupBy:
+      property: formula.shelf
+      direction: ASC
+    order:
+      - file.name
+      - status
+      - rating
+      - formula.recommend
+      - file.mtime
+    sort:
+      - property: rating
+        direction: DESC
+      - property: file.name
+        direction: ASC
+    summaries:
+      rating: customAverage
+      status: Unique
+    columnSize:
+      file.name: 250
+      note.status: 120
+      formula.recommend: 140
+    rowHeight: medium
+  - type: table
+    name: To Read
+    filters:
+      and:
+        - status == "To Read"
+    order:
+      - file.name
+      - author
+    rowHeight: tall
+    columnSize:
+      note.author: 300

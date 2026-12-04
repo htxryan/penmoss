@@ -19,7 +19,7 @@ export type PropertyValues = Readonly<Record<string, PropertyValue>>;
  * Bumped when records gain fields read from the document that a base needs (B5): records below it
  * are filled in once, in the background, as `needsLinks` records are.
  */
-export const VALUES_VERSION = 1;
+export const VALUES_VERSION = 2;
 
 export interface NoteRecord {
   readonly noteId: string;
@@ -52,7 +52,9 @@ export interface NoteRecord {
   readonly properties?: PropertyValues;
   /** What it is (`meta.kind`): absent in records written before B5, which read as a note. */
   readonly kind?: NoteKind;
-  /** `VALUES_VERSION` when `properties` and `kind` were read; absent before B5. */
+  /** When it was made (`meta.created`, epoch ms), a base's `file.ctime`; absent when unknown. */
+  readonly createdAt?: number;
+  /** `VALUES_VERSION` when `properties`, `kind` and `createdAt` were read; absent before B5. */
   readonly valuesVersion?: number;
   readonly updatedAt: number;
   /**
@@ -66,6 +68,8 @@ export interface NoteRecord {
   readonly links?: readonly NoteLink[];
   /** `LINKS_VERSION` when `links` was computed; absent in records written before T16. */
   readonly linksVersion?: number;
+  /** Its first picture's `src`, found with its links (PEN-270); absent when it has none. */
+  readonly picture?: string;
   /** When it was deleted (epoch ms) and from which folder (null: top level), if recorded (T21). */
   readonly deletedAt?: number;
   readonly deletedFrom?: string | null;
@@ -92,6 +96,8 @@ export interface NoteMeta {
   readonly properties?: PropertyValues;
   /** What it is; absent reads as a note (a record from before B5, or a plain note's meta). */
   readonly kind?: NoteKind;
+  /** As in the record: when it was made; absent when unknown. */
+  readonly createdAt?: number;
   /** As in the record: absent when its values were never read. */
   readonly valuesVersion?: number;
   readonly updatedAt: number;
@@ -105,6 +111,8 @@ export interface NoteMeta {
   readonly links?: readonly NoteLink[];
   /** As in the record: absent when its links were never computed. */
   readonly linksVersion?: number;
+  /** As in the record: its first picture, for a base's Cards. */
+  readonly picture?: string;
 }
 
 /** A document's changes kept as the page went (A626), merged into its record on the next open. */
@@ -160,18 +168,27 @@ export interface ReplicaStore {
  * `linksVersion`: their links were never computed, which is not the same as
  * having none. Raise it when link extraction changes, to compute them again.
  */
-export const LINKS_VERSION = 1;
+export const LINKS_VERSION = 2;
 
 /**
  * The record's `links` fields for links just computed (`links` left out when
- * there are none); nothing when they were not computed (`undefined`).
+ * there are none), with the first picture found in the same read (version 2);
+ * nothing when they were not computed (`undefined`).
  */
-export function linksField(links: readonly NoteLink[] | undefined): {
+export function linksField(
+  links: readonly NoteLink[] | undefined,
+  picture?: string,
+): {
   links?: readonly NoteLink[];
   linksVersion?: number;
+  picture?: string;
 } {
   if (links === undefined) return {};
-  return { ...(links.length ? { links } : {}), linksVersion: LINKS_VERSION };
+  return {
+    ...(links.length ? { links } : {}),
+    linksVersion: LINKS_VERSION,
+    ...(picture !== undefined ? { picture } : {}),
+  };
 }
 
 /** Whether a stored note's links were computed by an older build, or never. */
@@ -188,10 +205,12 @@ export function needsValues(record: Pick<NoteRecord, 'valuesVersion'>): boolean 
 export function valuesField(
   properties: PropertyValues,
   kind: NoteKind,
-): { properties?: PropertyValues; kind: NoteKind; valuesVersion: number } {
+  createdAt?: number,
+): { properties?: PropertyValues; kind: NoteKind; createdAt?: number; valuesVersion: number } {
   return {
     ...(Object.keys(properties).length > 0 ? { properties } : {}),
     kind,
+    ...(createdAt !== undefined && Number.isFinite(createdAt) ? { createdAt } : {}),
     valuesVersion: VALUES_VERSION,
   };
 }
@@ -201,5 +220,6 @@ export function withoutLinks(record: NoteRecord): NoteRecord {
   const copy: { -readonly [K in keyof NoteRecord]: NoteRecord[K] } = { ...record };
   delete copy.links;
   delete copy.linksVersion;
+  delete copy.picture;
   return copy;
 }

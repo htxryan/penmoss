@@ -4,7 +4,7 @@
  * (multi-window safety), by the git engine (A860) and for conflict copies (A1735).
  */
 import { ulid } from '@penmoss/core/ids';
-import { extractLinks, type DocJson } from '@penmoss/core/links';
+import { extractLinks, firstPicture, type DocJson } from '@penmoss/core/links';
 import { parseAttachmentPath } from '@penmoss/core/attachments';
 import { noteHeadings } from '@penmoss/core/search';
 import * as Y from '@y/y';
@@ -49,7 +49,11 @@ export function withLinks(record: NoteRecord): NoteRecord {
   const replica = createYjs14Replica();
   try {
     replica.applyUpdate(record.update);
-    return { ...withoutLinks(record), ...linksField(replica.links()), rev: newRev() };
+    return {
+      ...withoutLinks(record),
+      ...linksField(replica.links(), replica.picture()),
+      rev: newRev(),
+    };
   } finally {
     replica.destroy();
   }
@@ -60,6 +64,13 @@ export function kindOf(doc: Y.Doc): NoteKind {
   return readIdentity(doc).kind ?? 'note';
 }
 
+/** When a note was made (`meta.created`), in epoch ms; undefined when it doesn't say. */
+export function createdOf(doc: Y.Doc): number | undefined {
+  const created = readIdentity(doc).created;
+  const at = created ? Date.parse(created) : Number.NaN;
+  return Number.isFinite(at) ? at : undefined;
+}
+
 /**
  * The record with whatever an older build left out filled in from its document: its links
  * (`needsLinks`) and its property values and kind (`needsValues`). Nothing else changes but `rev`.
@@ -67,8 +78,11 @@ export function kindOf(doc: Y.Doc): NoteKind {
 export function fillRecord(record: NoteRecord): NoteRecord {
   const doc = docOf([record.update]);
   try {
-    const links = needsLinks(record) ? linksField(extractLinks(bodyJson(doc))) : {};
-    const values = needsValues(record) ? valuesField(propertyValuesOf(doc), kindOf(doc)) : {};
+    const body = needsLinks(record) ? bodyJson(doc) : null;
+    const links = body ? linksField(extractLinks(body), firstPicture(body)) : {};
+    const values = needsValues(record)
+      ? valuesField(propertyValuesOf(doc), kindOf(doc), createdOf(doc))
+      : {};
     const base = needsLinks(record) ? withoutLinks(record) : record;
     return { ...base, ...links, ...values, rev: newRev() };
   } finally {
@@ -108,11 +122,11 @@ export function recordFromDoc(noteId: string, doc: Y.Doc, fields: RecordFields):
     stateVector: replica.encodeStateVector(),
     text: replica.plainText(),
     title: readTitle(doc),
-    ...linksField(extractLinks(body)),
+    ...linksField(extractLinks(body), firstPicture(body)),
     tags: noteTags(doc),
     headings: noteHeadings(body),
     ...propertyTypesField(propertyTypesOf(doc)),
-    ...valuesField(propertyValuesOf(doc), kindOf(doc)),
+    ...valuesField(propertyValuesOf(doc), kindOf(doc), createdOf(doc)),
     ...(deleted ? { deleted: true } : {}),
     ...(trash.at !== undefined ? { deletedAt: trash.at } : {}),
     ...(trash.folderId !== undefined ? { deletedFrom: trash.folderId } : {}),
@@ -331,7 +345,9 @@ export function toMeta(record: NoteRecord): NoteMeta {
     ...propertyTypesField(record.propertyTypes ?? {}),
     ...propertiesField(record.properties ?? {}),
     ...(record.kind !== undefined ? { kind: record.kind } : {}),
+    ...(record.createdAt !== undefined ? { createdAt: record.createdAt } : {}),
     ...(record.valuesVersion !== undefined ? { valuesVersion: record.valuesVersion } : {}),
+    ...(record.picture !== undefined ? { picture: record.picture } : {}),
     updatedAt: record.updatedAt,
     unsynced: record.unsynced,
     deleted: record.deleted ?? false,

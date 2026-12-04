@@ -17,6 +17,7 @@
  * The epoch (A1735) is the engine store's own: a store made afresh (its data lost) has a new one,
  * so every copy on the phone is replaced from git instead of being merged into nothing.
  */
+import type { PropertyValue } from '@penmoss/core/properties';
 import { isNotebookSetting } from '@penmoss/core/settings';
 import {
   isPurged,
@@ -441,6 +442,114 @@ export class LocalServer {
         return done(await this.restore(noteIdOf(args), args));
       case 'backlinks':
         return done(this.notebook.backlinks(noteIdOf(args)));
+      case 'queryBase': {
+        // `GET /bases/:id/rows` (PEN-268): a view's rows, groups and summaries, run here by the
+        // same engine as every client's, so Kotlin draws them and never evaluates.
+        const view = textOf(args['view']);
+        const thisId = textOf(args['thisId']);
+        const offset = args['offset'];
+        const limit = args['limit'];
+        return done(
+          this.notebook.queryBase({
+            id: noteIdOf(args),
+            ...(view ? { view } : {}),
+            ...(thisId ? { thisId } : {}),
+            ...(typeof offset === 'number' ? { offset } : {}),
+            ...(typeof limit === 'number' ? { limit } : {}),
+          }),
+        );
+      }
+      // A base's screen and its edits (PEN-271): Kotlin draws what this answers and sends each
+      // change as the Mac's page makes it, so the phone never evaluates or edits a base itself.
+      case 'baseScreen': {
+        const view = textOf(args['view']);
+        const offset = args['offset'];
+        const limit = args['limit'];
+        return done(
+          this.notebook.baseScreen({
+            id: noteIdOf(args),
+            ...(view ? { view } : {}),
+            ...(typeof offset === 'number' ? { offset } : {}),
+            ...(typeof limit === 'number' ? { limit } : {}),
+          }),
+        );
+      }
+      case 'changeBase': {
+        const change = args['change'];
+        if (!change || typeof change !== 'object' || typeof (change as Body)['op'] !== 'string') {
+          return refusal(400, 'invalid_request', 'change must be a base change');
+        }
+        const id = noteIdOf(args);
+        return done(
+          await this.write(() =>
+            this.notebook.changeBase(id, change as Parameters<LocalNotebook['changeBase']>[1]),
+          ),
+        );
+      }
+      case 'checkBaseFormula': {
+        const view = textOf(args['view']);
+        return done(
+          this.notebook.checkBaseFormula({
+            id: noteIdOf(args),
+            ...(view ? { view } : {}),
+            name: textOf(args['name']),
+            expression: textOf(args['expression']),
+          }),
+        );
+      }
+      case 'exportBase': {
+        const view = textOf(args['view']);
+        return done(
+          this.notebook.exportBase({
+            id: noteIdOf(args),
+            ...(view ? { view } : {}),
+            format: args['format'] === 'csv' ? 'csv' : 'markdown',
+          }),
+        );
+      }
+      case 'newNoteInBase': {
+        const view = textOf(args['view']);
+        const id = noteIdOf(args);
+        const lane = 'lane' in args ? (args['lane'] as PropertyValue) : undefined;
+        return done(
+          await this.write(() =>
+            this.notebook.newNoteInBase({
+              id,
+              ...(view ? { view } : {}),
+              ...(lane !== undefined ? { lane } : {}),
+            }),
+          ),
+        );
+      }
+      case 'moveBaseCard': {
+        const view = textOf(args['view']);
+        const id = noteIdOf(args);
+        const note = noteIdOf({ id: args['note'] });
+        return done(
+          await this.write(() =>
+            this.notebook.moveBaseCard({
+              id,
+              ...(view ? { view } : {}),
+              note,
+              lane: (args['lane'] ?? null) as PropertyValue,
+            }),
+          ),
+        );
+      }
+      case 'setBaseCell': {
+        const note = noteIdOf({ id: args['note'] });
+        const name = textOf(args['name']);
+        if (!name) return refusal(400, 'invalid_request', 'name must be a property name');
+        return done(
+          await this.write(() =>
+            this.notebook.setBaseCell({
+              note,
+              name,
+              value: (args['value'] ?? null) as PropertyValue | null,
+            }),
+          ),
+        );
+      }
       case 'restoreVersion':
       case 'revertVersion':
         return this.restoreVersion(noteIdOf(args), versionOf(args), op === 'revertVersion');

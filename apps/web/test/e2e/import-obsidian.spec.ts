@@ -1,7 +1,8 @@
 /**
  * File → Import Obsidian Vault… (PEN-208 T5, A1759): core's fixture vault chosen in the folder
- * picker, what it found, the import, what stayed behind and why, the folder in the sidebar, a
- * note with its properties, picture and link, its file in git, and a second run that finds
+ * picker, what it found, the import, its bases (PEN-273) and what stayed behind and why, the
+ * folder in the sidebar, a note with its properties, picture and link, the base with its paths
+ * made the notebook's and its Map view kept, their files in git, and a second run that finds
  * nothing new.
  */
 import { join } from 'node:path';
@@ -48,20 +49,25 @@ test('import obsidian vault: found, imported, left out listed, shown, and only n
   const dialog = await chooseVault(page);
   await expect(dialog.getByRole('heading')).toHaveText('Import “obsidian-vault”?');
   await expect(dialog.getByTestId('import-obsidian-found')).toContainText(
-    /^Found 6 notes in 2 folders, and \d+ pictures and files\.$/,
+    /^Found 6 notes in 2 folders, 1 base, and \d+ pictures and files\.$/,
   );
   await expect(dialog).toContainText('The notes go in a folder named “obsidian-vault”.');
   await dialog.getByTestId('import-obsidian-confirm').click();
 
-  await expect(dialog.getByRole('heading')).toHaveText('Imported 6 Notes', { timeout: 30_000 });
+  await expect(dialog.getByRole('heading')).toHaveText('Imported 6 Notes and 1 Base', {
+    timeout: 30_000,
+  });
   await expect(dialog.getByTestId('import-obsidian-result')).toHaveText(
     /^They’re in “obsidian-vault”, in .+, with 2 pictures and files\.$/,
   );
   await expect(dialog).toContainText('1 link points at notes that weren’t in the vault');
+  await expect(dialog.getByTestId('import-obsidian-bases')).toHaveText(
+    'BasesSeeds: Seeds, Seeds 2; Plot kept, not shown in Penmoss',
+  );
   const leftOut = dialog.getByTestId('import-obsidian-left-out');
   await leftOut.getByText(/^Left Out \(\d+\)$/).click();
   await expect(leftOut).toContainText('Beds.canvas: a canvas');
-  await expect(leftOut).toContainText('Seeds.base: a base');
+  await expect(leftOut).not.toContainText('Seeds.base');
   await expect(leftOut).toContainText('Unused.png: no note shows or links it');
   await expect(leftOut).toContainText('Home.md: “id” is one of Penmoss’s own fields');
   await holdForProof(page, 1500);
@@ -86,18 +92,29 @@ test('import obsidian vault: found, imported, left out listed, shown, and only n
   await expect(body.getByText('The Overstory', { exact: false }).first()).toBeVisible();
   await holdForProof(page, 1500);
 
+  const homeId = await page.evaluate(() => location.pathname.split('/').pop() ?? '');
+
+  // The base: its folder filter now the notebook's, so it finds the book; Plot kept, Not Shown.
+  await tree.getByRole('treeitem', { name: 'Seeds', exact: true }).click();
+  await expect(page.getByTestId('base-view-tab')).toHaveText(['Seeds', 'Seeds 2', 'PlotNot Shown']);
+  await expect(page.getByTestId('base-row')).toHaveCount(1);
+  await expect(page.getByTestId('base-row').first()).toContainText('The Overstory');
+  await holdForProof(page, 1500);
+  await page.getByTestId('base-view-tab').nth(2).click();
+  await expect(page.getByTestId('base-not-shown')).toBeVisible();
+
   // In git: the vault's folder, its notes, and the files they show.
   await syncNow(page);
   await expect
     .poll(() => remoteFiles(host, remote).filter((path) => path.includes('obsidian-vault/')), {
       timeout: 40_000,
     })
-    .toHaveLength(6);
+    .toHaveLength(7);
+  expect(remoteFiles(host, remote)).toContain('obsidian-vault/Seeds.base');
   const files = remoteFiles(host, remote);
   expect(files.filter((path) => /attachments\/[0-9a-f]{64}\.(png|pdf)$/.test(path))).toHaveLength(
     2,
   );
-  const homeId = await page.evaluate(() => location.pathname.split('/').pop() ?? '');
   expect(remoteMarkdown(host, remote, homeId)).toMatch(/\nstatus: reading\nrating: 4\.5\n/);
 
   // Again: nothing new.

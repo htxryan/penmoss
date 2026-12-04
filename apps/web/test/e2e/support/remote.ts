@@ -95,7 +95,7 @@ export function remoteFiles(host: GitHost, remote: string): string[] {
 }
 
 /** A file's text on the branch, or null when it has none there. */
-function remoteFile(host: GitHost, remote: string, path: string): string | null {
+export function remoteText(host: GitHost, remote: string, path: string): string | null {
   const bare = remote.replace(/^file:\/\//, '');
   try {
     return host.git(bare, ['show', `main:${path}`]);
@@ -111,7 +111,7 @@ function remoteFile(host: GitHost, remote: string, path: string): string | null 
 export function remoteMarkdown(host: GitHost, remote: string, id: string): string | null {
   for (const path of remoteFiles(host, remote)) {
     if (!path.endsWith('.md')) continue;
-    const text = remoteFile(host, remote, path);
+    const text = remoteText(host, remote, path);
     if (text && new RegExp(`^id: ${id}$`, 'm').test(text)) return text;
   }
   return null;

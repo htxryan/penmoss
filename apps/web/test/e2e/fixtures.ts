@@ -41,6 +41,7 @@ import {
 import { webPreviewPort } from '../../../../scripts/checkout-ports.mjs';
 
 // Everything else of Playwright's, so a spec imports from here only.
+import type { PropertySchemaEntry } from '@penmoss/core/properties';
 export * from '@playwright/test';
 export { expect };
 export type { SeededNotebook, FakeAnalyticsConfig };
@@ -52,6 +53,8 @@ export interface Seed {
   readonly folders?: readonly string[];
   readonly notes?: readonly SeedNote[];
   readonly images?: readonly Uint8Array[];
+  /** The notebook's property schema (PEN-267). */
+  readonly schema?: Readonly<Record<string, PropertySchemaEntry>>;
 }
 
 /** The production build (`vite preview`, playwright.config.ts): the CSP specs and the budgets. */

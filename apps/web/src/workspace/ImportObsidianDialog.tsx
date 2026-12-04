@@ -1,9 +1,9 @@
 /**
  * File → Import Obsidian Vault… (PEN-208 T5, A1759): choose the vault's folder, see what it holds
- * and pick the notebook, then the import with its progress, then what came in and what stayed
- * behind and why. Running it again on the same vault brings in only the notes added since.
+ * and pick the notebook, then the import with its progress, then what came in (its bases listed,
+ * PEN-273) and what stayed behind and why. Running it again on the same vault brings in only the notes added since.
  */
-import { leftOutWhy, notAVault, type Vault } from '@penmoss/core/obsidian';
+import { baseViewsText, leftOutWhy, notAVault, type Vault } from '@penmoss/core/obsidian';
 import { counted } from '@penmoss/core/words';
 import { Select } from '@penmoss/ui/controls/Select';
 import { useId, useRef, useState } from 'react';
@@ -113,8 +113,8 @@ export function ImportObsidianDialog({
         onSubmit={() => input.current?.click()}
       >
         <p>
-          Choose the vault’s folder. Its notes, folders, pictures, tags and properties come in, in a
-          new folder named after it.
+          Choose the vault’s folder. Its notes, folders, pictures, tags, properties and bases come
+          in, in a new folder named after it.
         </p>
         {step.problem ? (
           <p className="import-problem" role="alert">
@@ -165,6 +165,7 @@ export function ImportObsidianDialog({
         <p data-testid="import-obsidian-found">
           Found {counted(counts.notes, 'note')}
           {counts.folders > 0 ? ` in ${counted(counts.folders, 'folder')}` : ''}
+          {counts.bases > 0 ? `, ${counted(counts.bases, 'base')}` : ''}
           {counts.files > 0
             ? `, and ${counted(counts.files, 'picture or file', 'pictures and files')}`
             : ''}
@@ -252,13 +253,18 @@ export function ImportObsidianDialog({
     );
   }
 
-  const { plan, notes } = step.result;
+  const { plan, notes, bases } = step.result;
   const leftOut = plan.leftOut;
+  const nothing = notes.length === 0 && bases.length === 0;
+  const imported = [
+    notes.length > 0 ? counted(notes.length, 'Note') : '',
+    bases.length > 0 ? counted(bases.length, 'Base') : '',
+  ]
+    .filter(Boolean)
+    .join(' and ');
   return (
     <ConfirmDialog
-      title={
-        notes.length === 0 ? 'Nothing New to Import' : `Imported ${counted(notes.length, 'Note')}`
-      }
+      title={nothing ? 'Nothing New to Import' : `Imported ${imported}`}
       testId="import-obsidian"
       className="confirm import-dialog"
       dialog="importObsidian"
@@ -266,13 +272,13 @@ export function ImportObsidianDialog({
       onSubmit={() => {
         // The first note at the vault's top, else its first note: its folder opens with it.
         const top = plan.notes.findIndex((note) => !note.path.includes('/'));
-        const first = notes[top >= 0 ? top : 0];
+        const first = notes[top >= 0 ? top : 0] ?? bases[0];
         if (first) onShow(first);
         else onClose();
       }}
     >
       <p data-testid="import-obsidian-result">
-        {notes.length === 0
+        {nothing
           ? plan.skipped === 1
             ? `The one note in “${plan.vault}” was brought in before.`
             : `All ${counted(plan.skipped, 'note')} in “${plan.vault}” were brought in before.`
@@ -292,6 +298,18 @@ export function ImportObsidianDialog({
           {counted(plan.unresolved, 'link')} {plan.unresolved === 1 ? 'points' : 'point'} at notes
           that weren’t in the vault; they stay links to notes not made yet.
         </p>
+      ) : null}
+      {plan.bases.length > 0 ? (
+        <div data-testid="import-obsidian-bases">
+          <p className="t-row-label">Bases</p>
+          <ul className="import-left-out">
+            {plan.bases.map((base) => (
+              <li key={base.id} data-user-text>
+                {base.path.replace(/\.base$/i, '')}: {baseViewsText(base)}
+              </li>
+            ))}
+          </ul>
+        </div>
       ) : null}
       {leftOut.length > 0 ? (
         <details data-testid="import-obsidian-left-out">
@@ -315,11 +333,11 @@ export function ImportObsidianDialog({
           data-event="import.obsidian.done"
           data-testid="import-obsidian-done"
           onClick={() => onClose()}
-          autoFocus={notes.length === 0}
+          autoFocus={nothing}
         >
           Done
         </button>
-        {notes.length > 0 ? (
+        {!nothing ? (
           <button
             type="submit"
             className="btn primary"
