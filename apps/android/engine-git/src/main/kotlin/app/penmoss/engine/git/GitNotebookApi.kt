@@ -7,6 +7,10 @@ import app.penmoss.engine.api.AiNoteStatus
 import app.penmoss.engine.api.AiNowAnswer
 import app.penmoss.engine.api.PropertyName
 import app.penmoss.engine.api.PropertyNameList
+import app.penmoss.engine.api.PropertyOption
+import app.penmoss.engine.api.PropertySchemaList
+import app.penmoss.engine.api.PropertySchemaSet
+import app.penmoss.engine.api.SchemaProperty
 import app.penmoss.engine.api.BacklinksReply
 import app.penmoss.engine.api.BatchEntry
 import app.penmoss.engine.api.BatchReply
@@ -146,6 +150,30 @@ class GitNotebookApi(
 
     override suspend fun createBase(folderId: String?): CreatedBase =
         read("createBase", CreatedBase.serializer()) { put("folderId", folderId?.let(::JsonPrimitive) ?: JsonNull) }
+
+    override suspend fun propertySchema(): List<SchemaProperty> =
+        read("propertySchema", PropertySchemaList.serializer()).properties
+
+    override suspend fun setPropertySchema(
+        name: String,
+        type: String?,
+        options: List<PropertyOption>?,
+        renames: Map<String, String>,
+    ): PropertySchemaSet = read("setPropertySchema", PropertySchemaSet.serializer()) {
+        put("name", name)
+        put("type", type?.let(::JsonPrimitive) ?: JsonNull)
+        if (options != null) {
+            put("options", JsonArray(options.map { JsonObject(mapOf("value" to JsonPrimitive(it.value), "colour" to JsonPrimitive(it.colour))) }))
+        }
+        if (renames.isNotEmpty()) put("renames", JsonObject(renames.mapValues { JsonPrimitive(it.value) }))
+    }
+
+    override suspend fun addPropertyOptions(name: String, values: List<String>) {
+        call("addPropertyOptions", buildJsonObject {
+            put("name", name)
+            put("values", JsonArray(values.map(::JsonPrimitive)))
+        })
+    }
 
     override suspend fun transferBundle(notes: List<String>, folders: List<String>): JsonObject =
         read("transferBundle", TransferBundleReply.serializer(), transferItems(notes, folders)).bundle

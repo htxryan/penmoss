@@ -135,6 +135,12 @@ data class SyncTree(
      * Tags screen shows them (A1677). Null from a page older than that: what Room has stands.
      */
     val tagDescriptions: JsonObject? = null,
+    /**
+     * Each property name's type and options (PEN-267, B6): the notebook's `propertySchema`, name
+     * → `{ type, options? }`, as the Metadata sheet's Select and Multi-select show them. Null from a
+     * page older than that: what Room has stands.
+     */
+    val propertySchema: JsonObject? = null,
 )
 
 /** A git notebook's device map after a read or a change (A1014). */
@@ -321,6 +327,34 @@ data class PropertyNameList(val properties: List<PropertyName> = emptyList())
 /** `POST /api/notes/:id/duplicate`'s answer (PEN-217): the copy, just after the note in its folder. */
 @Serializable
 data class DuplicatedNote(val id: String, val title: String = "", val folderId: String? = null)
+
+/** One of a Select's or Multi-select's options (PEN-267): its text and colour (a badge preset's id). */
+@Serializable
+data class PropertyOption(val value: String, val colour: String = "slate")
+
+/** What the notebook gives a property name (PEN-267): its type and, for a choice, its options. */
+@Serializable
+data class PropertySchemaEntry(val type: String, val options: List<PropertyOption> = emptyList())
+
+/** A property's option with how many notes hold it, as Edit Options… counts them. */
+@Serializable
+data class SchemaOption(val value: String, val colour: String = "slate", val notes: Int = 0)
+
+/** `get_property_schema`'s entry: a typed property name, and a choice's options with their notes. */
+@Serializable
+data class SchemaProperty(val name: String, val type: String, val options: List<SchemaOption> = emptyList())
+
+@Serializable
+data class PropertySchemaList(val properties: List<SchemaProperty> = emptyList())
+
+/** The engine page's `setPropertySchema` answer: the type and options now, and the notes changed. */
+@Serializable
+data class PropertySchemaSet(
+    val name: String,
+    val type: String? = null,
+    val options: List<PropertyOption> = emptyList(),
+    val notes: List<String> = emptyList(),
+)
 
 /** The engine page's `createBase` answer (PEN-27): the new base's id. */
 @Serializable

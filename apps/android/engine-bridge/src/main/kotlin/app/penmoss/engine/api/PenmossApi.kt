@@ -62,6 +62,28 @@ interface PenmossApi {
     suspend fun createBase(folderId: String?): CreatedBase = throw UnsupportedOperationException("createBase")
 
     /**
+     * The types the notebook gives its properties (PEN-267, B6), each Select's and Multi-select's
+     * options with how many notes hold each: Edit Options… reads it.
+     */
+    suspend fun propertySchema(): List<SchemaProperty> = emptyList()
+
+    /**
+     * Gives property [name] a type for every note, or none ([type] null). For a Select or
+     * Multi-select, [options] (in order) replace its options: one left out is cleared from its
+     * notes, one in [renames] (old → new) renamed in them, as the Mac's Edit Options… does; without
+     * [options] it keeps its own and gains the values its notes hold.
+     */
+    suspend fun setPropertySchema(
+        name: String,
+        type: String?,
+        options: List<PropertyOption>? = null,
+        renames: Map<String, String> = emptyMap(),
+    ): PropertySchemaSet = throw UnsupportedOperationException("setPropertySchema")
+
+    /** Makes each of [values] an option of [name]'s Select or Multi-select (a value set in the sheet). */
+    suspend fun addPropertyOptions(name: String, values: List<String>) = Unit
+
+    /**
      * Move to Notebook… and Copy to Notebook… (PEN-217), in three steps on two notebooks' engine
      * pages: what crosses from this notebook (`POST /api/transfer/bundle`: the notes, folders with
      * everything in them, and the files they show), passed as it is to the other's [transferTake].

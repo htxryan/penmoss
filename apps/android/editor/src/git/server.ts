@@ -58,6 +58,8 @@ import {
   readWorkspace,
   registerNote,
   mergedSettings,
+  addPropertyOptions,
+  readPropertySchema,
   readTagDescriptions,
   setFolderAiDescription,
   setTagDescription,
@@ -466,6 +468,31 @@ export class LocalServer {
       // Add Property…'s suggestions (PEN-208): the names the notebook's notes use, with their type.
       case 'propertyNames':
         return done(this.notebook.propertyNames());
+      // Select's and Multi-select's options (PEN-267, B6): the Metadata sheet's Edit Options…
+      // reads them with their notes, and sets a property's type and options as the Mac's does.
+      case 'propertySchema':
+        return done(this.notebook.propertySchema());
+      case 'setPropertySchema':
+        return done(
+          await this.write(() =>
+            this.notebook.setPropertySchema({
+              name: args['name'],
+              // Kotlin leaves a null out (explicitNulls = false): no `type` takes it away.
+              type: args['type'] ?? null,
+              options: args['options'],
+              renames: args['renames'],
+            }),
+          ),
+        );
+      // A value set in the sheet that isn't an option yet becomes one.
+      case 'addPropertyOptions': {
+        const values = Array.isArray(args['values'])
+          ? (args['values'] as unknown[]).filter((each): each is string => typeof each === 'string')
+          : [];
+        const name = textOf(args['name']);
+        const added = await this.write(() => addPropertyOptions(this.workspace, name, values));
+        return done({ added, schema: readPropertySchema(this.workspace)[name] ?? null });
+      }
       case 'renameTag':
         return done(
           await this.write(() =>
@@ -635,6 +662,8 @@ export class LocalServer {
       device: this.deviceSettings(),
       // What each tag means (PEN-68): the Tags screen shows them, offline too (A1677).
       tagDescriptions: readTagDescriptions(this.workspace),
+      // Each property name's type and options (PEN-267): the Metadata sheet's choices, offline too.
+      propertySchema: readPropertySchema(this.workspace),
       folders: workspace.folders
         .map((folder) => ({
           id: folder.id,
