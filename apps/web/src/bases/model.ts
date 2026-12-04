@@ -223,14 +223,28 @@ export function saveTree(doc: Y.Doc, view: BaseView, scope: FilterScope, tree: F
 }
 
 /** A new view of `type`, named `name`, showing what the base's first view shows. */
-export function newView(base: BaseDefinition, name: string, type: string): BaseView {
+export function newView(
+  base: BaseDefinition,
+  name: string,
+  type: string,
+  schema: PropertySchema = {},
+): BaseView {
   const first = base.views[0];
+  const order = first?.order?.length ? [...first.order] : ['file.name'];
+  // A Board's lanes start from the first Select among the columns, when there is one.
+  const lanes =
+    type === 'kanban'
+      ? order.find((id) => {
+          const name = noteProperty(id);
+          return name !== null && schema[name]?.type === 'select';
+        })
+      : undefined;
   return {
     id: ulid(),
     type,
     name: name.trim(),
-    order: first?.order?.length ? [...first.order] : ['file.name'],
-    ...(type === 'kanban' ? { groupBy: { property: 'status', direction: 'ASC' } } : {}),
+    order,
+    ...(lanes ? { groupBy: { property: lanes, direction: 'ASC' as const } } : {}),
   };
 }
 

@@ -822,3 +822,198 @@
 .bx-viewtab .bx-winmenu {
   display: flex;
 }
+
+/* The Board (PEN-270): lanes side by side, scrolling sideways; cards dragged between them. */
+.bx-lanes {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: var(--bx-lane, 272px);
+  gap: 12px;
+  align-items: start;
+  padding-top: 16px;
+  min-width: max-content;
+}
+.bx-lane {
+  display: flex;
+  flex-direction: column;
+  min-height: 240px;
+  background: var(--pm-sidebar);
+  border: 1px solid var(--pm-border-soft);
+}
+.bx-lane.bx-over {
+  box-shadow: inset 0 0 0 2px var(--pm-accent);
+}
+.bx-lanehead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--pm-border-soft);
+}
+.bx-lanehead .t-meta {
+  color: var(--pm-muted);
+  font-variant-numeric: tabular-nums;
+}
+.bx-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 8px 8px 0;
+  padding: 9px 10px;
+  background: var(--pm-raised);
+  border: 1px solid var(--pm-border);
+  box-shadow: var(--pm-shadow-1);
+  font-size: var(--pm-text-item);
+}
+.bx-card[draggable='true'] {
+  cursor: grab;
+}
+.bx-card.bx-dragging {
+  opacity: 0.45;
+}
+.bx-cardtitle {
+  display: block;
+  padding-right: 24px;
+  color: var(--pm-fg);
+  font-weight: var(--pm-weight-semibold);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.bx-cardtitle:hover {
+  text-decoration: underline;
+}
+.bx-cardfields {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.bx-cardfield {
+  color: var(--pm-muted);
+  overflow-wrap: anywhere;
+}
+.bx-cardmenu {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+}
+.bx-cardmore {
+  width: 26px;
+  height: 26px;
+  min-width: 0;
+  min-height: 0;
+  color: var(--pm-muted);
+}
+.bx-cardmenu .menu-anchor .menu {
+  right: 0;
+  left: auto;
+  min-width: 12rem;
+}
+.bx-menuhead {
+  margin: 4px 8px;
+  color: var(--pm-muted);
+}
+.bx-lanenew {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 8px 8px;
+  padding: 6px 4px;
+  border: 0;
+  background: none;
+  color: var(--pm-muted);
+  font: inherit;
+  font-size: var(--pm-text-item);
+  text-align: left;
+  cursor: pointer;
+}
+.bx-lanenew:hover,
+.bx-lanenew:focus-visible {
+  background: var(--pm-hover);
+  color: var(--pm-fg);
+}
+
+/* Cards (PEN-270): a grid at the view's card size, each picture in the view's shape and fit. */
+.bx-cards {
+  display: grid;
+  /* Two across at the least, in a narrow window. */
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(min(var(--bx-card, 200px), calc(50% - 7px)), 1fr)
+  );
+  gap: 14px;
+  padding-top: 16px;
+}
+.bx-cardgroup + .bx-cardgroup {
+  margin-top: 20px;
+}
+.bx-cardgrouphead {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 16px 0 0;
+  color: var(--pm-muted);
+}
+.bx-gcard {
+  display: flex;
+  flex-direction: column;
+  background: var(--pm-raised);
+  border: 1px solid var(--pm-border);
+  box-shadow: var(--pm-shadow-1);
+  font-size: var(--pm-text-item);
+}
+.bx-picture {
+  aspect-ratio: var(--bx-shape, 0.667);
+  background: var(--pm-sidebar);
+  border-bottom: 1px solid var(--pm-border-soft);
+  overflow: hidden;
+}
+.bx-picture img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: var(--bx-fit, cover);
+}
+.bx-nopicture {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--pm-muted);
+  font-size: var(--pm-text-meta);
+}
+.bx-gbody {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 9px 10px 10px;
+}
+
+/* A narrow window: the view tabs take a row of their own, Options and New Note fill the next. */
+@media (max-width: 600px) {
+  .bx-bar {
+    flex-wrap: wrap;
+  }
+  .bx-viewbar {
+    flex: 1 1 100%;
+    border-bottom: 1px solid var(--pm-border-soft);
+  }
+  .bx-fill {
+    display: none;
+  }
+  .bx-tools {
+    flex: 1 1 100%;
+    min-height: 40px;
+  }
+  .bx-tools > * {
+    flex: 1 1 0;
+  }
+  .bx-tools .bx-tool {
+    flex: 1 1 0;
+    justify-content: center;
+  }
+  .bx-tools .bx-anchor > .menu-anchor,
+  .bx-tools .bx-anchor > .menu-anchor > .bx-tool {
+    flex: 1 1 0;
+  }
+}

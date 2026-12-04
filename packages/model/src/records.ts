@@ -4,7 +4,7 @@
  * (multi-window safety), by the git engine (A860) and for conflict copies (A1735).
  */
 import { ulid } from '@penmoss/core/ids';
-import { extractLinks, type DocJson } from '@penmoss/core/links';
+import { extractLinks, firstPicture, type DocJson } from '@penmoss/core/links';
 import { parseAttachmentPath } from '@penmoss/core/attachments';
 import { noteHeadings } from '@penmoss/core/search';
 import * as Y from '@y/y';
@@ -49,7 +49,11 @@ export function withLinks(record: NoteRecord): NoteRecord {
   const replica = createYjs14Replica();
   try {
     replica.applyUpdate(record.update);
-    return { ...withoutLinks(record), ...linksField(replica.links()), rev: newRev() };
+    return {
+      ...withoutLinks(record),
+      ...linksField(replica.links(), replica.picture()),
+      rev: newRev(),
+    };
   } finally {
     replica.destroy();
   }
@@ -74,7 +78,8 @@ export function createdOf(doc: Y.Doc): number | undefined {
 export function fillRecord(record: NoteRecord): NoteRecord {
   const doc = docOf([record.update]);
   try {
-    const links = needsLinks(record) ? linksField(extractLinks(bodyJson(doc))) : {};
+    const body = needsLinks(record) ? bodyJson(doc) : null;
+    const links = body ? linksField(extractLinks(body), firstPicture(body)) : {};
     const values = needsValues(record)
       ? valuesField(propertyValuesOf(doc), kindOf(doc), createdOf(doc))
       : {};
@@ -117,7 +122,7 @@ export function recordFromDoc(noteId: string, doc: Y.Doc, fields: RecordFields):
     stateVector: replica.encodeStateVector(),
     text: replica.plainText(),
     title: readTitle(doc),
-    ...linksField(extractLinks(body)),
+    ...linksField(extractLinks(body), firstPicture(body)),
     tags: noteTags(doc),
     headings: noteHeadings(body),
     ...propertyTypesField(propertyTypesOf(doc)),
@@ -342,6 +347,7 @@ export function toMeta(record: NoteRecord): NoteMeta {
     ...(record.kind !== undefined ? { kind: record.kind } : {}),
     ...(record.createdAt !== undefined ? { createdAt: record.createdAt } : {}),
     ...(record.valuesVersion !== undefined ? { valuesVersion: record.valuesVersion } : {}),
+    ...(record.picture !== undefined ? { picture: record.picture } : {}),
     updatedAt: record.updatedAt,
     unsynced: record.unsynced,
     deleted: record.deleted ?? false,

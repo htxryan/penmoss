@@ -17,7 +17,8 @@ import { displayTitle } from '@penmoss/core/titles';
 import { folderPath } from '@penmoss/core/workspace';
 import { setNewNotesIn } from '@penmoss/model/base';
 import { setTitle } from '@penmoss/model/note';
-import { setProperty } from '@penmoss/model/properties';
+import { removeProperty, setProperty } from '@penmoss/model/properties';
+import { WorkspaceError } from '@penmoss/model/workspace';
 import { Icon } from '@penmoss/ui/icons';
 import type * as Y from '@y/y';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -37,14 +38,18 @@ import { showToast } from '../toasts/toasts';
 import { trashedNote } from '../trash/trashed';
 import { openNoteWindow } from '../window/open';
 import { FolderPicker } from '../workspace/FolderPicker';
-import { folderChoices } from '../workspace/model';
+import { folderChoices, planMoveTo } from '../workspace/model';
 import { useWorkspace, useWorkspaceState } from '../workspace/hooks';
-import { useFolderTree } from '../workspace/tree';
+import { folderTreeOf, useFolderTree } from '../workspace/tree';
+import { BoardView } from './BoardView';
+import { CardsView } from './CardsView';
+import { type Lane, laneKind, laneValue } from './layouts';
 import { type BuilderContext, baseProperties, isShownLayout, useOpenBase } from './model';
 import {
   TOP_LEVEL,
   automaticPlace,
   fillNewNote,
+  folderByPath,
   newNotePlace,
   newNoteProperties,
 } from './new-note';
@@ -168,8 +173,13 @@ function BasePage({
   };
 
   const tabs = useTabs();
-  const newNote = (extra: Readonly<Record<string, PropertyValue>> = {}) => {
-    const place = newNotePlace(snapshot, base, view, id);
+  const newNote = (
+    extra: Readonly<Record<string, PropertyValue>> = {},
+    folder?: { readonly id: string | null; readonly name: string },
+  ) => {
+    const place = folder
+      ? { folderId: folder.id, name: folder.name, automatic: false }
+      : newNotePlace(snapshot, base, view, id);
     const properties = newNoteProperties(base, view, extra);
     const noteId = notes.create(new Date());
     workspace.registerNote(noteId, place.folderId);
@@ -183,6 +193,59 @@ function BasePage({
     });
     if (tabs) tabs.open(notePath(noteId), false);
     else navigate(notePath(noteId));
+  };
+
+  // A Board's card moved to another lane: the lanes' property set (or removed, for the None
+  // lane), or the note moved to the lane's folder.
+  const moveCard = (fileId: string, lane: Lane) => {
+    const by = view?.groupBy?.property;
+    if (!by) return;
+    const kind = laneKind(by);
+    if (kind === 'folder') {
+      const path = lane.key === null ? '' : String(lane.label);
+      const folderId = path === '' ? null : (folderByPath(snapshot, path) ?? undefined);
+      if (folderId === undefined) return;
+      const plan = planMoveTo(
+        folderTreeOf(workspace.getState().snapshot, list).tree,
+        fileId,
+        folderId,
+      );
+      if (plan.type !== 'move') {
+        if (plan.type === 'refused') showToast({ text: plan.reason, tone: 'error' });
+        return;
+      }
+      try {
+        workspace.apply(plan);
+      } catch (error) {
+        if (!(error instanceof WorkspaceError)) throw error;
+        showToast({ text: `${error.message}.`, tone: 'error' });
+      }
+      return;
+    }
+    if (kind !== 'property') return;
+    const name = by.startsWith('note.') ? by.slice(5) : by;
+    const value = laneValue(lane.key);
+    if (value === null) {
+      void notes.editNote(fileId, (noteDoc) => removeProperty(noteDoc, name));
+      return;
+    }
+    saveCell(fileId, name, value, schema[name]?.type ?? 'other');
+  };
+
+  // New Note in a Board's lane: with the lane's value, or in the lane's folder.
+  const newNoteIn = (lane: Lane) => {
+    const by = view?.groupBy?.property;
+    if (!by) return;
+    if (laneKind(by) === 'folder') {
+      const path = lane.key === null ? '' : String(lane.label);
+      const folderId = path === '' ? null : folderByPath(snapshot, path);
+      if (folderId === undefined) return;
+      newNote({}, { id: folderId, name: path === '' ? 'the top level' : path.split('/').at(-1)! });
+      return;
+    }
+    const value = laneValue(lane.key);
+    const name = by.startsWith('note.') ? by.slice(5) : by;
+    newNote(value === null ? {} : { [name]: value });
   };
 
   // What a note's actions do, for a base (the same commands as the palette's).
@@ -316,6 +379,7 @@ function BasePage({
             doc={doc}
             base={base}
             active={view}
+            schema={schema}
             onPick={(next) => {
               setTool(null);
               pick(next);
@@ -433,6 +497,31 @@ function BasePage({
             onSave={saveCell}
             onCreateOption={(name, value) => workspace.addPropertyOptions(name, [value])}
             onEditOptions={setEditingOptions}
+          />
+        ) : result && view.type === 'kanban' ? (
+          <BoardView
+            base={base}
+            view={view}
+            result={result}
+            properties={properties}
+            schema={schema}
+            titleOf={titleOf}
+            onMove={moveCard}
+            onNewNote={newNoteIn}
+            onOpenInTab={(fileId) => {
+              if (tabs) tabs.open(notePath(fileId), false);
+              else navigate(notePath(fileId));
+            }}
+            onChooseLanes={() => setTool('view')}
+          />
+        ) : result && view.type === 'cards' ? (
+          <CardsView
+            base={base}
+            view={view}
+            result={result}
+            properties={properties}
+            schema={schema}
+            titleOf={titleOf}
           />
         ) : null}
       </section>

@@ -69,3 +69,12 @@ export function appendEmbed(
     node.setAttr('alias', null);
   });
 }
+
+/** Appends a picture (an `image` block) with its `src`. */
+export function appendImage(replica: Yjs14Replica, src: string): void {
+  replica.doc.transact(() => {
+    const node = new Y.Node('image');
+    replica.doc.get(NOTE_ROOT).push([node]);
+    node.setAttr('src', src);
+  });
+}

@@ -1,13 +1,17 @@
 ---
 title: Bases
-description: Show notes as a table, filtered, sorted and grouped by their properties, kept in a .base file Obsidian reads too.
+description: Show notes as a table, a board or cards, filtered, sorted and grouped by their properties, kept in a .base file Obsidian reads too.
 ---
 
-A base shows the notes that match its filter as a table of their [properties](/docs/organise/). It is a `.base` file in Obsidian's format, so Obsidian opens the same base.
+A base shows the notes that match its filter as a table, a board or cards of their [properties](/docs/organise/). It is a `.base` file in Obsidian's format, so Obsidian opens the same base.
 
 ## Filters and new notes
 
 A view shows the notes that match both the filter for **All Views** and its own. **New Note** sets the properties the filter pins, such as `status` for **status is Reading**, and goes where **Base Settings…** says, or in the filter's folder.
+
+## Boards
+
+Moving a card to another lane sets the property its lanes come from, or removes it in the None lane. Lanes from **Folder** move the note to that folder; lanes from a formula can't be moved between.
 
 ## Formulas
 

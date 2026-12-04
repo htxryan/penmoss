@@ -113,6 +113,25 @@ test('a base: made, its columns shown, filtered, a cell edited, and both files i
   await expect(cell(page, 'Dune', 'rating')).toHaveText('5');
   await holdForProof(page);
 
+  // A Board, lanes from status: Piranesi dragged from Finished to Reading (PEN-270).
+  await page.getByTestId('base-add-view').click();
+  const box = page.getByTestId('base-new-view');
+  await box.getByRole('textbox', { name: 'View Name' }).fill('By Status');
+  await box.locator('label', { hasText: 'Board' }).click();
+  await box.getByRole('button', { name: 'Add View' }).click();
+  await page.getByRole('button', { name: 'Choose Lanes From…' }).click();
+  await page.getByTestId('base-view-settings').getByLabel('Lanes From').selectOption('status');
+  await page.keyboard.press('Escape');
+  const lane = (value: string) => page.locator(`[data-testid="base-lane"][data-lane="${value}"]`);
+  await expect(lane('Finished').getByTestId('base-card')).toHaveText(/Piranesi/);
+  await lane('Finished')
+    .getByTestId('base-card')
+    .filter({ hasText: 'Piranesi' })
+    .dragTo(lane('Reading'));
+  await expect(lane('Reading').getByTestId('base-card')).toHaveCount(2);
+  await expect(lane('Finished')).toHaveCount(0);
+  await holdForProof(page);
+
   // In the repository: the note's file with the new rating, and the base's file with its filter.
   await go(page, '/settings/git-notebooks');
   await page.getByTestId('git-notebook-row').filter({ hasText: name }).click();
@@ -133,9 +152,13 @@ test('a base: made, its columns shown, filtered, a cell edited, and both files i
     .poll(() => repositoryFile(remote, 'Dune.md'), { timeout: 60_000 })
     .toMatch(/^rating: 5$/m);
   expect(repositoryFile(remote, 'Dune.md')).toMatch(/^status: Reading$/m);
+  await expect
+    .poll(() => repositoryFile(remote, 'Piranesi.md'), { timeout: 60_000 })
+    .toMatch(/^status: Reading$/m);
   const base = repositoryFile(remote, 'Reading.base');
   expect(base).toContain('status.contains("Read")');
   expect(base).toContain('- rating');
+  expect(base).toContain('type: kanban');
   await go(page, `/notes/${dune}`);
   expect(errors).toEqual([]);
 });

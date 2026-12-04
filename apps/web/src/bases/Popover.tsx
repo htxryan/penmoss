@@ -84,7 +84,7 @@ export function PopRow({
   help,
   children,
 }: {
-  readonly label: string;
+  readonly label: ReactNode;
   readonly labelFor?: string;
   readonly labelId?: string;
   readonly help?: ReactNode;

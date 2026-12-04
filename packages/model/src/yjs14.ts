@@ -1,5 +1,5 @@
 /** The Yjs 14 release-candidate stack (@y/y + @y/prosemirror 2). */
-import { extractLinks, type DocJson, type NoteLink } from '@penmoss/core/links';
+import { extractLinks, firstPicture, type DocJson, type NoteLink } from '@penmoss/core/links';
 import * as Y from '@y/y';
 import { touchesOnlyComments } from './comments';
 import { NOTE_ROOT, type Replica, type UpdateListener } from './replica';
@@ -9,6 +9,7 @@ export interface Yjs14Replica extends Replica {
   readonly engine: 'yjs14';
   readonly doc: Y.Doc;
   links(): NoteLink[];
+  picture(): string | undefined;
 }
 
 /**
@@ -54,6 +55,7 @@ export function createYjs14Replica(doc: Y.Doc = new Y.Doc()): Yjs14Replica {
       return () => doc.off('update', handler);
     },
     links: () => extractLinks(bodyJson(doc)),
+    picture: () => firstPicture(bodyJson(doc)),
     plainText() {
       const lines: string[] = [];
       collectLines(root().toDeltaDeep().toJSON() as DeltaJson, lines);

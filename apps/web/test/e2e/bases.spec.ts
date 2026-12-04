@@ -65,6 +65,7 @@ test.use({
           rating: 5,
           author: 'Frank Herbert',
           genres: ['Fiction', 'Climate'],
+          cover: '#b8862b',
         },
       },
       {
@@ -539,5 +540,164 @@ test('View Settings… sets the row height and the summary row; a summary is pic
   await page.getByRole('button', { name: /^Summary of author/ }).click();
   await page.getByRole('menuitem', { name: 'Unique' }).click();
   await expect(page.getByTestId('base-summaries')).toContainText('Unique: 5');
+  expect(errors).toEqual([]);
+});
+
+/** Add View: a name and a layout. */
+async function addView(page: Page, name: string, layout: 'Board' | 'Cards') {
+  await page.getByTestId('base-add-view').click();
+  const box = page.getByTestId('base-new-view');
+  await box.getByRole('textbox', { name: 'View Name' }).fill(name);
+  await box.locator('label', { hasText: layout }).click();
+  await box.getByRole('button', { name: 'Add View' }).click();
+  await expect(page.getByRole('tab', { name: new RegExp(name) })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+}
+
+const lane = (page: Page, name: string) =>
+  page.getByTestId('base-lane').filter({ has: page.locator('.bx-lanehead', { hasText: name }) });
+const laneCards = (page: Page, name: string) =>
+  lane(page, name).getByTestId('base-card').locator('.bx-cardtitle');
+
+test('a Board: lanes from status in its options’ order, cards dragged and moved, New Note per lane', async ({
+  page,
+  host,
+  notebook,
+}) => {
+  test.setTimeout(150_000);
+  const errors = collectErrors(page);
+  const { noteIds, remote } = seeded(notebook);
+  await openBase(page, noteIds[0]!);
+  await addView(page, 'By Status', 'Board');
+
+  // Lanes from the first Select among the columns, in its options' order, and a None lane.
+  await expect(page.getByTestId('base-lane').locator('.bx-lanehead')).toHaveText([
+    /^To Read1$/,
+    /^Reading1$/,
+    /^Finished2$/,
+    /^Abandoned1$/,
+    /^No status0$/,
+  ]);
+  // With no lanes, Choose Lanes From… opens View Settings.
+  await page.getByTestId('base-view-menu').click();
+  await page.getByRole('menuitem', { name: 'View Settings…' }).click();
+  const settings = page.getByTestId('base-view-settings');
+  await settings.getByLabel('Lanes From').selectOption('');
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('base-board')).toContainText(
+    'A Board needs a property for its lanes.',
+  );
+  await page.getByRole('button', { name: 'Choose Lanes From…' }).click();
+  await settings.getByLabel('Lanes From').selectOption('status');
+  await expect(page.getByTestId('base-lane')).toHaveCount(5);
+  await expect(laneCards(page, 'Finished')).toHaveText(['Piranesi', 'The Overstory']);
+  await page.keyboard.press('Escape');
+
+  // Dragged from To Read to Reading: the lane lights while the card is over it.
+  await lane(page, 'To Read')
+    .getByTestId('base-card')
+    .filter({ hasText: 'Braiding Sweetgrass' })
+    .dragTo(lane(page, 'Reading'));
+  await expect(laneCards(page, 'Reading')).toHaveText(['Braiding Sweetgrass', 'Dune']);
+  await expect(lane(page, 'To Read').getByTestId('base-card')).toHaveCount(0);
+
+  // Move To from the card's menu, for the keyboard.
+  await lane(page, 'Finished')
+    .getByTestId('base-card')
+    .filter({ hasText: 'Piranesi' })
+    .getByTestId('base-card-menu')
+    .click();
+  await page.getByRole('menuitem', { name: 'Abandoned' }).click();
+  await expect(laneCards(page, 'Abandoned')).toHaveText(['Middlemarch', 'Piranesi']);
+
+  // To the None lane: the property goes.
+  await lane(page, 'Abandoned')
+    .getByTestId('base-card')
+    .filter({ hasText: 'Middlemarch' })
+    .getByTestId('base-card-menu')
+    .click();
+  await page.getByRole('menuitem', { name: 'No status' }).click();
+  await expect(laneCards(page, 'No status')).toHaveText(['Middlemarch']);
+
+  // A card shows the view's fields: author, rating, genres' chips.
+  const dune = lane(page, 'Reading').getByTestId('base-card').filter({ hasText: 'Dune' });
+  await expect(dune).toContainText('Frank Herbert');
+  await expect(dune.locator('.opt-chip')).toHaveText(['Fiction', 'Climate']);
+
+  // Lane Width and the None lane, in View Settings.
+  await page.getByTestId('base-view-menu').click();
+  await page.getByRole('menuitem', { name: 'View Settings…' }).click();
+  await settings.locator('label', { hasText: 'Wide' }).click();
+  await expect
+    .poll(async () => (await page.getByTestId('base-lane').first().boundingBox())!.width)
+    .toBe(340);
+  await settings.getByRole('switch', { name: 'Show the No status Lane' }).uncheck();
+  await expect(lane(page, 'No status')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+
+  // New Note in the Finished lane: Finished set, the note opens.
+  await lane(page, 'Finished').getByRole('button', { name: 'New Note in Finished' }).click();
+  await expect(page.getByTestId('base-new-note-toast')).toContainText('New note in “Reading”');
+
+  // In git: the notes' files hold the new values.
+  const front = (id: string) => (remoteMarkdown(host, remote, id) ?? '').split('\n---\n')[0] ?? '';
+  await syncNow(page);
+  await expect.poll(() => front(noteIds[4]!)).toContain('status: Reading');
+  expect(front(noteIds[2]!)).toContain('status: Abandoned');
+  expect(front(noteIds[5]!)).not.toContain('status:');
+  expect(errors).toEqual([]);
+});
+
+test('Cards: a picture from a property or none, its fit and shape, the card size, and groups', async ({
+  page,
+  notebook,
+}) => {
+  test.setTimeout(120_000);
+  const errors = collectErrors(page);
+  await openBase(page, seeded(notebook).noteIds[0]!);
+  await addView(page, 'Covers', 'Cards');
+  const cards = page.getByTestId('base-cards');
+  await expect(cards.getByTestId('base-gcard')).toHaveCount(5);
+  await expect(cards.locator('.bx-picture')).toHaveCount(0);
+
+  await page.getByTestId('base-view-menu').click();
+  await page.getByRole('menuitem', { name: 'View Settings…' }).click();
+  const settings = page.getByTestId('base-view-settings');
+  await settings.getByLabel('Picture', { exact: true }).selectOption({ label: 'Property: cover' });
+  await expect(cards.getByRole('img', { name: 'Colour of Dune' })).toHaveCSS(
+    'background-color',
+    'rgb(184, 134, 43)',
+  );
+  await expect(cards.getByTestId('base-no-picture')).toHaveCount(4);
+  const picture = cards.locator('.bx-picture').first();
+  const portrait = await picture.boundingBox();
+  expect(portrait!.height / portrait!.width).toBeCloseTo(1.5, 1);
+  await settings.getByLabel('Picture Shape').selectOption('square');
+  await expect
+    .poll(async () => {
+      const box = await picture.boundingBox();
+      return Math.round((box!.height / box!.width) * 10) / 10;
+    })
+    .toBe(1);
+  await settings.locator('label', { hasText: 'Large' }).click();
+  await expect
+    .poll(async () => (await cards.getByTestId('base-gcard').first().boundingBox())!.width)
+    .toBeGreaterThanOrEqual(260);
+  await settings.locator('label', { hasText: 'Contain' }).click();
+  await expect(settings.getByRole('radio', { name: 'Contain' })).toBeChecked();
+  await page.keyboard.press('Escape');
+
+  // Grouped: a section for each status.
+  await openTool(page, 'Group');
+  await page.getByTestId('base-group').getByLabel('Group By').selectOption('status');
+  await page.keyboard.press('Escape');
+  await expect(cards.locator('.bx-cardgrouphead')).toHaveText([
+    /^To Read1$/,
+    /^Reading1$/,
+    /^Finished2$/,
+    /^Abandoned1$/,
+  ]);
   expect(errors).toEqual([]);
 });

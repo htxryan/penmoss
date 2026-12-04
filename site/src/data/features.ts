@@ -174,7 +174,7 @@ export const FEATURE_GROUPS: FeatureGroup[] = [
       feature(
         'Bases',
         '/docs/bases/',
-        'Notes as a table of their properties: filtered, sorted, grouped and edited in place, in a .base file Obsidian opens too.',
+        'Notes as a table, a board or cards of their properties: filtered, sorted, grouped and edited in place, in a .base file Obsidian opens too.',
         [yes, no, yes, no],
       ),
     ],

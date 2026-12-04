@@ -22,7 +22,7 @@ export interface NewNotePlace {
 }
 
 /** The folder whose path (`Reading/Sci-Fi`) is `path`, or undefined. */
-function folderByPath(snapshot: WorkspaceSnapshot, path: string): string | undefined {
+export function folderByPath(snapshot: WorkspaceSnapshot, path: string): string | undefined {
   const wanted = path.replace(/^\/+|\/+$/g, '').toLowerCase();
   return snapshot.folders.find(
     (folder) => (folderPath(snapshot.folders, folder.id) ?? '').toLowerCase() === wanted,

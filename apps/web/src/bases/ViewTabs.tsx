@@ -9,10 +9,11 @@ import {
   uniqueViewName,
   viewNameProblem,
 } from '@penmoss/core/bases';
+import type { PropertySchema } from '@penmoss/core/properties';
 import { removeView, setView } from '@penmoss/model/base';
 import { Icon } from '@penmoss/ui/icons';
 import type * as Y from '@y/y';
-import { useId, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import { ConfirmDialog } from '../shell/ConfirmDialog';
 import { Menu, MenuItem } from '../shell/Menu';
 import { Segmented } from '../shell/Segmented';
@@ -32,12 +33,15 @@ export function ViewTabs({
   doc,
   base,
   active,
+  schema,
   onPick,
   onSettings,
 }: {
   readonly doc: Y.Doc;
   readonly base: BaseDefinition;
   readonly active: BaseView;
+  /** The notebook's property types: a new Board's lanes start from a Select. */
+  readonly schema: PropertySchema;
   readonly onPick: (id: string) => void;
   /** Opens View Settings… for the shown view. */
   readonly onSettings: () => void;
@@ -49,6 +53,19 @@ export function ViewTabs({
   const tabs = useRef<HTMLDivElement>(null);
   // The strip scrolls sideways, so the shown view's menu is placed in the window.
   const menu = useWindowMenu();
+  // The shown view's tab stays in sight in the strip, however many views and however narrow.
+  useEffect(() => {
+    const show = () =>
+      tabs.current
+        ?.querySelector<HTMLElement>(`[data-view="${CSS.escape(active.id)}"]`)
+        ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    show();
+    const strip = tabs.current;
+    if (!strip || typeof ResizeObserver === 'undefined') return;
+    const watch = new ResizeObserver(show);
+    watch.observe(strip);
+    return () => watch.disconnect();
+  }, [active.id]);
 
   const onTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
     const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
@@ -179,7 +196,7 @@ export function ViewTabs({
             opener={addButton}
             onClose={() => setAdding(false)}
             onAdd={(name, type) => {
-              const view = newView(base, name, type);
+              const view = newView(base, name, type, schema);
               setView(doc, view);
               setAdding(false);
               onPick(view.id);
