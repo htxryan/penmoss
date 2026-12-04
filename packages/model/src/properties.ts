@@ -80,6 +80,13 @@ export function propertyTypesOf(doc: Y.Doc): Record<string, PropertyType> {
   return out;
 }
 
+/** Each property's name, in order, with its value (the records bases read, B5). */
+export function propertyValuesOf(doc: Y.Doc): Record<string, PropertyValue> {
+  const out: Record<string, PropertyValue> = {};
+  for (const each of storedEntries(doc)) out[each.name] = each.v;
+  return out;
+}
+
 /** One property's value, or undefined when the note has none of that name. */
 export function readProperty(doc: Y.Doc, name: string): PropertyValue | undefined {
   return stored(doc.get(NOTE_META).getAttr(`${META_PROPERTY_PREFIX}${name}`))?.v;

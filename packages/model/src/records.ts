@@ -12,6 +12,7 @@ import {
   initNote,
   isDeleted,
   isoWithOffset,
+  readIdentity,
   readTitle,
   readTrashInfo,
   setDeleted,
@@ -19,17 +20,22 @@ import {
 } from './note';
 import {
   linksField,
+  needsLinks,
+  needsValues,
+  valuesField,
   withoutLinks,
   type NoteMeta,
   type NoteRecord,
   type PropertyTypes,
+  type PropertyValues,
 } from './record';
+import type { NoteKind } from './note';
 
-export { LINKS_VERSION, linksField, needsLinks, withoutLinks } from './record';
+export { LINKS_VERSION, linksField, needsLinks, needsValues, withoutLinks } from './record';
 import { NOTE_META } from './note';
 import { NOTE_ROOT } from './replica';
 import { META_TAG_PREFIX, noteTags } from './tags';
-import { isPropertyAttr, propertyTypesOf } from './properties';
+import { isPropertyAttr, propertyTypesOf, propertyValuesOf } from './properties';
 import { bodyJson, createYjs14Replica } from './yjs14';
 import { noteExcerpt } from '@penmoss/core/note-text';
 import { displayTitle } from '@penmoss/core/titles';
@@ -45,6 +51,27 @@ export function withLinks(record: NoteRecord): NoteRecord {
     return { ...withoutLinks(record), ...linksField(replica.links()), rev: newRev() };
   } finally {
     replica.destroy();
+  }
+}
+
+/** What a document is (`meta.kind`); a document with none is a note. */
+export function kindOf(doc: Y.Doc): NoteKind {
+  return readIdentity(doc).kind ?? 'note';
+}
+
+/**
+ * The record with whatever an older build left out filled in from its document: its links
+ * (`needsLinks`) and its property values and kind (`needsValues`). Nothing else changes but `rev`.
+ */
+export function fillRecord(record: NoteRecord): NoteRecord {
+  const doc = docOf([record.update]);
+  try {
+    const links = needsLinks(record) ? linksField(extractLinks(bodyJson(doc))) : {};
+    const values = needsValues(record) ? valuesField(propertyValuesOf(doc), kindOf(doc)) : {};
+    const base = needsLinks(record) ? withoutLinks(record) : record;
+    return { ...base, ...links, ...values, rev: newRev() };
+  } finally {
+    doc.destroy();
   }
 }
 
@@ -64,6 +91,10 @@ function propertyTypesField(types: PropertyTypes): { propertyTypes?: PropertyTyp
   return Object.keys(types).length > 0 ? { propertyTypes: types } : {};
 }
 
+function propertiesField(values: PropertyValues): { properties?: PropertyValues } {
+  return Object.keys(values).length > 0 ? { properties: values } : {};
+}
+
 export function recordFromDoc(noteId: string, doc: Y.Doc, fields: RecordFields): NoteRecord {
   const replica = createYjs14Replica(doc);
   const deleted = isDeleted(doc);
@@ -80,6 +111,7 @@ export function recordFromDoc(noteId: string, doc: Y.Doc, fields: RecordFields):
     tags: noteTags(doc),
     headings: noteHeadings(body),
     ...propertyTypesField(propertyTypesOf(doc)),
+    ...valuesField(propertyValuesOf(doc), kindOf(doc)),
     ...(deleted ? { deleted: true } : {}),
     ...(trash.at !== undefined ? { deletedAt: trash.at } : {}),
     ...(trash.folderId !== undefined ? { deletedFrom: trash.folderId } : {}),
@@ -291,6 +323,9 @@ export function toMeta(record: NoteRecord): NoteMeta {
     excerpt: noteExcerpt(body),
     tags: record.tags ?? [],
     ...propertyTypesField(record.propertyTypes ?? {}),
+    ...propertiesField(record.properties ?? {}),
+    ...(record.kind !== undefined ? { kind: record.kind } : {}),
+    ...(record.valuesVersion !== undefined ? { valuesVersion: record.valuesVersion } : {}),
     updatedAt: record.updatedAt,
     unsynced: record.unsynced,
     deleted: record.deleted ?? false,

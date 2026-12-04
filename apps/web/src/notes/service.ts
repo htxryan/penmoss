@@ -22,11 +22,12 @@ import { ReplicaKeeper, type ReplicaSnapshot } from '../store/keeper';
 import { initNote, isoWithOffset } from '@penmoss/model/note';
 import { periodicNoteId, periodicSalt, type PeriodKind } from '@penmoss/core/periodic';
 import {
+  fillRecord,
   linksField,
   needsLinks,
+  needsValues,
   newRev,
   recordFromUpdates,
-  withLinks,
 } from '@penmoss/model/records';
 import { type TagChange } from '@penmoss/model/tags';
 import { bodyJson, createYjs14Replica } from '@penmoss/model/yjs14';
@@ -359,25 +360,34 @@ export class Notes {
   }
 
   /**
-   * Computes, in the background, the links of notes stored before T16 (or by a build with an
-   * older `LINKS_VERSION`): once each, stored in the record, one note at a time so the page stays
-   * responsive. Their links show in the graph and Backlinks as they come; a note with none is
-   * never revisited.
+   * Fills in, in the background, what records stored by an older build lack: the links of notes
+   * stored before T16 (or with an older `LINKS_VERSION`), and the property values and kind of
+   * notes stored before B5 (an older `VALUES_VERSION`). Once each, stored in the record, one note
+   * at a time so the page stays responsive. Their links show in the graph and Backlinks, and
+   * their values in bases, as they come; a note with none is never revisited.
    */
   private fillLinks(): void {
     if (this.linksFilling) return;
-    const pending = [...this.local.values()].filter((meta) => !meta.deleted && needsLinks(meta));
+    const stale = (record: NoteMeta | NoteRecord) =>
+      (!record.deleted && needsLinks(record)) || needsValues(record);
+    const pending = [...this.local.values()].filter(stale);
     if (pending.length === 0) return;
     this.linksFilling = (async () => {
       const store = await this.localStore();
       let found = false;
       for (const { noteId } of pending) {
         const stored = await store.update(noteId, (current) =>
-          current && needsLinks(current) ? withLinks(current) : null,
+          current && stale(current) ? fillRecord(current) : null,
         );
         if (stored) {
-          this.local.set(noteId, toMeta(stored));
-          found ||= Boolean(stored.links?.length);
+          const before = this.local.get(noteId);
+          const meta = toMeta(stored);
+          this.local.set(noteId, meta);
+          // Links to draw, or values and kinds the list now carries for bases.
+          found ||=
+            Boolean(stored.links?.length) ||
+            meta.properties !== undefined ||
+            (meta.kind ?? 'note') !== (before?.kind ?? 'note');
         }
         await new Promise((resolve) => setTimeout(resolve, 0));
       }

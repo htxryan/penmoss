@@ -10,8 +10,8 @@ import { type FolderRecord } from '@penmoss/core/workspace';
 import { type EditFailure } from '@penmoss/model/edit-engine';
 import { readNoteState, renderNote } from '@penmoss/model/markdown';
 import { isDeleted, readIdentity } from '@penmoss/model/note';
-import { propertyTypesOf } from '@penmoss/model/properties';
-import type { PropertyType } from '@penmoss/core/properties';
+import { propertyTypesOf, propertyValuesOf } from '@penmoss/model/properties';
+import type { PropertyType, PropertyValue } from '@penmoss/core/properties';
 import { readWorkspace } from '@penmoss/model/workspace';
 import * as Y from '@y/y';
 import type { GitNotebookEngine } from '../engine';
@@ -61,6 +61,8 @@ export interface NoteInfo {
   readonly links: NoteLink[];
   /** Its properties' names and types (PEN-208), for the names other notes use. */
   readonly propertyTypes: Readonly<Record<string, PropertyType>>;
+  /** Its properties' values by name, in order (B5): what bases query. */
+  readonly properties: Readonly<Record<string, PropertyValue>>;
 }
 
 /** A note id as the notes API takes one. */
@@ -112,6 +114,7 @@ export class NoteCatalog {
       deleted: isDeleted(doc),
       links: extractLinks(state.body.toJSON() as DocJson),
       propertyTypes: propertyTypesOf(doc),
+      properties: propertyValuesOf(doc),
     };
     this.cache.set(id, info);
     return info;
