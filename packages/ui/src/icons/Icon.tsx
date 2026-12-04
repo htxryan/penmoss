@@ -22,6 +22,13 @@ const PATHS = {
       <path d="M6.5 8v8M17.5 11c0 3-3.5 3.3-9.6 6" />
     </>
   ),
+  // A base (PEN-27): a table, its header row and first column.
+  base: (
+    <>
+      <rect x="3.5" y="4.5" width="17" height="15" rx="2" />
+      <path d="M3.5 9.5h17M3.5 14.5h17M9.5 9.5v10" />
+    </>
+  ),
   bold: (
     <path d="M7.5 5h5.5a3.5 3.5 0 0 1 0 7H7.5zM7.5 12h6.5a3.5 3.5 0 0 1 0 7H7.5z" strokeWidth="2" />
   ),

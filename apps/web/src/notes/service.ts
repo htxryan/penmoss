@@ -15,11 +15,13 @@
 import { ulid } from '@penmoss/core/ids';
 import type { DocJson, NoteLink } from '@penmoss/core/links';
 import { type NoteText } from '../store/idb';
-import { type NoteMeta, type NoteRecord } from '@penmoss/model/record';
+import { type NoteMeta, type NoteRecord, valuesField } from '@penmoss/model/record';
 import { toMeta } from '@penmoss/model/records';
 import { Attachments } from '../store/attachments';
 import { ReplicaKeeper, type ReplicaSnapshot } from '../store/keeper';
-import { initNote, isoWithOffset } from '@penmoss/model/note';
+import type { BaseDefinition } from '@penmoss/core/bases';
+import { writeBase } from '@penmoss/model/base';
+import { initNote, isoWithOffset, type NoteKind } from '@penmoss/model/note';
 import { periodicNoteId, periodicSalt, type PeriodKind } from '@penmoss/core/periodic';
 import {
   fillRecord,
@@ -410,6 +412,10 @@ export class Notes {
     return false;
   };
 
+  /** What a known id is (PEN-27): a base opens as a base. Null when it isn't listed yet. */
+  kindOf = (id: string): NoteKind | null =>
+    this.local.get(id)?.kind ?? this.live.get(id)?.kind ?? (this.local.has(id) ? 'note' : null);
+
   /**
    * Creates an empty note on this device and returns its id at once; the IndexedDB write
    * finishes in the background (`settled`). Its title field takes focus when it opens.
@@ -419,12 +425,16 @@ export class Notes {
     options: {
       readonly title?: string;
       readonly focus?: boolean;
+      /** Makes a base with this definition instead of a note (PEN-27). */
+      readonly base?: BaseDefinition;
     } = {},
   ): string {
     const id = ulid(now.getTime());
     const title = options.title?.replace(/[\r\n]+/g, ' ').trim() ?? '';
     const replica = createYjs14Replica();
-    initNote(replica.doc, { id, created: isoWithOffset(now), kind: 'note' }, title);
+    const kind = options.base ? 'base' : 'note';
+    initNote(replica.doc, { id, created: isoWithOffset(now), kind }, title);
+    if (options.base) writeBase(replica.doc, options.base);
     const record: NoteRecord = {
       noteId: id,
       engine: replica.engine,
@@ -433,6 +443,7 @@ export class Notes {
       text: '',
       title,
       ...linksField([]),
+      ...valuesField({}, kind),
       updatedAt: now.getTime(),
       unsynced: true,
       rev: newRev(),
@@ -440,7 +451,11 @@ export class Notes {
     replica.destroy();
     // A note created from a link (T16) keeps the focus where it is.
     if (options.focus !== false) this.focusTitleOf = id;
-    this.live.set(id, { title, updatedAt: record.updatedAt });
+    this.live.set(id, {
+      title,
+      updatedAt: record.updatedAt,
+      ...(kind === 'base' ? { kind } : {}),
+    });
     this.changed();
     // Only if nothing is stored yet: a retry must not overwrite edits saved meanwhile.
     const written = untilStored(async () =>
@@ -524,7 +539,9 @@ export class Notes {
   localLinks(): LocalLinks[] {
     const out: LocalLinks[] = [];
     for (const meta of this.local.values()) {
-      if (meta.deleted || this.deleted.has(meta.noteId) || isReserved(meta.noteId)) continue;
+      // A base links nowhere and is linked from nowhere: it is no note (PEN-27).
+      if (meta.deleted || meta.kind === 'base') continue;
+      if (this.deleted.has(meta.noteId) || isReserved(meta.noteId)) continue;
       out.push({
         id: meta.noteId,
         title: this.live.get(meta.noteId)?.title ?? meta.title,
@@ -542,7 +559,11 @@ export class Notes {
     const store = await this.localStore();
     const texts = (await store.listTexts?.()) ?? [];
     return texts.filter(
-      (note) => !note.deleted && !this.deleted.has(note.noteId) && !isReserved(note.noteId),
+      (note) =>
+        !note.deleted &&
+        note.kind !== 'base' &&
+        !this.deleted.has(note.noteId) &&
+        !isReserved(note.noteId),
     );
   }
 

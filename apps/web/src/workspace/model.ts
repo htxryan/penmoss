@@ -53,6 +53,7 @@ export function mergeRegistry(
       position: registered?.position ?? UNREGISTERED_POSITION,
       title: note.title,
       updatedAt: note.updatedAt,
+      ...(note.kind === 'base' ? { base: true as const } : {}),
     });
   }
   unregistered.sort();
@@ -90,6 +91,8 @@ export interface NoteRow extends RowBase {
   readonly kind: 'note';
   readonly title: string;
   readonly untitled: boolean;
+  /** A base (PEN-27): its own icon, and Rename says base. */
+  readonly base?: true;
 }
 
 export type Row = FolderRow | NoteRow;
@@ -173,6 +176,7 @@ export function visibleRows(tree: WorkspaceTree, expanded: ReadonlySet<string>):
           posInSet: ++posInSet,
           title: displayTitle(note.title),
           untitled: !note.title.trim(),
+          ...(note.base ? { base: true as const } : {}),
         });
         continue;
       }

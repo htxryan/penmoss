@@ -124,6 +124,13 @@
       "keys": ["Alt+N"]
     },
     {
+      "id": "base.new",
+      "title": "New Base",
+      "area": "Note",
+      "scope": "global",
+      "keys": []
+    },
+    {
       "id": "app.capture",
       "title": "Quick Capture…",
       "area": "Note",

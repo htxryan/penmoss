@@ -36,6 +36,8 @@ export interface LiveNote {
    * text interval, so the open note's Local Graph would miss a link just made (T51, A936).
    */
   readonly links?: readonly NoteLink[];
+  /** A note made here this session is a base (PEN-27), before its stored record is read. */
+  readonly kind?: NoteKind;
 }
 
 export { displayTitle };
@@ -89,7 +91,7 @@ export function mergeNotes(
       tags: change.tags ?? entry?.tags ?? [],
       ...(entry?.propertyTypes ? { propertyTypes: entry.propertyTypes } : {}),
       ...(entry?.properties ? { properties: entry.properties } : {}),
-      ...(entry?.kind ? { kind: entry.kind } : {}),
+      ...((entry?.kind ?? change.kind) ? { kind: entry?.kind ?? change.kind } : {}),
     });
   }
   return [...byId.values()].sort(newestFirst);

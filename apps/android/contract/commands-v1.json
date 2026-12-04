@@ -156,6 +156,15 @@
       }
     },
     {
+      "id": "base.new",
+      "title": "New Base",
+      "area": "Note",
+      "scope": "global",
+      "android": {
+        "elsewhere": "New Base in Home's menu and a folder's menu"
+      }
+    },
+    {
       "id": "app.capture",
       "title": "Quick Capture…",
       "area": "Note",

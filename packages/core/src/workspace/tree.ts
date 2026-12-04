@@ -35,6 +35,8 @@ export interface NoteEntry {
   readonly title: string;
   /** Epoch ms; for 'modified' sorting. */
   readonly updatedAt: number;
+  /** A base (PEN-27), not a note: the tree draws it with its own icon and opens it as a base. */
+  readonly base?: true;
 }
 
 export interface FolderNode extends FolderRecord {

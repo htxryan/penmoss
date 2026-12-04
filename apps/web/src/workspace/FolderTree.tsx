@@ -1,4 +1,5 @@
 import { Icon } from '@penmoss/ui/icons';
+import { newBase } from '../notes/new-base';
 import type { FolderNode } from '@penmoss/core/workspace';
 import { FOLDER_TRASH_DAYS, WorkspaceError } from '@penmoss/model/workspace';
 import {
@@ -364,6 +365,14 @@ export function FolderTree({
     const noteId = notes.create(new Date());
     workspace.registerNote(noteId, id);
     navigate(notePath(noteId));
+  };
+
+  /** A new base in `id`, filtered to it (PEN-27: New Base Here). */
+  const newBaseIn = (id: string) => {
+    setMenu(null);
+    onCurrentFolderChange(id);
+    setExpanded([id], true);
+    newBase(notes, workspace, id);
   };
 
   /** A new folder in `id` (null, the top level), named in place (T53 item 12: New Folder Here). */
@@ -798,6 +807,7 @@ export function FolderTree({
                 setDescribing(tree.byId.get(id) ?? null);
               }}
               onNewNote={newNoteIn}
+              onNewBase={newBaseIn}
               onNewFolder={newFolderIn}
               onTransfer={
                 others.length > 0 ? (id, mode) => askTransfer([{ kind: 'folder', id }], mode) : null
@@ -1005,6 +1015,7 @@ function FolderMenuItems({
   onAi,
   onDescribeAll,
   onNewNote,
+  onNewBase,
   onNewFolder,
   onTransfer,
   onRename,
@@ -1016,6 +1027,8 @@ function FolderMenuItems({
   onAi: (id: string, value: 'inherit' | 'on' | 'off') => void;
   onDescribeAll: (id: string) => void;
   onNewNote: (id: string) => void;
+  /** A base filtered to the folder (PEN-27, B2). */
+  onNewBase: (id: string) => void;
   /** A folder inside it (T53 item 12). */
   onNewFolder: (id: string) => void;
   /** With its notes and subfolders, to another open notebook (T68, #230); null with none. */
@@ -1032,6 +1045,14 @@ function FolderMenuItems({
         onClick={() => onNewNote(id)}
       >
         New Note Here
+      </MenuItem>
+      <MenuItem
+        icon="base"
+        data-testid="folder-new-base"
+        data-event="tree.folder-menu.new-base"
+        onClick={() => onNewBase(id)}
+      >
+        New Base Here
       </MenuItem>
       <MenuItem
         icon="folderPlus"

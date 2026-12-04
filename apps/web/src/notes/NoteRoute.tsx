@@ -3,6 +3,7 @@ import { linkHandler } from '../router';
 import { AppBar } from '../shell/AppBar';
 import { TitleBarLead } from '../shell/title-lead';
 import { useNotes } from './hooks';
+import { BaseRoute } from '../bases/BaseRoute';
 import { NoteView } from './NoteView';
 
 /**
@@ -16,6 +17,8 @@ export function NoteRoute(props: ComponentProps<typeof NoteView>) {
   const lead = useContext(TitleBarLead);
   const knows = () => notes.knows(id);
   const known = useSyncExternalStore(notes.subscribe, knows, knows);
+  const kindOf = () => notes.kindOf(id);
+  const kind = useSyncExternalStore(notes.subscribe, kindOf, kindOf);
   // Beside the rail, Back and Forward are in the note's title bar (PEN-135 item 6): the bar
   // shows with them while the note opens, and when there is none.
   const bar = lead ? (
@@ -53,5 +56,7 @@ export function NoteRoute(props: ComponentProps<typeof NoteView>) {
       </>
     );
   }
+  // A base opens as a base (PEN-27), in the same tab, window and notebook a note would.
+  if (kind === 'base') return <BaseRoute id={id} />;
   return <NoteView {...props} />;
 }
