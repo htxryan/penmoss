@@ -1,0 +1,27 @@
+summaries:
+  Filled: values.filter(!value.isType("null")).length
+filters:
+  and:
+    - file.hasTag("places")
+views:
+  - type: map
+    name: Places
+    order:
+      - file.name
+    mapCenter:
+      - 51.5
+      - -0.12
+    mapZoom: 9
+  - type: summary-only
+    name: Totals
+    groupBy:
+      property: country
+      direction: ASC
+    order:
+      - visits
+    summaries:
+      visits: Sum
+    showAllSummary: true
+    cardWidth: 160
+pluginSetting:
+  enabled: true

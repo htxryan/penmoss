@@ -102,6 +102,7 @@ private fun Screens(graph: NotebookGraph, deepLinks: DeepLinkInbox) {
             graph, nav, root.context, root::openPeriodic, root::newNote,
             sort = { root.sortFolder(null, it) },
             feedback = { root.openFeedback("a keyboard shortcut", noteOpen(nav), null, null, 0) },
+            newBase = { root.newBase(null) },
         ) {
             root.folderNaming = FolderNaming.Create(null)
         },

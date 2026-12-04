@@ -36,6 +36,8 @@ internal fun rootActions(
     sort: (String) -> Unit,
     /** Send feedback (T49): from the screen in front. */
     feedback: () -> Unit = {},
+    /** New Base (PEN-27) at the top level. */
+    newBase: () -> Unit = {},
     newFolder: () -> Unit,
 ): RootActions = RootActions(
     feedback = feedback,
@@ -48,6 +50,7 @@ internal fun rootActions(
     thisWeek = { openPeriodic(PeriodKind.WEEKLY, null) },
     newNote = { newNote(null) },
     newFolder = newFolder,
+    newBase = newBase,
     sort = sort,
     capture = { openCapture(context) },
     // The opposite of the variant shown, as the web's `toggleDarkMode` does.

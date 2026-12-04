@@ -1,0 +1,1417 @@
+{
+  "table": {
+    "base": {
+      "id": "BASE",
+      "title": ""
+    },
+    "definition": {
+      "formulas": {},
+      "properties": {},
+      "summaries": {},
+      "views": [
+        {
+          "type": "table",
+          "name": "Table",
+          "order": ["file.name", "status", "rating"],
+          "sort": [
+            {
+              "property": "rating",
+              "direction": "ASC"
+            }
+          ],
+          "filters": {
+            "and": ["rating <= 4"]
+          },
+          "id": "view-table"
+        },
+        {
+          "type": "kanban",
+          "name": "By Status",
+          "order": ["file.name", "status", "rating"],
+          "groupBy": {
+            "property": "status",
+            "direction": "ASC"
+          },
+          "id": "view-by-status"
+        }
+      ]
+    },
+    "view": {
+      "id": "view-table",
+      "name": "Table",
+      "type": "table"
+    },
+    "columns": [
+      {
+        "id": "file.name",
+        "label": "Name"
+      },
+      {
+        "id": "status",
+        "label": "status"
+      },
+      {
+        "id": "rating",
+        "label": "rating"
+      }
+    ],
+    "rows": [
+      {
+        "id": "01JBOOK1AAAAAAAAAAAAAAAAAA",
+        "path": "Piranesi.md",
+        "values": {
+          "file.name": "Piranesi.md",
+          "status": "Finished",
+          "rating": 1
+        }
+      },
+      {
+        "id": "01JBOOK2AAAAAAAAAAAAAAAAAA",
+        "path": "Overstory.md",
+        "values": {
+          "file.name": "Overstory.md",
+          "status": "To Read",
+          "rating": 3
+        }
+      }
+    ],
+    "groups": null,
+    "summaries": {},
+    "total": 2,
+    "shown": 2,
+    "offset": 0,
+    "next": null,
+    "problems": [],
+    "properties": [
+      {
+        "id": "file.name",
+        "label": "Name",
+        "source": "file",
+        "kind": "text",
+        "sourceName": "File Fact",
+        "directions": ["A to Z", "Z to A"]
+      },
+      {
+        "id": "cover",
+        "label": "cover",
+        "source": "note",
+        "type": "text",
+        "kind": "text",
+        "sourceName": "Text",
+        "directions": ["A to Z", "Z to A"]
+      },
+      {
+        "id": "rating",
+        "label": "rating",
+        "source": "note",
+        "type": "number",
+        "kind": "number",
+        "sourceName": "Number",
+        "directions": ["Low to High", "High to Low"]
+      },
+      {
+        "id": "status",
+        "label": "status",
+        "source": "note",
+        "type": "select",
+        "kind": "select",
+        "sourceName": "Select",
+        "directions": ["Options’ Order", "Reverse Order"]
+      },
+      {
+        "id": "file.folder",
+        "label": "Folder",
+        "source": "file",
+        "kind": "folder",
+        "sourceName": "File Fact",
+        "directions": ["A to Z", "Z to A"]
+      },
+      {
+        "id": "file.tags",
+        "label": "Tags",
+        "source": "file",
+        "type": "list",
+        "kind": "tags",
+        "sourceName": "File Fact",
+        "directions": ["A to Z", "Z to A"]
+      },
+      {
+        "id": "file.ctime",
+        "label": "Created",
+        "source": "file",
+        "type": "datetime",
+        "kind": "date",
+        "sourceName": "File Fact",
+        "directions": ["Old to New", "New to Old"]
+      },
+      {
+        "id": "file.mtime",
+        "label": "Modified",
+        "source": "file",
+        "type": "datetime",
+        "kind": "date",
+        "sourceName": "File Fact",
+        "directions": ["Old to New", "New to Old"]
+      },
+      {
+        "id": "file.size",
+        "label": "Size",
+        "source": "file",
+        "type": "number",
+        "kind": "number",
+        "sourceName": "File Fact",
+        "directions": ["Low to High", "High to Low"]
+      },
+      {
+        "id": "file.links",
+        "label": "Links",
+        "source": "file",
+        "type": "list",
+        "kind": "list",
+        "sourceName": "File Fact",
+        "directions": ["A to Z", "Z to A"]
+      },
+      {
+        "id": "file.backlinks",
+        "label": "Backlinks",
+        "source": "file",
+        "type": "list",
+        "kind": "list",
+        "sourceName": "File Fact",
+        "directions": ["A to Z", "Z to A"]
+      },
+      {
+        "id": "file.ext",
+        "label": "Extension",
+        "source": "file",
+        "kind": "text",
+        "sourceName": "File Fact",
+        "directions": ["A to Z", "Z to A"]
+      },
+      {
+        "id": "file.path",
+        "label": "Path",
+        "source": "file",
+        "kind": "text",
+        "sourceName": "File Fact",
+        "directions": ["A to Z", "Z to A"]
+      }
+    ],
+    "filters": {
+      "all": {
+        "kind": "group",
+        "mode": "all",
+        "items": []
+      },
+      "view": {
+        "kind": "group",
+        "mode": "all",
+        "items": [
+          {
+            "kind": "condition",
+            "property": "rating",
+            "op": "atMost",
+            "value": 4
+          }
+        ]
+      },
+      "allText": "true",
+      "viewText": "rating <= 4"
+    },
+    "titles": {
+      "01JBOOK1AAAAAAAAAAAAAAAAAA": "Piranesi",
+      "01JBOOK2AAAAAAAAAAAAAAAAAA": "Overstory"
+    },
+    "folders": [],
+    "schema": {
+      "status": {
+        "type": "select",
+        "options": [
+          {
+            "value": "To Read",
+            "colour": "blue"
+          },
+          {
+            "value": "Reading",
+            "colour": "ochre"
+          },
+          {
+            "value": "Finished",
+            "colour": "moss"
+          }
+        ]
+      }
+    },
+    "summaryNames": [
+      "Average",
+      "Min",
+      "Max",
+      "Sum",
+      "Range",
+      "Median",
+      "Stddev",
+      "Earliest",
+      "Latest",
+      "Checked",
+      "Unchecked",
+      "Empty",
+      "Filled",
+      "Unique"
+    ],
+    "operators": {
+      "text": [
+        {
+          "op": "is",
+          "label": "Is",
+          "takesValue": true
+        },
+        {
+          "op": "isNot",
+          "label": "Is Not",
+          "takesValue": true
+        },
+        {
+          "op": "contains",
+          "label": "Contains",
+          "takesValue": true
+        },
+        {
+          "op": "notContains",
+          "label": "Does Not Contain",
+          "takesValue": true
+        },
+        {
+          "op": "isEmpty",
+          "label": "Is Empty",
+          "takesValue": false
+        },
+        {
+          "op": "isNotEmpty",
+          "label": "Is Not Empty",
+          "takesValue": false
+        }
+      ],
+      "select": [
+        {
+          "op": "is",
+          "label": "Is",
+          "takesValue": true
+        },
+        {
+          "op": "isNot",
+          "label": "Is Not",
+          "takesValue": true
+        },
+        {
+          "op": "isEmpty",
+          "label": "Is Empty",
+          "takesValue": false
+        },
+        {
+          "op": "isNotEmpty",
+          "label": "Is Not Empty",
+          "takesValue": false
+        }
+      ],
+      "number": [
+        {
+          "op": "is",
+          "label": "Is",
+          "takesValue": true
+        },
+        {
+          "op": "isNot",
+          "label": "Is Not",
+          "takesValue": true
+        },
+        {
+          "op": "atLeast",
+          "label": "Is At Least",
+          "takesValue": true
+        },
+        {
+          "op": "atMost",
+          "label": "Is At Most",
+          "takesValue": true
+        },
+        {
+          "op": "isEmpty",
+          "label": "Is Empty",
+          "takesValue": false
+        },
+        {
+          "op": "isNotEmpty",
+          "label": "Is Not Empty",
+          "takesValue": false
+        }
+      ],
+      "date": [
+        {
+          "op": "on",
+          "label": "Is On",
+          "takesValue": true
+        },
+        {
+          "op": "before",
+          "label": "Is Before",
+          "takesValue": true
+        },
+        {
+          "op": "after",
+          "label": "Is After",
+          "takesValue": true
+        },
+        {
+          "op": "isEmpty",
+          "label": "Is Empty",
+          "takesValue": false
+        },
+        {
+          "op": "isNotEmpty",
+          "label": "Is Not Empty",
+          "takesValue": false
+        }
+      ],
+      "checkbox": [
+        {
+          "op": "checked",
+          "label": "Is Checked",
+          "takesValue": false
+        },
+        {
+          "op": "unchecked",
+          "label": "Is Not Checked",
+          "takesValue": false
+        }
+      ],
+      "list": [
+        {
+          "op": "hasAny",
+          "label": "Has Any Of",
+          "takesValue": true
+        },
+        {
+          "op": "hasAll",
+          "label": "Has All Of",
+          "takesValue": true
+        },
+        {
+          "op": "hasNone",
+          "label": "Has None Of",
+          "takesValue": true
+        },
+        {
+          "op": "isEmpty",
+          "label": "Is Empty",
+          "takesValue": false
+        },
+        {
+          "op": "isNotEmpty",
+          "label": "Is Not Empty",
+          "takesValue": false
+        }
+      ],
+      "tags": [
+        {
+          "op": "hasTag",
+          "label": "Has",
+          "takesValue": true
+        },
+        {
+          "op": "notHasTag",
+          "label": "Has Not",
+          "takesValue": true
+        }
+      ],
+      "folder": [
+        {
+          "op": "inFolder",
+          "label": "Is In",
+          "takesValue": true
+        },
+        {
+          "op": "notInFolder",
+          "label": "Is Not In",
+          "takesValue": true
+        }
+      ]
+    },
+    "widths": {
+      "file.name": 260,
+      "status": 170,
+      "rating": 110
+    },
+    "newNote": {
+      "folderId": null,
+      "name": "the top level",
+      "automatic": true
+    }
+  },
+  "board": {
+    "base": {
+      "id": "BASE",
+      "title": ""
+    },
+    "definition": {
+      "formulas": {},
+      "properties": {},
+      "summaries": {},
+      "views": [
+        {
+          "type": "table",
+          "name": "Table",
+          "order": ["file.name", "status", "rating"],
+          "id": "view-table"
+        },
+        {
+          "type": "kanban",
+          "name": "By Status",
+          "order": ["file.name", "status", "rating"],
+          "groupBy": {
+            "property": "status",
+            "direction": "ASC"
+          },
+          "id": "view-by-status"
+        }
+      ]
+    },
+    "view": {
+      "id": "view-by-status",
+      "name": "By Status",
+      "type": "kanban"
+    },
+    "columns": [
+      {
+        "id": "file.name",
+        "label": "Name"
+      },
+      {
+        "id": "status",
+        "label": "status"
+      },
+      {
+        "id": "rating",
+        "label": "rating"
+      }
+    ],
+    "rows": [
+      {
+        "id": "01JBOOK0AAAAAAAAAAAAAAAAAA",
+        "path": "Dune.md",
+        "values": {
+          "file.name": "Dune.md",
+          "status": "Reading",
+          "rating": 5
+        }
+      },
+      {
+        "id": "01JBOOK2AAAAAAAAAAAAAAAAAA",
+        "path": "Overstory.md",
+        "values": {
+          "file.name": "Overstory.md",
+          "status": "To Read",
+          "rating": 3
+        }
+      },
+      {
+        "id": "01JBOOK1AAAAAAAAAAAAAAAAAA",
+        "path": "Piranesi.md",
+        "values": {
+          "file.name": "Piranesi.md",
+          "status": "Finished",
+          "rating": 4
+        }
+      }
+    ],
+    "groups": [
+      {
+        "key": "To Read",
+        "label": "To Read",
+        "count": 1,
+        "rows": ["01JBOOK2AAAAAAAAAAAAAAAAAA"],
+        "summaries": {}
+      },
+      {
+        "key": "Reading",
+        "label": "Reading",
+        "count": 1,
+        "rows": ["01JBOOK0AAAAAAAAAAAAAAAAAA"],
+        "summaries": {}
+      },
+      {
+        "key": "Finished",
+        "label": "Finished",
+        "count": 1,
+        "rows": ["01JBOOK1AAAAAAAAAAAAAAAAAA"],
+        "summaries": {}
+      }
+    ],
+    "summaries": {},
+    "total": 3,
+    "shown": 3,
+    "offset": 0,
+    "next": null,
+    "problems": [],
+    "properties": [
+      {
+        "id": "file.name",
+        "label": "Name",
+        "source": "file",
+        "kind": "text",
+        "sourceName": "File Fact",
+        "directions": ["A to Z", "Z to A"]
+      },
+      {
+        "id": "cover",
+        "label": "cover",
+        "source": "note",
+        "type": "text",
+        "kind": "text",
+        "sourceName": "Text",
+        "directions": ["A to Z", "Z to A"]
+      },
+      {
+        "id": "rating",
+        "label": "rating",
+        "source": "note",
+        "type": "number",
+        "kind": "number",
+        "sourceName": "Number",
+        "directions": ["Low to High", "High to Low"]
+      },
+      {
+        "id": "status",
+        "label": "status",
+        "source": "note",
+        "type": "select",
+        "kind": "select",
+        "sourceName": "Select",
+        "directions": ["Options’ Order", "Reverse Order"]
+      },
+      {
+        "id": "file.folder",
+        "label": "Folder",
+        "source": "file",
+        "kind": "folder",
+        "sourceName": "File Fact",
+        "directions": ["A to Z", "Z to A"]
+      },
+      {
+        "id": "file.tags",
+        "label": "Tags",
+        "source": "file",
+        "type": "list",
+        "kind": "tags",
+        "sourceName": "File Fact",
+        "directions": ["A to Z", "Z to A"]
+      },
+      {
+        "id": "file.ctime",
+        "label": "Created",
+        "source": "file",
+        "type": "datetime",
+        "kind": "date",
+        "sourceName": "File Fact",
+        "directions": ["Old to New", "New to Old"]
+      },
+      {
+        "id": "file.mtime",
+        "label": "Modified",
+        "source": "file",
+        "type": "datetime",
+        "kind": "date",
+        "sourceName": "File Fact",
+        "directions": ["Old to New", "New to Old"]
+      },
+      {
+        "id": "file.size",
+        "label": "Size",
+        "source": "file",
+        "type": "number",
+        "kind": "number",
+        "sourceName": "File Fact",
+        "directions": ["Low to High", "High to Low"]
+      },
+      {
+        "id": "file.links",
+        "label": "Links",
+        "source": "file",
+        "type": "list",
+        "kind": "list",
+        "sourceName": "File Fact",
+        "directions": ["A to Z", "Z to A"]
+      },
+      {
+        "id": "file.backlinks",
+        "label": "Backlinks",
+        "source": "file",
+        "type": "list",
+        "kind": "list",
+        "sourceName": "File Fact",
+        "directions": ["A to Z", "Z to A"]
+      },
+      {
+        "id": "file.ext",
+        "label": "Extension",
+        "source": "file",
+        "kind": "text",
+        "sourceName": "File Fact",
+        "directions": ["A to Z", "Z to A"]
+      },
+      {
+        "id": "file.path",
+        "label": "Path",
+        "source": "file",
+        "kind": "text",
+        "sourceName": "File Fact",
+        "directions": ["A to Z", "Z to A"]
+      }
+    ],
+    "filters": {
+      "all": {
+        "kind": "group",
+        "mode": "all",
+        "items": []
+      },
+      "view": {
+        "kind": "group",
+        "mode": "all",
+        "items": []
+      },
+      "allText": "true",
+      "viewText": "true"
+    },
+    "titles": {
+      "01JBOOK0AAAAAAAAAAAAAAAAAA": "Dune",
+      "01JBOOK2AAAAAAAAAAAAAAAAAA": "Overstory",
+      "01JBOOK1AAAAAAAAAAAAAAAAAA": "Piranesi"
+    },
+    "laneKind": "property",
+    "lanes": [
+      {
+        "key": "To Read",
+        "label": "To Read",
+        "count": 1,
+        "rows": ["01JBOOK2AAAAAAAAAAAAAAAAAA"]
+      },
+      {
+        "key": "Reading",
+        "label": "Reading",
+        "count": 1,
+        "rows": ["01JBOOK0AAAAAAAAAAAAAAAAAA"]
+      },
+      {
+        "key": "Finished",
+        "label": "Finished",
+        "count": 1,
+        "rows": ["01JBOOK1AAAAAAAAAAAAAAAAAA"]
+      },
+      {
+        "key": null,
+        "label": "",
+        "count": 0,
+        "rows": []
+      }
+    ],
+    "folders": [],
+    "schema": {
+      "status": {
+        "type": "select",
+        "options": [
+          {
+            "value": "To Read",
+            "colour": "blue"
+          },
+          {
+            "value": "Reading",
+            "colour": "ochre"
+          },
+          {
+            "value": "Finished",
+            "colour": "moss"
+          }
+        ]
+      }
+    },
+    "summaryNames": [
+      "Average",
+      "Min",
+      "Max",
+      "Sum",
+      "Range",
+      "Median",
+      "Stddev",
+      "Earliest",
+      "Latest",
+      "Checked",
+      "Unchecked",
+      "Empty",
+      "Filled",
+      "Unique"
+    ],
+    "operators": {
+      "text": [
+        {
+          "op": "is",
+          "label": "Is",
+          "takesValue": true
+        },
+        {
+          "op": "isNot",
+          "label": "Is Not",
+          "takesValue": true
+        },
+        {
+          "op": "contains",
+          "label": "Contains",
+          "takesValue": true
+        },
+        {
+          "op": "notContains",
+          "label": "Does Not Contain",
+          "takesValue": true
+        },
+        {
+          "op": "isEmpty",
+          "label": "Is Empty",
+          "takesValue": false
+        },
+        {
+          "op": "isNotEmpty",
+          "label": "Is Not Empty",
+          "takesValue": false
+        }
+      ],
+      "select": [
+        {
+          "op": "is",
+          "label": "Is",
+          "takesValue": true
+        },
+        {
+          "op": "isNot",
+          "label": "Is Not",
+          "takesValue": true
+        },
+        {
+          "op": "isEmpty",
+          "label": "Is Empty",
+          "takesValue": false
+        },
+        {
+          "op": "isNotEmpty",
+          "label": "Is Not Empty",
+          "takesValue": false
+        }
+      ],
+      "number": [
+        {
+          "op": "is",
+          "label": "Is",
+          "takesValue": true
+        },
+        {
+          "op": "isNot",
+          "label": "Is Not",
+          "takesValue": true
+        },
+        {
+          "op": "atLeast",
+          "label": "Is At Least",
+          "takesValue": true
+        },
+        {
+          "op": "atMost",
+          "label": "Is At Most",
+          "takesValue": true
+        },
+        {
+          "op": "isEmpty",
+          "label": "Is Empty",
+          "takesValue": false
+        },
+        {
+          "op": "isNotEmpty",
+          "label": "Is Not Empty",
+          "takesValue": false
+        }
+      ],
+      "date": [
+        {
+          "op": "on",
+          "label": "Is On",
+          "takesValue": true
+        },
+        {
+          "op": "before",
+          "label": "Is Before",
+          "takesValue": true
+        },
+        {
+          "op": "after",
+          "label": "Is After",
+          "takesValue": true
+        },
+        {
+          "op": "isEmpty",
+          "label": "Is Empty",
+          "takesValue": false
+        },
+        {
+          "op": "isNotEmpty",
+          "label": "Is Not Empty",
+          "takesValue": false
+        }
+      ],
+      "checkbox": [
+        {
+          "op": "checked",
+          "label": "Is Checked",
+          "takesValue": false
+        },
+        {
+          "op": "unchecked",
+          "label": "Is Not Checked",
+          "takesValue": false
+        }
+      ],
+      "list": [
+        {
+          "op": "hasAny",
+          "label": "Has Any Of",
+          "takesValue": true
+        },
+        {
+          "op": "hasAll",
+          "label": "Has All Of",
+          "takesValue": true
+        },
+        {
+          "op": "hasNone",
+          "label": "Has None Of",
+          "takesValue": true
+        },
+        {
+          "op": "isEmpty",
+          "label": "Is Empty",
+          "takesValue": false
+        },
+        {
+          "op": "isNotEmpty",
+          "label": "Is Not Empty",
+          "takesValue": false
+        }
+      ],
+      "tags": [
+        {
+          "op": "hasTag",
+          "label": "Has",
+          "takesValue": true
+        },
+        {
+          "op": "notHasTag",
+          "label": "Has Not",
+          "takesValue": true
+        }
+      ],
+      "folder": [
+        {
+          "op": "inFolder",
+          "label": "Is In",
+          "takesValue": true
+        },
+        {
+          "op": "notInFolder",
+          "label": "Is Not In",
+          "takesValue": true
+        }
+      ]
+    },
+    "widths": {
+      "file.name": 260,
+      "status": 170,
+      "rating": 110
+    },
+    "newNote": {
+      "folderId": null,
+      "name": "the top level",
+      "automatic": true
+    }
+  },
+  "cards": {
+    "base": {
+      "id": "BASE",
+      "title": ""
+    },
+    "definition": {
+      "formulas": {},
+      "properties": {},
+      "summaries": {},
+      "views": [
+        {
+          "type": "table",
+          "name": "Table",
+          "order": ["file.name", "status", "rating"],
+          "sort": [
+            {
+              "property": "rating",
+              "direction": "ASC"
+            }
+          ],
+          "filters": {
+            "and": ["rating <= 4"]
+          },
+          "id": "view-table"
+        },
+        {
+          "type": "kanban",
+          "name": "By Status",
+          "order": ["file.name", "status", "rating"],
+          "groupBy": {
+            "property": "status",
+            "direction": "ASC"
+          },
+          "id": "view-by-status"
+        },
+        {
+          "type": "cards",
+          "name": "Covers",
+          "order": ["file.name", "status", "rating"],
+          "settings": {
+            "image": "cover"
+          },
+          "id": "view-covers"
+        }
+      ]
+    },
+    "view": {
+      "id": "view-covers",
+      "name": "Covers",
+      "type": "cards"
+    },
+    "columns": [
+      {
+        "id": "file.name",
+        "label": "Name"
+      },
+      {
+        "id": "status",
+        "label": "status"
+      },
+      {
+        "id": "rating",
+        "label": "rating"
+      }
+    ],
+    "rows": [
+      {
+        "id": "01JBOOK0AAAAAAAAAAAAAAAAAA",
+        "path": "Dune.md",
+        "values": {
+          "file.name": "Dune.md",
+          "status": "Finished",
+          "rating": 5
+        }
+      },
+      {
+        "id": "01JBOOK2AAAAAAAAAAAAAAAAAA",
+        "path": "Overstory.md",
+        "values": {
+          "file.name": "Overstory.md",
+          "status": "To Read",
+          "rating": 3
+        }
+      },
+      {
+        "id": "01JBOOK1AAAAAAAAAAAAAAAAAA",
+        "path": "Piranesi.md",
+        "values": {
+          "file.name": "Piranesi.md",
+          "status": "Finished",
+          "rating": 1
+        }
+      },
+      {
+        "id": "NEWNOTE",
+        "path": "Untitled.md",
+        "values": {
+          "file.name": "Untitled.md",
+          "status": "Reading",
+          "rating": null
+        }
+      }
+    ],
+    "groups": null,
+    "summaries": {},
+    "total": 4,
+    "shown": 4,
+    "offset": 0,
+    "next": null,
+    "problems": [],
+    "properties": [
+      {
+        "id": "file.name",
+        "label": "Name",
+        "source": "file",
+        "kind": "text",
+        "sourceName": "File Fact",
+        "directions": ["A to Z", "Z to A"]
+      },
+      {
+        "id": "cover",
+        "label": "cover",
+        "source": "note",
+        "type": "text",
+        "kind": "text",
+        "sourceName": "Text",
+        "directions": ["A to Z", "Z to A"]
+      },
+      {
+        "id": "rating",
+        "label": "rating",
+        "source": "note",
+        "type": "number",
+        "kind": "number",
+        "sourceName": "Number",
+        "directions": ["Low to High", "High to Low"]
+      },
+      {
+        "id": "status",
+        "label": "status",
+        "source": "note",
+        "type": "select",
+        "kind": "select",
+        "sourceName": "Select",
+        "directions": ["Options’ Order", "Reverse Order"]
+      },
+      {
+        "id": "file.folder",
+        "label": "Folder",
+        "source": "file",
+        "kind": "folder",
+        "sourceName": "File Fact",
+        "directions": ["A to Z", "Z to A"]
+      },
+      {
+        "id": "file.tags",
+        "label": "Tags",
+        "source": "file",
+        "type": "list",
+        "kind": "tags",
+        "sourceName": "File Fact",
+        "directions": ["A to Z", "Z to A"]
+      },
+      {
+        "id": "file.ctime",
+        "label": "Created",
+        "source": "file",
+        "type": "datetime",
+        "kind": "date",
+        "sourceName": "File Fact",
+        "directions": ["Old to New", "New to Old"]
+      },
+      {
+        "id": "file.mtime",
+        "label": "Modified",
+        "source": "file",
+        "type": "datetime",
+        "kind": "date",
+        "sourceName": "File Fact",
+        "directions": ["Old to New", "New to Old"]
+      },
+      {
+        "id": "file.size",
+        "label": "Size",
+        "source": "file",
+        "type": "number",
+        "kind": "number",
+        "sourceName": "File Fact",
+        "directions": ["Low to High", "High to Low"]
+      },
+      {
+        "id": "file.links",
+        "label": "Links",
+        "source": "file",
+        "type": "list",
+        "kind": "list",
+        "sourceName": "File Fact",
+        "directions": ["A to Z", "Z to A"]
+      },
+      {
+        "id": "file.backlinks",
+        "label": "Backlinks",
+        "source": "file",
+        "type": "list",
+        "kind": "list",
+        "sourceName": "File Fact",
+        "directions": ["A to Z", "Z to A"]
+      },
+      {
+        "id": "file.ext",
+        "label": "Extension",
+        "source": "file",
+        "kind": "text",
+        "sourceName": "File Fact",
+        "directions": ["A to Z", "Z to A"]
+      },
+      {
+        "id": "file.path",
+        "label": "Path",
+        "source": "file",
+        "kind": "text",
+        "sourceName": "File Fact",
+        "directions": ["A to Z", "Z to A"]
+      }
+    ],
+    "filters": {
+      "all": {
+        "kind": "group",
+        "mode": "all",
+        "items": []
+      },
+      "view": {
+        "kind": "group",
+        "mode": "all",
+        "items": []
+      },
+      "allText": "true",
+      "viewText": "true"
+    },
+    "titles": {
+      "01JBOOK0AAAAAAAAAAAAAAAAAA": "Dune",
+      "01JBOOK2AAAAAAAAAAAAAAAAAA": "Overstory",
+      "01JBOOK1AAAAAAAAAAAAAAAAAA": "Piranesi",
+      "NEWNOTE": ""
+    },
+    "pictures": {
+      "01JBOOK0AAAAAAAAAAAAAAAAAA": {
+        "kind": "colour",
+        "colour": "#b8862b"
+      }
+    },
+    "folders": [],
+    "schema": {
+      "status": {
+        "type": "select",
+        "options": [
+          {
+            "value": "To Read",
+            "colour": "blue"
+          },
+          {
+            "value": "Reading",
+            "colour": "ochre"
+          },
+          {
+            "value": "Finished",
+            "colour": "moss"
+          }
+        ]
+      }
+    },
+    "summaryNames": [
+      "Average",
+      "Min",
+      "Max",
+      "Sum",
+      "Range",
+      "Median",
+      "Stddev",
+      "Earliest",
+      "Latest",
+      "Checked",
+      "Unchecked",
+      "Empty",
+      "Filled",
+      "Unique"
+    ],
+    "operators": {
+      "text": [
+        {
+          "op": "is",
+          "label": "Is",
+          "takesValue": true
+        },
+        {
+          "op": "isNot",
+          "label": "Is Not",
+          "takesValue": true
+        },
+        {
+          "op": "contains",
+          "label": "Contains",
+          "takesValue": true
+        },
+        {
+          "op": "notContains",
+          "label": "Does Not Contain",
+          "takesValue": true
+        },
+        {
+          "op": "isEmpty",
+          "label": "Is Empty",
+          "takesValue": false
+        },
+        {
+          "op": "isNotEmpty",
+          "label": "Is Not Empty",
+          "takesValue": false
+        }
+      ],
+      "select": [
+        {
+          "op": "is",
+          "label": "Is",
+          "takesValue": true
+        },
+        {
+          "op": "isNot",
+          "label": "Is Not",
+          "takesValue": true
+        },
+        {
+          "op": "isEmpty",
+          "label": "Is Empty",
+          "takesValue": false
+        },
+        {
+          "op": "isNotEmpty",
+          "label": "Is Not Empty",
+          "takesValue": false
+        }
+      ],
+      "number": [
+        {
+          "op": "is",
+          "label": "Is",
+          "takesValue": true
+        },
+        {
+          "op": "isNot",
+          "label": "Is Not",
+          "takesValue": true
+        },
+        {
+          "op": "atLeast",
+          "label": "Is At Least",
+          "takesValue": true
+        },
+        {
+          "op": "atMost",
+          "label": "Is At Most",
+          "takesValue": true
+        },
+        {
+          "op": "isEmpty",
+          "label": "Is Empty",
+          "takesValue": false
+        },
+        {
+          "op": "isNotEmpty",
+          "label": "Is Not Empty",
+          "takesValue": false
+        }
+      ],
+      "date": [
+        {
+          "op": "on",
+          "label": "Is On",
+          "takesValue": true
+        },
+        {
+          "op": "before",
+          "label": "Is Before",
+          "takesValue": true
+        },
+        {
+          "op": "after",
+          "label": "Is After",
+          "takesValue": true
+        },
+        {
+          "op": "isEmpty",
+          "label": "Is Empty",
+          "takesValue": false
+        },
+        {
+          "op": "isNotEmpty",
+          "label": "Is Not Empty",
+          "takesValue": false
+        }
+      ],
+      "checkbox": [
+        {
+          "op": "checked",
+          "label": "Is Checked",
+          "takesValue": false
+        },
+        {
+          "op": "unchecked",
+          "label": "Is Not Checked",
+          "takesValue": false
+        }
+      ],
+      "list": [
+        {
+          "op": "hasAny",
+          "label": "Has Any Of",
+          "takesValue": true
+        },
+        {
+          "op": "hasAll",
+          "label": "Has All Of",
+          "takesValue": true
+        },
+        {
+          "op": "hasNone",
+          "label": "Has None Of",
+          "takesValue": true
+        },
+        {
+          "op": "isEmpty",
+          "label": "Is Empty",
+          "takesValue": false
+        },
+        {
+          "op": "isNotEmpty",
+          "label": "Is Not Empty",
+          "takesValue": false
+        }
+      ],
+      "tags": [
+        {
+          "op": "hasTag",
+          "label": "Has",
+          "takesValue": true
+        },
+        {
+          "op": "notHasTag",
+          "label": "Has Not",
+          "takesValue": true
+        }
+      ],
+      "folder": [
+        {
+          "op": "inFolder",
+          "label": "Is In",
+          "takesValue": true
+        },
+        {
+          "op": "notInFolder",
+          "label": "Is Not In",
+          "takesValue": true
+        }
+      ]
+    },
+    "widths": {
+      "file.name": 260,
+      "status": 170,
+      "rating": 110
+    },
+    "newNote": {
+      "folderId": null,
+      "name": "the top level",
+      "automatic": true
+    }
+  }
+}

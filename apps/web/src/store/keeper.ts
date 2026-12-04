@@ -11,10 +11,13 @@
  * A626, A711).
  */
 import type { NoteLink } from '@penmoss/core/links';
+import type { NoteKind } from '@penmoss/model/note';
 import {
   linksField,
+  valuesField,
   type NoteRecord,
   type PropertyTypes,
+  type PropertyValues,
   type ReplicaStore,
 } from '@penmoss/model/record';
 import type { Replica, UpdateInfo } from '@penmoss/model/replica';
@@ -42,6 +45,12 @@ export interface ReplicaKeeperOptions {
   readonly tags?: () => string[];
   /** Reads its properties' names and types (`propertyTypesOf` from `./properties`, PEN-208). */
   readonly propertyTypes?: () => PropertyTypes;
+  /** Reads its properties' values (`propertyValuesOf`) and kind (`kindOf`), for bases (B5). */
+  readonly values?: () => {
+    readonly properties: PropertyValues;
+    readonly kind: NoteKind;
+    readonly createdAt?: number | undefined;
+  };
   /**
    * Merges a record someone else stored (another window) with this keeper's (`mergeRecords`
    * from `./records`). Without it a write replaces the stored record.
@@ -128,6 +137,7 @@ export class ReplicaKeeper {
     deletedAt?: number;
     deletedFrom?: string | null;
     links?: readonly NoteLink[] | undefined;
+    picture?: string | undefined;
     at: number;
   } | null = null;
   /** The last write reused an old text, so a refresh write is due. */
@@ -337,12 +347,15 @@ export class ReplicaKeeper {
       title,
       tags,
       propertyTypes,
+      values,
       deleted,
       trashInfo,
       textIntervalMs = 2000,
     } = this.options;
-    // Always current, as the title is (a few attributes): Add Property… suggests them.
+    // Always current, as the title is (a few attributes): Add Property… suggests them, and an
+    // open base shows a value just typed.
     const types = propertyTypes?.() ?? {};
+    const read = values?.();
     const now = Date.now();
     let described = this.described;
     // A description that catches up with content changed since the last one (the trailing
@@ -356,6 +369,7 @@ export class ReplicaKeeper {
         ...(tags ? { tags: tags() } : {}),
         deleted: deleted?.() ?? false,
         links: replica.links?.(),
+        picture: replica.picture?.(),
         at: now,
       };
       const trash = described.deleted ? trashInfo?.() : undefined;
@@ -377,8 +391,9 @@ export class ReplicaKeeper {
       ...(title ? { title: title() } : {}),
       ...(described.tags !== undefined ? { tags: described.tags } : {}),
       ...(Object.keys(types).length > 0 ? { propertyTypes: types } : {}),
+      ...(read ? valuesField(read.properties, read.kind, read.createdAt) : {}),
       ...(described.deleted ? { deleted: true } : {}),
-      ...linksField(described.links),
+      ...linksField(described.links, described.picture),
       ...(described.deletedAt !== undefined ? { deletedAt: described.deletedAt } : {}),
       ...(described.deletedFrom !== undefined ? { deletedFrom: described.deletedFrom } : {}),
       updatedAt: caughtUp ? now : (this.contentAt ?? now),

@@ -3,10 +3,20 @@ package app.penmoss.engine.git
 import app.penmoss.engine.api.ActivityUndone
 import app.penmoss.engine.api.AgentActivityList
 import app.penmoss.engine.api.AgentSessionList
+import app.penmoss.engine.api.BaseChanged
+import app.penmoss.engine.api.BaseExport
+import app.penmoss.engine.api.BaseFormulaCheck
+import app.penmoss.engine.api.BaseNoteMade
+import app.penmoss.engine.api.BaseQueryReply
+import app.penmoss.engine.api.BaseScreenReply
 import app.penmoss.engine.api.AiNoteStatus
 import app.penmoss.engine.api.AiNowAnswer
 import app.penmoss.engine.api.PropertyName
 import app.penmoss.engine.api.PropertyNameList
+import app.penmoss.engine.api.PropertyOption
+import app.penmoss.engine.api.PropertySchemaList
+import app.penmoss.engine.api.PropertySchemaSet
+import app.penmoss.engine.api.SchemaProperty
 import app.penmoss.engine.api.BacklinksReply
 import app.penmoss.engine.api.BatchEntry
 import app.penmoss.engine.api.BatchReply
@@ -19,6 +29,7 @@ import app.penmoss.engine.api.ClipNote
 import app.penmoss.engine.api.ClipRead
 import app.penmoss.engine.api.DailyNoteRef
 import app.penmoss.engine.api.DeviceSettingsReply
+import app.penmoss.engine.api.CreatedBase
 import app.penmoss.engine.api.DuplicatedNote
 import app.penmoss.engine.api.FiledNote
 import app.penmoss.engine.api.FolderPatch
@@ -142,6 +153,95 @@ class GitNotebookApi(
 
     override suspend fun duplicateNote(noteId: String): DuplicatedNote =
         read("duplicateNote", DuplicatedNote.serializer()) { put("id", noteId) }
+
+    override suspend fun createBase(folderId: String?): CreatedBase =
+        read("createBase", CreatedBase.serializer()) { put("folderId", folderId?.let(::JsonPrimitive) ?: JsonNull) }
+
+    override suspend fun propertySchema(): List<SchemaProperty> =
+        read("propertySchema", PropertySchemaList.serializer()).properties
+
+    override suspend fun queryBase(baseId: String, view: String?, offset: Int, limit: Int?, thisId: String?): BaseQueryReply =
+        read("queryBase", BaseQueryReply.serializer()) {
+            put("id", baseId)
+            view?.let { put("view", it) }
+            put("offset", offset)
+            limit?.let { put("limit", it) }
+            thisId?.let { put("thisId", it) }
+        }
+
+    override suspend fun baseScreen(baseId: String, view: String?, offset: Int, limit: Int?): BaseScreenReply =
+        read("baseScreen", BaseScreenReply.serializer()) {
+            put("id", baseId)
+            view?.let { put("view", it) }
+            put("offset", offset)
+            limit?.let { put("limit", it) }
+        }
+
+    override suspend fun changeBase(baseId: String, change: JsonObject): BaseChanged =
+        read("changeBase", BaseChanged.serializer()) {
+            put("id", baseId)
+            put("change", change)
+        }
+
+    override suspend fun checkBaseFormula(baseId: String, view: String?, name: String, expression: String): BaseFormulaCheck =
+        read("checkBaseFormula", BaseFormulaCheck.serializer()) {
+            put("id", baseId)
+            view?.let { put("view", it) }
+            put("name", name)
+            put("expression", expression)
+        }
+
+    override suspend fun exportBase(baseId: String, view: String?, format: String): BaseExport =
+        read("exportBase", BaseExport.serializer()) {
+            put("id", baseId)
+            view?.let { put("view", it) }
+            put("format", format)
+        }
+
+    override suspend fun newNoteInBase(baseId: String, view: String?, lane: JsonElement?): BaseNoteMade =
+        read("newNoteInBase", BaseNoteMade.serializer()) {
+            put("id", baseId)
+            view?.let { put("view", it) }
+            lane?.let { put("lane", it) }
+        }
+
+    override suspend fun moveBaseCard(baseId: String, view: String?, noteId: String, lane: JsonElement) {
+        call("moveBaseCard") {
+            put("id", baseId)
+            view?.let { put("view", it) }
+            put("note", noteId)
+            put("lane", lane)
+        }
+    }
+
+    override suspend fun setBaseCell(noteId: String, name: String, value: JsonElement) {
+        call("setBaseCell") {
+            put("note", noteId)
+            put("name", name)
+            put("value", value)
+        }
+    }
+
+    override suspend fun setPropertySchema(
+        name: String,
+        type: String?,
+        options: List<PropertyOption>?,
+        renames: Map<String, String>,
+    ): PropertySchemaSet = read("setPropertySchema", PropertySchemaSet.serializer()) {
+        put("name", name)
+        put("type", type?.let(::JsonPrimitive) ?: JsonNull)
+        if (options != null) {
+            put("options", JsonArray(options.map { JsonObject(mapOf("value" to JsonPrimitive(it.value), "colour" to JsonPrimitive(it.colour))) }))
+        }
+        if (renames.isNotEmpty()) put("renames", JsonObject(renames.mapValues { JsonPrimitive(it.value) }))
+    }
+
+    override suspend fun addPropertyOptions(name: String, values: List<String>) {
+        call("addPropertyOptions", buildJsonObject {
+            put("name", name)
+            put("values", JsonArray(values.map(::JsonPrimitive)))
+        })
+    }
 
     override suspend fun transferBundle(notes: List<String>, folders: List<String>): JsonObject =
         read("transferBundle", TransferBundleReply.serializer(), transferItems(notes, folders)).bundle

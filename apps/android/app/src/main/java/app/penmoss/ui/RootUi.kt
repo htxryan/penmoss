@@ -291,6 +291,19 @@ internal class RootUi(
         }
     }
 
+    /** New Base (PEN-27): a base in [folderId] (null: the top level), opened, as the Mac's. */
+    fun newBase(folderId: String?) {
+        // Outlives the screen: a base the person asked for.
+        keep {
+            try {
+                openNote(app.penmoss.ui.bases.newBase(graph, folderId))
+            } catch (error: Exception) {
+                if (error is kotlinx.coroutines.CancellationException) throw error
+                say(Said(app.penmoss.ui.bases.newBaseFailed(error), SnackbarTone.Error))
+            }
+        }
+    }
+
     /** Opens Move to Notebook…'s or Copy to Notebook…'s picker for one note (PEN-217). */
     fun transferNote(note: NoteItem, move: Boolean) {
         transferring = TransferJob(listOf(note.id), emptyList(), move, "“${Items.noteTitle(note.title)}”")
@@ -582,6 +595,11 @@ internal fun RootDialogs(root: RootUi) {
             onNewNoteHere = {
                 root.folderActing = null
                 root.newNote(folder.id)
+            },
+            // New Base Here (PEN-27): a base filtered to this folder, opened.
+            onNewBaseHere = {
+                root.folderActing = null
+                root.newBase(folder.id)
             },
             onTransfer = others?.let {
                 { move ->

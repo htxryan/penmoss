@@ -90,7 +90,8 @@ export class LocalTransfer {
    */
   async bundle(items: TransferItems): Promise<TransferBundle> {
     const snapshot = readWorkspace(this.workspace);
-    const live = new Map(this.notes.live().map((note) => [note.id, note]));
+    // A folder's bases go with it (PEN-27).
+    const live = new Map(this.notes.live({ bases: true }).map((note) => [note.id, note]));
     const byId = new Map(snapshot.folders.map((folder) => [folder.id, folder]));
     const named = new Set(items.folders ?? []);
     for (const id of named) {

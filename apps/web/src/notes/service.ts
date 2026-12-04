@@ -15,22 +15,26 @@
 import { ulid } from '@penmoss/core/ids';
 import type { DocJson, NoteLink } from '@penmoss/core/links';
 import { type NoteText } from '../store/idb';
-import { type NoteMeta, type NoteRecord } from '@penmoss/model/record';
-import { toMeta } from '@penmoss/model/records';
+import { type NoteMeta, type NoteRecord, valuesField } from '@penmoss/model/record';
+import { createdOf, toMeta } from '@penmoss/model/records';
 import { Attachments } from '../store/attachments';
 import { ReplicaKeeper, type ReplicaSnapshot } from '../store/keeper';
-import { initNote, isoWithOffset } from '@penmoss/model/note';
+import type { BaseDefinition, BaseNote } from '@penmoss/core/bases';
+import { writeBase } from '@penmoss/model/base';
+import { initNote, isoWithOffset, type NoteKind } from '@penmoss/model/note';
 import { periodicNoteId, periodicSalt, type PeriodKind } from '@penmoss/core/periodic';
 import {
+  fillRecord,
   linksField,
   needsLinks,
+  needsValues,
   newRev,
   recordFromUpdates,
-  withLinks,
 } from '@penmoss/model/records';
 import { type TagChange } from '@penmoss/model/tags';
 import { bodyJson, createYjs14Replica } from '@penmoss/model/yjs14';
 import { applyLive, mergeNotes, sameListing, type LiveNote, type NoteListEntry } from './list';
+import { changeOptions } from './option-changes';
 import { TagChanges } from './tag-changes';
 import {
   type AppSyncState,
@@ -359,25 +363,34 @@ export class Notes {
   }
 
   /**
-   * Computes, in the background, the links of notes stored before T16 (or by a build with an
-   * older `LINKS_VERSION`): once each, stored in the record, one note at a time so the page stays
-   * responsive. Their links show in the graph and Backlinks as they come; a note with none is
-   * never revisited.
+   * Fills in, in the background, what records stored by an older build lack: the links of notes
+   * stored before T16 (or with an older `LINKS_VERSION`), and the property values and kind of
+   * notes stored before B5 (an older `VALUES_VERSION`). Once each, stored in the record, one note
+   * at a time so the page stays responsive. Their links show in the graph and Backlinks, and
+   * their values in bases, as they come; a note with none is never revisited.
    */
   private fillLinks(): void {
     if (this.linksFilling) return;
-    const pending = [...this.local.values()].filter((meta) => !meta.deleted && needsLinks(meta));
+    const stale = (record: NoteMeta | NoteRecord) =>
+      (!record.deleted && needsLinks(record)) || needsValues(record);
+    const pending = [...this.local.values()].filter(stale);
     if (pending.length === 0) return;
     this.linksFilling = (async () => {
       const store = await this.localStore();
       let found = false;
       for (const { noteId } of pending) {
         const stored = await store.update(noteId, (current) =>
-          current && needsLinks(current) ? withLinks(current) : null,
+          current && stale(current) ? fillRecord(current) : null,
         );
         if (stored) {
-          this.local.set(noteId, toMeta(stored));
-          found ||= Boolean(stored.links?.length);
+          const before = this.local.get(noteId);
+          const meta = toMeta(stored);
+          this.local.set(noteId, meta);
+          // Links to draw, or values and kinds the list now carries for bases.
+          found ||=
+            Boolean(stored.links?.length) ||
+            meta.properties !== undefined ||
+            (meta.kind ?? 'note') !== (before?.kind ?? 'note');
         }
         await new Promise((resolve) => setTimeout(resolve, 0));
       }
@@ -400,6 +413,10 @@ export class Notes {
     return false;
   };
 
+  /** What a known id is (PEN-27): a base opens as a base. Null when it isn't listed yet. */
+  kindOf = (id: string): NoteKind | null =>
+    this.local.get(id)?.kind ?? this.live.get(id)?.kind ?? (this.local.has(id) ? 'note' : null);
+
   /**
    * Creates an empty note on this device and returns its id at once; the IndexedDB write
    * finishes in the background (`settled`). Its title field takes focus when it opens.
@@ -409,12 +426,16 @@ export class Notes {
     options: {
       readonly title?: string;
       readonly focus?: boolean;
+      /** Makes a base with this definition instead of a note (PEN-27). */
+      readonly base?: BaseDefinition;
     } = {},
   ): string {
     const id = ulid(now.getTime());
     const title = options.title?.replace(/[\r\n]+/g, ' ').trim() ?? '';
     const replica = createYjs14Replica();
-    initNote(replica.doc, { id, created: isoWithOffset(now), kind: 'note' }, title);
+    const kind = options.base ? 'base' : 'note';
+    initNote(replica.doc, { id, created: isoWithOffset(now), kind }, title);
+    if (options.base) writeBase(replica.doc, options.base);
     const record: NoteRecord = {
       noteId: id,
       engine: replica.engine,
@@ -423,6 +444,7 @@ export class Notes {
       text: '',
       title,
       ...linksField([]),
+      ...valuesField({}, kind, createdOf(replica.doc)),
       updatedAt: now.getTime(),
       unsynced: true,
       rev: newRev(),
@@ -430,7 +452,11 @@ export class Notes {
     replica.destroy();
     // A note created from a link (T16) keeps the focus where it is.
     if (options.focus !== false) this.focusTitleOf = id;
-    this.live.set(id, { title, updatedAt: record.updatedAt });
+    this.live.set(id, {
+      title,
+      updatedAt: record.updatedAt,
+      ...(kind === 'base' ? { kind } : {}),
+    });
     this.changed();
     // Only if nothing is stored yet: a retry must not overwrite edits saved meanwhile.
     const written = untilStored(async () =>
@@ -514,7 +540,9 @@ export class Notes {
   localLinks(): LocalLinks[] {
     const out: LocalLinks[] = [];
     for (const meta of this.local.values()) {
-      if (meta.deleted || this.deleted.has(meta.noteId) || isReserved(meta.noteId)) continue;
+      // A base links nowhere and is linked from nowhere: it is no note (PEN-27).
+      if (meta.deleted || meta.kind === 'base') continue;
+      if (this.deleted.has(meta.noteId) || isReserved(meta.noteId)) continue;
       out.push({
         id: meta.noteId,
         title: this.live.get(meta.noteId)?.title ?? meta.title,
@@ -527,12 +555,46 @@ export class Notes {
     return out;
   }
 
+  /**
+   * Every listed note as a base sees it (PEN-268): its record's values, kind, tags and links (an
+   * open note's own, as it changes), bases and Trash left out. `place` gives each its folder path
+   * and rendered path, which the workspace knows.
+   */
+  baseNotes(place: (id: string) => Pick<BaseNote, 'folderPath' | 'path'>): BaseNote[] {
+    const out: BaseNote[] = [];
+    for (const meta of this.local.values()) {
+      if (meta.deleted || meta.kind === 'base') continue;
+      if (this.deleted.has(meta.noteId) || isReserved(meta.noteId)) continue;
+      const live = this.live.get(meta.noteId);
+      out.push({
+        id: meta.noteId,
+        title: live?.title ?? meta.title,
+        ...(meta.kind !== undefined ? { kind: meta.kind } : {}),
+        ...place(meta.noteId),
+        // A record from before its created time was kept reads as made when last changed.
+        createdAt: meta.createdAt ?? meta.updatedAt,
+        updatedAt: Math.max(meta.updatedAt, live?.updatedAt ?? 0),
+        size: meta.bytes,
+        tags: live?.tags ?? meta.tags,
+        links: live?.links ?? meta.links ?? [],
+        properties: meta.properties,
+        propertyTypes: meta.propertyTypes,
+        ...(meta.picture !== undefined ? { picture: meta.picture } : {}),
+      });
+    }
+    return out;
+  }
+
   /** Every local note's title and text (unlinked mentions, T16). */
   async localTexts(): Promise<NoteText[]> {
     const store = await this.localStore();
     const texts = (await store.listTexts?.()) ?? [];
     return texts.filter(
-      (note) => !note.deleted && !this.deleted.has(note.noteId) && !isReserved(note.noteId),
+      (note) =>
+        !note.deleted &&
+        note.kind !== 'base' &&
+        !this.deleted.has(note.noteId) &&
+        !isReserved(note.noteId),
     );
   }
 
@@ -736,6 +798,30 @@ export class Notes {
   /** Tag renames, merges and deletes in this notebook's notes, with Undo (`TagChanges`). */
   changeTags(changes: readonly TagChange[]): Promise<TagChangeResult> {
     return this.tags.change(changes);
+  }
+
+  /**
+   * Edit Options… (PEN-267): renamed options' new text and deleted options gone in every note of
+   * this notebook whose `name` holds them. Resolves with the notes changed.
+   */
+  changeOptions(
+    name: string,
+    renames: Readonly<Record<string, string>>,
+    deleted: ReadonlySet<string>,
+  ): Promise<string[]> {
+    return changeOptions(
+      {
+        localStore: () => this.localStore(),
+        refreshLocal: () => this.refreshLocal(),
+        listed: () => this.entries,
+        openDoc: (id) =>
+          [...this.open].find((note) => note.id === id && note.isLoaded)?.replica.doc ?? null,
+        isReserved: (id) => isReserved(id),
+      },
+      name,
+      renames,
+      deleted,
+    );
   }
 
   /** Resolves once no tag rename is running (tests). */

@@ -44,10 +44,10 @@ class RoomSyncStore(
             // Filed before it was ever indexed: listed (untitled) until /sync/changes names it.
             notes.insertIgnore(NoteEntity(placement.id))
             notes.place(placement.id, placement.folderId, placement.position)
-            // A daily or weekly note's identity from the tree (T40 P5): a tree lists every
-            // note, so the calendar's marks are complete; older servers send neither.
-            val kind = journalKind(placement.kind)
-            if (kind != "note" && placement.period != null) {
+            // A daily or weekly note's identity from the tree (T40 P5), or a base's (PEN-27): a
+            // tree lists every note, so the calendar's marks are complete; older servers send neither.
+            val kind = noteKind(placement.kind)
+            if (kind == BASE_KIND || kind != "note" && placement.period != null) {
                 notes.updateKindPeriod(placement.id, kind, placement.period)
             }
         }
@@ -100,7 +100,7 @@ class RoomSyncStore(
             // A row from a server older than T40 P5 carries no kind: what Room holds stands, as
             // the tree's rule is (review N2). Identity never changes, so a row with one is right.
             val held = if (changed.kind == null) notes.note(changed.id) else null
-            val kind = if (held != null) held.kind else journalKind(changed.kind)
+            val kind = if (held != null) held.kind else noteKind(changed.kind)
             val period = if (held != null) held.period else changed.period?.takeIf { kind != "note" }
             // The title this phone gave it stands while it has edits the server lacks, as its tags
             // do (PEN-177): the open note's poll asks for changes before it sends the note's edits,
@@ -114,8 +114,11 @@ class RoomSyncStore(
             )
             // Its tags (T40 P6): only from the row that landed, never an older one, and never over
             // the page's own while this phone has edits the server lacks (review S5).
+            // Its property values (B5), on the same terms: a base shows the server's once the
+            // phone's own edits are in it.
             if (notes.note(changed.id)?.clock == changed.clock && updates.count(changed.id, UpdateEntity.PENDING) == 0) {
                 index.saveTags(changed.id, changed.tags)
+                index.saveProperties(changed.id, changed.properties)
             }
             trash.settleTrashChange(changed.id, changed.deleted, changed.seq)
             // Which notes it links to (T40 P7, A473). A note with edits not sent yet keeps what the
@@ -205,6 +208,9 @@ class RoomSyncStore(
     }
 }
 
-/** A `/sync` row's kind, as Room holds it: daily or weekly, else `note` (T40 P5). */
+/** A `/sync` row's kind, as Room holds it: daily, weekly or base, else `note` (T40 P5, PEN-27). */
+internal fun noteKind(kind: String?): String =
+    if (kind == "daily" || kind == "weekly" || kind == BASE_KIND) kind else "note"
 
-internal fun journalKind(kind: String?): String = if (kind == "daily" || kind == "weekly") kind else "note"
+/** A base's kind (PEN-27): its own row and icon, and no part of the note lists. */
+const val BASE_KIND = "base"

@@ -142,9 +142,9 @@ export function NoteTreeRow({
       <span className="twisty" data-empty="" aria-hidden="true" />
       {renaming ? (
         <span className="tree-link">
-          <NoteIcon />
+          {row.base ? <BaseIcon /> : <NoteIcon />}
           <NameInput
-            label={`Rename note ${row.title}`}
+            label={`Rename ${row.base ? 'base' : 'note'} ${row.title}`}
             initial={row.untitled ? '' : row.title}
             placeholder="Untitled"
             onCommit={onRename}
@@ -161,7 +161,7 @@ export function NoteTreeRow({
           data-untracked="its row is the control, this link only names it"
           data-untitled={row.untitled ? '' : undefined}
         >
-          <NoteIcon />
+          {row.base ? <BaseIcon /> : <NoteIcon />}
           <span className="tree-label">{row.title}</span>
         </a>
       )}
@@ -257,5 +257,6 @@ function NameInput({
 
 const FolderIcon = () => <Icon name="folder" className="tree-icon" />;
 const NoteIcon = () => <Icon name="file" className="tree-icon" />;
+const BaseIcon = () => <Icon name="base" className="tree-icon" />;
 const ChevronIcon = () => <Icon name="chevR" size={12} className="chevron" />;
 const PlusIcon = () => <Icon name="plus" size={14} />;

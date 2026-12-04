@@ -4,14 +4,14 @@
  * against (A121); how a link resolves; and the refusal every part throws.
  */
 import { type LinkResolver } from '@penmoss/core';
-import { extractLinks, type DocJson, type NoteLink } from '@penmoss/core/links';
+import { extractLinks, firstPicture, type DocJson, type NoteLink } from '@penmoss/core/links';
 import { noteSections, type NoteSection } from '@penmoss/core/search';
 import { type FolderRecord } from '@penmoss/core/workspace';
 import { type EditFailure } from '@penmoss/model/edit-engine';
 import { readNoteState, renderNote } from '@penmoss/model/markdown';
 import { isDeleted, readIdentity } from '@penmoss/model/note';
-import { propertyTypesOf } from '@penmoss/model/properties';
-import type { PropertyType } from '@penmoss/core/properties';
+import { propertyTypesOf, propertyValuesOf } from '@penmoss/model/properties';
+import type { PropertyType, PropertyValue } from '@penmoss/core/properties';
 import { readWorkspace } from '@penmoss/model/workspace';
 import * as Y from '@y/y';
 import type { GitNotebookEngine } from '../engine';
@@ -61,6 +61,10 @@ export interface NoteInfo {
   readonly links: NoteLink[];
   /** Its properties' names and types (PEN-208), for the names other notes use. */
   readonly propertyTypes: Readonly<Record<string, PropertyType>>;
+  /** Its properties' values by name, in order (B5): what bases query. */
+  readonly properties: Readonly<Record<string, PropertyValue>>;
+  /** Its first picture's `src` (PEN-270): Cards' The Note's First Picture. */
+  readonly picture?: string;
 }
 
 /** A note id as the notes API takes one. */
@@ -95,6 +99,8 @@ export class NoteCatalog {
     const identity = readIdentity(doc);
     const created = identity.created ? Date.parse(identity.created) : 0;
     const dirtyAt = this.engine.replica.state.dirty[id] ?? 0;
+    const body = state.body.toJSON() as DocJson;
+    const picture = firstPicture(body);
     const info: NoteInfo = {
       id,
       rev,
@@ -108,10 +114,12 @@ export class NoteCatalog {
       description: state.description ?? null,
       text: rendered.text,
       headings: rendered.headings,
-      sections: noteSections(state.body.toJSON() as DocJson),
+      sections: noteSections(body),
       deleted: isDeleted(doc),
-      links: extractLinks(state.body.toJSON() as DocJson),
+      links: extractLinks(body),
       propertyTypes: propertyTypesOf(doc),
+      properties: propertyValuesOf(doc),
+      ...(picture ? { picture } : {}),
     };
     this.cache.set(id, info);
     return info;
@@ -122,20 +130,24 @@ export class NoteCatalog {
     return this.cache.get(id);
   }
 
-  /** Every note of the notebook (registered and not purged), in Trash or not. */
-  all(): NoteInfo[] {
+  /**
+   * Every note of the notebook (registered and not purged), in Trash or not. Bases (PEN-27) are
+   * left out unless `bases`: search, tags, links and the note tools list notes, and a base is
+   * not one.
+   */
+  all(options: { readonly bases?: boolean } = {}): NoteInfo[] {
     const out: NoteInfo[] = [];
     for (const entry of readWorkspace(this.workspace).notes) {
       if (isPurged(this.workspace, entry.id)) continue;
       const info = this.info(entry.id, entry.folderId);
-      if (info) out.push(info);
+      if (info && (options.bases || info.kind !== 'base')) out.push(info);
     }
     return out;
   }
 
-  /** Every note not in Trash. */
-  live(): NoteInfo[] {
-    return this.all().filter((note) => !note.deleted);
+  /** Every note not in Trash (bases too when `bases`). */
+  live(options: { readonly bases?: boolean } = {}): NoteInfo[] {
+    return this.all(options).filter((note) => !note.deleted);
   }
 
   /** The ids of the notes this notebook holds (in Trash or not), which short references name. */
@@ -152,6 +164,25 @@ export class NoteCatalog {
     const info = entry && !isPurged(this.workspace, id) ? this.info(id, entry.folderId) : null;
     if (!info) throw new LocalError(404, 'not_found', 'No such note');
     return { doc: this.ops.note(id)!, info };
+  }
+
+  /** A note this notebook holds, never a base (`is_base`): what the note tools read and edit. */
+  requireNote(id: string): { doc: Y.Doc; info: NoteInfo } {
+    const found = this.require(id);
+    if (found.info.kind === 'base') {
+      throw new LocalError(
+        422,
+        'is_base',
+        'That is a base, not a note: read and change it with the base tools',
+      );
+    }
+    return found;
+  }
+
+  /** A note whose text may be edited: a note, not a base, and not in Trash. */
+  writableNote(id: string): { doc: Y.Doc; info: NoteInfo } {
+    this.requireNote(id);
+    return this.writable(id);
   }
 
   /** A note that may be edited: held here and not in Trash (`in_trash`). */

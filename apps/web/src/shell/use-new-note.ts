@@ -2,6 +2,7 @@ import { useCallback, useRef } from 'react';
 import { appPath } from '../address';
 import { useCommand, useCommands } from '../commands/hooks';
 import { useNotes } from '../notes/hooks';
+import { newBase } from '../notes/new-base';
 import { isKeyRepeat, isRepeatedNewNote, type LastCreated } from '../notes/new-note';
 import { navigate, notePath, openPath, parseRoute } from '../router';
 import { useSourcesRegistry } from '../sources/hooks';
@@ -48,5 +49,9 @@ export function useNewNote(source: Source, folder: string | null) {
   );
   useCommand('note.new', (context) => {
     if (!isKeyRepeat(context)) createNote(context.newTab);
+  });
+  // New Base (PEN-27): in the same folder, filtered to it.
+  useCommand('base.new', (context) => {
+    if (!isKeyRepeat(context)) newBase(source.notes, source.workspace, folder);
   });
 }

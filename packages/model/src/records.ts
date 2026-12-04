@@ -4,7 +4,7 @@
  * (multi-window safety), by the git engine (A860) and for conflict copies (A1735).
  */
 import { ulid } from '@penmoss/core/ids';
-import { extractLinks, type DocJson } from '@penmoss/core/links';
+import { extractLinks, firstPicture, type DocJson } from '@penmoss/core/links';
 import { parseAttachmentPath } from '@penmoss/core/attachments';
 import { noteHeadings } from '@penmoss/core/search';
 import * as Y from '@y/y';
@@ -12,6 +12,7 @@ import {
   initNote,
   isDeleted,
   isoWithOffset,
+  readIdentity,
   readTitle,
   readTrashInfo,
   setDeleted,
@@ -19,17 +20,23 @@ import {
 } from './note';
 import {
   linksField,
+  needsLinks,
+  needsValues,
+  valuesField,
   withoutLinks,
   type NoteMeta,
   type NoteRecord,
   type PropertyTypes,
+  type PropertyValues,
 } from './record';
+import type { NoteKind } from './note';
 
-export { LINKS_VERSION, linksField, needsLinks, withoutLinks } from './record';
+export { LINKS_VERSION, linksField, needsLinks, needsValues, withoutLinks } from './record';
+import { isBaseAttr } from './base';
 import { NOTE_META } from './note';
 import { NOTE_ROOT } from './replica';
 import { META_TAG_PREFIX, noteTags } from './tags';
-import { isPropertyAttr, propertyTypesOf } from './properties';
+import { isPropertyAttr, propertyTypesOf, propertyValuesOf } from './properties';
 import { bodyJson, createYjs14Replica } from './yjs14';
 import { noteExcerpt } from '@penmoss/core/note-text';
 import { displayTitle } from '@penmoss/core/titles';
@@ -42,9 +49,44 @@ export function withLinks(record: NoteRecord): NoteRecord {
   const replica = createYjs14Replica();
   try {
     replica.applyUpdate(record.update);
-    return { ...withoutLinks(record), ...linksField(replica.links()), rev: newRev() };
+    return {
+      ...withoutLinks(record),
+      ...linksField(replica.links(), replica.picture()),
+      rev: newRev(),
+    };
   } finally {
     replica.destroy();
+  }
+}
+
+/** What a document is (`meta.kind`); a document with none is a note. */
+export function kindOf(doc: Y.Doc): NoteKind {
+  return readIdentity(doc).kind ?? 'note';
+}
+
+/** When a note was made (`meta.created`), in epoch ms; undefined when it doesn't say. */
+export function createdOf(doc: Y.Doc): number | undefined {
+  const created = readIdentity(doc).created;
+  const at = created ? Date.parse(created) : Number.NaN;
+  return Number.isFinite(at) ? at : undefined;
+}
+
+/**
+ * The record with whatever an older build left out filled in from its document: its links
+ * (`needsLinks`) and its property values and kind (`needsValues`). Nothing else changes but `rev`.
+ */
+export function fillRecord(record: NoteRecord): NoteRecord {
+  const doc = docOf([record.update]);
+  try {
+    const body = needsLinks(record) ? bodyJson(doc) : null;
+    const links = body ? linksField(extractLinks(body), firstPicture(body)) : {};
+    const values = needsValues(record)
+      ? valuesField(propertyValuesOf(doc), kindOf(doc), createdOf(doc))
+      : {};
+    const base = needsLinks(record) ? withoutLinks(record) : record;
+    return { ...base, ...links, ...values, rev: newRev() };
+  } finally {
+    doc.destroy();
   }
 }
 
@@ -64,6 +106,10 @@ function propertyTypesField(types: PropertyTypes): { propertyTypes?: PropertyTyp
   return Object.keys(types).length > 0 ? { propertyTypes: types } : {};
 }
 
+function propertiesField(values: PropertyValues): { properties?: PropertyValues } {
+  return Object.keys(values).length > 0 ? { properties: values } : {};
+}
+
 export function recordFromDoc(noteId: string, doc: Y.Doc, fields: RecordFields): NoteRecord {
   const replica = createYjs14Replica(doc);
   const deleted = isDeleted(doc);
@@ -76,10 +122,11 @@ export function recordFromDoc(noteId: string, doc: Y.Doc, fields: RecordFields):
     stateVector: replica.encodeStateVector(),
     text: replica.plainText(),
     title: readTitle(doc),
-    ...linksField(extractLinks(body)),
+    ...linksField(extractLinks(body), firstPicture(body)),
     tags: noteTags(doc),
     headings: noteHeadings(body),
     ...propertyTypesField(propertyTypesOf(doc)),
+    ...valuesField(propertyValuesOf(doc), kindOf(doc), createdOf(doc)),
     ...(deleted ? { deleted: true } : {}),
     ...(trash.at !== undefined ? { deletedAt: trash.at } : {}),
     ...(trash.folderId !== undefined ? { deletedFrom: trash.folderId } : {}),
@@ -224,7 +271,8 @@ function remapLinks(root: Y.Node, links: ReadonlyMap<string, string>): void {
 /**
  * A copy of a note as a new note (T68: Duplicate, #227, and a copy to another notebook, #230):
  * a new id and creation time, the title given, the body in fresh Yjs items (no shared history),
- * the frontmatter tags unless `tags` is false, and its properties (PEN-208). Comments stay with the original: they were
+ * the frontmatter tags unless `tags` is false, and its properties (PEN-208); a base's copy is a
+ * base with its definition (PEN-27). Comments stay with the original: they were
  * about that note.
  */
 export function copyNote(state: Uint8Array, options: NoteCopyOptions): NoteRecord {
@@ -234,7 +282,9 @@ export function copyNote(state: Uint8Array, options: NoteCopyOptions): NoteRecor
   const copy = new Y.Doc();
   try {
     copy.transact(() => {
-      initNote(copy, { id, created: isoWithOffset(now), kind: 'note' }, options.title);
+      // A base's copy is a base, with its definition (PEN-27); every other copy is a note.
+      const kind = readIdentity(source).kind === 'base' ? 'base' : 'note';
+      initNote(copy, { id, created: isoWithOffset(now), kind }, options.title);
       const meta = copy.get(NOTE_META);
       if (options.tags !== false) {
         for (const [key, value] of source.get(NOTE_META).attrEntries()) {
@@ -243,7 +293,9 @@ export function copyNote(state: Uint8Array, options: NoteCopyOptions): NoteRecor
       }
       // Properties always travel with the note (PEN-208): they are part of what it says.
       for (const [key, value] of source.get(NOTE_META).attrEntries()) {
-        if (isPropertyAttr(String(key))) meta.setAttr(String(key), value);
+        if (isPropertyAttr(String(key)) || isBaseAttr(String(key))) {
+          meta.setAttr(String(key), value);
+        }
       }
       copy.get(NOTE_ROOT).applyDelta(source.get(NOTE_ROOT).toDeltaDeep());
       if (options.links && options.links.size > 0) remapLinks(copy.get(NOTE_ROOT), options.links);
@@ -291,6 +343,11 @@ export function toMeta(record: NoteRecord): NoteMeta {
     excerpt: noteExcerpt(body),
     tags: record.tags ?? [],
     ...propertyTypesField(record.propertyTypes ?? {}),
+    ...propertiesField(record.properties ?? {}),
+    ...(record.kind !== undefined ? { kind: record.kind } : {}),
+    ...(record.createdAt !== undefined ? { createdAt: record.createdAt } : {}),
+    ...(record.valuesVersion !== undefined ? { valuesVersion: record.valuesVersion } : {}),
+    ...(record.picture !== undefined ? { picture: record.picture } : {}),
     updatedAt: record.updatedAt,
     unsynced: record.unsynced,
     deleted: record.deleted ?? false,

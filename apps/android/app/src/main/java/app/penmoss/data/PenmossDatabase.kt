@@ -11,8 +11,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 /** The device's cache (T32): note metadata, the folder tree, and each note's opaque updates. */
 @Database(
-    entities = [NoteEntity::class, FolderEntity::class, FolderOpEntity::class, UpdateEntity::class, SettingEntity::class, AttachmentEntity::class, CaptureEntity::class, PendingSettingEntity::class, HistoryCacheEntity::class, FoldsEntity::class, NoteLinkEntity::class, BacklinksCacheEntity::class, NoteTextEntity::class, NoteTextFts::class, NoteTagEntity::class, NoteWordFts::class, app.penmoss.feedback.FeedbackOutboxEntity::class],
-    version = 21,
+    entities = [NoteEntity::class, FolderEntity::class, FolderOpEntity::class, UpdateEntity::class, SettingEntity::class, AttachmentEntity::class, CaptureEntity::class, PendingSettingEntity::class, HistoryCacheEntity::class, FoldsEntity::class, NoteLinkEntity::class, BacklinksCacheEntity::class, NoteTextEntity::class, NoteTextFts::class, NoteTagEntity::class, NotePropertyEntity::class, NoteWordFts::class, app.penmoss.feedback.FeedbackOutboxEntity::class],
+    version = 22,
     exportSchema = true,
     // 2: each pending edit's epoch (A291). 3: pictures (A304) and notes made on the phone to file (A303).
     // 4: quick captures waiting to be sent (A337). 5: where a note moved here was moved from (A359).
@@ -34,7 +34,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
     // 19: the notebook the phone saw a note or folder in when it was moved, sent with the move
     // (T43, A766). 20: those notebook columns and the settings queue's change time go, unread
     // and unwritten since A1470 (A1536). 21: a capture's web clip, its link and boxes, then
-    // the note's title and source once the page is saved (PEN-213).
+    // the note's title and source once the page is saved (PEN-213). 22: each note's property
+    // values, for bases (B5); `/sync/changes` is read again for them.
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3),
@@ -56,6 +57,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         AutoMigration(from = 18, to = 19),
         AutoMigration(from = 19, to = 20, spec = PenmossDatabase.DropUnusedColumns::class),
         AutoMigration(from = 20, to = 21),
+        AutoMigration(from = 21, to = 22, spec = PenmossDatabase.ReadChangesAgain::class),
     ],
 )
 abstract class PenmossDatabase : RoomDatabase() {
@@ -63,7 +65,8 @@ abstract class PenmossDatabase : RoomDatabase() {
      * Schema 8 adds each note's index seq, which only `/sync/changes` rows bring: a note
      * unchanged since would keep 0, and its moves to Trash would be refused over any restore the
      * phone saw before (A431). So the next pass reads every row again from the start, filling
-     * them (second review of #94). Schema 15 reads them again for each note's tags (T40 P6).
+     * them (second review of #94). Schema 15 reads them again for each note's tags (T40 P6), and
+     * schema 22 for each note's property values (B5).
      */
     class ReadChangesAgain : AutoMigrationSpec {
         override fun onPostMigrate(db: SupportSQLiteDatabase) {

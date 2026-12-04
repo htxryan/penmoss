@@ -2,7 +2,8 @@
  * The note list: a source's local records (IndexedDB), with the live changes of open notes.
  */
 import type { NoteLink } from '@penmoss/core/links';
-import type { NoteMeta, PropertyTypes } from '@penmoss/model/record';
+import type { NoteKind } from '@penmoss/model/note';
+import type { NoteMeta, PropertyTypes, PropertyValues } from '@penmoss/model/record';
 import { WORKSPACE_RECORD_KEY } from '@penmoss/model/workspace';
 import { displayTitle } from '@penmoss/core/titles';
 
@@ -18,6 +19,10 @@ export interface NoteListEntry {
   readonly tags: readonly string[];
   /** Its custom properties' names and types (PEN-208); absent when it has none. */
   readonly propertyTypes?: PropertyTypes;
+  /** Its custom properties' values (B5); absent when it has none. */
+  readonly properties?: PropertyValues;
+  /** What it is: a note (when absent), a daily or weekly note (and, from T2, a base). */
+  readonly kind?: NoteKind;
 }
 
 /** Live changes from an open note, newer than either list. */
@@ -31,6 +36,8 @@ export interface LiveNote {
    * text interval, so the open note's Local Graph would miss a link just made (T51, A936).
    */
   readonly links?: readonly NoteLink[];
+  /** A note made here this session is a base (PEN-27), before its stored record is read. */
+  readonly kind?: NoteKind;
 }
 
 export { displayTitle };
@@ -68,6 +75,8 @@ export function mergeNotes(
       unsynced: meta.unsynced,
       tags: meta.tags ?? [],
       ...(meta.propertyTypes ? { propertyTypes: meta.propertyTypes } : {}),
+      ...(meta.properties ? { properties: meta.properties } : {}),
+      ...(meta.kind ? { kind: meta.kind } : {}),
     });
   }
   for (const [id, change] of live) {
@@ -81,6 +90,8 @@ export function mergeNotes(
       updatedAt: Math.max(change.updatedAt, entry?.updatedAt ?? 0),
       tags: change.tags ?? entry?.tags ?? [],
       ...(entry?.propertyTypes ? { propertyTypes: entry.propertyTypes } : {}),
+      ...(entry?.properties ? { properties: entry.properties } : {}),
+      ...((entry?.kind ?? change.kind) ? { kind: entry?.kind ?? change.kind } : {}),
     });
   }
   return [...byId.values()].sort(newestFirst);
@@ -127,6 +138,11 @@ export function sameListing(a: NoteMeta, b: NoteMeta): boolean {
     a.linksVersion === b.linksVersion &&
     a.tags.join('\n') === b.tags.join('\n') &&
     JSON.stringify(a.propertyTypes ?? null) === JSON.stringify(b.propertyTypes ?? null) &&
+    a.kind === b.kind &&
+    a.valuesVersion === b.valuesVersion &&
+    a.createdAt === b.createdAt &&
+    a.picture === b.picture &&
+    JSON.stringify(a.properties ?? null) === JSON.stringify(b.properties ?? null) &&
     JSON.stringify(a.links ?? null) === JSON.stringify(b.links ?? null)
   );
 }

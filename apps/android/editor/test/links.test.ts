@@ -484,7 +484,7 @@ describe('the Info sheet’s details (T40 P7, NT23, A473, A475)', () => {
         propertyType: 'list',
         text: '',
         items: ['fiction', 'trees'],
-        lossy: ['text', 'number', 'checkbox', 'date', 'datetime'],
+        lossy: ['text', 'number', 'checkbox', 'date', 'datetime', 'select'],
       },
       {
         name: 'author',

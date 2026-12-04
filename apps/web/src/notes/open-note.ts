@@ -2,9 +2,9 @@
 import { type ReplicaStore } from '@penmoss/model/record';
 import { ReplicaKeeper, type ReplicaSnapshot } from '../store/keeper';
 import { isDeleted, readTrashInfo, readTitle } from '@penmoss/model/note';
-import { mergeRecords } from '@penmoss/model/records';
+import { createdOf, kindOf, mergeRecords } from '@penmoss/model/records';
 import { noteTags } from '@penmoss/model/tags';
-import { propertyTypesOf } from '@penmoss/model/properties';
+import { propertyTypesOf, propertyValuesOf } from '@penmoss/model/properties';
 import { createYjs14Replica, type Yjs14Replica } from '@penmoss/model/yjs14';
 import type { Notes } from './service';
 import { type LocalNotes } from './service-types';
@@ -36,6 +36,11 @@ export class OpenNote {
       title: () => readTitle(this.replica.doc),
       tags: () => noteTags(this.replica.doc),
       propertyTypes: () => propertyTypesOf(this.replica.doc),
+      values: () => ({
+        properties: propertyValuesOf(this.replica.doc),
+        kind: kindOf(this.replica.doc),
+        createdAt: createdOf(this.replica.doc),
+      }),
       deleted: () => isDeleted(this.replica.doc),
       trashInfo: () => readTrashInfo(this.replica.doc),
       mergeRecords,

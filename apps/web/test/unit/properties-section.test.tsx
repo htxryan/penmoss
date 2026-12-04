@@ -1,10 +1,21 @@
 // @vitest-environment happy-dom
 import { initNote } from '@penmoss/model/note';
 import { readProperties, setProperty } from '@penmoss/model/properties';
+import {
+  addPropertyOptions,
+  readPropertySchema,
+  setPropertySchemaEntry,
+} from '@penmoss/model/workspace';
 import { createYjs14Replica, type Yjs14Replica } from '@penmoss/model/yjs14';
-import { act } from 'react';
+import { act, useSyncExternalStore } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+// The notebook's WorkspaceDoc, where its property schema lives (PEN-267), and its notes service.
+const fake = vi.hoisted(() => ({
+  workspace: null as unknown as Yjs14Replica,
+  changeOptions: null as unknown as (...args: unknown[]) => Promise<string[]>,
+}));
 
 // Other notes in the notebook, as the note list gives them: their properties' names and types.
 vi.mock('../../src/notes/hooks', () => ({
@@ -16,14 +27,36 @@ vi.mock('../../src/notes/hooks', () => ({
       updatedAt: 1,
       unsynced: false,
       tags: [],
-      propertyTypes: { rating: 'number', author: 'text' },
+      propertyTypes: { rating: 'number', author: 'text', status: 'text' },
+      properties: { rating: 4, author: 'Ursula K. Le Guin', status: 'Reading' },
     },
   ],
+  useNotes: () => ({ changeOptions: (...args: unknown[]) => fake.changeOptions(...args) }),
+}));
+vi.mock('../../src/sources/hooks', () => ({ useSource: () => ({ name: 'Personal' }) }));
+vi.mock('../../src/workspace/hooks', () => ({
+  useWorkspace: () => ({
+    setPropertySchemaEntry: (name: string, entry: never) =>
+      setPropertySchemaEntry(fake.workspace.doc, name, entry),
+    addPropertyOptions: (name: string, values: readonly string[]) =>
+      addPropertyOptions(fake.workspace.doc, name, values),
+  }),
+  useWorkspaceState: () => {
+    useSyncExternalStore(
+      (listener) => fake.workspace.onUpdate(listener),
+      () => fake.workspace.doc.clientID + JSON.stringify(readPropertySchema(fake.workspace.doc)),
+    );
+    return { snapshot: { propertySchema: readPropertySchema(fake.workspace.doc) } };
+  },
 }));
 
 const { PropertiesSection } = await import('../../src/notes/PropertiesSection');
 
 let root: Root | null = null;
+beforeEach(() => {
+  fake.workspace = createYjs14Replica();
+  fake.changeOptions = vi.fn(() => Promise.resolve([]));
+});
 afterEach(() => {
   act(() => root?.unmount());
   root = null;
@@ -102,6 +135,89 @@ describe('the Properties section (PEN-208)', () => {
     const options = [...host.querySelectorAll('datalist option')].map((o) =>
       o.getAttribute('value'),
     );
-    expect(options).toEqual(['rating']);
+    expect(options).toEqual(['rating', 'status']);
+  });
+});
+
+function click(element: Element | null) {
+  act(() => {
+    element?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  });
+}
+
+describe('Select and Multi-select (PEN-267)', () => {
+  it('shows a Select as its option chip and picks another option, or creates one', () => {
+    setPropertySchemaEntry(fake.workspace.doc, 'status', {
+      type: 'select',
+      options: [
+        { value: 'To Read', colour: 'slate' },
+        { value: 'Reading', colour: 'blue' },
+      ],
+    });
+    const r = replica();
+    setProperty(r.doc, 'status', 'To Read');
+    const host = show(r);
+    const button = row(host, 'status').querySelector('[data-testid="option-picker"]')!;
+    expect(button.querySelector('.opt-chip')!.textContent).toBe('To Read');
+    click(button);
+    const options = [...host.querySelectorAll<HTMLElement>('[data-testid="option"]')];
+    expect(options.map((each) => each.dataset['option'])).toEqual(['To Read', 'Reading']);
+    expect(options[0]!.getAttribute('aria-checked')).toBe('true');
+    click(options[1]!);
+    expect(readProperties(r.doc)).toEqual([{ name: 'status', value: 'Reading' }]);
+    // A new one, typed in the field, becomes an option and the value.
+    click(row(host, 'status').querySelector('[data-testid="option-picker"]'));
+    const find = host.querySelector<HTMLInputElement>('[data-testid="option-find"]')!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(
+        find,
+        'Finished',
+      );
+      find.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    click(host.querySelector('[data-testid="option-create"]'));
+    expect(readProperties(r.doc)).toEqual([{ name: 'status', value: 'Finished' }]);
+    expect(readPropertySchema(fake.workspace.doc)['status']!.options!.map((o) => o.value)).toEqual([
+      'To Read',
+      'Reading',
+      'Finished',
+    ]);
+  });
+
+  it('adds and takes out a Multi-select’s options, and Clear empties it', () => {
+    setPropertySchemaEntry(fake.workspace.doc, 'genres', {
+      type: 'multiselect',
+      options: [
+        { value: 'Fiction', colour: 'moss' },
+        { value: 'Climate', colour: 'teal' },
+      ],
+    });
+    const r = replica();
+    setProperty(r.doc, 'genres', ['Fiction']);
+    const host = show(r);
+    click(row(host, 'genres').querySelector('[data-testid="option-picker"]'));
+    click(host.querySelector('[data-testid="option"][data-option="Climate"]'));
+    expect(readProperties(r.doc)).toEqual([{ name: 'genres', value: ['Fiction', 'Climate'] }]);
+    // It stays open: take Fiction out.
+    click(host.querySelector('[data-testid="option"][data-option="Fiction"]'));
+    expect(readProperties(r.doc)).toEqual([{ name: 'genres', value: ['Climate'] }]);
+    click(host.querySelector('[data-testid="option-clear"]'));
+    expect(readProperties(r.doc)).toEqual([{ name: 'genres', value: [] }]);
+  });
+
+  it('retyping Text to Select makes the notebook’s values its options', () => {
+    const r = replica();
+    setProperty(r.doc, 'status', 'To Read');
+    const host = show(r);
+    click(row(host, 'status').querySelector('[data-testid="property-name"]'));
+    click(host.querySelector('[data-testid="property-type-select"]'));
+    const entry = readPropertySchema(fake.workspace.doc)['status']!;
+    expect(entry.type).toBe('select');
+    expect(entry.options!.map((o) => o.value)).toEqual(['Reading', 'To Read']);
+    expect(row(host, 'status').querySelector('.opt-chip')!.textContent).toBe('To Read');
+    // And back to Text leaves the schema.
+    click(row(host, 'status').querySelector('[data-testid="property-name"]'));
+    click(host.querySelector('[data-testid="property-type-text"]'));
+    expect(readPropertySchema(fake.workspace.doc)['status']).toBeUndefined();
   });
 });

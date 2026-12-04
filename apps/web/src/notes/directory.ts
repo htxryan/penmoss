@@ -76,7 +76,10 @@ export class NoteDirectory implements LinkServices {
 
   search(query: string, limit: number): readonly NoteCandidate[] {
     this.list();
-    const others = this.entries.filter((entry) => entry.id !== this.source);
+    // A base is no link target (PEN-27): `[[` suggests notes.
+    const others = this.entries.filter(
+      (entry) => entry.id !== this.source && entry.kind !== 'base',
+    );
     return this.matcher
       .filter(others, query, (entry) => displayTitle(entry.title), limit)
       .map((entry) => {
@@ -95,7 +98,11 @@ export class NoteDirectory implements LinkServices {
     if (!wanted) return null;
     this.list();
     // Newest first, as the list is: an ambiguous title links the most recently edited note.
-    return this.entries.find((entry) => entry.title.trim().toLowerCase() === wanted)?.id ?? null;
+    return (
+      this.entries.find(
+        (entry) => entry.kind !== 'base' && entry.title.trim().toLowerCase() === wanted,
+      )?.id ?? null
+    );
   }
 
   create(title: string): string | null {

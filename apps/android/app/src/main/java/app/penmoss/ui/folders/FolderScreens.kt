@@ -114,6 +114,8 @@ fun FolderSheet(
     onDismiss: () -> Unit,
     /** Makes a note in this folder and opens it (T52 item 1); none offered when null. */
     onNewNoteHere: (() -> Unit)? = null,
+    /** Makes a base filtered to this folder and opens it (PEN-27); none offered when null. */
+    onNewBaseHere: (() -> Unit)? = null,
     /** AI Descriptions for this folder (PEN-161): its setting, and Describe Notes Now. */
     ai: FolderAi? = null,
     /** Move to Notebook… and Copy to Notebook… (PEN-217): none offered with no other notebook. */
@@ -127,6 +129,8 @@ fun FolderSheet(
             // Scrolls: with AI Descriptions (PEN-161) it can be taller than a small phone's sheet.
             Column(Modifier.fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState())) {
                 onNewNoteHere?.let { SheetAction("New Note Here", "folderAction-newNote", event = "tree.folder-menu.new-note", tracked.done(it)) }
+                // Below New Note Here, as the Mac's folder menu has it (PEN-27).
+                onNewBaseHere?.let { SheetAction("New Base Here", "folderAction-newBase", event = "tree.folder-menu.new-base", tracked.done(it)) }
                 // The web's name for it, beside New Note Here (T53 item 12).
                 SheetAction("New Folder Here", "folderAction-subfolder", event = "tree.folder-menu.new-folder", tracked.done(onNewSubfolder))
                 SheetAction("Rename", "folderAction-rename", event = "tree.folder-menu.rename", tracked.done(onRename))
@@ -571,6 +575,7 @@ internal fun NavGraphBuilder.folderRoutes(root: RootUi) {
             newNote = { root.newNote(folderId) },
             newFolder = { root.folderNaming = FolderNaming.Create(folderId) },
             sort = { if (folderId != null) root.sortFolder(folderId, it) },
+            newBase = { root.newBase(folderId) },
         )
         val contents by remember(folderId) {
             combine(graph.store.editor.observeList(), graph.store.folders.observeFolders(), graph.store.folders.observeRootSortMode()) { notes, folders, mode ->
@@ -616,6 +621,7 @@ internal fun NavGraphBuilder.folderRoutes(root: RootUi) {
             sortMode = contents.sortMode,
             onSort = { if (folderId != null) root.sortFolder(folderId, it) },
             onNewFolder = { root.folderNaming = FolderNaming.Create(folderId) },
+            onNewBase = { root.newBase(folderId) },
             onRenameFolder = { if (folderId != null) root.folderNaming = FolderNaming.Rename(folderId, contents.name) },
             onMoveFolderTo = { if (folderId != null) root.choosing = Choosing.MoveFolder(folderId, contents.name) },
             onDeleteFolder = { if (folderId != null) root.askDeleteFolder(folderId) },

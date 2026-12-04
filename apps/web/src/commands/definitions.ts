@@ -102,6 +102,8 @@ const APP_COMMANDS: readonly CommandDefinition[] = [
   // ⌘⌥ on Apple platforms; elsewhere Ctrl+Alt is AltGr, which types on many layouts (Polish ń
   // is AltGr+N), so those defaults drop Ctrl: Alt+N, Alt+Shift+N, Alt+Shift+H, Alt+W (A90).
   global('note.new', 'New Note', 'Note', [applePlatformOr('Mod+Alt+N', 'Alt+N')]),
+  // PEN-27: a base in the folder New Note would use, filtered to it. No default keys.
+  global('base.new', 'New Base', 'Note'),
   // T30. To today's note under ## Captures, or a new note in Inbox. The Mac app also has a
   // system-wide hotkey for its capture window (A226).
   global('app.capture', 'Quick Capture…', 'Note', ['Mod+Shift+K']),

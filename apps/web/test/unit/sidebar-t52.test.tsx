@@ -96,7 +96,7 @@ describe('the notebook’s actions (T52, T53)', () => {
     expect(host.querySelector('select')).toBeNull();
   });
 
-  it('has Sort Order… and Trash in ⋯, whatever the width, each with its icon (R2-20, R2-21)', () => {
+  it('has New Base, Sort Order… and Trash in ⋯, whatever the width, each with its icon (R2-20, R2-21, PEN-27)', () => {
     expect(more().getAttribute('aria-haspopup')).toBe('menu');
     expect(more().dataset['tip']).toBe('More Notebook Actions');
     act(() => more().click());
@@ -106,7 +106,7 @@ describe('the notebook’s actions (T52, T53)', () => {
     expect(menu.dataset['testid']).toBe('context-menu');
     expect(menu.getAttribute('aria-label')).toBe('More Notebook Actions');
     // No rename here: this row was given none (a git notebook's row is, SourceSection).
-    expect(menuItems()).toEqual(['Sort Order…', 'Trash']);
+    expect(menuItems()).toEqual(['New Base', 'Sort Order…', 'Trash']);
     const items = [...menu.querySelectorAll<HTMLElement>('[role="menuitem"]')];
     for (const item of items) {
       expect(item.classList).toContain('menu-item');
@@ -114,9 +114,9 @@ describe('the notebook’s actions (T52, T53)', () => {
     }
     expect(
       items.map((item) => item.querySelector('[data-icon]')!.getAttribute('data-icon')),
-    ).toEqual(['sort', 'trash']);
+    ).toEqual(['base', 'sort', 'trash']);
     // Trash opens the notebook's Trash.
-    act(() => items[1]!.click());
+    act(() => items[2]!.click());
     expect(location.pathname).toBe('/trash');
     expect(document.querySelector('[role="menu"]')).toBeNull();
   });

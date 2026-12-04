@@ -1,0 +1,35 @@
+filters:
+  and:
+    - file.inFolder("Projects")
+properties:
+  status:
+    displayName: Status
+views:
+  - type: kanban
+    name: By Status
+    groupBy:
+      property: status
+      direction: ASC
+    groupOrder:
+      - Planned
+      - In Progress
+      - Done
+      - null
+    order:
+      - file.name
+      - owner
+      - due
+    sort:
+      - property: due
+        direction: ASC
+  - type: kanban
+    name: By Owner
+    filters:
+      or:
+        - status == "Planned"
+        - status == "In Progress"
+    groupBy:
+      property: owner
+      direction: DESC
+    order:
+      - file.name

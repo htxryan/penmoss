@@ -107,6 +107,36 @@ internal fun NoteInfoTab(note: NoteScreenState, onOpenNote: (String) -> Unit) {
     val allTags by remember(noteId) { graph.store.index.observeTagsOf(noteId) }.collectAsStateWithLifecycle(emptyList())
     val tags = note.tags
     val info = note.info
+    // Each property name's type and options (PEN-267), as the last tree brought them.
+    val schema by remember { graph.store.settings.observePropertySchema() }.collectAsStateWithLifecycle(emptyMap())
+    val propertyScope = rememberCoroutineScope()
+    // A schema change on the engine page, shown at once (the next tree brings the same).
+    val setSchema: suspend (String, String?, List<app.penmoss.engine.api.PropertyOption>?, Map<String, String>) -> Unit =
+        { name, type, options, renames ->
+            val set = graph.api.setPropertySchema(name, type, options, renames)
+            graph.store.settings.setPropertySchemaLocally(
+                name,
+                set.type?.let { app.penmoss.engine.api.PropertySchemaEntry(it, set.options) },
+            )
+        }
+    // Values set in a Select or Multi-select that aren't options yet become ones (B6); a name the
+    // schema doesn't give that type yet is given it first, with the values its notes hold.
+    val choose = { name: String, type: String, values: List<String> ->
+        propertyScope.launch {
+            runCatching {
+                if (schema[name]?.type != type) setSchema(name, type, null, emptyMap())
+                if (values.isNotEmpty()) {
+                    graph.api.addPropertyOptions(name, values)
+                    graph.api.propertySchema().firstOrNull { it.name == name }?.let { now ->
+                        graph.store.settings.setPropertySchemaLocally(
+                            name,
+                            app.penmoss.engine.api.PropertySchemaEntry(now.type, now.options.map { app.penmoss.engine.api.PropertyOption(it.value, it.colour) }),
+                        )
+                    }
+                }
+            }
+        }
+    }
     // AI Descriptions (PEN-161): where the note's setting comes from, read again as it changes.
     var aiEffective by remember(noteId) { mutableStateOf<app.penmoss.engine.api.AiNoteStatus?>(null) }
     var describing by remember(noteId) { mutableStateOf(false) }
@@ -160,10 +190,32 @@ internal fun NoteInfoTab(note: NoteScreenState, onOpenNote: (String) -> Unit) {
                 properties = known.properties,
                 editable = note.ready && !note.editor.readOnly,
                 known = { graph.api.propertyNames() },
-                onSet = { name, type, input, items -> note.controller.setProperty(name, type, input, items) },
+                onSet = { name, type, input, items ->
+                    note.controller.setProperty(name, type, input, items)
+                    if (isChoice(type)) choose(name, type, if (type == "multiselect") items else listOfNotNull(input.trim().ifEmpty { null }))
+                },
                 onRename = { from, to -> note.controller.renameProperty(from, to) },
-                onRetype = { name, type -> note.controller.retypeProperty(name, type) },
+                onRetype = { name, type ->
+                    note.controller.retypeProperty(name, type)
+                    val held = known.properties?.firstOrNull { it.name == name }?.let(::chosenOf).orEmpty()
+                    when {
+                        isChoice(type) -> choose(name, type, held)
+                        // Leaving a choice: the name leaves the schema, so each value says its type.
+                        isChoice(schema[name]?.type) -> propertyScope.launch { runCatching { setSchema(name, null, null, emptyMap()) } }
+                    }
+                },
                 onRemove = { name -> note.controller.removeProperty(name) },
+                schema = schema,
+                notebook = graph.name,
+                uses = { name ->
+                    graph.api.propertySchema().firstOrNull { it.name == name }?.options.orEmpty().associate { it.value to it.notes }
+                },
+                onCreateOption = { name, value -> choose(name, schema[name]?.type ?: "select", listOf(value)) },
+                onEditOptions = { name, edit ->
+                    propertyScope.launch {
+                        runCatching { setSchema(name, schema[name]?.type, edit.options, edit.renames) }
+                    }
+                },
             )
         },
         backlinks = backlinksUi,

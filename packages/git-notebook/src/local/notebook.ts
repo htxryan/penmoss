@@ -21,7 +21,10 @@ import { matchNoteRef, notebookTag, noteRefNamer, parseNoteRef } from '@penmoss/
 import type { PeriodKind } from '@penmoss/core/periodic';
 import type { TagPromptNote } from '@penmoss/core/ai-description';
 import type { DescribedTag } from '@penmoss/core/tags';
-import type { SortMode } from '@penmoss/core/workspace';
+import { folderPath, type SortMode } from '@penmoss/core/workspace';
+import { type QueryJson, emptyBase, folderFilter } from '@penmoss/core/bases';
+import type { BaseChange } from '@penmoss/model/base-edit';
+import { type BaseScreen, LocalBases, checkedBaseYaml } from './bases';
 import {
   applyPlan,
   baseConflict,
@@ -36,10 +39,31 @@ import { bodyDelta, versionMarkdown } from '@penmoss/model/markdown';
 import type { CommentChange, StatusFilter } from '@penmoss/model/comment-delivery';
 import { setBody } from '@penmoss/model/history';
 import { setFrontmatterTag, type TagChange } from '@penmoss/model/tags';
-import { replaceProperties } from '@penmoss/model/properties';
-import type { PropertyType, PropertyValue } from '@penmoss/core/properties';
+import { remapPropertyOptions, replaceProperties } from '@penmoss/model/properties';
+import {
+  cleanOptionValue,
+  findOption,
+  isChoiceType,
+  optionValuesOf,
+  PROPERTY_OPTION_COLOURS,
+  PROPERTY_OPTION_LIMITS,
+  PROPERTY_TYPES,
+  propertyNameProblem,
+  withOptions,
+  type PropertyOption,
+  type PropertyOptionColour,
+  type PropertySchemaEntry,
+  type PropertyType,
+  type PropertyValue,
+  type SettablePropertyType,
+} from '@penmoss/core/properties';
 import { isRecord } from '@penmoss/core/guards';
-import { readWorkspace } from '@penmoss/model/workspace';
+import {
+  addPropertyOptions,
+  readPropertySchema,
+  readWorkspace,
+  setPropertySchemaEntry,
+} from '@penmoss/model/workspace';
 import * as Y from '@y/y';
 import type { ActivityEntry } from '../agent-activity';
 import type { GitNotebookEngine } from '../engine';
@@ -74,6 +98,7 @@ import { ulid } from '@penmoss/core/ids';
 import {
   importedBefore,
   MAX_NOTE_MARKDOWN_BYTES,
+  newPropertyTypes,
   planObsidianImport,
   type ObsidianPlan,
   type Vault,
@@ -122,6 +147,7 @@ export class LocalNotebook {
   private readonly reader: LocalNoteReader;
   private readonly settingsOf: LocalSettings;
   private readonly files: LocalAttachments;
+  private readonly bases: LocalBases;
   /** Idempotency keys of creates this process made (A135): key → note id, when. */
   private readonly creates = new Map<string, { id: string; at: number; ttl: number | null }>();
 
@@ -149,6 +175,15 @@ export class LocalNotebook {
     this.reader = new LocalNoteReader(this.notes, (id) => this.engine.replica.state.dirty[id] ?? 0);
     this.settingsOf = new LocalSettings(ops);
     this.files = new LocalAttachments(this.notes, ops, (id, op) => this.edit(id, op, null));
+    this.bases = new LocalBases({
+      notes: this.notes,
+      clock,
+      setProperties: (id, properties) =>
+        this.edit(id, { op: 'properties', properties: properties }, null),
+      move: (id, folderId) => this.move(id, folderId),
+      createNote: (folderId, properties) =>
+        this.create({ title: '', folderId, properties }).reply.id,
+    });
     this.transfer = new LocalTransfer(
       this.notes,
       ops,
@@ -189,27 +224,35 @@ export class LocalNotebook {
 
   /**
    * Brings an Obsidian vault in (PEN-208): a folder named after it at the top, holding its
-   * folders, notes, pictures and files. A second run on the same vault adds only the notes not
+   * folders, notes, pictures, files and bases (PEN-273), and its property types. A second run on the same vault adds only the notes not
    * imported before (in Trash or not), in the folders made before.
    */
   async importObsidian(
     vault: Vault,
     options: { readonly progress?: (done: number, total: number) => void } = {},
   ): Promise<{ readonly plan: ObsidianPlan; readonly taken: TakenBundle }> {
-    const sources = this.notes.all().flatMap((info) => {
+    const sources = this.notes.all({ bases: true }).flatMap((info) => {
       const source = readObsidianSource(this.notes.require(info.id).doc);
       return source?.vault === vault.name
         ? [{ id: info.id, path: source.path, folder: info.folderId }]
         : [];
     });
     const before = importedBefore(sources, (id) => this.notes.folder(id)?.parentId ?? null);
+    const root = before.folders.get('');
+    const rootPath = root ? folderPath(readWorkspace(this.workspace).folders, root) : null;
     const plan = await planObsidianImport(vault, {
       newId: () => ulid(this.clock()),
       before,
+      ...(rootPath ? { rootPath } : {}),
       ...(options.progress ? { progress: options.progress } : {}),
     });
     const bundle = obsidianBundle(plan, { now: new Date(this.clock()) });
-    return { plan, taken: await this.transfer.take(bundle, null) };
+    const taken = await this.transfer.take(bundle, null);
+    // `.obsidian/types.json`: a type for each property the notebook doesn't type yet.
+    for (const [name, type] of newPropertyTypes(plan, readPropertySchema(this.workspace))) {
+      setPropertySchemaEntry(this.workspace, name, { type });
+    }
+    return { plan, taken };
   }
 
   /** After a move into another notebook: the originals to Trash here. */
@@ -436,7 +479,7 @@ export class LocalNotebook {
       throw new LocalError(413, 'too_large', `markdown is over ${formatBytes(MAX_MARKDOWN_BYTES)}`);
     }
     const inTrashOk = op.op === 'rename-tag' || op.op === 'delete-tag';
-    const { doc } = inTrashOk ? this.notes.require(id) : this.notes.writable(id);
+    const { doc } = inTrashOk ? this.notes.require(id) : this.notes.writableNote(id);
     const links = this.notes.resolver(doc);
     if (baseVersion !== null) {
       const current = this.engine.replica.rev(id);
@@ -465,6 +508,12 @@ export class LocalNotebook {
     const rev = this.engine.replica.rev(id);
     doc.transact(() => applyPlan(doc, plan));
     const changed = this.engine.replica.rev(id) !== rev;
+    // A value set that isn't an option of its Select or Multi-select yet becomes one (B6).
+    if (changed && op.op === 'properties' && op.properties) {
+      for (const [name, value] of Object.entries(op.properties)) {
+        if (value !== null) addPropertyOptions(this.workspace, name, optionValuesOf(value));
+      }
+    }
     return {
       id,
       changed,
@@ -584,6 +633,130 @@ export class LocalNotebook {
   }
 
   /**
+   * `get_property_schema` (PEN-267, B6): each property name the notebook gives a type, with a
+   * Select's or Multi-select's options in order, their colours and how many notes hold each.
+   */
+  propertySchema(): {
+    properties: Array<{
+      name: string;
+      type: SettablePropertyType;
+      options?: Array<PropertyOption & { notes: number }>;
+    }>;
+  } {
+    const schema = readPropertySchema(this.workspace);
+    const live = this.notes.live();
+    return {
+      properties: Object.entries(schema)
+        .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
+        .map(([name, entry]) => {
+          if (!isChoiceType(entry.type)) return { name, type: entry.type };
+          const uses = new Map<string, number>();
+          for (const note of live) {
+            const value = note.properties[name];
+            if (value === undefined) continue;
+            for (const each of new Set(optionValuesOf(value))) {
+              uses.set(each, (uses.get(each) ?? 0) + 1);
+            }
+          }
+          return {
+            name,
+            type: entry.type,
+            options: (entry.options ?? []).map((option) => ({
+              ...option,
+              notes: uses.get(option.value) ?? 0,
+            })),
+          };
+        }),
+    };
+  }
+
+  /**
+   * `set_property_schema` (PEN-267, B6): gives property `name` a type for the whole notebook, or
+   * none (null). For a Select or Multi-select, `options` (in order) replace its options: one
+   * renamed (`renames`, old → new) is renamed in every note that holds it, and one left out is
+   * cleared from them, Trash included, as Edit Options… does. Without `options`, it keeps those
+   * it has and gains the values its notes hold.
+   */
+  setPropertySchema(input: {
+    readonly name: unknown;
+    readonly type: unknown;
+    readonly options?: unknown;
+    readonly renames?: unknown;
+  }): {
+    name: string;
+    type: SettablePropertyType | null;
+    options?: PropertyOption[];
+    notes: string[];
+  } {
+    const name = typeof input.name === 'string' ? input.name.trim() : '';
+    if (propertyNameProblem(name) !== null)
+      throw new LocalError(422, 'invalid_name', `“${name}” can’t be a property’s name`);
+    if (input.type !== null && !(PROPERTY_TYPES as readonly unknown[]).includes(input.type)) {
+      throw new LocalError(
+        422,
+        'invalid_type',
+        `type is one of ${PROPERTY_TYPES.join(', ')}, or null`,
+      );
+    }
+    const type = input.type as SettablePropertyType | null;
+    const workspace = this.workspace;
+    const current = readPropertySchema(workspace)[name];
+    if (type === null) {
+      setPropertySchemaEntry(workspace, name, null);
+      return { name, type, notes: [] };
+    }
+    if (!isChoiceType(type)) {
+      if (input.options !== undefined || input.renames !== undefined) {
+        throw new LocalError(422, 'invalid_options', 'Only a select or multiselect has options');
+      }
+      setPropertySchemaEntry(workspace, name, { type });
+      return { name, type, notes: [] };
+    }
+    const before = current?.options ?? [];
+    let entry: PropertySchemaEntry;
+    let renames: Record<string, string> = {};
+    let deleted = new Set<string>();
+    if (input.options === undefined) {
+      if (input.renames !== undefined) {
+        throw new LocalError(422, 'invalid_options', 'renames needs options, the list after them');
+      }
+      const held = this.notes.live().flatMap((note) => {
+        const value = note.properties[name];
+        return value === undefined ? [] : optionValuesOf(value);
+      });
+      entry = withOptions({ type, options: before }, held);
+    } else {
+      const options = readOptions(input.options, before);
+      renames = readRenames(input.renames, before, options);
+      const renamed = new Set(Object.keys(renames));
+      deleted = new Set(
+        before
+          .map((option) => option.value)
+          .filter((value) => !renamed.has(value) && !findOption(options, value)),
+      );
+      entry = { type, options };
+    }
+    setPropertySchemaEntry(workspace, name, entry);
+    const notes: string[] = [];
+    if (Object.keys(renames).length > 0 || deleted.size > 0) {
+      for (const note of this.notes.all()) {
+        const value = note.properties[name];
+        if (value === undefined) continue;
+        const held = optionValuesOf(value);
+        if (!held.some((each) => deleted.has(each) || Object.hasOwn(renames, each))) continue;
+        const doc = this.notes.require(note.id).doc;
+        if (remapPropertyOptions(doc, name, renames, deleted)) notes.push(note.id);
+      }
+    }
+    return {
+      name,
+      type,
+      options: [...(readPropertySchema(workspace)[name]?.options ?? [])],
+      notes,
+    };
+  }
+
+  /**
    * `describe_tags` (PEN-68): each tag with what it means, its note count (with nested tags) and
    * its parents' descriptions; every tag, or `wanted` and the tags nested under each.
    */
@@ -635,9 +808,140 @@ export class LocalNotebook {
 
   // --- folders ---
 
+  /**
+   * Runs one view of a base (PEN-268, B4): its rows, groups and summaries, the rows paged. The
+   * view is picked by name or id (the first when none is given); `thisId` is the note the base is
+   * seen beside, else the base itself is `this`.
+   */
+  queryBase(input: {
+    readonly id: string;
+    readonly view?: string;
+    readonly offset?: number;
+    readonly limit?: number;
+    readonly thisId?: string;
+  }): QueryJson & { readonly base: { readonly id: string; readonly title: string } } {
+    return this.bases.query(input);
+  }
+
+  /** A base's screen for one view (PEN-271): what Android's Compose screen draws. */
+  baseScreen(input: {
+    readonly id: string;
+    readonly view?: string;
+    readonly offset?: number;
+    readonly limit?: number;
+  }): BaseScreen {
+    return this.bases.screen(input);
+  }
+
+  /** One change to a base (PEN-271, B13): a view's tools, the view tabs, Base Settings. */
+  changeBase(
+    id: string,
+    change: BaseChange | { readonly op: 'renameBase'; readonly title: string },
+  ): { readonly view: string | null } {
+    return this.bases.change(id, change);
+  }
+
+  /** Add Formula…'s check as you type. */
+  checkBaseFormula(input: {
+    readonly id: string;
+    readonly view?: string;
+    readonly name: string;
+    readonly expression: string;
+  }) {
+    return this.bases.checkFormula(input);
+  }
+
+  /** A view's rows as a Markdown table or CSV. */
+  exportBase(input: {
+    readonly id: string;
+    readonly view?: string;
+    readonly format: 'markdown' | 'csv';
+  }) {
+    return this.bases.export(input);
+  }
+
+  /** New Note in a base's view, or in a Board's lane. */
+  newNoteInBase(input: {
+    readonly id: string;
+    readonly view?: string;
+    readonly lane?: PropertyValue;
+  }) {
+    return this.bases.newNote(input);
+  }
+
+  /** A Board's card moved to another lane. */
+  moveBaseCard(input: {
+    readonly id: string;
+    readonly view?: string;
+    readonly note: string;
+    readonly lane: PropertyValue;
+  }) {
+    return this.bases.moveCard(input);
+  }
+
+  /** A base row's cell set (null clears it). */
+  setBaseCell(input: {
+    readonly note: string;
+    readonly name: string;
+    readonly value: PropertyValue | null;
+  }) {
+    return this.bases.setCell(input);
+  }
+
   /** `GET /api/folders`: a folder's subfolders and notes in app order (by id or path). */
   listFolder(input: { readonly folderId?: string; readonly path?: string }, limit?: number) {
     return this.folderer.listFolder(input, limit);
+  }
+
+  /**
+   * New Base (PEN-27, B2): a base with one Table in `folderId` (null: the top level), filtered to
+   * that folder's notes, as the Mac's New Base makes it. Returns its id.
+   */
+  createBase(input: {
+    readonly folderId: string | null;
+    readonly title?: string;
+    readonly yaml?: string;
+  }): string {
+    const folderId = input.folderId;
+    const path =
+      folderId === null ? null : folderPath(readWorkspace(this.ops.workspace).folders, folderId);
+    if (folderId !== null && path === null) {
+      throw new LocalError(422, 'folder_not_found', 'No such folder');
+    }
+    const base = emptyBase(ulid(this.clock()), path ? folderFilter(path) : undefined);
+    const title = input.title?.replace(/[\r\n]+/g, ' ').trim() ?? '';
+    // A file that can't be a base is refused before anything is made.
+    if (input.yaml !== undefined) checkedBaseYaml(input.yaml, () => '');
+    const id = this.notes.op(() => this.ops.createNote({ title, folderId, kind: 'base', base }));
+    if (input.yaml !== undefined) this.bases.writeYaml(id, input.yaml);
+    return id;
+  }
+
+  /** The notebook's bases (`list_bases`): each one's title, folder, file and views. */
+  listBases(input: { readonly folderId?: string | null } = {}) {
+    return this.bases.list(input);
+  }
+
+  /** A base's title, folder, file and views. */
+  aboutBase(id: string) {
+    return this.bases.about(id);
+  }
+
+  /** A base's whole definition, as JSON and as its `.base` file's YAML (`read_base`). */
+  readBaseFile(id: string) {
+    return this.bases.read(id);
+  }
+
+  /** A base's YAML, changes and title at once, all or none (`update_base`). */
+  updateBase(
+    id: string,
+    input: {
+      readonly yaml?: string;
+      readonly changes?: readonly BaseChange[];
+      readonly title?: string;
+    },
+  ): void {
+    this.bases.update(id, input);
   }
 
   /** `POST /api/folders`: idempotent by id, and with `reuseName` by name under the parent. */
@@ -800,4 +1104,71 @@ export function propertiesOp(input: {
       ? { properties: input.properties as Readonly<Record<string, PropertyValue>> }
       : {}),
   };
+}
+
+/** `set_property_schema`'s options: each `{ value, colour? }`, in order, once. */
+function readOptions(input: unknown, before: readonly PropertyOption[]): PropertyOption[] {
+  if (!Array.isArray(input)) {
+    throw new LocalError(422, 'invalid_options', 'options is a list of options, in order');
+  }
+  if (input.length > PROPERTY_OPTION_LIMITS.count) {
+    throw new LocalError(
+      422,
+      'invalid_options',
+      `A property has at most ${PROPERTY_OPTION_LIMITS.count} options`,
+    );
+  }
+  const out: PropertyOption[] = [];
+  for (const each of input) {
+    const { value, colour } = (isRecord(each) ? each : {}) as {
+      value?: unknown;
+      colour?: unknown;
+    };
+    const text = typeof value === 'string' ? cleanOptionValue(value) : null;
+    if (text === null) {
+      throw new LocalError(422, 'invalid_options', 'Each option is { value } or { value, colour }');
+    }
+    if (findOption(out, text)) {
+      throw new LocalError(422, 'invalid_options', `“${text}” is in options twice`);
+    }
+    if (colour !== undefined && !(PROPERTY_OPTION_COLOURS as readonly unknown[]).includes(colour)) {
+      throw new LocalError(
+        422,
+        'invalid_options',
+        `colour is one of ${PROPERTY_OPTION_COLOURS.join(', ')}`,
+      );
+    }
+    const kept = findOption(before, text)?.colour;
+    out.push({
+      value: text,
+      colour:
+        (colour as PropertyOptionColour | undefined) ??
+        kept ??
+        PROPERTY_OPTION_COLOURS[out.length % PROPERTY_OPTION_COLOURS.length]!,
+    });
+  }
+  return out;
+}
+
+/** `set_property_schema`'s renames: each an option it had, to one of the new options. */
+function readRenames(
+  input: unknown,
+  before: readonly PropertyOption[],
+  options: readonly PropertyOption[],
+): Record<string, string> {
+  if (input === undefined) return {};
+  if (!isRecord(input)) {
+    throw new LocalError(422, 'invalid_renames', 'renames maps an option’s old text to its new');
+  }
+  const out: Record<string, string> = {};
+  for (const [from, to] of Object.entries(input)) {
+    const old = findOption(before, from);
+    const now = typeof to === 'string' ? findOption(options, to) : undefined;
+    if (!old) throw new LocalError(422, 'invalid_renames', `“${from}” isn’t one of its options`);
+    if (!now) {
+      throw new LocalError(422, 'invalid_renames', `Rename “${from}” to one of options`);
+    }
+    if (old.value !== now.value) out[old.value] = now.value;
+  }
+  return out;
 }

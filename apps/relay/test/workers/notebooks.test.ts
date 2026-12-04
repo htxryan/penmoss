@@ -7,6 +7,7 @@
  * forms' and calls' tokens.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { RENDER_VERSION } from '@penmoss/git-notebook';
 import { call, forgetApp, keepTestApp, keepTestNotebooks, ORIGIN, signInToPages } from './support';
 
 const ID = '01JBNOTEBOOK0000000000000X';
@@ -291,7 +292,11 @@ describe('the Notebooks page', () => {
     expect(made.value.created).toBe(true);
     expect(made.value.notebook.name).toBe('Scratch');
     const file = github.made.get('ryan/empty#main:.penmoss/notebook.json')!;
-    expect(JSON.parse(atob(file))).toMatchObject({ name: 'Scratch', format: 1, renderVersion: 4 });
+    expect(JSON.parse(atob(file))).toMatchObject({
+      name: 'Scratch',
+      format: 1,
+      renderVersion: RENDER_VERSION,
+    });
   });
 
   it('keeps a pasted token as an account, lists its repositories, and adds through it', async () => {

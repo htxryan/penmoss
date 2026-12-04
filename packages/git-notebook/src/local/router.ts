@@ -135,6 +135,9 @@ const NOTE_TOOLS: ReadonlySet<string> = new Set([
   'read_comment_thread',
   'reply_to_comment_thread',
   'resolve_comment_thread',
+  'read_base',
+  'query_base',
+  'update_base',
   // With an id; without one it spans.
   'list_comment_threads',
 ]);
@@ -150,6 +153,8 @@ const FOLDER_TOOLS: Readonly<Record<string, string>> = {
   copy_folder: 'id',
   set_folder_sort: 'folderId',
   delete_folder: 'id',
+  list_bases: 'folderId',
+  create_base: 'folderId',
 };
 
 /** Other folders a call names: they must be in the notebook it runs on (`cross_notebook`). */
@@ -165,7 +170,9 @@ const SPANS: ReadonlySet<string> = new Set([
   'describe_tags',
   'list_comment_threads',
   'get_settings',
+  'get_property_schema',
   'list_folder',
+  'list_bases',
 ]);
 
 /** What `notebook` is, in each tool's schema. */
@@ -750,8 +757,8 @@ export function agentInstructions(parts: InstructionParts): string {
   const several = parts.several
     ? [
         "- A note's id or short id finds its notebook, so tools that take one need no notebook argument. A folder id finds its notebook too.",
-        '- search_notes, list_recent, list_folder, list_tags, describe_tags, list_comment_threads and get_settings cover every notebook unless you pass notebook; each result names its notebook.',
-        '- With more than one notebook, pass notebook (its name) to create_note without a folderId, get_daily_note, create_folder without a folderId, set_settings, rename_tag, delete_tag, and set_folder_sort for the top level.',
+        '- search_notes, list_recent, list_folder, list_tags, describe_tags, list_bases, list_comment_threads and get_settings cover every notebook unless you pass notebook; each result names its notebook.',
+        '- With more than one notebook, pass notebook (its name) to create_note, create_folder and create_base without a folderId, get_daily_note, set_settings, set_property_schema, rename_tag, delete_tag, and set_folder_sort for the top level.',
         '- move_note, move_folder, copy_note and copy_folder put a note or folder in another notebook when you pass toNotebook, or a folder of that notebook: there it is a new note or folder with new ids, its pictures and files copied, and a move puts the original in Trash where it was.',
       ]
     : [];
@@ -768,6 +775,7 @@ export function agentInstructions(parts: InstructionParts): string {
       : "- For today's journal call get_daily_note (it creates the day's note from the notebook's template, in its time zone), then append_to_note, optionally under one of its headings.",
     `- ${parts.commits}`,
     '- trash_note moves a note to Trash; nothing deletes a note for good.',
+    "- A base is a saved view over notes and their properties (a filter, formulas, and views: a table, a board or cards), kept as an Obsidian .base file. list_bases finds them, read_base gives one as YAML, query_base gives a view's rows with their values, create_base and update_base make and change them; the note tools don't read or edit them.",
     parts.comments ? `- ${parts.comments}` : COMMENTS,
   ].join('\n');
 }

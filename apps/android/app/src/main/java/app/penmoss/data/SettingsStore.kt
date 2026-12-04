@@ -3,6 +3,8 @@ package app.penmoss.data
 import androidx.room.withTransaction
 import app.penmoss.engine.api.CaptureRequest
 import app.penmoss.engine.api.PenmossJson
+import app.penmoss.engine.api.PropertySchemaEntry
+import app.penmoss.engine.bridge.PropertiesCore
 import app.penmoss.engine.api.SyncTree
 import app.penmoss.engine.api.stringOrNull
 import app.penmoss.engine.settings.SettingDefaults
@@ -60,6 +62,24 @@ class SettingsStore(private val db: PenmossDatabase) {
         tree.device?.let { settings.put(SettingEntity(DEVICE_SETTINGS, it.toString())) }
         // What each tag means (PEN-68, A1677): the Tags screen's descriptions, offline too.
         tree.tagDescriptions?.let { settings.put(SettingEntity(TAG_DESCRIPTIONS, it.toString())) }
+        // Each property's type and options (PEN-267): the Metadata sheet's choices, offline too.
+        tree.propertySchema?.let { settings.put(SettingEntity(PROPERTY_SCHEMA, it.toString())) }
+    }
+
+    // --- property schema (PEN-267, B6) ---
+
+    /** Each property name's type and options, as the last tree sent them (bad entries left out). */
+    fun observePropertySchema(): Flow<Map<String, PropertySchemaEntry>> =
+        settings.observe(PROPERTY_SCHEMA).map { json -> schemaOf(objectOf(json)) }
+
+    /**
+     * What the engine page has just written for [name] (null: no entry), shown at once: the next
+     * tree brings the same.
+     */
+    suspend fun setPropertySchemaLocally(name: String, entry: PropertySchemaEntry?) = db.withTransaction {
+        val now = objectOf(settings.get(PROPERTY_SCHEMA)).toMutableMap()
+        if (entry == null) now.remove(name) else now[name] = PenmossJson.encodeToJsonElement(PropertySchemaEntry.serializer(), entry)
+        settings.put(SettingEntity(PROPERTY_SCHEMA, JsonObject(now).toString()))
     }
 
     // --- tag descriptions (PEN-68, A1677) ---
@@ -315,5 +335,13 @@ class SettingsStore(private val db: PenmossDatabase) {
 
         /** The notebook's tag descriptions from its tree (PEN-68, A1677). */
         const val TAG_DESCRIPTIONS = "tagDescriptions"
+        const val PROPERTY_SCHEMA = "propertySchema"
     }
 }
+
+/** The property schema as JSON reads (PEN-267): each entry a known type, a choice's options as they are. */
+internal fun schemaOf(json: JsonObject): Map<String, PropertySchemaEntry> = json.mapNotNull { (name, value) ->
+    runCatching { PenmossJson.decodeFromJsonElement(PropertySchemaEntry.serializer(), value) }.getOrNull()
+        ?.takeIf { it.type in PropertiesCore.TYPES }
+        ?.let { name to it }
+}.toMap()

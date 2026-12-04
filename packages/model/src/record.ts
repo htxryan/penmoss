@@ -1,6 +1,7 @@
 /** What a client keeps per note (A7). DOM-free so non-browser code can share it. */
 import type { NoteLink } from '@penmoss/core/links';
-import type { PropertyType } from '@penmoss/core/properties';
+import type { PropertyType, PropertyValue } from '@penmoss/core/properties';
+import type { NoteKind } from './note';
 
 /**
  * The Yjs stack a note is written with (D31: Yjs 14). It is fixed per note and stored with its
@@ -10,6 +11,15 @@ export type EngineName = 'yjs14';
 
 /** A note's custom properties' names, in order, each with the type its value reads as. */
 export type PropertyTypes = Readonly<Record<string, PropertyType>>;
+
+/** A note's custom properties' names, in order, each with its value (bases read them, B5). */
+export type PropertyValues = Readonly<Record<string, PropertyValue>>;
+
+/**
+ * Bumped when records gain fields read from the document that a base needs (B5): records below it
+ * are filled in once, in the background, as `needsLinks` records are.
+ */
+export const VALUES_VERSION = 2;
 
 export interface NoteRecord {
   readonly noteId: string;
@@ -38,6 +48,14 @@ export interface NoteRecord {
    * other notes use. Absent when it has none.
    */
   readonly propertyTypes?: PropertyTypes;
+  /** Its custom properties' values, by name in order (B5). Absent when it has none. */
+  readonly properties?: PropertyValues;
+  /** What it is (`meta.kind`): absent in records written before B5, which read as a note. */
+  readonly kind?: NoteKind;
+  /** When it was made (`meta.created`, epoch ms), a base's `file.ctime`; absent when unknown. */
+  readonly createdAt?: number;
+  /** `VALUES_VERSION` when `properties`, `kind` and `createdAt` were read; absent before B5. */
+  readonly valuesVersion?: number;
   readonly updatedAt: number;
   /**
    * Edited on this device since the git notebook's engine last took the note in: the note list
@@ -50,6 +68,8 @@ export interface NoteRecord {
   readonly links?: readonly NoteLink[];
   /** `LINKS_VERSION` when `links` was computed; absent in records written before T16. */
   readonly linksVersion?: number;
+  /** Its first picture's `src`, found with its links (PEN-270); absent when it has none. */
+  readonly picture?: string;
   /** When it was deleted (epoch ms) and from which folder (null: top level), if recorded (T21). */
   readonly deletedAt?: number;
   readonly deletedFrom?: string | null;
@@ -72,6 +92,14 @@ export interface NoteMeta {
   readonly tags: readonly string[];
   /** As in the record: its properties' names and types; absent when it has none. */
   readonly propertyTypes?: PropertyTypes;
+  /** As in the record: its properties' values; absent when it has none. */
+  readonly properties?: PropertyValues;
+  /** What it is; absent reads as a note (a record from before B5, or a plain note's meta). */
+  readonly kind?: NoteKind;
+  /** As in the record: when it was made; absent when unknown. */
+  readonly createdAt?: number;
+  /** As in the record: absent when its values were never read. */
+  readonly valuesVersion?: number;
   readonly updatedAt: number;
   readonly unsynced: boolean;
   readonly deleted: boolean;
@@ -83,6 +111,8 @@ export interface NoteMeta {
   readonly links?: readonly NoteLink[];
   /** As in the record: absent when its links were never computed. */
   readonly linksVersion?: number;
+  /** As in the record: its first picture, for a base's Cards. */
+  readonly picture?: string;
 }
 
 /** A document's changes kept as the page went (A626), merged into its record on the next open. */
@@ -138,18 +168,27 @@ export interface ReplicaStore {
  * `linksVersion`: their links were never computed, which is not the same as
  * having none. Raise it when link extraction changes, to compute them again.
  */
-export const LINKS_VERSION = 1;
+export const LINKS_VERSION = 2;
 
 /**
  * The record's `links` fields for links just computed (`links` left out when
- * there are none); nothing when they were not computed (`undefined`).
+ * there are none), with the first picture found in the same read (version 2);
+ * nothing when they were not computed (`undefined`).
  */
-export function linksField(links: readonly NoteLink[] | undefined): {
+export function linksField(
+  links: readonly NoteLink[] | undefined,
+  picture?: string,
+): {
   links?: readonly NoteLink[];
   linksVersion?: number;
+  picture?: string;
 } {
   if (links === undefined) return {};
-  return { ...(links.length ? { links } : {}), linksVersion: LINKS_VERSION };
+  return {
+    ...(links.length ? { links } : {}),
+    linksVersion: LINKS_VERSION,
+    ...(picture !== undefined ? { picture } : {}),
+  };
 }
 
 /** Whether a stored note's links were computed by an older build, or never. */
@@ -157,10 +196,30 @@ export function needsLinks(record: Pick<NoteRecord, 'linksVersion'>): boolean {
   return (record.linksVersion ?? 0) < LINKS_VERSION;
 }
 
+/** Whether a stored note's property values and kind were read by an older build, or never. */
+export function needsValues(record: Pick<NoteRecord, 'valuesVersion'>): boolean {
+  return (record.valuesVersion ?? 0) < VALUES_VERSION;
+}
+
+/** The record's B5 fields for values just read (`properties` left out when there are none). */
+export function valuesField(
+  properties: PropertyValues,
+  kind: NoteKind,
+  createdAt?: number,
+): { properties?: PropertyValues; kind: NoteKind; createdAt?: number; valuesVersion: number } {
+  return {
+    ...(Object.keys(properties).length > 0 ? { properties } : {}),
+    kind,
+    ...(createdAt !== undefined && Number.isFinite(createdAt) ? { createdAt } : {}),
+    valuesVersion: VALUES_VERSION,
+  };
+}
+
 /** The record without its links fields, as a build before T16 stored it. */
 export function withoutLinks(record: NoteRecord): NoteRecord {
   const copy: { -readonly [K in keyof NoteRecord]: NoteRecord[K] } = { ...record };
   delete copy.links;
   delete copy.linksVersion;
+  delete copy.picture;
   return copy;
 }

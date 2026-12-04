@@ -56,6 +56,27 @@ describe('mergeNotes', () => {
     expect(sameListing(local('a', { propertyTypes }), local('a'))).toBe(false);
     expect(sameListing(local('a', { propertyTypes }), local('a', { propertyTypes }))).toBe(true);
   });
+
+  it('carries each note’s property values and kind, live edits or not (B5)', () => {
+    const properties = { status: 'Reading', rating: 4 };
+    const live = new Map([['a', { title: 'Typing…', updatedAt: 10 }]]);
+    const entries = mergeNotes(
+      [local('a', { properties, kind: 'note' }), local('d', { kind: 'daily' }), local('b')],
+      live,
+    );
+    expect(entries.find((entry) => entry.id === 'a')).toMatchObject({ properties, kind: 'note' });
+    expect(entries.find((entry) => entry.id === 'd')?.kind).toBe('daily');
+    expect(entries.find((entry) => entry.id === 'b')).not.toHaveProperty('properties');
+    // A value changed, or a note's values read for the first time, is a change bases show.
+    expect(
+      sameListing(local('a', { properties }), local('a', { properties: { status: 'Done' } })),
+    ).toBe(false);
+    expect(sameListing(local('a', { valuesVersion: 1 }), local('a'))).toBe(false);
+    expect(sameListing(local('a', { kind: 'daily' }), local('a', { kind: 'note' }))).toBe(false);
+    expect(
+      sameListing(local('a', { properties }), local('a', { properties: { ...properties } })),
+    ).toBe(true);
+  });
 });
 
 describe('the workspace record', () => {

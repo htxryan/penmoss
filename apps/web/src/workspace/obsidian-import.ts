@@ -1,13 +1,15 @@
 /**
  * File → Import Obsidian Vault… (PEN-208 T5, A1759): the chosen folder as core's `Vault`, the
- * notes an earlier run brought in from it, and the bundle taken into the notebook, as
- * `LocalNotebook.importObsidian` does for the CLI.
+ * notes and bases an earlier run brought in from it, the bundle taken into the notebook, and
+ * `.obsidian/types.json` into its property schema (PEN-273), as `LocalNotebook.importObsidian`
+ * does for the CLI.
  *
  * The folder comes from the page's folder picker (`<input webkitdirectory>`), so the Mac app and
  * a browser import the same way; a file is read only when the converter asks for it.
  */
 import {
   importedBefore,
+  newPropertyTypes,
   planObsidianImport,
   type ImportedBefore,
   type ObsidianPlan,
@@ -17,13 +19,15 @@ import type { TransferBundle } from '@penmoss/model/bundle';
 import { obsidianBundle, readObsidianSource } from '@penmoss/model/obsidian';
 import { recordFromUpdates } from '@penmoss/model/records';
 import { ulid } from '@penmoss/core/ids';
+import { folderPath } from '@penmoss/core/workspace';
 import * as Y from '@y/y';
 import type { Workspace } from './service';
 import type { NotebookServices } from './transfer';
 
 /** What an import needs of a notebook: a transfer's, and its folders and notes as they are. */
 export interface ImportServices extends NotebookServices {
-  readonly workspace: NotebookServices['workspace'] & Pick<Workspace, 'getState'>;
+  readonly workspace: NotebookServices['workspace'] &
+    Pick<Workspace, 'getState' | 'setPropertySchemaEntry'>;
 }
 
 /** What the folder picker gave: each file with the path under the chosen folder's name. */
@@ -51,10 +55,11 @@ export function vaultFromFiles(files: readonly File[]): Vault | null {
   };
 }
 
-/** What the dialog says it found, before the import: notes, their folders, other files. */
+/** What the dialog says it found, before the import: notes, their folders, bases, other files. */
 export function vaultCounts(vault: Vault): {
   readonly notes: number;
   readonly folders: number;
+  readonly bases: number;
   readonly files: number;
 } {
   const visible = vault.entries.filter(
@@ -66,10 +71,12 @@ export function vaultCounts(vault: Vault): {
       .filter((entry) => entry.path.includes('/'))
       .map((entry) => entry.path.replace(/\/[^/]*$/, '')),
   );
+  const bases = visible.filter((entry) => /\.base$/i.test(entry.path)).length;
   return {
     notes: notes.length,
     folders: folders.size,
-    files: visible.length - notes.length,
+    bases,
+    files: visible.length - notes.length - bases,
   };
 }
 
@@ -131,6 +138,8 @@ export interface ObsidianImport {
   readonly plan: ObsidianPlan;
   /** The notes made, in the vault's order. */
   readonly notes: readonly string[];
+  /** The bases made (PEN-273), in the vault's order. */
+  readonly bases: readonly string[];
   readonly missingFiles: number;
 }
 
@@ -141,11 +150,26 @@ export async function importObsidian(
   progress?: (done: number, total: number) => void,
   now: () => Date = () => new Date(),
 ): Promise<ObsidianImport> {
+  const earlier = await before(to, vault.name);
+  const snapshot = to.workspace.getState().snapshot;
+  const root = earlier.folders.get('');
+  const rootPath = root ? folderPath(snapshot.folders, root) : null;
   const plan = await planObsidianImport(vault, {
     newId: () => ulid(now().getTime()),
-    before: await before(to, vault.name),
+    before: earlier,
+    ...(rootPath ? { rootPath } : {}),
     ...(progress ? { progress } : {}),
   });
   const taken = await takeBundle(to, obsidianBundle(plan, { now: now() }), now());
-  return { plan, ...taken };
+  // `.obsidian/types.json`: a type for each property the notebook doesn't type yet.
+  for (const [name, type] of newPropertyTypes(plan, snapshot.propertySchema ?? {})) {
+    to.workspace.setPropertySchemaEntry(name, { type });
+  }
+  const bases = new Set(plan.bases.map((base) => base.id));
+  return {
+    plan,
+    notes: taken.notes.filter((id) => !bases.has(id)),
+    bases: taken.notes.filter((id) => bases.has(id)),
+    missingFiles: taken.missingFiles,
+  };
 }

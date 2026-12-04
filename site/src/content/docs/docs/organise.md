@@ -11,7 +11,7 @@ Search covers every notebook. Links, embeds, tags and the graph stay inside one.
 
 ### Obsidian Vaults
 
-**File → Import Obsidian Vault…** (or `penmoss import obsidian <vault>`) brings a vault's notes, folders, pictures, tags and properties into a new folder named after it. Running it again on the same vault adds only the notes added since.
+**File → Import Obsidian Vault…** (or `penmoss import obsidian <vault>`) brings a vault's notes, folders, pictures, tags, properties and [bases](/docs/bases/) into a new folder named after it, and gives each property the type Obsidian gave it. A base's List and Map views come along for Obsidian, but Penmoss doesn't show them. Running it again on the same vault adds only the notes and bases added since.
 
 ### The Primary Notebook
 
@@ -32,6 +32,8 @@ A tag is a word after `#`, such as `#ideas`. Tags nest with `/`: `#work/plans` i
 ## Properties
 
 Properties are a note's own fields, such as `status: reading`, kept at the top of its file as Obsidian keeps them. **Add Property…** in the note's **Metadata** adds one; click or tap a property's name to rename it, change its type or remove it.
+
+A **Select** or **Multi-select** property picks from options shared by every note in the notebook. **Edit Options…** renames, recolours, reorders and deletes options; renaming or deleting one changes every note with it. In the file, a Select is text and a Multi-select a list.
 
 ## Quick Access
 

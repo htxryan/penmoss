@@ -42,6 +42,7 @@ import {
   readDescriptionOf,
   setAiDescription,
 } from '@penmoss/model/description';
+import { isBase } from '@penmoss/model/base';
 import { isDeleted } from '@penmoss/model/note';
 import { WORKSPACE_RECORD_KEY, type WorkspaceSnapshot } from '@penmoss/model/workspace';
 import type * as Y from '@y/y';
@@ -463,6 +464,7 @@ export class Describer {
     force: boolean,
   ): string | null {
     if (isDeleted(doc)) return 'deleted';
+    if (isBase(doc)) return 'a base';
     if (aiProviderOf(this.options.settings()) === 'none') return 'no provider';
     return describeSkip(doc, this.effective(source, noteId, doc).on, force);
   }

@@ -44,6 +44,7 @@ import app.penmoss.analytics.trackedClick
 import app.penmoss.ui.common.BackButton
 import app.penmoss.ui.common.ConfirmDialog
 import app.penmoss.ui.common.EmptyMessage
+import app.penmoss.ui.common.BaseIcon
 import app.penmoss.ui.common.FolderIcon
 import app.penmoss.ui.common.Items
 import app.penmoss.ui.common.PenmossSnackbar
@@ -67,6 +68,8 @@ data class TrashEntryUi(
     val waiting: Boolean,
     /** [detail] as TalkBack says it: "(agent)" where the row shows ✦ (#137, A701). */
     val spoken: String = detail,
+    /** A base (PEN-27): its icon beside the name. */
+    val base: Boolean = false,
 )
 
 /** One deleted folder in Trash as the screen shows it (T40 P9, NT25); [spoken] as [TrashEntryUi.spoken]. */
@@ -213,7 +216,10 @@ private fun TrashFolderRow(folder: TrashFolderUi, enabled: Boolean, onRestore: (
 @Composable
 private fun TrashRowView(entry: TrashEntryUi, enabled: Boolean, onRestore: () -> Unit, onDelete: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 4.dp).testTag("trash-${entry.id}")) {
-        Text(entry.title, style = MaterialTheme.roles.rowLabel, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (entry.base) Icon(BaseIcon, contentDescription = "Base", Modifier.padding(end = 8.dp).size(20.dp), tint = MaterialTheme.colorScheme.primary)
+            Text(entry.title, style = MaterialTheme.roles.rowLabel, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
         Text(entry.detail, spokenAs(entry.detail, entry.spoken), style = MaterialTheme.roles.meta, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             TextButton(onClick = trackedClick("trash.restore", onRestore), enabled = enabled, modifier = Modifier.testTag("restore-${entry.id}")) { Text("Restore") }

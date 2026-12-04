@@ -6,6 +6,7 @@
  * were written in, on every writer. Older apps ignore these attributes and keep them.
  */
 import {
+  remapOptions,
   isPropertyValue,
   PROPERTY_LIMITS,
   PROPERTY_NAME_PROBLEMS,
@@ -77,6 +78,13 @@ export function propertyTypesOf(doc: Y.Doc): Record<string, PropertyType> {
   const out: Record<string, PropertyType> = {};
   for (const each of storedEntries(doc))
     out[each.name] = propertyTypeOf(asProperty(each.name, each));
+  return out;
+}
+
+/** Each property's name, in order, with its value (the records bases read, B5). */
+export function propertyValuesOf(doc: Y.Doc): Record<string, PropertyValue> {
+  const out: Record<string, PropertyValue> = {};
+  for (const each of storedEntries(doc)) out[each.name] = each.v;
   return out;
 }
 
@@ -194,4 +202,22 @@ export function replaceProperties(
 /** The attribute names that hold properties, for copying a note's properties to another. */
 export function isPropertyAttr(attr: string): boolean {
   return attr.startsWith(META_PROPERTY_PREFIX);
+}
+
+/**
+ * Edit Options… on one note (PEN-267): its `name` property with renamed options' new text and
+ * deleted options gone (`remapOptions`). True when the note changed.
+ */
+export function remapPropertyOptions(
+  doc: Y.Doc,
+  name: string,
+  renames: Readonly<Record<string, string>>,
+  deleted: ReadonlySet<string>,
+  origin: unknown = null,
+): boolean {
+  const value = readProperty(doc, name);
+  if (value === undefined) return false;
+  const next = remapOptions(value, renames, deleted);
+  if (next === undefined) return false;
+  return setProperty(doc, name, next, origin);
 }

@@ -3,6 +3,7 @@ import { SORT_MODES } from '@penmoss/core/workspace';
 import { Icon } from '@penmoss/ui/icons';
 import { useRef, useState } from 'react';
 import { useNotes } from '../notes/hooks';
+import { newBase } from '../notes/new-base';
 import { navigate, notePath } from '../router';
 import { ContextMenu } from '../shell/ContextMenu';
 import { MenuItem } from '../shell/Menu';
@@ -134,6 +135,19 @@ export function TreeActions({
               Rename…
             </MenuItem>
           ) : null}
+          <MenuItem
+            icon="base"
+            data-testid="notebook-more-new-base"
+            data-command="base.new"
+            onClick={() =>
+              choose(() => {
+                onCurrentFolderChange(null);
+                newBase(notes, workspace, null);
+              })
+            }
+          >
+            New Base
+          </MenuItem>
           <MenuItem
             icon="sort"
             aria-haspopup="menu"

@@ -185,6 +185,7 @@ class TrashOps(
         // Out of the offline index, and its tags with it (T40 P6).
         search.deleteText(noteId)
         search.clearTags(noteId)
+        search.clearProperties(noteId)
         if (updates.count(noteId, UpdateEntity.WITHHELD) > 0) {
             // A git notebook's copy withheld from the push (A886): all of it stays aside, its
             // pending edits too, and its row with its title, out of every list.

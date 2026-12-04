@@ -74,6 +74,8 @@ fun FolderScreen(
     onSort: (String) -> Unit = {},
     /** Makes a folder here (T40 P4, NT2). */
     onNewFolder: () -> Unit = {},
+    /** Makes a base filtered to this folder (PEN-27). */
+    onNewBase: () -> Unit = {},
     /** Renames, moves or deletes this folder (T40 P4, NT3–NT5). */
     onRenameFolder: () -> Unit = {},
     onMoveFolderTo: () -> Unit = {},
@@ -141,6 +143,15 @@ fun FolderScreen(
                                         onNewFolder()
                                     },
                                     modifier = Modifier.testTag("folderNew"),
+                                )
+                                // New Base Here (PEN-27): the folder menu's, as on the Mac.
+                                DropdownMenuItem(
+                                    text = { Text("New Base Here") },
+                                    onClick = trackedClick("tree.folder-menu.new-base") {
+                                        menu = false
+                                        onNewBase()
+                                    },
+                                    modifier = Modifier.testTag("folderNewBase"),
                                 )
                                 DropdownMenuItem(
                                     text = { Text("Rename Folder") },

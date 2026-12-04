@@ -1,0 +1,62 @@
+package app.penmoss.ui.bases
+
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.addPathNodes
+import androidx.compose.ui.unit.dp
+import app.penmoss.ui.common.BaseIcon
+
+/*
+ * The base screen's line icons (PEN-271), drawn from the Mac's (packages/ui/src/icons/Icon.tsx):
+ * each layout's, and the foot bar's Filter, Sort, Group and More.
+ */
+
+/** A rounded rectangle as path data, as an SVG `<rect rx>` draws it. */
+private fun rect(x: Float, y: Float, w: Float, h: Float, r: Float): String =
+    "M${x + r} ${y}h${w - 2 * r}a$r $r 0 0 1 $r ${r}v${h - 2 * r}a$r $r 0 0 1 -$r ${r}h-${w - 2 * r}a$r $r 0 0 1 -$r -${r}v-${h - 2 * r}a$r $r 0 0 1 $r -${r}z"
+
+private fun lineIcon(name: String, path: String): ImageVector =
+    ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).apply {
+        addPath(
+            pathData = addPathNodes(path),
+            stroke = SolidColor(androidx.compose.ui.graphics.Color.Black),
+            strokeLineWidth = 1.5f,
+            strokeLineCap = StrokeCap.Round,
+            strokeLineJoin = StrokeJoin.Round,
+        )
+    }.build()
+
+/** A Board: three lanes of different heights. */
+internal val BoardIcon: ImageVector by lazy {
+    lineIcon("Board", rect(3.5f, 4.5f, 5f, 15f, 1.2f) + rect(9.5f, 4.5f, 5f, 10f, 1.2f) + rect(15.5f, 4.5f, 5f, 12f, 1.2f))
+}
+
+/** Cards: four tiles. */
+internal val CardsIcon: ImageVector by lazy {
+    lineIcon(
+        "Cards",
+        rect(3.5f, 4.5f, 7.5f, 7f, 1.2f) + rect(13f, 4.5f, 7.5f, 7f, 1.2f) + rect(3.5f, 13.5f, 7.5f, 6f, 1.2f) + rect(13f, 13.5f, 7.5f, 6f, 1.2f),
+    )
+}
+
+internal val FilterIcon: ImageVector by lazy { lineIcon("Filter", "M4 5.5h16l-6 7.5v5l-4 1.5v-6.5z") }
+internal val SortIcon: ImageVector by lazy { lineIcon("Sort", "M7.5 4.5v15m0 0-3-3m3 3 3-3M16.5 19.5v-15m0 0-3 3m3-3 3 3") }
+internal val GroupIcon: ImageVector by lazy { lineIcon("Group", rect(3.5f, 4.5f, 17f, 6f, 1.5f) + rect(3.5f, 13.5f, 17f, 6f, 1.5f)) }
+
+/** More: three dots across, apart from the base's ⋮ (Base Actions) in the bar above. */
+internal val MoreIcon: ImageVector by lazy { lineIcon("More", rect(4.5f, 11.25f, 1.5f, 1.5f, 0.75f) + rect(11.25f, 11.25f, 1.5f, 1.5f, 0.75f) + rect(18f, 11.25f, 1.5f, 1.5f, 0.75f)) }
+
+/** A layout's icon by the `type` its view writes: a Table's is the base's own. */
+internal fun layoutIcon(type: String): ImageVector = when (type) {
+    "kanban" -> BoardIcon
+    "cards" -> CardsIcon
+    else -> BaseIcon
+}
+
+/** The layouts Penmoss shows, as New View offers them: the file's `type` and its name. */
+internal val LAYOUTS = listOf("table" to "Table", "kanban" to "Board", "cards" to "Cards")
+
+/** Whether Penmoss shows this layout (Obsidian's List and Map are kept, not shown). */
+internal fun isShownLayout(type: String): Boolean = LAYOUTS.any { it.first == type }

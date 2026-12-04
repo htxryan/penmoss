@@ -2,7 +2,10 @@
  * A note's custom properties (PEN-208, A1756): the frontmatter keys a note carries
  * besides Penmoss's own, Obsidian-style. A property is a name and a JSON value; its type is
  * read from the value, as Obsidian reads it (Text, Number, Checkbox, Date, Date and Time,
- * List), and any other YAML (a map, a list of maps) is kept exactly as Other.
+ * List), and any other YAML (a map, a list of maps) is kept exactly as Other. A notebook's
+ * property schema (PEN-267, B6) can give a name its type instead, and Select and Multi-select
+ * their options: a Select is written as text and a Multi-select as a list, so Obsidian reads
+ * them as Text and List.
  *
  * The rules here are shared by the model (which stores them in `meta`), the edit engine and
  * the tools agents use, the apps' Properties sections, and the Obsidian importer.
@@ -28,10 +31,31 @@ export interface Property {
 }
 
 /** A property's type, as the apps show and set it. */
-export type PropertyType = 'text' | 'number' | 'checkbox' | 'date' | 'datetime' | 'list' | 'other';
+export type PropertyType =
+  | 'text'
+  | 'number'
+  | 'checkbox'
+  | 'date'
+  | 'datetime'
+  | 'list'
+  | 'select'
+  | 'multiselect'
+  | 'other';
 
 /** Every type the apps can set, in the order their Type menus list them (Other is never set). */
-export const PROPERTY_TYPES = ['text', 'number', 'checkbox', 'date', 'datetime', 'list'] as const;
+export const PROPERTY_TYPES = [
+  'text',
+  'number',
+  'checkbox',
+  'date',
+  'datetime',
+  'list',
+  'select',
+  'multiselect',
+] as const;
+
+/** A type the apps can set: every type but Other. */
+export type SettablePropertyType = (typeof PROPERTY_TYPES)[number];
 
 /** The types' names, as the apps show them (Title Case). */
 export const PROPERTY_TYPE_NAMES: Readonly<Record<PropertyType, string>> = {
@@ -41,6 +65,8 @@ export const PROPERTY_TYPE_NAMES: Readonly<Record<PropertyType, string>> = {
   date: 'Date',
   datetime: 'Date and Time',
   list: 'List',
+  select: 'Select',
+  multiselect: 'Multi-select',
   other: 'Other',
 };
 
@@ -124,6 +150,32 @@ export function propertyValueProblem(value: unknown): string | null {
   return null;
 }
 
+/** Whether a type picks from the notebook's options (PEN-267): Select and Multi-select. */
+export function isChoiceType(type: PropertyType | undefined): type is 'select' | 'multiselect' {
+  return type === 'select' || type === 'multiselect';
+}
+
+/** Whether `value` can be shown as a property of `type`: empty always can. */
+export function valueFitsType(type: SettablePropertyType, value: PropertyValue): boolean {
+  if (value === null) return true;
+  switch (type) {
+    case 'text':
+    case 'select':
+      return typeof value === 'string';
+    case 'number':
+      return typeof value === 'number';
+    case 'checkbox':
+      return typeof value === 'boolean';
+    case 'date':
+      return typeof value === 'string' && DATE.test(value);
+    case 'datetime':
+      return typeof value === 'string' && DATETIME.test(value);
+    case 'list':
+    case 'multiselect':
+      return Array.isArray(value) && value.every((item) => typeof item === 'string');
+  }
+}
+
 /** The type a value reads as. An empty value is Text; a list of text (or nothing) is List. */
 export function propertyType(value: PropertyValue): PropertyType {
   if (value === null) return 'text';
@@ -140,8 +192,13 @@ export function propertyType(value: PropertyValue): PropertyType {
   return 'other';
 }
 
-/** A property's type: an empty one's given type, or the type its value reads as. */
-export function propertyTypeOf(property: Property): PropertyType {
+/**
+ * A property's type: the notebook's schema's for its name when the value fits it (PEN-267), else
+ * an empty one's given type, or the type its value reads as.
+ */
+export function propertyTypeOf(property: Property, schema?: PropertySchema): PropertyType {
+  const given = schema?.[property.name]?.type;
+  if (given && valueFitsType(given, property.value)) return given;
   return property.value === null && property.type ? property.type : propertyType(property.value);
 }
 
@@ -162,11 +219,17 @@ export function convertPropertyValue(
   value: PropertyValue,
   to: Exclude<PropertyType, 'other'>,
 ): { readonly value: PropertyValue; readonly lossless: boolean } {
-  if (propertyType(value) === to) return { value, lossless: true };
+  if (
+    propertyType(value) === to ||
+    (value !== null && isChoiceType(to) && valueFitsType(to, value))
+  ) {
+    return { value, lossless: true };
+  }
   const text = asText(value).trim();
   const empty = text === '';
   switch (to) {
     case 'text':
+    case 'select':
       return { value: empty ? null : text, lossless: !Array.isArray(value) || value.length <= 1 };
     case 'number': {
       const number = Number(text);
@@ -188,6 +251,7 @@ export function convertPropertyValue(
       if (DATE.test(text)) return { value: `${text}T00:00`, lossless: true };
       return { value: null, lossless: empty };
     case 'list':
+    case 'multiselect':
       if (Array.isArray(value))
         return { value: value.map((item) => asText(item as PropertyValue)), lossless: false };
       return { value: empty ? [] : [text], lossless: true };
@@ -203,7 +267,7 @@ export function propertyFromInput(
   type: Exclude<PropertyType, 'other'>,
   input: string | readonly string[],
 ): PropertyValue | undefined {
-  if (type === 'list') {
+  if (type === 'list' || type === 'multiselect') {
     const items = (typeof input === 'string' ? input.split(',') : input)
       .map((item) => item.trim())
       .filter((item) => item !== '');
@@ -215,6 +279,7 @@ export function propertyFromInput(
   if (text === '') return null;
   switch (type) {
     case 'text':
+    case 'select':
       return text;
     case 'number': {
       const number = Number(text);
@@ -235,4 +300,144 @@ export function propertiesObject(properties: readonly Property[]): Record<string
   const out: Record<string, PropertyValue> = {};
   for (const { name, value } of properties) out[name] = value;
   return out;
+}
+
+/**
+ * The colours an option can have (PEN-267, B6): the notebook badges' palette, by name. Each
+ * client draws them from its own copy of the palette (`BADGE_PRESETS`, Android's `BadgeCore`).
+ */
+export const PROPERTY_OPTION_COLOURS = [
+  'moss',
+  'teal',
+  'blue',
+  'indigo',
+  'violet',
+  'rose',
+  'red',
+  'orange',
+  'ochre',
+  'slate',
+] as const;
+
+export type PropertyOptionColour = (typeof PROPERTY_OPTION_COLOURS)[number];
+
+/** One of a Select's or Multi-select's options: its text and colour. */
+export interface PropertyOption {
+  readonly value: string;
+  readonly colour: PropertyOptionColour;
+}
+
+/** What the notebook's schema says of one property name: its type and, for a choice, options. */
+export interface PropertySchemaEntry {
+  readonly type: SettablePropertyType;
+  /** Select's and Multi-select's options, in order (boards and groups follow it). */
+  readonly options?: readonly PropertyOption[];
+}
+
+/** The notebook's property schema (PEN-267, B6): each named property's type and options. */
+export type PropertySchema = Readonly<Record<string, PropertySchemaEntry>>;
+
+/** How long an option may be, and how many a property may have. */
+export const PROPERTY_OPTION_LIMITS = { value: 120, count: 200 } as const;
+
+/** An option's colour when it is made: the next in the palette after the options it joins. */
+export function nextOptionColour(count: number): PropertyOptionColour {
+  return PROPERTY_OPTION_COLOURS[count % PROPERTY_OPTION_COLOURS.length]!;
+}
+
+function isOptionColour(value: unknown): value is PropertyOptionColour {
+  return (PROPERTY_OPTION_COLOURS as readonly unknown[]).includes(value);
+}
+
+/** An option's text as kept: trimmed, one line, at most the limit; null when none is left. */
+export function cleanOptionValue(value: string): string | null {
+  const text = value.replace(/[\r\n]+/g, ' ').trim();
+  if (text === '') return null;
+  return [...text].slice(0, PROPERTY_OPTION_LIMITS.value).join('');
+}
+
+/** The option among `options` with this text, matched without regard to case. */
+export function findOption(
+  options: readonly PropertyOption[],
+  value: string,
+): PropertyOption | undefined {
+  const wanted = value.toLowerCase();
+  return options.find((option) => option.value.toLowerCase() === wanted);
+}
+
+/** A schema entry as stored (any JSON), or null when it isn't one. Bad options are dropped. */
+export function readSchemaEntry(value: unknown): PropertySchemaEntry | null {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
+  const { type, options } = value as { type?: unknown; options?: unknown };
+  if (!(PROPERTY_TYPES as readonly unknown[]).includes(type)) return null;
+  const settable = type as SettablePropertyType;
+  if (!isChoiceType(settable)) return { type: settable };
+  const kept: PropertyOption[] = [];
+  for (const each of Array.isArray(options) ? options : []) {
+    if (typeof each !== 'object' || each === null) continue;
+    const { value: text, colour } = each as { value?: unknown; colour?: unknown };
+    const clean = typeof text === 'string' ? cleanOptionValue(text) : null;
+    if (clean === null || findOption(kept, clean) || kept.length >= PROPERTY_OPTION_LIMITS.count) {
+      continue;
+    }
+    kept.push({
+      value: clean,
+      colour: isOptionColour(colour) ? colour : nextOptionColour(kept.length),
+    });
+  }
+  return { type: settable, options: kept };
+}
+
+/** The option texts a value holds: a Select's text, a Multi-select's items. */
+export function optionValuesOf(value: PropertyValue): string[] {
+  if (typeof value === 'string') return value.trim() === '' ? [] : [value];
+  if (Array.isArray(value)) {
+    return value.filter((item): item is string => typeof item === 'string' && item.trim() !== '');
+  }
+  return [];
+}
+
+/**
+ * `entry` with each of `values` not yet an option added last, in the palette's next colour (a
+ * value set in a note, by an agent, or found by an import becomes an option, B6). The same
+ * entry when nothing is new.
+ */
+export function withOptions(
+  entry: PropertySchemaEntry,
+  values: readonly string[],
+): PropertySchemaEntry {
+  if (!isChoiceType(entry.type)) return entry;
+  const options = [...(entry.options ?? [])];
+  for (const value of values) {
+    const clean = cleanOptionValue(value);
+    if (clean === null || findOption(options, clean)) continue;
+    if (options.length >= PROPERTY_OPTION_LIMITS.count) break;
+    options.push({ value: clean, colour: nextOptionColour(options.length) });
+  }
+  return options.length === (entry.options ?? []).length ? entry : { ...entry, options };
+}
+
+/**
+ * Edit Options… (PEN-267): what a note's value becomes when options were renamed
+ * (`renames`: old text → new) or deleted (`deleted`). A Select's deleted value is cleared; a
+ * Multi-select keeps its other items, once each. Undefined when the value doesn't change.
+ */
+export function remapOptions(
+  value: PropertyValue,
+  renames: Readonly<Record<string, string>>,
+  deleted: ReadonlySet<string>,
+): PropertyValue | undefined {
+  const map = (item: string): string | null =>
+    deleted.has(item) ? null : Object.hasOwn(renames, item) ? renames[item]! : item;
+  if (typeof value === 'string') {
+    const next = map(value);
+    return next === value ? undefined : next;
+  }
+  if (Array.isArray(value) && value.every((item) => typeof item === 'string')) {
+    const next = [...new Set(value.map((item) => map(item)).filter((item) => item !== null))];
+    return next.length === value.length && next.every((item, i) => item === value[i])
+      ? undefined
+      : next;
+  }
+  return undefined;
 }

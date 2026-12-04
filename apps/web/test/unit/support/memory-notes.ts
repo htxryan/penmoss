@@ -39,6 +39,7 @@ export function memoryNotes(): LocalNotes & {
           tags: record.tags ?? [],
           updatedAt: record.updatedAt,
           deleted: record.deleted ?? false,
+          ...(record.kind && record.kind !== 'note' ? { kind: record.kind } : {}),
         })),
       ),
     delete: (noteId: string) => {

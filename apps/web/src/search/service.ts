@@ -317,7 +317,7 @@ export class SearchService {
     let notes: Iterable<Listed>;
     if (this.deps.list) {
       const reserved = this.deps.reserved ?? new Set<string>();
-      notes = this.deps.list().filter((entry) => !reserved.has(entry.id));
+      notes = this.deps.list().filter((entry) => !reserved.has(entry.id) && entry.kind !== 'base');
     } else {
       await this.refresh();
       notes = this.index!.documents();
@@ -387,7 +387,7 @@ export class SearchService {
         const index = new LocalSearchIndex();
         const texts = (await store.listTexts?.()) ?? [];
         const docs = texts
-          .filter((text) => !text.deleted && !reserved.has(text.noteId))
+          .filter((text) => !text.deleted && text.kind !== 'base' && !reserved.has(text.noteId))
           .map(documentOf);
         await index.addAll(docs, slices);
         for (const doc of docs) this.indexed.set(doc.id, doc.updatedAt);
@@ -410,7 +410,8 @@ export class SearchService {
     };
     for (const meta of metas) {
       if (reserved.has(meta.noteId)) continue;
-      if (meta.deleted) {
+      // A base is no note to find (PEN-27): it leaves the index like a deleted one.
+      if (meta.deleted || meta.kind === 'base') {
         drop(meta.noteId);
         continue;
       }

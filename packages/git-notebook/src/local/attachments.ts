@@ -53,7 +53,7 @@ export class LocalAttachments {
     readonly alt?: string;
     readonly heading?: string;
   }) {
-    const { doc } = this.notes.writable(input.id);
+    const { doc } = this.notes.writableNote(input.id);
     let bytes: Uint8Array;
     try {
       const binary = atob(input.data.replace(/\s+/g, ''));

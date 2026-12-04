@@ -85,7 +85,7 @@
   {
     "name": "list_folder",
     "title": "List a folder",
-    "description": "List the folders and notes in a folder, in the order the app shows them. Give folderId, or path (folder names from the top, e.g. \"Journal/2026\"), or neither for the top level. Folder ids are what create_note, move_note and search_notes take.",
+    "description": "List the folders and notes in a folder, in the order the app shows them. Give folderId, or path (folder names from the top, e.g. \"Journal/2026\"), or neither for the top level. Folder ids are what create_note, move_note and search_notes take. A base (a saved view over notes, kind \"base\") is listed with its folder’s notes; read and change it with read_base, query_base and update_base.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -465,7 +465,7 @@
         },
         "properties": {
           "type": "object",
-          "description": "Custom properties to set, each name to its value: text, a number, true or false, a date as YYYY-MM-DD, or a list of text. null removes one; properties not named are left as they are. Names are up to 64 characters, without / or a line break, and can’t be id, title, description, created, updated, tags, type or ai-description."
+          "description": "Custom properties to set, each name to its value: text, a number, true or false, a date as YYYY-MM-DD, or a list of text. A select is one option as text, a multiselect a list of options (get_property_schema); a value that isn’t an option yet becomes one. null removes one; properties not named are left as they are. Names are up to 64 characters, without / or a line break, and can’t be id, title, description, created, updated, tags, type or ai-description."
         },
         "baseVersion": {
           "type": "integer",
@@ -971,6 +971,219 @@
       "openWorldHint": false,
       "idempotentHint": true,
       "title": "Change settings"
+    }
+  },
+  {
+    "name": "get_property_schema",
+    "title": "Get the property schema",
+    "description": "The types this notebook gives its custom properties by name (text, number, checkbox, date, datetime, list, select, multiselect), and each select’s and multiselect’s options in order, with their colours and how many notes hold each. A name not listed is typed from each note’s value.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false,
+      "title": "Get the property schema"
+    }
+  },
+  {
+    "name": "set_property_schema",
+    "title": "Set a property’s type and options",
+    "description": "Give a custom property a type for every note in this notebook, or none (type null: each note’s value says its type again). A select or multiselect has options: options, in order, replaces them; an option left out is cleared from the notes that hold it, and renames (old text to new) renames one in them instead. Without options it keeps its own and gains the values its notes hold. A select is written to the file as text, a multiselect as a list.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "The property’s name, e.g. status."
+        },
+        "type": {
+          "type": ["string", "null"],
+          "description": "Its type for every note: text, number, checkbox, date, datetime, list, select, multiselect; or null for none."
+        },
+        "options": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "type": "object",
+            "description": "An option: { value } (its text, up to 120 characters) or { value, colour }, colour one of moss, teal, blue, indigo, violet, rose, red, orange, ochre, slate."
+          },
+          "description": "A select’s or multiselect’s options in order. An option keeps its colour unless you give one."
+        },
+        "renames": {
+          "type": "object",
+          "description": "Options renamed, each old text to its new one (which is in options)."
+        }
+      },
+      "required": ["name", "type"],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": false,
+      "title": "Set a property’s type and options"
+    }
+  },
+  {
+    "name": "list_bases",
+    "title": "List the bases",
+    "description": "The bases in this notebook: each one’s id, title, folder and views (name and layout). A base is a saved view over notes and their properties, kept as an Obsidian .base file: read_base gives its definition, query_base its rows. Give folderId for one folder’s (null: the top level).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "folderId": {
+          "type": ["string", "null"],
+          "description": "The folder whose bases to list; null for the top level."
+        }
+      },
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false,
+      "title": "List the bases"
+    }
+  },
+  {
+    "name": "read_base",
+    "title": "Read a base",
+    "description": "A base’s whole definition, as its .base file’s YAML (format yaml, the default) or as JSON: its filters (and, or, not of expressions), formulas, property display names, summaries and views. Each view has a name, unique in the base, a type (table, kanban for a Board, cards; list and map are kept, not shown), its own filters, order (the properties shown, e.g. file.name, status, formula.age), sort, groupBy, summaries, limit and settings.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "The base’s id or short id, from list_bases."
+        },
+        "format": {
+          "type": "string",
+          "enum": ["yaml", "json"],
+          "description": "yaml (default) or json."
+        }
+      },
+      "required": ["id"],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false,
+      "title": "Read a base"
+    }
+  },
+  {
+    "name": "query_base",
+    "title": "Query a base",
+    "description": "Run one view of a base, picked by its name (the first view when left out): the notes it shows, each with its id, title and the value of every column (properties, file facts and evaluated formulas), its groups, its summaries and how many notes match. Rows come in pages: pass offset (from next) for the next one.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "The base’s id or short id, from list_bases."
+        },
+        "view": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "The view’s name, e.g. \"By Status\"."
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "The first row to give (next from the last page)."
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 500,
+          "description": "How many rows (default 100)."
+        }
+      },
+      "required": ["id"],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false,
+      "title": "Query a base"
+    }
+  },
+  {
+    "name": "create_base",
+    "title": "Create a base",
+    "description": "Make a base in a folder (folderId; null or left out: the top level). Without yaml it has one Table of the folder’s notes, as the app’s New Base makes it; with yaml, a .base file’s YAML (as read_base gives it and Obsidian writes it), it is exactly that. Its title names its .base file.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "folderId": {
+          "type": ["string", "null"],
+          "description": "The folder to make the base in; null for the top level."
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "The base’s title, e.g. Reading List."
+        },
+        "yaml": {
+          "type": "string",
+          "maxLength": 100000,
+          "description": "The whole base as a .base file’s YAML."
+        }
+      },
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false,
+      "title": "Create a base"
+    }
+  },
+  {
+    "name": "update_base",
+    "title": "Change a base",
+    "description": "Change any part of a base. yaml replaces its whole definition with a .base file’s YAML (read_base first; a view keeps its place in the apps while its name is kept). changes are applied in order, each an object with op: addView {name, layout: table, kanban or cards}; renameView {view, name}; duplicateView {view}; deleteView {view}; setView {view, key: order, sort, groupBy, groupOrder, summaries or limit, value (null removes it)}; setSetting {view, key, value} for other view settings (e.g. image, cardSize, rowHeight); setFilter {scope: all (every view) or view, view, expression (e.g. status == \"Reading\"; empty or true clears it)}; setFormula {name, expression (null removes it)}; setDisplayName {property, name}; setNewNotesIn {folderId, or \"/\" for the top level, or null}. Views go by name, unique in the base. title renames the base.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "The base’s id or short id, from list_bases."
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "A new title for the base."
+        },
+        "yaml": {
+          "type": "string",
+          "maxLength": 100000,
+          "description": "The whole base as a .base file’s YAML."
+        },
+        "changes": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "type": "object",
+            "description": "One change: { op, … } as above."
+          },
+          "description": "Changes applied in order, after yaml when both are given."
+        }
+      },
+      "required": ["id"],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": false,
+      "title": "Change a base"
     }
   },
   {

@@ -271,7 +271,7 @@ export abstract class HostNoteActions extends HostNotes {
         const { name, propertyType } = message;
         const value = propertyFromInput(
           propertyType,
-          propertyType === 'list' ? message.items : message.input,
+          propertyType === 'list' || propertyType === 'multiselect' ? message.items : message.input,
         );
         if (value === undefined) {
           const typeName = PROPERTY_TYPE_NAMES[propertyType].toLowerCase();

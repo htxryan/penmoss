@@ -661,4 +661,39 @@ class MigrationTest {
             db.close()
         }
     }
+
+    /**
+     * A schema 21 database opens at 22 (B5): every note and its tags stay, no note has property
+     * values yet, and the next pass reads `/sync/changes` again from the start to bring them.
+     */
+    @Test
+    fun aSchema21OpensAt22WithNoValuesYetAndChangesReadAgain() = runTest {
+        createVersion(21) { db ->
+            db.execSQL(
+                "INSERT INTO notes (id, title, excerpt, updatedAt, clock, deleted, position, contentClock, gone, kind) " +
+                    "VALUES ('dune', 'Dune', 'spice', 10, 4, 0, 'a0', 4, 0, 'note')",
+            )
+            db.execSQL("INSERT INTO note_tags (noteId, tag) VALUES ('dune', 'books')")
+            db.execSQL("INSERT INTO settings (`key`, value) VALUES ('changesClock', '9')")
+        }
+        val db = Room.databaseBuilder(context, PenmossDatabase::class.java, name).build()
+        try {
+            val store = NoteStore(db)
+            assertEquals("Dune", store.editor.note("dune")!!.title)
+            assertEquals(listOf("books"), db.search().tagsOf("dune"))
+            assertEquals(emptyList<NotePropertyEntity>(), db.search().propertiesOf("dune"))
+            assertEquals(0L, store.changesClock())
+            store.saveChanges(
+                ChangesPage(
+                    10,
+                    notes = listOf(
+                        ChangedNote("dune", 10, "Dune", "spice", 10, tags = listOf("books"), properties = JsonObject(mapOf("status" to JsonPrimitive("Reading")))),
+                    ),
+                ),
+            )
+            assertEquals(JsonObject(mapOf("status" to JsonPrimitive("Reading"))), store.index.propertiesOf("dune"))
+        } finally {
+            db.close()
+        }
+    }
 }

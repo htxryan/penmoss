@@ -5,6 +5,8 @@
  * bytes. The format is the mirror's (A204, A205): it renders through the same `mirrorMarkdown`.
  */
 import { assetPrefix } from '@penmoss/core/mirror';
+import { baseYaml } from '@penmoss/core/bases';
+import { isBase, readBase } from '@penmoss/model/base';
 import { mirrorMarkdown, readNoteState } from '@penmoss/model/markdown';
 import { NOTE_META } from '@penmoss/model/note';
 import { NOTE_ROOT } from '@penmoss/model/replica';
@@ -51,7 +53,7 @@ export const UNSUPPORTED_RENDER =
   'holds content from a newer Penmoss, so its file is left as it is; update Penmoss to render it';
 
 /**
- * One note's markdown, as the mirror writes it; null when this build cannot read its body
+ * One note's markdown, as the mirror writes it, or a base's `.base` YAML (B3); null when this build cannot read its body
  * (content from a newer Penmoss, A1493): its file is then never rewritten from what it can read.
  */
 export function renderNoteFile(
@@ -65,6 +67,7 @@ export function renderNoteFile(
     const name = named.paths.has(id) ? named.names.get(id) : undefined;
     return name ? { name: name.name, title: name.title } : null;
   };
+  if (isBase(doc)) return baseYaml(readBase(doc));
   const state = readNoteState(doc);
   if (state.unsupported) return null;
   return mirrorMarkdown(state, noteId, changedAtOf(doc), {

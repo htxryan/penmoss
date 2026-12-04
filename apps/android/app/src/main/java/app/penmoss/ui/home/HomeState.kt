@@ -109,6 +109,8 @@ class HomeActions(
     val onTags: () -> Unit = {},
     /** Makes a folder at the top level (T40 P4, NT2), from the overflow menu. */
     val onNewFolder: () -> Unit = {},
+    /** Makes a base at the top level, over every note (PEN-27), from the overflow menu. */
+    val onNewBase: () -> Unit = {},
     val onSort: (String) -> Unit = {},
     val onReorder: (Boolean) -> Unit = {},
     val onMoveFolder: (id: String, before: String?, after: String?) -> Unit = { _, _, _ -> },
