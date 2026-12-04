@@ -398,15 +398,23 @@
   vertical-align: top;
 }
 
+/*
+ * The time is its date above its clock at every width (AnalyticsData.tsx): on one line it was a
+ * character wider from 10 to 12 o'clock, which took that room from the names beside it.
+ */
 .privacy-table-time {
   font-variant-numeric: tabular-nums;
+}
+
+.privacy-table-time span {
+  display: block;
   white-space: nowrap;
 }
 
 /*
- * In a narrow window, the cells sit closer and the time goes over two lines, its date above, so
- * the row keeps its room and the table doesn't scroll sideways. An event's state goes over two
- * lines too ("Waiting / to Send"), since its chip is the widest of the short columns.
+ * In a narrow window, the cells sit closer, so the row keeps its room and the table doesn't
+ * scroll sideways. An event's state goes over two lines ("Waiting / to Send"), since its chip is
+ * the widest of the short columns.
  */
 @container privacy-table (max-width: 600px) {
   .privacy-table th,
@@ -414,7 +422,6 @@
     padding-inline: 0.3rem;
   }
 
-  .privacy-table-time,
   .privacy-table .chip.privacy-state {
     white-space: normal;
   }
