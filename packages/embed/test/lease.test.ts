@@ -224,4 +224,21 @@ describe('a stale takeover moves aside only the lease it judged stale (A1373)', 
     expect(existsSync(lock)).toBe(false);
     await lease!.release();
   });
+
+  it('writes no lease while another takes over, in the moment the old one is moved aside', async () => {
+    const { mac, options } = fakeMac();
+    mac.running.add(APP).add(MCP);
+    await Lease.acquire(home, 'mcp', options(MCP)).then((lease) => lease?.release());
+    // The app's service holds the takeover lock and has moved the agent's lease aside: the file is
+    // gone for a moment, and the agent's `penmoss mcp` tries again just then.
+    const lock = `${leasePath(home)}.takeover`;
+    writeFileSync(lock, JSON.stringify({ pid: APP, token: 'taking-over' }));
+    expect(await Lease.acquire(home, 'mcp', options(MCP))).toBeUndefined();
+    expect(existsSync(leasePath(home))).toBe(false);
+    // The app writes its lease and lets go of the lock: it holds the lease, and nobody took it back.
+    writeLease('app', APP, new Date());
+    await rm(lock);
+    expect(await Lease.acquire(home, 'mcp', options(MCP))).toBeUndefined();
+    expect((await leaseHolder(home))?.token).toBe('app');
+  });
 });
