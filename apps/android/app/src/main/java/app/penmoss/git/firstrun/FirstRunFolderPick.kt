@@ -1,18 +1,13 @@
 package app.penmoss.git.firstrun
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Icon
@@ -31,9 +26,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import app.penmoss.analytics.rememberTrackedDialog
 import app.penmoss.analytics.trackedClick
@@ -208,32 +200,13 @@ internal fun FolderPick(
         actions = { Primary("Continue", "first-run-continue", "arrow-right", enabled = chosen in free, event = "firstrun.continue") { onName(placeIn(repo, token, chosen, branch)) } },
     ) {
         Lead(lead ?: if (beside) "Pick where the new notebook goes." else "${repo.fullName} holds other files. Pick where the notebook goes.")
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(
-                filter,
-                { filter = it },
-                Modifier.weight(1f).testTag("first-run-folder-filter"),
-                placeholder = { Text("Filter Folders") },
-                leadingIcon = { LucideGlyph("search", null, 20) },
-                trailingIcon = if (filter.isEmpty()) null else ({
-                    Box(Modifier.size(44.dp).clickable(role = Role.Button, onClickLabel = "Clear Filter", onClick = trackedClick("firstrun.folder.clear-filter") { filter = "" }).testTag("first-run-folder-clear"), contentAlignment = Alignment.Center) {
-                        LucideGlyph("x", "Clear Filter", 20)
-                    }
-                }),
-                singleLine = true,
-            )
-            val anyOpen = open.isNotEmpty()
-            Box(
-                Modifier
-                    .size(56.dp)
-                    .border(1.dp, colours.outlineVariant)
-                    .clickable(enabled = shown == null, role = Role.Button, onClickLabel = if (anyOpen) "Collapse All" else "Expand All", onClick = trackedClick("firstrun.folder.expand-all") {
-                        open = if (anyOpen) emptySet() else children.keys.filter { it.isNotEmpty() }.toSet()
-                    })
-                    .testTag("first-run-folder-all"),
-                contentAlignment = Alignment.Center,
-            ) { LucideGlyph(if (anyOpen) "chevrons-down-up" else "chevrons-up-down", if (anyOpen) "Collapse All" else "Expand All", 20) }
-        }
+        FolderTreeBar(
+            FIRST_RUN_TREE,
+            filter,
+            { filter = it },
+            anyOpen = open.isNotEmpty(),
+            filtered = shown != null,
+        ) { open = if (open.isNotEmpty()) emptySet() else children.keys.filter { it.isNotEmpty() }.toSet() }
         if (notebooks.isNotEmpty()) {
             androidx.compose.material3.FilterChip(
                 selected = onlyNotebooks,
@@ -253,7 +226,8 @@ internal fun FolderPick(
                 val notebook = notebooks[path]
                 val kids = children[path].orEmpty().size
                 val expanded = if (kids == 0) null else (shown != null || path in open)
-                FolderRow(
+                FolderTreeRow(
+                    FIRST_RUN_TREE,
                     name = path.substringAfterLast('/'),
                     guides = (0 until depth).map { level -> line.contains(path.split('/').take(level + 1).joinToString("/")) && path in line },
                     selected = chosen == path,
@@ -327,6 +301,16 @@ private fun NewFolderDialog(inside: String, onDismiss: () -> Unit, onMake: (Stri
     )
 }
 
+/** Pick Folder's tree's ids (A1620): its tracked controls' and its test tags' start. */
+private val FIRST_RUN_TREE = FolderTreeIds(
+    choose = "firstrun.folder",
+    toggle = "firstrun.folder.toggle",
+    open = "firstrun.folder.open",
+    clearFilter = "firstrun.folder.clear-filter",
+    expandAll = "firstrun.folder.expand-all",
+    tag = "first-run-folder",
+)
+
 /** Pick Folder's first row: the top of the repository. */
 @Composable
 private fun RootRow(repo: String, selected: Boolean, onSelect: () -> Unit) {
@@ -349,107 +333,3 @@ private fun RootRow(repo: String, selected: Boolean, onSelect: () -> Unit) {
     }
 }
 
-/**
- * One folder in Pick Folder's tree, as the canvas draws it: a guide line for each level above
- * (the accent on the chosen folder's own line), a chevron when it holds folders, then the row
- * itself: its folder icon, name, count while closed, and a tick when chosen. A folder holding a
- * notebook has the notebook's icon and name instead, and isn't a place for another.
- */
-@Composable
-private fun FolderRow(
-    name: String,
-    guides: List<Boolean>,
-    selected: Boolean,
-    onLine: Boolean,
-    dim: Boolean,
-    count: Int?,
-    notebook: FolderNotebook?,
-    alreadyAdded: Boolean,
-    made: Boolean,
-    expanded: Boolean?,
-    highlight: String?,
-    onOpen: (() -> Unit)?,
-    onToggle: () -> Unit,
-    onSelect: () -> Unit,
-) {
-    val colours = MaterialTheme.colorScheme
-    val accent = colours.primary
-    Row(Modifier.fillMaxWidth().height(if (notebook != null) 56.dp else 44.dp), verticalAlignment = Alignment.CenterVertically) {
-        for (lit in guides) {
-            Box(Modifier.width(18.dp).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                Box(Modifier.width(1.dp).fillMaxHeight().background(if (lit) accent.copy(alpha = 0.55f) else colours.outlineVariant))
-            }
-        }
-        Box(
-            Modifier.width(30.dp).fillMaxHeight().then(
-                if (expanded != null) Modifier.clickable(role = Role.Button, onClickLabel = if (expanded) "Collapse" else "Expand", onClick = trackedClick("firstrun.folder.toggle", onToggle)).testTag("first-run-folder-toggle") else Modifier,
-            ),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (expanded != null) {
-                androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides colours.onSurfaceVariant) {
-                    LucideGlyph(if (expanded) "chevron-down" else "chevron-right", if (expanded) "Collapse $name" else "Expand $name", 20)
-                }
-            }
-        }
-        Row(
-            Modifier
-                .weight(1f)
-                .fillMaxHeight()
-                .then(if (notebook == null) Modifier.selectable(selected, role = Role.RadioButton, onClick = trackedClick("firstrun.folder", onSelect)) else Modifier)
-                .background(if (selected) accent.copy(alpha = 0.18f) else androidx.compose.ui.graphics.Color.Transparent)
-                .padding(start = 4.dp, end = 10.dp)
-                .testTag(if (notebook != null) "first-run-folder-notebook" else "first-run-folder-option")
-                .semantics { if (expanded != null) stateDescription = if (expanded) "Expanded" else "Collapsed" },
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            androidx.compose.runtime.CompositionLocalProvider(
-                androidx.compose.material3.LocalContentColor provides if (notebook != null || selected || onLine) accent else colours.onSurfaceVariant,
-            ) { LucideGlyph(if (notebook != null) "notebook" else "folder", null, 20) }
-            Column(Modifier.weight(1f)) {
-                Text(
-                    highlighted(name, highlight, accent),
-                    style = MaterialTheme.roles.rowLabel.copy(fontWeight = if (selected) androidx.compose.ui.text.font.FontWeight.Medium else androidx.compose.ui.text.font.FontWeight.Normal),
-                    color = if (dim) colours.onSurfaceVariant else colours.onSurface,
-                    maxLines = 1,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                )
-                when {
-                    notebook != null -> Text(
-                        if (alreadyAdded) "Notebook: ${notebook.name} · Already Added" else "Notebook: ${notebook.name}",
-                        Modifier.testTag("first-run-folder-notebook-chip"),
-                        style = MaterialTheme.roles.meta,
-                        color = accent,
-                        maxLines = 1,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                    )
-                    made -> Text("New, made at the first sync", style = MaterialTheme.roles.meta, color = colours.onSurfaceVariant)
-                }
-            }
-            if (count != null) {
-                Text(
-                    "$count",
-                    Modifier.background(colours.surfaceContainerHigh, androidx.compose.foundation.shape.RoundedCornerShape(10.dp)).padding(horizontal = 6.dp),
-                    style = MaterialTheme.roles.meta,
-                    color = colours.onSurfaceVariant,
-                )
-            }
-            if (selected) androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides accent) { LucideGlyph("check", "Chosen", 20) }
-            if (onOpen != null) Plain("Open", "first-run-folder-open", "folder-open", onClick = onOpen, event = "firstrun.folder.open")
-        }
-    }
-}
-
-/** [name] with each match of [query] in the accent and bold, as the filter finds it. */
-private fun highlighted(name: String, query: String?, mark: androidx.compose.ui.graphics.Color) = androidx.compose.ui.text.buildAnnotatedString {
-    if (query.isNullOrEmpty()) { append(name); return@buildAnnotatedString }
-    var at = 0
-    while (true) {
-        val hit = name.indexOf(query, at, ignoreCase = true)
-        if (hit < 0) { append(name.substring(at)); break }
-        append(name.substring(at, hit))
-        withStyle(androidx.compose.ui.text.SpanStyle(color = mark, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)) { append(name.substring(hit, hit + query.length)) }
-        at = hit + query.length
-    }
-}

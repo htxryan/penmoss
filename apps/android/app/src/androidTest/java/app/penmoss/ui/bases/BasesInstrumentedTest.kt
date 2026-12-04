@@ -8,6 +8,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.penmoss.DeviceGraph
 import app.penmoss.analytics.OnScreen
+import app.penmoss.engine.settings.SettingKeys
 import app.penmoss.engine.api.BaseChanges
 import app.penmoss.engine.api.CaptureRequest
 import app.penmoss.engine.api.PropertyOption
@@ -81,6 +82,91 @@ class BasesInstrumentedTest {
             screen.dialogText("Add Condition")
             SystemClock.sleep(1_500)
             ProofShot.take()
+        }
+    }
+
+    /**
+     * PEN-274's Android proof: Home's ⋯ → New Base… asks for the notes (Every Note), shows their
+     * properties, takes a Board with lanes from status and a name, and makes that base; with
+     * Settings → Note → Guided New Base off, New Base makes the blank Table at once. Run with
+     * `task proof:android -- app.penmoss.ui.bases.BasesInstrumentedTest#guidedNewBaseAsksThenMakesTheBase`.
+     */
+    @Test
+    fun guidedNewBaseAsksThenMakesTheBase() {
+        val localId = runBlocking { makeNotebook("New Base Proof ${System.nanoTime()}") }
+        runBlocking { books(localId) }
+
+        ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_ALL_NOTEBOOKS, true)).use {
+            instrumentation.runOnMainSync { GitNotebookActivity.open(inFront()!!, localId) }
+            val screen = OnScreen.inFront()
+            screen.tap("homeMore")
+            screen.dialogTap("New Base…")
+
+            // Notes: Every Note, from Home.
+            screen.dialogText("In a Folder")
+            screen.dialogText("3 notes in this notebook. New notes join it as you make them.")
+            SystemClock.sleep(1_000)
+            ProofShot.capture("pen-274-notes")
+
+            // Properties: what the books have, each ticked.
+            screen.dialogTap("Next")
+            screen.dialogText("File Fact · Always shown")
+            screen.dialogText("Number · 3 of 3 notes")
+            SystemClock.sleep(1_000)
+            ProofShot.capture("pen-274-properties")
+
+            // Layout: a Board, its lanes from status.
+            screen.dialogTap("Next")
+            screen.dialogTap("Board")
+            screen.dialogText("Lanes From")
+            screen.dialogText("status (To Read, Reading, Finished)")
+            SystemClock.sleep(1_000)
+            ProofShot.capture("pen-274-layout")
+
+            // Name, and the summary.
+            screen.dialogTap("Next")
+            screen.dialogText("Every note (3 notes)")
+            screen.dialogText("Board, lanes from status")
+            SystemClock.sleep(1_000)
+            ProofShot.capture("pen-274-name")
+            screen.dialogTap("Make Base")
+
+            screen.tagged("baseBoard")
+            screen.waitFor("the lanes") { screen.texts().takeIf { "To Read" in it && "Overstory" in it && "All Notes" in it } }
+            SystemClock.sleep(1_000)
+            ProofShot.capture("pen-274-board")
+
+            // Guided New Base off: back on Home, New Base makes the blank Table at once.
+            // As Settings → Note's toggle does: an app setting, the device's (A1014).
+            graph.changeSetting(SettingKeys.GUIDED_NEW_BASE, JsonPrimitive(false))
+            screen.waitFor("Guided New Base off") { (!graph.settings.value.settings.guidedNewBase).takeIf { it } }
+            instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+            screen.waitFor("Home") { screen.texts().takeIf { "Inbox" in it && "Filter" !in it } }
+            SystemClock.sleep(1_000)
+            screen.tap("homeMore")
+            screen.dialogText("New Folder")
+            screen.dialogTap("New Base")
+            screen.tagged("baseTable")
+            screen.waitFor("the blank Table") { screen.texts().takeIf { "Table" in it && "Board" !in it } }
+            SystemClock.sleep(1_000)
+            ProofShot.take()
+            // Back to its default, for the tests after.
+            graph.changeSetting(SettingKeys.GUIDED_NEW_BASE, null)
+        }
+    }
+
+    /** Three books with a status (a Select) and a rating. */
+    private suspend fun books(localId: String) {
+        val api = graph.git.graph(localId).api
+        api.setPropertySchema(
+            "status",
+            "select",
+            listOf(PropertyOption("To Read", "blue"), PropertyOption("Reading", "ochre"), PropertyOption("Finished", "moss")),
+        )
+        for ((title, status, rating) in listOf(listOf("Dune", "Reading", "5"), listOf("Piranesi", "Finished", "4"), listOf("Overstory", "To Read", "3"))) {
+            val note = api.capture(CaptureRequest(UUID.randomUUID().toString(), "$title\nA book.", CaptureRequest.INBOX, System.currentTimeMillis())).noteId
+            api.setBaseCell(note, "status", JsonPrimitive(status))
+            api.setBaseCell(note, "rating", JsonPrimitive(rating.toInt()))
         }
     }
 

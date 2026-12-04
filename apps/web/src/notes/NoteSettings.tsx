@@ -19,13 +19,14 @@ import { useFullWidth } from './width';
 import { SettingsHeader } from '../pages/SettingsHeader';
 import { settingId } from '../pages/settings-index';
 import { Segmented } from '../shell/Segmented';
+import { GuidedNewBaseSetting } from '../bases/GuidedNewBaseSetting';
 
 /**
  * Settings → Note (PEN-146, the other half of Display, with Note Width and Note Panel from
  * Appearance): how a note is laid out, the buttons its title bar shows (A1134), and the details
  * under its title and in its status bar (T62 item 4), on the Settings tab; the note itself
- * (`AppPreview`, A1564), which redraws with them, on the Preview tab (`PreviewTabs`, A1633). All synced through the Primary Notebook (A827)
- * but Note Panel, which is this device's own (A985).
+ * (`AppPreview`, A1564), which redraws with them, on the Preview tab (`PreviewTabs`, A1633); and
+ * whether New Base opens Guided New Base's steps (PEN-274, synced).
  */
 export function NoteSettings() {
   const id = useId();
@@ -136,6 +137,11 @@ export function NoteSettings() {
               The status bar shows only what cannot be edited there, so Tags stay under the title or
               in the Metadata tab. The save status always shows at its start.
             </p>
+
+            <GroupHead id={`${id}-bases`}>Bases</GroupHead>
+            <div className="settings-group" role="group" aria-labelledby={`${id}-bases`}>
+              <GuidedNewBaseSetting />
+            </div>
           </>
         }
         preview={

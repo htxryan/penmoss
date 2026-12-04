@@ -1,0 +1,219 @@
+/* Guided New Base (PEN-274): the dialog, one height on every step, from the app's tokens and type
+   roles. Its folder tree is the first run's Pick Folder (`.fr-*`, sources.css). */
+
+.new-base-dlg {
+  width: min(42rem, 100%);
+  height: min(36rem, 76vh);
+}
+
+.nb-steps {
+  display: flex;
+  flex: none;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0 1rem;
+  list-style: none;
+  border-bottom: 1px solid var(--pm-border);
+}
+
+.nb-step-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: -1px;
+  padding: 0.6rem 0.6rem 0.55rem 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--pm-muted);
+  font: inherit;
+  font-size: var(--pm-text-item);
+  cursor: pointer;
+}
+
+.nb-step-btn:disabled {
+  cursor: default;
+}
+
+.nb-step[data-done] .nb-step-btn:hover {
+  color: var(--pm-fg);
+}
+
+.nb-step[aria-current='step'] .nb-step-btn {
+  border-bottom-color: var(--pm-accent);
+  color: var(--pm-fg);
+  font-weight: var(--pm-weight-semibold);
+}
+
+.nb-n {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.15rem;
+  height: 1.15rem;
+  border: 1px solid currentColor;
+  font-size: var(--pm-text-badge);
+}
+
+.nb-step[data-done] .nb-n {
+  border-color: var(--pm-accent);
+  background: var(--pm-accent);
+  color: var(--pm-on-accent);
+}
+
+/* The step: the one part that scrolls. */
+.nb-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 1rem;
+}
+
+.nb-body > * {
+  flex: none;
+}
+
+.nb-tree {
+  flex: 1 1 10rem;
+  max-height: none;
+  background: var(--pm-bg);
+}
+
+.nb-list {
+  border: 1px solid var(--pm-border);
+  background: var(--pm-bg);
+}
+
+.nb-li {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.25rem;
+  padding: 0 0.75rem;
+  border-bottom: 1px solid var(--pm-border-soft);
+  font-size: var(--pm-text-item);
+  cursor: pointer;
+}
+
+.nb-li:last-child {
+  border-bottom: 0;
+}
+
+.nb-li:hover:not([data-held]) {
+  background: var(--pm-hover);
+}
+
+.nb-li[data-held] {
+  cursor: default;
+}
+
+.nb-li input {
+  margin: 0;
+  accent-color: var(--pm-accent);
+}
+
+.nb-grow {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nb-kind {
+  flex: none;
+  padding: 0 0.35rem;
+  border: 1px solid var(--pm-border-soft);
+  color: var(--pm-muted);
+  font-size: var(--pm-text-badge);
+}
+
+.nb-note {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  color: var(--pm-muted);
+  font-size: var(--pm-text-help);
+}
+
+.nb-empty {
+  margin: 0;
+  padding: 1.25rem 0.75rem;
+  color: var(--pm-muted);
+}
+
+.nb-layouts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+
+.nb-layout {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.35rem;
+  padding: 0.75rem;
+  border: 1px solid var(--pm-border);
+  background: var(--pm-bg);
+  color: var(--pm-fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.nb-layout:hover {
+  background: var(--pm-hover);
+}
+
+.nb-layout[aria-pressed='true'] {
+  border-color: var(--pm-accent);
+  background: var(--pm-accent-softer);
+  box-shadow: inset 0 0 0 1px var(--pm-accent);
+}
+
+.nb-layout > .i {
+  color: var(--pm-accent);
+}
+
+.nb-field {
+  margin: 0;
+}
+
+.nb-summary {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.5rem 1rem;
+  margin: 0;
+  padding: 0.75rem;
+  border: 1px solid var(--pm-border-soft);
+  background: var(--pm-bg);
+  font-size: var(--pm-text-item);
+}
+
+.nb-summary dt {
+  color: var(--pm-muted);
+  font-weight: var(--pm-weight-row-label);
+}
+
+.nb-summary dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.nb-foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  border-top: 1px solid var(--pm-border);
+}
+
+.nb-foot .grow {
+  flex: 1;
+}

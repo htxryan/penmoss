@@ -1,0 +1,133 @@
+{
+  "folder": {
+    "scopes": [
+      {
+        "kind": "folder",
+        "label": "In a Folder"
+      },
+      {
+        "kind": "tag",
+        "label": "With a Tag"
+      },
+      {
+        "kind": "every",
+        "label": "Every Note"
+      }
+    ],
+    "layouts": [
+      {
+        "type": "table",
+        "label": "Table",
+        "help": "Rows and columns, sorted and summed."
+      },
+      {
+        "type": "kanban",
+        "label": "Board",
+        "help": "Cards in lanes, moved by drag."
+      },
+      {
+        "type": "cards",
+        "label": "Cards",
+        "help": "A gallery, with a picture each."
+      }
+    ],
+    "total": 3,
+    "folders": [
+      {
+        "path": "Reading",
+        "count": 2
+      }
+    ],
+    "tags": [],
+    "count": 2,
+    "properties": [
+      {
+        "id": "status",
+        "type": "select",
+        "kind": "Select",
+        "count": 2
+      }
+    ],
+    "lanes": [
+      {
+        "id": "status",
+        "label": "status",
+        "values": ["Reading", "Finished"]
+      },
+      {
+        "id": "file.folder",
+        "label": "Folder",
+        "values": ["Reading"]
+      }
+    ],
+    "picture": "none",
+    "name": "Reading",
+    "sourceWords": "In Reading (2 notes)"
+  },
+  "words": {
+    "scopes": [
+      {
+        "kind": "folder",
+        "label": "In a Folder"
+      },
+      {
+        "kind": "tag",
+        "label": "With a Tag"
+      },
+      {
+        "kind": "every",
+        "label": "Every Note"
+      }
+    ],
+    "layouts": [
+      {
+        "type": "table",
+        "label": "Table",
+        "help": "Rows and columns, sorted and summed."
+      },
+      {
+        "type": "kanban",
+        "label": "Board",
+        "help": "Cards in lanes, moved by drag."
+      },
+      {
+        "type": "cards",
+        "label": "Cards",
+        "help": "A gallery, with a picture each."
+      }
+    ],
+    "total": 3,
+    "folders": [
+      {
+        "path": "Reading",
+        "count": 2
+      }
+    ],
+    "tags": [],
+    "count": 2,
+    "properties": [
+      {
+        "id": "status",
+        "type": "select",
+        "kind": "Select",
+        "count": 2
+      }
+    ],
+    "lanes": [
+      {
+        "id": "status",
+        "label": "status",
+        "values": ["Reading", "Finished"]
+      },
+      {
+        "id": "file.folder",
+        "label": "Folder",
+        "values": ["Reading"]
+      }
+    ],
+    "picture": "none",
+    "name": "Reading",
+    "sourceWords": "In Reading (2 notes)",
+    "layoutWords": "Board, lanes from status"
+  }
+}

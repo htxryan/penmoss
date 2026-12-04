@@ -16,6 +16,7 @@ import { QUICK_ACCESS_SETTING } from './quick-access';
 import {
   CAPTURE_DESTINATION_SETTING,
   CAPTURE_PAGE_TEXT_SETTING,
+  GUIDED_NEW_BASE_SETTING,
   CAPTURE_SCREENSHOT_SETTING,
   FULL_WIDTH_SETTING,
   MODE_SETTING,
@@ -202,6 +203,7 @@ export const SETTING_LABELS: Readonly<Record<string, string>> = {
   [CAPTURE_DESTINATION_SETTING]: 'Quick Capture',
   [CAPTURE_PAGE_TEXT_SETTING]: 'Save Page Text',
   [CAPTURE_SCREENSHOT_SETTING]: 'Save Screenshot',
+  [GUIDED_NEW_BASE_SETTING]: 'Guided New Base',
   [FULL_WIDTH_SETTING]: 'Note Width',
   [SYMBOLS_SETTING]: 'Symbols',
   [INTERFACE_FONT_SETTING]: 'Interface Font',

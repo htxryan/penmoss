@@ -70,7 +70,12 @@ fun PenmossRoot(graph: NotebookGraph, deepLinks: DeepLinkInbox = DeepLinkInbox()
     val selection = remember { NoteSelection() }
     // The screens' layout, for usage analytics (PEN-174): the drawer, the note's panel and the settings they show.
     app.penmoss.analytics.TrackLayout(graph) {
-        CompositionLocalProvider(LocalNoteSelection provides selection) { Screens(graph, deepLinks) }
+        // New Base's menu items end in "…" while Guided New Base asks first (PEN-274).
+        val settings by graph.device.settings.collectAsStateWithLifecycle()
+        CompositionLocalProvider(
+            LocalNoteSelection provides selection,
+            app.penmoss.ui.bases.LocalGuidedNewBase provides settings.settings.guidedNewBase,
+        ) { Screens(graph, deepLinks) }
     }
 }
 

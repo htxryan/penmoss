@@ -74,6 +74,7 @@ import {
 import type { NotebookDescriber } from './describer';
 import type { TagDescriber } from './tag-describer';
 import { normaliseTag } from '@penmoss/core/tags';
+import { parseGuidedChoice, parseGuidedSource } from '@penmoss/core/bases';
 import { parseMarkdown } from '@penmoss/core';
 import { appendCapture, captureTime, splitCapture } from '@penmoss/model/capture';
 import { setProperty } from '@penmoss/model/properties';
@@ -375,13 +376,34 @@ export class LocalServer {
         return done({ folders: this.folderTrash() });
       case 'createFolder':
         return this.createFolder(args);
-      // New Base (PEN-27): a base with one Table, filtered to its folder, as the Mac makes it.
+      // New Base (PEN-27): a base with one Table, filtered to its folder, as the Mac makes it;
+      // with `choice` and `title`, the base Guided New Base's steps chose (PEN-274).
       case 'createBase': {
         const folderId = args['folderId'] ?? null;
         if (folderId !== null && typeof folderId !== 'string') {
           return refusal(400, 'invalid_request', 'folderId must be a folder id or null');
         }
-        return done({ id: await this.write(() => this.notebook.createBase({ folderId })) });
+        const guided = args['choice'] === undefined ? undefined : parseGuidedChoice(args['choice']);
+        if (guided === null) return refusal(400, 'invalid_request', 'choice is not a base choice');
+        const title = typeof args['title'] === 'string' ? args['title'] : undefined;
+        return done({
+          id: await this.write(() =>
+            this.notebook.createBase({
+              folderId,
+              ...(guided ? { guided } : {}),
+              ...(title !== undefined ? { title } : {}),
+            }),
+          ),
+        });
+      }
+      // Guided New Base's steps (PEN-274): the folders, tags and, for the chosen notes, their
+      // properties, lanes, picture and name, worked out as the Mac's dialog does.
+      case 'guideNewBase': {
+        const source = parseGuidedSource(args['source']);
+        if (!source) return refusal(400, 'invalid_request', 'source is not a base source');
+        const choice = args['choice'] === undefined ? undefined : parseGuidedChoice(args['choice']);
+        if (choice === null) return refusal(400, 'invalid_request', 'choice is not a base choice');
+        return done(this.notebook.guideNewBase(source, choice));
       }
       case 'setRootSortMode':
         return done(await this.write(() => this.notebook.patchRoot(sortModeOf(args['sortMode']))));

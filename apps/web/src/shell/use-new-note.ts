@@ -2,7 +2,7 @@ import { useCallback, useRef } from 'react';
 import { appPath } from '../address';
 import { useCommand, useCommands } from '../commands/hooks';
 import { useNotes } from '../notes/hooks';
-import { newBase } from '../notes/new-base';
+import { useStartNewBase } from '../bases/start-new-base';
 import { isKeyRepeat, isRepeatedNewNote, type LastCreated } from '../notes/new-note';
 import { navigate, notePath, openPath, parseRoute } from '../router';
 import { useSourcesRegistry } from '../sources/hooks';
@@ -18,6 +18,7 @@ export function useNewNote(source: Source, folder: string | null) {
   const commands = useCommands();
   const sourcesRegistry = useSourcesRegistry();
   const lastCreated = useRef<LastCreated | null>(null);
+  const newBases = useStartNewBase();
   const createNote = useCallback(
     (newTab?: 'background' | 'foreground') => {
       // The address now, not this render's: the second click can come before React renders.
@@ -50,8 +51,8 @@ export function useNewNote(source: Source, folder: string | null) {
   useCommand('note.new', (context) => {
     if (!isKeyRepeat(context)) createNote(context.newTab);
   });
-  // New Base (PEN-27): in the same folder, filtered to it.
+  // New Base (PEN-27): in the same folder, filtered to it; Guided New Base's steps first (PEN-274).
   useCommand('base.new', (context) => {
-    if (!isKeyRepeat(context)) newBase(source.notes, source.workspace, folder);
+    if (!isKeyRepeat(context)) newBases.start(source, source.notes, source.workspace, folder);
   });
 }

@@ -102,6 +102,7 @@ const shortcuts = at('sidebar', 'Shortcuts');
 const sections = at('sidebar', 'Sections');
 const layout = at('note', 'Layout');
 const noteBar = at('note');
+const bases = at('note', 'Bases');
 const saves = at('quick-capture', 'Saves To');
 const captureMac = at('quick-capture', 'This Mac');
 const links = at('quick-capture', 'Links');
@@ -168,6 +169,10 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   }),
   noteBar('In the Status Bar', {
     aliases: ['word count', 'words', 'characters', 'reading time', 'token count'],
+  }),
+  bases('Guided New Base', {
+    help: 'New Base asks for its notes, properties and layout',
+    aliases: ['new base', 'base', 'wizard', 'steps', 'blank base', 'database'],
   }),
   // Symbols.
   at('symbols')('Symbols', {

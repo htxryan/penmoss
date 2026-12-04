@@ -291,12 +291,29 @@ internal class RootUi(
         }
     }
 
-    /** New Base (PEN-27): a base in [folderId] (null: the top level), opened, as the Mac's. */
+    /** Guided New Base's steps (PEN-274), while they are open. */
+    var newBaseAsk by mutableStateOf<app.penmoss.ui.bases.NewBaseAsk?>(null)
+
+    /**
+     * New Base (PEN-27): a base in [folderId] (null: the top level), opened, as the Mac's. With
+     * Guided New Base on (PEN-274) it asks first for the notes, properties, layout and name.
+     */
     fun newBase(folderId: String?) {
+        // The app's settings are the device's (A1014), as Settings → Note changes them.
+        if (!graph.device.settings.value.settings.guidedNewBase) return makeBase(folderId)
+        keep {
+            val folders = graph.store.folders.observeFolders().first()
+            newBaseAsk = app.penmoss.ui.bases.NewBaseAsk(folderId, app.penmoss.ui.bases.folderPathOf(folders, folderId))
+        }
+    }
+
+    /** Makes the base New Base chose ([choice] and [title]; none: the blank one) and opens it. */
+    fun makeBase(folderId: String?, title: String? = null, choice: app.penmoss.engine.api.NewBaseChoice? = null) {
+        newBaseAsk = null
         // Outlives the screen: a base the person asked for.
         keep {
             try {
-                openNote(app.penmoss.ui.bases.newBase(graph, folderId))
+                openNote(app.penmoss.ui.bases.newBase(graph, folderId, title, choice))
             } catch (error: Exception) {
                 if (error is kotlinx.coroutines.CancellationException) throw error
                 say(Said(app.penmoss.ui.bases.newBaseFailed(error), SnackbarTone.Error))
@@ -659,6 +676,16 @@ internal fun RootDialogs(root: RootUi) {
                 root.transfer(job, localId, folder, tags)
             },
             onDismiss = { root.transferring = null },
+        )
+    }
+
+    root.newBaseAsk?.let { ask ->
+        app.penmoss.ui.bases.NewBaseSheet(
+            graph,
+            ask,
+            onMake = { title, choice -> root.makeBase(ask.folderId, title, choice) },
+            onBlank = { root.makeBase(ask.folderId) },
+            onDismiss = { root.newBaseAsk = null },
         )
     }
 

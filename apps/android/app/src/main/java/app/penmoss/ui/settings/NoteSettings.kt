@@ -51,6 +51,9 @@ fun withDescription(values: kotlinx.serialization.json.JsonObject, on: Boolean):
     return kotlinx.serialization.json.JsonArray(if (on) others + JsonPrimitive("description") else others)
 }
 
+/** Guided New Base's line (PEN-274), as the Mac's. */
+internal const val GUIDED_NEW_BASE_HELP = "New Base asks for its notes, properties and layout. Off, it makes a blank base."
+
 /** What the Settings list says of Note: its width. */
 fun noteSummary(fullWidth: Boolean): String = if (fullWidth) "Full Width" else "The Theme’s Width"
 
@@ -70,6 +73,8 @@ internal fun NoteSettingsRoute(graph: DeviceGraph, onBack: () -> Unit) {
         onFullWidth = { graph.changeSetting(SettingKeys.FULL_WIDTH, JsonPrimitive(it)) },
         descriptionUnderTitle = descriptionUnderTitle(settings.values),
         onDescriptionUnderTitle = { on -> graph.changeSetting(UNDER_TITLE, withDescription(settings.values, on)) },
+        guidedNewBase = settings.guidedNewBase,
+        onGuidedNewBase = { graph.changeSetting(SettingKeys.GUIDED_NEW_BASE, JsonPrimitive(it)) },
         onBack = onBack,
         noteFont = familyName(settings.noteFont),
         noteSize = settings.noteFontSize,
@@ -94,6 +99,9 @@ fun NoteSettingsScreen(
     /** Settings → Note's Description Under the Title (PEN-161), this phone's own. */
     descriptionUnderTitle: Boolean = false,
     onDescriptionUnderTitle: (Boolean) -> Unit = {},
+    /** Settings → Note's Guided New Base (PEN-274), synced: off, New Base makes a blank base at once. */
+    guidedNewBase: Boolean = true,
+    onGuidedNewBase: (Boolean) -> Unit = {},
     /** The Note Font's name and the Note Font Size, which the Preview tab names. */
     noteFont: String = "Theme Default",
     noteSize: Int = 16,
@@ -131,6 +139,16 @@ fun NoteSettingsScreen(
                 "underTitle-description",
                 event = "settings.note.under-title",
                 onChange = onDescriptionUnderTitle,
+            )
+            GroupTitle("Bases", deviceOnly = LocalSettings.isLocal(SettingKeys.GUIDED_NEW_BASE))
+            Toggle(
+                "Guided New Base",
+                GUIDED_NEW_BASE_HELP,
+                guidedNewBase,
+                enabled,
+                "guided-new-base",
+                event = "settings.guided-new-base",
+                onChange = onGuidedNewBase,
             )
         }
     }
