@@ -7,6 +7,7 @@ import { readBase, setView } from '@penmoss/model/base';
 import { readTitle, setTitle } from '@penmoss/model/note';
 import { describe, expect, it } from 'vitest';
 import { RENDER_VERSION } from '../src';
+import { LocalNotebook } from '../src/local';
 import { testNotebook } from './support/notebooks';
 
 const decoder = new TextDecoder();
@@ -99,5 +100,42 @@ views:
       decoder.decode(nb.remote.read(nb.head()!, '.penmoss/notebook.json')!),
     ) as Record<string, unknown>;
     expect(info['renderVersion']).toBe(5);
+  });
+});
+
+describe('the note tools leave bases out, or name them (PEN-27)', () => {
+  it('search, list_recent and tags skip a base; list_folder names it; read and edit refuse it', async () => {
+    const nb = testNotebook();
+    const clone = await nb.open('Agent', { create: true, kind: 'agent' });
+    const notebook = new LocalNotebook(clone.ops, nb.clock);
+    notebook.create({ title: 'Reading list', markdown: 'books', tags: ['books'], folderId: null });
+    const base = clone.ops.createNote({ title: 'Reading', kind: 'base' });
+
+    expect(notebook.listNotes({}).notes.map((each) => each.title)).toEqual(['Reading list']);
+    expect(notebook.listNotes({ title: 'Reading' }).notes).toEqual([]);
+    const found = await notebook.search({
+      q: 'reading',
+      mode: 'full-text',
+      limit: 10,
+      tag: null,
+      folderId: null,
+      after: null,
+      before: null,
+    });
+    expect(found.results.map((each) => each.title)).toEqual(['Reading list']);
+    expect(notebook.listFolder({}).notes).toEqual([
+      expect.objectContaining({ title: 'Reading list' }),
+      expect.objectContaining({ id: base, title: 'Reading', kind: 'base' }),
+    ]);
+
+    for (const run of [
+      () => notebook.content(base),
+      () => notebook.view(base, {}),
+      () => notebook.edit(base, { op: 'append', markdown: 'x' }, null),
+    ]) {
+      expect(() => run()).toThrow(
+        expect.objectContaining({ status: 422, code: 'is_base' }) as unknown,
+      );
+    }
   });
 });

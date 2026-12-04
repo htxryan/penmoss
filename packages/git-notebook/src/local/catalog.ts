@@ -125,20 +125,24 @@ export class NoteCatalog {
     return this.cache.get(id);
   }
 
-  /** Every note of the notebook (registered and not purged), in Trash or not. */
-  all(): NoteInfo[] {
+  /**
+   * Every note of the notebook (registered and not purged), in Trash or not. Bases (PEN-27) are
+   * left out unless `bases`: search, tags, links and the note tools list notes, and a base is
+   * not one.
+   */
+  all(options: { readonly bases?: boolean } = {}): NoteInfo[] {
     const out: NoteInfo[] = [];
     for (const entry of readWorkspace(this.workspace).notes) {
       if (isPurged(this.workspace, entry.id)) continue;
       const info = this.info(entry.id, entry.folderId);
-      if (info) out.push(info);
+      if (info && (options.bases || info.kind !== 'base')) out.push(info);
     }
     return out;
   }
 
-  /** Every note not in Trash. */
-  live(): NoteInfo[] {
-    return this.all().filter((note) => !note.deleted);
+  /** Every note not in Trash (bases too when `bases`). */
+  live(options: { readonly bases?: boolean } = {}): NoteInfo[] {
+    return this.all(options).filter((note) => !note.deleted);
   }
 
   /** The ids of the notes this notebook holds (in Trash or not), which short references name. */
@@ -155,6 +159,25 @@ export class NoteCatalog {
     const info = entry && !isPurged(this.workspace, id) ? this.info(id, entry.folderId) : null;
     if (!info) throw new LocalError(404, 'not_found', 'No such note');
     return { doc: this.ops.note(id)!, info };
+  }
+
+  /** A note this notebook holds, never a base (`is_base`): what the note tools read and edit. */
+  requireNote(id: string): { doc: Y.Doc; info: NoteInfo } {
+    const found = this.require(id);
+    if (found.info.kind === 'base') {
+      throw new LocalError(
+        422,
+        'is_base',
+        'That is a base, not a note: read and change it with the base tools',
+      );
+    }
+    return found;
+  }
+
+  /** A note whose text may be edited: a note, not a base, and not in Trash. */
+  writableNote(id: string): { doc: Y.Doc; info: NoteInfo } {
+    this.requireNote(id);
+    return this.writable(id);
   }
 
   /** A note that may be edited: held here and not in Trash (`in_trash`). */

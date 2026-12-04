@@ -80,7 +80,8 @@ export class LocalFolders {
       ? folder.sortMode
       : readWorkspace(this.workspace).rootSortMode;
     const children = folders.filter((each) => each.parentId === parentId);
-    const notes = this.notes.live().filter((note) => note.folderId === parentId);
+    // A folder's bases are listed with its notes, named as bases (PEN-27).
+    const notes = this.notes.live({ bases: true }).filter((note) => note.folderId === parentId);
     const positions = new Map(
       readWorkspace(this.workspace).notes.map((note) => [note.id, note.position]),
     );
@@ -111,6 +112,7 @@ export class LocalFolders {
         id: note.id,
         title: note.title,
         ...(note.description ? { description: note.description } : {}),
+        ...(note.kind === 'base' ? { kind: 'base' } : {}),
         updatedAt: note.updatedAt,
       })),
       ...(notes.length > shown.length && limit > 0 ? { truncated: true } : {}),

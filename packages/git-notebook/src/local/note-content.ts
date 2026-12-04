@@ -68,7 +68,7 @@ export class LocalNoteReader {
 
   /** `GET /api/notes/:id/content` (A121). */
   content(id: string): LocalNoteContent {
-    const { doc, info } = this.notes.require(id);
+    const { doc, info } = this.notes.requireNote(id);
     const state = readNoteState(doc);
     const links = this.notes.resolver(doc);
     return {
@@ -119,7 +119,7 @@ export class LocalNoteReader {
     id: string,
     options: { readonly heading?: string; readonly offset?: number; readonly maxBytes?: number },
   ) {
-    const { doc, info } = this.notes.require(id);
+    const { doc, info } = this.notes.requireNote(id);
     const state = readNoteState(doc);
     const links = this.notes.resolver(doc);
     let text = bodyText(state.body, links);

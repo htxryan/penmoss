@@ -93,7 +93,7 @@
   {
     "name": "list_folder",
     "title": "List a folder",
-    "description": "List the folders and notes in a folder, in the order the app shows them. Give folderId, or path (folder names from the top, e.g. \"Journal/2026\"), or neither for the top level. Folder ids are what create_note, move_note and search_notes take.",
+    "description": "List the folders and notes in a folder, in the order the app shows them. Give folderId, or path (folder names from the top, e.g. \"Journal/2026\"), or neither for the top level. Folder ids are what create_note, move_note and search_notes take. A base (a saved view over notes, kind \"base\") is listed with its folder’s notes; the note tools don’t read or edit it.",
     "inputSchema": {
       "type": "object",
       "properties": {

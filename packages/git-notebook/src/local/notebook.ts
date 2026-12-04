@@ -436,7 +436,7 @@ export class LocalNotebook {
       throw new LocalError(413, 'too_large', `markdown is over ${formatBytes(MAX_MARKDOWN_BYTES)}`);
     }
     const inTrashOk = op.op === 'rename-tag' || op.op === 'delete-tag';
-    const { doc } = inTrashOk ? this.notes.require(id) : this.notes.writable(id);
+    const { doc } = inTrashOk ? this.notes.require(id) : this.notes.writableNote(id);
     const links = this.notes.resolver(doc);
     if (baseVersion !== null) {
       const current = this.engine.replica.rev(id);
