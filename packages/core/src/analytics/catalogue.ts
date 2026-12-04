@@ -1159,6 +1159,8 @@ export const CLICK_NAMES: readonly string[] = [
   'note.properties.option',
   'note.properties.option-create',
   'note.properties.option-clear',
+  // Android's picker sheet closes with Done (a Multi-select stays open while you pick).
+  'note.properties.option-done',
   'note.properties.edit-options',
   'property-options.colour',
   'property-options.swatch',
