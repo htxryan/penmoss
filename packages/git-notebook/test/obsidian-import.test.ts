@@ -1,7 +1,7 @@
 /**
  * An Obsidian vault into a notebook (PEN-208 T4), as the CLI does it: core's fixture vault in,
- * the files the notebook renders out, with folders, properties, tags, links and pictures; then a
- * second run that brings in only a new note, in the folder made before, linked to the old ones.
+ * the files the notebook renders out, with folders, properties, tags, links, pictures, bases and
+ * property types (PEN-273); then a second run that brings in only a new note, in the folder made before, linked to the old ones.
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -41,7 +41,8 @@ describe('importing an Obsidian vault', () => {
     const notebook = new LocalNotebook(clone.ops, nb.clock);
 
     const { plan, taken } = await notebook.importObsidian(vault());
-    expect(Object.keys(taken.notes)).toHaveLength(6);
+    // Six notes and a base.
+    expect(Object.keys(taken.notes)).toHaveLength(7);
     expect(Object.keys(taken.folders)).toHaveLength(3);
     expect(taken.missingFiles).toBe(0);
     await clone.engine.sync();
@@ -59,6 +60,21 @@ describe('importing an Obsidian vault', () => {
     for (const path of plan.files.keys()) expect(nb.files()).toContain(path);
     // Where it came from is kept in the note, not written to its file.
     expect(home).not.toContain('obsidian');
+    // The base, its folder the notebook's, its Map view kept for Obsidian.
+    const seeds = files.get('Garden Vault/Seeds.base')!;
+    expect(seeds).toContain('file.inFolder("Garden Vault/Books")');
+    expect(seeds).toContain('name: Seeds 2');
+    expect(seeds).toMatch(/- type: map\n\s+name: Plot\n\s+zoom: 4/);
+    expect(notebook.listBases().map((base) => [base.title, base.folder])).toEqual([
+      ['Seeds', 'Garden Vault'],
+    ]);
+    // `.obsidian/types.json` types the properties the notebook didn't type yet.
+    expect(notebook.propertySchema().properties).toEqual([
+      { name: 'pages', type: 'number' },
+      { name: 'rating', type: 'number' },
+      { name: 'reviewed', type: 'checkbox' },
+      { name: 'started', type: 'date' },
+    ]);
 
     const again = await notebook.importObsidian(vault({ 'Projects/Next.md': 'After [[Home]].\n' }));
     expect(again.plan.skipped).toBe(6);
@@ -69,6 +85,6 @@ describe('importing an Obsidian vault', () => {
     expect(next).toContain('After [[Home]].');
     expect(
       [...nb.rendered().keys()].filter((path) => path.startsWith('Garden Vault')),
-    ).toHaveLength(7);
+    ).toHaveLength(8);
   });
 });

@@ -98,6 +98,7 @@ import { ulid } from '@penmoss/core/ids';
 import {
   importedBefore,
   MAX_NOTE_MARKDOWN_BYTES,
+  newPropertyTypes,
   planObsidianImport,
   type ObsidianPlan,
   type Vault,
@@ -223,27 +224,35 @@ export class LocalNotebook {
 
   /**
    * Brings an Obsidian vault in (PEN-208): a folder named after it at the top, holding its
-   * folders, notes, pictures and files. A second run on the same vault adds only the notes not
+   * folders, notes, pictures, files and bases (PEN-273), and its property types. A second run on the same vault adds only the notes not
    * imported before (in Trash or not), in the folders made before.
    */
   async importObsidian(
     vault: Vault,
     options: { readonly progress?: (done: number, total: number) => void } = {},
   ): Promise<{ readonly plan: ObsidianPlan; readonly taken: TakenBundle }> {
-    const sources = this.notes.all().flatMap((info) => {
+    const sources = this.notes.all({ bases: true }).flatMap((info) => {
       const source = readObsidianSource(this.notes.require(info.id).doc);
       return source?.vault === vault.name
         ? [{ id: info.id, path: source.path, folder: info.folderId }]
         : [];
     });
     const before = importedBefore(sources, (id) => this.notes.folder(id)?.parentId ?? null);
+    const root = before.folders.get('');
+    const rootPath = root ? folderPath(readWorkspace(this.workspace).folders, root) : null;
     const plan = await planObsidianImport(vault, {
       newId: () => ulid(this.clock()),
       before,
+      ...(rootPath ? { rootPath } : {}),
       ...(options.progress ? { progress: options.progress } : {}),
     });
     const bundle = obsidianBundle(plan, { now: new Date(this.clock()) });
-    return { plan, taken: await this.transfer.take(bundle, null) };
+    const taken = await this.transfer.take(bundle, null);
+    // `.obsidian/types.json`: a type for each property the notebook doesn't type yet.
+    for (const [name, type] of newPropertyTypes(plan, readPropertySchema(this.workspace))) {
+      setPropertySchemaEntry(this.workspace, name, { type });
+    }
+    return { plan, taken };
   }
 
   /** After a move into another notebook: the originals to Trash here. */

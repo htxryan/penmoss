@@ -198,7 +198,7 @@ describe('penmoss notebook', () => {
     expect((await cli(['ls', '--notebook', 'nope'])).code).toBe(4);
   });
 
-  it('imports an Obsidian vault, then only what is new (PEN-208)', async () => {
+  it('imports an Obsidian vault and its bases, then only what is new (PEN-208, PEN-273)', async () => {
     const cli = machine('m');
     const url = remote('vault');
     await cli(['notebook', 'add', url, '--name', 'nb']);
@@ -207,17 +207,26 @@ describe('penmoss notebook', () => {
     expect(first.stderr).toBe('');
     expect(first.code).toBe(0);
     expect(first.stdout).toContain(
-      'Imported 6 notes into “obsidian-vault”, with 2 pictures and files.',
+      'Imported 6 notes and 1 base into “obsidian-vault”, with 2 pictures and files.',
+    );
+    expect(first.stdout).toContain(
+      'Bases (1):\n  Seeds: Seeds, Seeds 2; Plot kept, not shown in Penmoss',
     );
     expect(first.stdout).toContain('1 link points at notes that weren’t in the vault');
-    expect(first.stdout).toContain('Left out (7):');
+    expect(first.stdout).toContain('Left out (6):');
     expect(first.stdout).toContain('  Beds.canvas: a canvas');
     const files = hosts.files(url).join('\n');
     expect(files).toContain('obsidian-vault/Home.md');
     expect(files).toContain('obsidian-vault/Books/The Overstory.md');
     expect(files).toMatch(/attachments\/[0-9a-f]{64}\.pdf/);
+    expect(files).toContain('obsidian-vault/Seeds.base');
     const again = await cli(['import', 'obsidian', vault, '--notebook', 'nb', '--json']);
-    expect(again.json()).toMatchObject({ vault: 'obsidian-vault', notes: 0, skipped: 6 });
+    expect(again.json()).toMatchObject({
+      vault: 'obsidian-vault',
+      notes: 0,
+      bases: [],
+      skipped: 6,
+    });
     // A folder with no notes isn't a vault.
     const empty = join(root.path, 'empty');
     mkdirSync(empty);
