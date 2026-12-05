@@ -85,6 +85,27 @@ const object = (
 });
 
 const READ = { readOnlyHint: true, openWorldHint: false } as const;
+
+/** Every reading tool's pull (A1784): the agent asks for the newest notes once a turn. */
+const PULL: Schema = {
+  type: 'boolean',
+  description:
+    'true: pull from the remote first, for changes made on other devices. Pass it on your first call of a turn, not on every call.',
+};
+
+/** The tools, each reading one taking `pull`. */
+const withPull = (tools: readonly ToolDefinition[]): readonly ToolDefinition[] =>
+  tools.map((tool) =>
+    tool.annotations.readOnlyHint
+      ? {
+          ...tool,
+          inputSchema: {
+            ...tool.inputSchema,
+            properties: { ...tool.inputSchema.properties, pull: PULL },
+          },
+        }
+      : tool,
+  );
 const WRITE = { readOnlyHint: false, destructiveHint: false, openWorldHint: false } as const;
 
 const BASE_HINT =
@@ -121,6 +142,10 @@ const ADVICE: Readonly<Record<string, string>> = {
   invalid_setting:
     'Call get_settings to see this notebook’s settings: timeZone, template.daily and template.weekly.',
   version_not_found: NO_VERSION,
+  not_in_note:
+    'Pass a path the note links to, exactly as read_note shows it (attachments/<hash>.<ext>).',
+  attachment_missing:
+    'The note links to it, but this copy of the notebook does not have it yet: the app that added it may not have pushed it. Try again shortly, or ask the user to keep the note open there until it syncs.',
   file_too_large: `Send a file of at most ${formatBytes(MAX_ATTACHMENT_BYTES)}: larger files do not go into a git notebook.`,
   tag_exists:
     'Check with list_tags that merging the two tags is what the user wants, then call rename_tag again with merge: true.',
@@ -225,7 +250,8 @@ const MEANING_SEARCH_TAIL =
   'by their words and their meaning: "hybrid" (the default) finds notes that use your words and notes about what you mean in other words, ' +
   '"semantic" by meaning alone, and "full-text" by words exactly ("a phrase", prefix*, -excluded, title:word). ' +
   'Filter by folderId (with its subfolders), tag (with nested tags) and updated time. ' +
-  'Results give each note id, title, a snippet with matches in **bold**, the heading of the passage that matched, tags, its description when it has one, when it was last updated and foundBy; ' +
+  'A query that is a note id or short id (3K4S-YQ8NGC5M, or its last 8 characters) finds that note first. ' +
+  'Results give each note id, title, a snippet with matches in **bold**, the heading of the passage that matched, tags, its description when it has one, when it was last updated, its baseVersion and foundBy; ' +
   'while the notebook is still being indexed a notice says how many notes meaning covers so far. Call read_note for the full text.';
 
 /** search_notes where the notebook has no meaning search. */
@@ -233,11 +259,12 @@ const WORD_SEARCH_TAIL =
   'by their words: "full-text" matches words exactly ("a phrase", prefix*, -excluded, title:word); ' +
   '"hybrid" (the default) is the same here, since a git notebook has no meaning search, and "semantic" is refused. ' +
   'Filter by folderId (with its subfolders), tag (with nested tags) and updated time. ' +
-  'Results give each note id, title, a snippet with matches in **bold**, tags, its description when it has one, and when it was last updated; call read_note for the full text.';
+  'A query that is a note id or short id (3K4S-YQ8NGC5M, or its last 8 characters) finds that note first. ' +
+  'Results give each note id, title, a snippet with matches in **bold**, tags, its description when it has one, when it was last updated and its baseVersion; call read_note for the full text.';
 
 /** The tools, with search_notes in its words for a notebook with meaning or without. */
 export function toolDefinitions(meaning = false): readonly ToolDefinition[] {
-  return [
+  return withPull([
     {
       name: 'search_notes',
       title: 'Search notes',
@@ -277,7 +304,8 @@ export function toolDefinitions(meaning = false): readonly ToolDefinition[] {
       name: 'read_note',
       title: 'Read a note',
       description:
-        'Read a note: its title, tags, headings and markdown body, and its baseVersion. ' +
+        'Read a note: its title, tags, headings and markdown body, its baseVersion, and when it last changed (updatedAt). ' +
+        'A reference the user copied in Penmoss passes asOf: when this copy of the notebook is older than that, the server pulls it from its remote and waits a few seconds for the note to catch up, and says so if it does not. ' +
         'Keep the baseVersion: every edit tool takes it, and update_section and replace_text require it, so an edit only goes ahead if the part you change is still as you read it. ' +
         'Read again before editing if some time has passed. ' +
         'A long body comes in parts of about 60 KB: when truncated is true, call again with offset set to nextOffset, or read just one section with heading. ' +
@@ -295,11 +323,46 @@ export function toolDefinitions(meaning = false): readonly ToolDefinition[] {
             minimum: 0,
             description: 'Start here: the nextOffset of the previous part of a long note.',
           },
+          asOf: {
+            type: 'string',
+            maxLength: 40,
+            description:
+              'When the note last changed as the user saw it (ISO 8601), from a copied reference: read it at least as new as that.',
+          },
         },
         ['id'],
       ),
       write: false,
       annotations: { ...READ, title: 'Read a note' },
+    },
+    {
+      name: 'read_attachment',
+      title: 'Read a picture or file in a note',
+      description:
+        'See a picture, or read a file, that a note links to (PEN-280): pass the note and the path read_note shows, e.g. attachments/<hash>.png from ![…](attachments/<hash>.png). ' +
+        'A PNG, JPEG, GIF or WebP picture comes back as an image you can look at, scaled down when it is larger than 2576 pixels on the long edge or 3.75 megapixels; pass region to see a part of it at full resolution. ' +
+        'A text file (.md, .txt, .csv, .json and the like) comes back as its text; any other file as its type and size. ' +
+        'Only files the note links to. Never look for them on disk: this is how to see them.',
+      inputSchema: object(
+        {
+          id: ID,
+          path: {
+            type: 'string',
+            maxLength: 300,
+            description: 'The path in the note’s markdown, e.g. attachments/<hash>.png.',
+          },
+          region: {
+            type: 'array',
+            maxItems: 4,
+            items: { type: 'integer', minimum: 0, maximum: 100 },
+            description:
+              'Only this part of a picture, at full resolution: [left, top, right, bottom] in percent of its width and height, e.g. [50, 0, 100, 50] for the top-right quarter.',
+          },
+        },
+        ['id', 'path'],
+      ),
+      write: false,
+      annotations: { ...READ, title: 'Read a picture or file in a note' },
     },
     {
       name: 'list_folder',
@@ -503,8 +566,8 @@ export function toolDefinitions(meaning = false): readonly ToolDefinition[] {
       title: 'Find and replace',
       description:
         'Replace text in a note’s body. find must occur exactly once unless all is true. ' +
-        'scope "text" (default) matches prose only, never link targets; "markdown" matches the raw markdown. ' +
-        'Requires baseVersion from read_note: if the lines around a match changed since, the edit is refused with a conflict; then call read_note again and retry. Returns the new baseVersion.',
+        'By default find matches prose, or the raw markdown when it is only there (it holds a [[link]] or [text](address), as read_note gives them); scope "text" matches prose only, never link targets; "markdown" matches the raw markdown. ' +
+        'Without baseVersion, find occurring exactly once is the check, so no read_note is needed first. With the baseVersion of read_note, search_notes, list_recent or list_folder, it is refused with a conflict if the lines around a match changed since; then call read_note again and retry. Returns the new baseVersion.',
       inputSchema: object(
         {
           id: ID,
@@ -514,11 +577,11 @@ export function toolDefinitions(meaning = false): readonly ToolDefinition[] {
           scope: {
             type: 'string',
             enum: ['text', 'markdown'],
-            description: 'text (default: prose only) or markdown.',
+            description: 'text (prose only) or markdown. Default: prose, else the markdown.',
           },
           baseVersion: BASE_VERSION,
         },
-        ['id', 'find', 'replace', 'baseVersion'],
+        ['id', 'find', 'replace'],
       ),
       write: true,
       annotations: { ...WRITE, destructiveHint: true, title: 'Find and replace' },
@@ -1084,7 +1147,7 @@ export function toolDefinitions(meaning = false): readonly ToolDefinition[] {
       write: true,
       annotations: { ...WRITE, idempotentHint: true, title: 'Tag a note' },
     },
-  ];
+  ]);
 }
 
 // --- comment threads (T48, A775; T60, A1064) ---
@@ -1126,7 +1189,7 @@ export const COMMENT_TOOL_NAMES = [
  * lists them only when it has them (`penmoss mcp` does; the relay does not, D50).
  */
 export function commentToolDefinitions(): readonly ToolDefinition[] {
-  return [
+  return withPull([
     {
       name: 'list_comment_threads',
       title: 'List comment threads',
@@ -1209,5 +1272,5 @@ export function commentToolDefinitions(): readonly ToolDefinition[] {
       write: true,
       annotations: { ...WRITE, idempotentHint: true, title: 'Resolve a comment thread' },
     },
-  ];
+  ]);
 }

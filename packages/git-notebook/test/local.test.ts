@@ -7,9 +7,16 @@ import { commentToolDefinitions, toolDefinitions } from '../src/local/tools';
 import { MAX_ATTACHMENT_BYTES } from '@penmoss/core/attachments';
 import { periodicNoteId } from '@penmoss/core/periodic';
 import { describe, expect, it } from 'vitest';
+import { PhotonImage } from '@cf-wasm/photon';
+import { toBase64 } from '../src/base64';
+import { usePictures } from '../src/local/pictures';
 import { LocalError, LocalMcpServer, localTools, LocalNotebook } from '../src/local';
 import { setTagDescription } from '@penmoss/model/workspace';
+import { noteTextHash, setAiDescription, setHandDescription } from '@penmoss/model/description';
 import { NOTEBOOK_ID, testNotebook } from './support/notebooks';
+
+// The CLI and the relay hand Photon to read_attachment (A1784).
+usePictures(() => import('@cf-wasm/photon'));
 
 /** A `tools/call` result, as the MCP server answers it. */
 interface ToolResult {
@@ -493,8 +500,8 @@ describe('the local MCP server', () => {
     }
     // G6 (A858): the four history tools are here now; T60 (A1064): the five comment tools too.
     // PEN-68: describe_tags. PEN-216: delete_tag. PEN-217: duplicate_note, copy_note, copy_folder.
-    // PEN-267: get_property_schema, set_property_schema.
-    expect(localTools().length).toBe(46);
+    // PEN-267: get_property_schema, set_property_schema. PEN-280: read_attachment.
+    expect(localTools().length).toBe(47);
     expect((await rpc('nope/nope')).error!.code).toBe(-32601);
     for (const name of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) {
       const reply = await rpc('tools/call', { name, arguments: {} });
@@ -689,6 +696,214 @@ describe('the local MCP server', () => {
     const backlinks = await tool('get_backlinks', { id });
     expect(backlinks.structuredContent).toMatchObject({ id, title: 'Standup', linked: [] });
     expect(saves()).toBeGreaterThanOrEqual(4);
+  });
+
+  it('replaces markdown an agent copied from read_note, links and all, on the first call (PEN-282)', async () => {
+    const { tool } = await server();
+    const plan = await tool('create_note', { title: 'Plan', markdown: 'Plan text\n' });
+    const made = await tool('create_note', {
+      title: 'Cozomby',
+      markdown: 'Its issue is opened when the build starts (see [[Plan]]).\n',
+    });
+    expect(plan.isError).toBeUndefined();
+    const id = made.structuredContent.id as string;
+    const read = await tool('read_note', { id });
+    const find = 'Its issue is opened when the build starts (see [[Plan]]).';
+    expect(read.content[1]!.text).toContain(find);
+    const base = read.structuredContent.baseVersion as number;
+    // scope "text" stays strict, and says where the text is.
+    const strict = await tool('replace_text', {
+      id,
+      find,
+      replace: 'x',
+      scope: 'text',
+      baseVersion: base,
+    });
+    expect(strict.isError).toBe(true);
+    expect(strict.content[0]!.text).toContain('pass scope "markdown"');
+    const replaced = await tool('replace_text', {
+      id,
+      find,
+      replace: 'Its issue is #549 (see [[Plan]]).',
+      baseVersion: base,
+    });
+    expect(replaced.isError).toBeUndefined();
+    expect(replaced.structuredContent).toMatchObject({
+      changed: true,
+      summary: expect.stringContaining('in the markdown') as string,
+    });
+    expect((await tool('read_note', { id })).content[1]!.text).toBe(
+      'Its issue is #549 (see [[Plan]]).\n',
+    );
+    // Prose still wins: a find that is prose is replaced in prose only.
+    const prose = await tool('replace_text', {
+      id,
+      find: 'Its issue',
+      replace: 'The issue',
+      baseVersion: replaced.structuredContent.baseVersion,
+    });
+    expect(prose.structuredContent.summary).not.toContain('in the markdown');
+  });
+
+  it('edits one line with no read first: replace_text without a base, or a listing’s (PEN-283)', async () => {
+    const { tool } = await server();
+    const made = await tool('create_note', {
+      title: 'Cozomby Plan',
+      markdown: 'Its issue is opened when the build starts.\n\nMore plan.\n',
+    });
+    const id = made.structuredContent.id as string;
+    // No baseVersion: find occurring once is the check.
+    const noBase = await tool('replace_text', {
+      id,
+      find: 'opened when the build starts',
+      replace: '#549',
+    });
+    expect(noBase.isError).toBeUndefined();
+    expect(noBase.structuredContent).toMatchObject({ changed: true });
+    // Twice is refused, as with a base.
+    await tool('append_to_note', { id, markdown: 'More plan.' });
+    const twice = await tool('replace_text', { id, find: 'More plan.', replace: 'x' });
+    expect(twice.isError).toBe(true);
+    expect(twice.content[0]!.text).toContain('text_ambiguous');
+    // A search and list_recent give the baseVersion an edit takes.
+    const found = await tool('search_notes', { query: 'issue' });
+    const hit = (found.structuredContent.results as Array<Record<string, unknown>>)[0]!;
+    const recent = await tool('list_recent', {});
+    const listed = (recent.structuredContent.notes as Array<Record<string, unknown>>)[0]!;
+    expect(listed['baseVersion']).toBe(hit['baseVersion']);
+    const fromSearch = await tool('replace_text', {
+      id,
+      find: '#549',
+      replace: '#550',
+      baseVersion: hit['baseVersion'],
+    });
+    expect(fromSearch.isError).toBeUndefined();
+    // Once the note changed, that listing's version asks for a read.
+    const stale = await tool('replace_text', {
+      id,
+      find: '#550',
+      replace: '#551',
+      baseVersion: hit['baseVersion'],
+    });
+    expect(stale.isError).toBe(true);
+    expect(stale.content[0]!.text).toMatch(/base_unknown|conflict/);
+  });
+
+  it('gives agents no AI description of text the note no longer has, but keeps one by hand (PEN-281)', async () => {
+    const { tool, clone } = await server();
+    const made = await tool('create_note', { title: 'Wave 9.6 Feedback', markdown: '1.' });
+    const id = made.structuredContent.id as string;
+    const doc = clone.ops.note(id)!;
+    setAiDescription(
+      doc,
+      'The body is only an unfilled list, so it holds no feedback.',
+      noteTextHash(doc),
+    );
+    const described = await tool('read_note', { id });
+    expect(described.structuredContent['description']).toContain('unfilled list');
+    // The list is written and the note renamed: the description no longer describes it.
+    await tool('replace_text', { id, find: '1.', replace: '1. The axe is held backwards' });
+    await tool('set_properties', { id, title: 'Wave 10.1 Feedback' });
+    const read = await tool('read_note', { id });
+    expect(read.structuredContent).not.toHaveProperty('description');
+    const recent = await tool('list_recent', {});
+    expect(
+      (recent.structuredContent.notes as Array<Record<string, unknown>>)[0],
+    ).not.toHaveProperty('description');
+    const found = await tool('search_notes', { query: 'axe' });
+    expect((found.structuredContent.results as Array<Record<string, unknown>>)[0]).toMatchObject({
+      id,
+    });
+    expect(
+      (found.structuredContent.results as Array<Record<string, unknown>>)[0],
+    ).not.toHaveProperty('description');
+    // One by hand describes the note whatever its text: agents are given it.
+    setHandDescription(doc, 'Playtest notes for wave 10.');
+    await tool('append_to_note', { id, markdown: '2. More.' });
+    expect((await tool('read_note', { id })).structuredContent['description']).toBe(
+      'Playtest notes for wave 10.',
+    );
+  });
+
+  it('shows an agent a picture a note links to, and reads a text file, but nothing else (PEN-280)', async () => {
+    const { tool, rpc } = await server();
+    const made = await tool('create_note', {
+      title: 'Wave 9.5 Feedback',
+      markdown: '1. The wall cuts away.',
+    });
+    const id = made.structuredContent.id as string;
+    const png =
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+    const attached = await tool('attach_file', { id, name: 'wall.png', data: png });
+    const path = attached.structuredContent.path as string;
+    const notes = await tool('attach_file', {
+      id,
+      name: 'notes.txt',
+      data: btoa('Door, not window.'),
+    });
+    const read = await tool('read_note', { id });
+    expect(read.content[1]!.text).toContain(`(${path})`);
+    // As read_note shows it, and with a ../ before it, as a note in a folder may.
+    for (const given of [path, `../${path}`]) {
+      const picture = (await rpc('tools/call', {
+        name: 'read_attachment',
+        arguments: { id, path: given },
+      })) as {
+        result: {
+          content: Array<Record<string, unknown>>;
+          structuredContent: Record<string, unknown>;
+        };
+      };
+      expect(picture.result.structuredContent).toMatchObject({ path, contentType: 'image/png' });
+      expect(picture.result.content[1]).toEqual({
+        type: 'image',
+        data: png,
+        mimeType: 'image/png',
+      });
+    }
+    const text = await tool('read_attachment', {
+      id,
+      path: notes.structuredContent.path,
+    });
+    expect(text.structuredContent).toMatchObject({ text: 'Door, not window.' });
+    // Only the note's own files.
+    const other = await tool('create_note', { title: 'Other', markdown: 'x' });
+    const refused = await tool('read_attachment', {
+      id: other.structuredContent.id,
+      path,
+    });
+    expect(refused.isError).toBe(true);
+    expect(refused.content[0]!.text).toContain('not_in_note');
+    const bad = await tool('read_attachment', { id, path: '/etc/passwd' });
+    expect(bad.isError).toBe(true);
+  });
+
+  it('scales a big picture down and shows a region of it at full resolution (A1784)', async () => {
+    const { tool } = await server();
+    const id = (await tool('create_note', { title: 'Board', markdown: 'x' })).structuredContent
+      .id as string;
+    const pixels = new Uint8Array(4000 * 1000 * 4).fill(200);
+    const image = new PhotonImage(pixels, 4000, 1000);
+    const data = toBase64(image.get_bytes());
+    image.free();
+    const path = (await tool('attach_file', { id, name: 'board.png', data })).structuredContent
+      .path as string;
+    const whole = await tool('read_attachment', { id, path });
+    expect(whole.structuredContent).toMatchObject({
+      width: 4000,
+      height: 1000,
+      shown: { width: 2576, height: 644 },
+    });
+    expect(String(whole.structuredContent['notice'])).toContain('pass region');
+    const part = await tool('read_attachment', { id, path, region: [50, 0, 100, 50] });
+    expect(part.structuredContent).toMatchObject({
+      region: [50, 0, 100, 50],
+      shown: { width: 2000, height: 500 },
+    });
+    expect(part.structuredContent['notice']).toBeUndefined();
+    const wrong = await tool('read_attachment', { id, path, region: [50, 0, 10, 50] });
+    expect(wrong.isError).toBe(true);
+    expect(wrong.content[0]!.text).toContain('left below right');
   });
 
   it('names a folder tool’s own folder id and its place folderId, still taking the old words (T19)', async () => {

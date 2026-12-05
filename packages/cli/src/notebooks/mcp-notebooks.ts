@@ -8,10 +8,13 @@
  * Each notebook is a slot of its own: its agent copy's clone, opened on first use; its own queue,
  * so a sync of one notebook never delays a call to another; its edits, pushed a minute after they
  * settle; a sync when first opened, and a pull every two minutes while it is in use, skipped
- * when any process synced the clone within that time. A call takes the clone's lock only for as long as it runs, as
+ * when any process synced the clone within that time. A call after a quiet spell pulls first
+ * (PEN-279), so the first read in a while is not of an old copy; a call that names a note the
+ * copy lacks, or a reference newer than it, pulls again (`fresh`). A call takes the clone's lock only for as long as it runs, as
  * `--notebook` does, so several sessions share the clones. On exit, each notebook with edits not
  * pushed gets a detached `penmoss notebook sync` of its own (A847).
  */
+import { usePictures } from '@penmoss/git-notebook/pictures';
 import { notebookTag } from '@penmoss/core/note-ref';
 import { NotebookOps, pendingCount } from '@penmoss/git-notebook';
 import {
@@ -22,6 +25,7 @@ import {
   LocalNotebook,
   NotebookBusy,
   SlotQueue,
+  type Freshness,
   type LocalMeaning,
   type LocalServerPresentation,
   type NotebookSet,
@@ -46,6 +50,9 @@ import {
   serveLines,
 } from './mcp-shared';
 import type { NotebookRegistry, StoredNotebook } from './registry';
+
+// read_attachment scales pictures down with Photon (A1784), loaded on the first picture.
+usePictures(() => import('@cf-wasm/photon'));
 
 /** A notebook used this recently is pulled on the cadence; one idle longer is left alone. */
 const IN_USE_MS = 15 * 60_000;
@@ -202,6 +209,8 @@ class Slot implements MeaningTarget {
     if (waitMs === undefined) await starting;
     else if ((await Promise.race([starting.then(() => 'ready' as const), late(waitMs)])) === 'late')
       throw new NotebookBusy(this.name);
+    // Nobody synced it within a pull's interval: the copy may be old, so pull before answering.
+    if (!(await this.syncedRecently())) await this.sync('fresh');
     return this.exclusive(
       'penmoss mcp',
       async (current) => {
@@ -276,6 +285,11 @@ class Slot implements MeaningTarget {
           }),
       waitMs === undefined ? undefined : { waitMs, name: this.name },
     );
+  }
+
+  /** When any process last synced this clone with its remote (PEN-284). */
+  pulledAt(): Promise<number | null> {
+    return this.host.clones.syncedAt(this.entry);
   }
 
   /** Syncs under the lock and logs what it found; a failure is logged, never thrown. */
@@ -479,6 +493,7 @@ export class McpNotebooks {
         (await this.refresh()).map((slot) => ({ name: slot.name, tag: slot.tag })),
       // Calls wait for the model to open (once), so meaning answers from the first.
       use: (name, write, run, use = {}) => this.use(this.slotNamed(name), write, run, use.waitMs),
+      fresh: (name) => freshness(this.slotNamed(name)),
     };
     const channels = this.channelOptions !== undefined;
     const presentation: LocalServerPresentation = {
@@ -505,17 +520,22 @@ export class McpNotebooks {
     const only = this.only ? this.served[0]! : null;
     const log = (text: string) => io.log(text);
     const server = only
-      ? new LocalMcpServer({ use: (write, run) => this.use(only, write, run) }, only.name, log, {
-          ...presentation,
-          // A short reference of another notebook on this machine (PEN-69): its name, for the
-          // refusal to say which server reads it.
-          notebookNamed: async (tag: string) => {
-            const other = (await this.registry.read()).notebooks.find(
-              (each) => each.notebookId !== undefined && notebookTag(each.notebookId) === tag,
-            );
-            return other ? (other.notebookName ?? other.name) : null;
+      ? new LocalMcpServer(
+          { use: (write, run) => this.use(only, write, run), fresh: freshness(only) },
+          only.name,
+          log,
+          {
+            ...presentation,
+            // A short reference of another notebook on this machine (PEN-69): its name, for the
+            // refusal to say which server reads it.
+            notebookNamed: async (tag: string) => {
+              const other = (await this.registry.read()).notebooks.find(
+                (each) => each.notebookId !== undefined && notebookTag(each.notebookId) === tag,
+              );
+              return other ? (other.notebookName ?? other.name) : null;
+            },
           },
-        })
+        )
       : new LocalMcpServer(set, 'penmoss', log, presentation);
     const pulls = setInterval(() => {
       for (const slot of this.served) void slot.pull();
@@ -551,6 +571,16 @@ export class McpNotebooks {
     await Promise.all([...this.slots.values()].map((slot) => slot.idle()));
     for (const slot of left) if (slot.pending) await slot.sync('exit');
   }
+}
+
+/** A slot's freshness (PEN-279): a pull now, and when it last pulled. */
+function freshness(slot: Slot): Freshness {
+  return {
+    pull: async () => {
+      await slot.sync('fresh');
+    },
+    pulledAt: () => slot.pulledAt(),
+  };
 }
 
 /** A channel event names the notebook its thread is in (PEN-154): `notebook` in its meta. */

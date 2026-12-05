@@ -317,6 +317,9 @@ importers:
 
   apps/relay:
     dependencies:
+      '@cf-wasm/photon':
+        specifier: 0.4.0
+        version: 0.4.0
       '@cloudflare/puppeteer':
         specifier: 1.4.0
         version: 1.4.0(bare-buffer@3.7.4)(supports-color@10.2.2)
@@ -501,6 +504,9 @@ importers:
 
   packages/cli:
     dependencies:
+      '@cf-wasm/photon':
+        specifier: 0.4.0
+        version: 0.4.0
       '@penmoss/core':
         specifier: workspace:*
         version: link:../core
@@ -731,6 +737,9 @@ importers:
         specifier: 14.0.0-rc.29
         version: 14.0.0-rc.29
     devDependencies:
+      '@cf-wasm/photon':
+        specifier: 0.4.0
+        version: 0.4.0
       '@penmoss/embed':
         specifier: workspace:*
         version: link:../embed
@@ -1189,6 +1198,12 @@ packages:
   '@capsizecss/unpack@4.0.1':
     resolution: {integrity: sha512-CuNiSqg7+e1cO/GjffyMOm5Tt2jUF9CWHHnvQ/UkqvtkGfHdgwEC0wpmq7fkN3gxwpRnrAN0WzO3vREKmNolMQ==}
     engines: {node: '>=18'}
+
+  '@cf-wasm/internals@0.2.0':
+    resolution: {integrity: sha512-QwMNETkTCtrx0uCzjJPRCTyok0OZNvOry9alfG8a8TpHo7oPJ17htPMDG4ptudpwe9F0VtJHy9+nOzJmupteiQ==}
+
+  '@cf-wasm/photon@0.4.0':
+    resolution: {integrity: sha512-PQcN6sThZAR/V6SH2MQmeFndDDhGfOxvra6UStyaBbkDHrgTPKvB+WapAhh0/TA9LsRAUaX/rEEw6hvY9uphbQ==}
 
   '@chevrotain/cst-dts-gen@11.0.3':
     resolution: {integrity: sha512-BvIKpRLeS/8UbfxXxgC33xOumsacaeCKAjAeLyOn7Pcp95HiRbrpl14S+9vaZLolnbssPIUuiUd8IvgkRyt6NQ==}
@@ -6910,6 +6925,12 @@ snapshots:
   '@capsizecss/unpack@4.0.1':
     dependencies:
       fontkitten: 1.0.3
+
+  '@cf-wasm/internals@0.2.0': {}
+
+  '@cf-wasm/photon@0.4.0':
+    dependencies:
+      '@cf-wasm/internals': 0.2.0
 
   '@chevrotain/cst-dts-gen@11.0.3':
     dependencies:

@@ -16,6 +16,7 @@
  * behaviour on one notebook never differs between the two servers.
  */
 import type { LocalToolOutcome } from './outcome';
+import { pulledWords, type Freshness } from './freshness';
 import type { AgentSession } from '../sessions';
 import { parseNoteRef } from '@penmoss/core/note-ref';
 import { reciprocalRankFusion } from '@penmoss/core/search';
@@ -94,6 +95,8 @@ export interface NotebookSet {
     run: (notebook: LocalNotebook) => Promise<T> | T,
     options?: { readonly waitMs?: number },
   ): Promise<T>;
+  /** Keeps a notebook's copy fresh (PEN-279): pulled when a call needs newer. */
+  fresh?(notebook: string): Freshness;
 }
 
 type Args = Record<string, unknown>;
@@ -115,6 +118,7 @@ const SPAN_WAIT_MS = 5_000;
 /** Tools whose `id` names a note: they run on its notebook. */
 const NOTE_TOOLS: ReadonlySet<string> = new Set([
   'read_note',
+  'read_attachment',
   'get_backlinks',
   'get_history',
   'append_to_note',
@@ -231,21 +235,32 @@ function named(items: unknown, notebook: string): unknown {
 /** An ISO time to sort by, newest last: '' for none. */
 const stamp = (value: unknown): string => (typeof value === 'string' ? value : '');
 
+/** When each notebook's copy last pulled from its remote (PEN-284), when the hosts say. */
+function pulled(ok: readonly Answer[]): { pulled?: { notebook: string; at: unknown }[] } {
+  const each = ok.flatMap((answer) =>
+    'data' in answer.outcome && 'pulledAt' in answer.outcome.data
+      ? [{ notebook: answer.notebook.name, at: answer.outcome.data['pulledAt'] }]
+      : [],
+  );
+  return each.length > 0 ? { pulled: each } : {};
+}
+
 /** An outcome of one notebook, saying which. */
 function onNotebook(outcome: Outcome, notebook: string): Outcome {
   if ('error' in outcome) return outcome;
   const data = { notebook, ...outcome.data };
-  if (!outcome.text) return { data };
+  const images = outcome.images ? { images: outcome.images } : {};
+  if (!outcome.text) return { data, ...images };
   const [first, ...rest] = outcome.text;
   try {
     const meta = JSON.parse(first ?? '') as unknown;
     if (typeof meta === 'object' && meta !== null && !Array.isArray(meta)) {
-      return { data, text: [JSON.stringify({ notebook, ...meta }), ...rest] };
+      return { data, text: [JSON.stringify({ notebook, ...meta }), ...rest], ...images };
     }
   } catch {
     // Not JSON: the text stays as it is.
   }
-  return { data, text: outcome.text };
+  return { data, text: outcome.text, ...images };
 }
 
 /** Where a call's ids lead: the notebooks that hold them, or a refusal. */
@@ -370,7 +385,23 @@ export class NotebookRouter {
       }
       return { kind: 'some', candidates: [owner], what: `The note ${ref.trim()}` };
     }
-    const candidates = await this.holding(served, (notebook) => notebook.holdsNote(parsed.id));
+    const holds = (notebook: LocalNotebook) => notebook.holdsNote(parsed.id);
+    let candidates = await this.holding(served, holds);
+    if (candidates.length === 0 && this.set.fresh) {
+      // Written moments ago elsewhere (PEN-279): pull every notebook, then look again.
+      const fresh = served.map((each) => this.set.fresh!(each.name));
+      await Promise.all(fresh.map((each) => each.pull()));
+      candidates = await this.holding(served, holds);
+      if (candidates.length === 0) {
+        const at = await Promise.all(fresh.map((each) => each.pulledAt().catch(() => null)));
+        const known = at.filter((each): each is number => each !== null);
+        const oldest = known.length > 0 ? Math.min(...known) : null;
+        return {
+          kind: 'error',
+          error: `No note with id ${ref.trim()} in any notebook here, after pulling them all. ${pulledWords(oldest, Date.now())} A note written moments ago may not be pushed yet by the app that wrote it. Find ids with search_notes, list_recent or list_folder.`,
+        };
+      }
+    }
     if (candidates.length === 0) {
       return {
         kind: 'error',
@@ -624,12 +655,16 @@ export class NotebookRouter {
           lists.map((results, which) => results.map((hit) => `${which}\u0000${String(hit['id'])}`)),
         );
         const limit = (args['limit'] as number | undefined) ?? 10;
-        const results = fused.slice(0, limit).map((entry) => {
+        const all = fused.map((entry) => {
           const which = Number(entry.id.slice(0, entry.id.indexOf('\u0000')));
           const id = entry.id.slice(entry.id.indexOf('\u0000') + 1);
           const hit = lists[which]!.find((each) => String(each['id']) === id)!;
           return { notebook: ok[which]!.notebook.name, ...hit };
         });
+        // A note the query names by its id comes first (PEN-284).
+        const byId = (hit: Args) =>
+          Array.isArray(hit['foundBy']) && (hit['foundBy'] as unknown[]).includes('id');
+        const results = [...all.filter(byId), ...all.filter((hit) => !byId(hit))].slice(0, limit);
         const coverage = ok.flatMap((answer) => {
           const value = data(answer)['coverage'];
           return value === undefined
@@ -645,6 +680,7 @@ export class NotebookRouter {
             mode: data(ok[0]!)['mode'],
             results,
             ...(coverage.length > 0 ? { coverage } : {}),
+            ...pulled(ok),
             ...(notices.length > 0 ? { notice: notices.join(' ') } : {}),
           },
         };
@@ -655,7 +691,7 @@ export class NotebookRouter {
           .flatMap((answer) => named(list(answer, 'notes'), answer.notebook.name) as Args[])
           .sort((a, b) => stamp(b['updatedAt']).localeCompare(stamp(a['updatedAt'])))
           .slice(0, limit);
-        return { data: { notes } };
+        return { data: { notes, ...pulled(ok) } };
       }
       case 'list_tags': {
         if (args['tag'] !== undefined) break;
@@ -744,6 +780,8 @@ export interface InstructionParts {
   readonly commits: string;
   /** How comments reach the agent; by default, as on the Mac. */
   readonly comments?: string;
+  /** The reading tools' pull does something: the server keeps a copy (A1784). */
+  readonly pulls?: boolean;
 }
 
 const NOTES_ARE =
@@ -766,9 +804,16 @@ export function agentInstructions(parts: InstructionParts): string {
     `${parts.header} ${NOTES_ARE}`,
     ...several,
     `- Find notes with search_notes (${parts.meaning ? 'by their words and their meaning: describe what you are looking for in your own words' : 'words only here'}), list_recent, list_folder or list_tags; read one with read_note.`,
-    '- Many notes have a description: a sentence or two on what the note is about, written by the user or by AI Descriptions. search_notes, list_recent, list_folder and get_backlinks give it, and read_note gives the description of each note it links to (links). Read descriptions to choose which notes to open before reading their whole text.',
+    '- Many notes have a description: a sentence or two on what the note is about, written by the user or by AI Descriptions. search_notes, list_recent, list_folder and get_backlinks give it, and read_note gives the description of each note it links to (links). Read descriptions to choose which notes to open before reading their whole text. An AI description of text a note no longer has is left out until it is written again.',
+    "- A note shows its pictures and files as links to attachments/<hash>.<ext>. See one with read_attachment (a picture comes back as an image). Never look for them on disk or in the notebook's repository.",
+    ...(parts.pulls
+      ? [
+          '- Pass pull: true on your first reading call of each turn, so you see what the user changed elsewhere since your last turn. Later calls in the same turn need not.',
+        ]
+      : []),
+    '- The user often hands you a note with a reference copied in Penmoss: read_note with its id and asOf. If the note was written moments ago on another device, the server pulls it and waits a few seconds; if it still has not arrived, the answer says so and when this copy last pulled. Then ask the user to keep the note open on that device until it syncs, and read again.',
     "- The user describes what some tags mean: describe_tags gives each tag's description, and its parents'. Read them before choosing tags for a note or to know what a tag is for.",
-    '- Every read returns a baseVersion. Pass it to your next edit of that note; update_section and replace_text require it. Each edit returns the next baseVersion.',
+    '- read_note, search_notes, list_recent and list_folder give each note a baseVersion. Pass it to your next edit of that note; update_section requires it. replace_text goes ahead without it when find occurs exactly once, so a one-line change needs no read of a long note. Each edit returns the next baseVersion.',
     '- An edit refused with a conflict means the part changed since you read it: call read_note again and redo the edit on the current text. Never retry blindly.',
     parts.several
       ? "- For today's journal call get_daily_note with the notebook (it creates the day's note from that notebook's template, in its time zone), then append_to_note, optionally under one of its headings."
@@ -786,6 +831,7 @@ export function notebooksInstructions(served: readonly ServedNotebook[], meaning
     header: `These are the user's git notebooks, served together: ${servedNames(served)}. Each notebook's notes are kept in its own git repository.`,
     several: true,
     meaning,
+    pulls: true,
     commits:
       "Your edits are committed to each notebook's repository under its agent copy's writer a minute after they settle, and when this server stops.",
   });

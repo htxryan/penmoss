@@ -111,7 +111,7 @@ export class LocalFolders {
       notes: shown.map((note) => ({
         id: note.id,
         title: note.title,
-        ...(note.description ? { description: note.description } : {}),
+        ...(note.agentDescription ? { description: note.agentDescription } : {}),
         ...(note.kind === 'base' ? { kind: 'base' } : {}),
         updatedAt: note.updatedAt,
       })),

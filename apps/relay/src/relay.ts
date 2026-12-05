@@ -14,6 +14,7 @@
  * offers it, and the comment tools answer what was sent. The entry is refreshed on use, at most
  * every HEARTBEAT_MS, and by the alarm once a SESSION_BEAT_MS, so it is never taken for gone.
  */
+import { usePictures } from '@penmoss/git-notebook/pictures';
 import {
   GitNotebookEngine,
   type GitTransport,
@@ -43,6 +44,9 @@ import { placeKey, type NotebookPlace, type Place, type RelayConfig } from './co
 import { AppTokens, tokenSource } from './github-auth';
 import type { NotebookRow } from './notebooks';
 import { BlobSecrets, BlobStorage, legacyCopyKeys, PrefixedBlobs, type Blobs } from './storage';
+
+// read_attachment scales pictures down with Photon (A1784), loaded on the first picture.
+usePictures(() => import('@cf-wasm/photon'));
 
 export const PULL_AFTER_MS = 15_000;
 export const PUSH_AFTER_MS = 5_000;

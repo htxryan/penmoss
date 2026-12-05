@@ -9,6 +9,7 @@ import { noteSections, type NoteSection } from '@penmoss/core/search';
 import { type FolderRecord } from '@penmoss/core/workspace';
 import { type EditFailure } from '@penmoss/model/edit-engine';
 import { readNoteState, renderNote } from '@penmoss/model/markdown';
+import { needsDescription, readDescriptionOf } from '@penmoss/model/description';
 import { isDeleted, readIdentity } from '@penmoss/model/note';
 import { propertyTypesOf, propertyValuesOf } from '@penmoss/model/properties';
 import type { PropertyType, PropertyValue } from '@penmoss/core/properties';
@@ -53,6 +54,11 @@ export interface NoteInfo {
   readonly tags: string[];
   /** Its description: the frontmatter `description`, by hand or AI Descriptions (A1656). */
   readonly description: string | null;
+  /**
+   * The description agents are given (PEN-281): null while AI Descriptions wrote it of text the
+   * note no longer has, until it is described again. One by hand, or not stamped, is given.
+   */
+  readonly agentDescription: string | null;
   readonly text: string;
   readonly headings: string;
   /** The body's heading sections: what meaning embeds (A1154). */
@@ -112,6 +118,10 @@ export class NoteCatalog {
       updatedAt: Math.max(changedAtOf(doc), dirtyAt, Number.isFinite(created) ? created : 0),
       tags: rendered.tags,
       description: state.description ?? null,
+      agentDescription:
+        state.description && readDescriptionOf(doc) !== null && needsDescription(doc)
+          ? null
+          : (state.description ?? null),
       text: rendered.text,
       headings: rendered.headings,
       sections: noteSections(body),
@@ -248,6 +258,14 @@ export class NoteCatalog {
       while (kept.size > MAX_BASES) kept.delete(kept.keys().next().value!);
     }
     return rev;
+  }
+
+  /**
+   * The note's version now, as a listing gives it (PEN-283): an edit with it goes ahead while
+   * the note is unchanged; once it changed, the edit asks for a read (this process kept no base).
+   */
+  version(id: string): number {
+    return this.engine.replica.rev(id);
   }
 
   /** The note's state at `rev`, if this process kept it as a base. */

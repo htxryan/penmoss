@@ -2,7 +2,7 @@
   {
     "name": "search_notes",
     "title": "Search notes",
-    "description": "Search the notes of every notebook here (pass notebook for one) by their words: \"full-text\" matches words exactly (\"a phrase\", prefix*, -excluded, title:word); \"hybrid\" (the default) is the same here, since a git notebook has no meaning search, and \"semantic\" is refused. Filter by folderId (with its subfolders), tag (with nested tags) and updated time. Results give each note id, title, a snippet with matches in **bold**, tags, its description when it has one, and when it was last updated; call read_note for the full text.",
+    "description": "Search the notes of every notebook here (pass notebook for one) by their words: \"full-text\" matches words exactly (\"a phrase\", prefix*, -excluded, title:word); \"hybrid\" (the default) is the same here, since a git notebook has no meaning search, and \"semantic\" is refused. Filter by folderId (with its subfolders), tag (with nested tags) and updated time. A query that is a note id or short id (3K4S-YQ8NGC5M, or its last 8 characters) finds that note first. Results give each note id, title, a snippet with matches in **bold**, tags, its description when it has one, when it was last updated and its baseVersion; call read_note for the full text.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -40,6 +40,10 @@
           "maximum": 50,
           "description": "At most this many (10)."
         },
+        "pull": {
+          "type": "boolean",
+          "description": "true: pull from the remote first, for changes made on other devices. Pass it on your first call of a turn, not on every call."
+        },
         "notebook": {
           "type": "string",
           "description": "The notebook, by its name as Penmoss shows it or by the 4 characters its short ids start with. Leave it out when you name a note or folder by its id: the id finds its notebook. Searches and lists cover every notebook without it. A new note, folder or daily note needs it when more than one notebook is served."
@@ -57,7 +61,7 @@
   {
     "name": "read_note",
     "title": "Read a note",
-    "description": "Read a note: its title, tags, headings and markdown body, and its baseVersion. Keep the baseVersion: every edit tool takes it, and update_section and replace_text require it, so an edit only goes ahead if the part you change is still as you read it. Read again before editing if some time has passed. A long body comes in parts of about 60 KB: when truncated is true, call again with offset set to nextOffset, or read just one section with heading. A line may start with symbols, each a glyph and a space after any list marker, checkbox or heading hashes (★ important, ? question, ! follow-up, 💡 idea, → next): plain text the apps draw in the margin; write one the same way to mark a line.",
+    "description": "Read a note: its title, tags, headings and markdown body, its baseVersion, and when it last changed (updatedAt). A reference the user copied in Penmoss passes asOf: when this copy of the notebook is older than that, the server pulls it from its remote and waits a few seconds for the note to catch up, and says so if it does not. Keep the baseVersion: every edit tool takes it, and update_section and replace_text require it, so an edit only goes ahead if the part you change is still as you read it. Read again before editing if some time has passed. A long body comes in parts of about 60 KB: when truncated is true, call again with offset set to nextOffset, or read just one section with heading. A line may start with symbols, each a glyph and a space after any list marker, checkbox or heading hashes (★ important, ? question, ! follow-up, 💡 idea, → next): plain text the apps draw in the margin; write one the same way to mark a line.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -76,6 +80,15 @@
           "minimum": 0,
           "description": "Start here: the nextOffset of the previous part of a long note."
         },
+        "asOf": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "When the note last changed as the user saw it (ISO 8601), from a copied reference: read it at least as new as that."
+        },
+        "pull": {
+          "type": "boolean",
+          "description": "true: pull from the remote first, for changes made on other devices. Pass it on your first call of a turn, not on every call."
+        },
         "notebook": {
           "type": "string",
           "description": "The notebook, by its name as Penmoss shows it or by the 4 characters its short ids start with. Leave it out when you name a note or folder by its id: the id finds its notebook. Searches and lists cover every notebook without it. A new note, folder or daily note needs it when more than one notebook is served."
@@ -88,6 +101,51 @@
       "readOnlyHint": true,
       "openWorldHint": false,
       "title": "Read a note"
+    }
+  },
+  {
+    "name": "read_attachment",
+    "title": "Read a picture or file in a note",
+    "description": "See a picture, or read a file, that a note links to (PEN-280): pass the note and the path read_note shows, e.g. attachments/<hash>.png from ![…](attachments/<hash>.png). A PNG, JPEG, GIF or WebP picture comes back as an image you can look at, scaled down when it is larger than 2576 pixels on the long edge or 3.75 megapixels; pass region to see a part of it at full resolution. A text file (.md, .txt, .csv, .json and the like) comes back as its text; any other file as its type and size. Only files the note links to. Never look for them on disk: this is how to see them.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "The note id (26 characters) or its short id (e.g. K7QD-9HTF2CXA), from search_notes, list_recent or list_folder."
+        },
+        "path": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "The path in the note’s markdown, e.g. attachments/<hash>.png."
+        },
+        "region": {
+          "type": "array",
+          "maxItems": 4,
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "description": "Only this part of a picture, at full resolution: [left, top, right, bottom] in percent of its width and height, e.g. [50, 0, 100, 50] for the top-right quarter."
+        },
+        "pull": {
+          "type": "boolean",
+          "description": "true: pull from the remote first, for changes made on other devices. Pass it on your first call of a turn, not on every call."
+        },
+        "notebook": {
+          "type": "string",
+          "description": "The notebook, by its name as Penmoss shows it or by the 4 characters its short ids start with. Leave it out when you name a note or folder by its id: the id finds its notebook. Searches and lists cover every notebook without it. A new note, folder or daily note needs it when more than one notebook is served."
+        }
+      },
+      "required": ["id", "path"],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false,
+      "title": "Read a picture or file in a note"
     }
   },
   {
@@ -106,6 +164,10 @@
           "type": "string",
           "maxLength": 1000,
           "description": "The folder path, e.g. \"Projects/Garden\"."
+        },
+        "pull": {
+          "type": "boolean",
+          "description": "true: pull from the remote first, for changes made on other devices. Pass it on your first call of a turn, not on every call."
         },
         "notebook": {
           "type": "string",
@@ -131,6 +193,10 @@
           "type": "string",
           "maxLength": 200,
           "description": "A tag, without #."
+        },
+        "pull": {
+          "type": "boolean",
+          "description": "true: pull from the remote first, for changes made on other devices. Pass it on your first call of a turn, not on every call."
         },
         "notebook": {
           "type": "string",
@@ -161,6 +227,10 @@
           },
           "description": "Tags, without #, e.g. [\"project/penmoss\"]; a parent includes its nested tags."
         },
+        "pull": {
+          "type": "boolean",
+          "description": "true: pull from the remote first, for changes made on other devices. Pass it on your first call of a turn, not on every call."
+        },
         "notebook": {
           "type": "string",
           "description": "The notebook, by its name as Penmoss shows it or by the 4 characters its short ids start with. Leave it out when you name a note or folder by its id: the id finds its notebook. Searches and lists cover every notebook without it. A new note, folder or daily note needs it when more than one notebook is served."
@@ -185,6 +255,10 @@
           "type": "string",
           "maxLength": 80,
           "description": "The note id (26 characters) or its short id (e.g. K7QD-9HTF2CXA), from search_notes, list_recent or list_folder."
+        },
+        "pull": {
+          "type": "boolean",
+          "description": "true: pull from the remote first, for changes made on other devices. Pass it on your first call of a turn, not on every call."
         },
         "notebook": {
           "type": "string",
@@ -212,6 +286,10 @@
           "minimum": 1,
           "maximum": 100,
           "description": "At most this many (20)."
+        },
+        "pull": {
+          "type": "boolean",
+          "description": "true: pull from the remote first, for changes made on other devices. Pass it on your first call of a turn, not on every call."
         },
         "notebook": {
           "type": "string",
@@ -248,6 +326,10 @@
           "minimum": 1,
           "maximum": 100,
           "description": "At most this many (20)."
+        },
+        "pull": {
+          "type": "boolean",
+          "description": "true: pull from the remote first, for changes made on other devices. Pass it on your first call of a turn, not on every call."
         },
         "notebook": {
           "type": "string",
@@ -438,7 +520,7 @@
   {
     "name": "replace_text",
     "title": "Find and replace",
-    "description": "Replace text in a note’s body. find must occur exactly once unless all is true. scope \"text\" (default) matches prose only, never link targets; \"markdown\" matches the raw markdown. Requires baseVersion from read_note: if the lines around a match changed since, the edit is refused with a conflict; then call read_note again and retry. Returns the new baseVersion.",
+    "description": "Replace text in a note’s body. find must occur exactly once unless all is true. By default find matches prose, or the raw markdown when it is only there (it holds a [[link]] or [text](address), as read_note gives them); scope \"text\" matches prose only, never link targets; \"markdown\" matches the raw markdown. Without baseVersion, find occurring exactly once is the check, so no read_note is needed first. With the baseVersion of read_note, search_notes, list_recent or list_folder, it is refused with a conflict if the lines around a match changed since; then call read_note again and retry. Returns the new baseVersion.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -462,7 +544,7 @@
         "scope": {
           "type": "string",
           "enum": ["text", "markdown"],
-          "description": "text (default: prose only) or markdown."
+          "description": "text (prose only) or markdown. Default: prose, else the markdown."
         },
         "baseVersion": {
           "type": "integer",
@@ -474,7 +556,7 @@
           "description": "The notebook, by its name as Penmoss shows it or by the 4 characters its short ids start with. Leave it out when you name a note or folder by its id: the id finds its notebook. Searches and lists cover every notebook without it. A new note, folder or daily note needs it when more than one notebook is served."
         }
       },
-      "required": ["id", "find", "replace", "baseVersion"],
+      "required": ["id", "find", "replace"],
       "additionalProperties": false
     },
     "annotations": {
@@ -1070,6 +1152,10 @@
     "inputSchema": {
       "type": "object",
       "properties": {
+        "pull": {
+          "type": "boolean",
+          "description": "true: pull from the remote first, for changes made on other devices. Pass it on your first call of a turn, not on every call."
+        },
         "notebook": {
           "type": "string",
           "description": "The notebook, by its name as Penmoss shows it or by the 4 characters its short ids start with. Leave it out when you name a note or folder by its id: the id finds its notebook. Searches and lists cover every notebook without it. A new note, folder or daily note needs it when more than one notebook is served."
@@ -1121,6 +1207,10 @@
     "inputSchema": {
       "type": "object",
       "properties": {
+        "pull": {
+          "type": "boolean",
+          "description": "true: pull from the remote first, for changes made on other devices. Pass it on your first call of a turn, not on every call."
+        },
         "notebook": {
           "type": "string",
           "description": "The notebook, by its name as Penmoss shows it or by the 4 characters its short ids start with. Leave it out when you name a note or folder by its id: the id finds its notebook. Searches and lists cover every notebook without it. A new note, folder or daily note needs it when more than one notebook is served."
@@ -1189,6 +1279,10 @@
           "type": ["string", "null"],
           "description": "The folder whose bases to list; null for the top level."
         },
+        "pull": {
+          "type": "boolean",
+          "description": "true: pull from the remote first, for changes made on other devices. Pass it on your first call of a turn, not on every call."
+        },
         "notebook": {
           "type": "string",
           "description": "The notebook, by its name as Penmoss shows it or by the 4 characters its short ids start with. Leave it out when you name a note or folder by its id: the id finds its notebook. Searches and lists cover every notebook without it. A new note, folder or daily note needs it when more than one notebook is served."
@@ -1218,6 +1312,10 @@
           "type": "string",
           "enum": ["yaml", "json"],
           "description": "yaml (default) or json."
+        },
+        "pull": {
+          "type": "boolean",
+          "description": "true: pull from the remote first, for changes made on other devices. Pass it on your first call of a turn, not on every call."
         },
         "notebook": {
           "type": "string",
@@ -1260,6 +1358,10 @@
           "minimum": 1,
           "maximum": 500,
           "description": "How many rows (default 100)."
+        },
+        "pull": {
+          "type": "boolean",
+          "description": "true: pull from the remote first, for changes made on other devices. Pass it on your first call of a turn, not on every call."
         },
         "notebook": {
           "type": "string",
@@ -1492,6 +1594,10 @@
           "type": "boolean",
           "description": "Only threads the user sent to you (across notes)."
         },
+        "pull": {
+          "type": "boolean",
+          "description": "true: pull from the remote first, for changes made on other devices. Pass it on your first call of a turn, not on every call."
+        },
         "notebook": {
           "type": "string",
           "description": "The notebook, by its name as Penmoss shows it or by the 4 characters its short ids start with. Leave it out when you name a note or folder by its id: the id finds its notebook. Searches and lists cover every notebook without it. A new note, folder or daily note needs it when more than one notebook is served."
@@ -1521,6 +1627,10 @@
           "type": "string",
           "maxLength": 40,
           "description": "The thread id, from list_comment_threads or a channel message (thread_id)."
+        },
+        "pull": {
+          "type": "boolean",
+          "description": "true: pull from the remote first, for changes made on other devices. Pass it on your first call of a turn, not on every call."
         },
         "notebook": {
           "type": "string",

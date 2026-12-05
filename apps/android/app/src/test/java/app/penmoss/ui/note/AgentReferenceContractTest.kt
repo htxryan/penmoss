@@ -25,7 +25,7 @@ class AgentReferenceContractTest {
 
     @Test
     fun everyCaseReadsAsCoreWritesIt() {
-        assertEquals(3, contract.getValue("version").jsonPrimitive.content.toInt())
+        assertEquals(4, contract.getValue("version").jsonPrimitive.content.toInt())
         val cases = contract.getValue("cases").jsonArray
         assertTrue("the fixture has cases", cases.size >= 5)
         for (case in cases) {
@@ -35,6 +35,7 @@ class AgentReferenceContractTest {
                 id = input.getValue("id").jsonPrimitive.content,
                 notebookId = input["notebookId"]?.jsonPrimitive?.content,
                 noteIds = input["noteIds"]?.jsonArray?.map { it.jsonPrimitive.content } ?: emptyList(),
+                updatedAt = input["updatedAt"]?.jsonPrimitive?.content?.toLong(),
             )
             assertEquals(name, case.jsonObject.getValue("expected").jsonPrimitive.content, text)
         }
@@ -62,10 +63,17 @@ class AgentReferenceContractTest {
                 "Reference note via Penmoss MCP tool read_note {\"id\":\"ETD7-SXF7SQ9W\"}",
                 agentReferenceOf(store, id, notebook),
             )
+            // A git notebook's note names when it last changed (PEN-279).
+            db.notes().updateMetadata(id, "Q3 review", "", 1_764_770_320_987, 0, false, 0, "note", null)
+            assertEquals(
+                "Reference note via Penmoss MCP tool read_note {\"id\":\"ETD7-SXF7SQ9W\",\"asOf\":\"2025-12-03T13:58:40Z\"}",
+                agentReferenceOf(store, id, notebook),
+            )
             // An older note the phone holds ends the same way: the whole id.
             db.notes().insert(app.penmoss.data.NoteEntity("01AAAAAAAAAAAAAAAASXF7SQ9W", title = "Older"))
-            assertEquals(AgentReference.text(id, notebook, listOf("01AAAAAAAAAAAAAAAASXF7SQ9W")), agentReferenceOf(store, id, notebook))
+            assertEquals(AgentReference.text(id, notebook, listOf("01AAAAAAAAAAAAAAAASXF7SQ9W"), 1_764_770_320_987), agentReferenceOf(store, id, notebook))
             assertTrue(agentReferenceOf(store, id, notebook)!!.contains("ETD7-$id"))
+            // Not a git notebook's: no asOf, as the web and the Mac.
             assertEquals("Reference note via Penmoss MCP tool read_note {\"id\":\"$id\"}", agentReferenceOf(store, id))
             assertEquals(null, agentReferenceOf(store, "gone"))
             assertEquals(null, agentReferenceOf(store, "missing"))

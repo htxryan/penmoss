@@ -56,9 +56,11 @@ export const WRITING_HANDLERS: Readonly<Record<string, Handler>> = {
       find: args['find'] as string,
       replace: args['replace'] as string,
       all: args['all'] === true,
-      scope: (args['scope'] as 'text' | 'markdown' | undefined) ?? 'text',
+      // Unset: prose, else the markdown when find is only there (PEN-282).
+      ...(args['scope'] === undefined ? {} : { scope: args['scope'] as 'text' | 'markdown' }),
     }),
-    true,
+    // Without baseVersion, find matching exactly where it says is the guard (PEN-283).
+    false,
   ),
   set_properties: edit((args) =>
     propertiesOp(pick(args, ['title', 'tags', 'description', 'properties'])),

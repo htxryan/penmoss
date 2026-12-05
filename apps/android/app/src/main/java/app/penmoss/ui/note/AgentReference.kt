@@ -10,7 +10,8 @@ import android.content.Context
  * for every notebook: the read_note call with the note's short reference ([NoteRef]), whose first
  * 4 characters find its notebook. The text is core's `agentReference` (`packages/core/src/agent-reference.ts`),
  * matched here case for case against `contract/agent-reference-v1.json` by
- * `AgentReferenceContractTest`.
+ * `AgentReferenceContractTest`. Since PEN-279 it names when the note last changed (`asOf`), and
+ * copying it syncs the notebook, so the agent's server finds the note as the phone shows it.
  */
 object AgentReference {
     /** What the snackbar says once the reference is on the clipboard. */
@@ -31,11 +32,17 @@ object AgentReference {
         id: String,
         notebookId: String? = null,
         noteIds: Collection<String> = emptyList(),
+        updatedAt: Long? = null,
     ): String {
         val cleanId = oneLine(id)
         val ref = if (notebookId.isNullOrBlank()) cleanId else NoteRef.shortRef(notebookId, cleanId, noteIds)
-        return "Reference note via Penmoss MCP tool read_note {\"id\":\"$ref\"}"
+        val asOf = if (updatedAt != null && updatedAt > 0) ",\"asOf\":\"${asOf(updatedAt)}\"" else ""
+        return "Reference note via Penmoss MCP tool read_note {\"id\":\"$ref\"$asOf}"
     }
+
+    /** `asOf`'s text, as core's `referenceAsOf`: UTC to the second, rounded down. */
+    fun asOf(updatedAt: Long): String =
+        java.time.Instant.ofEpochMilli(updatedAt).truncatedTo(java.time.temporal.ChronoUnit.SECONDS).toString()
 
     /** Puts [reference] on the clipboard as plain text; returns what to say ([COPIED], or why not). */
     fun copy(context: Context, reference: String, set: ((ClipData) -> Unit)? = null): String {
@@ -57,10 +64,15 @@ internal suspend fun agentReferenceOf(
 ): String? {
     val note = store.editor.note(noteId)?.takeUnless { it.deleted } ?: return null
     val others = if (notebookId == null) emptyList() else store.editor.idsEndingWith(note.id.takeLast(NoteRef.NOTE_LENGTH))
-    return AgentReference.text(note.id, notebookId, others)
+    // A git notebook's note names when it last changed (PEN-279), as the web and the Mac do.
+    val updatedAt = note.updatedAt.takeIf { notebookId != null }
+    return AgentReference.text(note.id, notebookId, others, updatedAt)
 }
 
 /** [noteId]'s reference in [graph] (its git notebook's, when it is one). */
 internal suspend fun agentReferenceIn(graph: app.penmoss.NotebookGraph, noteId: String): String? {
-    return agentReferenceOf(graph.store, noteId, graph.notebookId)
+    val reference = agentReferenceOf(graph.store, noteId, graph.notebookId) ?: return null
+    // Pushed now, so the agent's copy can pull the note as it is here (PEN-279).
+    graph.sync.requestSync()
+    return reference
 }

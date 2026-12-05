@@ -74,8 +74,9 @@ export type EditOp =
       readonly replace: string;
       readonly all: boolean;
       /**
-       * `text` (the default): only prose, never a link's address or title, a
-       * wikilink or embed, an image or a link definition; `markdown`: anywhere.
+       * `text`: only prose, never a link's address or title, a wikilink or embed, an image or a
+       * link definition; `markdown`: anywhere. Unset: prose first, and when find is only in the
+       * markdown (it holds a [[link]] or [text](address), as read_note gives it), there (PEN-282).
        */
       readonly scope?: ReplaceScope;
     }
@@ -336,10 +337,9 @@ function planOp(live: Y.Doc, op: EditOp, links: LinkResolver): EditPlan | EditFa
       const body = noteBody(live);
       if (!body) return unsupportedContent(live);
       const text = bodyText(body, links);
-      const textOnly = (op.scope ?? 'text') === 'text';
-      const found = markdownOccurrences(text, op.find, { textOnly });
+      const { found, inMarkdown } = replaceMatches(text, op);
       if (found.length === 0) {
-        const inLinks = textOnly && markdownOccurrences(text, op.find).length > 0;
+        const inLinks = op.scope === 'text' && markdownOccurrences(text, op.find).length > 0;
         return failure(
           422,
           'text_not_found',
@@ -368,7 +368,7 @@ function planOp(live: Y.Doc, op: EditOp, links: LinkResolver): EditPlan | EditFa
       return {
         ok: true,
         body: schema.node('doc', null, reuseBlocks(blocksOf(parsed.doc), blocksOf(body), links)),
-        label: `Replaced ${found.length === 1 ? 'text' : `${found.length} matches`}`,
+        label: `Replaced ${found.length === 1 ? 'text' : `${found.length} matches`}${inMarkdown ? ' in the markdown' : ''}`,
       };
     }
     case 'properties': {
@@ -467,6 +467,22 @@ function insertBlocks(body: PMNode, at: number, blocks: readonly PMNode[]): PMNo
 }
 
 /** `text` with `op.find` at each of `at` (left to right, not overlapping) replaced. */
+/**
+ * Where a replace op's find is: in prose, unless the scope is `markdown`; with no scope, in the
+ * raw markdown when it is in no prose (PEN-282), which `inMarkdown` says.
+ */
+function replaceMatches(
+  text: string,
+  op: { readonly find: string; readonly scope?: ReplaceScope | undefined },
+): { found: ReturnType<typeof markdownOccurrences>; inMarkdown: boolean } {
+  if (op.scope === 'markdown')
+    return { found: markdownOccurrences(text, op.find), inMarkdown: false };
+  const prose = markdownOccurrences(text, op.find, { textOnly: true });
+  if (prose.length > 0 || op.scope === 'text') return { found: prose, inMarkdown: false };
+  const raw = markdownOccurrences(text, op.find);
+  return { found: raw, inMarkdown: raw.length > 0 };
+}
+
 function spliceAll(
   text: string,
   at: readonly { readonly index: number }[],
@@ -555,11 +571,8 @@ export function baseConflict(
     return wasText === nowText ? null : conflict(label, wasText, nowText);
   }
   if (op.op === 'replace') {
-    const scope = { textOnly: (op.scope ?? 'text') === 'text' };
     const lines = (doc: Y.Doc) =>
-      markdownOccurrences(bodyText(noteBodyForDisplay(doc), links), op.find, scope).map(
-        (o) => o.lines,
-      );
+      replaceMatches(bodyText(noteBodyForDisplay(doc), links), op).found.map((o) => o.lines);
     const now = lines(live);
     const was = lines(base);
     return now.join('\n\u0000') === was.join('\n\u0000')

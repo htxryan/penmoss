@@ -64,7 +64,7 @@ export class LocalTags {
       .map((note) => ({
         title: note.title,
         tags: note.tags,
-        description: note.description,
+        description: note.agentDescription,
         text: note.text,
       }));
   }

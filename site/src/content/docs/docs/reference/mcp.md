@@ -1,11 +1,11 @@
 ---
 title: MCP tools
-description: The 46 tools Penmoss's local MCP server gives an agent, with their arguments, and how search, edits and conflicts work.
+description: The 47 tools Penmoss's local MCP server gives an agent, with their arguments, and how search, edits and conflicts work.
 ---
 
 `penmoss mcp` is a stdio MCP server for every notebook on your Mac with an agent copy; `penmoss mcp --notebook <name>` serves one. To connect an agent, see [Connect an agent](/docs/agents/connect/). Your [relay](/docs/agents/claude-ai/) offers the same tools to Claude on the web.
 
-- **46 tools**, no resources and no prompts. Required arguments are marked \*.
+- **47 tools**, no resources and no prompts. Required arguments are marked \*.
 - **MCP versions** 2024-11-05 to 2025-11-25.
 
 ## More than one notebook
@@ -27,6 +27,7 @@ Searches the notebook. Arguments: `query`\*, `mode` (`hybrid`, `full-text` or `s
 
 - **`hybrid`** (the default) finds notes by their words and by their meaning. Each result says how it was found (`foundBy`) and, when found by meaning, the heading of the passage that matched.
 - **`full-text`** finds notes by their words.
+- A `query` that is a note's id or short id (or its last 8 characters) finds that note first.
 - **`semantic`** finds notes by meaning alone.
 
 Meaning needs the model on this Mac, and **Settings → Semantic Search** on when the server starts (or `penmoss models fetch`). Without it, `hybrid` searches words only and says so, and `semantic` is refused with `semantic_unavailable`.
@@ -39,20 +40,22 @@ Meaning needs the model on this Mac, and **Settings → Semantic Search** on whe
 
 ### Reading
 
-| Tool             | What it does                                                                                  | Arguments                                  |
-| ---------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------ |
-| `read_note`      | The note's title, tags, properties, headings, body and `baseVersion`, in parts of about 60 KB | `id`\*, `heading`, `offset`                |
-| `list_folder`    | A folder's folders and notes, in the app's order                                              | `folderId` or `path`                       |
-| `list_tags`      | Every tag with its count and description, or the notes with one tag                           | `tag`                                      |
-| `describe_tags`  | What tags mean: each tag's description, count and its parents' descriptions                   | `tags` (a parent includes its nested tags) |
-| `get_backlinks`  | The notes that link to this one, and those that mention it                                    | `id`\*                                     |
-| `list_recent`    | Notes, newest first, with daily and weekly notes marked                                       | `limit` (1 to 100, 20 by default)          |
-| `get_daily_note` | Today's note (or a date's, or the week's), made from the template if needed                   | `date`, `period` (`daily` or `weekly`)     |
+| Tool              | What it does                                                                                                                                                           | Arguments                                                                                    |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `read_note`       | The note's title, tags, properties, headings, body, `baseVersion` and `updatedAt`, in parts of about 60 KB                                                             | `id`\*, `heading`, `offset`, `asOf`                                                          |
+| `read_attachment` | A picture the note links to, as an image (PNG, JPEG, GIF or WebP), scaled down past 2576 pixels or 3.75 megapixels; a text file's text; any other file's type and size | `id`\*, `path`\* (as the note's markdown has it), `region` (a part at full size, in percent) |
+| `list_folder`     | A folder's folders and notes, in the app's order                                                                                                                       | `folderId` or `path`                                                                         |
+| `list_tags`       | Every tag with its count and description, or the notes with one tag                                                                                                    | `tag`                                                                                        |
+| `describe_tags`   | What tags mean: each tag's description, count and its parents' descriptions                                                                                            | `tags` (a parent includes its nested tags)                                                   |
+| `get_backlinks`   | The notes that link to this one, and those that mention it                                                                                                             | `id`\*                                                                                       |
+| `list_recent`     | Notes, newest first, with daily and weekly notes marked                                                                                                                | `limit` (1 to 100, 20 by default)                                                            |
+| `get_daily_note`  | Today's note (or a date's, or the week's), made from the template if needed                                                                                            | `date`, `period` (`daily` or `weekly`)                                                       |
 
 ### Note descriptions
 
 - `search_notes`, `list_recent`, `list_folder` and `get_backlinks` give each note's [`description`](/docs/ai-descriptions/) when it has one.
 - `read_note` gives the note's own, and `links`: each note it links to (up to 50) with its `id`, `title` and `description`.
+- An AI description written before the note's last change is left out until AI Descriptions writes it again.
 - `set_properties` with `description` sets one, or clears it when empty; it counts as written by you.
 
 ### What tags mean
@@ -69,7 +72,7 @@ Meaning needs the model on this Mac, and **Settings → Semantic Search** on whe
 | `create_note`    | Makes a note. The same call within 10 minutes returns the same note                                                                             | `title`, `markdown`, `tags`, `properties`, `folderId`, `idempotencyKey`                       |
 | `append_to_note` | Adds markdown at the end, or at the end of a section                                                                                            | `id`\*, `markdown`\*, `heading`, `baseVersion`                                                |
 | `update_section` | Replaces, or adds to, the section under a heading                                                                                               | `id`\*, `heading`\*, `markdown`\*, `baseVersion`\*, `mode` (`replace`, `prepend` or `append`) |
-| `replace_text`   | Finds and replaces text                                                                                                                         | `id`\*, `find`\*, `replace`\*, `baseVersion`\*, `all`, `scope` (`text` or `markdown`)         |
+| `replace_text`   | Finds and replaces text; with no `scope`, markdown such as `[[links]]` in `find` matches too                                                    | `id`\*, `find`\*, `replace`\*, `baseVersion`, `all`, `scope` (`text` or `markdown`)           |
 | `set_properties` | Changes the title, the tags, the description or the note's properties (`null` removes one); a Select value that isn't an option yet becomes one | `id`\*, `title`, `tags`, `description`, `properties`, `baseVersion`                           |
 | `tag_note`       | Adds and removes tags                                                                                                                           | `id`\*, `add`, `remove`, `baseVersion`                                                        |
 | `rename_tag`     | Renames a tag in every note, or merges it into another                                                                                          | `from`\*, `to`\*, `merge`                                                                     |
@@ -83,7 +86,7 @@ Meaning needs the model on this Mac, and **Settings → Semantic Search** on whe
 
 ### Edits and conflicts
 
-1. `read_note` returns a `baseVersion`; pass it to an edit.
+1. `read_note`, `search_notes`, `list_recent` and `list_folder` give a `baseVersion`; pass it to an edit. `replace_text` needs none when `find` occurs once.
 2. The edit goes ahead only if that part of the note is as it was read. Otherwise nothing changes, and the result shows the text as it was and as it is now.
 3. Read the note again and redo the edit on the new text; never resend the old edit.
 
@@ -144,4 +147,7 @@ With `--channel`, the server is also a Claude Code channel: a thread you send to
 
 ## Syncing
 
+- Every reading tool takes `pull`: `true` pulls first. Agents are asked to pass it on the first call of each turn.
+- A call after two quiet minutes pulls first. A note it doesn't have pulls once more; with `asOf`, it waits up to 15 seconds for that version, then says the note hasn't arrived.
+- `search_notes` and `list_recent` say when each notebook last pulled (`pulled`).
 - With `--channel`, it checks the repository every 10 seconds and pushes its own writes at once.
