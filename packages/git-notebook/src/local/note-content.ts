@@ -107,7 +107,7 @@ export class LocalNoteReader {
       linked.push({
         id: note.id,
         title: note.title,
-        ...(note.description ? { description: note.description } : {}),
+        ...(note.agentDescription ? { description: note.agentDescription } : {}),
       });
       if (linked.length === MAX_LINKED) break;
     }
@@ -169,11 +169,14 @@ export class LocalNoteReader {
       id,
       title: state.title,
       tags: info.tags,
-      description: info.description,
+      // Not one AI Descriptions wrote of text the note no longer has (PEN-281).
+      description: info.agentDescription,
       ...propertiesField(state.properties),
       links: this.linkedNotes(info),
       headings: headingRefs(state.body),
       baseVersion: this.notes.remember(id, doc),
+      // When it last changed, by any writer (A823): what a reference's asOf is checked against.
+      updatedAt: info.updatedAt,
       deleted: info.deleted,
       ...(heading === undefined ? {} : { heading }),
       text: part.text,

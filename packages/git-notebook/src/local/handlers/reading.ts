@@ -3,8 +3,22 @@
  * journal.
  */
 import { normaliseTag } from '@penmoss/core/tags';
+import { formatBytes } from '@penmoss/core/words';
 import { LocalError, markdownMarks } from '../notebook';
+import { toBase64 } from '../../base64';
 import { type Handler, iso, noteOutcome, pick, time } from './shared';
+
+/** The pictures an agent can be shown (PEN-280): the types Claude reads, up to its size. */
+const SHOWN_PICTURES: ReadonlySet<string> = new Set([
+  'image/png',
+  'image/jpeg',
+  'image/gif',
+  'image/webp',
+]);
+const MAX_SHOWN_PICTURE_BYTES = 3_750_000;
+/** Files read as text: their words go in the answer, up to this much. */
+const TEXT_FILE = /\.(md|markdown|txt|csv|tsv|json|ya?ml|xml|html?|log)$/;
+const MAX_TEXT_FILE_BYTES = 200_000;
 
 export const READING_HANDLERS: Readonly<Record<string, Handler>> = {
   search_notes: async (notebook, args) => {
@@ -27,20 +41,45 @@ export const READING_HANDLERS: Readonly<Record<string, Handler>> = {
       after: after ?? null,
       before: before ?? null,
     });
+    // A query that is a note's id or short reference finds that note first (PEN-284).
+    const byId = notebook.noteNamedBy(query);
+    const summary = byId === null ? null : notebook.noteSummary(byId);
+    const first = summary
+      ? [
+          {
+            id: summary.id,
+            shortId: named(summary.id),
+            title: summary.title,
+            snippet: summary.excerpt,
+            tags: summary.tags,
+            ...(summary.description ? { description: summary.description } : {}),
+            updatedAt: iso(summary.updatedAt),
+            baseVersion: notebook.versionOf(summary.id),
+            foundBy: ['id'],
+          },
+        ]
+      : [];
     return {
       data: {
         mode: found.mode,
-        results: found.results.map((hit) => ({
-          id: hit.id,
-          shortId: named(hit.id),
-          title: hit.title,
-          snippet: markdownMarks(hit.snippet),
-          ...(hit.heading ? { heading: hit.heading } : {}),
-          tags: hit.tags,
-          ...(hit.description ? { description: hit.description } : {}),
-          updatedAt: iso(hit.updatedAt),
-          foundBy: hit.sources,
-        })),
+        results: [
+          ...first,
+          ...found.results
+            .filter((hit) => hit.id !== summary?.id)
+            .map((hit) => ({
+              id: hit.id,
+              shortId: named(hit.id),
+              title: hit.title,
+              snippet: markdownMarks(hit.snippet),
+              ...(hit.heading ? { heading: hit.heading } : {}),
+              tags: hit.tags,
+              ...(hit.description ? { description: hit.description } : {}),
+              updatedAt: iso(hit.updatedAt),
+              // An edit can go ahead from a search, with no read (PEN-283).
+              baseVersion: notebook.versionOf(hit.id),
+              foundBy: hit.sources,
+            })),
+        ],
         ...(found.coverage ? { coverage: found.coverage } : {}),
         ...(found.notice ? { notice: found.notice } : {}),
       },
@@ -64,6 +103,7 @@ export const READING_HANDLERS: Readonly<Record<string, Handler>> = {
             ...note,
             shortId: named(note.id),
             updatedAt: iso(note.updatedAt),
+            baseVersion: notebook.versionOf(note.id),
           })),
         },
       };
@@ -129,7 +169,35 @@ export const READING_HANDLERS: Readonly<Record<string, Handler>> = {
           ...(note.description ? { description: note.description } : {}),
           excerpt: note.excerpt,
           updatedAt: iso(note.updatedAt),
+          baseVersion: notebook.versionOf(note.id),
         })),
+      },
+    };
+  },
+  read_attachment: async (notebook, args) => {
+    const id = args['id'] as string;
+    const file = await notebook.readAttachment(id, args['path'] as string);
+    const meta = { id, path: file.path, contentType: file.contentType, size: file.bytes.length };
+    if (SHOWN_PICTURES.has(file.contentType)) {
+      if (file.bytes.length <= MAX_SHOWN_PICTURE_BYTES) {
+        return { data: meta, images: [{ data: toBase64(file.bytes), mimeType: file.contentType }] };
+      }
+      return {
+        data: {
+          ...meta,
+          notice: `This picture is ${formatBytes(file.bytes.length)}, more than the ${formatBytes(MAX_SHOWN_PICTURE_BYTES)} an agent can be shown: ask the user to describe it, or to attach a smaller copy.`,
+        },
+      };
+    }
+    if (TEXT_FILE.test(file.path) && file.bytes.length <= MAX_TEXT_FILE_BYTES) {
+      return { data: { ...meta, text: new TextDecoder().decode(file.bytes) } };
+    }
+    return {
+      data: {
+        ...meta,
+        notice: file.contentType.startsWith('image/')
+          ? 'This kind of picture cannot be shown to an agent here: ask the user to describe it.'
+          : 'Only pictures and text files are given to agents: ask the user what this file holds.',
       },
     };
   },

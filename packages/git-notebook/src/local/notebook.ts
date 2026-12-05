@@ -17,6 +17,7 @@
  */
 import { MATCH_END, MATCH_START, type MeaningNote } from '@penmoss/core/search';
 import { summarise } from '@penmoss/core/diff';
+import { parseAttachmentPath, sniffFileType } from '@penmoss/core/attachments';
 import { matchNoteRef, notebookTag, noteRefNamer, parseNoteRef } from '@penmoss/core/note-ref';
 import type { PeriodKind } from '@penmoss/core/periodic';
 import type { TagPromptNote } from '@penmoss/core/ai-description';
@@ -208,6 +209,36 @@ export class LocalNotebook {
     return this.files.attachmentAt(path);
   }
 
+  /**
+   * A file a note links to (PEN-280), by the path its markdown gives (`attachments/<hash>.<ext>`,
+   * any `../` before it): its bytes and type. Only the note's own files: `not_in_note` for another,
+   * `attachment_missing` when no copy here or on the branch has it yet.
+   */
+  async readAttachment(id: string, path: string) {
+    const { doc } = this.notes.requireNote(id);
+    const parsed = parseAttachmentPath(path.trim().replace(/[?#].*$/, ''));
+    if (!parsed) {
+      throw new LocalError(
+        400,
+        'invalid_request',
+        'path must be a file the note links to: attachments/<hash>.<ext>, as read_note shows it',
+      );
+    }
+    const canonical = `attachments/${parsed.sha256}.${parsed.ext}`;
+    if (!versionMarkdown(doc).includes(canonical)) {
+      throw new LocalError(404, 'not_in_note', 'The note does not link to that file');
+    }
+    const bytes = await this.attachmentAt(canonical);
+    if (!bytes) {
+      throw new LocalError(
+        404,
+        'attachment_missing',
+        'That file is not in this copy of the notebook yet',
+      );
+    }
+    return { path: canonical, contentType: sniffFileType(bytes.subarray(0, 64)), bytes };
+  }
+
   // --- duplicate, move and copy (PEN-217) ---
 
   /** Duplicate: a copy just after the note, "<title> (copy)". */
@@ -353,6 +384,43 @@ export class LocalNotebook {
     return id;
   }
 
+  /** A note's version now, for a listing (PEN-283): see `NoteCatalog.version`. */
+  versionOf(id: string): number {
+    return this.notes.version(id);
+  }
+
+  /**
+   * The note a search query names by its reference (PEN-284): its id, its short reference
+   * (`3K4S-YQ8NGC5M`), or the short reference's last 8 characters. Null when it names none here.
+   */
+  noteNamedBy(query: string): string | null {
+    const ref = query.trim();
+    if (!/^[0-9A-Za-z-]{8,40}$/.test(ref)) return null;
+    const held = this.notes.heldIds();
+    const parsed = parseNoteRef(ref);
+    if (parsed.kind === 'id') {
+      if (held.includes(parsed.id)) return parsed.id;
+      return /^[0-9A-Za-z]{8}$/.test(ref) ? matchNoteRef(ref, held) : null;
+    }
+    const own = this.notebookId;
+    if (own === null || notebookTag(own) !== parsed.notebook) return null;
+    return matchNoteRef(parsed.note, held);
+  }
+
+  /** A live note as a listing gives it, or null (PEN-284: a search that names it by id). */
+  noteSummary(id: string) {
+    const note = this.notes.live().find((each) => each.id === id);
+    if (!note) return null;
+    return {
+      id: note.id,
+      title: note.title,
+      tags: note.tags,
+      description: note.agentDescription,
+      excerpt: noteExcerpt(note.text),
+      updatedAt: note.updatedAt,
+    };
+  }
+
   /** Whether this notebook holds the note (in Trash or not): how one server finds its notebook. */
   holdsNote(id: string): boolean {
     return this.notes.heldIds().includes(id);
@@ -391,7 +459,7 @@ export class LocalNotebook {
         updatedAt: note.updatedAt,
         seq: note.rev,
         tags: note.tags,
-        description: note.description,
+        description: note.agentDescription,
       })),
     };
   }

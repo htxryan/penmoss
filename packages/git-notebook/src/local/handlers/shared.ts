@@ -38,6 +38,7 @@ export function noteOutcome(
     ...(note.links.length > 0 ? { links: note.links } : {}),
     headings: note.headings,
     baseVersion: note.baseVersion,
+    updatedAt: iso(note.updatedAt),
     ...(note.deleted ? { deleted: true } : {}),
     ...(note.heading === undefined ? {} : { heading: note.heading }),
     ...(partial ? { offset: note.offset, length: note.length } : {}),

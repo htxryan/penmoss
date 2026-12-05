@@ -5,6 +5,7 @@
 export const TOOL_NAMES: readonly string[] = [
   'search_notes',
   'read_note',
+  'read_attachment',
   'list_folder',
   'list_tags',
   'describe_tags',

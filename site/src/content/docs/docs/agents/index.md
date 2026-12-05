@@ -16,8 +16,10 @@ All three come with the same [tools](/docs/reference/mcp/), and every notebook. 
 **Copy Agent Reference**, in a note's ⋯ menu, copies a line to paste into an agent's conversation:
 
 ```text
-Reference note via Penmoss MCP tool read_note {"id":"K7QD-9HTF2CXA"}
+Reference note via Penmoss MCP tool read_note {"id":"K7QD-9HTF2CXA","asOf":"2026-12-03T13:58:40Z"}
 ```
+
+Copying it syncs the notebook. `asOf` makes the agent wait for this version of the note.
 
 ## Note and tag descriptions
 

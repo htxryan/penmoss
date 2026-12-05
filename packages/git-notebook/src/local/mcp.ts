@@ -36,6 +36,7 @@ import {
   type NotebookSet,
   type ServedNotebook,
 } from './router';
+import { freshened, type Freshness } from './freshness';
 import { LocalError, type LocalNotebook } from './notebook';
 import type { LocalToolOutcome, ToolResult } from './outcome';
 
@@ -109,6 +110,8 @@ export interface ToolCallRecord {
 /** How the server reaches the notebook: under the clone's lock, saved (and synced) after writes. */
 export interface NotebookAccess {
   use<T>(write: boolean, run: (notebook: LocalNotebook) => Promise<T> | T): Promise<T>;
+  /** Pulls the notebook when a call needs newer than this copy (PEN-279); a host may not. */
+  readonly fresh?: Freshness;
 }
 
 import { HANDLERS } from './handlers';
@@ -225,6 +228,7 @@ export class LocalMcpServer {
               tool,
               args,
               session ?? null,
+              access.fresh?.(notebook) ?? null,
             ),
           )
         : null;
@@ -388,16 +392,35 @@ export class LocalMcpServer {
       Object.assign(checked.args, { [OLD_FOLDER_WORDS]: true });
     }
     if (this.router) return this.router.call(tool, checked.args, session);
+    const access = this.access as NotebookAccess;
     return this.run(
-      (write, run) => (this.access as NotebookAccess).use(write, run),
+      (write, run) => access.use(write, run),
       tool,
       checked.args,
       session,
+      access.fresh ?? null,
     );
   }
 
+  /**
+   * Runs a checked call on one notebook: again after a pull while it names a note this copy
+   * lacks or reads one older than its reference (PEN-279).
+   */
+  private run(
+    use: NotebookAccess['use'],
+    tool: ToolDefinition,
+    args: Record<string, unknown>,
+    session: AgentSession | null,
+    fresh: Freshness | null = null,
+  ): Promise<LocalToolOutcome> {
+    // asOf is the freshness check's, not the tool's.
+    const rest = { ...args };
+    delete rest['asOf'];
+    return freshened(tool.name, args, () => this.runOnce(use, tool, rest, session), fresh);
+  }
+
   /** Runs a checked call on one notebook, reached through `use`: its outcome, or its refusal. */
-  private async run(
+  private async runOnce(
     use: NotebookAccess['use'],
     tool: ToolDefinition,
     args: Record<string, unknown>,
@@ -463,7 +486,10 @@ function result(outcome: LocalToolOutcome) {
     return { content: [{ type: 'text', text: outcome.error }], isError: true };
   const text = outcome.text ?? [JSON.stringify(outcome.data)];
   return {
-    content: text.map((part) => ({ type: 'text', text: part })),
+    content: [
+      ...text.map((part) => ({ type: 'text', text: part })),
+      ...(outcome.images ?? []).map((image) => ({ type: 'image', ...image })),
+    ],
     structuredContent: outcome.data,
   };
 }

@@ -558,7 +558,7 @@ describe('penmoss mcp, every notebook (PEN-151)', () => {
     expect(instructions).toContain('served together: Personal');
     expect(instructions).toContain('Work');
     expect(instructions).not.toContain('Diary');
-    expect(list!.result.tools).toHaveLength(46);
+    expect(list!.result.tools).toHaveLength(47);
     expect(refused!.result.isError).toBe(true);
     expect(JSON.stringify(refused!.result)).toContain('create_note needs notebook here');
     expect(groceries!.result.structuredContent).toMatchObject({ notebook: 'Personal' });
@@ -573,6 +573,66 @@ describe('penmoss mcp, every notebook (PEN-151)', () => {
     expect(hosts.files(work)).toContain('Standup.md');
     expect(hosts.log(personal)[0]!.author).toBe('Agent');
     expect(hosts.log(work)[0]!.author).toBe('Agent');
+  });
+
+  it('pulls when a call names a note its copy lacks, and says when it last pulled (PEN-279, PEN-284)', async () => {
+    const cli = machine('m');
+    await twoNotebooks(cli);
+    // Written on this Mac's own clone, not pushed until the server is running.
+    const made = await cli([
+      'new',
+      'Wave 9.6 Feedback',
+      '--text',
+      '1. The axe is held backwards',
+      '--notebook',
+      'Personal',
+      '--no-sync',
+      '--json',
+    ]);
+    expect(made.code, made.stderr).toBe(0);
+    const id = made.json()['id'] as string;
+    const served = await cli(['mcp'], {
+      lines: [
+        ...HANDSHAKE,
+        call(2, 'list_recent', {}),
+        async () => {
+          expect((await cli(['notebook', 'sync', 'Personal'])).code).toBe(0);
+        },
+        call(3, 'read_note', { id }),
+        call(4, 'search_notes', { query: id.slice(-8) }),
+        call(5, 'read_note', { id: '01JZZZZZZZZZZZZZZZZZZZZZZZ' }),
+      ],
+    });
+    expect(served.code, served.stderr).toBe(0);
+    const [, recent, read, byId, missing] = replies(served.stdout);
+    const pulled = recent!.result.structuredContent?.['pulled'] as Array<{
+      notebook: string;
+      at: string | null;
+    }>;
+    expect(pulled.map((each) => each.notebook).sort()).toEqual(['Personal', 'Work']);
+    expect(pulled.every((each) => typeof each.at === 'string')).toBe(true);
+    // Not in the copy when called: pulled, then read.
+    expect(read!.result.isError, JSON.stringify(read!.result)).toBeUndefined();
+    expect(read!.result.structuredContent).toMatchObject({
+      notebook: 'Personal',
+      title: 'Wave 9.6 Feedback',
+      updatedAt: expect.any(String) as string,
+    });
+    // A search for the short id's 8 characters finds it first.
+    const hits = byId!.result.structuredContent?.['results'] as unknown as Array<{
+      id: string;
+      foundBy: string[];
+      baseVersion: number;
+    }>;
+    expect(hits[0]).toMatchObject({
+      id,
+      foundBy: ['id'],
+      baseVersion: expect.any(Number) as number,
+    });
+    // A note nowhere: said after pulling, with when the copies last pulled.
+    expect(missing!.result.isError).toBe(true);
+    expect(JSON.stringify(missing!.result)).toContain('after pulling them all');
+    expect(JSON.stringify(missing!.result)).toContain('last pulled from its remote at');
   });
 
   it('serves a notebook added while it runs, from the next call', async () => {
@@ -680,7 +740,7 @@ describe('penmoss mcp --notebook', () => {
       .split('\n')
       .map((line) => JSON.parse(line) as McpReply);
     expect(replies.map((reply) => reply.id)).toEqual([1, 2, 3, 4, 5]);
-    expect(replies[1]!.result.tools).toHaveLength(46);
+    expect(replies[1]!.result.tools).toHaveLength(47);
     expect(replies[2]!.result.structuredContent).toMatchObject({ created: true, changed: true });
     expect(replies[3]!.result.structuredContent?.results?.[0]?.title).toBe('From the agent');
     expect(replies[4]!.result.isError).toBe(true);
@@ -904,7 +964,7 @@ describe('penmoss mcp --notebook', () => {
       },
     ]);
     const tools = messages.find((m) => m['id'] === 2) as unknown as McpReply;
-    expect(tools.result.tools).toHaveLength(46);
+    expect(tools.result.tools).toHaveLength(47);
 
     // Read by Claude in a new run: seen, pushed at once (no detach, nothing left).
     const read = await cli(['mcp', '--notebook', 'nb', '--channel', '--name', 'laptop:/garden'], {

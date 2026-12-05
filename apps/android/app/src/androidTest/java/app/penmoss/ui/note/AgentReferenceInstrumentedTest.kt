@@ -61,13 +61,14 @@ class AgentReferenceInstrumentedTest {
         val db = PenmossDatabase.inMemory(context)
         val reference = try {
             runBlocking {
-                db.notes().insert(NoteEntity(id, title = "Penmoss Roadmap (LATEST)"))
+                db.notes().insert(NoteEntity(id, title = "Penmoss Roadmap (LATEST)", updatedAt = 1_764_770_320_987))
                 agentReferenceOf(NoteStore(db), id, notebook)
             }
         } finally {
             db.close()
         }!!
-        val expected = "Reference note via Penmoss MCP tool read_note {\"id\":\"ETD7-SXF7SQ9W\"}"
+        // When the note last changed, too (PEN-279): the agent's server reads it at least that new.
+        val expected = "Reference note via Penmoss MCP tool read_note {\"id\":\"ETD7-SXF7SQ9W\",\"asOf\":\"2025-12-03T13:58:40Z\"}"
         assertEquals(expected, reference)
         assertFalse(reference.contains(id))
 

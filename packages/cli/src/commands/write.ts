@@ -149,7 +149,7 @@ export const edit: Command = {
   ],
   description: [
     '--section replaces the content under a heading (the heading stays; subsections are part of it) with markdown from stdin (-) or --text; --mode prepend or append inserts at its start or end instead. Stdin is read only with -. Empty markdown, which would clear the section, is refused unless --allow-empty.',
-    '--replace finds text and puts --with in its place: it must occur once unless --all. By default it matches prose only, never where links point; --scope markdown matches the raw markdown.',
+    '--replace finds text and puts --with in its place: it must occur once unless --all. By default it matches prose, or the raw markdown when the text is only there (it holds a [[link]] or [text](address)); --scope text matches prose only, never where links point; --scope markdown matches the raw markdown.',
     'Both read the note first and send its baseVersion, so the edit only goes ahead if what it changes is still as read. Pass --base with the baseVersion an earlier `penmoss cat --json` gave to be safe across the time between reading and editing. If someone changed that part since, nothing is changed: the conflict is printed with the current text and the exit code is 5. Read the note again and redo the edit.',
     NOTE_HELP,
   ],
@@ -219,8 +219,8 @@ export const edit: Command = {
     const mode = context.string('mode') ?? 'replace';
     if (!['replace', 'prepend', 'append'].includes(mode))
       throw new UsageError('--mode must be replace, prepend or append');
-    const scope = context.string('scope') ?? 'text';
-    if (scope !== 'text' && scope !== 'markdown')
+    const scope = context.string('scope');
+    if (scope !== undefined && scope !== 'text' && scope !== 'markdown')
       throw new UsageError('--scope must be text or markdown');
     const markdown =
       section === undefined
@@ -250,7 +250,7 @@ export const edit: Command = {
               find: find!,
               replace: replacement!,
               all: context.bool('all'),
-              scope,
+              ...(scope === undefined ? {} : { scope }),
             },
         baseVersion,
       );

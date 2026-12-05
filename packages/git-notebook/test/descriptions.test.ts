@@ -4,8 +4,12 @@
  * links to, and set_properties writes one by hand, which AI Descriptions asks before rewriting.
  */
 import { describe, expect, it } from 'vitest';
-import { descriptionAsks, descriptionAuthor } from '@penmoss/model/description';
-import { setAiDescription } from '@penmoss/model/description';
+import {
+  descriptionAsks,
+  descriptionAuthor,
+  noteTextHash,
+  setAiDescription,
+} from '@penmoss/model/description';
 import { LocalMcpServer, LocalNotebook } from '../src/local';
 import { testNotebook } from './support/notebooks';
 
@@ -43,7 +47,13 @@ describe('note descriptions over MCP', () => {
     const garden = create('Garden plan', 'Raised beds and tomatoes');
     const shed = create('Shed', 'Fix the roof');
     const index = create('Home', 'See [[Garden plan]] and [[Shed]]');
-    setAiDescription(clone.ops.note(garden)!, 'What goes in the raised beds this spring.', 'x');
+    // Stamped with the text it describes, as AI Descriptions stamps it (PEN-281).
+    const gardenDoc = clone.ops.note(garden)!;
+    setAiDescription(
+      gardenDoc,
+      'What goes in the raised beds this spring.',
+      noteTextHash(gardenDoc),
+    );
 
     const recent = (await tool('list_recent', {})).structuredContent as {
       notes: Array<{ id: string; description?: string }>;

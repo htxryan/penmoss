@@ -8,5 +8,10 @@ export type ToolResult = 'ok' | 'invalid' | 'notFound' | 'conflict' | 'failed';
  * failed (`failed` when not said).
  */
 export type LocalToolOutcome =
-  | { readonly data: Record<string, unknown>; readonly text?: readonly string[] }
+  | {
+      readonly data: Record<string, unknown>;
+      readonly text?: readonly string[];
+      /** Pictures, sent after the text as MCP image content (PEN-280). */
+      readonly images?: readonly { readonly data: string; readonly mimeType: string }[];
+    }
   | { readonly error: string; readonly result?: Exclude<ToolResult, 'ok'> };

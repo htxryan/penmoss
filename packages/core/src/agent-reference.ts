@@ -10,8 +10,11 @@
  * apps/web/test/unit/agent-reference-contract.test.ts).
  *
  * ```
- * Reference note via Penmoss MCP tool read_note {"id":"K7QD-9HTF2CXA"}
+ * Reference note via Penmoss MCP tool read_note {"id":"K7QD-9HTF2CXA","asOf":"2026-12-03T13:58:40Z"}
  * ```
+ *
+ * `asOf` (PEN-279) is when the note last changed as the client saw it, to the second: the server
+ * pulls until its copy is at least that new, so the agent never reads an older note.
  */
 import { shortNoteRef } from './note-ref';
 
@@ -25,6 +28,13 @@ export interface AgentReferenceInput {
   readonly notebookId?: string;
   /** The notebook's other note ids: one ending as this one's does makes its reference longer. */
   readonly noteIds?: Iterable<string>;
+  /** When the note last changed (ms), as this client has it: the reference's `asOf` (PEN-279). */
+  readonly updatedAt?: number | null;
+}
+
+/** `asOf`'s text: UTC to the second, rounded down, so a copy that has the note is never behind. */
+function referenceAsOf(updatedAt: number): string {
+  return new Date(Math.floor(updatedAt / 1000) * 1000).toISOString().replace('.000Z', 'Z');
 }
 
 /** One line: every run of whitespace (line breaks, tabs) as one space, trimmed. */
@@ -38,5 +48,9 @@ export function agentReference(input: AgentReferenceInput): string {
       ? id
       : shortNoteRef(input.notebookId, id, input.noteIds);
   // The one server finds the notebook from the short id (PEN-155): no server is named.
-  return `Reference note via Penmoss MCP tool read_note {"id":"${ref}"}`;
+  const asOf =
+    typeof input.updatedAt === 'number' && input.updatedAt > 0
+      ? `,"asOf":"${referenceAsOf(input.updatedAt)}"`
+      : '';
+  return `Reference note via Penmoss MCP tool read_note {"id":"${ref}"${asOf}}`;
 }

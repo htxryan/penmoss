@@ -53,7 +53,7 @@ test('Copy Agent Reference copies one short line with the note’s short id', as
   const copied = await app.evaluate(({ clipboard }) => clipboard.readText());
   expect(copied).toMatch(
     new RegExp(
-      `^Reference note via Penmoss MCP tool read_note \\{"id":"[0-9A-HJKMNP-TV-Z]{4}-${id.slice(-8)}"\\}$`,
+      `^Reference note via Penmoss MCP tool read_note \\{"id":"[0-9A-HJKMNP-TV-Z]{4}-${id.slice(-8)}","asOf":"\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ"\\}$`,
     ),
   );
   expect(copied).not.toContain(id);
@@ -61,7 +61,7 @@ test('Copy Agent Reference copies one short line with the note’s short id', as
   // Shown in the note, as it would be pasted into an agent's conversation.
   await body(page).click();
   await page.keyboard.insertText(copied);
-  await expect(body(page)).toContainText(`-${id.slice(-8)}"}`);
+  await expect(body(page)).toContainText(`-${id.slice(-8)}","asOf":"`);
   await body(page).scrollIntoViewIfNeeded();
   await page.waitForTimeout(2000);
   await expect(body(page)).toContainText('Reference note via Penmoss MCP tool read_note');
