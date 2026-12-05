@@ -96,6 +96,15 @@ describe('freshened (PEN-279)', () => {
     expect(c.pulls()).toBe(1);
   });
 
+  it('pulls first when the agent passes pull (A1784)', async () => {
+    const c = copy(1, (pulls) =>
+      pulls >= 1 ? '2026-12-03T13:59:00.000Z' : '2026-12-02T04:05:00.000Z',
+    );
+    const out = await freshened('read_note', { id: 'n', pull: true }, c.once, c.fresh, c.options);
+    expect('data' in out && out.data['updatedAt']).toBe('2026-12-03T13:59:00.000Z');
+    expect(c.pulls()).toBe(1);
+  });
+
   it('pulls nothing for a fresh read, and gives a search when it last pulled', async () => {
     const c = copy(0, () => '2026-12-03T13:00:00.000Z');
     const read = await freshened('read_note', { id: 'n' }, c.once, c.fresh, c.options);

@@ -61,9 +61,9 @@ describe('shared MCP tool definitions', () => {
       ]),
     );
     expect(args).toEqual({
-      list_comment_threads: [['id', 'status', 'sentToMe'], []],
+      list_comment_threads: [['id', 'status', 'sentToMe', 'pull'], []],
       read_comment_thread: [
-        ['id', 'threadId'],
+        ['id', 'threadId', 'pull'],
         ['id', 'threadId'],
       ],
       create_comment_thread: [

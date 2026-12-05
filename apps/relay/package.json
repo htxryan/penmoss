@@ -25,6 +25,7 @@
     "@penmoss/ui": "workspace:*"
   },
   "devDependencies": {
+    "@cf-wasm/photon": "0.4.0",
     "@cloudflare/vitest-plugin": "1.4.6",
     "@penmoss/model": "workspace:*",
     "@playwright/test": "1.64.1",

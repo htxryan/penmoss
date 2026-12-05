@@ -780,6 +780,8 @@ export interface InstructionParts {
   readonly commits: string;
   /** How comments reach the agent; by default, as on the Mac. */
   readonly comments?: string;
+  /** The reading tools' pull does something: the server keeps a copy (A1784). */
+  readonly pulls?: boolean;
 }
 
 const NOTES_ARE =
@@ -804,6 +806,11 @@ export function agentInstructions(parts: InstructionParts): string {
     `- Find notes with search_notes (${parts.meaning ? 'by their words and their meaning: describe what you are looking for in your own words' : 'words only here'}), list_recent, list_folder or list_tags; read one with read_note.`,
     '- Many notes have a description: a sentence or two on what the note is about, written by the user or by AI Descriptions. search_notes, list_recent, list_folder and get_backlinks give it, and read_note gives the description of each note it links to (links). Read descriptions to choose which notes to open before reading their whole text. An AI description of text a note no longer has is left out until it is written again.',
     "- A note shows its pictures and files as links to attachments/<hash>.<ext>. See one with read_attachment (a picture comes back as an image). Never look for them on disk or in the notebook's repository.",
+    ...(parts.pulls
+      ? [
+          '- Pass pull: true on your first reading call of each turn, so you see what the user changed elsewhere since your last turn. Later calls in the same turn need not.',
+        ]
+      : []),
     '- The user often hands you a note with a reference copied in Penmoss: read_note with its id and asOf. If the note was written moments ago on another device, the server pulls it and waits a few seconds; if it still has not arrived, the answer says so and when this copy last pulled. Then ask the user to keep the note open on that device until it syncs, and read again.',
     "- The user describes what some tags mean: describe_tags gives each tag's description, and its parents'. Read them before choosing tags for a note or to know what a tag is for.",
     '- read_note, search_notes, list_recent and list_folder give each note a baseVersion. Pass it to your next edit of that note; update_section requires it. replace_text goes ahead without it when find occurs exactly once, so a one-line change needs no read of a long note. Each edit returns the next baseVersion.',
@@ -824,6 +831,7 @@ export function notebooksInstructions(served: readonly ServedNotebook[], meaning
     header: `These are the user's git notebooks, served together: ${servedNames(served)}. Each notebook's notes are kept in its own git repository.`,
     several: true,
     meaning,
+    pulls: true,
     commits:
       "Your edits are committed to each notebook's repository under its agent copy's writer a minute after they settle, and when this server stops.",
   });

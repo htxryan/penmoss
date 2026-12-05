@@ -85,6 +85,27 @@ const object = (
 });
 
 const READ = { readOnlyHint: true, openWorldHint: false } as const;
+
+/** Every reading tool's pull (A1784): the agent asks for the newest notes once a turn. */
+const PULL: Schema = {
+  type: 'boolean',
+  description:
+    'true: pull from the remote first, for changes made on other devices. Pass it on your first call of a turn, not on every call.',
+};
+
+/** The tools, each reading one taking `pull`. */
+const withPull = (tools: readonly ToolDefinition[]): readonly ToolDefinition[] =>
+  tools.map((tool) =>
+    tool.annotations.readOnlyHint
+      ? {
+          ...tool,
+          inputSchema: {
+            ...tool.inputSchema,
+            properties: { ...tool.inputSchema.properties, pull: PULL },
+          },
+        }
+      : tool,
+  );
 const WRITE = { readOnlyHint: false, destructiveHint: false, openWorldHint: false } as const;
 
 const BASE_HINT =
@@ -243,7 +264,7 @@ const WORD_SEARCH_TAIL =
 
 /** The tools, with search_notes in its words for a notebook with meaning or without. */
 export function toolDefinitions(meaning = false): readonly ToolDefinition[] {
-  return [
+  return withPull([
     {
       name: 'search_notes',
       title: 'Search notes',
@@ -319,7 +340,8 @@ export function toolDefinitions(meaning = false): readonly ToolDefinition[] {
       title: 'Read a picture or file in a note',
       description:
         'See a picture, or read a file, that a note links to (PEN-280): pass the note and the path read_note shows, e.g. attachments/<hash>.png from ![…](attachments/<hash>.png). ' +
-        'A PNG, JPEG, GIF or WebP picture comes back as an image you can look at; a text file (.md, .txt, .csv, .json and the like) as its text; any other file as its type and size. ' +
+        'A PNG, JPEG, GIF or WebP picture comes back as an image you can look at, scaled down when it is larger than 2576 pixels on the long edge or 3.75 megapixels; pass region to see a part of it at full resolution. ' +
+        'A text file (.md, .txt, .csv, .json and the like) comes back as its text; any other file as its type and size. ' +
         'Only files the note links to. Never look for them on disk: this is how to see them.',
       inputSchema: object(
         {
@@ -328,6 +350,13 @@ export function toolDefinitions(meaning = false): readonly ToolDefinition[] {
             type: 'string',
             maxLength: 300,
             description: 'The path in the note’s markdown, e.g. attachments/<hash>.png.',
+          },
+          region: {
+            type: 'array',
+            maxItems: 4,
+            items: { type: 'integer', minimum: 0, maximum: 100 },
+            description:
+              'Only this part of a picture, at full resolution: [left, top, right, bottom] in percent of its width and height, e.g. [50, 0, 100, 50] for the top-right quarter.',
           },
         },
         ['id', 'path'],
@@ -1118,7 +1147,7 @@ export function toolDefinitions(meaning = false): readonly ToolDefinition[] {
       write: true,
       annotations: { ...WRITE, idempotentHint: true, title: 'Tag a note' },
     },
-  ];
+  ]);
 }
 
 // --- comment threads (T48, A775; T60, A1064) ---
@@ -1160,7 +1189,7 @@ export const COMMENT_TOOL_NAMES = [
  * lists them only when it has them (`penmoss mcp` does; the relay does not, D50).
  */
 export function commentToolDefinitions(): readonly ToolDefinition[] {
-  return [
+  return withPull([
     {
       name: 'list_comment_threads',
       title: 'List comment threads',
@@ -1243,5 +1272,5 @@ export function commentToolDefinitions(): readonly ToolDefinition[] {
       write: true,
       annotations: { ...WRITE, idempotentHint: true, title: 'Resolve a comment thread' },
     },
-  ];
+  ]);
 }

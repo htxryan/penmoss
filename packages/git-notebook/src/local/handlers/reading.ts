@@ -6,16 +6,16 @@ import { normaliseTag } from '@penmoss/core/tags';
 import { formatBytes } from '@penmoss/core/words';
 import { LocalError, markdownMarks } from '../notebook';
 import { toBase64 } from '../../base64';
+import { MAX_PICTURE_BYTES, type Region, regionProblem, showPicture } from '../pictures';
 import { type Handler, iso, noteOutcome, pick, time } from './shared';
 
-/** The pictures an agent can be shown (PEN-280): the types Claude reads, up to its size. */
+/** The pictures an agent can be shown (PEN-280): the types Claude reads. */
 const SHOWN_PICTURES: ReadonlySet<string> = new Set([
   'image/png',
   'image/jpeg',
   'image/gif',
   'image/webp',
 ]);
-const MAX_SHOWN_PICTURE_BYTES = 3_750_000;
 /** Files read as text: their words go in the answer, up to this much. */
 const TEXT_FILE = /\.(md|markdown|txt|csv|tsv|json|ya?ml|xml|html?|log)$/;
 const MAX_TEXT_FILE_BYTES = 200_000;
@@ -179,13 +179,40 @@ export const READING_HANDLERS: Readonly<Record<string, Handler>> = {
     const file = await notebook.readAttachment(id, args['path'] as string);
     const meta = { id, path: file.path, contentType: file.contentType, size: file.bytes.length };
     if (SHOWN_PICTURES.has(file.contentType)) {
-      if (file.bytes.length <= MAX_SHOWN_PICTURE_BYTES) {
+      const region = args['region'] as number[] | undefined;
+      const problem = region ? regionProblem(region) : null;
+      if (problem) return { error: problem };
+      const shown = await showPicture(file.bytes, file.contentType, region as Region | undefined);
+      if (shown) {
+        const scaled = shown.shownWidth !== shown.width || shown.shownHeight !== shown.height;
+        return {
+          data: {
+            ...meta,
+            width: shown.width,
+            height: shown.height,
+            ...(region ? { region } : {}),
+            ...(scaled
+              ? {
+                  shown: { width: shown.shownWidth, height: shown.shownHeight },
+                  ...(region
+                    ? {}
+                    : {
+                        notice: `Shown at ${shown.shownWidth}×${shown.shownHeight} of its ${shown.width}×${shown.height}. To read a detail, pass region: the part, in percent, at full resolution.`,
+                      }),
+                }
+              : {}),
+          },
+          images: [{ data: toBase64(shown.bytes), mimeType: shown.mimeType }],
+        };
+      }
+      // Not decoded here: shown as it is when small enough.
+      if (!region && file.bytes.length <= MAX_PICTURE_BYTES) {
         return { data: meta, images: [{ data: toBase64(file.bytes), mimeType: file.contentType }] };
       }
       return {
         data: {
           ...meta,
-          notice: `This picture is ${formatBytes(file.bytes.length)}, more than the ${formatBytes(MAX_SHOWN_PICTURE_BYTES)} an agent can be shown: ask the user to describe it, or to attach a smaller copy.`,
+          notice: `This picture could not be ${region ? 'cut' : 'scaled down'} here, and is ${formatBytes(file.bytes.length)}: ask the user to describe it.`,
         },
       };
     }

@@ -40,16 +40,16 @@ Meaning needs the model on this Mac, and **Settings → Semantic Search** on whe
 
 ### Reading
 
-| Tool              | What it does                                                                                                                         | Arguments                                        |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------ |
-| `read_note`       | The note's title, tags, properties, headings, body, `baseVersion` and `updatedAt`, in parts of about 60 KB                           | `id`\*, `heading`, `offset`, `asOf`              |
-| `read_attachment` | A picture the note links to, as an image (PNG, JPEG, GIF or WebP, up to 3.75 MB); a text file's text; any other file's type and size | `id`\*, `path`\* (as the note's markdown has it) |
-| `list_folder`     | A folder's folders and notes, in the app's order                                                                                     | `folderId` or `path`                             |
-| `list_tags`       | Every tag with its count and description, or the notes with one tag                                                                  | `tag`                                            |
-| `describe_tags`   | What tags mean: each tag's description, count and its parents' descriptions                                                          | `tags` (a parent includes its nested tags)       |
-| `get_backlinks`   | The notes that link to this one, and those that mention it                                                                           | `id`\*                                           |
-| `list_recent`     | Notes, newest first, with daily and weekly notes marked                                                                              | `limit` (1 to 100, 20 by default)                |
-| `get_daily_note`  | Today's note (or a date's, or the week's), made from the template if needed                                                          | `date`, `period` (`daily` or `weekly`)           |
+| Tool              | What it does                                                                                                                                                           | Arguments                                                                                    |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `read_note`       | The note's title, tags, properties, headings, body, `baseVersion` and `updatedAt`, in parts of about 60 KB                                                             | `id`\*, `heading`, `offset`, `asOf`                                                          |
+| `read_attachment` | A picture the note links to, as an image (PNG, JPEG, GIF or WebP), scaled down past 2576 pixels or 3.75 megapixels; a text file's text; any other file's type and size | `id`\*, `path`\* (as the note's markdown has it), `region` (a part at full size, in percent) |
+| `list_folder`     | A folder's folders and notes, in the app's order                                                                                                                       | `folderId` or `path`                                                                         |
+| `list_tags`       | Every tag with its count and description, or the notes with one tag                                                                                                    | `tag`                                                                                        |
+| `describe_tags`   | What tags mean: each tag's description, count and its parents' descriptions                                                                                            | `tags` (a parent includes its nested tags)                                                   |
+| `get_backlinks`   | The notes that link to this one, and those that mention it                                                                                                             | `id`\*                                                                                       |
+| `list_recent`     | Notes, newest first, with daily and weekly notes marked                                                                                                                | `limit` (1 to 100, 20 by default)                                                            |
+| `get_daily_note`  | Today's note (or a date's, or the week's), made from the template if needed                                                                                            | `date`, `period` (`daily` or `weekly`)                                                       |
 
 ### Note descriptions
 
@@ -147,6 +147,7 @@ With `--channel`, the server is also a Claude Code channel: a thread you send to
 
 ## Syncing
 
+- Every reading tool takes `pull`: `true` pulls first. Agents are asked to pass it on the first call of each turn.
 - A call after two quiet minutes pulls first. A note it doesn't have pulls once more; with `asOf`, it waits up to 15 seconds for that version, then says the note hasn't arrived.
 - `search_notes` and `list_recent` say when each notebook last pulled (`pulled`).
 - With `--channel`, it checks the repository every 10 seconds and pushes its own writes at once.

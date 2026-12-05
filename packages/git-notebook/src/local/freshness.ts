@@ -4,6 +4,7 @@
  * Reference saw the note change), whose note this copy lacks or holds older, pulls and tries
  * again for a few seconds: the user just wrote it. When the copy still hasn't caught up, the answer
  * says so and when the copy last pulled: the app that wrote the note may not have pushed it yet.
+ * A reading call with `pull: true` pulls first: the agent's first call of a turn (A1784).
  */
 import type { LocalToolOutcome } from './outcome';
 
@@ -73,6 +74,8 @@ export async function freshened(
   const named = typeof args['id'] === 'string';
   const stale = (outcome: LocalToolOutcome) =>
     (named && notFound(outcome)) || (Number.isFinite(asOf) && behind(outcome, asOf));
+  // The agent asked for the newest notes (A1784): pull before the call, once.
+  if (fresh && args['pull'] === true) await fresh.pull();
   let outcome = await once();
   if (fresh && SAYS_PULLED.has(tool) && !('error' in outcome)) {
     const at = await fresh.pulledAt().catch(() => null);

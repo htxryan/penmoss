@@ -39,6 +39,10 @@
           "minimum": 1,
           "maximum": 50,
           "description": "At most this many (10)."
+        },
+        "pull": {
+          "type": "boolean",
+          "description": "true: pull from the remote first, for changes made on other devices. Pass it on your first call of a turn, not on every call."
         }
       },
       "required": ["query"],
@@ -76,6 +80,10 @@
           "type": "string",
           "maxLength": 40,
           "description": "When the note last changed as the user saw it (ISO 8601), from a copied reference: read it at least as new as that."
+        },
+        "pull": {
+          "type": "boolean",
+          "description": "true: pull from the remote first, for changes made on other devices. Pass it on your first call of a turn, not on every call."
         }
       },
       "required": ["id"],
@@ -90,7 +98,7 @@
   {
     "name": "read_attachment",
     "title": "Read a picture or file in a note",
-    "description": "See a picture, or read a file, that a note links to (PEN-280): pass the note and the path read_note shows, e.g. attachments/<hash>.png from ![…](attachments/<hash>.png). A PNG, JPEG, GIF or WebP picture comes back as an image you can look at; a text file (.md, .txt, .csv, .json and the like) as its text; any other file as its type and size. Only files the note links to. Never look for them on disk: this is how to see them.",
+    "description": "See a picture, or read a file, that a note links to (PEN-280): pass the note and the path read_note shows, e.g. attachments/<hash>.png from ![…](attachments/<hash>.png). A PNG, JPEG, GIF or WebP picture comes back as an image you can look at, scaled down when it is larger than 2576 pixels on the long edge or 3.75 megapixels; pass region to see a part of it at full resolution. A text file (.md, .txt, .csv, .json and the like) comes back as its text; any other file as its type and size. Only files the note links to. Never look for them on disk: this is how to see them.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -103,6 +111,20 @@
           "type": "string",
           "maxLength": 300,
           "description": "The path in the note’s markdown, e.g. attachments/<hash>.png."
+        },
+        "region": {
+          "type": "array",
+          "maxItems": 4,
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "description": "Only this part of a picture, at full resolution: [left, top, right, bottom] in percent of its width and height, e.g. [50, 0, 100, 50] for the top-right quarter."
+        },
+        "pull": {
+          "type": "boolean",
+          "description": "true: pull from the remote first, for changes made on other devices. Pass it on your first call of a turn, not on every call."
         }
       },
       "required": ["id", "path"],
@@ -130,6 +152,10 @@
           "type": "string",
           "maxLength": 1000,
           "description": "The folder path, e.g. \"Projects/Garden\"."
+        },
+        "pull": {
+          "type": "boolean",
+          "description": "true: pull from the remote first, for changes made on other devices. Pass it on your first call of a turn, not on every call."
         }
       },
       "additionalProperties": false
@@ -151,6 +177,10 @@
           "type": "string",
           "maxLength": 200,
           "description": "A tag, without #."
+        },
+        "pull": {
+          "type": "boolean",
+          "description": "true: pull from the remote first, for changes made on other devices. Pass it on your first call of a turn, not on every call."
         }
       },
       "additionalProperties": false
@@ -176,6 +206,10 @@
             "maxLength": 200
           },
           "description": "Tags, without #, e.g. [\"project/penmoss\"]; a parent includes its nested tags."
+        },
+        "pull": {
+          "type": "boolean",
+          "description": "true: pull from the remote first, for changes made on other devices. Pass it on your first call of a turn, not on every call."
         }
       },
       "additionalProperties": false
@@ -197,6 +231,10 @@
           "type": "string",
           "maxLength": 80,
           "description": "The note id (26 characters) or its short id (e.g. K7QD-9HTF2CXA), from search_notes, list_recent or list_folder."
+        },
+        "pull": {
+          "type": "boolean",
+          "description": "true: pull from the remote first, for changes made on other devices. Pass it on your first call of a turn, not on every call."
         }
       },
       "required": ["id"],
@@ -220,6 +258,10 @@
           "minimum": 1,
           "maximum": 100,
           "description": "At most this many (20)."
+        },
+        "pull": {
+          "type": "boolean",
+          "description": "true: pull from the remote first, for changes made on other devices. Pass it on your first call of a turn, not on every call."
         }
       },
       "additionalProperties": false
@@ -252,6 +294,10 @@
           "minimum": 1,
           "maximum": 100,
           "description": "At most this many (20)."
+        },
+        "pull": {
+          "type": "boolean",
+          "description": "true: pull from the remote first, for changes made on other devices. Pass it on your first call of a turn, not on every call."
         }
       },
       "required": ["id"],
@@ -969,7 +1015,12 @@
     "description": "This git notebook’s own settings: timeZone, template.daily and template.weekly (how its daily and weekly notes are made). A setting not listed has its default.",
     "inputSchema": {
       "type": "object",
-      "properties": {},
+      "properties": {
+        "pull": {
+          "type": "boolean",
+          "description": "true: pull from the remote first, for changes made on other devices. Pass it on your first call of a turn, not on every call."
+        }
+      },
       "additionalProperties": false
     },
     "annotations": {
@@ -1011,7 +1062,12 @@
     "description": "The types this notebook gives its custom properties by name (text, number, checkbox, date, datetime, list, select, multiselect), and each select’s and multiselect’s options in order, with their colours and how many notes hold each. A name not listed is typed from each note’s value.",
     "inputSchema": {
       "type": "object",
-      "properties": {},
+      "properties": {
+        "pull": {
+          "type": "boolean",
+          "description": "true: pull from the remote first, for changes made on other devices. Pass it on your first call of a turn, not on every call."
+        }
+      },
       "additionalProperties": false
     },
     "annotations": {
@@ -1070,6 +1126,10 @@
         "folderId": {
           "type": ["string", "null"],
           "description": "The folder whose bases to list; null for the top level."
+        },
+        "pull": {
+          "type": "boolean",
+          "description": "true: pull from the remote first, for changes made on other devices. Pass it on your first call of a turn, not on every call."
         }
       },
       "additionalProperties": false
@@ -1096,6 +1156,10 @@
           "type": "string",
           "enum": ["yaml", "json"],
           "description": "yaml (default) or json."
+        },
+        "pull": {
+          "type": "boolean",
+          "description": "true: pull from the remote first, for changes made on other devices. Pass it on your first call of a turn, not on every call."
         }
       },
       "required": ["id"],
@@ -1134,6 +1198,10 @@
           "minimum": 1,
           "maximum": 500,
           "description": "How many rows (default 100)."
+        },
+        "pull": {
+          "type": "boolean",
+          "description": "true: pull from the remote first, for changes made on other devices. Pass it on your first call of a turn, not on every call."
         }
       },
       "required": ["id"],

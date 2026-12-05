@@ -59,6 +59,7 @@ const localInstructions = (meaning: boolean) =>
     header: "This is one of the user's git notebooks: notes kept in a git repository.",
     several: false,
     meaning,
+    pulls: true,
     commits:
       "Your edits are committed to the repository under this clone's writer a minute after they settle, and when this server stops.",
   });
@@ -413,9 +414,10 @@ export class LocalMcpServer {
     session: AgentSession | null,
     fresh: Freshness | null = null,
   ): Promise<LocalToolOutcome> {
-    // asOf is the freshness check's, not the tool's.
+    // asOf and pull are the freshness check's, not the tool's.
     const rest = { ...args };
     delete rest['asOf'];
+    delete rest['pull'];
     return freshened(tool.name, args, () => this.runOnce(use, tool, rest, session), fresh);
   }
 

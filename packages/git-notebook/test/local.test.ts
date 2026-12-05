@@ -7,6 +7,8 @@ import { commentToolDefinitions, toolDefinitions } from '../src/local/tools';
 import { MAX_ATTACHMENT_BYTES } from '@penmoss/core/attachments';
 import { periodicNoteId } from '@penmoss/core/periodic';
 import { describe, expect, it } from 'vitest';
+import { PhotonImage } from '@cf-wasm/photon';
+import { toBase64 } from '../src/base64';
 import { LocalError, LocalMcpServer, localTools, LocalNotebook } from '../src/local';
 import { setTagDescription } from '@penmoss/model/workspace';
 import { noteTextHash, setAiDescription, setHandDescription } from '@penmoss/model/description';
@@ -870,6 +872,34 @@ describe('the local MCP server', () => {
     expect(refused.content[0]!.text).toContain('not_in_note');
     const bad = await tool('read_attachment', { id, path: '/etc/passwd' });
     expect(bad.isError).toBe(true);
+  });
+
+  it('scales a big picture down and shows a region of it at full resolution (A1784)', async () => {
+    const { tool } = await server();
+    const id = (await tool('create_note', { title: 'Board', markdown: 'x' })).structuredContent
+      .id as string;
+    const pixels = new Uint8Array(4000 * 1000 * 4).fill(200);
+    const image = new PhotonImage(pixels, 4000, 1000);
+    const data = toBase64(image.get_bytes());
+    image.free();
+    const path = (await tool('attach_file', { id, name: 'board.png', data })).structuredContent
+      .path as string;
+    const whole = await tool('read_attachment', { id, path });
+    expect(whole.structuredContent).toMatchObject({
+      width: 4000,
+      height: 1000,
+      shown: { width: 2576, height: 644 },
+    });
+    expect(String(whole.structuredContent['notice'])).toContain('pass region');
+    const part = await tool('read_attachment', { id, path, region: [50, 0, 100, 50] });
+    expect(part.structuredContent).toMatchObject({
+      region: [50, 0, 100, 50],
+      shown: { width: 2000, height: 500 },
+    });
+    expect(part.structuredContent['notice']).toBeUndefined();
+    const wrong = await tool('read_attachment', { id, path, region: [50, 0, 10, 50] });
+    expect(wrong.isError).toBe(true);
+    expect(wrong.content[0]!.text).toContain('left below right');
   });
 
   it('names a folder tool’s own folder id and its place folderId, still taking the old words (T19)', async () => {
