@@ -646,17 +646,20 @@ test.describe('in Personal, with nested folders', () => {
     await expect(row(page, 'In Deep')).toBeHidden();
     await deep.locator('.twisty').click();
 
-    // Each level is indented: a row's chevron sits under its parent's icon, and a note's icon
-    // one step in from its folder's.
+    // Each level is indented 12 px (A1796): a folder's rows, chevrons and icons alike, one step
+    // in from it, and a note's icon one step in from its folder's.
     const centre = async (locator: ReturnType<typeof row>, part: string) => {
       const found = (await locator.locator(part).first().boundingBox())!;
       return found.x + found.width / 2;
     };
-    expect(await centre(work, '.twisty')).toBeCloseTo(await centre(penmoss, '.tree-icon'), 0);
-    expect(await centre(deep, '.twisty')).toBeCloseTo(await centre(work, '.tree-icon'), 0);
     const step =
       (await centre(row(page, 'In Deep'), '.tree-icon')) - (await centre(deep, '.tree-icon'));
-    expect(step).toBeGreaterThan(20);
+    expect(step).toBeCloseTo(12, 0);
+    expect(await centre(work, '.twisty')).toBeCloseTo((await centre(penmoss, '.twisty')) + step, 0);
+    expect(await centre(deep, '.tree-icon')).toBeCloseTo(
+      (await centre(work, '.tree-icon')) + step,
+      0,
+    );
     expect(await centre(row(page, 'Penmoss Feedback'), '.tree-icon')).toBeCloseTo(
       (await centre(penmoss, '.tree-icon')) + step,
       0,

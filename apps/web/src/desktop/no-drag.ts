@@ -44,7 +44,6 @@ export const NO_DRAG_SURFACES = [
   '.menu-scrim',
   '.overlay',
   '.drawer-scrim',
-  '.sidebar',
   '.settings-nav',
   '.toast',
   '[role="dialog"]',
@@ -72,6 +71,10 @@ export const UNDER_ROWS = [
   '.window-bare',
   // The Tags page's tables, under its top (R2-4, R2-8 of Ryan's review of #193).
   '.tags-page-scroll',
+  // The sidebar's tree, under its head (A1795): scrolled, its rows' `no-drag` took the head's
+  // empty part, and the window could not be moved by it. Only the narrow window's drawer, which
+  // floats over the rows, is `no-drag` as a whole (desktop/titlebar.css).
+  '.sb-list',
 ] as const;
 
 /**

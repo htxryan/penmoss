@@ -125,7 +125,8 @@ test.describe('with a notebook', () => {
     // the home's.
     const edge = await box(page, '[data-testid="sidebar-resizer"]');
     expect(await regionAt(page, edge.x + edge.width - 1, 400)).toBe('no-drag');
-    expect(await regionAt(page, sidebar.x + 40, 400)).toBe('no-drag');
+    // The sidebar beside the page sets no region of its own (A1795): it never drags.
+    expect(await regionAt(page, sidebar.x + 40, 400)).not.toBe('drag');
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/window-6-home.png` });
 
     // A sidebar menu open over the home: the home stops dragging, so its items click.
