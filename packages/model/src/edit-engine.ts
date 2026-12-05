@@ -288,15 +288,16 @@ function planOp(live: Y.Doc, op: EditOp, links: LinkResolver): EditPlan | EditFa
         if (!lookup.ok) return sectionFailure(lookup, op.heading);
         return {
           ok: true,
-          body: replaceBlocks(body, lookup.section.end, lookup.section.end, blocks),
+          body: insertBlocks(body, lookup.section.end, blocks),
           label: `Added to “${lookup.section.text}”`,
         };
       }
       // A new note's empty paragraph is replaced, not kept as a blank first line.
-      const at = isEmptyBody(body) ? 0 : body.childCount;
       return {
         ok: true,
-        body: replaceBlocks(body, at, body.childCount, blocks),
+        body: isEmptyBody(body)
+          ? replaceBlocks(body, 0, body.childCount, blocks)
+          : insertBlocks(body, body.childCount, blocks),
         label: 'Appended',
       };
     }
@@ -326,7 +327,7 @@ function planOp(live: Y.Doc, op: EditOp, links: LinkResolver): EditPlan | EditFa
       const at = op.mode === 'prepend' ? section.start : section.end;
       return {
         ok: true,
-        body: replaceBlocks(body, at, at, blocks),
+        body: insertBlocks(body, at, blocks),
         label: `Added to “${section.text}”`,
       };
     }
@@ -429,6 +430,40 @@ function planOp(live: Y.Doc, op: EditOp, links: LinkResolver): EditPlan | EditFa
       return { ok: true, body, label: 'Captured' };
     }
   }
+}
+
+const LISTS = new Set(['bulletList', 'orderedList', 'taskList']);
+
+/** Whether two lists side by side are one list: the same kind (a checklist is its own). */
+function joins(a: PMNode | undefined, b: PMNode | undefined): a is PMNode {
+  return !!a && !!b && a.type === b.type && LISTS.has(a.type.name);
+}
+
+/**
+ * `blocks` put in at `at`, a list among them joining the list it lands beside (#347): an item
+ * added to a section's list becomes one of its items, keeping the list's own markers, never a
+ * second list beside it that markdown must mark with the other bullet to keep apart. The joined
+ * list keeps the existing list's spacing and a numbered list's first number.
+ */
+function insertBlocks(body: PMNode, at: number, blocks: readonly PMNode[]): PMNode {
+  const out = [...blocks];
+  let from = at;
+  let to = at;
+  const before = at > 0 ? body.child(at - 1) : undefined;
+  const after = at < body.childCount ? body.child(at) : undefined;
+  if (joins(before, out[0])) {
+    out[0] = before.type.create(before.attrs, before.content.append(out[0]!.content));
+    from = at - 1;
+  }
+  const last = out[out.length - 1];
+  if (after && joins(last, after)) {
+    // Prepended: the new list's first number, the existing list's spacing.
+    const attrs: Record<string, unknown> = { ...after.attrs };
+    if ('start' in last.attrs) attrs['start'] = last.attrs['start'] as unknown;
+    out[out.length - 1] = after.type.create(attrs, last.content.append(after.content));
+    to = at + 1;
+  }
+  return replaceBlocks(body, from, to, out);
 }
 
 /** `text` with `op.find` at each of `at` (left to right, not overlapping) replaced. */

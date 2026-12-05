@@ -229,6 +229,18 @@
     height: calc(100dvh - 1rem);
   }
 
+  /* The four steps fit a phone's width, whatever its fonts. */
+  .nb-steps {
+    justify-content: space-between;
+    gap: 0;
+    padding: 0 0.75rem;
+  }
+
+  .nb-step-btn {
+    gap: 0.3rem;
+    padding-right: 0;
+  }
+
   /* Skip takes what Back and Next leave and wraps, as Android's footer does. */
   .nb-foot .grow {
     display: none;
