@@ -292,14 +292,23 @@ export function assignNames(input: {
   return { folders, dirs, names, paths };
 }
 
+/** One claim to write: an attribute of a folder's or a note's entry in the WorkspaceDoc. */
+export interface ClaimWrite {
+  readonly kind: 'folder' | 'note';
+  readonly id: string;
+  readonly attr: string;
+  readonly value: unknown;
+}
+
 /**
- * Writes the names a render used as claims into `doc` (a fork of the WorkspaceDoc, A823), only
- * where they differ from what it holds, so unchanged names never ping-pong. Returns how many.
+ * The claims a render's names make (A823) that `doc` (the WorkspaceDoc) does not hold yet, so
+ * unchanged names never ping-pong. Reads only: a sync whose names are all claimed already forks
+ * nothing (A1791).
  */
-export function storeClaims(named: Named, doc: Y.Doc, origin: unknown, root: string = ''): number {
+export function claimWrites(named: Named, doc: Y.Doc, root: string = ''): ClaimWrite[] {
   const folders = doc.get(WORKSPACE_FOLDERS);
   const registry = doc.get(WORKSPACE_NOTES);
-  const writes: Array<[Y.Node, string, unknown]> = [];
+  const writes: ClaimWrite[] = [];
   // Key order never counts: a value read back is the same claim.
   const canon = (value: unknown) =>
     JSON.stringify(value, (_key, v: unknown) =>
@@ -312,25 +321,35 @@ export function storeClaims(named: Named, doc: Y.Doc, origin: unknown, root: str
     const node: unknown = folders.getAttr(id);
     if (!(node instanceof Y.Node)) continue;
     if (!same(stored(node, FOLDER_NAME_ATTR), name)) {
-      writes.push([node, FOLDER_NAME_ATTR, { ...name }]);
+      writes.push({ kind: 'folder', id, attr: FOLDER_NAME_ATTR, value: { ...name } });
     }
   }
   for (const [id, name] of named.names) {
     const node: unknown = registry.getAttr(id);
     if (!(node instanceof Y.Node)) continue;
     const value: NoteName = { base: name.base, name: name.name };
-    if (!same(stored(node, NOTE_NAME_ATTR), value)) writes.push([node, NOTE_NAME_ATTR, value]);
+    if (!same(stored(node, NOTE_NAME_ATTR), value)) {
+      writes.push({ kind: 'note', id, attr: NOTE_NAME_ATTR, value });
+    }
     const path = named.paths.get(id);
     const rel = path === undefined ? null : path.slice(root.length);
     const current: unknown = node.hasAttr(NOTE_PATH_ATTR)
       ? node.getAttr(NOTE_PATH_ATTR)
       : undefined;
-    if (current !== rel) writes.push([node, NOTE_PATH_ATTR, rel]);
+    if (current !== rel) writes.push({ kind: 'note', id, attr: NOTE_PATH_ATTR, value: rel });
   }
-  if (writes.length > 0) {
-    doc.transact(() => {
-      for (const [node, attr, value] of writes) node.setAttr(attr, value);
-    }, origin);
-  }
-  return writes.length;
+  return writes;
+}
+
+/** Writes `writes` into `doc` (a fork of the WorkspaceDoc that holds their entries). */
+export function applyClaims(doc: Y.Doc, writes: readonly ClaimWrite[], origin: unknown): void {
+  if (writes.length === 0) return;
+  const folders = doc.get(WORKSPACE_FOLDERS);
+  const registry = doc.get(WORKSPACE_NOTES);
+  doc.transact(() => {
+    for (const { kind, id, attr, value } of writes) {
+      const node: unknown = (kind === 'folder' ? folders : registry).getAttr(id);
+      if (node instanceof Y.Node) node.setAttr(attr, value);
+    }
+  }, origin);
 }

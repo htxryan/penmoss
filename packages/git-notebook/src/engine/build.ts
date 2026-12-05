@@ -17,7 +17,7 @@ import {
   RENDER_VERSION,
   type NotebookInfo,
 } from '../layout';
-import { frontmatterId, storeClaims, type Foreign } from '../names';
+import { frontmatterId, applyClaims, claimWrites, type Foreign, type Named } from '../names';
 import { isPurged, markPurged, purgedIds, WORKSPACE_PURGED_FROM } from '../purge';
 import { commitPurges } from '../purge-check';
 import { CHANGED_AT_PREFIX, renderNoteFile, renderSet, UNSUPPORTED_RENDER } from '../render';
@@ -115,6 +115,29 @@ export interface BuildContext {
   readonly full: boolean;
 }
 
+/** The longest a build works without letting the page run. */
+const BREATHE_MS = 40;
+const now = () => performance.now();
+
+/** The purges landed at head, by the workspace logs' blob ids there: the last per replica. */
+const landedPurgesOf = new WeakMap<
+  NotebookReplica,
+  { readonly key: string; readonly ids: ReadonlySet<string> }
+>();
+
+/** Per replica: the WorkspaceDoc's state and logs at head when it last had nothing to write. */
+const quietWorkspace = new WeakMap<NotebookReplica, string>();
+
+/** Per replica: the files at head as Penmoss's and foreign, and every note's name, last worked out. */
+const foreignOf = new WeakMap<
+  NotebookReplica,
+  { readonly key: string; readonly foreign: Foreign }
+>();
+const namesOf = new WeakMap<
+  NotebookReplica,
+  { readonly key: string; readonly foreign: Foreign; readonly named: Named }
+>();
+
 export class Build {
   private readonly git: GitTransport;
   private readonly replica: NotebookReplica;
@@ -141,7 +164,7 @@ export class Build {
   private readonly byDoc = new Map<string, Array<[string, string]>>();
   /** This writer's own content arrived from the branch (a restored backup, A821). */
   private behind = false;
-  private landedPurges = new Set<string>();
+  private landedPurges: ReadonlySet<string> = new Set<string>();
   private purged: ReadonlySet<string> = new Set();
   /** Copies the person confirmed keeping that are not on the branch yet (A886). */
   private keptCopies: readonly string[] = [];
@@ -167,6 +190,20 @@ export class Build {
   /** A log of this writer's own it could not read: never written over (the writer retires). */
   private ownLogUnread = false;
   private ownClients = new Set<number>();
+
+  /** When the build last let the page run (`breathe`). */
+  private breathed = now();
+
+  /**
+   * Lets the page run (a task's turn) once the build has worked for `BREATHE_MS` without one: a
+   * first sync of 10,000 notes held a window's main thread for 14 s (A1791). Where time stands
+   * still during work (a Worker's `workerd`), it never waits.
+   */
+  private async breathe(): Promise<void> {
+    if (now() - this.breathed < BREATHE_MS) return;
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    this.breathed = now();
+  }
 
   constructor(private readonly context: BuildContext) {
     this.git = context.git;
@@ -336,11 +373,21 @@ export class Build {
   private async reassertLandedPurges(): Promise<void> {
     const { replica } = this;
     if (!this.head) return;
-    const atHead = await this.readLogs((this.byDoc.get('') ?? []).map(([path]) => path));
-    const merged = new Y.Doc();
-    for (const bytes of atHead.values()) Y.applyUpdate(merged, bytes);
-    this.landedPurges = purgedIds(merged);
-    merged.destroy();
+    const paths = (this.byDoc.get('') ?? []).map(([path]) => path);
+    // The same workspace logs at head as the last sync's: the same purges (A1791). Merging every
+    // writer's WorkspaceDoc took tens of milliseconds a sync at 10,000 notes.
+    const key = paths.map((path) => this.files.get(path) ?? '').join(',');
+    const known = landedPurgesOf.get(replica);
+    if (known?.key === key) {
+      this.landedPurges = known.ids;
+    } else {
+      const atHead = await this.readLogs(paths);
+      const merged = new Y.Doc();
+      for (const bytes of atHead.values()) Y.applyUpdate(merged, bytes);
+      this.landedPurges = purgedIds(merged);
+      merged.destroy();
+      landedPurgesOf.set(replica, { key, ids: this.landedPurges });
+    }
     for (const id of this.landedPurges) {
       if (isPurged(replica.workspace, id)) continue;
       this.options.log?.(`Note ${id} is already deleted for good: it stays deleted`);
@@ -399,6 +446,7 @@ export class Build {
     if (this.head && toApply.length > 0) {
       const read = await this.readLogs(toApply.map(([path]) => path));
       for (const [path, id] of toApply) {
+        await this.breathe();
         const bytes = read.get(path);
         if (bytes) this.apply(replica.ensureNote(id), path, bytes);
       }
@@ -481,13 +529,20 @@ export class Build {
       const blob = files.get(path)!;
       this.mdIds[blob] = replica.state.mdIds[blob] ?? frontmatterId(readMd.get(path)) ?? '';
     }
-    this.foreign = foreignAt(
-      replica,
-      layout,
-      files,
-      (path) => this.mdIds[files.get(path)!] || null,
-      this.purged,
-    );
+    // The same head, WorkspaceDoc and notes as the last sync's: the same answer (A1791).
+    const key = `${head ?? ''}:${replica.workspaceVersion}:${replica.notesVersion}`;
+    const known = foreignOf.get(replica);
+    this.foreign =
+      known?.key === key
+        ? known.foreign
+        : foreignAt(
+            replica,
+            layout,
+            files,
+            (path) => this.mdIds[files.get(path)!] || null,
+            this.purged,
+          );
+    foreignOf.set(replica, { key, foreign: this.foreign });
   }
 
   /** Other writers' actor files: no two writers may write with one client id (A821). */
@@ -536,12 +591,26 @@ export class Build {
       );
       replica.update({ claimsClientId: claimsId });
     }
-    this.claimsDoc = forkDoc(replica.workspace, claimsId);
-    const named = namesAt(replica, layout, this.purged, foreign);
-    this.claims =
+    // Every note's name, worked out again only when a note, the WorkspaceDoc or the files at head
+    // changed (A1791): 10,000 names took tens of milliseconds every sync.
+    const namesKey = `${replica.workspaceVersion}:${replica.notesVersion}`;
+    const knownNames = namesOf.get(replica);
+    const named =
+      knownNames?.key === namesKey && knownNames.foreign === foreign
+        ? knownNames.named
+        : namesAt(replica, layout, this.purged, foreign);
+    namesOf.set(replica, { key: namesKey, foreign, named });
+    // The fork only when there is a claim to write (A1791): at 10,000 notes a fork of the
+    // WorkspaceDoc took tens of milliseconds every sync, and most syncs claim nothing new.
+    const writes =
       this.options.mutation === 'no-claims'
-        ? 0
-        : storeClaims(named, this.claimsDoc, ENGINE_ORIGIN, layout.root);
+        ? []
+        : claimWrites(named, replica.workspace, layout.root);
+    if (writes.length > 0) {
+      this.claimsDoc = forkDoc(replica.workspace, claimsId);
+      applyClaims(this.claimsDoc, writes, ENGINE_ORIGIN);
+    }
+    this.claims = writes.length;
     const headPath = headPaths(foreign);
     const touched = new Set<string>();
     for (const path of this.changed) {
@@ -560,6 +629,7 @@ export class Build {
       : new Set<string>();
     const wanted = new Set<string>();
     for (const [id, path] of named.paths) {
+      await this.breathe();
       if (set && !set.has(id) && headPath.get(id) === path) {
         wanted.add(path);
         continue;
@@ -614,7 +684,17 @@ export class Build {
     // A log of this writer's own that it cannot read (too large, or not a Yjs update) is never
     // written over: what it holds would be lost, and main refuses a log replaced with less. The
     // writer retires instead, and the new one writes its own log beside it.
+    // The WorkspaceDoc and its logs at head as they were when a sync last found nothing of this
+    // writer's to write: nothing again, without encoding 10,000 entries (A1791).
+    const workspaceKey =
+      this.claimsDoc === replica.workspace && !this.context.full && !this.everything
+        ? `${writer.id}:${replica.workspaceVersion}:${(byDoc.get('') ?? []).map(([path]) => this.files.get(path) ?? '').join(',')}`
+        : null;
     for (const docKey of docKeys) {
+      await this.breathe();
+      if (docKey === '' && workspaceKey !== null && quietWorkspace.get(replica) === workspaceKey) {
+        continue;
+      }
       const doc = docKey === '' ? this.claimsDoc : replica.note(docKey)!;
       const logs = byDoc.get(docKey) ?? [];
       const mine = logs.find(([, w]) => w === writer.id);
@@ -630,6 +710,8 @@ export class Build {
       if (next) {
         changes.set(ownPath(docKey), next);
         if (docKey !== '') touchedNotes.add(docKey);
+      } else if (docKey === '' && workspaceKey !== null) {
+        quietWorkspace.set(replica, workspaceKey);
       }
     }
     // A purged note's logs and file go, whoever wrote them (the one exception, A828).

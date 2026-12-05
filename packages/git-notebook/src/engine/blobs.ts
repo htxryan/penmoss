@@ -63,6 +63,8 @@ export class BlobReader {
   private readonly blobs: BlobCache;
   /** Blobs that are not Yjs updates, by git blob id: why (A822). */
   private readonly unreadable = new Map<string, string>();
+  /** Blobs already found to be Yjs updates, by id: never decoded again to check (A1791). */
+  private readonly updates = new Set<string>();
 
   constructor(
     private readonly layout: Layout,
@@ -143,7 +145,12 @@ export class BlobReader {
     for (const [path, bytes] of read) {
       const blob = files.get(path)!;
       const why =
-        bytes.byteLength > max ? tooLarge(max) : isUpdate(bytes) ? null : 'not a Yjs update';
+        bytes.byteLength > max
+          ? tooLarge(max)
+          : this.updates.has(blob) || isUpdate(bytes)
+            ? null
+            : 'not a Yjs update';
+      if (!why) this.updates.add(blob);
       if (why) {
         this.unreadable.set(blob, why);
         this.blobs.delete(blob);

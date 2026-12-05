@@ -30,8 +30,27 @@ export function changedAtOf(doc: Y.Doc): number {
   return max;
 }
 
+/**
+ * Each doc's link targets, until it changes (A1791): every sync asks every note what it links to,
+ * and walking 10,000 bodies took over a second a sync.
+ */
+const targetsOf = new WeakMap<Y.Doc, ReadonlySet<string>>();
+const watched = new WeakSet<Y.Doc>();
+
 /** The notes a body links to or embeds, by id. */
-function linkTargets(doc: Y.Doc): Set<string> {
+function linkTargets(doc: Y.Doc): ReadonlySet<string> {
+  const known = targetsOf.get(doc);
+  if (known) return known;
+  if (!watched.has(doc)) {
+    watched.add(doc);
+    doc.on('update', () => targetsOf.delete(doc));
+  }
+  const out = readLinkTargets(doc);
+  targetsOf.set(doc, out);
+  return out;
+}
+
+function readLinkTargets(doc: Y.Doc): Set<string> {
   const out = new Set<string>();
   const walk = (node: Y.Node) => {
     for (const child of node.toArray()) {

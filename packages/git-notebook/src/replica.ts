@@ -38,7 +38,10 @@ export interface NotebookMeta {
   readonly claimsClientId: number | null;
   /** Files at head this writer could not read (unreadable or too large): path → why. */
   readonly skipped: Readonly<Record<string, string>>;
-  /** A counter per note, raised on every change from anywhere: the local `baseVersion`. */
+  /**
+   * A counter per note, raised on every change from anywhere: the local `baseVersion`. Kept as of
+   * the last save; `NotebookReplica.rev` gives the current one (A1791).
+   */
   readonly revs: Readonly<Record<string, number>>;
   /** Frontmatter ids of rendered files by git blob id ('' for none), so a sync reads each once. */
   readonly mdIds: Readonly<Record<string, string>>;
@@ -193,9 +196,23 @@ export class NotebookReplica {
   readonly workspace: Y.Doc;
   private readonly docs = new Map<string, Y.Doc>();
   private meta: NotebookMeta;
+  /**
+   * Each note's change counter (`rev`), changed in place: a copy of every note's counter on each
+   * update cost a millisecond a keystroke at 10,000 notes. Into `meta.revs` at each save (A1791).
+   */
+  private readonly revs: Map<string, number>;
+  /**
+   * The notes changed here since their last sync, and when (`state.dirty`), changed in place: an
+   * import or a run of creates marks thousands, and a copy of them all on every update made that
+   * quadratic. `state` copies them out when they changed since it last did (A1791).
+   */
+  private readonly dirtyMarks: Map<string, number>;
+  private dirtyStale = false;
   /** Docs to write at the next save (null: removed). */
   private readonly unsaved = new Map<string, Y.Doc | null>();
   private workspaceUnsaved = false;
+  private workspaceUpdates = 0;
+  private notesUpdates = 0;
   private metaUnsaved = false;
   /**
    * Notes the repository changed here that the client has not taken yet (`takeGitChanges`). Kept
@@ -229,6 +246,8 @@ export class NotebookReplica {
   ) {
     this.currentClientID = clientID;
     this.meta = { ...EMPTY_META, ...snapshot?.meta, clientId: clientID };
+    this.revs = new Map(Object.entries(this.meta.revs));
+    this.dirtyMarks = new Map(Object.entries(this.meta.dirty));
     this.metaUnsaved = snapshot?.meta.clientId !== clientID;
     this.workspace = newDoc(clientID);
     // The saved docs hold this writer's own content under its id: loaded without Yjs re-iding them.
@@ -247,7 +266,21 @@ export class NotebookReplica {
     if (undelivered?.workspaceChanged) this.workspaceFromGit = true;
   }
 
+  /** Raised on every change to the WorkspaceDoc, deletes too: what a build checks (A1791). */
+  get workspaceVersion(): number {
+    return this.workspaceUpdates;
+  }
+
+  /** Raised whenever a note changes, comes or goes: what a build checks (A1791). */
+  get notesVersion(): number {
+    return this.notesUpdates;
+  }
+
   get state(): NotebookMeta {
+    if (this.dirtyStale) {
+      this.meta = { ...this.meta, dirty: Object.fromEntries(this.dirtyMarks) };
+      this.dirtyStale = false;
+    }
     return this.meta;
   }
 
@@ -277,6 +310,11 @@ export class NotebookReplica {
 
   update(patch: Partial<NotebookMeta>): void {
     this.meta = { ...this.meta, ...patch };
+    if (patch.dirty) {
+      this.dirtyMarks.clear();
+      for (const [id, at] of Object.entries(patch.dirty)) this.dirtyMarks.set(id, at);
+      this.dirtyStale = false;
+    }
     this.metaUnsaved = true;
   }
 
@@ -300,6 +338,7 @@ export class NotebookReplica {
       this.docs.set(id, doc);
       this.watch(doc, id);
       this.unsaved.set(id, doc);
+      this.notesUpdates++;
     }
     return doc;
   }
@@ -332,13 +371,16 @@ export class NotebookReplica {
     if (!doc) return;
     doc.destroy();
     this.docs.delete(id);
+    this.notesUpdates++;
     this.unsaved.set(id, null);
-    this.update({ dirty: without(this.meta.dirty, id), revs: without(this.meta.revs, id) });
+    this.revs.delete(id);
+    if (this.dirtyMarks.delete(id)) this.dirtyStale = true;
+    this.metaUnsaved = true;
   }
 
   /** The note's local `baseVersion` (A821): its change counter on this device. */
   rev(id: string): number {
-    return this.meta.revs[id] ?? 1;
+    return this.revs.get(id) ?? 1;
   }
 
   /** Called with the ids of notes that changed (from anywhere) since the last call. */
@@ -416,8 +458,8 @@ export class NotebookReplica {
    * done. Marks made since (an edit during the push) stay for the next sync.
    */
   synced(head: string | null, upTo: ReadonlyMap<string, number>, workspaceAt: boolean): void {
-    const dirty: Record<string, number> = { ...this.meta.dirty };
-    for (const [id, at] of upTo) if (dirty[id] === at) delete dirty[id];
+    for (const [id, at] of upTo) if (this.dirtyMarks.get(id) === at) this.dirtyMarks.delete(id);
+    const dirty = Object.fromEntries(this.dirtyMarks);
     const workspaceDirty = workspaceAt ? false : this.meta.workspaceDirty;
     // A session's edits that landed are named by the commit now: only what is still dirty stays.
     const sessions: Record<string, SessionEdits> = {};
@@ -467,6 +509,7 @@ export class NotebookReplica {
     this.unsaved.clear();
     this.workspaceUnsaved = false;
     this.metaUnsaved = false;
+    this.meta = { ...this.state, revs: Object.fromEntries(this.revs) };
     await storage.save({ workspace, notes, meta: this.meta });
   }
 
@@ -483,6 +526,7 @@ export class NotebookReplica {
       // own id, or a window's that the engine adopts from the store (A851).
       const authors = origin === GIT_ORIGIN ? [] : structClients(update, doc.clientID);
       if (id === null) {
+        this.workspaceUpdates++;
         this.workspaceUnsaved = true;
         if (origin === GIT_ORIGIN) this.workspaceFromGit = true;
         if (local) {
@@ -496,29 +540,21 @@ export class NotebookReplica {
         return;
       }
       this.unsaved.set(id, doc);
-      const revs = { ...this.meta.revs, [id]: this.rev(id) + 1 };
+      this.notesUpdates++;
+      this.revs.set(id, this.rev(id) + 1);
+      this.metaUnsaved = true;
       if (origin === GIT_ORIGIN) this.fromGit.add(id);
       if (local) {
-        this.update({
-          revs,
-          dirty: {
-            ...this.meta.dirty,
-            [id]: Math.max(this.clock(), (this.meta.dirty[id] ?? 0) + 1),
-          },
-          ownClients: withIds(this.meta.ownClients, authors),
-        });
-      } else {
-        this.update({ revs, ownClients: withIds(this.meta.ownClients, authors) });
+        this.dirtyMarks.set(id, Math.max(this.clock(), (this.dirtyMarks.get(id) ?? 0) + 1));
+        this.dirtyStale = true;
+        const ownClients = withIds(this.meta.ownClients, authors);
+        if (ownClients !== this.meta.ownClients) this.update({ ownClients });
+      } else if (authors.some((each) => !this.meta.ownClients.includes(each))) {
+        this.update({ ownClients: withIds(this.meta.ownClients, authors) });
       }
       for (const listener of this.listeners) listener(new Set([id]));
     });
   }
-}
-
-function without<T>(record: Readonly<Record<string, T>>, key: string): Record<string, T> {
-  const out = { ...record };
-  delete out[key];
-  return out;
 }
 
 function withIds(ids: readonly number[], add: readonly number[]): readonly number[] {

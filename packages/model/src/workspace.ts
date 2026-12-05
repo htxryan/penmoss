@@ -218,22 +218,26 @@ export function setTagDescription(
   }, origin);
 }
 
-/** An order key after every current sibling folder of `parentId` (or note, for `kind` 'notes'). */
+/**
+ * An order key after every current sibling folder of `parentId` (or note, for `kind` 'notes').
+ * Reads only each entry's parent and position, never the whole workspace: a note is made this way,
+ * and at 10,000 notes a whole read for each made a run of creates quadratic (A1791).
+ */
 export function endPosition(
   doc: Y.Doc,
   parentId: string | null,
   kind: 'folders' | 'notes',
 ): string {
-  const snapshot = readWorkspace(doc);
-  const siblings =
-    kind === 'folders'
-      ? snapshot.folders.filter((folder) => folder.parentId === parentId)
-      : snapshot.notes.filter((note) => note.folderId === parentId);
-  const last =
-    siblings
-      .map((item) => item.position)
-      .sort()
-      .at(-1) ?? null;
+  const parentAttr = kind === 'folders' ? 'parent' : 'folder';
+  let last: string | null = null;
+  for (const [, value] of doc
+    .get(kind === 'folders' ? WORKSPACE_FOLDERS : WORKSPACE_NOTES)
+    .attrEntries()) {
+    if (!(value instanceof Y.Node)) continue;
+    if (stringOrNull(value.getAttr(parentAttr)) !== parentId) continue;
+    const position = stringOrNull(value.getAttr('position')) ?? 'a0';
+    if (last === null || position > last) last = position;
+  }
   return keyBetween(last, null);
 }
 
