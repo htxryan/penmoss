@@ -64,7 +64,6 @@
     .menu-scrim,
     .overlay,
     .drawer-scrim,
-    .sidebar,
     .settings-nav,
     .toast,
     [role='dialog'],
@@ -108,6 +107,15 @@
 }
 
 /*
+ * The narrow window's drawer floats over the app bar and the page's first row: there the sidebar
+ * is a floating surface (A1795). Beside the page it never is, and it sets no region, so its tree's
+ * rows, scrolled up under its head, take nothing from the head (UNDER_ROWS).
+ */
+:root[data-titlebar='compact'] .notes-app[data-drawer='open'] .sidebar {
+  -webkit-app-region: no-drag;
+}
+
+/*
  * What scrolls under a row sets no region of its own (A1123; UNDER_ROWS in no-drag.ts): a note's
  * title and text go up under its top bar as it scrolls, and Settings' sections under its bar
  * (PEN-65), and their controls' `no-drag`, later in the DOM, took the bar's empty part from it. None of them is ever in a row. `unset`, not
@@ -116,7 +124,7 @@
  * toolbar) is still `no-drag` from it, and one in the text has none.
  */
 :root[data-titlebar='compact']
-  :is(.note-columns, .settings-content, .window-bare, .tags-page-scroll)
+  :is(.note-columns, .settings-content, .window-bare, .tags-page-scroll, .sb-list)
   :is(
     button,
     a[href],
@@ -148,7 +156,6 @@
     .menu-scrim,
     .overlay,
     .drawer-scrim,
-    .sidebar,
     .settings-nav,
     .toast,
     [role='dialog'],
