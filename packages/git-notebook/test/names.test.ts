@@ -9,7 +9,7 @@ import { setTitle } from '@penmoss/model/note';
 import { registerNote } from '@penmoss/model/workspace';
 import * as Y from '@y/y';
 import { describe, expect, it } from 'vitest';
-import { assignNames, foreignOf } from '../src';
+import { assignNames, foreignOf, summarise } from '../src';
 
 const ID = '01M62F9N00NQ2Y89SH74ZEJVPT';
 
@@ -22,7 +22,7 @@ function world(title: string, filesAtHead: string[]) {
   const foreign = foreignOf(filesAtHead, () => ID, '', new Set([ID]));
   return assignNames({
     workspace,
-    notes: new Map([[ID, note]]),
+    summary: (id) => (id === ID ? summarise(note) : undefined),
     purged: new Set(),
     foreign,
     root: '',

@@ -93,8 +93,12 @@ function noteAuthors(commit: CommitInfo, noteId: string): HistoryAuthor[] {
 /** The most versions listed, newest first. */
 const MAX_VERSIONS = 1000;
 
-/** Versions rendered to markdown before `summaries` lets other work run (a page's input). */
-const RENDERS_PER_TURN = 8;
+/**
+ * How long `summaries` renders versions to markdown before it lets other work run (a page's
+ * input): a version of a note with thousands of edits takes 10 ms or more to render, so a count
+ * of versions held the page for over 100 ms.
+ */
+const RENDER_MS = 25;
 
 const nextTurn = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
@@ -204,9 +208,13 @@ export class NotebookHistory {
       else wanted.push(commit);
     }
     const read = await noteFilesAt(this.transport, this.layout, noteId, wanted);
-    for (const [i, commit] of wanted.entries()) {
+    let since = performance.now();
+    for (const commit of wanted) {
       // Rendering a long note's markdown takes a few ms: a window's page stays responsive.
-      if (i > 0 && i % RENDERS_PER_TURN === 0) await nextTurn();
+      if (performance.now() - since >= RENDER_MS) {
+        await nextTurn();
+        since = performance.now();
+      }
       out.set(commit, markdownOf(mergedLogs(read.get(commit)?.values())));
     }
     for (const [commit, markdown] of out) this.texts.set(`${noteId}:${commit}`, markdown);

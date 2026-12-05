@@ -9,8 +9,7 @@ import { baseYaml } from '@penmoss/core/bases';
 import { isBase, readBase } from '@penmoss/model/base';
 import { mirrorMarkdown, readNoteState } from '@penmoss/model/markdown';
 import { NOTE_META } from '@penmoss/model/note';
-import { NOTE_ROOT } from '@penmoss/model/replica';
-import * as Y from '@y/y';
+import type * as Y from '@y/y';
 import type { Named } from './names';
 
 /** The per-writer key of a note's last change (A823): `changedAt/<writer>`. */
@@ -28,43 +27,6 @@ export function changedAtOf(doc: Y.Doc): number {
     }
   }
   return max;
-}
-
-/**
- * Each doc's link targets, until it changes (A1791): every sync asks every note what it links to,
- * and walking 10,000 bodies took over a second a sync.
- */
-const targetsOf = new WeakMap<Y.Doc, ReadonlySet<string>>();
-const watched = new WeakSet<Y.Doc>();
-
-/** The notes a body links to or embeds, by id. */
-function linkTargets(doc: Y.Doc): ReadonlySet<string> {
-  const known = targetsOf.get(doc);
-  if (known) return known;
-  if (!watched.has(doc)) {
-    watched.add(doc);
-    doc.on('update', () => targetsOf.delete(doc));
-  }
-  const out = readLinkTargets(doc);
-  targetsOf.set(doc, out);
-  return out;
-}
-
-function readLinkTargets(doc: Y.Doc): Set<string> {
-  const out = new Set<string>();
-  const walk = (node: Y.Node) => {
-    for (const child of node.toArray()) {
-      if (!(child instanceof Y.Node)) continue;
-      if (child.name === 'wikilink' || child.name === 'embed') {
-        const id: unknown = child.getAttr('noteId');
-        if (typeof id === 'string' && id) out.add(id);
-      } else {
-        walk(child);
-      }
-    }
-  };
-  walk(doc.get(NOTE_ROOT));
-  return out;
 }
 
 /** Why the render leaves a note's file as it is (A1493), as `SyncReport.skipped` says it. */
@@ -103,7 +65,8 @@ export function renderNoteFile(
  */
 export function renderSet(input: {
   readonly named: Named;
-  readonly notes: ReadonlyMap<string, Y.Doc>;
+  /** The notes a held note links to or embeds (its summary's), by id. */
+  readonly linksOf: (id: string) => readonly string[] | undefined;
   /** Notes whose logs this sync applied, and notes this writer changed. */
   readonly changed: Iterable<string>;
   /** Each note's file at head (Penmoss's rendered files). */
@@ -111,7 +74,7 @@ export function renderSet(input: {
   /** Notes whose file at head changed since the last synced head. */
   readonly touched?: ReadonlySet<string>;
 }): Set<string> {
-  const { named, notes, headPath } = input;
+  const { named, linksOf, headPath } = input;
   const set = new Set([...input.changed, ...(input.touched ?? [])]);
   const renamed = new Set<string>();
   for (const [id, path] of named.paths) {
@@ -127,9 +90,7 @@ export function renderSet(input: {
   if (renamed.size > 0) {
     for (const id of named.paths.keys()) {
       if (set.has(id)) continue;
-      const doc = notes.get(id);
-      if (!doc) continue;
-      for (const target of linkTargets(doc)) {
+      for (const target of linksOf(id) ?? []) {
         if (renamed.has(target)) {
           set.add(id);
           break;

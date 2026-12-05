@@ -13,6 +13,7 @@ export * from './memory';
 export * from './names';
 export * from './purge';
 export * from './render';
+export * from './summaries';
 export * from './replica';
 export * from './sessions';
 export * from './transport';

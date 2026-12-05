@@ -9,7 +9,22 @@ import type { NotebookInfo } from './layout';
 import type { WriterRecord } from './writer';
 import { sessionEditsKey, type AgentSession, type SessionEdits } from './sessions';
 import { isEmptyUpdate } from '@penmoss/model/yjs14';
-import { applyKeepingId, ENGINE_ORIGIN, GIT_ORIGIN, newDoc, LOCAL_STORE_ORIGIN } from './yjs';
+import {
+  applyKeepingId,
+  ENGINE_ORIGIN,
+  GIT_ORIGIN,
+  hasPendingStructs,
+  newDoc,
+  LOCAL_STORE_ORIGIN,
+} from './yjs';
+import {
+  clientsOf,
+  matchingSummary,
+  storedSummary,
+  summarise,
+  type NoteSummary,
+  type StoredSummary,
+} from './summaries';
 
 /** The engine's bookkeeping, saved with the docs. */
 export interface NotebookMeta {
@@ -117,6 +132,11 @@ export interface NotebookSnapshot {
   readonly workspace: Uint8Array | null;
   readonly notes: ReadonlyMap<string, Uint8Array>;
   readonly meta: NotebookMeta;
+  /**
+   * Each note's summary as stored beside its doc (`summaries.ts`), unchecked: a storage may keep
+   * none, and one that does not match its doc is not used.
+   */
+  readonly summaries?: ReadonlyMap<string, unknown>;
 }
 
 /** What changed since the last save: docs to write (null: delete) and the bookkeeping. */
@@ -124,6 +144,8 @@ export interface NotebookChange {
   readonly workspace: Uint8Array | null;
   readonly notes: ReadonlyMap<string, Uint8Array | null>;
   readonly meta: NotebookMeta;
+  /** Summaries to keep beside the docs (null: delete). A storage may keep none. */
+  readonly summaries?: ReadonlyMap<string, StoredSummary | null>;
 }
 
 /** What the repository changed on a device, for its views (`takeGitChanges`). */
@@ -161,10 +183,16 @@ export class MemoryStorage implements NotebookStorage {
       if (bytes === null) notes.delete(id);
       else notes.set(id, bytes);
     }
+    const summaries = new Map(this.snapshot?.summaries ?? []);
+    for (const [id, summary] of change.summaries ?? []) {
+      if (summary === null) summaries.delete(id);
+      else summaries.set(id, summary);
+    }
     this.snapshot = {
       workspace: change.workspace ?? this.snapshot?.workspace ?? null,
       notes,
       meta: change.meta,
+      summaries,
     };
     return Promise.resolve();
   }
@@ -185,16 +213,37 @@ export class MemoryStorage implements NotebookStorage {
       workspace: this.snapshot.workspace,
       notes: new Map(this.snapshot.notes),
       meta: { ...this.snapshot.meta },
+      summaries: new Map(this.snapshot.summaries ?? []),
     };
     for (const [file, bytes] of this.attachments) out.attachments.set(file, bytes);
     return out;
   }
 }
 
-/** The docs of one notebook in memory, with the marks the engine reads. */
+/**
+ * The docs of one notebook in memory, with the marks the engine reads. A note's doc is decoded
+ * from its stored bytes only when something reads or changes it (A1792): until then the replica
+ * holds the bytes, and what a sync reads of every note comes from its summary (`summary`).
+ */
 export class NotebookReplica {
   readonly workspace: Y.Doc;
+  /** The notes' docs decoded so far. */
   private readonly docs = new Map<string, Y.Doc>();
+  /** The notes not decoded yet: their docs as stored. */
+  private readonly stored = new Map<string, Uint8Array>();
+  /** The summaries stored beside the docs not decoded yet, unchecked. */
+  private readonly storedSummaries = new Map<string, unknown>();
+  /** Each note's summary as read or checked, until its doc changes. */
+  private readonly summaries = new Map<string, NoteSummary>();
+  /** The client ids of notes not decoded yet, from their checked stored summaries. */
+  private readonly storedClients = new Map<string, readonly number[]>();
+  /**
+   * Decoded docs unchanged since they were loaded, with the bytes they were loaded from: a summary
+   * of one that had none stored is saved beside those bytes (`summariesUnsaved`).
+   */
+  private readonly loaded = new Map<string, Uint8Array>();
+  /** Notes unchanged since loaded whose summary is to be stored at the next save. */
+  private readonly summariesUnsaved = new Set<string>();
   private meta: NotebookMeta;
   /**
    * Each note's change counter (`rev`), changed in place: a copy of every note's counter on each
@@ -253,11 +302,9 @@ export class NotebookReplica {
     // The saved docs hold this writer's own content under its id: loaded without Yjs re-iding them.
     if (snapshot?.workspace) applyKeepingId(this.workspace, snapshot.workspace, GIT_ORIGIN);
     this.watch(this.workspace, null);
-    for (const [id, bytes] of snapshot?.notes ?? []) {
-      const doc = newDoc(clientID);
-      applyKeepingId(doc, bytes, GIT_ORIGIN);
-      this.docs.set(id, doc);
-      this.watch(doc, id);
+    for (const [id, bytes] of snapshot?.notes ?? []) this.stored.set(id, bytes);
+    for (const [id, summary] of snapshot?.summaries ?? []) {
+      if (this.stored.has(id)) this.storedSummaries.set(id, summary);
     }
     // What a previous engine fetched and no client confirmed showing: given again.
     const undelivered = this.meta.undelivered;
@@ -288,11 +335,18 @@ export class NotebookReplica {
     return this.currentClientID;
   }
 
-  /** Every client id the docs hold content of (whoever wrote it). */
+  /**
+   * Every client id the docs hold content of (whoever wrote it): a doc not decoded yet gives its
+   * stored summary's, or, with none that matches, the ids its stored bytes hold.
+   */
   usedClientIds(): Set<number> {
     const out = new Set<number>();
     for (const doc of [this.workspace, ...this.docs.values()]) {
       for (const id of Y.decodeStateVector(Y.encodeStateVector(doc)).keys()) out.add(id);
+    }
+    for (const [id, bytes] of this.stored) {
+      const clients = this.checkedSummary(id)?.clients ?? clientsOf(bytes);
+      for (const each of clients) out.add(each);
     }
     return out;
   }
@@ -319,20 +373,99 @@ export class NotebookReplica {
   }
 
   noteIds(): string[] {
-    return [...this.docs.keys()].sort();
+    return [...this.docs.keys(), ...this.stored.keys()].sort();
   }
 
+  /** Whether this device holds the note, without decoding it. */
+  has(id: string): boolean {
+    return this.docs.has(id) || this.stored.has(id);
+  }
+
+  /** The note's doc, decoded from its stored bytes the first time it is asked for. */
   note(id: string): Y.Doc | undefined {
-    return this.docs.get(id);
+    return this.docs.get(id) ?? this.decode(id);
   }
 
-  get notes(): ReadonlyMap<string, Y.Doc> {
-    return this.docs;
+  /** How many notes are decoded: the rest are their stored bytes. */
+  get decodedCount(): number {
+    return this.docs.size;
+  }
+
+  /**
+   * What a sync reads of the note without its doc: from its doc when decoded, from its stored
+   * summary when that matches its stored bytes, else from its doc, decoded for it now.
+   */
+  summary(id: string): NoteSummary | undefined {
+    const known = this.summaries.get(id) ?? this.checkedSummary(id);
+    if (known) return known;
+    const doc = this.note(id);
+    if (!doc) return undefined;
+    const read = summarise(doc);
+    this.summaries.set(id, read);
+    return read;
+  }
+
+  /**
+   * A note not decoded yet: its stored summary, checked against its stored bytes once. Null when
+   * there is none that matches them (and for a decoded note).
+   */
+  private checkedSummary(id: string): (NoteSummary & { clients: readonly number[] }) | null {
+    const bytes = this.stored.get(id);
+    if (!bytes) return null;
+    const clients = this.storedClients.get(id);
+    const known = this.summaries.get(id);
+    if (known && clients) return { ...known, clients };
+    if (!this.storedSummaries.has(id)) return null;
+    const stored = matchingSummary(this.storedSummaries.get(id), bytes);
+    this.storedSummaries.delete(id);
+    if (!stored) return null;
+    this.summaries.set(id, stored);
+    this.storedClients.set(id, stored.clients);
+    return stored;
+  }
+
+  /**
+   * Whether Yjs holds content of the note back (A1148): a doc not decoded yet is decoded only when
+   * its summary says it did when it was stored.
+   */
+  hasPending(id: string): boolean {
+    const doc = this.docs.get(id);
+    if (doc) return hasPendingStructs(doc);
+    if (!this.summary(id)?.pending) return false;
+    const decoded = this.note(id);
+    return decoded ? hasPendingStructs(decoded) : false;
+  }
+
+  /** Decodes a stored note's doc (A1792); undefined when this device has none. */
+  private decode(id: string): Y.Doc | undefined {
+    const bytes = this.stored.get(id);
+    if (!bytes) return undefined;
+    const doc = newDoc(this.currentClientID);
+    // The saved docs hold this writer's own content under its id: loaded without Yjs re-iding them.
+    applyKeepingId(doc, bytes, GIT_ORIGIN);
+    this.stored.delete(id);
+    this.storedClients.delete(id);
+    this.docs.set(id, doc);
+    // A summary checked against these bytes is the doc's; with none stored, the next save keeps
+    // one beside them.
+    const stored = this.storedSummaries.get(id);
+    this.storedSummaries.delete(id);
+    if (!this.summaries.has(id)) {
+      const matching = stored === undefined ? null : matchingSummary(stored, bytes);
+      if (matching) {
+        this.summaries.set(id, matching);
+      } else {
+        this.loaded.set(id, bytes);
+        this.summariesUnsaved.add(id);
+      }
+    }
+    this.watch(doc, id);
+    return doc;
   }
 
   /** The doc of a note, made empty when this device has none yet. */
   ensureNote(id: string): Y.Doc {
-    let doc = this.docs.get(id);
+    let doc = this.note(id);
     if (!doc) {
       doc = newDoc(this.currentClientID);
       this.docs.set(id, doc);
@@ -367,10 +500,10 @@ export class NotebookReplica {
 
   /** Forgets a note (Delete for good, A828): its doc, its marks, its file. */
   dropNote(id: string): void {
-    const doc = this.docs.get(id);
-    if (!doc) return;
-    doc.destroy();
+    if (!this.has(id)) return;
+    this.docs.get(id)?.destroy();
     this.docs.delete(id);
+    this.forgetStored(id);
     this.notesUpdates++;
     this.unsaved.set(id, null);
     this.revs.delete(id);
@@ -389,9 +522,19 @@ export class NotebookReplica {
     return () => this.listeners.delete(listener);
   }
 
+  /** What the replica keeps of a note besides its doc and marks. */
+  private forgetStored(id: string): void {
+    this.stored.delete(id);
+    this.storedSummaries.delete(id);
+    this.storedClients.delete(id);
+    this.summaries.delete(id);
+    this.loaded.delete(id);
+    this.summariesUnsaved.delete(id);
+  }
+
   /** A sync dropped this note: someone deleted it for good (A828). */
   dropNoteFromGit(id: string): void {
-    if (!this.docs.has(id)) return;
+    if (!this.has(id)) return;
     this.dropNote(id);
     this.fromGit.delete(id);
     this.droppedByGit.add(id);
@@ -414,10 +557,10 @@ export class NotebookReplica {
   takeGitChanges(): GitChanges {
     const d = this.delivering;
     const changed = [...new Set([...d.changed, ...this.fromGit])]
-      .filter((id) => this.docs.has(id))
+      .filter((id) => this.has(id))
       .sort();
     const purged = [...new Set([...d.purged, ...this.droppedByGit])]
-      .filter((id) => !this.docs.has(id))
+      .filter((id) => !this.has(id))
       .sort();
     const workspaceChanged = d.workspace || this.workspaceFromGit;
     this.fromGit.clear();
@@ -502,15 +645,50 @@ export class NotebookReplica {
     if (JSON.stringify(undelivered) !== JSON.stringify(this.meta.undelivered)) {
       this.update({ undelivered });
     }
-    if (!this.workspaceUnsaved && this.unsaved.size === 0 && !this.metaUnsaved) return;
+    if (
+      !this.workspaceUnsaved &&
+      this.unsaved.size === 0 &&
+      !this.metaUnsaved &&
+      this.summariesUnsaved.size === 0
+    ) {
+      return;
+    }
     const notes = new Map<string, Uint8Array | null>();
-    for (const [id, doc] of this.unsaved) notes.set(id, doc ? Y.encodeStateAsUpdate(doc) : null);
+    const summaries = new Map<string, StoredSummary | null>();
+    for (const [id, doc] of this.unsaved) {
+      if (!doc) {
+        notes.set(id, null);
+        summaries.set(id, null);
+        continue;
+      }
+      const bytes = Y.encodeStateAsUpdate(doc);
+      notes.set(id, bytes);
+      summaries.set(id, storedSummary(this.summaryToStore(id, doc), bytes));
+    }
+    // Docs loaded without a summary that matched: one now, beside the bytes they came from.
+    for (const id of this.summariesUnsaved) {
+      const bytes = this.loaded.get(id);
+      const doc = this.docs.get(id);
+      if (bytes && doc && !summaries.has(id)) {
+        summaries.set(id, storedSummary(this.summaryToStore(id, doc), bytes));
+      }
+      this.loaded.delete(id);
+    }
     const workspace = this.workspaceUnsaved ? Y.encodeStateAsUpdate(this.workspace) : null;
     this.unsaved.clear();
+    this.summariesUnsaved.clear();
     this.workspaceUnsaved = false;
     this.metaUnsaved = false;
     this.meta = { ...this.state, revs: Object.fromEntries(this.revs) };
-    await storage.save({ workspace, notes, meta: this.meta });
+    await storage.save({ workspace, notes, meta: this.meta, summaries });
+  }
+
+  /**
+   * A decoded doc's summary to store: whether Yjs holds content back is read now, as content held
+   * back changes no doc and raises no update to say so.
+   */
+  private summaryToStore(id: string, doc: Y.Doc): NoteSummary {
+    return { ...(this.summary(id) ?? summarise(doc)), pending: hasPendingStructs(doc) };
   }
 
   destroy(): void {
@@ -540,6 +718,9 @@ export class NotebookReplica {
         return;
       }
       this.unsaved.set(id, doc);
+      this.summaries.delete(id);
+      this.loaded.delete(id);
+      this.summariesUnsaved.delete(id);
       this.notesUpdates++;
       this.revs.set(id, this.rev(id) + 1);
       this.metaUnsaved = true;

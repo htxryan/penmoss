@@ -68,7 +68,7 @@ export async function withholdRaced(
     landed: input.landed,
     purged: input.purged,
     atHead: input.atHead,
-    held: (id) => replica.note(id) !== undefined,
+    held: (id) => replica.has(id),
     kept: new Set(input.kept),
   });
   if (raced.length === 0) return;

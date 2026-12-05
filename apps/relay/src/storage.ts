@@ -166,6 +166,8 @@ export function legacyCopyKeys(blobs: Blobs): string[] {
 }
 
 const NOTE = 'note:';
+/** A note's summary beside its doc (A1792), as JSON, in the same transaction. */
+const SUMMARY = 'summary:';
 const ATTACHMENT = 'attachment:';
 const ATTACHMENT_FILE = /^[0-9a-f]{64}\.[a-z0-9]{1,10}$/;
 const encoder = new TextEncoder();
@@ -180,10 +182,19 @@ export class BlobStorage implements NotebookStorage {
     const notes = new Map<string, Uint8Array>();
     for (const key of this.blobs.keys(NOTE))
       notes.set(key.slice(NOTE.length), this.blobs.get(key)!);
+    const summaries = new Map<string, unknown>();
+    for (const key of this.blobs.keys(SUMMARY)) {
+      try {
+        summaries.set(key.slice(SUMMARY.length), JSON.parse(decoder.decode(this.blobs.get(key)!)));
+      } catch {
+        // Unreadable: its doc is decoded instead.
+      }
+    }
     return Promise.resolve({
       workspace: this.blobs.get('workspace'),
       notes,
       meta: { ...EMPTY_META, ...(JSON.parse(decoder.decode(meta)) as NotebookMeta) },
+      summaries,
     });
   }
 
@@ -194,6 +205,11 @@ export class BlobStorage implements NotebookStorage {
         if (!/^[0-9A-Z]{26}$/.test(id)) throw new Error(`Not a note id: ${id}`);
         if (bytes === null) this.blobs.delete(`${NOTE}${id}`);
         else this.blobs.put(`${NOTE}${id}`, bytes);
+      }
+      for (const [id, summary] of change.summaries ?? []) {
+        if (!/^[0-9A-Z]{26}$/.test(id)) throw new Error(`Not a note id: ${id}`);
+        if (summary === null) this.blobs.delete(`${SUMMARY}${id}`);
+        else this.blobs.put(`${SUMMARY}${id}`, encoder.encode(JSON.stringify(summary)));
       }
       this.blobs.put('meta', encoder.encode(JSON.stringify(change.meta)));
     });

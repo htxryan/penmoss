@@ -39,22 +39,33 @@ export interface Layout {
   /** Wakes the simulation (after a drag). */
   reheat(alpha?: number): void;
   readonly alpha: number;
+  /** Whether a worker moves the nodes (`worker-layout.ts`); otherwise this page does. */
+  readonly inWorker?: boolean;
   stop(): void;
 }
 
 const radiusOf = (node: GraphNode) =>
   node.kind === 'tag' ? 3.5 : 4 + Math.min(10, Math.sqrt(node.degree) * 2.2);
 
+/** Each node's start and the links between them, as a layout begins. */
+export interface LayoutStart {
+  readonly nodes: LayoutNode[];
+  readonly links: Layout['links'];
+  /** How many nodes start where they were in the last layout. */
+  readonly reused: number;
+}
+
 /**
- * @param previous where nodes were in the last layout (after a filter
- * change): they start there, so the graph shifts instead of starting over.
+ * Where each node starts: where it was (`previous`, after a filter change, so the graph shifts
+ * instead of starting over), the centre for the local graph's note, else on a sunflower spiral.
+ * The same for the same input, so a layout in a worker (`worker-layout.ts`) starts where this
+ * page's does.
  */
-export function createLayout(
+export function layoutStart(
   data: GraphData,
   centre: string | null = null,
   previous?: ReadonlyMap<string, { x: number; y: number }>,
-): Layout {
-  const count = data.nodes.length;
+): LayoutStart {
   let reused = 0;
   const nodes: LayoutNode[] = data.nodes.map((node, i) => {
     const before = previous?.get(node.id);
@@ -71,11 +82,19 @@ export function createLayout(
     return { node, radius: radiusOf(node), ...at };
   });
   const byId = new Map(nodes.map((node) => [node.node.id, node]));
-  const links: LayoutLink[] = data.edges.map((edge) => ({
+  const links = data.edges.map((edge) => ({
     source: byId.get(edge.source)!,
     target: byId.get(edge.target)!,
     tag: edge.tag,
   }));
+  return { nodes, links, reused };
+}
+
+/** A layout of `start`'s nodes, moving them in place. */
+export function simulateLayout(start: LayoutStart, centre: string | null = null): Layout {
+  const { nodes, reused } = start;
+  const count = nodes.length;
+  const links = start.links as LayoutLink[];
   const simulation: Simulation<LayoutNode, LayoutLink> = forceSimulation(nodes)
     .alphaDecay(count > 800 ? 0.035 : 0.025)
     .force(
@@ -97,15 +116,15 @@ export function createLayout(
     .stop();
   // Mostly known positions: a gentler start.
   if (count > 0 && reused / count > 0.5) simulation.alpha(0.4);
-  if (centre && byId.has(centre)) {
-    const node = byId.get(centre)!;
-    node.fx = 0;
-    node.fy = 0;
+  const central = centre === null ? undefined : nodes.find((node) => node.node.id === centre);
+  if (central) {
+    central.fx = 0;
+    central.fy = 0;
   }
   const settled = () => simulation.alpha() < simulation.alphaMin();
   return {
     nodes,
-    links: links as Layout['links'],
+    links: start.links,
     tick() {
       if (settled()) return false;
       simulation.tick();
@@ -126,4 +145,16 @@ export function createLayout(
     },
     stop: () => simulation.stop(),
   };
+}
+
+/**
+ * @param previous where nodes were in the last layout (after a filter
+ * change): they start there, so the graph shifts instead of starting over.
+ */
+export function createLayout(
+  data: GraphData,
+  centre: string | null = null,
+  previous?: ReadonlyMap<string, { x: number; y: number }>,
+): Layout {
+  return simulateLayout(layoutStart(data, centre, previous), centre);
 }

@@ -13,6 +13,7 @@
     "./graph/GraphCanvas": "./src/graph/GraphCanvas.tsx",
     "./graph/model": "./src/graph/model.ts",
     "./graph/layout": "./src/graph/layout.ts",
+    "./graph/worker-layout": "./src/graph/worker-layout.ts",
     "./graph/renderer": "./src/graph/renderer.ts",
     "./graph/theme": "./src/graph/theme.ts",
     "./graph/view": "./src/graph/view.ts",

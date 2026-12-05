@@ -96,12 +96,16 @@ export function drawGraph(
   ctx.setTransform(ratio * k, 0, 0, ratio * k, ratio * x, ratio * y);
 
   const near = state.neighbours;
+  // Only what can show (A1794): zoomed into a graph of 10,000 notes, stroking every link and
+  // filling every node, nearly all of them far outside the canvas, took 100 ms a frame.
+  const view = viewBox(width, height, state.transform);
   // Edges: everything in one path, then the highlighted ones on top.
   ctx.lineWidth = 1 / k;
   ctx.strokeStyle = colors.edge;
   ctx.globalAlpha = near ? 0.25 : 0.8;
   ctx.beginPath();
   for (const link of links) {
+    if (outside(view, link.source, link.target)) continue;
     ctx.moveTo(link.source.x, link.source.y);
     ctx.lineTo(link.target.x, link.target.y);
   }
@@ -132,6 +136,14 @@ export function drawGraph(
       ctx.globalAlpha = pass === 'dim' ? 0.2 : 1;
       ctx.beginPath();
       for (const node of group) {
+        if (
+          node.x + node.radius < view.left ||
+          node.x - node.radius > view.right ||
+          node.y + node.radius < view.top ||
+          node.y - node.radius > view.bottom
+        ) {
+          continue;
+        }
         const lit = !near || near.has(node.node.id);
         if ((pass === 'dim' && lit) || (pass === 'lit' && !lit)) continue;
         if (node.node.kind === 'tag') {
@@ -182,6 +194,39 @@ export function drawGraph(
     ctx.fillText(text, sx, sy);
   }
   ctx.globalAlpha = 1;
+}
+
+/** What of the graph the canvas shows, in the graph's coordinates, with a margin for rings. */
+interface ViewBox {
+  readonly left: number;
+  readonly right: number;
+  readonly top: number;
+  readonly bottom: number;
+}
+
+function viewBox(width: number, height: number, transform: Transform): ViewBox {
+  const { x, y, k } = transform;
+  const margin = 8 / k;
+  return {
+    left: -x / k - margin,
+    right: (width - x) / k + margin,
+    top: -y / k - margin,
+    bottom: (height - y) / k + margin,
+  };
+}
+
+/** Whether a link cannot cross the view: both its ends beyond the same edge of it. */
+function outside(
+  view: ViewBox,
+  a: { readonly x: number; readonly y: number },
+  b: { readonly x: number; readonly y: number },
+): boolean {
+  return (
+    (a.x < view.left && b.x < view.left) ||
+    (a.x > view.right && b.x > view.right) ||
+    (a.y < view.top && b.y < view.top) ||
+    (a.y > view.bottom && b.y > view.bottom)
+  );
 }
 
 /** Every node is labelled in a graph this small. */
