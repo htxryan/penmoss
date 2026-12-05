@@ -3,8 +3,8 @@
   // The relay (T55, D48): claude.ai's custom connector for Penmoss git notebooks. The top level
   // is the relay anyone deploys: `pnpm run template` builds htxryan/penmoss-relay from it, with no
   // ids, routes or owner, and names the Worker penmoss-relay (A1700). Ryan's relay is the `penmoss`
-  // environment, deployed with `task relay:deploy`. The name here is another Worker's, so a plain
-  // `wrangler deploy` in this folder can't overwrite his.
+  // environment, deployed by main's Relay workflow (A1782) or `task relay:deploy`. The name here
+  // is another Worker's, so a plain `wrangler deploy` in this folder can't overwrite his.
   "name": "penmoss-relay-dev",
   "main": "src/index.ts",
   // Latest date supported by the workerd bundled with the pinned Wrangler.

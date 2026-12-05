@@ -1,0 +1,88 @@
+# Ryan's relay at mcp.penmoss.app (A1700, A1782). Every push to main that changes the relay,
+# the app it serves at /app, or a package either bundles deploys it, so a merged change is live
+# within minutes, as penmoss.app's is (site.yml). The pull request's checks built and tested it.
+# A dispatch deploys the chosen branch. `task relay:deploy` from a Mac still works by hand.
+name: Relay
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/relay/**'
+      # The whole app the relay serves at /app (PEN-200, A1710).
+      - 'apps/web/**'
+      - 'packages/**'
+      - 'pnpm-lock.yaml'
+      - 'taskfiles/relay.yml'
+      - '.github/workflows/relay.yml'
+      - '.github/actions/setup/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deploy at a time, in order; a newer push waits for the one running.
+concurrency:
+  group: relay-deploy
+  cancel-in-progress: false
+
+env:
+  COREPACK_ENABLE_DOWNLOAD_PROMPT: '0'
+
+jobs:
+  deploy:
+    name: Deploy mcp.penmoss.app
+    # A1235: a hosted runner. The Cloudflare token is penmoss.app's (site.yml): an environment
+    # secret limited to main and v* tags, and this workflow never runs on a pull request, so no
+    # fork's code ever sees it. Its Workers Scripts and penmoss.app Workers Routes permissions
+    # are what the relay's deploy needs too (docs/ci.md, "Deploying the relay").
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: site-deploy
+    permissions:
+      contents: read
+    steps:
+      - name: Without the token, warn and stop
+        id: token
+        env:
+          TOKEN: ${{ secrets.PENMOSS_SITE_CLOUDFLARE_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "::warning::PENMOSS_SITE_CLOUDFLARE_TOKEN is not set in the site-deploy environment: mcp.penmoss.app was not deployed (docs/ci.md, Deploying the relay)."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.token.outputs.ready == 'true'
+        with:
+          persist-credentials: false
+          # The build-N and v* tags: a browser's usage events carry the Mac build's version (A1715).
+          fetch-depth: 0
+
+      - uses: ./.github/actions/setup
+        if: steps.token.outputs.ready == 'true'
+
+      - name: Build and deploy the relay (wrangler deploy --env penmoss)
+        if: steps.token.outputs.ready == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.PENMOSS_SITE_CLOUDFLARE_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: 6e32c58c0c71b7228ddca35c4c466b6c
+        run: task relay:deploy
+
+      - name: The relay answers with this commit's version
+        if: steps.token.outputs.ready == 'true'
+        run: |
+          set -euo pipefail
+          # The short commit as the build wrote it (apps/relay/scripts/build.mjs, version()).
+          want="$(git log -1 --format=%h)"
+          for _ in 1 2 3 4 5 6; do
+            if curl -fsS https://mcp.penmoss.app/ | grep -q "Penmoss Relay $want"; then
+              echo "mcp.penmoss.app runs $want"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::mcp.penmoss.app doesn't show Penmoss Relay $want after the deploy."
+          exit 1
