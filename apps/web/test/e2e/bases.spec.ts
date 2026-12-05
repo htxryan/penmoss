@@ -153,6 +153,60 @@ test('a base shows its Table: sorted, filtered, summarised, each column named', 
   expect(errors).toEqual([]);
 });
 
+test('the header is one docked row: the name, the view’s stats, Options and New Note (PEN-278)', async ({
+  page,
+  notebook,
+}) => {
+  test.setTimeout(120_000);
+  const errors = collectErrors(page);
+  await openBase(page, seeded(notebook).noteIds[0]!);
+
+  const head = page.locator('.bx-head');
+  const stats = page.getByTestId('base-count');
+  // Core's words, as Android shows them: count, filter, sort, then the latest change.
+  await expect(stats).toHaveText(
+    /^5 Notes · 1 Filter · Sorted by rating · Updated (just now|\d+ min ago)$/,
+  );
+  await expect(head.getByRole('heading', { name: 'Reading List' })).toBeVisible();
+  await expect(head.getByTestId('base-options')).toBeVisible();
+  await expect(head.getByTestId('base-new-note')).toBeVisible();
+  // Docked and compact: one 40 px row, the views' 36 px row right under it, then the table.
+  const headBox = (await head.boundingBox())!;
+  const barBox = (await page.locator('.bx-bar').boundingBox())!;
+  expect(Math.round(headBox.height)).toBe(41);
+  expect(Math.round(barBox.y)).toBe(Math.round(headBox.y + headBox.height));
+  expect(Math.round(barBox.height)).toBe(37);
+  await expect(page.locator('.bx-bar').getByTestId('base-view-tab')).toHaveText(['All Books']);
+  await page.screenshot({ path: test.info().outputPath('header-wide.png') });
+
+  // The stats follow the view: a second sort joins them.
+  await column(page, 'author')
+    .getByRole('button', { name: /^Sort by author/ })
+    .click({ modifiers: ['Shift'] });
+  await expect(stats).toContainText('Sorted by rating, author');
+
+  // Options opens each tool under the header.
+  await openTool(page, 'Group');
+  await expect(page.getByTestId('base-group')).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  // A narrow window: name and stats on the first row, Options and New Note sharing the next.
+  await page.setViewportSize({ width: 520, height: 800 });
+  await expect(head.getByTestId('base-new-note')).toBeVisible();
+  const optionsBox = (await page.getByTestId('base-options').boundingBox())!;
+  const newNoteBox = (await page.getByTestId('base-new-note').boundingBox())!;
+  expect(Math.round(optionsBox.y)).toBe(Math.round(newNoteBox.y));
+  expect(Math.round(optionsBox.width)).toBe(Math.round(newNoteBox.width));
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(520);
+  await page.screenshot({ path: test.info().outputPath('header-narrow.png') });
+
+  // New Note still makes a note in the base, from the header.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.getByTestId('base-new-note').click();
+  await expect(page.getByTestId('base-page')).toBeHidden({ timeout: 30_000 });
+  expect(errors).toEqual([]);
+});
+
 test('the headers sort and filter: a click sorts, Shift adds a sort, a filter lights its button', async ({
   page,
   notebook,

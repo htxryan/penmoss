@@ -10,9 +10,12 @@ import {
   type Lane,
   type QueryResult,
   baseProperties,
+  baseStats,
+  findProperty,
   isShownLayout,
   laneKind,
   laneValue,
+  propertyLabel,
 } from '@penmoss/core/bases';
 import { MAX_QUICK_ACCESS } from '@penmoss/core/quick-access';
 import {
@@ -150,6 +153,16 @@ function BasePage({
   }, [id, title, snapshot]);
   const result: QueryResult | null = useBaseQuery(base, view?.id, self, files);
   const properties = useMemo(() => baseProperties(base, files, schema), [base, files, schema]);
+  // The view's facts in the header (PEN-278): the same words as Android's, from core.
+  const stats =
+    result && view
+      ? baseStats(
+          base,
+          view,
+          result,
+          (id) => findProperty(properties, id)?.label ?? propertyLabel(base, id),
+        ).join(' · ')
+      : null;
   const folders = useMemo(
     () =>
       snapshot.folders
@@ -369,31 +382,15 @@ function BasePage({
               }}
             />
           ) : (
-            <h2 className="t-page-title" data-user-text="">
+            <h2 className="t-group-head" data-user-text="">
               {displayTitle(title)}
             </h2>
           )}
-          {result ? (
-            <span className="t-meta" data-testid="base-count">
-              {result.rows.length === result.total
-                ? `${result.total} ${result.total === 1 ? 'Note' : 'Notes'}`
-                : `${result.rows.length} of ${result.total} Notes`}
+          {stats ? (
+            <span className="t-meta bx-stats" data-testid="base-count" title={stats}>
+              {stats}
             </span>
           ) : null}
-          {stripEnd ? null : actions}
-        </div>
-        <div className="bx-bar">
-          <ViewTabs
-            doc={doc}
-            base={base}
-            active={view}
-            schema={schema}
-            onPick={(next) => {
-              setTool(null);
-              pick(next);
-            }}
-            onSettings={() => setTool('view')}
-          />
           <span className="bx-fill" />
           <div className="bx-tools">
             <div className="bx-anchor" ref={optionsAnchor}>
@@ -466,6 +463,20 @@ function BasePage({
               <span>New Note</span>
             </button>
           </div>
+          {stripEnd ? null : actions}
+        </div>
+        <div className="bx-bar">
+          <ViewTabs
+            doc={doc}
+            base={base}
+            active={view}
+            schema={schema}
+            onPick={(next) => {
+              setTool(null);
+              pick(next);
+            }}
+            onSettings={() => setTool('view')}
+          />
           {tool === 'view' ? (
             <ViewSettings
               doc={doc}
@@ -604,7 +615,7 @@ function BaseNameField({
   };
   return (
     <input
-      className="input bx-titleinput t-page-title"
+      className="input bx-titleinput t-group-head"
       aria-label="Base Name"
       data-event="base.rename-field"
       autoFocus

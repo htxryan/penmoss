@@ -157,6 +157,8 @@ data class BaseScreenReply(
     val operators: Map<String, List<BaseOperator>> = emptyMap(),
     /** Each column's width in pixels, as the Mac's Table draws it. */
     val widths: Map<String, Int> = emptyMap(),
+    /** The view's facts for the header (PEN-278), core's words: "61 Notes", "1 Filter", "Sorted by Rank"… */
+    val stats: List<String> = emptyList(),
     val newNote: BaseNewNotePlace = BaseNewNotePlace(),
 ) {
     /** The view shown, as the definition holds it. */

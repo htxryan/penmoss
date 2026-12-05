@@ -459,5 +459,12 @@ test('New Base asks for its notes, properties, layout and name, and fits a phone
   await expect(page.getByTestId('base-page')).toHaveAttribute('aria-label', 'Books');
   await expect(page.getByTestId('base-lane').first()).toContainText('To Read');
   for (const book of BOOKS) await expect(page.getByText(book.title).first()).toBeVisible();
+  // The header (PEN-278): the view's stats, Options and New Note, fitting either size.
+  await expect(page.getByTestId('base-count')).toHaveText(
+    new RegExp(`^${BOOKS.length} Notes · 1 Filter · Grouped by status · Updated `),
+  );
+  await expect(page.getByTestId('base-options')).toBeVisible();
+  await expect(page.getByTestId('base-new-note')).toBeVisible();
+  expect((await audit(page)).findings).toEqual([]);
   await page.screenshot({ path: info.outputPath('board.png') });
 });

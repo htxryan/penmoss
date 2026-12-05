@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -100,6 +101,17 @@ class BaseScreenTest {
     }
 
     @Test
+    fun theHeaderShowsTheViewsStatsWithOptionsAndNewNoteInTheBar() {
+        show()
+        compose.onNodeWithTag("baseStats").assertTextEquals("2 Notes · 1 Filter · Sorted by rating · Updated just now")
+        compose.onNodeWithTag("baseNewNote").assertExists()
+        compose.onNodeWithTag("baseOptions").performClick()
+        for (item in listOf("Filter…", "Sort…", "Group…", "Properties…", "Results…", "View Settings…", "Rename View", "Duplicate View")) {
+            compose.onNodeWithText(item).assertExists()
+        }
+    }
+
+    @Test
     fun theTableSortsByAHeaderAndItsTabsShowEachLayout() {
         show()
         compose.onNodeWithText("Piranesi").assertExists()
@@ -122,7 +134,8 @@ class BaseScreenTest {
     @Test
     fun theFilterSheetShowsTheViewsConditionAndSavesAnEdit() {
         show()
-        compose.onNodeWithTag("baseFootFilter").performClick()
+        compose.onNodeWithTag("baseOptions").performClick()
+        compose.onNodeWithTag("baseOptionsFilter").performClick()
         compose.onNodeWithText("Joined to All Views’ filter with And.").assertExists()
         compose.onNodeWithText("Is At Most").assertExists()
         compose.onNodeWithContentDescription("Remove Condition").performClick()
@@ -144,14 +157,14 @@ class BaseScreenTest {
     @Test
     fun propertiesHidesAColumnAndViewSettingsSetsTheRowHeight() {
         show()
-        compose.onNodeWithTag("baseFootMore").performClick()
+        compose.onNodeWithTag("baseOptions").performClick()
         compose.onNodeWithText("Properties…").performClick()
         compose.onNodeWithTag("baseProperty-status").performClick()
         compose.waitUntil(5_000) { changes.isNotEmpty() }
         assertEquals("""{"op":"setView","view":"view-table","key":"order","value":["file.name","rating"]}""", changes.last().toString())
         compose.onNodeWithTag("baseSheetDone").performClick()
 
-        compose.onNodeWithTag("baseFootMore").performClick()
+        compose.onNodeWithTag("baseOptions").performClick()
         compose.onNodeWithText("View Settings…").performClick()
         compose.onNodeWithText("Table Settings").assertExists()
         compose.onNodeWithTag("baseRowHeight-tall").performClick()

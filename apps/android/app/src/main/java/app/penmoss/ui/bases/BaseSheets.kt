@@ -117,7 +117,7 @@ internal fun BaseSheets(
         is BaseSheet.ColumnFilter -> ColumnFilterSheet(state, reply, view, sheet.property, close)
         BaseSheet.Sort -> SortSheet(state, reply, view, close)
         BaseSheet.Group -> GroupSheet(state, reply, view, close)
-        BaseSheet.More -> MoreSheet(state, reply, view, onSheet)
+        BaseSheet.Options -> OptionsSheet(state, reply, view, onSheet)
         BaseSheet.Properties -> PropertiesSheet(state, reply, view, close)
         BaseSheet.Results -> ResultsSheet(state, reply, view, close, say)
         BaseSheet.ViewSettings -> ViewSettingsSheet(state, reply, view, close)
@@ -310,27 +310,32 @@ private fun HistorySheet(graph: NotebookGraph, baseId: String, onDismiss: () -> 
 }
 
 // ---------------------------------------------------------------------------------------------
-// More: the view's own tools
+// Options (PEN-278): the view's tools and its own actions
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun MoreSheet(state: BaseScreenState, reply: BaseScreenReply, view: BaseViewSpec, onSheet: (BaseSheet?) -> Unit) {
+private fun OptionsSheet(state: BaseScreenState, reply: BaseScreenReply, view: BaseViewSpec, onSheet: (BaseSheet?) -> Unit) {
+    // Recorded under its name before PEN-278, More, so the catalogue needs no new dialog.
     val tracked = rememberTrackedDialog("baseMore")
     val then = { next: BaseSheet? -> tracked.done { onSheet(next) }() }
     ModalBottomSheet(onDismissRequest = { onSheet(null) }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        SheetBody("baseMoreSheet") {
+        SheetBody("baseOptionsSheet") {
             SheetTitle(view.name)
-            SheetAction("Properties…", "baseMoreProperties", "base.options.properties", { then(BaseSheet.Properties) })
-            SheetAction("Results…", "baseMoreResults", "base.options.results", { then(BaseSheet.Results) })
-            SheetAction("View Settings…", "baseMoreViewSettings", "base.view.settings", { then(BaseSheet.ViewSettings) })
+            SheetAction("Filter…", "baseOptionsFilter", "base.options.filter", { then(BaseSheet.Filter) })
+            SheetAction("Sort…", "baseOptionsSort", "base.options.sort", { then(BaseSheet.Sort) })
+            SheetAction("Group…", "baseOptionsGroup", "base.options.group", { then(BaseSheet.Group) })
             HorizontalDivider()
-            SheetAction("Rename View", "baseMoreRename", "base.view.rename", { then(BaseSheet.RenameView) })
-            SheetAction("Duplicate View", "baseMoreDuplicate", "base.view.duplicate", {
+            SheetAction("Properties…", "baseOptionsProperties", "base.options.properties", { then(BaseSheet.Properties) })
+            SheetAction("Results…", "baseOptionsResults", "base.options.results", { then(BaseSheet.Results) })
+            SheetAction("View Settings…", "baseOptionsViewSettings", "base.view.settings", { then(BaseSheet.ViewSettings) })
+            HorizontalDivider()
+            SheetAction("Rename View", "baseOptionsRename", "base.view.rename", { then(BaseSheet.RenameView) })
+            SheetAction("Duplicate View", "baseOptionsDuplicate", "base.view.duplicate", {
                 then(null)
                 state.change(BaseChanges.duplicateView(view.id), show = true)
             })
             if (reply.definition.views.size > 1) {
-                SheetAction("Delete View…", "baseMoreDelete", "base.view.delete", { then(BaseSheet.DeleteView) })
+                SheetAction("Delete View…", "baseOptionsDelete", "base.view.delete", { then(BaseSheet.DeleteView) })
             }
         }
     }

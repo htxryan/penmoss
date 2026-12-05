@@ -86,6 +86,10 @@ test('a base: made, its columns shown, filtered, a cell edited, and both files i
     page.getByTestId('base-page').getByRole('heading', { name: 'Reading' }),
   ).toBeVisible();
   await expect(names(page)).toContainText(['Dune', 'Piranesi'], { timeout: 30_000 });
+  // The header (PEN-278): the view's stats, every note in the notebook (the two books and the
+  // first run's two).
+  await expect(page.getByTestId('base-count')).toHaveText(/^4 Notes · Updated /);
+  await page.screenshot({ path: test.info().outputPath('base-header.png') });
 
   // Properties…: status and rating as columns.
   await page.getByTestId('base-options').click();

@@ -13,3 +13,4 @@ export * from './views';
 export * from './layouts';
 export * from './export';
 export * from './guided';
+export * from './stats';

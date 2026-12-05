@@ -441,6 +441,7 @@
       "status": 170,
       "rating": 110
     },
+    "stats": ["2 Notes", "1 Filter", "Sorted by rating", "Updated just now"],
     "newNote": {
       "folderId": null,
       "name": "the top level",
@@ -932,6 +933,7 @@
       "status": 170,
       "rating": 110
     },
+    "stats": ["3 Notes", "Grouped by status", "Updated just now"],
     "newNote": {
       "folderId": null,
       "name": "the top level",
@@ -1408,6 +1410,7 @@
       "status": 170,
       "rating": 110
     },
+    "stats": ["4 Notes", "Updated just now"],
     "newNote": {
       "folderId": null,
       "name": "the top level",

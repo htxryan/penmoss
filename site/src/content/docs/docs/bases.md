@@ -19,7 +19,7 @@ Moving a card to another lane sets the property its lanes come from, or removes 
 
 ## On Android
 
-The bar at the bottom holds the view's **Filter**, **Sort**, **Group** and **More**: **Properties…**, **Results…** and **View Settings…**. Tap a cell to change it. On a board, long-press a card and drag it to another lane, or tap its ⋮ and pick a lane under **Move To**.
+A view's filter, sort, group and settings are under **Options**. Tap a cell to change it. On a board, long-press a card and drag it to another lane, or tap its ⋮ and pick a lane under **Move To**.
 
 ## Agents and the terminal
 

@@ -15,6 +15,7 @@ import {
   renameFolder,
   setSetting,
   setSortMode,
+  setTogether,
   WorkspaceError,
 } from '../src/workspace';
 
@@ -232,6 +233,25 @@ describe('workspace document', () => {
       expect(readFolderTrash(doc, 2_000)).toEqual([]);
       // Again: it is not in Trash any more.
       expect(restoreFolder(doc, 'garden').restored).toBe(false);
+    });
+
+    it('restores the Manual order a folder and its subfolders share with their notes', () => {
+      const doc = garden();
+      setSortMode(doc, 'garden', 'manual');
+      setSortMode(doc, 'beds', 'manual');
+      setTogether(doc, 'garden');
+      setTogether(doc, 'beds');
+      createFolder(doc, { id: 'rows', name: 'Rows', parentId: 'beds' });
+      const before = readWorkspace(doc).folders;
+      expect(before.filter((folder) => folder.together).map((folder) => folder.id)).toEqual([
+        'garden',
+        'beds',
+      ]);
+      deleteFolder(doc, 'garden');
+      restoreFolder(doc, 'garden');
+      const sorted = <T extends { id: string }>(items: readonly T[]) =>
+        [...items].sort((a, b) => a.id.localeCompare(b.id));
+      expect(sorted(readWorkspace(doc).folders)).toEqual(sorted(before));
     });
 
     it('leaves notes moved or deleted since where they are, and says which', () => {
