@@ -59,6 +59,39 @@ class JGitTransportTest {
     }
 
     @Test
+    fun historyListsOneNotesDirectoryAtManyCommitsAndReadsItsBlobsById() {
+        val remote = GitTestRepos.bare(temp.newFolder("remote.git"))
+        val git = transport(remote)
+        assertNull(git.fetch())
+        val dir = ".penmoss/notes/01JNOTE0000000000000000000/"
+        val log = "${dir}01JWRITER00000000000000000.yjs"
+        val first = git.commit(null, mapOf(log to byteArrayOf(1), ".penmoss/notes/01JOTHER000000000000000000/w.yjs" to byteArrayOf(9)), "first")!!
+        val second = git.commit(first, mapOf(log to byteArrayOf(1, 2)), "second")!!
+        val third = git.commit(second, mapOf("unrelated.md" to bytes("x")), "third")!!
+
+        val listed = git.listDir(listOf(first, second, third), dir)
+        assertEquals(listOf(first, second, third), listed.keys.toList())
+        assertEquals(setOf(log), listed[first]!!.keys)
+        assertEquals(1L, listed[first]!![log]!!.size)
+        assertEquals(2L, listed[second]!![log]!!.size)
+        // The note did not change in the third commit: the same blob.
+        assertEquals(listed[second]!![log]!!.blob, listed[third]!![log]!!.blob)
+
+        val ids = listed.values.flatMap { files -> files.values.map { it.blob } }
+        val blobs = git.readBlobIds(ids)
+        assertEquals(2, blobs.size)
+        assertEquals(listOf<Byte>(1, 2), blobs[listed[second]!![log]!!.blob]!!.toList())
+        assertEquals("a blob this clone lacks is left out", emptyMap<String, ByteArray>(), git.readBlobIds(listOf("0".repeat(40))))
+        assertTrue(git.listDir(listOf(first), ".penmoss/notes/01JNONE0000000000000000000/")[first]!!.isEmpty())
+        try {
+            git.listDir(listOf(first), "../outside/")
+            fail("a directory outside the notebook")
+        } catch (expected: GitException) {
+            assertTrue(expected.message!!.contains("outside"))
+        }
+    }
+
+    @Test
     fun aStalePushIsRejectedAndNeverMerged() {
         val remote = GitTestRepos.bare(temp.newFolder("remote.git"))
         val phone = transport(remote)

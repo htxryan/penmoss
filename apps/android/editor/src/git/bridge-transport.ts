@@ -6,6 +6,7 @@
 import {
   refusalError,
   type CommitInfo,
+  type DirSnapshots,
   type GitTransport,
   type PushOutcome,
 } from '@penmoss/git-notebook';
@@ -102,6 +103,46 @@ export class BridgeTransport implements GitTransport {
     }
     await flush();
     return out;
+  }
+
+  /**
+   * One note's directory at many commits (History, A1789): the app walks only that directory at
+   * each, then the blobs come by id in parts, each once, however many versions share it.
+   */
+  async readDir(commits: readonly string[], dir: string): Promise<DirSnapshots> {
+    const files = new Map<string, ReadonlyMap<string, string>>();
+    const sizes = new Map<string, number>();
+    for (const [commit, list] of pairs(await this.call('listDir', [[...commits], dir]))) {
+      const here = new Map<string, string>();
+      for (const entry of Array.isArray(list) ? (list as unknown[]) : []) {
+        if (!Array.isArray(entry)) continue;
+        const [path, blob, size] = entry as unknown[];
+        if (typeof path !== 'string' || typeof blob !== 'string') continue;
+        here.set(path, blob);
+        sizes.set(blob, typeof size === 'number' ? size : 0);
+      }
+      files.set(commit, here);
+    }
+    const blobs = new Map<string, Uint8Array>();
+    let part: string[] = [];
+    let bytes = 0;
+    const flush = async () => {
+      if (part.length === 0) return;
+      for (const [id, value] of pairs(await this.call('readBlobs', [part]))) {
+        if (value instanceof Uint8Array) blobs.set(id, value.slice());
+      }
+      part = [];
+      bytes = 0;
+    };
+    for (const [id, size] of sizes) {
+      if (part.length > 0 && (bytes + size > READ_PART_BYTES || part.length >= READ_PART_FILES)) {
+        await flush();
+      }
+      part.push(id);
+      bytes += size;
+    }
+    await flush();
+    return { files, blobs };
   }
 
   async commit(

@@ -767,6 +767,20 @@ class GitNotebooks(
             "sizes" -> pairs(transport.sizes(sha(args.getOrNull(0)), paths(args.getOrNull(1))).map { (path, size) -> path to JsonPrimitive(size) })
             "changed" -> transport.changed(sha(args.getOrNull(0)), sha(args.getOrNull(1)))?.let { list -> JsonArray(list.map(::JsonPrimitive)) } ?: JsonNull
             "read" -> pairs(transport.read(sha(args.getOrNull(0)), paths(args.getOrNull(1))).map { (path, bytes) -> path to reply.blob(bytes) })
+            // History (A1789): one note's directory at many commits, then the blobs it lacks.
+            "listDir" -> {
+                val commits = (args.getOrNull(0) as? JsonArray ?: JsonArray(emptyList())).take(MAX_DIR_COMMITS).map { sha(it) }
+                val dir = args.getOrNull(1).text() ?: throw GitException(GitErrorCode.GIT, "Not a directory.")
+                pairs(
+                    transport.listDir(commits, dir).map { (commit, files) ->
+                        commit to JsonArray(files.map { (path, file) -> JsonArray(listOf(JsonPrimitive(path), JsonPrimitive(file.blob), JsonPrimitive(file.size))) })
+                    },
+                )
+            }
+            "readBlobs" -> {
+                val ids = (args.getOrNull(0) as? JsonArray ?: JsonArray(emptyList())).take(MAX_BLOB_IDS).map { sha(it) }
+                pairs(transport.readBlobIds(ids).map { (id, bytes) -> id to reply.blob(bytes) })
+            }
             "commit" -> commit(entry, transport, args, call)
             "push" -> push(entry, transport, sha(args.getOrNull(0)))
             "log" -> {
@@ -896,10 +910,16 @@ class GitNotebooks(
         const val MAX_PURGES = 1000
         const val MAX_NAME = 80
 
-        val OPS = setOf("fetch", "list", "sizes", "changed", "read", "commit", "push", "log", "maintain")
+        val OPS = setOf("fetch", "list", "sizes", "changed", "read", "listDir", "readBlobs", "commit", "push", "log", "maintain")
+
+        /** The most commits one listDir covers: History lists at most 1000 versions. */
+        const val MAX_DIR_COMMITS = 1000
+
+        /** The most blobs one readBlobs reads (the page asks in parts). */
+        const val MAX_BLOB_IDS = 400
 
         /** Ops that may reach the host (fetch, push, a deepening log; reads after a deepening). */
-        val NETWORK_OPS = setOf("fetch", "push", "read", "sizes", "log")
+        val NETWORK_OPS = setOf("fetch", "push", "read", "sizes", "log", "listDir", "readBlobs")
 
         private val SECRET = Regex("^[A-Za-z0-9_.~+/=-]{8,1000}$")
         private val TOKEN_USER = Regex("^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$")

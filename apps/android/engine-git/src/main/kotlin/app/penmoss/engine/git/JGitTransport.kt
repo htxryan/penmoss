@@ -285,6 +285,49 @@ class JGitTransport(
         readBlobs(paths.mapNotNull { path -> files[path]?.let { path to it } })
     }
 
+    /**
+     * The files under [dir] (a note's directory under [root], ending in `/`) at each of [commits],
+     * with each blob's size: only that directory is walked, never the whole tree (History; A1789).
+     * A commit without the directory has no files.
+     */
+    fun listDir(commits: List<String>, dir: String): Map<String, Map<String, DirFile>> = exclusive {
+        checkPath(dir.removeSuffix("/"))
+        if (!dir.endsWith("/")) throw GitException(GitErrorCode.GIT, "Not a directory: $dir")
+        val repo = repo()
+        val out = LinkedHashMap<String, Map<String, DirFile>>()
+        repo.newObjectReader().use { reader ->
+            for (sha in commits) {
+                val commit = commitOf(repo, sha)
+                val files = LinkedHashMap<String, DirFile>()
+                TreeWalk(repo, reader).use { walk ->
+                    walk.addTree(commit.tree)
+                    walk.isRecursive = true
+                    walk.filter = PathFilter.create(dir.removeSuffix("/"))
+                    while (walk.next()) {
+                        if (walk.fileMode.objectType != Constants.OBJ_BLOB) continue
+                        val id = walk.getObjectId(0)
+                        files[walk.pathString] = DirFile(id.name, reader.getObjectSize(id, Constants.OBJ_BLOB))
+                    }
+                }
+                out[sha] = files
+            }
+        }
+        out
+    }
+
+    /** The bytes of blobs by id (ids [listDir] gave); an id not in this clone is left out. */
+    fun readBlobIds(ids: List<String>): Map<String, ByteArray> = exclusive {
+        val out = LinkedHashMap<String, ByteArray>()
+        repo().newObjectReader().use { reader ->
+            for (id in ids.distinct()) {
+                val objectId = parseSha(id)
+                if (!reader.has(objectId, Constants.OBJ_BLOB)) continue
+                out[id] = reader.open(objectId, Constants.OBJ_BLOB).getCachedBytes(MAX_BLOB_BYTES)
+            }
+        }
+        out
+    }
+
     private fun readBlobs(wanted: List<Pair<String, String>>): Map<String, ByteArray> {
         val out = LinkedHashMap<String, ByteArray>()
         repo().newObjectReader().use { reader ->
@@ -580,3 +623,6 @@ class JGitTransport(
         }
     }
 }
+
+/** A file in a directory at a commit ([JGitTransport.listDir]): its blob id and size in bytes. */
+data class DirFile(val blob: String, val size: Long)
