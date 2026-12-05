@@ -148,6 +148,9 @@ class ScrollEventsTest {
             js(page, "penmossEditor.editor.editor.commands.insertContent(${LONG_NOTE})")
             until("the note long enough to scroll") { js(page, SCROLLABLE)?.takeIf { it == "true" } }
             js(page, "document.activeElement?.blur()")
+            // The keyboard goes some time after the blur: a swipe while it's still there lands on
+            // its window, which the test can’t touch.
+            until("the keyboard gone") { keyboardGone(page).takeIf { it } }
             hold()
             swipeUp(page, share = 0.15f)
             val note = until("scroll note") { scrolls("note").firstOrNull { it.id > sidebar.id } }
@@ -327,6 +330,13 @@ class ScrollEventsTest {
         }
         check(done.await(10, TimeUnit.SECONDS)) { "JS timed out: $expression" }
         return result
+    }
+
+    /** Whether the keyboard is off the screen [view] is on. */
+    private fun keyboardGone(view: View): Boolean {
+        var shown = true
+        instrumentation.runOnMainSync { shown = view.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime()) == true }
+        return !shown
     }
 
     /** A finger drawn up the page from three quarters of the way down, over [share] of its height. */
