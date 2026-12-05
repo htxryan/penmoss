@@ -165,6 +165,17 @@ jobs:
 
       - uses: ./.github/actions/setup
 
+      # The pinned tools (scripts/pinned-tool.sh: detekt, actionlint, gitleaks), downloaded once
+      # per pin rather than on every run: Maven Central rate-limits hosted runners (5 Dec 2026).
+      - name: Cache the pinned tools
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/penmoss/detekt-*
+            ~/.cache/penmoss/actionlint-*
+            ~/.cache/penmoss/gitleaks-*
+          key: pinned-tools-${{ runner.os }}-${{ hashFiles('scripts/pinned-tool.sh') }}
+
       - name: ${{ matrix.part }}
         env:
           RUN: ${{ matrix.run }}

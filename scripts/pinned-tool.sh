@@ -12,6 +12,22 @@ set -euo pipefail
 
 name="${1:-}"
 shift || true
+
+# Downloads $1 from the first of the other arguments that answers. Each is tried for up to two
+# minutes, backing off and waiting as long as a 429's Retry-After asks: Maven Central rate-limits
+# CI's shared runner addresses, and three quick retries in seven seconds once failed main's lint
+# (5 Dec 2026). The checksum after it is what vouches for the file, whichever host sent it.
+fetch() {
+  local out="$1"
+  shift
+  for from in "$@"; do
+    if curl -fsSL --retry 6 --retry-max-time 120 --retry-all-errors -o "$out" "$from"; then
+      return 0
+    fi
+    echo "pinned-tool.sh: couldn't download $from" >&2
+  done
+  return 1
+}
 platform="$(uname -s)-$(uname -m)"
 
 # detekt (PEN-187) is one jar for every platform, from Maven Central, run on a Java 17 or later:
@@ -20,7 +36,8 @@ platform="$(uname -s)-$(uname -m)"
 if [ "$name" = detekt ]; then
   VERSION=1.23.8
   sum=3afe89a11120303c73c9bdda3d8fe558dd9070a6937d27819ddc04b275381245
-  url="https://repo1.maven.org/maven2/io/gitlab/arturbosch/detekt/detekt-cli/$VERSION/detekt-cli-$VERSION-all.jar"
+  path="io/gitlab/arturbosch/detekt/detekt-cli/$VERSION/detekt-cli-$VERSION-all.jar"
+  # Maven Central, then Google's mirror of it.
   java=''
   for candidate in "${JAVA_HOME:+$JAVA_HOME/bin/java}" /opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home/bin/java "$HOME/opt/jdk-21/bin/java" java; do
     if [ -n "$candidate" ] && "$candidate" -version >/dev/null 2>&1; then java="$candidate"; break; fi
@@ -33,7 +50,8 @@ if [ "$name" = detekt ]; then
   jar="$cache/detekt-cli-$VERSION-all.jar"
   if [ ! -f "$jar" ]; then
     mkdir -p "$cache"
-    curl -fsSL --retry 3 -o "$jar.part" "$url"
+    fetch "$jar.part" "https://repo1.maven.org/maven2/$path" \
+      "https://maven-central.storage-download.googleapis.com/maven2/$path"
     echo "$sum  $jar.part" | shasum -a 256 -c - >/dev/null
     mv "$jar.part" "$jar"
   fi
@@ -80,7 +98,7 @@ bin="$cache/$name"
 if [ ! -x "$bin" ]; then
   mkdir -p "$cache"
   tarball="$cache/${name}_${VERSION}_${asset}.tar.gz"
-  curl -fsSL --retry 3 -o "$tarball" "${url}_${asset}.tar.gz"
+  fetch "$tarball" "${url}_${asset}.tar.gz"
   echo "$sum  $tarball" | shasum -a 256 -c - >/dev/null
   tar -xzf "$tarball" -C "$cache" "$name"
   rm -f "$tarball"
