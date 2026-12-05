@@ -87,7 +87,10 @@ export class GitProcessFile implements GitProcessListener {
   private write(): void {
     try {
       const entries = [...this.live].map(([pid, at]) => ({ pid, at }));
-      writeFileAtomicSync(this.path, JSON.stringify(entries));
+      // Written as each git starts and ends, on the main process: no flush to disk (A1787). The
+      // file is read after the app crashed, and the system keeps what was written through that;
+      // a system that crashed has no git left to kill.
+      writeFileAtomicSync(this.path, JSON.stringify(entries), { durable: false });
     } catch (error) {
       this.options.log?.(`could not keep git's pids: ${String(error)}`);
     }

@@ -8,7 +8,14 @@
 import { NOTE_ROOT } from '@penmoss/model/replica';
 import * as Y from '@y/y';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { GitTransportError, Layout, NotebookHistory, type GitTransport } from '../src';
+import type { ChangeDescription } from '@penmoss/core/diff';
+import {
+  GitTransportError,
+  Layout,
+  NotebookHistory,
+  type GitTransport,
+  type KeptSummaries,
+} from '../src';
 import { longHistory, type LongHistory } from './support/long-history';
 import { testNotebook } from './support/notebooks';
 
@@ -117,6 +124,29 @@ describe('History reads in batches (in memory)', () => {
     // Only the new version's commit: the one before it was read last time.
     expect(read).toHaveLength(2);
     expect(read[1]).toEqual([again.versions[0]!.commit]);
+  });
+
+  it('keeps what each version changed between runs, and reads none of it again (A1786)', async () => {
+    const { mac, id } = await edited(4);
+    const kept = new Map<string, Record<string, ChangeDescription>>();
+    const store: KeptSummaries = {
+      get: (noteId) => Promise.resolve(kept.get(noteId) ?? null),
+      add: (noteId, more) => {
+        kept.set(noteId, { ...kept.get(noteId), ...more });
+        return Promise.resolve();
+      },
+    };
+    const first = new NotebookHistory(mac.engine.transport, mac.engine.layout, store);
+    const listed = await first.versions(id, { limit: 100 });
+    const described = await first.descriptions(id, listed.versions);
+    expect(Object.keys(kept.get(id)!)).toHaveLength(5);
+
+    // A new reader (the app started again): every summary from the store, nothing read.
+    const { proxy, calls } = counted(mac.engine.transport);
+    const again = new NotebookHistory(proxy, mac.engine.layout, store);
+    const relisted = await again.versions(id, { limit: 100 });
+    expect(await again.descriptions(id, relisted.versions)).toEqual(described);
+    expect(calls).toEqual({ log: 1 });
   });
 
   it('gives the same answers as reading each commit on its own', async () => {

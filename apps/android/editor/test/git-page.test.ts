@@ -25,6 +25,7 @@ import { resolve as resolvePath } from 'node:path';
 import * as Y from '@y/y';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { memoryEngineKv } from '@penmoss/git-notebook/host';
+import { BridgeTransport } from '../src/git/bridge-transport';
 import { Channel, ChannelError, type FramePort } from '../src/git/channel';
 import { decodeFrame, encodeFrame, FrameError } from '../src/git/frames';
 import { serveEngine, serveGuard } from '../src/git/page';
@@ -136,6 +137,8 @@ function fakeApp(options: {
       wrap(async () => [
         ...(await git.read((args as [string, string[]])[0], (args as [string, string[]])[1])),
       ]),
+    // As the app answers them (A1789): one directory's files with their sizes, then blobs by id.
+    ...blobOps(git),
     'git.commit': (args) => {
       const [head, changes, message] = args as [
         string | null,
@@ -202,6 +205,33 @@ function fakeApp(options: {
     };
   };
   return { app, call, purges, restores, cancels, statuses, changed, base, kv, withheld, keeps };
+}
+
+/** The app's `git.listDir` and `git.readBlobs` (A1789), as JGitTransport answers them. */
+function blobOps(git: GitTransport) {
+  const known = new Map<string, Uint8Array>();
+  return {
+    'git.listDir': (args: unknown) => {
+      const [commits, dir] = args as [string[], string];
+      return (async () => {
+        const { files, blobs } = await git.readDir!(commits, dir);
+        for (const [id, bytes] of blobs) known.set(id, bytes);
+        return commits.map((commit) => [
+          commit,
+          [...(files.get(commit) ?? [])].map(([path, blob]) => [
+            path,
+            blob,
+            blobs.get(blob)?.byteLength ?? 0,
+          ]),
+        ]);
+      })();
+    },
+    'git.readBlobs': (args: unknown) =>
+      (args as [string[]])[0].flatMap((id) => {
+        const bytes = known.get(id);
+        return bytes ? [[id, bytes]] : [];
+      }),
+  };
 }
 
 /** A note as the phone's editor makes one: its own doc, its own client id. */
@@ -2340,5 +2370,42 @@ describe('a base’s screen and its changes on the engine page (PEN-271)', () =>
       ['Table', 'By Status', 'Shelf'],
     );
     await phone.app.call('stop');
+  });
+});
+
+describe('History over the bridge (A1789)', () => {
+  it('reads one note’s directory at many commits as the transport behind it does', async () => {
+    const remote = new MemoryRemote();
+    const base = new MemoryTransport({
+      remote,
+      branch: 'main',
+      root: '',
+      author: { name: 'Ryan on the Pixel', email: 'ryan@example.invalid' },
+      clock: () => Date.UTC(2026, 9, 29, 15),
+    });
+    const dir = '.penmoss/notes/01JNOTE0000000000000000000/';
+    const commits: string[] = [];
+    let head: string | null = null;
+    for (let i = 1; i <= 3; i++) {
+      head = await base.commit(
+        head,
+        new Map<string, Uint8Array>([
+          [`${dir}w.yjs`, new Uint8Array(i).fill(i)],
+          ['.penmoss/notes/01JOTHER000000000000000000/w.yjs', new Uint8Array([i])],
+        ]),
+        `commit ${i}`,
+      );
+      await base.push(head!);
+      commits.push(head!);
+    }
+    const [appPort, pagePort] = pipe();
+    const app = new Channel(appPort, blobOps(base));
+    const page = new Channel(pagePort, {});
+    const bridge = new BridgeTransport(page, '');
+    const got = await bridge.readDir(commits, dir);
+    const want = await base.readDir(commits, dir);
+    expect(got.files).toEqual(want.files);
+    expect(got.blobs).toEqual(want.blobs);
+    void app;
   });
 });

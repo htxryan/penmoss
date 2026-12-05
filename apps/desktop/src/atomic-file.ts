@@ -23,12 +23,21 @@ export async function writeFileAtomic(path: string, text: string): Promise<void>
   await rename(temporary, path);
 }
 
-export function writeFileAtomicSync(path: string, text: string): void {
+/**
+ * `durable: false` skips the flush to disk (about 4 ms on this Mac's SSD), for a file that only
+ * has to outlive the app, not the system: the rename still makes it whole or not at all, and the
+ * system writes it out in its own time (A1787).
+ */
+export function writeFileAtomicSync(
+  path: string,
+  text: string,
+  options: { readonly durable?: boolean } = {},
+): void {
   const temporary = temporaryFor(path);
   const fd = openSync(temporary, 'wx', 0o600);
   try {
     writeSync(fd, text);
-    fsyncSync(fd);
+    if (options.durable !== false) fsyncSync(fd);
   } finally {
     closeSync(fd);
   }

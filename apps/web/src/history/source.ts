@@ -5,7 +5,12 @@
  * Revert (A81) are ordinary changes to the note: this window makes them, and they sync as any
  * other edit does, so an agent's change stays undoable on the Mac too.
  */
-import { Layout, NotebookHistory, type GitVersion } from '@penmoss/git-notebook';
+import {
+  Layout,
+  NotebookHistory,
+  type GitVersion,
+  type KeptSummaries,
+} from '@penmoss/git-notebook';
 import { revertChange } from '@penmoss/model/revert';
 import { restoreContent } from '@penmoss/model/history';
 import { versionMarkdown } from '@penmoss/model/markdown';
@@ -133,7 +138,30 @@ const SAVE_WAIT_MS = 95_000;
 /** One reader per notebook, so commits read once stay read (they never change). */
 const readers = new WeakMap<GitSource, NotebookHistory>();
 
-function readerOf(source: GitSource): NotebookHistory {
+/** The state store's key for a note's kept summaries (A1786). */
+const KEPT_PREFIX = 'historySummaries:';
+/** The most summaries kept for one note: History lists at most 1000 versions. */
+const KEPT_MAX = 1000;
+
+/** What each version changed, kept in the notebook's notes store between runs (A1786). */
+function keptIn(notes: Notes): KeptSummaries {
+  const read = async (noteId: string) => {
+    const value = await (await notes.openLocal()).getState?.(`${KEPT_PREFIX}${noteId}`);
+    return value && typeof value === 'object'
+      ? (value as Record<string, { summary: string; gist: string }>)
+      : null;
+  };
+  return {
+    get: read,
+    add: async (noteId, more) => {
+      const store = await notes.openLocal();
+      const all = Object.entries({ ...(await read(noteId)), ...more });
+      await store.setState?.(`${KEPT_PREFIX}${noteId}`, Object.fromEntries(all.slice(-KEPT_MAX)));
+    },
+  };
+}
+
+function readerOf(source: GitSource, notes: Notes): NotebookHistory {
   let reader = readers.get(source);
   if (!reader) {
     const info = source.info;
@@ -141,6 +169,7 @@ function readerOf(source: GitSource): NotebookHistory {
     reader = new NotebookHistory(
       new IpcGitTransport(source.git, info.localId, root),
       new Layout(root),
+      keptIn(notes),
     );
     readers.set(source, reader);
   }
@@ -155,7 +184,7 @@ const THIS_MAC: HistoryAuthor = { id: 'this-mac', kind: 'device', label: 'This M
  * commits what changed); Restore and Revert edit the note here, as an ordinary change.
  */
 export function gitHistory(source: GitSource, notes: Notes, noteId: string): HistorySource {
-  const reader = () => readerOf(source);
+  const reader = () => readerOf(source, notes);
   const missing = () => new HistoryError('no-version', 'No such version');
   const pushNote = () => pushNoteOf(source, notes, noteId);
   const saveCurrentFirst = () => saveFirst(source, notes, noteId);
@@ -301,7 +330,7 @@ async function restoreToCommit(
   // First, while the click's activation lasts (A877).
   if (!options.ownerChecked) await ownerCheck(source, noteId, false);
   await saveFirst(source, notes, noteId);
-  const old = await readerOf(source).docAt(noteId, commit);
+  const old = await readerOf(source, notes).docAt(noteId, commit);
   let changed = false;
   try {
     await notes.editNote(noteId, (doc) => {

@@ -109,6 +109,18 @@ function markdownOf(state: Uint8Array | null): string {
 }
 
 /**
+ * What each version changed, kept between runs (the Mac keeps it in the notebook's notes store):
+ * a version never changes, so History opened again, even after a restart, reads only the
+ * versions made since (A1786).
+ */
+export interface KeptSummaries {
+  /** The note's kept summaries, by commit. */
+  get(noteId: string): Promise<Readonly<Record<string, ChangeDescription>> | null>;
+  /** Adds these, by commit, to the note's kept summaries. */
+  add(noteId: string, more: Readonly<Record<string, ChangeDescription>>): Promise<void>;
+}
+
+/**
  * A note's versions from its git notebook's commits. Reading is batched (Ryan's review of #192,
  * finding 10): the list comes from the log alone (`versions`), and what each version changed
  * (`summaries`) is read for many versions at once: only the note's own directory at each commit,
@@ -129,6 +141,7 @@ export class NotebookHistory {
   constructor(
     private readonly transport: GitTransport,
     private readonly layout: Layout,
+    private readonly kept: KeptSummaries | null = null,
   ) {}
 
   /** The commits that touched the note's logs, oldest first (version 1 is the first). */
@@ -264,12 +277,22 @@ export class NotebookHistory {
     versions: readonly Pick<GitVersion, 'id' | 'commit'>[],
   ): Promise<Map<number, ChangeDescription>> {
     const out = new Map<number, ChangeDescription>();
-    const todo = versions.filter((version) => {
+    const unknown = (version: Pick<GitVersion, 'id' | 'commit'>) => {
       const known = this.summaryOf.get(`${noteId}:${version.commit}`);
       if (known !== undefined) out.set(version.id, known);
       return known === undefined;
-    });
+    };
+    let todo = versions.filter(unknown);
     if (todo.length === 0) return out;
+    if (this.kept) {
+      const kept = await this.kept.get(noteId).catch(() => null);
+      for (const version of todo) {
+        const change = kept?.[version.commit];
+        if (change) this.summaryOf.set(`${noteId}:${version.commit}`, change);
+      }
+      todo = todo.filter(unknown);
+      if (todo.length === 0) return out;
+    }
     if (todo.some((version) => !this.previousOf.has(`${noteId}:${version.commit}`))) {
       await this.commits(noteId);
     }
@@ -289,6 +312,12 @@ export class NotebookHistory {
       );
       this.summaryOf.set(`${noteId}:${version.commit}`, change);
       out.set(version.id, change);
+    }
+    if (this.kept) {
+      const more = Object.fromEntries(
+        todo.map((version) => [version.commit, out.get(version.id)!] as const),
+      );
+      await this.kept.add(noteId, more).catch(() => undefined);
     }
     return out;
   }

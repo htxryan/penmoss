@@ -126,8 +126,11 @@ class PagePort internal constructor() : FramePort {
             reply = proxy
             while (queued.isNotEmpty()) proxy.postMessage(queued.removeFirst())
         }
-        // 'ready' and every other frame go to the channel, which reads what it knows.
-        listener?.invoke(bytes)
+        // 'ready' and every other frame go to the channel, which reads what it knows: decoded on
+        // the frames' own thread, never the main one (a commit's frame carries megabytes of logs),
+        // in the order they came (A1790).
+        val heard = listener ?: return
+        FRAMES.execute { heard(bytes) }
     }
 
     internal fun gone() {
@@ -152,5 +155,12 @@ class PagePort internal constructor() : FramePort {
 
     override fun close() {
         main.post { gone() }
+    }
+
+    private companion object {
+        /** One thread for every page's incoming frames, so each page's stay in order. */
+        val FRAMES: java.util.concurrent.Executor = java.util.concurrent.Executors.newSingleThreadExecutor { work ->
+            Thread(work, "penmoss-git-frames").apply { isDaemon = true }
+        }
     }
 }

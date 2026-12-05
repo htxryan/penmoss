@@ -93,7 +93,51 @@ const handleText: Handle = (node: Text, parent, state, info) => {
   return head + escaped + tail;
 };
 
+/**
+ * Escaped text by everything that decides it: the text, its neighbours, the constructs around it
+ * and the encode list. One serializer configuration writes every note (`toMarkdownOptions`), so
+ * the answer for the same inputs never changes. Most paragraphs are the same from one render of a
+ * note to the next (a sync after an edit, History's versions, a read after a write), and escaping
+ * is most of what writing them costs (A1786).
+ */
+const escaped = new Map<string, string>();
+const ESCAPED_MAX = 20_000;
+
+/** Empties the escaped-text cache: for the budget that times writing with and without it. */
+export function forgetEscapedText(): void {
+  escaped.clear();
+}
+
 function escapeText(text: string, node: Text, state: State, info: Info): string {
+  const config = info as Info & {
+    readonly encode?: readonly string[] | null;
+    readonly beforeNode?: { readonly type: string };
+    readonly afterNode?: { readonly type: string };
+  };
+  // JSON, so no text can run into the field after it.
+  const key = JSON.stringify([
+    state.stack,
+    info.before,
+    info.after,
+    config.encode ?? null,
+    config.beforeNode?.type ?? '',
+    config.afterNode?.type ?? '',
+    (node.data as Record<string, unknown> | undefined)?.[ESCAPE_OPEN_AUTOLINK] ? '1' : '',
+    text,
+  ]);
+  const known = escaped.get(key);
+  if (known !== undefined) {
+    escaped.delete(key);
+    escaped.set(key, known);
+    return known;
+  }
+  const value = escapeTextNow(text, node, state, info);
+  escaped.set(key, value);
+  if (escaped.size > ESCAPED_MAX) escaped.delete(escaped.keys().next().value!);
+  return value;
+}
+
+function escapeTextNow(text: string, node: Text, state: State, info: Info): string {
   const before = info.before.slice(-1);
   const after = info.after.slice(0, 1);
   let value = `${before}${safeText(text, state, info)}${after}`;
