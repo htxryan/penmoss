@@ -52,6 +52,8 @@ interface TrashedFolderRecord {
   readonly parentId: string | null;
   readonly position: string;
   readonly sortMode: SortMode;
+  /** Its subfolders and notes shared one Manual order (T62 item 6). */
+  readonly together?: true;
   readonly aiDescription?: 'on' | 'off';
 }
 
@@ -77,6 +79,7 @@ function trashedFolders(value: unknown): TrashedFolderRecord[] {
         parentId: stringOrNull(item['parentId']),
         position: stringOrNull(item['position']) ?? 'a0',
         sortMode: sortMode(item['sortMode']),
+        ...(item['together'] === true ? { together: true as const } : {}),
         ...aiOf(item[AI_DESCRIPTION_ATTR]),
       },
     ];
@@ -244,6 +247,7 @@ export function deleteFolder(
     record.setAttr('parent', target.parentId);
     record.setAttr('position', target.position);
     record.setAttr('sortMode', target.sortMode);
+    if (target.together) record.setAttr('together', true);
     if (target.aiDescription) record.setAttr(AI_DESCRIPTION_ATTR, target.aiDescription);
     record.setAttr('deletedAt', now);
     record.setAttr('deletedBy', options.by?.label ?? null);
@@ -258,6 +262,7 @@ export function deleteFolder(
           parentId: folder.parentId,
           position: folder.position,
           sortMode: folder.sortMode,
+          ...(folder.together ? { together: true } : {}),
           ...(folder.aiDescription ? { aiDescription: folder.aiDescription } : {}),
         })),
     );
@@ -360,6 +365,7 @@ export function restoreFolder(
     parentId,
     position: stringOrNull(record.getAttr('position')) ?? 'a0',
     sortMode: sortMode(record.getAttr('sortMode')),
+    ...(record.getAttr('together') === true ? { together: true as const } : {}),
     ...aiOf(record.getAttr(AI_DESCRIPTION_ATTR)),
   };
   const subfolders = trashedFoldersOf(record).filter((folder) => !exists.has(folder.id));
@@ -386,6 +392,7 @@ export function restoreFolder(
       node.setAttr('parent', parent);
       node.setAttr('position', folder.position);
       node.setAttr('sortMode', folder.sortMode);
+      if (folder.together) node.setAttr('together', true);
       if (folder.aiDescription) node.setAttr(AI_DESCRIPTION_ATTR, folder.aiDescription);
     }
     for (const note of notes) {
