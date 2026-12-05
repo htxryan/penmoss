@@ -60,7 +60,7 @@ export function namesAt(
 ): Named {
   return assignNames({
     workspace: replica.workspace,
-    notes: replica.notes,
+    summary: (id) => replica.summary(id),
     purged,
     foreign,
     root: layout.root,

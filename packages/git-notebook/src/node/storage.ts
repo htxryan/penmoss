@@ -24,6 +24,12 @@ const ATTACHMENT_FILE = /^[0-9a-f]{64}\.[a-z0-9]{1,10}$/;
 
 export class FileStorage implements NotebookStorage {
   private meta: NotebookMeta | null = null;
+  /**
+   * The notes' summaries (A1792), all in one file (`summaries.json`): read whole at every start,
+   * where a file each would double the files read. Each names the bytes it was made from, so one
+   * a crash or another process left behind its doc is never used.
+   */
+  private summaries = new Map<string, unknown>();
   /** Raised on every save; another process that sees it change reloads (`generation`). */
   private saves = 0;
 
@@ -47,10 +53,12 @@ export class FileStorage implements NotebookStorage {
       if (!id) continue;
       notes.set(id, new Uint8Array(await readFile(join(this.state, 'notes', name))));
     }
+    this.summaries = await readSummaries(join(this.state, 'summaries.json'));
     return {
       workspace: workspace ? new Uint8Array(workspace) : null,
       notes,
       meta: this.meta,
+      summaries: new Map(this.summaries),
     };
   }
 
@@ -80,6 +88,16 @@ export class FileStorage implements NotebookStorage {
       const path = join(this.state, 'notes', `${id}.yjs`);
       if (bytes === null) await rm(path, { force: true });
       else await atomicWrite(path, bytes);
+    }
+    if (change.summaries && change.summaries.size > 0) {
+      for (const [id, summary] of change.summaries) {
+        if (summary === null) this.summaries.delete(id);
+        else this.summaries.set(id, summary);
+      }
+      await atomicWrite(
+        join(this.state, 'summaries.json'),
+        new TextEncoder().encode(JSON.stringify(Object.fromEntries(this.summaries))),
+      );
     }
     await this.writeMeta(change.meta);
     this.meta = change.meta;
@@ -152,6 +170,20 @@ async function ifMissing<T, F>(read: Promise<T>, fallback: F): Promise<T | F> {
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return fallback;
     throw error;
+  }
+}
+
+/** The summaries in `path`: none when it is missing or is not a JSON object. */
+async function readSummaries(path: string): Promise<Map<string, unknown>> {
+  const text = await ifMissing(readFile(path, 'utf8'), null);
+  if (text === null) return new Map();
+  try {
+    const parsed: unknown = JSON.parse(text);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return new Map();
+    return new Map(Object.entries(parsed as Record<string, unknown>));
+  } catch {
+    // Unreadable: the docs are decoded instead, and the next save writes it again.
+    return new Map();
   }
 }
 

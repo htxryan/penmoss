@@ -26,11 +26,10 @@ import {
   type FolderName,
   type MirrorFolder,
 } from '@penmoss/core/mirror';
-import { isBase } from '@penmoss/model/base';
-import { isDeleted, readTitle } from '@penmoss/model/note';
 import { readWorkspace, WORKSPACE_FOLDERS, WORKSPACE_NOTES } from '@penmoss/model/workspace';
 import * as Y from '@y/y';
 import { ATTACHMENTS_DIR, PENMOSS_DIR } from './layout';
+import type { NoteSummary } from './summaries';
 
 /** A note's stored file name: `{ base, name }`, one value so a claim is atomic. */
 export const NOTE_NAME_ATTR = 'fileName';
@@ -217,12 +216,13 @@ export interface Named {
  */
 export function assignNames(input: {
   readonly workspace: Y.Doc;
-  readonly notes: ReadonlyMap<string, Y.Doc>;
+  /** A held note's summary (`NotebookReplica.summary`); undefined when this device has no doc. */
+  readonly summary: (id: string) => NoteSummary | undefined;
   readonly purged: ReadonlySet<string>;
   readonly foreign: Foreign;
   readonly root: string;
 }): Named {
-  const { workspace, notes, purged, foreign, root } = input;
+  const { workspace, summary, purged, foreign, root } = input;
   const snapshot = readWorkspace(workspace);
   const parents = effectiveParents(snapshot.folders);
   const folderNodes = workspace.get(WORKSPACE_FOLDERS);
@@ -243,8 +243,14 @@ export function assignNames(input: {
 
   const registry = workspace.get(WORKSPACE_NOTES);
   // Notes in Trash keep their names (a restore puts the file back where it was), but no file.
+  const summaries = new Map<string, NoteSummary>();
+  for (const entry of snapshot.notes) {
+    if (purged.has(entry.id)) continue;
+    const held = summary(entry.id);
+    if (held) summaries.set(entry.id, held);
+  }
   const live = snapshot.notes
-    .filter((entry) => notes.has(entry.id) && !purged.has(entry.id))
+    .filter((entry) => summaries.has(entry.id))
     .sort((a, b) => (a.id < b.id ? -1 : 1));
   const taken = new Set(foreign.noteKeys);
   // Each note's file names at head. Two devices registering the same note offline (a daily
@@ -258,7 +264,7 @@ export function assignNames(input: {
   const names = new Map<string, NoteName & { title: string }>();
   const later: Array<[string, string, string]> = [];
   for (const entry of live) {
-    const title = readTitle(notes.get(entry.id)!);
+    const title = summaries.get(entry.id)!.title;
     const base = noteName(title);
     const kept = (committed.get(entry.id) ?? []).find((file) =>
       couldBeUniqueName(file, base, entry.id),
@@ -281,12 +287,13 @@ export function assignNames(input: {
   }
   const paths = new Map<string, string>();
   for (const entry of live) {
-    if (isDeleted(notes.get(entry.id)!)) continue;
+    const held = summaries.get(entry.id)!;
+    if (held.deleted) continue;
     const dir = entry.folderId === null ? '' : (dirs.get(entry.folderId) ?? '');
     const path = notePath(dir, names.get(entry.id)!.name);
     paths.set(
       entry.id,
-      `${root}${isBase(notes.get(entry.id)!) ? `${path.slice(0, -'.md'.length)}${BASE_EXT}` : path}`,
+      `${root}${held.base ? `${path.slice(0, -'.md'.length)}${BASE_EXT}` : path}`,
     );
   }
   return { folders, dirs, names, paths };

@@ -1177,6 +1177,8 @@ export class LocalServer {
   private trashList() {
     const out: Array<Record<string, unknown>> = [];
     for (const entry of readWorkspace(this.workspace).notes) {
+      // A note not in Trash is passed by its summary, without decoding it (A1792).
+      if (!this.engine.replica.summary(entry.id)?.deleted) continue;
       const doc = this.ops.note(entry.id);
       if (!doc || !isDeleted(doc) || isPurged(this.workspace, entry.id)) continue;
       const info = this.notebook.describe(entry.id, entry.folderId);

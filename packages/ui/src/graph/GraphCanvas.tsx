@@ -9,7 +9,8 @@
  */
 import { counted } from '@penmoss/core/words';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { createLayout, type Layout, type LayoutNode } from './layout';
+import { type Layout, type LayoutNode } from './layout';
+import { openLayout } from './worker-layout';
 import type { GraphData } from './model';
 import {
   drawGraph,
@@ -20,7 +21,7 @@ import {
   type Transform,
 } from './renderer';
 import { readTheme, watchTheme } from './theme';
-import { clampZoom, openingTicks } from './view';
+import { clampZoom } from './view';
 
 export interface GraphCanvasProps {
   readonly data: GraphData;
@@ -43,6 +44,8 @@ interface GraphInspector {
   /** Milliseconds of work (layout step plus drawing) for recent frames. */
   frameTimes(): number[];
   readonly nodeCount: number;
+  /** Whether the layout runs in a worker (a big graph) rather than on the page. */
+  readonly inWorker: boolean;
 }
 
 const CLICK_SLOP = 4;
@@ -168,6 +171,9 @@ export function GraphCanvas({ data, groups, centre, groupName, onOpen, label }: 
       get nodeCount() {
         return state.layout?.nodes.length ?? 0;
       },
+      get inWorker() {
+        return state.layout?.inWorker ?? false;
+      },
     };
     Object.defineProperty(canvas, 'penmossGraph', { value: inspector, configurable: true });
 
@@ -188,13 +194,12 @@ export function GraphCanvas({ data, groups, centre, groupName, onOpen, label }: 
       (state.layout?.nodes ?? []).map((node) => [node.node.id, { x: node.x, y: node.y }]),
     );
     state.layout?.stop();
-    const layout = createLayout(data, centre, previous);
+    // Big graphs move into place in a worker (A1794): each new position asks for a frame.
+    const layout = openLayout(data, centre, previous, () => state.schedule());
     state.layout = layout;
     const byId = new Map(layout.nodes.map((node) => [node.node.id, node]));
     state.hovered = null;
     state.focused = state.focused ? (byId.get(state.focused.node.id) ?? null) : null;
-    // Small graphs open settled; big ones settle a little, then move into place.
-    layout.settle(openingTicks(layout.nodes.length));
     if (previous.size === 0) state.autoFit = true;
     if (state.autoFit) {
       state.transform = fitTransform(layout.nodes, state.size.width, state.size.height);

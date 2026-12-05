@@ -48,6 +48,7 @@ import { useTreeCommands } from './tree-commands';
 import { useTreeDrop } from './tree-drop';
 import { onTreeKeyDown } from './tree-keys';
 import { useTreeSelection } from './tree-selection';
+import { useDrawnRows } from './virtual-rows';
 import { findRow, rowElement } from './tree-dom';
 import { EmptyFolderRow, FolderTreeRow, NewFolderRow, NoteTreeRow, type RowPlace } from './TreeRow';
 import { revealNotebooks, useOnRevealNote } from '../shell/reveal-notebooks';
@@ -73,6 +74,8 @@ type Draft =
   | { readonly mode: 'rename'; readonly id: string };
 
 const MESSAGE_MS = 6000;
+/** The new folder's row while its name is typed. */
+const DRAFT_KEY = 'draft';
 
 export interface FolderTreeProps {
   /** The open note. */
@@ -523,7 +526,8 @@ export function FolderTree({
   const onClick = (event: MouseEvent<HTMLDivElement>) => {
     cause.current = 'click';
     const target = event.target as HTMLElement;
-    if (target.closest('input, .row-actions')) return;
+    // Rows not drawn yet (a fast scroll) are no top level to click.
+    if (target.closest('input, .row-actions, .tree-gap')) return;
     const row = rowOf(rowElement(event));
     if (!row) {
       // The space below the rows is the top level (T52): new notes and folders go there.
@@ -635,52 +639,108 @@ export function FolderTree({
     draggable: draft === null && renamingNote === null,
   });
 
-  const draftRow = (parentId: string | null, level: number) =>
-    draft?.mode === 'create' && draft.parentId === parentId ? (
-      <NewFolderRow key="draft" level={level} onCommit={commitDraft} onCancel={cancelDraft} />
-    ) : null;
-
-  const content: ReactNode[] = [draftRow(null, 1)];
+  // Every row as something to draw, so only those that show are (A1793, virtual-rows.ts).
+  const items: Array<{ readonly key: string; readonly draw: () => ReactNode }> = [];
+  const draftRow = (parentId: string | null, level: number) => {
+    if (draft?.mode === 'create' && draft.parentId === parentId) {
+      items.push({
+        key: DRAFT_KEY,
+        draw: () => (
+          <NewFolderRow
+            key={DRAFT_KEY}
+            level={level}
+            onCommit={commitDraft}
+            onCancel={cancelDraft}
+          />
+        ),
+      });
+    }
+  };
+  draftRow(null, 1);
   for (const row of rows) {
     if (row.kind === 'folder') {
-      content.push(
-        <FolderTreeRow
-          key={row.key}
-          row={row}
-          place={place(row)}
-          picked={pickedFolders.includes(row.id)}
-          chosen={row.id === current}
-          keyShortcuts={folderKeys}
-          renaming={draft?.mode === 'rename' && draft.id === row.id}
-          onRename={commitDraft}
-          onCancelRename={cancelDraft}
-          onNewNote={rowNewNote}
-        />,
-      );
-      content.push(draftRow(row.id, row.level + 1));
+      items.push({
+        key: row.key,
+        draw: () => (
+          <FolderTreeRow
+            key={row.key}
+            row={row}
+            place={place(row)}
+            picked={pickedFolders.includes(row.id)}
+            chosen={row.id === current}
+            keyShortcuts={folderKeys}
+            renaming={draft?.mode === 'rename' && draft.id === row.id}
+            onRename={commitDraft}
+            onCancelRename={cancelDraft}
+            onNewNote={rowNewNote}
+          />
+        ),
+      });
+      draftRow(row.id, row.level + 1);
       // An open folder with nothing in it says so (#231), where its first row would be.
       if (
         row.expanded &&
         !row.hasChildren &&
         !(draft?.mode === 'create' && draft.parentId === row.id)
       ) {
-        content.push(<EmptyFolderRow key={`${row.key}:empty`} level={row.level + 1} />);
+        const key = `${row.key}:empty`;
+        items.push({ key, draw: () => <EmptyFolderRow key={key} level={row.level + 1} /> });
       }
     } else {
+      items.push({
+        key: row.key,
+        draw: () => (
+          <NoteTreeRow
+            key={row.key}
+            row={row}
+            place={place(row)}
+            selected={selected.includes(row.id)}
+            open={row.id === activeId}
+            renaming={renamingNote === row.id}
+            onRename={(name) => commitNoteRename(row.id, name)}
+            onCancelRename={cancelNoteRename}
+          />
+        ),
+      });
+    }
+  }
+  // Drawn wherever they are: focus and the keys go on from the tab stop, the open note's row is
+  // scrolled to, and a row renamed or dragged must not go while it is.
+  const pinnedKeys = new Set(
+    [
+      tabStop,
+      activeId === null ? null : rowKey({ kind: 'note', id: activeId }),
+      renamingNote === null ? null : rowKey({ kind: 'note', id: renamingNote }),
+      draft?.mode === 'rename' ? rowKey({ kind: 'folder', id: draft.id }) : null,
+      draft?.mode === 'create' ? DRAFT_KEY : null,
+      drop.dragging,
+    ].filter((key): key is string => key !== null),
+  );
+  const pinned: number[] = [];
+  items.forEach((item, index) => {
+    if (pinnedKeys.has(item.key)) pinned.push(index);
+  });
+  const { spans, rowHeight } = useDrawnRows(treeRef, items.length, pinned);
+  const content: ReactNode[] = [];
+  let drawnTo = 0;
+  const gap = (to: number) => {
+    if (to > drawnTo) {
       content.push(
-        <NoteTreeRow
-          key={row.key}
-          row={row}
-          place={place(row)}
-          selected={selected.includes(row.id)}
-          open={row.id === activeId}
-          renaming={renamingNote === row.id}
-          onRename={(name) => commitNoteRename(row.id, name)}
-          onCancelRename={cancelNoteRename}
+        <div
+          key={`gap:${drawnTo}`}
+          className="tree-gap"
+          style={{ height: (to - drawnTo) * rowHeight }}
+          aria-hidden="true"
         />,
       );
     }
+  };
+  for (const span of spans) {
+    gap(span.from);
+    for (let index = span.from; index < span.to; index++) content.push(items[index]!.draw());
+    drawnTo = span.to;
   }
+  gap(items.length);
 
   const loading = !notes.isLoaded && !loaded;
   const empty = rows.length === 0 && draft === null;

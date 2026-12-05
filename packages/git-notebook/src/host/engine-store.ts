@@ -23,6 +23,8 @@ export interface EngineKv {
 const META = 'meta';
 const WORKSPACE = 'workspace';
 const NOTE = 'note:';
+/** A note's summary beside its doc (A1792), written in the same transaction. */
+const SUMMARY = 'summary:';
 const ATTACHMENT = 'attachment:';
 /** Each record's `rev` when the engine last took it in, or wrote it (A851). */
 const ADOPTED = 'adopted';
@@ -38,7 +40,11 @@ export class EngineStorage implements NotebookStorage {
     for (const [key, value] of await this.kv.entries(NOTE)) {
       if (value instanceof Uint8Array) notes.set(key.slice(NOTE.length), value);
     }
-    return { workspace: workspace ?? null, notes, meta };
+    const summaries = new Map<string, unknown>();
+    for (const [key, value] of await this.kv.entries(SUMMARY)) {
+      summaries.set(key.slice(SUMMARY.length), value);
+    }
+    return { workspace: workspace ?? null, notes, meta, summaries };
   }
 
   async save(change: NotebookChange): Promise<void> {
@@ -48,6 +54,10 @@ export class EngineStorage implements NotebookStorage {
     for (const [id, bytes] of change.notes) {
       if (bytes) puts.push([`${NOTE}${id}`, bytes]);
       else deletes.push(`${NOTE}${id}`);
+    }
+    for (const [id, summary] of change.summaries ?? []) {
+      if (summary) puts.push([`${SUMMARY}${id}`, summary]);
+      else deletes.push(`${SUMMARY}${id}`);
     }
     await this.kv.write(puts, deletes);
   }

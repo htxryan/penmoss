@@ -2,7 +2,8 @@
  * A sync on a big notebook does only what changed (A1791): 2,000 notes in 200 folders, each with
  * a heading, paragraphs and links, through system git, as the Mac syncs. A sync with nothing new,
  * and one after an edit, each a median of five. And making notes stays linear: the last 500 of
- * 2,000 cost no more than twice the first 500. A wall-clock budget (A1244): `task budgets` runs
+ * 2,000 cost no more than twice the first 500. A restart opens and syncs it from what it stored
+ * without decoding a note (A1792), a median of five. A wall-clock budget (A1244): `task budgets` runs
  * it, never `task check`.
  */
 import { afterAll, describe, expect, it } from 'vitest';
@@ -60,10 +61,12 @@ describe(`a notebook of ${NOTES} notes`, () => {
       env: { ...ISOLATED },
     });
     await transport.init();
+    const storage = new MemoryStorage();
+    const secrets = new MemorySecrets();
     const engine = await GitNotebookEngine.open({
       transport,
-      storage: new MemoryStorage(),
-      secrets: new MemorySecrets(),
+      storage,
+      secrets,
       writer: { kind: 'device', label: 'Mac' },
       create: { id: '01JBNOTEBOOK00000000000001', name: 'Big' },
     });
@@ -98,11 +101,30 @@ describe(`a notebook of ${NOTES} notes`, () => {
       });
       edits.push(await timed(() => engine.sync()));
     }
+    await engine.save();
+    const restarts: number[] = [];
+    for (let n = 0; n < 5; n++) {
+      let decoded = -1;
+      restarts.push(
+        await timed(async () => {
+          const again = await GitNotebookEngine.open({
+            transport,
+            storage,
+            secrets,
+            writer: { kind: 'device', label: 'Mac' },
+          });
+          await again.sync();
+          decoded = again.replica.decodedCount;
+        }),
+      );
+      expect(decoded).toBe(0);
+    }
     console.log(
-      `${NOTES} notes: made in ${quarters.map(Math.round).join(', ')} ms a quarter; nothing new ${Math.round(median(idle.slice(1)))} ms; an edit ${Math.round(median(edits.slice(1)))} ms`,
+      `${NOTES} notes: made in ${quarters.map(Math.round).join(', ')} ms a quarter; nothing new ${Math.round(median(idle.slice(1)))} ms; an edit ${Math.round(median(edits.slice(1)))} ms; a restart ${Math.round(median(restarts))} ms`,
     );
     expect(quarters[3]!).toBeLessThan(quarters[0]! * 2);
     expect(median(idle.slice(1))).toBeLessThan(150);
     expect(median(edits.slice(1))).toBeLessThan(400);
+    expect(median(restarts)).toBeLessThan(600);
   }, 600_000);
 });

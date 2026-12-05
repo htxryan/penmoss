@@ -7,11 +7,12 @@
       The graph page (T40 P7, A478) loads only from the APK and talks only to the
       app, as the editor page does (A293): no network, no frames, no plug-ins.
       Titles come from other devices and agents and are drawn on a canvas or set
-      as text, never as markup.
+      as text, never as markup. Its one worker is its own script, the layout of a
+      big graph (A1794), from the APK like the page.
     -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"
+      content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'self'; manifest-src 'none'; base-uri 'none'; form-action 'none'"
     />
     <title>Penmoss graph</title>
     <script type="module" src="./src/graph-main.ts"></script>

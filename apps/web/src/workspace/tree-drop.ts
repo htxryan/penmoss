@@ -24,6 +24,8 @@ type DropHint = { readonly key: string; readonly zone: DropZone } | 'root' | nul
 
 export interface TreeDrop {
   readonly dropHint: DropHint;
+  /** The row being dragged: drawn while it is, wherever the tree scrolls (A1793). */
+  readonly dragging: string | null;
   readonly onDragStart: (event: DragEvent<HTMLDivElement>) => void;
   readonly onDragEnd: () => void;
   readonly onDragOver: (event: DragEvent<HTMLElement>) => void;
@@ -48,6 +50,7 @@ export function useTreeDrop({
   focusRow: (key: string) => void;
 }): TreeDrop {
   const [dropHint, setDropHint] = useState<DropHint>(null);
+  const [dragging, setDragging] = useState<string | null>(null);
   const dragged = useRef<ItemRef | null>(null);
 
   const dropTarget = (event: DragEvent<HTMLElement>): DropTarget => {
@@ -69,6 +72,7 @@ export function useTreeDrop({
     const row = rowOf(rowElement(event));
     if (!row) return;
     dragged.current = { kind: row.kind, id: row.id };
+    setDragging(row.key);
     // A drag moves the row dragged, alone: a highlighted selection must not suggest otherwise
     // (review N5); the menu's Move takes a selection.
     if (selected.length > 1) setSelection(row.kind === 'note' ? [row.id] : []);
@@ -80,6 +84,7 @@ export function useTreeDrop({
 
   const onDragEnd = () => {
     dragged.current = null;
+    setDragging(null);
     setDropHint(null);
   };
 
@@ -115,5 +120,5 @@ export function useTreeDrop({
     if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropHint(null);
   };
 
-  return { dropHint, onDragStart, onDragEnd, onDragOver, onDragLeave, onDrop };
+  return { dropHint, dragging, onDragStart, onDragEnd, onDragOver, onDragLeave, onDrop };
 }

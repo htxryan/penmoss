@@ -9,7 +9,8 @@
  * Per-frame state lives here, not in the DOM: input only asks for a frame, so
  * one draw per frame however many touch events arrive.
  */
-import { createLayout, type Layout, type LayoutNode } from '@penmoss/ui/graph/layout';
+import { type Layout, type LayoutNode } from '@penmoss/ui/graph/layout';
+import { openLayout } from '@penmoss/ui/graph/worker-layout';
 import { buildGraph, type GraphData, type GraphScope } from '@penmoss/ui/graph/model';
 import {
   drawGraph,
@@ -20,7 +21,7 @@ import {
   type Transform,
 } from '@penmoss/ui/graph/renderer';
 import { FALLBACK_THEME, readTheme } from '@penmoss/ui/graph/theme';
-import { clampZoom, openingTicks } from '@penmoss/ui/graph/view';
+import { clampZoom } from '@penmoss/ui/graph/view';
 import { applyThemeTo, builtInTheme, parseTheme } from '@penmoss/ui/theme';
 import {
   GRAPH_VERSION,
@@ -208,11 +209,11 @@ export class GraphHost {
       (this.layout?.nodes ?? []).map((node) => [node.node.id, { x: node.x, y: node.y }]),
     );
     this.layout?.stop();
-    const layout = createLayout(this.data, centre, previous);
+    // Big graphs move into place in a worker (A1794): each new position asks for a frame.
+    const layout = openLayout(this.data, centre, previous, () => this.schedule());
     this.layout = layout;
     const kept = this.selected?.node.id;
     this.selected = kept ? (layout.nodes.find((node) => node.node.id === kept) ?? null) : null;
-    layout.settle(openingTicks(layout.nodes.length));
     if (previous.size === 0) this.autoFit = true;
     if (this.autoFit) this.fit();
     this.showChip();

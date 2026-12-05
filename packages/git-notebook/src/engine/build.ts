@@ -411,7 +411,7 @@ export class Build {
   /** Purged notes go before any of their logs are applied (G0's change 7). */
   private dropPurged(): void {
     this.purged = purgedIds(this.replica.workspace);
-    for (const id of this.purged) if (this.replica.note(id)) this.replica.dropNoteFromGit(id);
+    for (const id of this.purged) if (this.replica.has(id)) this.replica.dropNoteFromGit(id);
   }
 
   /** Copies brought back after a store was cleared (A886): withheld, or dropped when empty. */
@@ -435,7 +435,7 @@ export class Build {
   private async applyNoteLogs(noteLogs: ReadonlyArray<[string, string]>): Promise<void> {
     const { replica, purged, byDoc } = this;
     const back = new Set(
-      [...byDoc.keys()].filter((id) => id !== '' && !purged.has(id) && !replica.note(id)),
+      [...byDoc.keys()].filter((id) => id !== '' && !purged.has(id) && !replica.has(id)),
     );
     const toApply = [
       ...noteLogs.filter(([, id]) => !purged.has(id) && !back.has(id)),
@@ -462,10 +462,13 @@ export class Build {
   private async reapplyStuck(): Promise<void> {
     const { replica, purged, byDoc } = this;
     if (!this.head) return;
-    const stuck = [
-      ...(hasPendingStructs(replica.workspace) ? [''] : []),
-      ...replica.noteIds().filter((id) => !purged.has(id) && hasPendingStructs(replica.note(id)!)),
-    ].filter((id) => byDoc.has(id));
+    // A note not decoded yet is asked through its summary (A1792): decoded only if it held back.
+    const held: string[] = [];
+    for (const id of replica.noteIds()) {
+      await this.breathe();
+      if (!purged.has(id) && byDoc.has(id) && replica.hasPending(id)) held.push(id);
+    }
+    const stuck = [...(hasPendingStructs(replica.workspace) && byDoc.has('') ? [''] : []), ...held];
     if (stuck.length === 0) return;
     const paths = stuck.flatMap((id) => byDoc.get(id)!.map(([path]) => path));
     const read = await this.readLogs(paths);
@@ -595,10 +598,16 @@ export class Build {
     // changed (A1791): 10,000 names took tens of milliseconds every sync.
     const namesKey = `${replica.workspaceVersion}:${replica.notesVersion}`;
     const knownNames = namesOf.get(replica);
-    const named =
-      knownNames?.key === namesKey && knownNames.foreign === foreign
-        ? knownNames.named
-        : namesAt(replica, layout, this.purged, foreign);
+    const fresh = !(knownNames?.key === namesKey && knownNames.foreign === foreign);
+    // Every note's summary, read first with pauses for the page: those with none stored that
+    // matches (after an update to Penmoss) are decoded for it, once (A1792).
+    if (fresh) {
+      for (const id of replica.noteIds()) {
+        await this.breathe();
+        replica.summary(id);
+      }
+    }
+    const named = fresh ? namesAt(replica, layout, this.purged, foreign) : knownNames.named;
     namesOf.set(replica, { key: namesKey, foreign, named });
     // The fork only when there is a claim to write (A1791): at 10,000 notes a fork of the
     // WorkspaceDoc took tens of milliseconds every sync, and most syncs claim nothing new.
@@ -618,14 +627,15 @@ export class Build {
       if (id) touched.add(id);
     }
     const changedNotes = [...this.applied, ...this.dirtyAt.keys()];
+    const linksOf = (id: string) => replica.summary(id)?.links;
     const all = this.everything || this.writeInfo;
     const set = all
       ? null
       : this.options.mutation === 'narrow-render'
         ? new Set(changedNotes)
-        : renderSet({ named, notes: replica.notes, changed: changedNotes, headPath, touched });
+        : renderSet({ named, linksOf, changed: changedNotes, headPath, touched });
     const own = set
-      ? renderSet({ named, notes: replica.notes, changed: changedNotes, headPath })
+      ? renderSet({ named, linksOf, changed: changedNotes, headPath })
       : new Set<string>();
     const wanted = new Set<string>();
     for (const [id, path] of named.paths) {
@@ -676,7 +686,7 @@ export class Build {
       docKey === '' ? layout.workspace(writer.id) : layout.note(docKey, writer.id);
     const docKeys = [
       '',
-      ...[...candidates].filter((id) => replica.note(id) && !purged.has(id)).sort(),
+      ...[...candidates].filter((id) => replica.has(id) && !purged.has(id)).sort(),
     ];
     const needed = new Set<string>();
     for (const docKey of docKeys) for (const [path] of byDoc.get(docKey) ?? []) needed.add(path);
