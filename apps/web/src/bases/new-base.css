@@ -1,6 +1,11 @@
 /* Guided New Base (PEN-274): the dialog, one height on every step, from the app's tokens and type
    roles. Its folder tree is the first run's Pick Folder (`.fr-*`, sources.css). */
 
+/* It takes focus when it opens (Escape reaches it); the dialog itself is no control to ring. */
+.new-base-dlg:focus-visible {
+  outline: none;
+}
+
 .new-base-dlg {
   width: min(42rem, 100%);
   height: min(36rem, 76vh);
