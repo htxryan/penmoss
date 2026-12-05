@@ -75,13 +75,22 @@ async function treeOrder(page: Page, ids: readonly string[]): Promise<string[]> 
   return [...seen.keys()];
 }
 
+/**
+ * The first launch reads all 600 notes in from git before the tree has rows: 1.7 s here and 3.8 s
+ * on a CPU four times slower, so a busy CI runner passes expect's 5 s. Waits for that, not for
+ * the tree.
+ */
+const FIRST_LAUNCH = 30_000;
+
 async function open(page: Page) {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/');
-  await expect(treeOf(page).getByRole('treeitem').first()).toBeVisible();
+  await expect(treeOf(page).getByRole('treeitem').first()).toBeVisible({ timeout: FIRST_LAUNCH });
   // Every seeded note is in: the last one's row exists (drawn or not, the tree is that tall).
   await expect
-    .poll(() => treeOf(page).evaluate((tree) => tree.getBoundingClientRect().height))
+    .poll(() => treeOf(page).evaluate((tree) => tree.getBoundingClientRect().height), {
+      timeout: FIRST_LAUNCH,
+    })
     .toBeGreaterThan(NOTES * 20);
 }
 
