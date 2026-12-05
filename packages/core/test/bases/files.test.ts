@@ -21,10 +21,17 @@ const note = (over: Partial<BaseNote> & Pick<BaseNote, 'id' | 'title'>): BaseNot
 
 describe('a base’s files', () => {
   it('names each note by its rendered path, or its title before one', () => {
-    const [dune, untitled, rendered] = baseFilesOf([
+    const [dune, untitled, rendered, suffixed] = baseFilesOf([
       note({ id: 'a', title: 'Dune: Book 1', folderPath: 'Reading/Sci-Fi', tags: ['#books'] }),
       note({ id: 'b', title: '  ' }),
-      note({ id: 'c', title: 'Old', path: 'Archive/Old (2).md' }),
+      note({ id: 'c', title: 'Old', folderPath: 'Archive', path: 'Archive/Old (2).md' }),
+      // A folder whose directory on disk has an id suffix: the folder as Penmoss shows it (#346).
+      note({
+        id: 'd',
+        title: 'Plan',
+        folderPath: 'Projects/Plan',
+        path: 'Projects (5CY3Z8W171AF1)/Plan/Plan.md',
+      }),
     ]);
     expect(dune).toMatchObject({
       name: 'Dune Book 1.md',
@@ -38,6 +45,7 @@ describe('a base’s files', () => {
     });
     expect(untitled).toMatchObject({ name: 'Untitled.md', folder: '' });
     expect(rendered).toMatchObject({ name: 'Old (2).md', folder: 'Archive' });
+    expect(suffixed).toMatchObject({ path: 'Projects/Plan/Plan.md', folder: 'Projects/Plan' });
   });
 
   it('resolves links to paths, keeps unresolved targets, and works out backlinks', () => {

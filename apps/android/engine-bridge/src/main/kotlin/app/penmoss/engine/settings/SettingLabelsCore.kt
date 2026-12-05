@@ -19,6 +19,7 @@ internal object SettingLabelsCore {
         "capture.destination" to "Quick Capture",
         "capture.pageText" to "Save Page Text",
         "capture.screenshot" to "Save Screenshot",
+        "bases.guided" to "Guided New Base",
         "note.fullWidth" to "Note Width",
         "symbols.list" to "Symbols",
         "font.interface" to "Interface Font",

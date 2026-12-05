@@ -5,6 +5,10 @@ description: Show notes as a table, a board or cards, filtered, sorted and group
 
 A base shows the notes that match its filter as a table, a board or cards of their [properties](/docs/organise/). It is a `.base` file in Obsidian's format, so Obsidian opens the same base.
 
+## New Base
+
+To make a blank base without **New Base…**'s steps, turn off **Settings → Note → Guided New Base**.
+
 ## Filters and new notes
 
 A view shows the notes that match both the filter for **All Views** and its own. **New Note** sets the properties the filter pins, such as `status` for **status is Reading**, and goes where **Base Settings…** says, or in the filter's folder.

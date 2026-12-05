@@ -42,6 +42,7 @@ import { captureNoteId, type NotebookAnswer } from '../src/git/server';
 import contract from '../../contract/git-engine-v1.json';
 import settingsContract from '../../contract/settings-v1.json';
 import baseScreenContract from '../../contract/base-screen-v1.json';
+import newBaseContract from '../../contract/new-base-v1.json';
 
 // The engine's real git work (hashing, packing, two engines over one remote) takes about 0.2 s a
 // test alone and several seconds when the gate's other suites share the CPUs, past vitest's 5 s
@@ -2075,6 +2076,105 @@ describe('a base’s rows on the engine page (PEN-268)', () => {
     });
     const refused = await phone.call('queryBase', { id: notes[0]!.id });
     expect((refused.json?.['error'] as { code: string }).code).toBe('not_a_base');
+  });
+});
+
+describe('Guided New Base on the engine page (PEN-274)', () => {
+  it('gives the steps’ facts for a source, and makes the base the steps chose', async () => {
+    const phone = fakeApp({ remote: new MemoryRemote() });
+    await phone.app.call('open', { notebookId: NOTEBOOK, name: 'Work', create: true });
+    await settle(phone.app);
+    await phone.call('createFolder', { id: FOLDER, name: 'Reading', parentId: null });
+    await phone.call('setPropertySchema', {
+      name: 'status',
+      type: 'select',
+      options: [
+        { value: 'To Read', colour: 'blue' },
+        { value: 'Reading', colour: 'ochre' },
+        { value: 'Finished', colour: 'moss' },
+      ],
+    });
+    const books: [string, string, string | null][] = [
+      ['Dune', 'Reading', FOLDER],
+      ['Piranesi', 'Finished', FOLDER],
+      ['Roadmap', '', null],
+    ];
+    const notes = books.map(([title, status, folderId], i) => {
+      const doc = new Y.Doc();
+      const id = `01JBOOK${i}AAAAAAAAAAAAAAAAAA`;
+      initNote(doc, { id, created: '2026-10-29T10:00:00-05:00', kind: 'note' }, title);
+      if (status) setProperty(doc, 'status', status);
+      return { id, update: [toBase64(Y.encodeStateAsUpdate(doc))], folderId };
+    });
+    await phone.call('batch', { notes });
+
+    expect((await phone.call('guideNewBase', { source: { kind: 'tag' } })).status).toBe(400);
+    const guide = await phone.call('guideNewBase', { source: { kind: 'folder', path: 'Reading' } });
+    expect(guide.status).toBe(200);
+    expect(guide.json).toMatchObject({
+      total: 3,
+      folders: [{ path: 'Reading', count: 2 }],
+      tags: [],
+      count: 2,
+      properties: [{ id: 'status', type: 'select', kind: 'Select', count: 2 }],
+      lanes: [
+        { id: 'status', label: 'status', values: ['Reading', 'Finished'] },
+        { id: 'file.folder', label: 'Folder', values: ['Reading'] },
+      ],
+      picture: 'none',
+      name: 'Reading',
+      sourceWords: 'In Reading (2 notes)',
+      layouts: [
+        { type: 'table', label: 'Table' },
+        { type: 'kanban', label: 'Board' },
+        { type: 'cards', label: 'Cards' },
+      ],
+    });
+    const words = await phone.call('guideNewBase', {
+      source: { kind: 'folder', path: 'Reading' },
+      choice: {
+        source: { kind: 'folder', path: 'Reading' },
+        properties: [],
+        layout: 'kanban',
+        lanes: 'status',
+      },
+    });
+    expect(words.json?.['layoutWords']).toBe('Board, lanes from status');
+    // The answers as the phone decodes and draws them (NewBaseSheetTest): a contract.
+    const guides = { folder: guide.json, words: words.json };
+    if (process.env['PENMOSS_WRITE_CONTRACTS']) {
+      writeFileSync(
+        resolvePath(process.cwd(), '../contract/new-base-v1.json'),
+        `${JSON.stringify(guides, null, 2)}\n`,
+      );
+    }
+    expect(guides).toEqual(newBaseContract);
+
+    const bad = await phone.call('createBase', { folderId: FOLDER, choice: { layout: 'kanban' } });
+    expect(bad.status).toBe(400);
+    const made = await phone.call('createBase', {
+      folderId: FOLDER,
+      title: 'Reading Board',
+      choice: {
+        source: { kind: 'folder', path: 'Reading' },
+        properties: ['status'],
+        layout: 'kanban',
+        lanes: 'status',
+      },
+    });
+    expect(made.status).toBe(200);
+    const id = made.json!['id'] as string;
+    const rows = await phone.call('queryBase', { id });
+    expect(rows.json).toMatchObject({
+      view: { name: 'Board', type: 'kanban' },
+      total: 2,
+    });
+    const changes = (await phone.call('changes', { since: 0 })).json as {
+      notes: Array<{ id: string; title: string; kind?: string }>;
+    };
+    expect(changes.notes).toContainEqual(
+      expect.objectContaining({ id, title: 'Reading Board', kind: 'base' }),
+    );
   });
 });
 

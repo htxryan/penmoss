@@ -58,9 +58,18 @@ interface PenmossApi {
 
     /**
      * New Base (PEN-27): a base with one Table in [folderId] (null: the top level), filtered to
-     * that folder's notes, as the Mac's New Base makes it. Its id.
+     * that folder's notes, as the Mac's New Base makes it; or, with [choice], the base Guided New
+     * Base's steps chose, named [title] (PEN-274). Its id.
      */
-    suspend fun createBase(folderId: String?): CreatedBase = throw UnsupportedOperationException("createBase")
+    suspend fun createBase(folderId: String?, title: String? = null, choice: NewBaseChoice? = null): CreatedBase =
+        throw UnsupportedOperationException("createBase")
+
+    /**
+     * Guided New Base's steps for [source] (PEN-274): the notebook's folders and tags, and the
+     * source's notes, properties, lanes, picture and name, worked out by the engine page as the
+     * Mac's dialog does; with [choice], the Name step's summary words too.
+     */
+    suspend fun guideNewBase(source: NewBaseSource, choice: NewBaseChoice? = null): NewBaseGuide = throw UnsupportedOperationException("guideNewBase")
 
     /**
      * The types the notebook gives its properties (PEN-267, B6), each Select's and Multi-select's

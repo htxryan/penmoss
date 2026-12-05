@@ -19,7 +19,8 @@
     "quickAccess.showNotebook",
     "quickAccess.inDrawer",
     "capture.pageText",
-    "capture.screenshot"
+    "capture.screenshot",
+    "bases.guided"
   ],
   "defaults": {
     "theme.id": "penmoss",
@@ -72,7 +73,8 @@
     "quickAccess.showNotebook": false,
     "quickAccess.inDrawer": false,
     "capture.pageText": true,
-    "capture.screenshot": false
+    "capture.screenshot": false,
+    "bases.guided": true
   },
   "templateMaxChars": 10000,
   "settingsPerRequest": 20,
@@ -584,6 +586,10 @@
     "capture.screenshot": {
       "valid": [true, false, null],
       "invalid": ["true", 0, 1]
+    },
+    "bases.guided": {
+      "valid": [true, false, null],
+      "invalid": ["false", 0, 1]
     }
   },
   "customTheme": {

@@ -12,6 +12,8 @@ import {
   type BaseProperty,
   type ConditionKind,
   type FilterGroup,
+  type GuidedChoice,
+  type GuidedSource,
   type QueryJson,
   type QueryResult,
   type Value,
@@ -28,6 +30,7 @@ import {
   directionWords,
   filterTree,
   formulaCheck,
+  guidedFacts,
   laneKind,
   laneValue,
   noteProperty,
@@ -176,8 +179,25 @@ export class LocalBases {
     return found;
   }
 
+  /**
+   * Guided New Base's steps for a source (PEN-274): the folders and tags to choose from, and the
+   * source's notes, properties, lanes, picture and name, worked out as the Mac's dialog does.
+   */
+  guide(source: GuidedSource, choice?: GuidedChoice) {
+    const folders = readWorkspace(this.workspace).folders;
+    const paths = folders
+      .map((folder) => folderPath(folders, folder.id))
+      .filter((path): path is string => !!path);
+    return guidedFacts(this.liveFiles(), paths, this.schema(), source, choice);
+  }
+
+  /** Every live note as a base's file. */
+  private liveFiles(): BaseFile[] {
+    return this.files(null).files;
+  }
+
   /** The notes as a base's files, and the base's own file (`this`). */
-  files(info: NoteInfo, thisId?: string): { files: BaseFile[]; self: BaseFile | null } {
+  files(info: NoteInfo | null, thisId?: string): { files: BaseFile[]; self: BaseFile | null } {
     const folders = readWorkspace(this.workspace).folders;
     const encoder = new TextEncoder();
     const asNote = (note: NoteInfo, path?: string | null): BaseNote => ({
@@ -196,6 +216,7 @@ export class LocalBases {
       ...(note.picture ? { picture: note.picture } : {}),
     });
     const files = baseFilesOf(this.host.notes.live().map((note) => asNote(note)));
+    if (info === null) return { files, self: null };
     let self = thisId ? files.find((file) => file.id === thisId) : undefined;
     if (!self) {
       // The base's own file, as Obsidian's `this` is in the main area.

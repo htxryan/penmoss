@@ -130,7 +130,7 @@ fun FolderSheet(
             Column(Modifier.fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState())) {
                 onNewNoteHere?.let { SheetAction("New Note Here", "folderAction-newNote", event = "tree.folder-menu.new-note", tracked.done(it)) }
                 // Below New Note Here, as the Mac's folder menu has it (PEN-27).
-                onNewBaseHere?.let { SheetAction("New Base Here", "folderAction-newBase", event = "tree.folder-menu.new-base", tracked.done(it)) }
+                onNewBaseHere?.let { SheetAction(app.penmoss.ui.bases.newBaseWords(here = true), "folderAction-newBase", event = "tree.folder-menu.new-base", tracked.done(it)) }
                 // The web's name for it, beside New Note Here (T53 item 12).
                 SheetAction("New Folder Here", "folderAction-subfolder", event = "tree.folder-menu.new-folder", tracked.done(onNewSubfolder))
                 SheetAction("Rename", "folderAction-rename", event = "tree.folder-menu.rename", tracked.done(onRename))

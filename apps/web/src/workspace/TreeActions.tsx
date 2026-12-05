@@ -3,7 +3,8 @@ import { SORT_MODES } from '@penmoss/core/workspace';
 import { Icon } from '@penmoss/ui/icons';
 import { useRef, useState } from 'react';
 import { useNotes } from '../notes/hooks';
-import { newBase } from '../notes/new-base';
+import { useStartNewBase } from '../bases/start-new-base';
+import { useSource } from '../sources/hooks';
 import { navigate, notePath } from '../router';
 import { ContextMenu } from '../shell/ContextMenu';
 import { MenuItem } from '../shell/Menu';
@@ -41,6 +42,8 @@ export function TreeActions({
 }) {
   const notes = useNotes();
   const workspace = useWorkspace();
+  const source = useSource();
+  const newBases = useStartNewBase();
   const { tree } = useFolderTree(true);
   const current = currentFolder !== null && tree.byId.has(currentFolder) ? currentFolder : null;
   const currentName = current === null ? 'the Top Level' : (tree.byId.get(current)?.name ?? '');
@@ -142,11 +145,11 @@ export function TreeActions({
             onClick={() =>
               choose(() => {
                 onCurrentFolderChange(null);
-                newBase(notes, workspace, null);
+                newBases.start(source, notes, workspace, null);
               })
             }
           >
-            New Base
+            {newBases.guided ? 'New Base…' : 'New Base'}
           </MenuItem>
           <MenuItem
             icon="sort"

@@ -1,5 +1,5 @@
 import { Icon } from '@penmoss/ui/icons';
-import { newBase } from '../notes/new-base';
+import { useStartNewBase } from '../bases/start-new-base';
 import type { FolderNode } from '@penmoss/core/workspace';
 import { FOLDER_TRASH_DAYS, WorkspaceError } from '@penmoss/model/workspace';
 import {
@@ -134,6 +134,7 @@ export function FolderTree({
   const [describing, setDescribing] = useState<FolderNode | null>(null);
   // The other open notebooks, which a note or folder can move or be copied to (T68, #230).
   const source = useSource();
+  const newBases = useStartNewBase();
   const sourcesState = useSourcesState();
   const others = sourcesState.all.filter((each) => each !== source);
   const selection = useTreeSelection(rows, activeId);
@@ -372,7 +373,7 @@ export function FolderTree({
     setMenu(null);
     onCurrentFolderChange(id);
     setExpanded([id], true);
-    newBase(notes, workspace, id);
+    newBases.start(source, notes, workspace, id);
   };
 
   /** A new folder in `id` (null, the top level), named in place (T53 item 12: New Folder Here). */
@@ -808,6 +809,7 @@ export function FolderTree({
               }}
               onNewNote={newNoteIn}
               onNewBase={newBaseIn}
+              guidedNewBase={newBases.guided}
               onNewFolder={newFolderIn}
               onTransfer={
                 others.length > 0 ? (id, mode) => askTransfer([{ kind: 'folder', id }], mode) : null
@@ -1016,6 +1018,7 @@ function FolderMenuItems({
   onDescribeAll,
   onNewNote,
   onNewBase,
+  guidedNewBase,
   onNewFolder,
   onTransfer,
   onRename,
@@ -1029,6 +1032,8 @@ function FolderMenuItems({
   onNewNote: (id: string) => void;
   /** A base filtered to the folder (PEN-27, B2). */
   onNewBase: (id: string) => void;
+  /** New Base opens Guided New Base's steps (PEN-274): its item ends in …. */
+  guidedNewBase: boolean;
   /** A folder inside it (T53 item 12). */
   onNewFolder: (id: string) => void;
   /** With its notes and subfolders, to another open notebook (T68, #230); null with none. */
@@ -1052,7 +1057,7 @@ function FolderMenuItems({
         data-event="tree.folder-menu.new-base"
         onClick={() => onNewBase(id)}
       >
-        New Base Here
+        {guidedNewBase ? 'New Base Here…' : 'New Base Here'}
       </MenuItem>
       <MenuItem
         icon="folderPlus"

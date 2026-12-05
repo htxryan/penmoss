@@ -7,6 +7,7 @@ import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonDecoder
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonEncoder
 import kotlinx.serialization.json.JsonNull
@@ -359,6 +360,108 @@ data class PropertySchemaSet(
 /** The engine page's `createBase` answer (PEN-27): the new base's id. */
 @Serializable
 data class CreatedBase(val id: String)
+
+/** Guided New Base's notes (PEN-274): a folder's (by path, its folders' too), a tag's, or every note. */
+data class NewBaseSource(val kind: String, val path: String = "", val tag: String = "") {
+    val json: JsonObject
+        get() = JsonObject(
+            buildMap {
+                put("kind", JsonPrimitive(kind))
+                if (kind == FOLDER) put("path", JsonPrimitive(path))
+                if (kind == TAG) put("tag", JsonPrimitive(tag))
+            },
+        )
+
+    companion object {
+        const val FOLDER = "folder"
+        const val TAG = "tag"
+        const val EVERY = "every"
+        fun folder(path: String) = NewBaseSource(FOLDER, path = path)
+        fun tag(tag: String) = NewBaseSource(TAG, tag = tag)
+        val every = NewBaseSource(EVERY)
+    }
+}
+
+/**
+ * What Guided New Base's steps chose (PEN-274): the notes, the properties shown after Name, the
+ * first view's layout (`table`, `kanban`, `cards`), a Board's lanes (a property or `file.folder`)
+ * and Cards' pictures (`none`, `first`, or `p:<property>`, as the Mac's Picture From).
+ */
+data class NewBaseChoice(
+    val source: NewBaseSource,
+    val properties: List<String>,
+    val layout: String,
+    val lanes: String? = null,
+    val picture: String? = null,
+) {
+    val json: JsonObject
+        get() = JsonObject(
+            buildMap {
+                put("source", source.json)
+                put("properties", JsonArray(properties.map(::JsonPrimitive)))
+                put("layout", JsonPrimitive(layout))
+                lanes?.let { put("lanes", JsonPrimitive(it)) }
+                picture?.let {
+                    put(
+                        "picture",
+                        if (it.startsWith("p:")) JsonObject(mapOf("property" to JsonPrimitive(it.removePrefix("p:")))) else JsonPrimitive(it),
+                    )
+                }
+            },
+        )
+}
+
+/** A folder in Guided New Base's tree: its path, and how many notes it holds, its folders' too. */
+@Serializable
+data class NewBaseFolder(val path: String, val count: Int = 0)
+
+/** A tag Guided New Base offers, and how many notes have it. */
+@Serializable
+data class NewBaseTag(val tag: String, val count: Int = 0)
+
+/** A property the chosen notes have: its type, its kind as Properties says it, and how many have it. */
+@Serializable
+data class NewBaseProperty(val id: String, val type: String = "text", val kind: String = "", val count: Int = 0)
+
+/** A Board's lane choice (a Select, or Folder) and the lanes it makes, in order. */
+@Serializable
+data class NewBaseLanes(val id: String, val label: String, val values: List<String> = emptyList())
+
+/** One of the Notes step's three ways (`folder`, `tag`, `every`) and its words. */
+@Serializable
+data class NewBaseScope(val kind: String, val label: String)
+
+/** One of the Layout step's layouts (`table`, `kanban`, `cards`), its name and its line. */
+@Serializable
+data class NewBaseLayout(val type: String, val label: String, val help: String = "")
+
+/**
+ * The engine page's `guideNewBase` answer (PEN-274): what Guided New Base's steps show for a
+ * source, their words from core, as the Mac's dialog has them. [layoutWords] comes with a choice.
+ */
+@Serializable
+data class NewBaseGuide(
+    val scopes: List<NewBaseScope> = emptyList(),
+    val layouts: List<NewBaseLayout> = emptyList(),
+    val total: Int = 0,
+    val folders: List<NewBaseFolder> = emptyList(),
+    val tags: List<NewBaseTag> = emptyList(),
+    val count: Int = 0,
+    val properties: List<NewBaseProperty> = emptyList(),
+    val lanes: List<NewBaseLanes> = emptyList(),
+    val picture: JsonElement = JsonPrimitive("none"),
+    val name: String = "",
+    val sourceWords: String = "",
+    val layoutWords: String? = null,
+) {
+    /** Cards' first picture source, as [NewBaseChoice.picture] says it. */
+    val pictureChoice: String
+        get() = when (val each = picture) {
+            is JsonObject -> (each["property"] as? JsonPrimitive)?.content?.let { "p:$it" } ?: "none"
+            is JsonPrimitive -> each.content
+            else -> "none"
+        }
+}
 
 /**
  * `POST /api/transfer/take`'s answer (PEN-217): each note's and folder's copy by its original's

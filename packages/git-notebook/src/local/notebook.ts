@@ -22,7 +22,14 @@ import type { PeriodKind } from '@penmoss/core/periodic';
 import type { TagPromptNote } from '@penmoss/core/ai-description';
 import type { DescribedTag } from '@penmoss/core/tags';
 import { folderPath, type SortMode } from '@penmoss/core/workspace';
-import { type QueryJson, emptyBase, folderFilter } from '@penmoss/core/bases';
+import {
+  type GuidedChoice,
+  type GuidedSource,
+  type QueryJson,
+  emptyBase,
+  folderFilter,
+  guidedBase,
+} from '@penmoss/core/bases';
 import type { BaseChange } from '@penmoss/model/base-edit';
 import { type BaseScreen, LocalBases, checkedBaseYaml } from './bases';
 import {
@@ -897,12 +904,14 @@ export class LocalNotebook {
 
   /**
    * New Base (PEN-27, B2): a base with one Table in `folderId` (null: the top level), filtered to
-   * that folder's notes, as the Mac's New Base makes it. Returns its id.
+   * that folder's notes, as the Mac's New Base makes it; or, with `guided`, the base Guided New
+   * Base's steps chose (PEN-274). Returns its id.
    */
   createBase(input: {
     readonly folderId: string | null;
     readonly title?: string;
     readonly yaml?: string;
+    readonly guided?: GuidedChoice;
   }): string {
     const folderId = input.folderId;
     const path =
@@ -910,13 +919,20 @@ export class LocalNotebook {
     if (folderId !== null && path === null) {
       throw new LocalError(422, 'folder_not_found', 'No such folder');
     }
-    const base = emptyBase(ulid(this.clock()), path ? folderFilter(path) : undefined);
+    const base = input.guided
+      ? guidedBase(input.guided, ulid(this.clock()))
+      : emptyBase(ulid(this.clock()), path ? folderFilter(path) : undefined);
     const title = input.title?.replace(/[\r\n]+/g, ' ').trim() ?? '';
     // A file that can't be a base is refused before anything is made.
     if (input.yaml !== undefined) checkedBaseYaml(input.yaml, () => '');
     const id = this.notes.op(() => this.ops.createNote({ title, folderId, kind: 'base', base }));
     if (input.yaml !== undefined) this.bases.writeYaml(id, input.yaml);
     return id;
+  }
+
+  /** Guided New Base's steps for a source (PEN-274): folders, tags, properties, lanes, name. */
+  guideNewBase(source: GuidedSource, choice?: GuidedChoice) {
+    return this.bases.guide(source, choice);
   }
 
   /** The notebook's bases (`list_bases`): each one's title, folder, file and views. */

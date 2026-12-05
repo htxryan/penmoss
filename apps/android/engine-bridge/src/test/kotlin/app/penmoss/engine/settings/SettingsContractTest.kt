@@ -62,6 +62,7 @@ class SettingsContractTest {
         assertFalse(none.quickAccessInDrawer)
         assertTrue(none.capturePageText)
         assertFalse(none.captureScreenshot)
+        assertTrue(none.guidedNewBase)
     }
 
     /** Save Page Text and Save Screenshot (PEN-213): booleans, as core's `capturePageTextOf` reads them. */
@@ -71,6 +72,7 @@ class SettingsContractTest {
         for ((key, read) in listOf<Pair<String, (Settings) -> Boolean>>(
             SettingKeys.CAPTURE_PAGE_TEXT to { it.capturePageText },
             SettingKeys.CAPTURE_SCREENSHOT to { it.captureScreenshot },
+            SettingKeys.GUIDED_NEW_BASE to { it.guidedNewBase },
         )) {
             val cases = values.getValue(key).jsonObject
             for (valid in cases.getValue("valid").jsonArray) {

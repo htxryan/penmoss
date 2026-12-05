@@ -45,6 +45,7 @@ val SETTINGS_INDEX: List<SettingEntry> = listOf(
     entry("Recent Notes", "Home", SettingsRoutes.DISPLAY, "How many Home lists", "recent count"),
     entry("Note Width", "Note", SettingsRoutes.NOTE, "The theme’s width or the full width", "full width", "wide", "layout"),
     entry("Description Under the Title", "Note", SettingsRoutes.NOTE, "The note’s description under its title", "description", "under the title", "metadata", "ai"),
+    entry("Guided New Base", "Note", SettingsRoutes.NOTE, "New Base asks for its notes, properties and layout", "new base", "base", "wizard", "steps", "blank base", "database"),
     entry("Symbols", "Symbols", SettingsRoutes.SYMBOLS, "Mark a line with a symbol at its start", "line symbols", "glyph", "emoji", "star"),
     entry("Add a Symbol or List Item", "Symbols", SettingsRoutes.SYMBOLS, "Up to nine: a symbol, Checkbox, Bulleted or Numbered List Item"),
     entry("Change Their Shortcuts", "Symbols", SettingsRoutes.SYMBOLS, null, "symbol keys", "keys"),

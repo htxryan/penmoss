@@ -13,6 +13,7 @@ import {
   type Foreign,
   type Named,
 } from '../names';
+import { purgedFile } from '../purge';
 import type { NotebookReplica } from '../replica';
 
 /** The `.md` files at head under the notebook's directory, outside `.penmoss/`. */
@@ -35,10 +36,15 @@ export function foreignAt(
 ): Foreign {
   const registered = readWorkspace(replica.workspace).notes.map((note) => note.id);
   const known = new Set([...replica.noteIds(), ...purged, ...registered]);
-  // A base's file has no frontmatter: it is Penmoss's where Penmoss last put it (B3).
+  // A base's file has no frontmatter: it is Penmoss's where Penmoss last put it (B3), a base
+  // deleted for good included, so the render that lands the purge removes it (#346).
   const bases = new Map<string, string>();
   for (const id of registered) {
     const at = storedNotePath(replica.workspace, id);
+    if (at?.endsWith(BASE_EXT)) bases.set(`${layout.root}${at}`, id);
+  }
+  for (const id of purged) {
+    const at = purgedFile(replica.workspace, id);
     if (at?.endsWith(BASE_EXT)) bases.set(`${layout.root}${at}`, id);
   }
   const ids = (path: string) => (path.endsWith(BASE_EXT) ? (bases.get(path) ?? null) : idOf(path));

@@ -72,8 +72,11 @@ test('a base: made, its columns shown, filtered, a cell edited, and both files i
   await newNote(page, 'Piranesi', 'A house of halls.');
   await addProperty(page, 'status', 'Text', 'Finished');
 
-  // New Base, from the palette: a Table of the notebook's notes, named.
+  // New Base, from the palette: its steps (PEN-274), skipped for the blank Table of the
+  // notebook's notes, then named.
   await runCommand(page, 'New Base');
+  await expect(page.getByTestId('new-base-dialog')).toBeVisible();
+  await page.getByTestId('new-base-blank').click();
   await expect(page.getByTestId('base-page')).toBeVisible({ timeout: 30_000 });
   await page.getByTestId('base-menu').click();
   await page.getByRole('menuitem', { name: 'Rename Base' }).click();

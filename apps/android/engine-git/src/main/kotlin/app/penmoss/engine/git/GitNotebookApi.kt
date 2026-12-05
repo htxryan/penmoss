@@ -30,6 +30,9 @@ import app.penmoss.engine.api.ClipRead
 import app.penmoss.engine.api.DailyNoteRef
 import app.penmoss.engine.api.DeviceSettingsReply
 import app.penmoss.engine.api.CreatedBase
+import app.penmoss.engine.api.NewBaseChoice
+import app.penmoss.engine.api.NewBaseGuide
+import app.penmoss.engine.api.NewBaseSource
 import app.penmoss.engine.api.DuplicatedNote
 import app.penmoss.engine.api.FiledNote
 import app.penmoss.engine.api.FolderPatch
@@ -154,8 +157,18 @@ class GitNotebookApi(
     override suspend fun duplicateNote(noteId: String): DuplicatedNote =
         read("duplicateNote", DuplicatedNote.serializer()) { put("id", noteId) }
 
-    override suspend fun createBase(folderId: String?): CreatedBase =
-        read("createBase", CreatedBase.serializer()) { put("folderId", folderId?.let(::JsonPrimitive) ?: JsonNull) }
+    override suspend fun createBase(folderId: String?, title: String?, choice: NewBaseChoice?): CreatedBase =
+        read("createBase", CreatedBase.serializer()) {
+            put("folderId", folderId?.let(::JsonPrimitive) ?: JsonNull)
+            title?.let { put("title", it) }
+            choice?.let { put("choice", it.json) }
+        }
+
+    override suspend fun guideNewBase(source: NewBaseSource, choice: NewBaseChoice?): NewBaseGuide =
+        read("guideNewBase", NewBaseGuide.serializer()) {
+            put("source", source.json)
+            choice?.let { put("choice", it.json) }
+        }
 
     override suspend fun propertySchema(): List<SchemaProperty> =
         read("propertySchema", PropertySchemaList.serializer()).properties

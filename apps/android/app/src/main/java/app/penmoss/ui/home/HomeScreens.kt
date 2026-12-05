@@ -175,7 +175,7 @@ fun HomeScreen(ui: HomeUi, actions: HomeActions) {
                                 )
                                 // New Base (PEN-27): a base over every note, as the Mac's notebook menu makes it.
                                 DropdownMenuItem(
-                                    text = { Text("New Base") },
+                                    text = { Text(app.penmoss.ui.bases.newBaseWords(here = false)) },
                                     onClick = trackedClick("tree.more.new-base") {
                                         more = false
                                         actions.onNewBase()

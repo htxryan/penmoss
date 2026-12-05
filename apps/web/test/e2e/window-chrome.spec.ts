@@ -280,7 +280,7 @@ test.describe('with a notebook', () => {
     await more.click();
     const menu = page.getByRole('menu', { name: 'More Notebook Actions' });
     const items = menu.getByRole('menuitem');
-    await expect(items).toHaveText(['Rename…', 'New Base', 'Sort Order…', 'Trash']);
+    await expect(items).toHaveText(['Rename…', 'New Base…', 'Sort Order…', 'Trash']);
     expect(
       await items.evaluateAll((all) =>
         all.map((each) => each.querySelector('[data-icon]')?.getAttribute('data-icon')),
@@ -326,7 +326,7 @@ test.describe('with a notebook', () => {
     await page.keyboard.press('ArrowDown');
     await expect(items.first()).toBeFocused();
     await page.keyboard.press('ArrowDown');
-    await expect(menu.getByRole('menuitem', { name: 'New Base' })).toBeFocused();
+    await expect(menu.getByRole('menuitem', { name: 'New Base…' })).toBeFocused();
     await page.keyboard.press('ArrowDown');
     await expect(menu.getByRole('menuitem', { name: 'Sort Order…' })).toBeFocused();
     await page.keyboard.press('Enter');

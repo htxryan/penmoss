@@ -106,7 +106,7 @@ describe('the notebook’s actions (T52, T53)', () => {
     expect(menu.dataset['testid']).toBe('context-menu');
     expect(menu.getAttribute('aria-label')).toBe('More Notebook Actions');
     // No rename here: this row was given none (a git notebook's row is, SourceSection).
-    expect(menuItems()).toEqual(['New Base', 'Sort Order…', 'Trash']);
+    expect(menuItems()).toEqual(['New Base…', 'Sort Order…', 'Trash']);
     const items = [...menu.querySelectorAll<HTMLElement>('[role="menuitem"]')];
     for (const item of items) {
       expect(item.classList).toContain('menu-item');

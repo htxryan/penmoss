@@ -30,6 +30,8 @@ import {
   captureScreenshotOf,
   FULL_WIDTH_SETTING,
   fullWidthOf,
+  GUIDED_NEW_BASE_SETTING,
+  guidedNewBaseOf,
   templateOf,
   templateSetting,
   TIME_ZONE_SETTING,
@@ -85,6 +87,7 @@ const READERS: ReadonlyArray<readonly [string, () => unknown]> = [
   [QUICK_ACCESS_IN_DRAWER_SETTING, () => quickAccessInDrawer(unset)],
   [CAPTURE_PAGE_TEXT_SETTING, () => capturePageTextOf(unset)],
   [CAPTURE_SCREENSHOT_SETTING, () => captureScreenshotOf(unset)],
+  [GUIDED_NEW_BASE_SETTING, () => guidedNewBaseOf(unset)],
 ];
 
 describe('apps/android/contract/settings-v1.json (A1014)', () => {

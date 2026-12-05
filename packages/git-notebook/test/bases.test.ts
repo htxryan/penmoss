@@ -92,6 +92,49 @@ views:
     expect(mine).toEqual([expect.stringMatching(/^Reading \(\w+\)\.base$/)]);
   });
 
+  it('a base deleted for good takes its file, so its folder keeps its name (#346)', async () => {
+    const nb = testNotebook();
+    const a = await nb.open('A', { create: true });
+    const folder = a.ops.createFolder({ name: 'Projects', parentId: null });
+    a.ops.createNote({ title: 'Plan', markdown: 'x', folderId: folder });
+    const base = a.ops.createNote({ title: 'Untitled', kind: 'base', folderId: folder });
+    await a.engine.sync();
+    expect([...nb.rendered().keys()].sort()).toEqual([
+      'Projects/Plan.md',
+      'Projects/Untitled.base',
+    ]);
+    a.ops.purge(base);
+    await a.engine.sync();
+    a.ops.createNote({ title: 'Later', markdown: 'y', folderId: folder });
+    await a.engine.sync();
+    // Left behind, the file was a stranger's, holding "Projects": the folder moved to a suffix.
+    expect([...nb.rendered().keys()].sort()).toEqual(['Projects/Later.md', 'Projects/Plan.md']);
+  });
+
+  it('filters by the folder Penmoss shows, though its directory on disk has a suffix (#346)', async () => {
+    const nb = testNotebook();
+    const a = await nb.open('A', { create: true });
+    await a.engine.sync();
+    // A file Penmoss didn't write holds "Projects", so Penmoss's folder gets a suffix on disk.
+    await nb.remote.commitAs(nb.branch, { 'Projects/notes.txt': 'mine\n' });
+    const notebook = new LocalNotebook(a.ops, nb.clock);
+    const projects = a.ops.createFolder({ name: 'Projects', parentId: null });
+    const plan = a.ops.createFolder({ name: 'Plan', parentId: projects });
+    const note = a.ops.createNote({ title: 'Roadmap', markdown: 'x', folderId: plan });
+    const id = a.ops.createNote({
+      title: 'Plan',
+      kind: 'base',
+      folderId: plan,
+      base: emptyBase('v1', { and: ['file.inFolder("Projects/Plan")'] }),
+    });
+    await a.engine.sync();
+    expect([...nb.rendered().keys()]).toEqual(
+      expect.arrayContaining([expect.stringMatching(/^Projects \(\w+\)\/Plan\/Roadmap\.md$/)]),
+    );
+    const rows = notebook.queryBase({ id }).rows;
+    expect(rows.map((row) => row.id)).toEqual([note]);
+  });
+
   it('a client from before bases renders nothing once a newer one has written the notebook', async () => {
     expect(RENDER_VERSION).toBe(5);
     const nb = testNotebook();

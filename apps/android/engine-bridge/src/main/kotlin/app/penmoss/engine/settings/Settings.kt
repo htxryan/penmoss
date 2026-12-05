@@ -50,6 +50,9 @@ object SettingKeys {
     const val CAPTURE_PAGE_TEXT = "capture.pageText"
     const val CAPTURE_SCREENSHOT = "capture.screenshot"
 
+    /** Whether New Base opens the guided steps (PEN-274): on unless `false`. */
+    const val GUIDED_NEW_BASE = "bases.guided"
+
     /** A custom theme, validated by the server, is sent under this prefix and its id. */
     const val CUSTOM_THEME_PREFIX = "theme.custom."
 
@@ -58,7 +61,7 @@ object SettingKeys {
         THEME, MODE, TIME_ZONE, DAILY_TEMPLATE, WEEKLY_TEMPLATE, CAPTURE, FULL_WIDTH, SYMBOLS,
         INTERFACE_FONT, NOTE_FONT, NOTE_FONT_SIZE, QUICK_ACCESS,
         SECTION_ORDER, HIDDEN_SECTIONS, RECENT_COUNT, QUICK_ACCESS_NOTEBOOK, QUICK_ACCESS_IN_DRAWER,
-        CAPTURE_PAGE_TEXT, CAPTURE_SCREENSHOT,
+        CAPTURE_PAGE_TEXT, CAPTURE_SCREENSHOT, GUIDED_NEW_BASE,
     )
 }
 
@@ -114,6 +117,7 @@ object SettingDefaults {
         SettingKeys.QUICK_ACCESS_IN_DRAWER to JsonPrimitive(false),
         SettingKeys.CAPTURE_PAGE_TEXT to JsonPrimitive(true),
         SettingKeys.CAPTURE_SCREENSHOT to JsonPrimitive(false),
+        SettingKeys.GUIDED_NEW_BASE to JsonPrimitive(true),
     )
 }
 
@@ -209,6 +213,10 @@ data class Settings(val values: JsonObject = JsonObject(emptyMap())) {
     /** Whether a capture holding a link starts with Save Screenshot ticked (PEN-213): only for `true`. */
     val captureScreenshot: Boolean
         get() = (values[SettingKeys.CAPTURE_SCREENSHOT] as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull == true
+
+    /** Whether New Base opens the guided steps (PEN-274): on unless `false`, as core's `guidedNewBaseOf`. */
+    val guidedNewBase: Boolean
+        get() = (values[SettingKeys.GUIDED_NEW_BASE] as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull != false
 
     /** Whether the Display shortcut [key] shows (A576): only `false` hides one, as core's `sidebarShows`. */
     fun shows(key: String): Boolean {

@@ -146,7 +146,7 @@ fun FolderScreen(
                                 )
                                 // New Base Here (PEN-27): the folder menu's, as on the Mac.
                                 DropdownMenuItem(
-                                    text = { Text("New Base Here") },
+                                    text = { Text(app.penmoss.ui.bases.newBaseWords(here = true)) },
                                     onClick = trackedClick("tree.folder-menu.new-base") {
                                         menu = false
                                         onNewBase()

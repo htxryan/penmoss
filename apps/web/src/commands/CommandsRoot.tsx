@@ -16,6 +16,8 @@ import {
 } from 'react';
 import { CaptureDialog } from '../capture/CaptureDialog';
 import { FeedbackDialog, type FeedbackSnapshot } from '../feedback/FeedbackDialog';
+import { NewBaseDialog } from '../bases/NewBaseDialog';
+import { type NewBaseAsk, newBaseRequest } from '../bases/new-base-request';
 import { FeedbackToasts } from '../feedback/FeedbackToasts';
 import { captureWindow, openedFromLabel, openingFacts } from '../feedback/open';
 import { useFeedback } from '../feedback/service';
@@ -38,6 +40,7 @@ import { SettingsCommands } from '../pages/SettingsCommands';
 import { SearchOverlay } from '../search/SearchOverlay';
 import { tagSearch, type TagSearch } from '../search/show-tag';
 import { NoteSourceScopeOr } from '../sources/NoteSourceScope';
+import { SourceScopeOr } from '../sources/context';
 import { useNoteSource, useSourcesState } from '../sources/hooks';
 import { JournalScope } from '../sources/JournalScope';
 import { useGitNotebookCommands } from '../sources/git-commands';
@@ -162,6 +165,8 @@ type Overlay =
   | { readonly kind: 'importObsidian' }
   | { readonly kind: 'move'; readonly noteIds: readonly string[] }
   | { readonly kind: 'feedback'; readonly snapshot: FeedbackSnapshot }
+  /** Guided New Base's steps (PEN-274), in the notebook and folder New Base was chosen in. */
+  | { readonly kind: 'newBase'; readonly ask: NewBaseAsk }
   | null;
 
 /** How long "Moved to …" shows. */
@@ -403,6 +408,17 @@ export function CommandOverlays({ currentNoteId }: { currentNoteId: string | nul
       }),
     [],
   );
+  // New Base, chosen anywhere with Guided New Base on (PEN-274): its steps.
+  useEffect(
+    () =>
+      newBaseRequest.subscribe(() => {
+        const ask = newBaseRequest.get();
+        if (!ask) return;
+        newBaseRequest.set(null);
+        latestOpen.current({ kind: 'newBase', ask });
+      }),
+    [],
+  );
   // A tag chosen anywhere (the sidebar, a note's chips, ⌘-click on #tag, the Tags page): Search
   // lists its notes (finding 9 of Ryan's review of #192).
   useEffect(
@@ -520,6 +536,12 @@ export function CommandOverlays({ currentNoteId }: { currentNoteId: string | nul
         );
       case 'feedback':
         return <FeedbackDialog snapshot={overlay.snapshot} onClose={(restore) => close(restore)} />;
+      case 'newBase':
+        return (
+          <SourceScopeOr source={overlay.ask.source}>
+            <NewBaseDialog folderId={overlay.ask.folderId} onClose={(restore) => close(restore)} />
+          </SourceScopeOr>
+        );
       case 'move':
         // In the notes' own source (A826): a tree's selection may be another section's.
         return (
