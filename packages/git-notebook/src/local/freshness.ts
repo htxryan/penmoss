@@ -94,15 +94,16 @@ export async function freshened(
       await sleep(options.everyMs ?? FRESH_EVERY_MS);
     }
   }
-  const pulled = pulledWords(fresh ? await fresh.pulledAt().catch(() => null) : null, now());
+  // A host without freshness (the relay syncs on every call) says nothing of when it pulled.
+  const pulled = fresh ? pulledWords(await fresh.pulledAt().catch(() => null), now()) : '';
   if ('error' in outcome) {
     return {
       ...outcome,
-      error: `${outcome.error}\n${pulled} A note written moments ago may not be pushed yet by the app that wrote it: ask the user to keep it open there until it syncs, then call again.`,
+      error: `${outcome.error}\n${pulled}${pulled ? ' ' : ''}A note written moments ago may not be pushed yet by the app that wrote it: ask the user to keep it open there until it syncs, then call again.`,
     };
   }
   return withData(outcome, {
-    notice: `This copy of the note is older than the reference (asOf ${clock(asOf)}; this copy changed ${String(outcome.data['updatedAt'])}). ${pulled} The app that wrote it may not have pushed the newest edits yet: read it again shortly, or ask the user to keep it open there until it syncs.`,
+    notice: `This copy of the note is older than the reference (asOf ${clock(asOf)}; this copy changed ${String(outcome.data['updatedAt'])}). ${pulled}${pulled ? ' ' : ''}The app that wrote it may not have pushed the newest edits yet: read it again shortly, or ask the user to keep it open there until it syncs.`,
   });
 }
 

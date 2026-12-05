@@ -100,7 +100,7 @@ class AgentReferenceInstrumentedTest {
             SystemClock.sleep(2_000)
             // The proof's screenshot, while the reference and the snackbar are on screen (A1255).
             ProofShot.take()
-            assertTrue(reference.endsWith("{\"id\":\"ETD7-SXF7SQ9W\"}"))
+            assertTrue(reference, reference.endsWith("{\"id\":\"ETD7-SXF7SQ9W\",\"asOf\":\"2025-12-03T13:58:40Z\"}"))
         }
     }
 
