@@ -8,9 +8,59 @@ import type { GitTransport } from '../transport';
 import { isUpdate } from '../yjs';
 import { formatBytes } from '@penmoss/core/words';
 
+/**
+ * The most bytes of blobs kept (A1787): every version of a log a long session pushed would stay
+ * otherwise. The least recently used go first; a build reads again what it needs.
+ */
+const BLOB_CACHE_BYTES = 64 * 1024 * 1024;
+
+/** Blobs by id, the least recently used dropped once they pass `limit` bytes. */
+class BlobCache {
+  private readonly entries = new Map<string, Uint8Array>();
+  private bytes = 0;
+
+  constructor(private readonly limit: number) {}
+
+  get(id: string): Uint8Array | undefined {
+    const bytes = this.entries.get(id);
+    if (bytes) {
+      this.entries.delete(id);
+      this.entries.set(id, bytes);
+    }
+    return bytes;
+  }
+
+  has(id: string): boolean {
+    return this.entries.has(id);
+  }
+
+  set(id: string, bytes: Uint8Array): void {
+    this.delete(id);
+    this.entries.set(id, bytes);
+    this.bytes += bytes.byteLength;
+    for (const [oldest, kept] of this.entries) {
+      if (this.bytes <= this.limit || oldest === id) break;
+      this.entries.delete(oldest);
+      this.bytes -= kept.byteLength;
+    }
+  }
+
+  delete(id: string): void {
+    const bytes = this.entries.get(id);
+    if (!bytes) return;
+    this.entries.delete(id);
+    this.bytes -= bytes.byteLength;
+  }
+
+  /** The bytes kept now. */
+  get size(): number {
+    return this.bytes;
+  }
+}
+
 export class BlobReader {
   /** Blob bytes read during this process, by git blob id (logs are content-addressed). */
-  private readonly blobs = new Map<string, Uint8Array>();
+  private readonly blobs: BlobCache;
   /** Blobs that are not Yjs updates, by git blob id: why (A822). */
   private readonly unreadable = new Map<string, string>();
 
@@ -18,7 +68,15 @@ export class BlobReader {
     private readonly layout: Layout,
     /** The largest log read. */
     private readonly maxLogBytes: number,
-  ) {}
+    cacheBytes: number = BLOB_CACHE_BYTES,
+  ) {
+    this.blobs = new BlobCache(cacheBytes);
+  }
+
+  /** The bytes of blobs kept now. */
+  get cachedBytes(): number {
+    return this.blobs.size;
+  }
 
   /** Reads blobs at `head`, from this process's cache where it has them. */
   async read(
