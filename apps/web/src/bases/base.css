@@ -14,34 +14,50 @@
 }
 
 .bx-head {
+  /* The header (PEN-278): name, the view's stats, Options and New Note in one docked bar. */
   display: flex;
-  align-items: baseline;
-  gap: 12px;
-  flex-wrap: wrap;
-  padding: 20px 24px 12px;
+  align-items: stretch;
+  gap: 10px;
+  min-height: 40px;
+  padding-left: 16px;
+  border-bottom: 1px solid var(--pm-border-soft);
+  background: var(--pm-bg);
 }
 .bx-head h2 {
+  align-self: center;
+  flex: 0 1 auto;
+  min-width: 0;
   margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.bx-head .t-meta {
+.bx-stats {
+  align-self: center;
+  flex: 0 999 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--pm-muted);
 }
 .bx-head .note-actions {
-  margin-left: auto;
-  align-self: center;
+  display: flex;
+  align-items: center;
+  border-left: 1px solid var(--pm-border-soft);
 }
 .bx-titleinput {
+  align-self: center;
   min-width: 16rem;
-  height: auto;
+  height: var(--pm-control-sm);
 }
 
-/* The bar: view tabs on the left, Options and New Note on the right, one row. */
+/* The bar of view tabs, under the header. */
 .bx-bar {
   position: relative;
   display: flex;
   align-items: stretch;
-  min-height: 40px;
-  border-top: 1px solid var(--pm-border-soft);
+  min-height: 36px;
   border-bottom: 1px solid var(--pm-border);
   background: var(--pm-bg);
 }
@@ -123,6 +139,7 @@
 }
 .bx-tools {
   display: flex;
+  flex: none;
   align-items: stretch;
 }
 .bx-anchor {
@@ -989,31 +1006,54 @@
   padding: 9px 10px 10px;
 }
 
-/* A narrow window: the view tabs take a row of their own, Options and New Note fill the next. */
-@media (max-width: 600px) {
-  .bx-bar {
-    flex-wrap: wrap;
-  }
-  .bx-viewbar {
-    flex: 1 1 100%;
-    border-bottom: 1px solid var(--pm-border-soft);
-  }
-  .bx-fill {
+/* The phone layout's app bar names the base (PEN-278): the header keeps the stats, Options and
+   New Note, and Base Actions at its end. */
+@media (max-width: 700px) {
+  .bx-head h2 {
     display: none;
   }
-  .bx-tools {
-    flex: 1 1 100%;
+  .bx-head .note-actions {
     min-height: 40px;
+    margin-left: auto;
   }
-  .bx-tools > * {
+}
+
+/* A narrow window: the stats and Base Actions keep the first row; Options and New Note share the
+   next, half each. */
+@media (max-width: 600px) {
+  .bx-head {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+  .bx-head > .bx-fill {
+    display: none;
+  }
+  .bx-stats {
     flex: 1 1 0;
   }
-  .bx-tools .bx-tool {
-    flex: 1 1 0;
-    justify-content: center;
+  .bx-tools {
+    order: 1;
+    display: grid;
+    flex: 1 1 calc(100% + 16px);
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    min-height: 40px;
+    margin-left: -16px;
+    border-top: 1px solid var(--pm-border-soft);
   }
   .bx-tools .bx-anchor > .menu-anchor,
   .bx-tools .bx-anchor > .menu-anchor > .bx-tool {
     flex: 1 1 0;
+    min-width: 0;
+  }
+  .bx-tools .bx-tool {
+    justify-content: center;
+  }
+  .bx-tools .bx-anchor > .menu-anchor > .bx-tool {
+    border-left: 0;
+  }
+  .bx-tools .bx-anchor .menu {
+    right: auto;
+    left: 0;
   }
 }

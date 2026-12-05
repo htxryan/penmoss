@@ -10,7 +10,7 @@ import app.penmoss.ui.common.BaseIcon
 
 /*
  * The base screen's line icons (PEN-271), drawn from the Mac's (packages/ui/src/icons/Icon.tsx):
- * each layout's, and the foot bar's Filter, Sort, Group and More.
+ * each layout's, Options (sliders) and its Filter, Sort and Group.
  */
 
 /** A rounded rectangle as path data, as an SVG `<rect rx>` draws it. */
@@ -44,6 +44,9 @@ internal val CardsIcon: ImageVector by lazy {
 internal val FilterIcon: ImageVector by lazy { lineIcon("Filter", "M4 5.5h16l-6 7.5v5l-4 1.5v-6.5z") }
 internal val SortIcon: ImageVector by lazy { lineIcon("Sort", "M7.5 4.5v15m0 0-3-3m3 3 3-3M16.5 19.5v-15m0 0-3 3m3-3 3 3") }
 internal val GroupIcon: ImageVector by lazy { lineIcon("Group", rect(3.5f, 4.5f, 17f, 6f, 1.5f) + rect(3.5f, 13.5f, 17f, 6f, 1.5f)) }
+
+/** Options (PEN-278): two sliders, as the Mac's Options shows. */
+internal val SlidersIcon: ImageVector by lazy { lineIcon("Options", "M4 7h10M18 7h2M4 17h4M12 17h8" + rect(14f, 5f, 4f, 4f, 2f) + rect(8f, 15f, 4f, 4f, 2f)) }
 
 /** More: three dots across, apart from the base's ⋮ (Base Actions) in the bar above. */
 internal val MoreIcon: ImageVector by lazy { lineIcon("More", rect(4.5f, 11.25f, 1.5f, 1.5f, 0.75f) + rect(11.25f, 11.25f, 1.5f, 1.5f, 0.75f) + rect(18f, 11.25f, 1.5f, 1.5f, 0.75f)) }

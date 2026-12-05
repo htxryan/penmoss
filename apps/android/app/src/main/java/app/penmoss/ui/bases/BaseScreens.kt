@@ -2,7 +2,6 @@ package app.penmoss.ui.bases
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -22,8 +20,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -38,7 +36,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -68,7 +65,7 @@ internal sealed interface BaseSheet {
     data class ColumnFilter(val property: String) : BaseSheet
     data object Sort : BaseSheet
     data object Group : BaseSheet
-    data object More : BaseSheet
+    data object Options : BaseSheet
     data object Properties : BaseSheet
     data object Results : BaseSheet
     data object ViewSettings : BaseSheet
@@ -81,9 +78,9 @@ internal sealed interface BaseSheet {
 }
 
 /**
- * A base's screen (PEN-27, PEN-271, B12): its name in the bar with Base Actions, the views as tabs
- * (each with its layout's icon and its name, scrolling when many) with Add View, the view's
- * layout, and the foot bar's Filter, Sort, Group and More, with New Note. It opens from the same
+ * A base's screen (PEN-27, PEN-271, B12, PEN-278): its name in the bar with New Note and Base
+ * Actions, the view's stats with Options under it, the views as tabs (each with its layout's icon
+ * and its name, scrolling when many) with Add View, and the view's layout. It opens from the same
  * `note/{id}` route as a note, so links, Recent and the back stack treat it as one.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -110,19 +107,10 @@ fun BaseRoute(
                 title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("baseTitle")) },
                 navigationIcon = { BackButton(onBack) },
                 actions = {
+                    if (reply != null) NewNoteButton { state.newNote(open = onOpenNote) }
                     TipIconButton(Icons.Default.MoreVert, "Base Actions", onClick = trackedClick("base.actions.open") { sheet = BaseSheet.Actions }, modifier = Modifier.testTag("baseActions"))
                 },
             )
-        },
-        bottomBar = { if (reply != null) BaseFootBar(reply, onOpen = { sheet = it }) },
-        floatingActionButton = {
-            if (reply != null) {
-                FloatingActionButton(
-                    onClick = trackedClick("base.new-note") { state.newNote(open = onOpenNote) },
-                    shape = RectangleShape,
-                    modifier = Modifier.testTag("baseNewNote").semantics { contentDescription = "New Note" },
-                ) { Icon(Icons.Default.Add, contentDescription = null) }
-            }
         },
         modifier = Modifier.testTag("baseScreen"),
     ) { padding ->
@@ -131,6 +119,7 @@ fun BaseRoute(
                 reply == null && state.problem != null -> EmptyMessage("Couldn’t read the base: ${state.problem!!.trimEnd('.')}.")
                 reply == null -> Box(Modifier.fillMaxSize())
                 else -> {
+                    StatsRow(reply, onOptions = { sheet = BaseSheet.Options })
                     ViewTabs(reply, onPick = state::pick, onAdd = { sheet = BaseSheet.NewView })
                     HorizontalDivider()
                     BaseBody(graph, state, reply, onOpenNote, onSheet = { sheet = it })
@@ -204,36 +193,48 @@ private fun ViewTabs(reply: BaseScreenReply, onPick: (String) -> Unit, onAdd: ()
     }
 }
 
-/** The foot bar: Filter (with how many conditions it holds), Sort, Group and More, filling it. */
+/** New Note in the app bar (PEN-278): the screen's one filled accent control, square as the Mac's. */
 @Composable
-private fun BaseFootBar(reply: BaseScreenReply, onOpen: (BaseSheet) -> Unit) {
-    val filters = reply.filters.all.count() + reply.filters.view.count()
-    Surface(tonalElevation = 2.dp) {
-        Row(
-            Modifier.fillMaxWidth().navigationBarsPadding().heightIn(min = 56.dp).testTag("baseFoot").semantics { contentDescription = "View Tools" },
-            horizontalArrangement = Arrangement.SpaceEvenly,
-        ) {
-            FootButton(FilterIcon, if (filters > 0) "Filter · $filters" else "Filter", "base.options.filter", "baseFootFilter") { onOpen(BaseSheet.Filter) }
-            FootButton(SortIcon, "Sort", "base.options.sort", "baseFootSort") { onOpen(BaseSheet.Sort) }
-            FootButton(GroupIcon, "Group", "base.options.group", "baseFootGroup") { onOpen(BaseSheet.Group) }
-            FootButton(MoreIcon, "More", "base.options.open", "baseFootMore") { onOpen(BaseSheet.More) }
-        }
+private fun NewNoteButton(onClick: () -> Unit) {
+    Surface(
+        onClick = trackedClick("base.new-note", onClick),
+        color = MaterialTheme.colorScheme.primary,
+        contentColor = MaterialTheme.colorScheme.onPrimary,
+        shape = RectangleShape,
+        modifier = Modifier.size(48.dp).testTag("baseNewNote").semantics { contentDescription = "New Note" },
+    ) {
+        Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Add, contentDescription = null) }
     }
 }
 
+/**
+ * The view's stats under the app bar (PEN-278), core's words joined as the Mac joins them, with
+ * Options at the row's end: Filter, Sort, Group, Properties, Results and the view's own actions.
+ */
 @Composable
-private fun androidx.compose.foundation.layout.RowScope.FootButton(icon: ImageVector, label: String, event: String, tag: String, onClick: () -> Unit) {
-    Column(
-        Modifier
-            .weight(1f)
-            .heightIn(min = 56.dp)
-            .selectable(selected = false, role = Role.Button, onClick = trackedClick(event, onClick))
-            .padding(vertical = 6.dp)
-            .testTag(tag),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Icon(icon, contentDescription = null, Modifier.size(20.dp))
-        Text(label, style = MaterialTheme.roles.meta, maxLines = 1)
+private fun StatsRow(reply: BaseScreenReply, onOptions: () -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).testTag("baseStatsRow"), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            reply.stats.joinToString(" · "),
+            style = MaterialTheme.roles.meta,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).padding(horizontal = 16.dp).testTag("baseStats"),
+        )
+        VerticalDivider(Modifier.height(44.dp), color = MaterialTheme.colorScheme.outlineVariant)
+        Row(
+            Modifier
+                .heightIn(min = 44.dp)
+                .selectable(selected = false, role = Role.Button, onClick = trackedClick("base.options.open", onOptions))
+                .padding(horizontal = 14.dp)
+                .testTag("baseOptions"),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(SlidersIcon, contentDescription = null, Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text("Options", style = MaterialTheme.roles.rowLabel)
+        }
     }
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 }

@@ -50,7 +50,7 @@ class BasesInstrumentedTest {
             screen.tagged("baseTable")
             screen.waitFor("the books in the Table") { screen.texts().takeIf { "Dune" in it && "Piranesi" in it && "Overstory" in it } }
             val table = screen.texts()
-            for (shown in listOf("Reading List", "Table", "Name", "status", "rating", "Reading", "Finished", "Filter", "Sort", "Group", "More")) {
+            for (shown in listOf("Reading List", "Table", "Name", "status", "rating", "Reading", "Finished", "Options")) {
                 assertTrue("$shown: $table", shown in table)
             }
             SystemClock.sleep(1_000)
@@ -77,11 +77,54 @@ class BasesInstrumentedTest {
 
             screen.tap("baseView-Table")
             screen.tagged("baseTable")
-            screen.tap("baseFootFilter")
+            screen.tap("baseOptions")
+            screen.dialogTap("Filter…")
             screen.dialogText("Filter Applies To")
             screen.dialogText("Add Condition")
             SystemClock.sleep(1_500)
             ProofShot.take()
+        }
+    }
+
+    /**
+     * PEN-278's Android proof: the base's header is docked and compact. The app bar holds New Note
+     * beside Base Actions, the row under it the view's stats ("3 Notes · Updated just now") with
+     * Options at its end, and the views sit below; there is no foot bar or floating button. Options
+     * opens the view's tools, and New Note makes a note in the base. Run with
+     * `task proof:android -- app.penmoss.ui.bases.BasesInstrumentedTest#theHeaderIsDockedWithStatsOptionsAndNewNote`.
+     */
+    @Test
+    fun theHeaderIsDockedWithStatsOptionsAndNewNote() {
+        val localId = runBlocking { makeNotebook("Header Proof ${System.nanoTime()}") }
+        val (base, _) = runBlocking { fill(localId) }
+
+        ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_ALL_NOTEBOOKS, true)).use {
+            instrumentation.runOnMainSync { GitNotebookActivity.open(inFront()!!, localId, note = base) }
+            val screen = OnScreen.inFront()
+            screen.tagged("baseTable")
+            screen.waitFor("the stats") { screen.texts().firstOrNull { it.startsWith("3 Notes") } }
+            val shown = screen.texts()
+            for (gone in listOf("Filter", "Sort", "Group", "More")) assertTrue("no foot bar ($gone): $shown", gone !in shown)
+            assertTrue("Options: $shown", "Options" in shown)
+            screen.tagged("baseNewNote")
+            SystemClock.sleep(1_000)
+            ProofShot.capture("pen-278-header")
+
+            screen.tap("baseOptions")
+            for (item in listOf("Filter…", "Sort…", "Group…", "Properties…", "Results…", "View Settings…")) screen.dialogText(item)
+            SystemClock.sleep(1_000)
+            ProofShot.capture("pen-278-options")
+            screen.dialogTap("Sort…")
+            screen.dialogText("Add Sort")
+            SystemClock.sleep(1_000)
+            ProofShot.capture("pen-278-sort")
+            screen.dialogTap("Done")
+
+            // New Note, from the app bar: a note in the base's folder, opened.
+            screen.tap("baseNewNote")
+            screen.waitFor("the new note") { screen.texts().firstOrNull { it.startsWith("New note in") } }
+            SystemClock.sleep(1_000)
+            ProofShot.capture("pen-278-new-note")
         }
     }
 

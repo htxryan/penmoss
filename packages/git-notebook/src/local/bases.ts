@@ -21,6 +21,7 @@ import {
   CONDITION_OPS,
   CONDITION_OP_NAMES,
   baseFilesOf,
+  baseStats,
   columnWidth,
   findProperty,
   baseProperties,
@@ -39,6 +40,7 @@ import {
   pictureOf,
   pictureSourceOf,
   propertyConditionKind,
+  propertyLabel,
   queryBase,
   queryJson,
   sourceName,
@@ -127,6 +129,8 @@ export interface BaseScreen extends QueryJson {
   >;
   /** Each column's width in pixels, as the Mac's Table draws it. */
   readonly widths: Readonly<Record<string, number>>;
+  /** The view's facts for the header (PEN-278), as the Mac shows them: "61 Notes", "1 Filter"… */
+  readonly stats: readonly string[];
   /** Where New Note puts a note now. */
   readonly newNote: {
     readonly folderId: string | null;
@@ -432,6 +436,12 @@ export class LocalBases {
           column.id,
           columnWidth(view, column.id, findProperty(properties, column.id)),
         ]),
+      ),
+      stats: baseStats(
+        base,
+        view,
+        result,
+        (id) => findProperty(properties, id)?.label ?? propertyLabel(base, id),
       ),
       newNote: place,
     };
