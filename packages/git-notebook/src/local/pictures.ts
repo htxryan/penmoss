@@ -6,8 +6,19 @@
  *
  * Photon, Rust's `image` in WebAssembly, decodes and encodes on every host the server runs on:
  * Node (the CLI and the Mac app, its WebAssembly inlined) and the relay's Worker (its `.wasm`
- * module). It loads on the first picture, not with the server.
+ * module). The host hands it over (`usePictures`), and it loads on the first picture: the web
+ * app and Android's editor bundle this package too, and never import it.
  */
+
+/** Photon's module, as the host loads it. */
+export type Photon = typeof import('@cf-wasm/photon');
+
+let loadPhoton: (() => Promise<Photon>) | null = null;
+
+/** The host's Photon, for `showPicture`: the CLI and the relay give it; without it, none. */
+export function usePictures(load: () => Promise<Photon>): void {
+  loadPhoton = load;
+}
 
 /** The most bytes a picture an agent is shown may be (5 MB once in base64). */
 export const MAX_PICTURE_BYTES = 3_750_000;
@@ -58,9 +69,10 @@ export async function showPicture(
   contentType: string,
   region?: Region,
 ): Promise<ShownPicture | null> {
-  let photon: typeof import('@cf-wasm/photon');
+  if (!loadPhoton) return null;
+  let photon: Photon;
   try {
-    photon = await import('@cf-wasm/photon');
+    photon = await loadPhoton();
   } catch {
     return null;
   }

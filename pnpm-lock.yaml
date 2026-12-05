@@ -317,6 +317,9 @@ importers:
 
   apps/relay:
     dependencies:
+      '@cf-wasm/photon':
+        specifier: 0.4.0
+        version: 0.4.0
       '@cloudflare/puppeteer':
         specifier: 1.4.0
         version: 1.4.0(bare-buffer@3.7.4)(supports-color@10.2.2)
@@ -333,9 +336,6 @@ importers:
         specifier: workspace:*
         version: link:../../packages/ui
     devDependencies:
-      '@cf-wasm/photon':
-        specifier: 0.4.0
-        version: 0.4.0
       '@cloudflare/vitest-plugin':
         specifier: 1.4.6
         version: 1.4.6(@cloudflare/workers-types@5.20261021.1)(@types/node@24.19.2)(vitest@5.0.5(@types/node@24.19.2)(happy-dom@21.0.4)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)))
@@ -504,6 +504,9 @@ importers:
 
   packages/cli:
     dependencies:
+      '@cf-wasm/photon':
+        specifier: 0.4.0
+        version: 0.4.0
       '@penmoss/core':
         specifier: workspace:*
         version: link:../core
@@ -721,9 +724,6 @@ importers:
 
   packages/git-notebook:
     dependencies:
-      '@cf-wasm/photon':
-        specifier: 0.4.0
-        version: 0.4.0
       '@penmoss/core':
         specifier: workspace:*
         version: link:../core
@@ -737,6 +737,9 @@ importers:
         specifier: 14.0.0-rc.29
         version: 14.0.0-rc.29
     devDependencies:
+      '@cf-wasm/photon':
+        specifier: 0.4.0
+        version: 0.4.0
       '@penmoss/embed':
         specifier: workspace:*
         version: link:../embed

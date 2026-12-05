@@ -9,10 +9,14 @@ import { periodicNoteId } from '@penmoss/core/periodic';
 import { describe, expect, it } from 'vitest';
 import { PhotonImage } from '@cf-wasm/photon';
 import { toBase64 } from '../src/base64';
+import { usePictures } from '../src/local/pictures';
 import { LocalError, LocalMcpServer, localTools, LocalNotebook } from '../src/local';
 import { setTagDescription } from '@penmoss/model/workspace';
 import { noteTextHash, setAiDescription, setHandDescription } from '@penmoss/model/description';
 import { NOTEBOOK_ID, testNotebook } from './support/notebooks';
+
+// The CLI and the relay hand Photon to read_attachment (A1784).
+usePictures(() => import('@cf-wasm/photon'));
 
 /** A `tools/call` result, as the MCP server answers it. */
 interface ToolResult {

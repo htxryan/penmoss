@@ -14,6 +14,7 @@
  * `--notebook` does, so several sessions share the clones. On exit, each notebook with edits not
  * pushed gets a detached `penmoss notebook sync` of its own (A847).
  */
+import { usePictures } from '@penmoss/git-notebook/pictures';
 import { notebookTag } from '@penmoss/core/note-ref';
 import { NotebookOps, pendingCount } from '@penmoss/git-notebook';
 import {
@@ -49,6 +50,9 @@ import {
   serveLines,
 } from './mcp-shared';
 import type { NotebookRegistry, StoredNotebook } from './registry';
+
+// read_attachment scales pictures down with Photon (A1784), loaded on the first picture.
+usePictures(() => import('@cf-wasm/photon'));
 
 /** A notebook used this recently is pulled on the cadence; one idle longer is left alone. */
 const IN_USE_MS = 15 * 60_000;

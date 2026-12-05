@@ -26,13 +26,13 @@
     "budgets": "PENMOSS_BUDGETS=1 vitest run"
   },
   "dependencies": {
-    "@cf-wasm/photon": "0.4.0",
     "@penmoss/core": "workspace:*",
     "@penmoss/model": "workspace:*",
     "@y/prosemirror": "2.0.0-15",
     "@y/y": "14.0.0-rc.29"
   },
   "devDependencies": {
+    "@cf-wasm/photon": "0.4.0",
     "@penmoss/embed": "workspace:*",
     "@types/node": "24.19.2",
     "fast-check": "4.10.2",

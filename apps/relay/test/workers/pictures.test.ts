@@ -4,7 +4,9 @@
  */
 import { PhotonImage } from '@cf-wasm/photon';
 import { describe, expect, it } from 'vitest';
-import { showPicture } from '@penmoss/git-notebook/pictures';
+import { showPicture, usePictures } from '@penmoss/git-notebook/pictures';
+
+usePictures(() => import('@cf-wasm/photon'));
 
 describe('pictures in the Worker', () => {
   it('scales a picture down and cuts out a region', async () => {

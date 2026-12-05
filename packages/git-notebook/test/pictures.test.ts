@@ -1,6 +1,8 @@
 import { PhotonImage } from '@cf-wasm/photon';
 import { describe, expect, it } from 'vitest';
-import { MAX_PICTURE_BYTES, regionProblem, showPicture } from '../src/local/pictures';
+import { MAX_PICTURE_BYTES, regionProblem, showPicture, usePictures } from '../src/local/pictures';
+
+usePictures(() => import('@cf-wasm/photon'));
 
 /** A PNG of this size: a gradient, or noise that doesn't compress. */
 function png(width: number, height: number, noise = false): Uint8Array {
