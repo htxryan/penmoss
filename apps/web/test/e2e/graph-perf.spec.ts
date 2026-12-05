@@ -17,7 +17,7 @@ test('T17: the graph of 2,000 notes and 5,000 links runs at 30 fps or better @pe
   await page.goto('/test/perf/graph.html');
   const canvas = page.getByTestId('graph-canvas');
   await expect(canvas).toBeVisible();
-  await expect(page.getByTestId('graph-count')).toHaveText(/^2000 notes · \d{4} links$/);
+  await expect(page.getByTestId('graph-count')).toHaveText(/^2,000 notes · \d,\d{3} links$/);
 
   /** Frames per second over `ms`, from the browser's own frame timestamps. */
   const measure = (ms: number) =>
