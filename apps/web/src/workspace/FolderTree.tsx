@@ -368,6 +368,14 @@ export function FolderTree({
     navigate(notePath(noteId));
   };
 
+  // One New Note Here for every folder row, so a row that did not change never draws again
+  // (A1788); it calls the newest newNoteIn.
+  const latestNewNoteIn = useRef(newNoteIn);
+  useLayoutEffect(() => {
+    latestNewNoteIn.current = newNoteIn;
+  });
+  const rowNewNote = useCallback((folderId: string) => latestNewNoteIn.current(folderId), []);
+
   /** A new base in `id`, filtered to it (PEN-27: New Base Here). */
   const newBaseIn = (id: string) => {
     setMenu(null);
@@ -646,7 +654,7 @@ export function FolderTree({
           renaming={draft?.mode === 'rename' && draft.id === row.id}
           onRename={commitDraft}
           onCancelRename={cancelDraft}
-          onNewNote={() => newNoteIn(row.id)}
+          onNewNote={rowNewNote}
         />,
       );
       content.push(draftRow(row.id, row.level + 1));

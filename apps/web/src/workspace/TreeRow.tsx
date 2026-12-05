@@ -4,12 +4,37 @@
  * events once, on itself (FolderTree.tsx), and finds them with tree-dom.ts.
  */
 import { Icon } from '@penmoss/ui/icons';
-import { useRef, type CSSProperties } from 'react';
+import { memo, useRef, type CSSProperties } from 'react';
 import { notePath } from '../router';
 import { SORT_LABELS, type DropZone, type FolderRow, type NoteRow, type Row } from './model';
 import { addressOf } from '../address';
 
 const depth = (level: number) => ({ '--depth': level - 1 }) as CSSProperties;
+
+/** Each field the same: rows and places are made again whenever the tree is. */
+function shallowSame(a: object, b: object): boolean {
+  const keys = Object.keys(b);
+  return (
+    Object.keys(a).length === keys.length &&
+    keys.every((key) => (a as Record<string, unknown>)[key] === (b as Record<string, unknown>)[key])
+  );
+}
+
+/**
+ * A row draws again only when what it shows changed (A1788): its row and place field by field, the
+ * rest as they are. A row being renamed always draws; otherwise its rename callbacks go unused, so
+ * a new one (they close over the tree's state) is no change.
+ */
+function sameRow<
+  P extends { readonly row: Row; readonly place: RowPlace; readonly renaming: boolean },
+>(a: P, b: P): boolean {
+  if (a.renaming || b.renaming) return false;
+  return (Object.keys(b) as (keyof P & string)[]).every((key) =>
+    key === 'row' || key === 'place'
+      ? shallowSame(a[key] as object, b[key] as object)
+      : key === 'onRename' || key === 'onCancelRename' || a[key] === b[key],
+  );
+}
 
 /** What every row has: where a drag would drop on it, and the tree's roving tab stop. */
 export interface RowPlace {
@@ -35,7 +60,7 @@ function rowAttributes(row: Row, place: RowPlace) {
   };
 }
 
-export function FolderTreeRow({
+export const FolderTreeRow = memo(function FolderTreeRow({
   row,
   place,
   picked,
@@ -57,7 +82,8 @@ export function FolderTreeRow({
   renaming: boolean;
   onRename: (name: string) => void;
   onCancelRename: () => void;
-  onNewNote: () => void;
+  /** New Note Here, with this folder's id: one function for every row (A1788). */
+  onNewNote: (folderId: string) => void;
 }) {
   return (
     <div
@@ -100,7 +126,7 @@ export function FolderTreeRow({
             aria-label={`New Note in ${row.name}`}
             data-tip="New Note Here"
             data-testid="folder-row-new-note"
-            onClick={onNewNote}
+            onClick={() => onNewNote(row.id)}
           >
             <PlusIcon />
           </button>
@@ -108,9 +134,9 @@ export function FolderTreeRow({
       )}
     </div>
   );
-}
+}, sameRow);
 
-export function NoteTreeRow({
+export const NoteTreeRow = memo(function NoteTreeRow({
   row,
   place,
   selected,
@@ -167,7 +193,7 @@ export function NoteTreeRow({
       )}
     </div>
   );
-}
+}, sameRow);
 
 /** The new folder's row, its name typed in place, at `level`. */
 export function NewFolderRow({
