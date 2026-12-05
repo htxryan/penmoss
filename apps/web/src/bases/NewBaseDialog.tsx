@@ -28,7 +28,7 @@ import { ulid } from '@penmoss/core/ids';
 import { folderPath } from '@penmoss/core/workspace';
 import { Select } from '@penmoss/ui/controls/Select';
 import { Icon, type IconName } from '@penmoss/ui/icons';
-import { useId, useMemo, useState } from 'react';
+import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTrackedDialog } from '../analytics/dialog';
 import { useNotes } from '../notes/hooks';
 import { newBase } from '../notes/new-base';
@@ -182,11 +182,18 @@ export function NewBaseDialog({
     newBase(notes, workspace, folderId);
   };
 
+  // Opened from a menu that has gone, focus would stay on the page and Escape would miss the
+  // dialog: it takes focus itself (no field, so a phone's keyboard stays down).
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => dialogRef.current?.focus({ preventScroll: true }), []);
+
   return (
     <ModalOverlay
       testId="new-base-dialog"
       className="new-base-dlg"
       labelledBy={`${id}-h`}
+      dialogRef={dialogRef}
+      dialogProps={{ tabIndex: -1 }}
       onClose={() => onClose()}
       onEscape={() => onClose()}
       closeOnScrim={false}

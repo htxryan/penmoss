@@ -203,3 +203,17 @@ test('Settings → Note → Guided New Base off: New Base makes the blank base a
   await expect(page.getByTestId('new-base-dialog')).toHaveCount(0);
   await expect(page.getByTestId('base-view-tab')).toHaveText(['Table']);
 });
+
+test('Escape closes New Base as soon as it opens, from a menu, with nothing made', async ({
+  page,
+}) => {
+  await open(page);
+  await folderRow(page, 'Reading').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'New Base Here…' }).click();
+  await expect(dialog(page)).toBeVisible();
+  // Opened from a menu that has gone, focus is in the dialog, so its keys reach it.
+  await expect(dialog(page)).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('new-base-dialog')).toHaveCount(0);
+  await expect(page.getByTestId('base-page')).toHaveCount(0);
+});
