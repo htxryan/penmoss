@@ -37,7 +37,7 @@ Anyone runs a relay of their own from the template, with the **Deploy to Cloudfl
 task relay:deploy
 ```
 
-It runs `wrangler deploy --env penmoss` with the relay's version built in: the source commit and its date, and `+ changes` when the relay or a package it bundles has uncommitted edits. Every page shows it on its last line. It first fetches the repository's tags: a browser's usage events carry the Mac build's version from the newest `build-N` tag (A1715). A plain `wrangler deploy` in `apps/relay` deploys the generic config as another Worker, `penmoss-relay-dev`, never Ryan's.
+Main's Relay workflow does this on every merge that changes the relay or the app it serves (`docs/ci.md`, Deploying the relay, A1782); run it by hand to deploy a branch or when CI can't. It runs `wrangler deploy --env penmoss` with the relay's version built in: the source commit and its date, and `+ changes` when the relay or a package it bundles has uncommitted edits. Every page shows it on its last line. It first fetches the repository's tags: a browser's usage events carry the Mac build's version from the newest `build-N` tag (A1715). A plain `wrangler deploy` in `apps/relay` deploys the generic config as another Worker, `penmoss-relay-dev`, never Ryan's.
 
 ### 2. Make the relay's GitHub App
 

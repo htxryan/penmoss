@@ -233,3 +233,10 @@ Ryan then edits the notes and publishes the draft, which makes it Latest: `https
   2. Settings → Environments → New environment `site-deploy`; Deployment branches and tags: **Selected**, with `main` and the tag rule `v*`.
   3. Its secret `PENMOSS_SITE_CLOUDFLARE_TOKEN`: the token above.
 - **By hand**, from a Mac signed in to Cloudflare: `task site:deploy`. With `PENMOSS_SITE_RELEASE=<tag>` it describes that release; with `none` it skips GitHub's API.
+
+## Deploying the relay (A1782)
+
+`.github/workflows/relay.yml` deploys Ryan's relay, `mcp.penmoss.app`, on every push to `main` that changes `apps/relay/`, `apps/web/` (the app it serves at `/app`), `packages/`, the lockfile, `taskfiles/relay.yml`, the workflow or the setup action. It runs `task relay:deploy` on a hosted Ubuntu runner (A1235), one deploy at a time, then checks that the relay's pages show the commit. A dispatch (Actions → Relay → Run workflow) deploys the chosen branch.
+
+- **The token** is penmoss.app's: `PENMOSS_SITE_CLOUDFLARE_TOKEN` in the `site-deploy` environment (above). Its Workers Scripts and penmoss.app Workers Routes permissions cover the relay's Worker and its `mcp.penmoss.app` domain. Without it the job warns and stops.
+- **By hand**, from a Mac signed in to Cloudflare: `task relay:deploy` (`docs/relay.md`).
