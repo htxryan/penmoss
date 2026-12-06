@@ -50,7 +50,7 @@ export function releaseNotes(): import('./releases.mjs').NotesFile | null {
 }
 
 /**
- * Where the Pricing page's Supporter tier goes to pay: $20 a year (A1798). Null until the
- * payment page exists; the button then says so instead of linking.
+ * Where the Pricing page's Supporter tier goes to pay: Polar's checkout link for the $20-a-year
+ * Supporter subscription (A1798). Null until it exists; the button then says Coming Soon.
  */
 export const SUPPORTER: string | null = null;
