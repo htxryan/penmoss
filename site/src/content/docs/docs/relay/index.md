@@ -1,5 +1,5 @@
 ---
-title: Set up your relay
+title: Set Up Your Relay
 description: Deploy your own Penmoss relay to Cloudflare, so Claude and any browser can reach your notebooks.
 ---
 

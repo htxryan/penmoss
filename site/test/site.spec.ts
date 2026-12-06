@@ -47,7 +47,7 @@ async function watch(page: Page, run: () => Promise<void>) {
   return { offsite, errors };
 }
 
-const BROCHURE = ['/', '/features', '/privacy'];
+const BROCHURE = ['/', '/features', '/pricing', '/privacy'];
 
 /** What a download button looks like: the styles PEN-73 keeps equal in both sections. */
 function looks(link: ReturnType<Page['locator']>) {
@@ -90,7 +90,7 @@ test.describe('the brochure pages', () => {
     const apk = 'https://github.com/htxryan/penmoss/releases/latest/download/Penmoss.apk';
     const hero = page.locator('.hero');
     await expect(hero.getByRole('link', { name: 'Download for Mac' })).toHaveAttribute('href', mac);
-    await expect(hero.getByRole('link', { name: 'Get the Android APK' })).toHaveAttribute(
+    await expect(hero.getByRole('link', { name: 'Download for Android' })).toHaveAttribute(
       'href',
       apk,
     );
@@ -99,7 +99,7 @@ test.describe('the brochure pages', () => {
       'href',
       mac,
     );
-    await expect(downloads.getByRole('link', { name: 'Get the Android APK' })).toHaveAttribute(
+    await expect(downloads.getByRole('link', { name: 'Download for Android' })).toHaveAttribute(
       'href',
       apk,
     );
@@ -132,7 +132,7 @@ test.describe('the brochure pages', () => {
       await expect(page.getByRole('heading', { level: 1 })).toHaveText(
         'Your Git. Your Agents. Your Notes.',
       );
-      for (const name of ['Download for Mac', 'Get the Android APK']) {
+      for (const name of ['Download for Mac', 'Download for Android']) {
         const box = await page.locator('.hero').getByRole('link', { name }).boundingBox();
         expect(box, name).not.toBeNull();
         expect(box!.y + box!.height, name).toBeLessThanOrEqual(viewport.height);
@@ -140,9 +140,7 @@ test.describe('the brochure pages', () => {
     });
   }
 
-  test('the hero and Download Penmoss draw the same download buttons (PEN-73)', async ({
-    page,
-  }) => {
+  test('the hero and Download draw the same download buttons (PEN-73)', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/');
     await expect(page.locator('a.download-button')).toHaveCount(4);
@@ -152,7 +150,7 @@ test.describe('the brochure pages', () => {
         .join('\n'),
     );
     expect(css).not.toMatch(/\.hero-cta|\.download-option|\.facts\b/);
-    for (const name of ['Download for Mac', 'Get the Android APK']) {
+    for (const name of ['Download for Mac', 'Download for Android']) {
       const hero = page.locator('.hero').getByRole('link', { name });
       const bottom = page.locator('#download').getByRole('link', { name });
       await expect(hero).toHaveClass(/download-button/);
@@ -169,24 +167,24 @@ test.describe('the brochure pages', () => {
     await bottom.scrollIntoViewIfNeeded();
     await page.waitForTimeout(2000);
     await bottom.screenshot({ path: test.info().outputPath('download-1440.png') });
-    await expect(bottom.getByRole('link', { name: 'Get the Android APK' })).toBeInViewport();
+    await expect(bottom.getByRole('link', { name: 'Download for Android' })).toBeInViewport();
   });
 
-  test('Download Penmoss stacks like the hero on a phone (PEN-73)', async ({ page }) => {
+  test('Download stacks like the hero on a phone (PEN-73)', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto('/');
     const section = page.locator('#download');
     await section.scrollIntoViewIfNeeded();
     for (const scope of [page.locator('.hero'), section]) {
       const mac = (await scope.getByRole('link', { name: 'Download for Mac' }).boundingBox())!;
-      const apk = (await scope.getByRole('link', { name: 'Get the Android APK' }).boundingBox())!;
+      const apk = (await scope.getByRole('link', { name: 'Download for Android' }).boundingBox())!;
       expect(apk.y).toBeGreaterThanOrEqual(mac.y + mac.height);
       for (const box of [mac, apk])
         expect(Math.abs(box.x + box.width / 2 - 375 / 2)).toBeLessThanOrEqual(1);
     }
     await page.waitForTimeout(2000);
     await section.screenshot({ path: test.info().outputPath('download-375.png') });
-    await expect(section.getByRole('link', { name: 'Get the Android APK' })).toBeInViewport();
+    await expect(section.getByRole('link', { name: 'Download for Android' })).toBeInViewport();
   });
 
   test('download buttons hover and focus alike in both sections (PEN-73)', async ({ page }) => {
@@ -211,7 +209,7 @@ test.describe('the brochure pages', () => {
       probe.remove();
       return out;
     });
-    for (const name of ['Download for Mac', 'Get the Android APK']) {
+    for (const name of ['Download for Mac', 'Download for Android']) {
       const states: Record<string, unknown>[] = [];
       for (const scope of ['.hero', '#download']) {
         const link = page.locator(scope).getByRole('link', { name });
@@ -331,7 +329,7 @@ test.describe('the brochure pages', () => {
     }
   });
 
-  test('the hero shows the release line and the agents, and the home page keeps its six features', async ({
+  test('the hero shows the release line and the agents, and the home page shows the Features page’s eight capabilities', async ({
     page,
   }) => {
     await page.goto('/');
@@ -341,13 +339,95 @@ test.describe('the brochure pages', () => {
     const header = await page.locator('.site-header').boundingBox();
     const title = await page.locator('#hero-title').boundingBox();
     expect(title!.y - (header!.y + header!.height)).toBeLessThanOrEqual(48);
-    await expect(page.locator('.arch img')).toHaveCount(3);
-    await expect(page.locator('#features .feature-card')).toHaveCount(6);
+    await expect(page.locator('.arch img')).toHaveCount(4);
+    // The apps and the agents side by side, both wired down into the repo, at any width.
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      const [apps, agents] = await page.locator('.arch-group').all();
+      const repo = (await page.locator('.arch-repo').boundingBox())!;
+      const a = (await apps.boundingBox())!;
+      const b = (await agents.boundingBox())!;
+      expect(Math.abs(a.y - b.y), `${width}`).toBeLessThan(2);
+      expect(repo.y, `${width}`).toBeGreaterThan(a.y + a.height);
+    }
+    await expect(page.locator('#features .feature-card h3')).toHaveText([
+      'Write',
+      'Capture',
+      'Organize',
+      'Find',
+      'Work with Agents',
+      'Own Your Notes',
+      'Use Everywhere',
+      'Customize',
+    ]);
+    await expect(page.locator('#features .feature-card a').first()).toHaveAttribute(
+      'href',
+      '/features#write',
+    );
     await expect(page.locator('#download')).toContainText('Install Guide');
     await expect(page.getByRole('link', { name: 'All Features' })).toHaveAttribute(
       'href',
       '/features',
     );
+  });
+
+  test('Pricing shows Free at $0 and Supporter at $2 a month or any amount on GitHub Sponsors, linked from every page (A1798)', async ({
+    page,
+  }) => {
+    await page.goto('/pricing');
+    await expect(page).toHaveTitle('Pricing · Penmoss');
+    await expect(page.locator('.tier')).toHaveCount(2);
+    await expect(page.locator('#free .tier-price')).toHaveText('$0 forever');
+    await expect(page.locator('#supporter .tier-price')).toHaveText('$2 per month');
+    await expect(page.locator('#free')).toContainText('Seriously, it’s fine');
+    await expect(page.locator('#supporter')).toContainText('devilishly attractive');
+    await expect(page.locator('#free .tier-button')).toHaveAttribute('href', '/#download');
+    await expect(page.locator('#supporter .tier-blurb')).toContainText(
+      'Or any amount you like, monthly or once. Paid through GitHub Sponsors.',
+    );
+    await expect(page.locator('#supporter .tier-button')).toHaveAttribute(
+      'href',
+      'https://github.com/sponsors/htxryan',
+    );
+    await expect(page.locator('#supporter .tier-button')).toHaveText('Sponsor on GitHub');
+    await expect(page.locator('.compare tbody tr')).toHaveCount(8);
+    for (const route of ['/', '/features', '/privacy']) {
+      await page.goto(route);
+      await expect(page.locator('.site-nav a', { hasText: 'Pricing' })).toHaveAttribute(
+        'href',
+        '/pricing',
+      );
+      await expect(page.locator('.footer-nav a', { hasText: 'Pricing' })).toHaveAttribute(
+        'href',
+        '/pricing',
+      );
+      await expect(page.locator('.footer-nav a', { hasText: 'Home' })).toHaveAttribute('href', '/');
+    }
+  });
+
+  test('the header keeps one row at every width, GitHub and Download as icons when narrow (A1798)', async ({
+    page,
+  }) => {
+    for (const width of [320, 390, 700, 1024]) {
+      await page.setViewportSize({ width, height: 800 });
+      for (const route of BROCHURE) {
+        await page.goto(route);
+        const brand = (await page.locator('.site-header .brand').boundingBox())!;
+        const download = page.getByRole('link', { name: 'Download', exact: true }).first();
+        const box = (await download.boundingBox())!;
+        expect(
+          Math.abs(box.y + box.height / 2 - (brand.y + brand.height / 2)),
+          `${route} at ${width}`,
+        ).toBeLessThan(4);
+        expect(
+          await page.evaluate(() => document.documentElement.scrollWidth),
+          `${route} at ${width}`,
+        ).toBe(width);
+        await expect(page.locator('.site-nav .github .nav-label')).toBeVisible({
+          visible: width > 760,
+        });
+      }
+    }
   });
 
   test('a missing page answers 404 with the site 404 page', async ({ page }) => {
@@ -374,7 +454,7 @@ test.describe('the docs', () => {
     expect(errors).toEqual([]);
   });
 
-  test('the header has the mark, the docs home, penmoss.app and GitHub; every page links to its source', async ({
+  test('the header has the mark, the docs home, Home and GitHub; every page links to its source', async ({
     page,
   }) => {
     for (const route of ['/docs/', '/docs/install/mac/']) {
@@ -384,8 +464,9 @@ test.describe('the docs', () => {
       await expect(title).toHaveText(/Penmoss\s*Docs/);
       await expect(title.locator('svg')).toHaveCount(1);
       await expect(
-        page.locator('header').getByRole('link', { name: 'penmoss.app' }),
+        page.locator('header').getByRole('link', { name: 'Home', exact: true }),
       ).toHaveAttribute('href', '/');
+      await expect(page.locator('header').getByRole('link', { name: 'Features' })).toHaveCount(0);
       await expect(
         page.locator('header a[href="https://github.com/htxryan/penmoss"]').first(),
       ).toBeAttached();
@@ -402,7 +483,7 @@ test.describe('the docs', () => {
       await page.getByRole('button', { name: 'Search' }).click();
       const dialog = page.getByRole('dialog');
       await dialog.getByRole('textbox', { name: 'Search' }).fill('Safe Storage');
-      const result = dialog.getByRole('link', { name: /The Mac app/ }).first();
+      const result = dialog.getByRole('link', { name: /The Mac App/ }).first();
       await expect(result).toBeVisible();
       await result.click();
       await expect(page).toHaveURL(/\/docs\/install\/mac\//);
@@ -416,31 +497,31 @@ test.describe('the docs', () => {
     {
       section: 'Get started',
       query: 'Play Protect',
-      title: /The Android app/,
+      title: /The Android App/,
       path: '/docs/install/android/',
     },
     {
       section: 'Write and organise',
       query: 'AVIF',
-      title: /The editor/,
+      title: /The Editor/,
       path: '/docs/editor/',
     },
     {
       section: 'Agents',
       query: 'opencode.json',
-      title: /Connect an agent/,
+      title: /Connect an Agent/,
       path: '/docs/agents/connect/',
     },
     {
       section: 'Reference',
       query: 'idempotencyKey',
-      title: /MCP tools/,
+      title: /MCP/,
       path: '/docs/reference/mcp/',
     },
     {
       section: 'Help',
       query: 'analytics',
-      title: /Privacy and security/,
+      title: /Privacy and Security/,
       path: '/docs/help/privacy/',
     },
   ]) {
@@ -505,14 +586,14 @@ test.describe('the docs', () => {
       .getByRole('link', { name: 'Release Notes' })
       .click();
     await expect(page).toHaveURL(/\/docs\/releases\/$/);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Release notes');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Release Notes');
     const releases = page.locator('.pm-release');
     await expect(releases.first().getByRole('heading', { level: 2 })).toHaveText(/^\d+\.\d+\.\d+$/);
     const first = page.locator('.pm-release[data-version="0.2.0"]');
     await expect(first).toHaveCount(1);
     await expect(releases.last()).toHaveAttribute('data-version', '0.2.0');
     await expect(first.getByRole('heading', { level: 3 })).toHaveText(['New']);
-    await expect(first).toContainText('8 November 2026');
+    await expect(first).toContainText('November 8, 2026');
     await expect(first).toContainText('The first public release of Penmoss');
     await expect(first.getByRole('link', { name: 'on GitHub' })).toHaveAttribute(
       'href',
@@ -530,7 +611,7 @@ test.describe('the docs', () => {
     await expect(groups).toHaveCount(6);
     await expect(nav.locator('summary')).toHaveText([
       'Get Started',
-      'Write and Organise',
+      'Write and Organize',
       'Agents',
       'Your Relay',
       'Reference',
@@ -617,7 +698,7 @@ test.describe('the docs', () => {
     await expect(page.locator('#receive-comments-from-your-notes')).toBeInViewport();
   });
 
-  test('All Features and the docs’ Features table list the same features, each linked to a heading that exists', async ({
+  test('Features and the docs home list the same features by capability, each linked to a heading that exists, beside the Mac and Android', async ({
     page,
     request,
   }) => {
@@ -628,27 +709,47 @@ test.describe('the docs', () => {
           found.map((a) => ({ title: a.textContent.trim(), href: a.getAttribute('href') ?? '' })),
         );
     await page.goto('/features/');
-    const brochure = await links('.group-item h3 a');
+    await expect(page.locator('section.cap')).toHaveCount(8);
+    // Each capability's picture: the Mac's shot and Android's of the same feature, both served.
+    const pictures = await page
+      .locator('section.cap .pair')
+      .evaluateAll((pairs) =>
+        pairs.map((pair) =>
+          [...pair.querySelectorAll('img')].map((img) => img.getAttribute('src') ?? ''),
+        ),
+      );
+    expect(pictures).toHaveLength(8);
+    for (const [mac = '', android = ''] of pictures) {
+      expect(mac).toMatch(/^\/img\/[a-z-]+-light\.webp$/);
+      expect(android).toMatch(/^\/img\/android-[a-z-]+-light\.webp$/);
+      for (const src of [mac, android]) expect((await request.get(src)).status(), src).toBe(200);
+    }
+    const highlights = await links('.ticks h3 a');
+    const brochure = await links('.every-group a');
     await page.goto('/docs/');
-    const docs = await links('.pm-features tbody th[scope="row"] > a');
-    expect(docs.length).toBeGreaterThan(20);
+    const docs = await links('.pm-every-group a');
+    expect(docs.length).toBeGreaterThan(60);
     expect(brochure).toEqual(docs);
+    // A feature's parts sit under it: Boards and Formulas under Bases.
+    await expect(
+      page
+        .locator('.pm-every-group li', { has: page.locator('> a', { hasText: 'Bases' }) })
+        .locator('li a'),
+    ).toHaveText(['Boards', 'Formulas']);
 
-    for (const { title, href } of docs) {
+    for (const { title, href } of [...docs, ...highlights]) {
       const [path = '', anchor] = href.split('#');
       const response = await request.get(path);
       expect(response.status(), `${title} links to ${href}`).toBe(200);
       if (anchor)
         expect(await response.text(), `${title} links to ${href}`).toContain(`id="${anchor}"`);
     }
-    await expect(page.locator('.pm-features-notes li')).toHaveCount(5);
     await page.goto('/features/');
-    await expect(
-      page.locator('.group-item', { hasText: 'Search by meaning' }).locator('.group-where'),
-    ).toHaveText('On the Mac');
-    await expect(
-      page.locator('.group-item', { hasText: 'History and Trash' }).locator('.group-where'),
-    ).toHaveCount(0);
+    // Each capability's icon sits on its title's line, before it.
+    const icon = (await page.locator('#organize .group-icon').boundingBox())!;
+    const title = (await page.locator('#organize-title').boundingBox())!;
+    expect(icon.x + icon.width).toBeLessThan(title.x);
+    expect(Math.abs(icon.y + icon.height / 2 - (title.y + title.height / 2))).toBeLessThan(6);
   });
 
   test('docs pages share the social card, and the docs home names the site once', async ({
@@ -679,7 +780,7 @@ test.describe('the docs', () => {
       expect(await page.title(), route).not.toMatch(/Penmoss Docs \| Penmoss Docs/);
     }
     await page.goto('/docs/install/mac/');
-    await expect(page).toHaveTitle('The Mac app | Penmoss Docs');
+    await expect(page).toHaveTitle('The Mac App | Penmoss Docs');
   });
 });
 
@@ -842,7 +943,7 @@ test.describe('Usage data in the policy (PEN-137)', () => {
       /the shape of your notes and how much you type, never\s+the words/,
     );
     await expect(policy).toContainText(/at most 200,000\s+events/);
-    await expect(policy).toContainText('Effective 28 November 2026');
+    await expect(policy).toContainText('Effective December 6, 2026');
     // PEN-203: a kept browser's record, on the relay, and what it sends.
     await expect(policy).toContainText(/marked\s+as\s+from\s+a\s+browser,\s+with\s+its\s+system/);
   });

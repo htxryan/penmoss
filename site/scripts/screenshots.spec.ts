@@ -1,14 +1,11 @@
 /**
- * penmoss.app's screenshots (T80.9, A1210): the demo notebook (site/demo/) played into a git
- * repository by its three writers (the Mac, the Pixel and an agent), each at its own fixed time,
- * then opened in the web app as the Mac app's page, through the web suite's stand-in for the Mac
- * (apps/web/test/e2e/fixtures.ts), with the page's clock fixed at the notebook's `now`.
- *
- * Every shot is taken in light and dark, as PNG at 2880×1800 (1440×900 at 2x), into
- * `PENMOSS_SHOTS_DIR`; scripts/screenshots.mjs turns them into WebP. Nothing here is random:
- * the writers' ids, clocks and client ids are fixed, and git's dates are each step's.
+ * penmoss.app's demo notebook (T80.9, A1210, A1797): site/demo/ played into a git repository by
+ * its three writers (the Mac, the Pixel and an agent), each at its own fixed time, for the Mac
+ * and Android apps' screenshots (scripts/screenshots.mjs, scripts/android-shots.mjs). Nothing
+ * here is random: the writers' ids, clocks and client ids are fixed, and git's dates are each
+ * step's.
  */
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -20,10 +17,9 @@ import {
 } from '../../packages/git-notebook/src/index';
 import { LocalNotebook } from '../../packages/git-notebook/src/local/index';
 import { NodeGitTransport } from '../../packages/git-notebook/src/node/index';
-import { expect, test, type GitHost, type Page } from '../../apps/web/test/e2e/fixtures';
+import { test, type GitHost } from '../../apps/web/test/e2e/fixtures';
 
 const DEMO = fileURLToPath(new URL('../demo/', import.meta.url));
-const OUT = process.env['PENMOSS_SHOTS_DIR'];
 
 interface DemoNote {
   readonly title: string;
@@ -195,135 +191,20 @@ async function playDemo(host: GitHost): Promise<{ remote: string; ids: Map<strin
   return { remote, ids };
 }
 
-/** The app has drawn everything: fonts, diagrams, no transition running. */
-async function still(page: Page): Promise<void> {
-  await page.evaluate(() => document.fonts.ready.then(() => undefined));
-  await page.waitForFunction(() =>
-    document.getAnimations().every((animation) => animation.playState !== 'running'),
-  );
-}
-
-/** A screenshot once two in a row are the same: whatever was still changing has settled. */
-async function shot(page: Page, name: string): Promise<void> {
-  await still(page);
-  let last = await page.screenshot({ animations: 'disabled', caret: 'hide' });
-  for (let tries = 0; ; tries++) {
-    const next = await page.screenshot({ animations: 'disabled', caret: 'hide' });
-    if (next.equals(last)) break;
-    if (tries > 20) throw new Error(`${name} never settled.`);
-    last = next;
-  }
-  if (!OUT) throw new Error('PENMOSS_SHOTS_DIR is not set.');
-  mkdirSync(OUT, { recursive: true });
-  writeFileSync(join(OUT, `${name}.png`), last);
-}
-
-const view = (page: Page) => page.getByTestId('note-view');
-
-async function openNote(page: Page, id: string): Promise<void> {
-  await page.goto(`/notes/${id}`);
-  await expect(view(page)).toHaveAttribute('data-ready', 'true', { timeout: 30_000 });
-  await expect(page.getByTestId('section-sync').first()).toHaveAttribute('data-state', 'synced', {
-    timeout: 40_000,
-  });
-}
-
-/** Closes the note's side panel (Metadata, History, …) when it is open. */
-async function closePanel(page: Page): Promise<void> {
-  const close = page.getByTestId('note-panel-close');
-  if (await close.isVisible()) await close.click();
-  await expect(close).toHaveCount(0);
-}
-
-/** Runs a palette command by its title. */
-async function runCommand(page: Page, title: string): Promise<void> {
-  await page.keyboard.press('ControlOrMeta+KeyK');
-  const palette = page.getByRole('dialog', { name: 'Command Palette' });
-  await expect(palette).toBeVisible();
-  await palette.getByRole('combobox').fill(title);
-  await expect(palette.getByRole('option').first()).toContainText(title);
-  await page.keyboard.press('Enter');
-  await expect(palette).toBeHidden();
-}
-
-/** The pointer rests on the empty middle of the title bar, where it lights nothing up. */
-const rest = (page: Page) => page.mouse.move(1100, 22);
-
 test.use({ seed: null });
 
-test('the site screenshots', async ({ page, host }, info) => {
-  const scheme = info.project.name;
+/**
+ * The demo notebook's repository alone, for the Android and Mac apps' shots (android-shots.mjs,
+ * screenshots.mjs): played as here, then copied as a bare repository to `PENMOSS_DEMO_REPO`, with
+ * its notes' ids by title in `<PENMOSS_DEMO_REPO>.ids.json`. Run by itself with
+ * `--grep "demo repository"`; skipped otherwise.
+ */
+test('the demo repository', async ({ host }, info) => {
+  const to = process.env['PENMOSS_DEMO_REPO'];
+  test.skip(!to || info.project.name !== 'light', 'Only for android-shots.sh.');
   const { remote, ids } = await playDemo(host);
-  // What the page itself commits is dated now, as its clock says.
-  gitDate(demo.now);
-  await host.add(remote, demo.name);
-  await page.clock.install({ time: new Date(demo.now) });
-  const id = (title: string) => {
-    const found = ids.get(title);
-    if (!found) throw new Error(`No note ${title} in the demo.`);
-    return found;
-  };
-  const body = page.getByTestId('note-body').locator('.ProseMirror');
-
-  // Hero: the project note, with its table, diagram and checklist.
-  await openNote(page, id('Driftwood 0.4'));
-  await closePanel(page);
-  await expect(body.locator('.pm-diagram-output svg').first()).toBeVisible({ timeout: 15_000 });
-  await rest(page);
-  await shot(page, `hero-${scheme}`);
-
-  // Journal: today's note, with the calendar.
-  await openNote(page, id('2026-11-06'));
-  await closePanel(page);
-  await rest(page);
-  await shot(page, `journal-${scheme}`);
-
-  // History: the release notes, with the agent's edit chosen and its diff.
-  await openNote(page, id('Release notes 0.4'));
-  await page.getByTestId('note-tab-history').click();
-  const panel = page.getByTestId('history-panel');
-  await panel
-    .getByRole('list', { name: 'Versions' })
-    .getByRole('button', { name: /Claude Code/ })
-    .click();
-  await expect(panel.getByTestId('history-diff').locator('[data-op="add"]').first()).toBeVisible();
-  await rest(page);
-  await shot(page, `history-${scheme}`);
-  await closePanel(page);
-
-  // Editor: the design note (a callout, highlighted code), with the slash menu open on a new
-  // line at its end.
-  await openNote(page, id('Feed parser design'));
-  await closePanel(page);
-  const paragraph = body.locator('p', { hasText: 'Articles are sorted newest first' });
-  await paragraph.click();
-  await paragraph.evaluate((p) => {
-    const range = document.createRange();
-    range.selectNodeContents(p);
-    range.collapse(false);
-    const selection = window.getSelection();
-    selection?.removeAllRanges();
-    selection?.addRange(range);
-  });
-  await page.keyboard.press('Enter');
-  await page.keyboard.type('/');
-  await expect(page.getByRole('listbox', { name: 'Insert block' })).toBeVisible();
-  // Kept on this Mac, and its push (seconds later) not started: the same words every run.
-  await expect(page.getByTestId('save-status')).toContainText('not pushed yet');
-  await rest(page);
-  await shot(page, `editor-${scheme}`);
-  await page.keyboard.press('Escape');
-
-  // Themes: the project note in Rosé Pine, with Switch Theme open on the eight themes.
-  await openNote(page, id('Driftwood 0.4'));
-  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-  await runCommand(page, 'Switch Theme…');
-  const picker = page.getByRole('dialog', { name: 'Switch Theme' });
-  await picker.locator('[role="option"][data-theme-id="rose-pine"]').click();
-  await expect(picker).toBeHidden();
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'rose-pine');
-  await runCommand(page, 'Switch Theme…');
-  await expect(picker).toBeVisible();
-  await rest(page);
-  await shot(page, `themes-${scheme}`);
+  rmSync(to!, { recursive: true, force: true });
+  cpSync(fileURLToPath(remote), to!, { recursive: true });
+  // The notes' ids by title, beside it, for the Mac's shots (screenshots.mjs).
+  writeFileSync(`${to!}.ids.json`, JSON.stringify(Object.fromEntries(ids), null, 2));
 });

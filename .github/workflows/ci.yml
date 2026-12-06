@@ -2,7 +2,7 @@ name: CI
 
 on:
   # A1181: every pull request runs, so the checks main requires (pick and the four test jobs)
-  # always report. For a change that only touches docs, the static site, prototypes or spikes,
+  # always report. For a change that only touches docs or the static site,
   # `pick` turns every job off (A1095): they report as skipped, which counts as passing, and only
   # `pick` runs, in seconds.
   pull_request:
@@ -14,8 +14,6 @@ on:
       - '**'
       - '!docs/**'
       - '!site/**'
-      - '!prototype/**'
-      - '!spikes/**'
       - '!**/*.md'
       - '**/test/**'
       - '!.claude/**'

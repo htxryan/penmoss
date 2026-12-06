@@ -1,5 +1,5 @@
 ---
-title: Agent activity and undo
+title: Agent Activity and Undo
 description: See what each agent changed in your notebooks and undo it, edit by edit.
 ---
 

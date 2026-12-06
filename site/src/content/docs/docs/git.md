@@ -1,5 +1,5 @@
 ---
-title: Git sign-in and tokens
+title: Git Sign-In and Tokens
 description: How Penmoss signs in to your git host on the Mac, Android and the command line, GitHub accounts and tokens, and the name, email and signature on its commits.
 ---
 

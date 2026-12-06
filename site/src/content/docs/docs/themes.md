@@ -1,5 +1,5 @@
 ---
-title: Appearance and layout
+title: Appearance and Layout
 description: Themes, light and dark, and fonts.
 ---
 

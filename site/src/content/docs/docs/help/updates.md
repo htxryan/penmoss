@@ -1,5 +1,5 @@
 ---
-title: Updates and the Alpha channel
+title: Updates and the Alpha Channel
 description: How Penmoss updates on the Mac, on Android and in a browser, what's new in each version, and how to try Alpha builds.
 ---
 

@@ -1,5 +1,5 @@
 ---
-title: Usage data
+title: Usage Data
 description: What Penmoss records about how you use it, where it is kept, what is sent if you agree, and how to see, limit, stop or delete it.
 ---
 

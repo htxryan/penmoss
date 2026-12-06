@@ -56,9 +56,7 @@ import {
 const CANARIES = (
   JSON.parse(
     readFileSync(
-      fileURLToPath(
-        new URL('../../../test/fixtures/canary-notebook/canaries.json', import.meta.url),
-      ),
+      fileURLToPath(new URL('./fixtures/canary-notebook/canaries.json', import.meta.url)),
       'utf8',
     ),
   ) as { strings: string[] }

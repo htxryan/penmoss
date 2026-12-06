@@ -1,5 +1,5 @@
 /**
- * The convergence property runs (T50 G1, #149), ported from G0's `spikes/git-notebook/converge.mjs`
+ * The convergence property runs (T50 G1, #149), ported from G0's `spikes/git-notebook/converge.mjs` (in git history)
  * onto the engine and the in-memory transport: three clones of one notebook (two devices and an
  * agent), 60 random offline edits and sync orders, interleaved commits whose pushes are rejected
  * and rebuilt, and every scenario G0 listed once per run at a random step. After every sync the

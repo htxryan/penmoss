@@ -30,7 +30,7 @@ Signing moved to hosted runners on 12 Nov (A1348), with its secrets in the same 
 
 **Before and after A1235.** Before, every job above ran on the Mac, except `desktop`, which was off. After A1235 only the budgets, the signed builds and the publishing jobs did, and after A1348 none does.
 
-**Only what a change touches runs (A1095).** A change that touches only `docs/`, `site/`, `prototype/`, `spikes/`, `.claude/` or markdown outside `test/` directories starts no run on main. On a pull request it runs only `pick`; the test jobs report as skipped, so the required checks report (A1181). Otherwise `pick` lists the changed files and writes, in the run summary, which parts changed; each job then runs only for its part:
+**Only what a change touches runs (A1095).** A change that touches only `docs/`, `site/`, `.claude/` or markdown outside `test/` directories starts no run on main. On a pull request it runs only `pick`; the test jobs report as skipped, so the required checks report (A1181). Otherwise `pick` lists the changed files and writes, in the run summary, which parts changed; each job then runs only for its part:
 
 | Changed                                                                                        | `check` | `e2e`, `budgets` | `android`, `android-emulator` | `desktop`, `mac` (main) |
 | ---------------------------------------------------------------------------------------------- | ------- | ---------------- | ----------------------------- | ----------------------- |

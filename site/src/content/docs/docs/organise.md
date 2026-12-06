@@ -1,5 +1,5 @@
 ---
-title: Notebooks, folders and tags
+title: Notebooks, Folders and Tags
 description: Organise notes in notebooks, folders and nested tags, and keep the ones you use most in Quick Access.
 ---
 

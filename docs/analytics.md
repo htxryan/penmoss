@@ -116,5 +116,5 @@ Setting up (Ryan, once): create the D1 database `penmoss-telemetry` and put its 
 
 ## Proof and checks
 
-- The canary notebook (`test/fixtures/canary-notebook/`) is full of distinctive names; the canary tests search the local store, the requests, D1 rows, dashboard answers and filed issue bodies for every one of them.
+- The canary notebook (`packages/core/test/fixtures/canary-notebook/`) is full of distinctive names; the canary tests search the local store, the requests, D1 rows, dashboard answers and filed issue bodies for every one of them.
 - Performance budgets at the largest limits (2,000,000 events with session detail among them, 400 MB of logs) are `*.budget.test.ts` files, run with `PENMOSS_BUDGETS=1`.

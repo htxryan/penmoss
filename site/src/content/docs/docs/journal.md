@@ -1,5 +1,5 @@
 ---
-title: Daily and weekly notes
+title: Daily and Weekly Notes
 description: Keep a journal with a note for each day and each week, made from your own templates, in your time zone.
 ---
 

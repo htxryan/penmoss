@@ -8,7 +8,7 @@ Before Penmoss goes public (D64, #237), everything that would become public was 
 | -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
 | 536 commits on every branch and tag    | gitleaks 8.30.1, default rules, all of `git log --remotes --tags`                                                                            | 43 findings, all false positives (below); no live secret           |
 | 422 more commits held only by PR refs  | the same, over `refs/pull/*/head` (GitHub keeps these for every pull request, deleted branches included)                                     | 15 findings, the same false positives                              |
-| The tree                               | `task audit:secrets`                                                                                                                         | clean with `.gitleaks.toml`                                        |
+| The tree                               | `task audit:secrets`                                                                                                                         | clean with `.github/gitleaks.toml`                                 |
 | Files ever committed                   | names matching keys, keystores, certificates, `.env` and `.dev.vars`                                                                         | none; only `.dev.vars.example` and test env files with fake values |
 | 1,352 screenshots (tree, history, PRs) | on-device text recognition (macOS Vision), then a search for distinctive words from the titles and text of the notes in Ryan's real notebook | none found: the screenshots show test notebooks and fixtures       |
 | Text in every commit, PR ref and issue | the same words, Ryan's personal email addresses, private repository names, hostnames and IP addresses                                        | see Findings                                                       |
@@ -16,7 +16,7 @@ Before Penmoss goes public (D64, #237), everything that would become public was 
 
 ## gitleaks findings: all false positives
 
-Each is allowed in `.gitleaks.toml` by its shape, never by file, so a real secret in the same files still fails:
+Each is allowed in `.github/gitleaks.toml` by its shape, never by file, so a real secret in the same files still fails:
 
 - ULIDs (note, comment and submission ids) in tests and the Android bridge contract;
 - two fake 12-byte comment-anchor keys (`0123…`, `89ab…`) in the bridge contract and its tests;

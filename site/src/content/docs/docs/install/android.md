@@ -1,5 +1,5 @@
 ---
-title: The Android app
+title: The Android App
 description: Install Penmoss on an Android phone.
 ---
 

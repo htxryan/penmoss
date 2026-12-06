@@ -1,5 +1,5 @@
 ---
-title: The Mac app
+title: The Mac App
 description: Install Penmoss on the Mac.
 ---
 

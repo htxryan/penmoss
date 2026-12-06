@@ -44,3 +44,4 @@ site/src/data/release-notes.json
 
 # The factory's working files in a run's worktree: result.json, mockups, validation (A1248).
 /.factory/
+site/.mac-shots/

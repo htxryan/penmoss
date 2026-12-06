@@ -1,5 +1,5 @@
 ---
-title: How agents work
+title: How Agents Work
 description: How AI agents such as Claude Code read and edit your notes through Penmoss's MCP server and CLI, and what keeps your notes safe.
 ---
 

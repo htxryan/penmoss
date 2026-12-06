@@ -29,10 +29,10 @@ else
     case "$f" in
       site/*) site=true ;;
     esac
-    # Docs, the site, prototypes and spikes change no job; markdown neither, except the test
+    # Docs and the site change no job; markdown neither, except the test
     # fixtures.
     case "$f" in
-      docs/* | site/* | prototype/* | spikes/* | .claude/*) continue ;;
+      docs/* | site/* | .claude/*) continue ;;
       */test/*) ;;
       *.md) continue ;;
     esac

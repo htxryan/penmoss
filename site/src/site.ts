@@ -48,3 +48,9 @@ export function releaseNotes(): import('./releases.mjs').NotesFile | null {
   );
   return Object.values(files)[0] ?? null;
 }
+
+/**
+ * Where the Pricing page's Supporter tier goes to pay: the developer's GitHub Sponsors page and
+ * its tier: $2 a month, or any amount, monthly or once (A1798).
+ */
+export const SUPPORTER = 'https://github.com/sponsors/htxryan';

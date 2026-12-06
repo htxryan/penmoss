@@ -162,7 +162,7 @@ tasks:
     cmds:
       - |
         if [ "{{.CLI_ARGS}}" = "--history" ]; then
-          scripts/pinned-tool.sh gitleaks git --no-banner --redact --config .gitleaks.toml --log-opts=--all .
+          scripts/pinned-tool.sh gitleaks git --no-banner --redact --config .github/gitleaks.toml --log-opts=--all .
         else
           # The files git tracks or would add, not node_modules or build output.
           # In $TMPDIR, which macOS's mktemp ignores without a template: the factory's sandbox
@@ -171,7 +171,7 @@ tasks:
           git ls-files -z --cached --others --exclude-standard |
             perl -0 -ne 'print if -e substr($_, 0, -1)' |
             tar --null -T - -cf - | tar -xf - -C "$tmp"
-          scripts/pinned-tool.sh gitleaks dir --no-banner --redact --config .gitleaks.toml "$tmp"
+          scripts/pinned-tool.sh gitleaks dir --no-banner --redact --config .github/gitleaks.toml "$tmp"
         fi
 
   audit:test:
@@ -194,7 +194,7 @@ tasks:
       # The user docs: no history, reassurance or filler, and short paragraphs (docs/user-docs.md, A1725).
       - node scripts/docs-style.mjs
       - node --test scripts/docs-style.test.mjs
-      # An export nothing outside its own file uses (knip.json, PEN-187).
+      # An export nothing outside its own file uses (package.json's knip, PEN-187).
       - pnpm exec knip
       - task: lint:kotlin
 

@@ -22,6 +22,8 @@ const fakeGitHubPort = desktopFakeGitHubPort();
  */
 export default defineConfig({
   testDir: './test/e2e',
+  // penmoss.app's Mac screenshots run only by their own config (site-shots.config.ts).
+  testIgnore: '**/site-shots.spec.ts',
   forbidOnly: isCI,
   retries: isCI ? 1 : 0,
   workers: 1,

@@ -1,13 +1,9 @@
 ---
-title: Your first notebook
+title: Your First Notebook
 description: Make a notebook in a private git repository, on the Mac or your phone.
 ---
 
 A **notebook** is a git repository, or a folder in one, holding your notes as markdown files.
-
-:::caution[Keep it private]
-Penmoss doesn't check who can read your repository. Make it **private**.
-:::
 
 ## Before you start
 

@@ -1,6 +1,6 @@
 /**
  * The app's icon set (T36, A180): the clickable prototype's own line icons
- * (prototype/index.html, `ICONS`), on a 24-unit grid with a 1.5 stroke in
+ * (prototype/index.html's `ICONS`, in git history), on a 24-unit grid with a 1.5 stroke in
  * the current colour. Icons are always decorative here: the button or link
  * around one carries its name (`aria-label`, or visible text beside it).
  */

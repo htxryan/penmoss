@@ -115,13 +115,13 @@ function byVersion(a, b) {
   return 0;
 }
 
-/** "8 November 2026" for `2026-11-08`. @param {string} date */
+/** "November 8, 2026" for `2026-11-08`. @param {string} date */
 export function longDate(date) {
   const day = new Date(`${date}T00:00:00Z`);
   if (Number.isNaN(day.getTime())) return date;
-  return day.toLocaleDateString('en-GB', {
-    day: 'numeric',
+  return day.toLocaleDateString('en-US', {
     month: 'long',
+    day: 'numeric',
     year: 'numeric',
     timeZone: 'UTC',
   });

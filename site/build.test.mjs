@@ -162,7 +162,7 @@ describe('the download cards (R3, T80.12)', () => {
     assert.deepEqual(releaseInfo(RELEASE), {
       version: '0.2.0',
       tag: 'v0.2.0',
-      date: '20 November 2026',
+      date: 'November 20, 2026',
       mac: 242,
       android: 31,
     });
@@ -321,7 +321,7 @@ describe('the Release notes page (PEN-111, RN13)', () => {
     );
     assert.equal(stableReleases(null), null);
     assert.equal(stableReleases({ ...FILE, schema: 2 }), null);
-    assert.equal(longDate('2026-11-08'), '8 November 2026');
+    assert.equal(longDate('2026-11-08'), 'November 8, 2026');
   });
 
   it('adds 0.2.0, from before notes began, unless the file lists it', () => {

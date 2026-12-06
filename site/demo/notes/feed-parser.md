@@ -7,7 +7,7 @@ How Driftwood turns an RSS or Atom document into articles. Linked from [[Driftwo
 interface Article {
   id: string; // the feed's guid, or a hash of the link and title
   published: Date;
-  html: string; // sanitised before it is stored
+  html: string; // sanitized before it is stored
 }
 ```
 

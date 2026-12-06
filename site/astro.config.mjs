@@ -63,7 +63,7 @@ export default defineConfig({
           ],
         },
         {
-          label: 'Write and Organise',
+          label: 'Write and Organize',
           collapsed: true,
           items: [
             { label: 'The Editor', slug: 'docs/editor' },
@@ -103,9 +103,9 @@ export default defineConfig({
           label: 'Reference',
           collapsed: true,
           items: [
-            { label: 'The penmoss CLI', slug: 'docs/reference/cli' },
-            { label: 'MCP Tools', slug: 'docs/reference/mcp' },
-            { label: 'Notebooks on Disk', slug: 'docs/reference/notebook-format' },
+            { label: 'CLI', slug: 'docs/reference/cli' },
+            { label: 'MCP', slug: 'docs/reference/mcp' },
+            { label: 'Repository Structure', slug: 'docs/reference/notebook-format' },
             { label: 'Settings', slug: 'docs/reference/settings' },
           ],
         },
