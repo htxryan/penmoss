@@ -1,7 +1,8 @@
 ---
 /**
  * Pricing (A1798): a joke with a real second column, paid through GitHub Sponsors. Penmoss is free and open source, every
- * feature in it is free, and the Supporter tier unlocks nothing but gratitude. Two tiers side by
+ * feature in it is free, and the Supporter tier adds nothing to the app: a name in the README
+ * and a great deal of gratitude. Two tiers side by
  * side, then the usual comparison table and questions, all played straight-faced.
  */
 import SiteLayout from '../components/SiteLayout.astro';
@@ -28,11 +29,12 @@ const tiers = [
   {
     id: 'supporter',
     name: 'Supporter',
-    price: '$1',
+    price: '$2',
     per: 'per month',
-    blurb: 'Or $20 once. Or whatever you like. The exact same app, but you’ll know. And so will we.',
+    blurb: 'The exact same app, but you’ll know. And so will we. Paid through GitHub Sponsors.',
     perks: [
       'Everything in Free (which is everything)',
+      'Your name in the Penmoss README, for all to see',
       'You’re the best',
       'Can’t thank you enough',
       'Seriously, you’re an awesome (and devilishly attractive) person',
@@ -52,24 +54,28 @@ const compare = [
   ['Your Notes, in Your Git Repository', 'Always', 'Always'],
   ['Gratitude', 'Implied', 'Overflowing'],
   ['Smugness', 'None', 'Mild, tasteful'],
+  ['Your Name in the README', 'No', 'Yes, in lights (well, Markdown)'],
   ['Our Opinion of You', 'Very high', 'Somehow higher'],
 ] as const;
 
 const questions = [
   [
     'What does Supporter unlock?',
-    'Nothing. Penmoss is free and open source, and every feature is in Free. Supporter is a thank-you that helps keep Penmoss going.',
+    'Your name in the Supporters list of the Penmoss README, unless you sponsor privately. Every feature of the app stays in Free: Supporter is a thank-you that helps keep Penmoss going.',
   ],
-  ['Can I cancel?', 'Any time. We’ll still think you’re great.'],
+  [
+    'How do I pay?',
+    'Through GitHub Sponsors, with your GitHub account: $2 a month, charged by GitHub. Penmoss never sees your payment details.',
+  ],
+  ['Can I cancel?', 'Any time, in GitHub Sponsors. We’ll still think you’re great.'],
   ['Is there a team plan?', 'Everyone on your team can be a Supporter. Or none of them. Both are fine.'],
-  ['How much should I give?', '$1 a month, $20 once, or any amount you like. We’d be thrilled with any of them.'],
   ['Is this page a joke?', 'The page is. The money is real, and so is the thank-you.'],
 ] as const;
 ---
 
 <SiteLayout
   title="Pricing · Penmoss"
-  description="Penmoss is free, every feature of it, forever. Supporter is $1 a month or $20 once, unlocks nothing, and makes you a wonderful person."
+  description="Penmoss is free, every feature of it, forever. Supporter is $2 a month on GitHub Sponsors, puts your name in the README, and makes you a wonderful person."
   current="pricing"
 >
   <section class="hero pricing-hero" aria-labelledby="page-title">
@@ -100,14 +106,10 @@ const questions = [
               <a class="btn-secondary tier-button" href="/#download">
                 Download
               </a>
-            ) : SUPPORTER ? (
-              <a class="btn-primary tier-button" href={SUPPORTER}>
-                Become a Supporter
-              </a>
             ) : (
-              <span class="btn-primary tier-button is-soon" aria-disabled="true">
-                Coming Soon
-              </span>
+              <a class="btn-primary tier-button" href={SUPPORTER}>
+                Sponsor on GitHub
+              </a>
             )}
             <ul class="ticks">
               {tier.perks.map((perk) => (
