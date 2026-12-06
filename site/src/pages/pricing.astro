@@ -1,6 +1,6 @@
 ---
 /**
- * Pricing (A1798): a joke with a real second column. Penmoss is free and open source, every
+ * Pricing (A1798): a joke with a real second column, paid through GitHub Sponsors. Penmoss is free and open source, every
  * feature in it is free, and the Supporter tier unlocks nothing but gratitude. Two tiers side by
  * side, then the usual comparison table and questions, all played straight-faced.
  */
@@ -28,15 +28,15 @@ const tiers = [
   {
     id: 'supporter',
     name: 'Supporter',
-    price: '$20',
-    per: 'per year',
-    blurb: 'The exact same app. But you’ll know. And so will we.',
+    price: '$1',
+    per: 'per month',
+    blurb: 'Or $20 once. Or whatever you like. The exact same app, but you’ll know. And so will we.',
     perks: [
       'Everything in Free (which is everything)',
       'You’re the best',
       'Can’t thank you enough',
       'Seriously, you’re an awesome (and devilishly attractive) person',
-      'A warm, fuzzy feeling, renewed yearly',
+      'A warm, fuzzy feeling, renewed monthly',
       'Your houseplants will sense it',
       'Karma, at no extra charge',
       'Bragging rights (use responsibly)',
@@ -62,13 +62,14 @@ const questions = [
   ],
   ['Can I cancel?', 'Any time. We’ll still think you’re great.'],
   ['Is there a team plan?', 'Everyone on your team can be a Supporter. Or none of them. Both are fine.'],
-  ['Is this page a joke?', 'The page is. The $20 is real, and so is the thank-you.'],
+  ['How much should I give?', '$1 a month, $20 once, or any amount you like. We’d be thrilled with any of them.'],
+  ['Is this page a joke?', 'The page is. The money is real, and so is the thank-you.'],
 ] as const;
 ---
 
 <SiteLayout
   title="Pricing · Penmoss"
-  description="Penmoss is free, every feature of it, forever. Supporter is $20 a year, unlocks nothing, and makes you a wonderful person."
+  description="Penmoss is free, every feature of it, forever. Supporter is $1 a month or $20 once, unlocks nothing, and makes you a wonderful person."
   current="pricing"
 >
   <section class="hero pricing-hero" aria-labelledby="page-title">

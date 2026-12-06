@@ -350,14 +350,14 @@ test.describe('the brochure pages', () => {
     );
   });
 
-  test('Pricing shows Free at $0 and Supporter at $20 a year, linked from every page (A1798)', async ({
+  test('Pricing shows Free at $0 and Supporter at $1 a month, linked from every page (A1798)', async ({
     page,
   }) => {
     await page.goto('/pricing');
     await expect(page).toHaveTitle('Pricing · Penmoss');
     await expect(page.locator('.tier')).toHaveCount(2);
     await expect(page.locator('#free .tier-price')).toHaveText('$0 forever');
-    await expect(page.locator('#supporter .tier-price')).toHaveText('$20 per year');
+    await expect(page.locator('#supporter .tier-price')).toHaveText('$1 per month');
     await expect(page.locator('#free')).toContainText('Seriously, it’s fine');
     await expect(page.locator('#supporter')).toContainText('devilishly attractive');
     await expect(page.locator('#free .tier-button')).toHaveAttribute('href', '/#download');

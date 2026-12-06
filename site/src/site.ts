@@ -50,7 +50,8 @@ export function releaseNotes(): import('./releases.mjs').NotesFile | null {
 }
 
 /**
- * Where the Pricing page's Supporter tier goes to pay: Polar's checkout link for the $20-a-year
- * Supporter subscription (A1798). Null until it exists; the button then says Coming Soon.
+ * Where the Pricing page's Supporter tier goes to pay: the developer's GitHub Sponsors page, with
+ * a $1-a-month tier, a $20 one-time tier and any amount (A1798). Null would make the button say
+ * Coming Soon instead.
  */
-export const SUPPORTER: string | null = null;
+export const SUPPORTER: string | null = 'https://github.com/sponsors/htxryan';
