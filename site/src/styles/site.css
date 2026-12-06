@@ -909,12 +909,6 @@ a:focus-visible {
   justify-content: center;
 }
 
-@media (max-width: 400px) {
-  .features-hero .nowrap {
-    white-space: normal;
-  }
-}
-
 .cap {
   padding: 88px 24px;
   background: var(--pm-paper);
