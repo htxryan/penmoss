@@ -178,6 +178,62 @@ a:focus-visible {
   font-size: 14px;
 }
 
+/* The arrow shows only when Download is an icon, on a phone. */
+.site-nav .nav-download svg {
+  display: none;
+}
+
+/* On a narrow window the header keeps one row: GitHub and Download become icons, and on a phone
+   the mark stands for the name. */
+@media (max-width: 760px) {
+  .site-header .wrap {
+    gap: 12px;
+  }
+
+  .site-nav {
+    gap: 18px;
+  }
+
+  .site-nav .nav-label {
+    display: none;
+  }
+
+  .site-nav .github svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .site-nav .nav-download {
+    display: flex;
+    padding: 8px;
+  }
+
+  .site-nav .nav-download svg {
+    display: block;
+  }
+}
+
+@media (max-width: 460px) {
+  .site-header .wrap {
+    padding: 14px 16px;
+  }
+
+  .brand span {
+    display: none;
+  }
+
+  .site-nav {
+    gap: 16px;
+  }
+}
+
+@media (max-width: 360px) {
+  .site-nav {
+    gap: 12px;
+    font-size: 14px;
+  }
+}
+
 /* Footer */
 .site-footer {
   border-top: 1px solid var(--pm-rule);

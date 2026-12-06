@@ -383,6 +383,31 @@ test.describe('the brochure pages', () => {
     }
   });
 
+  test('the header keeps one row at every width, GitHub and Download as icons when narrow (A1798)', async ({
+    page,
+  }) => {
+    for (const width of [320, 390, 700, 1024]) {
+      await page.setViewportSize({ width, height: 800 });
+      for (const route of BROCHURE) {
+        await page.goto(route);
+        const brand = (await page.locator('.site-header .brand').boundingBox())!;
+        const download = page.getByRole('link', { name: 'Download', exact: true }).first();
+        const box = (await download.boundingBox())!;
+        expect(
+          Math.abs(box.y + box.height / 2 - (brand.y + brand.height / 2)),
+          `${route} at ${width}`,
+        ).toBeLessThan(4);
+        expect(
+          await page.evaluate(() => document.documentElement.scrollWidth),
+          `${route} at ${width}`,
+        ).toBe(width);
+        await expect(page.locator('.site-nav .github .nav-label')).toBeVisible({
+          visible: width > 760,
+        });
+      }
+    }
+  });
+
   test('a missing page answers 404 with the site 404 page', async ({ page }) => {
     const response = await page.goto('/no-such-page');
     expect(response?.status()).toBe(404);
