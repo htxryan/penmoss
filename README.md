@@ -56,7 +56,7 @@ CI's tests run on GitHub's hosted runners; the performance budgets and the signe
 
 ## Supporters
 
-Penmoss is free, every feature of it, for everyone. These wonderful people keep it going for [$2 a month on GitHub Sponsors](https://github.com/sponsors/htxryan) (see [Pricing](https://penmoss.app/pricing)):
+Penmoss is free, every feature of it, for everyone. These wonderful people keep it going on [GitHub Sponsors](https://github.com/sponsors/htxryan), with $2 a month, $20 once or any amount (see [Pricing](https://penmoss.app/pricing)):
 
 <!-- One line each, newest last: - [Name](https://github.com/login). Private sponsors are never listed. -->
 

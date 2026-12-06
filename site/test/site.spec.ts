@@ -350,7 +350,7 @@ test.describe('the brochure pages', () => {
     );
   });
 
-  test('Pricing shows Free at $0 and Supporter at $2 a month on GitHub Sponsors, linked from every page (A1798)', async ({
+  test('Pricing shows Free at $0 and Supporter at $2 a month or $20 once on GitHub Sponsors, linked from every page (A1798)', async ({
     page,
   }) => {
     await page.goto('/pricing');
@@ -361,7 +361,9 @@ test.describe('the brochure pages', () => {
     await expect(page.locator('#free')).toContainText('Seriously, it’s fine');
     await expect(page.locator('#supporter')).toContainText('devilishly attractive');
     await expect(page.locator('#free .tier-button')).toHaveAttribute('href', '/#download');
-    await expect(page.locator('#supporter')).toContainText('GitHub Sponsors');
+    await expect(page.locator('#supporter .tier-blurb')).toContainText(
+      'Or $20 once, or any amount you like, through GitHub Sponsors.',
+    );
     await expect(page.locator('#supporter .tier-button')).toHaveAttribute(
       'href',
       'https://github.com/sponsors/htxryan',
