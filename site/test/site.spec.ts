@@ -617,7 +617,7 @@ test.describe('the docs', () => {
     await expect(page.locator('#receive-comments-from-your-notes')).toBeInViewport();
   });
 
-  test('All Features and the docs’ Features table list the same features, each linked to a heading that exists', async ({
+  test('Features and the docs home list the same features by capability, each linked to a heading that exists, beside the Mac and Android', async ({
     page,
     request,
   }) => {
@@ -628,26 +628,41 @@ test.describe('the docs', () => {
           found.map((a) => ({ title: a.textContent.trim(), href: a.getAttribute('href') ?? '' })),
         );
     await page.goto('/features/');
-    const brochure = await links('.group-item h3 a');
+    await expect(page.locator('section.cap')).toHaveCount(8);
+    // Each capability's picture: the Mac's shot and Android's of the same feature, both served.
+    const pictures = await page
+      .locator('section.cap .pair')
+      .evaluateAll((pairs) =>
+        pairs.map((pair) =>
+          [...pair.querySelectorAll('img')].map((img) => img.getAttribute('src') ?? ''),
+        ),
+      );
+    expect(pictures).toHaveLength(8);
+    for (const [mac = '', android = ''] of pictures) {
+      expect(mac).toMatch(/^\/img\/[a-z-]+-light\.webp$/);
+      expect(android).toMatch(/^\/img\/android-[a-z-]+-light\.webp$/);
+      for (const src of [mac, android]) expect((await request.get(src)).status(), src).toBe(200);
+    }
+    const highlights = await links('.ticks h3 a');
+    const brochure = await links('.every-group a');
     await page.goto('/docs/');
-    const docs = await links('.pm-features tbody th[scope="row"] > a');
-    expect(docs.length).toBeGreaterThan(20);
+    const docs = await links('.pm-every-group a');
+    expect(docs.length).toBeGreaterThan(60);
     expect(brochure).toEqual(docs);
 
-    for (const { title, href } of docs) {
+    for (const { title, href } of [...docs, ...highlights]) {
       const [path = '', anchor] = href.split('#');
       const response = await request.get(path);
       expect(response.status(), `${title} links to ${href}`).toBe(200);
       if (anchor)
         expect(await response.text(), `${title} links to ${href}`).toContain(`id="${anchor}"`);
     }
-    await expect(page.locator('.pm-features-notes li')).toHaveCount(5);
     await page.goto('/features/');
+    await expect(page.locator('.ticks li', { hasText: 'Bases' }).locator('.where')).toHaveText(
+      'Mac and browser',
+    );
     await expect(
-      page.locator('.group-item', { hasText: 'Search by meaning' }).locator('.group-where'),
-    ).toHaveText('On the Mac');
-    await expect(
-      page.locator('.group-item', { hasText: 'History and Trash' }).locator('.group-where'),
+      page.locator('.ticks li', { hasText: 'Comments' }).first().locator('.where'),
     ).toHaveCount(0);
   });
 

@@ -6,24 +6,20 @@
 //
 // It runs scripts/screenshots.spec.ts (the web app under Vite as the Mac app's page, through
 // the web suite's stand-in for the Mac, in headless Chromium: W10), which writes PNGs at
-// 2880×1800, then encodes each as WebP with Chromium's own encoder (canvas.toBlob), at the
-// highest quality from 0.92 down that keeps it within 200 KB. Same pixels, same bytes.
+// 2880×1800, then encodes each as WebP within 200 KB (scripts/webp.mjs). Same pixels, same
+// bytes. The Android app's shots are scripts/android-shots.mjs's.
 // `PENMOSS_SHOTS_PNG=<dir>` keeps the PNGs there.
-/* global Image, document -- the encoder runs in Chromium's page */
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chromium } from '@playwright/test';
-import { HEIGHT, IMG_DIR, imageProblems, MAX_BYTES, NAMES, WIDTH } from './images.mjs';
+import { IMG_DIR, imageProblems, MAC, NAMES } from './images.mjs';
+import { encode } from './webp.mjs';
 
 const SITE = fileURLToPath(new URL('../', import.meta.url));
 const check = process.argv.includes('--check');
-
-/** WebP qualities tried, best first; the first within budget is kept. */
-const QUALITIES = [0.92, 0.88, 0.84, 0.8, 0.76, 0.72, 0.68, 0.64, 0.6];
 
 const sha256 = (/** @type {Buffer} */ bytes) => createHash('sha256').update(bytes).digest('hex');
 
@@ -45,62 +41,9 @@ function run() {
   }
 }
 
-/** Each PNG in `png` as WebP within budget, by its .webp name. @param {string} png */
-async function encode(png) {
-  const browser = await chromium.launch({ headless: true });
-  try {
-    const page = await browser.newPage();
-    /** @type {Map<string, { bytes: Buffer, quality: number }>} */
-    const out = new Map();
-    for (const name of NAMES) {
-      const file = path.join(png, name.replace(/\.webp$/, '.png'));
-      const data = readFileSync(file).toString('base64');
-      let kept = null;
-      for (const quality of QUALITIES) {
-        const encoded = await page.evaluate(
-          async ({ data, quality }) => {
-            const image = new Image();
-            image.src = `data:image/png;base64,${data}`;
-            await image.decode();
-            const canvas = document.createElement('canvas');
-            canvas.width = image.naturalWidth;
-            canvas.height = image.naturalHeight;
-            canvas.getContext('2d')?.drawImage(image, 0, 0);
-            const blob = await new Promise((resolve) =>
-              canvas.toBlob(resolve, 'image/webp', quality),
-            );
-            if (!(blob instanceof Blob) || blob.type !== 'image/webp') return null;
-            const bytes = new Uint8Array(await blob.arrayBuffer());
-            let text = '';
-            for (let i = 0; i < bytes.length; i += 0x8000) {
-              text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-            }
-            return { b64: btoa(text), width: image.naturalWidth, height: image.naturalHeight };
-          },
-          { data, quality },
-        );
-        if (!encoded) throw new Error('This Chromium cannot encode WebP.');
-        if (encoded.width !== WIDTH || encoded.height !== HEIGHT) {
-          throw new Error(`${name}: ${encoded.width}×${encoded.height}, not ${WIDTH}×${HEIGHT}`);
-        }
-        const bytes = Buffer.from(encoded.b64, 'base64');
-        kept = { bytes, quality };
-        if (bytes.length <= MAX_BYTES) break;
-      }
-      if (!kept || kept.bytes.length > MAX_BYTES) {
-        throw new Error(`${name} is over ${MAX_BYTES} bytes even at quality ${QUALITIES.at(-1)}.`);
-      }
-      out.set(name, kept);
-    }
-    return out;
-  } finally {
-    await browser.close();
-  }
-}
-
 const { work, png } = run();
 try {
-  const images = await encode(png);
+  const images = await encode(png, MAC);
   const target = check ? path.join(work, 'img') : IMG_DIR;
   mkdirSync(target, { recursive: true });
   let differ = 0;
@@ -122,7 +65,7 @@ try {
       `${name.padEnd(20)} ${String(bytes.length).padStart(7)} bytes  q${quality}  ${sha256(bytes).slice(0, 16)}${mark}`,
     );
   }
-  const problems = imageProblems(target);
+  const problems = imageProblems(target, [MAC]);
   for (const problem of problems) console.error(problem);
   if (problems.length > 0) process.exitCode = 1;
   if (check) {

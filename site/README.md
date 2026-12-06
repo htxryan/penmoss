@@ -13,7 +13,7 @@ penmoss.app is one Astro project (P9, P13; A1200): the brochure pages, written b
 | `build.mjs`               | `astro build`, then the CSP hashes of the docs' inline scripts (P14).            |
 | `test/site.spec.ts`       | Playwright checks of the built site under `wrangler dev`.                        |
 | `demo/`                   | The invented notebook the screenshots are made from (A1210).                     |
-| `scripts/`                | `task site:screenshots` and the check of the images in `public/img/`.            |
+| `scripts/`                | `task site:screenshots`, its Android twin and the check of `public/img/`.        |
 
 ## Commands
 
@@ -22,6 +22,7 @@ penmoss.app is one Astro project (P9, P13; A1200): the brochure pages, written b
 - `task site:preview`: `wrangler dev` over `dist/` with the real headers, on http://localhost:8788.
 - `task site:test`: builds, checks the screenshots (`scripts/images.test.mjs`), then runs `test/site.spec.ts` against `wrangler dev` (headless Chromium). Its port is this checkout's (`scripts/checkout-ports.mjs`), or `PENMOSS_SITE_PORT`. CI's Site job runs it when `site/` changes.
 - `task site:screenshots`: regenerates `public/img/` from `demo/` (see Screenshots).
+- `task site:screenshots:android`: regenerates `public/img/android-*.webp`, the Android app on `demo/` (see Screenshots).
 - `task site:social`: redraws the social card, `public/img/social.png`.
 - `task site:deploy`: builds, then `wrangler deploy`. CI deploys when a stable release is published (`.github/workflows/site.yml`, docs/ci.md).
 
@@ -33,13 +34,18 @@ penmoss.app is one Astro project (P9, P13; A1200): the brochure pages, written b
 
 The images in `public/img/` are made from `demo/`, an invented notebook with no personal content (A1210): a project note with a table, a Mermaid diagram and a checklist, three daily notes, and release notes drafted on the Mac, edited on a Pixel and extended by an agent, so History shows who changed what. `demo/notebook.json` lists each writer's sync and its time; the notes are Markdown beside it.
 
-| File                        | What it shows                                                |
-| --------------------------- | ------------------------------------------------------------ |
-| `hero-{light,dark}.webp`    | The project note: a table, a Mermaid diagram, a checklist    |
-| `editor-{light,dark}.webp`  | A callout, highlighted code and the slash menu               |
-| `journal-{light,dark}.webp` | Today's daily note, with the calendar                        |
-| `history-{light,dark}.webp` | History on the release notes, with the agent's edit and diff |
-| `themes-{light,dark}.webp`  | The project note in Rosé Pine, with Switch Theme open        |
+| File                              | What it shows                                                |
+| --------------------------------- | ------------------------------------------------------------ |
+| `hero-{light,dark}.webp`          | The project note: a table, a Mermaid diagram, a checklist    |
+| `editor-{light,dark}.webp`        | A callout, highlighted code and the slash menu               |
+| `journal-{light,dark}.webp`       | Today's daily note, with the calendar                        |
+| `history-{light,dark}.webp`       | History on the release notes, with the agent's edit and diff |
+| `themes-{light,dark}.webp`        | The project note in Rosé Pine, with Switch Theme open        |
+| `capture-{light,dark}.webp`       | Quick Capture over today's note, with a thought and a link   |
+| `search-{light,dark}.webp`        | Search Notes on "offline", with its filters                  |
+| `first-version-{light,dark}.webp` | History on the project note's first version, as markdown     |
+| `appearance-{light,dark}.webp`    | Settings, Appearance, with the eight themes                  |
+| `quick-access-{light,dark}.webp`  | Two notes pinned in Quick Access, and the folders            |
 
 Each is 2880×1800 (1440×900 at 2x) and 200 KB or less.
 
@@ -48,15 +54,12 @@ Each is 2880×1800 (1440×900 at 2x) and 200 KB or less.
 - `PENMOSS_SHOTS_PNG=<folder>` keeps the PNGs there too. `PENMOSS_SCREENSHOTS_PORT` picks the Vite port.
 - `scripts/images.test.mjs` (in `pnpm --filter @penmoss/site test`, so `task check`, and first in `task site:test`) fails when an image is missing, not WebP, the wrong size or over budget.
 
-### The Android shot
+### The Android shots
 
-The one Android image is taken by hand on the Pixel, not by the script:
+The Features page shows each capability on the Mac and on Android (A1797). `android-<shot>-{light,dark}.webp` are the same features in the Android app: `insert` (Insert on the design note), `capture`, `folder` (the project's folder), `search`, `history` (the agent's edit), `first-version`, `note` (the project note) and `appearance`. Each is 720×1600 (a Pixel 8's screen at two thirds) and 120 KB or less.
 
-1. Install the release APK, add a notebook made from the demo (push a run's repository, or type the release notes and today's note from `demo/`), and turn on the light theme. Use no personal notebook.
-2. Clear the status bar of notifications, set the clock to 10:24 if you can, and open the release notes.
-3. With USB debugging on and the Pixel connected: `adb exec-out screencap -p > android-light.png`.
-4. Convert it to WebP within 200 KB, e.g. `cwebp -q 85 android-light.png -o public/img/android-light.webp` (Homebrew's `webp`), and check it by eye.
-5. Repeat in the dark theme for `android-dark.webp` if the page shows both.
+- `task site:screenshots:android` builds the debug app and its tests, then runs `scripts/android-shots.mjs`: it plays `demo/` into a repository, boots the AVD `PENMOSS_AVD` (default `penmoss37`) on a headless emulator (`-no-window`: nothing opens on screen), sets its clock to the demo's, puts the notebook on it (`SiteShotsInstrumentedTest`), then reaches each screen as a person would, through uiautomator, and takes it once it has settled, in light and then dark. With `ANDROID_SERIAL` set it uses that running device instead. It waits for a heavy-job slot.
+- They are not byte for byte reproducible as the Mac's are (the emulator draws its own way), so there is no `--check`: look at every image before committing.
 
 ## Content security policy
 

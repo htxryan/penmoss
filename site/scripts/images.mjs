@@ -1,5 +1,6 @@
 // penmoss.app's screenshots (T80.9, A1210): which ones there are, and their budget. Read by
-// scripts/screenshots.mjs, which makes them, and scripts/images.test.mjs, which checks them.
+// scripts/screenshots.mjs and scripts/android-shots.mjs, which make them, and
+// scripts/images.test.mjs, which checks them.
 import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -7,17 +8,70 @@ import { fileURLToPath } from 'node:url';
 /** Where the site serves them from (`/img/<name>.webp`). */
 export const IMG_DIR = fileURLToPath(new URL('../public/img/', import.meta.url));
 
-const SHOTS = /** @type {const} */ (['hero', 'editor', 'journal', 'history', 'themes']);
-const SCHEMES = /** @type {const} */ (['light', 'dark']);
+const SHOTS = /** @type {const} */ ([
+  'hero',
+  'editor',
+  'journal',
+  'history',
+  'themes',
+  'capture',
+  'search',
+  'first-version',
+  'appearance',
+  'quick-access',
+]);
+/** The Android app's shots, each the same feature as a Mac shot (android-shots.mjs). */
+const ANDROID_SHOTS = /** @type {const} */ ([
+  'insert',
+  'capture',
+  'folder',
+  'search',
+  'history',
+  'first-version',
+  'note',
+  'appearance',
+]);
+export const SCHEMES = /** @type {const} */ (['light', 'dark']);
 
-/** Every image's file name: `<shot>-<scheme>.webp`. */
+/** Every Mac image's file name: `<shot>-<scheme>.webp`. */
 export const NAMES = SHOTS.flatMap((shot) => SCHEMES.map((scheme) => `${shot}-${scheme}.webp`));
+/** Every Android image's file name: `android-<shot>-<scheme>.webp`. */
+export const ANDROID_NAMES = ANDROID_SHOTS.flatMap((shot) =>
+  SCHEMES.map((scheme) => `android-${shot}-${scheme}.webp`),
+);
 
 /** 1440×900 at 2x. */
 export const WIDTH = 2880;
 export const HEIGHT = 1800;
 /** The most bytes one image may have: 200 KB. */
 export const MAX_BYTES = 200_000;
+
+/** A Pixel 8's screen (1080×2400) at two thirds. */
+export const PHONE_WIDTH = 720;
+export const PHONE_HEIGHT = 1600;
+/** The most bytes one Android image may have: 120 KB. */
+export const PHONE_MAX_BYTES = 120_000;
+
+/**
+ * @typedef {{ names: readonly string[], width: number, height: number, maxBytes: number,
+ *   task: string }} Kind
+ */
+/** @type {Kind} */
+export const MAC = {
+  names: NAMES,
+  width: WIDTH,
+  height: HEIGHT,
+  maxBytes: MAX_BYTES,
+  task: 'site:screenshots',
+};
+/** @type {Kind} */
+export const ANDROID = {
+  names: ANDROID_NAMES,
+  width: PHONE_WIDTH,
+  height: PHONE_HEIGHT,
+  maxBytes: PHONE_MAX_BYTES,
+  task: 'site:screenshots:android',
+};
 
 /**
  * A WebP file's width and height, from its header (VP8, VP8L or VP8X), or null when the bytes
@@ -51,30 +105,33 @@ export function webpSize(bytes) {
 
 /**
  * What is wrong with the images in `dir`: a missing one, one that is not WebP, the wrong size,
- * or over budget. Empty when all is well. @param {string} [dir] @returns {string[]}
+ * or over budget. Empty when all is well.
+ * @param {string} [dir] @param {readonly Kind[]} [kinds] @returns {string[]}
  */
-export function imageProblems(dir = IMG_DIR) {
+export function imageProblems(dir = IMG_DIR, kinds = [MAC, ANDROID]) {
   const problems = [];
-  for (const name of NAMES) {
-    const file = path.join(dir, name);
-    let bytes;
-    try {
-      bytes = readFileSync(file);
-    } catch {
-      problems.push(`${name}: missing (run task site:screenshots)`);
-      continue;
-    }
-    const size = webpSize(bytes);
-    if (!size) {
-      problems.push(`${name}: not a WebP image`);
-      continue;
-    }
-    if (size.width !== WIDTH || size.height !== HEIGHT) {
-      problems.push(`${name}: ${size.width}×${size.height}, not ${WIDTH}×${HEIGHT}`);
-    }
-    const bytesOnDisk = statSync(file).size;
-    if (bytesOnDisk > MAX_BYTES) {
-      problems.push(`${name}: ${bytesOnDisk} bytes, over the ${MAX_BYTES}-byte budget`);
+  for (const { names, width, height, maxBytes, task } of kinds) {
+    for (const name of names) {
+      const file = path.join(dir, name);
+      let bytes;
+      try {
+        bytes = readFileSync(file);
+      } catch {
+        problems.push(`${name}: missing (run task ${task})`);
+        continue;
+      }
+      const size = webpSize(bytes);
+      if (!size) {
+        problems.push(`${name}: not a WebP image`);
+        continue;
+      }
+      if (size.width !== width || size.height !== height) {
+        problems.push(`${name}: ${size.width}×${size.height}, not ${width}×${height}`);
+      }
+      const bytesOnDisk = statSync(file).size;
+      if (bytesOnDisk > maxBytes) {
+        problems.push(`${name}: ${bytesOnDisk} bytes, over the ${maxBytes}-byte budget`);
+      }
     }
   }
   return problems;

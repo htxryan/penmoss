@@ -1,60 +1,135 @@
 ---
 /**
- * All Features (T80.10), drawn as on the "Penmoss public release UX" design canvas
- * (Features.dc.html): every feature in src/data/features.ts, in its groups, each linking to the
- * docs page or heading that explains it and saying where it works when that isn't everywhere. The
- * docs home's Features table draws the same list.
+ * Features, by capability (design B, "Showcase", on the Penmoss Features Page canvas): each
+ * capability in src/data/features.ts as a band, its highlights beside the same feature in the
+ * Mac app and, overlapping it, the Android app, then every documented feature, each linked to
+ * its docs.
  */
 import Arrow from '../components/Arrow.astro';
 import Icon from '../components/Icon.astro';
 import SiteLayout from '../components/SiteLayout.astro';
-import { FEATURE_GROUPS as groups, whereLine } from '../data/features';
+import { CAPABILITIES as capabilities, EVERY_FEATURE as everyFeature } from '../data/features';
 ---
 
 <SiteLayout
-  title="All Features · Penmoss"
-  description="Everything in Penmoss today: agents over MCP and the CLI, your notes in your own git repository, a block editor, search, history, a journal, and the Mac and Android apps."
+  title="Features · Penmoss"
+  description="What Penmoss does: write, capture, organize and find your notes, work on them with your AI agents, and keep them as markdown in your own git repository, on the Mac, Android and the web."
   current="features"
 >
-  <section class="page-head" aria-labelledby="page-title">
+  <section class="hero features-hero" aria-labelledby="page-title">
     <div class="wrap">
-      <h1 id="page-title">All Features</h1>
+      <h1 id="page-title">
+        <span class="nowrap">Everything You Need.</span>{' '}
+        <span class="nowrap green">Nothing You Don’t Own.</span>
+      </h1>
       <p class="lede">
-        Everything in Penmoss today, each linked to its page in the <a href="/docs/">docs</a>. The
-        docs' <a href="/docs/#features">Features</a> table shows where each one works.
+        A notes app built on plain markdown in your own git repository, open to the AI agents you
+        already use.
       </p>
-      <nav class="chips" aria-label="Feature groups">
-        {groups.map((group) => <a href={`#${group.id}`}>{group.title}</a>)}
+      <nav class="chips" aria-label="Capabilities">
+        {capabilities.map((capability) => <a href={`#${capability.id}`}>{capability.title}</a>)}
+        <a href="#every-feature">Every Feature</a>
       </nav>
     </div>
   </section>
 
   {
-    groups.map((group, index) => (
-      <section id={group.id} class:list={['group', { alt: index % 2 === 1 }]}>
+    capabilities.map((capability, index) => (
+      <section
+        id={capability.id}
+        class:list={['cap', { alt: index % 2 === 1 }]}
+        aria-labelledby={`${capability.id}-title`}
+      >
         <div class="wrap">
-          <div class="group-head">
+          <div class="cap-text">
             <div class="group-icon">
-              <Icon name={group.icon} size={24} strokeWidth={1.7} />
+              <Icon name={capability.icon} size={24} strokeWidth={1.7} />
             </div>
-            <h2>{group.title}</h2>
+            <h2 id={`${capability.id}-title`}>{capability.title}</h2>
+            <p class="cap-lede">{capability.lede}</p>
+            <ul class="ticks">
+              {capability.highlights.map((highlight) => (
+                <li>
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="#2E5A3A"
+                    stroke-width="2.4"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M5 12.5l4.5 4.5L19 7.5" />
+                  </svg>
+                  <div>
+                    <h3>
+                      {highlight.href ? (
+                        <a class="flink" href={highlight.href}>
+                          {highlight.title}
+                          <span class="arrow">
+                            <Arrow />
+                          </span>
+                        </a>
+                      ) : (
+                        highlight.title
+                      )}
+                    </h3>
+                    <p>{highlight.body}</p>
+                    {highlight.where && <span class="where">{highlight.where}</span>}
+                  </div>
+                </li>
+              ))}
+            </ul>
           </div>
-          <p class="group-lede" set:html={group.lede} />
-          <div class="group-items">
-            {group.features.map((feature) => (
-              <div class="group-item">
-                <h3>
-                  <a class="flink" href={feature.href}>{feature.title}<span class="arrow"><Arrow /></span></a>
-                </h3>
-                <p>{feature.body}</p>
-                {whereLine(feature.where) && <p class="group-where">{whereLine(feature.where)}</p>}
-              </div>
-            ))}
+          <div class="cap-picture">
+            <div class="pair">
+              <img
+                class="pair-mac"
+                src={`/img/${capability.picture.mac}-light.webp`}
+                width="2880"
+                height="1800"
+                loading="lazy"
+                alt={capability.picture.macAlt}
+              />
+              <img
+                class="pair-phone"
+                src={`/img/android-${capability.picture.android}-light.webp`}
+                width="720"
+                height="1600"
+                loading="lazy"
+                alt={capability.picture.androidAlt}
+              />
+            </div>
           </div>
         </div>
       </section>
     ))
   }
+
+  <section id="every-feature" class="every" aria-labelledby="every-title">
+    <div class="wrap">
+      <h2 id="every-title" class="section-title">Every Feature</h2>
+      <p class="every-lede">Everything in Penmoss, each linked to its page in the docs.</p>
+      <div class="every-list">
+        {
+          everyFeature.map((group) => (
+            <div class="every-group">
+              <h3>{group.title}</h3>
+              <ul>
+                {group.features.map((feature) => (
+                  <li>
+                    <a href={feature.href}>{feature.title}</a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))
+        }
+      </div>
+    </div>
+  </section>
 
   <section class="try" aria-labelledby="try-title">
     <div class="wrap">

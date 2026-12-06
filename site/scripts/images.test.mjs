@@ -1,12 +1,24 @@
 // penmoss.app's screenshots are there and within budget (T80.9, A1210): every
-// site/public/img/<shot>-<scheme>.webp, WebP at 2880×1800, 200 KB or less. Run by
+// site/public/img/<shot>-<scheme>.webp, WebP at 2880×1800, 200 KB or less, and every
+// android-<shot>-<scheme>.webp, WebP at 720×1600, 120 KB or less. Run by
 // `pnpm --filter @penmoss/site test` (so `task check`) and first in `task site:test`.
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, describe, it } from 'node:test';
-import { HEIGHT, imageProblems, MAX_BYTES, NAMES, webpSize, WIDTH } from './images.mjs';
+import {
+  ANDROID_NAMES,
+  HEIGHT,
+  imageProblems,
+  MAX_BYTES,
+  NAMES,
+  PHONE_HEIGHT,
+  PHONE_MAX_BYTES,
+  PHONE_WIDTH,
+  webpSize,
+  WIDTH,
+} from './images.mjs';
 
 const dir = mkdtempSync(path.join(tmpdir(), 'penmoss-site-images-'));
 after(() => rmSync(dir, { recursive: true, force: true }));
@@ -55,17 +67,27 @@ describe('the screenshot check', () => {
     writeFileSync(path.join(folder, second), vp8(1440, 900));
     writeFileSync(path.join(folder, third), vp8l(WIDTH, HEIGHT, MAX_BYTES + 2));
     for (const name of rest) writeFileSync(path.join(folder, name), vp8(WIDTH, HEIGHT));
+    const [phone, wide, ...phones] = ANDROID_NAMES;
+    assert.ok(phone && wide);
+    writeFileSync(path.join(folder, wide), vp8(WIDTH, HEIGHT));
+    for (const name of phones) {
+      writeFileSync(path.join(folder, name), vp8l(PHONE_WIDTH, PHONE_HEIGHT));
+    }
     assert.deepEqual(imageProblems(folder), [
       `${first}: missing (run task site:screenshots)`,
       `${second}: 1440×900, not ${WIDTH}×${HEIGHT}`,
       `${third}: ${MAX_BYTES + 2} bytes, over the ${MAX_BYTES}-byte budget`,
+      `${phone}: missing (run task site:screenshots:android)`,
+      `${wide}: ${WIDTH}×${HEIGHT}, not ${PHONE_WIDTH}×${PHONE_HEIGHT}`,
     ]);
   });
 });
 
 describe('site/public/img', () => {
-  it('has every shot in light and dark, as WebP at 2880×1800 within 200 KB', () => {
-    assert.equal(NAMES.length, 10);
+  it('has every shot in light and dark: the Mac at 2880×1800, Android at 720×1600', () => {
+    assert.equal(NAMES.length, 20);
+    assert.equal(ANDROID_NAMES.length, 16);
+    assert.ok(PHONE_MAX_BYTES < MAX_BYTES);
     assert.deepEqual(imageProblems(), []);
   });
 });

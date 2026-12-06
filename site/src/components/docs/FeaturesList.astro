@@ -1,0 +1,24 @@
+---
+/**
+ * The docs home's Features: every documented feature in src/data/features.ts, under its
+ * capability, each linked to the page or heading that explains it.
+ */
+import { EVERY_FEATURE } from '../../data/features';
+---
+
+<div class="pm-every">
+  {
+    EVERY_FEATURE.map((group) => (
+      <div class="pm-every-group">
+        <h3>{group.title}</h3>
+        <ul>
+          {group.features.map((feature) => (
+            <li>
+              <a href={feature.href}>{feature.title}</a>
+            </li>
+          ))}
+        </ul>
+      </div>
+    ))
+  }
+</div>
