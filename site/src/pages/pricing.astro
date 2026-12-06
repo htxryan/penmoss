@@ -1,0 +1,178 @@
+---
+/**
+ * Pricing (A1798): a joke with a real second column. Penmoss is free and open source, every
+ * feature in it is free, and the Supporter tier unlocks nothing but gratitude. Two tiers side by
+ * side, then the usual comparison table and questions, all played straight-faced.
+ */
+import SiteLayout from '../components/SiteLayout.astro';
+import { SUPPORTER } from '../site';
+
+const tiers = [
+  {
+    id: 'free',
+    name: 'Free',
+    price: '$0',
+    per: 'forever',
+    blurb: 'Everything Penmoss does. For everyone. That’s the plan.',
+    perks: [
+      'Free forever',
+      'Every feature, all of them',
+      'Don’t feel bad',
+      'Seriously, it’s fine',
+      'No trial that quietly ends on a Tuesday',
+      'No “Upgrade” button following you around',
+      'We won’t email you. We don’t have your email.',
+      'Your notes stay yours either way',
+    ],
+  },
+  {
+    id: 'supporter',
+    name: 'Supporter',
+    price: '$20',
+    per: 'per year',
+    blurb: 'The exact same app. But you’ll know. And so will we.',
+    perks: [
+      'Everything in Free (which is everything)',
+      'You’re the best',
+      'Can’t thank you enough',
+      'Seriously, you’re an awesome (and devilishly attractive) person',
+      'A warm, fuzzy feeling, renewed yearly',
+      'Your houseplants will sense it',
+      'Karma, at no extra charge',
+      'Bragging rights (use responsibly)',
+    ],
+  },
+] as const;
+
+const compare = [
+  ['Notes', 'Unlimited', 'Unlimited'],
+  ['Notebooks', 'Unlimited', 'Unlimited'],
+  ['Your AI Agents', 'Included', 'Included'],
+  ['Mac, Android and the Web', 'Included', 'Included'],
+  ['Your Notes, in Your Git Repository', 'Always', 'Always'],
+  ['Gratitude', 'Implied', 'Overflowing'],
+  ['Smugness', 'None', 'Mild, tasteful'],
+  ['Our Opinion of You', 'Very high', 'Somehow higher'],
+] as const;
+
+const questions = [
+  [
+    'What does Supporter unlock?',
+    'Nothing. Penmoss is free and open source, and every feature is in Free. Supporter is a thank-you that helps keep Penmoss going.',
+  ],
+  ['Can I cancel?', 'Any time. We’ll still think you’re great.'],
+  ['Is there a team plan?', 'Everyone on your team can be a Supporter. Or none of them. Both are fine.'],
+  ['Is this page a joke?', 'The page is. The $20 is real, and so is the thank-you.'],
+] as const;
+---
+
+<SiteLayout
+  title="Pricing · Penmoss"
+  description="Penmoss is free, every feature of it, forever. Supporter is $20 a year, unlocks nothing, and makes you a wonderful person."
+  current="pricing"
+>
+  <section class="hero pricing-hero" aria-labelledby="page-title">
+    <div class="wrap">
+      <h1 id="page-title">Simple, Honest Pricing</h1>
+      <p class="lede">
+        Penmoss is free. All of it. Forever. The second column is for people who want to give anyway.
+      </p>
+    </div>
+  </section>
+
+  <section class="tiers" aria-label="Plans">
+    <div class="wrap">
+      {
+        tiers.map((tier) => (
+          <article
+            id={tier.id}
+            class:list={['tier', { featured: tier.id === 'supporter' }]}
+            aria-labelledby={`${tier.id}-name`}
+          >
+            {tier.id === 'supporter' && <span class="tier-badge">Most Generous</span>}
+            <h2 id={`${tier.id}-name`}>{tier.name}</h2>
+            <p class="tier-price">
+              <span class="amount">{tier.price}</span> <span class="per">{tier.per}</span>
+            </p>
+            <p class="tier-blurb">{tier.blurb}</p>
+            {tier.id === 'free' ? (
+              <a class="btn-secondary tier-button" href="/#download">
+                Download
+              </a>
+            ) : SUPPORTER ? (
+              <a class="btn-primary tier-button" href={SUPPORTER}>
+                Become a Supporter
+              </a>
+            ) : (
+              <span class="btn-primary tier-button is-soon" aria-disabled="true">
+                Coming Soon
+              </span>
+            )}
+            <ul class="ticks">
+              {tier.perks.map((perk) => (
+                <li>
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="#2E5A3A"
+                    stroke-width="2.4"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M5 12.5l4.5 4.5L19 7.5" />
+                  </svg>
+                  <span>{perk}</span>
+                </li>
+              ))}
+            </ul>
+          </article>
+        ))
+      }
+    </div>
+  </section>
+
+  <section class="compare" aria-labelledby="compare-title">
+    <div class="wrap">
+      <h2 id="compare-title" class="section-title">Compare Plans</h2>
+      <table>
+        <thead>
+          <tr>
+            <td></td>
+            <th scope="col">Free</th>
+            <th scope="col">Supporter</th>
+          </tr>
+        </thead>
+        <tbody>
+          {
+            compare.map(([what, free, supporter]) => (
+              <tr>
+                <th scope="row">{what}</th>
+                <td>{free}</td>
+                <td>{supporter}</td>
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="faq" aria-labelledby="faq-title">
+    <div class="wrap">
+      <h2 id="faq-title" class="section-title">Questions</h2>
+      <dl>
+        {
+          questions.map(([question, answer]) => (
+            <div>
+              <dt>{question}</dt>
+              <dd>{answer}</dd>
+            </div>
+          ))
+        }
+      </dl>
+    </div>
+  </section>
+</SiteLayout>

@@ -47,7 +47,7 @@ async function watch(page: Page, run: () => Promise<void>) {
   return { offsite, errors };
 }
 
-const BROCHURE = ['/', '/features', '/privacy'];
+const BROCHURE = ['/', '/features', '/pricing', '/privacy'];
 
 /** What a download button looks like: the styles PEN-73 keeps equal in both sections. */
 function looks(link: ReturnType<Page['locator']>) {
@@ -348,6 +348,38 @@ test.describe('the brochure pages', () => {
       'href',
       '/features',
     );
+  });
+
+  test('Pricing shows Free at $0 and Supporter at $20 a year, linked from every page (A1798)', async ({
+    page,
+  }) => {
+    await page.goto('/pricing');
+    await expect(page).toHaveTitle('Pricing · Penmoss');
+    await expect(page.locator('.tier')).toHaveCount(2);
+    await expect(page.locator('#free .tier-price')).toHaveText('$0 forever');
+    await expect(page.locator('#supporter .tier-price')).toHaveText('$20 per year');
+    await expect(page.locator('#free')).toContainText('Seriously, it’s fine');
+    await expect(page.locator('#supporter')).toContainText('devilishly attractive');
+    await expect(page.locator('#free .tier-button')).toHaveAttribute('href', '/#download');
+    // The Supporter tier links to its payment page once there is one (src/site.ts).
+    const supporter = page.locator('#supporter .tier-button');
+    if ((await supporter.getAttribute('href')) === null) {
+      await expect(supporter).toHaveText('Coming Soon');
+    } else {
+      await expect(supporter).toHaveText('Become a Supporter');
+    }
+    await expect(page.locator('.compare tbody tr')).toHaveCount(8);
+    for (const route of ['/', '/features', '/privacy']) {
+      await page.goto(route);
+      await expect(page.locator('.site-nav a', { hasText: 'Pricing' })).toHaveAttribute(
+        'href',
+        '/pricing',
+      );
+      await expect(page.locator('.footer-nav a', { hasText: 'Pricing' })).toHaveAttribute(
+        'href',
+        '/pricing',
+      );
+    }
   });
 
   test('a missing page answers 404 with the site 404 page', async ({ page }) => {

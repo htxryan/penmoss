@@ -13,7 +13,7 @@ interface Props {
   title: string;
   description: string;
   /** The header link to mark as the current page. */
-  current?: 'home' | 'features';
+  current?: 'home' | 'features' | 'pricing';
   /** Leave the page out of search engines (the 404 page). */
   noindex?: boolean;
 }
@@ -67,6 +67,11 @@ const year = 2026;
             href="/features"
             aria-current={current === 'features' ? 'page' : undefined}>Features</a
           >
+          <a
+            class="navlink"
+            href="/pricing"
+            aria-current={current === 'pricing' ? 'page' : undefined}>Pricing</a
+          >
           <a class="navlink" href="/docs/">Docs</a>
           <a class="navlink github" href={REPOSITORY}
             ><svg
@@ -98,6 +103,7 @@ const year = 2026;
           ></div>
         <nav class="footer-nav" aria-label="Footer">
           <a class="navlink" href="/features">Features</a>
+          <a class="navlink" href="/pricing">Pricing</a>
           <a class="navlink" href="/docs/">Docs</a>
           <a class="navlink" href="/privacy">Privacy</a>
           <a class="navlink" href={REPOSITORY}>GitHub</a>

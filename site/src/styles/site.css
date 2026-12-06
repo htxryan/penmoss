@@ -1083,6 +1083,182 @@ a:focus-visible {
   color: var(--pm-accent);
 }
 
+/* Pricing (A1798): two tiers side by side, the comparison table and questions */
+.pricing-hero {
+  padding-bottom: 48px;
+}
+
+.tiers {
+  padding: 0 24px 80px;
+  background: var(--pm-paper);
+}
+
+.tiers .wrap {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+  gap: 24px;
+  max-width: 880px;
+  align-items: start;
+}
+
+.tier {
+  position: relative;
+  background: var(--pm-surface);
+  border: 1px solid var(--pm-border-card);
+  border-radius: 18px;
+  padding: 32px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.tier.featured {
+  border: 2px solid var(--pm-accent);
+  filter: var(--pm-shot-shadow);
+}
+
+.tier-badge {
+  position: absolute;
+  top: -13px;
+  left: 28px;
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: var(--pm-accent);
+  color: var(--pm-accent-ink);
+  font-size: 12.5px;
+  font-weight: 650;
+}
+
+.tier h2 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+}
+
+.tier-price {
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.tier-price .amount {
+  font-size: 48px;
+  font-weight: 750;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+.tier-price .per {
+  color: var(--pm-muted);
+  font-size: 16px;
+}
+
+.tier-blurb {
+  margin: 0;
+  color: var(--pm-body);
+  font-size: 15.5px;
+  line-height: 1.5;
+}
+
+.tier-button {
+  display: flex;
+  justify-content: center;
+  padding: 12px 20px;
+  border-radius: 12px;
+  font-size: 16px;
+  font-weight: 650;
+  margin: 8px 0 4px;
+}
+
+.tier-button.is-soon {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.tier .ticks {
+  margin-top: 12px;
+  gap: 12px;
+}
+
+.tier .ticks span {
+  font-size: 15.5px;
+  line-height: 1.5;
+  color: var(--pm-body);
+}
+
+.compare,
+.faq {
+  padding: 72px 24px;
+  background: var(--pm-paper);
+  border-top: 1px solid var(--pm-rule-soft);
+}
+
+.compare .wrap,
+.faq .wrap {
+  max-width: 880px;
+}
+
+.compare table {
+  width: 100%;
+  margin-top: 28px;
+  border-collapse: collapse;
+  font-size: 15.5px;
+}
+
+.compare th,
+.compare td {
+  padding: 14px 12px;
+  border-bottom: 1px solid var(--pm-rule);
+  text-align: left;
+}
+
+.compare thead th {
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--pm-muted);
+}
+
+.compare tbody th {
+  font-weight: 600;
+  color: var(--pm-ink);
+}
+
+.compare td {
+  color: var(--pm-body);
+}
+
+@media (max-width: 480px) {
+  .compare table {
+    font-size: 14px;
+  }
+
+  .compare th,
+  .compare td {
+    padding: 12px 6px;
+  }
+}
+
+.faq dl {
+  margin: 28px 0 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+  gap: 28px 40px;
+}
+
+.faq dt {
+  font-size: 17px;
+  font-weight: 650;
+}
+
+.faq dd {
+  margin: 6px 0 0;
+  color: var(--pm-body);
+  font-size: 15.5px;
+  line-height: 1.55;
+}
+
 .try {
   padding: 72px 24px;
   background: var(--pm-paper);
