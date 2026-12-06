@@ -362,7 +362,7 @@ test.describe('the brochure pages', () => {
     await expect(page.locator('#supporter')).toContainText('devilishly attractive');
     await expect(page.locator('#free .tier-button')).toHaveAttribute('href', '/#download');
     await expect(page.locator('#supporter .tier-blurb')).toContainText(
-      'Or $20 once, or any amount you like, through GitHub Sponsors.',
+      'Or $20 once, or any amount you like. Paid through GitHub Sponsors.',
     );
     await expect(page.locator('#supporter .tier-button')).toHaveAttribute(
       'href',
