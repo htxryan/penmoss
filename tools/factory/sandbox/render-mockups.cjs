@@ -50,22 +50,33 @@ async function main() {
   try {
     for (const file of files) {
       const png = `${basename(file, '.html')}-mockup.png`;
-      const page = await browser.newPage({ viewport: DESKTOP });
-      page.setDefaultTimeout(STEP_MS);
-      try {
+      const url = pathToFileURL(resolve(from, file)).href;
+      /** A page at `size`, with the mockup loaded. */
+      const open = async (size) => {
+        const page = await browser.newPage({ viewport: size });
+        page.setDefaultTimeout(STEP_MS);
         // A font or image that never loads doesn't stop the render: what loaded is shown.
-        await page
-          .goto(pathToFileURL(resolve(from, file)).href, { waitUntil: 'load' })
-          .catch(() => undefined);
+        await page.goto(url, { waitUntil: 'load' }).catch(() => undefined);
+        return page;
+      };
+      let page;
+      try {
+        page = await open(DESKTOP);
         const width = await page.evaluate(contentWidth);
         const size = width > 0 && width <= PHONE_MAX ? PHONE : DESKTOP;
-        await page.setViewportSize(size);
+        // A phone mockup gets a page of its own at the phone's size, never a resized one: a
+        // screenshot right after a resize can come before the page has drawn a frame at the new
+        // size, and Chromium refuses it ("Unable to capture screenshot", main's CI, 6 Dec 2026).
+        if (size === PHONE) {
+          await page.close().catch(() => undefined);
+          page = await open(PHONE);
+        }
         await page.screenshot({ path: resolve(to, png) });
         say({ file, png, ...size });
       } catch (error) {
         say({ file, error: why(error) });
       } finally {
-        await page.close().catch(() => undefined);
+        await page?.close().catch(() => undefined);
       }
     }
   } finally {

@@ -28,6 +28,13 @@ describe('the mockup renderer (A1323)', () => {
     expect(script).not.toMatch(/headless: false/);
   });
 
+  it('opens each mockup at its final size and never resizes a page before its screenshot', () => {
+    // A screenshot right after a resize can beat the page's first frame at the new size, and
+    // Chromium refuses it: "Unable to capture screenshot" (main's CI, 6 Dec 2026).
+    expect(script).toContain('browser.newPage({ viewport: size })');
+    expect(script).not.toMatch(/setViewportSize/);
+  });
+
   it("reads the renderer's lines and ignores anything else it printed", () => {
     const out = [
       'Debugger attached.',
