@@ -1,0 +1,182 @@
+---
+/**
+ * Pricing (A1798): a joke with a real second column, paid through GitHub Sponsors. Penmoss is free and open source, every
+ * feature in it is free, and the Supporter tier adds nothing to the app: a name in the README
+ * and a great deal of gratitude. Two tiers side by
+ * side, then the usual comparison table and questions, all played straight-faced.
+ */
+import SiteLayout from '../components/SiteLayout.astro';
+import { SUPPORTER } from '../site';
+
+const tiers = [
+  {
+    id: 'free',
+    name: 'Free',
+    price: '$0',
+    per: 'forever',
+    blurb: 'Everything Penmoss does. For everyone. That’s the plan.',
+    perks: [
+      'Free forever',
+      'Don’t feel bad',
+      'Seriously, it’s fine',
+      'No trial that quietly ends on a Tuesday',
+      'No “Upgrade” button following you around',
+      'We won’t email you. We don’t even have your email.',
+      'Your notes stay yours either way',
+    ],
+  },
+  {
+    id: 'supporter',
+    name: 'Supporter',
+    price: '$2',
+    per: 'per month',
+    blurb: 'Or $20 once, or any amount you like. Paid through GitHub Sponsors.',
+    perks: [
+      'Everything in Free (which is everything)',
+      'Your name in the README, for all to see',
+      'You’re the best',
+      'Can’t thank you enough',
+      'Seriously, you’re an awesome (and devilishly attractive) person',
+      'A warm, fuzzy feeling, renewed monthly',
+      'Your houseplants will sense it',
+    ],
+  },
+] as const;
+
+const compare = [
+  ['Notes', 'Unlimited', 'Unlimited'],
+  ['Notebooks', 'Unlimited', 'Unlimited'],
+  ['Your AI Agents', 'Included', 'Included'],
+  ['Mac, Android and the Web', 'Included', 'Included'],
+  ['Your Notes, in Your Git Repository', 'Always', 'Always'],
+  ['Smugness (Yours)', 'None', 'Mild, tasteful'],
+  ['Gratitude (Ours)', 'Implied', 'Overflowing'],
+  ['Your Name in the README', 'No', 'Yes, in lights (well, Markdown)'],
+  ['Our Opinion of You', 'Very high', 'Somehow higher'],
+] as const;
+
+const questions = [
+  [
+    'What does Supporter unlock?',
+    'Your name in the Supporters list of the Penmoss README, unless you sponsor privately. Every feature of the app stays in Free: Supporter is a thank-you that helps keep Penmoss going.',
+  ],
+  [
+    'How do I pay?',
+    'Through GitHub Sponsors, with your GitHub account, charged by GitHub. Penmoss never sees your payment details.',
+  ],
+  [
+    'How much should I give?',
+    '$2 a month, $20 once, or any amount you like, monthly or once. Your name goes in the README either way.',
+  ],
+  ['Can I cancel?', 'Any time, in GitHub Sponsors. We’ll still think you’re great.'],
+  ['Is there a team plan?', 'Everyone on your team can be a Supporter. Or none of them. Both are fine.'],
+  ['Is this page a joke?', 'The page is. The money is real, and so is the thank-you.'],
+] as const;
+---
+
+<SiteLayout
+  title="Pricing · Penmoss"
+  description="Penmoss is free, every feature of it, forever. Supporter is $2 a month or $20 once on GitHub Sponsors, puts your name in the README, and makes you a wonderful person."
+  current="pricing"
+>
+  <section class="hero pricing-hero" aria-labelledby="page-title">
+    <div class="wrap">
+      <h1 id="page-title">Simple, Honest Pricing</h1>
+      <p class="lede">
+        Penmoss is free. All of it. Forever. But people are saying it’s cool to be a supporter…
+      </p>
+    </div>
+  </section>
+
+  <section class="tiers" aria-label="Plans">
+    <div class="wrap">
+      {
+        tiers.map((tier) => (
+          <article
+            id={tier.id}
+            class:list={['tier', { featured: tier.id === 'supporter' }]}
+            aria-labelledby={`${tier.id}-name`}
+          >
+            {tier.id === 'supporter' && <span class="tier-badge">Most Generous</span>}
+            <h2 id={`${tier.id}-name`}>{tier.name}</h2>
+            <p class="tier-price">
+              <span class="amount">{tier.price}</span> <span class="per">{tier.per}</span>
+            </p>
+            <p class="tier-blurb">{tier.blurb}</p>
+            {tier.id === 'free' ? (
+              <a class="btn-secondary tier-button" href="/#download">
+                Download
+              </a>
+            ) : (
+              <a class="btn-primary tier-button" href={SUPPORTER}>
+                Sponsor on GitHub
+              </a>
+            )}
+            <ul class="ticks">
+              {tier.perks.map((perk) => (
+                <li>
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="#2E5A3A"
+                    stroke-width="2.4"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M5 12.5l4.5 4.5L19 7.5" />
+                  </svg>
+                  <span>{perk}</span>
+                </li>
+              ))}
+            </ul>
+          </article>
+        ))
+      }
+    </div>
+  </section>
+
+  <section class="compare" aria-labelledby="compare-title">
+    <div class="wrap">
+      <h2 id="compare-title" class="section-title">Compare Plans</h2>
+      <table>
+        <thead>
+          <tr>
+            <td></td>
+            <th scope="col">Free</th>
+            <th scope="col">Supporter</th>
+          </tr>
+        </thead>
+        <tbody>
+          {
+            compare.map(([what, free, supporter]) => (
+              <tr>
+                <th scope="row">{what}</th>
+                <td>{free}</td>
+                <td>{supporter}</td>
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="faq" aria-labelledby="faq-title">
+    <div class="wrap">
+      <h2 id="faq-title" class="section-title">Questions</h2>
+      <dl>
+        {
+          questions.map(([question, answer]) => (
+            <div>
+              <dt>{question}</dt>
+              <dd>{answer}</dd>
+            </div>
+          ))
+        }
+      </dl>
+    </div>
+  </section>
+</SiteLayout>

@@ -1,13 +1,13 @@
-Driftwood is a small, open-source feed reader that keeps everything on your own disk. 0.4 is about **offline reading** and a faster first sync. Ship date: **Friday 20 November**. #driftwood #release
+Driftwood is a small, open-source feed reader that keeps everything on your own disk. 0.4 is about **offline reading** and a faster first sync. Ship date: **Friday, November 20**. #driftwood #release
 
 ## Milestones
 
 | Milestone             | Owner | Status      | Due    |
 | --------------------- | ----- | ----------- | ------ |
-| Offline article cache | Ana   | Done        | 30 Oct |
-| Parallel feed fetch   | Theo  | In review   | 9 Nov  |
-| OPML import           | Wren  | In progress | 13 Nov |
-| Release and notes     | Ana   | Not started | 20 Nov |
+| Offline article cache | Ana   | Done        | Oct 30 |
+| Parallel feed fetch   | Theo  | In review   | Nov 9  |
+| OPML import           | Wren  | In progress | Nov 13 |
+| Release and notes     | Ana   | Not started | Nov 20 |
 
 ## How a refresh works
 

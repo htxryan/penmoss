@@ -1,311 +1,438 @@
 /**
- * Every Penmoss feature, once: the brochure's All Features page (src/pages/features.astro) and the
- * docs home's Features table (src/components/docs/FeaturesGrid.astro) both draw this list, so the
- * two never disagree. Each feature links to the docs page or heading that explains it, and says
- * where it works, checked against the shipped apps.
+ * What Penmoss does, by capability: the brochure's Features page (src/pages/features.astro) shows
+ * each capability's highlights beside a picture, and the docs home (src/components/docs/
+ * FeaturesList.astro) lists every documented feature under the same capabilities. Each item links
+ * to the docs page or heading that explains it.
  */
 import type { IconName } from '../icons';
 
-export const PLATFORMS = [
-  { id: 'mac', name: 'Mac', prose: 'the Mac' },
-  { id: 'android', name: 'Android', prose: 'Android' },
-  { id: 'browser', name: 'Browser', prose: 'a browser' },
-  { id: 'claude', name: 'Claude via relay', prose: 'Claude' },
-] as const;
-
-export type Platform = (typeof PLATFORMS)[number]['id'];
+/** One highlight on the Features page. */
+interface Highlight {
+  readonly title: string;
+  /** The docs page, or a heading on it, that explains it; none when no page does. */
+  readonly href?: string;
+  /** One plain sentence. */
+  readonly body: string;
+  /** Where it works, when that isn't everywhere: "Mac and browser". */
+  readonly where?: string;
+}
 
 /**
- * How a feature works on one platform: it does, it doesn't yet, or it doesn't apply there; or it
- * does with a footnote; or only partly, in words that say what part.
+ * The picture beside a capability: the same feature on the Mac and on Android, from
+ * site/public/img (light, as the brochure is): `<mac>-light.webp` (scripts/screenshots.mjs)
+ * and `android-<android>-light.webp` (scripts/android-shots.mjs).
  */
-export type Support = 'yes' | 'no' | 'n/a' | { note: string } | { part: string };
-
-interface Feature {
-  title: string;
-  /** The docs page, or a heading on it, that explains the feature. */
-  href: string;
-  /** One or two sentences, plain text. */
-  body: string;
-  where: Record<Platform, Support>;
+interface Picture {
+  readonly mac: string;
+  readonly macAlt: string;
+  readonly android: string;
+  readonly androidAlt: string;
 }
 
-export interface FeatureGroup {
-  /** The brochure section's anchor. */
-  id: string;
-  title: string;
-  /** The brochure's line under the title; trusted HTML written here. */
-  lede: string;
-  icon: IconName;
-  features: Feature[];
+interface Capability {
+  /** The section's anchor. */
+  readonly id: string;
+  readonly title: string;
+  readonly lede: string;
+  readonly icon: IconName;
+  readonly picture: Picture;
+  readonly highlights: readonly Highlight[];
 }
 
-const yes = 'yes';
-const no = 'no';
-const na = 'n/a';
-const note = (text: string): Support => ({ note: text });
-const part = (text: string): Support => ({ part: text });
-
-/** `where` in the table's column order: Mac, Android, Browser, Claude. */
-function feature(
-  title: string,
-  href: string,
-  body: string,
-  [mac, android, browser, claude]: [Support, Support, Support, Support],
-): Feature {
-  return { title, href, body, where: { mac, android, browser, claude } };
-}
-
-export const FEATURE_GROUPS: FeatureGroup[] = [
+export const CAPABILITIES: readonly Capability[] = [
   {
-    id: 'git',
-    title: 'Your notes, your git repo',
-    lede: 'No Penmoss server and no account. Notes live in a git repository you choose.',
-    icon: 'git',
-    features: [
-      feature(
-        'Plain markdown in your own repository',
-        '/docs/git/',
-        'Every note is a markdown file in a git repository you choose: GitHub, GitLab, Bitbucket or your own server.',
-        [yes, note('HTTPS, with a token'), part('GitHub only'), part('GitHub only')],
-      ),
-      feature(
-        'Offline, with no sync conflicts',
-        '/docs/help/sync/',
-        'Write with no connection on any device. Edits to the same note merge when they sync, with no conflict copies.',
-        [yes, yes, note('On My Computer, once open'), na],
-      ),
-      feature(
-        'History and Trash',
-        '/docs/history/',
-        'Every version of a note and who made it: you, another device or an agent. Restore a version, revert one change, or bring a note back from Trash.',
-        [yes, yes, yes, yes],
-      ),
-    ],
-  },
-  {
-    id: 'agents',
-    title: 'Agents',
-    lede: 'Your AI agents work in your notes through a local MCP server, the <code>penmoss</code> CLI or your relay.',
-    icon: 'sparkles',
-    features: [
-      feature(
-        'Any MCP agent',
-        '/docs/agents/',
-        'Claude Code, Codex, OpenCode, any MCP client or the CLI searches, reads and edits your notes. An edit to a part you changed since it read it is refused.',
-        [yes, na, na, yes],
-      ),
-      feature(
-        'Comments your agent answers',
-        '/docs/comments/',
-        'Comment on any passage, and send a thread to an agent: its reply lands in the same thread.',
-        [yes, yes, yes, part('Answers when asked')],
-      ),
-      feature(
-        'Agent activity, one click to undo',
-        '/docs/agents/activity/',
-        'Everything an agent changed in a notebook, in one list, each with Undo.',
-        [yes, yes, yes, part('Undoes note edits')],
-      ),
-      feature(
-        'AI descriptions',
-        '/docs/ai-descriptions/',
-        'A sentence or two on what each note and tag is about, so you and your agents pick the right notes.',
-        [yes, yes, part('Written by hand'), part('Reads and writes them')],
-      ),
-    ],
-  },
-  {
-    id: 'editor',
-    title: 'Writing',
-    lede: 'A block editor with markdown underneath.',
+    id: 'write',
+    title: 'Write',
+    lede: 'A block editor that writes plain markdown.',
     icon: 'pen',
-    features: [
-      feature(
-        'A block editor that writes markdown',
-        '/docs/editor/',
-        'Type / for any block or write markdown: tables, checklists, callouts, toggles, code, Mermaid diagrams, math and line symbols.',
-        [yes, yes, yes, yes],
-      ),
-      feature('Drawings', '/docs/editor/#drawings', 'Draw with Excalidraw inside a note.', [
-        yes,
-        yes,
-        yes,
-        no,
-      ]),
-      feature(
-        'Pictures, files and embedded notes',
-        '/docs/editor/#pictures-and-files',
-        'Paste or drop pictures and files, or show another note inside this one.',
-        [yes, yes, yes, yes],
-      ),
-      feature(
-        'Markdown source and rich copy',
-        '/docs/editor/#the-markdown-source',
-        'Edit a note as its markdown source, and copy and paste with formatting kept.',
-        [yes, yes, yes, na],
-      ),
+    picture: {
+      mac: 'editor',
+      macAlt:
+        'A note in Penmoss for Mac with a callout and highlighted code, and the slash menu open on a new line',
+      android: 'insert',
+      androidAlt: 'The same note on Android, with Insert open on the kinds of block',
+    },
+    highlights: [
+      {
+        title: 'Block Editor',
+        href: '/docs/editor/',
+        body: 'Type / for any block, write markdown as you go, or edit the source.',
+      },
+      {
+        title: 'Rich Blocks',
+        href: '/docs/editor/#blocks',
+        body: 'Tables, checklists, callouts, code, Mermaid diagrams, math and Excalidraw drawings.',
+      },
+      {
+        title: 'Pictures, Files and Embeds',
+        href: '/docs/editor/#pictures-and-files',
+        body: 'Drop in any file, or show another note inline.',
+      },
+      {
+        title: 'Comments',
+        href: '/docs/comments/',
+        body: 'Comment on any passage, then reply and resolve.',
+      },
     ],
   },
   {
-    id: 'organise',
-    title: 'Organising',
-    lede: 'Several notebooks, folders and tags, kept the way you like.',
+    id: 'capture',
+    title: 'Capture',
+    lede: 'Get a thought down the moment you have it.',
+    icon: 'download',
+    picture: {
+      mac: 'capture',
+      macAlt: 'Quick Capture over today’s daily note on the Mac, with a thought and a link typed',
+      android: 'capture',
+      androidAlt: 'Capture to Penmoss on Android, with the same thought and link',
+    },
+    highlights: [
+      {
+        title: 'Quick Capture',
+        href: '/docs/quick-capture/',
+        body: 'Jot a thought from any app: a shortcut on the Mac; Share, a tile or a widget on Android.',
+      },
+      {
+        title: 'Web Clipping',
+        href: '/docs/quick-capture/#a-web-page',
+        body: 'Save a link’s page as text and pictures, or as a full screenshot.',
+      },
+      {
+        title: 'Daily and Weekly Notes',
+        href: '/docs/journal/',
+        body: 'A note for each day and week from your templates, with a calendar to jump to any of them.',
+      },
+      {
+        title: 'Version History',
+        href: '/docs/history/',
+        body: 'Every version and who made it; restore one, or revert a single change.',
+      },
+    ],
+  },
+  {
+    id: 'organize',
+    title: 'Organize',
+    lede: 'Notebooks, folders, tags and views, kept your way.',
     icon: 'folder',
-    features: [
-      feature(
-        'Many notebooks and Quick Access',
-        '/docs/organise/',
-        'Each notebook is its own repository, all open side by side. Pin the notes you open most to the top.',
-        [yes, yes, yes, yes],
-      ),
-      feature(
-        'Tags you can rename, merge, delete and describe',
-        '/docs/organise/#the-tags-page',
-        'Rename a tag in every note at once, merge two, and say what each is for.',
-        [yes, yes, yes, part('Reads descriptions')],
-      ),
-      feature(
-        'Move, copy and duplicate',
-        '/docs/organise/#notebooks',
-        'Notes and folders, even between notebooks.',
-        [yes, yes, yes, yes],
-      ),
-      feature(
-        'Bases',
-        '/docs/bases/',
-        'Notes as a table, a board or cards of their properties: filtered, sorted, grouped and edited in place, in a .base file Obsidian opens too.',
-        [yes, no, yes, no],
-      ),
+    picture: {
+      mac: 'quick-access',
+      macAlt:
+        'Penmoss for Mac with two notes pinned in Quick Access, and the notebook’s folders in the sidebar',
+      android: 'folder',
+      androidAlt: 'The project’s folder on Android, its notes listed with their first lines',
+    },
+    highlights: [
+      {
+        title: 'Notebooks and Folders',
+        href: '/docs/organise/',
+        body: 'Separate repositories side by side, with folders sorted your way.',
+      },
+      {
+        title: 'Tags and Properties',
+        href: '/docs/organise/#tags',
+        body: 'Nested tags you can rename, merge and describe, and typed fields on any note.',
+      },
+      {
+        title: 'Bases',
+        href: '/docs/bases/',
+        body: 'Notes as a table, board or cards, filtered and edited in place.',
+        where: 'Mac and browser',
+      },
+      {
+        title: 'Quick Access',
+        href: '/docs/organise/#quick-access',
+        body: 'Pin the notes you open most, on every device.',
+      },
     ],
   },
   {
     id: 'find',
-    title: 'Finding and connecting',
-    lede: 'Get back to anything, and see how it fits together.',
+    title: 'Find',
+    lede: 'Get back to anything, and see how it all connects.',
     icon: 'search',
-    features: [
-      feature(
-        'Search',
-        '/docs/search/',
-        'Phrases, prefixes, exclusions and titles, filtered by notebook, folder, tag or date.',
-        [yes, yes, yes, yes],
-      ),
-      feature(
-        'Search by meaning',
-        '/docs/search/#semantic-search',
-        'Find notes about something even when they use other words, with an on-device model.',
-        [yes, no, no, no],
-      ),
-      feature(
-        'Links, backlinks and the graph',
-        '/docs/links/',
-        'Link notes with [[, see what links here and what mentions it, and explore it all as a graph.',
-        [yes, yes, yes, yes],
-      ),
-      feature(
-        'Keyboard first',
-        '/docs/shortcuts/',
-        'Every action from the command palette, shortcuts you can rebind, and tabs.',
-        [yes, note('With a keyboard'), note('Some keys stay the browser’s'), na],
-      ),
+    picture: {
+      mac: 'search',
+      macAlt:
+        'Search Notes on the Mac: three notes found for “offline”, with the folder, tag and time filters',
+      android: 'search',
+      androidAlt: 'The same search on Android, with its filters',
+    },
+    highlights: [
+      {
+        title: 'Search',
+        href: '/docs/search/',
+        body: 'Phrases and filters by notebook, folder, tag or date, or search by meaning on-device.',
+        where: 'Search by meaning: Mac',
+      },
+      {
+        title: 'Links and the Graph',
+        href: '/docs/links/',
+        body: 'Link with [[, see what links back, and explore it all as a graph.',
+      },
+      {
+        title: 'Command Palette and Tabs',
+        href: '/docs/shortcuts/',
+        body: 'Reach any action from the keyboard, and keep notes open in tabs.',
+      },
     ],
   },
   {
-    id: 'journal',
-    title: 'Journal and capture',
-    lede: 'A place for each day and week, and a fast way to get things down.',
-    icon: 'calendar',
-    features: [
-      feature(
-        'Daily and weekly notes',
-        '/docs/journal/',
-        'From your templates, in your notebook’s time zone, with a calendar to jump to any day or week.',
-        [yes, yes, yes, yes],
-      ),
-      feature(
-        'Quick capture',
-        '/docs/quick-capture/',
-        'A thought to today’s note, or a new note, from any app: a shortcut on the Mac; a tile, widget, Share or the icon’s shortcuts on Android.',
-        [yes, yes, na, na],
-      ),
+    id: 'agents',
+    title: 'Work with Agents',
+    lede: 'The AI agents you already use, working right in your notes.',
+    icon: 'sparkles',
+    picture: {
+      mac: 'history',
+      macAlt:
+        'A note’s History on the Mac, with Claude Code’s edit chosen and its added lines shown',
+      android: 'history',
+      androidAlt: 'The same edit by Claude Code in the note’s History on Android',
+    },
+    highlights: [
+      {
+        title: 'Bring Your Own Agent via MCP',
+        href: '/docs/agents/connect/',
+        body: 'Claude Code, Codex or any MCP agent on your Mac, Claude on the web and your phone, or the penmoss CLI.',
+      },
+      {
+        title: 'Collaborate with Comments',
+        href: '/docs/comments/#send-a-thread-to-an-agent',
+        body: 'Send a thread to an agent; it edits the note and replies in the thread.',
+      },
+      {
+        title: 'AI Descriptions',
+        href: '/docs/ai-descriptions/',
+        body: 'A sentence on each note and tag, so agents open the right ones.',
+      },
+      {
+        title: 'Agent Activity',
+        href: '/docs/agents/activity/',
+        body: 'See every change an agent made, each with Undo.',
+      },
     ],
   },
   {
-    id: 'yours',
-    title: 'Make it yours',
-    lede: 'Look and feel, your way.',
-    icon: 'palette',
-    features: [
-      feature(
-        'Themes and fonts',
-        '/docs/themes/',
-        'Eight themes in light and dark, a theme editor for your own, and the fonts and sizes you read and write in.',
-        [yes, yes, yes, na],
-      ),
+    id: 'own',
+    title: 'Own Your Notes',
+    lede: 'No Penmoss server, no account, no lock-in.',
+    icon: 'git',
+    picture: {
+      mac: 'first-version',
+      macAlt:
+        'A note’s first version in History on the Mac, as the plain markdown in your repository',
+      android: 'first-version',
+      androidAlt: 'The same first version on Android',
+    },
+    highlights: [
+      {
+        title: 'Plain Markdown in Git',
+        href: '/docs/reference/notebook-format/',
+        body: 'Every note is a file in your own repository, on any git host, with no Penmoss account.',
+      },
+      {
+        title: 'Obsidian Compatible',
+        href: '/docs/organise/#obsidian-vaults',
+        body: 'Import a vault; properties and bases stay in Obsidian’s format.',
+      },
+      {
+        title: 'Free and Open Source',
+        href: '/docs/help/faq/#is-penmoss-free',
+        body: 'MIT licensed, the whole app on GitHub.',
+      },
+      {
+        title: 'Private by Default',
+        href: '/docs/help/privacy/',
+        body: 'Usage data only if you agree, and never what you write.',
+      },
+      {
+        title: 'Self-Hosted Relay',
+        href: '/docs/relay/',
+        body: 'Run your own relay on your Cloudflare account to open your notes in any browser, and from Claude on the web.',
+      },
     ],
   },
   {
-    id: 'open',
-    title: 'Open and private',
-    lede: 'Nothing to sign up for, nothing sent to us.',
-    icon: 'lock',
-    features: [
-      feature(
-        'Free and MIT Licensed',
-        '/docs/help/faq/#is-penmoss-free',
-        'The whole app is open source on GitHub.',
-        [yes, yes, yes, na],
-      ),
-      feature(
-        'Usage data only if you agree',
-        '/docs/help/usage-data/',
-        'Penmoss records what you use by name, never what you write, and shares it only if you say yes.',
-        [yes, yes, note('Only when you choose My Computer'), na],
-      ),
-      feature(
-        'Feedback to GitHub',
-        '/docs/help/feedback/',
-        'Send a bug or idea from the app as a GitHub issue.',
-        [yes, yes, no, na],
-      ),
-    ],
-  },
-  {
-    id: 'platforms',
-    title: 'Platform-specific features',
-    lede: 'What one app, or your relay, does for itself.',
+    id: 'everywhere',
+    title: 'Use It Everywhere',
+    lede: 'Mac, Android and any browser, online or off.',
     icon: 'devices',
-    features: [
-      feature(
-        'Background sync',
-        '/docs/install/android/#syncing-in-the-background',
-        'Notes stay up to date without opening the app.',
-        [no, yes, na, na],
-      ),
-      feature(
-        'Your relay',
-        '/docs/relay/',
-        'Serves the whole app to any browser, and your notebooks to Claude on the web and your phone.',
-        [na, na, yes, yes],
-      ),
+    picture: {
+      mac: 'hero',
+      macAlt: 'The project note Driftwood 0.4 in Penmoss for Mac, with its table and diagram',
+      android: 'note',
+      androidAlt: 'The same note in Penmoss for Android',
+    },
+    highlights: [
+      {
+        title: 'Mac, Android and Browser',
+        href: '/docs/more-devices/',
+        body: 'The same app on your Mac, your phone, or any desktop or mobile browser.',
+      },
+      {
+        title: 'Offline First',
+        href: '/docs/help/sync/',
+        body: 'Write with no connection; edits merge with no conflict copies, and Android syncs in the background.',
+      },
+      { title: 'Fast at Scale', body: 'Stays quick with 10,000+ notes.' },
+    ],
+  },
+  {
+    id: 'customize',
+    title: 'Customize',
+    lede: 'Make it look and work the way you like.',
+    icon: 'palette',
+    picture: {
+      mac: 'appearance',
+      macAlt: 'Settings, Appearance on the Mac, with its eight themes',
+      android: 'appearance',
+      androidAlt: 'Settings, Appearance on Android, with the same themes',
+    },
+    highlights: [
+      {
+        title: 'Themes',
+        href: '/docs/themes/',
+        body: 'Eight themes in light and dark, or design your own.',
+      },
+      { title: 'Fonts and Sizes', href: '/docs/themes/', body: 'Pick what you read and write in.' },
+      {
+        title: 'Rebindable Shortcuts',
+        href: '/docs/shortcuts/',
+        body: 'Change any keyboard shortcut.',
+      },
     ],
   },
 ];
 
-/** Whether a feature works on a platform, fully or in part. */
-function works(support: Support): boolean {
-  return support !== 'no' && support !== 'n/a';
+/** One documented feature, by its docs page or heading. */
+interface DocFeature {
+  readonly title: string;
+  readonly href: string;
 }
 
 /**
- * The brochure's "where" line: empty when the feature works everywhere it applies, otherwise the
- * platforms it works on, as in "On the Mac and Android".
+ * Every feature the docs explain, under the capabilities above (and Keep It Safe, for what has no
+ * highlight of its own): the docs home lists them, and so does the end of the Features page.
  */
-export function whereLine(where: Record<Platform, Support>): string {
-  const applies = PLATFORMS.filter(({ id }) => where[id] !== 'n/a');
-  const on = applies.filter(({ id }) => works(where[id])).map(({ prose }) => prose);
-  if (on.length === applies.length) return '';
-  const list = on.length > 1 ? `${on.slice(0, -1).join(', ')} and ${on.at(-1)}` : (on[0] ?? '');
-  return `On ${list}`;
-}
+export const EVERY_FEATURE: readonly {
+  readonly title: string;
+  readonly features: readonly DocFeature[];
+}[] = [
+  {
+    title: 'Write',
+    features: [
+      { title: 'Block Editor', href: '/docs/editor/' },
+      { title: 'Markdown as You Type', href: '/docs/editor/#markdown-as-you-type' },
+      { title: 'Callouts and Toggles', href: '/docs/editor/#blocks' },
+      { title: 'Pictures and Files', href: '/docs/editor/#pictures-and-files' },
+      { title: 'Embedded Notes', href: '/docs/editor/#embedded-notes' },
+      { title: 'Drawings', href: '/docs/editor/#drawings' },
+      { title: 'Line Symbols', href: '/docs/editor/#line-symbols' },
+      { title: 'Markdown Source', href: '/docs/editor/#the-markdown-source' },
+      { title: 'Copy and Paste', href: '/docs/editor/#copy-and-paste' },
+      { title: 'Comments', href: '/docs/comments/' },
+    ],
+  },
+  {
+    title: 'Capture',
+    features: [
+      { title: 'Quick Capture', href: '/docs/quick-capture/' },
+      { title: 'Web Clipping', href: '/docs/quick-capture/#a-web-page' },
+      { title: 'Daily and Weekly Notes', href: '/docs/journal/' },
+      { title: 'Calendar', href: '/docs/journal/#the-calendar' },
+      { title: 'Journal Templates', href: '/docs/journal/#templates' },
+      { title: 'Time Zone', href: '/docs/journal/#time-zone' },
+    ],
+  },
+  {
+    title: 'Organize',
+    features: [
+      { title: 'Notebooks', href: '/docs/organise/#notebooks' },
+      { title: 'The Primary Notebook', href: '/docs/organise/#the-primary-notebook' },
+      { title: 'Folders', href: '/docs/organise/#folders' },
+      { title: 'Tags', href: '/docs/organise/#tags' },
+      { title: 'The Tags Page', href: '/docs/organise/#the-tags-page' },
+      { title: 'Properties', href: '/docs/organise/#properties' },
+      { title: 'Quick Access', href: '/docs/organise/#quick-access' },
+      { title: 'Bases', href: '/docs/bases/' },
+      { title: 'Boards', href: '/docs/bases/#boards' },
+      { title: 'Formulas', href: '/docs/bases/#formulas' },
+    ],
+  },
+  {
+    title: 'Find',
+    features: [
+      { title: 'Search', href: '/docs/search/' },
+      { title: 'Search by Meaning', href: '/docs/search/#semantic-search' },
+      { title: 'Links', href: '/docs/links/#link-to-a-note' },
+      { title: 'Backlinks', href: '/docs/links/#backlinks' },
+      { title: 'The Graph', href: '/docs/links/#the-graph' },
+      { title: 'Command Palette', href: '/docs/shortcuts/' },
+      { title: 'Tabs', href: '/docs/shortcuts/#tabs' },
+    ],
+  },
+  {
+    title: 'Work with Agents',
+    features: [
+      { title: 'How Agents Work', href: '/docs/agents/' },
+      { title: 'Connect an Agent', href: '/docs/agents/connect/' },
+      { title: 'Use Penmoss in Claude', href: '/docs/agents/claude-ai/' },
+      { title: 'The penmoss CLI', href: '/docs/reference/cli/' },
+      { title: 'MCP Tools', href: '/docs/reference/mcp/' },
+      { title: 'Copy Agent Reference', href: '/docs/agents/#point-an-agent-at-a-note' },
+      { title: 'Safe Edits', href: '/docs/agents/#safe-edits' },
+      { title: 'Send Comments to an Agent', href: '/docs/comments/#send-a-thread-to-an-agent' },
+      {
+        title: 'Comments in Claude Code',
+        href: '/docs/agents/connect/#receive-comments-from-your-notes',
+      },
+      { title: 'AI Descriptions', href: '/docs/ai-descriptions/' },
+      { title: 'Agent Activity', href: '/docs/agents/activity/' },
+    ],
+  },
+  {
+    title: 'Keep It Safe',
+    features: [
+      { title: 'Version History', href: '/docs/history/#version-history' },
+      { title: 'Trash', href: '/docs/history/#trash' },
+      { title: 'The Owner Check', href: '/docs/history/#the-owner-check' },
+      { title: 'Updates and the Alpha Channel', href: '/docs/help/updates/' },
+      { title: 'Release Notes', href: '/docs/releases/' },
+    ],
+  },
+  {
+    title: 'Own Your Notes',
+    features: [
+      { title: 'Notebooks on Disk', href: '/docs/reference/notebook-format/' },
+      { title: 'Git Sign-In and Tokens', href: '/docs/git/' },
+      { title: 'Several GitHub Accounts', href: '/docs/git/#several-github-accounts' },
+      { title: 'Signed Commits', href: '/docs/git/#signed-commits' },
+      { title: 'Obsidian Import', href: '/docs/organise/#obsidian-vaults' },
+      { title: 'Self-Hosted Relay', href: '/docs/relay/' },
+      { title: 'Privacy and Security', href: '/docs/help/privacy/' },
+      { title: 'Usage Data', href: '/docs/help/usage-data/' },
+      { title: 'Free and Open Source', href: '/docs/help/faq/#is-penmoss-free' },
+    ],
+  },
+  {
+    title: 'Use It Everywhere',
+    features: [
+      { title: 'The Mac App', href: '/docs/install/mac/' },
+      { title: 'Note Windows and Keep on Top', href: '/docs/install/mac/#note-windows' },
+      { title: 'The Android App', href: '/docs/install/android/' },
+      { title: 'Background Sync', href: '/docs/install/android/#syncing-in-the-background' },
+      { title: 'Penmoss in a Browser', href: '/docs/browser/' },
+      { title: 'More Devices', href: '/docs/more-devices/' },
+      { title: 'Sync, Offline and Merging', href: '/docs/help/sync/' },
+      { title: 'Manage Your Relay', href: '/docs/relay/manage/' },
+    ],
+  },
+  {
+    title: 'Customize',
+    features: [
+      { title: 'Themes and Fonts', href: '/docs/themes/' },
+      { title: 'Keyboard Shortcuts', href: '/docs/shortcuts/#default-shortcuts' },
+      { title: 'Settings', href: '/docs/reference/settings/' },
+      { title: 'Send Feedback', href: '/docs/help/feedback/' },
+    ],
+  },
+];

@@ -54,6 +54,14 @@ How the code fits together is in [`docs/architecture.md`](docs/architecture.md),
 
 CI's tests run on GitHub's hosted runners; the performance budgets and the signed builds run on the maintainer's own Macs ([`docs/ci.md`](docs/ci.md)). A pull request from a fork runs the hosted jobs once a maintainer approves the run; see [CONTRIBUTING](CONTRIBUTING.md).
 
+## Supporters
+
+Penmoss is free, every feature of it, for everyone. These wonderful people keep it going on [GitHub Sponsors](https://github.com/sponsors/htxryan), with $2 a month, $20 once or any amount (see [Pricing](https://penmoss.app/pricing)):
+
+<!-- One line each, newest last: - [Name](https://github.com/login). Private sponsors are never listed. -->
+
+- Your name here. 🌱
+
 ## License
 
 [MIT](LICENSE), © 2026 Ryan Henderson.

@@ -47,7 +47,7 @@ async function watch(page: Page, run: () => Promise<void>) {
   return { offsite, errors };
 }
 
-const BROCHURE = ['/', '/features', '/privacy'];
+const BROCHURE = ['/', '/features', '/pricing', '/privacy'];
 
 /** What a download button looks like: the styles PEN-73 keeps equal in both sections. */
 function looks(link: ReturnType<Page['locator']>) {
@@ -350,6 +350,64 @@ test.describe('the brochure pages', () => {
     );
   });
 
+  test('Pricing shows Free at $0 and Supporter at $2 a month or $20 once on GitHub Sponsors, linked from every page (A1798)', async ({
+    page,
+  }) => {
+    await page.goto('/pricing');
+    await expect(page).toHaveTitle('Pricing · Penmoss');
+    await expect(page.locator('.tier')).toHaveCount(2);
+    await expect(page.locator('#free .tier-price')).toHaveText('$0 forever');
+    await expect(page.locator('#supporter .tier-price')).toHaveText('$2 per month');
+    await expect(page.locator('#free')).toContainText('Seriously, it’s fine');
+    await expect(page.locator('#supporter')).toContainText('devilishly attractive');
+    await expect(page.locator('#free .tier-button')).toHaveAttribute('href', '/#download');
+    await expect(page.locator('#supporter .tier-blurb')).toContainText(
+      'Or $20 once, or any amount you like. Paid through GitHub Sponsors.',
+    );
+    await expect(page.locator('#supporter .tier-button')).toHaveAttribute(
+      'href',
+      'https://github.com/sponsors/htxryan',
+    );
+    await expect(page.locator('#supporter .tier-button')).toHaveText('Sponsor on GitHub');
+    await expect(page.locator('.compare tbody tr')).toHaveCount(9);
+    for (const route of ['/', '/features', '/privacy']) {
+      await page.goto(route);
+      await expect(page.locator('.site-nav a', { hasText: 'Pricing' })).toHaveAttribute(
+        'href',
+        '/pricing',
+      );
+      await expect(page.locator('.footer-nav a', { hasText: 'Pricing' })).toHaveAttribute(
+        'href',
+        '/pricing',
+      );
+    }
+  });
+
+  test('the header keeps one row at every width, GitHub and Download as icons when narrow (A1798)', async ({
+    page,
+  }) => {
+    for (const width of [320, 390, 700, 1024]) {
+      await page.setViewportSize({ width, height: 800 });
+      for (const route of BROCHURE) {
+        await page.goto(route);
+        const brand = (await page.locator('.site-header .brand').boundingBox())!;
+        const download = page.getByRole('link', { name: 'Download', exact: true }).first();
+        const box = (await download.boundingBox())!;
+        expect(
+          Math.abs(box.y + box.height / 2 - (brand.y + brand.height / 2)),
+          `${route} at ${width}`,
+        ).toBeLessThan(4);
+        expect(
+          await page.evaluate(() => document.documentElement.scrollWidth),
+          `${route} at ${width}`,
+        ).toBe(width);
+        await expect(page.locator('.site-nav .github .nav-label')).toBeVisible({
+          visible: width > 760,
+        });
+      }
+    }
+  });
+
   test('a missing page answers 404 with the site 404 page', async ({ page }) => {
     const response = await page.goto('/no-such-page');
     expect(response?.status()).toBe(404);
@@ -617,7 +675,7 @@ test.describe('the docs', () => {
     await expect(page.locator('#receive-comments-from-your-notes')).toBeInViewport();
   });
 
-  test('All Features and the docs’ Features table list the same features, each linked to a heading that exists', async ({
+  test('Features and the docs home list the same features by capability, each linked to a heading that exists, beside the Mac and Android', async ({
     page,
     request,
   }) => {
@@ -628,26 +686,41 @@ test.describe('the docs', () => {
           found.map((a) => ({ title: a.textContent.trim(), href: a.getAttribute('href') ?? '' })),
         );
     await page.goto('/features/');
-    const brochure = await links('.group-item h3 a');
+    await expect(page.locator('section.cap')).toHaveCount(8);
+    // Each capability's picture: the Mac's shot and Android's of the same feature, both served.
+    const pictures = await page
+      .locator('section.cap .pair')
+      .evaluateAll((pairs) =>
+        pairs.map((pair) =>
+          [...pair.querySelectorAll('img')].map((img) => img.getAttribute('src') ?? ''),
+        ),
+      );
+    expect(pictures).toHaveLength(8);
+    for (const [mac = '', android = ''] of pictures) {
+      expect(mac).toMatch(/^\/img\/[a-z-]+-light\.webp$/);
+      expect(android).toMatch(/^\/img\/android-[a-z-]+-light\.webp$/);
+      for (const src of [mac, android]) expect((await request.get(src)).status(), src).toBe(200);
+    }
+    const highlights = await links('.ticks h3 a');
+    const brochure = await links('.every-group a');
     await page.goto('/docs/');
-    const docs = await links('.pm-features tbody th[scope="row"] > a');
-    expect(docs.length).toBeGreaterThan(20);
+    const docs = await links('.pm-every-group a');
+    expect(docs.length).toBeGreaterThan(60);
     expect(brochure).toEqual(docs);
 
-    for (const { title, href } of docs) {
+    for (const { title, href } of [...docs, ...highlights]) {
       const [path = '', anchor] = href.split('#');
       const response = await request.get(path);
       expect(response.status(), `${title} links to ${href}`).toBe(200);
       if (anchor)
         expect(await response.text(), `${title} links to ${href}`).toContain(`id="${anchor}"`);
     }
-    await expect(page.locator('.pm-features-notes li')).toHaveCount(5);
     await page.goto('/features/');
+    await expect(page.locator('.ticks li', { hasText: 'Bases' }).locator('.where')).toHaveText(
+      'Mac and browser',
+    );
     await expect(
-      page.locator('.group-item', { hasText: 'Search by meaning' }).locator('.group-where'),
-    ).toHaveText('On the Mac');
-    await expect(
-      page.locator('.group-item', { hasText: 'History and Trash' }).locator('.group-where'),
+      page.locator('.ticks li', { hasText: 'Comments' }).first().locator('.where'),
     ).toHaveCount(0);
   });
 
@@ -842,7 +915,7 @@ test.describe('Usage data in the policy (PEN-137)', () => {
       /the shape of your notes and how much you type, never\s+the words/,
     );
     await expect(policy).toContainText(/at most 200,000\s+events/);
-    await expect(policy).toContainText('Effective 28 November 2026');
+    await expect(policy).toContainText('Effective December 6, 2026');
     // PEN-203: a kept browser's record, on the relay, and what it sends.
     await expect(policy).toContainText(/marked\s+as\s+from\s+a\s+browser,\s+with\s+its\s+system/);
   });

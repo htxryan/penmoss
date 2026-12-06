@@ -8,7 +8,7 @@
  * `PENMOSS_SHOTS_DIR`; scripts/screenshots.mjs turns them into WebP. Nothing here is random:
  * the writers' ids, clocks and client ids are fixed, and git's dates are each step's.
  */
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -251,6 +251,19 @@ const rest = (page: Page) => page.mouse.move(1100, 22);
 
 test.use({ seed: null });
 
+/**
+ * The demo notebook's repository alone, for the Android shots (android-shots.sh): played as
+ * for the Mac's, then copied as a bare repository to `PENMOSS_DEMO_REPO`. Run by itself with
+ * `--grep "demo repository"`; skipped otherwise.
+ */
+test('the demo repository', async ({ host }, info) => {
+  const to = process.env['PENMOSS_DEMO_REPO'];
+  test.skip(!to || info.project.name !== 'light', 'Only for android-shots.sh.');
+  const { remote } = await playDemo(host);
+  rmSync(to!, { recursive: true, force: true });
+  cpSync(fileURLToPath(remote), to!, { recursive: true });
+});
+
 test('the site screenshots', async ({ page, host }, info) => {
   const scheme = info.project.name;
   const { remote, ids } = await playDemo(host);
@@ -309,10 +322,64 @@ test('the site screenshots', async ({ page, host }, info) => {
   await page.keyboard.type('/');
   await expect(page.getByRole('listbox', { name: 'Insert block' })).toBeVisible();
   // Kept on this Mac, and its push (seconds later) not started: the same words every run.
-  await expect(page.getByTestId('save-status')).toContainText('not pushed yet');
+  await expect(page.getByTestId('save-status')).toHaveText('Saved Locally');
   await rest(page);
   await shot(page, `editor-${scheme}`);
   await page.keyboard.press('Escape');
+
+  // Capture: today's note, with Quick Capture open on a thought and a link.
+  await openNote(page, id('2026-11-06'));
+  await closePanel(page);
+  await runCommand(page, 'Quick Capture…');
+  await expect(page.getByTestId('capture-form')).toBeVisible();
+  await page.keyboard.type('Ask Sam about the RSS edge cases https://example.com/feeds');
+  await rest(page);
+  await shot(page, `capture-${scheme}`);
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('capture-form')).toBeHidden();
+
+  // Search: the project note, with Search Notes open on "offline" and its filters.
+  await openNote(page, id('Driftwood 0.4'));
+  await closePanel(page);
+  await runCommand(page, 'Search Notes…');
+  await page.keyboard.type('offline');
+  await expect(page.getByText('3 results', { exact: false })).toBeVisible();
+  await rest(page);
+  await shot(page, `search-${scheme}`);
+  await page.keyboard.press('Escape');
+
+  // First version: the project note's History, on its first version, in plain markdown.
+  await openNote(page, id('Driftwood 0.4'));
+  await page.getByTestId('note-tab-history').click();
+  await expect(
+    page
+      .getByTestId('history-panel')
+      .getByTestId('history-diff')
+      .locator('[data-op="add"]')
+      .first(),
+  ).toBeVisible();
+  await rest(page);
+  await shot(page, `first-version-${scheme}`);
+  await closePanel(page);
+
+  // Appearance: Settings, with the eight themes.
+  await page.goto('/settings/appearance');
+  await expect(page.getByRole('heading', { name: 'Appearance', level: 1 })).toBeVisible();
+  await rest(page);
+  await shot(page, `appearance-${scheme}`);
+
+  // Quick Access: two notes pinned, the sidebar's notebooks and folders open beside one.
+  await openNote(page, id('Driftwood 0.4'));
+  await runCommand(page, 'Pin or Unpin from Quick Access');
+  await openNote(page, id('Ideas for 0.5'));
+  await runCommand(page, 'Pin or Unpin from Quick Access');
+  await closePanel(page);
+  await rest(page);
+  await shot(page, `quick-access-${scheme}`);
+  // Unpinned again, so the themes' shot shows the sidebar as before.
+  await runCommand(page, 'Pin or Unpin from Quick Access');
+  await openNote(page, id('Driftwood 0.4'));
+  await runCommand(page, 'Pin or Unpin from Quick Access');
 
   // Themes: the project note in Rosé Pine, with Switch Theme open on the eight themes.
   await openNote(page, id('Driftwood 0.4'));
