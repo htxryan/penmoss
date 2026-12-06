@@ -1,5 +1,5 @@
 ---
-title: Send feedback
+title: Send Feedback
 description: Report a bug or ask for a feature from inside Penmoss, with screenshots, and see exactly what the report holds.
 ---
 

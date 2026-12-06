@@ -1,5 +1,5 @@
 ---
-title: The editor
+title: The Editor
 description: Markdown shortcuts, callouts, pictures, embedded notes and line symbols.
 ---
 

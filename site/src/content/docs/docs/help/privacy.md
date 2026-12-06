@@ -1,5 +1,5 @@
 ---
-title: Privacy and security
+title: Privacy and Security
 description: Where your notes are, what leaves your device, how tokens are kept, and what protects your notes from mistakes and agents.
 ---
 

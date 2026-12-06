@@ -49,9 +49,8 @@ The images in `public/img/` are made from `demo/`, an invented notebook with no 
 
 Each is 2880×1800 (1440×900 at 2x) and 200 KB or less.
 
-- `task site:screenshots` regenerates them. It plays `demo/` into a git repository, opens it in the web app as the Mac app's page through the web suite's stand-in for the Mac, in headless Chromium (nothing opens on screen), with the clock fixed at Friday 6 November 2026, 10:24 in Chicago, and writes WebP with Chromium's own encoder. It waits for a heavy-job slot.
-- `task site:screenshots -- --check` regenerates them into a temp folder and fails unless each is byte for byte the one in `public/img/`. Run it after changing the app's look or the demo, to see which images changed; then run `task site:screenshots` and look at every image before committing.
-- `PENMOSS_SHOTS_PNG=<folder>` keeps the PNGs there too. `PENMOSS_SCREENSHOTS_PORT` picks the Vite port.
+- `task site:screenshots` regenerates them from the real Mac app, built from this checkout (A1797). It plays `demo/` into a git repository, then runs `apps/desktop/test/e2e/site-shots.spec.ts` in the test VM (`scripts/vm/desktop-test.sh`, docs/ci.md §8; nothing opens on this screen): the app opens the notebook with its clock at Friday 6 November 2026, 10:24 in Chicago, and each shot is its whole window as macOS draws it, title bar and traffic lights included (`screencapture -l`, no shadow), in light and then dark. Then it writes WebP with Chromium's own encoder. It waits for a heavy-job slot and for the VM.
+- They are not byte for byte reproducible (macOS draws its own way), so there is no `--check`: look at every image before committing.
 - `scripts/images.test.mjs` (in `pnpm --filter @penmoss/site test`, so `task check`, and first in `task site:test`) fails when an image is missing, not WebP, the wrong size or over budget.
 
 ### The Android shots
@@ -59,7 +58,7 @@ Each is 2880×1800 (1440×900 at 2x) and 200 KB or less.
 The Features page shows each capability on the Mac and on Android (A1797). `android-<shot>-{light,dark}.webp` are the same features in the Android app: `insert` (Insert on the design note), `capture`, `folder` (the project's folder), `search`, `history` (the agent's edit), `first-version`, `note` (the project note) and `appearance`. Each is 720×1600 (a Pixel 8's screen at two thirds) and 120 KB or less.
 
 - `task site:screenshots:android` builds the debug app and its tests, then runs `scripts/android-shots.mjs`: it plays `demo/` into a repository, boots the AVD `PENMOSS_AVD` (default `penmoss37`) on a headless emulator (`-no-window`: nothing opens on screen), sets its clock to the demo's, puts the notebook on it (`SiteShotsInstrumentedTest`), then reaches each screen as a person would, through uiautomator, and takes it once it has settled, in light and then dark. With `ANDROID_SERIAL` set it uses that running device instead. It waits for a heavy-job slot.
-- They are not byte for byte reproducible as the Mac's are (the emulator draws its own way), so there is no `--check`: look at every image before committing.
+- They are not byte for byte reproducible either (the emulator draws its own way), so there is no `--check`: look at every image before committing.
 
 ## Content security policy
 

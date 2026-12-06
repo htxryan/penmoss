@@ -1,5 +1,5 @@
 ---
-title: Keyboard shortcuts and the command palette
+title: Keyboard Shortcuts and the Command Palette
 description: Run any command from the palette, use the default shortcuts on a Mac and elsewhere, and change them.
 ---
 

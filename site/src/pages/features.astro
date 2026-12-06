@@ -9,6 +9,21 @@ import Arrow from '../components/Arrow.astro';
 import Icon from '../components/Icon.astro';
 import SiteLayout from '../components/SiteLayout.astro';
 import { CAPABILITIES as capabilities, EVERY_FEATURE as everyFeature } from '../data/features';
+
+type Highlight = (typeof capabilities)[number]['highlights'][number];
+
+/** A highlight's body cut into plain text and its links. */
+function pieces({ body, links = [] }: Highlight): { text: string; href?: string }[] {
+  const out: { text: string; href?: string }[] = [];
+  let rest = body;
+  for (const link of links) {
+    const at = rest.indexOf(link.text);
+    if (at < 0) throw new Error(`"${link.text}" is not in "${body}"`);
+    out.push({ text: rest.slice(0, at) }, link);
+    rest = rest.slice(at + link.text.length);
+  }
+  return [...out, { text: rest }];
+}
 ---
 
 <SiteLayout
@@ -21,8 +36,8 @@ import { CAPABILITIES as capabilities, EVERY_FEATURE as everyFeature } from '../
       <h1 id="page-title">Features</h1>
       <nav class="chips" aria-label="Capabilities">
         {capabilities.map((capability) => <a href={`#${capability.id}`}>{capability.title}</a>)}
-        <a href="#every-feature">Every Feature</a>
       </nav>
+      <a class="doclink full-list" href="#every-feature">See the Full List<Arrow /></a>
     </div>
   </section>
 
@@ -35,10 +50,12 @@ import { CAPABILITIES as capabilities, EVERY_FEATURE as everyFeature } from '../
       >
         <div class="wrap">
           <div class="cap-text">
-            <div class="group-icon">
-              <Icon name={capability.icon} size={24} strokeWidth={1.7} />
+            <div class="cap-head">
+              <div class="group-icon">
+                <Icon name={capability.icon} size={24} strokeWidth={1.7} />
+              </div>
+              <h2 id={`${capability.id}-title`}>{capability.title}</h2>
             </div>
-            <h2 id={`${capability.id}-title`}>{capability.title}</h2>
             <p class="cap-lede">{capability.lede}</p>
             <ul class="ticks">
               {capability.highlights.map((highlight) => (
@@ -69,8 +86,11 @@ import { CAPABILITIES as capabilities, EVERY_FEATURE as everyFeature } from '../
                         highlight.title
                       )}
                     </h3>
-                    <p>{highlight.body}</p>
-                    {highlight.where && <span class="where">{highlight.where}</span>}
+                    <p>
+                      {pieces(highlight).map((piece) =>
+                        piece.href ? <a href={piece.href}>{piece.text}</a> : piece.text,
+                      )}
+                    </p>
                   </div>
                 </li>
               ))}
@@ -104,7 +124,6 @@ import { CAPABILITIES as capabilities, EVERY_FEATURE as everyFeature } from '../
   <section id="every-feature" class="every" aria-labelledby="every-title">
     <div class="wrap">
       <h2 id="every-title" class="section-title">Every Feature</h2>
-      <p class="every-lede">Everything in Penmoss, each linked to its page in the docs.</p>
       <div class="every-list">
         {
           everyFeature.map((group) => (
@@ -114,6 +133,15 @@ import { CAPABILITIES as capabilities, EVERY_FEATURE as everyFeature } from '../
                 {group.features.map((feature) => (
                   <li>
                     <a href={feature.href}>{feature.title}</a>
+                    {feature.features && (
+                      <ul>
+                        {feature.features.map((part) => (
+                          <li>
+                            <a href={part.href}>{part.title}</a>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                   </li>
                 ))}
               </ul>

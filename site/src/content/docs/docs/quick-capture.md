@@ -1,5 +1,5 @@
 ---
-title: Quick capture
+title: Quick Capture
 description: Jot something down from any app on the Mac or the phone, into today's note or a new note in the Inbox.
 ---
 

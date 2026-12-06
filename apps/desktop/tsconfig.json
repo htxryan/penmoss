@@ -9,5 +9,5 @@
     // icons by @penmoss/ui's IconName (PEN-178), a type in Icon.tsx.
     "jsx": "react-jsx"
   },
-  "include": ["src", "test", "vitest.config.ts", "playwright.config.ts"]
+  "include": ["src", "test", "vitest.config.ts", "playwright.config.ts", "site-shots.config.ts"]
 }

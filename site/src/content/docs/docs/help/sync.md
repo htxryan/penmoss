@@ -1,5 +1,5 @@
 ---
-title: Sync, offline and merging
+title: Sync, Offline and Merging
 description: How Penmoss syncs through your repository, works offline, merges edits from several devices, and what to do when sync stops.
 ---
 

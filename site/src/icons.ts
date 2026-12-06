@@ -1,6 +1,6 @@
 /**
  * The site's 24×24 stroke icons, from the "Penmoss public release UX" design canvas: the inner
- * SVG of each, drawn by Icon.astro. The home page's animated icons stay in index.astro.
+ * SVG of each, drawn by Icon.astro.
  */
 export const ICONS = {
   calendar:

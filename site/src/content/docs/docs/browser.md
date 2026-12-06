@@ -1,5 +1,5 @@
 ---
-title: Penmoss in a browser
+title: Penmoss in a Browser
 description: Use the whole Penmoss app in any browser, on any computer or phone, from your own relay.
 ---
 

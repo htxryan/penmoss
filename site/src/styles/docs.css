@@ -182,6 +182,7 @@ site-search button[data-open-modal]::before {
   color: var(--pm-accent-deep);
 }
 
+.pm-header-nav .pm-home,
 .pm-header-nav .pm-github {
   display: flex;
   color: var(--pm-nav);
@@ -469,6 +470,14 @@ h1#_top {
 .sl-markdown-content .pm-every-group li {
   margin: 0;
   padding: 3px 0;
+}
+
+.sl-markdown-content .pm-every-group li ul {
+  padding: 2px 0 0 16px;
+}
+
+.sl-markdown-content .pm-every-group li li {
+  padding: 2px 0;
 }
 
 /* The foot of the page */

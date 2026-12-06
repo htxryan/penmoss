@@ -1,5 +1,5 @@
 ---
-title: Manage your relay
+title: Manage Your Relay
 description: Update your relay, change its settings or domain, control who reaches your notebooks, delete it and fix problems.
 ---
 

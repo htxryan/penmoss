@@ -1,5 +1,5 @@
 ---
-title: More devices
+title: More Devices
 description: Open a notebook you already have on another Mac, an Android phone, the command line or a browser.
 ---
 

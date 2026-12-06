@@ -1,5 +1,5 @@
 ---
-title: Notebooks on disk
+title: Repository Structure
 description: What Penmoss writes in your repository, how notes are stored as markdown, and what it does with files it did not write.
 ---
 

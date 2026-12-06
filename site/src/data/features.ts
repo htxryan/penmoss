@@ -13,8 +13,8 @@ interface Highlight {
   readonly href?: string;
   /** One plain sentence. */
   readonly body: string;
-  /** Where it works, when that isn't everywhere: "Mac and browser". */
-  readonly where?: string;
+  /** Words in the body that link to where they're explained, each found once in it. */
+  readonly links?: readonly { readonly text: string; readonly href: string }[];
 }
 
 /**
@@ -59,19 +59,18 @@ export const CAPABILITIES: readonly Capability[] = [
         body: 'Type / for any block, write markdown as you go, or edit the source.',
       },
       {
-        title: 'Rich Blocks',
+        title: 'Rich Text, Formulas, Diagrams, and Drawings',
         href: '/docs/editor/#blocks',
         body: 'Tables, checklists, callouts, code, Mermaid diagrams, math and Excalidraw drawings.',
+        links: [
+          { text: 'Mermaid', href: 'https://mermaid.js.org/intro/' },
+          { text: 'Excalidraw', href: 'https://excalidraw.com/' },
+        ],
       },
       {
         title: 'Pictures, Files and Embeds',
         href: '/docs/editor/#pictures-and-files',
         body: 'Drop in any file, or show another note inline.',
-      },
-      {
-        title: 'Comments',
-        href: '/docs/comments/',
-        body: 'Comment on any passage, then reply and resolve.',
       },
     ],
   },
@@ -105,7 +104,7 @@ export const CAPABILITIES: readonly Capability[] = [
       {
         title: 'Version History',
         href: '/docs/history/',
-        body: 'Every version and who made it; restore one, or revert a single change.',
+        body: 'Every version and who made it; restore one, or revert a single change. Powered by plain git.',
       },
     ],
   },
@@ -130,13 +129,12 @@ export const CAPABILITIES: readonly Capability[] = [
       {
         title: 'Tags and Properties',
         href: '/docs/organise/#tags',
-        body: 'Nested tags you can rename, merge and describe, and typed fields on any note.',
+        body: 'Tags and customizable typed fields on any note.',
       },
       {
         title: 'Bases',
         href: '/docs/bases/',
         body: 'Notes as a table, board or cards, filtered and edited in place.',
-        where: 'Mac and browser',
       },
       {
         title: 'Quick Access',
@@ -148,7 +146,7 @@ export const CAPABILITIES: readonly Capability[] = [
   {
     id: 'find',
     title: 'Find',
-    lede: 'Get back to anything, and see how it all connects.',
+    lede: 'Search, links, backlinks and a graph of your notes.',
     icon: 'search',
     picture: {
       mac: 'search',
@@ -162,7 +160,6 @@ export const CAPABILITIES: readonly Capability[] = [
         title: 'Search',
         href: '/docs/search/',
         body: 'Phrases and filters by notebook, folder, tag or date, or search by meaning on-device.',
-        where: 'Search by meaning: Mac',
       },
       {
         title: 'Links and the Graph',
@@ -190,7 +187,7 @@ export const CAPABILITIES: readonly Capability[] = [
     },
     highlights: [
       {
-        title: 'Bring Your Own Agent via MCP',
+        title: 'Bring Your Own Agent via MCP or CLI',
         href: '/docs/agents/connect/',
         body: 'Claude Code, Codex or any MCP agent on your Mac, Claude on the web and your phone, or the penmoss CLI.',
       },
@@ -214,7 +211,7 @@ export const CAPABILITIES: readonly Capability[] = [
   {
     id: 'own',
     title: 'Own Your Notes',
-    lede: 'No Penmoss server, no account, no lock-in.',
+    lede: 'Plain markdown files in a git repo you control.',
     icon: 'git',
     picture: {
       mac: 'first-version',
@@ -230,7 +227,7 @@ export const CAPABILITIES: readonly Capability[] = [
         body: 'Every note is a file in your own repository, on any git host, with no Penmoss account.',
       },
       {
-        title: 'Obsidian Compatible',
+        title: 'Import from Obsidian',
         href: '/docs/organise/#obsidian-vaults',
         body: 'Import a vault; properties and bases stay in Obsidian’s format.',
       },
@@ -238,11 +235,6 @@ export const CAPABILITIES: readonly Capability[] = [
         title: 'Free and Open Source',
         href: '/docs/help/faq/#is-penmoss-free',
         body: 'MIT licensed, the whole app on GitHub.',
-      },
-      {
-        title: 'Private by Default',
-        href: '/docs/help/privacy/',
-        body: 'Usage data only if you agree, and never what you write.',
       },
       {
         title: 'Self-Hosted Relay',
@@ -253,7 +245,7 @@ export const CAPABILITIES: readonly Capability[] = [
   },
   {
     id: 'everywhere',
-    title: 'Use It Everywhere',
+    title: 'Use Everywhere',
     lede: 'Mac, Android and any browser, online or off.',
     icon: 'devices',
     picture: {
@@ -273,13 +265,13 @@ export const CAPABILITIES: readonly Capability[] = [
         href: '/docs/help/sync/',
         body: 'Write with no connection; edits merge with no conflict copies, and Android syncs in the background.',
       },
-      { title: 'Fast at Scale', body: 'Stays quick with 10,000+ notes.' },
+      { title: 'Fast at Scale', body: 'Blazing fast even with 10,000+ notes.' },
     ],
   },
   {
     id: 'customize',
     title: 'Customize',
-    lede: 'Make it look and work the way you like.',
+    lede: 'Themes, fonts, keyboard shortcuts and settings.',
     icon: 'palette',
     picture: {
       mac: 'appearance',
@@ -291,27 +283,29 @@ export const CAPABILITIES: readonly Capability[] = [
       {
         title: 'Themes',
         href: '/docs/themes/',
-        body: 'Eight themes in light and dark, or design your own.',
+        body: 'Many color schemes (in both light and dark), or design your own.',
       },
       { title: 'Fonts and Sizes', href: '/docs/themes/', body: 'Pick what you read and write in.' },
       {
-        title: 'Rebindable Shortcuts',
+        title: 'Rebindable Keyboard Shortcuts',
         href: '/docs/shortcuts/',
-        body: 'Change any keyboard shortcut.',
+        body: 'Robust, customizable keyboard shortcuts.',
       },
     ],
   },
 ];
 
-/** One documented feature, by its docs page or heading. */
+/** One documented feature, by its docs page or heading, with the features that belong to it. */
 interface DocFeature {
   readonly title: string;
   readonly href: string;
+  readonly features?: readonly DocFeature[];
 }
 
 /**
- * Every feature the docs explain, under the capabilities above (and Keep It Safe, for what has no
- * highlight of its own): the docs home lists them, and so does the end of the Features page.
+ * Every feature the docs explain, under the capabilities above, in their order and by their names,
+ * and then More, for what fits none of them: the docs home lists them, and so does the end of the
+ * Features page.
  */
 export const EVERY_FEATURE: readonly {
   readonly title: string;
@@ -320,52 +314,71 @@ export const EVERY_FEATURE: readonly {
   {
     title: 'Write',
     features: [
-      { title: 'Block Editor', href: '/docs/editor/' },
-      { title: 'Markdown as You Type', href: '/docs/editor/#markdown-as-you-type' },
-      { title: 'Callouts and Toggles', href: '/docs/editor/#blocks' },
+      {
+        title: 'Block Editor',
+        href: '/docs/editor/',
+        features: [
+          { title: 'Markdown as You Type', href: '/docs/editor/#markdown-as-you-type' },
+          { title: 'Callouts and Toggles', href: '/docs/editor/#blocks' },
+          { title: 'Embedded Notes', href: '/docs/editor/#embedded-notes' },
+          { title: 'Line Symbols', href: '/docs/editor/#line-symbols' },
+          { title: 'Markdown Source', href: '/docs/editor/#the-markdown-source' },
+          { title: 'Copy and Paste', href: '/docs/editor/#copy-and-paste' },
+        ],
+      },
       { title: 'Pictures and Files', href: '/docs/editor/#pictures-and-files' },
-      { title: 'Embedded Notes', href: '/docs/editor/#embedded-notes' },
       { title: 'Drawings', href: '/docs/editor/#drawings' },
-      { title: 'Line Symbols', href: '/docs/editor/#line-symbols' },
-      { title: 'Markdown Source', href: '/docs/editor/#the-markdown-source' },
-      { title: 'Copy and Paste', href: '/docs/editor/#copy-and-paste' },
-      { title: 'Comments', href: '/docs/comments/' },
     ],
   },
   {
     title: 'Capture',
     features: [
-      { title: 'Quick Capture', href: '/docs/quick-capture/' },
-      { title: 'Web Clipping', href: '/docs/quick-capture/#a-web-page' },
-      { title: 'Daily and Weekly Notes', href: '/docs/journal/' },
-      { title: 'Calendar', href: '/docs/journal/#the-calendar' },
-      { title: 'Journal Templates', href: '/docs/journal/#templates' },
-      { title: 'Time Zone', href: '/docs/journal/#time-zone' },
+      {
+        title: 'Quick Capture',
+        href: '/docs/quick-capture/',
+        features: [{ title: 'Web Clipping', href: '/docs/quick-capture/#a-web-page' }],
+      },
+      {
+        title: 'Daily and Weekly Notes',
+        href: '/docs/journal/',
+        features: [
+          { title: 'Calendar', href: '/docs/journal/#the-calendar' },
+          { title: 'Journal Templates', href: '/docs/journal/#templates' },
+        ],
+      },
+      { title: 'Version History', href: '/docs/history/#version-history' },
     ],
   },
   {
     title: 'Organize',
     features: [
       { title: 'Notebooks', href: '/docs/organise/#notebooks' },
-      { title: 'The Primary Notebook', href: '/docs/organise/#the-primary-notebook' },
       { title: 'Folders', href: '/docs/organise/#folders' },
       { title: 'Tags', href: '/docs/organise/#tags' },
-      { title: 'The Tags Page', href: '/docs/organise/#the-tags-page' },
       { title: 'Properties', href: '/docs/organise/#properties' },
       { title: 'Quick Access', href: '/docs/organise/#quick-access' },
-      { title: 'Bases', href: '/docs/bases/' },
-      { title: 'Boards', href: '/docs/bases/#boards' },
-      { title: 'Formulas', href: '/docs/bases/#formulas' },
+      {
+        title: 'Bases',
+        href: '/docs/bases/',
+        features: [
+          { title: 'Boards', href: '/docs/bases/#boards' },
+          { title: 'Formulas', href: '/docs/bases/#formulas' },
+        ],
+      },
     ],
   },
   {
     title: 'Find',
     features: [
       { title: 'Search', href: '/docs/search/' },
-      { title: 'Search by Meaning', href: '/docs/search/#semantic-search' },
-      { title: 'Links', href: '/docs/links/#link-to-a-note' },
-      { title: 'Backlinks', href: '/docs/links/#backlinks' },
-      { title: 'The Graph', href: '/docs/links/#the-graph' },
+      {
+        title: 'Links',
+        href: '/docs/links/#link-to-a-note',
+        features: [
+          { title: 'Backlinks', href: '/docs/links/#backlinks' },
+          { title: 'Graph Linked Notes', href: '/docs/links/#the-graph' },
+        ],
+      },
       { title: 'Command Palette', href: '/docs/shortcuts/' },
       { title: 'Tabs', href: '/docs/shortcuts/#tabs' },
     ],
@@ -374,54 +387,59 @@ export const EVERY_FEATURE: readonly {
     title: 'Work with Agents',
     features: [
       { title: 'How Agents Work', href: '/docs/agents/' },
-      { title: 'Connect an Agent', href: '/docs/agents/connect/' },
-      { title: 'Use Penmoss in Claude', href: '/docs/agents/claude-ai/' },
-      { title: 'The penmoss CLI', href: '/docs/reference/cli/' },
-      { title: 'MCP Tools', href: '/docs/reference/mcp/' },
+      {
+        title: 'Connect an Agent',
+        href: '/docs/agents/connect/',
+        features: [
+          { title: 'Use Penmoss in Claude', href: '/docs/agents/claude-ai/' },
+          { title: 'CLI', href: '/docs/reference/cli/' },
+          { title: 'MCP', href: '/docs/reference/mcp/' },
+        ],
+      },
       { title: 'Copy Agent Reference', href: '/docs/agents/#point-an-agent-at-a-note' },
       { title: 'Safe Edits', href: '/docs/agents/#safe-edits' },
-      { title: 'Send Comments to an Agent', href: '/docs/comments/#send-a-thread-to-an-agent' },
       {
-        title: 'Comments in Claude Code',
-        href: '/docs/agents/connect/#receive-comments-from-your-notes',
+        title: 'Comments',
+        href: '/docs/comments/',
+        features: [
+          { title: 'Send Comments to an Agent', href: '/docs/comments/#send-a-thread-to-an-agent' },
+          {
+            title: 'Comments in Claude Code',
+            href: '/docs/agents/connect/#receive-comments-from-your-notes',
+          },
+        ],
       },
       { title: 'AI Descriptions', href: '/docs/ai-descriptions/' },
       { title: 'Agent Activity', href: '/docs/agents/activity/' },
     ],
   },
   {
-    title: 'Keep It Safe',
-    features: [
-      { title: 'Version History', href: '/docs/history/#version-history' },
-      { title: 'Trash', href: '/docs/history/#trash' },
-      { title: 'The Owner Check', href: '/docs/history/#the-owner-check' },
-      { title: 'Updates and the Alpha Channel', href: '/docs/help/updates/' },
-      { title: 'Release Notes', href: '/docs/releases/' },
-    ],
-  },
-  {
     title: 'Own Your Notes',
     features: [
-      { title: 'Notebooks on Disk', href: '/docs/reference/notebook-format/' },
-      { title: 'Git Sign-In and Tokens', href: '/docs/git/' },
-      { title: 'Several GitHub Accounts', href: '/docs/git/#several-github-accounts' },
-      { title: 'Signed Commits', href: '/docs/git/#signed-commits' },
+      { title: 'Repository Structure', href: '/docs/reference/notebook-format/' },
+      {
+        title: 'Git Sign-In and Tokens',
+        href: '/docs/git/',
+        features: [
+          { title: 'Several GitHub Accounts', href: '/docs/git/#several-github-accounts' },
+        ],
+      },
       { title: 'Obsidian Import', href: '/docs/organise/#obsidian-vaults' },
       { title: 'Self-Hosted Relay', href: '/docs/relay/' },
-      { title: 'Privacy and Security', href: '/docs/help/privacy/' },
-      { title: 'Usage Data', href: '/docs/help/usage-data/' },
+      {
+        title: 'Privacy and Security',
+        href: '/docs/help/privacy/',
+        features: [{ title: 'Usage Data', href: '/docs/help/usage-data/' }],
+      },
       { title: 'Free and Open Source', href: '/docs/help/faq/#is-penmoss-free' },
     ],
   },
   {
-    title: 'Use It Everywhere',
+    title: 'Use Everywhere',
     features: [
-      { title: 'The Mac App', href: '/docs/install/mac/' },
-      { title: 'Note Windows and Keep on Top', href: '/docs/install/mac/#note-windows' },
-      { title: 'The Android App', href: '/docs/install/android/' },
-      { title: 'Background Sync', href: '/docs/install/android/#syncing-in-the-background' },
-      { title: 'Penmoss in a Browser', href: '/docs/browser/' },
-      { title: 'More Devices', href: '/docs/more-devices/' },
+      { title: 'Mac App', href: '/docs/install/mac/' },
+      { title: 'Android App', href: '/docs/install/android/' },
+      { title: 'Browser App', href: '/docs/browser/' },
       { title: 'Sync, Offline and Merging', href: '/docs/help/sync/' },
       { title: 'Manage Your Relay', href: '/docs/relay/manage/' },
     ],
@@ -432,6 +450,17 @@ export const EVERY_FEATURE: readonly {
       { title: 'Themes and Fonts', href: '/docs/themes/' },
       { title: 'Keyboard Shortcuts', href: '/docs/shortcuts/#default-shortcuts' },
       { title: 'Settings', href: '/docs/reference/settings/' },
+    ],
+  },
+  {
+    title: 'More',
+    features: [
+      { title: 'Trash', href: '/docs/history/#trash' },
+      {
+        title: 'Updates and the Alpha Channel',
+        href: '/docs/help/updates/',
+        features: [{ title: 'Release Notes', href: '/docs/releases/' }],
+      },
       { title: 'Send Feedback', href: '/docs/help/feedback/' },
     ],
   },

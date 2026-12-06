@@ -1,5 +1,5 @@
 ---
-title: Links and the graph
+title: Links and the Graph
 description: Link notes with wikilinks, see what links to a note, and explore your notes as a graph.
 ---
 

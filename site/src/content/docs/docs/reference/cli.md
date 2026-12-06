@@ -1,5 +1,5 @@
 ---
-title: The penmoss CLI
+title: CLI
 description: Every penmoss command and option, its output and exit codes, git notebooks from the terminal, and agents that use the CLI.
 ---
 

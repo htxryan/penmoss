@@ -9,11 +9,96 @@
 import Arrow from '../components/Arrow.astro';
 import DownloadButton from '../components/DownloadButton.astro';
 import GitHubMark from '../components/GitHubMark.astro';
+import Icon from '../components/Icon.astro';
 import SiteLayout from '../components/SiteLayout.astro';
+import { CAPABILITIES as capabilities } from '../data/features';
 import { DOWNLOADS, REPOSITORY, latestRelease } from '../site';
 
+/** The hero's diagram: each way into your repo, in lanes (A1797). */
+const stroke = (body: string, size = 20, color = '#2E5A3A', width = 1.8) =>
+  `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+const ARCH_ICONS: Record<string, string> = {
+  mac: stroke('<rect x="4" y="5" width="16" height="11" rx="1.5"></rect><path d="M2 19h20"></path>'),
+  android: stroke(
+    '<path d="M4.5 17a7.5 7.5 0 0 1 15 0z"></path><path d="M7.5 10 5.8 7.2M16.5 10l1.7-2.8"></path><circle cx="9.3" cy="13.6" r=".4" fill="#2E5A3A"></circle><circle cx="14.7" cy="13.6" r=".4" fill="#2E5A3A"></circle>',
+  ),
+  monitor: stroke('<rect x="3" y="4" width="18" height="12" rx="1.5"></rect><path d="M8 20h8M12 16v4"></path>'),
+  phone: stroke('<rect x="7" y="3" width="10" height="18" rx="2"></rect><path d="M11 18h2"></path>'),
+  plus: stroke('<path d="M12 5v14M5 12h14"></path>', 20, '#2E5A3A', 2),
+  server: stroke(
+    '<rect x="3.5" y="4" width="17" height="7" rx="1.5"></rect><rect x="3.5" y="13" width="17" height="7" rx="1.5"></rect><path d="M7.5 7.5h.01M7.5 16.5h.01"></path>',
+  ),
+  terminal: stroke(
+    '<rect x="3" y="4" width="18" height="16" rx="2.5"></rect><path d="M7 9.5l3 2.5-3 2.5M12.5 15h4.5"></path>',
+    16,
+    'currentColor',
+    2,
+  ),
+  mcp: '<svg width="16" height="16" viewBox="18 18 160 175" fill="none" stroke="currentColor" stroke-width="14" stroke-linecap="round" aria-hidden="true"><path d="M25 97.85l67.88-67.88a23.94 23.94 0 0 1 33.94 0 23.94 23.94 0 0 1 0 33.94l-51.27 51.27"></path><path d="M76.27 114.47l50.56-50.56a23.94 23.94 0 0 1 33.94 0l.35.35a23.94 23.94 0 0 1 0 33.94L99.72 159.6a8.07 8.07 0 0 0 0 11.31l12.6 12.6"></path><path d="M109.85 46.94L59.65 97.15a23.94 23.94 0 0 0 0 33.94 23.94 23.94 0 0 0 33.94 0l50.21-50.21"></path></svg>',
+  git: stroke(
+    '<circle cx="6" cy="5" r="2"></circle><circle cx="6" cy="19" r="2"></circle><circle cx="18" cy="9" r="2"></circle><path d="M6 7v10M18 11c0 4-6 3-11.5 6.5"></path>',
+    22,
+    '#C9E3AE',
+  ),
+};
+interface ArchChip {
+  readonly label: string;
+  readonly icon?: string;
+  readonly img?: string;
+}
+const ARCH: readonly {
+  readonly id: string;
+  readonly title: string;
+  readonly sub: string;
+  readonly relay: boolean;
+  readonly chips: readonly ArchChip[];
+}[] = [
+  {
+    id: 'apps',
+    title: 'Penmoss Apps',
+    sub: 'Mac, Android',
+    relay: false,
+    chips: [
+      { label: 'Mac', icon: 'mac' },
+      { label: 'Android', icon: 'android' },
+    ],
+  },
+  {
+    id: 'browsers',
+    title: 'Browser App',
+    sub: 'Desktop, mobile',
+    relay: true,
+    chips: [
+      { label: 'Desktop', icon: 'monitor' },
+      { label: 'Mobile', icon: 'phone' },
+    ],
+  },
+  {
+    id: 'cloud',
+    title: 'Cloud Agents',
+    sub: 'Claude.ai, ChatGPT, any',
+    relay: true,
+    chips: [
+      { label: 'Claude.ai', img: '/img/agents/claude.svg' },
+      { label: 'ChatGPT', img: '/img/agents/codex.svg' },
+      { label: 'Any', icon: 'plus' },
+    ],
+  },
+  {
+    id: 'local',
+    title: 'Local Agents',
+    sub: 'Claude Code, Codex, any',
+    relay: false,
+    chips: [
+      { label: 'Claude Code', img: '/img/agents/claude.svg' },
+      { label: 'Codex', img: '/img/agents/codex.svg' },
+      { label: 'Any', icon: 'plus' },
+    ],
+  },
+];
+
 const release = latestRelease();
-/** "Version 0.2.0 · 7 November 2026", or nothing before a stable release exists (R3). */
+/** "Version 0.2.0 · November 7, 2026", or nothing before a stable release exists (R3). */
 const releaseLine = release
   ? [`Version ${release.version}`, release.date].filter(Boolean).join(' · ')
   : null;
@@ -32,8 +117,8 @@ const releaseLine = release
         <span class="nowrap green">Your Notes.</span>
       </h1>
       <p class="lede">
-        Free, open-source notes app for Mac and Android. Markdown files in a private git repo you
-        choose. Any agent can read and edit via MCP or CLI. No Penmoss server, no account, no
+        <b>Free, open-source notes app for Mac and Android.</b> Markdown files in a private git repo
+        you choose. Any agent can read and edit via MCP or CLI. No Penmoss server, no account, no
         subscription.
       </p>
       <div class="download-buttons">
@@ -48,122 +133,105 @@ const releaseLine = release
       <div
         class="arch"
         role="img"
-        aria-label="Penmoss on Mac and Android syncs with your git repository using git. Your AI agents, such as Claude, Codex, OpenCode or any MCP agent, reach the same notes through Penmoss's MCP server or CLI. No Penmoss server, no account."
+        aria-label="Penmoss on the Mac and Android keeps your notes in your git repository. Penmoss in a desktop or mobile browser, and cloud agents such as Claude.ai and ChatGPT, reach it through your relay, which you host yourself in Cloudflare. Local agents such as Claude Code and Codex reach it through Penmoss's MCP server or CLI."
       >
-        <div class="arch-node">
-          <svg
-            width="22"
-            height="22"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="#2E5A3A"
-            stroke-width="1.8"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-            ><rect x="2" y="6" width="11" height="8" rx="1.3"></rect><path d="M1 17.5h13"
-            ></path><rect x="17" y="7" width="5" height="11" rx="1.2"></rect></svg
-          ><b>Penmoss</b><span class="sub">Mac · Android</span>
-        </div>
-        <div class="arch-link">
-          <span class="how">git sync</span><span class="arch-line"></span>
-        </div>
-        <div class="arch-node arch-repo">
-          <svg
-            width="22"
-            height="22"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="#C9E3AE"
-            stroke-width="1.8"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-            ><circle cx="6" cy="5" r="2"></circle><circle cx="6" cy="19" r="2"></circle><circle
-              cx="18"
-              cy="9"
-              r="2"></circle><path d="M6 7v10M18 11c0 4-6 3-11.5 6.5"></path></svg
-          ><b>Your git repo</b>
-        </div>
-        <div class="arch-link">
-          <span class="how">MCP · CLI</span><span class="arch-line"></span>
-        </div>
-        <div class="arch-agents">
-          <span class="title">Your AI agents</span>
-          <div class="agent-grid">
-            <div class="agent">
-              <img src="/img/agents/claude.svg" alt="Claude logo" width="20" height="20" />Claude
+        {
+          ARCH.map((group) => (
+            <div class:list={['arch-group', `arch-${group.id}`]}>
+              <span class="title">{group.title}</span>
+              <div class="arch-chips">
+                {group.chips.map((chip) => (
+                  <div class:list={['agent', { relay: group.relay, any: chip.label === 'Any' }]}>
+                    {chip.img ? (
+                      <img src={chip.img} alt="" width="20" height="20" />
+                    ) : (
+                      <Fragment set:html={ARCH_ICONS[chip.icon]} />
+                    )}
+                    <span>{chip.label}</span>
+                  </div>
+                ))}
+              </div>
+              <span class="sub">{group.sub}</span>
             </div>
-            <div class="agent">
-              <img
-                src="/img/agents/codex.svg"
-                alt="OpenAI (Codex) logo"
-                width="20"
-                height="20"
-              />Codex
-            </div>
-            <div class="agent">
-              <img
-                class="rounded"
-                src="/img/agents/opencode.svg"
-                alt="OpenCode logo"
-                width="20"
-                height="20"
-              />OpenCode
-            </div>
-            <div class="agent any">
-              <svg
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="#2E5A3A"
-                stroke-width="2"
-                stroke-linecap="round"
-                aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg
-              >Any MCP agent
-            </div>
-          </div>
+          ))
+        }
+        <div class="arch-wire arch-w-apps"><span class="arch-line"></span></div>
+        <div class="arch-wire arch-w-browsers"><span class="arch-line"></span></div>
+        <div class="arch-wire arch-w-cloud"><span class="arch-line"></span></div>
+        <div class="arch-wire arch-w-local"><span class="arch-line"></span></div>
+        <div class="arch-elbow arch-e-browsers"></div>
+        <div class="arch-elbow arch-e-cloud"></div>
+        <div class="arch-box arch-relay">
+          <Fragment set:html={ARCH_ICONS.server} />
+          <span>
+            <span class="arch-relay-head"
+              ><b>Relay</b><span class="arch-pill"
+                ><Fragment set:html={ARCH_ICONS.mcp} />Remote MCP</span
+              ></span
+            >
+            <span class="arch-box-sub">Self-Hosted in Cloudflare</span>
+          </span>
+        </div>
+        <div class="arch-box arch-via">
+          <span><Fragment set:html={ARCH_ICONS.mcp} />MCP</span>
+          <span><Fragment set:html={ARCH_ICONS.terminal} />CLI</span>
+        </div>
+        <div class="arch-wire arch-w-relay"><span class="arch-line"></span></div>
+        <div class="arch-wire arch-w-via"><span class="arch-line"></span></div>
+        <div class="arch-elbow arch-e-apps"></div>
+        <div class="arch-elbow arch-l-apps"></div>
+        <div class="arch-elbow arch-l-local"></div>
+        <div class="arch-elbow arch-e-local"></div>
+        <div class="arch-repo">
+          <Fragment set:html={ARCH_ICONS.git} />
+          <b>Your git repo</b>
         </div>
       </div>
 
-      <img
-        class="hero-shot"
-        src="/img/hero-light.webp"
-        width="2880"
-        height="1800"
-        alt="The Penmoss Mac app: the Personal notebook in the sidebar, and the note Garden plan 2027 open with a checklist, a table of beds and links to other notes"
-      />
+      <div class="pair hero-pair">
+        <img
+          class="pair-mac"
+          src="/img/hero-light.webp"
+          width="2880"
+          height="1800"
+          alt="The Penmoss Mac app with the note Driftwood 0.4 open: a table of milestones, a Mermaid diagram and a checklist"
+        />
+        <img
+          class="pair-phone"
+          src="/img/android-note-light.webp"
+          width="720"
+          height="1600"
+          alt="The same note, Driftwood 0.4, in the Penmoss Android app"
+        />
+      </div>
     </div>
   </section>
 
   <section id="agents" class="why" aria-labelledby="why-title">
     <div class="wrap">
       <h2 id="why-title" class="section-title">Why Penmoss</h2>
-      <p class="section-lede">
-        Your notes stay in a git repository you control, and the AI agents you already use can read
-        and edit them.
-      </p>
       <div class="pillars">
         <article class="pillar">
-          <div class="pillar-icon">
-            <svg
-              width="24"
-              height="24"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.8"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-              ><circle cx="6" cy="5" r="2"></circle><circle cx="6" cy="19" r="2"></circle><circle
-                cx="18"
-                cy="9"
-                r="2"></circle><path d="M6 7v10M18 11c0 4-6 3-11.5 6.5"></path></svg
-            >
+          <div class="pillar-head">
+            <div class="pillar-icon">
+              <svg
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+                ><circle cx="6" cy="5" r="2"></circle><circle cx="6" cy="19" r="2"></circle><circle
+                  cx="18"
+                  cy="9"
+                  r="2"></circle><path d="M6 7v10M18 11c0 4-6 3-11.5 6.5"></path></svg
+              >
+            </div>
+            <h3>Just Markdown in Your Git Repo</h3>
           </div>
-          <h3>Just Markdown in Your Git Repo</h3>
           <p>
             Each notebook is a private git repo you choose. Every note is a plain markdown file,
             readable without Penmoss and synced by git.
@@ -180,22 +248,24 @@ const releaseLine = release
         </article>
 
         <article class="pillar">
-          <div class="pillar-icon">
-            <svg
-              width="24"
-              height="24"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.8"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-              ><path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9z"></path><path
-                d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"></path></svg
-            >
+          <div class="pillar-head">
+            <div class="pillar-icon">
+              <svg
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+                ><path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9z"></path><path
+                  d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"></path></svg
+              >
+            </div>
+            <h3>Open to Agents via MCP and CLI</h3>
           </div>
-          <h3>Open to Agents via MCP and CLI</h3>
           <p>
             Agents search, read and write your notes through MCP or the CLI. Every edit shows who
             made it and undoes in one click. Comment on a note to ask your agent; it replies in the
@@ -219,204 +289,28 @@ const releaseLine = release
 
   <section id="features" class="features" aria-labelledby="features-title">
     <div class="wrap">
-      <h2 id="features-title" class="section-title">Everything a notes app should do</h2>
+      <h2 id="features-title" class="section-title">Features</h2>
       <div class="feature-grid">
-        <div class="feature-card">
-          <div class="feature-icon">
-            <svg
-              class="ani"
-              width="30"
-              height="30"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="#2E5A3A"
-              stroke-width="1.7"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-              ><g class="a-scan"><circle cx="10" cy="10" r="5.5"></circle><path d="M14.2 14.2L19 19"
-                ></path></g
-              ><path class="a-twinkle" d="M19 3v4M17 5h4" stroke="#6E9A47"></path></svg
-            >
-          </div>
-          <h3>Search by words or by meaning</h3>
-          <p>
-            Find the exact words, or the note about the thing when you used different words. Search
-            by meaning runs on your Mac, so your notes never leave it.
-          </p>
-          <a
-            class="doclink"
-            href="/docs/search/"
-            aria-label="Read the Docs: Search by words or by meaning">Read the Docs<Arrow /></a
-          >
-        </div>
-
-        <div class="feature-card">
-          <div class="feature-icon">
-            <svg
-              class="ani"
-              width="30"
-              height="30"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="#2E5A3A"
-              stroke-width="1.7"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-              ><circle class="a-merge-l" cx="7" cy="12" r="4"></circle><circle
-                class="a-merge-r"
-                cx="17"
-                cy="12"
-                r="4"
-                fill="#86AE5E"
-                fill-opacity="0.55"></circle></svg
-            >
-          </div>
-          <h3>No sync conflicts</h3>
-          <p>
-            Edit the same note offline on your Mac and your phone. When they sync, Penmoss keeps both
-            sets of changes. No conflict copies.
-          </p>
-          <a
-            class="doclink"
-            href="/docs/help/sync/#merging"
-            aria-label="Read the Docs: No sync conflicts">Read the Docs<Arrow /></a
-          >
-        </div>
-
-        <div class="feature-card">
-          <div class="feature-icon">
-            <svg
-              class="ani"
-              width="30"
-              height="30"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="#2E5A3A"
-              stroke-width="1.7"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-              ><path
-                d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-9l-4.5 3.5V17H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"
-              ></path><circle class="a-type" cx="8" cy="11" r="1.1" fill="#6E9A47" stroke="none"
-              ></circle><circle class="a-type a-t2" cx="12" cy="11" r="1.1" fill="#6E9A47" stroke="none"
-              ></circle><circle class="a-type a-t3" cx="16" cy="11" r="1.1" fill="#6E9A47" stroke="none"
-              ></circle></svg
-            >
-          </div>
-          <h3>Comments your agent answers</h3>
-          <p>
-            Comment on any part of a note and send it to your agent. Its reply lands in the same
-            thread.
-          </p>
-          <a
-            class="doclink"
-            href="/docs/comments/#send-a-thread-to-an-agent"
-            aria-label="Read the Docs: Comments your agent answers">Read the Docs<Arrow /></a
-          >
-        </div>
-
-        <div class="feature-card">
-          <div class="feature-icon">
-            <svg
-              class="ani"
-              width="30"
-              height="30"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="#2E5A3A"
-              stroke-width="1.7"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-              ><path d="M4.95 10.43A7.5 7.5 0 1 1 4.95 15.57"></path><path d="M2.6 8.2l2.35 2.23L7.4 8.5"
-              ></path><path class="a-rewind" d="M12 13V8.5"></path><circle
-                cx="12"
-                cy="13"
-                r="0.9"
-                fill="#2E5A3A"></circle></svg
-            >
-          </div>
-          <h3>History for every note</h3>
-          <p>
-            Every version, and who made it: you, another of your devices, or an agent. Restore any of
-            them.
-          </p>
-          <a class="doclink" href="/docs/history/" aria-label="Read the Docs: History for every note"
-            >Read the Docs<Arrow /></a
-          >
-        </div>
-
-        <div class="feature-card">
-          <div class="feature-icon">
-            <svg
-              class="ani"
-              width="30"
-              height="30"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="#2E5A3A"
-              stroke-width="1.7"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-              ><path class="a-write" d="M4 20h13" stroke="#6E9A47"></path><g class="a-pen"
-                ><path d="M16 3.5l3.5 3.5-8.5 8.5H7.5V12z"></path></g
-              ></svg
-            >
-          </div>
-          <h3>A real editor</h3>
-          <p>
-            A slash menu, tables, checklists, callouts, toggles, inline images, embedded files,
-            Mermaid diagrams and math. Markdown underneath.
-          </p>
-          <a class="doclink" href="/docs/editor/" aria-label="Read the Docs: A real editor"
-            >Read the Docs<Arrow /></a
-          >
-        </div>
-
-        <div class="feature-card">
-          <div class="feature-icon">
-            <svg
-              class="ani"
-              width="30"
-              height="30"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="#2E5A3A"
-              stroke-width="1.7"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-              ><rect x="2" y="6" width="11" height="8" rx="1.3"></rect><path d="M1 17.5h13"
-              ></path><rect x="18" y="7" width="4.5" height="11" rx="1.2"></rect><circle
-                class="a-dot"
-                cx="14.5"
-                cy="11"
-                r="0.9"
-                fill="#6E9A47"
-                stroke="none"></circle><circle
-                class="a-dot a-dot2"
-                cx="14.5"
-                cy="11"
-                r="0.9"
-                fill="#6E9A47"
-                stroke="none"></circle></svg
-            >
-          </div>
-          <h3>Mac and Android, offline first</h3>
-          <p>
-            Write anywhere, with or without a connection; Penmoss syncs through git when it can. A
-            command palette and keyboard shortcuts on the Mac.
-          </p>
-          <a
-            class="doclink"
-            href="/docs/help/sync/#offline"
-            aria-label="Read the Docs: Mac and Android, offline first">Read the Docs<Arrow /></a
-          >
-        </div>
+        {
+          capabilities.map((capability) => (
+            <div class="feature-card">
+              <div class="feature-head">
+                <div class="feature-icon">
+                  <Icon name={capability.icon} size={24} strokeWidth={1.7} />
+                </div>
+                <h3>
+                  <a class="flink" href={`/features#${capability.id}`}>
+                    {capability.title}
+                    <span class="arrow">
+                      <Arrow />
+                    </span>
+                  </a>
+                </h3>
+              </div>
+              <p>{capability.lede}</p>
+            </div>
+          ))
+        }
       </div>
       <div class="all-features-row">
         <a class="all-features" href="/features">All Features<Arrow size={16} strokeWidth={2} /></a>
@@ -426,7 +320,7 @@ const releaseLine = release
 
   <section id="download" class="download" aria-labelledby="download-title">
     <div class="wrap">
-      <h2 id="download-title" class="section-title">Download Penmoss</h2>
+      <h2 id="download-title" class="section-title">Download</h2>
       <div class="download-group">
         <div class="download-buttons">
           <DownloadButton platform="mac" />

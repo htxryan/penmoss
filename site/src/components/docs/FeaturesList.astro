@@ -15,6 +15,15 @@ import { EVERY_FEATURE } from '../../data/features';
           {group.features.map((feature) => (
             <li>
               <a href={feature.href}>{feature.title}</a>
+              {feature.features && (
+                <ul>
+                  {feature.features.map((part) => (
+                    <li>
+                      <a href={part.href}>{part.title}</a>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </li>
           ))}
         </ul>

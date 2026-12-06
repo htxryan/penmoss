@@ -1,5 +1,5 @@
 ---
-title: MCP tools
+title: MCP
 description: The 47 tools Penmoss's local MCP server gives an agent, with their arguments, and how search, edits and conflicts work.
 ---
 
