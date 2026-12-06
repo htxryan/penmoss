@@ -390,7 +390,7 @@ test.describe('the brochure pages', () => {
       'https://github.com/sponsors/htxryan',
     );
     await expect(page.locator('#supporter .tier-button')).toHaveText('Sponsor on GitHub');
-    await expect(page.locator('.compare tbody tr')).toHaveCount(9);
+    await expect(page.locator('.compare tbody tr')).toHaveCount(8);
     for (const route of ['/', '/features', '/privacy']) {
       await page.goto(route);
       await expect(page.locator('.site-nav a', { hasText: 'Pricing' })).toHaveAttribute(

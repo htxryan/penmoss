@@ -9,17 +9,42 @@ Thanks for helping. Penmoss is a small project with one maintainer, so a short i
 
 ## Building from source
 
-You need Node 24, [Task](https://taskfile.dev) 3 and pnpm through Corepack:
+You need Node 24 (see `.node-version`), [Task](https://taskfile.dev) 3 and pnpm through Corepack:
 
 ```sh
 git clone https://github.com/htxryan/penmoss
 cd penmoss
-corepack enable pnpm
-task setup   # pnpm install
-task dev     # the Mac app from this checkout
+corepack enable pnpm   # the pnpm version is pinned by packageManager in package.json
+task setup             # pnpm install
+task dev               # the Mac app from this checkout
 ```
 
-`task --list` shows every command, including the Android app's. How the code fits together is in [`docs/architecture.md`](docs/architecture.md).
+| Command              | What it does                                                                                        |
+| -------------------- | --------------------------------------------------------------------------------------------------- |
+| `task check:changed` | Lint and format the changed files; typecheck and unit-test the changed packages; before each commit |
+| `task check`         | Lint (ESLint + Prettier), typecheck and unit tests for every package; before pushing                |
+| `task test -- core`  | One package's unit tests (`core`, `editor`, `git-notebook`, `model`, `cli`, `web`, `relay`)         |
+| `task e2e`           | Playwright web suite on git notebooks; `task e2e -- smoke.spec.ts` for one spec                     |
+| `task site:dev`      | penmoss.app and its docs, with live reload                                                          |
+| `task --list`        | All commands, including the Mac and Android apps                                                    |
+
+The Mac app is in [`docs/desktop.md`](docs/desktop.md), Android in [`docs/android.md`](docs/android.md), the CLI in [`docs/cli.md`](docs/cli.md), the relay in [`docs/relay.md`](docs/relay.md), and the site in [`site/README.md`](site/README.md).
+
+```
+apps/web/              React app (Vite), loaded by the Mac app
+apps/desktop/          Mac app (Electron main process)
+apps/android/          Android app (Kotlin, Compose)
+apps/relay/            The relay: claude.ai to git notebooks over remote MCP (Cloudflare Worker)
+packages/core/         Schema, markdown codec, IDs, periodic notes (pure functions)
+packages/editor/       TipTap extensions
+packages/git-notebook/ The git-notebook engine, local MCP server and transports
+packages/model/        The notes' and workspace's Yjs documents, records, comments, local search index (platform-free)
+packages/ui/           Shared React components and themes
+packages/cli/          penmoss CLI
+site/                  penmoss.app: the brochure and the user docs
+```
+
+How the code fits together is in [`docs/architecture.md`](docs/architecture.md), the decisions in [`docs/decisions.md`](docs/decisions.md), and how work is planned and checked in [`docs/development.md`](docs/development.md).
 
 ## Making a change
 
