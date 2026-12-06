@@ -1,4 +1,4 @@
-/* Notes shell (T6): sidebar with the note list, and the open note. Loosely after prototype/. */
+/* Notes shell (T6): sidebar with the note list, and the open note. Loosely after the first prototype (prototype/, in git history). */
 .notes-app {
   display: grid;
   /* The sidebar's width, dragged by its edge (A1122): set on the element, 17rem until then. */

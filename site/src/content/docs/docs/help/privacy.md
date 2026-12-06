@@ -61,4 +61,4 @@ Use a token that can reach only the notebook's repository, such as a fine-graine
 
 ## Reporting a security problem
 
-Please report security problems privately, as the [security policy](https://github.com/htxryan/penmoss/blob/main/SECURITY.md) explains, not in a public issue.
+Please report security problems privately, as the [security policy](https://github.com/htxryan/penmoss/security/policy) explains, not in a public issue.

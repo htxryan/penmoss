@@ -1,6 +1,6 @@
 /**
  * The log scrubber (PEN-137, Local logs, AC14 and AC22): every canary of the canary notebook
- * (`test/fixtures/canary-notebook/canaries.json`) fed through it in the shapes a log line holds
+ * (`fixtures/canary-notebook/canaries.json`) fed through it in the shapes a log line holds
  * them, and none survives, whether exact, in another case or URL-encoded. Then the cases Kotlin's
  * `ErrorScrub` replays, pinned in `apps/android/contract/scrub-v1.json`.
  *
@@ -40,7 +40,7 @@ interface Canaries {
 
 const CANARIES = JSON.parse(
   readFileSync(
-    fileURLToPath(new URL('../../../test/fixtures/canary-notebook/canaries.json', import.meta.url)),
+    fileURLToPath(new URL('./fixtures/canary-notebook/canaries.json', import.meta.url)),
     'utf8',
   ),
 ) as Canaries;

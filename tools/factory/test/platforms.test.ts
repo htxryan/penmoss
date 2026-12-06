@@ -63,7 +63,6 @@ describe('classify (Platform scope table)', () => {
     [['scripts/ports.d.mts'], 'product', ALL],
     // Unknown paths → all three
     [['some/new/thing.txt'], 'product', ALL],
-    [['prototype/index.html'], 'product', ALL],
   ])('%j → %s %j', (paths, kind, platforms) => {
     expect(classify(paths)).toEqual({ kind, platforms });
   });

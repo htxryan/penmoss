@@ -350,7 +350,7 @@ describe("ciRunsFor (ci.yml's push paths, A1095)", () => {
   it('reads the workflow on main: docs, the site and Markdown run nothing', () => {
     expect(ciRunsFor(ci, ['docs/factory.md'])).toBe(false);
     expect(ciRunsFor(ci, ['site/src/content/docs/docs/index.md', 'README.md'])).toBe(false);
-    expect(ciRunsFor(ci, ['.claude/settings.json', 'prototype/a.html'])).toBe(false);
+    expect(ciRunsFor(ci, ['.claude/settings.json', 'site/public/a.html'])).toBe(false);
   });
   it('runs for code, and for Markdown under a test folder', () => {
     expect(ciRunsFor(ci, ['docs/factory.md', 'tools/factory/src/merge.ts'])).toBe(true);

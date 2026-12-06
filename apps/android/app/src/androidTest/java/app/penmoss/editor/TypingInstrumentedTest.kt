@@ -374,7 +374,7 @@ class TypingInstrumentedTest {
         /** A pause between typed words, so the proof's video shows the list being typed. */
         const val PROOF_PAUSE_MS = 250L
 
-        /** The T2 spike's paragraph (spikes/android-editor), typed word by word. */
+        /** The T2 spike's paragraph (spikes/android-editor, in git history), typed word by word. */
         const val PARAGRAPH =
             "The quick brown fox jumps over the lazy dog while Ryan's kettle boils. " +
                 "On Tuesday at 7:45 we packed 3 boxes, 12 books and a lamp; nothing broke! " +

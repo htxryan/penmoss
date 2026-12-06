@@ -1,11 +1,11 @@
 /**
  * Canaries (PEN-137, AC14): batches whose events try to carry the canary notebook's strings
- * (test/fixtures/canary-notebook/canaries.json), as they are, in another case and URL-encoded,
+ * (packages/core/test/fixtures/canary-notebook/canaries.json), as they are, in another case and URL-encoded,
  * in every field and prop, leave none of them in D1, and the answers don't echo them.
  */
 import { env, exports } from 'cloudflare:workers';
 import { expect, it } from 'vitest';
-import canaries from '../../../test/fixtures/canary-notebook/canaries.json';
+import canaries from '../../../packages/core/test/fixtures/canary-notebook/canaries.json';
 
 const variants = (text: string) => [
   text,

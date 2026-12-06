@@ -26,7 +26,7 @@ import {
 } from './support';
 
 // PEN-137 AC13 and AC14 in the Mac app: with sharing on, a tour of the app through the canary
-// notebook (test/fixtures/canary-notebook: its notebook's name, notes' titles, a tag, a body
+// notebook (packages/core/test/fixtures/canary-notebook: its notebook's name, notes' titles, a tag, a body
 // word, a search) reaches the endpoint as named events, each kind among them (a command run, a
 // screen, a dialog, a tracked click, a setting), in the order they happened by their `seq`. And
 // none of the canary strings, exact, in another case or URL-encoded, is in any request, in the

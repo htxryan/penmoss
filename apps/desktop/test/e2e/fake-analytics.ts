@@ -2,7 +2,7 @@
  * Usage analytics in the Mac app's suite (PEN-137): a stand-in for its endpoint (t.penmoss.app in
  * production), which a spec starts on loopback and hands the app as `PENMOSS_ANALYTICS_URL`
  * (`launch({ env })`); main's hook that sends what waits now; the page's record, status and
- * seeding through the bridge; and the canary notebook's strings (test/fixtures/canary-notebook),
+ * seeding through the bridge; and the canary notebook's strings (packages/core/test/fixtures/canary-notebook),
  * none of which may leave the Mac or reach the record (AC14).
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
@@ -185,7 +185,10 @@ interface Canaries {
 export const CANARIES = JSON.parse(
   readFileSync(
     fileURLToPath(
-      new URL('../../../../test/fixtures/canary-notebook/canaries.json', import.meta.url),
+      new URL(
+        '../../../../packages/core/test/fixtures/canary-notebook/canaries.json',
+        import.meta.url,
+      ),
     ),
     'utf8',
   ),

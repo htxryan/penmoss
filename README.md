@@ -64,7 +64,7 @@ Guides and reference are at **[penmoss.app/docs](https://penmoss.app/docs/)**.
 
 ## Contributing
 
-To build Penmoss from source or send a change, see [CONTRIBUTING.md](CONTRIBUTING.md).
+To build Penmoss from source or send a change, see [CONTRIBUTING.md](.github/CONTRIBUTING.md).
 
 ## License
 

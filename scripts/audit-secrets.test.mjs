@@ -1,5 +1,5 @@
 // `task audit:secrets` (T80.1, A1185) catches a planted token and lets the reviewed false
-// positives through: gitleaks with .gitleaks.toml over a temporary folder.
+// positives through: gitleaks with .github/gitleaks.toml over a temporary folder.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -24,7 +24,7 @@ function scan(name, text) {
       '--no-banner',
       '--redact',
       '--config',
-      path.join(root, '.gitleaks.toml'),
+      path.join(root, '.github', 'gitleaks.toml'),
       folder,
     ],
     { encoding: 'utf8' },
