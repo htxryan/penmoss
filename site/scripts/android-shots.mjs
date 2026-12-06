@@ -364,7 +364,19 @@ async function prepare() {
   demoMode('battery', '-e', 'level', '100', '-e', 'plugged', 'false');
   demoMode('network', '-e', 'wifi', 'show', '-e', 'level', '4', '-e', 'mobile', 'hide');
   demoMode('notifications', '-e', 'visible', 'false');
-  const setup = adb('shell', 'am', 'instrument', '-w', '-e', 'class', SETUP, RUNNER);
+  const setup = adb(
+    'shell',
+    'am',
+    'instrument',
+    '-w',
+    '-e',
+    'penmossSiteShots',
+    'true',
+    '-e',
+    'class',
+    SETUP,
+    RUNNER,
+  );
   if (!/OK \(1 test\)/.test(setup))
     throw new Error(`The notebook was not put on the phone:\n${setup}`);
   adb('shell', 'am', 'start', '-W', '-n', `${APP}/app.penmoss.ui.MainActivity`);
