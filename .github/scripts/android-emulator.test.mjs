@@ -83,7 +83,13 @@ case "$*" in *connectedDebugAndroidTest*)
   if [ -n "\${STUB_DIALOG_FAILS:-}" ]; then
     runs=$(( $(cat "$STUB_DIR/test-runs" 2>/dev/null || echo 0) + 1 )); echo $runs >"$STUB_DIR/test-runs"
     if [ "$runs" = 1 ] || [ "$STUB_DIALOG_FAILS" = always ]; then
-      [ "$runs" = 1 ] && echo 2 >"$STUB_DIR/anr" && sleep 1
+      # The dialog comes up, and the run lasts until the watcher has answered it and said so,
+      # however long a loaded runner takes to look: up to 30 s.
+      if [ "$runs" = 1 ]; then
+        echo 2 >"$STUB_DIR/anr"
+        n=0
+        while ! cat "$RUNNER_TEMP"/dialogs-*.log 2>/dev/null | grep -q 'pressed Wait' && [ $n -lt 300 ]; do sleep 0.1; n=$((n + 1)); done
+      fi
       results=app/build/outputs/androidTest-results/connected/debug
       mkdir -p "$results"
       printf '%s\\n' '<testsuite>' '<testcase name="draws" classname="app.A" time="1">' '<failure>java.lang.IllegalArgumentException: Targeted input event injection</failure>' '</testcase>' '<testcase name="passes" classname="app.A" time="1"/>' '<testcase name="opens" classname="app.B" time="1">' '<failure>no menu</failure>' '</testcase>' '</testsuite>' >"$results/TEST-stub.xml"
