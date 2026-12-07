@@ -27,6 +27,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 
 /*
@@ -61,6 +62,9 @@ const val VERSIONS_EXPLAINED =
 
 /** Unchanged lines kept around each change in the diff, as the web's CONTEXT. */
 private const val DIFF_CONTEXT = 2
+
+/** Versions whose summaries are read first: about the rows on screen; the rest follow in one read (the Mac's). */
+private const val FIRST_SUMMARIES = 20
 
 /** One row of a version's diff as shown: a line, or folded unchanged lines. */
 sealed interface DiffRow {
@@ -190,8 +194,12 @@ class HistoryModel(
             state.update { it.copy(loading = true) }
             val cached = app.penmoss.engine.attempt { store.editor.cachedHistory(noteId)?.let { decode(it.json) to it.fetchedAt } }.getOrNull()
             try {
-                val history = api.history(noteId)
-                app.penmoss.engine.attempt { store.editor.cacheHistory(noteId, PenmossJson.encodeToString(NoteHistory.serializer(), history)) }
+                // The list from the log at once, with the summaries read before (kept with the
+                // list in Room, by commit); the rest are read after, a few at a time (PEN-292).
+                val known = cached?.first?.versions.orEmpty().filter { it.commit.isNotEmpty() && it.summary.isNotEmpty() }.associate { it.commit to it.summary }
+                val listed = api.versionList(noteId)
+                val history = listed.copy(versions = listed.versions.map { version -> known[version.commit]?.takeIf { version.summary.isEmpty() }?.let { version.copy(summary = it) } ?: version })
+                keep(history)
                 state.update {
                     it.copy(
                         loading = false,
@@ -204,6 +212,7 @@ class HistoryModel(
                     )
                 }
                 state.value.selected?.let { select(it) }
+                fillSummaries(history)
             } catch (error: CancellationException) {
                 throw error
             } catch (error: ApiException) {
@@ -237,6 +246,36 @@ class HistoryModel(
 
     private fun kept(selected: Long?, history: NoteHistory): Long? =
         selected?.takeIf { id -> history.versions.any { it.id == id } }
+
+    private suspend fun keep(history: NoteHistory) {
+        app.penmoss.engine.attempt { store.editor.cacheHistory(noteId, PenmossJson.encodeToString(NoteHistory.serializer(), history)) }
+    }
+
+    /**
+     * Reads the summaries [history] lacks: the first rows' first, then the rest in one read, as
+     * the Mac's History does. Each lands in the list on screen (by commit), and the list is kept
+     * with them, so History opened again reads only the versions made since.
+     */
+    private suspend fun fillSummaries(history: NoteHistory) {
+        val missing = history.versions.filter { it.summary.isEmpty() && it.commit.isNotEmpty() }.map { it.commit }
+        for (part in listOf(missing.take(FIRST_SUMMARIES), missing.drop(FIRST_SUMMARIES))) {
+            if (part.isEmpty()) continue
+            val read = try {
+                api.versionSummaries(noteId, part)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: ApiException) {
+                return
+            } catch (error: IOException) {
+                return
+            }
+            val now = state.updateAndGet { ui ->
+                val shown = ui.history ?: return@updateAndGet ui
+                ui.copy(history = shown.copy(versions = shown.versions.map { version -> read[version.commit]?.let { version.copy(summary = it) } ?: version }))
+            }
+            now.history?.let { keep(it) }
+        }
+    }
 
     private fun decode(json: String): NoteHistory? = runCatching {
         PenmossJson.decodeFromString(NoteHistory.serializer(), json)

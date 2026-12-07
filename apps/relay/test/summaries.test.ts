@@ -2,7 +2,7 @@
  * The relay keeps each note's summary beside its doc (A1792), in the same transaction; a deleted
  * note's goes with it, and one that cannot be read is left out (its doc is decoded instead).
  */
-import { EMPTY_META, type StoredSummary } from '@penmoss/git-notebook';
+import { EMPTY_META, SUMMARY_VERSION, type StoredSummary } from '@penmoss/git-notebook';
 import { describe, expect, it } from 'vitest';
 import { BlobStorage, MemoryBlobs, PrefixedBlobs } from '../src/storage';
 
@@ -12,10 +12,12 @@ const summary: StoredSummary = {
   title: 'Plan',
   deleted: false,
   base: false,
+  kind: 'note',
+  period: null,
   links: [OTHER],
   pending: false,
   clients: [7],
-  v: 1,
+  v: SUMMARY_VERSION,
   size: 3,
   hash: 42,
 };

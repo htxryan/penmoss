@@ -1081,8 +1081,13 @@ export class LocalNotebook {
   // --- History (G6, A831, A858): versions are the commits that touched a note's logs ---
 
   /** `GET /api/notes/:id/versions`: newest first, with what is not committed yet. */
-  versions(id: string, limit?: number): Promise<GitHistory> {
-    return this.versioner.versions(id, limit);
+  versions(id: string, limit?: number, summaries?: boolean): Promise<GitHistory> {
+    return this.versioner.versions(id, limit, summaries);
+  }
+
+  /** What each of the note's versions at `commits` changed, by commit (`versions` without summaries). */
+  versionSummaries(id: string, commits: readonly string[]): Promise<Record<string, string>> {
+    return this.versioner.summariesOf(id, commits);
   }
 
   /** `GET /api/notes/:id/versions/:version`. */

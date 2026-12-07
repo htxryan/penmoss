@@ -8,6 +8,7 @@ import org.eclipse.jgit.dircache.DirCacheEditor
 import org.eclipse.jgit.dircache.DirCacheEntry
 import org.eclipse.jgit.errors.MissingObjectException
 import org.eclipse.jgit.errors.NoRemoteRepositoryException
+import org.eclipse.jgit.errors.PackProtocolException
 import org.eclipse.jgit.internal.JGitText
 import org.eclipse.jgit.lib.CommitBuilder
 import org.eclipse.jgit.lib.GpgSignature
@@ -175,15 +176,7 @@ class JGitTransport(
         val repo = repo()
         ensureTarget(repo)
         try {
-            Git.wrap(repo).fetch()
-                .setRemote("origin")
-                .setRefSpecs(RefSpec("+$branchRef:$trackingRef"))
-                .setTagOpt(TagOpt.NO_TAGS)
-                .setDepth(depth(repo))
-                .setCredentialsProvider(credentialsProvider())
-                .setTimeout(timeoutSeconds)
-                .setProgressMonitor(monitor(asked))
-                .call()
+            fetchBranch(repo, asked, depth(repo), deeper = false)
         } catch (error: Throwable) {
             if (missingBranch(error)) {
                 // A new notebook on a new branch, or one deleted on the host.
@@ -194,6 +187,80 @@ class JGitTransport(
             throw classify(error, asked)
         }
         return repo.exactRef(trackingRef)?.objectId?.name
+    }
+
+    /**
+     * Fetches the branch, [depth] commits deep (0: all of it). Over a two-way connection (a
+     * `file://` notebook) JGit can't fetch with a depth into a clone that is shallow already once
+     * it names 32 commits it has: it reads the host's shallow lines as its answer ("Expected
+     * ACK/NAK, got: shallow …"). Then a sync's fetch goes again with no depth, which brings what
+     * is new and keeps the history the clone has; History's deeper fetch goes again with the
+     * clone cut at its head for the asking, so it names that one commit, and the host sends what
+     * lies behind it (PEN-292). HTTPS asks each round afresh and never meets it.
+     */
+    private fun fetchBranch(repo: Repository, asked: Long, depth: Int, deeper: Boolean) {
+        try {
+            fetchInto(repo, asked, depth)
+            return
+        } catch (error: Throwable) {
+            val chain = generateSequence(error) { it.cause }
+            if (chain.none { it is PackProtocolException || "Expected ACK/NAK" in it.message.orEmpty() }) throw error
+            val database = repo.objectDatabase
+            val edges = database.shallowCommits.toSet()
+            val head = repo.exactRef(trackingRef)?.objectId
+            if (deeper && (head == null || edges.isEmpty())) throw error
+            if (!deeper) {
+                fetchInto(repo, asked, null)
+                return
+            }
+            database.setShallowCommits(setOf(head!!.copy()))
+            try {
+                fetchInto(repo, asked, depth)
+            } catch (again: Throwable) {
+                database.setShallowCommits(edges)
+                throw again
+            }
+        }
+    }
+
+    /** One fetch of the branch, [depth] commits deep (0: all of it; null: as deep as the clone is). */
+    private fun fetchInto(repo: Repository, asked: Long, depth: Int?) {
+        val fetch = Git.wrap(repo).fetch()
+            .setRemote("origin")
+            .setRefSpecs(RefSpec("+$branchRef:$trackingRef"))
+            .setTagOpt(TagOpt.NO_TAGS)
+            .setCredentialsProvider(credentialsProvider())
+            .setTimeout(timeoutSeconds)
+            .setProgressMonitor(monitor(asked))
+        when {
+            depth == null -> Unit
+            depth > 0 -> fetch.setDepth(depth)
+            repo.objectDatabase.shallowCommits.isNotEmpty() -> fetch.setUnshallow(true)
+        }
+        fetch.call()
+    }
+
+    /**
+     * The clone thrown away and made again by [fill], its result; the old clone comes back if
+     * [fill] fails (offline).
+     */
+    private fun <T> remade(fill: () -> T): T {
+        repository?.close()
+        repository = null
+        listed = null
+        val kept = File(gitDir.parentFile, "${gitDir.name}.old")
+        kept.deleteRecursively()
+        if (!gitDir.renameTo(kept)) gitDir.deleteRecursively()
+        try {
+            return fill().also { kept.deleteRecursively() }
+        } catch (error: Throwable) {
+            repository?.close()
+            repository = null
+            listed = null
+            gitDir.deleteRecursively()
+            kept.renameTo(gitDir)
+            throw error
+        }
     }
 
     /** How deep fetches go: 1 until History asks for more (A824). */
@@ -475,7 +542,7 @@ class JGitTransport(
             val (commits, complete) = walkLog(repo, head, paths, wanted)
             found = commits
             if (complete || commits.size >= wanted || attempt == 4) break
-            deepen(repo, asked, attempt)
+            deepen(repo, asked, nextDepth(depth(repo), commits.size, wanted, attempt))
         }
         found
     }
@@ -509,25 +576,25 @@ class JGitTransport(
         return out to complete
     }
 
-    /** Fetches more of the history: 50, 500, 5,000 commits deep, then all of it. */
-    private fun deepen(repo: Repository, asked: Long, attempt: Int) {
+    /**
+     * How deep the next deepening goes (0: all of it): 50 first, then as deep as the commits
+     * [found] in the [now] the clone has say [wanted] needs, and a quarter more, between twice
+     * and ten times as deep. A note of 10,000 versions takes 1,330 commits for History's 1,000,
+     * not 5,000 (PEN-298). All of it on the fourth deepening, or past 20,000.
+     */
+    private fun nextDepth(now: Int, found: Int, wanted: Int, attempt: Int): Int {
+        if (attempt >= 3) return 0
+        if (now < 50) return 50
+        val guess = if (found == 0) now * 10L else now.toLong() * wanted / found * 5 / 4
+        val depth = guess.coerceIn(now * 2L, now * 10L)
+        return if (depth >= 20_000) 0 else depth.toInt()
+    }
+
+    /** Fetches the history [depth] commits deep (0: all of it). */
+    private fun deepen(repo: Repository, asked: Long, depth: Int) {
         ensureTarget(repo)
-        val depth = when (attempt) {
-            0 -> 50
-            1 -> 500
-            2 -> 5_000
-            else -> 0
-        }
         try {
-            val fetch = Git.wrap(repo).fetch()
-                .setRemote("origin")
-                .setRefSpecs(RefSpec("+$branchRef:$trackingRef"))
-                .setTagOpt(TagOpt.NO_TAGS)
-                .setCredentialsProvider(credentialsProvider())
-                .setTimeout(timeoutSeconds)
-                .setProgressMonitor(monitor(asked))
-            if (depth > 0) fetch.setDepth(depth) else fetch.setUnshallow(true)
-            fetch.call()
+            fetchBranch(repo, asked, depth, deeper = true)
         } catch (error: Throwable) {
             throw classify(error, asked)
         }
@@ -548,28 +615,16 @@ class JGitTransport(
     fun maintain() = exclusive { asked ->
         val fresh = repo().config.getLong("penmoss", null, "freshBytes", 0L)
         if (storeBytes() <= maxOf(maxStoreBytes, fresh * 2)) return@exclusive
-        repository?.close()
-        repository = null
-        listed = null
-        val kept = File(gitDir.parentFile, "${gitDir.name}.old")
-        kept.deleteRecursively()
-        if (!gitDir.renameTo(kept)) {
-            gitDir.deleteRecursively()
-            return@exclusive
-        }
         try {
-            fetchLocked(asked)
-            repo().config.apply {
-                setLong("penmoss", null, "freshBytes", storeBytes())
-                save()
+            remade {
+                fetchLocked(asked)
+                repo().config.apply {
+                    setLong("penmoss", null, "freshBytes", storeBytes())
+                    save()
+                }
             }
-            kept.deleteRecursively()
-        } catch (error: Throwable) {
-            repository?.close()
-            repository = null
-            listed = null
-            gitDir.deleteRecursively()
-            kept.renameTo(gitDir)
+        } catch (_: Throwable) {
+            // Offline: the old clone is kept, and made again after a later sync.
         }
     }
 

@@ -274,6 +274,17 @@ interface PenmossApi {
      */
     suspend fun history(noteId: String): NoteHistory
 
+    /**
+     * [history] from the log alone, its summaries empty, for [versionSummaries] to fill a few at a
+     * time (PEN-292): a note of 10,000 versions took seconds to list with every summary. Where
+     * there is no such split, [history] itself.
+     */
+    suspend fun versionList(noteId: String): NoteHistory = history(noteId)
+
+    /** What each of the note's versions at [commits] changed, by commit (after [versionList]). */
+    suspend fun versionSummaries(noteId: String, commits: List<String>): Map<String, String> =
+        history(noteId).versions.filter { it.commit in commits }.associate { it.commit to it.summary }
+
     /** One version's markdown and its line diff against the version before it (NT17). Read scope. */
     suspend fun versionDetail(noteId: String, version: Long): VersionDetail
 

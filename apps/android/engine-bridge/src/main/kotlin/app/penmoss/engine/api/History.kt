@@ -14,10 +14,18 @@ data class HistoryAuthor(
 @Serializable
 data class NoteVersion(
     val id: Long,
+    /** Its commit, in a git notebook (what [PenmossApi.versionSummaries] reads by); empty elsewhere. */
+    val commit: String = "",
     val createdAt: Long = 0,
     val reason: String = "",
     val summary: String = "",
     val authors: List<HistoryAuthor> = emptyList(),
+)
+
+/** What each version changed, by commit ([PenmossApi.versionSummaries]). */
+@Serializable
+data class VersionSummaries(
+    val summaries: Map<String, String> = emptyMap(),
 )
 
 /** The version list with changes since the newest version not in any version yet (T21). */

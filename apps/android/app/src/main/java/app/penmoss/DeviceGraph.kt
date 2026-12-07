@@ -215,7 +215,8 @@ class DeviceGraph(
             combine(hub.list, hub.journalPick) { _, _ -> hub.journal() }.distinctUntilChanged().flowOn(kotlinx.coroutines.Dispatchers.IO).collectLatest { id ->
                 journalSettings.value = null
                 id ?: return@collectLatest
-                val journal = app.penmoss.engine.attempt { hub.graph(id) }.getOrNull() ?: return@collectLatest
+                // Its graph is built off the main thread too: it makes its folders and opens its database.
+                val journal = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { app.penmoss.engine.attempt { hub.graph(id) }.getOrNull() } ?: return@collectLatest
                 val follower = app.penmoss.git.JournalDeviceSettings(store, journal.store.settings) { set ->
                     journal.notesServer.changeDeviceSettings(set).device
                 }

@@ -109,6 +109,43 @@ class HistoryModelTest {
         assertTrue(cached != null && cached.json.contains("\"summary\":\"Appended\""))
     }
 
+    /**
+     * A git notebook's History (PEN-292): the list from the log at once, then the summaries by
+     * commit, the first rows' first; kept with the list, so History opened again reads none of them.
+     */
+    @Test
+    fun summariesFollowTheListTheFirstRowsFirstAndAreKept() = runBlocking {
+        val commit = { n: Long -> n.toString(16).padStart(40, '0') }
+        val listed = app.penmoss.engine.api.NoteHistory((25L downTo 1L).map { app.penmoss.engine.api.NoteVersion(it, commit = commit(it), createdAt = 1761376000000L + it) })
+        val asked = CopyOnWriteArrayList<List<String>>()
+        val split = object : app.penmoss.engine.api.PenmossApi by api {
+            override suspend fun versionList(noteId: String) = listed
+
+            override suspend fun versionSummaries(noteId: String, commits: List<String>): Map<String, String> {
+                asked += commits
+                return commits.associateWith { "Changed $it" }
+            }
+        }
+        suspend fun open(): HistoryUi {
+            val job = SupervisorJob()
+            val model = HistoryModel("n", store, split, flushEditor = {}, exchangeNow = { null }, scope = CoroutineScope(coroutineContext + job), now = { 1761376900000L })
+            try {
+                model.load()
+                return withTimeout(5_000) { model.ui.first { ui -> ui.history?.versions?.all { it.summary.isNotEmpty() } == true } }
+            } finally {
+                job.cancelAndJoin()
+            }
+        }
+        val ui = open()
+        assertEquals("Changed ${commit(25)}", ui.history!!.versions.first().summary)
+        assertEquals(listOf(20, 5), asked.map { it.size })
+        assertEquals(commit(25), asked.first().first())
+        // Opened again: every summary from what was kept, none read.
+        asked.clear()
+        open()
+        assertEquals(emptyList<List<String>>(), asked.toList())
+    }
+
     @Test
     fun theRowSaysWhatEachVersionChanged() {
         val saved = app.penmoss.engine.api.NoteVersion(2, reason = "manual", summary = "")

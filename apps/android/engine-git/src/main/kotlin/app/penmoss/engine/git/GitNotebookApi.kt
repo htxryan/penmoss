@@ -383,6 +383,18 @@ class GitNotebookApi(
 
     override suspend fun history(noteId: String): NoteHistory = read("history", NoteHistory.serializer()) { put("id", noteId) }
 
+    override suspend fun versionList(noteId: String): NoteHistory =
+        read("history", NoteHistory.serializer()) {
+            put("id", noteId)
+            put("summaries", false)
+        }
+
+    override suspend fun versionSummaries(noteId: String, commits: List<String>): Map<String, String> =
+        read("versionSummaries", app.penmoss.engine.api.VersionSummaries.serializer()) {
+            put("id", noteId)
+            put("commits", kotlinx.serialization.json.JsonArray(commits.map(::JsonPrimitive)))
+        }.summaries
+
     override suspend fun backlinks(noteId: String, title: String): BacklinksReply =
         read("backlinks", BacklinksReply.serializer()) { put("id", noteId) }
 

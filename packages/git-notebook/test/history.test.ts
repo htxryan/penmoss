@@ -60,6 +60,24 @@ describe('versions from commits (A831)', () => {
     expect(await history.detail(id, 9)).toBeNull();
   });
 
+  it('lists from the log alone, then reads summaries by commit (PEN-292)', async () => {
+    const { a, id } = await threeWriters();
+    const notebook = new LocalNotebook(a.ops, Date.now);
+    const listed = await notebook.versions(id, undefined, false);
+    expect(listed.versions.map((v) => [v.id, v.summary])).toEqual([
+      [3, ''],
+      [2, ''],
+      [1, ''],
+    ]);
+    const [newest, agents] = [listed.versions[0]!.commit, listed.versions[1]!.commit];
+    expect(await notebook.versionSummaries(id, [agents, newest, 'f'.repeat(40)])).toEqual({
+      [agents]: '+1 −0 line',
+      [newest]: '+1 −0 line',
+    });
+    // The summaries read are the list's from then on.
+    expect((await notebook.versions(id, undefined, false)).versions[1]!.summary).toBe('+1 −0 line');
+  });
+
   it('reads the writer from the commit trailer', () => {
     expect(
       commitWriter(

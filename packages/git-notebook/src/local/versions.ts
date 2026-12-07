@@ -36,13 +36,31 @@ export class LocalVersions {
     return this.historyReader;
   }
 
-  async versions(id: string, limit = 100): Promise<GitHistory> {
+  /**
+   * The note's versions, newest first. Without `summaries` they come from the log alone, at once,
+   * and `summariesOf` reads what each changed, a few at a time (Android's History, as the Mac's):
+   * a note of 10,000 versions took 9 s to answer with 100 summaries (PEN-292's measurement).
+   */
+  async versions(id: string, limit = 100, summaries = true): Promise<GitHistory> {
     this.notes.require(id);
-    return this.history.history(id, {
+    const options = {
       limit,
       dirtySince: this.engine.replica.state.dirty[id] ?? null,
       self: this.notes.self(),
-    });
+    };
+    return summaries ? this.history.history(id, options) : this.history.versions(id, options);
+  }
+
+  /** What each of the note's versions at `commits` changed, by commit; a commit not of its versions is left out. */
+  async summariesOf(id: string, commits: readonly string[]): Promise<Record<string, string>> {
+    this.notes.require(id);
+    const listed = await this.history.versions(id, { limit: Number.MAX_SAFE_INTEGER });
+    const wanted = new Set(commits);
+    const versions = listed.versions.filter((version) => wanted.has(version.commit));
+    const read = await this.history.summaries(id, versions);
+    return Object.fromEntries(
+      versions.map((version) => [version.commit, read.get(version.id) ?? '']),
+    );
   }
 
   async versionDetail(id: string, version: number) {

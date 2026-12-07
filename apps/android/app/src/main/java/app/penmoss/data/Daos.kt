@@ -65,11 +65,12 @@ interface NoteDao {
     )
     suspend fun updateContentState(id: String, cursor: String?, epoch: String?, contentClock: Long, gone: Boolean)
 
+    /** Live notes, newest first: the note lists ([EditorStore.observeList] reads it again as the table changes). */
     @Query(
         "SELECT id, title, excerpt, updatedAt, folderId, position, kind FROM notes " +
             "WHERE deleted = 0 AND gone = 0 ORDER BY updatedAt DESC, id",
     )
-    fun observeList(): Flow<List<NoteListRow>>
+    suspend fun list(): List<NoteListRow>
 
     /** How many live notes the phone holds, Trash and bases left out: a notebook's page's Notes row (PEN-148). */
     @Query("SELECT COUNT(*) FROM notes WHERE deleted = 0 AND gone = 0 AND kind != 'base'")
@@ -110,7 +111,7 @@ interface NoteDao {
         "SELECT id, title, excerpt, updatedAt, folderId, position, kind FROM notes " +
             "WHERE deleted = 0 AND gone = 0 ORDER BY MAX(openedAt, updatedAt) DESC, id DESC LIMIT :limit",
     )
-    fun observeRecent(limit: Int): Flow<List<NoteListRow>>
+    suspend fun recent(limit: Int): List<NoteListRow>
 
     /** Live notes this device has never fetched, newest first. */
     @Query("SELECT * FROM notes WHERE contentClock < 0 AND deleted = 0 AND gone = 0 ORDER BY updatedAt DESC LIMIT :limit")
@@ -300,7 +301,7 @@ interface NoteDao {
 
     /** Moves to Trash refused since they were last said, oldest first. */
     @Query("SELECT id, title FROM notes WHERE trashNotice = 1 AND gone = 0 ORDER BY trashChangeAt, id")
-    fun observeTrashNotices(): Flow<List<TrashNotice>>
+    suspend fun trashNotices(): List<TrashNotice>
 
     @Query("UPDATE notes SET trashNotice = 0 WHERE id = :id")
     suspend fun trashNoticeShown(id: String)
