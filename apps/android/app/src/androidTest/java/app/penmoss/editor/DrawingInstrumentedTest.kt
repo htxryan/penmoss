@@ -327,21 +327,34 @@ class DrawingInstrumentedTest {
     }
 
     /** Picks Excalidraw's rectangle and drags one out on its canvas with a finger. */
+    /** When the last touch on the canvas began. */
+    private var touchedAt = 0L
+
     private fun drawRectangle() {
         tool("rectangle")
         val (x, y) = canvasAt(60f, 120f)
         val (toX, toY) = canvasAt(220f, 216f)
         val down = SystemClock.uptimeMillis()
+        touchedAt = down
         touch(MotionEvent.ACTION_DOWN, x, y, down)
         for (step in 1..10) touch(MotionEvent.ACTION_MOVE, x + (toX - x) * step / 10, y + (toY - y) * step / 10, down)
         touch(MotionEvent.ACTION_UP, toX, toY, down)
     }
 
-    /** Picks Excalidraw's text tool, taps the canvas and types [words] with keys, then Escape ends the text. */
+    /**
+     * Picks Excalidraw's text tool, taps the canvas and types [words] with keys, then Escape ends
+     * the text. The tap waits until Excalidraw's double-tap window has passed since the last touch
+     * began: two touches that start within 300 ms are a double tap to it (`TAP_TWICE_TIMEOUT`),
+     * even when the first drew a rectangle, and the double tap opened a second text box beside the
+     * tap's, which closed both. That failed 12 times in 20 on the CI emulator (PEN-298).
+     */
     private fun writeText(words: String) {
         tool("text")
         val (x, y) = canvasAt(80f, 320f)
+        val waitFor = touchedAt + EXCALIDRAW_TAP_TWICE_MS + 200 - SystemClock.uptimeMillis()
+        if (waitFor > 0) SystemClock.sleep(waitFor)
         val down = SystemClock.uptimeMillis()
+        touchedAt = down
         touch(MotionEvent.ACTION_DOWN, x, y, down)
         touch(MotionEvent.ACTION_UP, x, y, down)
         waitUntil("the text box open", 5_000) {
@@ -425,6 +438,9 @@ class DrawingInstrumentedTest {
     }
 
     private companion object {
+        /** Excalidraw's TAP_TWICE_TIMEOUT: two touches starting this close are a double tap. */
+        const val EXCALIDRAW_TAP_TWICE_MS = 300L
+
         const val NOTE = "01JD2Z7Q8R4T6Y8W0E2R4T6YD8"
 
         /** An update with nothing in it: what a note holds before its first edit. */
