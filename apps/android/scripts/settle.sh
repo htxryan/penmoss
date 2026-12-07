@@ -6,6 +6,10 @@
 # never stops on adb failing for a moment.
 SETTLE_SECONDS="${PENMOSS_EMULATOR_SETTLE_SECONDS:-240}"
 QUIET_SECONDS="${PENMOSS_EMULATOR_QUIET_SECONDS:-10}"
+# How many presses of Wait while settling mean the dialog is there for good (A1804). In 34 CI
+# runs every boot that settled pressed Wait once; every one that pressed it twice pressed it 36-48
+# times and never settled, holding the shard for six minutes before it booted again.
+STUCK_PRESSES="${PENMOSS_EMULATOR_STUCK_PRESSES:-3}"
 SETTLE_TAG="${SETTLE_TAG:-[emulator]}"
 # How long one second of these scripts' waiting lasts: 1. Their tests, against a stub adb, set a
 # fraction (PENMOSS_EMULATOR_TICK, A1518), so the fixed waits don't add up to seconds per test.
@@ -16,6 +20,7 @@ pause() {
 }
 waited=0
 pressed=-10
+presses=0
 focus=''
 # 1 once settle_device saw the device settle: read by its callers (A1761).
 # shellcheck disable=SC2034
@@ -45,6 +50,7 @@ press_wait() {
   x="$(echo "$bounds" | awk '{ print int(($1 + $3) / 2) }')"
   y="$(echo "$bounds" | awk '{ print int(($2 + $4) / 2) }')"
   "$ADB" -s "$ANDROID_SERIAL" shell input tap "$x" "$y" >/dev/null 2>&1 || return 0
+  presses=$((presses + 1))
   echo "$SETTLE_TAG $(echo "$focus" | sed 's/.*Not Responding: \([^}]*\).*/\1/') wasn't responding $1: pressed Wait"
 }
 
@@ -53,9 +59,10 @@ press_wait() {
 # and its "isn't responding" dialog takes the input focus from the app under test (a test's typed
 # keys land in the dialog, or it times out waiting for window focus, PEN-97). So: wait for the
 # broadcasts to drain, then for the launcher to hold the focus, with no dialog in front, for
-# QUIET_SECONDS in a row, answering any "isn't responding" dialog with Wait (press_wait). Hiding
-# error dialogs instead is worse: Android then restarts System UI, whose theme overlays change
-# the configuration and recreate the activity under test. Sets `settled` to 1 if it did, else 0,
+# QUIET_SECONDS in a row, answering any "isn't responding" dialog with Wait (press_wait), and
+# giving up once it has come back for STUCK_PRESSES presses. Hiding error dialogs instead is
+# worse: Android then restarts System UI, whose theme overlays change the configuration and
+# recreate the activity under test. Sets `settled` to 1 if it did, else 0,
 # for a caller that boots the emulator again rather than test on it (A1761).
 # shellcheck disable=SC2034
 settle_device() {
@@ -64,6 +71,7 @@ settle_device() {
   idle=$!
   waited=0
   pressed=-10
+  presses=0
   while kill -0 "$idle" 2>/dev/null && [ "$waited" -lt "$SETTLE_SECONDS" ]; do
     pause 1
     waited=$((waited + 1))
@@ -78,7 +86,14 @@ settle_device() {
     fi
     focus="$(focus_now)"
     case "$focus" in
-      *'Not Responding'*) quiet=0 && press_wait "after ${waited}s" ;;
+      *'Not Responding'*)
+        quiet=0
+        press_wait "after ${waited}s"
+        if [ "$presses" -ge "$STUCK_PRESSES" ]; then
+          echo "$SETTLE_TAG the emulator didn't settle: its dialog came back after $presses presses of Wait" >&2
+          return 0
+        fi
+        ;;
       *'Application Error'*) quiet=0 ;;
       *Launcher*) quiet=$((quiet + 1)) ;;
       *) quiet=0 ;;
