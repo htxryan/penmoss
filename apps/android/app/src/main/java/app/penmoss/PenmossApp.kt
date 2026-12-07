@@ -40,6 +40,12 @@ class PenmossApp : Application(), Configuration.Provider {
             android.webkit.WebView.enableSlowWholeDocumentDraw()
             return
         }
+        // The catalogues the app ships, read and parsed off the main thread while it starts (PEN-298):
+        // the first event and the theme wait for them.
+        Thread({
+            runCatching { app.penmoss.analytics.AnalyticsCatalogue.bundled }
+            runCatching { app.penmoss.engine.settings.ThemeCatalogue.bundled }
+        }, "penmoss-catalogues").start()
         // The app's own log (PEN-137): scrubbed, rotated and aged on this phone, whatever the answer below.
         app.penmoss.log.PenmossLog.install(this)
         // Usage analytics (PEN-137): recorded on this phone whatever the answer, sent only with it.

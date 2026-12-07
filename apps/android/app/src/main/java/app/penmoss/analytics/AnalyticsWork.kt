@@ -79,7 +79,7 @@ object AnalyticsWork {
         val app = context.applicationContext
         return AnalyticsService(
             store = AnalyticsStore(AnalyticsDatabase.open(app)),
-            consent = ConsentStore.create(File(app.filesDir, "datastore"), scope),
+            consent = ConsentStore.create(scope) { File(app.filesDir, "datastore") },
             sender = AnalyticsSender(http, base = { BuildConfig.ANALYTICS_URL }),
             scope = scope,
             fields = { fields(app) },

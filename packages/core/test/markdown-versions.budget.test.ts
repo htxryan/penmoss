@@ -61,3 +61,43 @@ describe('a long note written version after version', () => {
     expect(warm.reduce((sum, ms) => sum + ms, 0)).toBeLessThan(1500);
   }, 120_000);
 });
+
+// A notebook's first sync writes thousands of notes whose text was never escaped, so the cache
+// fills and turns over all the time. A note then costs what it costs from an empty cache: dropping
+// one entry at a time from a full Map made every miss skip the holes at its front (PEN-298).
+describe('many notes of new text written one after another', () => {
+  it('cost what each costs from an empty cache', () => {
+    const NOTES = 400;
+    const notes = Array.from({ length: NOTES }, (_, n) =>
+      parseMarkdown(
+        Array.from(
+          { length: 100 },
+          (_, p) =>
+            `Note ${n} paragraph ${p} has *some* words, a [link](https://example.com/${p}).`,
+        ).join('\n\n'),
+        context,
+      ),
+    );
+    serializeMarkdown(notes[0]!, context); // warm up the code, not the cache
+
+    const empty = notes.map((tree) => {
+      forgetEscapedText();
+      const start = performance.now();
+      serializeMarkdown(tree, context);
+      return performance.now() - start;
+    });
+    forgetEscapedText();
+    const turning = notes.map((tree) => {
+      const start = performance.now();
+      serializeMarkdown(tree, context);
+      return performance.now() - start;
+    });
+    // Only the notes written once the cache was full.
+    const full = turning.slice(NOTES / 2);
+
+    console.log(
+      `Markdown of a note of new text: empty cache ${median(empty).toFixed(2)} ms, full ${median(full).toFixed(2)} ms`,
+    );
+    expect(median(full)).toBeLessThan(median(empty) * 1.5);
+  }, 120_000);
+});

@@ -44,7 +44,12 @@ class ConflictCopies(
      * How many notes hold edits kept apart and waiting for a conflict copy: Home says so, since
      * a background pass can keep edits apart but only an open editor makes the copy (A323).
      */
-    fun observeConflictNotes(): Flow<Int> = updates.observeConflictNotes()
+    /**
+     * How many notes hold edits kept apart, read again as `updates` changes, as the lists are
+     * ([throttled]): a sync writes that table for every note it exchanges, and reading this after
+     * each write took 5% of Room's time in a first sync of 10,000 notes (PEN-298).
+     */
+    fun observeConflictNotes(): Flow<Int> = db.throttled("updates") { updates.conflictNotes() }
 
     /** Edits no copy can be made of, kept on this phone (A309): shown on the Settings screen. */
     fun observeKeptCount(): Flow<Int> = updates.observeKeptCount()

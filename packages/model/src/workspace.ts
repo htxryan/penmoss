@@ -101,6 +101,11 @@ export function child(doc: Y.Doc, root: string, id: string): Y.Node | null {
   return value instanceof Y.Node ? value : null;
 }
 
+/** The folder the registry files `noteId` in, read alone: null when at the top or not registered. */
+export function noteFolderOf(doc: Y.Doc, noteId: string): string | null {
+  return stringOrNull(child(doc, WORKSPACE_NOTES, noteId)?.getAttr('folder'));
+}
+
 export function readWorkspace(doc: Y.Doc): WorkspaceSnapshot {
   const folders: FolderRecord[] = [];
   for (const [id, value] of doc.get(WORKSPACE_FOLDERS).attrEntries()) {

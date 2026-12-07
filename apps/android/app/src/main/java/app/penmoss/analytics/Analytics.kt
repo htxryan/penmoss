@@ -43,7 +43,8 @@ class AnalyticsService(
     private val sender: AnalyticsSender,
     private val scope: CoroutineScope,
     private val fields: () -> ClientFields,
-    private val catalogue: AnalyticsCatalogue = AnalyticsCatalogue.bundled,
+    /** Read at the first event, not here: the app makes the service on the main thread (PEN-298). */
+    private val catalogue: () -> AnalyticsCatalogue = { AnalyticsCatalogue.bundled },
     private val now: () -> Long = System::currentTimeMillis,
     /** Asks for a send in [delayMs] (WorkManager in the app; tests run [sendDue] themselves). */
     private val schedule: (delayMs: Long) -> Unit = {},
@@ -138,7 +139,7 @@ class AnalyticsService(
             name = name,
             props = json,
         )
-        val problem = catalogue.problem(draft)
+        val problem = catalogue().problem(draft)
         if (problem != null) {
             onDropped(problem, kind, name)
             false

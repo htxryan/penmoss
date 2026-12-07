@@ -124,7 +124,10 @@ class ConsentStore(private val store: DataStore<Preferences>) {
         private fun limitKey(key: String) = intPreferencesKey("limits.$key")
 
         /** The store in [dir] (the app's `filesDir/datastore`, or a test's folder). */
-        fun create(dir: File, scope: CoroutineScope): ConsentStore =
-            ConsentStore(PreferenceDataStoreFactory.create(scope = scope) { File(dir, FILE) })
+        fun create(dir: File, scope: CoroutineScope): ConsentStore = create(scope) { dir }
+
+        /** [dir] is asked for when the answer is first read, off the main thread. */
+        fun create(scope: CoroutineScope, dir: () -> File): ConsentStore =
+            ConsentStore(PreferenceDataStoreFactory.create(scope = scope) { File(dir(), FILE) })
     }
 }

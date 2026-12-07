@@ -335,15 +335,25 @@ object PenmossLog {
 
     /** Starts the log in `filesDir/logs/`; the last shared copy in `cacheDir/share/` goes. */
     fun install(context: Context, limits: Limits = Limits.DEFAULTS) {
-        install(PenmossLogFiles(File(context.filesDir, "logs"), File(context.cacheDir, "share")), limits)
+        // The app's folders are found on the log's thread: the first look at them reads the disk,
+        // 150-200 ms of the main thread at every start on the emulator (PEN-298). A line logged
+        // before then waits behind this on the same thread.
+        val thread = writer()
+        thread.execute {
+            runCatching { install(PenmossLogFiles(File(context.filesDir, "logs"), File(context.cacheDir, "share")), limits) }
+        }
     }
+
+    @Synchronized
+    private fun writer(): java.util.concurrent.ScheduledExecutorService =
+        writer ?: Executors.newSingleThreadScheduledExecutor { runnable -> Thread(runnable, "penmoss-log").apply { isDaemon = true } }
+            .also { writer = it }
 
     @Synchronized
     fun install(log: PenmossLogFiles, limits: Limits = Limits.DEFAULTS) {
         log.limits = limits
         files = log
-        val thread = writer ?: Executors.newSingleThreadScheduledExecutor { runnable -> Thread(runnable, "penmoss-log").apply { isDaemon = true } }
-        writer = thread
+        val thread = writer()
         thread.execute { runCatching { log.clearShared() } }
         // Age is enforced hourly, off the main thread (N14), and once at start.
         thread.scheduleWithFixedDelay({ runCatching { files?.prune() } }, 0, 1, TimeUnit.HOURS)
@@ -352,12 +362,12 @@ object PenmossLog {
 
     /** What scrub #1 knows from now on: the login, the notebooks, their repositories and branches. */
     fun known(known: ErrorScrub.Known) {
-        files?.known = known
+        files?.let { it.known = known } ?: onThread { files?.known = known }
     }
 
     /** New limits: kept, and what falls outside them deleted on the log's thread. */
     fun applyLimits(limits: Limits) {
-        val log = files ?: return
+        val log = files ?: return onThread { files?.let { it.limits = limits; it.prune(limits) } }
         log.limits = limits
         onThread { log.prune(limits) }
     }
@@ -376,8 +386,8 @@ object PenmossLog {
                 else -> android.util.Log.i(tag, message, error)
             }
         }
-        val log = files ?: return
-        onThread { log.append(level, tag, message, error) }
+        if (files == null && writer == null) return
+        onThread { files?.append(level, tag, message, error) }
     }
 
     private fun onThread(work: () -> Unit) {
