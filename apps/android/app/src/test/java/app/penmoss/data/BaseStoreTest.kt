@@ -60,7 +60,7 @@ class BaseStoreTest {
         reading()
         assertEquals("base", db.notes().note("reading")?.kind)
         assertEquals("note", db.notes().note("dune")?.kind)
-        val rows = db.notes().observeList().first()
+        val rows = db.notes().list()
         val (_, items) = Items.folder("books", "manual", db.folders().observeAll().first(), rows, now = 5_000)
         assertEquals(listOf("dune" to false, "reading" to true), items.map { it.id to it.base })
     }

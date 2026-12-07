@@ -1,6 +1,11 @@
 package app.penmoss.ui.history
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -25,6 +30,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -47,6 +53,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
@@ -320,16 +327,37 @@ private fun VersionRow(entry: NoteVersion, selected: Boolean, onOpen: () -> Unit
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
         )
-        Text(
-            words.ifBlank { entry.authors.joinToString(", ", transform = ::authorName) },
-            Modifier.weight(1f),
-            style = MaterialTheme.roles.body,
-            color = if (entry.summary.trim() == "No text changes") MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        if (entry.summary.isEmpty()) {
+            // Not read yet (it follows the list): the Mac's pending bar, not a stand-in line.
+            Box(Modifier.weight(1f)) { SummaryPending() }
+        } else {
+            Text(
+                words.ifBlank { entry.authors.joinToString(", ", transform = ::authorName) },
+                Modifier.weight(1f),
+                style = MaterialTheme.roles.body,
+                color = if (entry.summary.trim() == "No text changes") MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
         if (counts != null) LineCounts(counts)
     }
+}
+
+/** A summary still being read: the Mac's `history-summary-pending`, a pulsing bar (still with animations off). */
+@Composable
+private fun SummaryPending() {
+    val pulse by rememberInfiniteTransition(label = "summaryPending").animateFloat(
+        initialValue = 1f,
+        targetValue = 0.4f,
+        animationSpec = infiniteRepeatable(tween(700), RepeatMode.Reverse),
+        label = "summaryPendingPulse",
+    )
+    Box(
+        Modifier.width(72.dp).height(8.dp).alpha(pulse)
+            .background(MaterialTheme.colorScheme.outlineVariant, CircleShape)
+            .testTag("history-pending"),
+    )
 }
 
 /** `+12 −3`: added in the accent, removed in the danger colour; a lone −0 is left out, as the Mac's. */

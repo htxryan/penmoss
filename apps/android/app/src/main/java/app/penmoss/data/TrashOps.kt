@@ -2,6 +2,7 @@ package app.penmoss.data
 
 import androidx.room.withTransaction
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 /**
  * Trash (T40 P3a, NT12–NT15, A430): moves to Trash and restores made here, held until the server
@@ -126,7 +127,7 @@ class TrashOps(
     }
 
     /** Notes whose move to Trash a restore elsewhere overruled, not said yet, oldest first. */
-    fun observeTrashNotices(): Flow<List<TrashNotice>> = notes.observeTrashNotices()
+    fun observeTrashNotices(): Flow<List<TrashNotice>> = db.throttled("notes") { notes.trashNotices() }.distinctUntilChanged()
 
     suspend fun trashNoticeShown(noteId: String) = notes.trashNoticeShown(noteId)
 

@@ -141,6 +141,8 @@ export class NotebookHistory {
   private readonly summaryOf = new Lru<string, ChangeDescription>(5000);
   /** The commit of the version before each one (null: the first), by note and commit. */
   private readonly previousOf = new Lru<string, string | null>(5000);
+  /** Each listed version's commit, by note and commit (a version named by its commit). */
+  private readonly listed = new Lru<string, CommitInfo>(5000);
 
   constructor(
     private readonly transport: GitTransport,
@@ -148,15 +150,24 @@ export class NotebookHistory {
     private readonly kept: KeptSummaries | null = null,
   ) {}
 
-  /** The commits that touched the note's logs, oldest first (version 1 is the first). */
-  private async commits(noteId: string): Promise<CommitInfo[]> {
+  /**
+   * The commits that touched the note's logs, oldest first (version 1 is the first), at most
+   * `max` of the newest. A shorter list than `max` reaches the first version; a full one names
+   * the version before each but its oldest.
+   */
+  private async commits(noteId: string, max = MAX_VERSIONS): Promise<CommitInfo[]> {
     const listed = await this.transport.log({
       paths: [this.layout.noteDir(noteId)],
-      limit: MAX_VERSIONS,
+      limit: max,
     });
     const commits = listed.reverse();
+    const whole = commits.length < max;
     for (const [index, commit] of commits.entries()) {
-      this.previousOf.set(`${noteId}:${commit.id}`, index > 0 ? commits[index - 1]!.id : null);
+      this.listed.set(`${noteId}:${commit.id}`, commit);
+      if (index > 0) this.previousOf.set(`${noteId}:${commit.id}`, commits[index - 1]!.id);
+      // As before for History's whole list (its oldest of 1,000 compares with nothing); a window
+      // that stops short leaves its oldest's previous version unknown.
+      else if (whole || max === MAX_VERSIONS) this.previousOf.set(`${noteId}:${commit.id}`, null);
     }
     return commits;
   }
@@ -237,10 +248,20 @@ export class NotebookHistory {
       readonly limit?: number;
       readonly dirtySince?: number | null;
       readonly self?: HistoryAuthor | null;
+      /**
+       * Only the newest `limit` (and the one before them) from the log, numbered from the oldest
+       * of those: a shallow clone (Android's) deepens no further than the rows shown, where the
+       * whole list of 1,000 took a note of 10,000 versions 1,330 commits deep (PEN-298). Its ids
+       * are the list's own: name a version by its commit (`detail`, `revertPair`, `commitOf`).
+       */
+      readonly window?: boolean;
     } = {},
   ): Promise<GitHistory> {
-    const commits = await this.commits(noteId);
     const limit = Math.min(options.limit ?? 20, MAX_VERSIONS);
+    const commits = await this.commits(
+      noteId,
+      options.window ? Math.min(limit + 1, MAX_VERSIONS) : MAX_VERSIONS,
+    );
     const versions: GitVersion[] = [];
     for (let index = commits.length - 1; index >= 0 && versions.length < limit; index--) {
       const commit = commits[index]!;
@@ -274,6 +295,23 @@ export class NotebookHistory {
   ): Promise<Map<number, string>> {
     const described = await this.descriptions(noteId, versions);
     return new Map([...described].map(([id, change]) => [id, change.summary]));
+  }
+
+  /**
+   * What the versions `commits` made changed, by commit; a commit that made none of the note's
+   * versions is left out. Versions a list named already need no log (a windowed list's).
+   */
+  async summariesAt(noteId: string, commits: readonly string[]): Promise<Map<string, string>> {
+    const known = (commit: string) =>
+      this.listed.has(`${noteId}:${commit}`) && this.previousOf.has(`${noteId}:${commit}`);
+    if (!commits.every(known)) await this.commits(noteId);
+    const versions = commits
+      .filter((commit) => this.listed.has(`${noteId}:${commit}`))
+      .map((commit, index) => ({ id: index + 1, commit }));
+    const described = await this.descriptions(noteId, versions);
+    return new Map(
+      versions.map((version) => [version.commit, described.get(version.id)?.summary ?? '']),
+    );
   }
 
   /**
@@ -353,21 +391,41 @@ export class NotebookHistory {
     };
   }
 
-  /** The commit of version `id` and the one before it (null: the first). */
+  /**
+   * The commit of version `id` and the one before it (null: the first). With `commit`, the
+   * version that commit made, `id` only naming it in the answer: a windowed list's ids are its
+   * own (`versions`), and a version listed already is found without the log.
+   */
   async commitOf(
     noteId: string,
     id: number,
+    commit?: string,
   ): Promise<{ commit: CommitInfo; previous: CommitInfo | null } | null> {
     if (!Number.isSafeInteger(id) || id < 1) return null;
+    if (commit !== undefined) return this.versionAt(noteId, commit);
     const commits = await this.commits(noteId);
-    const commit = commits[id - 1];
-    if (!commit) return null;
-    return { commit, previous: id > 1 ? commits[id - 2]! : null };
+    const found = commits[id - 1];
+    if (!found) return null;
+    return { commit: found, previous: id > 1 ? commits[id - 2]! : null };
+  }
+
+  /** The version `commit` made and the one before it; null when it made none of the note's. */
+  private async versionAt(
+    noteId: string,
+    commit: string,
+  ): Promise<{ commit: CommitInfo; previous: CommitInfo | null } | null> {
+    const key = `${noteId}:${commit}`;
+    if (!this.listed.has(key) || !this.previousOf.has(key)) await this.commits(noteId);
+    const found = this.listed.get(key);
+    if (!found) return null;
+    const before = this.previousOf.get(key) ?? null;
+    const previous = before ? (this.listed.get(`${noteId}:${before}`) ?? null) : null;
+    return { commit: found, previous };
   }
 
   /** A version's markdown and its line diff against the version before. */
-  async detail(noteId: string, id: number): Promise<GitVersionDetail | null> {
-    const found = await this.commitOf(noteId, id);
+  async detail(noteId: string, id: number, commit?: string): Promise<GitVersionDetail | null> {
+    const found = await this.commitOf(noteId, id, commit);
     if (!found) return null;
     const texts = await this.markdownsAt(
       noteId,
@@ -388,8 +446,12 @@ export class NotebookHistory {
    * (the commit's parent: everything other writers had then, so only this commit's change is
    * undone). Null when there is no such version.
    */
-  async revertPair(noteId: string, id: number): Promise<{ before: Y.Doc; after: Y.Doc } | null> {
-    const found = await this.commitOf(noteId, id);
+  async revertPair(
+    noteId: string,
+    id: number,
+    commit?: string,
+  ): Promise<{ before: Y.Doc; after: Y.Doc } | null> {
+    const found = await this.commitOf(noteId, id, commit);
     if (!found) return null;
     const parent = found.commit.parents[0] ?? null;
     const states = await this.statesAt(noteId, [found.commit.id, parent]);

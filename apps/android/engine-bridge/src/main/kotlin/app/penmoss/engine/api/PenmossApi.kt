@@ -274,8 +274,26 @@ interface PenmossApi {
      */
     suspend fun history(noteId: String): NoteHistory
 
+    /**
+     * [history] from the log alone, its summaries empty, for [versionSummaries] to fill a few at a
+     * time (PEN-292): a note of 10,000 versions took seconds to list with every summary. Only the
+     * rows shown are listed, so its ids are its own: name a version by its commit as well
+     * ([versionDetailAt], PEN-298). Where there is no such split, [history] itself.
+     */
+    suspend fun versionList(noteId: String): NoteHistory = history(noteId)
+
+    /** What each of the note's versions at [commits] changed, by commit (after [versionList]). */
+    suspend fun versionSummaries(noteId: String, commits: List<String>): Map<String, String> =
+        history(noteId).versions.filter { it.commit in commits }.associate { it.commit to it.summary }
+
     /** One version's markdown and its line diff against the version before it (NT17). Read scope. */
     suspend fun versionDetail(noteId: String, version: Long): VersionDetail
+
+    /**
+     * [versionDetail], the version named by the [commit] that made it as well: a [versionList]'s
+     * ids can be its own (only the rows shown listed, PEN-298). Where commits aren't known, [versionDetail].
+     */
+    suspend fun versionDetailAt(noteId: String, version: Long, commit: String): VersionDetail = versionDetail(noteId, version)
 
     /**
      * The notes linking to a note and those mentioning [title] without a link
@@ -290,11 +308,17 @@ interface PenmossApi {
      */
     suspend fun restoreVersion(noteId: String, version: Long): RestoredVersion
 
+    /** [restoreVersion], named by its [commit] as well (as [versionDetailAt]). */
+    suspend fun restoreVersionAt(noteId: String, version: Long, commit: String): RestoredVersion = restoreVersion(noteId, version)
+
     /**
      * Undoes what a version changed (`POST …/versions/:version/revert`, NT19): a three-way merge
      * keeping later edits, reporting overlaps. Write scope.
      */
     suspend fun revertVersion(noteId: String, version: Long): RevertedVersion
+
+    /** [revertVersion], named by its [commit] as well (as [versionDetailAt]). */
+    suspend fun revertVersionAt(noteId: String, version: Long, commit: String): RevertedVersion = revertVersion(noteId, version)
 
     /**
      * Saves the note's current state as a version now (`POST …/versions`, NT20). Answers 201.

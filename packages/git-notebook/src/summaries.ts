@@ -1,7 +1,7 @@
 /**
  * What a sync reads of every note, kept beside its stored doc (A1792): its title, whether it is in
- * Trash or a base, what it links to, whether Yjs holds content of it back, and the client ids that
- * wrote it. With these, a device opens and syncs a notebook without decoding every note: a
+ * Trash or a base, its kind and period (a daily or weekly note's, which Android's tree lists),
+ * what it links to, whether Yjs holds content of it back, and the client ids that wrote it. With these, a device opens and syncs a notebook without decoding every note: a
  * notebook of 10,000 notes took two seconds to decode on every start, and the window was frozen
  * for all of it. A doc is decoded only when something reads or changes it.
  *
@@ -10,21 +10,27 @@
  * the two, a summary of another version) is never used, and the doc is decoded instead.
  */
 import { isBase } from '@penmoss/model/base';
-import { isDeleted, readTitle } from '@penmoss/model/note';
+import { isDeleted, readIdentity, readTitle, type NoteKind } from '@penmoss/model/note';
 import { NOTE_ROOT } from '@penmoss/model/replica';
 import * as Y from '@y/y';
 import { hasPendingStructs } from './yjs';
 
 /** Raised whenever what a summary holds, or how it is read, changes: older ones are not used. */
-export const SUMMARY_VERSION = 1;
+export const SUMMARY_VERSION = 2;
 
 /** What a sync reads of a note without its doc. */
+const KINDS: readonly unknown[] = ['note', 'daily', 'weekly', 'base'] satisfies NoteKind[];
+
 export interface NoteSummary {
   readonly title: string;
   /** In Trash. */
   readonly deleted: boolean;
   /** A base (B3): its file is `.base` YAML. */
   readonly base: boolean;
+  /** Its kind (`note`, `daily`, `weekly` or `base`), as its identity says. */
+  readonly kind: NoteKind;
+  /** A daily or weekly note's period; null for any other. */
+  readonly period: string | null;
   /** The notes its body links to or embeds, by id. */
   readonly links: readonly string[];
   /** Yjs held content of it back (A1148). Stored: decode it to know whether it still does. */
@@ -69,10 +75,13 @@ export function clientsOf(update: Uint8Array): number[] {
 
 /** A note's summary, read from its doc. */
 export function summarise(doc: Y.Doc): NoteSummary {
+  const identity = readIdentity(doc);
   return {
     title: readTitle(doc),
     deleted: isDeleted(doc),
     base: isBase(doc),
+    kind: identity.kind ?? 'note',
+    period: identity.period ?? null,
     links: [...readLinkTargets(doc)].sort(),
     pending: hasPendingStructs(doc),
   };
@@ -94,6 +103,8 @@ export function storedSummary(summary: NoteSummary, stored: Uint8Array): StoredS
     title: summary.title,
     deleted: summary.deleted,
     base: summary.base,
+    kind: summary.kind,
+    period: summary.period,
     links: summary.links,
     pending: summary.pending,
     clients: clientsOf(stored),
@@ -123,6 +134,8 @@ export function matchingSummary(value: unknown, stored: Uint8Array): StoredSumma
     typeof s['title'] !== 'string' ||
     typeof s['deleted'] !== 'boolean' ||
     typeof s['base'] !== 'boolean' ||
+    !KINDS.includes(s['kind']) ||
+    (s['period'] !== null && typeof s['period'] !== 'string') ||
     typeof s['pending'] !== 'boolean' ||
     !isStrings(s['links']) ||
     !isNumbers(s['clients']) ||
@@ -134,6 +147,8 @@ export function matchingSummary(value: unknown, stored: Uint8Array): StoredSumma
     title: s['title'],
     deleted: s['deleted'],
     base: s['base'],
+    kind: s['kind'] as NoteKind,
+    period: s['period'],
     links: s['links'],
     pending: s['pending'],
     clients: s['clients'],

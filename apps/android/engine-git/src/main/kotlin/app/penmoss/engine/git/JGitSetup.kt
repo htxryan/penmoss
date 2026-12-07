@@ -15,6 +15,11 @@ import java.io.File
  *   elsewhere. Only each clone's own config counts, which Penmoss writes and checks (A855).
  * - **Small caches:** a 16 MB pack limit, 8 KB windows, no mmap, and no JMX statistics (Android
  *   has no `java.lang.management`).
+ * - **No object is streamed:** each is read whole, up to the largest blob read
+ *   ([JGitTransport.MAX_BLOB_BYTES]). Android's `InflaterInputStream.close()` ends the inflater it
+ *   was given, and JGit then hands that inflater back to its cache: every object over the
+ *   threshold failed with "Inflater has been closed". At 1 MB, a notebook of 10,000 notes (its
+ *   WorkspaceDoc log is 2 MB) never synced on a phone (PEN-292's measurement).
  */
 object JGitSetup {
     @Volatile
@@ -31,7 +36,7 @@ object JGitSetup {
             packedGitWindowSize = 8 * 1024
             isPackedGitMMAP = false
             deltaBaseCacheLimit = 4 * 1024 * 1024
-            streamFileThreshold = 1024 * 1024
+            streamFileThreshold = JGitTransport.MAX_BLOB_BYTES
             setExposeStatsViaJmx(false)
         }.install()
         installed = true

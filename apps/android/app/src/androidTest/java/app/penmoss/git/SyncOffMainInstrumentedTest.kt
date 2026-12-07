@@ -51,8 +51,9 @@ class SyncOffMainInstrumentedTest {
         runBlocking { graph.git.syncNow(localId) }
 
         var lag = ""
-        val violations = Collections.synchronizedList(mutableListOf<Throwable>())
-        val frames = Collections.synchronizedList(mutableListOf<Boolean>())
+        // Other threads add to these (StrictMode's listener, the frame callback): read them only as copies.
+        val heard = Collections.synchronizedList(mutableListOf<Throwable>())
+        val framed = Collections.synchronizedList(mutableListOf<Boolean>())
         ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_ALL_NOTEBOOKS, true)).use {
             instrumentation.runOnMainSync { GitNotebookActivity.open(inFront()!!, localId) }
             val screen = OnScreen.inFront()
@@ -60,8 +61,8 @@ class SyncOffMainInstrumentedTest {
                 screen.tagged("noteList").takeIf { screen.texts().count { text -> text.startsWith("Welcome to Penmoss") } > 3 }
             }
             lateinit var stats: JankStats
-            instrumentation.runOnMainSync { stats = JankStats.createAndTrack(inFront()!!.window) { frame -> frames += frame.isJank } }
-            DebugStrictMode.listen { violation -> violations += violation }.use {
+            instrumentation.runOnMainSync { stats = JankStats.createAndTrack(inFront()!!.window) { frame -> framed += frame.isJank } }
+            DebugStrictMode.listen { violation -> heard += violation }.use {
                 // The listener hears the main thread: a read of our own, to prove it (left out below).
                 instrumentation.runOnMainSync { probe() }
                 // How late the main thread runs a beat posted every 10 ms: what a sync holding it costs.
@@ -82,15 +83,20 @@ class SyncOffMainInstrumentedTest {
                 syncing.join()
                 beats.stop()
                 lag = beats.summary()
-                beats.long.forEach { Log.i(TAG, "long main message: $it") }
-                instrumentation.sendStatus(0, Bundle().apply { putString("stream", beats.long.joinToString("\n", postfix = "\n") { "long main message: $it" }) })
+                // The main thread may still finish a message it began before stop(): a copy, not the list.
+                val long = synchronized(beats.long) { beats.long.toList() }
+                long.forEach { Log.i(TAG, "long main message: $it") }
+                instrumentation.sendStatus(0, Bundle().apply { putString("stream", long.joinToString("\n", postfix = "\n") { "long main message: $it" }) })
                 SystemClock.sleep(500)
             }
             instrumentation.runOnMainSync { stats.isTrackingEnabled = false }
         }
 
-        assertTrue("StrictMode heard nothing: is DebugStrictMode installed?", violations.any(::isProbe))
-        violations.removeAll(::isProbe)
+        // A violation StrictMode queued before the listener closed can still arrive (PEN-298's CI run): copies.
+        val all = synchronized(heard) { heard.toList() }
+        val frames = synchronized(framed) { framed.toList() }
+        assertTrue("StrictMode heard nothing: is DebugStrictMode installed?", all.any(::isProbe))
+        val violations = all.filterNot(::isProbe)
         val janky = frames.count { it }
         // The others are logged: the main thread's disk reads that aren't the sync's (PEN-292's evidence).
         violations.filterNot(::isSyncs).forEach { Log.i(TAG, "not the sync's: ${it.stackTraceToString().lines().take(12).joinToString(" | ")}") }

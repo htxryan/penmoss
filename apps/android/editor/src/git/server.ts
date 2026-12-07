@@ -574,15 +574,40 @@ export class LocalServer {
       }
       case 'restoreVersion':
       case 'revertVersion':
-        return this.restoreVersion(noteIdOf(args), versionOf(args), op === 'revertVersion');
+        return this.restoreVersion(
+          noteIdOf(args),
+          versionOf(args),
+          op === 'revertVersion',
+          commitOf(args),
+        );
       // History (G6, A831): the commits that touched the note's logs.
       case 'history':
-        return done(await this.notebook.versions(this.notebook.noteIdOf(noteIdOf(args))));
+        return done(
+          await this.notebook.versions(
+            this.notebook.noteIdOf(noteIdOf(args)),
+            undefined,
+            args['summaries'] !== false,
+          ),
+        );
+      // History's summaries a few at a time, by commit (PEN-292), after the list from the log.
+      case 'versionSummaries': {
+        const commits = args['commits'];
+        if (
+          !Array.isArray(commits) ||
+          commits.length > 1000 ||
+          !commits.every((commit) => typeof commit === 'string' && /^[0-9a-f]{40}$/.test(commit))
+        ) {
+          return refusal(400, 'invalid_request', 'commits must be up to 1000 commit ids');
+        }
+        const id = this.notebook.noteIdOf(noteIdOf(args));
+        return done({ summaries: await this.notebook.versionSummaries(id, commits as string[]) });
+      }
       case 'versionDetail':
         return done(
           await this.notebook.versionDetail(
             this.notebook.noteIdOf(noteIdOf(args)),
             versionOf(args),
+            commitOf(args),
           ),
         );
       case 'saveVersion': {
@@ -697,6 +722,7 @@ export class LocalServer {
     id: string,
     version: number,
     revert: boolean,
+    commit: string | undefined,
   ): Promise<NotebookAnswer> {
     try {
       await this.hooks.confirmRestore(id, version, revert);
@@ -704,8 +730,8 @@ export class LocalServer {
       return ownerRefusal(error);
     }
     const restored = revert
-      ? await this.notebook.revertVersion(id, version)
-      : await this.notebook.restoreVersion(id, version);
+      ? await this.notebook.revertVersion(id, version, commit)
+      : await this.notebook.restoreVersion(id, version, commit);
     await this.engine.exclusive(() => this.hooks.changed());
     return done(restored);
   }
@@ -794,9 +820,12 @@ export class LocalServer {
     for (const key of ['template.daily', 'template.weekly']) {
       if (typeof settings[key] === 'string') shown[key] = settings[key];
     }
+    // Each note's kind from its summary (A1792), so a tree never decodes a note: describing all
+    // 10,000 of a big notebook took 5 s on a Mac, on each app start's first pass.
     const kinds = new Map<string, { kind: string; period?: string }>();
     for (const note of workspace.notes) {
-      const info = this.notebook.describe(note.id, note.folderId);
+      if (isPurged(this.workspace, note.id)) continue;
+      const info = replica.summary(note.id);
       if (info && (info.kind === 'daily' || info.kind === 'weekly') && info.period) {
         kinds.set(note.id, { kind: info.kind, period: info.period });
       } else if (info?.kind === 'base') {
@@ -1880,6 +1909,15 @@ function folderIdOf(args: Body): string {
 }
 
 /** The version a History call names. */
+/** The commit that made the version, when the app names it so (History's list is windowed, PEN-298). */
+function commitOf(args: Body): string | undefined {
+  const commit = args['commit'];
+  if (commit === undefined || commit === null || commit === '') return undefined;
+  if (typeof commit !== 'string' || !/^[0-9a-f]{40}$/.test(commit))
+    throw new LocalError(400, 'invalid_request', 'Invalid commit id');
+  return commit;
+}
+
 function versionOf(args: Body): number {
   const version = args['version'];
   if (typeof version !== 'number' || !Number.isSafeInteger(version) || version < 1)

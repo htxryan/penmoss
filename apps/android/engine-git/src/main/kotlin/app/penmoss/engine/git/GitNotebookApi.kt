@@ -383,6 +383,18 @@ class GitNotebookApi(
 
     override suspend fun history(noteId: String): NoteHistory = read("history", NoteHistory.serializer()) { put("id", noteId) }
 
+    override suspend fun versionList(noteId: String): NoteHistory =
+        read("history", NoteHistory.serializer()) {
+            put("id", noteId)
+            put("summaries", false)
+        }
+
+    override suspend fun versionSummaries(noteId: String, commits: List<String>): Map<String, String> =
+        read("versionSummaries", app.penmoss.engine.api.VersionSummaries.serializer()) {
+            put("id", noteId)
+            put("commits", kotlinx.serialization.json.JsonArray(commits.map(::JsonPrimitive)))
+        }.summaries
+
     override suspend fun backlinks(noteId: String, title: String): BacklinksReply =
         read("backlinks", BacklinksReply.serializer()) { put("id", noteId) }
 
@@ -395,6 +407,15 @@ class GitNotebookApi(
     override suspend fun revertVersion(noteId: String, version: Long): RevertedVersion =
         decode(RevertedVersion.serializer(), call("revertVersion", version(noteId, version), ask = OwnerAsks.restore(noteId, version)))
 
+    override suspend fun versionDetailAt(noteId: String, version: Long, commit: String): VersionDetail =
+        read("versionDetail", VersionDetail.serializer(), version(noteId, version, commit))
+
+    override suspend fun restoreVersionAt(noteId: String, version: Long, commit: String): RestoredVersion =
+        decode(RestoredVersion.serializer(), call("restoreVersion", version(noteId, version, commit), ask = OwnerAsks.restore(noteId, version)))
+
+    override suspend fun revertVersionAt(noteId: String, version: Long, commit: String): RevertedVersion =
+        decode(RevertedVersion.serializer(), call("revertVersion", version(noteId, version, commit), ask = OwnerAsks.restore(noteId, version)))
+
     override suspend fun saveVersion(noteId: String) {
         call("saveVersion") { put("id", noteId) }
     }
@@ -403,9 +424,11 @@ class GitNotebookApi(
         call("purgeNote", buildJsonObject { put("id", noteId) }, ask = OwnerAsks.purge(noteId))
     }
 
-    private fun version(noteId: String, version: Long) = buildJsonObject {
+    /** A version by its id, and by the [commit] that made it when known (a windowed list's, PEN-298). */
+    private fun version(noteId: String, version: Long, commit: String = "") = buildJsonObject {
         put("id", noteId)
         put("version", version)
+        if (commit.isNotEmpty()) put("commit", commit)
     }
 
     override suspend fun putAttachment(sha256: String, file: File, noteId: String?, ext: String?) {

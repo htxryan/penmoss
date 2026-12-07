@@ -104,7 +104,7 @@ class EditorStore(
      * The note list's rows (PEN-292). Room runs the query again after any write to `notes`, a
      * sync's cursors and clocks too; the list goes on only when a column it shows changed.
      */
-    fun observeList(): Flow<List<NoteListRow>> = notes.observeList().distinctUntilChanged()
+    fun observeList(): Flow<List<NoteListRow>> = db.throttled("notes") { notes.list() }.distinctUntilChanged()
 
     /**
      * The notes pinned to Quick Access (T51, A946), in pin order: those the phone holds and are
@@ -139,7 +139,7 @@ class EditorStore(
     suspend fun markOpened(noteId: String) = notes.markOpened(noteId, now())
 
     /** Live notes most recently used first, opened here or edited anywhere (FD7). */
-    fun observeRecent(limit: Int): Flow<List<NoteListRow>> = notes.observeRecent(limit)
+    fun observeRecent(limit: Int): Flow<List<NoteListRow>> = db.throttled("notes") { notes.recent(limit) }.distinctUntilChanged()
 
     fun observeUnsentCount(noteId: String): Flow<Int> = updates.observeUnsentCount(noteId)
 

@@ -7,7 +7,7 @@
 import { bodyMarkdown } from '@penmoss/model/markdown';
 import { NOTE_ROOT } from '@penmoss/model/replica';
 import * as Y from '@y/y';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { commitWriter, NotebookHistory } from '../src';
 import { LocalMcpServer, LocalNotebook } from '../src/local';
 import { testNotebook, type TestClone } from './support/notebooks';
@@ -58,6 +58,43 @@ describe('versions from commits (A831)', () => {
       detail!.diff.filter((op) => op.op === 'add' && op.line !== '').map((op) => op.line),
     ).toEqual(['agent line']);
     expect(await history.detail(id, 9)).toBeNull();
+  });
+
+  it('lists from the log alone, then reads summaries by commit (PEN-292)', async () => {
+    const { a, id } = await threeWriters();
+    const notebook = new LocalNotebook(a.ops, Date.now);
+    const listed = await notebook.versions(id, undefined, false);
+    expect(listed.versions.map((v) => [v.id, v.summary])).toEqual([
+      [3, ''],
+      [2, ''],
+      [1, ''],
+    ]);
+    const [newest, agents] = [listed.versions[0]!.commit, listed.versions[1]!.commit];
+    expect(await notebook.versionSummaries(id, [agents, newest, 'f'.repeat(40)])).toEqual({
+      [agents]: '+1 −0 line',
+      [newest]: '+1 −0 line',
+    });
+    // The summaries read are the list's from then on.
+    expect((await notebook.versions(id, undefined, false)).versions[1]!.summary).toBe('+1 −0 line');
+  });
+
+  it('lists only the rows asked for, and names a version by its commit (PEN-298)', async () => {
+    const { a, id } = await threeWriters();
+    const log = vi.spyOn(a.engine.transport, 'log');
+    const notebook = new LocalNotebook(a.ops, Date.now);
+    const listed = await notebook.versions(id, 1, false);
+    // The newest and the one before it, not 1,000: a shallow clone deepens no further.
+    expect(log.mock.calls.map(([options]) => options?.limit)).toEqual([2]);
+    expect(listed.versions.map((v) => v.id)).toEqual([2]);
+    const newest = listed.versions[0]!.commit;
+    expect(await notebook.versionSummaries(id, [newest])).toEqual({ [newest]: '+1 −0 line' });
+    expect(log).toHaveBeenCalledTimes(1);
+    // Its id is the list's own (the whole list calls it 3): the commit names it.
+    const byCommit = await notebook.versionDetail(id, 2, newest);
+    const whole = await notebook.versionDetail(id, 3);
+    expect(byCommit.markdown).toBe(whole.markdown);
+    expect(byCommit.diff).toEqual(whole.diff);
+    await expect(notebook.versionDetail(id, 2, 'f'.repeat(40))).rejects.toThrow('No such version');
   });
 
   it('reads the writer from the commit trailer', () => {

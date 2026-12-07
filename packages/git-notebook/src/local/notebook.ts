@@ -1081,13 +1081,18 @@ export class LocalNotebook {
   // --- History (G6, A831, A858): versions are the commits that touched a note's logs ---
 
   /** `GET /api/notes/:id/versions`: newest first, with what is not committed yet. */
-  versions(id: string, limit?: number): Promise<GitHistory> {
-    return this.versioner.versions(id, limit);
+  versions(id: string, limit?: number, summaries?: boolean): Promise<GitHistory> {
+    return this.versioner.versions(id, limit, summaries);
+  }
+
+  /** What each of the note's versions at `commits` changed, by commit (`versions` without summaries). */
+  versionSummaries(id: string, commits: readonly string[]): Promise<Record<string, string>> {
+    return this.versioner.summariesOf(id, commits);
   }
 
   /** `GET /api/notes/:id/versions/:version`. */
-  versionDetail(id: string, version: number) {
-    return this.versioner.versionDetail(id, version);
+  versionDetail(id: string, version: number, commit?: string) {
+    return this.versioner.versionDetail(id, version, commit);
   }
 
   /**
@@ -1099,16 +1104,16 @@ export class LocalNotebook {
   }
 
   /** `POST /api/notes/:id/versions/:version/restore` (A80): its content back, as a new change. */
-  restoreVersion(id: string, version: number) {
-    return this.versioner.restoreVersion(id, version);
+  restoreVersion(id: string, version: number, commit?: string) {
+    return this.versioner.restoreVersion(id, version, commit);
   }
 
   /**
    * `POST /api/notes/:id/versions/:version/revert` (A81): undoes what that commit changed in the
    * note, keeping every later edit; overlaps are reported as conflicts and left as they are.
    */
-  revertVersion(id: string, version: number) {
-    return this.versioner.revertVersion(id, version);
+  revertVersion(id: string, version: number, commit?: string) {
+    return this.versioner.revertVersion(id, version, commit);
   }
 
   // --- agent activity (#172, A920) ---

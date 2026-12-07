@@ -206,6 +206,40 @@ class JGitTransportTest {
     }
 
     @Test
+    fun historyDeepensAShallowCloneMoreThanOnce() {
+        // A note of more versions than one deepening reaches (PEN-292): 50 deep, then 500. The second
+        // fetch of a clone that is shallow already failed ("Expected ACK/NAK, got: unshallow").
+        val remote = GitTestRepos.bare(temp.newFolder("remote.git"))
+        val writer = transport(remote)
+        writer.fetch()
+        var head: String? = null
+        val note = ".penmoss/notes/01JNOTE0000000000000000000/01JWRITER00000000000000000.yjs"
+        for (i in 1..120) {
+            head = writer.commit(head, mapOf(note to bytes("v$i")), "commit $i")!!
+            assertEquals(PushOutcome.PUSHED, writer.push(head))
+        }
+        val clone = temp.newFolder()
+        val phone = transport(remote, clone = clone)
+        assertEquals(head, phone.fetch())
+        val versions = phone.log(listOf(".penmoss/notes/01JNOTE0000000000000000000/"), 100)
+        assertEquals((120 downTo 21).map { "commit $it" }, versions.map { it.message })
+        // As deep as the 49 versions in 50 commits say 100 need, and a quarter more: not 500 (PEN-298).
+        assertEquals(127, org.eclipse.jgit.storage.file.FileRepositoryBuilder().setGitDir(File(clone, "repo.git")).setBare().build().use { it.config.getInt("penmoss", null, "depth", 0) })
+        // The next sync fetches as deep as History went, and syncs on: what others pushed, then its own.
+        assertEquals(head, phone.fetch())
+        for (i in 121..123) {
+            head = writer.commit(head, mapOf(note to bytes("v$i")), "commit $i")!!
+            assertEquals(PushOutcome.PUSHED, writer.push(head))
+        }
+        assertEquals(head, phone.fetch())
+        head = phone.commit(head, mapOf(note to bytes("phone")), "from the phone")!!
+        assertEquals(PushOutcome.PUSHED, phone.push(head))
+        assertEquals(124, phone.log(null, null).size)
+        // A phone that starts again over the same clone reads more of it.
+        assertEquals(124, transport(remote, clone = clone).log(listOf(".penmoss/notes/01JNOTE0000000000000000000/"), 1000).size)
+    }
+
+    @Test
     fun theCloneIsMadeAgainPastItsSizeAndSyncsOn() {
         val remote = GitTestRepos.bare(temp.newFolder("remote.git"))
         val clone = temp.newFolder()
@@ -266,6 +300,28 @@ class JGitTransportTest {
         assertNotNull(failure)
         assertEquals(GitErrorCode.TIMEOUT, failure!!.code)
         assertEquals(PushOutcome.PUSHED, git.push(one))
+    }
+
+    @Test
+    fun aBlobOverAMegabyteIsReadWholeNeverStreamed() {
+        // Android's InflaterInputStream ends the inflater JGit lends it, so a streamed object failed
+        // on a phone (PEN-292): a 10,000-note notebook's 2 MB WorkspaceDoc log never synced.
+        val remote = GitTestRepos.bare(temp.newFolder("remote.git"))
+        val big = ByteArray(2 * 1024 * 1024).also { java.util.Random(7).nextBytes(it) }
+        val path = ".penmoss/workspace/01JWRITER00000000000000000.yjs"
+        val writer = transport(remote)
+        writer.fetch()
+        assertEquals(PushOutcome.PUSHED, writer.push(writer.commit(null, mapOf(path to big), "Penmoss: 0 notes [skip ci]")!!))
+        val clone = temp.newFolder()
+        val reader = transport(remote, clone = clone)
+        val head = reader.fetch()!!
+        assertTrue(big.contentEquals(reader.read(head, listOf(path)).getValue(path)))
+        org.eclipse.jgit.storage.file.FileRepositoryBuilder().setGitDir(File(clone, "repo.git")).setBare().build().use { repo ->
+            repo.newObjectReader().use { objects ->
+                val id = org.eclipse.jgit.lib.ObjectId.fromString(reader.list(head).getValue(path))
+                assertFalse("streamed, as Android cannot", objects.open(id).isLarge)
+            }
+        }
     }
 
     private fun lockOf(git: JGitTransport): Any =

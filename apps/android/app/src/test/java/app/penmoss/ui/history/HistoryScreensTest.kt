@@ -48,7 +48,7 @@ class HistoryScreensTest {
         2,
         createdAt = 1761376700000,
         reason = "manual",
-        summary = "",
+        summary = "+2 −0 lines",
         authors = listOf(HistoryAuthor("d1", "device", "Pixel")),
     )
     private val detail = VersionDetail(
@@ -93,6 +93,15 @@ class HistoryScreensTest {
         compose.onNodeWithText("Saved by hand").assertIsDisplayed()
         // Master → detail: no diff under the list.
         compose.onNodeWithTag("historyDetail").assertDoesNotExist()
+    }
+
+    /** A summary still being read (it follows the list, PEN-298): the Mac's pending bar, no stand-in words. */
+    @Test
+    fun aVersionNotDescribedYetShowsAPendingBar() {
+        screen(loaded(selected = null, withDetail = false).copy(history = NoteHistory(listOf(agent, device.copy(summary = "")))))
+        compose.onNodeWithText("Appended").assertIsDisplayed()
+        compose.onAllNodesWithTag("history-pending", useUnmergedTree = true).assertCountEquals(1)
+        compose.onNodeWithText("Saved by hand").assertDoesNotExist()
     }
 
     @Test

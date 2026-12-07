@@ -36,18 +36,35 @@ export class LocalVersions {
     return this.historyReader;
   }
 
-  async versions(id: string, limit = 100): Promise<GitHistory> {
+  /**
+   * The note's versions, newest first. Without `summaries` they come from the log alone, at once,
+   * only the newest `limit` (`window`: a shallow clone deepens no further than they need), and
+   * `summariesOf` reads what each changed, a few at a time (Android's History, as the Mac's): a
+   * note of 10,000 versions took 9 s to answer with 100 summaries (PEN-292's measurement). Their
+   * ids are the list's own, so a version is then named by its commit as well.
+   */
+  async versions(id: string, limit = 100, summaries = true): Promise<GitHistory> {
     this.notes.require(id);
-    return this.history.history(id, {
+    const options = {
       limit,
       dirtySince: this.engine.replica.state.dirty[id] ?? null,
       self: this.notes.self(),
-    });
+    };
+    return summaries
+      ? this.history.history(id, options)
+      : this.history.versions(id, { ...options, window: true });
   }
 
-  async versionDetail(id: string, version: number) {
+  /** What each of the note's versions at `commits` changed, by commit; a commit not of its versions is left out. */
+  async summariesOf(id: string, commits: readonly string[]): Promise<Record<string, string>> {
     this.notes.require(id);
-    const detail = await this.history.detail(id, version);
+    return Object.fromEntries(await this.history.summariesAt(id, commits));
+  }
+
+  /** Version `version`, or with `commit` the version that commit made (a windowed list's). */
+  async versionDetail(id: string, version: number, commit?: string) {
+    this.notes.require(id);
+    const detail = await this.history.detail(id, version, commit);
     if (!detail) throw new LocalError(404, 'version_not_found', 'No such version');
     return detail;
   }
@@ -82,11 +99,11 @@ export class LocalVersions {
     }
   }
 
-  async restoreVersion(id: string, version: number) {
+  async restoreVersion(id: string, version: number, commit?: string) {
     this.notes.writable(id);
     await this.saveCurrentFirst(id);
     const { doc } = this.notes.writable(id);
-    const found = await this.history.commitOf(id, version);
+    const found = await this.history.commitOf(id, version, commit);
     if (!found) throw new LocalError(404, 'version_not_found', 'No such version');
     const old = await this.history.docAt(id, found.commit.id);
     try {
@@ -98,11 +115,11 @@ export class LocalVersions {
     }
   }
 
-  async revertVersion(id: string, version: number) {
+  async revertVersion(id: string, version: number, commit?: string) {
     this.notes.writable(id);
     await this.saveCurrentFirst(id);
     const { doc } = this.notes.writable(id);
-    const pair = await this.history.revertPair(id, version);
+    const pair = await this.history.revertPair(id, version, commit);
     if (!pair) throw new LocalError(404, 'version_not_found', 'No such version');
     try {
       const rev = this.engine.replica.rev(id);
