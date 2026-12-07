@@ -225,13 +225,16 @@ run_tests() {
     args+=("$runner.numShards=$count" "$runner.shardIndex=$((index - 1))")
   fi
   say "instrumented tests on $SERIAL (${ONLY:-all but $NOT_ON_CI}${SHARD:+, slice $SHARD})"
-  # A dialog that comes up while the tests run takes their focus too: answer it with Wait.
-  watch_dialogs 'the tests' &
+  # A dialog that comes up while the tests run takes their focus too: answer it with Wait. What it
+  # answered is kept, for the tests that failed meanwhile (below).
+  local answered="${RUNNER_TEMP:-/tmp}/dialogs-$$.log"
+  : > "$answered"
+  watch_dialogs 'the tests' > >(tee -a "$answered") &
   watcher=$!
   # The tests' runner (UTP) resolves its own jars as the task starts, which the build's Gradle
   # cache doesn't hold; with six shards at once Maven Central sometimes answers 429. A run that
   # failed resolving them, before any test ran, goes again once a minute later.
-  local log="${RUNNER_TEMP:-/tmp}/connected-test-$$.log" tries=0
+  local log="${RUNNER_TEMP:-/tmp}/connected-test-$$.log" tries=0 again=0 failed
   while :; do
     tries=$((tries + 1))
     if (cd "$ROOT/apps/android" && ./gradlew --console=plain :app:connectedDebugAndroidTest "${args[@]}") 2>&1 | tee "$log"; then
@@ -242,8 +245,32 @@ run_tests() {
       sleep 60
       continue
     fi
+    # A dialog that came up while they ran (the launcher's "isn't responding", on a loaded runner)
+    # took the tests' input and closed their menus until the watcher pressed Wait: three tests
+    # failed that way in one shard (PEN-298). The tests that failed then run again, once, and
+    # only then; a failure with no dialog behind it fails the job at once.
+    if [ "$again" = 0 ] && [ -s "$answered" ]; then
+      failed="$(failed_tests)"
+      if [ -n "$failed" ]; then
+        again=1
+        echo "::warning::a dialog took the focus while the tests ran; running the ones that failed again, once: $failed"
+        args=("$runner.class=$failed")
+        : > "$answered"
+        continue
+      fi
+    fi
     return 1
   done
+}
+
+# The tests that failed in the last run, as the runner's `class` argument takes them
+# (`Class#method`, comma-separated), from Gradle's results.
+failed_tests() {
+  local results="$ROOT/apps/android/app/build/outputs/androidTest-results/connected/debug"
+  [ -d "$results" ] || return 0
+  find "$results" -name '*.xml' -exec cat {} + 2> /dev/null |
+    sed -n -e 's/.*<testcase name="\([^"]*\)" classname="\([^"]*\)".*/T \2#\1/p' -e 's/.*<failure.*/F/p' -e 's/.*<error.*/F/p' |
+    awk '/^T /{ t = $2 } /^F$/{ if (t != "" && !seen[t]++) out = out (out ? "," : "") t } END { if (out) print out }' || true
 }
 
 # The lock: one CI emulator on this Mac at a time, since every runner uses the same two ports.

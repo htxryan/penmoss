@@ -77,6 +77,26 @@ echo 'image.sysdir.1=system-images/android-37.0/google_apis/arm64-v8a/' >"$ANDRO
 const GRADLEW = `#!/bin/sh
 echo "gradlew $*" >>"$STUB_LOG"
 echo "gradle-env ANDROID_SERIAL=$ANDROID_SERIAL ANDROID_ADB_SERVER_PORT=$ANDROID_ADB_SERVER_PORT" >>"$STUB_LOG"
+# STUB_DIALOG_FAILS: the first test run meets the launcher's "isn't responding" dialog and two of
+# its tests fail (their results as Gradle writes them); a later run passes, unless set to "always".
+case "$*" in *connectedDebugAndroidTest*)
+  if [ -n "\${STUB_DIALOG_FAILS:-}" ]; then
+    runs=$(( $(cat "$STUB_DIR/test-runs" 2>/dev/null || echo 0) + 1 )); echo $runs >"$STUB_DIR/test-runs"
+    if [ "$runs" = 1 ] || [ "$STUB_DIALOG_FAILS" = always ]; then
+      # The dialog comes up, and the run lasts until the watcher has answered it and said so,
+      # however long a loaded runner takes to look: up to 30 s.
+      if [ "$runs" = 1 ]; then
+        echo 2 >"$STUB_DIR/anr"
+        n=0
+        while ! cat "$RUNNER_TEMP"/dialogs-*.log 2>/dev/null | grep -q 'pressed Wait' && [ $n -lt 300 ]; do sleep 0.1; n=$((n + 1)); done
+      fi
+      results=app/build/outputs/androidTest-results/connected/debug
+      mkdir -p "$results"
+      printf '%s\\n' '<testsuite>' '<testcase name="draws" classname="app.A" time="1">' '<failure>java.lang.IllegalArgumentException: Targeted input event injection</failure>' '</testcase>' '<testcase name="passes" classname="app.A" time="1"/>' '<testcase name="opens" classname="app.B" time="1">' '<failure>no menu</failure>' '</testcase>' '</testsuite>' >"$results/TEST-stub.xml"
+      exit 1
+    fi
+  fi ;;
+esac
 [ -n "\${STUB_TESTS_FAIL:-}" ] && exit 1
 exit 0
 `;
@@ -351,8 +371,33 @@ describe(
       await f.makeAvd();
       const r = await f.run(['test'], { STUB_TESTS_FAIL: '1' });
       assert.notEqual(r.status, 0);
+      // No dialog came up: a failure is the tests', and they don't run again.
+      assert.equal(r.calls.filter((c) => c.includes(':app:connectedDebugAndroidTest')).length, 1);
       assert.ok(r.calls.includes('adb -s emulator-5580 emu kill'));
       assert.equal(f.emulatorRunning(), false);
+    });
+
+    it('runs the tests that failed again, once, when a dialog took the focus while they ran (PEN-298)', async () => {
+      const f = fixture();
+      await f.makeAvd();
+      const r = await f.run(['test'], { STUB_DIALOG_FAILS: '1' });
+      assert.equal(r.status, 0, r.stdout);
+      assert.match(r.stdout, /wasn't responding during the tests: pressed Wait/);
+      const runs = r.calls.filter((c) => c.includes(':app:connectedDebugAndroidTest'));
+      assert.equal(runs.length, 2, r.calls.join('\n'));
+      assert.match(
+        runs[1],
+        /-Pandroid\.testInstrumentationRunnerArguments\.class=app\.A#draws,app\.B#opens$/,
+      );
+      assert.match(r.stdout, /::warning::a dialog took the focus while the tests ran/);
+    });
+
+    it('fails when the tests fail again after the dialog, and never runs them a third time', async () => {
+      const f = fixture();
+      await f.makeAvd();
+      const r = await f.run(['test'], { STUB_DIALOG_FAILS: 'always' });
+      assert.notEqual(r.status, 0);
+      assert.equal(r.calls.filter((c) => c.includes(':app:connectedDebugAndroidTest')).length, 2);
     });
 
     it('gives up on a boot after its bound, and kills the emulator', async () => {
