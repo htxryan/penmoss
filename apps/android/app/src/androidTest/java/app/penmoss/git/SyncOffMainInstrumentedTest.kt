@@ -92,6 +92,8 @@ class SyncOffMainInstrumentedTest {
         assertTrue("StrictMode heard nothing: is DebugStrictMode installed?", violations.any(::isProbe))
         violations.removeAll(::isProbe)
         val janky = frames.count { it }
+        // The others are logged: the main thread's disk reads that aren't the sync's (PEN-292's evidence).
+        violations.filterNot(::isSyncs).forEach { Log.i(TAG, "not the sync's: ${it.stackTraceToString().lines().take(12).joinToString(" | ")}") }
         val evidence = "PEN-292: ${frames.size} frames during $PASSES syncs, $janky janky (${if (frames.isEmpty()) 0 else janky * 100 / frames.size}%); main thread late by $lag; " +
             "${violations.size} main-thread disk reads or writes in all, ${violations.count(::isSyncs)} of them the sync's"
         Log.i(TAG, evidence)
@@ -111,9 +113,14 @@ class SyncOffMainInstrumentedTest {
 
     private fun isProbe(violation: Throwable): Boolean = violation.stackTrace.any { it.methodName == "probe" }
 
-    /** A violation whose stack runs through the sync's own code. */
+    /**
+     * A violation whose stack runs through the sync's own code: the pass and its work, the sync
+     * store, the engine's API and channel, or the registry read from disk. A screen's own read on
+     * the main thread (another test's Settings screen left open, redrawing) is not the sync's.
+     */
     private fun isSyncs(violation: Throwable): Boolean = violation.stackTrace.any { frame ->
-        SYNC_CODE.any { frame.className.startsWith(it) }
+        SYNC_CODE.any { frame.className.startsWith(it) } ||
+            (frame.className == "app.penmoss.engine.git.GitNotebooks" && frame.methodName == "loadRegistry")
     }
 
     /** A new notebook in an empty repository on the phone, as Setting Up makes one. */
@@ -202,14 +209,15 @@ class SyncOffMainInstrumentedTest {
         const val PASSES = 6
         const val COPIES_PER_PASS = 15
 
-        /** The sync's code: the pass and its work, Room's store, the engine and its channel, the registry. */
+        /** The sync's code: the pass and its work, the sync store, the engine's API, channel and source. */
         val SYNC_CODE = listOf(
             "app.penmoss.sync.",
-            "app.penmoss.data.",
-            "app.penmoss.engine.",
+            "app.penmoss.engine.sync.",
+            "app.penmoss.data.RoomSyncStore",
+            "app.penmoss.engine.git.GitNotebookApi",
+            "app.penmoss.engine.git.GitChannel",
+            "app.penmoss.engine.git.GitEngine",
             "app.penmoss.git.GitSource",
-            "app.penmoss.git.GitNotebookHub",
-            "androidx.room.",
         )
     }
 }

@@ -93,7 +93,10 @@ internal fun rememberGitNotebooks(
         busy = busy,
         message = message,
         needsName = needsName,
-        signingKey = remember(tick, views) { runCatching { hub.signingKey() }.getOrNull() },
+        // Read from the Keystore off the main thread (PEN-292), the last read shown meanwhile.
+        signingKey = androidx.compose.runtime.produceState(hub.signingKeyKnown, tick, views) {
+            value = runCatching { hub.signingKey() }.getOrNull()
+        }.value,
         copyTags = copyTags,
         inStep = inStep,
     )

@@ -599,7 +599,15 @@ class GitNotebookHub(
     }
 
     /** The public half of this phone's signing key, for GitHub; null until one is made. */
-    fun signingKey(): String? = notebooks.signingKeyLine(label)
+    /** This phone's signing key as last read, so a screen shows it at once; null until [signingKey] has read it. */
+    @Volatile
+    var signingKeyKnown: String? = null
+        private set
+
+    /** This phone's signing key line, read from the Keystore off the main thread (PEN-292). */
+    suspend fun signingKey(): String? = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        notebooks.signingKeyLine(label).also { signingKeyKnown = it }
+    }
 
     /**
      * Makes a new signing key of [type], replacing this phone's: commits are signed with it from
