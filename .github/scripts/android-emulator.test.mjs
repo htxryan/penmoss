@@ -349,6 +349,21 @@ describe(
       assert.doesNotMatch(r.stdout, /the second time either/);
     });
 
+    it('boots again as soon as Wait has not helped three times, not after the whole settle (A1804)', async () => {
+      const f = fixture();
+      await f.makeAvd();
+      const r = await f.run(['test'], { STUB_ANR_FIRST_BOOT: '1' });
+      assert.equal(r.status, 0, r.stdout);
+      assert.match(r.stdout, /didn't settle: its dialog came back after 3 presses of Wait/);
+      assert.doesNotMatch(r.stdout, /didn't settle in \d+s/);
+      assert.match(r.stdout, /::warning::emulator-5580 didn't settle; starting it again/);
+      const boots = r.calls.flatMap((c, i) => (c.startsWith('emulator ') ? [i] : []));
+      assert.equal(boots.length, 2, r.calls.join('\n'));
+      const taps = r.calls.slice(boots[0], boots[1]).filter((c) => c.includes('shell input tap'));
+      assert.equal(taps.length, 3, r.calls.join('\n'));
+      assert.match(r.stdout, /\[emulator\] settled in \d+s/);
+    });
+
     it("uses 5580 and adb's 5050 even when a slot's settings are in the environment", async () => {
       const f = fixture();
       await f.makeAvd();
