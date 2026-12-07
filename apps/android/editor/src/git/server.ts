@@ -574,7 +574,12 @@ export class LocalServer {
       }
       case 'restoreVersion':
       case 'revertVersion':
-        return this.restoreVersion(noteIdOf(args), versionOf(args), op === 'revertVersion');
+        return this.restoreVersion(
+          noteIdOf(args),
+          versionOf(args),
+          op === 'revertVersion',
+          commitOf(args),
+        );
       // History (G6, A831): the commits that touched the note's logs.
       case 'history':
         return done(
@@ -602,6 +607,7 @@ export class LocalServer {
           await this.notebook.versionDetail(
             this.notebook.noteIdOf(noteIdOf(args)),
             versionOf(args),
+            commitOf(args),
           ),
         );
       case 'saveVersion': {
@@ -716,6 +722,7 @@ export class LocalServer {
     id: string,
     version: number,
     revert: boolean,
+    commit: string | undefined,
   ): Promise<NotebookAnswer> {
     try {
       await this.hooks.confirmRestore(id, version, revert);
@@ -723,8 +730,8 @@ export class LocalServer {
       return ownerRefusal(error);
     }
     const restored = revert
-      ? await this.notebook.revertVersion(id, version)
-      : await this.notebook.restoreVersion(id, version);
+      ? await this.notebook.revertVersion(id, version, commit)
+      : await this.notebook.restoreVersion(id, version, commit);
     await this.engine.exclusive(() => this.hooks.changed());
     return done(restored);
   }
@@ -1902,6 +1909,15 @@ function folderIdOf(args: Body): string {
 }
 
 /** The version a History call names. */
+/** The commit that made the version, when the app names it so (History's list is windowed, PEN-298). */
+function commitOf(args: Body): string | undefined {
+  const commit = args['commit'];
+  if (commit === undefined || commit === null || commit === '') return undefined;
+  if (typeof commit !== 'string' || !/^[0-9a-f]{40}$/.test(commit))
+    throw new LocalError(400, 'invalid_request', 'Invalid commit id');
+  return commit;
+}
+
 function versionOf(args: Body): number {
   const version = args['version'];
   if (typeof version !== 'number' || !Number.isSafeInteger(version) || version < 1)

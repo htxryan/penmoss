@@ -1091,8 +1091,8 @@ export class LocalNotebook {
   }
 
   /** `GET /api/notes/:id/versions/:version`. */
-  versionDetail(id: string, version: number) {
-    return this.versioner.versionDetail(id, version);
+  versionDetail(id: string, version: number, commit?: string) {
+    return this.versioner.versionDetail(id, version, commit);
   }
 
   /**
@@ -1104,16 +1104,16 @@ export class LocalNotebook {
   }
 
   /** `POST /api/notes/:id/versions/:version/restore` (A80): its content back, as a new change. */
-  restoreVersion(id: string, version: number) {
-    return this.versioner.restoreVersion(id, version);
+  restoreVersion(id: string, version: number, commit?: string) {
+    return this.versioner.restoreVersion(id, version, commit);
   }
 
   /**
    * `POST /api/notes/:id/versions/:version/revert` (A81): undoes what that commit changed in the
    * note, keeping every later edit; overlaps are reported as conflicts and left as they are.
    */
-  revertVersion(id: string, version: number) {
-    return this.versioner.revertVersion(id, version);
+  revertVersion(id: string, version: number, commit?: string) {
+    return this.versioner.revertVersion(id, version, commit);
   }
 
   // --- agent activity (#172, A920) ---

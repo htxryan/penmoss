@@ -205,7 +205,7 @@ class HistoryModel(
                         loading = false,
                         problem = null,
                         history = history,
-                        selected = kept(it.selected, history) ?: history.versions.firstOrNull()?.id,
+                        selected = kept(it.selected, it.history, history) ?: history.versions.firstOrNull()?.id,
                         detail = null,
                         detailError = null,
                         showWhole = false,
@@ -236,7 +236,7 @@ class HistoryModel(
                             "Version history could not read this notebook’s git history."
                         },
                         history = history,
-                        selected = if (history != null) kept(it.selected, history) ?: history.versions.firstOrNull()?.id else it.selected,
+                        selected = if (history != null) kept(it.selected, it.history, history) ?: history.versions.firstOrNull()?.id else it.selected,
                     )
                 }
                 state.value.selected?.let { selected -> if (state.value.detail?.id != selected) select(selected) }
@@ -244,8 +244,19 @@ class HistoryModel(
         }
     }
 
-    private fun kept(selected: Long?, history: NoteHistory): Long? =
-        selected?.takeIf { id -> history.versions.any { it.id == id } }
+    /**
+     * The version chosen before, in [history]: by the commit that made it, since a list's ids are
+     * its own (only the rows shown are listed, PEN-298) and move when a version is added.
+     */
+    private fun kept(selected: Long?, before: NoteHistory?, history: NoteHistory): Long? {
+        if (selected == null) return null
+        val commit = before?.versions?.firstOrNull { it.id == selected }?.commit.orEmpty()
+        if (commit.isNotEmpty()) return history.versions.firstOrNull { it.commit == commit }?.id
+        return selected.takeIf { id -> history.versions.any { it.id == id } }
+    }
+
+    /** The commit that made [version] in the list shown, or "" where the list has none. */
+    private fun commitOf(version: Long): String = state.value.history?.versions?.firstOrNull { it.id == version }?.commit.orEmpty()
 
     private suspend fun keep(history: NoteHistory) {
         app.penmoss.engine.attempt { store.editor.cacheHistory(noteId, PenmossJson.encodeToString(NoteHistory.serializer(), history)) }
@@ -289,7 +300,7 @@ class HistoryModel(
         work.launch {
             state.update { it.copy(selected = version, detailError = null, detailLoading = true, showWhole = false) }
             try {
-                val detail = api.versionDetail(noteId, version)
+                val detail = api.versionDetailAt(noteId, version, commitOf(version))
                 state.update { if (it.selected == version) it.copy(detail = detail, detailLoading = false) else it.copy(detailLoading = false) }
             } catch (error: CancellationException) {
                 throw error
@@ -327,7 +338,7 @@ class HistoryModel(
             var exchanged = true
             val said = try {
                 flushEditor()
-                val result = api.restoreVersion(noteId, version)
+                val result = api.restoreVersionAt(noteId, version, commitOf(version))
                 exchanged = exchangeNow() != null
                 val whenOf = state.value.history?.versions?.firstOrNull { it.id == version }?.createdAt
                 if (result.changed) {
@@ -360,7 +371,7 @@ class HistoryModel(
             var exchanged = true
             val said = try {
                 flushEditor()
-                val result = api.revertVersion(noteId, version)
+                val result = api.revertVersionAt(noteId, version, commitOf(version))
                 exchanged = exchangeNow() != null
                 conflicts = result.conflicts
                 val n = conflicts.size

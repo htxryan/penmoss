@@ -146,6 +146,43 @@ class HistoryModelTest {
         assertEquals(emptyList<List<String>>(), asked.toList())
     }
 
+    /**
+     * A list's ids are its own (only the rows shown are listed, PEN-298): a version is read and
+     * restored by its commit, and the one chosen stays chosen when a new version moves the ids.
+     */
+    @Test
+    fun aVersionIsNamedByItsCommitAndStaysChosenWhenIdsMove() = runBlocking {
+        val (a, b, c) = listOf("a", "b", "c").map { it.repeat(40) }
+        var listed = app.penmoss.engine.api.NoteHistory(listOf(app.penmoss.engine.api.NoteVersion(2, commit = b, summary = "B"), app.penmoss.engine.api.NoteVersion(1, commit = a, summary = "A")))
+        val calls = CopyOnWriteArrayList<String>()
+        val byCommit = object : app.penmoss.engine.api.PenmossApi by api {
+            override suspend fun versionList(noteId: String) = listed
+
+            override suspend fun versionDetailAt(noteId: String, version: Long, commit: String): app.penmoss.engine.api.VersionDetail {
+                calls += "detail $version ${commit.take(1)}"
+                return app.penmoss.engine.api.VersionDetail(version)
+            }
+
+            override suspend fun restoreVersionAt(noteId: String, version: Long, commit: String): app.penmoss.engine.api.RestoredVersion {
+                calls += "restore $version ${commit.take(1)}"
+                // The restore is a new version: the list's ids move down one.
+                listed = app.penmoss.engine.api.NoteHistory(listOf(app.penmoss.engine.api.NoteVersion(2, commit = c, summary = "C"), app.penmoss.engine.api.NoteVersion(1, commit = b, summary = "B")))
+                return app.penmoss.engine.api.RestoredVersion(changed = true)
+            }
+        }
+        val job = SupervisorJob()
+        val model = HistoryModel("n", store, byCommit, flushEditor = {}, exchangeNow = { null }, scope = CoroutineScope(coroutineContext + job), now = { 1761376900000L })
+        try {
+            model.load()
+            withTimeout(5_000) { model.ui.first { it.detail?.id == 2L } }
+            model.restore(2)
+            withTimeout(5_000) { model.ui.first { !it.busy && it.history?.versions?.first()?.commit == c && it.detail?.id == 1L } }
+            assertEquals(listOf("detail 2 b", "restore 2 b", "detail 1 b"), calls.toList())
+        } finally {
+            job.cancelAndJoin()
+        }
+    }
+
     @Test
     fun theRowSaysWhatEachVersionChanged() {
         val saved = app.penmoss.engine.api.NoteVersion(2, reason = "manual", summary = "")
