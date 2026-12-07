@@ -297,6 +297,9 @@ class GitNotebookHub(
         io.launch { refresh() }
     }
 
+    /** [refresh] for the suspending changes: the registry and the secrets are read off the main thread (PEN-292). */
+    private suspend fun refreshOffMain() = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { refresh() }
+
     private fun refresh() {
         listed.value = runCatching { notebooks.list() }.getOrDefault(emptyList())
         listRead.value = true
@@ -500,7 +503,7 @@ class GitNotebookHub(
 
     suspend fun add(remote: String, branch: String?, dir: String?, name: String?, token: String?): AddResult {
         val result = notebooks.add(remote, branch, dir, name, token)
-        refresh()
+        refreshOffMain()
         if (result is AddResult.Added) {
             io.launch { source(result.notebook.localId).syncNow() }
             scheduleWork()
@@ -527,7 +530,7 @@ class GitNotebookHub(
         oldCopiesMap.update { it - localId }
         withheldMap.update { it - localId }
         keptMap.update { it - localId }
-        refresh()
+        refreshOffMain()
         scheduleWork()
         if (prefs.getString(JOURNAL, null) == localId) prefs.edit { remove(JOURNAL) }
     }
@@ -585,18 +588,26 @@ class GitNotebookHub(
         notebooks.setSignCommits(localId, on)
         // Once the write succeeded (PEN-175): a key that could not be made records nothing.
         app.penmoss.analytics.SettingEvents.recordValue("git.signCommits", on)
-        refresh()
+        refreshOffMain()
     }
 
     /** This notebook's own commit name and email (#170 F6); null for both is this phone's. */
     suspend fun setAuthor(localId: String, name: String?, email: String?): GitNotebookView {
         val view = notebooks.setAuthor(localId, name, email)
-        refresh()
+        refreshOffMain()
         return view
     }
 
     /** The public half of this phone's signing key, for GitHub; null until one is made. */
-    fun signingKey(): String? = notebooks.signingKeyLine(label)
+    /** This phone's signing key as last read, so a screen shows it at once; null until [signingKey] has read it. */
+    @Volatile
+    var signingKeyKnown: String? = null
+        private set
+
+    /** This phone's signing key line, read from the Keystore off the main thread (PEN-292). */
+    suspend fun signingKey(): String? = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        notebooks.signingKeyLine(label).also { signingKeyKnown = it }
+    }
 
     /**
      * Makes a new signing key of [type], replacing this phone's: commits are signed with it from
@@ -605,7 +616,7 @@ class GitNotebookHub(
     suspend fun newSigningKey(type: app.penmoss.engine.git.CommitKeyType = app.penmoss.engine.git.CommitKeyType.P256) {
         val keys = signingKeys ?: throw GitRefusal("signing", "Sync stopped: signing. This phone cannot keep a signing key.")
         kotlinx.coroutines.withContext(Dispatchers.IO) { keys.create(type) }
-        refresh()
+        refreshOffMain()
     }
 
     /** One notebook's source: made on first use, kept while the process lives. */
@@ -653,10 +664,11 @@ class GitNotebookHub(
 
     /** The periodic run while there are notebooks (A881), off the main thread. */
     fun scheduleWork() {
-        val entries = notebooks.entries()
-        // A phone that never had a git notebook never touches WorkManager for them.
-        if (entries.isEmpty() && !prefs.getBoolean(SCHEDULED, false)) return
+        // The registry and the preferences are read here too, never on the caller's thread (PEN-292).
         io.launch {
+            val entries = notebooks.entries()
+            // A phone that never had a git notebook never touches WorkManager for them.
+            if (entries.isEmpty() && !prefs.getBoolean(SCHEDULED, false)) return@launch
             runCatching { scheduler.schedule(entries) }
             prefs.edit { putBoolean(SCHEDULED, entries.isNotEmpty()) }
         }

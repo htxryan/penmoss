@@ -13,6 +13,7 @@ import app.penmoss.engine.bridge.DirectoryEntry
 import app.penmoss.engine.bridge.PageNote
 import app.penmoss.engine.sync.Exchange
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -539,5 +540,23 @@ class NoteStoreTest {
         assertEquals(0, store.conflicts.observeKeptCount().first())
         // Rows no longer kept apart refuse a second answer.
         assertFalse(store.conflicts.saveNoCopy("n", set.edits.map { it.id }, NoteStore.NoCopy.INCOMPLETE))
+    }
+
+    @Test
+    fun theNoteListGoesOnOnlyWhenAColumnItShowsChanges() = kotlinx.coroutines.runBlocking {
+        // PEN-292: a sync writes cursors and clocks to every note it reads; the list stays put.
+        store.saveChanges(ChangesPage(clock = 1, notes = listOf(ChangedNote("a", 1, "Groceries", "eggs", 100))))
+        val lists = kotlinx.coroutines.channels.Channel<List<NoteListRow>>(kotlinx.coroutines.channels.Channel.UNLIMITED)
+        val watching = launch(kotlinx.coroutines.Dispatchers.IO) { store.editor.observeList().collect { lists.send(it) } }
+        try {
+            assertEquals(listOf("Groceries"), kotlinx.coroutines.withTimeout(5_000) { lists.receive() }.map { it.title })
+            db.notes().updateContentState("a", cursor = "c2", epoch = "e2", contentClock = 1, gone = false)
+            assertNull(kotlinx.coroutines.withTimeoutOrNull(1_000) { lists.receive() })
+            // A title it shows: the list goes on (so the quiet above was the filter, not a deaf flow).
+            store.saveChanges(ChangesPage(clock = 2, notes = listOf(ChangedNote("a", 2, "Groceries!", "eggs", 200))))
+            assertEquals(listOf("Groceries!"), kotlinx.coroutines.withTimeout(5_000) { lists.receive() }.map { it.title })
+        } finally {
+            watching.cancel()
+        }
     }
 }

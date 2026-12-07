@@ -79,4 +79,19 @@ class GitCadenceTest {
         val only = notebooks(dir).entries().single()
         assertEquals(12 to 1, only.pushDelayS to only.pullEveryMin)
     }
+
+    @Test
+    fun theRegistryIsReadFromDiskOnceThenFromMemory() = runBlocking {
+        // PEN-292: after warm(), the main thread's reads (Journal, Settings) touch no file.
+        val dir = temp.newFolder()
+        File(dir, "git-notebooks.json").writeText("""{"version":2,"notebooks":[${entry(1, 12, 1)}]}""")
+        val registry = notebooks(dir)
+        registry.warm()
+        File(dir, "git-notebooks.json").delete()
+        assertEquals(listOf("N1"), registry.entries().map { it.name })
+        // Its own writes are read back from memory and from the file alike.
+        registry.update("01JBQQQQ000000000000000001", pushDelayS = 30, pullEveryMin = 5)
+        assertEquals(30 to 5, registry.entry("01JBQQQQ000000000000000001")!!.let { it.pushDelayS to it.pullEveryMin })
+        assertEquals(30 to 5, notebooks(dir).entry("01JBQQQQ000000000000000001")!!.let { it.pushDelayS to it.pullEveryMin })
+    }
 }

@@ -24,6 +24,12 @@ import { writeFileSync } from 'node:fs';
 import { resolve as resolvePath } from 'node:path';
 import * as Y from '@y/y';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+
+// The tree's quiet path reads nothing (PEN-292): readWorkspace as it is, watched.
+vi.mock('@penmoss/model/workspace', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@penmoss/model/workspace')>();
+  return { ...real, readWorkspace: vi.fn(real.readWorkspace) };
+});
 import { memoryEngineKv } from '@penmoss/git-notebook/host';
 import { BridgeTransport } from '../src/git/bridge-transport';
 import { Channel, ChannelError, type FramePort } from '../src/git/channel';
@@ -281,6 +287,34 @@ describe('frames (A873)', () => {
 });
 
 describe('the notes server (A874)', () => {
+  it('answers a tree that has not moved without reading the notebook again (PEN-292)', async () => {
+    const remote = new MemoryRemote();
+    const phone = fakeApp({ remote });
+    await phone.app.call('open', {
+      notebookId: NOTEBOOK,
+      name: 'Work',
+      create: true,
+      host: 'github.com',
+      label: 'Penmoss for Android (Pixel)',
+      front: true,
+    });
+    expect((await settle(phone.app)).phase).toBe('synced');
+    const hash = (await phone.call('tree')).json?.['hash'] as string;
+    vi.mocked(readWorkspace).mockClear();
+    // A pass with nothing new: the same hash, and nothing listed to work it out.
+    expect((await phone.call('tree', { since: hash })).json).toEqual({ hash, unchanged: true });
+    expect((await phone.call('changes', { since: Number.MAX_SAFE_INTEGER })).status).toBe(200);
+    expect(vi.mocked(readWorkspace)).not.toHaveBeenCalled();
+    // A change: the next pass gets the whole tree, with it.
+    await phone.call('createFolder', { id: FOLDER, name: 'Plans', parentId: null });
+    const moved = (await phone.call('tree', { since: hash })).json;
+    expect(moved?.['unchanged']).toBeUndefined();
+    expect(moved?.['hash']).not.toBe(hash);
+    expect((moved?.['folders'] as Array<{ name: string }>).map((folder) => folder.name)).toEqual([
+      'Plans',
+    ]);
+  });
+
   it('makes a notebook, takes a note the phone made, files it, pushes it, and the Mac reads it', async () => {
     const remote = new MemoryRemote();
     const phone = fakeApp({ remote });
