@@ -99,13 +99,27 @@ const handleText: Handle = (node: Text, parent, state, info) => {
  * the answer for the same inputs never changes. Most paragraphs are the same from one render of a
  * note to the next (a sync after an edit, History's versions, a read after a write), and escaping
  * is most of what writing them costs (A1786).
+ *
+ * Kept in two generations of `ESCAPED_KEPT` each: new answers go into `recent`, a hit in `older`
+ * moves into `recent`, and a full `recent` becomes `older`. Dropping one entry at a time from a
+ * full Map made every miss skip the holes at its front, which was most of the time a 10,000-note
+ * notebook's first sync spent writing Markdown on Android (PEN-298).
  */
-const escaped = new Map<string, string>();
-const ESCAPED_MAX = 20_000;
+const ESCAPED_KEPT = 10_000;
+let recent = new Map<string, string>();
+let older = new Map<string, string>();
 
 /** Empties the escaped-text cache: for the budget that times writing with and without it. */
 export function forgetEscapedText(): void {
-  escaped.clear();
+  recent = new Map();
+  older = new Map();
+}
+
+function keep(key: string, value: string): void {
+  recent.set(key, value);
+  if (recent.size < ESCAPED_KEPT) return;
+  older = recent;
+  recent = new Map();
 }
 
 function escapeText(text: string, node: Text, state: State, info: Info): string {
@@ -125,15 +139,15 @@ function escapeText(text: string, node: Text, state: State, info: Info): string 
     (node.data as Record<string, unknown> | undefined)?.[ESCAPE_OPEN_AUTOLINK] ? '1' : '',
     text,
   ]);
-  const known = escaped.get(key);
-  if (known !== undefined) {
-    escaped.delete(key);
-    escaped.set(key, known);
-    return known;
+  const known = recent.get(key);
+  if (known !== undefined) return known;
+  const kept = older.get(key);
+  if (kept !== undefined) {
+    keep(key, kept);
+    return kept;
   }
   const value = escapeTextNow(text, node, state, info);
-  escaped.set(key, value);
-  if (escaped.size > ESCAPED_MAX) escaped.delete(escaped.keys().next().value!);
+  keep(key, value);
   return value;
 }
 

@@ -34,7 +34,12 @@ data class GitHubAccount(val login: String?, val primary: Boolean)
  * notebook added with an account keeps its own copy of that account's token, so forgetting an
  * account here never stops a notebook syncing.
  */
-class GitHubTokenStore(private val prefs: SharedPreferences, private val box: SecretBox) {
+class GitHubTokenStore(prefs: () -> SharedPreferences, private val box: SecretBox) {
+    constructor(prefs: SharedPreferences, box: SecretBox) : this({ prefs }, box)
+
+    /** Opened at first use: the app makes the store on the main thread as it starts (PEN-298). */
+    private val prefs: SharedPreferences by lazy(prefs)
+
     private val listeners = java.util.concurrent.CopyOnWriteArrayList<() -> Unit>()
 
     /** The primary account's token: Send Feedback's. */
@@ -49,7 +54,7 @@ class GitHubTokenStore(private val prefs: SharedPreferences, private val box: Se
     fun accounts(): List<GitHubAccount> =
         (if (hasToken) listOf(GitHubAccount(login(), primary = true)) else emptyList()) + othersSealed().map { GitHubAccount(it.first, primary = false) }
 
-    private val current = kotlinx.coroutines.flow.MutableStateFlow(accounts())
+    private val current by lazy { kotlinx.coroutines.flow.MutableStateFlow(accounts()) }
 
     /** [accounts], kept current as an account is saved, removed or made primary: what screens show. */
     val liveAccounts: kotlinx.coroutines.flow.StateFlow<List<GitHubAccount>> get() = current

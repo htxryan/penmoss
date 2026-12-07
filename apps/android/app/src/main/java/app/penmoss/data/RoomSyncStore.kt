@@ -162,8 +162,10 @@ class RoomSyncStore(
     override suspend fun saveExchange(result: ExchangeResult) = db.withTransaction {
         val id = result.noteId
         notes.insertIgnore(NoteEntity(id))
-        // The copy this phone held before the reply: the one its edits were made on.
-        val held = notes.note(id)?.epoch
+        // The row as it was before the reply (only `updates` changes until it is written below):
+        // its epoch is the copy this phone held, the one its edits were made on.
+        val note = notes.note(id)!!
+        val held = note.epoch
         if (result.replaceAllSynced) {
             val replaced = result.kind == ExchangeResult.Kind.RESET || result.kind == ExchangeResult.Kind.GONE
             // A restore or a deletion replaced the copy this phone's edits were made on: what the
@@ -175,7 +177,6 @@ class RoomSyncStore(
         if (result.confirmPending.isNotEmpty()) updates.delete(result.confirmPending)
         if (result.conflictPending.isNotEmpty()) updates.markConflict(result.conflictPending, held)
         result.append?.let { updates.insert(UpdateEntity(noteId = id, state = UpdateEntity.SYNCED, update = it)) }
-        val note = notes.note(id)!!
         // After a restore, edits made on the old copy since the request went out are kept apart too.
         result.epoch?.let { updates.markStale(id, it) }
         notes.updateContentState(

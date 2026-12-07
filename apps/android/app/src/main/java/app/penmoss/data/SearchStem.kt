@@ -24,8 +24,27 @@ internal object SearchStem {
         else -> 4
     }
 
-    /** Core's `stemTerm`. */
+    /** How many terms' stems are kept: a notebook's words repeat, note after note. */
+    private const val KEPT = 16_384
+
+    /** Each term's stem, the most recently used [KEPT] of them. */
+    private val kept = object : LinkedHashMap<String, String>(KEPT, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?) = size > KEPT
+    }
+
+    /**
+     * Core's `stemTerm`, kept for the terms seen lately: the porter step's regular expressions
+     * took a fifth of Room's time in a first sync of 10,000 notes, each note's words stemmed
+     * again inside its write (PEN-298).
+     */
     fun stem(term: String): String {
+        synchronized(kept) { kept[term] }?.let { return it }
+        val stemmed = stemNow(term)
+        synchronized(kept) { kept[term] = stemmed }
+        return stemmed
+    }
+
+    private fun stemNow(term: String): String {
         val masked = StringBuilder()
         var i = 0
         var ascii = true

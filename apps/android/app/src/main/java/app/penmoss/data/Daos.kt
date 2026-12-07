@@ -506,7 +506,7 @@ interface UpdateDao {
 
     /** Notes holding edits kept apart that no conflict copy holds yet (A323). */
     @Query("SELECT COUNT(DISTINCT noteId) FROM updates WHERE state = 2")
-    fun observeConflictNotes(): Flow<Int>
+    suspend fun conflictNotes(): Int
 }
 
 @Dao

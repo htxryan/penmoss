@@ -69,6 +69,7 @@ import { isRecord } from '@penmoss/core/guards';
 import {
   addPropertyOptions,
   readPropertySchema,
+  noteFolderOf,
   readWorkspace,
   setPropertySchemaEntry,
 } from '@penmoss/model/workspace';
@@ -349,10 +350,9 @@ export class LocalNotebook {
     folderId?: string | null,
   ): Readonly<NoteInfo> | null {
     if (isPurged(this.workspace, id)) return null;
-    const filed =
-      folderId !== undefined
-        ? folderId
-        : (readWorkspace(this.workspace).notes.find((note) => note.id === id)?.folderId ?? null);
+    // The one note's entry, never the whole registry: a batch describing every note of a
+    // notebook of 10,000 read it whole for each, two thirds of 41 s (PEN-298).
+    const filed = folderId !== undefined ? folderId : noteFolderOf(this.workspace, id);
     return this.notes.info(id, filed);
   }
 

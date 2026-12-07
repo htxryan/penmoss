@@ -98,7 +98,7 @@ class DeviceGraph(
      * git notebook's screens, sealed by the Keystore and kept across sign-out.
      */
     val githubToken: app.penmoss.github.GitHubTokenStore =
-        app.penmoss.github.GitHubTokenStore(context.getSharedPreferences(app.penmoss.github.GitHubTokenStore.PREFS, Context.MODE_PRIVATE), box)
+        app.penmoss.github.GitHubTokenStore({ context.getSharedPreferences(app.penmoss.github.GitHubTokenStore.PREFS, Context.MODE_PRIVATE) }, box)
 
     /**
      * Send feedback files the issue on GitHub from the phone with that token (A1010, A1011); no
@@ -171,7 +171,7 @@ class DeviceGraph(
      */
     val appearance: StateFlow<Appearance> = store.observeSettings().map { state ->
         Appearance.of(ThemeCatalogue.bundled.resolve(state.settings)).copy(interfaceFont = state.settings.interfaceFont)
-    }.stateIn(scope, SharingStarted.Eagerly, Appearance())
+    }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.Eagerly, Appearance())
 
     /**
      * AI Descriptions (PEN-161, A1656): the Anthropic key, sealed by a Keystore key of its own, and
