@@ -14,6 +14,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -132,7 +133,9 @@ class EditorPageServices(
         ime?.let { send(BridgeProtocol.encode(it)) }
         jobs += scope.launch {
             // At once, then at most every directoryEveryMs while sync files notes in.
-            store.periodic.observeDirectory().distinctUntilChanged().conflate().collect { notes ->
+            // The list's mapping and comparison run off the main thread (PEN-292): Room
+            // runs the query again after every write to notes, a sync's too.
+            store.periodic.observeDirectory().distinctUntilChanged().flowOn(kotlinx.coroutines.Dispatchers.Default).conflate().collect { notes ->
                 send(BridgeProtocol.encode(ToEditor.Directory(notes)))
                 delay(directoryEveryMs)
             }

@@ -150,6 +150,11 @@ CI's `android-emulator` job (A1227, [`ci.md`](ci.md) §1) runs the instrumented 
 - **Its own ports:** console 5580 (`emulator-5580`) and adb's server on 5050, so on a Mac it never uses a slot's emulator (5560, 5562) or adb server (5040, 5041), or your own adb on 5037. One CI emulator runs on a machine at a time; a second waits for the first.
 - **What runs:** every test in `app/src/androidTest` except `NoteListJankTest`, whose 60 fps check (A285) means something only on the Pixel. Run that one there, as above.
 - **A failure** uploads `android-emulator-reports`: Gradle's HTML report, the JUnit XML and the emulator's log.
+- **One test on this Mac:** `PENMOSS_EMULATOR_CLASS=app.penmoss.git.SyncOffMainInstrumentedTest sh scripts/heavy.sh android-emulator bash .github/scripts/android-emulator.sh test` boots the same headless emulator and runs only the named classes (`class[#method]`, comma-separated). Run `… android-emulator.sh avd` once first.
+
+## The main thread does no sync work (StrictMode, A1800)
+
+Debug builds install `DebugStrictMode` at start-up: every disk read or write on the main thread is logged (`StrictMode` in logcat) and handed to any listener. `SyncOffMainInstrumentedTest` flings the note list while syncs run and fails on a violation whose stack is the sync's (the pass, Room's store, the engine, the registry). Start-up's own reads (preferences, the log, analytics) are logged but not failed yet.
 
 ## Test the writing screen on the Pixel (T33)
 

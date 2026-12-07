@@ -11,7 +11,6 @@ import app.penmoss.engine.sync.ExchangeResult
 import app.penmoss.engine.sync.SyncEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -25,7 +24,10 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.serialization.SerializationException
 import java.io.IOException
 
@@ -109,11 +111,22 @@ class SyncCoordinator(
     private val afterPass: suspend () -> Unit = {},
     /** Runs before one note is exchanged on its own (an edit, the open note's poll): pictures first (A313). */
     private val beforeNote: suspend () -> Unit = {},
+    /**
+     * Where a pass and a note's exchange do their work (PEN-292): Room, the frames to and from the
+     * engine page, and the pictures' files. The app gives a background dispatcher, so a sync never
+     * holds the main thread; tests leave it to their own. Nothing in the work touches a view: the
+     * open editor hears of an exchange through [exchanges], on its own scope.
+     */
+    private val work: CoroutineContext = EmptyCoroutineContext,
 ) : NoteSync {
     private val _status = MutableStateFlow<SyncStatus>(SyncStatus.Idle)
     val status: StateFlow<SyncStatus> = _status.asStateFlow()
 
-    private val _exchanges = MutableSharedFlow<ExchangeResult>(extraBufferCapacity = 256, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    /**
+     * Never full (PEN-292): a pass emits from [work] while the open editor collects on the main
+     * thread, and a result dropped while it was busy would be a remote change it never shows.
+     */
+    private val _exchanges = MutableSharedFlow<ExchangeResult>(extraBufferCapacity = Int.MAX_VALUE)
 
     /** Every stored exchange, so the open note's editor gets what the server sent. */
     override val exchanges: SharedFlow<ExchangeResult> = _exchanges.asSharedFlow()
@@ -235,15 +248,19 @@ class SyncCoordinator(
     /** Exchanges one note now (opening it, or after an edit). Null when it could not. */
     override suspend fun syncNote(noteId: String): ExchangeResult? = noteMutex.withLock {
         guarded {
-            beforeNote()
-            engine().syncNote(noteId)
+            withContext(work) {
+                beforeNote()
+                engine().syncNote(noteId)
+            }
         }
     }
 
     override suspend fun refreshNote(noteId: String): ExchangeResult? = noteMutex.withLock {
         guarded {
-            beforeNote()
-            engine().refreshNote(noteId)
+            withContext(work) {
+                beforeNote()
+                engine().refreshNote(noteId)
+            }
         }
     }
 
@@ -294,8 +311,10 @@ class SyncCoordinator(
         passRefusals = refusals
         val report = try {
             guarded(isPass = true) {
-                beforePass()
-                engine().sync(prefetch, maxBatches).also { afterPass() }
+                withContext(work) {
+                    beforePass()
+                    engine().sync(prefetch, maxBatches).also { afterPass() }
+                }
             }
         } catch (stopped: Throwable) {
             // A pass WorkManager stopped part way (A329) says nothing new about the network.

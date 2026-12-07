@@ -281,6 +281,19 @@ describe(
       assert.match(bad.stdout, /PENMOSS_EMULATOR_SHARD is 5\/4/);
     });
 
+    it('runs only the named tests when PENMOSS_EMULATOR_CLASS names them (PEN-292)', async () => {
+      const f = fixture();
+      await f.makeAvd();
+      const r = await f.run(['test'], {
+        PENMOSS_EMULATOR_CLASS: 'app.penmoss.git.SyncOffMainInstrumentedTest',
+      });
+      assert.equal(r.status, 0, r.stdout);
+      assert.equal(
+        r.calls.find((c) => c.startsWith('gradlew ')),
+        'gradlew --console=plain :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.penmoss.git.SyncOffMainInstrumentedTest',
+      );
+    });
+
     it("lets the emulator settle before the tests, answering System UI's dialog with Wait (PEN-97)", async () => {
       const f = fixture();
       await f.makeAvd();

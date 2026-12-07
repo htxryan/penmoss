@@ -100,7 +100,11 @@ class EditorStore(
     /** A note's title as the phone holds it; null for one it does not. */
     suspend fun noteTitle(noteId: String): String? = notes.note(noteId)?.title
 
-    fun observeList(): Flow<List<NoteListRow>> = notes.observeList()
+    /**
+     * The note list's rows (PEN-292). Room runs the query again after any write to `notes`, a
+     * sync's cursors and clocks too; the list goes on only when a column it shows changed.
+     */
+    fun observeList(): Flow<List<NoteListRow>> = notes.observeList().distinctUntilChanged()
 
     /**
      * The notes pinned to Quick Access (T51, A946), in pin order: those the phone holds and are
@@ -111,7 +115,7 @@ class EditorStore(
         pins.distinctUntilChanged().flatMapLatest { ids ->
             if (ids.isEmpty()) flowOf(emptyList())
             else notes.observeListOf(ids).map { rows -> rows.associateBy { it.id }.let { byId -> ids.mapNotNull(byId::get) } }
-        }
+        }.distinctUntilChanged()
 
     /**
      * Edits made here that the notebook does not have (unconfirmed, or kept apart as conflicts),

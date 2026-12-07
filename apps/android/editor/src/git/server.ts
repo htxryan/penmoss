@@ -761,8 +761,30 @@ export class LocalServer {
 
   // --- /sync ---
 
+  /**
+   * The last tree's hash and what it was read from (PEN-292): every part of the tree comes from
+   * the replica's WorkspaceDoc or its notes, so while neither has moved the hash stands, and a
+   * pass that brought nothing lists nothing. The replica itself is part of the key, since a new
+   * one starts its counters again.
+   */
+  private treeRead: { replica: object; workspace: number; notes: number; hash: string } | null =
+    null;
+
   /** `GET /sync/tree` (A281), as the server's `syncTreeOf`, with the notebook's settings (A827). */
   tree(since: string | null) {
+    const replica = this.engine.replica;
+    const read = this.treeRead;
+    if (
+      since !== null &&
+      read !== null &&
+      read.hash === since &&
+      read.replica === replica &&
+      read.workspace === replica.workspaceVersion &&
+      read.notes === replica.notesVersion
+    ) {
+      return { hash: since, unchanged: true };
+    }
+    const versions = { workspace: replica.workspaceVersion, notes: replica.notesVersion };
     const workspace = readWorkspace(this.workspace);
     const parents = effectiveParents(workspace.folders);
     const byId = (a: { id: string }, b: { id: string }) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
@@ -815,6 +837,7 @@ export class LocalServer {
         .sort(byId),
     };
     const hash = textHash(JSON.stringify(tree));
+    this.treeRead = { replica, ...versions, hash };
     return hash === since ? { hash, unchanged: true } : { hash, ...tree };
   }
 
@@ -861,8 +884,11 @@ export class LocalServer {
     }
     rows.sort((a, b) => a.clock - b.clock);
     const page = rows.slice(0, CHANGES_PAGE);
+    // Where each note is filed, read only when there is a row to file (PEN-292).
     const filed = new Map(
-      readWorkspace(this.workspace).notes.map((note) => [note.id, note.folderId]),
+      page.length === 0
+        ? []
+        : readWorkspace(this.workspace).notes.map((note) => [note.id, note.folderId]),
     );
     const notes = page.map(({ id, clock }) => {
       if (this.state.gone[id] !== undefined) {

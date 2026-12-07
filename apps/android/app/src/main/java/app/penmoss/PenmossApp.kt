@@ -31,6 +31,8 @@ class PenmossApp : Application(), Configuration.Provider {
 
     override fun onCreate() {
         super.onCreate()
+        // Debug builds log the main thread's disk reads and writes (PEN-292).
+        if (BuildConfig.DEBUG) DebugStrictMode.install()
         // The web clip renderer's own process (PEN-213): a web view that may draw a whole page,
         // with its own web data, and nothing of the app's start-up.
         if (getProcessName().endsWith(app.penmoss.capture.ClipRenderService.PROCESS)) {

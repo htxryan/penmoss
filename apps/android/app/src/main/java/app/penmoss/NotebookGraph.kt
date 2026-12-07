@@ -147,6 +147,8 @@ class NotebookGraph(
         afterPass = work::afterPass,
         beforeNote = work::beforeNote,
         onFailure = { device.errors.report(it) },
+        // Off the main thread (PEN-292): a pass's Room work, frames and files never hold the UI.
+        work = kotlinx.coroutines.Dispatchers.IO,
     )
 
     private val engine = SyncEngine(api, store) { sync.publish(it) }

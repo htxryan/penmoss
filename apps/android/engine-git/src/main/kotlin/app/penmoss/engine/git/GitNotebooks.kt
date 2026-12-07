@@ -220,18 +220,6 @@ class GitNotebooks(
 
     init {
         JGitSetup.install(File(dir, "jgit"))
-        migrateCadence()
-    }
-
-    /**
-     * A registry written before version 2 is written again in version 2, its old default cadences
-     * moved to the new ones (A1013), so a notebook set to 60 s and 2 min later keeps them.
-     */
-    private fun migrateCadence() {
-        val text = runCatching { registryFile.readText() }.getOrNull() ?: return
-        val version = runCatching { json.decodeFromString(Registry.serializer(), text).version }.getOrNull() ?: return
-        if (version >= GitCadence.REGISTRY_VERSION) return
-        runCatching { writeAtomic(registryFile, json.encodeToString(Registry.serializer(), readRegistry())) }
     }
 
     /** Told when the list changes, so Settings reads it again. */
@@ -245,14 +233,37 @@ class GitNotebooks(
 
     // --- the registry and the secrets, written whole and renamed over ---
 
-    private fun readRegistry(): Registry = try {
+    /**
+     * The registry as last read or written (PEN-292): only this class writes the file, so after
+     * the first read every [entries], [entry] and [list] answers from memory, never the disk, and
+     * Compose may ask on the main thread. [warm] makes that first read off the main thread.
+     */
+    @Volatile
+    private var registry: Registry? = null
+
+    private fun readRegistry(): Registry = registry ?: synchronized(this) { registry ?: loadRegistry().also { registry = it } }
+
+    /** Reads the registry from disk once, so later reads on the main thread touch no file (PEN-292). */
+    fun warm() {
+        readRegistry()
+    }
+
+    private fun loadRegistry(): Registry = try {
         val parsed = json.decodeFromString(Registry.serializer(), registryFile.readText())
         // Before version 2, the old default cadence is the new one (A1013).
         val notebooks = if (parsed.version < GitCadence.REGISTRY_VERSION) parsed.notebooks.map(GitCadence::migrated) else parsed.notebooks
-        Registry(GitCadence.REGISTRY_VERSION, notebooks.filter { LOCAL_ID.matches(it.localId) && NOTEBOOK_ID.matches(it.notebookId) && it.purges.all { p -> NOTE_ID.matches(p.id) } && it.keeps.all { k -> NOTE_ID.matches(k.id) } })
+        valid(Registry(GitCadence.REGISTRY_VERSION, notebooks)).also { read ->
+            // A registry written before version 2 is written again in version 2, its old default
+            // cadences moved to the new ones (A1013), so a notebook set to 60 s and 2 min keeps them.
+            if (parsed.version < GitCadence.REGISTRY_VERSION) runCatching { writeAtomic(registryFile, json.encodeToString(Registry.serializer(), read)) }
+        }
     } catch (error: Exception) {
         Registry(GitCadence.REGISTRY_VERSION)
     }
+
+    /** [registry] with only the entries whose ids are well formed, as every read gives it. */
+    private fun valid(registry: Registry): Registry =
+        Registry(GitCadence.REGISTRY_VERSION, registry.notebooks.filter { LOCAL_ID.matches(it.localId) && NOTEBOOK_ID.matches(it.notebookId) && it.purges.all { p -> NOTE_ID.matches(p.id) } && it.keeps.all { k -> NOTE_ID.matches(k.id) } })
 
     private fun writeAtomic(file: File, text: String) {
         dir.mkdirs()
@@ -264,8 +275,15 @@ class GitNotebooks(
         }
     }
 
+    /** Written whole and renamed over, off the main thread (PEN-292). */
     private suspend fun change(edit: (Registry) -> Registry) = changes.withLock {
-        writeAtomic(registryFile, json.encodeToString(Registry.serializer(), edit(readRegistry())))
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { write(edit) }
+    }
+
+    private fun write(edit: (Registry) -> Registry) {
+        val next = edit(readRegistry())
+        writeAtomic(registryFile, json.encodeToString(Registry.serializer(), next))
+        registry = valid(next)
         changed()
     }
 
@@ -278,14 +296,18 @@ class GitNotebooks(
     private fun secret(key: String): String? = readSecrets()[key]?.let { runCatching { seal.unseal(it) }.getOrNull() }
 
     private suspend fun setSecret(key: String, plain: String?): Boolean = changes.withLock {
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { writeSecret(key, plain) }
+    }
+
+    private fun writeSecret(key: String, plain: String?): Boolean {
         val secrets = readSecrets().toMutableMap()
         if (plain == null) {
             secrets.remove(key)
         } else {
-            secrets[key] = seal.seal(plain) ?: return@withLock false
+            secrets[key] = seal.seal(plain) ?: return false
         }
         writeAtomic(secretsFile, JsonObject(secrets.mapValues { JsonPrimitive(it.value) }).toString())
-        true
+        return true
     }
 
     private fun token(entry: GitNotebookEntry): String? = secret("token:${entry.localId}")

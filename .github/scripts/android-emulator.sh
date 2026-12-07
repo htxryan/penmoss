@@ -10,6 +10,8 @@
 #
 # PENMOSS_EMULATOR_SHARD=<i>/<n> (1-based, as Playwright's --shard) runs the i-th of n slices of
 # the tests (AndroidJUnitRunner's numShards and shardIndex): CI runs them on n runners at once.
+# PENMOSS_EMULATOR_CLASS=<class[#method],…> runs only those, as AndroidJUnitRunner's `class`
+# (one test on this Mac, headless, without a factory slot).
 #
 # Always console port 5580 (emulator-5580) and adb server port 5050: never the factory's slots
 # (emulators 5560 and 5562, adb servers 5040 and 5041, docs/android.md) or the default 5037 that
@@ -48,6 +50,7 @@ REGISTER_SECONDS="${PENMOSS_EMULATOR_REGISTER_SECONDS:-60}"
 LOCK="${PENMOSS_EMULATOR_LOCK:-/tmp/penmoss-ci-emulator-$PORT.lock}"
 LOCK_SECONDS="${PENMOSS_EMULATOR_LOCK_SECONDS:-1500}"
 SHARD="${PENMOSS_EMULATOR_SHARD:-}"
+ONLY="${PENMOSS_EMULATOR_CLASS:-}"
 BUILD="${PENMOSS_EMULATOR_BUILD:-}"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 LOG="${PENMOSS_EMULATOR_LOG:-${RUNNER_TEMP:-${TMPDIR:-/tmp}}/emulator.log}"
@@ -214,13 +217,14 @@ run_tests() {
 
   local runner=-Pandroid.testInstrumentationRunnerArguments
   local args=("$runner.notClass=$NOT_ON_CI")
+  [ -z "$ONLY" ] || args=("$runner.class=$ONLY")
   if [ -n "$SHARD" ]; then
     local index="${SHARD%/*}" count="${SHARD#*/}"
     [[ "$index" =~ ^[0-9]+$ && "$count" =~ ^[0-9]+$ && "$index" -ge 1 && "$index" -le "$count" ]] ||
       fail "PENMOSS_EMULATOR_SHARD is $SHARD: give <i>/<n>, 1 <= i <= n"
     args+=("$runner.numShards=$count" "$runner.shardIndex=$((index - 1))")
   fi
-  say "instrumented tests on $SERIAL (all but $NOT_ON_CI${SHARD:+, slice $SHARD})"
+  say "instrumented tests on $SERIAL (${ONLY:-all but $NOT_ON_CI}${SHARD:+, slice $SHARD})"
   # A dialog that comes up while the tests run takes their focus too: answer it with Wait.
   watch_dialogs 'the tests' &
   watcher=$!

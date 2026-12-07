@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -208,8 +209,10 @@ class DeviceGraph(
      */
     fun followJournalSettings() {
         scope.launch {
-            val hub = git
-            combine(hub.list, hub.journalPick) { _, _ -> hub.journal() }.distinctUntilChanged().collectLatest { id ->
+            // Built, and the registry read, off the main thread (PEN-292): the hub reads its
+            // preferences and the registry from disk.
+            val hub = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { git.also { it.notebooks.warm() } }
+            combine(hub.list, hub.journalPick) { _, _ -> hub.journal() }.distinctUntilChanged().flowOn(kotlinx.coroutines.Dispatchers.IO).collectLatest { id ->
                 journalSettings.value = null
                 id ?: return@collectLatest
                 val journal = app.penmoss.engine.attempt { hub.graph(id) }.getOrNull() ?: return@collectLatest
