@@ -91,9 +91,17 @@ interface NoteDao {
     @Query("SELECT * FROM notes WHERE contentClock >= 0 AND clock > contentClock AND gone = 0 ORDER BY updatedAt DESC LIMIT :limit")
     suspend fun stale(limit: Int): List<NoteEntity>
 
+    /** [stale]'s ids only: a sync pass asks for up to 2,000 of them per batch (PEN-299). */
+    @Query("SELECT id FROM notes WHERE contentClock >= 0 AND clock > contentClock AND gone = 0 ORDER BY updatedAt DESC LIMIT :limit")
+    suspend fun staleIds(limit: Int): List<String>
+
     /** Held live notes whose text the offline index lacks (T40 P6, FD4), newest first. */
     @Query("SELECT * FROM notes WHERE contentClock >= 0 AND textDue = 1 AND deleted = 0 AND gone = 0 ORDER BY updatedAt DESC LIMIT :limit")
     suspend fun textMissing(limit: Int): List<NoteEntity>
+
+    /** [textMissing]'s ids only (PEN-299). */
+    @Query("SELECT id FROM notes WHERE contentClock >= 0 AND textDue = 1 AND deleted = 0 AND gone = 0 ORDER BY updatedAt DESC LIMIT :limit")
+    suspend fun textMissingIds(limit: Int): List<String>
 
     /** The offline index holds this text (by its SHA-256), current or not due ([due]). */
     @Query("UPDATE notes SET textHash = :hash, textDue = :due WHERE id = :id")
@@ -116,6 +124,10 @@ interface NoteDao {
     /** Live notes this device has never fetched, newest first. */
     @Query("SELECT * FROM notes WHERE contentClock < 0 AND deleted = 0 AND gone = 0 ORDER BY updatedAt DESC LIMIT :limit")
     suspend fun missing(limit: Int): List<NoteEntity>
+
+    /** [missing]'s ids only (PEN-299). */
+    @Query("SELECT id FROM notes WHERE contentClock < 0 AND deleted = 0 AND gone = 0 ORDER BY updatedAt DESC LIMIT :limit")
+    suspend fun missingIds(limit: Int): List<String>
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(note: NoteEntity)

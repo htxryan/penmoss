@@ -90,6 +90,50 @@ class NoteStoreTest {
     }
 
     @Test
+    fun dueIdsAreDueContentsOrderAndContentsReadsThemTogether() = runTest {
+        store.saveChanges(
+            ChangesPage(
+                5,
+                notes = (1..30).map { ChangedNote("n$it", 5, updatedAt = it.toLong()) } +
+                    listOf(ChangedNote("held", 5, updatedAt = 0), ChangedNote("edited", 5, updatedAt = 0)),
+            ),
+        )
+        db.notes().updateContentState("held", "SV", "e", contentClock = 3, gone = false)
+        store.editor.addPending("edited", "EDIT", null)
+        for (skip in listOf(emptySet(), setOf("edited", "n30", "n29"))) {
+            for (prefetch in listOf(true, false)) {
+                val ids = store.dueIds(5, prefetch, skip)
+                assertEquals(store.dueContent(5, prefetch, skip).map { it.noteId }, ids)
+                assertEquals(ids.map { store.content(it) }, store.contents(ids))
+            }
+        }
+        // PEN-299: the newest first after the edited and the stale, the skipped left out.
+        assertEquals(listOf("edited", "held", "n30", "n29", "n28"), store.dueIds(5, true, emptySet()))
+        assertEquals(listOf("held", "n28", "n27", "n26", "n25"), store.dueIds(5, true, setOf("edited", "n30", "n29")))
+    }
+
+    @Test
+    fun aBatchOfRepliesIsStoredAsEachOneAlone() = runTest {
+        store.saveChanges(ChangesPage(4, notes = listOf(ChangedNote("a", 4), ChangedNote("b", 4))))
+        store.editor.addPending("a", "EDIT", null)
+        val sent = store.contents(listOf("a", "b"))
+        val results = sent.map { content ->
+            Exchange.decide(
+                content,
+                Exchange.entry(content, withText = true),
+                BatchNoteReply(content.noteId, "e", "WHOLE-${content.noteId}", "SV-${content.noteId}", null, text = "Text ${content.noteId}", textHash = textHash("Text ${content.noteId}")),
+            )
+        }
+        store.saveExchanges(results)
+        for (id in listOf("a", "b")) {
+            assertEquals(listOf("WHOLE-$id"), stored(id, UpdateEntity.SYNCED))
+            assertEquals("SV-$id", store.editor.note(id)!!.cursor)
+        }
+        assertEquals(emptyList<String>(), stored("a", UpdateEntity.PENDING))
+        assertEquals(emptyList<String>(), store.dueIds(10, prefetch = true, skip = emptySet()))
+    }
+
+    @Test
     fun aReplyStoresItsUpdateAndCursorTogetherAndConfirmsTheEdits() = runTest {
         store.saveChanges(ChangesPage(4, notes = listOf(ChangedNote("n", 4))))
         store.editor.addPending("n", "EDIT", null)

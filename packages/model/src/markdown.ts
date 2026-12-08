@@ -146,9 +146,8 @@ export function renderNote(
         ...(options.assetUrl ? { assetUrl: options.assetUrl } : {}),
       },
     ),
-    text: blockText(body),
     tags,
-    ...searchParts(body),
+    ...noteSearchParts(body),
   };
 }
 
@@ -181,10 +180,16 @@ export function mirrorMarkdown(
   return renderNote(state, noteId, changedAt, { links, assetUrl });
 }
 
-/** What search reads besides the text (T22, T23), from the body as JSON like clients read it. */
-function searchParts(body: PMNode): { headings: string; sections: NoteSection[] } {
-  const json = body.toJSON() as DocJson;
-  return { headings: noteHeadings(json), sections: noteSections(json) };
+/**
+ * What search reads of a body (T22, T23): its text, headings and heading sections, without
+ * writing its markdown (PEN-299: a listing of 10,000 notes spent half its time on markdown it
+ * never used). `json` is the body as JSON like clients read it, when the caller has it already.
+ */
+export function noteSearchParts(
+  body: PMNode,
+  json: DocJson = body.toJSON() as DocJson,
+): { text: string; headings: string; sections: NoteSection[] } {
+  return { text: blockText(body), headings: noteHeadings(json), sections: noteSections(json) };
 }
 
 /**

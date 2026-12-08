@@ -65,9 +65,27 @@ interface SyncStore {
      */
     suspend fun dueContent(limit: Int, prefetch: Boolean, skip: Set<String>): List<NoteContent>
 
+    /**
+     * [dueContent]'s note ids, in its order, without their content: a pass reads the content
+     * once, under its lock ([contents]), never twice (PEN-299).
+     */
+    suspend fun dueIds(limit: Int, prefetch: Boolean, skip: Set<String>): List<String> =
+        dueContent(limit, prefetch, skip).map { it.noteId }
+
     /** One note's content state (an empty one for a note never fetched). */
     suspend fun content(noteId: String): NoteContent
 
+    /** Several notes' content states, read together (one transaction in Room, PEN-299). */
+    suspend fun contents(noteIds: List<String>): List<NoteContent> = noteIds.map { content(it) }
+
     /** Stores what an exchange decided, in one transaction. */
     suspend fun saveExchange(result: ExchangeResult)
+
+    /**
+     * Stores what one batch's exchanges decided, in order. Room writes them in one transaction
+     * (PEN-299): a transaction per note cost a sync of 10,000 notes seconds of commits.
+     */
+    suspend fun saveExchanges(results: List<ExchangeResult>) {
+        for (result in results) saveExchange(result)
+    }
 }
