@@ -112,6 +112,23 @@ object EditorWebView {
         previewing.value = false
     }
 
+    private val wanting = MutableStateFlow(0)
+
+    /**
+     * The theme preview or the graph is on screen and makes its own WebView once no editor's is
+     * left (A418): the note's editor page kept warm between notes (PEN-294) goes now, and none
+     * is kept until [ownPageDone].
+     */
+    fun wantOwnPage() {
+        wanting.update { it + 1 }
+        NotePages.Warm.drop()
+    }
+
+    fun ownPageDone() = wanting.update { (it - 1).coerceAtLeast(0) }
+
+    /** Whether the theme preview or the graph waits to make its own WebView. */
+    val ownPageWanted: Boolean get() = wanting.value > 0
+
     /** Destroys an editor WebView made by [create], so the next may be made. */
     fun destroy(view: WebView) {
         view.destroy()
@@ -292,6 +309,8 @@ object EditorWebView {
         page: String = "index.html",
         /** The note's page, which dispatches its own keys ([handsKeysToPage], A555). */
         dispatchesKeys: Boolean = false,
+        /** Where the page's reply proxy goes as it speaks: [channel], or the note it serves now (PEN-294). */
+        onReply: (JavaScriptReplyProxy) -> Unit = channel::attach,
     ): WebView {
         val loader = assetLoader(context, ASSET_HOST)
         // Its selection menu gains the copies and Penmoss's Paste as plain text (T40 P8).
@@ -318,12 +337,12 @@ object EditorWebView {
         WebViewCompat.addWebMessageListener(view, "penmossNative", setOf(ORIGIN)) { _, message, _, isMainFrame, reply ->
             if (!isMainFrame) return@addWebMessageListener
             if (bytes && message.type == WebMessageCompat.TYPE_ARRAY_BUFFER) {
-                channel.attach(reply)
+                onReply(reply)
                 onBytes(message.arrayBuffer)
                 return@addWebMessageListener
             }
             val data = message.data ?: return@addWebMessageListener
-            channel.attach(reply)
+            onReply(reply)
             onMessage(data)
         }
         view.loadUrl(urlOf(page))

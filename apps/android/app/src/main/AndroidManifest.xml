@@ -54,16 +54,13 @@
         </activity>
 
         <!--
-            One git notebook's screens (T50 G7, A880): the app's own screens over the notebook's
-            graph, one task per notebook. Not exported: only the app opens it (the notebooks
-            home, Settings → Git notebooks, a note link or a launcher shortcut).
+            Before PEN-293 each git notebook's screens were a task of their own (A880). A Recents card
+            left from then lands here and goes on to MainActivity, which holds every notebook now.
         -->
         <activity
             android:name=".git.GitNotebookActivity"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density"
-            android:documentLaunchMode="intoExisting"
             android:exported="false"
-            android:windowSoftInputMode="adjustResize" />
+            android:theme="@android:style/Theme.NoDisplay" />
 
         <!--
             Launcher shortcuts (T40 P9, PL3, A496): New note, Today, Search and recent notes come

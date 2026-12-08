@@ -1,17 +1,25 @@
 package app.penmoss.ui
 
+import android.app.ActivityManager
+import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.KeyboardShortcutGroup
 import android.view.Menu
+import android.view.View
+import android.view.ViewTreeObserver
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -20,6 +28,7 @@ import app.penmoss.editor.EditorWebView
 import app.penmoss.engine.notes.DeepLink
 import app.penmoss.engine.notes.DeepLinks
 import app.penmoss.git.GitNotebookActivity
+import app.penmoss.git.LastPlace
 import app.penmoss.git.NotebooksHome
 import app.penmoss.graph
 import app.penmoss.ui.common.PenmossTheme
@@ -28,12 +37,20 @@ import app.penmoss.ui.keys.AppCommands
 import app.penmoss.ui.keys.LauncherAction
 import app.penmoss.ui.keys.LauncherShortcuts
 import app.penmoss.ui.keys.LocalAppCommands
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * The app's first screen (T32; T59, A1040): the git notebooks on this phone
- * ([NotebooksHome]), each opening its own screens. With none yet, the first run asks to add or
- * create one. There is no sign-in and no personal notes.
+ * The app's one activity (T32; T59, A1040; PEN-293, A1806): every notebook's screens, and All
+ * Notebooks, which is the first run with none yet. There is no sign-in and no personal notes.
+ *
+ * A cold start opens straight on where the app was left (A1624), else the primary notebook's notes
+ * list (A1608), with the system's splash screen up while it reads which: no second activity, and
+ * one card in Recents for the whole app. Opening another notebook brings its screens to the front
+ * here ([NotebookStack]); Back from its first screen returns to the one before.
  *
  * It also takes note links from other apps (T40 P7, PL5, A476): `penmoss://note/<id>` opens the
  * note in the git notebook that holds it (`penmoss://capture` opens the capture sheet,
@@ -42,46 +59,194 @@ import kotlinx.coroutines.launch
  */
 class MainActivity : ComponentActivity() {
     companion object {
-        /** Show every notebook on this phone, not the primary's notes list (the drawer's All Notebooks, A1608). */
+        /** Show every notebook on this phone, over the notebook open (the drawer's All Notebooks, A1608). */
         const val EXTRA_ALL_NOTEBOOKS = "app.penmoss.ALL_NOTEBOOKS"
+
+        /** A notebook to bring to the front, with [EXTRA_ACTION] or [EXTRA_NOTE] for its screens. */
+        const val EXTRA_LOCAL_ID = "app.penmoss.git.localId"
+
+        /** Today or This week, when the notebook is the Journal notebook (A827). */
+        const val EXTRA_ACTION = "app.penmoss.git.action"
+
+        /** A note to open, from a `penmoss://note/<id>` link or a launcher shortcut (A1040). */
+        const val EXTRA_NOTE = "app.penmoss.git.note"
+
+        private const val STATE_STACK = "app.penmoss.stack"
+        private const val STATE_LAND = "app.penmoss.land"
+
+        /** How long the splash may wait to learn where to open before All Notebooks shows. */
+        private const val DECIDE_MS = 5_000L
+
+        /**
+         * Brings [localId]'s screens to the front, then [action] or [note] in them. From the app's
+         * own screens it happens in place; from anywhere else (the capture sheet) through an intent.
+         */
+        fun openNotebook(context: Context, localId: String, action: LauncherAction? = null, note: String? = null) {
+            val main = context.findMain()
+            if (main != null) {
+                main.show(localId, action, note)
+                return
+            }
+            context.startActivity(
+                Intent(context, MainActivity::class.java)
+                    .putExtra(EXTRA_LOCAL_ID, localId)
+                    .apply { if (action != null) putExtra(EXTRA_ACTION, action.name) }
+                    .apply { if (note != null) putExtra(EXTRA_NOTE, note) }
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }
+
+        /** All Notebooks, over the notebook open. */
+        fun openAllNotebooks(context: Context) {
+            val main = context.findMain()
+            if (main != null) {
+                main.stack.openHome()
+                return
+            }
+            context.startActivity(
+                Intent(context, MainActivity::class.java).putExtra(EXTRA_ALL_NOTEBOOKS, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }
+
+        private tailrec fun Context.findMain(): MainActivity? = when (this) {
+            is MainActivity -> this
+            is ContextWrapper -> baseContext.findMain()
+            else -> null
+        }
     }
 
     /** A hardware keyboard's app shortcuts, with the synced bindings (T40 P9, PL9, A494). */
     private val commands = AppCommands()
 
+    /** What shows: the notebooks opened here and All Notebooks; empty until it is decided. */
+    internal lateinit var stack: NotebookStack
+        private set
+
+    /** All Notebooks shows as the app opened, until the usage question is answered: then land (PEN-137). */
+    private var landAfterGate = false
+
+    /** The notebook told it is in front (A825), so it is told again when it no longer is. */
+    private var fronted: String? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        stack = NotebookStack.restore(savedInstanceState?.getStringArrayList(STATE_STACK))
+        landAfterGate = savedInstanceState?.getBoolean(STATE_LAND) == true
+        // The splash stays up until the app knows where it opens (PEN-293): no empty frame first.
+        val content = findViewById<View>(android.R.id.content)
+        content.viewTreeObserver.addOnPreDrawListener(
+            object : ViewTreeObserver.OnPreDrawListener {
+                override fun onPreDraw(): Boolean {
+                    if (stack.top == null) return false
+                    content.viewTreeObserver.removeOnPreDrawListener(this)
+                    return true
+                }
+            },
+        )
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) { graph.settings.collect { commands.follow(it.settings.values) } }
         }
-        // Launcher shortcuts (A496): the fixed four, and the notes opened here last.
-        LauncherShortcuts.publish(applicationContext)
-        // A plain launch lands on the primary notebook's notes list (A1608): no list of notebooks
-        // first. All Notebooks (the drawer's), a launcher shortcut, a link, or coming back keep this screen.
-        val land = savedInstanceState == null && !intent.getBooleanExtra(EXTRA_ALL_NOTEBOOKS, false) &&
-            intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0 &&
-            LauncherShortcuts.actionOf(intent) == null && deepLinkOf(intent) == null
+        // Launcher shortcuts (A496): the fixed four, and the notes opened here last. Off the main
+        // thread: reading the shortcuts there is a call to the system.
+        lifecycleScope.launch(Dispatchers.IO) { runCatching { LauncherShortcuts.publish(applicationContext) } }
+        // The notebook in front syncs as it does (A825): told when it comes and when it goes.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) { stack.shown.collect { front(stack.front) } }
+        }
+        // A notebook removed from this phone leaves the stack; with none left, All Notebooks shows.
+        lifecycleScope.launch {
+            graph.git.list.collect { views ->
+                if (graph.git.loaded.value) stack.keepOnly(views.mapTo(HashSet()) { it.localId })
+            }
+        }
+        if (savedInstanceState == null) {
+            removeOldNotebookTasks()
+            lifecycleScope.launch { decide(intent) }
+        }
         setContent {
             // The theme chosen in Settings → Appearance (A305), and system bars to match it.
             val appearance by graph.appearance.collectAsStateWithLifecycle()
             val dark = appearance.isDark(isSystemInDarkTheme())
             LaunchedEffect(dark) { followShownVariant(dark) }
             PenmossTheme(appearance, dark) {
-                CompositionLocalProvider(LocalAppCommands provides commands) {
-                    // Landed: gone from Recents too, so the notebook's task is the app's only card there.
-                    NotebooksHome(graph, onBack = { finish() }, land = land, onLanded = { finishAndRemoveTask() })
+                CompositionLocalProvider(LocalAppCommands provides commands) { Shown() }
+            }
+        }
+        // The window's size (PEN-174): one main window, through the first run too.
+        app.penmoss.analytics.WindowEvents.attach(this, "main")
+    }
+
+    @androidx.compose.runtime.Composable
+    private fun Shown() {
+        val shown by stack.shown.collectAsStateWithLifecycle()
+        val states = rememberSaveableStateHolder()
+        // Back from a notebook's first screen goes to the one opened before it; the screens' own
+        // Back (composed after this, so first to hear it) comes first.
+        BackHandler(enabled = shown.size > 1) { stack.back() }
+        LaunchedEffect(shown) {
+            // A notebook brought forward keeps its screens' state; one that left the stack does not.
+            stackKeys.filter { old -> shown.none { it.key == old } }.forEach(states::removeState)
+            stackKeys = shown.map { it.key }
+        }
+        val top = shown.lastOrNull() ?: return
+        key(top.key) {
+            states.SaveableStateProvider(top.key) {
+                when (top) {
+                    NotebookStack.Shown.Home -> NotebooksHome(
+                        graph,
+                        onBack = { if (!stack.back()) finish() },
+                        onOpen = { localId, guide -> show(localId, note = guide) },
+                        land = landAfterGate && shown.size == 1,
+                        onLand = {
+                            landAfterGate = false
+                            lifecycleScope.launch { land(graph.git.list.value.map { it.localId }) }
+                        },
+                    )
+                    is NotebookStack.Shown.Notebook -> {
+                        val notebook = runCatching { graph.git.graph(top.localId) }.getOrNull()
+                        if (notebook == null) {
+                            LaunchedEffect(top) { stack.keepOnly(graph.git.list.value.mapTo(HashSet()) { it.localId } - top.localId) }
+                        } else {
+                            LaunchedEffect(top) { title = graph.git.list.value.firstOrNull { it.localId == top.localId }?.name ?: "Penmoss" }
+                            PenmossRoot(notebook, stack.inbox(top.localId))
+                        }
+                    }
                 }
             }
         }
-        // The window's size (PEN-174): the launcher is the main window, through the first run too.
-        app.penmoss.analytics.WindowEvents.attach(this, "main")
-        if (savedInstanceState == null) handle(intent)
+    }
+
+    private var stackKeys: List<String> = emptyList()
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putStringArrayList(STATE_STACK, stack.save())
+        outState.putBoolean(STATE_LAND, landAfterGate)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        handle(intent)
+        lifecycleScope.launch { act(intent) }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        val id = fronted ?: return
+        fronted = null
+        // A pause for the file picker or the share sheet is not a leave (#174 delta review).
+        val leaving = isFinishing
+        // The process scope, not the activity's: leaving closes the page after the activity is gone.
+        graph.launchReporting(Dispatchers.Main.immediate) { graph.git.source(id).front(false, leaving) }
+    }
+
+    /** Tells the notebook now in front ([id]) so, and the one before it that it no longer is. */
+    private suspend fun front(id: String?) {
+        val before = fronted
+        if (before == id) return
+        fronted = id
+        if (before != null) runCatching { graph.git.source(before).front(false) }
+        if (id != null) runCatching { graph.git.source(id).front(true) }
     }
 
     /**
@@ -97,39 +262,118 @@ class MainActivity : ComponentActivity() {
         data += commands.shortcutGroups()
     }
 
-    private fun handle(intent: Intent?) {
-        // Recents replays the intent that started the app after Back closed it: acted on
-        // already, so never again (T40 P9 review S5).
-        if (intent == null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
-        // A launcher shortcut (T40 P9, PL3, A496): only through the app's own shortcut alias.
+    /** Brings [localId]'s screens to the front here, then [action] or [note] in them. */
+    internal fun show(localId: String, action: LauncherAction? = null, note: String? = null, restore: LastPlace? = null) {
+        val inbox = stack.inbox(localId)
+        action?.let(inbox::offer)
+        note?.let(inbox::offer)
+        restore?.takeIf { it.localId == localId }?.let(inbox::offer)
+        stack.open(localId)
+    }
+
+    /**
+     * Where a cold start opens: what [intent] asks for (a link, a launcher shortcut, a notebook),
+     * else where the app was left (A1624), else the primary notebook's notes list (A1608). All
+     * Notebooks when there is no notebook (the first run), or the usage question waits (PEN-137).
+     */
+    private suspend fun decide(intent: Intent?) {
+        if (act(intent) && stack.top != null) return
+        val landed = withTimeoutOrNull(DECIDE_MS) {
+            graph.git.loaded.first { it }
+            val views = graph.git.list.value
+            val asked = graph.analytics?.let { analytics -> analytics.state.first { it != null }?.answered == true } ?: true
+            if (views.isEmpty() || !asked) return@withTimeoutOrNull false
+            land(views.map { it.localId })
+            true
+        }
+        if (stack.top == null) {
+            // The first run, or the usage question first: All Notebooks, which lands once it is answered.
+            landAfterGate = landed != true
+            stack.openHome()
+        }
+    }
+
+    /** Where the app was left (A1624), when that notebook is still here ([present]); else the primary's notes list (A1608). */
+    private suspend fun land(present: List<String>) {
+        if (present.isEmpty()) return
+        val last = withContext(Dispatchers.IO) { LastPlace.read(this@MainActivity) }?.takeIf { it.localId in present }
+        if (last != null) {
+            show(last.localId, restore = last)
+            return
+        }
+        val journal = withContext(Dispatchers.IO) { graph.git.journal() }
+        show(journal?.takeIf { it in present } ?: present.first())
+    }
+
+    /** Where an intent asks the app to open ([openingOf]). */
+    internal sealed interface Opening {
+        /** A notebook's screens, with a launcher shortcut's [action] or a [note] for them. */
+        data class Notebook(val localId: String, val action: LauncherAction? = null, val note: String? = null) : Opening
+
+        /** All Notebooks, over the notebook open. */
+        data object AllNotebooks : Opening
+    }
+
+    /** Acts on what [intent] asks for; false when it asks for nothing here. */
+    private suspend fun act(intent: Intent?): Boolean {
+        when (val opening = openingOf(intent) ?: return false) {
+            Opening.AllNotebooks -> stack.openHome()
+            is Opening.Notebook -> show(opening.localId, opening.action, opening.note)
+        }
+        return true
+    }
+
+    /**
+     * Where [intent] asks the app to open: a notebook a screen of the app asked for, a launcher
+     * shortcut's (T40 P9, PL3, A496), a note link's (T40 P7, PL5, A476), All Notebooks; null for
+     * anything else, and for an intent Recents replays after Back closed the app (T40 P9 review
+     * S5): acted on already, so never again.
+     */
+    internal suspend fun openingOf(intent: Intent?): Opening? {
+        if (intent == null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return null
+        if (intent.getBooleanExtra(EXTRA_ALL_NOTEBOOKS, false)) return Opening.AllNotebooks
+        intent.getStringExtra(EXTRA_LOCAL_ID)?.let { localId ->
+            if (graph.git.loaded.value && graph.git.list.value.none { it.localId == localId }) return null
+            return Opening.Notebook(localId, LauncherAction.named(intent.getStringExtra(EXTRA_ACTION)), intent.getStringExtra(EXTRA_NOTE))
+        }
+        // A launcher shortcut: only through the app's own shortcut alias.
         when (val action = LauncherShortcuts.actionOf(intent)) {
             null -> Unit
-            is LauncherAction.OpenNote -> return openNote(action.id)
+            is LauncherAction.OpenNote -> return noteOpening(action.id)
             else -> {
                 // The Journal notebook's screens act on it; with no notebook, the first run shows.
-                val journal = runCatching { graph.git.journal() }.getOrNull() ?: return
-                GitNotebookActivity.open(this, journal, action)
-                return
+                val journal = withContext(Dispatchers.IO) { runCatching { graph.git.journal() }.getOrNull() } ?: return null
+                return Opening.Notebook(journal, action)
             }
         }
         // `penmoss://capture` goes to the capture sheet's own activity (the manifest's filter there).
         // Anything else is ignored: a link is data from another app.
-        (deepLinkOf(intent) as? DeepLink.Note)?.let { note -> openNote(note.id) }
+        val note = deepLinkOf(intent) as? DeepLink.Note ?: return null
+        return noteOpening(note.id)
     }
 
     /**
-     * Opens [noteId] in the git notebook that holds it, else in the Journal notebook. A short
-     * reference (PEN-69) opens the note it names, in the notebook it names, when this phone has it.
+     * [noteId] in the git notebook that holds it, else in the Journal notebook. A short reference
+     * (PEN-69) opens the note it names, in the notebook it names, when this phone has it.
      */
-    private fun openNote(noteId: String) {
-        lifecycleScope.launch {
-            if (noteId.contains('-')) {
-                val (notebook, id) = runCatching { graph.git.noteOfRef(noteId) }.getOrNull() ?: return@launch
-                GitNotebookActivity.open(this@MainActivity, notebook, note = id)
-                return@launch
-            }
-            val notebook = runCatching { graph.git.notebookOfNote(noteId) }.getOrNull() ?: return@launch
-            GitNotebookActivity.open(this@MainActivity, notebook, note = noteId)
+    private suspend fun noteOpening(noteId: String): Opening? {
+        if (noteId.contains('-')) {
+            val (notebook, id) = runCatching { graph.git.noteOfRef(noteId) }.getOrNull() ?: return null
+            return Opening.Notebook(notebook, note = id)
+        }
+        val notebook = runCatching { graph.git.notebookOfNote(noteId) }.getOrNull() ?: return null
+        return Opening.Notebook(notebook, note = noteId)
+    }
+
+    /**
+     * Each notebook had a task of its own before PEN-293: those left in Recents go, so the app is
+     * one card there. A tap on one before this ran still opens here ([GitNotebookActivity]).
+     */
+    private fun removeOldNotebookTasks() {
+        runCatching {
+            getSystemService(ActivityManager::class.java).appTasks
+                .filter { it.taskInfo?.baseIntent?.component?.className == GitNotebookActivity::class.java.name }
+                .forEach { it.finishAndRemoveTask() }
         }
     }
 }

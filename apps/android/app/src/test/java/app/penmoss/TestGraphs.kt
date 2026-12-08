@@ -10,7 +10,7 @@ import app.penmoss.engine.git.AddResult
 import app.penmoss.engine.git.FramePort
 import app.penmoss.engine.git.OwnerAnswer
 import app.penmoss.engine.git.OwnerConfirm
-import app.penmoss.git.GitNotebookActivity
+import app.penmoss.ui.MainActivity
 import app.penmoss.git.GitNotebookHub
 import app.penmoss.git.GitScheduler
 import app.penmoss.security.SecretBox
@@ -94,11 +94,11 @@ object TestGraphs {
     /** A notes server nothing answers at, as a phone in airplane mode. */
     private fun offline() = HttpPenmossApi("http://127.0.0.1:9/", OkHttpClient())
 
-    /** The intent that opens notebook [localId]'s screens, with [note] to open in it. */
+    /** The intent that opens notebook [localId]'s screens in the app's activity, with [note] to open in it. */
     fun opening(context: Context, localId: String, note: String? = null): Intent =
-        Intent(context, GitNotebookActivity::class.java)
-            .putExtra(GitNotebookActivity.EXTRA_LOCAL_ID, localId)
-            .apply { if (note != null) putExtra(GitNotebookActivity.EXTRA_NOTE, note) }
+        Intent(context, MainActivity::class.java)
+            .putExtra(MainActivity.EXTRA_LOCAL_ID, localId)
+            .apply { if (note != null) putExtra(MainActivity.EXTRA_NOTE, note) }
 
     /** Adds a git notebook named [name] to [main]'s hub, from a new bare repository; its local id. */
     fun addNotebook(context: Context, main: DeviceGraph, name: String): String = runBlocking {

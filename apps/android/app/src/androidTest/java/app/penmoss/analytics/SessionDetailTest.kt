@@ -22,7 +22,6 @@ import androidx.test.platform.app.InstrumentationRegistry
 import app.penmoss.BuildConfig
 import app.penmoss.DeviceGraph
 import app.penmoss.engine.git.AddResult
-import app.penmoss.git.GitNotebookActivity
 import app.penmoss.git.firstrun.ConsentGate
 import app.penmoss.git.firstrun.ConsentStep
 import app.penmoss.graph
@@ -152,7 +151,7 @@ class SessionDetailTest {
             // The note shown again: its shape, every block in order, by the same ref (AC2).
             leaveNote()
             until("the notebook's notes") { tag(OnScreen.inFront(), "homeMenu") }
-            instrumentation.runOnMainSync { GitNotebookActivity.open(inFrontNow()!!, localId, note = noteId) }
+            instrumentation.runOnMainSync { MainActivity.openNotebook(inFrontNow()!!, localId, note = noteId) }
             until("the note again") { editorPage()?.takeIf { js(it, "window.penmossEditor?.openNoteId") == "\"$noteId\"" } }
             val again = until("note open again") { notesOf(noteId, "open").firstOrNull { it.id > blocks.id } }
             assertEquals(ref, again.props.getValue("note").jsonPrimitive.content)
@@ -262,7 +261,7 @@ class SessionDetailTest {
             assertEquals(emptyList<String>(), behind().map { "${it.name} ${it.text}" })
 
             // Shown again: its open is recorded then, by the same ref.
-            instrumentation.runOnMainSync { GitNotebookActivity.open(inFrontNow()!!, localId, note = noteId) }
+            instrumentation.runOnMainSync { MainActivity.openNotebook(inFrontNow()!!, localId, note = noteId) }
             until("the note again") { editorPage()?.takeIf { js(it, "window.penmossEditor?.openNoteId") == "\"$noteId\"" } }
             val ref = first.props.getValue("note")
             val again = until("note open once shown") { behind().firstOrNull { it.name == "open" && it.props["note"] == ref } }
@@ -521,7 +520,7 @@ class SessionDetailTest {
 
     /** A new note in [localId]'s notebook, open in the editor page: the page and the note's id. */
     private fun newNote(localId: String): Pair<WebView, String> {
-        instrumentation.runOnMainSync { GitNotebookActivity.open(inFrontNow()!!, localId, LauncherAction.NewNote) }
+        instrumentation.runOnMainSync { MainActivity.openNotebook(inFrontNow()!!, localId, LauncherAction.NewNote) }
         val page = until("the editor page") { editorPage() }
         until("the note open in the page") { js(page, "!!window.penmossEditor?.editor")?.takeIf { it == "true" } }
         val id = until("the note's id") { js(page, "window.penmossEditor?.openNoteId")?.takeIf { it.length > 4 && it != "null" } }

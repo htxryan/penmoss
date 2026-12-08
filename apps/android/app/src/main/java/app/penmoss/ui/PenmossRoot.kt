@@ -160,7 +160,7 @@ private fun Screens(graph: NotebookGraph, deepLinks: DeepLinkInbox) {
                         openFeedback = { from -> root.openFeedback(from, null, null, from, 0) },
                         syncPass = sync.pass,
                         openNotebook = { id ->
-                            if (id == graph.localId) nav.popBackStack("home", false) else app.penmoss.git.GitNotebookActivity.open(root.context, id)
+                            if (id == graph.localId) nav.popBackStack("home", false) else app.penmoss.ui.MainActivity.openNotebook(root.context, id)
                         },
                     ),
                 )

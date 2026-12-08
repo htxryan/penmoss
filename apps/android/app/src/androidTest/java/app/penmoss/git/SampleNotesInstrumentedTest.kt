@@ -52,7 +52,7 @@ class SampleNotesInstrumentedTest {
 
         ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_ALL_NOTEBOOKS, true)).use {
             // Opened as the first run's end opens it: on the guide.
-            instrumentation.runOnMainSync { GitNotebookActivity.open(inFront()!!, localId, note = guide) }
+            instrumentation.runOnMainSync { MainActivity.openNotebook(inFront()!!, localId, note = guide) }
             val page = until("the editor page") { editorPage() }
             until("the guide open in the page") {
                 text(page).takeIf { it.contains("Your notes live in this notebook") }

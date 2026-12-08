@@ -18,7 +18,6 @@ import androidx.test.platform.app.InstrumentationRegistry
 import app.penmoss.BuildConfig
 import app.penmoss.DeviceGraph
 import app.penmoss.engine.git.AddResult
-import app.penmoss.git.GitNotebookActivity
 import app.penmoss.git.firstrun.ConsentStep
 import app.penmoss.graph
 import app.penmoss.proof.ProofShot
@@ -142,7 +141,7 @@ class ScrollEventsTest {
 
             // A long note with a callout, a code block and a task list, in the real editor page,
             // scrolled a little: the callout's fold stays in view.
-            instrumentation.runOnMainSync { GitNotebookActivity.open(inFrontNow()!!, localId, LauncherAction.NewNote) }
+            instrumentation.runOnMainSync { MainActivity.openNotebook(inFrontNow()!!, localId, LauncherAction.NewNote) }
             val page = until("the editor page") { editorPage() }
             until("the note open in the page") { js(page, "!!window.penmossEditor?.editor")?.takeIf { it == "true" } }
             js(page, "penmossEditor.editor.editor.commands.insertContent(${LONG_NOTE})")

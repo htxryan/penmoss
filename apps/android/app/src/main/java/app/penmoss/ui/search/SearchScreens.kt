@@ -593,7 +593,7 @@ internal fun NavGraphBuilder.searchRoutes(root: RootUi, targets: ActionTargets) 
             { root.acting = it },
             actionsFirst = entry.arguments?.getBoolean("actions") == true,
             onAction = { runSearchAction(it.id, targets) },
-            onOpenElsewhere = { localId, id -> app.penmoss.git.GitNotebookActivity.open(root.context, localId, note = id) },
+            onOpenElsewhere = { localId, id -> app.penmoss.ui.MainActivity.openNotebook(root.context, localId, note = id) },
         )
     }
 }

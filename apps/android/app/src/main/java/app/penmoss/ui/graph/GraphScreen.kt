@@ -367,6 +367,11 @@ private fun GraphView(
     scope: GraphScope?,
 ) {
     val live by EditorWebView.live.collectAsStateWithLifecycle()
+    // An editor's page kept warm for the next note goes, so this one is made (PEN-294, A418).
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        EditorWebView.wantOwnPage()
+        onDispose { EditorWebView.ownPageDone() }
+    }
     var page by remember { mutableStateOf<GraphPage?>(null) }
     var gone by remember { mutableStateOf(false) }
     // Each page made here and each time it said ready: everything is sent again.

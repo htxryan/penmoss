@@ -12,6 +12,14 @@ import android.webkit.WebResourceResponse
 fun interface NotePages {
     fun create(context: Context, noteId: String, channel: EditorWebView.Channel, hooks: Hooks): View
 
+    /**
+     * The note screen is done with [view], whose note the page closed ([closed] false when it did
+     * not say so in time): the editor's page is kept for the next note (PEN-294), or destroyed.
+     */
+    fun release(view: View, closed: Boolean) {
+        (view as? android.webkit.WebView)?.let(EditorWebView::destroy)
+    }
+
     /** What the page's side of the bridge calls into, as [EditorWebView.create] takes them. */
     class Hooks(
         val onMessage: (String) -> Unit,
@@ -26,20 +34,10 @@ fun interface NotePages {
     )
 
     companion object {
-        /** The editor's own page (A293). */
-        val Editor = NotePages { context, _, channel, hooks ->
-            EditorWebView.create(
-                context,
-                channel,
-                onMessage = hooks.onMessage,
-                onRendererGone = hooks.onRendererGone,
-                onBytes = hooks.onBytes,
-                picture = hooks.picture,
-                onPickImages = hooks.onPickImages,
-                onPickFiles = hooks.onPickFiles,
-                remote = hooks.remote,
-                dispatchesKeys = true,
-            )
-        }
+        /** The editor's own page (A293), one kept warm between notes (PEN-294). */
+        val Editor: NotePages get() = Warm
+
+        /** The editor's page kept between notes: made by [WarmEditorPages], which holds it. */
+        val Warm: WarmEditorPages = WarmEditorPages()
     }
 }

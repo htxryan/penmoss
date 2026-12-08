@@ -18,8 +18,8 @@ import app.penmoss.ui.settings.SettingsHost
 import app.penmoss.ui.settings.settingsRoutes
 
 /**
- * The app's home (T50 G7, A828; T59, A1040; PEN-146): the git notebooks on this phone, each opening
- * its own screens, with Add and a gear to Settings, which opens here too (not only from inside a
+ * All Notebooks (T50 G7, A828; T59, A1040; PEN-146; PEN-293): the git notebooks on this phone, each
+ * bringing its screens to the front, with Add and a gear to Settings, which opens here too (not only from inside a
  * notebook). With none yet, the first run asks to add or create one; there is no sign-in and no
  * personal notes.
  */
@@ -27,12 +27,14 @@ import app.penmoss.ui.settings.settingsRoutes
 fun NotebooksHome(
     graph: app.penmoss.DeviceGraph,
     onBack: () -> Unit,
+    /** Brings a notebook's screens to the front, on a note (the first run's guide, PEN-211) or its notes list. */
+    onOpen: (localId: String, note: String?) -> Unit,
     /**
-     * Opened from the launcher (A1608): go straight to the primary notebook's notes list, then
-     * [onLanded] (the activity finishes). All Notebooks in the drawer opens this screen without it.
+     * Shown as the app opened, until the usage question was answered (PEN-137): once it is, open
+     * where the app opens ([onLand], A1608, A1624). All Notebooks in the drawer shows it without.
      */
     land: Boolean = false,
-    onLanded: () -> Unit = {},
+    onLand: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val nav = rememberNavController()
@@ -58,29 +60,18 @@ fun NotebooksHome(
                         onDone = { localId, guide ->
                             held = false
                             // A notebook the first run made opens on its sample guide (PEN-211).
-                            if (localId != null) GitNotebookActivity.open(context, localId, note = guide)
+                            if (localId != null) onOpen(localId, guide)
                         },
                     )
                     // A phone with notebooks from before the usage question is asked it once, before Home (PEN-137, AC9).
                     else -> app.penmoss.git.firstrun.ConsentGate(graph.analytics, openUrl = context::openUrl) { when {
                     land -> {
                         androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
-                        androidx.compose.runtime.LaunchedEffect(Unit) {
-                            // Where the app was left, when that notebook is still here (A1624); else the primary's notes list.
-                            val last = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { LastPlace.read(context) }
-                                ?.takeIf { place -> views.any { it.localId == place.localId } }
-                            if (last != null) {
-                                GitNotebookActivity.open(context, last.localId, restore = last)
-                            } else {
-                                val primary = graph.git.journal()?.takeIf { id -> views.any { it.localId == id } } ?: views.first().localId
-                                GitNotebookActivity.open(context, primary)
-                            }
-                            onLanded()
-                        }
+                        androidx.compose.runtime.LaunchedEffect(Unit) { onLand() }
                     }
                     else -> GitNotebooksRoute(
                         graph.git,
-                        onOpen = { GitNotebookActivity.open(context, it) },
+                        onOpen = { onOpen(it, null) },
                         onBack = onBack,
                         home = true,
                         onSettings = { nav.open(app.penmoss.ui.settings.SettingsRoutes.HOME) },

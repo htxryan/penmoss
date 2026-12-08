@@ -168,15 +168,9 @@ internal fun NavGraphBuilder.homeRoutes(root: RootUi, sync: SyncLine) {
                 onCommands = { nav.open("search?actions=true") },
                 onStatus = { nav.open(SettingsRoutes.notebook(graph.localId, app.penmoss.git.NotebookTab.SYNC)) },
                 onFeedback = { root.openFeedback("Home's menu", null, null, null, 0) },
-                onNotebook = { app.penmoss.git.GitNotebookActivity.open(root.context, it) },
+                onNotebook = { app.penmoss.ui.MainActivity.openNotebook(root.context, it) },
                 onPage = { page = it },
-                onAllNotebooks = {
-                    root.context.startActivity(
-                        android.content.Intent(root.context, app.penmoss.ui.MainActivity::class.java)
-                            .putExtra(app.penmoss.ui.MainActivity.EXTRA_ALL_NOTEBOOKS, true)
-                            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP),
-                    )
-                },
+                onAllNotebooks = { app.penmoss.ui.MainActivity.openAllNotebooks(root.context) },
             ),
         )
     }

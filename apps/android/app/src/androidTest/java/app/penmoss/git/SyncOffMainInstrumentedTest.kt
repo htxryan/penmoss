@@ -55,7 +55,7 @@ class SyncOffMainInstrumentedTest {
         val heard = Collections.synchronizedList(mutableListOf<Throwable>())
         val framed = Collections.synchronizedList(mutableListOf<Boolean>())
         ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_ALL_NOTEBOOKS, true)).use {
-            instrumentation.runOnMainSync { GitNotebookActivity.open(inFront()!!, localId) }
+            instrumentation.runOnMainSync { MainActivity.openNotebook(inFront()!!, localId) }
             val screen = OnScreen.inFront()
             val list = screen.waitFor("the note list with the copies") {
                 screen.tagged("noteList").takeIf { screen.texts().count { text -> text.startsWith("Welcome to Penmoss") } > 3 }

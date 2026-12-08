@@ -767,19 +767,23 @@ class NoteEditorController(
     /**
      * Closes the note: the page sends its last edits and says `closed`, waited
      * for (up to a second) so they are stored before the WebView goes away.
+     * True when the page holds nothing of this note now: it said `closed`, or
+     * was never asked to open it, so it may serve the next note (PEN-294).
      */
-    suspend fun close() {
+    suspend fun close(): Boolean {
+        var clean = !openStarted || !pageAlive
         if (opened) {
             val done = CompletableDeferred<Unit>()
             closing = done
             send(BridgeProtocol.encode(ToEditor.Close(noteId)))
-            withTimeoutOrNull(CLOSE_TIMEOUT_MS) { done.await() }
+            clean = withTimeoutOrNull(CLOSE_TIMEOUT_MS) { done.await() } != null
         }
         opened = false
         pageAlive = false
         jobs.forEach { it.cancel() }
         publishHeld()
         usage.end()
+        return clean
     }
 
     /** The editor's renderer crashed or was killed: the stored edits are safe; the page is not. */
