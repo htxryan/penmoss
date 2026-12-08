@@ -50,7 +50,8 @@ case "$1 $2" in
       echo $((n - 1)) >"$STUB_DIR/anr"
       echo '  mCurrentFocus=Window{1 u0 Application Not Responding: com.android.systemui}'
     else
-      echo 0 >"$STUB_DIR/anr"
+      # A look that sees no dialog writes nothing: one that wrote 0 here could land just after a
+      # stub test run brought the dialog up (below), and put it away unseen.
       echo '  mCurrentFocus=Window{2 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity}'
     fi ;;
   'exec-out cat') echo '<node resource-id="android:id/aerr_wait" bounds="[100,200][300,400]" />' ;;
@@ -86,7 +87,8 @@ case "$*" in *connectedDebugAndroidTest*)
       # The dialog comes up, and the run lasts until the watcher has answered it and said so,
       # however long a loaded runner takes to look: up to 30 s.
       if [ "$runs" = 1 ]; then
-        echo 2 >"$STUB_DIR/anr"
+        # In one rename, so a look never reads it half written.
+        echo 2 >"$STUB_DIR/anr.new" && mv "$STUB_DIR/anr.new" "$STUB_DIR/anr"
         n=0
         while ! cat "$RUNNER_TEMP"/dialogs-*.log 2>/dev/null | grep -q 'pressed Wait' && [ $n -lt 300 ]; do sleep 0.1; n=$((n + 1)); done
       fi
