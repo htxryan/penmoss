@@ -16,7 +16,6 @@ import androidx.test.platform.app.InstrumentationRegistry
 import app.penmoss.DeviceGraph
 import app.penmoss.analytics.OnScreen
 import app.penmoss.engine.git.AddResult
-import app.penmoss.git.GitNotebookActivity
 import app.penmoss.graph
 import app.penmoss.proof.ProofShot
 import app.penmoss.ui.MainActivity
@@ -115,7 +114,7 @@ class WebClipInstrumentedTest {
         val noteId = Regex("^id: (\\S+)$", RegexOption.MULTILINE).find(file.second)!!.groupValues[1]
 
         ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_ALL_NOTEBOOKS, true)).use {
-            instrumentation.runOnMainSync { GitNotebookActivity.open(inFront()!!, localId, note = noteId) }
+            instrumentation.runOnMainSync { MainActivity.openNotebook(inFront()!!, localId, note = noteId) }
             val page = until("the editor page") { editorPage() }
             until("the clipped note open") { text(page).takeIf { it.contains("Building") && it.contains("For the allotment") } }
             SystemClock.sleep(2_500)

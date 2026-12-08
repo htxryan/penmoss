@@ -3,6 +3,7 @@ package app.penmoss.ui
 import android.content.Intent
 import android.net.Uri
 import android.os.Looper
+import android.view.View
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
@@ -21,7 +22,7 @@ import androidx.work.testing.WorkManagerTestInitHelper
 import app.penmoss.PenmossApp
 import app.penmoss.TestGraphs
 import app.penmoss.data.NoteEntity
-import app.penmoss.git.GitNotebookActivity
+import app.penmoss.editor.NotePages
 import app.penmoss.stopMainScope
 import app.penmoss.ui.keys.LauncherAction
 import app.penmoss.ui.keys.LauncherShortcuts
@@ -37,10 +38,11 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /**
- * The app's first screen since T59 (A1040): the git notebooks on the phone, with no sign-in. The
- * first run asks to add or create a notebook; with one, it is listed to open. A
- * `penmoss://note/<id>` link (T40 P7, PL5, A476) opens the note in the notebook that holds it,
- * and a launcher shortcut's Today, This week, New note and Search open the Journal notebook.
+ * The app's one activity (T59, A1040; PEN-293): the git notebooks on the phone, with no sign-in.
+ * The first run asks to add or create a notebook; with one, the app opens on its notes list in the
+ * same activity, and All Notebooks lists it. A `penmoss://note/<id>` link (T40 P7, PL5, A476)
+ * opens the note in the notebook that holds it, and a launcher shortcut's Today, This week, New
+ * note and Search open the Journal notebook, all without a second activity.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(application = PenmossApp::class)
@@ -58,7 +60,8 @@ class DeepLinkActivityTest {
     fun start() {
         TestGraphs.forgetNotebooks(app)
         WorkManagerTestInitHelper.initializeTestWorkManager(app, Configuration.Builder().setExecutor(SynchronousExecutor()).build())
-        graph = TestGraphs.app(app)
+        // A stand-in for the note's page: a link's note opens here, where no WebView runs.
+        graph = TestGraphs.app(app, NotePages { context, _, _, _ -> View(context) })
         app.useGraph(graph)
     }
 
@@ -84,18 +87,26 @@ class DeepLinkActivityTest {
         }
     }
 
-    /** The next activity the app started, waiting for one started from a coroutine. */
-    private fun started(): Intent? {
-        var next: Intent? = null
-        runCatching {
-            compose.waitUntil(5_000) {
-                shadowOf(Looper.getMainLooper()).idle()
-                next = shadowOf(app).nextStartedActivity
-                next != null
-            }
+    /** What the activity shows on top, once it has decided: a notebook's screens, or All Notebooks. */
+    private fun top(): NotebookStack.Shown {
+        var shown: NotebookStack.Shown? = null
+        compose.waitUntil(5_000) {
+            shadowOf(Looper.getMainLooper()).idle()
+            scenario!!.onActivity { shown = it.stack.top }
+            shown != null
         }
-        return next
+        return shown!!
     }
+
+    /** Where [intent] asks the app to open, as the activity reads it. */
+    private fun openingOf(intent: Intent): MainActivity.Opening? {
+        var opening: MainActivity.Opening? = null
+        scenario!!.onActivity { opening = runBlocking { it.openingOf(intent) } }
+        return opening
+    }
+
+    /** No activity but the app's own was started: everything opens in it (PEN-293). */
+    private fun noOtherActivity() = assertNull(shadowOf(app).nextStartedActivity)
 
     private fun shown(text: String, substring: Boolean = false) =
         compose.onAllNodes(hasText(text, substring = substring)).fetchSemanticsNodes().size
@@ -125,16 +136,13 @@ class DeepLinkActivityTest {
     @Test
     fun withAGitNotebookTheAppOpensItsNotesListAndAllNotebooksListsIt() {
         val work = TestGraphs.addNotebook(app, graph, "Work")
-        // A plain launch opens the primary notebook's notes list (A1608).
+        // A plain launch opens the primary notebook's notes list (A1608), in this activity.
         scenario = ActivityScenario.launch(MainActivity::class.java)
-        val opened = started()!!
-        assertEquals(GitNotebookActivity::class.java.name, opened.component?.className)
-        assertEquals(work, opened.getStringExtra(GitNotebookActivity.EXTRA_LOCAL_ID))
-        scenario?.close()
-        // The drawer's All Notebooks lists them instead.
-        scenario = ActivityScenario.launch(
-            Intent(app, MainActivity::class.java).putExtra(MainActivity.EXTRA_ALL_NOTEBOOKS, true),
-        )
+        assertEquals(NotebookStack.Shown.Notebook(work), top())
+        noOtherActivity()
+        // The drawer's All Notebooks lists them, over it.
+        scenario!!.onActivity { MainActivity.openAllNotebooks(it) }
+        assertEquals(NotebookStack.Shown.Home, top())
         settle()
         compose.waitUntil(5_000) {
             shadowOf(Looper.getMainLooper()).idle()
@@ -144,6 +152,10 @@ class DeepLinkActivityTest {
         // The row itself opens the notebook (PEN-146); its page is under Settings.
         compose.onNode(hasTestTag("gitNotebook-$work")).performScrollTo().assert(hasClickAction())
         assertEquals(0, shown("Sign In", substring = true))
+        // Back from All Notebooks returns to the notebook.
+        scenario!!.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        assertEquals(NotebookStack.Shown.Notebook(work), top())
+        noOtherActivity()
     }
 
     @Test
@@ -153,61 +165,68 @@ class DeepLinkActivityTest {
         // The note is in Home's Room cache; Work is the Journal notebook.
         runBlocking { graph.git.graph(home).database.notes().insert(NoteEntity(garden, title = "Garden")) }
         scenario = ActivityScenario.launch(view("penmoss://note/$garden"))
-        val opened = started()!!
-        assertEquals(GitNotebookActivity::class.java.name, opened.component?.className)
-        assertEquals(home, opened.getStringExtra(GitNotebookActivity.EXTRA_LOCAL_ID))
-        assertEquals(garden, opened.getStringExtra(GitNotebookActivity.EXTRA_NOTE))
+        assertEquals(NotebookStack.Shown.Notebook(home), top())
+        assertEquals(MainActivity.Opening.Notebook(home, note = garden), openingOf(view("penmoss://note/$garden")))
         assertEquals(work, graph.git.journal())
+        noOtherActivity()
     }
 
     @Test
-    fun aNoteLinkInNoNotebookOpensTheJournalNotebookAndWithNoneNothing() {
+    fun aNoteLinkInNoNotebookOpensTheJournalNotebookAndWithNoneTheFirstRun() {
         scenario = ActivityScenario.launch(view("penmoss://note/$garden"))
-        settle()
-        assertNull(shadowOf(app).nextStartedActivity)
+        // With no notebook, the first run.
+        assertEquals(NotebookStack.Shown.Home, top())
         val work = TestGraphs.addNotebook(app, graph, "Work")
         scenario!!.onActivity { InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(it, view("penmoss://note/$garden")) }
-        val opened = started()!!
-        assertEquals(work, opened.getStringExtra(GitNotebookActivity.EXTRA_LOCAL_ID))
-        assertEquals(garden, opened.getStringExtra(GitNotebookActivity.EXTRA_NOTE))
+        compose.waitUntil(5_000) {
+            shadowOf(Looper.getMainLooper()).idle()
+            var shown: NotebookStack.Shown? = null
+            scenario!!.onActivity { shown = it.stack.top }
+            shown == NotebookStack.Shown.Notebook(work)
+        }
+        assertEquals(MainActivity.Opening.Notebook(work, note = garden), openingOf(view("penmoss://note/$garden")))
+        noOtherActivity()
     }
 
     /**
      * T40 P9 review S5 (A496): Recents reopens a task whose first intent was a link with that same
-     * intent, flagged as from history. It was acted on already: nothing opens again.
+     * intent, flagged as from history. It was acted on already: the app opens as a launch does.
      */
     @Test
-    fun aNoteLinkRecentsReplaysOpensNothing() {
-        TestGraphs.addNotebook(app, graph, "Work")
-        scenario = ActivityScenario.launch(view("penmoss://note/$garden").addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY))
-        settle()
-        assertNull(shadowOf(app).nextStartedActivity)
+    fun aNoteLinkRecentsReplaysOpensWhereALaunchDoes() {
+        val work = TestGraphs.addNotebook(app, graph, "Work")
+        val replayed = view("penmoss://note/$garden").addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY)
+        scenario = ActivityScenario.launch(replayed)
+        assertEquals(NotebookStack.Shown.Notebook(work), top())
+        assertNull(openingOf(replayed))
+        noOtherActivity()
     }
 
     @Test
     fun aLauncherShortcutOpensTheJournalNotebookOnItsAction() {
         // With no notebook: the first run, nothing else.
         scenario = ActivityScenario.launch(launcher(LauncherShortcuts.ACTION_TODAY))
-        settle()
-        assertNull(shadowOf(app).nextStartedActivity)
+        assertEquals(NotebookStack.Shown.Home, top())
+        assertNull(openingOf(launcher(LauncherShortcuts.ACTION_TODAY)))
         scenario!!.close()
         val work = TestGraphs.addNotebook(app, graph, "Work")
         scenario = ActivityScenario.launch(launcher(LauncherShortcuts.ACTION_TODAY))
-        val opened = started()!!
-        assertEquals(GitNotebookActivity::class.java.name, opened.component?.className)
-        assertEquals(work, opened.getStringExtra(GitNotebookActivity.EXTRA_LOCAL_ID))
-        assertEquals(LauncherAction.Today.name, opened.getStringExtra(GitNotebookActivity.EXTRA_ACTION))
+        assertEquals(NotebookStack.Shown.Notebook(work), top())
+        assertEquals(MainActivity.Opening.Notebook(work, LauncherAction.Today), openingOf(launcher(LauncherShortcuts.ACTION_TODAY)))
+        noOtherActivity()
     }
 
     /** A capture link sent to the app itself is not a note link: nothing opens (PL5). */
     @Test
     fun anyOtherLinkSentToTheAppOpensNothing() {
-        TestGraphs.addNotebook(app, graph, "Work")
+        val work = TestGraphs.addNotebook(app, graph, "Work")
         scenario = ActivityScenario.launch(view("penmoss://capture"))
-        settle()
-        assertNull(shadowOf(app).nextStartedActivity)
+        assertEquals(NotebookStack.Shown.Notebook(work), top())
+        assertNull(openingOf(view("penmoss://capture")))
+        assertNull(openingOf(view("https://app.penmoss.app/android/callback?code=c&state=s")))
         scenario!!.onActivity { InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(it, view("https://app.penmoss.app/android/callback?code=c&state=s")) }
         settle()
-        assertNull(shadowOf(app).nextStartedActivity)
+        assertEquals(NotebookStack.Shown.Notebook(work), top())
+        noOtherActivity()
     }
 }

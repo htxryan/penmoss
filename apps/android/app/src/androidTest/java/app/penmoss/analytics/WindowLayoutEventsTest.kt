@@ -13,7 +13,6 @@ import app.penmoss.BuildConfig
 import app.penmoss.DeviceGraph
 import app.penmoss.capture.CaptureActivity
 import app.penmoss.engine.git.AddResult
-import app.penmoss.git.GitNotebookActivity
 import app.penmoss.graph
 import app.penmoss.proof.ProofShot
 import app.penmoss.ui.MainActivity
@@ -280,8 +279,8 @@ class WindowLayoutEventsTest {
 
             // A note (the launcher shortcut's New Note), and its panel: Info's click, then the layout.
             val localId = runBlocking { graph.git.notebooks.entries().first().localId }
-            val notebookActivity = inFront(GitNotebookActivity::class.java)
-            instrumentation.runOnMainSync { GitNotebookActivity.open(notebookActivity, localId, LauncherAction.NewNote) }
+            val notebookActivity = inFront(MainActivity::class.java)
+            instrumentation.runOnMainSync { MainActivity.openNotebook(notebookActivity, localId, LauncherAction.NewNote) }
             notebook.tap("noteInfo")
             notebook.tagged("panelClose")
             val open = until("the layout with the panel open") { layouts().firstOrNull { it.props.str("panel") == "open" } }
@@ -320,7 +319,7 @@ class WindowLayoutEventsTest {
             val notebook = OnScreen.inFront()
             notebook.tagged("homeMenu")
             until("the notebook's app layout") { layouts().firstOrNull() }
-            val upright = sizeOf(inFront(GitNotebookActivity::class.java))
+            val upright = sizeOf(inFront(MainActivity::class.java))
 
             // Turned, in the notebook: one app window, the sides swapped (ac5).
             val before = windows("main").size

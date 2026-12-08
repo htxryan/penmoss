@@ -413,8 +413,9 @@ internal fun rememberNoteScreenState(
             // The page's last edits are stored before the WebView goes (NoteEditorController.close):
             // outlives the screen, which is going.
             graph.device.launchReporting(Dispatchers.Main.immediate) {
-                controller.close()
-                (holder[0] as? WebView)?.let(EditorWebView::destroy)
+                val closed = controller.close()
+                // Kept warm for the next note when its page closed this one cleanly (PEN-294).
+                holder[0]?.let { graph.device.notePages.release(it, closed) }
             }
         }
     }

@@ -11,6 +11,7 @@ import {
   attachNoteUsage,
   createCollabEditor,
   noteExtensions,
+  openLightboxNow,
   setNativeClipboard,
   UnsupportedContentError,
 } from '@penmoss/editor';
@@ -83,6 +84,9 @@ function infoProperty(property: Property): InfoProperty {
 }
 
 export abstract class HostNotes extends HostEditing {
+  /** The note this page showed last, closed or not: one page serves note after note (PEN-294). */
+  private shownNoteId: string | null = null;
+
   /** A change the Comments sheet asks for (T48): written in the open note's own document. */
   protected comment(message: CommentToEditor): void {
     const open = this.current;
@@ -217,6 +221,10 @@ export abstract class HostNotes extends HostEditing {
     open.flush();
     open.sendText();
     open.teardown();
+    // The page may serve another note next (PEN-294): nothing of this one stays over it.
+    openLightboxNow()?.close();
+    if (this.elements.title.ownerDocument.activeElement === this.elements.title)
+      this.elements.title.blur();
     this.elements.root.hidden = true;
     delete this.elements.root.dataset['preview'];
     if (this.stateTimer !== null) clearTimeout(this.stateTimer);
@@ -239,8 +247,13 @@ export abstract class HostNotes extends HostEditing {
 
   protected open(message: Extract<ToEditor, { type: 'open' }>): void {
     this.close();
-    // Another note: its place starts from the top (core's reset keeps the gap).
+    // Another note: its place starts from the top (core's reset keeps the gap), and so does the
+    // page, which may have shown another note scrolled down (PEN-294).
     this.scrollGate.reset();
+    const before = this.shownNoteId;
+    this.shownNoteId = message.noteId;
+    const page = this.elements.root.ownerDocument.scrollingElement;
+    if (page && before !== message.noteId) page.scrollTop = 0;
     const { noteId } = message;
     const replica = createYjs14Replica();
     let compacted: Compacted | null;

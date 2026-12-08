@@ -19,7 +19,6 @@ import app.penmoss.PenmossApp
 import app.penmoss.TestGraphs
 import app.penmoss.data.PenmossDatabase
 import app.penmoss.editor.NotePages
-import app.penmoss.git.GitNotebookActivity
 import app.penmoss.stopMainScope
 import org.junit.After
 import org.junit.Rule
@@ -43,7 +42,7 @@ class HomeNotebookNameTest {
     private val app: PenmossApp = ApplicationProvider.getApplicationContext()
     private lateinit var main: DeviceGraph
     private lateinit var graph: NotebookGraph
-    private var scenario: ActivityScenario<GitNotebookActivity>? = null
+    private var scenario: ActivityScenario<app.penmoss.ui.MainActivity>? = null
 
     private val roomQueries = Executors.newSingleThreadExecutor()
     private val roomTransactions = Executors.newSingleThreadExecutor()

@@ -23,7 +23,6 @@ import androidx.work.testing.WorkManagerTestInitHelper
 import app.penmoss.NotebookGraph
 import app.penmoss.PenmossApp
 import app.penmoss.TestGraphs
-import app.penmoss.git.GitNotebookActivity
 import app.penmoss.data.PenmossDatabase
 import app.penmoss.editor.NotePages
 import app.penmoss.engine.api.ChangedNote
@@ -58,7 +57,7 @@ class SelectionRootTest {
     /** The app's graph, and the git notebook's whose Home is open. */
     private lateinit var main: app.penmoss.DeviceGraph
     private lateinit var graph: NotebookGraph
-    private var scenario: ActivityScenario<GitNotebookActivity>? = null
+    private var scenario: ActivityScenario<app.penmoss.ui.MainActivity>? = null
 
     private val roomQueries = Executors.newSingleThreadExecutor()
     private val roomTransactions = Executors.newSingleThreadExecutor()

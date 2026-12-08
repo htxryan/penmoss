@@ -13,7 +13,6 @@ import app.penmoss.engine.api.BaseChanges
 import app.penmoss.engine.api.CaptureRequest
 import app.penmoss.engine.api.PropertyOption
 import app.penmoss.engine.git.AddResult
-import app.penmoss.git.GitNotebookActivity
 import app.penmoss.graph
 import app.penmoss.proof.ProofShot
 import app.penmoss.ui.MainActivity
@@ -45,7 +44,7 @@ class BasesInstrumentedTest {
         val (base, dune) = runBlocking { fill(localId) }
 
         ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_ALL_NOTEBOOKS, true)).use {
-            instrumentation.runOnMainSync { GitNotebookActivity.open(inFront()!!, localId, note = base) }
+            instrumentation.runOnMainSync { MainActivity.openNotebook(inFront()!!, localId, note = base) }
             val screen = OnScreen.inFront()
             screen.tagged("baseTable")
             screen.waitFor("the books in the Table") { screen.texts().takeIf { "Dune" in it && "Piranesi" in it && "Overstory" in it } }
@@ -99,7 +98,7 @@ class BasesInstrumentedTest {
         val (base, _) = runBlocking { fill(localId) }
 
         ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_ALL_NOTEBOOKS, true)).use {
-            instrumentation.runOnMainSync { GitNotebookActivity.open(inFront()!!, localId, note = base) }
+            instrumentation.runOnMainSync { MainActivity.openNotebook(inFront()!!, localId, note = base) }
             val screen = OnScreen.inFront()
             screen.tagged("baseTable")
             screen.waitFor("the stats") { screen.texts().firstOrNull { it.startsWith("3 Notes") } }
@@ -140,7 +139,7 @@ class BasesInstrumentedTest {
         runBlocking { books(localId) }
 
         ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_ALL_NOTEBOOKS, true)).use {
-            instrumentation.runOnMainSync { GitNotebookActivity.open(inFront()!!, localId) }
+            instrumentation.runOnMainSync { MainActivity.openNotebook(inFront()!!, localId) }
             val screen = OnScreen.inFront()
             screen.tap("homeMore")
             screen.dialogTap("New Base…")

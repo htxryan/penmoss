@@ -12,6 +12,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as core from '@penmoss/core';
 import { periodicNote } from '@penmoss/model/periodic';
 import { EDIT_IDLE_MS, EDIT_MAX_WAIT_MS, EditorHost, TEXT_IDLE_MS } from '../src/host';
+import { openLightbox, openLightboxNow } from '@penmoss/editor';
 import { capNoteText } from '@penmoss/core/note-text';
 import type { FromEditor, ToEditor } from '../src/protocol';
 import fixture from '../../contract/periodic-fixture.json';
@@ -40,9 +41,9 @@ afterEach(() => {
 });
 
 /** A note on "the server": its title and one paragraph. */
-function serverNote(title: string, text: string): Yjs14Replica {
+function serverNote(title: string, text: string, id = NOTE): Yjs14Replica {
   const replica = createYjs14Replica();
-  initNote(replica.doc, { id: NOTE, created: '2026-10-23T10:00:00-05:00', kind: 'note' }, title);
+  initNote(replica.doc, { id, created: '2026-10-23T10:00:00-05:00', kind: 'note' }, title);
   if (text) {
     // As the @y/prosemirror binding lays a paragraph out.
     replica.doc.transact(() => {
@@ -1065,5 +1066,74 @@ describe('session detail (PEN-177)', () => {
     sent.length = 0;
     host.handle({ v: 1, type: 'preview' });
     expect(usage(sent)).toEqual([]);
+  });
+});
+
+describe('one page, note after note (PEN-294)', () => {
+  const OTHER = '01JD2Z7Q8R4T6Y8W0E2R4T6YB2';
+
+  it('opens the next note at the top, with no undo, selection or lightbox of the one before', () => {
+    const element = document.scrollingElement ?? document.documentElement;
+    let top = 0;
+    Object.defineProperty(element, 'scrollTop', {
+      configurable: true,
+      get: () => top,
+      set: (value: number) => {
+        top = value;
+      },
+    });
+    try {
+      const { host, sent, title } = page();
+      host.handle(open([toBase64(serverNote('One', 'first note').encodeStateAsUpdate())]));
+      const first = host.editor!;
+      first.editor.commands.insertContentAt(first.editor.state.doc.content.size - 1, ' typed here');
+      expect(first.editor.getText()).toContain('first note typed here');
+      top = 1500;
+      title.focus();
+      openLightbox({
+        images: [{ src: 'https://appassets.androidplatform.net/attachments/a.png', alt: '' }],
+        index: 0,
+      });
+      expect(openLightboxNow()?.open).toBe(true);
+
+      // The app closes the note and opens another in the same page.
+      host.handle({ v: 1, type: 'close', noteId: NOTE });
+      expect(sent.some((message) => message.type === 'closed')).toBe(true);
+      expect(openLightboxNow()?.open ?? false).toBe(false);
+      expect(document.activeElement).not.toBe(title);
+      host.handle({
+        ...open([toBase64(serverNote('Two', 'second note', OTHER).encodeStateAsUpdate())]),
+        noteId: OTHER,
+      });
+      const second = host.editor!;
+      expect(second).not.toBe(first);
+      expect(second.editor.getText()).toBe('second note');
+      expect(title.value).toBe('Two');
+      // From the top, its cursor where a new page puts it, and nothing of the first note to undo.
+      expect(top).toBe(0);
+      const { host: fresh } = page();
+      fresh.handle({
+        ...open([toBase64(serverNote('Two', 'second note', OTHER).encodeStateAsUpdate())]),
+        noteId: OTHER,
+      });
+      expect(second.editor.state.selection.toJSON()).toEqual(
+        fresh.editor!.editor.state.selection.toJSON(),
+      );
+      second.undo();
+      expect(second.editor.getText()).toBe('second note');
+      expect(
+        sent.filter((message) => message.type === 'opened').map((message) => message.noteId),
+      ).toEqual([NOTE, OTHER]);
+
+      // The same note opened again (a restore) keeps where the page was.
+      top = 700;
+      host.handle({
+        ...open([toBase64(serverNote('Two', 'second note', OTHER).encodeStateAsUpdate())]),
+        noteId: OTHER,
+      });
+      expect(top).toBe(700);
+    } finally {
+      Reflect.deleteProperty(element, 'scrollTop');
+    }
   });
 });

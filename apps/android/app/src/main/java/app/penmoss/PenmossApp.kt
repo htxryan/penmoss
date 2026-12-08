@@ -29,6 +29,12 @@ class PenmossApp : Application(), Configuration.Provider {
             .setWorkerFactory(app.penmoss.git.GitWorkerFactory { graph.git })
             .build()
 
+    /** Short of memory with the app out of sight: the editor's page kept for the next note goes (PEN-294). */
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) app.penmoss.editor.NotePages.Warm.drop()
+    }
+
     override fun onCreate() {
         super.onCreate()
         // Debug builds log the main thread's disk reads and writes (PEN-292).

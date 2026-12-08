@@ -109,8 +109,8 @@ internal class SettingsHost(
     val openFeedback: ((from: String) -> Unit)? = null,
     /** The notebook's own sync line, which its page's Sync tab says. */
     val syncPass: String? = null,
-    /** Opens a notebook's own screens; inside that notebook, goes back to its Home. */
-    val openNotebook: (String) -> Unit = { app.penmoss.git.GitNotebookActivity.open(context, it) },
+    /** Brings a notebook's screens to the front; inside that notebook, goes back to its Home. */
+    val openNotebook: (String) -> Unit = { app.penmoss.ui.MainActivity.openNotebook(context, it) },
 )
 
 /**

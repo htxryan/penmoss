@@ -30,7 +30,6 @@ import androidx.webkit.WebViewOutcomeReceiver
 import app.penmoss.NotebookGraph
 import app.penmoss.PenmossApp
 import app.penmoss.TestGraphs
-import app.penmoss.git.GitNotebookActivity
 import app.penmoss.data.FolderEntity
 import app.penmoss.data.NoteEntity
 import app.penmoss.data.PenmossDatabase
@@ -78,7 +77,7 @@ class NoteRouteWiringTest {
     /** The app's graph, and the git notebook's that holds Garden. */
     private lateinit var main: app.penmoss.DeviceGraph
     private lateinit var graph: NotebookGraph
-    private var scenario: ActivityScenario<GitNotebookActivity>? = null
+    private var scenario: ActivityScenario<app.penmoss.ui.MainActivity>? = null
 
     private val garden = "01JD2Z7Q8R4T6Y8W0E2R4T6YB1"
     private val seeds = "01JD2Z7Q8R4T6Y8W0E2R4T6YB2"
