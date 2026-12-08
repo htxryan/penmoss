@@ -92,9 +92,9 @@ class WarmEditorPages internal constructor() : NotePages {
         page.hooks = null
         page.channel = null
         (page.view as? SelectionWebView)?.hooks = null
-        // Kept only when its note closed cleanly, it lives, no other editor's page is about, and
-        // the theme preview or the graph is not waiting for none to be: never two (A418).
-        if (!closed || page.dead || waiting != null || EditorWebView.live.value > 1 || EditorWebView.ownPageWanted) {
+        // Kept only when its note closed cleanly, it lives, no other note's page is about, and the
+        // theme preview or the graph is not waiting for none to be: never two (A418).
+        if (!closed || page.dead || waiting != null || pages.size > 1 || EditorWebView.ownPageWanted) {
             destroy(page)
             return
         }

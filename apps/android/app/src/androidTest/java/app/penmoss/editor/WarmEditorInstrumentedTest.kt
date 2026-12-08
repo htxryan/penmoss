@@ -99,6 +99,8 @@ class WarmEditorInstrumentedTest {
     @Test
     fun theThemePreviewOrTheGraphTakesTheWaitingPageAway() {
         instrumentation.runOnMainSync { NotePages.Warm.drop() }
+        // Counted from here: WebViews other tests left behind count too.
+        val before = EditorWebView.live.value
         // A page made and left as a note screen leaves it.
         var view: View? = null
         instrumentation.runOnMainSync {
@@ -111,11 +113,11 @@ class WarmEditorInstrumentedTest {
             NotePages.Warm.release(view!!, closed = true)
         }
         assertTrue(warm())
-        assertEquals(1, EditorWebView.live.value)
+        assertEquals(before + 1, EditorWebView.live.value)
         // The theme preview (or the graph) comes: the page goes, so it may make its own (A418).
         instrumentation.runOnMainSync { EditorWebView.wantOwnPage() }
         assertFalse(warm())
-        assertEquals(0, EditorWebView.live.value)
+        assertEquals(before, EditorWebView.live.value)
         // While it is on screen, a page a note leaves is not kept.
         instrumentation.runOnMainSync {
             val another = NotePages.Warm.create(
@@ -127,7 +129,7 @@ class WarmEditorInstrumentedTest {
             NotePages.Warm.release(another, closed = true)
         }
         assertFalse(warm())
-        assertEquals(0, EditorWebView.live.value)
+        assertEquals(before, EditorWebView.live.value)
         instrumentation.runOnMainSync { EditorWebView.ownPageDone() }
         // A page whose note did not close cleanly is never kept.
         instrumentation.runOnMainSync {
@@ -140,7 +142,7 @@ class WarmEditorInstrumentedTest {
             NotePages.Warm.release(unclean, closed = false)
         }
         assertFalse(warm())
-        assertEquals(0, EditorWebView.live.value)
+        assertEquals(before, EditorWebView.live.value)
     }
 
     private fun warm(): Boolean {
