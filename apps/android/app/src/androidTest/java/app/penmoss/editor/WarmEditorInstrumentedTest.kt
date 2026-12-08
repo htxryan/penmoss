@@ -70,9 +70,11 @@ class WarmEditorInstrumentedTest {
             assertFalse("the guide's edit shows in Garden Plan: $shown", shown.contains(TYPED))
 
             // Undo with nothing written here does nothing: the guide's edit is not this note's to undo.
+            // The note's document, not its text as shown, which a drawing's alt text joins as it loads.
+            val held = doc(second)
             js(second, "penmossEditor.editor.undo(), ''")
             SystemClock.sleep(300)
-            assertEquals(shown, text(second))
+            assertEquals(held, doc(second))
             // Its own edit, undone; then nothing more.
             js(second, "penmossEditor.editor.editor.commands.insertContentAt(penmossEditor.editor.editor.state.doc.content.size - 1, '$GARDEN_TYPED'), ''")
             until("Garden Plan written in") { text(second).takeIf { it.contains(GARDEN_TYPED) } }
@@ -80,7 +82,7 @@ class WarmEditorInstrumentedTest {
             until("Garden Plan's edit undone") { text(second).takeIf { !it.contains(GARDEN_TYPED) } }
             js(second, "penmossEditor.editor.undo(), ''")
             SystemClock.sleep(300)
-            assertEquals(shown, text(second))
+            assertEquals(held, doc(second))
             // Held for the recording, then the proof's still while Garden Plan is on screen (A1255).
             SystemClock.sleep(1_500)
             ProofShot.take()
@@ -177,6 +179,9 @@ class WarmEditorInstrumentedTest {
         }
         return found
     }
+
+    /** The open note's document, as the editor holds it. */
+    private fun doc(page: WebView): String = js(page, "JSON.stringify(penmossEditor.editor.editor.getJSON())")
 
     /** The page's note text, as shown. */
     private fun text(page: WebView): String = js(page, "document.querySelector('.ProseMirror')?.innerText ?? ''")
