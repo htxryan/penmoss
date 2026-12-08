@@ -195,7 +195,22 @@ abstract class PenmossDatabase : RoomDatabase() {
          * schema in a file of its own, so nothing crosses sources (A826) and no key needs a source.
          */
         fun open(context: Context, name: String = "penmoss.db"): PenmossDatabase =
-            Room.databaseBuilder(context, PenmossDatabase::class.java, name).build()
+            Room.databaseBuilder(context, PenmossDatabase::class.java, name)
+                .addCallback(KEEP_STATEMENTS)
+                .build()
+
+        /**
+         * Each connection keeps its 100 most recent compiled statements, Android's most, not 25
+         * (PEN-299): a sync pass runs more distinct statements than 25 per note, so each one was
+         * compiled again for every note of a 10,000-note first sync.
+         */
+        private val KEEP_STATEMENTS = object : RoomDatabase.Callback() {
+            override fun onOpen(db: SupportSQLiteDatabase) {
+                db.setMaxSqlCacheSize(MAX_STATEMENTS)
+            }
+        }
+
+        private const val MAX_STATEMENTS = 100
 
         fun inMemory(context: Context): PenmossDatabase =
             Room.inMemoryDatabaseBuilder(context, PenmossDatabase::class.java).build()

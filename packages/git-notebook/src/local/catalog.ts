@@ -5,10 +5,10 @@
  */
 import { type LinkResolver } from '@penmoss/core';
 import { extractLinks, firstPicture, type DocJson, type NoteLink } from '@penmoss/core/links';
-import { noteSections, type NoteSection } from '@penmoss/core/search';
+import { type NoteSection } from '@penmoss/core/search';
 import { type FolderRecord } from '@penmoss/core/workspace';
 import { type EditFailure } from '@penmoss/model/edit-engine';
-import { readNoteState, renderNote } from '@penmoss/model/markdown';
+import { noteSearchParts, readNoteState } from '@penmoss/model/markdown';
 import { needsDescription, readDescriptionOf } from '@penmoss/model/description';
 import { isDeleted, readIdentity } from '@penmoss/model/note';
 import { propertyTypesOf, propertyValuesOf } from '@penmoss/model/properties';
@@ -101,11 +101,12 @@ export class NoteCatalog {
     const cached = this.cache.get(id);
     if (cached && cached.rev === rev && cached.folderId === folderId) return cached;
     const state = readNoteState(doc);
-    const rendered = renderNote(state, id, 0);
     const identity = readIdentity(doc);
     const created = identity.created ? Date.parse(identity.created) : 0;
     const dirtyAt = this.engine.replica.state.dirty[id] ?? 0;
     const body = state.body.toJSON() as DocJson;
+    // Search's parts only: the markdown is never read here (PEN-299).
+    const search = noteSearchParts(state.body, body);
     const picture = firstPicture(body);
     const info: NoteInfo = {
       id,
@@ -116,15 +117,15 @@ export class NoteCatalog {
       folderId,
       createdAt: Number.isFinite(created) ? created : 0,
       updatedAt: Math.max(changedAtOf(doc), dirtyAt, Number.isFinite(created) ? created : 0),
-      tags: rendered.tags,
+      tags: state.tags,
       description: state.description ?? null,
       agentDescription:
         state.description && readDescriptionOf(doc) !== null && needsDescription(doc)
           ? null
           : (state.description ?? null),
-      text: rendered.text,
-      headings: rendered.headings,
-      sections: noteSections(body),
+      text: search.text,
+      headings: search.headings,
+      sections: search.sections,
       deleted: isDeleted(doc),
       links: extractLinks(body),
       propertyTypes: propertyTypesOf(doc),

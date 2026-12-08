@@ -97,9 +97,13 @@ class RoomSyncStore(
                 continue
             }
             notes.insertIgnore(NoteEntity(changed.id))
+            // Read once a row (PEN-299): nothing below changes its pending edits, and 10,000 rows
+            // reading them three times each took seconds of a first sync.
+            val pending = updates.count(changed.id, UpdateEntity.PENDING) > 0
             // A row from a server older than T40 P5 carries no kind: what Room holds stands, as
             // the tree's rule is (review N2). Identity never changes, so a row with one is right.
-            val held = if (changed.kind == null) notes.note(changed.id) else null
+            val before = if (changed.kind == null || pending) notes.note(changed.id) else null
+            val held = if (changed.kind == null) before else null
             val kind = if (held != null) held.kind else noteKind(changed.kind)
             val period = if (held != null) held.period else changed.period?.takeIf { kind != "note" }
             // The title this phone gave it stands while it has edits the server lacks, as its tags
@@ -107,7 +111,7 @@ class RoomSyncStore(
             // so a title typed straight after New Note met the page's older, empty one, and the
             // lists showed the note as Untitled until the next pass. The server's comes once they
             // are sent.
-            val ownTitle = if (updates.count(changed.id, UpdateEntity.PENDING) > 0) notes.note(changed.id)?.title else null
+            val ownTitle = if (pending) before?.title else null
             notes.updateMetadata(
                 changed.id, ownTitle ?: changed.title, changed.excerpt, changed.updatedAt, changed.clock,
                 changed.deleted, changed.seq, kind, period,
@@ -116,35 +120,46 @@ class RoomSyncStore(
             // the page's own while this phone has edits the server lacks (review S5).
             // Its property values (B5), on the same terms: a base shows the server's once the
             // phone's own edits are in it.
-            if (notes.note(changed.id)?.clock == changed.clock && updates.count(changed.id, UpdateEntity.PENDING) == 0) {
+            if (!pending && notes.note(changed.id)?.clock == changed.clock) {
                 index.saveTags(changed.id, changed.tags)
                 index.saveProperties(changed.id, changed.properties)
             }
             trash.settleTrashChange(changed.id, changed.deleted, changed.seq)
             // Which notes it links to (T40 P7, A473). A note with edits not sent yet keeps what the
             // page reported of it: the index has not seen those edits.
-            if (updates.ids(changed.id, UpdateEntity.PENDING).isEmpty()) index.replaceLinks(changed.id, changed.links)
+            if (!pending) index.replaceLinks(changed.id, changed.links)
             // Moved to Trash elsewhere: a move made here is dropped, never applied on a restore (T38).
-            if (notes.note(changed.id)?.deleted == true) notes.dropMoveIfDeleted(changed.id)
+            // The query itself asks whether it is in Trash now.
+            notes.dropMoveIfDeleted(changed.id)
         }
         // Two catch-ups may finish out of order (a pass and the open note's poll): never go back.
         if (page.clock > changesClock()) settings.put(SettingEntity(CHANGES_CLOCK, page.clock.toString()))
     }
 
-    override suspend fun dueContent(limit: Int, prefetch: Boolean, skip: Set<String>): List<NoteContent> {
+    override suspend fun dueContent(limit: Int, prefetch: Boolean, skip: Set<String>): List<NoteContent> =
+        contents(dueIds(limit, prefetch, skip))
+
+    override suspend fun dueIds(limit: Int, prefetch: Boolean, skip: Set<String>): List<String> {
         val ids = LinkedHashSet<String>()
         val room = limit + skip.size
+        // Ids only (PEN-299): a first sync asks for up to 2,000 rows a batch, 40 batches a pass,
+        // and decoding whole rows to keep their ids took seconds.
         updates.notesWithPending(room).forEach { ids += it }
-        notes.stale(room).forEach { ids += it.id }
-        if (prefetch) notes.missing(room).forEach { ids += it.id }
+        if (ids.size < room) ids += notes.staleIds(room)
+        if (prefetch && ids.size < room) ids += notes.missingIds(room)
         // The offline index's text, one pass at a time and never on a metered run (T40 P6, A328).
-        if (prefetch) notes.textMissing(room).forEach { ids += it.id }
-        return ids.asSequence().filter { it !in skip }.take(limit).toList().map { content(it) }
+        if (prefetch && ids.size < room) ids += notes.textMissingIds(room)
+        return ids.asSequence().filter { it !in skip }.take(limit).toList()
     }
 
-    override suspend fun content(noteId: String): NoteContent = db.withTransaction {
+    override suspend fun content(noteId: String): NoteContent = db.withTransaction { contentOf(noteId) }
+
+    override suspend fun contents(noteIds: List<String>): List<NoteContent> =
+        db.withTransaction { noteIds.map { contentOf(it) } }
+
+    private suspend fun contentOf(noteId: String): NoteContent {
         val note = notes.note(noteId)
-        NoteContent(
+        return NoteContent(
             noteId = noteId,
             cursor = note?.cursor,
             epoch = note?.epoch,
@@ -159,7 +174,13 @@ class RoomSyncStore(
         )
     }
 
-    override suspend fun saveExchange(result: ExchangeResult) = db.withTransaction {
+    override suspend fun saveExchange(result: ExchangeResult) = db.withTransaction { save(result) }
+
+    override suspend fun saveExchanges(results: List<ExchangeResult>) = db.withTransaction {
+        for (result in results) save(result)
+    }
+
+    private suspend fun save(result: ExchangeResult) {
         val id = result.noteId
         notes.insertIgnore(NoteEntity(id))
         // The row as it was before the reply (only `updates` changes until it is written below):

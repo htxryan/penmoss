@@ -44,7 +44,7 @@ class SyncEngine(
         val skip = mutableSetOf<String>()
         var batches = 0
         while (batches < maxBatches) {
-            val due = store.dueContent(BATCH_NOTES, prefetch, skip)
+            val due = store.dueIds(BATCH_NOTES, prefetch, skip)
             if (due.isEmpty()) return SyncReport(treeChanged, notesChanged, exchanged, retried, complete = true)
             // Text for the offline index only when the pass may prefetch: never on a metered
             // background run (A328, T40 P6).
@@ -68,11 +68,11 @@ class SyncEngine(
      */
     suspend fun syncNote(noteId: String): ExchangeResult? {
         var content = store.content(noteId)
-        var result = exchange(listOf(content), withText = content.pending.isEmpty()).firstOrNull()
+        var result = exchange(listOf(noteId), content.pending.isEmpty(), mapOf(noteId to content.clock)).firstOrNull()
         // A long run of edits goes in several requests (A289); each one confirms some.
         while (result != null && result.uploadedPart) {
             content = store.content(noteId)
-            result = exchange(listOf(content), withText = content.pending.isEmpty()).firstOrNull()
+            result = exchange(listOf(noteId), content.pending.isEmpty(), mapOf(noteId to content.clock)).firstOrNull()
         }
         return result
     }
@@ -109,11 +109,16 @@ class SyncEngine(
         }
     }
 
-    private suspend fun exchange(due: List<NoteContent>, withText: Boolean): List<ExchangeResult> = exchanges.withLock {
-        // Read again under the lock: an earlier exchange may have changed these notes.
-        val current = due.map { item ->
-            store.content(item.noteId).let { it.copy(clock = maxOf(item.clock, it.clock)) }
-        }
+    /**
+     * Exchanges [due]'s notes, their content read under the lock: an earlier exchange may have
+     * changed them. [clocks] are clocks read before it, never gone back from.
+     */
+    private suspend fun exchange(
+        due: List<String>,
+        withText: Boolean,
+        clocks: Map<String, Long> = emptyMap(),
+    ): List<ExchangeResult> = exchanges.withLock {
+        val current = store.contents(due).map { it.copy(clock = maxOf(clocks[it.noteId] ?: 0, it.clock)) }
         // Requests kept under the server's size limit: notes go in the next one once full.
         val groups = mutableListOf<MutableList<NoteContent>>()
         var chars = 0L
@@ -155,7 +160,7 @@ class SyncEngine(
             }
         }
         val byId = reply.notes.associateBy { it.id }
-        return notes.mapIndexed { index, sent ->
+        val results = notes.mapIndexed { index, sent ->
             val noteReply = byId[sent.noteId]
             val decided = if (noteReply == null) {
                 ExchangeResult(sent.noteId, ExchangeResult.Kind.RETRY)
@@ -166,12 +171,12 @@ class SyncEngine(
                 uploadedPart = decided.confirmPending.isNotEmpty() &&
                     sent.pending.size > decided.confirmPending.size + decided.conflictPending.size,
             )
-            if (result.kind != ExchangeResult.Kind.RETRY || result.conflictPending.isNotEmpty()) {
-                store.saveExchange(result)
-            }
-            listener.onExchange(result)
             result
         }
+        // The batch's replies stored together, then told (PEN-299).
+        store.saveExchanges(results.filter { it.kind != ExchangeResult.Kind.RETRY || it.conflictPending.isNotEmpty() })
+        results.forEach(listener::onExchange)
+        return results
     }
 
     private fun retry(noteId: String): ExchangeResult =
