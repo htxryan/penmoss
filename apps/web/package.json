@@ -21,6 +21,7 @@
     "@penmoss/editor": "workspace:*",
     "@penmoss/git-notebook": "workspace:*",
     "@penmoss/model": "workspace:*",
+    "@penmoss/plugins": "workspace:*",
     "@penmoss/ui": "workspace:*",
     "@y/y": "14.0.0-rc.29",
     "fake-indexeddb": "6.2.6",

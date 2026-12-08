@@ -1,5 +1,7 @@
 package app.penmoss.ui.home
 
+import app.penmoss.ui.plugins.PAGES_KIND
+import app.penmoss.ui.plugins.newItemHere
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -76,6 +78,9 @@ fun FolderScreen(
     onNewFolder: () -> Unit = {},
     /** Makes a base filtered to this folder (PEN-27). */
     onNewBase: () -> Unit = {},
+    /** New <Kind> Here… for each kind a plug-in on here makes (PEN-296). */
+    newItems: List<app.penmoss.engine.api.PluginKindSummary> = emptyList(),
+    onNewItem: (app.penmoss.engine.api.PluginKindSummary) -> Unit = {},
     /** Renames, moves or deletes this folder (T40 P4, NT3–NT5). */
     onRenameFolder: () -> Unit = {},
     onMoveFolderTo: () -> Unit = {},
@@ -153,6 +158,25 @@ fun FolderScreen(
                                     },
                                     modifier = Modifier.testTag("folderNewBase"),
                                 )
+                                // New Page Here… (PEN-296), as the Mac's folder menu.
+                                for (kind in newItems) {
+                                    val pages = kind.kind == PAGES_KIND
+                                    DropdownMenuItem(
+                                        text = { Text(newItemHere(kind)) },
+                                        onClick = if (pages) {
+                                            trackedClick("tree.folder-menu.new-item.page") {
+                                                menu = false
+                                                onNewItem(kind)
+                                            }
+                                        } else {
+                                            trackedClick("tree.folder-menu.new-item") {
+                                                menu = false
+                                                onNewItem(kind)
+                                            }
+                                        },
+                                        modifier = Modifier.testTag("folderNew-${kind.id}"),
+                                    )
+                                }
                                 DropdownMenuItem(
                                     text = { Text("Rename Folder") },
                                     onClick = trackedClick("tree.folder-menu.rename") {

@@ -20,6 +20,7 @@ A personal notes app Ryan fully owns: Notion-level polish on plain markdown docu
 - Copy and paste as markdown and rich text, paste-and-match-style, pasted images.
 - Nested folders with manual, A–Z and modified sorting; tags; wikilinks, backlinks and the graph.
 - Note properties, and bases: saved views over notes and their properties (Table, Board, Cards, formulas), written as Obsidian-compatible `.base` files (A1768, A1769).
+- Plug-ins: sandboxed web plug-ins, shipped or kept in a notebook's `.penmoss/plugins/`, that add kinds of items, blocks, commands, panels and agent tools, each turned on per device (A1808–A1811). Pages, small web apps kept as one item, is the first (PEN-296, PEN-297).
 - Daily and weekly notes, templates, the calendar and quick capture.
 - The recent-notes switcher, the command palette, and every action bound to a customisable shortcut.
 - Search by words everywhere, and by meaning on the Mac (the app and agents' `penmoss`), with EmbeddingGemma running on the Mac (D59). The relay and Android search by words.
@@ -39,7 +40,7 @@ A personal notes app Ryan fully owns: Notion-level polish on plain markdown docu
 
 ### Not in scope
 
-Fully native editors; importers other than Obsidian's (Apple Notes, Notion; A1760); public sharing, publishing and live co-editing; end-to-end encryption; in-app AI features beyond AI Descriptions (a short description per note, for agents, A1656); Notion-style databases (relations, rollups, rows that aren't notes; bases over notes are in scope, A1768); tasks and reminders (Todoist owns those); plugins and custom CSS; iOS, Windows and Linux apps; a Penmoss server.
+Fully native editors; importers other than Obsidian's (Apple Notes, Notion; A1760); public sharing, publishing and live co-editing; end-to-end encryption; in-app AI features beyond AI Descriptions (a short description per note, for agents, A1656); Notion-style databases (relations, rollups, rows that aren't notes; bases over notes are in scope, A1768); tasks and reminders (Todoist owns those); custom CSS; iOS, Windows and Linux apps; a Penmoss server.
 
 ## Shape
 

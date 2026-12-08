@@ -1,4 +1,7 @@
 import { Icon } from '@penmoss/ui/icons';
+import type { KindManifest } from '@penmoss/plugins';
+import { NewItemMenuItems } from '../plugins/NewItemMenuItems';
+import { newItem } from '../plugins/new-item';
 import { useStartNewBase } from '../bases/start-new-base';
 import type { FolderNode } from '@penmoss/core/workspace';
 import { FOLDER_TRASH_DAYS, WorkspaceError } from '@penmoss/model/workspace';
@@ -385,6 +388,14 @@ export function FolderTree({
     onCurrentFolderChange(id);
     setExpanded([id], true);
     newBases.start(source, notes, workspace, id);
+  };
+
+  /** An item of a plug-in's kind in `id` (PEN-296: New Page Here…). */
+  const newItemIn = (id: string, pluginId: string, kind: KindManifest) => {
+    setMenu(null);
+    onCurrentFolderChange(id);
+    setExpanded([id], true);
+    newItem(notes, workspace, id, pluginId, kind);
   };
 
   /** A new folder in `id` (null, the top level), named in place (T53 item 12: New Folder Here). */
@@ -877,6 +888,7 @@ export function FolderTree({
               }}
               onNewNote={newNoteIn}
               onNewBase={newBaseIn}
+              onNewItem={newItemIn}
               guidedNewBase={newBases.guided}
               onNewFolder={newFolderIn}
               onTransfer={
@@ -1086,6 +1098,7 @@ function FolderMenuItems({
   onDescribeAll,
   onNewNote,
   onNewBase,
+  onNewItem,
   guidedNewBase,
   onNewFolder,
   onTransfer,
@@ -1100,6 +1113,8 @@ function FolderMenuItems({
   onNewNote: (id: string) => void;
   /** A base filtered to the folder (PEN-27, B2). */
   onNewBase: (id: string) => void;
+  /** An item of a plug-in's kind in the folder (PEN-296). */
+  onNewItem: (id: string, pluginId: string, kind: KindManifest) => void;
   /** New Base opens Guided New Base's steps (PEN-274): its item ends in …. */
   guidedNewBase: boolean;
   /** A folder inside it (T53 item 12). */
@@ -1127,6 +1142,11 @@ function FolderMenuItems({
       >
         {guidedNewBase ? 'New Base Here…' : 'New Base Here'}
       </MenuItem>
+      <NewItemMenuItems
+        here
+        testId="folder-new"
+        onNew={(pluginId, kind) => onNewItem(id, pluginId, kind)}
+      />
       <MenuItem
         icon="folderPlus"
         data-testid="folder-new-folder"

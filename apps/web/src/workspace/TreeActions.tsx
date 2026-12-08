@@ -1,4 +1,6 @@
 import { CommandButton } from '../shell/CommandButton';
+import { NewItemMenuItems } from '../plugins/NewItemMenuItems';
+import { newItem } from '../plugins/new-item';
 import { SORT_MODES } from '@penmoss/core/workspace';
 import { Icon } from '@penmoss/ui/icons';
 import { useRef, useState } from 'react';
@@ -151,6 +153,15 @@ export function TreeActions({
           >
             {newBases.guided ? 'New Base…' : 'New Base'}
           </MenuItem>
+          <NewItemMenuItems
+            testId="notebook-more-new"
+            onNew={(pluginId, kind) =>
+              choose(() => {
+                onCurrentFolderChange(null);
+                newItem(notes, workspace, null, pluginId, kind);
+              })
+            }
+          />
           <MenuItem
             icon="sort"
             aria-haspopup="menu"

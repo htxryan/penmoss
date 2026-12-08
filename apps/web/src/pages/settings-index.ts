@@ -261,6 +261,11 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
       'git config',
     ],
   }),
+  // Plug-Ins (PEN-296): Pages' row, in every notebook.
+  at('plugins')('Pages', {
+    help: 'Small web apps in your notebook, made with your agents',
+    aliases: ['plug-ins', 'plugins', 'extensions', 'web app', 'artifact', 'page', 'turn off'],
+  }),
   // Agents.
   // Each label is its row's (PEN-137): the card's heading, the group's heading.
   at('agents')('The penmoss Command', {

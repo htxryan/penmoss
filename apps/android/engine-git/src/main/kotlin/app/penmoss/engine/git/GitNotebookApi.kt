@@ -30,6 +30,7 @@ import app.penmoss.engine.api.ClipRead
 import app.penmoss.engine.api.DailyNoteRef
 import app.penmoss.engine.api.DeviceSettingsReply
 import app.penmoss.engine.api.CreatedBase
+import app.penmoss.engine.api.PluginsSummary
 import app.penmoss.engine.api.NewBaseChoice
 import app.penmoss.engine.api.NewBaseGuide
 import app.penmoss.engine.api.NewBaseSource
@@ -163,6 +164,28 @@ class GitNotebookApi(
             title?.let { put("title", it) }
             choice?.let { put("choice", it.json) }
         }
+
+    override suspend fun createItem(folderId: String?, kind: String, ext: String, title: String?): CreatedBase =
+        read("createItem", CreatedBase.serializer()) {
+            put("folderId", folderId?.let(::JsonPrimitive) ?: JsonNull)
+            put("kind", kind)
+            put("ext", ext)
+            title?.let { put("title", it) }
+        }
+
+    override suspend fun plugins(states: String): PluginsSummary =
+        read("plugins", PluginsSummary.serializer()) { put("states", states) }
+
+    override suspend fun renameItem(id: String, title: String) {
+        call("renameItem") {
+            put("id", id)
+            put("title", title)
+        }
+    }
+
+    override suspend fun removePlugin(folder: String) {
+        call("removePlugin") { put("folder", folder) }
+    }
 
     override suspend fun guideNewBase(source: NewBaseSource, choice: NewBaseChoice?): NewBaseGuide =
         read("guideNewBase", NewBaseGuide.serializer()) {

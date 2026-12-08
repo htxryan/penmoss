@@ -5,6 +5,8 @@ import { TitleBarLead } from '../shell/title-lead';
 import { useNotes } from './hooks';
 import { BaseRoute } from '../bases/BaseRoute';
 import { NoteView } from './NoteView';
+import { isPluginKind } from '@penmoss/model/item';
+import { PluginItemRoute } from '../plugins/PluginItemRoute';
 
 /**
  * A note's page, once the id is known to be a note (B12): a mistyped or stale
@@ -58,5 +60,7 @@ export function NoteRoute(props: ComponentProps<typeof NoteView>) {
   }
   // A base opens as a base (PEN-27), in the same tab, window and notebook a note would.
   if (kind === 'base') return <BaseRoute id={id} />;
+  // A plug-in's item opens in its plug-in's viewer, or says its plug-in is off (PEN-296).
+  if (kind && isPluginKind(kind)) return <PluginItemRoute id={id} kind={kind} />;
   return <NoteView {...props} />;
 }

@@ -23,6 +23,7 @@ describe('the app icon lists', () => {
       shortcuts: 'keyboard',
       'ai-descriptions': 'sparkle',
       'git-notebooks': 'terminal',
+      plugins: 'plugin',
       agents: 'agentRef',
       'agent-activity': 'history',
       meaning: 'search',

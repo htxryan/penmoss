@@ -1,4 +1,5 @@
 import { tabIntentOf, type TabIntent } from './tab-intent';
+import { kindIcon, usePluginRegistry } from '../plugins/use-plugins';
 import { Icon } from '@penmoss/ui/icons';
 import { DialogClose } from '../shell/DialogClose';
 import { PickerField, PickerListbox } from '../shell/picker';
@@ -51,6 +52,7 @@ export interface PaletteProps {
  * (`aria-activedescendant`), Enter runs it, Esc closes.
  */
 export function Palette({ mode, notes, onRunCommand, onOpenNote, onClose }: PaletteProps) {
+  const registry = usePluginRegistry();
   const commands = useCommands();
   const version = useCommandsVersion();
   const [query, setQuery] = useState('');
@@ -196,7 +198,10 @@ export function Palette({ mode, notes, onRunCommand, onOpenNote, onClose }: Pale
                 onClick={(event) => choose(item, tabIntentOf(event))}
               >
                 <span className="oic" aria-hidden="true">
-                  <Icon name={item.kind === 'command' ? 'command' : 'file'} size={14} />
+                  <Icon
+                    name={item.kind === 'command' ? 'command' : kindIcon(item.note.kind, registry)}
+                    size={14}
+                  />
                 </span>
                 <span className="ot">
                   {highlightRuns(title, item.match.indices).map((run, i) =>

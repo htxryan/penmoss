@@ -3,6 +3,8 @@ packages:
   # The Android app's editor page (T32); the Gradle project around it is not a package.
   - apps/android/editor
   - packages/*
+  # Plug-ins shipped with the app (PEN-296): each a manifest and its web bundle.
+  - plugins/*
   # Repo tooling run by Node directly, such as the software factory (#253).
   - tools/*
   # penmoss.app: the brochure and the user docs (D64, P9).

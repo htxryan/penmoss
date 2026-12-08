@@ -65,6 +65,25 @@ interface PenmossApi {
         throw UnsupportedOperationException("createBase")
 
     /**
+     * New <Kind>… (PEN-296): an item of a plug-in's [kind] (`app.penmoss.pages/page`), rendered
+     * with [ext], from its first start, in [folderId] (null: the top level). Its id.
+     */
+    suspend fun createItem(folderId: String?, kind: String, ext: String, title: String? = null): CreatedBase =
+        throw UnsupportedOperationException("createItem")
+
+    /**
+     * The notebook's plug-ins (PEN-296): the shipped ones and its `.penmoss/plugins` folders, with
+     * this phone's [states] (the JSON it keeps for this notebook), in the web's words.
+     */
+    suspend fun plugins(states: String): PluginsSummary = throw UnsupportedOperationException("plugins")
+
+    /** Renames a plug-in's item (PEN-296). */
+    suspend fun renameItem(id: String, title: String): Unit = throw UnsupportedOperationException("renameItem")
+
+    /** Remove… (PEN-296): a plug-in's [folder] out of the notebook, pushed at once. */
+    suspend fun removePlugin(folder: String): Unit = throw UnsupportedOperationException("removePlugin")
+
+    /**
      * Guided New Base's steps for [source] (PEN-274): the notebook's folders and tags, and the
      * source's notes, properties, lanes, picture and name, worked out by the engine page as the
      * Mac's dialog does; with [choice], the Name step's summary words too.

@@ -361,6 +361,47 @@ data class PropertySchemaSet(
 @Serializable
 data class CreatedBase(val id: String)
 
+/** A plug-in's kind as `plugins` gives it (PEN-296). */
+@Serializable
+data class PluginKindSummary(
+    val kind: String,
+    val id: String,
+    val name: String,
+    val icon: String,
+    val extension: String,
+    val newTitle: String? = null,
+)
+
+/** A plug-in as Settings → Plug-Ins shows it (PEN-296), in the web's words (`describeRegistry`). */
+@Serializable
+data class PluginSummary(
+    val id: String,
+    val name: String,
+    val version: String,
+    val author: String,
+    val description: String,
+    val shipped: Boolean,
+    val folder: String? = null,
+    /** `on`, `off` or `paused` (asks for more than it was allowed). */
+    val status: String,
+    val adds: String,
+    val asks: List<String> = emptyList(),
+    val permissions: List<String> = emptyList(),
+    val network: List<String> = emptyList(),
+    val kinds: List<PluginKindSummary> = emptyList(),
+)
+
+/** A folder in `.penmoss/plugins` that can't load, and why. */
+@Serializable
+data class BrokenPluginSummary(val folder: String, val problems: List<String> = emptyList())
+
+/** The engine page's `plugins` answer (PEN-296). */
+@Serializable
+data class PluginsSummary(
+    val plugins: List<PluginSummary> = emptyList(),
+    val broken: List<BrokenPluginSummary> = emptyList(),
+)
+
 /** Guided New Base's notes (PEN-274): a folder's (by path, its folders' too), a tag's, or every note. */
 data class NewBaseSource(val kind: String, val path: String = "", val tag: String = "") {
     val json: JsonObject

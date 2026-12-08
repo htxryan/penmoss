@@ -1,4 +1,5 @@
 import { Icon } from '@penmoss/ui/icons';
+import { PluginsSettings } from '../plugins/PluginsSettings';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ShortcutsSettings } from '../commands/ShortcutsSettings';
 import { desktop, onRelay } from '../desktop/bridge';
@@ -240,6 +241,8 @@ function SectionContent({
       return <GitNotebooksSettings item={item} />;
     case 'agents':
       return <AgentsSettings item={item} />;
+    case 'plugins':
+      return <PluginsSettings item={item} />;
     case 'agent-activity':
       return <AgentActivitySettings />;
     case 'meaning':

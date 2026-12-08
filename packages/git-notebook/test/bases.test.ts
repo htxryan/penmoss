@@ -136,7 +136,7 @@ views:
   });
 
   it('a client from before bases renders nothing once a newer one has written the notebook', async () => {
-    expect(RENDER_VERSION).toBe(5);
+    expect(RENDER_VERSION).toBe(6);
     const nb = testNotebook();
     const a = await nb.open('A', { create: true });
     a.ops.createNote({ title: 'Reading', kind: 'base' });
@@ -144,7 +144,7 @@ views:
     const info = JSON.parse(
       decoder.decode(nb.remote.read(nb.head()!, '.penmoss/notebook.json')!),
     ) as Record<string, unknown>;
-    expect(info['renderVersion']).toBe(5);
+    expect(info['renderVersion']).toBe(RENDER_VERSION);
   });
 });
 

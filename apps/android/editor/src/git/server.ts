@@ -17,6 +17,14 @@
  * The epoch (A1735) is the engine store's own: a store made afresh (its data lost) has a new one,
  * so every copy on the phone is replaced from git instead of being merged into nothing.
  */
+import { isPluginKind } from '@penmoss/model/item';
+import {
+  describeRegistry,
+  PluginRegistry,
+  SHIPPED,
+  SHIPPED_TEMPLATES,
+  parseStates,
+} from '@penmoss/plugins';
 import type { PropertyValue } from '@penmoss/core/properties';
 import { isNotebookSetting } from '@penmoss/core/settings';
 import {
@@ -395,6 +403,67 @@ export class LocalServer {
             }),
           ),
         });
+      }
+      // New <Kind>… (PEN-296): an item of a plug-in's kind from its start (Pages' Blank), in a
+      // folder or at the top level.
+      case 'createItem': {
+        const folderId = args['folderId'] ?? null;
+        const kind = args['kind'];
+        const ext = args['ext'];
+        if (folderId !== null && typeof folderId !== 'string') {
+          return refusal(400, 'invalid_request', 'folderId must be a folder id or null');
+        }
+        if (typeof kind !== 'string' || typeof ext !== 'string') {
+          return refusal(400, 'invalid_request', 'kind and ext must be strings');
+        }
+        const starts = SHIPPED_TEMPLATES[kind] ?? [];
+        const start = starts.find((each) => each.id === args['template']) ?? starts[0];
+        const title = typeof args['title'] === 'string' ? args['title'] : undefined;
+        return done({
+          id: await this.write(() =>
+            this.notebook.createItem({
+              folderId,
+              kind,
+              ext,
+              files: start?.files ?? {},
+              ...(title !== undefined ? { title } : {}),
+            }),
+          ),
+        });
+      }
+      // The notebook's plug-ins (PEN-296): the shipped ones and its .penmoss/plugins folders,
+      // with this phone's state (kept by Kotlin, passed as `states`), as Settings and the item
+      // screen show them. The rules are the web app's, from @penmoss/plugins.
+      case 'plugins': {
+        const states = parseStates(typeof args['states'] === 'string' ? args['states'] : null);
+        const registry = new PluginRegistry(SHIPPED, await this.engine.notebookPlugins(), states);
+        return done(describeRegistry(registry));
+      }
+      // Rename… on a plug-in's item (PEN-296).
+      case 'renameItem': {
+        const id = args['id'];
+        const title = args['title'];
+        if (typeof id !== 'string' || typeof title !== 'string') {
+          return refusal(400, 'invalid_request', 'id and title must be strings');
+        }
+        await this.write(() => this.notebook.renameItem(id, title));
+        return done({});
+      }
+      // Remove… (PEN-296): a plug-in's folder out of the notebook, pushed at once.
+      case 'removePlugin': {
+        const folder = args['folder'];
+        if (typeof folder !== 'string')
+          return refusal(400, 'invalid_request', 'folder must be a string');
+        try {
+          await this.engine.setPluginFolder(folder, null);
+        } catch (error) {
+          return refusal(
+            409,
+            'plugin_not_removed',
+            error instanceof Error ? error.message : String(error),
+          );
+        }
+        return done({});
       }
       // Guided New Base's steps (PEN-274): the folders, tags and, for the chosen notes, their
       // properties, lanes, picture and name, worked out as the Mac's dialog does.
@@ -831,6 +900,9 @@ export class LocalServer {
       } else if (info?.kind === 'base') {
         // A base (PEN-27): its own row and icon, left out of the note lists.
         kinds.set(note.id, { kind: 'base' });
+      } else if (info && isPluginKind(info.kind)) {
+        // A plug-in's item (PEN-296): its kind's icon, and its plug-in's screen.
+        kinds.set(note.id, { kind: info.kind });
       }
     }
     const tree = {
@@ -966,8 +1038,8 @@ export class LocalServer {
         deleted: info.deleted,
         ...(info.kind === 'daily' || info.kind === 'weekly'
           ? { kind: info.kind, period: info.period }
-          : info.kind === 'base'
-            ? { kind: 'base' }
+          : info.kind === 'base' || isPluginKind(info.kind)
+            ? { kind: info.kind }
             : {}),
         links,
         // A note in Trash keeps no tags (T18), as the server's index.

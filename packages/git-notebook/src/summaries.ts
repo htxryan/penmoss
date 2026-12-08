@@ -10,16 +10,19 @@
  * the two, a summary of another version) is never used, and the doc is decoded instead.
  */
 import { isBase } from '@penmoss/model/base';
+import { itemExt, validItemExt } from '@penmoss/model/item';
+import { isPluginKind } from '@penmoss/model/plugin-kind';
 import { isDeleted, readIdentity, readTitle, type NoteKind } from '@penmoss/model/note';
 import { NOTE_ROOT } from '@penmoss/model/replica';
 import * as Y from '@y/y';
 import { hasPendingStructs } from './yjs';
 
 /** Raised whenever what a summary holds, or how it is read, changes: older ones are not used. */
-export const SUMMARY_VERSION = 2;
+export const SUMMARY_VERSION = 3;
 
 /** What a sync reads of a note without its doc. */
 const KINDS: readonly unknown[] = ['note', 'daily', 'weekly', 'base'] satisfies NoteKind[];
+const isKind = (kind: unknown): kind is NoteKind => KINDS.includes(kind) || isPluginKind(kind);
 
 export interface NoteSummary {
   readonly title: string;
@@ -27,8 +30,10 @@ export interface NoteSummary {
   readonly deleted: boolean;
   /** A base (B3): its file is `.base` YAML. */
   readonly base: boolean;
-  /** Its kind (`note`, `daily`, `weekly` or `base`), as its identity says. */
+  /** Its kind (`note`, `daily`, `weekly`, `base` or a plug-in's), as its identity says. */
   readonly kind: NoteKind;
+  /** A plug-in item's directory extension (PEN-296): it renders as `Name.<ext>/`; null otherwise. */
+  readonly ext: string | null;
   /** A daily or weekly note's period; null for any other. */
   readonly period: string | null;
   /** The notes its body links to or embeds, by id. */
@@ -81,6 +86,7 @@ export function summarise(doc: Y.Doc): NoteSummary {
     deleted: isDeleted(doc),
     base: isBase(doc),
     kind: identity.kind ?? 'note',
+    ext: itemExt(doc),
     period: identity.period ?? null,
     links: [...readLinkTargets(doc)].sort(),
     pending: hasPendingStructs(doc),
@@ -104,6 +110,7 @@ export function storedSummary(summary: NoteSummary, stored: Uint8Array): StoredS
     deleted: summary.deleted,
     base: summary.base,
     kind: summary.kind,
+    ext: summary.ext,
     period: summary.period,
     links: summary.links,
     pending: summary.pending,
@@ -134,7 +141,8 @@ export function matchingSummary(value: unknown, stored: Uint8Array): StoredSumma
     typeof s['title'] !== 'string' ||
     typeof s['deleted'] !== 'boolean' ||
     typeof s['base'] !== 'boolean' ||
-    !KINDS.includes(s['kind']) ||
+    !isKind(s['kind']) ||
+    (s['ext'] !== null && !validItemExt(s['ext'])) ||
     (s['period'] !== null && typeof s['period'] !== 'string') ||
     typeof s['pending'] !== 'boolean' ||
     !isStrings(s['links']) ||
@@ -147,7 +155,8 @@ export function matchingSummary(value: unknown, stored: Uint8Array): StoredSumma
     title: s['title'],
     deleted: s['deleted'],
     base: s['base'],
-    kind: s['kind'] as NoteKind,
+    kind: s['kind'],
+    ext: s['ext'],
     period: s['period'],
     links: s['links'],
     pending: s['pending'],

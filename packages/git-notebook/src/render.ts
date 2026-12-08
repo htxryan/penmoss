@@ -7,6 +7,7 @@
 import { assetPrefix } from '@penmoss/core/mirror';
 import { baseYaml } from '@penmoss/core/bases';
 import { isBase, readBase } from '@penmoss/model/base';
+import { itemExt, readItemFiles } from '@penmoss/model/item';
 import { mirrorMarkdown, readNoteState } from '@penmoss/model/markdown';
 import { NOTE_META } from '@penmoss/model/note';
 import type * as Y from '@y/y';
@@ -55,6 +56,24 @@ export function renderNoteFile(
     link,
     assetPrefix: assetPrefix(path.slice(root.length)),
   }).markdown;
+}
+
+/** One file of a plug-in item's directory (PEN-296): its text, or the attachment it copies. */
+export type ItemRenderFile =
+  | { readonly rel: string; readonly text: string }
+  | { readonly rel: string; readonly attachment: string };
+
+/**
+ * A plug-in item's files as its directory holds them (PEN-296, P2), or null when the document is
+ * no item with a directory of its own. Deterministic: sorted by path.
+ */
+export function renderItemFiles(doc: Y.Doc): ItemRenderFile[] | null {
+  if (itemExt(doc) === null) return null;
+  return readItemFiles(doc).map((file) =>
+    file.kind === 'text'
+      ? { rel: file.path, text: file.text }
+      : { rel: file.path, attachment: file.attachment },
+  );
 }
 
 /**

@@ -17,9 +17,10 @@ export type PropertyValues = Readonly<Record<string, PropertyValue>>;
 
 /**
  * Bumped when records gain fields read from the document that a base needs (B5): records below it
- * are filled in once, in the background, as `needsLinks` records are.
+ * are filled in once, in the background, as `needsLinks` records are. 3: plug-in kinds (P2), which
+ * an older build stored as notes.
  */
-export const VALUES_VERSION = 2;
+export const VALUES_VERSION = 3;
 
 export interface NoteRecord {
   readonly noteId: string;

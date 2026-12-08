@@ -1,0 +1,34 @@
+/**
+ * The plug-ins shipped with the app (P11): their manifests, checked at build time by the tests.
+ * Their files are served from the app's own (the Mac's resources, the APK's assets, the relay's
+ * static files).
+ */
+import pages from '@penmoss/plugin-pages/manifest';
+import { PAGE_TEMPLATES } from '@penmoss/plugin-pages/templates';
+import { parseManifest, describeProblems, type Manifest } from './manifest';
+
+function shipped(json: unknown): Manifest {
+  const result = parseManifest(json);
+  if (!result.ok)
+    throw new Error(`A shipped plug-in's manifest is wrong:\n${describeProblems(result.problems)}`);
+  return result.manifest;
+}
+
+/** Every shipped plug-in, in the order Settings lists them. */
+export const SHIPPED: readonly Manifest[] = [shipped(pages)];
+
+/** Pages' id (PEN-297). */
+export const PAGES_ID = 'app.penmoss.pages';
+
+/** A start for a new item of a shipped kind: its name and first files. */
+export interface ShippedTemplate {
+  readonly id: string;
+  readonly name: string;
+  readonly description: string;
+  readonly files: Readonly<Record<string, string>>;
+}
+
+/** The starts each shipped kind offers, by kind (`app.penmoss.pages/page`), the first the default. */
+export const SHIPPED_TEMPLATES: Readonly<Record<string, readonly ShippedTemplate[]>> = {
+  [`${PAGES_ID}/page`]: PAGE_TEMPLATES,
+};

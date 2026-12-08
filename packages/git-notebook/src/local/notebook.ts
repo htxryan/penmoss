@@ -15,6 +15,8 @@
  * `baseVersion` is the note's local change counter, and a base this process never read is
  * `base_unknown`; agent limits and folder scopes do not exist here.
  */
+import { setTitle } from '@penmoss/model/note';
+import { isItem, isPluginKind, ItemFileError, validItemExt } from '@penmoss/model/item';
 import { MATCH_END, MATCH_START, type MeaningNote } from '@penmoss/core/search';
 import { summarise } from '@penmoss/core/diff';
 import { parseAttachmentPath, sniffFileType } from '@penmoss/core/attachments';
@@ -270,7 +272,7 @@ export class LocalNotebook {
     vault: Vault,
     options: { readonly progress?: (done: number, total: number) => void } = {},
   ): Promise<{ readonly plan: ObsidianPlan; readonly taken: TakenBundle }> {
-    const sources = this.notes.all({ bases: true }).flatMap((info) => {
+    const sources = this.notes.all({ bases: true, items: true }).flatMap((info) => {
       const source = readObsidianSource(this.notes.require(info.id).doc);
       return source?.vault === vault.name
         ? [{ id: info.id, path: source.path, folder: info.folderId }]
@@ -996,6 +998,61 @@ export class LocalNotebook {
     const id = this.notes.op(() => this.ops.createNote({ title, folderId, kind: 'base', base }));
     if (input.yaml !== undefined) this.bases.writeYaml(id, input.yaml);
     return id;
+  }
+
+  /**
+   * A plug-in's item (PEN-296): `kind` (`app.penmoss.pages/page`), the extension it renders with
+   * and its first text files, in `folderId` (null: the top level). Returns its id.
+   */
+  createItem(input: {
+    readonly folderId: string | null;
+    readonly kind: string;
+    readonly ext: string;
+    readonly title?: string;
+    readonly files?: Readonly<Record<string, string>>;
+  }): string {
+    const folderId = input.folderId;
+    if (
+      folderId !== null &&
+      folderPath(readWorkspace(this.ops.workspace).folders, folderId) === null
+    ) {
+      throw new LocalError(422, 'folder_not_found', 'No such folder');
+    }
+    if (!isPluginKind(input.kind)) {
+      throw new LocalError(400, 'invalid_request', `“${input.kind}” is no plug-in kind`);
+    }
+    if (!validItemExt(input.ext)) {
+      throw new LocalError(
+        400,
+        'invalid_request',
+        `“${String(input.ext)}” can't name an item's directory`,
+      );
+    }
+    const title = input.title?.replace(/[\r\n]+/g, ' ').trim() ?? '';
+    const kind = input.kind;
+    try {
+      return this.notes.op(() =>
+        this.ops.createNote({
+          title,
+          folderId,
+          kind,
+          item: { ext: input.ext, files: input.files ?? {} },
+        }),
+      );
+    } catch (error) {
+      if (error instanceof ItemFileError)
+        throw new LocalError(400, 'invalid_request', error.message);
+      throw error;
+    }
+  }
+
+  /** Renames a plug-in's item (PEN-296): a note's title is its editor's, an item's is this. */
+  renameItem(id: string, title: string): void {
+    const doc = this.notes.op(() => this.ops.requireNote(id));
+    if (!isItem(doc)) throw new LocalError(422, 'not_item', 'That is no plug-in item');
+    const clean = title.replace(/[\r\n]+/g, ' ').trim();
+    if (!clean) throw new LocalError(400, 'invalid_request', 'A name needs at least one character');
+    setTitle(doc, clean);
   }
 
   /** Guided New Base's steps for a source (PEN-274): folders, tags, properties, lanes, name. */

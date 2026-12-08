@@ -8,6 +8,8 @@ import { memo, useRef, type CSSProperties } from 'react';
 import { notePath } from '../router';
 import { SORT_LABELS, type DropZone, type FolderRow, type NoteRow, type Row } from './model';
 import { addressOf } from '../address';
+import { plugins } from '../plugins/service';
+import { kindIcon, usePluginRegistry } from '../plugins/use-plugins';
 
 const depth = (level: number) => ({ '--depth': level - 1 }) as CSSProperties;
 
@@ -168,9 +170,9 @@ export const NoteTreeRow = memo(function NoteTreeRow({
       <span className="twisty" data-empty="" aria-hidden="true" />
       {renaming ? (
         <span className="tree-link">
-          {row.base ? <BaseIcon /> : <NoteIcon />}
+          <RowIcon row={row} />
           <NameInput
-            label={`Rename ${row.base ? 'base' : 'note'} ${row.title}`}
+            label={`Rename ${row.base ? 'base' : row.item ? kindNoun(row.item) : 'note'} ${row.title}`}
             initial={row.untitled ? '' : row.title}
             placeholder="Untitled"
             onCommit={onRename}
@@ -187,7 +189,7 @@ export const NoteTreeRow = memo(function NoteTreeRow({
           data-untracked="its row is the control, this link only names it"
           data-untitled={row.untitled ? '' : undefined}
         >
-          {row.base ? <BaseIcon /> : <NoteIcon />}
+          <RowIcon row={row} />
           <span className="tree-label">{row.title}</span>
         </a>
       )}
@@ -282,7 +284,15 @@ function NameInput({
 }
 
 const FolderIcon = () => <Icon name="folder" className="tree-icon" />;
-const NoteIcon = () => <Icon name="file" className="tree-icon" />;
-const BaseIcon = () => <Icon name="base" className="tree-icon" />;
+/** A note's, a base's or a plug-in kind's icon (PEN-296). */
+function RowIcon({ row }: { readonly row: NoteRow }) {
+  const registry = usePluginRegistry();
+  return <Icon name={kindIcon(row.base ? 'base' : row.item, registry)} className="tree-icon" />;
+}
+
+/** A plug-in kind's name for a label, “page”, whatever is turned on. */
+function kindNoun(kind: string): string {
+  return plugins.registryFor(null).kind(kind)?.name.toLowerCase() ?? 'item';
+}
 const ChevronIcon = () => <Icon name="chevR" size={12} className="chevron" />;
 const PlusIcon = () => <Icon name="plus" size={14} />;

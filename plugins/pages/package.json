@@ -1,0 +1,15 @@
+{
+  "name": "@penmoss/plugin-pages",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "description": "Pages (PEN-297): small web apps in a notebook, Penmoss's first plug-in, shipped with the app",
+  "exports": {
+    "./manifest": "./penmoss-plugin.json",
+    "./templates": "./src/templates.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p ."
+  }
+}

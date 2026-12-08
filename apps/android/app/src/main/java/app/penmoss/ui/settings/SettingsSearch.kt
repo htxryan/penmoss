@@ -72,6 +72,7 @@ val SETTINGS_INDEX: List<SettingEntry> = listOf(
     entry("Copy Settings…", "All Notebooks", CommandRoutes.GIT_NOTEBOOKS, "From one notebook to another, once", "between notebooks", "same settings", "duplicate settings"),
     entry("Commit Identity", "All Notebooks", CommandRoutes.GIT_NOTEBOOKS, "The name and email commits are made with", "commits from this phone", "author", "commit name", "commit email", "signing", "git config", "git identity", "email", "signing key", "ssh"),
     entry("Background Sync", "All Notebooks", CommandRoutes.GIT_NOTEBOOKS, "About every 15 minutes while the app is closed", "battery", "doze"),
+    entry("Pages", "Plug-Ins", SettingsRoutes.PLUGINS, "Small web apps in your notebook, made with your agents", "plug-ins", "plugins", "extensions", "web app", "artifact", "page", "turn off"),
     entry("Agent Activity", "Agent Activity", SettingsRoutes.AGENT_ACTIVITY, "What agents changed, in every notebook, with Undo", "agents", "undo", "mcp", "cli"),
     entry("Files and Pictures in Notes", "Storage", SettingsRoutes.STORAGE, "The space they take on this phone", "attachments", "space", "disk"),
     entry("Pictures from the Web", "Storage", SettingsRoutes.STORAGE, "Kept to show again; Clear empties them", "cache", "images"),

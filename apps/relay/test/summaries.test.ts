@@ -13,6 +13,7 @@ const summary: StoredSummary = {
   deleted: false,
   base: false,
   kind: 'note',
+  ext: null,
   period: null,
   links: [OTHER],
   pending: false,

@@ -21,7 +21,8 @@ import { Attachments } from '../store/attachments';
 import { ReplicaKeeper, type ReplicaSnapshot } from '../store/keeper';
 import type { BaseDefinition, BaseNote } from '@penmoss/core/bases';
 import { writeBase } from '@penmoss/model/base';
-import { initNote, isoWithOffset, type NoteKind } from '@penmoss/model/note';
+import { itemSearchText, setItemExt, writeItemText, type PluginKind } from '@penmoss/model/item';
+import { initNote, isNoteKind, isoWithOffset, type NoteKind } from '@penmoss/model/note';
 import { periodicNoteId, periodicSalt, type PeriodKind } from '@penmoss/core/periodic';
 import {
   fillRecord,
@@ -53,6 +54,13 @@ import { EmbedWatcher, type EmbeddedNote } from './embed-watcher';
 import { untilStored } from './until-stored';
 import { Trash, type TrashEntry } from './trash';
 import { browserOnline, browserPersist, followPage } from './page-follow';
+
+/** A new plug-in item (PEN-296): its kind, the extension it renders with, its first text files. */
+export interface NewItem {
+  readonly kind: PluginKind;
+  readonly ext: string;
+  readonly files: Readonly<Record<string, string>>;
+}
 
 const INITIAL_SYNC: AppSyncState = { phase: 'syncing', pending: 0, detail: null };
 
@@ -428,20 +436,28 @@ export class Notes {
       readonly focus?: boolean;
       /** Makes a base with this definition instead of a note (PEN-27). */
       readonly base?: BaseDefinition;
+      /** Makes a plug-in's item instead (PEN-296): its kind, extension and first text files. */
+      readonly item?: NewItem;
     } = {},
   ): string {
     const id = ulid(now.getTime());
     const title = options.title?.replace(/[\r\n]+/g, ' ').trim() ?? '';
     const replica = createYjs14Replica();
-    const kind = options.base ? 'base' : 'note';
+    const kind: NoteKind = options.item ? options.item.kind : options.base ? 'base' : 'note';
     initNote(replica.doc, { id, created: isoWithOffset(now), kind }, title);
     if (options.base) writeBase(replica.doc, options.base);
+    if (options.item) {
+      setItemExt(replica.doc, options.item.ext);
+      for (const [path, text] of Object.entries(options.item.files)) {
+        writeItemText(replica.doc, path, text);
+      }
+    }
     const record: NoteRecord = {
       noteId: id,
       engine: replica.engine,
       update: replica.encodeStateAsUpdate(),
       stateVector: replica.encodeStateVector(),
-      text: '',
+      text: options.item ? itemSearchText(replica.doc) : '',
       title,
       ...linksField([]),
       ...valuesField({}, kind, createdOf(replica.doc)),
@@ -455,7 +471,7 @@ export class Notes {
     this.live.set(id, {
       title,
       updatedAt: record.updatedAt,
-      ...(kind === 'base' ? { kind } : {}),
+      ...(kind !== 'note' ? { kind } : {}),
     });
     this.changed();
     // Only if nothing is stored yet: a retry must not overwrite edits saved meanwhile.
@@ -563,7 +579,8 @@ export class Notes {
   baseNotes(place: (id: string) => Pick<BaseNote, 'folderPath' | 'path'>): BaseNote[] {
     const out: BaseNote[] = [];
     for (const meta of this.local.values()) {
-      if (meta.deleted || meta.kind === 'base') continue;
+      // Bases see notes: no base, no plug-in item (PEN-296).
+      if (meta.deleted || !isNoteKind(meta.kind)) continue;
       if (this.deleted.has(meta.noteId) || isReserved(meta.noteId)) continue;
       const live = this.live.get(meta.noteId);
       out.push({
@@ -592,7 +609,8 @@ export class Notes {
     return texts.filter(
       (note) =>
         !note.deleted &&
-        note.kind !== 'base' &&
+        // An item's words are its pages' text, where no mention can become a link.
+        isNoteKind(note.kind) &&
         !this.deleted.has(note.noteId) &&
         !isReserved(note.noteId),
     );

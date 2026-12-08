@@ -14,6 +14,8 @@
     "./tags": "./src/tags.ts",
     "./properties": "./src/properties.ts",
     "./base": "./src/base.ts",
+    "./item": "./src/item.ts",
+    "./plugin-kind": "./src/plugin-kind.ts",
     "./base-edit": "./src/base-edit.ts",
     "./history": "./src/history.ts",
     "./comments": "./src/comments.ts",

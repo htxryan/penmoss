@@ -5,6 +5,7 @@
  * announcements, and show the engine's status from a BroadcastChannel; when the engine's window
  * closes, the next window in line takes the lock and runs it, picking up everything stored.
  */
+import { plugins } from '../plugins/service';
 import {
   AgentActivity,
   Layout,
@@ -60,7 +61,18 @@ type StatusMessage =
       readonly command: 'agent';
       readonly noteId: string;
       readonly threadId: string;
-    };
+    }
+  | {
+      readonly notebookId: string;
+      readonly command: 'plugin';
+      readonly id: string;
+      readonly folder: string;
+      readonly files: ReadonlyMap<string, Uint8Array> | null;
+    }
+  | { readonly notebookId: string; readonly pluginDone: string; readonly error: string | null };
+
+/** How long a window waits for the engine's window to write a plug-in folder. */
+const PLUGIN_WAIT_MS = 60_000;
 
 /** How long a window waits for the engine's window to say what is not pushed. */
 const SETTLE_WAIT_MS = 5_000;
@@ -76,6 +88,8 @@ export class GitStatusFeed {
   private host: GitEngineHost | null = null;
   /** Asked of the engine's window: what is not pushed once it took in every stored change. */
   private readonly settling = new Map<string, (status: GitSyncStatus) => void>();
+  /** Plug-in folders asked of the engine's window, by request id. */
+  private readonly pluginWrites = new Map<string, (error: string | null) => void>();
   private readonly onMessage = (event: MessageEvent) => this.heard(event.data as StatusMessage);
 
   constructor(
@@ -177,12 +191,41 @@ export class GitStatusFeed {
     else this.post({ notebookId: this.notebookId, command: 'agent', noteId, threadId });
   }
 
+  /**
+   * Puts or removes a plug-in folder in the notebook (PEN-296), here or in the engine's window,
+   * then syncs. Rejects with why it couldn't.
+   */
+  async setPluginFolder(
+    folder: string,
+    files: ReadonlyMap<string, Uint8Array> | null,
+  ): Promise<void> {
+    if (this.host) return this.host.setPluginFolder(folder, files);
+    const id = Math.random().toString(36).slice(2);
+    const error = await new Promise<string | null>((resolve) => {
+      const timer = setTimeout(() => {
+        this.pluginWrites.delete(id);
+        resolve('The notebook didn’t answer: try again once it has synced.');
+      }, PLUGIN_WAIT_MS);
+      this.pluginWrites.set(id, (answer) => {
+        clearTimeout(timer);
+        this.pluginWrites.delete(id);
+        resolve(answer);
+      });
+      this.post({ notebookId: this.notebookId, command: 'plugin', id, folder, files });
+    });
+    if (error !== null) throw new Error(error);
+  }
+
   close(): void {
     this.channel?.removeEventListener('message', this.onMessage);
   }
 
   private heard(message: StatusMessage | null | undefined): void {
     if (!message || message.notebookId !== this.notebookId) return;
+    if ('pluginDone' in message) {
+      this.pluginWrites.get(message.pluginDone)?.(message.error);
+      return;
+    }
     if ('status' in message) {
       if (!this.host) this.set(message.status);
       if (message.settled) this.settling.get(message.settled)?.(message.status);
@@ -207,6 +250,17 @@ export class GitStatusFeed {
       void host.syncNow('now');
     } else if (message.command === 'agent') {
       void host.agentSent(message.noteId, message.threadId);
+    } else if (message.command === 'plugin') {
+      const id = message.id;
+      host.setPluginFolder(message.folder, message.files).then(
+        () => this.post({ notebookId: this.notebookId, pluginDone: id, error: null }),
+        (error: unknown) =>
+          this.post({
+            notebookId: this.notebookId,
+            pluginDone: id,
+            error: error instanceof Error ? error.message : String(error),
+          }),
+      );
     }
   }
 
@@ -491,6 +545,8 @@ export class GitSource {
       ...(this.deps.log ? { log: this.deps.log } : {}),
       // What notebook.json is called after a sync: main follows another device's rename, and
       // knows this Mac's landed.
+      // The notebook's own plug-ins, for every window's registry (PEN-296).
+      onPlugins: (sources) => plugins.setNotebookPlugins(this.id, sources),
       onName: (name) => {
         if (name === this.infoNow.name && !this.infoNow.pendingName) return;
         void this.deps.git
@@ -531,6 +587,11 @@ export class GitSource {
 
   syncNow(): void {
     this.feed.syncNow();
+  }
+
+  /** Puts or removes a plug-in folder in `.penmoss/plugins/` (PEN-296), then syncs. */
+  setPluginFolder(folder: string, files: ReadonlyMap<string, Uint8Array> | null): Promise<void> {
+    return this.feed.setPluginFolder(folder, files);
   }
 
   /**

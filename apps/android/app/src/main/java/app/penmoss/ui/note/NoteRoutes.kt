@@ -6,12 +6,14 @@ import androidx.compose.runtime.remember
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import app.penmoss.data.BASE_KIND
+import app.penmoss.data.isPluginKind
 import app.penmoss.editor.PeriodicNoteRequest
 import app.penmoss.engine.bridge.PeriodKind
 import app.penmoss.ui.NOTE_ROUTE
 import app.penmoss.ui.PERIODIC_ROUTE
 import app.penmoss.ui.RootUi
 import app.penmoss.ui.bases.BaseRoute
+import app.penmoss.ui.plugins.PluginItemRoute
 import app.penmoss.ui.graph.graphRoute
 import app.penmoss.ui.leave
 import app.penmoss.ui.markNoteMade
@@ -51,6 +53,23 @@ internal fun NavGraphBuilder.noteRoutes(root: RootUi) {
                 )
                 return@composable
             }
+        }
+        // A plug-in's item (PEN-296) opens to its plug-in's screen.
+        val itemKind = kind
+        if (itemKind != null && isPluginKind(itemKind)) {
+            PluginItemRoute(
+                graph,
+                id,
+                itemKind,
+                onBack = { nav.leave(entry) },
+                onTrash = {
+                    nav.leave(entry)
+                    root.trashNote(id)
+                },
+                onCopyAgentReference = { root.copyAgentReference(id) },
+                say = root::say,
+            )
+            return@composable
         }
         // New note (T38): the editor makes it with this id and it is filed in the folder chosen.
         NoteRoute(

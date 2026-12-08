@@ -1,0 +1,205 @@
+/**
+ * Plug-ins and their items on the Mac and the web (PEN-296, PEN-297 T1–T2): a Pages page in the
+ * sidebar with its kind's icon, found by search, opened to its own screen with its actions;
+ * Settings → Plug-Ins with Pages on, a notebook plug-in off until Turn On… and a folder that
+ * can't load; Pages turned off and on again from the page itself; New Page… from the folder's
+ * and the notebook's menus; and Remove… taking a plug-in's folder out of the notebook.
+ */
+import { expect, type Page, seeded, test } from './fixtures';
+import { collectErrors } from './support/app';
+import { remoteFiles } from './support/remote';
+
+const TIMELINE = {
+  id: 'com.example.timeline',
+  name: 'Timeline',
+  version: '0.1.0',
+  api: 1,
+  description: 'Timelines of dated notes.',
+  author: 'Example',
+  kinds: [
+    {
+      id: 'timeline',
+      name: 'Timeline',
+      icon: 'graph',
+      storage: 'files',
+      extension: 'timeline',
+      viewer: 'view.html',
+      new: { title: 'New Timeline…' },
+    },
+  ],
+  permissions: ['bases'],
+  network: ['api.example.com'],
+};
+
+test.use({
+  seed: {
+    folders: ['Projects'],
+    notes: [
+      {
+        title: 'Garden Dashboard',
+        folder: 'Projects',
+        kind: 'app.penmoss.pages/page',
+        item: {
+          ext: 'page',
+          files: {
+            'index.html': '<h1>Tomato harvest tracker</h1><script src="app.js"></script>',
+            'style.css': 'h1 { color: green; }',
+            'app.js': 'console.log("tick")',
+          },
+        },
+      },
+      { title: 'Plain Note', folder: 'Projects', markdown: 'Nothing to see.' },
+    ],
+    plugins: {
+      timeline: { 'penmoss-plugin.json': JSON.stringify(TIMELINE), 'view.html': '<p>Timeline</p>' },
+      odd: { 'penmoss-plugin.json': '{"id": 3}' },
+    },
+  },
+});
+
+const tree = (page: Page) => page.getByRole('tree', { name: 'Folders and notes' });
+const row = (page: Page, name: string) => tree(page).getByRole('treeitem', { name, exact: true });
+
+async function open(page: Page) {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  await expect(row(page, 'Projects')).toBeVisible({ timeout: 30_000 });
+  if ((await row(page, 'Garden Dashboard').count()) === 0) await row(page, 'Projects').click();
+  await expect(row(page, 'Garden Dashboard')).toBeVisible();
+}
+
+test('a page shows in the sidebar with its icon, is found by search, and opens with its actions', async ({
+  page,
+}) => {
+  const errors = collectErrors(page);
+  await open(page);
+  await expect(row(page, 'Garden Dashboard').locator('[data-icon="page"]')).toHaveCount(1);
+  await expect(row(page, 'Plain Note').locator('[data-icon="page"]')).toHaveCount(0);
+
+  // Search finds it by the words its page shows, never its markup.
+  await page.keyboard.press('ControlOrMeta+Shift+KeyF');
+  const search = page.getByTestId('search');
+  await search.getByRole('combobox', { name: 'Search notes' }).fill('tomato');
+  const results = search.getByRole('listbox', { name: 'Search results' }).getByRole('option');
+  await expect(results).toHaveCount(1);
+  await expect(results).toContainText('Garden Dashboard');
+  await search.getByRole('combobox', { name: 'Search notes' }).fill('console');
+  await expect(results).toHaveCount(0);
+  await page.keyboard.press('Escape');
+
+  await row(page, 'Garden Dashboard').click();
+  const item = page.getByTestId('plugin-item');
+  await expect(item).toHaveAttribute('data-kind', 'app.penmoss.pages/page');
+  await expect(item.getByRole('heading', { name: 'Garden Dashboard' })).toBeVisible();
+  await expect(page.getByTestId('plugin-item-viewer')).toContainText('Pages shows this page here.');
+
+  await page.getByRole('button', { name: 'Page Actions' }).click();
+  await expect(page.getByRole('menuitem')).toHaveText([
+    'Rename Page',
+    'Copy Agent Reference',
+    'Pin to Quick Access',
+    'Open in New Window',
+    'Move to Folder…',
+    'Move to Trash',
+  ]);
+  await page.getByRole('menuitem', { name: 'Rename Page' }).click();
+  const name = page.getByRole('textbox', { name: 'Page Name' });
+  await name.fill('Garden Plan 2027');
+  await name.press('Enter');
+  await expect(item.getByRole('heading', { name: 'Garden Plan 2027' })).toBeVisible();
+  await expect(row(page, 'Garden Plan 2027')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('Settings → Plug-Ins lists Pages, a notebook plug-in off until turned on, and one that can’t load', async ({
+  page,
+}) => {
+  const errors = collectErrors(page);
+  await open(page);
+  await page.goto('/settings/plugins');
+  const settings = page.getByTestId('plugins-settings');
+  const pages = settings.getByTestId('plugin-row-app.penmoss.pages');
+  const timeline = settings.getByTestId('plugin-row-com.example.timeline');
+  await expect(pages.getByTestId('plugin-switch')).toBeChecked();
+  await expect(pages).toContainText('Comes with Penmoss.');
+  await expect(pages.getByTestId('plugin-remove')).toHaveCount(0);
+  await expect(timeline.getByTestId('plugin-switch')).not.toBeChecked();
+  await expect(timeline).toContainText('From Example, 0.1.0.');
+  await expect(settings.getByTestId('plugin-broken-odd')).toContainText('odd');
+
+  // Turn On… says what it adds and may reach before it runs here.
+  await timeline.getByTestId('plugin-switch').click();
+  const dialog = page.getByRole('dialog', { name: 'Turn On Timeline?' });
+  await expect(dialog.getByTestId('plugin-asks').getByRole('listitem')).toHaveCount(2);
+  await dialog.getByRole('button', { name: 'Turn On' }).click();
+  await expect(timeline.getByTestId('plugin-switch')).toBeChecked();
+
+  // Pages off: its page says so, and Turn On Pages… brings it back.
+  await pages.getByTestId('plugin-switch').click();
+  await expect(pages.getByTestId('plugin-switch')).not.toBeChecked();
+  await page.goto('/');
+  await open(page);
+  await row(page, 'Garden Dashboard').click();
+  await expect(page.getByTestId('plugin-item-off')).toContainText(
+    'Garden Dashboard is a page, from Pages.',
+  );
+  await expect(page.getByTestId('plugin-item-off')).toContainText('Pages is turned off here.');
+  await page.getByTestId('plugin-item-turn-on').click();
+  await page
+    .getByRole('dialog', { name: 'Turn On Pages?' })
+    .getByRole('button', { name: 'Turn On' })
+    .click();
+  await expect(page.getByTestId('plugin-item-viewer')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('New Page Here… and the notebook’s New Page… make a page that opens', async ({ page }) => {
+  const errors = collectErrors(page);
+  await open(page);
+  await row(page, 'Projects').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'New Page Here…' }).click();
+  const item = page.getByTestId('plugin-item');
+  await expect(item).toHaveAttribute('data-kind', 'app.penmoss.pages/page');
+  await expect(page.getByTestId('plugin-item-viewer')).toBeVisible();
+  await expect(tree(page).locator('[data-icon="page"]')).toHaveCount(2);
+
+  const head = page.locator('.sb-source > .sb-section-head').first();
+  await head.hover();
+  await head.getByTestId('notebook-more').click();
+  await page.getByTestId('notebook-more-new-page').click();
+  await expect(tree(page).locator('[data-icon="page"]')).toHaveCount(3);
+  expect(errors).toEqual([]);
+});
+
+test('Remove… asks first, then takes the plug-in’s folder out of the notebook', async ({
+  page,
+  host,
+  notebook,
+}) => {
+  const { remote } = seeded(notebook);
+  const errors = collectErrors(page);
+  await open(page);
+  await page.goto('/settings/plugins');
+  const settings = page.getByTestId('plugins-settings');
+  const timeline = settings.getByTestId('plugin-row-com.example.timeline');
+  await timeline.getByTestId('plugin-remove').click();
+  const dialog = page.getByRole('dialog', { name: 'Remove Timeline?' });
+  await expect(dialog).toContainText('.penmoss/plugins/timeline');
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(timeline).toBeVisible();
+
+  await timeline.getByTestId('plugin-remove').click();
+  await page
+    .getByRole('dialog', { name: 'Remove Timeline?' })
+    .getByRole('button', { name: 'Remove' })
+    .click();
+  await expect(timeline).toHaveCount(0);
+  // Remove… pushes its commit at once, for every device.
+  await expect
+    .poll(() =>
+      remoteFiles(host, remote).filter((path) => path.startsWith('.penmoss/plugins/timeline/')),
+    )
+    .toEqual([]);
+  expect(remoteFiles(host, remote)).toContain('.penmoss/plugins/odd/penmoss-plugin.json');
+  expect(errors).toEqual([]);
+});

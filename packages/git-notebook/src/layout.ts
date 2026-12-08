@@ -37,7 +37,9 @@ export const FORMAT = 2;
 // from before renders nothing, instead of writing the files without them on every sync.
 // 5: bases (PEN-27) render as `Name.base`. Raised so a client from before renders nothing,
 // instead of writing a base as an empty note.
-export const RENDER_VERSION = 5;
+// 6: plug-in items (PEN-296) render as a directory, `Name.page/`. Raised so a client from before
+// renders nothing, instead of leaving their directories behind as foreign files.
+export const RENDER_VERSION = 6;
 /** Penmoss's own folder inside `<dir>`. */
 export const PENMOSS_DIR = '.penmoss';
 /** Attachments, as the mirror keeps them (A205). */
@@ -105,6 +107,11 @@ export class Layout {
 
   noteDir(noteId: string): string {
     return `${this.base}notes/${noteId}/`;
+  }
+
+  /** `<dir>/.penmoss/plugins/`: the plug-ins added to the notebook, a folder each (PEN-296). */
+  get plugins(): string {
+    return `${this.base}plugins/`;
   }
 
   attachment(file: string): string {

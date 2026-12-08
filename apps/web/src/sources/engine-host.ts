@@ -175,6 +175,11 @@ export interface EngineHostOptions {
    * (another device's rename, or this Mac's landing), for main's list (Ryan's review of PR #192).
    */
   readonly onName?: (name: string) => void;
+  /**
+   * After a sync that moved the head: the notebook's plug-in folders in `.penmoss/plugins/`, each
+   * with its manifest's text (PEN-296 T2), for the plug-in registry.
+   */
+  readonly onPlugins?: (sources: { folder: string; manifest: string | null }[]) => void;
 }
 
 /** A failure in the Mac's words (A824): where changes wait, and where its settings are. */
@@ -190,6 +195,10 @@ export const describeMacFailure = (error: unknown, host: string) =>
 
 export class GitEngineHost {
   private engine: GitNotebookEngine | null = null;
+  /** The head whose plug-in folders were last read (PEN-296). */
+  private pluginsHead: string | null = null;
+  /** The read of `.penmoss/plugins/` after a sync, while it runs: closing waits for it. */
+  private readingPlugins: Promise<void> | null = null;
   private storage: EngineStorage;
   private adopted = new Map<string, string>();
   /** Records that could not be taken in (A886), by id. */
@@ -457,6 +466,19 @@ export class GitEngineHost {
     });
     this.watchTimer ??= setInterval(() => this.watchTick(), REPLY_PULL_MS);
     return this.syncNow('push');
+  }
+
+  /** Puts or removes a plug-in folder (PEN-296), pushed at once, then syncs to take it in. */
+  async setPluginFolder(
+    folder: string,
+    files: ReadonlyMap<string, Uint8Array> | null,
+  ): Promise<void> {
+    const engine = this.engine;
+    if (!engine || this.stopped)
+      throw new Error('The notebook isn’t open here yet: try again in a moment.');
+    await engine.setPluginFolder(folder, files);
+    this.pluginsHead = null;
+    await this.syncNow('now');
   }
 
   /** The threads still watched for a reply (tests). */
@@ -737,6 +759,23 @@ export class GitEngineHost {
     if (pendingOf(engine).length > 0) this.schedulePush();
     const name = engine.info?.name;
     if (name && engine.pendingName === null) this.options.onName?.(name);
+    if (this.options.onPlugins && report.head && report.head !== this.pluginsHead) {
+      const head = report.head;
+      // Its git read is part of the sync: closing waits for it (idle), as for the sync's own.
+      const reading = engine
+        .notebookPlugins()
+        .then((sources) => {
+          this.pluginsHead = head;
+          if (!this.stopped) this.options.onPlugins?.(sources);
+        })
+        .catch((error: unknown) =>
+          this.options.log?.('could not read the notebook’s plug-ins', error),
+        )
+        .finally(() => {
+          if (this.readingPlugins === reading) this.readingPlugins = null;
+        });
+      this.readingPlugins = reading;
+    }
   }
 
   /** What the repository changed that no report gave (a sync that failed after its fetch). */
@@ -870,7 +909,10 @@ export class GitEngineHost {
 
   /** Resolves once no sync runs (one asked during another included). */
   async idle(): Promise<void> {
-    while (this.syncing) await this.syncing;
+    while (this.syncing || this.readingPlugins) {
+      await this.syncing;
+      await this.readingPlugins;
+    }
   }
 
   stop(): void {

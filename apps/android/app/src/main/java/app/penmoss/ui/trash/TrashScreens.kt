@@ -45,6 +45,7 @@ import app.penmoss.ui.common.BackButton
 import app.penmoss.ui.common.ConfirmDialog
 import app.penmoss.ui.common.EmptyMessage
 import app.penmoss.ui.common.BaseIcon
+import app.penmoss.ui.common.KindIcon
 import app.penmoss.ui.common.FolderIcon
 import app.penmoss.ui.common.Items
 import app.penmoss.ui.common.PenmossSnackbar
@@ -70,6 +71,8 @@ data class TrashEntryUi(
     val spoken: String = detail,
     /** A base (PEN-27): its icon beside the name. */
     val base: Boolean = false,
+    /** A plug-in's item (PEN-296): its kind, whose icon is beside the name. */
+    val kind: String? = null,
 )
 
 /** One deleted folder in Trash as the screen shows it (T40 P9, NT25); [spoken] as [TrashEntryUi.spoken]. */
@@ -218,6 +221,7 @@ private fun TrashRowView(entry: TrashEntryUi, enabled: Boolean, onRestore: () ->
     Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 4.dp).testTag("trash-${entry.id}")) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (entry.base) Icon(BaseIcon, contentDescription = "Base", Modifier.padding(end = 8.dp).size(20.dp), tint = MaterialTheme.colorScheme.primary)
+            entry.kind?.let { KindIcon(it, Modifier.padding(end = 8.dp).size(20.dp)) }
             Text(entry.title, style = MaterialTheme.roles.rowLabel, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Text(entry.detail, spokenAs(entry.detail, entry.spoken), style = MaterialTheme.roles.meta, color = MaterialTheme.colorScheme.onSurfaceVariant)

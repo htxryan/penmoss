@@ -11,7 +11,8 @@ A notebook lives at the top of its branch, or in the **Folder** you gave it. Pen
 notes/                       the notebook's folder (or the top of the repository)
 ├── Garden plan.md           a note
 ├── Projects/
-│   └── Release checklist.md a note in a folder
+│   ├── Release checklist.md a note in a folder
+│   └── Launch site.page/    a page: a folder of its files
 ├── Journal/
 │   └── 2026/
 │       ├── 11/2026-11-07.md a daily note
@@ -45,13 +46,17 @@ tags: [garden, home/outside]
 
 Links between notes are written by file name, as `[[Garden plan]]`, or `[[File name|Title]]` when the file name differs from the title, so other markdown tools can follow them.
 
+### Pages and other items
+
+A [page](/docs/plugins/), or another plug-in's item, is a folder named after its title with its kind's extension, such as `Launch site.page/`, holding its files. As with a note's `.md` file, editing them by hand does not change the item.
+
 ### Attachments
 
 Pictures and files go in `attachments/`. Notes link to them by a relative path, such as `![Seedlings](../attachments/3f2a…c9.png)`.
 
 ## The `.penmoss` folder
 
-The `.penmoss` folder holds the notebook itself: its history, folders, Trash, comments and settings. Leave it as it is.
+The `.penmoss` folder holds the notebook itself: its history, folders, Trash, comments and settings. Leave it as it is, except `.penmoss/plugins/`, where the notebook's [plug-ins](/docs/plugins/#add-a-plug-in-to-a-notebook) go.
 
 ## Files you did not write
 

@@ -109,6 +109,7 @@ describe('settings pages', () => {
       'shortcuts',
       'ai-descriptions',
       'git',
+      'plugins',
       'agent-activity',
       'storage',
       'github',

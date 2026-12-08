@@ -14,6 +14,7 @@ export function sectionAvailable(id: SettingsSection): boolean {
   switch (id) {
     case 'git-notebooks':
     case 'agent-activity':
+    case 'plugins':
       return Boolean(bridge?.git);
     case 'agents':
       return Boolean(bridge?.git) && !onRelay(bridge);

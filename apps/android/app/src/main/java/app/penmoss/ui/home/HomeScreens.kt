@@ -1,5 +1,6 @@
 package app.penmoss.ui.home
 
+import app.penmoss.ui.plugins.PAGES_KIND
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -182,6 +183,25 @@ fun HomeScreen(ui: HomeUi, actions: HomeActions) {
                                     },
                                     modifier = Modifier.testTag("homeNewBase"),
                                 )
+                                // New <Kind>… (PEN-296): New Page…, and another maker's kinds.
+                                for (kind in actions.newItems) {
+                                    val pages = kind.kind == PAGES_KIND
+                                    DropdownMenuItem(
+                                        text = { Text(kind.newTitle ?: "New ${kind.name}…") },
+                                        onClick = if (pages) {
+                                            trackedClick("tree.more.new-item.page") {
+                                                more = false
+                                                actions.onNewItem(kind)
+                                            }
+                                        } else {
+                                            trackedClick("tree.more.new-item") {
+                                                more = false
+                                                actions.onNewItem(kind)
+                                            }
+                                        },
+                                        modifier = Modifier.testTag("homeNew-${kind.id}"),
+                                    )
+                                }
                                 // The notebook heading's actions (T52 item 10), now the heading is the title (A1613).
                                 DropdownMenuItem(
                                     text = { Text("Sort Order…") },

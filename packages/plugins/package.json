@@ -1,0 +1,27 @@
+{
+  "name": "@penmoss/plugins",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "description": "Plug-ins (PEN-296): the manifest and its checks, the registry of shipped and notebook plug-ins, and each device's turned-on state and grants. Platform-free, shared by every client",
+  "exports": {
+    ".": "./src/index.ts",
+    "./manifest": "./src/manifest.ts",
+    "./registry": "./src/registry.ts",
+    "./state": "./src/state.ts",
+    "./shipped": "./src/shipped.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p .",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "vitest": "5.0.5"
+  },
+  "dependencies": {
+    "@penmoss/core": "workspace:*",
+    "@penmoss/model": "workspace:*",
+    "@penmoss/plugin-pages": "workspace:*"
+  }
+}

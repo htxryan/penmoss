@@ -300,7 +300,7 @@ internal fun RenameDialog(title: String, current: String, onDismiss: () -> Unit,
 /** The base's history, as a note's: its versions, restored or reverted. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun HistorySheet(graph: NotebookGraph, baseId: String, onDismiss: () -> Unit) {
+internal fun HistorySheet(graph: NotebookGraph, baseId: String, onDismiss: () -> Unit) {
     // untracked: HistoryRoute records the history dialog itself
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().height(600.dp)) {

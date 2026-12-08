@@ -1,0 +1,58 @@
+/* A plug-in item's page (PEN-296): its head like a base's (PEN-278), the viewer under it. */
+.plugin-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  background: var(--pm-bg);
+}
+.plugin-item-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--pm-border-soft);
+  color: var(--pm-muted);
+}
+.plugin-item-head h2 {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--pm-fg);
+}
+.plugin-item-name {
+  min-width: 16rem;
+  height: var(--pm-control-sm);
+}
+.plugin-item > .empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin: auto;
+  max-width: 28rem;
+  text-align: center;
+}
+.plugin-asks {
+  margin: 0 0 8px;
+  padding-left: 20px;
+}
+.plugin-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.plugin-problems {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+.plugins-note {
+  margin: 8px 0 24px;
+}

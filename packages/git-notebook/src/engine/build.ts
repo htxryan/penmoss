@@ -6,6 +6,7 @@
  */
 import { gitBlobSha } from '@penmoss/core/mirror';
 import { attachmentFiles, noteBodyForDisplay } from '@penmoss/model/markdown';
+import { readItemFiles } from '@penmoss/model/item';
 import { NOTE_META } from '@penmoss/model/note';
 import * as Y from '@y/y';
 import { actorFile, parseActor, type ActorFile } from '../actors';
@@ -20,7 +21,13 @@ import {
 import { frontmatterId, applyClaims, claimWrites, type Foreign, type Named } from '../names';
 import { isPurged, markPurged, purgedIds, WORKSPACE_PURGED_FROM } from '../purge';
 import { commitPurges } from '../purge-check';
-import { CHANGED_AT_PREFIX, renderNoteFile, renderSet, UNSUPPORTED_RENDER } from '../render';
+import {
+  CHANGED_AT_PREFIX,
+  renderItemFiles,
+  renderNoteFile,
+  renderSet,
+  UNSUPPORTED_RENDER,
+} from '../render';
 import type { NotebookReplica } from '../replica';
 import { GitRefused, GitTransportError, type GitTransport } from '../transport';
 import type { WriterKind, WriterRecord } from '../writer';
@@ -638,10 +645,38 @@ export class Build {
       ? renderSet({ named, linksOf, changed: changedNotes, headPath })
       : new Set<string>();
     const wanted = new Set<string>();
+    // A plug-in item's files at head, by its directory (PEN-296).
+    const itemFilesAt = new Map<string, string[]>();
+    for (const [path, dir] of foreign.itemDirs) {
+      itemFilesAt.set(dir, [...(itemFilesAt.get(dir) ?? []), path]);
+    }
     for (const [id, path] of named.paths) {
       await this.breathe();
       if (set && !set.has(id) && headPath.get(id) === path) {
         wanted.add(path);
+        for (const file of itemFilesAt.get(path) ?? []) wanted.add(file);
+        continue;
+      }
+      const itemFiles = renderItemFiles(replica.note(id)!);
+      if (itemFiles) {
+        for (const file of itemFiles) {
+          const filePath = `${path}/${file.rel}`;
+          wanted.add(filePath);
+          const blob = files.get(filePath);
+          let bytes: Uint8Array | null;
+          if ('text' in file) {
+            bytes = new TextEncoder().encode(file.text);
+          } else {
+            // A binary file is a copy of its attachment: the same blob, so unchanged when equal.
+            const name = file.attachment.slice(file.attachment.lastIndexOf('/') + 1);
+            if (blob !== undefined && blob === files.get(this.layout.attachment(name))) continue;
+            bytes = await this.attachmentBytes(file.attachment);
+            if (!bytes) continue;
+          }
+          if (blob !== undefined && blob === (await gitBlobSha(bytes))) continue;
+          changes.set(filePath, bytes);
+          touchedNotes.add(id);
+        }
         continue;
       }
       const markdown = renderNoteFile(replica.note(id)!, id, path, named, layout.root);
@@ -737,13 +772,35 @@ export class Build {
     }
   }
 
+  /**
+   * An attachment's bytes (`attachments/<sha256>.<ext>`, relative to the notebook), for a plug-in
+   * item's copy of it (PEN-296): this device's store first, then the branch at head.
+   */
+  private async attachmentBytes(attachment: string): Promise<Uint8Array | null> {
+    const name = attachment.slice(attachment.lastIndexOf('/') + 1);
+    const pending = this.changes.get(this.layout.attachment(name));
+    if (pending) return pending;
+    const stored = await this.options.storage.readAttachment(name);
+    if (stored) return stored;
+    const at = this.layout.attachment(name);
+    if (!this.head || !this.files.has(at)) return null;
+    return (await this.git.read(this.head, [at])).get(at) ?? null;
+  }
+
   /** Attachments the notes use that the branch lacks, from this device's store. */
   private async attachmentChanges(): Promise<void> {
     const { files, changes } = this;
     for (const id of this.touchedNotes) {
       const doc = this.replica.note(id);
       if (!doc) continue;
-      for (const file of attachmentFiles(noteBodyForDisplay(doc))) {
+      const used = attachmentFiles(noteBodyForDisplay(doc));
+      for (const file of readItemFiles(doc)) {
+        if (file.kind !== 'attachment') continue;
+        const name = file.attachment.slice(file.attachment.lastIndexOf('/') + 1);
+        const dot = name.indexOf('.');
+        used.push({ sha256: name.slice(0, dot), ext: name.slice(dot + 1) });
+      }
+      for (const file of used) {
         const path = this.layout.attachment(`${file.sha256}.${file.ext}`);
         if (files.has(path) || changes.has(path)) continue;
         const bytes = await this.options.storage.readAttachment(`${file.sha256}.${file.ext}`);

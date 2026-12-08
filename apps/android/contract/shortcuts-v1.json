@@ -131,6 +131,13 @@
       "keys": []
     },
     {
+      "id": "page.new",
+      "title": "New Page…",
+      "area": "Note",
+      "scope": "global",
+      "keys": []
+    },
+    {
       "id": "app.capture",
       "title": "Quick Capture…",
       "area": "Note",

@@ -7,6 +7,9 @@ import { isKeyRepeat, isRepeatedNewNote, type LastCreated } from '../notes/new-n
 import { navigate, notePath, openPath, parseRoute } from '../router';
 import { useSourcesRegistry } from '../sources/hooks';
 import type { Source } from '../sources/registry';
+import { PAGES_ID } from '@penmoss/plugins';
+import { newItem } from '../plugins/new-item';
+import { usePluginRegistry } from '../plugins/use-plugins';
 
 /**
  * New Note (`note.new`: ⌘⌥N on a Mac, Alt+N elsewhere, by default; T20 registry, A90): a note in
@@ -55,4 +58,17 @@ export function useNewNote(source: Source, folder: string | null) {
   useCommand('base.new', (context) => {
     if (!isKeyRepeat(context)) newBases.start(source, source.notes, source.workspace, folder);
   });
+  // New Page… (PEN-297): Pages' kind, in the same folder, while Pages is on in this notebook.
+  const registry = usePluginRegistry(source.id);
+  const pages = registry.get(PAGES_ID);
+  const pageKind =
+    pages?.status === 'on' ? pages.manifest.kinds.find((k) => k.id === 'page') : undefined;
+  useCommand(
+    'page.new',
+    (context) => {
+      if (isKeyRepeat(context) || !pageKind) return;
+      newItem(source.notes, source.workspace, folder, PAGES_ID, pageKind);
+    },
+    () => pageKind !== undefined,
+  );
 }

@@ -4,6 +4,7 @@
  * planning moves (drag-and-drop and Alt+↑/↓) as order-key writes. Nothing
  * here touches the Y.Doc; the Workspace service applies a plan.
  */
+import { isPluginKind } from '@penmoss/model/item';
 import {
   compareOrder,
   isOrderKey,
@@ -54,6 +55,7 @@ export function mergeRegistry(
       title: note.title,
       updatedAt: note.updatedAt,
       ...(note.kind === 'base' ? { base: true as const } : {}),
+      ...(note.kind && isPluginKind(note.kind) ? { item: note.kind } : {}),
     });
   }
   unregistered.sort();
@@ -93,6 +95,8 @@ export interface NoteRow extends RowBase {
   readonly untitled: boolean;
   /** A base (PEN-27): its own icon, and Rename says base. */
   readonly base?: true;
+  /** A plug-in's item (PEN-296): its kind's icon, and Rename says its kind. */
+  readonly item?: string;
 }
 
 export type Row = FolderRow | NoteRow;
@@ -177,6 +181,7 @@ export function visibleRows(tree: WorkspaceTree, expanded: ReadonlySet<string>):
           title: displayTitle(note.title),
           untitled: !note.title.trim(),
           ...(note.base ? { base: true as const } : {}),
+          ...(note.item ? { item: note.item } : {}),
         });
         continue;
       }

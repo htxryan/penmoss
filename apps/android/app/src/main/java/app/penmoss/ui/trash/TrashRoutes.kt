@@ -14,6 +14,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import app.penmoss.NotebookGraph
 import app.penmoss.data.BASE_KIND
+import app.penmoss.data.isPluginKind
 import app.penmoss.data.NoteEntity
 import app.penmoss.data.NoteStore
 import app.penmoss.data.TrashRow
@@ -84,7 +85,7 @@ internal fun trashEntries(
             else -> row.updatedAt
         }
         entry(row.id, row.title.ifBlank { listed[row.id]?.title.orEmpty() }, deletedAt, waiting, now, listed[row.id]?.deletedBy)
-            .copy(base = row.kind == BASE_KIND)
+            .copy(base = row.kind == BASE_KIND, kind = row.kind.takeIf(::isPluginKind))
     }
     val known = local.mapTo(HashSet()) { it.id }
     val theirs = remote.filter { it.id !in known }.map { entry(it.id, it.title, it.deletedAt, waiting = false, now, it.deletedBy) }

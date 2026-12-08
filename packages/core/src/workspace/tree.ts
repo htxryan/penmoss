@@ -37,6 +37,8 @@ export interface NoteEntry {
   readonly updatedAt: number;
   /** A base (PEN-27), not a note: the tree draws it with its own icon and opens it as a base. */
   readonly base?: true;
+  /** A plug-in's item (PEN-296): its kind, `<plugin>/<kind>`, whose icon the tree draws. */
+  readonly item?: string;
 }
 
 export interface FolderNode extends FolderRecord {

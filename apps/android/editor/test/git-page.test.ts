@@ -50,6 +50,7 @@ import contract from '../../contract/git-engine-v1.json';
 import settingsContract from '../../contract/settings-v1.json';
 import baseScreenContract from '../../contract/base-screen-v1.json';
 import newBaseContract from '../../contract/new-base-v1.json';
+import pluginsContract from '../../contract/plugins-v1.json';
 
 // The engine's real git work (hashing, packing, two engines over one remote) takes about 0.2 s a
 // test alone and several seconds when the gate's other suites share the CPUs, past vitest's 5 s
@@ -1089,6 +1090,125 @@ describe('bases on the phone (PEN-27)', () => {
       notes: Array<{ id: string; kind?: string; tags: string[] }>;
     };
     expect(changes.notes).toEqual([expect.objectContaining({ id, kind: 'base', tags: [] })]);
+  });
+});
+
+describe('plug-ins and their items (PEN-296)', () => {
+  const timeline = {
+    id: 'com.example.timeline',
+    name: 'Timeline',
+    version: '0.1.0',
+    api: 1,
+    description: 'Timelines of dated notes.',
+    author: 'Example',
+    kinds: [
+      {
+        id: 'timeline',
+        name: 'Timeline',
+        icon: 'graph',
+        storage: 'files',
+        extension: 'timeline',
+        viewer: 'view.html',
+        new: { title: 'New Timeline…' },
+      },
+    ],
+    permissions: ['bases'],
+    network: ['api.example.com'],
+  };
+
+  it('lists the plug-ins with this phone’s state, makes and renames a page, and removes a folder', async () => {
+    const remote = new MemoryRemote();
+    const phone = fakeApp({ remote });
+    await phone.app.call('open', { notebookId: NOTEBOOK, name: 'Work', create: true });
+    await settle(phone.app);
+    // The Mac adds a plug-in's folder and one whose manifest can't load.
+    const mac = new MemoryTransport({
+      remote,
+      branch: 'main',
+      root: '',
+      author: { name: 'Mac', email: 'mac@example.invalid' },
+    });
+    const text = (value: string) => new TextEncoder().encode(value);
+    const commit = await mac.commit(
+      await mac.fetch(),
+      new Map([
+        ['.penmoss/plugins/timeline/penmoss-plugin.json', text(JSON.stringify(timeline))],
+        ['.penmoss/plugins/timeline/view.html', text('<p>Timeline</p>')],
+        ['.penmoss/plugins/odd/penmoss-plugin.json', text('{"id": 3}')],
+      ]),
+      'plug-ins',
+    );
+    await mac.push(commit!);
+    await settle(phone.app);
+
+    // Off until turned on; turned on with less than it asks now, it is paused.
+    const off = (await phone.call('plugins', { states: '{}' })).json as {
+      plugins: Array<{ id: string; status: string }>;
+      broken: Array<{ folder: string }>;
+    };
+    expect(off.plugins.map((p) => [p.id, p.status])).toEqual([
+      ['app.penmoss.pages', 'on'],
+      ['com.example.timeline', 'off'],
+    ]);
+    expect(off.broken.map((b) => b.folder)).toEqual(['odd']);
+    const states = JSON.stringify({
+      'com.example.timeline': { on: true, permissions: ['bases'], network: [] },
+    });
+    const summary = (await phone.call('plugins', { states })).json!;
+    // As Settings → Plug-Ins and Turn On… draw it (PluginsSettingsTest): a contract Kotlin reads.
+    if (process.env['PENMOSS_WRITE_CONTRACTS']) {
+      writeFileSync(
+        resolvePath(process.cwd(), '../contract/plugins-v1.json'),
+        `${JSON.stringify(summary, null, 2)}\n`,
+      );
+    }
+    expect(summary).toEqual(pluginsContract);
+    expect((summary['plugins'] as Array<{ status: string }>)[1]!.status).toBe('paused');
+
+    // New Page… in a folder: Pages' Blank, a page in the tree and the changes.
+    await phone.call('createFolder', { id: FOLDER, name: 'Plans', parentId: null });
+    expect((await phone.call('createItem', { folderId: FOLDER, kind: 7 })).status).toBe(400);
+    const made = await phone.call('createItem', {
+      folderId: FOLDER,
+      kind: 'app.penmoss.pages/page',
+      ext: 'page',
+      title: 'Launch Plan',
+    });
+    expect(made.status).toBe(200);
+    const id = made.json!['id'] as string;
+    const tree = (await phone.call('tree')).json as {
+      notes: Array<{ id: string; folderId: string | null; kind?: string }>;
+    };
+    expect(tree.notes).toEqual([
+      expect.objectContaining({ id, folderId: FOLDER, kind: 'app.penmoss.pages/page' }),
+    ]);
+    expect((await phone.call('renameItem', { id, title: 7 })).status).toBe(400);
+    expect((await phone.call('renameItem', { id, title: 'Launch Plan 2027' })).status).toBe(200);
+    const changes = (await phone.call('changes', { since: 0 })).json as {
+      notes: Array<{ id: string; kind?: string; title: string }>;
+    };
+    expect(changes.notes).toEqual([
+      expect.objectContaining({ id, kind: 'app.penmoss.pages/page', title: 'Launch Plan 2027' }),
+    ]);
+    await settle(phone.app);
+    // The page's files are in the notebook, rendered as a folder of them.
+    const paths = [...(await mac.list((await mac.fetch())!)).keys()];
+    expect(paths.filter((path) => path.includes('Launch Plan 2027.page/')).sort()).toEqual([
+      'Plans/Launch Plan 2027.page/app.js',
+      'Plans/Launch Plan 2027.page/index.html',
+      'Plans/Launch Plan 2027.page/style.css',
+    ]);
+
+    // Remove… takes the folder out for every device, and a bad name is refused.
+    expect((await phone.call('removePlugin', { folder: 3 })).status).toBe(400);
+    expect((await phone.call('removePlugin', { folder: 'timeline' })).status).toBe(200);
+    await settle(phone.app); // as PluginsModel.remove does: the sync takes the removal in
+    const after = (await phone.call('plugins', { states: '{}' })).json as {
+      plugins: Array<{ id: string }>;
+    };
+    expect(after.plugins.map((p) => p.id)).toEqual(['app.penmoss.pages']);
+    const message = remote.commits.get(remote.branches.get('main')!)!.message;
+    expect(message).toMatch(/^Penmoss: remove plug-in timeline \[skip ci\]/);
   });
 });
 

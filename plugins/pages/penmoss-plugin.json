@@ -1,0 +1,30 @@
+{
+  "id": "app.penmoss.pages",
+  "name": "Pages",
+  "version": "1.0.0",
+  "api": 1,
+  "description": "Small web apps in your notebook, made with your agents.",
+  "author": "Penmoss",
+  "homepage": "https://penmoss.app/docs/pages/",
+  "kinds": [
+    {
+      "id": "page",
+      "name": "Page",
+      "icon": "page",
+      "storage": "files",
+      "extension": "page",
+      "viewer": "viewer.html",
+      "new": { "title": "New Page…", "templates": "templates" },
+      "agentGuide": "guide.md"
+    }
+  ],
+  "commands": [{ "id": "comment-element", "title": "Comment on an Element", "when": "kind:page" }],
+  "tools": [
+    {
+      "name": "check_page",
+      "description": "Finds what a page names that it doesn't have: files its HTML, CSS and JavaScript refer to, its entry, and hosts it loads from that its page.json doesn't ask for.",
+      "module": "tools/check.js"
+    }
+  ],
+  "permissions": ["comments", "contentFrames"]
+}

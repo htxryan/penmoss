@@ -23,7 +23,8 @@ import { sha256HexText } from '@penmoss/core/attachments';
 import { ulid } from '@penmoss/core/ids';
 import { cleanNotebookName, formatOf, Layout, RENDER_VERSION, type NotebookInfo } from '../layout';
 import { purgedIds } from '../purge';
-import { renderNoteFile } from '../render';
+import { pluginFolderChanges, readPluginFiles, readPluginManifests } from '../plugins';
+import { renderItemFiles, renderNoteFile } from '../render';
 import {
   NotebookReplica,
   type GitChanges,
@@ -188,6 +189,48 @@ export class GitNotebookEngine {
 
   sync(options: SyncOptions = {}): Promise<SyncReport> {
     return this.exclusive(() => this.syncNow(options));
+  }
+
+  /**
+   * The plug-in folders in `.penmoss/plugins/` at the last sync's head, each with its manifest's
+   * text (PEN-296 T2). None before a first sync.
+   */
+  notebookPlugins(): Promise<{ folder: string; manifest: string | null }[]> {
+    const head = this.replica.state.lastHead;
+    if (!head) return Promise.resolve([]);
+    return this.exclusive(() => readPluginManifests(this.git, this.layout, head));
+  }
+
+  /**
+   * Puts a plug-in folder in `.penmoss/plugins/` (its files, replacing what was there), or
+   * removes it (null), as one commit pushed now (PEN-296: Remove, and Install from GitHub). The
+   * next sync takes it like anyone's commit.
+   */
+  setPluginFolder(folder: string, files: ReadonlyMap<string, Uint8Array> | null): Promise<void> {
+    return this.exclusive(async () => {
+      const changes = (listing: ReadonlyMap<string, string>) =>
+        pluginFolderChanges(this.layout, listing, folder, files);
+      const writer = this.writerRecord;
+      const subject = `Penmoss: ${files ? 'add' : 'remove'} plug-in ${folder} [skip ci]`;
+      const message = writer
+        ? `${subject}\n\nPenmoss-Writer: ${writer.id} (${writer.kind} "${writer.label.replace(/["\r\n]/g, ' ').trim()}")\n`
+        : subject;
+      for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+        const head = await this.git.fetch();
+        const wanted = changes(head ? await this.git.list(head) : new Map());
+        if (wanted.size === 0) return;
+        const commit = await this.git.commit(head, wanted, message);
+        if (!commit || (await this.git.push(commit)) === 'pushed') return;
+      }
+      throw new NotebookError('busy', 'Others kept changing the notebook: try again in a moment.');
+    });
+  }
+
+  /** Files of one plug-in folder at the last sync's head (path inside it → bytes). */
+  pluginFiles(folder: string, paths: readonly string[]): Promise<Map<string, Uint8Array>> {
+    const head = this.replica.state.lastHead;
+    if (!head) return Promise.resolve(new Map<string, Uint8Array>());
+    return this.exclusive(() => readPluginFiles(this.git, this.layout, head, folder, paths));
   }
 
   /**
@@ -388,7 +431,29 @@ export class GitNotebookEngine {
     const named = namesAt(replica, layout, purged, foreign);
     const headPath = headPaths(foreign);
     const wanted = new Map<string, string>();
+    const decode = (bytes: Uint8Array) => new TextDecoder().decode(bytes);
     for (const [id, path] of named.paths) {
+      const itemFiles = renderItemFiles(replica.note(id)!);
+      if (itemFiles) {
+        const copies = itemFiles.flatMap((file) =>
+          'attachment' in file
+            ? [layout.attachment(file.attachment.slice('attachments/'.length))]
+            : [],
+        );
+        const at =
+          copies.length > 0
+            ? await this.options.transport.read(head, copies)
+            : new Map<string, Uint8Array>();
+        for (const file of itemFiles) {
+          if ('text' in file) {
+            wanted.set(`${path}/${file.rel}`, file.text);
+          } else {
+            const bytes = at.get(layout.attachment(file.attachment.slice('attachments/'.length)));
+            if (bytes) wanted.set(`${path}/${file.rel}`, decode(bytes));
+          }
+        }
+        continue;
+      }
       const markdown = renderNoteFile(replica.note(id)!, id, path, named, layout.root);
       if (markdown !== null) {
         wanted.set(path, markdown);
