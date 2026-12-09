@@ -58,7 +58,6 @@ fun NewItemDialog(
 ) {
     val own = kind.kind == PAGES_KIND
     val dialog = if (own) "newPage" else "newItem"
-    val event = { what: String -> if (own) "page.new.$what" else "plugin.new-item.$what" }
     val tracked = rememberTrackedDialog(dialog)
     var name by remember { mutableStateOf("") }
     var describe by remember { mutableStateOf("") }
@@ -76,7 +75,7 @@ fun NewItemDialog(
         confirm = {
             DialogButton(
                 "Create ${kind.name}",
-                event = event("create"),
+                event = if (own) "page.new.create" else "plugin.new-item.create",
                 onClick = tracked.done {
                     onDismiss()
                     onCreate(NewItemChoice(name.trim(), describe.trim(), target))
@@ -84,7 +83,7 @@ fun NewItemDialog(
                 modifier = Modifier.testTag("newItemCreate"),
             )
         },
-        dismiss = { DialogButton("Cancel", event = event("cancel"), onClick = onDismiss) },
+        dismiss = { DialogButton("Cancel", event = if (own) "page.new.cancel" else "plugin.new-item.cancel", onClick = onDismiss) },
     ) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
@@ -97,7 +96,7 @@ fun NewItemDialog(
                 placeholder = { Text("Untitled ${kind.name}") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                modifier = Modifier.fillMaxWidth().testTag("newItemName").typedLength(dialog, "name", name),
+                modifier = Modifier.fillMaxWidth().testTag("newItemName").typedLength(if (own) "newPage" else "newItem", "name", name),
             )
             if (kind.describable) {
                 OutlinedTextField(
@@ -111,7 +110,7 @@ fun NewItemDialog(
                         )
                     },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 112.dp).testTag("newItemDescribe")
-                        .typedLength(dialog, "describe", describe),
+                        .typedLength(if (own) "newPage" else "newItem", "describe", describe),
                 )
                 TextButton(
                     onClick = trackedClick("comments.send-to") {
