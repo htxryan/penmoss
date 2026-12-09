@@ -230,6 +230,38 @@ class GitNotebookApiTest {
     }
 
     @Test
+    fun aPluginArchiveCrossesOnceAsBytesAndInstallNamesItsPreview() = runBlocking {
+        val page = ScriptedPage()
+        val api = api(page)
+        val zip = byteArrayOf(80, 75, 3, 4)
+        val origin = """{"repo":"jo/timeline","release":"v1","branch":null,"commit":null}"""
+        page.answer("""{"id":"com.example.timeline","name":"Timeline","author":"","description":"","version":"v1","repo":"jo/timeline","adds":"","staged":"s-1"}""")
+        val preview = api.pluginPreview(zip, "zip", origin, "{}")
+        assertEquals("s-1", preview.staged)
+        val previewed = page.take()
+        assertEquals("pluginPreview", previewed.op)
+        assertArrayEquals(zip, previewed.bytes)
+        assertNull(previewed.args["archive"])
+        // Install names the kept preview, with no archive.
+        page.answer("""{"id":"com.example.timeline","folder":"timeline"}""")
+        assertEquals("timeline", api.installPlugin(zip, "zip", origin, "{}", preview.staged).folder)
+        val installed = page.take()
+        assertEquals("s-1", installed.args["staged"]!!.jsonPrimitive.content)
+        assertNull(installed.bytes)
+        // A page that lost the preview (it reloaded) gets the archive again.
+        page.refuse("""{"ok":false,"status":410,"code":"plugin_preview_gone","message":"This preview is no longer here"}""")
+        page.answer("""{"id":"com.example.timeline","folder":"timeline"}""")
+        assertEquals("timeline", api.installPlugin(zip, "zip", origin, "{}", "s-1").folder)
+        assertEquals("s-1", page.take().args["staged"]!!.jsonPrimitive.content)
+        val again = page.take()
+        assertArrayEquals(zip, again.bytes)
+        assertEquals("zip", again.args["kind"]!!.jsonPrimitive.content)
+        // Any other refusal is the notebook's.
+        page.refuse("""{"ok":false,"status":409,"code":"plugin_clash","message":"Another repository's"}""")
+        assertEquals("plugin_clash", (runCatching { api.installPlugin(zip, "zip", origin, "{}", "s-2") }.exceptionOrNull() as ApiException).code)
+    }
+
+    @Test
     fun aPageThatCantAnswerIsAnIOException() = runBlocking {
         val api = GitNotebookApi(OwnerAsks()) { throw GitRefusal("not_open", "No page") }
         val error = runCatching { api.tags() }.exceptionOrNull()

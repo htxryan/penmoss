@@ -182,7 +182,6 @@ internal fun BridgeProtocol.encodeToEditor(message: ToEditor): String = buildJso
         }
         is ParityToEditor -> EditorParity.encode(this, message)
         is CommentToEditor -> CommentsBridge.encode(this, message)
-        is CommentAuthorToEditor -> CommentsBridge.encode(this, message)
         is DrawingToEditor -> DrawingBridge.encode(this, message)
     }
 }.toString()
@@ -211,7 +210,6 @@ internal fun BridgeProtocol.decodeToEditorMessage(raw: String): ToEditor? {
             return ToEditor.Fonts(value.string("interface")!!, value.string("note")!!, FontSettings.sizeOf(value["noteSize"]))
         }
         "symbols" -> return ToEditor.Symbols(LineSymbols.read(value["symbols"]) ?: return null)
-        "commentAuthor" -> return CommentsBridge.decodeAuthor(value)
         "ime" -> {
             val visible = (value["visible"] as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull ?: return null
             return ToEditor.Ime(visible)

@@ -61,7 +61,7 @@ internal class PluginInstaller(
     val plugins: GitHubPlugins,
     val token: () -> String?,
     val preview: suspend (GitHubPlugins.Archive) -> PluginPreview,
-    val install: suspend (GitHubPlugins.Archive) -> Unit,
+    val install: suspend (GitHubPlugins.Archive, PluginPreview) -> Unit,
 )
 
 private sealed interface Stage {

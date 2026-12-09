@@ -434,6 +434,8 @@ data class PluginPreview(
     val bytes: Long = 0,
     /** One of this id is in the notebook already: installing it updates it. */
     val update: Boolean = false,
+    /** The engine page keeps what it previewed: [PenmossApi.installPlugin] names it by this. */
+    val staged: String? = null,
 )
 
 /** An installed plug-in's id and its folder in `.penmoss/plugins`. */

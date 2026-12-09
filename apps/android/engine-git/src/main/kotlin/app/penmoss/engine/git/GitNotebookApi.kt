@@ -1,6 +1,7 @@
 package app.penmoss.engine.git
 
 import app.penmoss.engine.api.ActivityUndone
+import app.penmoss.engine.api.ApiException
 import app.penmoss.engine.api.AgentActivityList
 import app.penmoss.engine.api.AgentSessionList
 import app.penmoss.engine.api.BaseChanged
@@ -212,14 +213,28 @@ class GitNotebookApi(
     }
 
     override suspend fun pluginPreview(archive: ByteArray, kind: String, origin: String, states: String): PluginPreview =
-        read("pluginPreview", PluginPreview.serializer(), pluginArgs(archive, kind, origin, states))
+        decode(PluginPreview.serializer(), call("pluginPreview", pluginArgs(kind, origin, states), archive))
 
-    override suspend fun installPlugin(archive: ByteArray, kind: String, origin: String, states: String): PluginInstalled =
-        read("installPlugin", PluginInstalled.serializer(), pluginArgs(archive, kind, origin, states))
+    /**
+     * Installs the preview the page kept, so the archive crosses once; if the page has not kept it
+     * (it reloaded, or this is another preview's), sends the archive again.
+     */
+    override suspend fun installPlugin(archive: ByteArray, kind: String, origin: String, states: String, staged: String?): PluginInstalled {
+        if (staged != null) {
+            try {
+                return read("installPlugin", PluginInstalled.serializer()) {
+                    put("staged", staged)
+                    put("states", states)
+                }
+            } catch (error: ApiException) {
+                if (error.code != "plugin_preview_gone") throw error
+            }
+        }
+        return decode(PluginInstalled.serializer(), call("installPlugin", pluginArgs(kind, origin, states), archive))
+    }
 
-    /** An archive from GitHub as the engine page takes it: its bytes in base64. */
-    private fun pluginArgs(archive: ByteArray, kind: String, origin: String, states: String) = buildJsonObject {
-        put("archive", java.util.Base64.getEncoder().encodeToString(archive))
+    /** What the engine page needs beside an archive from GitHub, whose bytes go as the call's own. */
+    private fun pluginArgs(kind: String, origin: String, states: String) = buildJsonObject {
         put("kind", kind)
         put("origin", origin)
         put("states", states)

@@ -273,6 +273,25 @@ describe('plug-in blocks on Android (PEN-296 T10, PEN-189)', () => {
     expect(later).toContainEqual({ v: 1, type: 'drawing', title: null, kept: true });
   });
 
+  it('keeps focus in its frame while open, so its keys reach the editor (aria-modal)', async () => {
+    const { host } = opened();
+    host.handle(message({ type: 'insert', item: 'drawing' }));
+    await settle();
+    const frame = document.querySelector<HTMLIFrameElement>(
+      '[data-testid="drawing-editor-frame"]',
+    )!;
+    frame.focus();
+    // The note's editor takes focus back after putting the block in: it goes back to the frame.
+    const note = document.querySelector<HTMLElement>('.ProseMirror')!;
+    note.focus();
+    expect(document.activeElement).toBe(frame);
+    host.handle({ v: 1, type: 'drawing', action: 'cancel' });
+    await settle();
+    // Closed, the note keeps focus.
+    note.focus();
+    expect(document.activeElement).toBe(note);
+  });
+
   it('Cancel, or a new drawing left empty, puts nothing in the note', async () => {
     const { host, sent, bytes, editor } = opened();
     host.handle(message({ type: 'insert', item: 'drawing' }));

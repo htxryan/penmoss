@@ -46,12 +46,6 @@ object CommentLimits {
     /** A thread's place on a plug-in item's file, as the page words it (PEN-297 T8). */
     const val MAX_PLACE = 300
 
-    /** A device's actor id, as the server makes it: `device:` and the device's id. */
-    val DEVICE_ACTOR_ID = Regex("^device:[A-Za-z0-9_-]{1,80}$")
-
-    /** The longest device name the phone's own comments carry. */
-    const val MAX_AUTHOR_LABEL = 300
-
     /** Whether [body] can be a comment's text: something besides spaces, and not too long. */
     fun usable(body: String): Boolean = body.isNotBlank() && body.length <= MAX_CHARS
 }
@@ -163,27 +157,6 @@ data class CommentThread(
      */
     val place: String? = null,
 )
-
-/**
- * Who this phone's comments are by (review S5): its device actor as the server names it, so the
- * page writes new threads, replies and resolves under it and the server need not rewrite them
- * (A781). About no note: sent when the page is ready, and again if the account changes.
- */
-data class CommentAuthorToEditor(
-    /** `device:` and the device's id. */
-    val id: String,
-    /** The device's name, `/api/me`'s actor label. */
-    val label: String,
-) : ToEditor {
-    companion object {
-        /** The message for a signed-in device, or null until both its id and its name are known. */
-        fun of(deviceId: String?, label: String?): CommentAuthorToEditor? {
-            val id = deviceId?.let { "device:$it" }?.takeIf(CommentLimits.DEVICE_ACTOR_ID::matches) ?: return null
-            val name = label?.takeIf { it.isNotBlank() && it.length <= CommentLimits.MAX_AUTHOR_LABEL } ?: return null
-            return CommentAuthorToEditor(id, name)
-        }
-    }
-}
 
 /** The comment messages from the app to the page. */
 sealed interface CommentToEditor : ToEditor {
@@ -301,19 +274,6 @@ internal object CommentsBridge {
                 }
             }
         }
-    }
-
-    fun encode(builder: JsonObjectBuilder, message: CommentAuthorToEditor) = with(builder) {
-        put("type", "commentAuthor")
-        put("id", message.id)
-        put("label", message.label)
-    }
-
-    /** `commentAuthor` to the page, or null when malformed. */
-    fun decodeAuthor(value: JsonObject): CommentAuthorToEditor? {
-        val id = value.string("id")?.takeIf(CommentLimits.DEVICE_ACTOR_ID::matches) ?: return null
-        val label = value.string("label")?.takeIf { it.isNotBlank() && it.length <= CommentLimits.MAX_AUTHOR_LABEL } ?: return null
-        return CommentAuthorToEditor(id, label)
     }
 
     fun encode(builder: JsonObjectBuilder, message: CommentFromEditor) = with(builder) {

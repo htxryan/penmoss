@@ -317,30 +317,16 @@ describe('comment threads on the phone (T48)', () => {
     expect(lastList(sent)).toMatchObject({ open: 0, active: null, threads: [] });
   });
 
-  it('writes new threads, replies and resolves as the device the app names (review S5)', async () => {
+  it('writes new threads, replies and resolves as "You", as the Mac does (D49)', async () => {
     const { host, sent, synced } = opened([paragraph('Raised beds by the fence.')]);
-    // Before the app has said, "You".
-    const before = await thread(host, sent, 'Raised', 'Before');
-    const pixel = { id: 'device:01JD2Z7Q8R4T6Y8W0E2R4T6YD1', label: 'Android app (Pixel 9)' };
-    host.receive(JSON.stringify({ v: 1, type: 'commentAuthor', ...pixel }));
-    const after = await thread(host, sent, 'fence', 'After');
-    send(host, { type: 'commentReply', threadId: before, body: 'Reply' });
-    send(host, { type: 'commentStatus', threadId: after, status: 'resolved' });
+    const first = await thread(host, sent, 'Raised', 'First');
+    send(host, { type: 'commentReply', threadId: first, body: 'Reply' });
+    send(host, { type: 'commentStatus', threadId: first, status: 'resolved' });
     await settle();
-    const server = serverCopy(host, sent, synced);
-    const device = { ...pixel, kind: 'device' };
-    const made = readThreads(server).find((each) => each.id === after)!;
-    expect(made.author).toEqual(device);
-    expect(made.comments[0]!.author).toEqual(device);
-    expect(made.resolvedBy).toEqual(device);
-    const earlier = readThreads(server).find((each) => each.id === before)!;
-    expect(earlier.author).toEqual(PHONE_AUTHOR);
-    expect(earlier.comments.map((each) => each.author)).toEqual([PHONE_AUTHOR, device]);
-    // The sheet names it so at once.
-    expect(lastList(sent).threads.find((each) => each.id === after)!.author).toEqual({
-      kind: 'device',
-      label: 'Android app (Pixel 9)',
-    });
+    const made = readThreads(serverCopy(host, sent, synced)).find((each) => each.id === first)!;
+    expect(made.author).toEqual(PHONE_AUTHOR);
+    expect(made.comments.map((each) => each.author)).toEqual([PHONE_AUTHOR, PHONE_AUTHOR]);
+    expect(made.resolvedBy).toEqual(PHONE_AUTHOR);
   });
 
   it('says when a delivery failed, and why', async () => {
@@ -476,15 +462,12 @@ describe('comment threads on the phone (T48)', () => {
       { type: 'commentCreate', body: 'x', target: { ...TARGET, session: 'Z' } },
       { type: 'commentActive', threadId: 'T1' },
     ];
-    // Nor an author that is not a device's actor, or has no name.
-    for (const author of [
-      { id: 'agent:T1', label: 'Codex' },
-      { id: 'device:', label: 'Pixel' },
-      { id: 'device:D1', label: ' ' },
-      { id: 'device:D1' },
-    ]) {
-      expect(parseToEditor(JSON.stringify({ v: 1, type: 'commentAuthor', ...author }))).toBeNull();
-    }
+    // The old hosted server's `commentAuthor` is no message of the bridge's now.
+    expect(
+      parseToEditor(
+        JSON.stringify({ v: 1, type: 'commentAuthor', id: 'device:D1', label: 'Pixel' }),
+      ),
+    ).toBeNull();
     for (const body of bad) {
       expect(parseToEditor(JSON.stringify({ v: 1, noteId: NOTE, ...(body as object) }))).toBeNull();
     }

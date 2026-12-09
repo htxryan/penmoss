@@ -30,7 +30,7 @@ import type { Editor } from '@tiptap/core';
 import * as Y from '@y/y';
 import { fromBase64, toBase64 } from 'lib0/buffer';
 import { LinkedNotes } from './linked';
-import { NoteComments } from './comments';
+import { NoteComments, PHONE_AUTHOR } from './comments';
 import type { CommentToEditor } from './comments-protocol';
 import {
   BRIDGE_VERSION,
@@ -457,7 +457,7 @@ export abstract class HostNotes extends HostEditing {
           return captured?.kind === 'body' && this.restore(editor, captured.bookmark) !== null;
         },
         now: () => this.now().getTime(),
-        author: () => this.commentAuthor,
+        author: () => PHONE_AUTHOR,
         // Send to… (T60, A1078): the target and `waiting` reach the app before `commentSent`.
         flush: () => open.flush(),
       });

@@ -9,14 +9,12 @@ import { FuzzyMatcher } from '@penmoss/core/fuzzy';
 import { DEFAULT_SYMBOLS, type LineSymbol } from '@penmoss/core/line-symbols';
 import { type CollabEditor, type SymbolSource, openLightboxNow } from '@penmoss/editor';
 import { oneLineTitle } from '@penmoss/model/title';
-import type { CommentAuthor } from '@penmoss/model/comments';
 import { bodyJson } from '@penmoss/model/yjs14';
 import { type Theme } from '@penmoss/ui/theme';
 import { installClickListener } from '@penmoss/ui/analytics/clicks';
 import type { Editor } from '@tiptap/core';
 import { LinkedNotes } from './linked';
 import { parseToPlugin, type FromPlugin, type ToPlugin } from './plugin-protocol';
-import { PHONE_AUTHOR } from './comments';
 import {
   BRIDGE_VERSION,
   clickMessage,
@@ -96,9 +94,6 @@ export abstract class HostBase {
       return () => this.symbolListeners.delete(listener);
     },
   };
-
-  /** Who this phone's comments are by (T48 review S5): the app's `commentAuthor`, else "You". */
-  protected commentAuthor: CommentAuthor = PHONE_AUTHOR;
 
   /** The toggles the app keeps for a note (T40 P8, ED8), sent before it opens. */
   protected folds: { noteId: string; folds: Record<string, boolean> } | null = null;

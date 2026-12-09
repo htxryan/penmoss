@@ -203,8 +203,8 @@ function fakeApp(options: {
   const kv = memoryEngineKv();
   serveEngine(pagePort, { open: () => Promise.resolve(kv), forget: () => Promise.resolve() });
   /** One of the app's calls to the notebook (A1753), as `{ status, json }`: 200 when it's done. */
-  const call = async (op: string, args: Record<string, unknown> = {}) => {
-    const answer = (await app.call('notebook', { op, args })) as NotebookAnswer;
+  const call = async (op: string, args: Record<string, unknown> = {}, bytes?: Uint8Array) => {
+    const answer = (await app.call('notebook', { op, args, bytes })) as NotebookAnswer;
     if (answer.ok) return { status: 200, json: answer.value as Record<string, unknown> | null };
     const { code, message, keys, settings } = answer;
     return {
@@ -1252,21 +1252,21 @@ describe('plug-ins and their items (PEN-296)', () => {
     await phone.app.call('open', { notebookId: NOTEBOOK, name: 'Work', create: true });
     await settle(phone.app);
     const zip = (manifest: object) =>
-      toBase64(
-        zipOf({ 'penmoss-plugin.json': JSON.stringify(manifest), 'view.html': '<p>Timeline</p>' }),
-      );
+      zipOf({ 'penmoss-plugin.json': JSON.stringify(manifest), 'view.html': '<p>Timeline</p>' });
     const origin = (release: string) =>
       JSON.stringify({ repo: 'jo/timeline', release, branch: null, commit: null });
-    const first = { archive: zip(timeline), kind: 'zip', origin: origin('v0.1.0'), states: '{}' };
-    expect((await phone.call('pluginPreview', { ...first, origin: 'nope' })).status).toBe(400);
-    const empty = await phone.call('pluginPreview', {
-      ...first,
-      archive: toBase64(zipOf({ 'README.md': 'hi' })),
-    });
+    const first = { kind: 'zip', origin: origin('v0.1.0'), states: '{}' };
+    const firstZip = zip(timeline);
+    expect((await phone.call('pluginPreview', { ...first, origin: 'nope' }, firstZip)).status).toBe(
+      400,
+    );
+    expect((await phone.call('pluginPreview', first)).status).toBe(400);
+    const empty = await phone.call('pluginPreview', first, zipOf({ 'README.md': 'hi' }));
     expect(empty.status).toBe(422);
-    const preview = await phone.call('pluginPreview', first);
-    const { bytes, ...shown } = preview.json as Record<string, unknown>;
+    const preview = await phone.call('pluginPreview', first, firstZip);
+    const { bytes, staged, ...shown } = preview.json as Record<string, unknown>;
     expect(typeof bytes).toBe('number');
+    expect(typeof staged).toBe('string');
     expect(shown).toEqual({
       id: 'com.example.timeline',
       name: 'Timeline',
@@ -1279,10 +1279,15 @@ describe('plug-ins and their items (PEN-296)', () => {
       more: [],
       update: false,
     });
-    expect((await phone.call('installPlugin', first)).json).toEqual({
+    // Install names the preview: the app sends the archive once.
+    expect((await phone.call('installPlugin', { staged, states: '{}' })).json).toEqual({
       id: 'com.example.timeline',
       folder: 'com.example.timeline',
     });
+    // A preview installs once; then, or after the page reloads, the app sends the archive again.
+    const gone = await phone.call('installPlugin', { staged, states: '{}' });
+    expect(gone.status).toBe(410);
+    expect(JSON.stringify(gone.json)).toContain('plugin_preview_gone');
     await settle(phone.app);
     const listed = (await phone.call('plugins', { states: '{}' })).json as {
       plugins: Array<{
@@ -1297,19 +1302,17 @@ describe('plug-ins and their items (PEN-296)', () => {
     });
 
     // An update that asks for more says so, and replaces the folder.
-    const next = {
-      ...first,
-      archive: zip({ ...timeline, version: '0.2.0', permissions: ['bases', 'notes'] }),
-      origin: origin('v0.2.0'),
-    };
-    expect((await phone.call('pluginPreview', next)).json).toMatchObject({
+    const next = { ...first, origin: origin('v0.2.0') };
+    const nextZip = zip({ ...timeline, version: '0.2.0', permissions: ['bases', 'notes'] });
+    expect((await phone.call('pluginPreview', next, nextZip)).json).toMatchObject({
       update: true,
       version: 'v0.2.0',
       more: ['Read Your Notes'],
     });
-    expect((await phone.call('installPlugin', next)).status).toBe(200);
+    expect((await phone.call('installPlugin', next, nextZip)).status).toBe(200);
 
-    // Another repository's plug-in with the same id is refused, never put over it (A1877).
+    // Another repository's plug-in with the same id is refused, never put over it (A1877),
+    // whether the app names its preview or sends it again.
     const impostor = {
       ...first,
       origin: JSON.stringify({
@@ -1319,12 +1322,12 @@ describe('plug-ins and their items (PEN-296)', () => {
         commit: null,
       }),
     };
-    const refused = await phone.call('pluginPreview', impostor);
+    const refused = await phone.call('pluginPreview', impostor, firstZip);
     expect(refused.status).toBe(409);
     expect(JSON.stringify(refused.json)).toContain(
       'The notebook has Timeline from github.com/jo/timeline with the same id.',
     );
-    expect((await phone.call('installPlugin', impostor)).status).toBe(409);
+    expect((await phone.call('installPlugin', impostor, firstZip)).status).toBe(409);
     const mac = new MemoryTransport({
       remote,
       branch: 'main',

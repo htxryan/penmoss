@@ -92,8 +92,8 @@ private fun NotebookPlugins(graph: NotebookGraph, device: app.penmoss.DeviceGrap
             plugins = device.githubPlugins,
             token = device.githubToken::token,
             preview = { archive -> graph.api.pluginPreview(archive.bytes, archive.kind, archive.origin.json, graph.store.settings.pluginStatesNow()) },
-            install = { archive ->
-                graph.api.installPlugin(archive.bytes, archive.kind, archive.origin.json, graph.store.settings.pluginStatesNow())
+            install = { archive, preview ->
+                graph.api.installPlugin(archive.bytes, archive.kind, archive.origin.json, graph.store.settings.pluginStatesNow(), preview.staged)
                 graph.sync.syncNow()
             },
         )
@@ -187,7 +187,7 @@ private fun NotebookPlugins(graph: NotebookGraph, device: app.penmoss.DeviceGrap
             updating = installing,
             onInstall = { archive, p ->
                 scope.launch {
-                    runCatching { installer.install(archive) }
+                    runCatching { installer.install(archive, p) }
                         .onSuccess {
                             updates = updates - p.id
                             state.again++

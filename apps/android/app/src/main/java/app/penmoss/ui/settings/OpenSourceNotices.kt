@@ -36,7 +36,7 @@ import app.penmoss.ui.common.roles
 /**
  * Open Source Notices (A1580): a link in the version card on Settings → What's New, the phone's
  * page with the version (the Mac has it under the version on Settings → Updates). It shows the
- * notices (`third-party-notices.txt`: Lucide's licence and the Characters' notice) in a dialog.
+ * notices (`third-party-notices.txt`, the licences of what Penmoss ships from others) in a dialog.
  * In the card, so this version's notes still start on the first screen.
  */
 @Composable
