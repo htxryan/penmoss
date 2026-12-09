@@ -43,7 +43,7 @@ Cloudflare charges for Browser Rendering beyond its free allowance.
 
 ## Plug-ins
 
-Claude gets Penmoss's own plug-ins, [Pages and Excalidraw](/docs/plugins/), in every notebook. A notebook's own plug-ins, in its `.penmoss/plugins/`, are off until you turn them on: on the **Notebooks** page, choose the notebook's **Plug-Ins…**, then **Turn On Its Plug-Ins**.
+A notebook's own [plug-ins](/docs/plugins/) are off for Claude until you turn them on: on the **Notebooks** page, choose the notebook's **Plug-Ins…**, then **Turn On Its Plug-Ins**.
 
 A drawing Claude makes or changes shows a placeholder picture until an app redraws it, unless the relay has Browser Rendering ([above](#screenshots-of-clipped-pages)), which draws it at once.
 

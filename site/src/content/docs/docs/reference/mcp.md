@@ -150,8 +150,7 @@ With `--channel`, the server is also a Claude Code channel: a thread you send to
 Each [plug-in](/docs/plugins/) that's on adds tools for what it adds, named after it: a kind of item gets `create_page`, `read_page`, `write_page_file`, `edit_page_file`, `delete_page_file` and `rename_page_file`; a kind of block gets `create_…`, `read_…` and `update_…`, such as `create_excalidraw`. A plug-in may add tools of its own, such as `check_page`.
 
 - `list_plugins` says what plug-ins add, with each one's tools and its guide to making one well.
-- **Drawings in a chat.** A client that shows MCP Apps, such as Claude, shows a block an agent made or changed in the chat.
-- **Pictures.** A block an agent makes or changes shows a placeholder picture until Penmoss on your Mac or phone opens the note and redraws it.
+- A block an agent makes or changes shows a placeholder picture until Penmoss on your Mac or phone opens the note and redraws it.
 
 ## Syncing
 
