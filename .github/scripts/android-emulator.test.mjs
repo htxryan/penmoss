@@ -282,6 +282,11 @@ describe(
 
       // The last run's app goes first; then Gradle's instrumented tests on that serial alone.
       const gradle = r.calls.find((c) => c.startsWith('gradlew '));
+      // No "isn't responding" dialog takes the tests' focus: Android closes a stuck app instead.
+      const quiet = r.calls.indexOf(
+        'adb -s emulator-5580 shell settings put global hide_error_dialogs 1',
+      );
+      assert.ok(quiet >= 0 && quiet < r.calls.indexOf(gradle), r.stdout);
       assert.equal(
         gradle,
         'gradlew --console=plain :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.notClass=app.penmoss.NoteListJankTest',
