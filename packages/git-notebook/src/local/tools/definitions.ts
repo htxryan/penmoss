@@ -31,6 +31,11 @@ export interface ToolDefinition {
   readonly hint?: string;
   /** Its words where one server serves several notebooks (`withNotebookArgument`), when they differ. */
   readonly several?: string;
+  /**
+   * Which notebook a call runs on, for a tool the router's lists don't name (a plug-in kind's,
+   * PEN-296 T5): the note its `id` names, or the folder an argument names.
+   */
+  readonly route?: { readonly note: true } | { readonly folder: string };
 }
 
 // --- argument schemas ---
@@ -154,6 +159,15 @@ const ADVICE: Readonly<Record<string, string>> = {
   // The base tools' (PEN-272).
   is_base: 'That is a base: read it with read_base or query_base, change it with update_base.',
   is_item: "That is a plug-in's item, such as a page: read and change it with its own tools.",
+  // A plug-in kind's tools' (PEN-296 T5).
+  wrong_kind: 'Find the item with search_notes or list_folder, and use the tools of its kind.',
+  file_not_found: 'Read the item with its read_ tool to see its files and their paths.',
+  file_exists: 'Pick another path, or delete that file first.',
+  bad_path:
+    'Use a relative path such as index.html or js/app.js, with no part starting with a dot.',
+  too_many_files: 'Remove files the item no longer needs first.',
+  too_much_text: 'Keep the item’s text files smaller: put large data in fewer, smaller files.',
+  kind_not_here: 'The plug-in is not on in that notebook: make it in a notebook where it is.',
   not_a_base: 'Find bases with list_bases.',
   view_not_found: 'Call read_base to see the base’s views by name.',
   invalid_change: 'Fix the change as the message says (read_base shows the base), then retry.',

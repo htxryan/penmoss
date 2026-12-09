@@ -23,7 +23,8 @@
           "newTitle": "New Page…"
         }
       ],
-      "blocks": []
+      "blocks": [],
+      "inserts": []
     },
     {
       "id": "app.penmoss.excalidraw",
@@ -39,7 +40,8 @@
       "permissions": [],
       "network": [],
       "kinds": [],
-      "blocks": ["excalidraw"]
+      "blocks": ["excalidraw"],
+      "inserts": []
     },
     {
       "id": "com.example.timeline",
@@ -64,7 +66,8 @@
           "newTitle": "New Timeline…"
         }
       ],
-      "blocks": []
+      "blocks": [],
+      "inserts": []
     }
   ],
   "broken": [

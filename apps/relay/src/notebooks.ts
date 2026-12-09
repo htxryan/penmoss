@@ -42,6 +42,8 @@ export interface NotebookRow {
   readonly syncedAt: number | null;
   /** What went wrong with its last sync or push, in a sentence. */
   readonly problem: string | null;
+  /** Its own plug-ins are on for Claude through the relay (PEN-296 T5). */
+  readonly plugins: boolean;
 }
 
 export interface NotebooksStore {
@@ -56,6 +58,10 @@ export interface NotebooksStore {
   addCall(name: string, args: readonly unknown[]): Promise<unknown>;
   remove(key: string): Promise<Answer<{ readonly name: string }>>;
   replaceToken(key: string, token: string): Promise<Answer<{ readonly name: string }>>;
+  /** Its own plug-ins' names, or null before its first sync (PEN-296 T5). */
+  ownPlugins(key: string): Promise<readonly string[] | null>;
+  /** Turns its own plug-ins on or off for Claude. */
+  setPlugins(key: string, on: boolean): Promise<Answer<{ readonly name: string }>>;
 }
 
 /** Copies the connector's address (the page's one script, allowed by its hash). */
@@ -112,7 +118,9 @@ async function listPage(
         const controls =
           (each.access === 'token'
             ? linkButton(keyLink('/notebooks/token', each.key), 'Replace Token…')
-            : '') + linkButton(keyLink('/notebooks/remove', each.key), 'Remove…');
+            : '') +
+          linkButton(keyLink('/notebooks/plugins', each.key), 'Plug-Ins…') +
+          linkButton(keyLink('/notebooks/remove', each.key), 'Remove…');
         return row(each.name, `${where(each)} · ${reached}`, controls, 'div', state);
       })
     : [row('No Notebooks Yet', 'Add a notebook, and Claude can use it once you connect.')];
@@ -242,6 +250,32 @@ function tokenPage(
   );
 }
 
+/** Plug-Ins… (PEN-296 T5): a notebook's own plug-ins, on or off for Claude through the relay. */
+async function pluginsPage(
+  session: Session,
+  store: NotebooksStore,
+  notebook: NotebookRow,
+): Promise<Response> {
+  const names = await store.ownPlugins(notebook.key);
+  const listed =
+    names === null
+      ? row('Not Synced Yet', 'Its plug-ins show once the relay has synced it.')
+      : names.length === 0
+        ? row('No Plug-Ins of Its Own', 'It has none in <code>.penmoss/plugins/</code>.')
+        : names.map((name) => row(escape(name), notebook.plugins ? 'On' : 'Off'));
+  const on = notebook.plugins;
+  return ownPage(
+    session,
+    200,
+    `Plug-Ins in “${notebook.name}”`,
+    para(
+      'Pages and Excalidraw come with Penmoss and are always on. Turn on the notebook’s own plug-ins, and Claude gets their tools and blocks too. Their tools run sealed off on the relay, and their blocks are drawn in Cloudflare’s browser, where they reach nothing but their own files.',
+    ) +
+      group(Array.isArray(listed) ? listed : [listed]) +
+      `<form method="post" action="${escape(keyLink('/notebooks/plugins', notebook.key))}" class="relay-actions"><input type="hidden" name="csrf" value="${escape(session.csrf)}"><input type="hidden" name="on" value="${on ? 'no' : 'yes'}"><button type="submit" class="btn ${on ? '' : 'primary'}" data-testid="relay-plugins-switch">${on ? 'Turn Off Its Plug-Ins' : 'Turn On Its Plug-Ins'}</button>${linkButton('/notebooks', 'Done')}</form>`,
+  );
+}
+
 const text = (form: FormData, name: string) => {
   const value = form.get(name);
   return typeof value === 'string' ? value : '';
@@ -271,17 +305,22 @@ export async function notebooksRoute(
         },
       });
     }
-    if (path === '/notebooks/remove' || path === '/notebooks/token') {
+    if (
+      path === '/notebooks/remove' ||
+      path === '/notebooks/token' ||
+      path === '/notebooks/plugins'
+    ) {
       const notebook = await named(store, url.searchParams.get('n'));
       if (!notebook) return missing(session);
       if (path === '/notebooks/remove') return removePage(session, notebook);
+      if (path === '/notebooks/plugins') return pluginsPage(session, store, notebook);
       if (notebook.access !== 'token') return missing(session);
       return tokenPage(session, notebook);
     }
     return null;
   }
   if (request.method !== 'POST') return null;
-  if (!['/notebooks/remove', '/notebooks/token'].includes(path)) return null;
+  if (!['/notebooks/remove', '/notebooks/token', '/notebooks/plugins'].includes(path)) return null;
   const form = await request.formData();
   if (!formIsOwn(request, form, session)) {
     return ownPage(
@@ -294,6 +333,14 @@ export async function notebooksRoute(
   const done = () => new Response(null, { status: 303, headers: { location: '/notebooks' } });
   const notebook = await named(store, url.searchParams.get('n'));
   if (!notebook) return missing(session);
+  if (path === '/notebooks/plugins') {
+    const set = await store.setPlugins(notebook.key, text(form, 'on') === 'yes');
+    if ('problem' in set) return pluginsPage(session, store, notebook);
+    return new Response(null, {
+      status: 303,
+      headers: { location: keyLink('/notebooks/plugins', notebook.key) },
+    });
+  }
   if (path === '/notebooks/remove') {
     const removed = await store.remove(notebook.key);
     return 'problem' in removed ? removePage(session, notebook, 409, removed.problem) : done();

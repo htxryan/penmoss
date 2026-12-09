@@ -38,6 +38,8 @@ export interface NotebookPlace extends Place {
   /** Its `notebook.json`'s id and name as it was added, until its first sync reads them. */
   readonly id?: string;
   readonly name?: string;
+  /** Its own plug-ins are on for the relay (PEN-296 T5); Penmoss's own always are. */
+  readonly plugins?: true;
 }
 
 /** What the relay's pages and its sign-in need, set up or not. */

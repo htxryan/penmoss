@@ -182,9 +182,11 @@ class NoteTools(
         send(BridgeProtocol.encode(ParityToEditor.Blocks(noteId, purpose, query.take(MAX_BLOCK_QUERY))))
     }
 
-    /** Inserts a catalogue block at the caret (ED4). */
-    fun insert(item: String) {
-        if (showing()) send(BridgeProtocol.encode(ParityToEditor.Insert(noteId, item)))
+    /** Inserts a catalogue block at the caret (ED4); false while the note isn't showing. */
+    fun insert(item: String): Boolean {
+        if (!showing()) return false
+        send(BridgeProtocol.encode(ParityToEditor.Insert(noteId, item)))
+        return true
     }
 
     /** Turns the selected blocks into a catalogue kind (ED5). */

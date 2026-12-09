@@ -16,7 +16,9 @@
       "insert": {
         "title": "Diagram: Excalidraw",
         "keywords": ["draw", "drawing", "sketch", "whiteboard", "canvas"]
-      }
+      },
+      "agentGuide": "guide.md",
+      "agentView": "agent-view.html"
     }
   ]
 }

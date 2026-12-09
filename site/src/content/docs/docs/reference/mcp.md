@@ -1,11 +1,11 @@
 ---
 title: MCP
-description: The 47 tools Penmoss's local MCP server gives an agent, with their arguments, and how search, edits and conflicts work.
+description: The tools Penmoss's local MCP server gives an agent, with their arguments, and how search, edits and conflicts work.
 ---
 
 `penmoss mcp` is a stdio MCP server for every notebook on your Mac with an agent copy; `penmoss mcp --notebook <name>` serves one. To connect an agent, see [Connect an agent](/docs/agents/connect/). Your [relay](/docs/agents/claude-ai/) offers the same tools to Claude on the web.
 
-- **47 tools**, no resources and no prompts. Required arguments are marked \*.
+- **48 tools**, and more for each [plug-in](#plug-ins) that's on. No prompts. Required arguments are marked \*.
 - **MCP versions** 2024-11-05 to 2025-11-25.
 
 ## More than one notebook
@@ -144,6 +144,14 @@ A [base](/docs/bases/) is kept as an Obsidian `.base` file. Views go by name, un
 | `resolve_comment_thread`  | Resolves a thread                                                         | `id`\*, `threadId`\*                                     |
 
 With `--channel`, the server is also a Claude Code channel: a thread you send to the session arrives in it as a message with the quoted passage, the note's title and the thread's ids. See [Send a thread to an agent](/docs/comments/#send-a-thread-to-an-agent).
+
+## Plug-ins
+
+Each [plug-in](/docs/plugins/) that's on adds tools for what it adds, named after it: a kind of item gets `create_page`, `read_page`, `write_page_file`, `edit_page_file`, `delete_page_file` and `rename_page_file`; a kind of block gets `create_…`, `read_…` and `update_…`, such as `create_excalidraw`. A plug-in may add tools of its own, such as `check_page`.
+
+- `list_plugins` says what plug-ins add, with each one's tools and its guide to making one well.
+- **Drawings in a chat.** A client that shows MCP Apps, such as Claude, shows a block an agent made or changed in the chat.
+- **Pictures.** A block an agent makes or changes shows a placeholder picture until Penmoss on your Mac or phone opens the note and redraws it.
 
 ## Syncing
 

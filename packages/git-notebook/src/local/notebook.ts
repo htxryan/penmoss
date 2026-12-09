@@ -16,7 +16,19 @@
  * `base_unknown`; agent limits and folder scopes do not exist here.
  */
 import { setTitle } from '@penmoss/model/note';
-import { isItem, isPluginKind, ItemFileError, validItemExt } from '@penmoss/model/item';
+import {
+  deleteItemFile,
+  isItem,
+  isPluginKind,
+  ItemFileError,
+  itemExt,
+  readItemFiles,
+  readItemText,
+  renameItemFile,
+  validItemExt,
+  validItemPath,
+  writeItemText,
+} from '@penmoss/model/item';
 import { MATCH_END, MATCH_START, type MeaningNote } from '@penmoss/core/search';
 import { summarise } from '@penmoss/core/diff';
 import { parseAttachmentPath, sniffFileType } from '@penmoss/core/attachments';
@@ -125,6 +137,7 @@ export {
   type LocalSearchAnswer,
   type LocalSearchInput,
 } from './search';
+import { LocalBlocks, type NoteBlock } from './blocks';
 export type { ServedTo } from './versions';
 
 /** Every edit's reply (A123): no server versions here, so `version` is null. */
@@ -158,6 +171,7 @@ export class LocalNotebook {
   private readonly reader: LocalNoteReader;
   private readonly settingsOf: LocalSettings;
   private readonly files: LocalAttachments;
+  private readonly blocks: LocalBlocks;
   private readonly bases: LocalBases;
   /** Idempotency keys of creates this process made (A135): key → note id, when. */
   private readonly creates = new Map<string, { id: string; at: number; ttl: number | null }>();
@@ -186,6 +200,12 @@ export class LocalNotebook {
     this.reader = new LocalNoteReader(this.notes, (id) => this.engine.replica.state.dirty[id] ?? 0);
     this.settingsOf = new LocalSettings(ops);
     this.files = new LocalAttachments(this.notes, ops, (id, op) => this.edit(id, op, null));
+    this.blocks = new LocalBlocks(
+      this.notes,
+      ops,
+      (id, op) => this.edit(id, op, null),
+      (path) => this.files.attachmentAt(path),
+    );
     this.bases = new LocalBases({
       notes: this.notes,
       clock,
@@ -442,9 +462,9 @@ export class LocalNotebook {
   // --- notes ---
 
   /** `GET /api/notes`: the most recently edited, or the notes with exactly a title. */
-  listNotes(input: { readonly title?: string; readonly limit?: number }) {
+  listNotes(input: { readonly title?: string; readonly limit?: number; readonly items?: boolean }) {
     const limit = Math.min(Math.max(input.limit ?? 20, 1), 5_000);
-    let notes = this.notes.live();
+    let notes = this.notes.live({ items: input.items === true });
     if (input.title !== undefined) {
       const wanted = nocase(input.title.trim());
       notes = notes.filter((note) => nocase(note.title) === wanted);
@@ -1046,6 +1066,109 @@ export class LocalNotebook {
     }
   }
 
+  /**
+   * A plug-in's item of `kind` (PEN-296 T5): `not_found`, `wrong_kind` when the id names a note,
+   * a base or another kind's item, and `in_trash` when it must be written and is in Trash.
+   */
+  private itemOf(id: string, kind: string, write: boolean) {
+    const found = write ? this.notes.writable(id) : this.notes.require(id);
+    if (found.info.kind !== kind || !isItem(found.doc)) {
+      const what =
+        found.info.kind === 'note'
+          ? 'a note'
+          : found.info.kind === 'base'
+            ? 'a base'
+            : 'another kind of item';
+      throw new LocalError(
+        422,
+        'wrong_kind',
+        `That is ${what}, not this kind's: ${found.info.kind}`,
+      );
+    }
+    return found;
+  }
+
+  /** A plug-in item's title, folder and files (PEN-296 T5): text files with their text. */
+  readItem(id: string, kind: string) {
+    const { doc, info } = this.itemOf(id, kind, false);
+    return {
+      id,
+      title: info.title,
+      kind: info.kind,
+      ext: itemExt(doc),
+      folderId: info.folderId,
+      inTrash: info.deleted,
+      updatedAt: info.updatedAt,
+      files: readItemFiles(doc),
+    };
+  }
+
+  /** One text file of an item, or `file_not_found`. */
+  readItemFile(id: string, kind: string, path: string): string {
+    const text = readItemText(this.itemOf(id, kind, false).doc, path);
+    if (text === null)
+      throw new LocalError(404, 'file_not_found', `The item has no text file “${path}”`);
+    return text;
+  }
+
+  /** Makes an item's file hold `text` (creating it), with the smallest edit. */
+  writeItemFile(
+    id: string,
+    kind: string,
+    path: string,
+    text: string,
+  ): 'created' | 'changed' | 'same' {
+    const { doc } = this.itemOf(id, kind, true);
+    const before = readItemText(doc, path);
+    if (!validItemPath(path)) {
+      throw new LocalError(
+        400,
+        'bad_path',
+        `“${String(path)}” can't name a file here: use a relative path such as js/app.js, with no part starting with a dot`,
+      );
+    }
+    itemWrite(() => writeItemText(doc, path, text));
+    return before === null ? 'created' : before === text ? 'same' : 'changed';
+  }
+
+  /** Replaces `find`, which must occur once (or every occurrence with `all`), in a text file. */
+  editItemFile(
+    id: string,
+    kind: string,
+    path: string,
+    edit: { find: string; replace: string; all?: boolean },
+  ): number {
+    const { doc } = this.itemOf(id, kind, true);
+    const text = readItemText(doc, path);
+    if (text === null)
+      throw new LocalError(404, 'file_not_found', `The item has no text file “${path}”`);
+    if (!edit.find) throw new LocalError(400, 'invalid_request', 'find must not be empty');
+    const count = text.split(edit.find).length - 1;
+    if (count === 0) throw new LocalError(422, 'text_not_found', `“${path}” has no such text`);
+    if (count > 1 && !edit.all) {
+      throw new LocalError(422, 'text_ambiguous', `The text occurs ${count} times in “${path}”`);
+    }
+    const next = edit.all
+      ? text.split(edit.find).join(edit.replace)
+      : text.replace(edit.find, () => edit.replace);
+    itemWrite(() => writeItemText(doc, path, next));
+    return edit.all ? count : 1;
+  }
+
+  /** Removes an item's file, or `file_not_found`. */
+  deleteItemFile(id: string, kind: string, path: string): void {
+    const { doc } = this.itemOf(id, kind, true);
+    if (!deleteItemFile(doc, path)) {
+      throw new LocalError(404, 'file_not_found', `The item has no file “${path}”`);
+    }
+  }
+
+  /** Moves an item's file to another path. */
+  renameItemFile(id: string, kind: string, from: string, to: string): void {
+    const { doc } = this.itemOf(id, kind, true);
+    itemWrite(() => renameItemFile(doc, from, to));
+  }
+
   /** Renames a plug-in's item (PEN-296): a note's title is its editor's, an item's is this. */
   renameItem(id: string, title: string): void {
     const doc = this.notes.op(() => this.ops.requireNote(id));
@@ -1133,6 +1256,28 @@ export class LocalNotebook {
     readonly heading?: string;
   }) {
     return this.files.attach(input);
+  }
+
+  // --- Plug-in blocks in notes (PEN-296 T5) ---
+
+  /** A note's blocks whose source has extension `ext`. */
+  blocksIn(id: string, ext: string): NoteBlock[] {
+    return this.blocks.blocksIn(id, ext);
+  }
+
+  /** A block's source text. */
+  readBlock(id: string, ext: string, source: string) {
+    return this.blocks.readBlock(id, ext, source);
+  }
+
+  /** A new block from its source, at the end of the note or of a heading's section. */
+  createBlock(input: Parameters<LocalBlocks['createBlock']>[0]) {
+    return this.blocks.createBlock(input);
+  }
+
+  /** A block's new source and picture. */
+  updateBlock(input: Parameters<LocalBlocks['updateBlock']>[0]) {
+    return this.blocks.updateBlock(input);
   }
 
   // --- History (G6, A831, A858): versions are the commits that touched a note's logs ---
@@ -1319,4 +1464,21 @@ function readRenames(
     if (old.value !== now.value) out[old.value] = now.value;
   }
   return out;
+}
+
+/** An item's change, its refusals as the tools give them (PEN-296 T5). */
+function itemWrite(change: () => void): void {
+  try {
+    change();
+  } catch (error) {
+    if (!(error instanceof ItemFileError)) throw error;
+    const status = error.code === 'not_found' ? 404 : error.code === 'exists' ? 409 : 400;
+    const code =
+      error.code === 'not_found'
+        ? 'file_not_found'
+        : error.code === 'exists'
+          ? 'file_exists'
+          : error.code;
+    throw new LocalError(status, code, error.message.replace(/\.$/, ''));
+  }
 }

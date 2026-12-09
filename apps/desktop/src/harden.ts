@@ -33,6 +33,9 @@ export function harden(contents: WebContents): void {
     if (!event.isMainFrame && !isFrameUrl(event.url)) event.preventDefault();
   });
   contents.on('will-attach-webview', (event) => event.preventDefault());
+  // No WebRTC past a proxy (PEN-296 T5): Penmoss uses none, and a plug-in's frame could otherwise
+  // reach a host its network grant doesn't name. The runner also takes WebRTC away (seal.ts).
+  contents.setWebRTCIPHandlingPolicy('disable_non_proxied_udp');
   contents.setWindowOpenHandler(({ url }) => {
     // A note window (T45, A712): made here, with no opener, cascading from the window that
     // asked. Only an app page may ask.

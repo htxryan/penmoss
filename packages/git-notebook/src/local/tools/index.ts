@@ -6,3 +6,6 @@
 export * from './schema';
 export * from './definitions';
 export * from './folder-args';
+export * from './kinds';
+export * from './blocks';
+export * from './plugin-tools';

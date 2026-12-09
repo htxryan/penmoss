@@ -44,6 +44,18 @@ import { placeKey, type NotebookPlace, type Place, type RelayConfig } from './co
 import { AppTokens, tokenSource } from './github-auth';
 import type { NotebookRow } from './notebooks';
 import { BlobSecrets, BlobStorage, legacyCopyKeys, PrefixedBlobs, type Blobs } from './storage';
+import {
+  mergeAgentBlocks,
+  mergeAgentKinds,
+  notebookAgentSpecs,
+  type AgentBlock,
+  type AgentKind,
+  type NotebookAgentSpecs,
+} from '@penmoss/plugins/agent';
+import { PluginRegistry } from '@penmoss/plugins/registry';
+import { SHIPPED, SHIPPED_FOLDERS } from '@penmoss/plugins/shipped';
+import { turnOn, type PluginStates } from '@penmoss/plugins/state';
+import { renderBlock, type LaunchBlockBrowser } from './block-render';
 
 // read_attachment scales pictures down with Photon (A1784), loaded on the first picture.
 usePictures(() => import('@cf-wasm/photon'));
@@ -80,6 +92,13 @@ export function relayInstructions(
 
 export interface RelayHost {
   readonly blobs: Blobs;
+  /**
+   * A file of one of Penmoss's own plug-ins (the app's assets: `app/plugins/<folder>/<path>`), or
+   * null; absent where the relay has no app (PEN-296 T5).
+   */
+  readonly shippedFile?: (folder: string, path: string) => Promise<Uint8Array | null>;
+  /** Cloudflare's Browser Rendering, where the relay has it: it draws the blocks agents make. */
+  readonly launchBrowser?: LaunchBlockBrowser;
   /** Run `alarm()` at this time (replacing an earlier one). */
   scheduleSync(at: number): Promise<void>;
   readonly log: (text: string) => void;
@@ -141,6 +160,8 @@ class Copy {
       readonly keepName?: (key: string, id: string, name: string) => void;
       readonly host: string;
       schedule(copy: Copy, at: number | null): Promise<void>;
+      readonly shippedFile?: (folder: string, path: string) => Promise<Uint8Array | null>;
+      readonly launchBrowser?: LaunchBlockBrowser;
     },
   ) {
     this.blobs = new PrefixedBlobs(relay.blobs, prefixOf(place));
@@ -218,6 +239,73 @@ class Copy {
         this.log(`its session couldn't be refreshed, trying again in an hour: ${message(error)}`);
         this.beatDue = now + HEARTBEAT_MS;
       }
+    });
+  }
+
+  /** Its own plug-ins' names (its `.penmoss/plugins/`), or null before its first sync. */
+  ownPlugins(): Promise<string[] | null> {
+    return this.exclusive(async () => {
+      const { engine } = await this.opened();
+      if (!engine.info) return null;
+      const registry = new PluginRegistry(SHIPPED, await engine.notebookPlugins(), {});
+      return registry.plugins.filter((each) => !each.shipped).map((each) => each.manifest.name);
+    });
+  }
+
+  /**
+   * What plug-ins add for agents here (PEN-296 T5): Penmoss's own, and the notebook's own when its
+   * owner turned them on for the relay (the Notebooks page's Plug-Ins…). A block is drawn in
+   * Browser Rendering where the relay has it.
+   */
+  agentSpecs(notebooks: readonly string[] | null): Promise<NotebookAgentSpecs> {
+    return this.exclusive(async () => {
+      const { engine } = await this.opened();
+      if (!engine.info) return { kinds: [], blocks: [] };
+      const sources = await engine.notebookPlugins();
+      let states: PluginStates = {};
+      if (this.place.plugins) {
+        for (const plugin of new PluginRegistry(SHIPPED, sources, {}).plugins) {
+          if (!plugin.shipped) states = turnOn(states, plugin.manifest);
+        }
+      }
+      const registry = new PluginRegistry(SHIPPED, sources, states);
+      const shippedFile = this.relay.shippedFile;
+      const text = (bytes: Uint8Array | null) =>
+        bytes === null ? null : new TextDecoder().decode(bytes);
+      const specs = await notebookAgentSpecs(
+        engine,
+        registry,
+        notebooks,
+        shippedFile ? async (folder, path) => text(await shippedFile(folder, path)) : undefined,
+      );
+      const launch = this.relay.launchBrowser;
+      if (!launch) return specs;
+      const blocks = specs.blocks.map((spec): AgentBlock => {
+        const plugin = registry.on().find((each) => spec.block.startsWith(`${each.id}/`));
+        const manifest = plugin?.manifest.blocks.find(
+          (each) => `${plugin.id}/${each.id}` === spec.block,
+        );
+        if (!plugin || !manifest) return spec;
+        const folder = plugin.shipped ? SHIPPED_FOLDERS[plugin.id] : plugin.folder;
+        if (folder === undefined) return spec;
+        let bundle: Promise<ReadonlyMap<string, Uint8Array>> | null = null;
+        const file = plugin.shipped
+          ? (path: string) => shippedFile?.(folder, path) ?? Promise.resolve(null)
+          : async (path: string) =>
+              (await (bundle ??= engine.pluginBundle(folder))).get(path) ?? null;
+        return Object.assign({}, spec, {
+          render: async (source: string) => {
+            const bytes = await renderBlock(launch, {
+              editor: manifest.editor,
+              picture: manifest.picture,
+              source,
+              file,
+            });
+            return bytes ? { bytes, ext: manifest.picture } : null;
+          },
+        });
+      });
+      return { kinds: specs.kinds, blocks };
     });
   }
 
@@ -430,6 +518,8 @@ export class Relay {
       log: host.log,
       host: '',
       ...(host.keepName ? { keepName: host.keepName } : {}),
+      ...(host.shippedFile ? { shippedFile: host.shippedFile } : {}),
+      ...(host.launchBrowser ? { launchBrowser: host.launchBrowser } : {}),
       schedule: (copy: Copy, at: number | null) => this.schedule(copy, at),
     };
     this.copies = config.notebooks.map(
@@ -470,6 +560,22 @@ export class Relay {
       title: 'Penmoss',
       icons: SERVER_ICONS,
       instructions: (served) => relayInstructions(config.owner, config.agentLabel, served),
+      // What plug-ins add for agents, each notebook's (PEN-296 T5): Penmoss's own, and a
+      // notebook's own where the owner turned them on for the relay.
+      plugins: async () => {
+        const named = await this.named();
+        const kinds = new Map<string, readonly AgentKind[]>();
+        const blocks = new Map<string, readonly AgentBlock[]>();
+        for (const [name, copy] of named) {
+          const specs = await copy.agentSpecs([name]).catch((error: unknown) => {
+            host.log(`relay: ${name}'s plug-ins: ${message(error)}`);
+            return { kinds: [], blocks: [] };
+          });
+          kinds.set(name, specs.kinds);
+          blocks.set(name, specs.blocks);
+        }
+        return { kinds: mergeAgentKinds(kinds), blocks: mergeAgentBlocks(blocks) };
+      },
     });
   }
 
@@ -549,7 +655,13 @@ export class Relay {
       tokenEnd: copy.place.access.kind === 'token' ? copy.place.access.token.slice(-4) : null,
       syncedAt: copy.syncedAt || null,
       problem: copy.problem,
+      plugins: copy.place.plugins === true,
     }));
+  }
+
+  /** A notebook's own plug-ins' names, for its Plug-Ins page; null before its first sync. */
+  async ownPlugins(key: string): Promise<string[] | null> {
+    return (await this.copies.find((copy) => placeKey(copy.place) === key)?.ownPlugins()) ?? null;
   }
 
   /** Pushes a notebook's edits before it is removed; throws when they stay unpushed. */

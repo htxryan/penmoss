@@ -391,7 +391,13 @@ data class PluginSummary(
     val kinds: List<PluginKindSummary> = emptyList(),
     /** Its block types' ids (PEN-296 T10): the note's page gets its files when it has any. */
     val blocks: List<String> = emptyList(),
+    /** Its block types as Search's actions offer them in a note (PEN-296 T5), but Excalidraw's. */
+    val inserts: List<PluginBlockInsert> = emptyList(),
 )
+
+/** A block type as the palette offers it (PEN-296 T5): `Insert: …`, and the slash item that inserts one. */
+@Serializable
+data class PluginBlockInsert(val title: String, val item: String)
 
 /** A folder in `.penmoss/plugins` that can't load, and why. */
 @Serializable

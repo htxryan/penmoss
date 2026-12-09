@@ -770,13 +770,20 @@ class NoteEditorController(
      * True when the page holds nothing of this note now: it said `closed`, or
      * was never asked to open it, so it may serve the next note (PEN-294).
      */
+    /** A block's Done is being saved over the note (PEN-296 T5): closing waits for it. */
+    @Volatile
+    var blockSaving = false
+
     suspend fun close(): Boolean {
         var clean = !openStarted || !pageAlive
         if (opened) {
             val done = CompletableDeferred<Unit>()
             closing = done
             send(BridgeProtocol.encode(ToEditor.Close(noteId)))
-            clean = withTimeoutOrNull(CLOSE_TIMEOUT_MS) { done.await() } != null
+            // A block's Done still saving goes in the note first (PEN-296 T5): the page says
+            // `closed` once it has, as long as the page's own wait (BLOCK_SAVE_CLOSE_MS).
+            val wait = if (blockSaving) BLOCK_SAVE_CLOSE_TIMEOUT_MS else CLOSE_TIMEOUT_MS
+            clean = withTimeoutOrNull(wait) { done.await() } != null
         }
         opened = false
         pageAlive = false
@@ -974,6 +981,9 @@ class NoteEditorController(
         /** Far longer than the page takes to make a period's note, even on a slow phone. */
         const val PERIODIC_WAIT_MS = 20_000L
         const val CLOSE_TIMEOUT_MS = 1_000L
+
+        /** How long a closing note waits while a block's Done saves: the page's 10 s, and a little more. */
+        const val BLOCK_SAVE_CLOSE_TIMEOUT_MS = 11_000L
 
         /** Between quiescence checks while waiting for a flush to be stored. */
         const val FLUSH_QUIET_MS = 50L

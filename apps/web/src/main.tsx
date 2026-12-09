@@ -38,6 +38,10 @@ import { aiBridge } from './notes/ai-bridge';
 import { Describer, installDescriber } from './notes/describer';
 import { guardLeaving } from './relay/this-browser';
 import { addressOf, appLocation, appPath } from './address';
+import { blockSavesSettled } from './blocks/saves';
+
+/** How long a closing window waits for a block's Done to land in its note (PEN-296 T5). */
+const BLOCK_SAVE_BEFORE_CLOSE_MS = 2_000;
 
 // In a browser at a relay's /app (PEN-201): Is This Your Computer?, this browser's storage, and
 // the relay's bridge, before anything opens a store or reads the bridge.
@@ -141,6 +145,8 @@ bridge?.onBeforeClose(async (reason) => {
   // time: a main window opened while this one still pushes keeps its own (A1577).
   if (reason === 'close') tabs?.closeWindow();
   else tabs?.flush();
+  // A block's Done still saving goes in its note first (PEN-296 T5): nothing drawn is lost.
+  if (reason === 'close') await blockSavesSettled(BLOCK_SAVE_BEFORE_CLOSE_MS);
   await sources.store(reason);
   // The other windows hear this window's last writes before it goes (before `saved`).
   windows.flush();

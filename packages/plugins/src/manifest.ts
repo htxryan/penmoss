@@ -8,7 +8,7 @@
  */
 import { titleCaseProblem } from '@penmoss/core/title-case';
 import { KIND_ID, PLUGIN_ID, validItemExt, validItemPath } from '@penmoss/model/item';
-import { validNetworkHost } from '@penmoss/plugin-runner/grant';
+import { validNetworkHost } from '@penmoss/plugin-runner/hosts';
 
 /** The manifest's file name, at the top of a plug-in's folder. */
 export const MANIFEST_FILE = 'penmoss-plugin.json';
@@ -80,11 +80,53 @@ export interface PanelManifest {
   readonly when?: string;
 }
 
-interface ToolManifest {
+/**
+ * One argument a plug-in's tool takes (PEN-296 T5): the JSON Schema subset Penmoss's own tools
+ * declare, which the server checks before the tool runs.
+ */
+type ToolArgument =
+  | {
+      readonly type: 'string';
+      readonly description?: string;
+      readonly enum?: readonly string[];
+      readonly maxLength?: number;
+    }
+  | {
+      readonly type: 'integer' | 'number';
+      readonly description?: string;
+      readonly minimum?: number;
+      readonly maximum?: number;
+    }
+  | { readonly type: 'boolean'; readonly description?: string }
+  | {
+      readonly type: 'array';
+      readonly description?: string;
+      readonly items: ToolArgument;
+      readonly maxItems?: number;
+    }
+  | { readonly type: 'object'; readonly description?: string };
+
+/** A tool's arguments, besides the item or block it is for, which the server adds. */
+export interface ToolInput {
+  readonly type: 'object';
+  readonly properties: Readonly<Record<string, ToolArgument>>;
+  readonly required?: readonly string[];
+}
+
+export interface ToolManifest {
   readonly name: string;
   readonly description: string;
   /** The plug-in's JavaScript module the tool runs, in QuickJS (P7). */
   readonly module: string;
+  /**
+   * What it works on: `kind:<kind id>`, an item of that kind, or `block:<block id>`, a block of
+   * that type in a note. Left out: the plug-in's first kind, else its first block type.
+   */
+  readonly for: string;
+  /** Its arguments (none when left out). */
+  readonly input: ToolInput;
+  /** It may change what it works on: the files it returns are written. */
+  readonly writes: boolean;
 }
 
 export interface BlockManifest {
@@ -96,6 +138,13 @@ export interface BlockManifest {
   /** The plug-in's file that edits a block, full window. */
   readonly editor: string;
   readonly insert: { readonly title: string; readonly keywords?: readonly string[] };
+  /** A Markdown file of the plug-in that tells agents how to make this block's source well. */
+  readonly agentGuide?: string;
+  /**
+   * One self-contained HTML file that shows a block in an agent's chat (an MCP App view): it
+   * gets the block's tool's result, `structuredContent.source`, and draws it (PEN-296 T5).
+   */
+  readonly agentView?: string;
 }
 
 export interface Manifest {
@@ -132,6 +181,150 @@ const TOOL_NAME = /^[a-z][a-z0-9_]{2,47}$/;
 /** A host name (no scheme, port or path), optionally `*.` for its subdomains. */
 const HOST = /^(?:\*\.)?(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
 const BLOCK_SOURCE = /^[a-z0-9]{1,10}$/;
+const ARGUMENT_NAME = /^[a-z][A-Za-z0-9_]{0,39}$/;
+/** The arguments the server gives a tool itself: the item or block, and the notebook. */
+const RESERVED_ARGUMENTS = new Set(['id', 'noteId', 'block', 'notebook']);
+const MAX_INPUT_JSON = 6_000;
+
+/** One argument's schema, or a problem with it. */
+function toolArgument(value: unknown, depth = 0): ToolArgument | string {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return 'must be an object';
+  const record = value as Record<string, unknown>;
+  const description = record['description'];
+  if (description !== undefined && (typeof description !== 'string' || description.length > 300)) {
+    return 'description must be a string of at most 300 characters';
+  }
+  const known = new Set([
+    'type',
+    'description',
+    'enum',
+    'maxLength',
+    'minimum',
+    'maximum',
+    'items',
+    'maxItems',
+  ]);
+  const extra = Object.keys(record).find((key) => !known.has(key));
+  if (extra)
+    return `has ${extra}, which Penmoss doesn’t check: use type, description, enum, maxLength, minimum, maximum, items or maxItems`;
+  const words = description === undefined ? {} : { description: description };
+  const count = (key: string) => {
+    const n = record[key];
+    return n === undefined || (typeof n === 'number' && Number.isFinite(n))
+      ? null
+      : `${key} must be a number`;
+  };
+  switch (record['type']) {
+    case 'string': {
+      const choices = record['enum'];
+      if (
+        choices !== undefined &&
+        (!Array.isArray(choices) ||
+          choices.length === 0 ||
+          choices.length > 50 ||
+          choices.some((c) => typeof c !== 'string'))
+      ) {
+        return 'enum must be a list of at most 50 strings';
+      }
+      const problem = count('maxLength');
+      if (problem) return problem;
+      return {
+        type: 'string',
+        ...words,
+        ...(choices ? { enum: choices as string[] } : {}),
+        ...(record['maxLength'] !== undefined ? { maxLength: record['maxLength'] as number } : {}),
+      };
+    }
+    case 'integer':
+    case 'number': {
+      const problem = count('minimum') ?? count('maximum');
+      if (problem) return problem;
+      return {
+        type: record['type'],
+        ...words,
+        ...(record['minimum'] !== undefined ? { minimum: record['minimum'] as number } : {}),
+        ...(record['maximum'] !== undefined ? { maximum: record['maximum'] as number } : {}),
+      };
+    }
+    case 'boolean':
+      return { type: 'boolean', ...words };
+    case 'object':
+      return { type: 'object', ...words };
+    case 'array': {
+      if (depth > 1) return 'lists nest at most two deep';
+      const items = toolArgument(record['items'], depth + 1);
+      if (typeof items === 'string') return items.startsWith('lists ') ? items : `items ${items}`;
+      const problem = count('maxItems');
+      if (problem) return problem;
+      return {
+        type: 'array',
+        ...words,
+        items,
+        ...(record['maxItems'] !== undefined ? { maxItems: record['maxItems'] as number } : {}),
+      };
+    }
+    default:
+      return 'type must be string, integer, number, boolean, array or object';
+  }
+}
+
+/** A tool's `input`, checked: an object schema of named arguments. */
+function toolInput(check: Checker, value: unknown, field: string): ToolInput | undefined {
+  if (value === undefined) return { type: 'object', properties: {} };
+  const input = check.object(value, field);
+  if (!input) return undefined;
+  if (JSON.stringify(input).length > MAX_INPUT_JSON) {
+    check.fail(field, `must be at most ${MAX_INPUT_JSON} characters of JSON`);
+    return undefined;
+  }
+  if (input['type'] !== 'object') {
+    check.fail(`${field}.type`, 'must be object');
+    return undefined;
+  }
+  const properties = check.object(input['properties'] ?? {}, `${field}.properties`);
+  if (!properties) return undefined;
+  const out: Record<string, ToolArgument> = {};
+  let ok = true;
+  const names = Object.keys(properties);
+  if (names.length > 20) {
+    check.fail(`${field}.properties`, 'must have at most 20 arguments');
+    return undefined;
+  }
+  for (const name of names) {
+    if (!ARGUMENT_NAME.test(name)) {
+      check.fail(`${field}.properties.${name}`, 'must be a name such as maxCards');
+      ok = false;
+      continue;
+    }
+    if (RESERVED_ARGUMENTS.has(name)) {
+      check.fail(`${field}.properties.${name}`, 'is given by Penmoss itself: name it otherwise');
+      ok = false;
+      continue;
+    }
+    const argument = toolArgument(properties[name]);
+    if (typeof argument === 'string') {
+      check.fail(`${field}.properties.${name}`, argument);
+      ok = false;
+    } else {
+      out[name] = argument;
+    }
+  }
+  const required = input['required'];
+  if (
+    required !== undefined &&
+    (!Array.isArray(required) ||
+      required.some((r) => typeof r !== 'string' || !Object.hasOwn(out, r)))
+  ) {
+    check.fail(`${field}.required`, 'must list arguments it declares');
+    ok = false;
+  }
+  if (!ok) return undefined;
+  return {
+    type: 'object',
+    properties: out,
+    ...(Array.isArray(required) && required.length > 0 ? { required: required as string[] } : {}),
+  };
+}
 
 class Checker {
   readonly problems: ManifestProblem[] = [];
@@ -401,8 +594,26 @@ export function parseManifest(json: unknown): ManifestResult {
     });
     const toolDescription = check.string(tool, 'description', field, { max: 1000 });
     const module = check.file(tool, 'module', field);
-    if (toolName && toolDescription && module)
-      tools.push({ name: toolName, description: toolDescription, module });
+    const forWhat = check.string(tool, 'for', field, {
+      optional: true,
+      max: 60,
+      pattern: /^(?:kind|block):[a-z0-9]+(?:-[a-z0-9]+)*$/,
+      patternText: 'must be kind:<kind id> or block:<block id>',
+    });
+    const input = toolInput(check, tool['input'], `${field}.input`);
+    const writes = tool['writes'];
+    if (writes !== undefined && typeof writes !== 'boolean') {
+      check.fail(`${field}.writes`, 'must be true or false');
+    }
+    if (toolName && toolDescription && module && input)
+      tools.push({
+        name: toolName,
+        description: toolDescription,
+        module,
+        for: forWhat ?? '',
+        input,
+        writes: writes === true,
+      });
   });
   const toolNames = new Set<string>();
   tools.forEach((t, i) => {
@@ -441,6 +652,11 @@ export function parseManifest(json: unknown): ManifestResult {
       const keywords = check.strings(spec['keywords'], `${field}.insert.keywords`);
       if (title) insert = { title, ...(keywords ? { keywords } : {}) };
     }
+    const blockGuide = check.file(block, 'agentGuide', field, true);
+    const blockView = check.file(block, 'agentView', field, true);
+    if (blockView && !/\.html?$/i.test(blockView)) {
+      check.fail(`${field}.agentView`, 'must be an .html file');
+    }
     if (
       blockId &&
       blockName &&
@@ -456,9 +672,29 @@ export function parseManifest(json: unknown): ManifestResult {
         picture: picture as BlockPicture,
         editor,
         insert,
+        ...(blockGuide ? { agentGuide: blockGuide } : {}),
+        ...(blockView ? { agentView: blockView } : {}),
       });
     }
   });
+
+  // What each tool is for (PEN-296 T5): a kind of item or a block type of this plug-in.
+  const toolFor = tools.map((tool, i) => {
+    const field = `tools[${i}].for`;
+    if (tool.for === '') {
+      const first = kinds[0] ? `kind:${kinds[0].id}` : blocks[0] ? `block:${blocks[0].id}` : '';
+      if (!first)
+        check.fail(field, 'a tool works on an item of a kind, or a block: add one to the plug-in');
+      return { ...tool, for: first };
+    }
+    const [what, id] = tool.for.split(':') as [string, string];
+    const found =
+      what === 'kind' ? kinds.some((k) => k.id === id) : blocks.some((b) => b.id === id);
+    if (!found)
+      check.fail(field, `names no ${what === 'kind' ? 'kind' : 'block'} “${id}” of this plug-in`);
+    return tool;
+  });
+  tools.splice(0, tools.length, ...toolFor);
   check.unique(
     blocks.map((b) => b.id),
     'blocks',

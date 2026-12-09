@@ -363,6 +363,7 @@ object EditorWebView {
             frames = frames,
         )
         view.webChromeClient = Chrome(onPickFiles, onPickImages)
+        refuseWebRtc(view)
         check(WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
             "This Android System WebView is too old for Penmoss; update it from Google Play."
         }
@@ -392,6 +393,21 @@ object EditorWebView {
     }
 
     /** A web link from a note: the browser, never the editor's WebView. */
+    /**
+     * WebRTC's globals, taken out of every frame of [view] before its page's code runs (PEN-296 T5):
+     * a plug-in's frame could otherwise reach a host its network grant doesn't name, since no
+     * CSP governs WebRTC. The runner takes them out too (seal.ts); this holds for any frame.
+     */
+    const val NO_WEBRTC =
+        "(function(){for(const n of Object.getOwnPropertyNames(window))" +
+            "if(/^(webkit)?RTC[A-Z]/.test(n))try{delete window[n]}catch(e){}})();"
+
+    fun refuseWebRtc(view: WebView) {
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+            WebViewCompat.addDocumentStartJavaScript(view, NO_WEBRTC, setOf("*"))
+        }
+    }
+
     fun openExternally(context: Context, url: Uri) {
         when (url.scheme) {
             "https", "http" -> runCatching { CustomTabsIntent.Builder().build().launchUrl(context, url) }

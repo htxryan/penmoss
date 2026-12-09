@@ -6,14 +6,29 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { agentBlocks, agentKinds, SHIPPED_AGENT_FILES } from '@penmoss/plugins/agent';
+import { SHIPPED } from '@penmoss/plugins/shipped';
 import { localTools } from '../src/local/mcp';
+import { LIST_PLUGINS, pluginTools } from '../src/local/tools';
 
 const GENERATED = fileURLToPath(
   new URL('../../core/src/analytics/tool-names.gen.ts', import.meta.url),
 );
 
 function generated(): string {
-  const names = new Set(localTools(true).map((tool) => tool.name));
+  const own = localTools(true);
+  // Penmoss's own plug-ins' tools by name (PEN-296 T5); any other plug-in's as plugin.tool.
+  const plugins = SHIPPED.map((manifest) => ({
+    manifest,
+    shipped: true,
+    files: SHIPPED_AGENT_FILES[manifest.id] ?? new Map<string, string>(),
+  }));
+  const kinds = pluginTools(
+    { kinds: agentKinds(plugins), blocks: agentBlocks(plugins) },
+    new Set(own.map((tool) => tool.name)),
+  );
+  const names = new Set([...own, LIST_PLUGINS, ...kinds].map((tool) => tool.name));
+  names.add('plugin.tool');
   return [
     '// Written by packages/git-notebook/test/tool-names.test.ts from the tools’ definitions. After',
     '// adding a tool: PENMOSS_WRITE_CONTRACTS=1 pnpm --filter @penmoss/git-notebook exec vitest run tool-names',

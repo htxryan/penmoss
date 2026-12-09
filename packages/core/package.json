@@ -65,7 +65,8 @@
     "./obsidian": "./src/obsidian.ts",
     "./clip": "./src/clip.ts",
     "./clip-guard": "./src/clip-guard.ts",
-    "./public-address": "./src/public-address.ts"
+    "./public-address": "./src/public-address.ts",
+    "./block-picture": "./src/block-picture.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p .",

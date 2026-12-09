@@ -6,10 +6,11 @@
   "type": "module",
   "description": "Drawings (PEN-28) as Penmoss's second shipped plug-in (PEN-296 T11): Excalidraw in a block editor's frame",
   "exports": {
-    "./manifest": "./penmoss-plugin.json"
+    "./manifest": "./penmoss-plugin.json",
+    "./agent": "./src/agent.ts"
   },
   "scripts": {
-    "build": "vite build",
+    "build": "vite build && vite build -c vite.view.config.ts",
     "typecheck": "tsc --noEmit -p .",
     "test": "vitest run"
   },

@@ -152,3 +152,64 @@ export async function startBlockFrame(
   });
   return { url: signed.url, finish: api.finish, dispose: undo };
 }
+
+/** How long a hidden frame may take to draw a block before its placeholder stays. */
+const BLOCK_RENDER_MS = 20_000;
+
+/**
+ * A block drawn in a hidden frame (PEN-296 T5): the plug-in's editor in render mode, on a source
+ * an agent wrote. `picture` settles with the picture the frame drew, or null when it didn't (it
+ * cancelled, failed or ran out of time). The platform shows `url` in a frame no one sees, and
+ * calls `dispose` once `picture` settles.
+ */
+export async function renderBlockFrame(
+  options: {
+    readonly platform: FramePlatform;
+    readonly plugin: { readonly id: string; readonly name: string };
+    readonly grant: Pick<PluginGrant, 'network'>;
+    readonly entry: string;
+    readonly source: Uint8Array;
+    readonly picture: Parameters<typeof blockApi>[0]['picture'];
+    readonly timeoutMs?: number;
+  } & PluginFiles,
+): Promise<{
+  readonly url: string | null;
+  readonly picture: Promise<Uint8Array | null>;
+  readonly dispose: () => void;
+}> {
+  let settle: (picture: Uint8Array | null) => void = () => undefined;
+  const picture = new Promise<Uint8Array | null>((resolve) => {
+    settle = resolve;
+  });
+  let asking: ReturnType<typeof setInterval> | null = null;
+  const timer = setTimeout(() => settle(null), options.timeoutMs ?? BLOCK_RENDER_MS);
+  void picture.then(() => {
+    clearTimeout(timer);
+    if (asking) clearInterval(asking);
+  });
+  const quiet = () => undefined;
+  const started = await startBlockFrame({
+    platform: options.platform,
+    plugin: options.plugin,
+    grant: options.grant,
+    entry: options.entry,
+    ...('assets' in options ? { assets: options.assets } : { files: options.files }),
+    open: { source: options.source, title: options.plugin.name, dark: false, render: true },
+    picture: options.picture,
+    actions: {
+      saving: quiet,
+      done: (result) => {
+        settle(result.picture);
+        return Promise.resolve();
+      },
+      cancel: () => settle(null),
+    },
+    ui: { toast: quiet, openNote: quiet, openLink: quiet },
+    // An editor that knows nothing of render mode draws on Done: asked until it answers.
+    onStarted: () => {
+      asking ??= setInterval(() => started.finish(), 500);
+    },
+  });
+  if (!started.url) settle(null);
+  return { url: started.url, picture, dispose: started.dispose };
+}

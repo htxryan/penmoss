@@ -251,7 +251,7 @@ export function BlockEditor({
             onClick={() => done(null)}
           >
             <Icon name="check" size={14} />
-            Done
+            {saving ? 'Saving…' : 'Done'}
           </button>
         </span>
       </div>

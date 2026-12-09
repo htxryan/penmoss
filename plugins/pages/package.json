@@ -7,7 +7,8 @@
   "description": "Pages (PEN-297): small web apps in a notebook, Penmoss's first plug-in, shipped with the app",
   "exports": {
     "./manifest": "./penmoss-plugin.json",
-    "./templates": "./src/templates.ts"
+    "./templates": "./src/templates.ts",
+    "./agent": "./src/agent.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p ."

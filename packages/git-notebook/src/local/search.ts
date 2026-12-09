@@ -93,7 +93,8 @@ export class LocalSearch {
 
   /** Brings the word index up to the live notes' revisions. */
   private refresh(): void {
-    const live = new Map(this.notes.live().map((note) => [note.id, note]));
+    // Plug-in items too, by their files' words (PEN-296 T5); bases have no words of their own.
+    const live = new Map(this.notes.live({ items: true }).map((note) => [note.id, note]));
     for (const id of [...this.indexed.keys()]) {
       if (!live.has(id)) {
         this.index.remove(id);

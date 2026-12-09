@@ -2,7 +2,7 @@
  * A drawing's files (PEN-28): reading a `.excalidraw` scene, and making its SVG, with the font
  * files its text uses inlined (font-faces.ts), so GitHub and any viewer show it as drawn.
  */
-import { exportToSvg, serializeAsJSON } from '@excalidraw/excalidraw';
+import { exportToSvg, restore, serializeAsJSON } from '@excalidraw/excalidraw';
 import type {
   AppState,
   BinaryFiles,
@@ -108,6 +108,7 @@ async function drawingSvg(
   elements: SceneElements,
   appState: Pick<AppState, 'viewBackgroundColor'>,
   files: BinaryFiles,
+  fonts = true,
 ): Promise<string> {
   const svg = await exportSvg({
     elements,
@@ -121,7 +122,7 @@ async function drawingSvg(
     exportPadding: 16,
     skipInliningFonts: true,
   });
-  await inlineFonts(svg);
+  if (fonts) await inlineFonts(svg);
   return new XMLSerializer().serializeToString(svg);
 }
 
@@ -139,4 +140,27 @@ export async function takeDrawing(
   const files = api.getFiles();
   const scene = serializeAsJSON(elements, appState, files, 'local');
   return { scene, svg: await drawingSvg(elements, appState, files) };
+}
+
+/**
+ * A scene's picture, drawn without the editor (PEN-296 T5): render mode, for a drawing an agent
+ * wrote. Its elements are restored first, as opening it in the editor would, so a scene that
+ * gives only each element's essentials (type, position, size, text) draws as Excalidraw would.
+ */
+export async function renderScene(
+  text: string,
+  options: { readonly fonts?: boolean } = {},
+): Promise<string> {
+  const scene = parseScene(text);
+  const restored = restore(
+    {
+      elements: scene.elements ?? [],
+      appState: scene.appState ?? {},
+      files: scene.files ?? {},
+    },
+    null,
+    null,
+    { refreshDimensions: true, repairBindings: true },
+  );
+  return drawingSvg(restored.elements, restored.appState, restored.files, options.fonts !== false);
 }

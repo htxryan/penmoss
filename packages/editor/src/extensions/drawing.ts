@@ -19,6 +19,7 @@
  * a block is a picture you can look at, with no buttons.
  */
 import { parseAttachmentPath } from '@penmoss/core/attachments';
+import { isBlockPlaceholder } from '@penmoss/core/block-picture';
 import { Extension, type Editor } from '@tiptap/core';
 import type { Mark, Node as PMNode, Schema } from '@tiptap/pm/model';
 import { NodeSelection, Plugin, TextSelection, type Transaction } from '@tiptap/pm/state';
@@ -65,6 +66,11 @@ export interface DrawingServices {
    * block was left empty).
    */
   edit(type: BlockType, source: string | null): Promise<DrawingFiles | null>;
+  /**
+   * Draws a block an agent made or changed (PEN-296 T5), whose picture is the placeholder, with
+   * its plug-in's editor in a frame no one sees: the new picture's path, or null when it couldn't.
+   */
+  render?(type: BlockType, source: string): Promise<string | null>;
 }
 
 const SCHEME = /^[a-z][a-z0-9+.-]*:/i;
@@ -109,7 +115,11 @@ export function drawingOf(
   const link = sourceLink(node.marks);
   if (!pictureExt || !link) return null;
   const sourceExt = attachmentExt(link.attrs['href']);
-  const type = types.find((each) => each.source === sourceExt && each.picture === pictureExt);
+  // An agent's block shows the placeholder (an SVG) until it is drawn, whatever its type's picture.
+  const placeholder = isBlockPlaceholder(node.attrs['src'] as string);
+  const type = types.find(
+    (each) => each.source === sourceExt && (placeholder || each.picture === pictureExt),
+  );
   if (!type) return null;
   return {
     type,
@@ -498,9 +508,11 @@ export const DrawingExtension = Extension.create<DrawingOptions, DrawingStorage>
   },
 
   addProseMirrorPlugins() {
+    const services = this.options.services;
     // A note turning read-only (or editable again) re-renders no node view, so the drawings
     // shown are told: a selected one keeps no Edit or Delete, and no "press Enter to edit".
     return [
+      ...(services?.render ? [redrawPlugin(services)] : []),
       new Plugin({
         view(view) {
           let editable = view.editable;
@@ -533,3 +545,55 @@ export const DrawingExtension = Extension.create<DrawingOptions, DrawingStorage>
     };
   },
 });
+
+/**
+ * Draws each block an agent made or changed (PEN-296 T5) once the note shows it: a block whose
+ * picture is the placeholder, of a type on here, in an editable note. Its plug-in draws it in a
+ * hidden frame and the picture replaces the placeholder (not an edit Undo takes back); a source
+ * that couldn't be drawn isn't tried again in this editor.
+ */
+function redrawPlugin(services: DrawingServices): Plugin {
+  const tried = new Set<string>();
+  return new Plugin({
+    view(view) {
+      let destroyed = false;
+      let queued = false;
+      const look = () => {
+        queued = false;
+        if (destroyed || !view.editable) return;
+        const types = services.types();
+        view.state.doc.descendants((node) => {
+          if (node.type.name !== 'image' || !isBlockPlaceholder(String(node.attrs['src'] ?? '')))
+            return;
+          const found = drawingOf(node, types);
+          if (!found || tried.has(found.files.source)) return;
+          const source = found.files.source;
+          tried.add(source);
+          void services.render!(found.type, source).then((picture) => {
+            if (!picture || destroyed) return;
+            const tr = view.state.tr;
+            view.state.doc.descendants((each, pos) => {
+              const block = drawingOf(each, types);
+              if (block?.files.source === source && isBlockPlaceholder(block.files.picture)) {
+                tr.setNodeMarkup(pos, undefined, { ...each.attrs, src: picture });
+              }
+            });
+            if (tr.docChanged) view.dispatch(tr.setMeta('addToHistory', false));
+          });
+        });
+      };
+      const later = () => {
+        if (queued) return;
+        queued = true;
+        setTimeout(look, 0);
+      };
+      later();
+      return {
+        update: later,
+        destroy: () => {
+          destroyed = true;
+        },
+      };
+    },
+  });
+}

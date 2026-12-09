@@ -7,6 +7,7 @@
  * source and the picture as files and puts the block in the note, its Cancel puts nothing, Edit
  * asks the app for the source, and a block that couldn't be saved keeps the editor open.
  */
+import { BLOCK_PLACEHOLDER_PATH } from '@penmoss/core/block-picture';
 import { NOTE_ROOT } from '@penmoss/model/replica';
 import { initNote } from '@penmoss/model/note';
 import { createYjs14Replica } from '@penmoss/model/yjs14';
@@ -25,6 +26,8 @@ const encode = (text: string) => new TextEncoder().encode(text);
 const editors = vi.hoisted(() => ({
   opened: [] as Array<{ source: string | null; title: string; assets: string | null }>,
   closed: 0,
+  rendered: [] as string[],
+  picture: null as Uint8Array | null,
   take: (): Promise<{ scene: string; svg: string } | null> =>
     Promise.resolve({ scene: '{"type":"excalidraw","elements":[{}]}', svg: '<svg>1</svg>' }),
 }));
@@ -77,7 +80,12 @@ vi.mock('@penmoss/plugins/frame', async (original) => {
       dispose: () => void editors.closed++,
     });
   };
-  return { ...actual, startBlockFrame: start };
+  // A block an agent wrote, drawn by its plug-in in a hidden frame (PEN-296 T5).
+  const render = (_doc: Document, options: Parameters<typeof actual.renderBlockInPage>[1]) => {
+    editors.rendered.push(new TextDecoder().decode(options.source));
+    return Promise.resolve(editors.picture);
+  };
+  return { ...actual, startBlockFrame: start, renderBlockInPage: render };
 });
 
 const NOTE = '01JD2Z7Q8R4T6Y8W0E2R4T6YB2';
@@ -86,6 +94,8 @@ const hosts: EditorHost[] = [];
 beforeEach(() => {
   editors.opened = [];
   editors.closed = 0;
+  editors.rendered = [];
+  editors.picture = new TextEncoder().encode('<svg>drawn</svg>');
   editors.take = () =>
     Promise.resolve({ scene: '{"type":"excalidraw","elements":[{}]}', svg: '<svg>1</svg>' });
 });
@@ -417,19 +427,76 @@ describe('plug-in blocks on Android (PEN-296 T10, PEN-189)', () => {
     expect(drawings(editor)).toEqual([]);
   });
 
-  it('closing the note while Done is saved closes the editor, and nothing goes in', async () => {
-    const { host, editor } = opened();
-    let fail: (error: Error) => void = () => {};
-    editors.take = () => new Promise((_, reject) => (fail = reject));
+  it('closing the note while Done is saved waits for the block to go in, then closes', async () => {
+    const { host, editor, sent, storeFiles, later } = opened();
+    const closed = () => [...later, ...sent].filter((each) => each.type === 'closed');
     host.handle(message({ type: 'insert', item: 'drawing' }));
     await settle();
     host.handle({ v: 1, type: 'drawing', action: 'done' });
     await settle();
+    // The note is asked to close while the drawing's files are still being stored.
     host.handle(message({ type: 'close' }));
     await settle();
-    expect(editors.closed).toBe(1);
-    fail(new Error('the note has closed'));
+    expect(closed()).toEqual([]);
+    for (let i = 0; i < 4; i++) {
+      storeFiles();
+      await settle();
+    }
+    expect(drawings(editor)).toHaveLength(1);
+    expect(closed()).toEqual([{ v: 1, type: 'closed', noteId: NOTE }]);
+  });
+
+  it('draws a block an agent made when the note shows it, and keeps its picture', async () => {
+    const { host, sent, bytes, editor, storeFiles } = opened();
+    const scene = `attachments/${'5'.repeat(64)}.excalidraw`;
+    editor.commands.insertContent({
+      type: 'paragraph',
+      content: [
+        {
+          type: 'image',
+          attrs: { src: BLOCK_PLACEHOLDER_PATH, alt: 'Excalidraw Diagram' },
+          marks: [{ type: 'link', attrs: { href: scene } }],
+        },
+      ],
+    });
     await settle();
-    expect(drawings(editor)).toEqual([]);
+    expect(sent).toContainEqual({ v: 1, type: 'drawingScene', noteId: NOTE, path: scene });
+    host.handle(
+      message({
+        type: 'drawingScene',
+        path: scene,
+        data: toBase64(encode('{"type":"excalidraw"}')),
+      }),
+    );
+    for (let i = 0; i < 4; i++) {
+      await settle();
+      storeFiles();
+    }
+    expect(editors.rendered).toEqual(['{"type":"excalidraw"}']);
+    expect(new TextDecoder().decode(bytes.at(-1))).toBe('<svg>drawn</svg>');
+    const [[svg, linked]] = drawings(editor) as [[string, string]];
+    expect(svg).toMatch(/^attachments\/[0-9a-f]{64}\.svg$/);
+    expect(svg).not.toBe(BLOCK_PLACEHOLDER_PATH);
+    expect(linked).toBe(scene);
+  });
+
+  it('keeps the placeholder when its plug-in couldn’t draw it', async () => {
+    editors.picture = null;
+    const { host, editor } = opened();
+    const scene = `attachments/${'5'.repeat(64)}.excalidraw`;
+    editor.commands.insertContent({
+      type: 'paragraph',
+      content: [
+        {
+          type: 'image',
+          attrs: { src: BLOCK_PLACEHOLDER_PATH, alt: 'Excalidraw Diagram' },
+          marks: [{ type: 'link', attrs: { href: scene } }],
+        },
+      ],
+    });
+    await settle();
+    host.handle(message({ type: 'drawingScene', path: scene, data: toBase64(encode('{}')) }));
+    await settle();
+    expect(drawings(editor)).toEqual([[BLOCK_PLACEHOLDER_PATH, scene]]);
   });
 });

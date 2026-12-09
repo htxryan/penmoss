@@ -41,6 +41,7 @@ import {
 } from '@penmoss/core/fonts';
 import { BRIDGE_VERSION, type Compacted, type ToEditor } from './protocol';
 import { compact } from './host-support';
+import { BLOCK_SAVE_CLOSE_MS } from './blocks';
 import { HostNoteActions } from './host-note-actions';
 
 export {
@@ -75,11 +76,28 @@ export class EditorHost extends HostNoteActions {
       case 'flush':
         if (this.current?.noteId === message.noteId) this.flush();
         return;
-      case 'close':
-        if (this.current?.noteId === message.noteId) this.close();
-        // Said even when that note was not open, so the app never waits in vain.
-        this.post({ v: BRIDGE_VERSION, type: 'closed', noteId: message.noteId });
+      case 'close': {
+        const closeNow = () => {
+          if (this.current?.noteId === message.noteId) this.close();
+          // Said even when that note was not open, so the app never waits in vain.
+          this.post({ v: BRIDGE_VERSION, type: 'closed', noteId: message.noteId });
+        };
+        // A block's Done still saving lands in the note first (PEN-296 T5); the app waits.
+        const saving = this.current?.noteId === message.noteId ? this.pluginBlocks.saved() : null;
+        if (!saving) {
+          closeNow();
+          return;
+        }
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        void Promise.race([
+          saving,
+          new Promise<void>((resolve) => (timer = setTimeout(resolve, BLOCK_SAVE_CLOSE_MS))),
+        ]).then(() => {
+          clearTimeout(timer);
+          closeNow();
+        });
         return;
+      }
       case 'compact': {
         // Merging needs no open document: Yjs merges the bytes as they are.
         let compacted: Compacted | null;

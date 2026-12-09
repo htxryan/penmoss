@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { blockApi, isPicture } from '../src/frame/block-api';
+import { renderBlockFrame } from '../src/frame/start';
+import type { FramePlatform } from '../src/frame/page-frames';
 
 /** A handler's call as a promise, so one that throws at once rejects as one that fails later. */
 const call = (
@@ -48,6 +50,7 @@ describe('the block editor’s API (T10)', () => {
       dark: true,
       picture: 'svg',
       saveFile: true,
+      render: false,
     });
     expect(api.finish()).toBe(true);
     expect(events).toEqual(['block.finish']);
@@ -136,5 +139,76 @@ describe('blockTypes (PEN-296 T10)', () => {
       [EXCALIDRAW_ID]: { on: false, permissions: [], network: [] },
     });
     expect(blockTypes(off)).toEqual([]);
+  });
+});
+
+// PEN-296 T5: a block an agent wrote, drawn in a frame no one sees.
+describe('a block drawn in a hidden frame', () => {
+  type Expected = {
+    start: Record<string, unknown>;
+    handlers: Record<string, (params: unknown) => unknown>;
+    onStarted: (frame: { emit: (event: string) => void; close: () => void }) => void;
+  };
+  function platform() {
+    const expected: Expected[] = [];
+    const fake = {
+      sign: () => Promise.resolve({ url: 'https://runner.test/frame', token: 't' }),
+      host: () => ({
+        expect: (_token: string, options: Expected) => {
+          expected.push(options);
+          return () => undefined;
+        },
+      }),
+      theme: () => ({ dark: false }),
+      attachment: () => Promise.resolve(null),
+    } as unknown as FramePlatform;
+    return { fake, expected };
+  }
+  const source = new TextEncoder().encode('{"type":"excalidraw","elements":[]}');
+  const options = (fake: FramePlatform, timeoutMs = 2_000) => ({
+    platform: fake,
+    plugin: { id: 'app.penmoss.excalidraw', name: 'Excalidraw' },
+    grant: { network: [] },
+    entry: 'editor.html',
+    assets: 'https://app.test/plugins/excalidraw/',
+    source,
+    picture: 'svg' as const,
+    timeoutMs,
+  });
+
+  it('opens the editor in render mode and settles with the picture it gives', async () => {
+    const { fake, expected } = platform();
+    const rendered = await renderBlockFrame(options(fake));
+    expect(rendered.url).toBe('https://runner.test/frame');
+    const frame = expected[0]!;
+    frame.onStarted({ emit: () => {}, close: () => {} });
+    expect(await frame.handlers['block.open']!(undefined)).toMatchObject({
+      source,
+      render: true,
+      saveFile: false,
+    });
+    await frame.handlers['block.done']!({ source, picture: SVG });
+    expect(await rendered.picture).toEqual(SVG);
+  });
+
+  it('asks an editor that knows nothing of render mode to finish, until it does', async () => {
+    const { fake, expected } = platform();
+    const rendered = await renderBlockFrame(options(fake));
+    const frame = expected[0]!;
+    const events: string[] = [];
+    frame.onStarted({ emit: (event) => events.push(event), close: () => {} });
+    await new Promise((resolve) => setTimeout(resolve, 1_100));
+    expect(events.filter((event) => event === 'block.finish').length).toBeGreaterThanOrEqual(2);
+    await frame.handlers['block.done']!({ source, picture: SVG });
+    expect(await rendered.picture).toEqual(SVG);
+  });
+
+  it('settles with nothing when the editor cancels or never answers', async () => {
+    const first = platform();
+    const cancelled = await renderBlockFrame(options(first.fake));
+    first.expected[0]!.handlers['block.cancel']!(undefined);
+    expect(await cancelled.picture).toBeNull();
+    const silent = await renderBlockFrame(options(platform().fake, 50));
+    expect(await silent.picture).toBeNull();
   });
 });

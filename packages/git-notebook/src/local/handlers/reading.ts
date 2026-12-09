@@ -74,6 +74,8 @@ export const READING_HANDLERS: Readonly<Record<string, Handler>> = {
               ...(hit.heading ? { heading: hit.heading } : {}),
               tags: hit.tags,
               ...(hit.description ? { description: hit.description } : {}),
+              // A plug-in's item says so: its own tools read it (PEN-296 T5).
+              ...(hit.kind !== 'note' ? { kind: hit.kind } : {}),
               updatedAt: iso(hit.updatedAt),
               // An edit can go ahead from a search, with no read (PEN-283).
               baseVersion: notebook.versionOf(hit.id),
@@ -155,7 +157,10 @@ export const READING_HANDLERS: Readonly<Record<string, Handler>> = {
     };
   },
   list_recent: (notebook, args) => {
-    const { notes } = notebook.listNotes({ limit: (args['limit'] as number | undefined) ?? 20 });
+    const { notes } = notebook.listNotes({
+      limit: (args['limit'] as number | undefined) ?? 20,
+      items: true,
+    });
     const named = notebook.refNamer();
     return {
       data: {

@@ -24,7 +24,7 @@ export interface PluginBlockType {
 }
 
 /** The slash-menu item Excalidraw's drawings have always had (`editor.insert.drawing`). */
-const DRAWING_ITEM = 'drawing';
+export const DRAWING_ITEM = 'drawing';
 
 /** A short, stable hash of `text` (FNV-1a), in base 36. */
 function hash(text: string): string {

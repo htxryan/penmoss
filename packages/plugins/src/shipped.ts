@@ -3,8 +3,8 @@
  * Their files are served from the app's own (the Mac's resources, the APK's assets, the relay's
  * static files).
  */
-import pages from '@penmoss/plugin-pages/manifest';
-import excalidraw from '@penmoss/plugin-excalidraw/manifest';
+import pages from '@penmoss/plugin-pages/manifest' with { type: 'json' };
+import excalidraw from '@penmoss/plugin-excalidraw/manifest' with { type: 'json' };
 import { PAGE_TEMPLATES } from '@penmoss/plugin-pages/templates';
 import { parseManifest, describeProblems, type Manifest } from './manifest';
 
@@ -23,6 +23,12 @@ export const PAGES_ID = 'app.penmoss.pages';
 
 /** Excalidraw's id (PEN-296 T11): drawings, a block type. */
 export const EXCALIDRAW_ID = 'app.penmoss.excalidraw';
+
+/** Each shipped plug-in's folder in the app's `plugins/` (and in the repository's). */
+export const SHIPPED_FOLDERS: Readonly<Record<string, string>> = {
+  [PAGES_ID]: 'pages',
+  [EXCALIDRAW_ID]: 'excalidraw',
+};
 
 /** A start for a new item of a shipped kind: its name and first files. */
 export interface ShippedTemplate {
