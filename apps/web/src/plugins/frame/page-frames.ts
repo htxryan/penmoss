@@ -1,0 +1,96 @@
+/**
+ * Page frames (PEN-296 T3, P5): a viewer with the contentFrames permission asks for a frame that
+ * runs its item's own files (`frames.page`), and gets the runner URL to put in an iframe of its
+ * own. The page is started by the app, not by the viewer: it says hello to the app's window with
+ * its own token, which the viewer never sees, so the viewer can't take the page's port. A page
+ * is sealed (no network) until T7 lets a page ask for hosts.
+ */
+import { readItemFiles, readItemText } from '@penmoss/model/item';
+import { FrameError, type Handler, type StartedFrame } from '@penmoss/plugin-runner/host';
+import type * as Y from '@y/y';
+import type { GitSource } from '../../sources/git-source';
+import { frameHost, frameTheme, signFrame } from './frames';
+import { storageHandlers } from './item-api';
+
+/** A page's entry when its page.json names none. */
+const DEFAULT_ENTRY = 'index.html';
+/** The page frames one viewer keeps; an older one's port closes. */
+const MAX_PAGE_FRAMES = 4;
+
+/** The entry page.json names, if it names a file the page has. */
+function entryOf(doc: Y.Doc): string {
+  const text = readItemText(doc, 'page.json');
+  if (text) {
+    try {
+      const entry = (JSON.parse(text) as { entry?: unknown }).entry;
+      if (typeof entry === 'string' && readItemText(doc, entry) !== null) return entry;
+    } catch {
+      // A page.json that doesn't parse names nothing: the default entry.
+    }
+  }
+  return DEFAULT_ENTRY;
+}
+
+/** The page's files as the runner takes them: text as UTF-8, attachments' bytes. */
+async function pageFiles(source: GitSource, doc: Y.Doc): Promise<[string, Uint8Array][]> {
+  const encoder = new TextEncoder();
+  const files: [string, Uint8Array][] = [];
+  for (const file of readItemFiles(doc)) {
+    if (file.kind === 'text') {
+      files.push([file.path, encoder.encode(file.text)]);
+    } else {
+      const bytes = await source.notes.attachments.bytes(file.attachment);
+      if (bytes) files.push([file.path, bytes]);
+    }
+  }
+  return files;
+}
+
+/**
+ * The `frames.page` call for a viewer, and `dispose`, which ends every page frame it made. Each
+ * page's problems (errors, refused requests) reach the viewer as `page.problem` events.
+ */
+export function pageFrames(options: {
+  readonly source: GitSource;
+  readonly doc: Y.Doc;
+  readonly item: { readonly id: string; readonly kind: string; readonly title: string };
+  readonly allowed: boolean;
+  readonly viewer: () => StartedFrame | null;
+}): { readonly handlers: Record<string, Handler>; readonly dispose: () => void } {
+  // The newest few: a viewer that reloads its page makes a new frame each time.
+  const made: (() => void)[] = [];
+  const handlers: Record<string, Handler> = {
+    'frames.page': async () => {
+      if (!options.allowed) {
+        throw new FrameError('not_allowed', 'It needs Show Content of Its Own.');
+      }
+      const signed = await signFrame({ kind: 'page', network: [], frames: false });
+      if (!signed) throw new FrameError('failed', 'Pages can’t open here.');
+      const undo = frameHost().expect(signed.token, {
+        start: {
+          kind: 'page',
+          entry: entryOf(options.doc),
+          files: await pageFiles(options.source, options.doc),
+          theme: frameTheme(),
+          context: { item: options.item },
+        },
+        handlers: {
+          ...storageHandlers(options.doc),
+          'frame.problem': (params) => {
+            options.viewer()?.emit('page.problem', params);
+            return null;
+          },
+        },
+      });
+      made.push(undo);
+      if (made.length > MAX_PAGE_FRAMES) made.shift()?.();
+      return { url: signed.url };
+    },
+  };
+  return {
+    handlers,
+    dispose: () => {
+      for (const undo of made.splice(0)) undo();
+    },
+  };
+}

@@ -623,8 +623,8 @@ test.describe('the docs', () => {
     // before the Time Machine went, PEN-190, 27 before Use Penmoss in Claude, PEN-195, 28 before
     // Penmoss in a Browser, PEN-201; 31 since A1722 joined Comments to Agents into Comments and
     // added Set Up Your Relay, Manage Your Relay and Git Sign-In and Tokens; 32 with Bases,
-    // PEN-269; 33 with Pages and Plug-Ins, PEN-296), but what shows is six section rows and Get Started's five pages.
-    await expect(nav.locator('a[href^="/docs/"]')).toHaveCount(33);
+    // PEN-269; 33 with Pages and Plug-Ins, PEN-296; 34 with Build a Plug-In, T3), but what shows is six section rows and Get Started's five pages.
+    await expect(nav.locator('a[href^="/docs/"]')).toHaveCount(34);
     await expect(nav.getByRole('link')).toHaveText([
       'Introduction',
       'The Mac App',

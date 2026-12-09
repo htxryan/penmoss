@@ -1213,6 +1213,8 @@ export const CLICK_NAMES: readonly string[] = [
   'plugin.turn-on.confirm',
   'plugin.remove.cancel',
   'plugin.remove.confirm',
+  // A plug-in's panel's tab beside its item (PEN-296 T3); which panel is never recorded.
+  'plugin.panel.toggle',
   'base.cell.check',
   'base.cell.choose',
   'base.cell.edit',

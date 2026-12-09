@@ -5,7 +5,7 @@
  * can't load; Pages turned off and on again from the page itself; New Page… from the folder's
  * and the notebook's menus; and Remove… taking a plug-in's folder out of the notebook.
  */
-import { expect, type Page, seeded, test } from './fixtures';
+import { expect, macContext, type Page, PREVIEW, seeded, test } from './fixtures';
 import { collectErrors } from './support/app';
 import { remoteFiles } from './support/remote';
 
@@ -91,11 +91,16 @@ test('a page shows in the sidebar with its icon, is found by search, and opens w
   const item = page.getByTestId('plugin-item');
   await expect(item).toHaveAttribute('data-kind', 'app.penmoss.pages/page');
   await expect(item.getByRole('heading', { name: 'Garden Dashboard' })).toBeVisible();
-  await expect(page.getByTestId('plugin-item-viewer')).toContainText('Pages shows this page here.');
+  // Pages' viewer shows the page itself, in its own sandboxed frame inside the viewer's (T3).
+  const shown = page.frameLocator('[data-testid="plugin-frame"]').frameLocator('iframe');
+  await expect(shown.getByRole('heading', { name: 'Tomato harvest tracker' })).toBeVisible({
+    timeout: 15_000,
+  });
 
   await page.getByRole('button', { name: 'Page Actions' }).click();
   await expect(page.getByRole('menuitem')).toHaveText([
     'Rename Page',
+    'Version History',
     'Copy Agent Reference',
     'Pin to Quick Access',
     'Open in New Window',
@@ -202,4 +207,33 @@ test('Remove… asks first, then takes the plug-in’s folder out of the noteboo
     .toEqual([]);
   expect(remoteFiles(host, remote)).toContain('.penmoss/plugins/odd/penmoss-plugin.json');
   expect(errors).toEqual([]);
+});
+
+test('the production build shows a page in Pages’ frames under the app’s CSP', async ({
+  browser,
+  host,
+}) => {
+  test.setTimeout(90_000);
+  const context = await macContext(browser, host, { baseURL: PREVIEW });
+  try {
+    const page = await context.newPage();
+    await page.addInitScript(() => {
+      const seen: string[] = [];
+      Object.assign(window, { cspViolations: seen });
+      document.addEventListener('securitypolicyviolation', (event) =>
+        seen.push(`${event.violatedDirective} ${event.blockedURI}`),
+      );
+    });
+    await open(page);
+    await row(page, 'Garden Dashboard').click();
+    const shown = page.frameLocator('[data-testid="plugin-frame"]').frameLocator('iframe');
+    await expect(shown.getByRole('heading', { name: 'Tomato harvest tracker' })).toBeVisible({
+      timeout: 30_000,
+    });
+    expect(
+      await page.evaluate(() => (window as unknown as { cspViolations: string[] }).cspViolations),
+    ).toEqual([]);
+  } finally {
+    await context.close();
+  }
 });

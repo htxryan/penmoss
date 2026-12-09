@@ -69,7 +69,19 @@ type StatusMessage =
       readonly folder: string;
       readonly files: ReadonlyMap<string, Uint8Array> | null;
     }
-  | { readonly notebookId: string; readonly pluginDone: string; readonly error: string | null };
+  | { readonly notebookId: string; readonly pluginDone: string; readonly error: string | null }
+  | {
+      readonly notebookId: string;
+      readonly command: 'pluginRead';
+      readonly id: string;
+      readonly folder: string;
+    }
+  | {
+      readonly notebookId: string;
+      readonly pluginRead: string;
+      readonly files: ReadonlyMap<string, Uint8Array> | null;
+      readonly error: string | null;
+    };
 
 /** How long a window waits for the engine's window to write a plug-in folder. */
 const PLUGIN_WAIT_MS = 60_000;
@@ -90,6 +102,11 @@ export class GitStatusFeed {
   private readonly settling = new Map<string, (status: GitSyncStatus) => void>();
   /** Plug-in folders asked of the engine's window, by request id. */
   private readonly pluginWrites = new Map<string, (error: string | null) => void>();
+  /** Plug-in folders' files asked of the engine's window (T3), by request id. */
+  private readonly pluginReads = new Map<
+    string,
+    (answer: { files: ReadonlyMap<string, Uint8Array> | null; error: string | null }) => void
+  >();
   private readonly onMessage = (event: MessageEvent) => this.heard(event.data as StatusMessage);
 
   constructor(
@@ -216,6 +233,35 @@ export class GitStatusFeed {
     if (error !== null) throw new Error(error);
   }
 
+  /**
+   * Every file of a plug-in folder at the synced head (PEN-296 T3), for its frames: read here or
+   * in the engine's window. Rejects with why it couldn't.
+   */
+  async pluginBundle(folder: string): Promise<Map<string, Uint8Array>> {
+    if (this.host) return this.host.pluginBundle(folder);
+    const id = Math.random().toString(36).slice(2);
+    const answer = await new Promise<{
+      files: ReadonlyMap<string, Uint8Array> | null;
+      error: string | null;
+    }>((resolve) => {
+      const timer = setTimeout(() => {
+        this.pluginReads.delete(id);
+        resolve({
+          files: null,
+          error: 'The notebook didn’t answer: try again once it has synced.',
+        });
+      }, PLUGIN_WAIT_MS);
+      this.pluginReads.set(id, (got) => {
+        clearTimeout(timer);
+        this.pluginReads.delete(id);
+        resolve(got);
+      });
+      this.post({ notebookId: this.notebookId, command: 'pluginRead', id, folder });
+    });
+    if (answer.error !== null || !answer.files) throw new Error(answer.error ?? 'No files.');
+    return new Map(answer.files);
+  }
+
   close(): void {
     this.channel?.removeEventListener('message', this.onMessage);
   }
@@ -224,6 +270,10 @@ export class GitStatusFeed {
     if (!message || message.notebookId !== this.notebookId) return;
     if ('pluginDone' in message) {
       this.pluginWrites.get(message.pluginDone)?.(message.error);
+      return;
+    }
+    if ('pluginRead' in message) {
+      this.pluginReads.get(message.pluginRead)?.({ files: message.files, error: message.error });
       return;
     }
     if ('status' in message) {
@@ -258,6 +308,18 @@ export class GitStatusFeed {
           this.post({
             notebookId: this.notebookId,
             pluginDone: id,
+            error: error instanceof Error ? error.message : String(error),
+          }),
+      );
+    } else if (message.command === 'pluginRead') {
+      const id = message.id;
+      host.pluginBundle(message.folder).then(
+        (files) => this.post({ notebookId: this.notebookId, pluginRead: id, files, error: null }),
+        (error: unknown) =>
+          this.post({
+            notebookId: this.notebookId,
+            pluginRead: id,
+            files: null,
             error: error instanceof Error ? error.message : String(error),
           }),
       );
@@ -592,6 +654,11 @@ export class GitSource {
   /** Puts or removes a plug-in folder in `.penmoss/plugins/` (PEN-296), then syncs. */
   setPluginFolder(folder: string, files: ReadonlyMap<string, Uint8Array> | null): Promise<void> {
     return this.feed.setPluginFolder(folder, files);
+  }
+
+  /** Every file of a plug-in folder in `.penmoss/plugins/`, for its frames (PEN-296 T3). */
+  pluginBundle(folder: string): Promise<Map<string, Uint8Array>> {
+    return this.feed.pluginBundle(folder);
   }
 
   /**

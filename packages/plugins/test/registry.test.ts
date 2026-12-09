@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { PluginRegistry } from '../src/registry';
 import { SHIPPED, PAGES_ID } from '../src/shipped';
-import { forget, missingGrants, parseStates, pluginStatus, turnOff, turnOn } from '../src/state';
+import {
+  forget,
+  frameGrant,
+  missingGrants,
+  parseStates,
+  pluginStatus,
+  turnOff,
+  turnOn,
+} from '../src/state';
 
 const timeline = {
   id: 'com.example.timeline',
@@ -157,5 +165,33 @@ describe('describeRegistry', () => {
     expect(summary.broken).toEqual([
       { folder: 'x', problems: ['penmoss-plugin.json: is missing'] },
     ]);
+  });
+});
+
+describe('frameGrant (PEN-296 T3)', () => {
+  const pages = SHIPPED.find((manifest) => manifest.id === PAGES_ID)!;
+  const manifest = {
+    id: timeline.id,
+    permissions: ['bases' as const],
+    network: ['api.example.com'],
+  };
+
+  it('gives a shipped plug-in what it asks until it is turned off', () => {
+    expect(frameGrant(pages, true, {})).toEqual({
+      permissions: pages.permissions,
+      network: pages.network,
+    });
+    expect(frameGrant(pages, true, turnOff({}, PAGES_ID))).toBeNull();
+  });
+
+  it('gives a notebook plug-in only what it was given and still asks', () => {
+    expect(frameGrant(manifest, false, {})).toBeNull();
+    const on = turnOn({}, { ...manifest, network: ['api.example.com', 'old.example.com'] });
+    expect(frameGrant(manifest, false, on)).toEqual({
+      permissions: ['bases'],
+      network: ['api.example.com'],
+    });
+    // Asking for more pauses it: no frame until it is allowed again.
+    expect(frameGrant({ ...manifest, permissions: ['bases', 'notes'] }, false, on)).toBeNull();
   });
 });

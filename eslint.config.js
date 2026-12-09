@@ -14,6 +14,8 @@ export default defineConfig(
     '**/dist/',
     // The app built for a relay (A1710).
     'apps/relay/app-dist/',
+    // The plug-in runner's page, bundled by scripts/build-runner.mjs.
+    'packages/plugin-runner/src/runner.gen.ts',
     '**/.wrangler/',
     // Astro's generated types (site/).
     '**/.astro/',
@@ -84,6 +86,11 @@ export default defineConfig(
   {
     // The Factory UI's page script, which the browser runs as it is (A1750).
     files: ['tools/factory/src/ui/page.js'],
+    languageOptions: { globals: globals.browser },
+  },
+  {
+    // Shipped plug-ins' frame files (PEN-296 T3), which a plug-in frame runs as they are.
+    files: ['plugins/*/app/**/*.js'],
     languageOptions: { globals: globals.browser },
   },
   {

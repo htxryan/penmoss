@@ -63,7 +63,7 @@ export async function readPluginManifests(
 }
 
 /** Files of one plug-in folder at `head` (each path inside it → bytes); a path not there is left out. */
-export async function readPluginFiles(
+async function readPluginFiles(
   git: GitTransport,
   layout: Layout,
   head: string,
@@ -79,6 +79,26 @@ export async function readPluginFiles(
   const out = new Map<string, Uint8Array>();
   for (const [path, bytes] of read) out.set(path.slice(base.length), bytes);
   return out;
+}
+
+/**
+ * Every file of one plug-in folder at `head` (path inside it → bytes), for its frames (PEN-296
+ * T3); an unknown folder has none. Throws when the folder holds more than `MAX_PLUGIN_BYTES`.
+ */
+export async function readPluginBundle(
+  git: GitTransport,
+  layout: Layout,
+  head: string,
+  folder: string,
+): Promise<Map<string, Uint8Array>> {
+  if (!validPluginFolder(folder)) return new Map();
+  const found = pluginFolders(layout, await git.list(head)).find((f) => f.folder === folder);
+  if (!found) return new Map();
+  const files = await readPluginFiles(git, layout, head, folder, [...found.files.keys()]);
+  let total = 0;
+  for (const bytes of files.values()) total += bytes.byteLength;
+  if (total > MAX_PLUGIN_BYTES) throw new RangeError('A plug-in holds at most 20 MB.');
+  return files;
 }
 
 /**

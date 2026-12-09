@@ -23,6 +23,7 @@
     "@cloudflare/workers-oauth-provider": "1.2.4",
     "@penmoss/core": "workspace:*",
     "@penmoss/git-notebook": "workspace:*",
+    "@penmoss/plugin-runner": "workspace:*",
     "@penmoss/ui": "workspace:*"
   },
   "devDependencies": {

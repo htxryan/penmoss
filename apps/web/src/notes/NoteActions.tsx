@@ -49,6 +49,9 @@ function Item({
 /** What the note's side panel shows (T51, A936), or null while it is closed. */
 export type NotePanelTab = 'info' | 'comments' | 'history' | 'graph';
 
+/** A side panel's tab: a note's, or a plug-in's panel on a plug-in item (PEN-296 T3). */
+export type SidePanelTab = NotePanelTab | `panel:${string}`;
+
 /**
  * Every action on the open note, in one menu. On a phone it is the app bar's
  * ⋮, opening as a sheet from the bottom (T36). On wider screens it is the ⋯

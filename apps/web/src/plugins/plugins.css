@@ -40,6 +40,28 @@
   max-width: 28rem;
   text-align: center;
 }
+.plugin-item-viewer {
+  display: flex;
+  flex: 1 1 0;
+  min-height: 0;
+}
+.plugin-item-viewer > .graph-loading,
+.plugin-item-viewer > .plugin-frame-problem {
+  margin: auto;
+}
+/* A plug-in's frame fills what its place gives it (PEN-296 T3). */
+.plugin-frame {
+  flex: 1 1 0;
+  width: 100%;
+  min-height: 0;
+  border: 0;
+  background: var(--pm-bg);
+}
+.plugin-frame-problem {
+  max-width: 28rem;
+  color: var(--pm-muted);
+  text-align: center;
+}
 .plugin-asks {
   margin: 0 0 8px;
   padding-left: 20px;

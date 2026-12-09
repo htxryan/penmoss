@@ -307,6 +307,24 @@ export function appDesktop(options: Options): PenmossDesktop {
     git,
     ...(analytics ? { analytics } : {}),
     clip,
+    // Plug-in frames (PEN-296 T3): the relay signs each frame's grant and serves its runner.
+    frames: {
+      sign: async (request) => {
+        try {
+          const response = await http('/app/frame-grant', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { ...own, 'content-type': 'application/json' },
+            body: JSON.stringify(request),
+          });
+          return response.ok
+            ? ((await response.json()) as { readonly url: string; readonly token: string })
+            : null;
+        } catch {
+          return null;
+        }
+      },
+    },
     ...(relay.desktop.githubToken ? { githubToken: relay.desktop.githubToken } : {}),
     clipboard: {
       write: async (data) => {

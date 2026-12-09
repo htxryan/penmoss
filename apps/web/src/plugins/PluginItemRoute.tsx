@@ -9,7 +9,7 @@ import { displayTitle } from '@penmoss/core/titles';
 import { readTitle, setTitle } from '@penmoss/model/note';
 import type { KindInfo } from '@penmoss/plugins';
 import { Icon } from '@penmoss/ui/icons';
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useCommand, useCommands } from '../commands/hooks';
 import { COPIED_AGENT_REFERENCE, useCopyAgentReference } from '../notes/agent-reference';
@@ -25,6 +25,8 @@ import { closeTabsOfTrashed } from '../tabs/trash';
 import { showToast } from '../toasts/toasts';
 import { trashedNote } from '../trash/trashed';
 import { openNoteWindow } from '../window/open';
+import { PluginFrame } from './frame/PluginFrame';
+import { ItemColumns, type ItemPanelControl } from './ItemPanel';
 import { TurnOnDialog } from './TurnOnDialog';
 import { usePluginRegistry } from './use-plugins';
 import './plugins.css';
@@ -69,6 +71,8 @@ export function PluginItemRoute({ id, kind }: { readonly id: string; readonly ki
   const info = registry.kind(kind);
   const open = useOpenItem(id);
   const title = useTitle(open);
+  /** The side panel, for the viewer's comment calls. */
+  const panelRef = useRef<ItemPanelControl | null>(null);
   if (!info || !open) {
     return (
       <p className="graph-loading" role="status">
@@ -78,20 +82,42 @@ export function PluginItemRoute({ id, kind }: { readonly id: string; readonly ki
     );
   }
   return (
-    <ItemPage id={id} info={info} open={open} title={title}>
-      {info.on ? <ItemViewer info={info} /> : <PluginOff info={info} title={title} />}
+    <ItemPage id={id} info={info} open={open} title={title} panelRef={panelRef}>
+      {info.on ? (
+        <ItemViewer id={id} info={info} open={open} title={title} panelRef={panelRef} />
+      ) : (
+        <PluginOff info={info} title={title} />
+      )}
     </ItemPage>
   );
 }
 
-/** Where the plug-in's viewer goes (T3 puts its frame here). */
-function ItemViewer({ info }: { readonly info: KindInfo }) {
+/** The plug-in's viewer for the item, in its sandboxed frame (T3). */
+function ItemViewer({
+  id,
+  info,
+  open,
+  title,
+  panelRef,
+}: {
+  readonly id: string;
+  readonly info: KindInfo;
+  readonly open: OpenNote;
+  readonly title: string;
+  readonly panelRef: { current: ItemPanelControl | null };
+}) {
+  const registry = usePluginRegistry();
+  const plugin = registry.get(info.pluginId);
+  if (!plugin || !info.manifest) return null;
   return (
-    <div className="empty-state" data-testid="plugin-item-viewer">
-      <Icon name={info.icon} size={24} />
-      <p>
-        {info.pluginName} shows this {info.name.toLowerCase()} here.
-      </p>
+    <div className="plugin-item-viewer" data-testid="plugin-item-viewer">
+      <PluginFrame
+        plugin={plugin}
+        entry={info.manifest.viewer}
+        item={{ id, kind: info.kind, title, doc: open.replica.doc }}
+        title={displayTitle(title)}
+        panel={panelRef}
+      />
     </div>
   );
 }
@@ -143,15 +169,18 @@ function ItemPage({
   info,
   open,
   title,
+  panelRef,
   children,
 }: {
   readonly id: string;
   readonly info: KindInfo;
   readonly open: OpenNote;
   readonly title: string;
+  readonly panelRef: { current: ItemPanelControl | null };
   readonly children: ReactNode;
 }) {
   const notes = useNotes();
+  const registry = usePluginRegistry();
   const quickAccess = useQuickAccess();
   const copyAgentReference = useCopyAgentReference();
   const [renaming, setRenaming] = useState(false);
@@ -197,6 +226,9 @@ function ItemPage({
       >
         <MenuItem icon="pencil" data-event="plugin.item.rename" onClick={() => setRenaming(true)}>
           Rename {info.name}
+        </MenuItem>
+        <MenuItem icon="history" data-command="note.history" onClick={() => run('note.history')}>
+          Version History
         </MenuItem>
         <MenuItem
           icon="agentRef"
@@ -256,7 +288,16 @@ function ItemPage({
             </h2>
           )}
         </div>
-        {children}
+        <ItemColumns
+          id={id}
+          kind={info.kind}
+          title={title}
+          open={open}
+          plugin={registry.get(info.pluginId) ?? null}
+          controlRef={panelRef}
+        >
+          {children}
+        </ItemColumns>
       </section>
     </>
   );

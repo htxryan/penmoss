@@ -19,6 +19,7 @@
     "@penmoss/editor": "workspace:*",
     "@penmoss/embed": "workspace:*",
     "@penmoss/git-notebook": "workspace:*",
+    "@penmoss/plugin-runner": "workspace:*",
     "@penmoss/ui": "workspace:*",
     "@playwright/test": "1.64.1",
     "@types/node": "24.19.2",

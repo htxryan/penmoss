@@ -5,13 +5,15 @@ import { DialogClose } from '../shell/DialogClose';
 import { PickerField, PickerListbox } from '../shell/picker';
 import { ModalOverlay } from '../shell/ModalOverlay';
 import { usePickerList } from '../shell/picker-list';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useSyncExternalStore } from 'react';
 import { displayTitle, type NoteListEntry } from '../notes/list';
 import type { CommandDefinition } from './definitions';
 import { fuzzyMatch, highlightRuns, type FuzzyMatch } from '@penmoss/core/fuzzy';
 import { useCommands, useCommandsVersion } from './hooks';
 import { Kbd } from './Kbd';
 import { useTrackedDialog } from '../analytics/dialog';
+import { recordCommand } from '../analytics/track';
+import { openFrames } from '../plugins/frame/open-frames';
 
 /** The palette (⌘K), Quick Open (⌘P), or New Tab's picker (⌘T, A1594): notes, New Note first. */
 export type PaletteMode = 'all' | 'notes' | 'newTab';
@@ -21,6 +23,19 @@ type Item =
       readonly kind: 'command';
       readonly key: string;
       readonly command: CommandDefinition;
+      readonly match: FuzzyMatch;
+      readonly group: string;
+    }
+  | {
+      /** A plug-in's command (PEN-296 T3), while one of its frames is open where it applies. */
+      readonly kind: 'plugin';
+      readonly key: string;
+      readonly pluginId: string;
+      readonly commandId: string;
+      readonly title: string;
+      readonly pluginName: string;
+      /** The kinds it was asked for (its `when`), or null for any of the plug-in's. */
+      readonly kinds: ReadonlySet<string> | null;
       readonly match: FuzzyMatch;
       readonly group: string;
     }
@@ -55,6 +70,11 @@ export function Palette({ mode, notes, onRunCommand, onOpenNote, onClose }: Pale
   const registry = usePluginRegistry();
   const commands = useCommands();
   const version = useCommandsVersion();
+  const framesVersion = useSyncExternalStore(
+    (listener) => openFrames.subscribe(listener),
+    () => openFrames.version(),
+    () => openFrames.version(),
+  );
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
   const tracked = useTrackedDialog(
@@ -63,6 +83,7 @@ export function Palette({ mode, notes, onRunCommand, onOpenNote, onClose }: Pale
 
   const items = useMemo((): Item[] => {
     void version;
+    void framesVersion;
     const runnable =
       mode === 'all'
         ? [...commands.definitions.values()].filter(
@@ -74,6 +95,27 @@ export function Palette({ mode, notes, onRunCommand, onOpenNote, onClose }: Pale
                 command !== undefined && commands.available(command.id),
             )
           : [];
+    // Plug-ins' commands, while a frame of theirs is open on an item they apply to.
+    const pluginCommands =
+      mode === 'all'
+        ? registry.on().flatMap((plugin) => {
+            const kinds = openFrames.kinds(plugin.id);
+            if (kinds.size === 0) return [];
+            return plugin.manifest.commands.flatMap((command) => {
+              const wanted = command.when ? `${plugin.id}/${command.when.slice(5)}` : null;
+              if (wanted && !kinds.has(wanted)) return [];
+              return [
+                {
+                  pluginId: plugin.id,
+                  commandId: command.id,
+                  title: command.title,
+                  pluginName: plugin.manifest.name,
+                  kinds: wanted ? new Set([wanted]) : null,
+                },
+              ];
+            });
+          })
+        : [];
     const q = query.trim();
     if (!q) {
       const recent = notes.slice(0, mode === 'all' ? RECENT_IN_PALETTE : MAX_RESULTS);
@@ -91,8 +133,17 @@ export function Palette({ mode, notes, onRunCommand, onOpenNote, onClose }: Pale
         match: { score: 0, indices: [] },
         group: command.area,
       }));
+      const pluginItems = pluginCommands.map((command): Item => ({
+        kind: 'plugin',
+        key: `plugin:${command.pluginId}/${command.commandId}`,
+        ...command,
+        match: { score: 0, indices: [] },
+        group: command.pluginName,
+      }));
       // New Tab's picker leads with New Note.
-      return mode === 'newTab' ? [...commandItems, ...noteItems] : [...noteItems, ...commandItems];
+      return mode === 'newTab'
+        ? [...commandItems, ...noteItems]
+        : [...noteItems, ...pluginItems, ...commandItems];
     }
     const found: Item[] = [];
     for (const command of runnable) {
@@ -107,18 +158,35 @@ export function Palette({ mode, notes, onRunCommand, onOpenNote, onClose }: Pale
         });
       }
     }
+    for (const command of pluginCommands) {
+      const match = fuzzyMatch(q, command.title, { scattered: false });
+      if (match) {
+        found.push({
+          kind: 'plugin',
+          key: `plugin:${command.pluginId}/${command.commandId}`,
+          ...command,
+          match,
+          group: 'Commands',
+        });
+      }
+    }
     for (const note of notes) {
       const match = fuzzyMatch(q, displayTitle(note.title), { scattered: false });
       if (match) found.push({ kind: 'note', key: `note:${note.id}`, note, match, group: 'Notes' });
     }
     return found.sort((a, b) => b.match.score - a.match.score).slice(0, MAX_RESULTS);
-  }, [commands, version, mode, notes, query]);
+  }, [commands, version, framesVersion, registry, mode, notes, query]);
 
   const choose = (item: Item | undefined, where?: TabIntent) => {
     if (!item) return;
     tracked.done();
     if (item.kind === 'command') onRunCommand(item.command.id);
-    else if (where) onOpenNote(item.note.id, where);
+    else if (item.kind === 'plugin') {
+      onClose();
+      // Counted as plugin.command, never by its own id (P9).
+      const ran = openFrames.run(item.pluginId, item.commandId, item.kinds);
+      recordCommand({ id: 'plugin.command', source: 'palette', ran });
+    } else if (where) onOpenNote(item.note.id, where);
     // New Tab's picker opens a new tab in front unless ⌘↩ asks for one behind (A1594).
     else if (mode === 'newTab') onOpenNote(item.note.id, 'foreground');
     else onOpenNote(item.note.id);
@@ -184,7 +252,11 @@ export function Palette({ mode, notes, onRunCommand, onOpenNote, onClose }: Pale
               ) : null;
             lastGroup = item.group;
             const title =
-              item.kind === 'command' ? item.command.title : displayTitle(item.note.title);
+              item.kind === 'command'
+                ? item.command.title
+                : item.kind === 'plugin'
+                  ? item.title
+                  : displayTitle(item.note.title);
             return [
               header,
               <div
@@ -193,13 +265,25 @@ export function Palette({ mode, notes, onRunCommand, onOpenNote, onClose }: Pale
                 className="opt"
                 data-kind={item.kind}
                 // A command is counted by its run (source: palette); a note opened, by this id.
-                data-command={item.kind === 'command' ? item.command.id : undefined}
-                data-event={item.kind === 'command' ? undefined : 'palette.note'}
+                data-command={
+                  item.kind === 'command'
+                    ? item.command.id
+                    : item.kind === 'plugin'
+                      ? 'plugin.command'
+                      : undefined
+                }
+                data-event={item.kind === 'note' ? 'palette.note' : undefined}
                 onClick={(event) => choose(item, tabIntentOf(event))}
               >
                 <span className="oic" aria-hidden="true">
                   <Icon
-                    name={item.kind === 'command' ? 'command' : kindIcon(item.note.kind, registry)}
+                    name={
+                      item.kind === 'note'
+                        ? kindIcon(item.note.kind, registry)
+                        : item.kind === 'plugin'
+                          ? 'plugin'
+                          : 'command'
+                    }
                     size={14}
                   />
                 </span>
@@ -209,12 +293,16 @@ export function Palette({ mode, notes, onRunCommand, onOpenNote, onClose }: Pale
                   )}
                   {item.kind === 'command' && query.trim() ? (
                     <span className="p">{item.command.area}</span>
+                  ) : item.kind === 'plugin' && query.trim() ? (
+                    <span className="p" data-user-text="">
+                      {item.pluginName}
+                    </span>
                   ) : null}
                 </span>
                 <span className="os">
                   {item.kind === 'command' ? (
                     <Kbd combo={commands.keysOf(item.command.id)[0]} />
-                  ) : (
+                  ) : item.kind === 'plugin' ? null : (
                     'Note'
                   )}
                 </span>

@@ -247,6 +247,7 @@ interface Invokes {
     (CaptureHotkey & { readonly error?: string }) | null
   >;
   aiStatus: Call<[], DesktopAiStatus | null>;
+  framesSign: Call<[request: unknown], { readonly url: string; readonly token: string } | null>;
   aiSaveKey: Call<
     [key: string],
     | { readonly ok: true; readonly status: DesktopAiStatus }
@@ -433,6 +434,9 @@ export const INVOKE = {
   // description; the key is typed in Settings, in the main window, after a key press or click,
   // and never sent back.
   aiStatus: { channel: 'penmoss:ai:status', from: 'window' },
+  // Plug-in frames (PEN-296 T3): a main or note window asks main to sign a frame's grant; the
+  // request is checked as every platform checks it (signRequest).
+  framesSign: { channel: 'penmoss:frames:sign', from: 'window' },
   aiSaveKey: {
     channel: 'penmoss:ai:save-key',
     from: 'main',

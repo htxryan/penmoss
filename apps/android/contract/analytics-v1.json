@@ -1487,6 +1487,7 @@
       "plugin.turn-on.confirm",
       "plugin.remove.cancel",
       "plugin.remove.confirm",
+      "plugin.panel.toggle",
       "base.cell.check",
       "base.cell.choose",
       "base.cell.edit",
