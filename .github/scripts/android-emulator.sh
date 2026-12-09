@@ -237,8 +237,27 @@ run_tests() {
   local log="${RUNNER_TEMP:-/tmp}/connected-test-$$.log" tries=0 again=0 failed
   while :; do
     tries=$((tries + 1))
+    # This run's results only: an earlier run's would count as tests this one ran.
+    rm -rf "$ROOT/apps/android/app/build/outputs/androidTest-results/connected/debug"
     if (cd "$ROOT/apps/android" && ./gradlew --console=plain :app:connectedDebugAndroidTest "${args[@]}") 2>&1 | tee "$log"; then
-      return 0
+      # Gradle says it passed even when its test runner lost the device before any test ran
+      # ("device 'emulator-5580' not found"): no test ran is a failure, never a pass. Once, it
+      # goes again.
+      if [ "$(ran_tests)" -gt 0 ]; then
+        return 0
+      fi
+      if [ "$tries" -lt 3 ] && grep -q 'not found' "$log"; then
+        say "the test runner lost $SERIAL before any test ran; trying again ($tries of 3)"
+        "$ADB" reconnect offline > /dev/null 2>&1 || true
+        local waited=0
+        while ! registered && [ "$waited" -lt 120 ]; do
+          sleep 1
+          waited=$((waited + 1))
+        done
+        continue
+      fi
+      echo "::error::no instrumented test ran on $SERIAL"
+      return 1
     fi
     if [ "$tries" -lt 3 ] && grep -qE 'Could not resolve|status code 429' "$log" && ! grep -q 'Running tests on devices' "$log"; then
       say "the test runner's jars could not be downloaded; trying again in 60s ($tries of 3)"
@@ -261,6 +280,16 @@ run_tests() {
     fi
     return 1
   done
+}
+
+# How many tests the last run's results hold (0 when the runner never reached the device).
+ran_tests() {
+  local results="$ROOT/apps/android/app/build/outputs/androidTest-results/connected/debug"
+  [ -d "$results" ] || {
+    echo 0
+    return 0
+  }
+  find "$results" -name '*.xml' -exec cat {} + 2> /dev/null | grep -c '<testcase ' || true
 }
 
 # The tests that failed in the last run, as the runner's `class` argument takes them

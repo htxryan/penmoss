@@ -100,6 +100,20 @@ case "$*" in *connectedDebugAndroidTest*)
   fi ;;
 esac
 [ -n "\${STUB_TESTS_FAIL:-}" ] && exit 1
+case "$*" in *connectedDebugAndroidTest*)
+  # STUB_NO_TESTS: Gradle passes though its runner lost the device before any test ran, on the
+  # first run ("1") or every run ("always").
+  if [ -n "\${STUB_NO_TESTS:-}" ]; then
+    lost=$(( $(cat "$STUB_DIR/lost-runs" 2>/dev/null || echo 0) + 1 )); echo $lost >"$STUB_DIR/lost-runs"
+    if [ "$lost" = 1 ] || [ "$STUB_NO_TESTS" = always ]; then
+      echo "Stderr: 'adb: device 'emulator-5580' not found"
+      exit 0
+    fi
+  fi
+  results=app/build/outputs/androidTest-results/connected/debug
+  mkdir -p "$results"
+  printf '%s\\n' '<testsuite>' '<testcase name="passes" classname="app.A" time="1"/>' '</testsuite>' >"$results/TEST-stub.xml" ;;
+esac
 exit 0
 `;
 
@@ -407,6 +421,25 @@ describe(
         /-Pandroid\.testInstrumentationRunnerArguments\.class=app\.A#draws,app\.B#opens$/,
       );
       assert.match(r.stdout, /::warning::a dialog took the focus while the tests ran/);
+    });
+
+    it('fails when no test ran though Gradle says it passed, after trying again', async () => {
+      const f = fixture();
+      await f.makeAvd();
+      const r = await f.run(['test'], { STUB_NO_TESTS: 'always' });
+      assert.notEqual(r.status, 0);
+      assert.match(r.stdout, /::error::no instrumented test ran on emulator-5580/);
+      assert.equal(r.calls.filter((c) => c.includes(':app:connectedDebugAndroidTest')).length, 3);
+      assert.equal(f.emulatorRunning(), false);
+    });
+
+    it('runs the tests again when the runner lost the device before any ran', async () => {
+      const f = fixture();
+      await f.makeAvd();
+      const r = await f.run(['test'], { STUB_NO_TESTS: '1' });
+      assert.equal(r.status, 0, r.stdout);
+      assert.match(r.stdout, /lost emulator-5580 before any test ran/);
+      assert.equal(r.calls.filter((c) => c.includes(':app:connectedDebugAndroidTest')).length, 2);
     });
 
     it('fails when the tests fail again after the dialog, and never runs them a third time', async () => {
