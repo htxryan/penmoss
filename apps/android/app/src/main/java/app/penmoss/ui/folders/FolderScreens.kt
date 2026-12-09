@@ -116,6 +116,9 @@ fun FolderSheet(
     onNewNoteHere: (() -> Unit)? = null,
     /** Makes a base filtered to this folder and opens it (PEN-27); none offered when null. */
     onNewBaseHere: (() -> Unit)? = null,
+    /** New <Kind> Here… for each kind a plug-in on here makes (PEN-296). */
+    newItems: List<app.penmoss.engine.api.PluginKindSummary> = emptyList(),
+    onNewItemHere: (app.penmoss.engine.api.PluginKindSummary) -> Unit = {},
     /** AI Descriptions for this folder (PEN-161): its setting, and Describe Notes Now. */
     ai: FolderAi? = null,
     /** Move to Notebook… and Copy to Notebook… (PEN-217): none offered with no other notebook. */
@@ -133,6 +136,14 @@ fun FolderSheet(
                 onNewNoteHere?.let { SheetAction("New Note Here", "folderAction-newNote", event = "tree.folder-menu.new-note", tracked.done(it)) }
                 // Below New Note Here, as the Mac's folder menu has it (PEN-27).
                 onNewBaseHere?.let { SheetAction(app.penmoss.ui.bases.newBaseWords(here = true), "folderAction-newBase", event = "tree.folder-menu.new-base", tracked.done(it)) }
+                // New Page Here… (PEN-296), below New Base Here, as on the Mac.
+                for (kind in newItems) {
+                    if (kind.kind == app.penmoss.ui.plugins.PAGES_KIND) {
+                        SheetAction(app.penmoss.ui.plugins.newItemHere(kind), "folderAction-new-${kind.id}", event = "tree.folder-menu.new-item.page", tracked.done { onNewItemHere(kind) })
+                    } else {
+                        SheetAction(app.penmoss.ui.plugins.newItemHere(kind), "folderAction-new-${kind.id}", event = "tree.folder-menu.new-item", tracked.done { onNewItemHere(kind) })
+                    }
+                }
                 // The web's name for it, beside New Note Here (T53 item 12).
                 SheetAction("New Folder Here", "folderAction-subfolder", event = "tree.folder-menu.new-folder", tracked.done(onNewSubfolder))
                 SheetAction("Rename", "folderAction-rename", event = "tree.folder-menu.rename", tracked.done(onRename))
@@ -576,6 +587,7 @@ internal fun NavGraphBuilder.folderRoutes(root: RootUi) {
             newFolder = { root.folderNaming = FolderNaming.Create(folderId) },
             sort = { if (folderId != null) root.sortFolder(folderId, it) },
             newBase = { root.newBase(folderId) },
+            newPage = { root.newPage(folderId) },
         )
         val contents by remember(folderId) {
             combine(graph.store.editor.observeList(), graph.store.folders.observeFolders(), graph.store.folders.observeRootSortMode()) { notes, folders, mode ->
@@ -622,6 +634,8 @@ internal fun NavGraphBuilder.folderRoutes(root: RootUi) {
             onSort = { if (folderId != null) root.sortFolder(folderId, it) },
             onNewFolder = { root.folderNaming = FolderNaming.Create(folderId) },
             onNewBase = { root.newBase(folderId) },
+            newItems = root.creatable,
+            onNewItem = { root.newItem(folderId, it) },
             onRenameFolder = { if (folderId != null) root.folderNaming = FolderNaming.Rename(folderId, contents.name) },
             onMoveFolderTo = { if (folderId != null) root.choosing = Choosing.MoveFolder(folderId, contents.name) },
             onDeleteFolder = { if (folderId != null) root.askDeleteFolder(folderId) },

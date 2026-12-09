@@ -160,6 +160,8 @@ internal fun NavGraphBuilder.homeRoutes(root: RootUi, sync: SyncLine) {
                 // Folders at the top level (T40 P4, NT2–NT7).
                 onNewFolder = { root.folderNaming = FolderNaming.Create(null) },
                 onNewBase = { root.newBase(null) },
+                newItems = root.creatable,
+                onNewItem = { root.newItem(null, it) },
                 onSort = { root.sortFolder(null, it) },
                 onReorder = { root.homeReordering = it },
                 onMoveFolder = root::reorderFolder,

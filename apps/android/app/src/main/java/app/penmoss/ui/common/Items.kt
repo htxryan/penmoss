@@ -2,6 +2,7 @@ package app.penmoss.ui.common
 
 import androidx.compose.runtime.Immutable
 import app.penmoss.data.BASE_KIND
+import app.penmoss.data.isPluginKind
 import app.penmoss.data.FolderEntity
 import app.penmoss.data.NoteListRow
 import app.penmoss.engine.tree.FolderRow
@@ -22,6 +23,8 @@ data class NoteItem(
     val updatedAt: Long = 0,
     /** A base (PEN-27): its own icon, and it opens to its table. */
     val base: Boolean = false,
+    /** A plug-in's item (PEN-296): its kind, `app.penmoss.pages/page`, whose icon it shows. */
+    val kind: String? = null,
 )
 
 /** A folder as the lists show it. */
@@ -65,6 +68,7 @@ object Items {
         date = if (row.updatedAt > 0) dates.label(row.updatedAt) else "",
         updatedAt = row.updatedAt,
         base = row.kind == BASE_KIND,
+        kind = row.kind.takeIf(::isPluginKind),
     )
 
     /** A folder's subfolders and notes in the order every client shows them (A17). */

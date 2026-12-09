@@ -15,6 +15,7 @@
  */
 import { parseAiSetting, type AiSetting } from '@penmoss/core/ai-description';
 import * as Y from '@y/y';
+import { isPluginKind, type PluginKind } from './plugin-kind';
 
 const NOTE_TITLE = 'title';
 export const NOTE_META = 'meta';
@@ -24,10 +25,16 @@ export const META_DESCRIPTION = 'description';
 export const AI_DESCRIPTION_ATTR = 'aiDescription';
 
 /**
- * What a document is: a note, a daily or weekly note, or a base (PEN-27, B3), a saved query over
- * notes whose definition `./base` keeps and which renders as `Name.base`, never as a note.
+ * What a document is: a note, a daily or weekly note, a base (PEN-27, B3), a saved query over
+ * notes whose definition `./base` keeps and which renders as `Name.base`, never as a note, or a
+ * plug-in's item (PEN-296, `./item`), `<plugin id>/<kind id>`, rendered as a directory.
  */
-export type NoteKind = 'note' | 'daily' | 'weekly' | 'base';
+export type NoteKind = 'note' | 'daily' | 'weekly' | 'base' | PluginKind;
+
+/** Whether a document of this kind is a note with a body (a note, daily or weekly), not a base or item. */
+export function isNoteKind(kind: NoteKind | undefined): boolean {
+  return kind === undefined || kind === 'note' || kind === 'daily' || kind === 'weekly';
+}
 
 export interface NoteIdentity {
   readonly id: string;
@@ -88,7 +95,9 @@ export function readIdentity(doc: Y.Doc): Partial<NoteIdentity> {
     ...(typeof created === 'string' ? { created } : {}),
     ...(kind === 'note' || kind === 'daily' || kind === 'weekly' || kind === 'base'
       ? { kind }
-      : {}),
+      : isPluginKind(kind)
+        ? { kind }
+        : {}),
     ...(typeof period === 'string' ? { period } : {}),
   };
 }

@@ -14,6 +14,7 @@ import { isDeleted, readIdentity } from '@penmoss/model/note';
 import { propertyTypesOf, propertyValuesOf } from '@penmoss/model/properties';
 import type { PropertyType, PropertyValue } from '@penmoss/core/properties';
 import { readWorkspace } from '@penmoss/model/workspace';
+import { isPluginKind } from '@penmoss/model/plugin-kind';
 import * as Y from '@y/y';
 import type { GitNotebookEngine } from '../engine';
 import { NotebookOpError, type NotebookOps } from '../ops';
@@ -24,6 +25,12 @@ import { changedAtOf } from '../render';
  * A refusal, as the notes API answers one: a status and `{ error: { code, message, details } }`
  * (Android's engine page, the MCP tools and the CLI all read it).
  */
+/** What a list takes beside notes: bases (PEN-27) and plug-in items (PEN-296). */
+export interface ListOptions {
+  readonly bases?: boolean;
+  readonly items?: boolean;
+}
+
 export class LocalError extends Error {
   constructor(
     readonly status: number,
@@ -146,18 +153,21 @@ export class NoteCatalog {
    * left out unless `bases`: search, tags, links and the note tools list notes, and a base is
    * not one.
    */
-  all(options: { readonly bases?: boolean } = {}): NoteInfo[] {
+  all(options: ListOptions = {}): NoteInfo[] {
     const out: NoteInfo[] = [];
     for (const entry of readWorkspace(this.workspace).notes) {
       if (isPurged(this.workspace, entry.id)) continue;
       const info = this.info(entry.id, entry.folderId);
-      if (info && (options.bases || info.kind !== 'base')) out.push(info);
+      if (!info) continue;
+      if (info.kind === 'base' ? options.bases : isPluginKind(info.kind) ? options.items : true) {
+        out.push(info);
+      }
     }
     return out;
   }
 
-  /** Every note not in Trash (bases too when `bases`). */
-  live(options: { readonly bases?: boolean } = {}): NoteInfo[] {
+  /** Every note not in Trash (bases and plug-in items too when asked). */
+  live(options: ListOptions = {}): NoteInfo[] {
     return this.all(options).filter((note) => !note.deleted);
   }
 
@@ -177,7 +187,10 @@ export class NoteCatalog {
     return { doc: this.ops.note(id)!, info };
   }
 
-  /** A note this notebook holds, never a base (`is_base`): what the note tools read and edit. */
+  /**
+   * A note this notebook holds, never a base (`is_base`) or a plug-in item (`is_item`, PEN-296):
+   * what the note tools read and edit.
+   */
   requireNote(id: string): { doc: Y.Doc; info: NoteInfo } {
     const found = this.require(id);
     if (found.info.kind === 'base') {
@@ -185,6 +198,14 @@ export class NoteCatalog {
         422,
         'is_base',
         'That is a base, not a note: read and change it with the base tools',
+      );
+    }
+    if (isPluginKind(found.info.kind)) {
+      const kind = found.info.kind.slice(found.info.kind.indexOf('/') + 1);
+      throw new LocalError(
+        422,
+        'is_item',
+        `That is a ${kind}, not a note: read and change it with the ${kind} tools (read_${kind.replace(/-/g, '_')})`,
       );
     }
     return found;

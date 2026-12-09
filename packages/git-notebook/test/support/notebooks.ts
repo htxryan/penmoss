@@ -123,7 +123,7 @@ export function testNotebook(
       for (const [path, blob] of remote.commits.get(head)!.tree) {
         if (
           !path.startsWith(root) ||
-          !(path.endsWith('.md') || path.endsWith('.base')) ||
+          !(path.endsWith('.md') || path.endsWith('.base') || /\.page\//.test(path)) ||
           path.startsWith(`${root}.penmoss/`)
         )
           continue;

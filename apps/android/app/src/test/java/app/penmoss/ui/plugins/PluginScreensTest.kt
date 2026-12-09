@@ -1,0 +1,272 @@
+package app.penmoss.ui.plugins
+
+import android.content.Context
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
+import androidx.navigation.compose.rememberNavController
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.penmoss.DeviceGraph
+import app.penmoss.NotebookGraph
+import app.penmoss.TestGraphs
+import app.penmoss.data.PenmossDatabase
+import app.penmoss.engine.api.ChangedNote
+import app.penmoss.engine.api.ChangesPage
+import app.penmoss.engine.api.HttpPenmossApi
+import app.penmoss.engine.api.NotebookApi
+import app.penmoss.engine.api.PluginsSummary
+import app.penmoss.stopMainScope
+import app.penmoss.ui.common.Items
+import app.penmoss.ui.common.NoteItem
+import app.penmoss.ui.common.NoteRowView
+import app.penmoss.ui.common.PenmossTheme
+import app.penmoss.ui.common.PluginKinds
+import app.penmoss.ui.settings.SettingsHost
+import java.io.File
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.OkHttpClient
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * Plug-ins on the phone (PEN-296): Settings → Plug-Ins, a plug-in's item and the kind icon in
+ * lists, drawn from what the engine page answers (`apps/android/contract/plugins-v1.json`, written
+ * by the page's own test): Pages, which comes with Penmoss; Timeline, a notebook plug-in allowed
+ * less than it now asks, so paused; and a folder whose manifest can't load.
+ */
+@RunWith(AndroidJUnit4::class)
+class PluginScreensTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val context: Context = ApplicationProvider.getApplicationContext()
+    private val contractFile = System.getProperty("penmoss.contract")?.let { File(it).resolveSibling("plugins-v1.json") } ?: File("../contract/plugins-v1.json")
+
+    /** The page's answer, decoded as strictly as can be: a key Kotlin doesn't know fails here. */
+    private val contract = Json { ignoreUnknownKeys = false }.decodeFromString(PluginsSummary.serializer(), contractFile.readText())
+    private val asked = CopyOnWriteArrayList<String>()
+    private val renamed = CopyOnWriteArrayList<Pair<String, String>>()
+    private val removed = CopyOnWriteArrayList<String>()
+    private val page = "01JPAGE0000000000000000000"
+
+    private val api = object : NotebookApi by HttpPenmossApi("http://127.0.0.1:9/", OkHttpClient()) {
+        /** The contract's answer, with Pages and Timeline as this phone's states say (the web's rules). */
+        override suspend fun plugins(states: String): PluginsSummary {
+            asked += states
+            val state = Json.parseToJsonElement(states).jsonObject
+            fun on(id: String) = state[id]?.jsonObject?.get("on")?.jsonPrimitive?.boolean
+            return contract.copy(
+                plugins = contract.plugins.filter { it.folder == null || it.folder !in removed }.map { plugin ->
+                    when (plugin.id) {
+                        "app.penmoss.pages" -> plugin.copy(status = if (on(plugin.id) == false) "off" else "on")
+                        else -> {
+                            val allowed = state[plugin.id]?.jsonObject?.get("network")?.jsonArray?.map { it.jsonPrimitive.content }.orEmpty()
+                            plugin.copy(
+                                status = when {
+                                    on(plugin.id) != true -> "off"
+                                    allowed.containsAll(plugin.network) -> "on"
+                                    else -> "paused"
+                                },
+                            )
+                        }
+                    }
+                },
+                broken = contract.broken.filter { it.folder !in removed },
+            )
+        }
+
+        override suspend fun renameItem(id: String, title: String) {
+            renamed += id to title
+        }
+
+        override suspend fun removePlugin(folder: String) {
+            removed += folder
+        }
+    }
+
+    private val device = DeviceGraph(context, database = PenmossDatabase.inMemory(context), box = TestGraphs.box)
+    private val graph = NotebookGraph(context, device, PenmossDatabase.inMemory(context), "local-test", "01JBN00000000000000000TEST", "Work", api)
+
+    @After
+    fun close() {
+        stopMainScope(graph.device.scope)
+        graph.database.close()
+        graph.device.database.close()
+    }
+
+    private fun states() = runBlocking { Json.parseToJsonElement(graph.store.settings.pluginStatesNow()).jsonObject }
+
+    private fun await(tag: String) = compose.waitUntil(5_000) { compose.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+
+
+    @Test
+    fun theEnginePagesAnswerDecodesAndEachKindHasAnIcon() {
+        assertEquals(listOf("app.penmoss.pages", "com.example.timeline"), contract.plugins.map { it.id })
+        assertEquals(listOf("on", "paused"), contract.plugins.map { it.status })
+        assertEquals(listOf("odd"), contract.broken.map { it.folder })
+        assertEquals("New Page…", contract.plugins[0].kinds.single().newTitle)
+        // Every kind's icon is one the phone draws, never the fallback by accident.
+        for (kind in contract.plugins.flatMap { it.kinds }) assertTrue(kind.icon, kind.icon in app.penmoss.ui.common.KIND_ICON_SHAPES)
+        assertEquals("New Page Here…", newItemHere(contract.plugins[0].kinds.single()))
+        assertEquals("an outline", aKind("Outline"))
+        assertEquals("a page", aKind("Page"))
+    }
+
+    @Test
+    fun aListShowsAnItemWithItsKindsIconAndAnUnknownKindByItsName() {
+        compose.setContent {
+            PenmossTheme {
+                androidx.compose.foundation.layout.Column {
+                    NoteRowView(NoteItem("p", "Launch Plan", "", "Today", kind = "app.penmoss.pages/page"), onOpen = {})
+                    NoteRowView(NoteItem("m", "Ideas", "", "Today", kind = "com.gone.thing/mind-map"), onOpen = {})
+                    NoteRowView(NoteItem("n", "Plain", "", "Today"), onOpen = {})
+                }
+            }
+        }
+        compose.onNodeWithContentDescription("Page").assertExists()
+        compose.onNodeWithContentDescription("Mind Map").assertExists()
+        assertEquals(2, compose.onAllNodesWithTag("kindIcon", useUnmergedTree = true).fetchSemanticsNodes().size)
+        assertEquals("file", PluginKinds.look("com.gone.thing/mind-map").icon)
+    }
+
+    private fun showSettings() {
+        compose.setContent {
+            PenmossTheme {
+                PluginsSettingsRoute(SettingsHost(device, rememberNavController(), context, notebook = graph), onBack = {})
+            }
+        }
+        await("pluginRow-app.penmoss.pages")
+    }
+
+    @Test
+    fun settingsListsTheNotebooksPluginsWithWhatEachAddsAndAsks() {
+        showSettings()
+        compose.onNodeWithText("In This Notebook").assertExists()
+        compose.onNodeWithTag("pluginRow-app.penmoss.pages").assertIsOn()
+        compose.onNodeWithText("Comes with Penmoss.", substring = true).assertExists()
+        // Pages comes with Penmoss: it can be turned off, never removed.
+        compose.onAllNodesWithTag("pluginRemove-app.penmoss.pages").fetchSemanticsNodes().let { assertTrue(it.isEmpty()) }
+        compose.onNodeWithTag("pluginRow-com.example.timeline").assertIsOff()
+        compose.onNodeWithText("From Example, 0.1.0.", substring = true).assertExists()
+        compose.onNodeWithTag("pluginBroken-odd").performScrollTo()
+        compose.onNodeWithText("Can’t load: its penmoss-plugin.json needs fixing.").assertExists()
+    }
+
+    @Test
+    fun turningPagesOffIsKeptOnThisPhoneAndTurnOnAsksFirst() {
+        showSettings()
+        compose.onNodeWithTag("pluginRow-app.penmoss.pages").performClick()
+        compose.waitUntil(5_000) { states()["app.penmoss.pages"]?.jsonObject?.get("on")?.jsonPrimitive?.boolean == false }
+        compose.waitUntil(5_000) { runCatching { compose.onNodeWithTag("pluginRow-app.penmoss.pages").assertIsOff() }.isSuccess }
+
+        // Turning it on again asks, with what it may reach, before it runs here.
+        compose.onNodeWithTag("pluginRow-app.penmoss.pages").performClick()
+        await("pluginTurnOn")
+        compose.onNodeWithText("Turn On Pages?").assertExists()
+        assertEquals(contract.plugins[0].asks.size, compose.onAllNodesWithTag("pluginAsk").fetchSemanticsNodes().size)
+        compose.onNodeWithTag("pluginTurnOnConfirm").performClick()
+        compose.waitUntil(5_000) { states()["app.penmoss.pages"]?.jsonObject?.get("on")?.jsonPrimitive?.boolean == true }
+        val granted = states().getValue("app.penmoss.pages").jsonObject
+        assertEquals(listOf("comments", "contentFrames"), granted.getValue("permissions").jsonArray.map { it.jsonPrimitive.content })
+        compose.waitUntil(5_000) { runCatching { compose.onNodeWithTag("pluginRow-app.penmoss.pages").assertIsOn() }.isSuccess }
+    }
+
+    @Test
+    fun aPausedPluginSaysWhyAndTurningItOnAllowsWhatItAsksNow() {
+        runBlocking {
+            graph.store.settings.keepPluginStates("""{"com.example.timeline":{"on":true,"permissions":["bases"],"network":[]}}""")
+        }
+        showSettings()
+        await("pluginPaused")
+        compose.onNodeWithTag("pluginRow-com.example.timeline").assertIsOff()
+        compose.onNodeWithTag("pluginRow-com.example.timeline").performClick()
+        await("pluginTurnOn")
+        compose.onNodeWithText("Turn On Timeline?").assertExists()
+        compose.onNodeWithTag("pluginTurnOnConfirm").performClick()
+        compose.waitUntil(5_000) {
+            states()["com.example.timeline"]?.jsonObject?.get("network")?.jsonArray?.map { it.jsonPrimitive.content } == listOf("api.example.com")
+        }
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("pluginPaused", useUnmergedTree = true).fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithTag("pluginRow-com.example.timeline").assertIsOn()
+    }
+
+    @Test
+    fun removeAsksFirstThenTakesTheFolderOutOfTheNotebook() {
+        showSettings()
+        compose.onNodeWithTag("pluginRemove-com.example.timeline").performScrollTo().performClick()
+        await("pluginRemove")
+        compose.onNodeWithText("Remove Timeline?").assertExists()
+        compose.onNodeWithText("Its folder, .penmoss/plugins/timeline, leaves the notebook on every device.", substring = true).assertExists()
+        compose.onNodeWithText("Cancel").performClick()
+        assertTrue(removed.isEmpty())
+
+        compose.onNodeWithTag("pluginRemove-com.example.timeline").performScrollTo().performClick()
+        await("pluginRemoveConfirm")
+        compose.onNodeWithTag("pluginRemoveConfirm").performClick()
+        compose.waitUntil(15_000) { removed.toList() == listOf("timeline") }
+        compose.waitUntil(15_000) { compose.onAllNodesWithTag("pluginRow-com.example.timeline").fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithText("Removed Timeline").assertExists()
+    }
+
+    private fun showItem(title: String = "Launch Plan") {
+        runBlocking {
+            graph.store.saveChanges(ChangesPage(1, notes = listOf(ChangedNote(page, 1, title, "", 10, seq = 1, kind = "app.penmoss.pages/page"))))
+        }
+        compose.setContent {
+            PenmossTheme { PluginItemRoute(graph, page, "app.penmoss.pages/page", onBack = {}) }
+        }
+        compose.waitUntil(5_000) { runCatching { compose.onNodeWithTag("pluginItemTitle").assertTextEquals(Items.noteTitle(title)) }.isSuccess }
+    }
+
+    @Test
+    fun anItemShowsItsTitleAndItsKindsActions() {
+        showItem()
+        await("pluginItemViewer")
+        compose.onNodeWithContentDescription("Page Actions").performClick()
+        await("pluginItemActionsSheet")
+        for (action in listOf("Rename Page", "Pin to Quick Access", "Copy Agent Reference", "Move to Folder…", "History", "Move to Trash")) {
+            compose.onNodeWithText(action).assertExists()
+        }
+        compose.onNodeWithTag("pluginItemRename").performClick()
+        await("pluginRenameField")
+        compose.onNodeWithText("Rename Page").assertExists()
+        compose.onNodeWithTag("pluginRenameField").performTextReplacement("  Launch Plan 2027 ")
+        compose.onNodeWithTag("pluginRenameSave").performClick()
+        compose.waitUntil(5_000) { renamed.isNotEmpty() }
+        assertEquals(listOf(page to "Launch Plan 2027"), renamed.toList())
+    }
+
+    @Test
+    fun anItemWhosePluginIsOffSaysSoAndOffersTurnOn() {
+        runBlocking { graph.store.settings.keepPluginStates("""{"app.penmoss.pages":{"on":false,"permissions":[],"network":[]}}""") }
+        showItem()
+        await("pluginItemOff")
+        compose.onNodeWithTag("pluginItemOff").assertTextEquals("Launch Plan is a page, from Pages.")
+        compose.onNodeWithText("Pages is turned off here.").assertExists()
+        compose.onNodeWithTag("pluginItemTurnOn").assertTextEquals("Turn On Pages…").performClick()
+        await("pluginTurnOn")
+        compose.onNodeWithTag("pluginTurnOnConfirm").performClick()
+        await("pluginItemViewer")
+        assertFalse(compose.onAllNodesWithTag("pluginItemOff").fetchSemanticsNodes().isNotEmpty())
+    }
+}

@@ -72,6 +72,9 @@ internal object SettingsRoutes {
     /** A notebook's page (PEN-146), on a tab: overview, sync or git. */
     const val NOTEBOOK = "settings/git/{id}?tab={tab}"
     const val AGENT_ACTIVITY = AgentActivityRoutes.ACTIVITY
+
+    /** Settings → Plug-Ins (PEN-296): each notebook's plug-ins on this phone. */
+    const val PLUGINS = "settings/plugins"
     const val STORAGE = "settings/storage"
     const val GITHUB = "settings/github"
 
@@ -209,6 +212,7 @@ internal fun settingsGroups(
         put("shortcuts", shortcutsSummary(settings) to CommandRoutes.SHORTCUTS)
         put("ai-descriptions", ai to SettingsRoutes.AI)
         put("git", app.penmoss.git.gitSummary(notebooks.size) to CommandRoutes.GIT_NOTEBOOKS)
+        put("plugins", "Pages and the notebooks’ own" to SettingsRoutes.PLUGINS)
         put("agent-activity", agentActivity to SettingsRoutes.AGENT_ACTIVITY)
         put("storage", (storage ?: "Counting…") to SettingsRoutes.STORAGE)
         put("github", github to SettingsRoutes.GITHUB)
@@ -506,6 +510,8 @@ internal fun NavGraphBuilder.settingsRoutes(host: SettingsHost) {
     composable(SettingsRoutes.HOME) { entry -> SettingsHomeRoute(host, onBack = back(entry)) }
     // What agents changed, across notebooks, with Undo (T42, A561; #172, A920; PEN-146).
     composable(SettingsRoutes.AGENT_ACTIVITY) { entry -> AgentActivityRoute(device, onBack = back(entry)) }
+    // Settings → Plug-Ins (PEN-296, A1810): every notebook's, on this phone.
+    composable(SettingsRoutes.PLUGINS) { entry -> app.penmoss.ui.plugins.PluginsSettingsRoute(host, onBack = back(entry)) }
     // Settings → All Notebooks (T50 G7, A856; PEN-146): the app's hub, from a notebook's screens too.
     composable(CommandRoutes.GIT_NOTEBOOKS) { entry ->
         val settings by device.settings.collectAsStateWithLifecycle()

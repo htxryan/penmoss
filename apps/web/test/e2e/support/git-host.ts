@@ -214,9 +214,11 @@ export interface SeedNote {
   readonly folder?: string;
   /** Its properties (PEN-268), as the Metadata tab would set them. */
   readonly properties?: Readonly<Record<string, PropertyValue>>;
-  /** `base` for a base (PEN-27), with its definition. */
-  readonly kind?: 'base';
+  /** `base` for a base (PEN-27), with its definition; a plug-in's kind for its item (PEN-296). */
+  readonly kind?: string;
   readonly base?: BaseDefinition;
+  /** A plug-in item's extension and files (PEN-296), with a plug-in `kind`. */
+  readonly item?: { readonly ext: string; readonly files?: Readonly<Record<string, string>> };
 }
 
 /** A notebook another writer made and pushed, then added on the stand-in Mac. */
@@ -629,6 +631,8 @@ export class GitHost {
       readonly images?: readonly Uint8Array[];
       /** The notebook's property schema (PEN-267): Selects with their options. */
       readonly schema?: Readonly<Record<string, PropertySchemaEntry>>;
+      /** Plug-in folders in `.penmoss/plugins/` (PEN-296): folder → path → text. */
+      readonly plugins?: Readonly<Record<string, Readonly<Record<string, string>>>>;
     } = {},
   ): Promise<SeededNotebook> {
     const name = options.name ?? 'Notes';
@@ -654,7 +658,9 @@ export class GitHost {
     }
     for (const { folder, properties, ...note } of options.notes ?? []) {
       const id = ops.createNote(
-        folder && note.folderId === undefined ? { ...note, folderId: folderAt(folder) } : note,
+        (folder && note.folderId === undefined
+          ? { ...note, folderId: folderAt(folder) }
+          : note) as Parameters<typeof ops.createNote>[0],
       );
       const doc = engine.replica.ensureNote(id);
       for (const [name, value] of Object.entries(properties ?? {})) setProperty(doc, name, value);
@@ -663,6 +669,13 @@ export class GitHost {
     await engine.save();
     const report = await engine.sync();
     if (!report.commit) throw new Error('The seed made no commit.');
+    const text = new TextEncoder();
+    for (const [folder, files] of Object.entries(options.plugins ?? {})) {
+      await engine.setPluginFolder(
+        folder,
+        new Map(Object.entries(files).map(([path, value]) => [path, text.encode(value)] as const)),
+      );
+    }
     return { info: added, remote, noteIds, folderIds };
   }
 

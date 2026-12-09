@@ -1,0 +1,305 @@
+/**
+ * A plug-in item's page (PEN-296): its title in the app bar and the actions a base has (Rename,
+ * Copy Agent Reference, Quick Access, New Window, Move to Folder…, Move to Trash), around the
+ * plug-in's viewer. While its plug-in is off here, or isn't in this notebook, it says so and
+ * offers to turn it on (T1).
+ */
+import { MAX_QUICK_ACCESS } from '@penmoss/core/quick-access';
+import { displayTitle } from '@penmoss/core/titles';
+import { readTitle, setTitle } from '@penmoss/model/note';
+import type { KindInfo } from '@penmoss/plugins';
+import { Icon } from '@penmoss/ui/icons';
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { useCommand, useCommands } from '../commands/hooks';
+import { COPIED_AGENT_REFERENCE, useCopyAgentReference } from '../notes/agent-reference';
+import { useNotes } from '../notes/hooks';
+import type { OpenNote } from '../notes/open-note';
+import { useQuickAccess } from '../notes/quick-access';
+import { navigate } from '../router';
+import { useSource } from '../sources/hooks';
+import { AppBar } from '../shell/AppBar';
+import { Menu, MenuItem } from '../shell/Menu';
+import { useStripEnd } from '../tabs/hooks';
+import { closeTabsOfTrashed } from '../tabs/trash';
+import { showToast } from '../toasts/toasts';
+import { trashedNote } from '../trash/trashed';
+import { openNoteWindow } from '../window/open';
+import { TurnOnDialog } from './TurnOnDialog';
+import { usePluginRegistry } from './use-plugins';
+import './plugins.css';
+
+/** Opens the item's document while the page shows; null until it is ready. */
+function useOpenItem(id: string): OpenNote | null {
+  const notes = useNotes();
+  const [open, setOpen] = useState<OpenNote | null>(null);
+  useEffect(() => {
+    const note = notes.openNote(id);
+    let live = true;
+    void note.ready.then(() => {
+      if (live) setOpen(note);
+    });
+    return () => {
+      live = false;
+      setOpen(null);
+      note.close();
+    };
+  }, [notes, id]);
+  return open;
+}
+
+function useTitle(open: OpenNote | null): string {
+  const read = () => (open ? readTitle(open.replica.doc) : '');
+  const subscribe = (listener: () => void) => {
+    if (!open) return () => undefined;
+    open.replica.doc.on('update', listener);
+    return () => open.replica.doc.off('update', listener);
+  };
+  return useSyncExternalStore(subscribe, read, read);
+}
+
+/** What a kind is called in a sentence: “a page”, “an outline”. */
+function aKind(name: string): string {
+  const lower = name.toLowerCase();
+  return /^[aeiou]/.test(lower) ? `an ${lower}` : `a ${lower}`;
+}
+
+export function PluginItemRoute({ id, kind }: { readonly id: string; readonly kind: string }) {
+  const registry = usePluginRegistry();
+  const info = registry.kind(kind);
+  const open = useOpenItem(id);
+  const title = useTitle(open);
+  if (!info || !open) {
+    return (
+      <p className="graph-loading" role="status">
+        <span className="spinner" aria-hidden="true" />
+        Opening…
+      </p>
+    );
+  }
+  return (
+    <ItemPage id={id} info={info} open={open} title={title}>
+      {info.on ? <ItemViewer info={info} /> : <PluginOff info={info} title={title} />}
+    </ItemPage>
+  );
+}
+
+/** Where the plug-in's viewer goes (T3 puts its frame here). */
+function ItemViewer({ info }: { readonly info: KindInfo }) {
+  return (
+    <div className="empty-state" data-testid="plugin-item-viewer">
+      <Icon name={info.icon} size={24} />
+      <p>
+        {info.pluginName} shows this {info.name.toLowerCase()} here.
+      </p>
+    </div>
+  );
+}
+
+/** “Garden Dashboard is a page, from Pages.” and Turn On Pages… */
+function PluginOff({ info, title }: { readonly info: KindInfo; readonly title: string }) {
+  const registry = usePluginRegistry();
+  const notebookId = useSource()?.id;
+  const plugin = registry.get(info.pluginId);
+  const [asking, setAsking] = useState(false);
+  return (
+    <div className="empty-state plugin-off" data-testid="plugin-item-off">
+      <Icon name={info.icon} size={24} />
+      <p>
+        <span data-user-text="">{displayTitle(title)}</span> is {aKind(info.name)}, from{' '}
+        <span data-user-text="">{info.pluginName}</span>.
+      </p>
+      {plugin ? (
+        <>
+          <p>
+            {plugin.status === 'paused'
+              ? `${plugin.manifest.name} now asks for more than it was allowed here.`
+              : `${plugin.manifest.name} is turned off here.`}
+          </p>
+          <button
+            type="button"
+            className="btn primary"
+            data-ui="menu"
+            aria-haspopup="dialog"
+            data-event="plugin.item.turn-on"
+            data-testid="plugin-item-turn-on"
+            onClick={() => setAsking(true)}
+          >
+            Turn On <span data-user-text="">{plugin.manifest.name}</span>…
+          </button>
+        </>
+      ) : (
+        <p>That plug-in isn’t in this notebook, so it can’t open here.</p>
+      )}
+      {asking && plugin && notebookId ? (
+        <TurnOnDialog notebookId={notebookId} plugin={plugin} onClose={() => setAsking(false)} />
+      ) : null}
+    </div>
+  );
+}
+
+function ItemPage({
+  id,
+  info,
+  open,
+  title,
+  children,
+}: {
+  readonly id: string;
+  readonly info: KindInfo;
+  readonly open: OpenNote;
+  readonly title: string;
+  readonly children: ReactNode;
+}) {
+  const notes = useNotes();
+  const quickAccess = useQuickAccess();
+  const copyAgentReference = useCopyAgentReference();
+  const [renaming, setRenaming] = useState(false);
+  useCommand('note.delete', () => {
+    const done = notes.deleteNote(id);
+    if (!closeTabsOfTrashed([id])) navigate('/');
+    trashedNote.set({ notes: [{ id, title }], done, from: notes });
+  });
+  useCommand('note.copyAgentReference', () => {
+    void copyAgentReference(id).then((done) =>
+      showToast({
+        text: done ? COPIED_AGENT_REFERENCE : 'Could not copy the agent reference',
+        tone: done ? 'done' : 'error',
+        testId: 'copy-status',
+      }),
+    );
+  });
+  useCommand(
+    'note.pinQuickAccess',
+    () => {
+      if (!quickAccess.toggle(id)) {
+        showToast({
+          text: `Quick Access is full: it holds ${MAX_QUICK_ACCESS} notes. Unpin one to pin this ${info.name.toLowerCase()}.`,
+          tone: 'error',
+        });
+      }
+    },
+    () => quickAccess.canChange,
+  );
+  useCommand('note.openInNewWindow', () => openNoteWindow(id));
+  const commands = useCommands();
+  const run = (command: string) => commands.run(command);
+  const stripEnd = useStripEnd();
+  const pinned = quickAccess.ids.includes(id);
+  const actions = (
+    <div className="note-actions" data-testid="plugin-item-actions">
+      <Menu
+        label={`${info.name} Actions`}
+        icon="more"
+        iconSize={18}
+        data-event="plugin.item.actions.open"
+        testId="plugin-item-menu"
+      >
+        <MenuItem icon="pencil" data-event="plugin.item.rename" onClick={() => setRenaming(true)}>
+          Rename {info.name}
+        </MenuItem>
+        <MenuItem
+          icon="agentRef"
+          data-command="note.copyAgentReference"
+          onClick={() => run('note.copyAgentReference')}
+        >
+          Copy Agent Reference
+        </MenuItem>
+        <div className="menu-sep" role="separator" />
+        <MenuItem
+          icon="pin"
+          data-command="note.pinQuickAccess"
+          onClick={() => run('note.pinQuickAccess')}
+        >
+          {pinned ? 'Unpin from Quick Access' : 'Pin to Quick Access'}
+        </MenuItem>
+        <MenuItem
+          icon="windowNew"
+          data-command="note.openInNewWindow"
+          onClick={() => run('note.openInNewWindow')}
+        >
+          Open in New Window
+        </MenuItem>
+        <MenuItem icon="folder" data-command="note.move" onClick={() => run('note.move')}>
+          Move to Folder…
+        </MenuItem>
+        <MenuItem icon="trash" danger data-command="note.delete" onClick={() => run('note.delete')}>
+          Move to Trash
+        </MenuItem>
+      </Menu>
+    </div>
+  );
+  return (
+    <>
+      <AppBar title={displayTitle(title)} />
+      {stripEnd ? createPortal(actions, stripEnd) : null}
+      <section
+        className="plugin-item"
+        aria-label={displayTitle(title)}
+        data-testid="plugin-item"
+        data-kind={info.kind}
+      >
+        <div className="plugin-item-head">
+          <Icon name={info.icon} size={18} />
+          {renaming ? (
+            <NameField
+              label={`${info.name} Name`}
+              title={title}
+              onDone={(next) => {
+                setRenaming(false);
+                if (next !== null && next !== title) setTitle(open.replica.doc, next);
+              }}
+            />
+          ) : (
+            <h2 className="t-group-head" data-user-text="">
+              {displayTitle(title)}
+            </h2>
+          )}
+        </div>
+        {children}
+      </section>
+    </>
+  );
+}
+
+/** Rename: the heading becomes a field; Enter or leaving it saves, Escape keeps the name. */
+function NameField({
+  label,
+  title,
+  onDone,
+}: {
+  readonly label: string;
+  readonly title: string;
+  readonly onDone: (title: string | null) => void;
+}) {
+  const [name, setName] = useState(title);
+  const [done, setDone] = useState(false);
+  const finish = (save: boolean) => {
+    if (done) return;
+    setDone(true);
+    onDone(save && name.trim() !== '' ? name.trim() : null);
+  };
+  return (
+    <input
+      className="input plugin-item-name t-group-head"
+      aria-label={label}
+      data-event="plugin.item.rename-field"
+      autoFocus
+      maxLength={200}
+      value={name}
+      onChange={(event) => setName(event.target.value)}
+      onFocus={(event) => event.currentTarget.select()}
+      onBlur={() => finish(true)}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          finish(true);
+        } else if (event.key === 'Escape') {
+          event.preventDefault();
+          event.stopPropagation();
+          finish(false);
+        }
+      }}
+    />
+  );
+}

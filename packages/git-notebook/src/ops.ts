@@ -23,6 +23,8 @@ import {
 import { keyBetween } from '@penmoss/core/workspace';
 import { periodicNote } from '@penmoss/model/periodic';
 import { initNote, isDeleted, setDeleted, type NoteKind } from '@penmoss/model/note';
+import { setItemExt, validItemExt, writeItemAttachment, writeItemText } from '@penmoss/model/item';
+import { isPluginKind } from '@penmoss/model/plugin-kind';
 import { NOTE_ROOT } from '@penmoss/model/replica';
 import {
   createFolder,
@@ -144,7 +146,29 @@ export class NotebookOps {
     readonly kind?: NoteKind;
     /** A base's definition (kind `base`); without one, a base with one Table (PEN-27). */
     readonly base?: BaseDefinition;
+    /**
+     * A plug-in item's directory extension and first files (PEN-296), for a plug-in kind: text
+     * by path, or `{ attachment }` for a binary file already stored.
+     */
+    readonly item?: {
+      readonly ext: string;
+      readonly files?: Readonly<Record<string, string | { readonly attachment: string }>>;
+    };
   }): string {
+    if (isPluginKind(input.kind) !== !!input.item) {
+      throw new NotebookOpError(
+        'invalid_request',
+        input.item ? 'Only a plug-in kind has files' : 'A plug-in item needs its extension',
+        400,
+      );
+    }
+    if (input.item && !validItemExt(input.item.ext)) {
+      throw new NotebookOpError(
+        'invalid_request',
+        `“${String(input.item.ext)}” can't name an item`,
+        400,
+      );
+    }
     const id = input.id ?? this.newId();
     const folderId = input.folderId ?? null;
     this.requireFolder(folderId);
@@ -164,6 +188,13 @@ export class NotebookOps {
         input.body ?? (input.markdown === undefined ? null : parseMarkdown(input.markdown).doc);
       if (body) doc.get(NOTE_ROOT).applyDelta(docToDelta(body));
       if (input.kind === 'base') writeBase(doc, input.base ?? emptyBase(this.newId()));
+      if (input.item) {
+        setItemExt(doc, input.item.ext);
+        for (const [path, file] of Object.entries(input.item.files ?? {})) {
+          if (typeof file === 'string') writeItemText(doc, path, file);
+          else writeItemAttachment(doc, path, file.attachment);
+        }
+      }
     });
     registerNote(this.workspace, { id, folderId });
     return id;

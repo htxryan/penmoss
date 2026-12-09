@@ -50,6 +50,8 @@ export const SETTINGS_SECTIONS = [
   'ai-descriptions',
   // Notebooks: the Mac app's git notebooks (T50, A856), each with a page of its own (A1098).
   'git-notebooks',
+  // Plug-ins (PEN-296): each notebook's, on this device.
+  'plugins',
   // Agents: the agents that reach them (A1098), and what they changed.
   'agents',
   'agent-activity',
@@ -122,7 +124,10 @@ export function parseRoute(pathname: string): Route {
     const section = named as SettingsSection;
     if (settings[2] === undefined) return { name: 'settings', section };
     const item = settings[2];
-    if ((section === 'git-notebooks' || section === 'agents') && item !== 'data') {
+    if (
+      (section === 'git-notebooks' || section === 'agents' || section === 'plugins') &&
+      item !== 'data'
+    ) {
       return { name: 'settings', section, item };
     }
     if (section === 'privacy' && item === 'data') return { name: 'settings', section, item };

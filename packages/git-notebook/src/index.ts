@@ -24,3 +24,4 @@ export * from './ops';
 export * from './op-transport';
 export * from './wire';
 export * from './place';
+export * from './plugins';

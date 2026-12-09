@@ -399,6 +399,40 @@ internal class RootUi(
         }
     }
 
+    /**
+     * The kinds New <Kind>… makes here (PEN-296): those of the plug-ins on in this notebook on
+     * this phone (Pages' page unless it is turned off), read again as their state changes.
+     */
+    var creatable by mutableStateOf<List<app.penmoss.engine.api.PluginKindSummary>>(emptyList())
+
+    fun refreshPlugins() = keep {
+        creatable = runCatching { app.penmoss.ui.plugins.PluginsModel(graph).summary() }.getOrNull()
+            ?.plugins?.filter { it.status == "on" }
+            ?.flatMap { plugin -> plugin.kinds.filter { it.newTitle != null } }
+            ?: creatable
+    }
+
+    /** New <Kind>… (PEN-296): an item of [kind] in [folderId] (null: the top level), opened. */
+    fun newItem(folderId: String?, kind: app.penmoss.engine.api.PluginKindSummary) = keep {
+        try {
+            val made = graph.api.createItem(folderId, kind.kind, kind.extension)
+            graph.sync.syncNow()
+            openNote(made.id)
+        } catch (error: Exception) {
+            if (error is kotlinx.coroutines.CancellationException) throw error
+            say(Said("Couldn’t make the ${kind.name.lowercase()}: ${error.message?.trimEnd('.') ?: "the notebook didn’t answer"}.", SnackbarTone.Error))
+        }
+    }
+
+    /** New Page… (PEN-297, `page.new`): a page in [folderId], while Pages is on here. */
+    fun newPage(folderId: String?) = keep {
+        val kinds = creatable.takeIf { list -> list.any { it.kind == app.penmoss.ui.plugins.PAGES_KIND } }
+            ?: runCatching { app.penmoss.ui.plugins.PluginsModel(graph).summary() }.getOrNull()
+                ?.plugins?.filter { it.status == "on" }?.flatMap { it.kinds }.orEmpty()
+        val page = kinds.firstOrNull { it.kind == app.penmoss.ui.plugins.PAGES_KIND }
+        if (page == null) say(Said("Pages is turned off here.", SnackbarTone.Info)) else newItem(folderId, page)
+    }
+
     /** Opens Move to Notebook…'s or Copy to Notebook…'s picker for one note (PEN-217). */
     fun transferNote(note: NoteItem, move: Boolean) {
         transferring = TransferJob(listOf(note.id), emptyList(), move, "“${Items.noteTitle(note.title)}”")
@@ -482,7 +516,10 @@ internal fun rememberRootUi(graph: NotebookGraph, nav: NavHostController): RootU
     val context = LocalContext.current
     val selection = LocalNoteSelection.current ?: remember { NoteSelection() }
     val screenScope = rememberCoroutineScope()
-    return remember(graph, nav, context, selection) { RootUi(graph, nav, context, selection, context.feedbackActivity()?.window, screenScope) }
+    val root = remember(graph, nav, context, selection) { RootUi(graph, nav, context, selection, context.feedbackActivity()?.window, screenScope) }
+    // The plug-ins on here (PEN-296), for New <Kind>…: again whenever their state changes.
+    LaunchedEffect(root) { graph.store.settings.observePluginStates().collect { root.refreshPlugins() } }
+    return root
 }
 
 /** What the folder picker over the screens is choosing (T38). */
@@ -718,6 +755,11 @@ internal fun RootDialogs(root: RootUi) {
             onNewBaseHere = {
                 root.folderActing = null
                 root.newBase(folder.id)
+            },
+            newItems = root.creatable,
+            onNewItemHere = { kind ->
+                root.folderActing = null
+                root.newItem(folder.id, kind)
             },
             onTransfer = others?.let {
                 { move ->

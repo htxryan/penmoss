@@ -153,6 +153,7 @@ const ADVICE: Readonly<Record<string, string>> = {
     'A git notebook keeps only its time zone and its daily and weekly templates (timeZone, template.daily, template.weekly).',
   // The base tools' (PEN-272).
   is_base: 'That is a base: read it with read_base or query_base, change it with update_base.',
+  is_item: "That is a plug-in's item, such as a page: read and change it with its own tools.",
   not_a_base: 'Find bases with list_bases.',
   view_not_found: 'Call read_base to see the base’s views by name.',
   invalid_change: 'Fix the change as the message says (read_base shows the base), then retry.',

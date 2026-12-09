@@ -1,0 +1,150 @@
+/**
+ * Each notebook's plug-ins in the web app (PEN-296 T2): the shipped ones and the notebook's
+ * `.penmoss/plugins/` folders, merged into one registry with this device's turned-on state (P4).
+ * Both are kept in `localStorage` under the notebook's id: the state because it belongs to this
+ * device, the folders' manifests because the window that runs the notebook's engine reads them
+ * after each sync and every other window of this Mac follows through the `storage` event.
+ */
+import {
+  forget,
+  PluginRegistry,
+  SHIPPED,
+  parseStates,
+  turnOff,
+  turnOn,
+  type Manifest,
+  type NotebookPluginSource,
+  type PluginStates,
+} from '@penmoss/plugins';
+import { deviceStorage } from '../shell/device-pref';
+import type { KeyValueStore } from '../shell/key-value';
+
+/** Where a notebook's plug-in state is kept on this device. */
+export const pluginStateKey = (notebookId: string): string => `penmoss.plugins.${notebookId}`;
+/** Where its plug-in folders' manifests, as last read at its head, are kept. */
+const pluginFoldersKey = (notebookId: string): string => `penmoss.pluginFolders.${notebookId}`;
+
+const SHIPPED_ONLY = new PluginRegistry(SHIPPED, [], {});
+
+function parseSources(stored: string | null): NotebookPluginSource[] {
+  if (!stored) return [];
+  try {
+    const json: unknown = JSON.parse(stored);
+    if (!Array.isArray(json)) return [];
+    return json.filter(
+      (entry): entry is NotebookPluginSource =>
+        !!entry &&
+        typeof entry === 'object' &&
+        typeof (entry as NotebookPluginSource).folder === 'string' &&
+        (typeof (entry as NotebookPluginSource).manifest === 'string' ||
+          (entry as NotebookPluginSource).manifest === null),
+    );
+  } catch {
+    return [];
+  }
+}
+
+export interface PluginServiceOptions {
+  readonly storage?: () => KeyValueStore | null;
+}
+
+export class PluginService {
+  private readonly registries = new Map<string, PluginRegistry>();
+  /** What a refusing storage could not keep, for this page. */
+  private readonly kept = new Map<string, string>();
+  private readonly listeners = new Set<() => void>();
+  private readonly storage: () => KeyValueStore | null;
+
+  constructor(options: PluginServiceOptions = {}) {
+    this.storage = options.storage ?? deviceStorage;
+    if (typeof window !== 'undefined' && !options.storage) {
+      // Another window of this Mac turned one on, or read a notebook's folders.
+      window.addEventListener('storage', (event) => {
+        if (event.key === null || event.key.startsWith('penmoss.plugin')) this.changed();
+      });
+    }
+  }
+
+  /**
+   * A notebook's registry as it is now (the same object until something changes). Without a
+   * notebook, the shipped plug-ins alone.
+   */
+  registryFor = (notebookId: string | null | undefined): PluginRegistry => {
+    if (!notebookId) return SHIPPED_ONLY;
+    let registry = this.registries.get(notebookId);
+    if (!registry) {
+      registry = new PluginRegistry(
+        SHIPPED,
+        parseSources(this.read(pluginFoldersKey(notebookId))),
+        parseStates(this.read(pluginStateKey(notebookId))),
+      );
+      this.registries.set(notebookId, registry);
+    }
+    return registry;
+  };
+
+  subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  };
+
+  /** The notebook's plug-in folders, read at its head after a sync. */
+  setNotebookPlugins(notebookId: string, sources: readonly NotebookPluginSource[]): void {
+    const text = JSON.stringify(sources);
+    const key = pluginFoldersKey(notebookId);
+    if ((this.read(key) ?? '[]') === text) return;
+    this.write(key, sources.length > 0 ? text : null);
+  }
+
+  turnOn(notebookId: string, manifest: Manifest): void {
+    this.save(notebookId, turnOn(this.states(notebookId), manifest));
+  }
+
+  turnOff(notebookId: string, id: string): void {
+    this.save(notebookId, turnOff(this.states(notebookId), id));
+  }
+
+  /** Forgets a removed plug-in's state here. */
+  forget(notebookId: string, id: string): void {
+    this.save(notebookId, forget(this.states(notebookId), id));
+  }
+
+  private states(notebookId: string): PluginStates {
+    return parseStates(this.read(pluginStateKey(notebookId)));
+  }
+
+  private save(notebookId: string, states: PluginStates): void {
+    this.write(pluginStateKey(notebookId), JSON.stringify(states));
+  }
+
+  private read(key: string): string | null {
+    if (this.kept.has(key)) return this.kept.get(key) ?? null;
+    try {
+      return this.storage()?.getItem(key) ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  private write(key: string, text: string | null): void {
+    try {
+      const store = this.storage();
+      if (!store) throw new Error('No storage');
+      if (text === null) store.removeItem(key);
+      else store.setItem(key, text);
+      this.kept.delete(key);
+    } catch {
+      // Private mode: the choice lasts for this page only.
+      this.kept.set(key, text ?? '');
+    }
+    this.changed();
+  }
+
+  private changed(): void {
+    this.registries.clear();
+    for (const listener of this.listeners) listener();
+  }
+}
+
+/** The app's one plug-in service. */
+export const plugins = new PluginService();

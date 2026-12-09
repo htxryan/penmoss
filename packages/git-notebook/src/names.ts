@@ -27,6 +27,7 @@ import {
   type MirrorFolder,
 } from '@penmoss/core/mirror';
 import { readWorkspace, WORKSPACE_FOLDERS, WORKSPACE_NOTES } from '@penmoss/model/workspace';
+import { isPluginKind } from '@penmoss/model/plugin-kind';
 import * as Y from '@y/y';
 import { ATTACHMENTS_DIR, PENMOSS_DIR } from './layout';
 import type { NoteSummary } from './summaries';
@@ -60,6 +61,11 @@ export interface Foreign {
   readonly paths: readonly string[];
   /** Copies of Penmoss's files (a note's id, not where Penmoss put it), relative to `<dir>`. */
   readonly copies: readonly string[];
+  /**
+   * The directory (a repository path) of each of Penmoss's files that belongs to a plug-in item
+   * (PEN-296): an item renders as a directory of files, and is named by it.
+   */
+  readonly itemDirs: ReadonlyMap<string, string>;
 }
 
 /** A base's file extension (PEN-27, B3); every other document is a `.md` note. */
@@ -70,9 +76,15 @@ function isRendered(rel: string): boolean {
   return rel.endsWith('.md') || rel.endsWith(BASE_EXT);
 }
 
-/** A rendered file's name without its extension. */
+/** A directory name an item could render as: a name, a dot and a short extension. */
+const ITEM_DIR = /^(.+)\.[a-z0-9]{1,16}$/;
+
+/** A rendered file's (or an item directory's) name without its extension. */
 function stem(file: string): string {
-  return file.endsWith(BASE_EXT) ? file.slice(0, -BASE_EXT.length) : file.replace(/\.md$/, '');
+  if (file.endsWith(BASE_EXT)) return file.slice(0, -BASE_EXT.length);
+  if (file.endsWith('.md')) return file.slice(0, -'.md'.length);
+  const dot = file.lastIndexOf('.');
+  return dot > 0 ? file.slice(0, dot) : file;
 }
 
 const FRONTMATTER_ID = /^---\r?\nid: ([0-9A-Z]{26})\r?\n/;
@@ -96,16 +108,30 @@ export function foreignOf(
   known: ReadonlySet<string>,
   /** Whether Penmoss put the file at `rel` for note `id` (default: every file with a known id). */
   owns: (rel: string, id: string) => boolean = () => true,
+  /** Plug-in items' directories (repository paths) → item id (PEN-296). */
+  items: ReadonlyMap<string, string> = new Map(),
 ): Foreign {
   const reserved = new Set<string>();
   const noteKeys = new Set<string>();
   const penmoss = new Map<string, string>();
+  const itemDirs = new Map<string, string>();
   const paths: string[] = [];
   const copies: string[] = [];
   for (const path of files) {
     if (!path.startsWith(root)) continue;
     const rel = path.slice(root.length);
     if (rel.startsWith(`${PENMOSS_DIR}/`) || rel.startsWith(`${ATTACHMENTS_DIR}/`)) continue;
+    if (items.size > 0) {
+      const dir = itemDirOf(path, items);
+      if (dir !== null) {
+        const id = items.get(dir)!;
+        if (known.has(id) && owns(dir.slice(root.length), id)) {
+          penmoss.set(path, id);
+          itemDirs.set(path, dir);
+          continue;
+        }
+      }
+    }
     if (isRendered(rel)) {
       const id = idOf(path);
       if (id && known.has(id)) {
@@ -125,8 +151,23 @@ export function foreignOf(
     // A base's name and a note's share one namespace, so `[[Reading]]` names one of them.
     const last = parts.at(-1)!;
     if (isRendered(last)) noteKeys.add(nameKey(stem(last)));
+    // A directory that could be an item's (`Site.page/`, PEN-296) holds its name too, so an item
+    // never renders into a directory someone else made.
+    for (const part of parts.slice(0, -1)) {
+      const item = ITEM_DIR.exec(part);
+      if (item) noteKeys.add(nameKey(item[1]!));
+    }
   }
-  return { reserved, noteKeys, penmoss, paths: paths.sort(), copies: copies.sort() };
+  return { reserved, noteKeys, penmoss, paths: paths.sort(), copies: copies.sort(), itemDirs };
+}
+
+/** The item directory `path` is inside, or null. */
+function itemDirOf(path: string, items: ReadonlyMap<string, string>): string | null {
+  for (let slash = path.lastIndexOf('/'); slash > 0; slash = path.lastIndexOf('/', slash - 1)) {
+    const dir = path.slice(0, slash);
+    if (items.has(dir)) return dir;
+  }
+  return null;
 }
 
 function stored(node: unknown, attr: string): Record<string, unknown> | null {
@@ -258,7 +299,8 @@ export function assignNames(input: {
   // lost; the file it named is still at head, and keeps the note's name.
   const committed = new Map<string, string[]>();
   for (const [path, id] of foreign.penmoss) {
-    const file = stem(path.slice(path.lastIndexOf('/') + 1));
+    const named = foreign.itemDirs.get(path) ?? path;
+    const file = stem(named.slice(named.lastIndexOf('/') + 1));
     committed.set(id, [...(committed.get(id) ?? []), file]);
   }
   const names = new Map<string, NoteName & { title: string }>();
@@ -289,11 +331,14 @@ export function assignNames(input: {
   for (const entry of live) {
     const held = summaries.get(entry.id)!;
     if (held.deleted) continue;
+    // A plug-in item with no directory extension of its own has nothing to render.
+    if (isPluginKind(held.kind) && !held.ext) continue;
     const dir = entry.folderId === null ? '' : (dirs.get(entry.folderId) ?? '');
     const path = notePath(dir, names.get(entry.id)!.name);
+    const stemmed = path.slice(0, -'.md'.length);
     paths.set(
       entry.id,
-      `${root}${held.base ? `${path.slice(0, -'.md'.length)}${BASE_EXT}` : path}`,
+      `${root}${held.base ? `${stemmed}${BASE_EXT}` : held.ext ? `${stemmed}.${held.ext}` : path}`,
     );
   }
   return { folders, dirs, names, paths };

@@ -1,0 +1,302 @@
+/**
+ * Settings → Plug-Ins (PEN-296 T2, A1810): each notebook's plug-ins on this device. Pages ships
+ * with the app and is on until turned off; a plug-in in the notebook's `.penmoss/plugins/` is off
+ * until turned on, which names what it adds and may reach first. Remove… takes a notebook plug-in's
+ * folder out of the notebook, on every device. `/settings/plugins/<notebook id>` shows that
+ * notebook alone.
+ */
+import { pluginAdds, pluginAsks, type BrokenPlugin, type RegisteredPlugin } from '@penmoss/plugins';
+import { Icon } from '@penmoss/ui/icons';
+import { useId, useState } from 'react';
+import { SettingsHeader } from '../pages/SettingsHeader';
+import { GroupHead, SettingRow, Switch } from '../pages/settings-rows';
+import { settingId } from '../pages/settings-index';
+import { ConfirmDialog } from '../shell/ConfirmDialog';
+import { showToast } from '../toasts/toasts';
+import { useAllSources, useGitInfo } from '../sources/hooks';
+import type { GitSource } from '../sources/git-source';
+import { plugins } from './service';
+import { TurnOnDialog } from './TurnOnDialog';
+import { usePluginRegistry } from './use-plugins';
+import './plugins.css';
+
+export function PluginsSettings({ item }: { readonly item?: string | undefined }) {
+  const id = useId();
+  const all = useAllSources().all;
+  const sources = item ? all.filter((source) => source.id === item) : all;
+  return (
+    <section
+      className="settings-section"
+      aria-labelledby={`${id}-h`}
+      data-testid="plugins-settings"
+    >
+      <SettingsHeader id={`${id}-h`} title="Plug-Ins" />
+      {sources.length === 0 ? (
+        <p className="muted">{item ? 'That notebook isn’t here.' : 'No notebooks here yet.'}</p>
+      ) : (
+        sources.map((source) => (
+          <NotebookPlugins key={source.id} source={source} named={all.length > 1} />
+        ))
+      )}
+    </section>
+  );
+}
+
+function NotebookPlugins({
+  source,
+  named,
+}: {
+  readonly source: GitSource;
+  readonly named: boolean;
+}) {
+  const info = useGitInfo(source);
+  const registry = usePluginRegistry(source.id);
+  const headId = useId();
+  const [asking, setAsking] = useState<RegisteredPlugin | null>(null);
+  const [removing, setRemoving] = useState<{ folder: string; name: string; id?: string } | null>(
+    null,
+  );
+  return (
+    <div data-testid="plugins-notebook" data-notebook={source.id}>
+      <GroupHead scope id={headId}>
+        {named ? <span data-user-text="">{info.name}</span> : 'In This Notebook'}
+      </GroupHead>
+      <div className="settings-group" role="group" aria-labelledby={headId}>
+        {registry.plugins.map((plugin) => (
+          <PluginRow
+            key={plugin.id}
+            plugin={plugin}
+            onTurnOn={() => setAsking(plugin)}
+            onTurnOff={() => plugins.turnOff(source.id, plugin.id)}
+            onRemove={
+              plugin.folder
+                ? () =>
+                    setRemoving({
+                      folder: plugin.folder!,
+                      name: plugin.manifest.name,
+                      id: plugin.id,
+                    })
+                : null
+            }
+          />
+        ))}
+        {registry.broken.map((broken) => (
+          <BrokenRow
+            key={broken.folder}
+            broken={broken}
+            onRemove={() => setRemoving({ folder: broken.folder, name: broken.folder })}
+          />
+        ))}
+      </div>
+      <p className="muted plugins-note">
+        Plug-ins in the notebook’s .penmoss/plugins folder show here on every device, each off until
+        turned on.
+      </p>
+      {asking ? (
+        <TurnOnDialog notebookId={source.id} plugin={asking} onClose={() => setAsking(null)} />
+      ) : null}
+      {removing ? (
+        <RemoveDialog
+          name={removing.name}
+          folder={removing.folder}
+          onCancel={() => setRemoving(null)}
+          onRemove={() => {
+            const { folder, id } = removing;
+            setRemoving(null);
+            source.setPluginFolder(folder, null).then(
+              () => {
+                if (id) plugins.forget(source.id, id);
+                showToast({
+                  text: `Removed ${removing.name}`,
+                  tone: 'done',
+                  testId: 'plugin-removed',
+                });
+              },
+              (error: unknown) =>
+                showToast({
+                  text: `Couldn’t remove ${removing.name}: ${error instanceof Error ? error.message : String(error)}`,
+                  tone: 'error',
+                  testId: 'plugin-remove-error',
+                }),
+            );
+          }}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function PluginRow({
+  plugin,
+  onTurnOn,
+  onTurnOff,
+  onRemove,
+}: {
+  readonly plugin: RegisteredPlugin;
+  readonly onTurnOn: () => void;
+  readonly onTurnOff: () => void;
+  readonly onRemove: (() => void) | null;
+}) {
+  const m = plugin.manifest;
+  const labelId = useId();
+  const asks = pluginAsks(plugin);
+  const on = plugin.status === 'on';
+  return (
+    <SettingRow
+      setting={settingId(m.name)}
+      testId={`plugin-row-${m.id}`}
+      data-status={plugin.status}
+      label={
+        <span className="plugin-name">
+          <Icon name={m.kinds[0]?.icon ?? 'plugin'} size={16} />
+          <span data-user-text="">{m.name}</span>
+        </span>
+      }
+      labelId={labelId}
+      help={
+        <>
+          <span data-user-text="">{m.description}</span>{' '}
+          {plugin.shipped ? (
+            'Comes with Penmoss.'
+          ) : (
+            <>
+              From <span data-user-text="">{m.author}</span>, {m.version}.
+            </>
+          )}{' '}
+          Adds <span data-user-text="">{pluginAdds(plugin)}</span>.
+        </>
+      }
+      extra={
+        <>
+          {asks.length > 0 && !plugin.shipped ? (
+            <span className="settings-row-note">May: {asks.join(', ')}.</span>
+          ) : null}
+          {plugin.status === 'paused' ? (
+            <span className="settings-row-note" role="status" data-testid="plugin-paused">
+              Paused: it now asks for more than it was allowed. Turn it on again to allow it.
+            </span>
+          ) : null}
+        </>
+      }
+    >
+      {onRemove ? (
+        <button
+          type="button"
+          className="btn"
+          data-ui="menu"
+          aria-haspopup="dialog"
+          data-event="settings.plugins.remove"
+          data-testid="plugin-remove"
+          onClick={onRemove}
+        >
+          Remove…
+        </button>
+      ) : null}
+      <Switch
+        aria-labelledby={labelId}
+        data-event="settings.plugins.toggle"
+        data-testid="plugin-switch"
+        checked={on}
+        onChange={(event) => {
+          if (event.currentTarget.checked) onTurnOn();
+          else onTurnOff();
+        }}
+      />
+    </SettingRow>
+  );
+}
+
+function BrokenRow({
+  broken,
+  onRemove,
+}: {
+  readonly broken: BrokenPlugin;
+  readonly onRemove: () => void;
+}) {
+  return (
+    <SettingRow
+      setting={`plugin-folder-${settingId(broken.folder)}`}
+      testId={`plugin-broken-${broken.folder}`}
+      label={
+        <span className="plugin-name">
+          <Icon name="warning" size={16} />
+          <span data-user-text="">{broken.folder}</span>
+        </span>
+      }
+      help="Can’t load: its penmoss-plugin.json needs fixing."
+      extra={
+        <ul className="settings-row-note plugin-problems">
+          {broken.problems.map((problem) => (
+            <li key={`${problem.field}:${problem.message}`} data-user-text="">
+              {problem.field}: {problem.message}
+            </li>
+          ))}
+        </ul>
+      }
+    >
+      <button
+        type="button"
+        className="btn"
+        data-ui="menu"
+        aria-haspopup="dialog"
+        data-event="settings.plugins.remove"
+        data-testid="plugin-remove"
+        onClick={onRemove}
+      >
+        Remove…
+      </button>
+    </SettingRow>
+  );
+}
+
+function RemoveDialog({
+  name,
+  folder,
+  onCancel,
+  onRemove,
+}: {
+  readonly name: string;
+  readonly folder: string;
+  readonly onCancel: () => void;
+  readonly onRemove: () => void;
+}) {
+  return (
+    <ConfirmDialog
+      title={
+        <>
+          Remove <span data-user-text="">{name}</span>?
+        </>
+      }
+      testId="plugin-remove-dialog"
+      dialog="pluginRemove"
+      onCancel={onCancel}
+      onSubmit={onRemove}
+    >
+      <p>
+        Its folder, <span data-user-text="">.penmoss/plugins/{folder}</span>, leaves the notebook on
+        every device. Anything made with it stays in your notebook, and opens again if you add it
+        back.
+      </p>
+      <div className="confirm-actions">
+        <button
+          type="button"
+          className="btn"
+          data-ui="dismiss"
+          data-event="plugin.remove.cancel"
+          onClick={onCancel}
+          autoFocus
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          className="btn danger-fill"
+          data-ui="submit"
+          data-event="plugin.remove.confirm"
+        >
+          Remove
+        </button>
+      </div>
+    </ConfirmDialog>
+  );
+}

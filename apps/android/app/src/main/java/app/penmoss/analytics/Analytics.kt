@@ -444,6 +444,7 @@ object ScreenKinds {
         "settings/git" to "settings.git-notebooks",
         "settings/git/{id}?tab={tab}" to "settings.git-notebook",
         "settings/agent-activity" to "settings.agent-activity",
+        "settings/plugins" to "settings.plugins",
         "settings/storage" to "settings.storage",
         "settings/github" to "settings.github",
         "settings/github/token" to "settings.github",

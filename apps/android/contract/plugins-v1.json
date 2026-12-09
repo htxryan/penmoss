@@ -1,0 +1,65 @@
+{
+  "plugins": [
+    {
+      "id": "app.penmoss.pages",
+      "name": "Pages",
+      "version": "1.0.0",
+      "author": "Penmoss",
+      "description": "Small web apps in your notebook, made with your agents.",
+      "shipped": true,
+      "folder": null,
+      "status": "on",
+      "adds": "Page items, 1 command, 1 agent tool",
+      "asks": ["Read and Add Comments", "Show Content of Its Own"],
+      "permissions": ["comments", "contentFrames"],
+      "network": [],
+      "kinds": [
+        {
+          "kind": "app.penmoss.pages/page",
+          "id": "page",
+          "name": "Page",
+          "icon": "page",
+          "extension": "page",
+          "newTitle": "New Page…"
+        }
+      ]
+    },
+    {
+      "id": "com.example.timeline",
+      "name": "Timeline",
+      "version": "0.1.0",
+      "author": "Example",
+      "description": "Timelines of dated notes.",
+      "shipped": false,
+      "folder": "timeline",
+      "status": "paused",
+      "adds": "Timeline items",
+      "asks": ["Read Your Bases", "Reach api.example.com"],
+      "permissions": ["bases"],
+      "network": ["api.example.com"],
+      "kinds": [
+        {
+          "kind": "com.example.timeline/timeline",
+          "id": "timeline",
+          "name": "Timeline",
+          "icon": "graph",
+          "extension": "timeline",
+          "newTitle": "New Timeline…"
+        }
+      ]
+    }
+  ],
+  "broken": [
+    {
+      "folder": "odd",
+      "problems": [
+        "id: must be a non-empty string",
+        "name: must be a non-empty string",
+        "version: must be a non-empty string",
+        "api: must be the plug-in API version, 1",
+        "description: must be a non-empty string",
+        "author: must be a non-empty string"
+      ]
+    }
+  ]
+}

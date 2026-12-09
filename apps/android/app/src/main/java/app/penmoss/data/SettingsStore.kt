@@ -163,6 +163,18 @@ class SettingsStore(private val db: PenmossDatabase) {
         settings.put(SettingEntity(LOCAL_SETTINGS, JsonObject(now).toString()))
     }
 
+    // --- this phone's plug-ins for this notebook (PEN-296, A1810) ---
+
+    /**
+     * Which plug-ins are on in this notebook on this phone, and what each was allowed: the JSON
+     * `@penmoss/plugins`' `PluginStates` reads. Never sent, never in the notebook.
+     */
+    fun observePluginStates(): Flow<String> = settings.observe(PLUGIN_STATES).map { it ?: "{}" }
+
+    suspend fun pluginStatesNow(): String = settings.get(PLUGIN_STATES) ?: "{}"
+
+    suspend fun keepPluginStates(json: String) = settings.put(SettingEntity(PLUGIN_STATES, json))
+
     /** The synced settings as stored, to compare with what they should be. */
     fun observeSyncedSettings(): Flow<JsonObject?> = settings.observe(SYNCED_SETTINGS).map { it?.let(::objectOf) }
 
@@ -332,6 +344,9 @@ class SettingsStore(private val db: PenmossDatabase) {
 
         /** This phone's own look and layout (A1626). */
         const val LOCAL_SETTINGS = "localSettings"
+
+        /** This phone's plug-in state for the notebook (PEN-296). */
+        const val PLUGIN_STATES = "pluginStates"
 
         /** The notebook's tag descriptions from its tree (PEN-68, A1677). */
         const val TAG_DESCRIPTIONS = "tagDescriptions"

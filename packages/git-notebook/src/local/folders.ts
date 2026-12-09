@@ -2,6 +2,7 @@
  * A git notebook's folders on this device: listing one in the app's order, and creating,
  * renaming, moving, sorting and deleting them, with the preconditions agents pass.
  */
+import { isPluginKind } from '@penmoss/model/plugin-kind';
 import { isUlid } from '@penmoss/core/ids';
 import {
   folderPath,
@@ -81,7 +82,9 @@ export class LocalFolders {
       : readWorkspace(this.workspace).rootSortMode;
     const children = folders.filter((each) => each.parentId === parentId);
     // A folder's bases are listed with its notes, named as bases (PEN-27).
-    const notes = this.notes.live({ bases: true }).filter((note) => note.folderId === parentId);
+    const notes = this.notes
+      .live({ bases: true, items: true })
+      .filter((note) => note.folderId === parentId);
     const positions = new Map(
       readWorkspace(this.workspace).notes.map((note) => [note.id, note.position]),
     );
@@ -112,7 +115,7 @@ export class LocalFolders {
         id: note.id,
         title: note.title,
         ...(note.agentDescription ? { description: note.agentDescription } : {}),
-        ...(note.kind === 'base' ? { kind: 'base' } : {}),
+        ...(note.kind === 'base' || isPluginKind(note.kind) ? { kind: note.kind } : {}),
         updatedAt: note.updatedAt,
       })),
       ...(notes.length > shown.length && limit > 0 ? { truncated: true } : {}),

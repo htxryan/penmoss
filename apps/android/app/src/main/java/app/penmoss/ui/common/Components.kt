@@ -25,6 +25,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -86,6 +88,14 @@ val BaseIcon: ImageVector by lazy {
     }.build()
 }
 
+/** A plug-in kind's icon, named for TalkBack by its kind (Page), following what the phone knows. */
+@Composable
+fun KindIcon(kind: String, modifier: Modifier = Modifier) {
+    val looks by PluginKinds.looks.collectAsState()
+    val look = PluginKinds.look(kind, looks)
+    Icon(KindIcons.of(look.icon), contentDescription = look.name, modifier.testTag("kindIcon"), tint = MaterialTheme.colorScheme.primary)
+}
+
 /**
  * One note in a list: title, first line, date. Plain Text, no per-row state. A long press
  * ([onLongPress], T38) offers what can be done with it: in a list that takes part in selection
@@ -145,6 +155,9 @@ fun NoteRowView(
         if (item.base) {
             // A base's row (PEN-27): its icon says it opens to a table, not a page; TalkBack says "Base".
             Icon(BaseIcon, contentDescription = "Base", Modifier.padding(end = 12.dp).size(20.dp), tint = MaterialTheme.colorScheme.primary)
+        } else if (item.kind != null) {
+            // A plug-in's item (PEN-296): its kind's icon; TalkBack says its kind, "Page".
+            KindIcon(item.kind, Modifier.padding(end = 12.dp).size(20.dp))
         }
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

@@ -49,6 +49,10 @@ export const COMMAND_NAMES: readonly string[] = [
   'app.graph',
   'note.new',
   'base.new',
+  // PEN-297: New Page… (Pages, shipped with the app). Another maker's plug-in's command is
+  // recorded as plugin.command, never by its id (P9, A1811).
+  'page.new',
+  'plugin.command',
   'app.capture',
   'app.importObsidian',
   'note.toggleSource',
@@ -224,6 +228,8 @@ const SETTINGS_SCREENS: readonly string[] = [
   'quick-capture',
   'shortcuts',
   'ai-descriptions',
+  // Plug-Ins (PEN-296).
+  'plugins',
   'git-notebooks',
   'git-notebook',
   'agents',
@@ -369,6 +375,12 @@ export const DIALOG_NAMES: readonly string[] = [
   'baseRename',
   // File → Import Obsidian Vault… (PEN-208 T5).
   'importObsidian',
+  // Plug-ins (PEN-296): Turn On…, and Remove… in Settings → Plug-Ins.
+  'pluginTurnOn',
+  'pluginRemove',
+  // Android's actions sheet and Rename dialog for a plug-in's item (the Mac's are a menu and a field).
+  'pluginItemActions',
+  'pluginRename',
   // A tag's description (A1677): its menu, the description, Generate All, no provider.
   'tagMenu',
   'tagDescription',
@@ -879,6 +891,9 @@ export const CLICK_NAMES: readonly string[] = [
   'tree.folder-menu.new-folder',
   'tree.folder-menu.new-note',
   'tree.folder-menu.new-base',
+  // New <Kind> Here… (PEN-296): Pages' own, and another maker's kind's.
+  'tree.folder-menu.new-item.page',
+  'tree.folder-menu.new-item',
   'tree.folder-menu.remove-tag',
   'tree.folder-menu.rename',
   'tree.folder-row.new-note',
@@ -1072,6 +1087,9 @@ export const CLICK_NAMES: readonly string[] = [
   'settings.agent-activity.filter.notebook',
   'settings.agent-activity.filter.open',
   'settings.agent-activity.retry',
+  // Settings → Plug-Ins (PEN-296).
+  'settings.plugins.toggle',
+  'settings.plugins.remove',
   'settings.appearance.font.cancel',
   'settings.appearance.font.custom',
   'settings.appearance.font.preset',
@@ -1165,6 +1183,10 @@ export const CLICK_NAMES: readonly string[] = [
   'tree.more.new-folder',
   // New Base in Android's overflow menu (PEN-27); the Mac's is the base.new command.
   'tree.more.new-base',
+  // New <Kind>… for another maker's kind (PEN-296); Pages' is the page.new command.
+  'tree.more.new-item',
+  // Android's New Page… in Home's menu; the Mac's is the page.new command.
+  'tree.more.new-item.page',
   'tree.more.reorder',
   'tree.reorder.done',
   // File → Import Obsidian Vault… (PEN-208 T5): its dialog's buttons and notebook.
@@ -1196,6 +1218,18 @@ export const CLICK_NAMES: readonly string[] = [
   'base.actions.open',
   'base.actions.rename',
   'base.actions.settings',
+  // A plug-in's item (PEN-296): its actions, its name, Turn On… where its plug-in is off, and
+  // the Turn On and Remove dialogs' buttons.
+  'plugin.item.actions.open',
+  'plugin.item.rename',
+  'plugin.item.rename-field',
+  'plugin.item.rename.save',
+  'plugin.item.rename.cancel',
+  'plugin.item.turn-on',
+  'plugin.turn-on.cancel',
+  'plugin.turn-on.confirm',
+  'plugin.remove.cancel',
+  'plugin.remove.confirm',
   'base.cell.check',
   'base.cell.choose',
   'base.cell.edit',

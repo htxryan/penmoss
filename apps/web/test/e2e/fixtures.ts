@@ -55,6 +55,8 @@ export interface Seed {
   readonly images?: readonly Uint8Array[];
   /** The notebook's property schema (PEN-267). */
   readonly schema?: Readonly<Record<string, PropertySchemaEntry>>;
+  /** Plug-in folders in `.penmoss/plugins/` (PEN-296): folder → path → text. */
+  readonly plugins?: Readonly<Record<string, Readonly<Record<string, string>>>>;
 }
 
 /** The production build (`vite preview`, playwright.config.ts): the CSP specs and the budgets. */

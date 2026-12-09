@@ -1,0 +1,161 @@
+import { describe, expect, it } from 'vitest';
+import { PluginRegistry } from '../src/registry';
+import { SHIPPED, PAGES_ID } from '../src/shipped';
+import { forget, missingGrants, parseStates, pluginStatus, turnOff, turnOn } from '../src/state';
+
+const timeline = {
+  id: 'com.example.timeline',
+  name: 'Timeline',
+  version: '0.1.0',
+  api: 1,
+  description: 'Timelines.',
+  author: 'Example',
+  kinds: [
+    {
+      id: 'timeline',
+      name: 'Timeline',
+      icon: 'graph',
+      storage: 'files',
+      extension: 'timeline',
+      viewer: 'view.html',
+      new: { title: 'New Timeline…' },
+    },
+  ],
+  commands: [
+    { id: 'zoom', title: 'Zoom to Fit', when: 'kind:timeline' },
+    { id: 'about', title: 'About Timelines' },
+  ],
+  permissions: ['bases'],
+  network: ['api.example.com'],
+};
+const source = (json: unknown, folder = 'timeline') => ({ folder, manifest: JSON.stringify(json) });
+
+describe('the plug-in registry', () => {
+  it('has Pages on by default, and a notebook plug-in off until turned on', () => {
+    const registry = new PluginRegistry(SHIPPED, [source(timeline)], {});
+    expect(registry.get(PAGES_ID)?.status).toBe('on');
+    expect(registry.get('com.example.timeline')?.status).toBe('off');
+    expect(registry.creatable().map((c) => c.key)).toEqual(['app.penmoss.pages/page']);
+  });
+
+  it('turns a plug-in on with what it asks, and pauses it when it asks for more', () => {
+    const plugin = new PluginRegistry(SHIPPED, [source(timeline)], {}).get('com.example.timeline')!;
+    let states = turnOn({}, plugin.manifest);
+    expect(new PluginRegistry(SHIPPED, [source(timeline)], states).get(plugin.id)?.status).toBe(
+      'on',
+    );
+    const asksMore = { ...timeline, network: ['api.example.com', 'tiles.example.com'] };
+    const paused = new PluginRegistry(SHIPPED, [source(asksMore)], states).get(plugin.id)!;
+    expect(paused.status).toBe('paused');
+    expect(missingGrants(paused.manifest, states[plugin.id]!)).toEqual({
+      permissions: [],
+      network: ['tiles.example.com'],
+    });
+    states = turnOff(states, plugin.id);
+    expect(pluginStatus(plugin.manifest, false, states)).toBe('off');
+    expect(forget(states, plugin.id)).toEqual({});
+  });
+
+  it('turns Pages off, and lists its pages with a fallback when it is', () => {
+    const registry = new PluginRegistry(SHIPPED, [], turnOff({}, PAGES_ID));
+    expect(registry.get(PAGES_ID)?.status).toBe('off');
+    expect(registry.creatable()).toEqual([]);
+    expect(registry.kind('app.penmoss.pages/page')).toMatchObject({
+      name: 'Page',
+      icon: 'page',
+      pluginName: 'Pages',
+      on: false,
+      known: true,
+    });
+    expect(registry.kind('com.gone.thing/mind-map')).toMatchObject({
+      name: 'Mind Map',
+      icon: 'file',
+      known: false,
+      on: false,
+    });
+    expect(registry.kind('note')).toBeNull();
+  });
+
+  it('offers commands with when respected', () => {
+    const states = turnOn(
+      {},
+      { id: timeline.id, permissions: ['bases'], network: ['api.example.com'] },
+    );
+    const registry = new PluginRegistry(SHIPPED, [source(timeline)], states);
+    expect(registry.commands().map((c) => c.command.id)).toEqual(['about']);
+    expect(registry.commands('com.example.timeline/timeline').map((c) => c.command.id)).toEqual([
+      'zoom',
+      'about',
+    ]);
+    expect(registry.commands('app.penmoss.pages/page').map((c) => c.command.id)).toEqual([
+      'comment-element',
+      'about',
+    ]);
+  });
+
+  it('lists a folder that can’t load, with why', () => {
+    const registry = new PluginRegistry(
+      SHIPPED,
+      [
+        { folder: 'empty', manifest: null },
+        { folder: 'bad-json', manifest: '{' },
+        source({ ...timeline, id: PAGES_ID }, 'impostor'),
+        source({ ...timeline, version: 'x' }, 'bad-version'),
+      ],
+      {},
+    );
+    expect(registry.plugins.map((p) => p.id)).toEqual([PAGES_ID]);
+    expect(registry.broken.map((b) => [b.folder, b.problems[0]!.field])).toEqual([
+      ['bad-json', 'penmoss-plugin.json'],
+      ['bad-version', 'version'],
+      ['empty', 'penmoss-plugin.json'],
+      ['impostor', 'id'],
+    ]);
+  });
+
+  it('reads stored states and drops what is malformed', () => {
+    expect(
+      parseStates(
+        '{"a":{"on":true,"permissions":["bases",3],"network":["x.com"]},"b":{"on":"yes"},"c":null}',
+      ),
+    ).toEqual({
+      a: { on: true, permissions: ['bases'], network: ['x.com'] },
+    });
+    expect(parseStates('nope')).toEqual({});
+    expect(parseStates(null)).toEqual({});
+  });
+});
+
+describe('describeRegistry', () => {
+  it('gives Android the plug-ins with the web’s words', async () => {
+    const { describeRegistry } = await import('../src/describe');
+    const summary = describeRegistry(
+      new PluginRegistry(SHIPPED, [source(timeline), { folder: 'x', manifest: null }], {}),
+    );
+    expect(summary.plugins.map((p) => [p.id, p.status, p.adds, p.asks])).toEqual([
+      [
+        PAGES_ID,
+        'on',
+        'Page items, 1 command, 1 agent tool',
+        ['Read and Add Comments', 'Show Content of Its Own'],
+      ],
+      [
+        'com.example.timeline',
+        'off',
+        'Timeline items, 2 commands',
+        ['Read Your Bases', 'Reach api.example.com'],
+      ],
+    ]);
+    expect(summary.plugins[0]!.kinds[0]).toEqual({
+      kind: 'app.penmoss.pages/page',
+      id: 'page',
+      name: 'Page',
+      icon: 'page',
+      extension: 'page',
+      newTitle: 'New Page…',
+    });
+    expect(summary.broken).toEqual([
+      { folder: 'x', problems: ['penmoss-plugin.json: is missing'] },
+    ]);
+  });
+});

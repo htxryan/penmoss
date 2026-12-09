@@ -30,6 +30,8 @@ import {
   type PropertyValues,
 } from './record';
 import type { NoteKind } from './note';
+import { copyItemFiles, isItem, itemSearchText, readItemFiles } from './item';
+import { isPluginKind } from './plugin-kind';
 
 export { LINKS_VERSION, linksField, needsLinks, needsValues, withoutLinks } from './record';
 import { isBaseAttr } from './base';
@@ -83,8 +85,10 @@ export function fillRecord(record: NoteRecord): NoteRecord {
     const values = needsValues(record)
       ? valuesField(propertyValuesOf(doc), kindOf(doc), createdOf(doc))
       : {};
+    // An item stored by a build that read it as a note (VALUES_VERSION 3) gets its files' text.
+    const text = needsValues(record) && isItem(doc) ? { text: itemSearchText(doc) } : {};
     const base = needsLinks(record) ? withoutLinks(record) : record;
-    return { ...base, ...links, ...values, rev: newRev() };
+    return { ...base, ...links, ...values, ...text, rev: newRev() };
   } finally {
     doc.destroy();
   }
@@ -120,7 +124,7 @@ export function recordFromDoc(noteId: string, doc: Y.Doc, fields: RecordFields):
     engine: replica.engine,
     update: replica.encodeStateAsUpdate(),
     stateVector: replica.encodeStateVector(),
-    text: replica.plainText(),
+    text: isItem(doc) ? itemSearchText(doc) : replica.plainText(),
     title: readTitle(doc),
     ...linksField(extractLinks(body), firstPicture(body)),
     tags: noteTags(doc),
@@ -282,8 +286,10 @@ export function copyNote(state: Uint8Array, options: NoteCopyOptions): NoteRecor
   const copy = new Y.Doc();
   try {
     copy.transact(() => {
-      // A base's copy is a base, with its definition (PEN-27); every other copy is a note.
-      const kind = readIdentity(source).kind === 'base' ? 'base' : 'note';
+      // A base's copy is a base, with its definition (PEN-27), and a plug-in item's an item with
+      // its files (PEN-296); every other copy is a note.
+      const sourceKind = readIdentity(source).kind;
+      const kind = sourceKind === 'base' || isPluginKind(sourceKind) ? sourceKind : 'note';
       initNote(copy, { id, created: isoWithOffset(now), kind }, options.title);
       const meta = copy.get(NOTE_META);
       if (options.tags !== false) {
@@ -298,6 +304,7 @@ export function copyNote(state: Uint8Array, options: NoteCopyOptions): NoteRecor
         }
       }
       copy.get(NOTE_ROOT).applyDelta(source.get(NOTE_ROOT).toDeltaDeep());
+      if (isPluginKind(kind)) copyItemFiles(source, copy);
       if (options.links && options.links.size > 0) remapLinks(copy.get(NOTE_ROOT), options.links);
     });
     return recordFromDoc(id, copy, { unsynced: true, updatedAt: now.getTime() });
@@ -307,11 +314,16 @@ export function copyNote(state: Uint8Array, options: NoteCopyOptions): NoteRecor
   }
 }
 
-/** The attachments a note's body shows or links (`attachments/<sha256>.<ext>`), each once. */
+/**
+ * The attachments a note's body shows or links (`attachments/<sha256>.<ext>`), each once, and an
+ * item's binary files (PEN-296).
+ */
 export function noteAttachmentPaths(state: Uint8Array): string[] {
   const doc = docOf([state]);
   try {
     const found = new Set<string>();
+    for (const file of readItemFiles(doc))
+      if (file.kind === 'attachment') found.add(file.attachment);
     const visit = (node: DocJson) => {
       for (const value of Object.values(node.attrs ?? {})) {
         if (typeof value === 'string' && parseAttachmentPath(value)) found.add(value);

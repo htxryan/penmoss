@@ -13,6 +13,7 @@ import { DeletedFolders } from './DeletedFolders';
 import { deletedForGoodText } from './trashed';
 import { displayTitle } from '@penmoss/core/titles';
 import { shortWhen } from '@penmoss/core/words';
+import { kindIcon, usePluginRegistry } from '../plugins/use-plugins';
 
 /**
  * Trash (T21): deleted notes, newest first, from this device's copies, kept until deleted for
@@ -23,6 +24,7 @@ import { shortWhen } from '@penmoss/core/words';
  */
 export function TrashView() {
   const notes = useNotes();
+  const registry = usePluginRegistry();
   const list = useNoteList(); // re-read when local records change
   const { snapshot } = useWorkspaceState();
   const workspace = useWorkspace();
@@ -103,7 +105,7 @@ export function TrashView() {
             return (
               <li key={entry.id} className="trash-item" data-note-id={entry.id}>
                 <div className="trash-info">
-                  <Icon name={entry.base ? 'base' : 'file'} />
+                  <Icon name={kindIcon(entry.base ? 'base' : entry.item, registry)} />
                   <span className="trash-title">{title}</span>
                   <span className="muted">
                     Deleted {shortWhen(entry.deletedAt)}

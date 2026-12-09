@@ -3,6 +3,7 @@
  * note to its folder, and deleting one for good. The notes service (service.ts) keeps one and
  * hands it what it needs.
  */
+import { isPluginKind } from '@penmoss/model/item';
 import type { NoteMeta } from '@penmoss/model/record';
 import { setDeleted } from '@penmoss/model/note';
 import { deleteRecord } from '@penmoss/model/records';
@@ -37,6 +38,8 @@ export interface TrashEntry {
   readonly folderId?: string | null;
   /** A base (PEN-27): its own icon. */
   readonly base?: true;
+  /** A plug-in's item (PEN-296): its kind, whose icon it shows. */
+  readonly item?: string;
 }
 
 /** What Trash needs from the notes service. */
@@ -98,6 +101,7 @@ export class Trash {
         deletedAt: meta.deletedAt ?? meta.updatedAt,
         ...(meta.deletedFrom !== undefined ? { folderId: meta.deletedFrom } : {}),
         ...(meta.kind === 'base' ? { base: true as const } : {}),
+        ...(meta.kind && isPluginKind(meta.kind) ? { item: meta.kind } : {}),
       }))
       .sort((a, b) => b.deletedAt - a.deletedAt);
   }

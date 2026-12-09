@@ -141,6 +141,8 @@ export const SETTINGS_PAGE_SPECS: readonly SettingsPageSpec[] = [
     on: BOTH,
     phone: { id: 'git' },
   },
+  // Each notebook's plug-ins on this device (PEN-296, A1810): Pages and the notebook's own.
+  { id: 'plugins', label: 'Plug-Ins', group: 'notebooks', icon: 'plugin', on: BOTH },
   // The agents that reach them, and the penmoss command (Ryan's feedback, 5 Nov 2026; A1098).
   { id: 'agents', label: 'Agents', group: 'agents', icon: 'agentRef', on: MAC },
   { id: 'agent-activity', label: 'Agent Activity', group: 'agents', icon: 'history', on: BOTH },

@@ -38,17 +38,18 @@ export function foreignAt(
   const known = new Set([...replica.noteIds(), ...purged, ...registered]);
   // A base's file has no frontmatter: it is Penmoss's where Penmoss last put it (B3), a base
   // deleted for good included, so the render that lands the purge removes it (#346).
+  // A plug-in item's directory (PEN-296) is known the same way: every file under it is its.
   const bases = new Map<string, string>();
-  for (const id of registered) {
-    const at = storedNotePath(replica.workspace, id);
-    if (at?.endsWith(BASE_EXT)) bases.set(`${layout.root}${at}`, id);
-  }
-  for (const id of purged) {
-    const at = purgedFile(replica.workspace, id);
-    if (at?.endsWith(BASE_EXT)) bases.set(`${layout.root}${at}`, id);
-  }
+  const items = new Map<string, string>();
+  const place = (id: string, at: string | null | undefined) => {
+    if (!at) return;
+    if (at.endsWith(BASE_EXT)) bases.set(`${layout.root}${at}`, id);
+    else if (!at.endsWith('.md')) items.set(`${layout.root}${at}`, id);
+  };
+  for (const id of registered) place(id, storedNotePath(replica.workspace, id));
+  for (const id of purged) place(id, purgedFile(replica.workspace, id));
   const ids = (path: string) => (path.endsWith(BASE_EXT) ? (bases.get(path) ?? null) : idOf(path));
-  return foreignOf(files.keys(), ids, layout.root, known, owner(replica.workspace, purged));
+  return foreignOf(files.keys(), ids, layout.root, known, owner(replica.workspace, purged), items);
 }
 
 /** Every folder's and live note's name and path, around the foreign files. */
@@ -67,9 +68,11 @@ export function namesAt(
   });
 }
 
-/** Where each note's file is at head: note id → path. */
+/** Where each note's file is at head: note id → path (an item's directory, PEN-296). */
 export function headPaths(foreign: Foreign): Map<string, string> {
-  return new Map([...foreign.penmoss].map(([path, id]) => [id, path]));
+  return new Map(
+    [...foreign.penmoss].map(([path, id]) => [id, foreign.itemDirs.get(path) ?? path]),
+  );
 }
 
 /**

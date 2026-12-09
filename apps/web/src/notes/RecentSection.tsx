@@ -9,6 +9,7 @@ import { useDevicePref } from '../shell/device-pref';
 import { openedNotes, recentNotes } from './recent';
 import { SectionHead } from '../shell/SectionHead';
 import { addressOf } from '../address';
+import { kindIcon, usePluginRegistry } from '../plugins/use-plugins';
 
 /** Whether Recent Notes is collapsed on this device (T53 item 8). */
 const RECENT_COLLAPSED_KEY = 'penmoss.sidebar.recent';
@@ -31,6 +32,7 @@ export function RecentSection({
 }) {
   // Every notebook's notes (T62 item 10: the Journal's alone missed the others).
   const list = useEveryOpenNoteList();
+  const registry = usePluginRegistry();
   const [collapsed, toggle] = useStoredCollapse(RECENT_COLLAPSED_KEY);
   const id = useId();
   // Followed as notes are opened: opening one records it (NoteView).
@@ -75,7 +77,7 @@ export function RecentSection({
                   event.dataTransfer.effectAllowed = 'copyLink';
                 }}
               >
-                <Icon name={note.kind === 'base' ? 'base' : 'file'} size={16} />
+                <Icon name={kindIcon(note.kind, registry)} size={16} />
                 <span className="label">{displayTitle(note.title)}</span>
               </a>
             </li>

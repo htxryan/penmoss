@@ -129,6 +129,7 @@ object SettingsIcons {
         "key" -> Key
         "whatsNew" -> WhatsNew
         "shield" -> Shield
+        "plugin" -> app.penmoss.ui.common.KindIcons.of("plugin")
         else -> null
     }
 

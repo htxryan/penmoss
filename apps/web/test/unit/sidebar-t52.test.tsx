@@ -106,7 +106,7 @@ describe('the notebook’s actions (T52, T53)', () => {
     expect(menu.dataset['testid']).toBe('context-menu');
     expect(menu.getAttribute('aria-label')).toBe('More Notebook Actions');
     // No rename here: this row was given none (a git notebook's row is, SourceSection).
-    expect(menuItems()).toEqual(['New Base…', 'Sort Order…', 'Trash']);
+    expect(menuItems()).toEqual(['New Base…', 'New Page…', 'Sort Order…', 'Trash']);
     const items = [...menu.querySelectorAll<HTMLElement>('[role="menuitem"]')];
     for (const item of items) {
       expect(item.classList).toContain('menu-item');
@@ -114,9 +114,9 @@ describe('the notebook’s actions (T52, T53)', () => {
     }
     expect(
       items.map((item) => item.querySelector('[data-icon]')!.getAttribute('data-icon')),
-    ).toEqual(['base', 'sort', 'trash']);
+    ).toEqual(['base', 'page', 'sort', 'trash']);
     // Trash opens the notebook's Trash.
-    act(() => items[2]!.click());
+    act(() => items[3]!.click());
     expect(location.pathname).toBe('/trash');
     expect(document.querySelector('[role="menu"]')).toBeNull();
   });
