@@ -175,6 +175,11 @@ boot_emulator() {
     "$ADB" -s "$SERIAL" shell settings put global "$setting" 0
   done
   "$ADB" -s "$SERIAL" shell svc power stayon true || true
+  # No "isn't responding" or crash dialogs: on a loaded runner the launcher stops responding now
+  # and then, and its dialog takes the tests' focus. Without dialogs Android closes a stuck app
+  # instead (the launcher comes back), and an app under test that stops responding still fails.
+  # The watcher below stays, for any dialog that comes up regardless.
+  "$ADB" -s "$SERIAL" shell settings put global hide_error_dialogs 1 || true
   "$ADB" -s "$SERIAL" shell wm dismiss-keyguard || true
   # Booted isn't idle: wait for the launcher to hold the focus with no "isn't responding" dialog
   # in front, as the factory's proof does (PEN-97: a test timed out waiting for window focus).
