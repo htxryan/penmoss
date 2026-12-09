@@ -145,7 +145,7 @@ async function readTarball(bytes: Uint8Array, limit: number): Promise<Map<string
       if (total > limit) over = true;
       return !over;
     },
-    { strip: 1 },
+    { strip: 1, stop: () => over },
   );
   if (over) throw new ArchiveError('too_big', TOO_BIG);
   return files;

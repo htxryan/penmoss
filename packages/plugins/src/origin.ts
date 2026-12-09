@@ -69,3 +69,26 @@ export function isNewer(installed: PluginOrigin, latest: PluginOrigin): boolean 
   if (latest.release) return latest.release !== installed.release;
   return installed.release !== null || latest.commit !== installed.commit;
 }
+
+/** What a plug-in already in the notebook is, as far as installing over it goes. */
+interface Installed {
+  readonly shipped: boolean;
+  readonly manifest: { readonly name: string };
+  readonly origin?: PluginOrigin;
+}
+
+/**
+ * Why `origin`'s plug-in can't go over `there`, the one the notebook has with the same id, or
+ * null when it may: it is an update only from the same repository. Another repository's, or one
+ * over a plug-in put there by hand or an agent, would replace its code on every device that has
+ * it on, so it is refused until that one is removed.
+ */
+export function installClash(there: Installed | undefined, origin: PluginOrigin): string | null {
+  if (!there) return null;
+  if (there.shipped) return `${there.manifest.name} comes with Penmoss: its id is taken.`;
+  const from = there.origin?.repo;
+  if (from && from.toLowerCase() === origin.repo.toLowerCase()) return null;
+  return from
+    ? `The notebook has ${there.manifest.name} from github.com/${from} with the same id. Remove it to install this one.`
+    : `The notebook has ${there.manifest.name}, added without GitHub, with the same id. Remove it to install this one.`;
+}

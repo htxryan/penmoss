@@ -212,5 +212,29 @@ test('a pasted address needs no sign-in; a repository with no plug-in says so', 
   );
   await dialog.getByRole('button', { name: 'Install' }).click();
   await expect(view.getByTestId('plugin-row-com.example.board')).toBeVisible({ timeout: 30_000 });
+
+  // Another repository's plug-in with Board's id is refused, never put over it (A1877).
+  host.githubRepos.repos.push({
+    owner: 'other',
+    name: 'board',
+    visibility: 'public',
+    files: {
+      'penmoss-plugin.json': JSON.stringify({
+        ...TIMELINE,
+        id: 'com.example.board',
+        name: 'Not Board',
+      }),
+      'view.html': '<p>x</p>',
+    },
+  });
+  await view.getByTestId('plugin-install-from-github').click();
+  await page
+    .getByTestId('plugin-install-picker')
+    .getByRole('combobox', { name: 'Repository' })
+    .fill('other/board');
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('plugin-install-problem')).toContainText(
+    'The notebook has Board from github.com/someone/board with the same id.',
+  );
   expect(errors).toEqual([]);
 });

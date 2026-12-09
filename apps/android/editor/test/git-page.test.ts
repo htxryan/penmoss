@@ -1308,6 +1308,23 @@ describe('plug-ins and their items (PEN-296)', () => {
       more: ['Read Your Notes'],
     });
     expect((await phone.call('installPlugin', next)).status).toBe(200);
+
+    // Another repository's plug-in with the same id is refused, never put over it (A1877).
+    const impostor = {
+      ...first,
+      origin: JSON.stringify({
+        repo: 'someone/impostor',
+        release: 'v9',
+        branch: null,
+        commit: null,
+      }),
+    };
+    const refused = await phone.call('pluginPreview', impostor);
+    expect(refused.status).toBe(409);
+    expect(JSON.stringify(refused.json)).toContain(
+      'The notebook has Timeline from github.com/jo/timeline with the same id.',
+    );
+    expect((await phone.call('installPlugin', impostor)).status).toBe(409);
     const mac = new MemoryTransport({
       remote,
       branch: 'main',

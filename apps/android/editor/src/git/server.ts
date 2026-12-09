@@ -21,6 +21,7 @@ import { isPluginKind } from '@penmoss/model/item';
 import { unpackPlugin } from '@penmoss/git-notebook/plugin-archive';
 import {
   describeRegistry,
+  installClash,
   originVersion,
   parseOrigin,
   pluginAdds,
@@ -472,6 +473,8 @@ export class LocalServer {
         const there = new PluginRegistry(SHIPPED, await this.engine.notebookPlugins(), states).get(
           plugin.manifest.id,
         );
+        const clash = installClash(there, origin);
+        if (clash) return refusal(409, 'plugin_clash', clash);
         const folder = there?.folder ?? plugin.manifest.id;
         if (op === 'installPlugin') {
           try {

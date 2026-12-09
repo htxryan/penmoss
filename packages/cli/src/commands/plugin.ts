@@ -11,7 +11,7 @@ import type { Command, Context } from '../command';
 import { CliError, EXIT } from '../errors';
 import { networkWords, permissionWords, turnOff, turnOn } from '@penmoss/plugins/state';
 import type { RegisteredPlugin } from '@penmoss/plugins/registry';
-import { originVersion } from '@penmoss/plugins/origin';
+import { installClash, originVersion } from '@penmoss/plugins/origin';
 import { GitHubBrowse, type BrowseError } from '@penmoss/git-notebook/github-browse';
 
 const SUBCOMMANDS = ['list', 'on', 'off', 'install', 'remove'] as const;
@@ -125,13 +125,8 @@ async function install(context: Context, repo: string): Promise<void> {
   const plugin = fetched.value;
   const registry = await handle.registry();
   const there = registry.get(plugin.manifest.id);
-  if (there?.shipped) {
-    throw new CliError(
-      EXIT.ERROR,
-      `${plugin.manifest.name} comes with Penmoss: its id ${plugin.manifest.id} is taken.`,
-      'plugin_shipped',
-    );
-  }
+  const clash = installClash(there, plugin.origin);
+  if (clash) throw new CliError(EXIT.ERROR, clash, 'plugin_clash');
   const folder = there?.folder ?? plugin.manifest.id;
   await handle.setFolder(folder, plugin.files);
   const registered = {

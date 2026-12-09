@@ -106,8 +106,14 @@ function NotebookPlugins({
           <PluginRow
             key={plugin.id}
             plugin={plugin}
-            update={updates?.get(plugin.id) ?? null}
-            onUpdate={() => setInstalling({ at: 'repo', repo: plugin.origin!.repo })}
+            update={readyUpdate(plugin, updates)}
+            onUpdate={() =>
+              setInstalling({
+                at: 'repo',
+                repo: plugin.origin!.repo,
+                plugin: { id: plugin.id, name: plugin.manifest.name },
+              })
+            }
             onTurnOn={() => setAsking(plugin)}
             onTurnOff={() => plugins.turnOff(source.id, plugin.id)}
             onRemove={
@@ -184,10 +190,7 @@ function NotebookPlugins({
           source={source}
           registry={registry}
           start={installing}
-          onClose={() => {
-            setInstalling(null);
-            setUpdates(null);
-          }}
+          onClose={() => setInstalling(null)}
         />
       ) : null}
       {asking ? (
@@ -428,4 +431,16 @@ function RemoveDialog({
       </div>
     </ConfirmDialog>
   );
+}
+
+/**
+ * The newer version Check for Updates found for `plugin`, while it is still newer than what the
+ * notebook has: an update installed here or on another device puts the note away by itself.
+ */
+function readyUpdate(
+  plugin: RegisteredPlugin,
+  updates: ReadonlyMap<string, PluginOrigin> | null,
+): PluginOrigin | null {
+  const latest = updates?.get(plugin.id);
+  return latest && plugin.origin && isNewer(plugin.origin, latest) ? latest : null;
 }

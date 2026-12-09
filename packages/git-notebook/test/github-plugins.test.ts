@@ -5,8 +5,14 @@
  */
 import { describe, expect, it } from 'vitest';
 import { PluginRegistry } from '@penmoss/plugins/registry';
-import { isNewer, originVersion, parseOrigin, parseRepo } from '@penmoss/plugins/origin';
-import { GitHubBrowse, type PluginOffer } from '../src/github-browse';
+import {
+  installClash,
+  isNewer,
+  originVersion,
+  parseOrigin,
+  parseRepo,
+} from '@penmoss/plugins/origin';
+import { GitHubBrowse, type BrowseFetch, type PluginOffer } from '../src/github-browse';
 import { unpackPlugin } from '../src/plugin-archive';
 import { tarGzOf, zipOf } from './support/archives';
 import { FakeGitHubBrowse } from './support/fake-github-browse';
@@ -253,5 +259,65 @@ describe('Install from GitHub (PEN-296 T9)', () => {
       status: 'off',
       origin: { repo: 'jo/timeline', release: 'v1' },
     });
+  });
+
+  it('stops reading a download with no length once it passes 20 MB', async () => {
+    const github = new FakeGitHubBrowse({ token: TOKEN, login: 'ryan' });
+    github.repos.push({ owner: 'jo', name: 'big', visibility: 'public', files: { 'a.md': 'a' } });
+    // codeload's tarballs come chunked, with no length: this one would never end.
+    let pulled = 0;
+    const endless: BrowseFetch = async (url, init) => {
+      if (!url.includes('/download/')) return github.fetch(url, init);
+      return {
+        status: 200,
+        headers: { get: () => null },
+        json: () => Promise.reject(new Error('bytes')),
+        body: new ReadableStream<Uint8Array>({
+          pull(controller) {
+            pulled += 65_536;
+            controller.enqueue(new Uint8Array(65_536));
+          },
+        }),
+      };
+    };
+    const browse = new GitHubBrowse({ fetch: endless, api: github.base });
+    const got = await install(browse, null, 'jo/big');
+    expect(got).toMatchObject({ ok: false, error: { reason: 'too_big' } });
+    expect(pulled).toBeLessThan(21 * 1024 * 1024);
+  });
+
+  it('stops inflating a tarball once its files pass 20 MB', async () => {
+    // 30 files of 1 MB, a few KB packed: past 20 MB it stops, before the damaged end it'd reach.
+    const files: Record<string, string> = { 'penmoss-plugin.json': JSON.stringify(manifest) };
+    for (let n = 0; n < 30; n++) files[`fill/${n}.txt`] = 'a'.repeat(1024 * 1024);
+    const packed = tarGzOf(files, 'jo-big-0000000');
+    const damaged = new Uint8Array(packed.byteLength + 64);
+    damaged.set(packed.subarray(0, packed.byteLength - 8));
+    damaged.fill(7, packed.byteLength - 8);
+    const got = await unpackPlugin(
+      { kind: 'tar.gz', bytes: damaged },
+      { repo: 'jo/big', release: null, branch: 'main', commit: 'abc' },
+    );
+    expect(got).toMatchObject({ ok: false, error: { reason: 'too_big' } });
+  });
+
+  it('installs over a plug-in only from the same repository (A1877)', () => {
+    const from = (repo: string) => ({ repo, release: 'v1', branch: null, commit: null });
+    const timeline = {
+      shipped: false,
+      manifest: { name: 'Timeline' },
+      origin: from('jo/timeline'),
+    };
+    expect(installClash(undefined, from('jo/timeline'))).toBeNull();
+    expect(installClash(timeline, from('Jo/Timeline'))).toBeNull();
+    expect(installClash(timeline, from('someone/impostor'))).toBe(
+      'The notebook has Timeline from github.com/jo/timeline with the same id. Remove it to install this one.',
+    );
+    expect(installClash({ shipped: false, manifest: { name: 'Board' } }, from('jo/board'))).toBe(
+      'The notebook has Board, added without GitHub, with the same id. Remove it to install this one.',
+    );
+    expect(installClash({ shipped: true, manifest: { name: 'Pages' } }, from('jo/pages'))).toBe(
+      'Pages comes with Penmoss: its id is taken.',
+    );
   });
 });

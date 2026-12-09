@@ -79,9 +79,12 @@ private fun sizeWords(bytes: Long) =
  * its default branch, at most 20 MB, says what it adds and may reach, and puts it in the notebook,
  * off on each device until turned on there. [repo] starts at one repository's plug-in (Update…).
  */
+/** The plug-in Update… started from: its repository, id and name. */
+internal data class Updating(val repo: String, val id: String, val name: String)
+
 @Composable
-internal fun InstallFromGitHub(installer: PluginInstaller, repo: String?, onInstall: (GitHubPlugins.Archive, PluginPreview) -> Unit, onDismiss: () -> Unit) {
-    var stage by remember { mutableStateOf<Stage>(repo?.let { Stage.Loading(it) } ?: Stage.Pick) }
+internal fun InstallFromGitHub(installer: PluginInstaller, updating: Updating?, onInstall: (GitHubPlugins.Archive, PluginPreview) -> Unit, onDismiss: () -> Unit) {
+    var stage by remember { mutableStateOf<Stage>(updating?.let { Stage.Loading(it.repo) } ?: Stage.Pick) }
     val current = stage
     LaunchedEffect(current) {
         if (current !is Stage.Loading) return@LaunchedEffect
@@ -91,7 +94,14 @@ internal fun InstallFromGitHub(installer: PluginInstaller, repo: String?, onInst
             is GitHubPlugins.Answer.Ok -> when (val got = installer.plugins.download(token, offer.value)) {
                 is GitHubPlugins.Answer.Failed -> Stage.Failed(current.repo, got.message)
                 is GitHubPlugins.Answer.Ok -> runCatching { installer.preview(got.value) }.fold(
-                    onSuccess = { Stage.Ready(current.repo, got.value, it) },
+                    onSuccess = { preview ->
+                        // Update… found the repository holds another plug-in now: never an update.
+                        if (updating != null && preview.id != updating.id) {
+                            Stage.Failed(current.repo, "github.com/${got.value.origin.repo} now holds ${preview.name} (${preview.id}), not ${updating.name}. Remove ${updating.name}, then install it.")
+                        } else {
+                            Stage.Ready(current.repo, got.value, preview)
+                        }
+                    },
                     onFailure = { Stage.Failed(current.repo, it.message ?: "It couldn’t be read.") },
                 )
             }
@@ -102,14 +112,17 @@ internal fun InstallFromGitHub(installer: PluginInstaller, repo: String?, onInst
         is Stage.Loading, is Stage.Failed -> {
             val tracked = rememberTrackedDialog("pluginInstallConfirm")
             PenmossDialog(
-                title = "Install from GitHub",
+                title = updating?.let { "Update ${it.name}" } ?: "Install from GitHub",
                 onDismiss = onDismiss,
                 modifier = Modifier.testTag("pluginInstallLoading"),
                 dismiss = { DialogButton("Cancel", event = "plugin.install.cancel", onClick = onDismiss) },
                 confirm = {
-                    if (current is Stage.Failed) {
-                        DialogButton("Try Again", event = "plugin.install.try-again", onClick = tracked.done { stage = Stage.Loading(current.repo) })
-                    }
+                    DialogButton(
+                        "Try Again",
+                        event = "plugin.install.try-again",
+                        enabled = current is Stage.Failed,
+                        onClick = tracked.done { if (current is Stage.Failed) stage = Stage.Loading(current.repo) },
+                    )
                 },
             ) {
                 if (current is Stage.Failed) {
@@ -210,7 +223,11 @@ private fun RepoPicker(installer: PluginInstaller, onPick: (String) -> Unit, onD
     val shown = remember(query, repos) {
         val q = query.trim()
         val typed = GitHubPlugins.parseRepo(q)
-        val found = repos.orEmpty().filter { q.isEmpty() || it.fullName.contains(q, ignoreCase = true) }.map { RepoChoice.Listed(it) }
+        // The web's fuzzy match (core's), best first.
+        val found = repos.orEmpty()
+            .mapNotNull { repo -> (if (q.isEmpty()) 0.0 else app.penmoss.search.Fuzzy.score(q, repo.fullName))?.let { repo to it } }
+            .sortedByDescending { it.second }
+            .map { RepoChoice.Listed(it.first) }
         val listed = typed != null && found.any { it.name.equals(typed, ignoreCase = true) }
         if (typed != null && !listed) listOf(RepoChoice.Typed(typed)) + found else found
     }
@@ -228,7 +245,7 @@ private fun RepoPicker(installer: PluginInstaller, onPick: (String) -> Unit, onD
                             value = query,
                             onValueChange = { query = it },
                             modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag("pluginInstallSearch"),
-                            placeholder = { Text("Search, or Paste an Address") },
+                            placeholder = { Text("Search your repositories, or paste a GitHub address") },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
                             keyboardActions = KeyboardActions(onGo = { shown.firstOrNull()?.let(choose) }),
@@ -264,7 +281,7 @@ private fun RepoPicker(installer: PluginInstaller, onPick: (String) -> Unit, onD
                                 Text(
                                     when (choice) {
                                         is RepoChoice.Typed -> "Address"
-                                        is RepoChoice.Listed -> choice.repo.visibility.words
+                                        is RepoChoice.Listed -> pushedWords(choice.repo.pushedAt)
                                     },
                                     style = MaterialTheme.roles.help,
                                 )
@@ -278,3 +295,8 @@ private fun RepoPicker(installer: PluginInstaller, onPick: (String) -> Unit, onD
         }
     }
 }
+
+/** When a repository was last pushed, as the web's repository lists say it ("2 min ago"). */
+private fun pushedWords(iso: String?): String =
+    if (iso == null) "never pushed"
+    else runCatching { app.penmoss.ui.common.timeAgo(java.time.Instant.parse(iso).toEpochMilli()) }.getOrDefault("")

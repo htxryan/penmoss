@@ -26,6 +26,8 @@ export type BrowseFetch = (
   json(): Promise<unknown>;
   /** A download's bytes (Install from GitHub). */
   arrayBuffer?(): Promise<ArrayBuffer>;
+  /** The same as a stream, read only up to the 20 MB a plug-in may be. */
+  readonly body?: ReadableStream<Uint8Array> | null;
 }>;
 
 type RepoVisibility = 'private' | 'public' | 'internal';
@@ -258,8 +260,53 @@ function nextLink(link: string | null): string | null {
 
 export interface GitHubBrowseOptions {
   readonly fetch: BrowseFetch;
+  /**
+   * A fetch whose `redirect: 'manual'` answers the redirect with its `location`, for Install from
+   * GitHub's archive; `fetch` when it does (Node, Workers). Electron's `net.fetch` doesn't: it
+   * answers an opaque redirect with no address, so the Mac gives one built on `net.request`.
+   */
+  readonly redirects?: BrowseFetch;
   /** The API's origin (default `https://api.github.com`; tests point it at a fake). */
   readonly api?: string | null;
+}
+
+/**
+ * A download's bytes, read no further than `limit`: a branch's tarball comes chunked, with no
+ * length, so the read itself stops past it rather than holding a whole repository first.
+ */
+async function readCapped(
+  response: Awaited<ReturnType<BrowseFetch>>,
+  limit: number,
+): Promise<Uint8Array | 'too_big' | null> {
+  try {
+    if (response.body) {
+      const reader = response.body.getReader();
+      const chunks: Uint8Array[] = [];
+      let total = 0;
+      for (;;) {
+        const next = await reader.read();
+        if (next.done) break;
+        total += next.value.byteLength;
+        if (total > limit) {
+          await reader.cancel().catch(() => {});
+          return 'too_big';
+        }
+        chunks.push(next.value);
+      }
+      const bytes = new Uint8Array(total);
+      let at = 0;
+      for (const chunk of chunks) {
+        bytes.set(chunk, at);
+        at += chunk.byteLength;
+      }
+      return bytes;
+    }
+    if (!response.arrayBuffer) return null;
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    return bytes.byteLength > limit ? 'too_big' : bytes;
+  } catch {
+    return null;
+  }
 }
 
 export class GitHubBrowse {
@@ -275,6 +322,7 @@ export class GitHubBrowse {
     token: string | null,
     init: { method?: string; body?: unknown; accept?: string; redirect?: 'manual' } = {},
     accepts?: (status: number) => boolean,
+    fetcher: BrowseFetch = this.options.fetch,
   ): Promise<
     | { ok: true; status: number; response: Awaited<ReturnType<BrowseFetch>> }
     | { ok: false; error: BrowseError; status: number }
@@ -288,7 +336,7 @@ export class GitHubBrowse {
       };
     }
     const answer = await githubCall(
-      this.options.fetch,
+      fetcher,
       url,
       { userAgent: 'Penmoss', token, redirect: 'error', ...init },
       accepts,
@@ -680,6 +728,7 @@ export class GitHubBrowse {
         ...(offer.archive.kind === 'zip' ? { accept: 'application/octet-stream' } : {}),
       },
       (s) => s === 200 || (s >= 301 && s <= 308),
+      this.options.redirects ?? this.options.fetch,
     );
     if (!first.ok) return first;
     let response = first.response;
@@ -715,17 +764,15 @@ export class GitHubBrowse {
     }
     const length = Number(response.headers.get('content-length') ?? NaN);
     if (Number.isFinite(length) && length > MAX_PLUGIN_BYTES) return { ok: false, error: TOO_BIG };
-    let bytes: Uint8Array;
-    try {
-      if (!response.arrayBuffer) throw new Error('no body');
-      bytes = new Uint8Array(await response.arrayBuffer());
-    } catch {
+    const read = await readCapped(response, MAX_PLUGIN_BYTES);
+    if (read === 'too_big') return { ok: false, error: TOO_BIG };
+    if (!read) {
       return {
         ok: false,
         error: { reason: 'offline', message: 'The download from GitHub didn’t finish.' },
       };
     }
-    if (bytes.byteLength > MAX_PLUGIN_BYTES) return { ok: false, error: TOO_BIG };
+    const bytes = read;
     return unpackPlugin({ kind: offer.archive.kind, bytes }, offer.origin);
   }
 }

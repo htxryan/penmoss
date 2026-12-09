@@ -27,10 +27,16 @@ import { usePickerList } from '../shell/picker-list';
 import type { GitSource } from '../sources/git-source';
 import { pushedWords } from '../sources/repo-words';
 import { showToast } from '../toasts/toasts';
-import { parseRepo } from '@penmoss/plugins/origin';
+import { installClash, parseRepo } from '@penmoss/plugins/origin';
 
-/** Where the dialog starts: the picker, or one repository's plug-in (Update…). */
-export type InstallStart = { readonly at: 'pick' } | { readonly at: 'repo'; readonly repo: string };
+/** Where the dialog starts: the picker, or the repository of a plug-in to update (Update…). */
+export type InstallStart =
+  | { readonly at: 'pick' }
+  | {
+      readonly at: 'repo';
+      readonly repo: string;
+      readonly plugin: { readonly id: string; readonly name: string };
+    };
 
 type Stage =
   | { readonly at: 'pick' }
@@ -104,14 +110,17 @@ export function InstallFromGitHub({
       />
     );
   }
-  const shown: Stage =
+  const updating = start.at === 'repo' ? start.plugin : null;
+  const shown: Exclude<Stage, { at: 'pick' }> =
     stage.at === 'loading' && !reachable
       ? { at: 'failed', repo: stage.repo, message: 'This app can’t reach GitHub.' }
-      : stage;
+      : stage.at === 'ready'
+        ? refusal(stage, registry, updating)
+        : stage;
   if (shown.at !== 'ready') {
     return (
       <ConfirmDialog
-        title="Install from GitHub"
+        title={updating ? `Update ${updating.name}` : 'Install from GitHub'}
         testId="plugin-install-loading"
         dialog="pluginInstallConfirm"
         onCancel={onClose}
@@ -152,6 +161,23 @@ export function InstallFromGitHub({
   return (
     <InstallConfirm source={source} registry={registry} plugin={shown.plugin} onClose={onClose} />
   );
+}
+
+/**
+ * A fetched plug-in that may not go into the notebook, as the reason: its id is another's
+ * (A1877), or Update… found the repository now holds a plug-in with another id.
+ */
+function refusal(
+  stage: Extract<Stage, { at: 'ready' }>,
+  registry: PluginRegistry,
+  updating: { readonly id: string; readonly name: string } | null,
+): Exclude<Stage, { at: 'pick' }> {
+  const m = stage.plugin.manifest;
+  const message =
+    updating && updating.id !== m.id
+      ? `github.com/${stage.plugin.origin.repo} now holds ${m.name} (${m.id}), not ${updating.name}. Remove ${updating.name}, then install it.`
+      : installClash(registry.get(m.id), stage.plugin.origin);
+  return message ? { at: 'failed', repo: stage.repo, message } : stage;
 }
 
 /** What it adds and may reach, and where it goes; Install puts it in the notebook. */

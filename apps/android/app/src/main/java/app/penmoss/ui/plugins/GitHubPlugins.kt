@@ -44,7 +44,7 @@ class GitHubPlugins(http: OkHttpClient, api: String = GitHubBrowse.GITHUB_API) {
     }
 
     /** What a repository offers now: its archive's API address, which redirects to the download. */
-    data class Offer(val origin: Origin, val kind: String, val url: String, val size: Long?)
+    data class Offer(val origin: Origin, val kind: String, val url: String, val size: Long?, val anonymous: Boolean = false)
 
     /** A downloaded archive: `zip` (a release's) or `tar.gz` (a branch's). */
     class Archive(val origin: Origin, val kind: String, val bytes: ByteArray)
@@ -104,7 +104,7 @@ class GitHubPlugins(http: OkHttpClient, api: String = GitHubBrowse.GITHUB_API) {
         return when {
             (got.status == 403 || got.status == 429) && said?.contains("rate limit", ignoreCase = true) == true ->
                 "GitHub is limiting requests for now. Try again in a few minutes."
-            got.status == 401 -> "GitHub refused the sign-in Penmoss has for it."
+            got.status == 401 -> UNAUTHORIZED
             got.status == 403 -> said?.let { "GitHub refused: $it" } ?: "GitHub refused."
             got.status == 404 -> "GitHub has no such repository, or it is not shown to this sign-in."
             else -> "GitHub answered ${got.status}${said?.let { ": $it" }.orEmpty()}."
@@ -124,7 +124,19 @@ class GitHubPlugins(http: OkHttpClient, api: String = GitHubBrowse.GITHUB_API) {
     }
 
     /** What [input] (`owner/name` or a github.com address) offers as a plug-in now. */
-    suspend fun offer(token: String?, input: String): Answer<Offer> = answer {
+    suspend fun offer(token: String?, input: String): Answer<Offer> {
+        val first = offerWith(token, input)
+        // A sign-in GitHub refuses: a public repository is read without one, as on the Mac.
+        if (token != null && first is Answer.Failed && first.message == UNAUTHORIZED) {
+            return when (val again = offerWith(null, input)) {
+                is Answer.Ok -> Answer.Ok(again.value.copy(anonymous = true))
+                is Answer.Failed -> again
+            }
+        }
+        return first
+    }
+
+    private suspend fun offerWith(token: String?, input: String): Answer<Offer> = answer {
         val name = parseRepo(input) ?: return@answer Answer.Failed("Give a repository as owner/name or its address.")
         val base = "$api/repos/$name"
         val repo = json(base, token)?.second ?: return@answer Answer.Failed("GitHub answered with another host.")
@@ -157,7 +169,7 @@ class GitHubPlugins(http: OkHttpClient, api: String = GitHubBrowse.GITHUB_API) {
     suspend fun download(token: String?, offer: Offer): Answer<Archive> = answer {
         if (!offer.url.startsWith("$api/")) return@answer Answer.Failed("GitHub answered with another host.")
         val accept = if (offer.kind == "zip") "application/octet-stream" else "application/vnd.github+json"
-        var got = get(request(offer.url, token, accept), MAX_BYTES)
+        var got = get(request(offer.url, if (offer.anonymous) null else token, accept), MAX_BYTES)
         if (got.status in 301..308) {
             val to = got.location?.let { runCatching { java.net.URI(offer.url).resolve(it) }.getOrNull() }
             val scheme = java.net.URI(api).scheme
@@ -172,6 +184,7 @@ class GitHubPlugins(http: OkHttpClient, api: String = GitHubBrowse.GITHUB_API) {
         const val ASSET = "penmoss-plugin.zip"
         const val MAX_BYTES = 20L * 1024 * 1024
         const val TOO_BIG = "It’s bigger than 20 MB, the most a plug-in may be."
+        private const val UNAUTHORIZED = "GitHub refused the sign-in Penmoss has for it."
         private val REPO = Regex("^[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9._-]{1,100}$")
 
         /** `owner/name` from what was typed or pasted, as `parseRepo` in `@penmoss/plugins`. */

@@ -38,6 +38,8 @@ class GitHubPluginsTest {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 val path = request.url.encodedPath
                 seen += path to request.headers["Authorization"]
+                // A sign-in GitHub no longer takes: 401 for anything asked with it.
+                if (request.headers["Authorization"] == "Bearer expired") return json("""{"message":"Bad credentials"}""", 401)
                 return when (path) {
                     "/repos/jo/timeline" -> json("""{"full_name":"jo/timeline","default_branch":"trunk"}""")
                     "/repos/jo/timeline/releases/latest" -> release?.let(::json) ?: json("""{"message":"Not Found"}""", 404)
@@ -112,5 +114,15 @@ class GitHubPluginsTest {
         val branch = PluginOriginSummary("jo/b", branch = "main", commit = "a")
         assertFalse(GitHubPlugins.isNewer(branch, GitHubPlugins.Origin("jo/b", null, "main", "a")))
         assertTrue(GitHubPlugins.isNewer(branch, GitHubPlugins.Origin("jo/b", null, "main", "b")))
+    }
+
+    @Test
+    fun aSignInGitHubRefusesGivesWayToNone() = runBlocking {
+        val offer = (plugins.offer("expired", "jo/timeline") as GitHubPlugins.Answer.Ok).value
+        assertTrue(offer.anonymous)
+        val got = plugins.download("expired", offer) as GitHubPlugins.Answer.Ok
+        assertArrayEquals(zip, got.value.bytes)
+        // After the refusal, nothing more was asked with it.
+        assertEquals(1, seen.count { it.second == "Bearer expired" })
     }
 }

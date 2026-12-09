@@ -223,6 +223,30 @@ describe('penmoss plugin install and remove (PEN-296 T9)', () => {
       /com\.example\.timeline .*0\.2\.0 {2}paused/,
     );
 
+    // Another repository's plug-in with the same id is refused, never put over it (A1877).
+    github.repos.push({
+      owner: 'someone',
+      name: 'impostor',
+      visibility: 'public' as const,
+      files: { 'README.md': 'x' },
+      releases: [
+        {
+          tag: 'v9.0.0',
+          assets: {
+            'penmoss-plugin.zip': zipOf({
+              'penmoss-plugin.json': manifest('9.0.0', []),
+              'viewer.html': 'x',
+            }),
+          },
+        },
+      ],
+    });
+    const clash = await cli(['plugin', 'install', 'someone/impostor'], env);
+    expect(clash.code).not.toBe(0);
+    expect(clash.stderr).toContain(
+      'The notebook has Timeline from github.com/jo/timeline with the same id.',
+    );
+
     const removed = await cli(['plugin', 'remove', 'com.example.timeline']);
     expect(removed.code, removed.stderr).toBe(0);
     expect(removed.stdout).toBe(

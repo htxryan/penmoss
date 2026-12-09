@@ -30,6 +30,7 @@ import { EmbeddingService } from './embedding-service';
 import { GitNotebooks } from './git-notebooks';
 import { GitProcessFile } from './git-processes';
 import { GitHubBrowseHost } from './github-browse-host';
+import { redirectFetch } from './redirect-fetch';
 import { DeviceSignIn } from './github-device-sign-in';
 import { chromiumInit } from './chromium-init';
 import { GitHubToken } from './github-token';
@@ -199,6 +200,7 @@ export const aiProviders = new AiProviders({
  */
 export const githubBrowse = new GitHubBrowseHost({
   fetch: chromiumFetch,
+  redirects: redirectFetch,
   api: config.githubApi,
   gitEnv: config.gitEnv,
   // Penmoss's own sign-in when git has none (T82, A1171).

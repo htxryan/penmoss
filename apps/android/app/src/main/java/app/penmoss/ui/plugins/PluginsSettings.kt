@@ -82,7 +82,8 @@ private fun NotebookPlugins(graph: NotebookGraph, device: app.penmoss.DeviceGrap
     var removingName by remember { mutableStateOf("") }
     // Install from GitHub… and Check for Updates (PEN-296 T9): the repository to start at, or
     // "" for the picker; and the newer releases found, by plug-in id.
-    var installing by remember { mutableStateOf<String?>(null) }
+    var installing by remember { mutableStateOf<Updating?>(null) }
+    var picking by remember { mutableStateOf(false) }
     var updates by remember { mutableStateOf<Map<String, GitHubPlugins.Origin>>(emptyMap()) }
     var checking by remember { mutableStateOf(false) }
     val installer = remember(graph, device) {
@@ -106,8 +107,9 @@ private fun NotebookPlugins(graph: NotebookGraph, device: app.penmoss.DeviceGrap
             for (plugin in summary.plugins) {
                 PluginRow(
                     plugin,
-                    update = updates[plugin.id],
-                    onUpdate = { plugin.origin?.let { installing = it.repo } },
+                    // Put away by itself once the notebook has it, from here or another device.
+                    update = updates[plugin.id]?.takeIf { latest -> plugin.origin?.let { GitHubPlugins.isNewer(it, latest) } == true },
+                    onUpdate = { plugin.origin?.let { installing = Updating(it.repo, plugin.id, plugin.name) } },
                     onToggle = { on ->
                         if (on) asking = plugin else scope.launch { state.model.turnOff(plugin.id) }
                     },
@@ -133,7 +135,7 @@ private fun NotebookPlugins(graph: NotebookGraph, device: app.penmoss.DeviceGrap
         supportingContent = {
             Column {
                 Text("Copies a plug-in’s latest release into this notebook, so your other devices get it too.", style = MaterialTheme.roles.help)
-                TextButton(onClick = trackedClick("settings.plugins.install-from-github") { installing = "" }, modifier = Modifier.testTag("pluginInstallFromGitHub")) { Text("Install from GitHub…") }
+                TextButton(onClick = trackedClick("settings.plugins.install-from-github") { picking = true }, modifier = Modifier.testTag("pluginInstallFromGitHub")) { Text("Install from GitHub…") }
             }
         },
         modifier = Modifier.settingRow(settingId("From GitHub")),
@@ -179,10 +181,10 @@ private fun NotebookPlugins(graph: NotebookGraph, device: app.penmoss.DeviceGrap
             modifier = Modifier.settingRow(settingId("Plug-In Updates")),
         )
     }
-    installing?.let { start ->
+    if (picking || installing != null) {
         InstallFromGitHub(
             installer,
-            repo = start.ifEmpty { null },
+            updating = installing,
             onInstall = { archive, p ->
                 scope.launch {
                     runCatching { installer.install(archive) }
@@ -197,7 +199,10 @@ private fun NotebookPlugins(graph: NotebookGraph, device: app.penmoss.DeviceGrap
                         }
                 }
             },
-            onDismiss = { installing = null },
+            onDismiss = {
+                installing = null
+                picking = false
+            },
         )
     }
     asking?.let { plugin ->

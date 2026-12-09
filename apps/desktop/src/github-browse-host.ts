@@ -29,6 +29,8 @@ type ViaResult<T> =
 
 interface GitHubBrowseHostOptions {
   readonly fetch: BrowseFetch;
+  /** A fetch that answers a manual redirect with its address (`net.request`'s, not `net.fetch`). */
+  readonly redirects?: BrowseFetch;
   /** `config.githubApi`: the suite's fake, else api.github.com. */
   readonly api?: string | null;
   /** git's environment (config.gitEnv). */
@@ -79,7 +81,11 @@ export class GitHubBrowseHost {
   private readonly browse: GitHubBrowse;
 
   constructor(private readonly options: GitHubBrowseHostOptions) {
-    this.browse = new GitHubBrowse({ fetch: options.fetch, api: options.api ?? null });
+    this.browse = new GitHubBrowse({
+      fetch: options.fetch,
+      api: options.api ?? null,
+      ...(options.redirects ? { redirects: options.redirects } : {}),
+    });
   }
 
   /**
@@ -217,8 +223,11 @@ export class GitHubBrowseHost {
     if (who === false) return { ok: false, error: NO_ACCOUNT };
     const answer = await this.withToken((token) => call(token), who);
     if (answer.ok) return { ok: true, value: answer.value };
+    // No sign-in, or one GitHub refuses: a public repository is read without one.
     const reason = answer.error.reason;
-    return reason === 'no_credential' || reason === 'timeout' ? call(null) : answer;
+    return reason === 'no_credential' || reason === 'timeout' || reason === 'unauthorized'
+      ? call(null)
+      : answer;
   }
 
   /** What a repository offers as a plug-in now, for Check for Updates (PEN-296 T9). */
