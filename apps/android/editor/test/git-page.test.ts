@@ -1203,6 +1203,36 @@ describe('plug-ins and their items (PEN-296)', () => {
       'Plans/Launch Plan 2027.page/style.css',
     ]);
 
+    // Describe It (A1874): what it should be, on the page as a thread sent to the session.
+    const target = { writer: 'w1', session: 'a'.repeat(24), label: 'Claude Code · notes' };
+    expect(
+      (
+        await phone.call('createItem', {
+          folderId: FOLDER,
+          kind: 'app.penmoss.pages/page',
+          ext: 'page',
+          target: 3,
+        })
+      ).status,
+    ).toBe(400);
+    const described = await phone.call('createItem', {
+      folderId: FOLDER,
+      kind: 'app.penmoss.pages/page',
+      ext: 'page',
+      title: 'Weather',
+      describe: '  A five-day forecast for Austin.  ',
+      target,
+    });
+    const threads = (await phone.call('baseThreads', { id: described.json!['id'] })).json as {
+      threads: Array<{ quote: string; target?: unknown; comments: Array<{ body: string }> }>;
+    };
+    expect(threads.threads).toEqual([
+      expect.objectContaining({
+        target,
+        comments: [expect.objectContaining({ body: 'A five-day forecast for Austin.' })],
+      }),
+    ]);
+    await settle(phone.app);
     // Remove… takes the folder out for every device, and a bad name is refused.
     expect((await phone.call('removePlugin', { folder: 3 })).status).toBe(400);
     expect((await phone.call('removePlugin', { folder: 'timeline' })).status).toBe(200);

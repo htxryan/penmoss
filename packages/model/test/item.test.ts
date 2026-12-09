@@ -21,6 +21,9 @@ import {
 } from '../src/item';
 import { initNote, readIdentity } from '../src/note';
 import { fillRecord, recordFromDoc } from '../src/records';
+import { versionMarkdown } from '../src/markdown';
+import { restoreContent } from '../src/history';
+import { revertChange } from '../src/revert';
 
 const PIC = `attachments/${'a'.repeat(64)}.png`;
 
@@ -180,5 +183,58 @@ describe('an item’s record', () => {
     const filled = fillRecord(old);
     expect(filled.kind).toBe('app.penmoss.pages/page');
     expect(filled.text).toBe('Seed list');
+  });
+});
+
+describe('a page’s versions (PEN-297 T6)', () => {
+  it('shows each file under its path, text in a fence longer than any backticks in it', () => {
+    const doc = page('Garden');
+    writeItemText(doc, 'index.html', '<h1>Hi</h1>');
+    writeItemText(doc, 'notes.md', 'Use ``` fences');
+    writeItemAttachment(doc, 'hero.png', PIC);
+    expect(versionMarkdown(doc)).toBe(
+      [
+        '---\ntitle: "Garden"\n---\n',
+        `## hero.png\n\nA file: ${PIC}\n`,
+        '## index.html\n\n```html\n<h1>Hi</h1>\n```\n',
+        '## notes.md\n\n````md\nUse ``` fences\n````\n',
+      ].join('\n'),
+    );
+  });
+
+  it('restores an old version’s files: changed back, added again, and later ones gone', () => {
+    const doc = page();
+    writeItemText(doc, 'index.html', '<h1>One</h1>');
+    writeItemText(doc, 'app.js', 'let a;');
+    const then = new Y.Doc();
+    Y.applyUpdate(then, Y.encodeStateAsUpdate(doc));
+    writeItemText(doc, 'index.html', '<h1>Two</h1>');
+    deleteItemFile(doc, 'app.js');
+    writeItemText(doc, 'extra.css', 'p {}');
+    expect(restoreContent(doc, then)).toBe(true);
+    expect(readItemFiles(doc).map((file) => [file.path, readItemText(doc, file.path)])).toEqual([
+      ['app.js', 'let a;'],
+      ['index.html', '<h1>One</h1>'],
+    ]);
+  });
+
+  it('reverts one change to its files and keeps the edits made since', () => {
+    const doc = page();
+    writeItemText(doc, 'app.js', 'one\ntwo\nthree\n');
+    const before = new Y.Doc();
+    Y.applyUpdate(before, Y.encodeStateAsUpdate(doc));
+    writeItemText(doc, 'app.js', 'one\nTWO\nthree\n');
+    writeItemText(doc, 'added.js', 'new');
+    const after = new Y.Doc();
+    Y.applyUpdate(after, Y.encodeStateAsUpdate(doc));
+    // Edited again since, elsewhere in the file.
+    writeItemText(doc, 'app.js', 'one\nTWO\nthree\nfour\n');
+    let result!: ReturnType<typeof revertChange>;
+    doc.transact(() => {
+      result = revertChange(doc, before, after);
+    });
+    expect(result.conflicts).toEqual([]);
+    expect(readItemText(doc, 'app.js')).toBe('one\ntwo\nthree\nfour\n');
+    expect(readItemText(doc, 'added.js')).toBeNull();
   });
 });

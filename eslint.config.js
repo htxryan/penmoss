@@ -70,6 +70,8 @@ export default defineConfig(
       'apps/relay/src/wasm.d.ts',
       'plugins/excalidraw/src/no-locale.ts',
       'plugins/excalidraw/src/no-mermaid.ts',
+      // An agent tool's script: the runner calls its default export (PEN-296 T5).
+      'plugins/pages/public/tools/check.js',
     ],
     rules: { 'no-restricted-exports': 'off' },
   },

@@ -68,7 +68,15 @@ interface PenmossApi {
      * New <Kind>… (PEN-296): an item of a plug-in's [kind] (`app.penmoss.pages/page`), rendered
      * with [ext], from its first start, in [folderId] (null: the top level). Its id.
      */
-    suspend fun createItem(folderId: String?, kind: String, ext: String, title: String? = null): CreatedBase =
+    suspend fun createItem(
+        folderId: String?,
+        kind: String,
+        ext: String,
+        title: String? = null,
+        /** What it should be (New Page…'s Describe It, A1874): a thread on it, sent to [target]. */
+        describe: String? = null,
+        target: app.penmoss.engine.bridge.CommentTarget? = null,
+    ): CreatedBase =
         throw UnsupportedOperationException("createItem")
 
     /**

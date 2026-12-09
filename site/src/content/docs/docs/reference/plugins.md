@@ -23,7 +23,11 @@ A plug-in is a folder: a `penmoss-plugin.json` and the web files it shows. To tr
       "storage": "files",
       "extension": "card",
       "viewer": "viewer.html",
-      "new": { "title": "New Card…" }
+      "new": { "title": "New Card…" },
+      "views": [
+        { "id": "front", "title": "Front" },
+        { "id": "both", "title": "Both Sides", "wide": true }
+      ]
     }
   ],
   "commands": [{ "id": "shuffle", "title": "Shuffle Cards", "when": "kind:card" }],
@@ -33,15 +37,16 @@ A plug-in is a folder: a `penmoss-plugin.json` and the web files it shows. To tr
 }
 ```
 
-| Field         | What it does                                                                                              |
-| ------------- | --------------------------------------------------------------------------------------------------------- |
-| `kinds`       | Each kind of item it adds. `viewer` is the file that shows one; `new` adds **New Card…** to the menus.    |
-| `commands`    | Shown in the command palette while one of its frames is open; `when: "kind:card"` limits it to that kind. |
-| `panels`      | Tabs in the side panel of its own items.                                                                  |
-| `permissions` | `comments`, and `contentFrames` to show the item's own files in a frame of their own (`frames.page`).     |
-| `network`     | The only hosts its frames can load from or send to.                                                       |
-| `blocks`      | Kinds of block in notes ([below](#blocks)).                                                               |
-| `tools`       | Tools agents get over MCP ([below](#agent-tools)).                                                        |
+| Field         | What it does                                                                                                 |
+| ------------- | ------------------------------------------------------------------------------------------------------------ |
+| `kinds`       | Each kind of item it adds. `viewer` is the file that shows one; `new` adds **New Card…** to the menus.       |
+| `views`       | 2 to 4 ways a kind's viewer shows an item, as a switch above it. A `wide` one shows only where there's room. |
+| `commands`    | Shown in the command palette while one of its frames is open; `when: "kind:card"` limits it to that kind.    |
+| `panels`      | Tabs in the side panel of its own items.                                                                     |
+| `permissions` | `comments`, and `contentFrames` to show the item's own files in a frame of their own (`frames.page`).        |
+| `network`     | The only hosts its frames can load from or send to.                                                          |
+| `blocks`      | Kinds of block in notes ([below](#blocks)).                                                                  |
+| `tools`       | Tools agents get over MCP ([below](#agent-tools)).                                                           |
 
 ## Its frames
 
@@ -51,25 +56,31 @@ Each viewer and panel runs in a frame sealed off from Penmoss: no cookies, stora
 
 `penmoss.call(method, params)` returns a promise; `penmoss.on(event, listener)` listens. `penmoss.context.item` is the item opened, and `penmoss.theme` its colours (also set as `--pm-*` CSS variables).
 
-| Call                                                                   | What it does                                                     |
-| ---------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| `item.files.list`                                                      | The item's files: `path`, and `kind` (`text` or `attachment`).   |
-| `item.files.read` `{ path }`                                           | A text file's contents.                                          |
-| `item.files.write` `{ path, text }`                                    | Writes a text file.                                              |
-| `item.files.delete`, `item.files.rename`                               | `{ path }`; `{ from, to }`.                                      |
-| `storage.get`, `storage.set` `{ value }`                               | Its own data, kept in the item as `penmoss-data.json`.           |
-| `comments.list`                                                        | The item's comment threads. Needs `comments`.                    |
-| `comments.compose`, `comments.reveal`                                  | Opens Comments to write one, or to show `{ thread }`.            |
-| `frames.page`                                                          | A frame URL showing the item's own files. Needs `contentFrames`. |
-| `ui.toast` `{ text }`, `ui.openNote` `{ id }`, `ui.openLink` `{ url }` | What they say.                                                   |
+| Call                                                                   | What it does                                                                                                                                                  |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `item.files.list`                                                      | The item's files: `path`, and `kind` (`text` or `attachment`).                                                                                                |
+| `item.files.read` `{ path }`                                           | A text file's contents.                                                                                                                                       |
+| `item.files.write` `{ path, text }`                                    | Writes a text file.                                                                                                                                           |
+| `item.files.delete`, `item.files.rename`                               | `{ path }`; `{ from, to }`.                                                                                                                                   |
+| `item.files.open` `{ path }`                                           | Follows a text file live: `{ text, version }`.                                                                                                                |
+| `item.files.change` `{ path, version, changes }`                       | Edits it: each change `[from, to, text]`. Answers `{ version }`, or `{ stale: true }` if someone edited it first: apply their changes, then send yours again. |
+| `item.files.close` `{ path }`                                          | Stops following it.                                                                                                                                           |
+| `item.files.upload` `{ path, bytes }`                                  | Adds a file of up to 20 MB.                                                                                                                                   |
+| `storage.get`, `storage.set` `{ value }`                               | Its own data, kept in the item as `penmoss-data.json`.                                                                                                        |
+| `comments.list`                                                        | The item's comment threads. Needs `comments`.                                                                                                                 |
+| `comments.compose`, `comments.reveal`                                  | Opens Comments to write one, or to show `{ thread }`.                                                                                                         |
+| `frames.page`                                                          | A frame URL showing the item's own files. Needs `contentFrames`.                                                                                              |
+| `ui.toast` `{ text }`, `ui.openNote` `{ id }`, `ui.openLink` `{ url }` | What they say.                                                                                                                                                |
 
-| Event        | When                                         |
-| ------------ | -------------------------------------------- |
-| `item.files` | Someone else changed its files: `{ paths }`. |
-| `item.meta`  | The item was renamed: `{ title }`.           |
-| `comments`   | Its threads changed.                         |
-| `command`    | One of its commands ran: `{ id }`.           |
-| `theme`      | The app's theme changed.                     |
+| Event               | When                                                                                              |
+| ------------------- | ------------------------------------------------------------------------------------------------- |
+| `item.files`        | Someone else changed its files: `{ paths }`.                                                      |
+| `item.file.changed` | Someone else edited a file you follow: `{ path, version, change }`, or `{ path, deleted: true }`. |
+| `item.view`         | The person switched views: `{ view }`.                                                            |
+| `item.meta`         | The item was renamed: `{ title }`.                                                                |
+| `comments`          | Its threads changed.                                                                              |
+| `command`           | One of its commands ran: `{ id }`.                                                                |
+| `theme`             | The app's theme changed.                                                                          |
 
 A refused call rejects with an error whose `code` is `not_allowed` and whose message names the permission it needs.
 

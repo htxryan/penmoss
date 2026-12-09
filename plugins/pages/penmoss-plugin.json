@@ -15,7 +15,12 @@
       "extension": "page",
       "viewer": "viewer.html",
       "new": { "title": "New Page…", "templates": "templates" },
-      "agentGuide": "guide.md"
+      "agentGuide": "guide.md",
+      "views": [
+        { "id": "preview", "title": "Preview" },
+        { "id": "both", "title": "Side by Side", "wide": true },
+        { "id": "source", "title": "Source" }
+      ]
     }
   ],
   "commands": [{ "id": "comment-element", "title": "Comment on an Element", "when": "kind:page" }],

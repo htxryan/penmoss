@@ -370,7 +370,15 @@ data class PluginKindSummary(
     val icon: String,
     val extension: String,
     val newTitle: String? = null,
+    /** How its viewer shows an item (PEN-297 T6: Pages' Preview, Side by Side, Source). */
+    val views: List<PluginKindView> = emptyList(),
+    /** New <Kind>… asks what it should be, for an agent to build (A1874). */
+    val describable: Boolean = false,
 )
+
+/** One way a kind's viewer shows an item; a `wide` one only where there's room. */
+@Serializable
+data class PluginKindView(val id: String, val title: String, val wide: Boolean = false)
 
 /** A plug-in as Settings → Plug-Ins shows it (PEN-296), in the web's words (`describeRegistry`). */
 @Serializable

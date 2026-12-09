@@ -9,6 +9,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Stable
 import androidx.compose.ui.Modifier
@@ -57,6 +58,9 @@ internal class PluginItemPage(val graph: NotebookGraph, val id: String) {
     /** The panel shown under the viewer, if any. */
     var panel by mutableStateOf<String?>(null)
         private set
+
+    /** The view picked for the item (PEN-297 T6); null: the kind's first that fits. */
+    var itemView by mutableStateOf<String?>(null)
 
     /** The Comments sheet is open. */
     var comments by mutableStateOf(false)
@@ -110,6 +114,14 @@ internal fun PluginItemView(
             }
         }
     }
+    // A page's file input (PEN-297 T6): the document picker, its answer back to the waiting frame.
+    var waiting by remember { mutableStateOf<android.webkit.ValueCallback<Array<Uri>>?>(null) }
+    val picker = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenMultipleDocuments(),
+    ) { uris ->
+        waiting?.onReceiveValue(uris.toTypedArray())
+        waiting = null
+    }
     AndroidView(
         factory = { context ->
             graph.device.pluginPages.create(
@@ -143,6 +155,11 @@ internal fun PluginItemView(
                 attachment = { sha, ext ->
                     // On the WebView's own thread, which may wait for the file to arrive.
                     runBlocking { graph.attachments.document("attachments/$sha.$ext") }
+                },
+                chooseFiles = { callback ->
+                    waiting?.onReceiveValue(null)
+                    waiting = callback
+                    picker.launch(arrayOf("*/*"))
                 },
             ).also { page.view = it }
         },

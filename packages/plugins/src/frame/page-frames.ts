@@ -31,6 +31,15 @@ function entryOf(doc: Y.Doc): string {
   return DEFAULT_ENTRY;
 }
 
+/** Where a page was scrolled, to open its next frame there (a reload keeps its place). */
+function scrollOf(params: unknown): { scroll?: { x: number; y: number } } {
+  const at = (params as { scroll?: { x?: unknown; y?: unknown } } | null)?.scroll;
+  const x = at?.x;
+  const y = at?.y;
+  if (typeof x !== 'number' || typeof y !== 'number' || !Number.isFinite(x + y)) return {};
+  return { scroll: { x: Math.max(0, Math.round(x)), y: Math.max(0, Math.round(y)) } };
+}
+
 /** A runner URL and its token, signed by the platform for a frame; null where frames can't run. */
 export type FrameSigner = (request: {
   readonly kind: 'plugin' | 'page';
@@ -47,6 +56,8 @@ export interface FramePlatform {
   readonly theme: () => FrameTheme;
   /** An attachment's bytes (`attachments/<sha256>.<ext>`), or null when this device lacks it. */
   readonly attachment: (ref: string) => Promise<Uint8Array | null>;
+  /** Keeps bytes as an attachment, `attachments/<sha256>.<ext>`; absent where it can't. */
+  readonly store?: (bytes: Uint8Array, ext: string) => Promise<string>;
 }
 
 /** The page's files as the runner takes them: text as UTF-8, attachments' bytes. */
@@ -78,7 +89,7 @@ export function pageFrames(options: {
   // The newest few: a viewer that reloads its page makes a new frame each time.
   const made: (() => void)[] = [];
   const handlers: Record<string, Handler> = {
-    'frames.page': async () => {
+    'frames.page': async (params) => {
       if (!options.allowed) {
         throw new FrameError('not_allowed', 'It needs Show Content of Its Own.');
       }
@@ -92,11 +103,17 @@ export function pageFrames(options: {
           files: await pageFiles(platform, options.doc),
           theme: platform.theme(),
           context: { item: options.item },
+          ...scrollOf(params),
         },
         handlers: {
           ...storageHandlers(options.doc),
-          'frame.problem': (params) => {
-            options.viewer()?.emit('page.problem', params);
+          'frame.problem': (problem) => {
+            options.viewer()?.emit('page.problem', problem);
+            return null;
+          },
+          'frame.scroll': (at) => {
+            const scroll = scrollOf({ scroll: at }).scroll;
+            if (scroll) options.viewer()?.emit('page.scroll', scroll);
             return null;
           },
         },

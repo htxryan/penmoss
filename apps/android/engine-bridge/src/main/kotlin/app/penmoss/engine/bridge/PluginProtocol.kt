@@ -33,6 +33,9 @@ sealed interface ToPlugin {
     /** Show one of the kind's panels under the viewer, or none. */
     data class Panel(val noteId: String, val panel: String?) : ToPlugin
 
+    /** How the viewer shows the item, of its kind's views (PEN-297 T6). */
+    data class View(val noteId: String, val view: String) : ToPlugin
+
     /**
      * The plug-ins with blocks that are on here (PEN-296 T10), for the note's editor page: a
      * notebook plug-in's files as the engine page read them, null for a shipped one's.
@@ -104,6 +107,11 @@ object PluginProtocol {
                 put("type", "panel")
                 put("noteId", message.noteId)
                 put("panel", message.panel?.let(::JsonPrimitive) ?: JsonNull)
+            }
+            is ToPlugin.View -> {
+                put("type", "view")
+                put("noteId", message.noteId)
+                put("view", message.view)
             }
             is ToPlugin.BlockPlugins -> {
                 put("type", "blockPlugins")

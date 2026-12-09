@@ -179,7 +179,7 @@ describe('the plug-in page', () => {
     await vi.waitFor(() => expect(document.querySelector('iframe')).not.toBeNull());
     const iframe = document.querySelector('iframe')!;
     expect(iframe.getAttribute('src')).toBe(`${RUNNER_ORIGIN}/frame?n=${frame.id}`);
-    expect(iframe.getAttribute('sandbox')).toBe('allow-scripts');
+    expect(iframe.getAttribute('sandbox')).toBe('allow-scripts allow-forms');
     expect(sent.find((m) => m.type === 'shown')).toMatchObject({
       state: 'shown',
       panels: [{ id: 'outline', title: 'Card Outline' }],

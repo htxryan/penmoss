@@ -9,6 +9,7 @@ import type * as Y from '@y/y';
 import { useSource } from '../../sources/hooks';
 import { plugins } from '../service';
 import { startPluginFrame, type FramePlatform } from '@penmoss/plugins/frame';
+import type { StartedFrame } from '@penmoss/plugin-runner/host';
 import { notePath, navigate } from '../../router';
 import { showToast } from '../../toasts/toasts';
 import { frameHost, frameTheme, signFrame } from './frames';
@@ -29,6 +30,7 @@ export function PluginFrame({
   item,
   title,
   panel,
+  view,
   testId = 'plugin-frame',
 }: {
   readonly plugin: RegisteredPlugin;
@@ -44,6 +46,8 @@ export function PluginFrame({
   readonly title: string;
   /** The item page's side panel, for comment calls. */
   readonly panel?: { readonly current: ItemPanelControl | null };
+  /** How the viewer shows the item, of its kind's views (Pages' Preview, Source). */
+  readonly view?: string;
   readonly testId?: string;
 }) {
   const source = useSource();
@@ -56,6 +60,12 @@ export function PluginFrame({
   // The link a frame asked to open, while Open Link? asks; further links wait for none.
   const [link, setLink] = useState<string | null>(null);
   const asking = useRef(false);
+  const viewRef = useRef(view);
+  const shownFrame = useRef<StartedFrame | null>(null);
+  useEffect(() => {
+    viewRef.current = view;
+    if (view) shownFrame.current?.emit('item.view', { view });
+  }, [view]);
   useEffect(() => {
     if (!source || !grant) return;
     let live = true;
@@ -66,6 +76,8 @@ export function PluginFrame({
       sign: signFrame,
       theme: frameTheme,
       attachment: (ref) => source.notes.attachments.bytes(ref),
+      store: async (bytes, ext) =>
+        (await source.notes.attachments.addFile(new Uint8Array(bytes), `file.${ext}`)).path,
     };
     void (async () => {
       try {
@@ -100,6 +112,8 @@ export function PluginFrame({
             },
           },
           onStarted: (frame) => {
+            shownFrame.current = frame;
+            if (viewRef.current) frame.emit('item.view', { view: viewRef.current });
             // A frame that reloads starts again: the palette knows only its newest start.
             closeOpen?.();
             closeOpen = frameOpened(plugin.id, item.kind, frame);
@@ -126,6 +140,7 @@ export function PluginFrame({
     })();
     return () => {
       live = false;
+      shownFrame.current = null;
       dispose?.();
       closeOpen?.();
     };
@@ -155,7 +170,7 @@ export function PluginFrame({
     <>
       <iframe
         className="plugin-frame"
-        sandbox="allow-scripts"
+        sandbox="allow-scripts allow-forms"
         src={state.url}
         title={title}
         data-testid={testId}

@@ -90,6 +90,13 @@ export type ToPlugin =
       readonly type: 'panel';
       readonly noteId: string;
       readonly panel: string | null;
+    }
+  /** How the viewer shows the item, of its kind's views (PEN-297 T6: Pages' Preview, Source). */
+  | {
+      readonly v: 1;
+      readonly type: 'view';
+      readonly noteId: string;
+      readonly view: string;
     };
 
 export type FromPlugin =
@@ -194,6 +201,12 @@ export function parseToPlugin(raw: string): ToPlugin | null {
       if (panel !== null && !(isString(panel) && /^[a-z0-9][a-z0-9-]{0,63}$/.test(panel)))
         return null;
       return { v: 1, type: 'panel', noteId, panel };
+    }
+    case 'view': {
+      const { noteId, view } = value;
+      if (!isNoteId(noteId) || !(isString(view) && /^[a-z][a-z0-9-]{0,19}$/.test(view)))
+        return null;
+      return { v: 1, type: 'view', noteId, view };
     }
     default:
       return null;

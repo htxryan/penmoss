@@ -145,7 +145,8 @@ function textTotal(doc: Y.Doc, except?: string): number {
   return total;
 }
 
-function checkRoom(doc: Y.Doc, path: string, added: number): void {
+/** Refuses a file at `path` holding `added` characters where the item has no room for it. */
+export function checkItemRoom(doc: Y.Doc, path: string, added: number): void {
   if (!validItemPath(path)) {
     throw new ItemFileError(
       `“${String(path)}” can't name a file here: use a relative path such as assets/app.js, with no part starting with a dot.`,
@@ -172,7 +173,7 @@ export function writeItemText(
   text: string,
   origin: unknown = null,
 ): void {
-  checkRoom(doc, path, text.length);
+  checkItemRoom(doc, path, text.length);
   doc.transact(() => {
     const files = doc.get(ITEM_FILES);
     let node = itemTextNode(doc, path);
@@ -205,7 +206,7 @@ export function writeItemAttachment(
   attachment: string,
   origin: unknown = null,
 ): void {
-  checkRoom(doc, path, 0);
+  checkItemRoom(doc, path, 0);
   if (!ATTACHMENT_REF.test(attachment)) {
     throw new ItemFileError(`“${attachment}” is no attachment.`, 'bad_path');
   }
@@ -227,7 +228,7 @@ export function renameItemFile(doc: Y.Doc, from: string, to: string, origin: unk
   if (value === undefined) throw new ItemFileError(`There is no file “${from}”.`, 'not_found');
   if (from === to) return;
   if (files.hasAttr(to)) throw new ItemFileError(`There is a file “${to}” already.`, 'exists');
-  checkRoom(doc, to, 0);
+  checkItemRoom(doc, to, 0);
   doc.transact(() => {
     if (value instanceof Y.Node) {
       const node = new Y.Node();
@@ -279,6 +280,41 @@ export function copyItemFiles(from: Y.Doc, to: Y.Doc, origin: unknown = null): v
       } else {
         files.setAttr(file.path, { attachment: file.attachment });
       }
+    }
+  }, origin);
+}
+
+/**
+ * An item as History shows a version of it (PEN-297 T6): its title, then each file under its
+ * path as a heading, a text file in a code block (fenced longer than any run of backticks in
+ * it), a picture or font by its attachment; so a version's diff is each file's changes.
+ */
+export function itemVersionMarkdown(doc: Y.Doc, title: string): string {
+  const parts = [`---\ntitle: ${JSON.stringify(title)}\n---\n`];
+  for (const file of readItemFiles(doc)) {
+    if (file.kind === 'attachment') {
+      parts.push(`## ${file.path}\n\nA file: ${file.attachment}\n`);
+      continue;
+    }
+    const longest = Math.max(2, ...[...file.text.matchAll(/`+/g)].map((run) => run[0].length));
+    const fence = '`'.repeat(longest + 1);
+    const lang = /\.([a-z0-9]+)$/i.exec(file.path)?.[1]?.toLowerCase() ?? '';
+    const text = file.text.endsWith('\n') || file.text === '' ? file.text : `${file.text}\n`;
+    parts.push(`## ${file.path}\n\n${fence}${lang}\n${text}${fence}\n`);
+  }
+  return parts.join('\n');
+}
+
+/** Makes `doc`'s files those of `version` (History's Restore), each text file by its smallest edit. */
+export function restoreItemFiles(doc: Y.Doc, version: Y.Doc, origin: unknown = null): void {
+  const then = new Map(readItemFiles(version).map((file) => [file.path, file]));
+  doc.transact(() => {
+    for (const file of readItemFiles(doc)) {
+      if (!then.has(file.path)) deleteItemFile(doc, file.path, origin);
+    }
+    for (const file of then.values()) {
+      if (file.kind === 'text') writeItemText(doc, file.path, file.text, origin);
+      else writeItemAttachment(doc, file.path, file.attachment, origin);
     }
   }, origin);
 }

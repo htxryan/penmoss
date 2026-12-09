@@ -92,6 +92,7 @@ class PluginFrameInstrumentedTest {
                 },
                 onRendererGone = {},
                 attachment = { _, _ -> null },
+                chooseFiles = { it.onReceiveValue(null) },
             )
             activity.setContentView(webView)
             val bundle = JsonArray(

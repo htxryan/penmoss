@@ -8,6 +8,57 @@ import { frontmatterTagKeys, setBody, setTagKeys } from './history';
 import { readTitle, setTitle } from './note';
 import type * as Y from '@y/y';
 import { bodyMarkdown, mergedBodyDelta } from './markdown';
+import {
+  deleteItemFile,
+  isItem,
+  readItemFiles,
+  writeItemAttachment,
+  writeItemText,
+  type ItemFile,
+} from './item';
+
+/** A file as one value to compare: its text, or its attachment, or absent. */
+function fileValue(file: ItemFile | undefined): string | null {
+  if (!file) return null;
+  return file.kind === 'text' ? `t:${file.text}` : `a:${file.attachment}`;
+}
+
+/**
+ * Undoes what a change did to a plug-in item's files (PEN-297 T6): a file it added goes, one it
+ * deleted comes back, and one it edited is merged by line, as a note's body is, with every
+ * later edit kept. A file changed again since in a way that can't merge is kept and reported.
+ */
+function revertItemFiles(live: Y.Doc, before: Y.Doc, after: Y.Doc): RevertConflict[] {
+  const conflicts: RevertConflict[] = [];
+  const byPath = (doc: Y.Doc) => new Map(readItemFiles(doc).map((file) => [file.path, file]));
+  const [was, became, now] = [byPath(before), byPath(after), byPath(live)];
+  for (const path of new Set([...was.keys(), ...became.keys()])) {
+    const [b, a, l] = [was.get(path), became.get(path), now.get(path)];
+    if (fileValue(b) === fileValue(a)) continue;
+    if (fileValue(l) === fileValue(a)) {
+      if (!b) deleteItemFile(live, path);
+      else if (b.kind === 'text') writeItemText(live, path, b.text);
+      else writeItemAttachment(live, path, b.attachment);
+      continue;
+    }
+    if (b?.kind === 'text' && a?.kind === 'text' && l?.kind === 'text') {
+      const merged = merge3(splitLines(a.text), splitLines(l.text), splitLines(b.text));
+      conflicts.push(
+        ...merged.conflicts.map((conflict) => ({ ...conflict, part: 'body' as const })),
+      );
+      writeItemText(live, path, merged.lines.length > 0 ? `${merged.lines.join('\n')}\n` : '');
+      continue;
+    }
+    conflicts.push({
+      part: 'body',
+      at: 0,
+      base: [path],
+      ours: [path],
+      theirs: [path],
+    });
+  }
+  return conflicts;
+}
 
 interface RevertConflict extends MergeConflict {
   /** `body` (lines of markdown) or `title`. */
@@ -31,6 +82,7 @@ export interface RevertResult {
  */
 export function revertChange(live: Y.Doc, before: Y.Doc, after: Y.Doc): RevertResult {
   const conflicts: RevertConflict[] = [];
+  if (isItem(live)) conflicts.push(...revertItemFiles(live, before, after));
 
   const ours = splitLines(bodyMarkdown(live));
   const body = merge3(splitLines(bodyMarkdown(after)), ours, splitLines(bodyMarkdown(before)));

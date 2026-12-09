@@ -48,6 +48,17 @@ interface PluginSummary {
     readonly icon: string;
     readonly extension: string;
     readonly newTitle: string | null;
+    /** How its viewer shows an item (Pages' Preview, Side by Side, Source). */
+    readonly views: readonly {
+      readonly id: string;
+      readonly title: string;
+      readonly wide: boolean;
+    }[];
+    /**
+     * New <Kind>… asks what it should be, for an agent to make (A1874): the kind has a guide
+     * for agents (Pages' guide.md).
+     */
+    readonly describable: boolean;
   }[];
   /** Its block types' ids (PEN-296 T10): the note's page asks for its files when it has any. */
   readonly blocks: readonly string[];
@@ -86,6 +97,12 @@ export function describeRegistry(registry: PluginRegistry): RegistrySummary {
         icon: kind.icon,
         extension: kind.extension,
         newTitle: kind.new?.title ?? null,
+        views: (kind.views ?? []).map((view) => ({
+          id: view.id,
+          title: view.title,
+          wide: view.wide === true,
+        })),
+        describable: kind.agentGuide !== undefined,
       })),
       blocks: plugin.manifest.blocks.map((block) => block.id),
       inserts: blockTypes(registry)

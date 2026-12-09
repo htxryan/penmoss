@@ -20,7 +20,25 @@
           "name": "Page",
           "icon": "page",
           "extension": "page",
-          "newTitle": "New Page…"
+          "newTitle": "New Page…",
+          "views": [
+            {
+              "id": "preview",
+              "title": "Preview",
+              "wide": false
+            },
+            {
+              "id": "both",
+              "title": "Side by Side",
+              "wide": true
+            },
+            {
+              "id": "source",
+              "title": "Source",
+              "wide": false
+            }
+          ],
+          "describable": true
         }
       ],
       "blocks": [],
@@ -63,7 +81,9 @@
           "name": "Timeline",
           "icon": "graph",
           "extension": "timeline",
-          "newTitle": "New Timeline…"
+          "newTitle": "New Timeline…",
+          "views": [],
+          "describable": false
         }
       ],
       "blocks": [],

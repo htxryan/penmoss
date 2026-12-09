@@ -16,6 +16,7 @@ import {
   setThreadDelivery,
   type ThreadData,
 } from '@penmoss/model/comments';
+import { writeItemText } from '@penmoss/model/item';
 import { expect, seeded, test, type GitHost, type Page } from './fixtures';
 import { body, collectErrors, newNote } from './support/app';
 
@@ -309,6 +310,71 @@ test('a thread waiting for a session gone a week fails when shown, and Send to a
     })
     .toBe(running);
   expect((await agent.thread(id, `thread-${RUN}`))?.delivery?.state).toBe('waiting');
+  expect(errors).toEqual([]);
+  agent.close();
+});
+
+test('New Page… describes a page to an agent, which builds it while the page shows (A1874)', async ({
+  page,
+  host,
+  notebook,
+}) => {
+  test.setTimeout(180_000);
+  const errors = collectErrors(page);
+  const { remote } = seeded(notebook);
+  const agent = await agentClone(host, remote, 'Claude Code');
+  const name = 'mac:/src/pages';
+  const key = await sessionKey(agent.writer, name);
+  const label = 'Claude Code · pages';
+  recordAgentSession(agent.ops.workspace, {
+    key,
+    writer: agent.writer,
+    label,
+    name,
+    host: 'mac',
+    lastSeen: Date.now(),
+  });
+  await agent.engine.sync();
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  const head = page.locator('.sb-source > .sb-section-head').first();
+  await head.hover();
+  await head.getByTestId('notebook-more').click();
+  await page.getByTestId('notebook-more-new-page').click();
+  const dialog = page.getByRole('dialog', { name: 'New Page' });
+  await dialog.getByRole('textbox', { name: 'Name' }).fill(`Weather ${RUN}`);
+  await dialog
+    .getByRole('textbox', { name: 'Describe It' })
+    .fill('A five-day weather forecast for Austin.');
+  const picker = dialog.getByTestId('new-item-send-to');
+  await expect(picker.locator('optgroup[label="Running"] option')).toHaveText([label], {
+    timeout: 30_000,
+  });
+  await picker.selectOption(key);
+  await dialog.getByRole('button', { name: 'Create Page' }).click();
+  const item = page.getByTestId('plugin-item');
+  await expect(item.getByRole('heading', { name: `Weather ${RUN}` })).toBeVisible();
+  const id = decodeURIComponent(new URL(page.url()).pathname.split('/').pop()!);
+
+  // The agent gets what was described, sent to its session, on the page as a whole.
+  await expect
+    .poll(async () => (await agent.thread(id))?.comments[0]?.body ?? null, {
+      timeout: 30_000,
+      intervals: [500],
+    })
+    .toBe('A five-day weather forecast for Austin.');
+  const theirs = (await agent.thread(id))!;
+  expect(theirs.target).toEqual({ writer: agent.writer, session: key, label });
+  expect(theirs.delivery?.state).toBe('waiting');
+
+  // It builds the page; the preview shows what it wrote once the Mac pulls it.
+  writeItemText(agent.ops.note(id)!, 'index.html', '<h1>Austin</h1><p id="days">5 days</p>');
+  await agent.engine.sync();
+  const shown = page
+    .frameLocator('[data-testid="plugin-frame"]')
+    .frameLocator('[data-testid="page-frame"] >> nth=-1');
+  await expect(shown.getByRole('heading', { name: 'Austin' })).toBeVisible({ timeout: 30_000 });
   expect(errors).toEqual([]);
   agent.close();
 });

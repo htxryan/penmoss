@@ -151,7 +151,7 @@ describe('the kinds agents get tools for', () => {
   });
 
   it('ships Pages’ guide and tool beside its manifest, as the manifest names them', () => {
-    const app = join(dirname(fileURLToPath(import.meta.url)), '../../../plugins/pages/app');
+    const app = join(dirname(fileURLToPath(import.meta.url)), '../../../plugins/pages/public');
     const files = { 'guide.md': `${PAGE_GUIDE}\n`, 'tools/check.js': CHECK_PAGE };
     for (const [path, text] of Object.entries(files)) {
       const file = join(app, path);

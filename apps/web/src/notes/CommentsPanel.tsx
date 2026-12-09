@@ -117,7 +117,7 @@ function sessionText(session: AgentSession, all: readonly AgentSession[], now: n
 }
 
 /** Send to…: one agent session of the note's notebook, or nobody (A1065). */
-function SendTo({
+export function SendTo({
   value,
   onChange,
   testId,

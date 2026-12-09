@@ -79,7 +79,10 @@ describe('a frame’s grant', () => {
     expect(csp).toContain("default-src 'none'");
     expect(csp).toContain('connect-src blob: data: https://api.open-meteo.com');
     expect(csp).toContain("frame-src 'none'");
-    expect(csp).toContain('sandbox allow-scripts');
+    // Forms may submit (a page's own <form> handlers, PEN-297 T6), but never post anywhere.
+    expect(csp).toMatch(/sandbox allow-scripts allow-forms$/);
+    expect(csp).toContain("form-action 'none'");
+    expect(csp).not.toMatch(/allow-(same-origin|top-navigation|popups|modals)/);
     expect(csp).toContain('base-uri penmoss-frame://runner');
     // Only the runner's own path: on the relay its origin is the app's (A1820).
     expect(

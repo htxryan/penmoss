@@ -100,7 +100,35 @@ async function start(data: Start, port: MessagePort): Promise<void> {
     );
     document.write(text);
     document.close();
+    keepScroll(port, entry === data.entry ? data.scroll : undefined);
   }
+}
+
+/**
+ * A page tells the host where it is scrolled, so the next frame its viewer makes (a reload after
+ * an edit) opens there; and it opens at `at`, once it has laid out.
+ */
+function keepScroll(port: MessagePort, at: Start['scroll']): void {
+  if (at && (at.x > 0 || at.y > 0)) {
+    const go = () => window.scrollTo(at.x, at.y);
+    if (document.readyState === 'complete') go();
+    else window.addEventListener('load', go, { once: true });
+  }
+  let timer = 0;
+  window.addEventListener(
+    'scroll',
+    () => {
+      clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        port.postMessage({
+          id: 0,
+          method: 'frame.scroll',
+          params: { x: window.scrollX, y: window.scrollY },
+        });
+      }, 150);
+    },
+    { passive: true },
+  );
 }
 
 /**
@@ -206,6 +234,11 @@ function makeBridge(port: MessagePort, data: Start) {
     },
     call,
     on,
+    /** The frame's own data, kept with its item (`penmoss-data.json`). */
+    storage: Object.freeze({
+      get: () => call('storage.get'),
+      set: (value: unknown) => call('storage.set', { value }),
+    }),
   });
 }
 

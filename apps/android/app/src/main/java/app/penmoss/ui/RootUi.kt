@@ -369,6 +369,9 @@ internal class RootUi(
         }
     }
 
+    /** New <Kind>… asked for (PEN-297 T6): where, and of which kind. */
+    data class NewItemAsk(val folderId: String?, val path: String?, val kind: app.penmoss.engine.api.PluginKindSummary)
+
     /** Guided New Base's steps (PEN-274), while they are open. */
     var newBaseAsk by mutableStateOf<app.penmoss.ui.bases.NewBaseAsk?>(null)
 
@@ -412,10 +415,28 @@ internal class RootUi(
             ?: creatable
     }
 
-    /** New <Kind>… (PEN-296): an item of [kind] in [folderId] (null: the top level), opened. */
+    /** New <Kind>…'s dialog (PEN-297 T6), while it is open: the folder, its path, and the kind. */
+    var newItemAsk by mutableStateOf<NewItemAsk?>(null)
+
+    /** New <Kind>… (PEN-296, PEN-297 T6): its dialog, for an item of [kind] in [folderId] (null: the top level). */
     fun newItem(folderId: String?, kind: app.penmoss.engine.api.PluginKindSummary) = keep {
+        val folders = graph.store.folders.observeFolders().first()
+        newItemAsk = NewItemAsk(folderId, app.penmoss.ui.bases.folderPathOf(folders, folderId), kind)
+    }
+
+    /** Makes what New <Kind>… chose and opens it. */
+    fun makeItem(ask: NewItemAsk, choice: app.penmoss.ui.plugins.NewItemChoice) = keep {
+        val kind = ask.kind
+        val folderId = ask.folderId
         try {
-            val made = graph.api.createItem(folderId, kind.kind, kind.extension)
+            val made = graph.api.createItem(
+                folderId,
+                kind.kind,
+                kind.extension,
+                title = choice.title.ifEmpty { null },
+                describe = choice.describe.ifBlank { null },
+                target = choice.target,
+            )
             graph.sync.syncNow()
             openNote(made.id)
         } catch (error: Exception) {
@@ -819,6 +840,16 @@ internal fun RootDialogs(root: RootUi) {
                 root.transfer(job, localId, folder, tags)
             },
             onDismiss = { root.transferring = null },
+        )
+    }
+
+    root.newItemAsk?.let { ask ->
+        app.penmoss.ui.plugins.NewItemDialog(
+            ask.kind,
+            goesIn = ask.path ?: "${graph.name} (Top Level)",
+            sessions = graph.comments,
+            onDismiss = { root.newItemAsk = null },
+            onCreate = { choice -> root.makeItem(ask, choice) },
         )
     }
 

@@ -9,7 +9,7 @@ import { encodePlugin, type FromPlugin } from './plugin-protocol';
 import { encodeFromEditor, type FromEditor } from './protocol';
 
 interface NativePort {
-  postMessage(message: string): void;
+  postMessage(message: string | ArrayBuffer): void;
   onmessage: ((event: { data: string }) => void) | null;
 }
 
@@ -32,6 +32,13 @@ const host = new PluginHost(
         : encodeFromEditor(message as FromEditor),
     ),
   window,
+  // A file's bytes travel as an ArrayBuffer of their own, right after their message (A304).
+  (bytes) =>
+    port?.postMessage(
+      bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength
+        ? bytes.buffer
+        : bytes.slice().buffer,
+    ),
 );
 if (port) port.onmessage = (event) => host.receive(String(event.data));
 // Diagnostics through chrome://inspect: only on a debug build, which loads the page with ?debug.

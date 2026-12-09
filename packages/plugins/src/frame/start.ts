@@ -51,7 +51,7 @@ export async function startPluginFrame(
   options: PluginFrameOptions,
 ): Promise<{ readonly url: string | null; readonly dispose: () => void }> {
   const { platform, plugin, grant, item } = options;
-  const api = itemApi(item.doc, options.ui);
+  const api = itemApi(item.doc, options.ui, platform.store);
   const comments = commentsApi({
     doc: item.doc,
     allowed: grant.permissions.includes('comments'),

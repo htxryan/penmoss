@@ -96,6 +96,10 @@ import type { AgentSession } from '../sessions';
 import { isPurged } from '../purge';
 import { LocalError, NoteCatalog, fail, type NoteInfo } from './catalog';
 import { LocalComments } from './comments';
+import { createNoteThread, markWaiting, type CommentTarget } from '@penmoss/model/comments';
+
+/** The longest description a new item takes (New Page…'s Describe It). */
+const MAX_DESCRIBE = 4000;
 import { LocalFolders, type FolderPatch, type LocalFolder } from './folders';
 import {
   LocalSearch,
@@ -1035,6 +1039,11 @@ export class LocalNotebook {
     readonly ext: string;
     readonly title?: string;
     readonly files?: Readonly<Record<string, string>>;
+    /**
+     * What it should be, in the person's words (New Page…'s Describe It, A1874): a thread on the
+     * item as a whole by this device, sent to `target`'s agent session when there is one.
+     */
+    readonly describe?: { readonly body: string; readonly target?: CommentTarget };
   }): string {
     const folderId = input.folderId;
     if (
@@ -1056,14 +1065,29 @@ export class LocalNotebook {
     const title = input.title?.replace(/[\r\n]+/g, ' ').trim() ?? '';
     const kind = input.kind;
     try {
-      return this.notes.op(() =>
-        this.ops.createNote({
+      return this.notes.op(() => {
+        const id = this.ops.createNote({
           title,
           folderId,
           kind,
           item: { ext: input.ext, files: input.files ?? {} },
-        }),
-      );
+        });
+        const describe = input.describe;
+        const doc = describe?.body.trim() ? this.ops.note(id) : undefined;
+        if (describe && doc) {
+          const threadId = ulid();
+          const at = this.clock();
+          createNoteThread(doc, {
+            id: threadId,
+            author: { id: 'device:this-device', kind: 'device', label: 'You' },
+            at,
+            comment: { id: ulid(), body: describe.body.trim().slice(0, MAX_DESCRIBE) },
+            ...(describe.target ? { target: describe.target } : {}),
+          });
+          if (describe.target) markWaiting(doc, threadId, describe.target.session, at);
+        }
+        return id;
+      });
     } catch (error) {
       if (error instanceof ItemFileError)
         throw new LocalError(400, 'invalid_request', error.message);

@@ -1,7 +1,7 @@
 import { Icon } from '@penmoss/ui/icons';
 import type { KindManifest } from '@penmoss/plugins';
 import { NewItemMenuItems } from '../plugins/NewItemMenuItems';
-import { newItem } from '../plugins/new-item';
+import { newItemRequest } from '../plugins/new-item-request';
 import { useStartNewBase } from '../bases/start-new-base';
 import type { FolderNode } from '@penmoss/core/workspace';
 import { FOLDER_TRASH_DAYS, WorkspaceError } from '@penmoss/model/workspace';
@@ -401,7 +401,7 @@ export function FolderTree({
     setMenu(null);
     onCurrentFolderChange(id);
     setExpanded([id], true);
-    newItem(notes, workspace, id, pluginId, kind);
+    newItemRequest.set({ source, folderId: id, pluginId, kind });
   };
 
   /** A new folder in `id` (null, the top level), named in place (T53 item 12: New Folder Here). */

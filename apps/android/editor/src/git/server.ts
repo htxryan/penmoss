@@ -23,6 +23,7 @@ import {
   PluginRegistry,
   SHIPPED,
   SHIPPED_TEMPLATES,
+  templateFiles,
   parseStates,
 } from '@penmoss/plugins';
 import type { PropertyValue } from '@penmoss/core/properties';
@@ -417,17 +418,23 @@ export class LocalServer {
         if (typeof kind !== 'string' || typeof ext !== 'string') {
           return refusal(400, 'invalid_request', 'kind and ext must be strings');
         }
-        const starts = SHIPPED_TEMPLATES[kind] ?? [];
-        const start = starts.find((each) => each.id === args['template']) ?? starts[0];
+        const start = (SHIPPED_TEMPLATES[kind] ?? [])[0];
         const title = typeof args['title'] === 'string' ? args['title'] : undefined;
+        // New Page…'s Describe It (A1874): a thread on the item, sent to the session picked.
+        const describe = typeof args['describe'] === 'string' ? args['describe'] : undefined;
+        const target = targetOf(args['target']);
+        if (args['target'] !== undefined && args['target'] !== null && !target) {
+          return refusal(400, 'invalid_request', 'target must be a session to send to');
+        }
         return done({
           id: await this.write(() =>
             this.notebook.createItem({
               folderId,
               kind,
               ext,
-              files: start?.files ?? {},
+              files: start ? templateFiles(start) : {},
               ...(title !== undefined ? { title } : {}),
+              ...(describe ? { describe: { body: describe, ...(target ? { target } : {}) } } : {}),
             }),
           ),
         });
@@ -2055,4 +2062,13 @@ function versionOf(args: Body): number {
 
 function aiValueOf(raw: unknown): AiSetting | null {
   return raw === 'inherit' || raw === 'on' || raw === 'off' ? raw : null;
+}
+
+/** A comment's target as Kotlin sends it (`writer`, `session`, `label`), or null. */
+function targetOf(value: unknown): { writer: string; session: string; label: string } | null {
+  if (!value || typeof value !== 'object') return null;
+  const { writer, session, label } = value as Record<string, unknown>;
+  return typeof writer === 'string' && typeof session === 'string' && typeof label === 'string'
+    ? { writer, session, label }
+    : null;
 }

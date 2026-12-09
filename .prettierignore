@@ -34,3 +34,6 @@ packages/plugin-runner/src/runner.gen.ts
 apps/relay/app-dist/
 # A shipped plug-in's build, copied into each app (A1850).
 plugins/*/app/
+# Written by packages/plugins' agent test from Pages' guide and tool.
+plugins/pages/public/guide.md
+plugins/pages/public/tools/

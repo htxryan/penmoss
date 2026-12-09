@@ -63,6 +63,19 @@ export interface KindManifest {
   };
   /** A Markdown file of the plug-in that tells agents how to make this kind well. */
   readonly agentGuide?: string;
+  /**
+   * Ways to show an item, which the app offers in its bar and tells the viewer (`item.view`):
+   * Pages' Preview, Side by Side and Source. A `wide` one is offered only where there's room,
+   * and is where an item opens there; elsewhere it opens at the first other one.
+   */
+  readonly views?: readonly KindView[];
+}
+
+/** One way a kind's viewer shows an item. */
+export interface KindView {
+  readonly id: string;
+  readonly title: string;
+  readonly wide?: boolean;
 }
 
 export interface CommandManifest {
@@ -509,6 +522,34 @@ export function parseManifest(json: unknown): ManifestResult {
       }
     }
     const agentGuide = check.file(kind, 'agentGuide', field, true);
+    const views: KindView[] = [];
+    if (kind['views'] !== undefined) {
+      const list = check.array(kind, 'views');
+      if (list.length === 1 || list.length > 4)
+        check.fail(`${field}.views`, 'must hold 2 to 4 views');
+      list.forEach((each, v) => {
+        const at = `${field}.views[${v}]`;
+        const view = check.object(each, at);
+        if (!view) return;
+        const viewId = check.string(view, 'id', at, {
+          max: 20,
+          pattern: KIND_ID,
+          patternText: 'must be lower case, such as source',
+        });
+        const title = check.title(view, 'title', at, 20);
+        const wide = view['wide'];
+        if (wide !== undefined && typeof wide !== 'boolean')
+          check.fail(`${at}.wide`, 'must be true or false');
+        if (viewId && title) views.push({ id: viewId, title, ...(wide === true ? { wide } : {}) });
+      });
+      check.unique(
+        views.map((each) => each.id),
+        `${field}.views`,
+      );
+      if (views.length > 0 && views.every((each) => each.wide)) {
+        check.fail(`${field}.views`, 'needs a view that isn’t wide, for a phone');
+      }
+    }
     if (kindId && kindName && viewer && validItemExt(extension)) {
       kinds.push({
         id: kindId,
@@ -519,6 +560,7 @@ export function parseManifest(json: unknown): ManifestResult {
         viewer,
         ...(made ? { new: made } : {}),
         ...(agentGuide ? { agentGuide } : {}),
+        ...(views.length >= 2 ? { views } : {}),
       });
     }
   });

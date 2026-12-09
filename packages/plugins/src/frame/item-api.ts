@@ -15,15 +15,17 @@ import {
   readItemText,
   renameItemFile,
   validItemPath,
+  writeItemAttachment,
   writeItemText,
 } from '@penmoss/model/item';
+import { liveFiles } from './live-files';
 import { readTitle } from '@penmoss/model/note';
 import type * as Y from '@y/y';
 
-/** The frame's own origin for its edits, so its updates aren't echoed back to it. */
-const FRAME_ORIGIN = Symbol('plugin frame');
-
 const STORAGE = 'penmoss-data.json';
+
+/** The biggest file a frame may add. */
+const MAX_UPLOAD = 20 * 1024 * 1024;
 
 /** The longest link a frame may ask to open. */
 const MAX_LINK = 2000;
@@ -68,7 +70,7 @@ function fileCall<T>(run: () => T): T {
 }
 
 /** A frame's own data, kept in the item as `penmoss-data.json` (a page's `penmoss.storage`). */
-export function storageHandlers(doc: Y.Doc): Record<string, Handler> {
+export function storageHandlers(doc: Y.Doc, origin: object = {}): Record<string, Handler> {
   return {
     'storage.get': () => {
       const text = readItemText(doc, STORAGE);
@@ -84,7 +86,7 @@ export function storageHandlers(doc: Y.Doc): Record<string, Handler> {
       const text = JSON.stringify(value ?? null, null, 2);
       if (text.length > 1_000_000)
         throw new FrameError('bad_request', 'Storage holds at most 1 MB');
-      fileCall(() => writeItemText(doc, STORAGE, text, FRAME_ORIGIN));
+      fileCall(() => writeItemText(doc, STORAGE, text, origin));
       return null;
     },
   };
@@ -138,15 +140,20 @@ export function uiHandlers(ui: UiActions): Record<string, Handler> {
 export function itemApi(
   doc: Y.Doc,
   ui: UiActions,
+  /** Keeps a file's bytes as an attachment, where this platform can: `attachments/<hash>.<ext>`. */
+  store?: (bytes: Uint8Array, ext: string) => Promise<string>,
 ): {
   readonly handlers: Record<string, Handler>;
   readonly started: (frame: StartedFrame) => void;
   readonly dispose: () => void;
 } {
   const frames = new Set<StartedFrame>();
+  // This frame's own edits, so they aren't echoed back to it (another frame still hears them).
+  const origin = {};
+  const live = liveFiles(doc, origin);
   let title = readTitle(doc);
   let stamps = fileStamps(doc);
-  const onUpdate = (_update: Uint8Array, origin: unknown) => {
+  const onUpdate = (_update: Uint8Array, by: unknown) => {
     const now = readTitle(doc);
     if (now !== title) {
       title = now;
@@ -157,7 +164,7 @@ export function itemApi(
     const paths = changedPaths(stamps, next);
     stamps = next;
     // Its own writes aren't news to it; a change outside the files (comments) isn't its to see.
-    if (origin === FRAME_ORIGIN || paths.length === 0) return;
+    if (by === origin || paths.length === 0) return;
     for (const frame of frames) frame.emit('item.files', { paths });
   };
   doc.on('update', onUpdate);
@@ -176,18 +183,31 @@ export function itemApi(
     'item.files.write': (params) => {
       const at = path(params);
       const text = stringParam(params, 'text');
-      fileCall(() => writeItemText(doc, at, text, FRAME_ORIGIN));
+      fileCall(() => writeItemText(doc, at, text, origin));
       return null;
     },
-    'item.files.delete': (params) =>
-      fileCall(() => deleteItemFile(doc, path(params), FRAME_ORIGIN)),
+    'item.files.delete': (params) => fileCall(() => deleteItemFile(doc, path(params), origin)),
     'item.files.rename': (params) => {
       const from = stringParam(params, 'from');
       const to = stringParam(params, 'to');
-      fileCall(() => renameItemFile(doc, from, to, FRAME_ORIGIN));
+      fileCall(() => renameItemFile(doc, from, to, origin));
       return null;
     },
-    ...storageHandlers(doc),
+    'item.files.upload': async (params) => {
+      const at = path(params);
+      const bytes = (params as { bytes?: unknown }).bytes;
+      if (!(bytes instanceof Uint8Array))
+        throw new FrameError('bad_request', 'bytes must be bytes');
+      if (bytes.length > MAX_UPLOAD)
+        throw new FrameError('bad_request', 'A file holds at most 20 MB');
+      if (!store) throw new FrameError('failed', 'Files can’t be added here.');
+      const ext = /\.([a-z0-9]{1,10})$/i.exec(at)?.[1]?.toLowerCase() ?? 'bin';
+      const ref = await store(bytes, ext);
+      fileCall(() => writeItemAttachment(doc, at, ref, origin));
+      return null;
+    },
+    ...live.handlers,
+    ...storageHandlers(doc, origin),
     ...uiHandlers(ui),
     'frame.problem': () => null,
   };
@@ -196,9 +216,11 @@ export function itemApi(
     started: (frame) => {
       if (frames.size === 0) stamps = fileStamps(doc);
       frames.add(frame);
+      live.started(frame);
     },
     dispose: () => {
       doc.off('update', onUpdate);
+      live.dispose();
       frames.clear();
     },
   };

@@ -12,7 +12,14 @@
  * the runner's own origin once it has them; a frame never gets the app's bridge (its origin is
  * opaque), and only frames whose token this page made are started.
  */
-import { FrameHost } from '@penmoss/plugin-runner/host';
+import {
+  filePath,
+  MAX_ATTACHMENT_BYTES,
+  sha256Hex,
+  SNIFF_BYTES,
+  sniffFileType,
+} from '@penmoss/core/attachments';
+import { FrameHost, type StartedFrame } from '@penmoss/plugin-runner/host';
 import {
   MANIFEST_FILE,
   parseManifest,
@@ -33,7 +40,13 @@ import { applyThemeTo, builtInTheme, COLOUR_TOKENS, parseTheme } from '@penmoss/
 import * as Y from '@y/y';
 import { fromBase64, toBase64 } from 'lib0/buffer';
 import { NoteComments, PHONE_AUTHOR } from './comments';
-import { compact, EDIT_IDLE_MS, EDIT_MAX_WAIT_MS, FROM_APP } from './host-support';
+import {
+  compact,
+  EDIT_IDLE_MS,
+  EDIT_MAX_WAIT_MS,
+  FROM_APP,
+  STORE_PICTURE_MS as STORE_FILE_MS,
+} from './host-support';
 import { parseToEditor } from './parse-to-editor';
 import { notebookBundle, shippedAssets } from './plugin-bundle';
 import { AndroidFrames } from './frame-signer';
@@ -78,6 +91,11 @@ export class PluginHost {
   private viewer: { readonly dispose: () => void } | null = null;
   private panel: { readonly id: string; readonly dispose: () => void } | null = null;
   private commentAuthor: CommentAuthor = PHONE_AUTHOR;
+  /** Files handed to the app to store, waiting for its answer, by path. */
+  private readonly storing = new Map<string, ((ok: boolean) => void)[]>();
+  /** The viewer's frame once started, and the view the app last asked for. */
+  private viewerFrame: StartedFrame | null = null;
+  private view: string | null = null;
   private readonly frames: AndroidFrames;
   private readonly host: FrameHost;
   private readonly platform: FramePlatform;
@@ -86,6 +104,8 @@ export class PluginHost {
     private readonly elements: PluginElements,
     private readonly post: (message: FromEditor | FromPlugin) => void,
     private readonly window: Window,
+    /** Bytes for the app, each right after the message they belong to (A304). */
+    private readonly postBytes: (bytes: Uint8Array<ArrayBuffer>) => void = () => undefined,
   ) {
     this.host = new FrameHost(window);
     this.frames = new AndroidFrames((message) => this.post(message));
@@ -100,6 +120,8 @@ export class PluginHost {
         const response = await fetch(`/${ref}`);
         return response.ok ? new Uint8Array(await response.arrayBuffer()) : null;
       },
+      // A file a page's Source adds (PEN-297 T6): stored by the app, as a note's files are.
+      store: (bytes, ext) => this.store(bytes, ext),
     };
   }
 
@@ -138,6 +160,12 @@ export class PluginHost {
         return;
       case 'panel':
         if (this.current?.noteId === message.noteId) void this.showPanel(message.panel);
+        return;
+      case 'view':
+        if (this.current?.noteId === message.noteId) {
+          this.view = message.view;
+          this.viewerFrame?.emit('item.view', { view: message.view });
+        }
         return;
     }
   }
@@ -187,6 +215,12 @@ export class PluginHost {
       case 'commentAuthor':
         this.commentAuthor = { id: message.id, kind: 'device', label: message.label };
         return;
+      case 'fileStored': {
+        const waiting = this.storing.get(message.path);
+        this.storing.delete(message.path);
+        for (const done of waiting ?? []) done(message.ok);
+        return;
+      }
       case 'commentDraft':
       case 'commentCreate':
       case 'commentReply':
@@ -295,6 +329,7 @@ export class PluginHost {
     this.panel = null;
     this.viewer?.dispose();
     this.viewer = null;
+    this.viewerFrame = null;
     this.elements.viewer.replaceChildren();
     this.elements.panel.replaceChildren();
     this.elements.panel.hidden = true;
@@ -316,7 +351,10 @@ export class PluginHost {
       );
       if (!kind) throw new Error('It doesn’t show this kind of item.');
       this.shown = shown;
-      const frame = await this.frame(open, shown, kind.viewer, kind.name);
+      const frame = await this.frame(open, shown, kind.viewer, kind.name, (started) => {
+        this.viewerFrame = started;
+        if (this.view) started.emit('item.view', { view: this.view });
+      });
       if (this.current !== open) {
         frame.dispose();
         return;
@@ -401,6 +439,7 @@ export class PluginHost {
     shown: Shown,
     entry: string,
     title: string,
+    onStarted?: (frame: StartedFrame) => void,
   ): Promise<{ readonly element: HTMLIFrameElement; readonly dispose: () => void }> {
     const noteId = open.noteId;
     const started = await startPluginFrame({
@@ -430,15 +469,44 @@ export class PluginHost {
           return true;
         },
       },
+      ...(onStarted ? { onStarted } : {}),
     });
     if (!started.url) throw new Error('Plug-ins can’t open here.');
     const element = this.window.document.createElement('iframe');
     element.className = 'plugin-frame';
-    element.setAttribute('sandbox', 'allow-scripts');
+    element.setAttribute('sandbox', 'allow-scripts allow-forms');
     element.title = title;
     element.dataset['testid'] = 'plugin-frame';
     element.src = started.url;
     return { element, dispose: started.dispose };
+  }
+
+  /** Hands `bytes` to the app to keep as an attachment; resolves with its path once kept. */
+  private async store(bytes: Uint8Array, ext: string): Promise<string> {
+    const noteId = this.current?.noteId;
+    if (!noteId) throw new Error('No item is open');
+    if (bytes.byteLength > MAX_ATTACHMENT_BYTES) throw new Error('Files over 50 MB can’t be added');
+    const name = `file.${ext}`;
+    const owned = new Uint8Array(bytes);
+    const path = filePath(
+      await sha256Hex(owned),
+      sniffFileType(owned.subarray(0, SNIFF_BYTES)),
+      name,
+    );
+    const stored = new Promise<boolean>((resolve) => {
+      const timer = setTimeout(() => resolve(false), STORE_FILE_MS);
+      const waiting = this.storing.get(path) ?? [];
+      waiting.push((ok) => {
+        clearTimeout(timer);
+        resolve(ok);
+      });
+      this.storing.set(path, waiting);
+    });
+    // The message, then its bytes as the very next one (A304).
+    this.post({ v: BRIDGE_VERSION, type: 'file', noteId, path, name, size: owned.byteLength });
+    this.postBytes(owned);
+    if (!(await stored)) throw new Error('It couldn’t be stored on this phone');
+    return path;
   }
 
   private ui(noteId: string, action: FrameUiAction): void {

@@ -8,7 +8,7 @@ import { navigate, notePath, openPath, parseRoute } from '../router';
 import { useSourcesRegistry } from '../sources/hooks';
 import type { Source } from '../sources/registry';
 import { PAGES_ID } from '@penmoss/plugins';
-import { newItem } from '../plugins/new-item';
+import { newItemRequest } from '../plugins/new-item-request';
 import { usePluginRegistry } from '../plugins/use-plugins';
 
 /**
@@ -67,7 +67,7 @@ export function useNewNote(source: Source, folder: string | null) {
     'page.new',
     (context) => {
       if (isKeyRepeat(context) || !pageKind) return;
-      newItem(source.notes, source.workspace, folder, PAGES_ID, pageKind);
+      newItemRequest.set({ source, folderId: folder, pluginId: PAGES_ID, kind: pageKind });
     },
     () => pageKind !== undefined,
   );

@@ -77,6 +77,36 @@ describe('penmoss-plugin.json', () => {
     expect(problems([])).toEqual(['(manifest): must be an object']);
   });
 
+  it('reads a kind’s views, and refuses one view, five, repeats or only wide ones', () => {
+    const kind = minimal.kinds[0];
+    const views = [
+      { id: 'preview', title: 'Preview' },
+      { id: 'both', title: 'Side by Side', wide: true },
+      { id: 'source', title: 'Source' },
+    ];
+    const result = parseManifest({ ...minimal, kinds: [{ ...kind, views }] });
+    expect(result.ok && result.manifest.kinds[0]!.views).toEqual(views);
+    expect(
+      parseManifest(pages).ok &&
+        (parseManifest(pages) as { manifest: Manifest }).manifest.kinds[0]!.views?.map((v) => v.id),
+    ).toEqual(['preview', 'both', 'source']);
+    expect(problems({ ...minimal, kinds: [{ ...kind, views: views.slice(0, 1) }] })).toEqual([
+      'kinds[0].views: must hold 2 to 4 views',
+    ]);
+    expect(
+      problems({ ...minimal, kinds: [{ ...kind, views: [...views, ...views.slice(0, 2)] }] }),
+    ).toContain('kinds[0].views: must hold 2 to 4 views');
+    expect(
+      problems({ ...minimal, kinds: [{ ...kind, views: [views[0], views[0]] }] }).join('\n'),
+    ).toMatch(/views/);
+    expect(
+      problems({
+        ...minimal,
+        kinds: [{ ...kind, views: views.map((v) => ({ ...v, wide: true })) }],
+      }),
+    ).toEqual(['kinds[0].views: needs a view that isn’t wide, for a phone']);
+  });
+
   it('refuses a manifest for a newer plug-in API, saying to update', () => {
     expect(problems({ ...minimal, api: API_VERSION + 1 })[0]).toMatch(/update Penmoss/);
   });
