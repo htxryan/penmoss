@@ -45,6 +45,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
@@ -175,7 +176,10 @@ internal fun CommentsSheet(
     embedded: Boolean = false,
     /** Add Note Comment (T52 item 5): a thread on the note as a whole, with no passage. */
     onNewNoteComment: () -> Unit = {},
+    /** What the comments are on: a note, or a plug-in item's kind (“page”). */
+    noun: String = "note",
 ) {
+    val nounTitle = noun.replaceFirstChar { it.uppercase() }
     // Full height at once: the sheet is for writing, with the keyboard up.
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var filter by rememberSaveable { mutableStateOf(initialFilter) }
@@ -214,13 +218,14 @@ internal fun CommentsSheet(
                         onClick = trackedClick("comments.new-note", onNewNoteComment),
                         enabled = editable,
                         modifier = Modifier.padding(start = 12.dp).testTag("commentNewNote"),
-                    ) { Text("Add Note Comment") }
+                    ) { Text("Add $nounTitle Comment") }
                 }
             }
             if (draft != null) {
                 item {
                     Composer(
                         draft = draft,
+                        noun = noun,
                         target = draftTarget,
                         onSendTo = { pick("") },
                         onCancel = {
@@ -260,6 +265,7 @@ internal fun CommentsSheet(
                     Text(
                         when {
                             !state.known -> "Opening the note…"
+                            filter == ThreadStatus.OPEN && noun != "note" -> "No open comments. Add one on the whole $noun, or on part of it."
                             filter == ThreadStatus.OPEN -> "No open comments. Select text in the note, then Comment, or use New Comment or Add Note Comment."
                             else -> "No resolved comments."
                         },
@@ -272,6 +278,7 @@ internal fun CommentsSheet(
             items(shown, key = { it.id }) { thread ->
                 ThreadCard(
                     thread = thread,
+                    noun = noun,
                     active = thread.id == state.active,
                     editable = editable,
                     now = now,
@@ -324,9 +331,33 @@ internal fun CommentsSheet(
 /** What a thread on the note as a whole shows for its quote, in the web's words. */
 internal const val NOTE_AS_A_WHOLE = "The note as a whole"
 
-/** A thread's quote, marked at its left as the web's panel shows it; a [note] thread has none (T52 item 5). */
+/**
+ * A thread's quote, marked at its left as the web's panel shows it; a [note] thread has none
+ * (T52 item 5). One on lines or an element of a plug-in item's file says its [place] first, and
+ * a quote of lines as code (PEN-297 T8).
+ */
 @Composable
-private fun Quote(text: String, orphaned: Boolean, range: Boolean, note: Boolean = false) {
+private fun Quote(text: String, orphaned: Boolean, range: Boolean, note: Boolean = false, place: String? = null, noun: String = "note") {
+    if (place != null && !note) {
+        Column(Modifier.fillMaxWidth().testTag("commentPlace"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                if (orphaned) "$place: the lines this was on were deleted" else place,
+                style = MaterialTheme.roles.meta,
+                color = if (orphaned) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+            )
+            if (text.isNotBlank()) {
+                Text(
+                    text,
+                    style = MaterialTheme.roles.code,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textDecoration = if (orphaned) TextDecoration.LineThrough else null,
+                    maxLines = 4,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        return
+    }
     Column(Modifier.fillMaxWidth()) {
         if (orphaned && !note) {
             Text(
@@ -337,7 +368,7 @@ private fun Quote(text: String, orphaned: Boolean, range: Boolean, note: Boolean
             )
         }
         val shown = when {
-            note -> NOTE_AS_A_WHOLE
+            note -> "The $noun as a whole"
             text.isNotBlank() -> text
             range -> "(no text)"
             else -> "At the start of the note"
@@ -360,6 +391,7 @@ private fun Quote(text: String, orphaned: Boolean, range: Boolean, note: Boolean
 @Composable
 private fun Composer(
     draft: CommentDraft,
+    noun: String,
     target: CommentTarget?,
     onSendTo: () -> Unit,
     onCancel: () -> Unit,
@@ -370,7 +402,7 @@ private fun Composer(
         Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp).testTag("commentComposer"),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Quote(draft.quote, orphaned = false, range = draft.range, note = draft.note)
+        Quote(draft.quote, orphaned = false, range = draft.range, note = draft.note, place = draft.place, noun = noun)
         OutlinedTextField(
             value = body,
             onValueChange = { body = it },
@@ -401,6 +433,7 @@ private fun Composer(
 @Composable
 private fun ThreadCard(
     thread: CommentThread,
+    noun: String,
     active: Boolean,
     editable: Boolean,
     now: Long,
@@ -432,7 +465,7 @@ private fun ThreadCard(
                 .testTag("commentQuote-${thread.id}"),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Quote(thread.quote, thread.orphaned, thread.range, thread.note)
+            Quote(thread.quote, thread.orphaned, thread.range, thread.note, thread.place, noun)
             NoteComments.deliveryText(thread)?.let {
                 // Not sent: in the error colour.
                 val failed = thread.delivery?.state == DeliveryState.FAILED

@@ -8,6 +8,7 @@ import type { DeltaJson } from '../delta';
 import { readThreads } from './read';
 import { type CommentAnchor, type RelativePositionJson, type ThreadData } from './types';
 import { isNoteThread, keptQuote, setThreadAnchor } from './write';
+import { resolveItemPlace, type ItemPlaceNow } from './item-places';
 
 /** A position in the body's tree, as lib0's delta positions and @y/prosemirror take it. */
 export interface BodyPosition {
@@ -466,10 +467,16 @@ export function comparePaths(a: readonly number[], b: readonly number[]): number
   return a.length - b.length;
 }
 
+/** What a thread on an item's file gives as its anchor when found: it has no body position. */
+const ITEM_PLACED: ResolvedAnchor = { orphaned: false, from: { path: [], assoc: 1 }, to: null };
+
 /** A thread as the Comments panel lists it: where it is now, and whether it is orphaned. */
 export interface PlacedThread {
   readonly thread: ThreadData;
+  /** For a thread on an item's file, only whether it is orphaned: its place is `item`. */
   readonly anchor: ResolvedAnchor;
+  /** Where a thread on an item's file is now (PEN-297 T8). */
+  readonly item?: ItemPlaceNow;
 }
 
 /**
@@ -481,7 +488,7 @@ export function shownInNote(
   active: string | null,
 ): Array<Pick<ThreadData, 'id' | 'anchor'>> {
   return threads
-    .filter((placed) => !isNoteThread(placed.thread))
+    .filter((placed) => !isNoteThread(placed.thread) && !placed.thread.place)
     .filter((placed) => placed.thread.status === 'open' || placed.thread.id === active)
     .map((placed) => ({ id: placed.thread.id, anchor: placed.thread.anchor }));
 }
@@ -491,8 +498,26 @@ export function shownInNote(
  * (A777: resolved threads are kept, listed after the open ones only when asked for).
  */
 export function orderThreads(doc: Y.Doc, threads: readonly ThreadData[]): PlacedThread[] {
-  const placed = threads.map((thread) => ({ thread, anchor: resolveAnchor(doc, thread.anchor) }));
+  const placed: PlacedThread[] = threads.map((thread) => {
+    const item = resolveItemPlace(doc, thread);
+    if (!item) return { thread, anchor: resolveAnchor(doc, thread.anchor) };
+    // An element found by its selector is placed even when its source isn't.
+    const orphaned = item.lost && !thread.place?.element;
+    return { thread, item, anchor: orphaned ? { orphaned: true } : ITEM_PLACED };
+  });
   return placed.sort((a, b) => {
+    // Threads on an item's files after those on the whole item, by file and line (PEN-297 T8).
+    if (a.item || b.item) {
+      if (!a.item) return -1;
+      if (!b.item) return 1;
+      return (
+        a.item.file.localeCompare(b.item.file) ||
+        (a.item.lost ? 1 : 0) - (b.item.lost ? 1 : 0) ||
+        (a.item.lost || b.item.lost ? 0 : a.item.from - b.item.from) ||
+        a.thread.created - b.thread.created ||
+        a.thread.id.localeCompare(b.thread.id)
+      );
+    }
     // Threads on the note as a whole first (T52 item 5), oldest first: they have no place.
     const noteA = isNoteThread(a.thread);
     const noteB = isNoteThread(b.thread);

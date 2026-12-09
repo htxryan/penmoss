@@ -382,6 +382,11 @@ export const DIALOG_NAMES: readonly string[] = [
   'pluginItemActions',
   'pluginOpenLink',
   'pluginRename',
+  // New Page… and New <Kind>… (PEN-297 T6): a name, a start, and a base for a Dashboard.
+  'newPage',
+  'pageAccess',
+  'pagePermissions',
+  'newItem',
   // A tag's description (A1677): its menu, the description, Generate All, no provider.
   'tagMenu',
   'tagDescription',
@@ -1235,6 +1240,25 @@ export const CLICK_NAMES: readonly string[] = [
   'plugin.open-link.confirm',
   // A plug-in's panel's tab beside its item (PEN-296 T3); which panel is never recorded.
   'plugin.panel.toggle',
+  // How a plug-in's item shows (PEN-297 T6: Pages' Preview, Side by Side, Source).
+  'plugin.item.view',
+  // New Page…'s dialog (PEN-297 T6, A1874): its name, Describe It, its buttons (never the words).
+  'page.new.name',
+  'page.new.describe',
+  'page.new.cancel',
+  'page.new.create',
+  // A page's access (PEN-297 T7): the prompt, and Page Permissions… in its More.
+  'page.access.allow',
+  'page.access.deny',
+  'page.permissions.open',
+  'page.permissions.toggle',
+  'page.permissions.cancel',
+  'page.permissions.save',
+  // New <Kind>… for another maker's kind: the same dialog.
+  'plugin.new-item.name',
+  'plugin.new-item.describe',
+  'plugin.new-item.cancel',
+  'plugin.new-item.create',
   'base.cell.check',
   'base.cell.choose',
   'base.cell.edit',

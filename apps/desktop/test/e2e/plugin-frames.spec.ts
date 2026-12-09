@@ -119,17 +119,102 @@ test('a page shows in Pages’ frame, and a hostile plug-in finds every way out 
   await mainBounds(app, { x: 0, y: 0, width: 1440, height: 900 });
   const { name, remote } = await gitNotebook(launched, 'Personal');
 
-  // New Page… makes a page from Blank; Pages' viewer shows it in a page frame of its own.
+  // New Page… asks a name and what it should be (left empty: a blank page); Pages' viewer shows
+  // it in a page frame of its own (PEN-297 T6, A1874).
   await notebookMenu(page, name);
   await page.getByTestId('notebook-more-new-page').click();
+  const dialog = page.getByRole('dialog', { name: 'New Page' });
+  await expect(dialog.getByRole('textbox', { name: 'Describe It' })).toBeVisible();
+  await dialog.getByRole('textbox', { name: 'Name' }).fill('Seed Calendar');
+  await holdForProof(page);
+  await dialog.getByRole('button', { name: 'Create Page' }).click();
   const viewer = page.locator('[data-testid="plugin-frame"]');
   await expect(viewer).toHaveAttribute('src', /^penmoss-frame:\/\/runner\/frame\?g=/, {
     timeout: 30_000,
   });
-  await expect(viewer).toHaveAttribute('sandbox', 'allow-scripts');
-  const shown = page.frameLocator('[data-testid="plugin-frame"]').frameLocator('iframe');
+  await expect(viewer).toHaveAttribute('sandbox', 'allow-scripts allow-forms');
+  const pages = page.frameLocator('[data-testid="plugin-frame"]');
+  const shown = pages.frameLocator('[data-testid="page-frame"] >> nth=-1');
   await expect(shown.getByRole('heading', { name: 'New Page' })).toBeVisible({ timeout: 30_000 });
+
+  // Preview, Side by Side and Source in the bar; typing in the source changes the preview.
+  const views = page.getByTestId('plugin-item-views');
+  await expect(views.getByRole('radio')).toHaveCount(3);
+  await expect(views.getByRole('radio', { name: 'Side by Side' })).toBeChecked();
+  await pages.getByTestId('page-file-tab').filter({ hasText: 'index.html' }).click();
+  await pages.locator('.cm-content').click();
+  await page.keyboard.press('Meta+End');
+  await page.keyboard.type('<h2>Beans</h2>');
+  await expect(shown.getByRole('heading', { name: 'Beans' })).toBeVisible({ timeout: 10_000 });
+  await expect(pages.getByTestId('page-problems')).toHaveText('Sealed · No Problems');
   await holdForProof(page);
+  await views.getByRole('radio', { name: 'Source' }).click();
+  await expect(pages.locator('#pages')).toHaveAttribute('data-view', 'source');
+  await views.getByRole('radio', { name: 'Preview' }).click();
+  await expect(pages.locator('#pages')).toHaveAttribute('data-view', 'preview');
+
+  // Its page.json asks to reach a site (PEN-297 T7): the Mac asks first; Don't Allow keeps it
+  // sealed, Page Permissions… lets it through (its CSP names the site), and takes it away again.
+  await views.getByRole('radio', { name: 'Side by Side' }).click();
+  await pages.getByTestId('page-file-actions').click();
+  await pages.getByTestId('page-new-file').click();
+  const newFile = pages.getByTestId('page-new-file-dialog');
+  await newFile.getByRole('textbox', { name: 'Name' }).fill('page.json');
+  await newFile.getByRole('button', { name: 'Create File' }).click();
+  await pages.locator('.cm-content').click();
+  await page.keyboard.type('{"network": ["example.com"]');
+  const ask = page.getByRole('dialog', { name: 'Allow Seed Calendar To…' });
+  await expect(ask.getByTestId('page-access-asks')).toHaveText('Reach example.com', {
+    timeout: 15_000,
+  });
+  await holdForProof(page);
+  await ask.getByRole('button', { name: 'Don’t Allow' }).click();
+  await expect(pages.getByTestId('page-problems')).toHaveText('Sealed · No Problems');
+  const permissions = async (on: boolean) => {
+    await page.getByTestId('plugin-item-menu').click();
+    await page.getByRole('menuitem', { name: 'Page Permissions…' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Page Permissions' });
+    await dialog.getByTestId('page-permission').setChecked(on);
+    await dialog.getByRole('button', { name: 'Save' }).click();
+  };
+  await permissions(true);
+  await expect(pages.getByTestId('page-problems')).toHaveText('Reaches example.com · No Problems', {
+    timeout: 15_000,
+  });
+  await permissions(false);
+  await expect(pages.getByTestId('page-problems')).toHaveText('Sealed · No Problems', {
+    timeout: 15_000,
+  });
+  await expect(ask).toHaveCount(0);
+
+  // Comments on its parts (PEN-297 T8): an element picked on the preview, then lines in Source;
+  // the Comments panel names each, and shows the element outlined when its place is chosen.
+  await pages.getByTestId('page-comment-element').click();
+  await expect(pages.getByTestId('page-picking')).toBeVisible();
+  const beans = shown.getByRole('heading', { name: 'Beans' });
+  await beans.hover();
+  await expect(shown.locator('[data-penmoss="outline"]')).toHaveCount(1);
+  await beans.click();
+  const comments = page.getByTestId('comments-panel');
+  await expect(comments.getByTestId('comment-item-draft')).toContainText('Element: “Beans”');
+  await comments.getByTestId('comment-new').fill('Make it bigger.');
+  await comments.getByTestId('comment-new-send').click();
+  await expect(comments.getByTestId('comment-place')).toHaveText('Element: “Beans”');
+  await comments.getByTestId('comment-place').click();
+  await expect(shown.locator('[data-penmoss="outline"]')).toHaveCount(1);
+  await holdForProof(page);
+  await pages.getByTestId('page-file-tab').filter({ hasText: 'index.html' }).click();
+  await pages.locator('.cm-line').first().click();
+  await page.keyboard.press('Home');
+  await page.keyboard.press('Shift+End');
+  await pages.getByTestId('page-comment-lines').click();
+  await expect(comments.getByTestId('comment-item-draft')).toContainText('index.html, line 1');
+  await comments.getByTestId('comment-new').fill('A subtitle?');
+  await comments.getByTestId('comment-new-send').click();
+  await expect(comments.getByTestId('comment-place')).toHaveCount(2);
+  await expect(pages.getByTestId('page-comment-marker').first()).toBeVisible();
+  await holdForProof(page);
+
   // Nothing went wrong showing it (the hostile frame's refusals, below, are logged by design).
   expect(errors).toEqual([]);
 
@@ -147,6 +232,10 @@ test('a page shows in Pages’ frame, and a hostile plug-in finds every way out 
   await go(page, '/');
   await notebookMenu(page, name);
   await page.getByRole('menuitem', { name: 'New Card…' }).click();
+  // A kind without a guide for agents asks only its name.
+  const card = page.getByRole('dialog', { name: 'New Card' });
+  await expect(card.getByRole('textbox', { name: 'Describe It' })).toHaveCount(0);
+  await card.getByRole('button', { name: 'Create Card' }).click();
   const hostile = page.frameLocator('[data-testid="plugin-frame"]');
   await expect(hostile.locator('body')).toHaveAttribute('data-ready', 'yes', { timeout: 30_000 });
   const out = JSON.parse((await hostile.locator('#out').textContent()) ?? '{}') as Record<

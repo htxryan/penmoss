@@ -1,6 +1,6 @@
 import { CommandButton } from '../shell/CommandButton';
 import { NewItemMenuItems } from '../plugins/NewItemMenuItems';
-import { newItem } from '../plugins/new-item';
+import { newItemRequest } from '../plugins/new-item-request';
 import { SORT_MODES } from '@penmoss/core/workspace';
 import { Icon } from '@penmoss/ui/icons';
 import { useRef, useState } from 'react';
@@ -158,7 +158,7 @@ export function TreeActions({
             onNew={(pluginId, kind) =>
               choose(() => {
                 onCurrentFolderChange(null);
-                newItem(notes, workspace, null, pluginId, kind);
+                newItemRequest.set({ source, folderId: null, pluginId, kind });
               })
             }
           />

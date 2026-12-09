@@ -57,6 +57,59 @@
       "type": "panel",
       "noteId": "01JC0000000000000000000001",
       "panel": null
+    },
+    {
+      "v": 1,
+      "type": "view",
+      "noteId": "01JC0000000000000000000001",
+      "view": "source"
+    },
+    {
+      "v": 1,
+      "type": "pageGrant",
+      "noteId": "01JC0000000000000000000001",
+      "grant": "{\"permissions\":[\"bases\"],\"network\":[\"api.open-meteo.com\"],\"refused\":{\"permissions\":[],\"network\":[]}}"
+    },
+    {
+      "v": 1,
+      "type": "pageGrant",
+      "noteId": "01JC0000000000000000000001",
+      "grant": null
+    },
+    {
+      "v": 1,
+      "type": "accessAnswer",
+      "noteId": "01JC0000000000000000000001",
+      "allow": true
+    },
+    {
+      "v": 1,
+      "type": "pagePermissions",
+      "noteId": "01JC0000000000000000000001"
+    },
+    {
+      "v": 1,
+      "type": "setPagePermissions",
+      "noteId": "01JC0000000000000000000001",
+      "on": ["host:api.open-meteo.com"]
+    },
+    {
+      "v": 1,
+      "type": "dataReply",
+      "id": 3,
+      "result": "[{\"tag\":\"fiction\",\"count\":2}]",
+      "error": null
+    },
+    {
+      "v": 1,
+      "type": "dataReply",
+      "id": 4,
+      "result": null,
+      "error": "No such base"
+    },
+    {
+      "v": 1,
+      "type": "dataChanged"
     }
   ],
   "fromPlugin": [
@@ -108,6 +161,13 @@
       "v": 1,
       "type": "ui",
       "noteId": "01JC0000000000000000000001",
+      "action": "compose",
+      "placed": true
+    },
+    {
+      "v": 1,
+      "type": "ui",
+      "noteId": "01JC0000000000000000000001",
       "action": "reveal",
       "thread": "01JC0000000000000000000003"
     },
@@ -131,6 +191,58 @@
       "state": "failed",
       "why": "It doesn’t show this kind of item.",
       "panels": []
+    },
+    {
+      "v": 1,
+      "type": "askAccess",
+      "noteId": "01JC0000000000000000000001",
+      "title": "Austin",
+      "items": [
+        {
+          "id": "bases",
+          "label": "Read Your Bases",
+          "host": false,
+          "on": false
+        },
+        {
+          "id": "host:api.open-meteo.com",
+          "label": "Reach api.open-meteo.com",
+          "host": true,
+          "on": true
+        }
+      ]
+    },
+    {
+      "v": 1,
+      "type": "pagePermissions",
+      "noteId": "01JC0000000000000000000001",
+      "items": [
+        {
+          "id": "bases",
+          "label": "Read Your Bases",
+          "host": false,
+          "on": false
+        },
+        {
+          "id": "host:api.open-meteo.com",
+          "label": "Reach api.open-meteo.com",
+          "host": true,
+          "on": true
+        }
+      ]
+    },
+    {
+      "v": 1,
+      "type": "savePageGrant",
+      "noteId": "01JC0000000000000000000001",
+      "grant": "{\"permissions\":[\"bases\"],\"network\":[\"api.open-meteo.com\"],\"refused\":{\"permissions\":[],\"network\":[]}}"
+    },
+    {
+      "v": 1,
+      "type": "data",
+      "id": 3,
+      "method": "tags.list",
+      "params": "{}"
     }
   ],
   "invalidToPlugin": [
@@ -142,7 +254,10 @@
     "{\"v\":1,\"type\":\"panel\",\"noteId\":\"01JC0000000000000000000001\",\"panel\":\"Not An Id\"}",
     "{\"v\":1,\"type\":\"open\",\"noteId\":\"01JC0000000000000000000001\"}",
     "{\"v\":1,\"type\":\"blockPlugins\",\"plugins\":[{\"pluginId\":\"Bad Id\",\"files\":null}]}",
-    "{\"v\":1,\"type\":\"blockPlugins\",\"plugins\":[{\"pluginId\":\"com.example.stamps\",\"files\":\"x\"}]}"
+    "{\"v\":1,\"type\":\"blockPlugins\",\"plugins\":[{\"pluginId\":\"com.example.stamps\",\"files\":\"x\"}]}",
+    "{\"v\": 1, \"type\": \"accessAnswer\", \"noteId\": \"01JC0000000000000000000001\", \"allow\": \"yes\"}",
+    "{\"v\": 1, \"type\": \"dataReply\", \"id\": 1.5, \"result\": null, \"error\": null}",
+    "{\"v\": 1, \"type\": \"pageGrant\", \"noteId\": \"01JC0000000000000000000001\", \"grant\": 7}"
   ],
   "invalidFromPlugin": [
     "{\"v\":1,\"type\":\"frame\",\"id\":\"AbCdEfGhIjKlMnOpQrSt\",\"csp\":\"x\",\"html\":\"x\",\"network\":[\"not a host\"]}",
@@ -151,6 +266,9 @@
     "{\"v\":1,\"type\":\"ui\",\"noteId\":\"01JC0000000000000000000001\",\"action\":\"openNote\",\"id\":\"../x\"}",
     "{\"v\":1,\"type\":\"ui\",\"noteId\":\"01JC0000000000000000000001\",\"action\":\"exec\"}",
     "{\"v\":1,\"type\":\"shown\",\"noteId\":\"01JC0000000000000000000001\",\"state\":\"maybe\",\"why\":null,\"panels\":[]}",
-    "{\"v\":1,\"type\":\"ui\",\"noteId\":\"01JC0000000000000000000001\",\"action\":\"openLink\",\"url\":\"https://example.com/\",\"pluginId\":7}"
+    "{\"v\":1,\"type\":\"ui\",\"noteId\":\"01JC0000000000000000000001\",\"action\":\"openLink\",\"url\":\"https://example.com/\",\"pluginId\":7}",
+    "{\"v\": 1, \"type\": \"data\", \"id\": 1, \"method\": \"notes.write\", \"params\": \"{}\"}",
+    "{\"v\": 1, \"type\": \"askAccess\", \"noteId\": \"01JC0000000000000000000001\", \"title\": \"A\", \"items\": [{\"id\": \"bases\"}]}",
+    "{\"v\":1,\"type\":\"ui\",\"noteId\":\"01JC0000000000000000000001\",\"action\":\"compose\",\"placed\":\"yes\"}"
   ]
 }

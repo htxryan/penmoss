@@ -7,6 +7,7 @@ import {
   type CommentAuthor,
   type CommentData,
   type CommentDelivery,
+  type ItemPlace,
   type CommentTarget,
   type DeliveryState,
   NOTE_COMMENTS,
@@ -110,6 +111,21 @@ function commentOf(node: Y.Node): CommentData | null {
   };
 }
 
+/** A thread on an item's file (PEN-297 T8): its scope and place, when both are well formed. */
+function placeOf(scope: unknown, value: unknown): { scope?: 'item'; place?: ItemPlace } {
+  if (scope !== 'item' || !value || typeof value !== 'object') return {};
+  const { file, element } = value as Record<string, unknown>;
+  if (typeof file !== 'string' || file.length === 0 || file.length > 500) return {};
+  if (element === undefined) return { scope: 'item', place: { file } };
+  if (!element || typeof element !== 'object') return {};
+  const { selector, text } = element as Record<string, unknown>;
+  if (typeof selector !== 'string' || typeof text !== 'string') return {};
+  return {
+    scope: 'item',
+    place: { file, element: { selector: selector.slice(0, 500), text: text.slice(0, 200) } },
+  };
+}
+
 function threadOf(id: string, node: Y.Node): ThreadData | null {
   const author = authorOf(node.getAttr('author'));
   if (!author) return null;
@@ -129,6 +145,7 @@ function threadOf(id: string, node: Y.Node): ThreadData | null {
     anchor: anchorOf(node.getAttr('anchor')),
     quote: stringOrNull(node.getAttr('quote')) ?? '',
     ...(node.getAttr('scope') === 'note' ? { scope: 'note' as const } : {}),
+    ...placeOf(node.getAttr('scope'), node.getAttr('place')),
     ...(context ? { context } : {}),
     status: node.getAttr('status') === 'resolved' ? 'resolved' : 'open',
     created: num(node.getAttr('created')) ?? 0,

@@ -1203,6 +1203,36 @@ describe('plug-ins and their items (PEN-296)', () => {
       'Plans/Launch Plan 2027.page/style.css',
     ]);
 
+    // Describe It (A1874): what it should be, on the page as a thread sent to the session.
+    const target = { writer: 'w1', session: 'a'.repeat(24), label: 'Claude Code · notes' };
+    expect(
+      (
+        await phone.call('createItem', {
+          folderId: FOLDER,
+          kind: 'app.penmoss.pages/page',
+          ext: 'page',
+          target: 3,
+        })
+      ).status,
+    ).toBe(400);
+    const described = await phone.call('createItem', {
+      folderId: FOLDER,
+      kind: 'app.penmoss.pages/page',
+      ext: 'page',
+      title: 'Weather',
+      describe: '  A five-day forecast for Austin.  ',
+      target,
+    });
+    const threads = (await phone.call('baseThreads', { id: described.json!['id'] })).json as {
+      threads: Array<{ quote: string; target?: unknown; comments: Array<{ body: string }> }>;
+    };
+    expect(threads.threads).toEqual([
+      expect.objectContaining({
+        target,
+        comments: [expect.objectContaining({ body: 'A five-day forecast for Austin.' })],
+      }),
+    ]);
+    await settle(phone.app);
     // Remove… takes the folder out for every device, and a bad name is refused.
     expect((await phone.call('removePlugin', { folder: 3 })).status).toBe(400);
     expect((await phone.call('removePlugin', { folder: 'timeline' })).status).toBe(200);
@@ -2282,6 +2312,29 @@ describe('a base’s rows on the engine page (PEN-268)', () => {
     });
     const refused = await phone.call('queryBase', { id: notes[0]!.id });
     expect((refused.json?.['error'] as { code: string }).code).toBe('not_a_base');
+    // A page's data calls (PEN-297 T7), in @penmoss/plugins' PageData shapes.
+    const page = (method: string, params: unknown) => phone.call('pageData', { method, params });
+    expect((await page('bases.query', { base: baseId })).json).toMatchObject({
+      id: baseId,
+      view: { name: 'Table', type: 'table' },
+      columns: [{ id: 'file.name', name: 'Name' }],
+      total: 3,
+      rows: expect.arrayContaining([
+        expect.objectContaining({ id: notes[0]!.id, title: 'Dune' }),
+      ]) as unknown,
+    });
+    expect((await page('notes.read', { id: notes[1]!.id })).json).toMatchObject({
+      id: notes[1]!.id,
+      title: 'Piranesi',
+      markdown: expect.stringContaining('Piranesi') as string,
+    });
+    const found = (await page('notes.search', { query: 'Overstory' })).json as unknown as Array<{
+      id: string;
+    }>;
+    expect(found.map((hit) => hit.id)).toEqual([notes[2]!.id]);
+    expect(Array.isArray((await page('tags.list', {})).json)).toBe(true);
+    expect((await page('notes.write', {})).status).toBe(400);
+    expect((await page('bases.query', {})).status).toBe(400);
   });
 });
 

@@ -33,7 +33,8 @@ export function frameCsp(grant: FrameGrant, runnerOrigin: string, runnerPath = '
     `frame-src ${grant.frames ? `${runnerOrigin}${runnerPath}` : "'none'"}`,
     "form-action 'none'",
     `base-uri ${[runnerOrigin, assets].filter(Boolean).join(' ')}`,
-    'sandbox allow-scripts',
+    // Forms raise submit events for a page's own scripts; `form-action 'none'` still sends none.
+    'sandbox allow-scripts allow-forms',
   ].join('; ');
 }
 

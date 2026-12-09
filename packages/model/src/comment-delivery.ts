@@ -27,7 +27,9 @@ import {
   orderThreads,
   readThread,
   readThreads,
+  itemPlaceLabel,
   resolveAnchor,
+  resolveItemPlace,
   setThreadStatus,
   setThreadTarget,
   type AnchorContext,
@@ -43,6 +45,7 @@ import {
   type ThreadStatus,
 } from './comments';
 import { isDeleted } from './note';
+import { isItem } from './item';
 import { failure, type ApiFailure } from './failure';
 import { displayTitle } from '@penmoss/core/titles';
 
@@ -65,6 +68,16 @@ export interface ThreadView {
   readonly context: AnchorContext | null;
   /** Where it is now: its text, headings and block, found again by its text if lost. */
   readonly place: ThreadPlace;
+  /**
+   * On lines or an element of a plug-in item's file (PEN-297 T8): the file, its lines now (null
+   * once they were deleted), the element, and the panel's words for it.
+   */
+  readonly item: {
+    readonly file: string;
+    readonly label: string;
+    readonly lines: { readonly from: number; readonly to: number } | null;
+    readonly element: { readonly selector: string; readonly text: string } | null;
+  } | null;
   readonly created: number;
   readonly author: CommentAuthor;
   readonly target: CommentTarget | null;
@@ -75,7 +88,7 @@ export interface ThreadView {
 }
 
 function threadView(placed: PlacedThread, place: ThreadPlace): ThreadView {
-  const { thread, anchor } = placed;
+  const { thread, anchor, item } = placed;
   const note = isNoteThread(thread);
   return {
     id: thread.id,
@@ -88,6 +101,15 @@ function threadView(placed: PlacedThread, place: ThreadPlace): ThreadView {
     scope: note ? 'note' : null,
     context: thread.context ?? null,
     place,
+    item:
+      thread.place && item
+        ? {
+            file: thread.place.file,
+            label: itemPlaceLabel(thread.place, item),
+            lines: item.lost ? null : { from: item.fromLine, to: item.toLine },
+            element: thread.place.element ? { ...thread.place.element } : null,
+          }
+        : null,
     created: thread.created,
     author: thread.author,
     target: thread.target ?? null,
@@ -117,7 +139,9 @@ export function viewThread(doc: Y.Doc, threadId: string): ThreadView | null {
   const thread = readThread(doc, threadId);
   if (!thread) return null;
   const [place] = locateThreads(doc, [thread]);
-  return threadView({ thread, anchor: resolveAnchor(doc, thread.anchor) }, place!);
+  // Placed as the panel places it: a thread on an item's file by its file (PEN-297 T8).
+  const [placed] = orderThreads(doc, [thread]);
+  return threadView(placed!, place!);
 }
 
 /** When a thread last changed: its newest comment, or when it was resolved. */
@@ -498,14 +522,32 @@ export function deliveryPayload(
   title: string,
   thread: ThreadData,
   comment: CommentData,
+  /** The note's document: a thread on a plug-in item's file says where it is now (PEN-297 T8). */
+  doc?: Y.Doc,
 ): DeliveryPayload {
-  const lines = [`${comment.author.label} commented on the note “${displayTitle(title)}”.`];
-  if (thread.quote) {
+  const item = doc !== undefined && isItem(doc);
+  const lines = [
+    item
+      ? `${comment.author.label} commented on “${displayTitle(title)}”.`
+      : `${comment.author.label} commented on the note “${displayTitle(title)}”.`,
+  ];
+  const now = doc && thread.place ? resolveItemPlace(doc, thread) : null;
+  if (thread.place && now) {
+    const { element, file } = thread.place;
+    if (element) {
+      lines.push('', `On the element “${element.text}” (${element.selector}) in ${file}.`);
+    } else if (now.lost) {
+      lines.push('', `On lines of ${file} that were deleted:`);
+    } else {
+      lines.push('', `On ${itemPlaceLabel(thread.place, now)}:`);
+    }
+    if (!element) lines.push(...thread.quote.split('\n').map((line) => `> ${line}`));
+  } else if (thread.quote) {
     // A point keeps the line it is in as its quote, for context.
     const where = thread.anchor && !thread.anchor.to ? 'At a point in this text:' : 'On this text:';
     lines.push('', where, ...thread.quote.split('\n').map((line) => `> ${line}`));
   } else {
-    lines.push('', 'The note as a whole.');
+    lines.push('', item ? `“${displayTitle(title)}” as a whole.` : 'The note as a whole.');
   }
   lines.push('', 'Comment:', comment.body);
   return {

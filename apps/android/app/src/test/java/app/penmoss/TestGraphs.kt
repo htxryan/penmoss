@@ -57,7 +57,7 @@ object TestGraphs {
     fun app(
         context: Context,
         notePages: NotePages = NotePages.Editor,
-        pluginPages: app.penmoss.editor.PluginPages = app.penmoss.editor.PluginPages { context, _, _, _, _, _ -> android.view.View(context) },
+        pluginPages: app.penmoss.editor.PluginPages = app.penmoss.editor.PluginPages { context, _, _, _, _, _, _ -> android.view.View(context) },
         notebookDatabase: () -> PenmossDatabase = { PenmossDatabase.inMemory(context) },
     ): DeviceGraph = DeviceGraph(
         context,

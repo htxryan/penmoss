@@ -15,6 +15,7 @@ import {
   type ThreadData,
   type ThreadScope,
   type ThreadStatus,
+  type ItemPlace,
 } from './types';
 
 /** A quote as kept: trimmed of surrounding blank lines, at most MAX_QUOTE_CHARS. */
@@ -40,6 +41,8 @@ export interface NewThread {
   readonly anchor: CommentAnchor | null;
   readonly quote: string;
   readonly scope?: ThreadScope;
+  /** A thread on an item's file (`scope: 'item'`, PEN-297 T8): its anchor is in that file. */
+  readonly place?: ItemPlace;
   /** Where it is; worked out from the anchor when absent (T52 item 5). */
   readonly context?: AnchorContext;
   readonly author: CommentAuthor;
@@ -55,9 +58,13 @@ export interface NewThread {
  */
 export function createThread(doc: Y.Doc, thread: NewThread, origin: unknown = null): void {
   const note = thread.scope === 'note';
+  const item = thread.scope === 'item' && thread.place !== undefined;
   const anchor = thread.anchor ?? (note ? anchorAtStart(doc) : null);
-  if (!anchor && !note) throw new Error('A thread on a passage needs its anchor');
-  const context = note ? null : (thread.context ?? anchorContext(doc, anchor));
+  // An element found only in the rendered page has no place in the source: its selector is.
+  if (!anchor && !note && !thread.place?.element) {
+    throw new Error('A thread on a passage needs its anchor');
+  }
+  const context = note || item ? null : (thread.context ?? anchorContext(doc, anchor));
   doc.transact(() => {
     const node = new Y.Node();
     doc.get(NOTE_COMMENTS).setAttr(thread.id, node);
@@ -67,6 +74,13 @@ export function createThread(doc: Y.Doc, thread: NewThread, origin: unknown = nu
     );
     node.setAttr('quote', note ? '' : keptQuote(thread.quote));
     if (note) node.setAttr('scope', 'note');
+    if (item && thread.place) {
+      node.setAttr('scope', 'item');
+      node.setAttr('place', {
+        file: thread.place.file,
+        ...(thread.place.element ? { element: { ...thread.place.element } } : {}),
+      });
+    }
     if (context) node.setAttr('context', copyContext(context));
     node.setAttr('status', 'open');
     node.setAttr('created', thread.at);

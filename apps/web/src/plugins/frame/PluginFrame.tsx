@@ -3,12 +3,20 @@
  * runner sandboxed to scripts, signed for what the plug-in was allowed when it was turned on;
  * it starts with the plug-in's files and answers to the item's API.
  */
-import type { RegisteredPlugin } from '@penmoss/plugins';
+import {
+  answer as answerAccess,
+  pageAccessItems,
+  type PageAccessItem,
+  type RegisteredPlugin,
+} from '@penmoss/plugins';
 import { useEffect, useRef, useState } from 'react';
 import type * as Y from '@y/y';
 import { useSource } from '../../sources/hooks';
+import { PageAccessPrompt } from '../PageAccessDialog';
+import { webPageData } from '../page-data';
 import { plugins } from '../service';
-import { startPluginFrame, type FramePlatform } from '@penmoss/plugins/frame';
+import { startPluginFrame, type FramePlatform, type PageAccess } from '@penmoss/plugins/frame';
+import type { StartedFrame } from '@penmoss/plugin-runner/host';
 import { notePath, navigate } from '../../router';
 import { showToast } from '../../toasts/toasts';
 import { frameHost, frameTheme, signFrame } from './frames';
@@ -29,6 +37,7 @@ export function PluginFrame({
   item,
   title,
   panel,
+  view,
   testId = 'plugin-frame',
 }: {
   readonly plugin: RegisteredPlugin;
@@ -44,6 +53,8 @@ export function PluginFrame({
   readonly title: string;
   /** The item page's side panel, for comment calls. */
   readonly panel?: { readonly current: ItemPanelControl | null };
+  /** How the viewer shows the item, of its kind's views (Pages' Preview, Source). */
+  readonly view?: string;
   readonly testId?: string;
 }) {
   const source = useSource();
@@ -55,24 +66,67 @@ export function PluginFrame({
   const state: State = current.key === key ? current : { key, at: 'opening' };
   // The link a frame asked to open, while Open Link? asks; further links wait for none.
   const [link, setLink] = useState<string | null>(null);
+  // What a page's page.json asks that this device never answered (PEN-297 T7), while it asks.
+  const [ask, setAsk] = useState<{
+    readonly items: readonly PageAccessItem[];
+    readonly answer: (allow: boolean) => void;
+  } | null>(null);
   const asking = useRef(false);
+  const viewRef = useRef(view);
+  const shownFrame = useRef<StartedFrame | null>(null);
+  useEffect(() => {
+    viewRef.current = view;
+    if (view) shownFrame.current?.emit('item.view', { view });
+  }, [view]);
   useEffect(() => {
     if (!source || !grant) return;
     let live = true;
     let dispose: (() => void) | null = null;
     let closeOpen: (() => void) | null = null;
+    let offGrant: (() => void) | null = null;
     const platform: FramePlatform = {
       host: frameHost,
       sign: signFrame,
       theme: frameTheme,
       attachment: (ref) => source.notes.attachments.bytes(ref),
+      store: async (bytes, ext) =>
+        (await source.notes.attachments.addFile(new Uint8Array(bytes), `file.${ext}`)).path,
     };
     void (async () => {
       try {
         const files = await pluginFiles(source, plugin);
         if (!live) return;
+        const notebook = source.id;
+        const grantText = () => JSON.stringify(plugins.pageGrant(notebook, item.id) ?? null);
+        let seen = grantText();
+        // Page Permissions… changed what it may reach: the viewer opens the page again.
+        offGrant = plugins.subscribe(() => {
+          const now = grantText();
+          if (now === seen) return;
+          seen = now;
+          shownFrame.current?.emit('page.reload', {});
+        });
+        const access: PageAccess = {
+          grant: () => plugins.pageGrant(notebook, item.id),
+          ask: (asks) =>
+            new Promise<void>((resolve) => {
+              setAsk({
+                items: pageAccessItems(asks),
+                answer: (allow) => {
+                  const next = answerAccess(plugins.pageGrant(notebook, item.id), asks, allow);
+                  // The page waiting on this answer opens with it: no reload.
+                  seen = JSON.stringify(next);
+                  plugins.setPageGrant(notebook, item.id, next);
+                  setAsk(null);
+                  resolve();
+                },
+              });
+            }),
+          data: webPageData(source),
+        };
         const started = await startPluginFrame({
           platform,
+          access,
           plugin: { id: plugin.id, name: plugin.manifest.name },
           grant,
           ...files,
@@ -88,9 +142,9 @@ export function PluginFrame({
             },
           },
           comments: {
-            compose: () => {
+            compose: (draft) => {
               if (!panel?.current) return false;
-              panel.current.openComments(true);
+              panel.current.openComments(draft ?? true);
               return true;
             },
             reveal: (thread) => {
@@ -100,6 +154,8 @@ export function PluginFrame({
             },
           },
           onStarted: (frame) => {
+            shownFrame.current = frame;
+            if (viewRef.current) frame.emit('item.view', { view: viewRef.current });
             // A frame that reloads starts again: the palette knows only its newest start.
             closeOpen?.();
             closeOpen = frameOpened(plugin.id, item.kind, frame);
@@ -109,7 +165,12 @@ export function PluginFrame({
           started.dispose();
           return;
         }
-        dispose = started.dispose;
+        // A thread picked in Comments shows in the viewer: its lines, its element (PEN-297 T8).
+        const offShow = panel?.current?.onShowThread(started.showThread);
+        dispose = () => {
+          offShow?.();
+          started.dispose();
+        };
         setState(
           started.url
             ? { key, at: 'shown', url: started.url }
@@ -126,8 +187,10 @@ export function PluginFrame({
     })();
     return () => {
       live = false;
+      shownFrame.current = null;
       dispose?.();
       closeOpen?.();
+      offGrant?.();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` names what it depends on.
   }, [key, item.doc]);
@@ -155,12 +218,13 @@ export function PluginFrame({
     <>
       <iframe
         className="plugin-frame"
-        sandbox="allow-scripts"
+        sandbox="allow-scripts allow-forms"
         src={state.url}
         title={title}
         data-testid={testId}
         data-plugin={plugin.id}
       />
+      {ask && <PageAccessPrompt title={item.title} items={ask.items} onAnswer={ask.answer} />}
       {link && (
         <OpenLinkDialog
           name={plugin.manifest.name}

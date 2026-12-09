@@ -57,9 +57,17 @@ import app.penmoss.ui.folders.moveNoteAndSay
 import app.penmoss.ui.note.NoteCommentsSheet
 import app.penmoss.ui.note.toggleQuickAccess
 import app.penmoss.editor.NoteEditorController
+import app.penmoss.engine.bridge.PluginProtocol
+import app.penmoss.engine.bridge.ToPlugin
+import app.penmoss.ui.bases.Segments
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalConfiguration
 import kotlinx.coroutines.launch
 
 private enum class ItemSheet { Actions, Rename, Move, History }
+
+/** Where an item's screen is wide enough for a `wide` view (Side by Side), as the Mac's 900 px. */
+private const val WIDE_DP = 900
 
 /**
  * A plug-in's item (PEN-296): its title in the bar with its actions (Rename, Comments, its
@@ -131,6 +139,22 @@ fun PluginItemRoute(
     ) { padding ->
         if (on && controller != null) {
             Column(Modifier.fillMaxSize().padding(padding)) {
+                // Its kind's views (PEN-297 T6): on a phone, Preview and Source; Side by Side where there's room.
+                val wide = LocalConfiguration.current.screenWidthDp >= WIDE_DP
+                val views = plugin.kinds.firstOrNull { it.kind == kind }?.views.orEmpty().filter { wide || !it.wide }
+                if (views.size > 1) {
+                    val chosen = views.firstOrNull { it.id == page.itemView }
+                        ?: (if (wide) views.firstOrNull { it.wide } else null) ?: views.first()
+                    LaunchedEffect(chosen.id, page.shown) {
+                        if (page.shown == true) page.channel.send(PluginProtocol.encode(ToPlugin.View(id, chosen.id)))
+                    }
+                    Segments(
+                        views.map { it.id to it.title },
+                        chosen.id,
+                        event = "plugin.item.view",
+                        tag = "pluginItemViews",
+                    ) { page.itemView = it }
+                }
                 if (page.shown == false) {
                     Text(
                         "${plugin.name} couldn’t open: ${page.why?.trimEnd('.') ?: "its page stopped"}.",
@@ -207,6 +231,8 @@ fun PluginItemRoute(
             panels = page.panels,
             panel = page.panel,
             onPanel = page::showPanel,
+            // A page's Page Permissions… (PEN-297 T7), once Pages shows it.
+            onPermissions = if (kind == PAGES_KIND && page.shown == true) page::askPermissions else null,
         )
         ItemSheet.Rename -> ItemRenameDialog("Rename ${look.name}", title, onDismiss = { sheet = null }) { name ->
             scope.launch {
@@ -229,7 +255,16 @@ fun PluginItemRoute(
         null -> Unit
     }
     if (page.comments && controller != null) {
-        NoteCommentsSheet(graph, id, controller.comments, editable = true, onDismiss = { page.comments = false })
+        NoteCommentsSheet(
+            graph,
+            id,
+            controller.comments,
+            editable = true,
+            onDismiss = { page.comments = false },
+            noun = look.name.lowercase(),
+            // Its lines or element shown on the page (PEN-297 T8): the sheet steps aside.
+            onShowPart = { page.comments = false },
+        )
     }
 }
 
@@ -258,6 +293,7 @@ private fun ActionsSheet(
     panels: List<app.penmoss.engine.bridge.PluginPanel>,
     panel: String?,
     onPanel: (String?) -> Unit,
+    onPermissions: (() -> Unit)?,
 ) {
     val settings by graph.device.settings.collectAsStateWithLifecycle()
     val pinned = id in settings.settings.quickAccess
@@ -304,6 +340,12 @@ private fun ActionsSheet(
                 then(null)
                 onCopyAgentReference()
             })
+            if (onPermissions != null) {
+                SheetAction("Page Permissions…", "pluginItemPagePermissions", "page.permissions.open", {
+                    then(null)
+                    onPermissions()
+                })
+            }
             SheetAction("Move to Folder…", "pluginItemMove", "note.menu.move", { then(ItemSheet.Move) })
             SheetAction("History", "pluginItemHistory", "note.menu.history", { then(ItemSheet.History) })
             SheetAction("Move to Trash", "pluginItemTrash", "note.menu.trash", {

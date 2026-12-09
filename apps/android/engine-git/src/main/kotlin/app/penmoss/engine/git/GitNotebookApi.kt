@@ -165,12 +165,30 @@ class GitNotebookApi(
             choice?.let { put("choice", it.json) }
         }
 
-    override suspend fun createItem(folderId: String?, kind: String, ext: String, title: String?): CreatedBase =
+    override suspend fun createItem(
+        folderId: String?,
+        kind: String,
+        ext: String,
+        title: String?,
+        describe: String?,
+        target: app.penmoss.engine.bridge.CommentTarget?,
+    ): CreatedBase =
         read("createItem", CreatedBase.serializer()) {
             put("folderId", folderId?.let(::JsonPrimitive) ?: JsonNull)
             put("kind", kind)
             put("ext", ext)
             title?.let { put("title", it) }
+            describe?.takeIf { it.isNotBlank() }?.let { put("describe", it) }
+            target?.let {
+                put(
+                    "target",
+                    kotlinx.serialization.json.buildJsonObject {
+                        put("writer", it.writer)
+                        put("session", it.session)
+                        put("label", it.label)
+                    },
+                )
+            }
         }
 
     override suspend fun plugins(states: String): PluginsSummary =
@@ -208,6 +226,12 @@ class GitNotebookApi(
             limit?.let { put("limit", it) }
             thisId?.let { put("thisId", it) }
         }
+
+    override suspend fun pageData(method: String, params: String): String =
+        call("pageData") {
+            put("method", method)
+            put("params", PenmossJson.parseToJsonElement(params))
+        }.value.toString()
 
     override suspend fun baseScreen(baseId: String, view: String?, offset: Int, limit: Int?): BaseScreenReply =
         read("baseScreen", BaseScreenReply.serializer()) {

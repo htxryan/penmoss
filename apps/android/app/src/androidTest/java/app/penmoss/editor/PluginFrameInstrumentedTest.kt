@@ -58,6 +58,11 @@ class PluginFrameInstrumentedTest {
     private val said = CopyOnWriteArrayList<String>()
     private val shown = CopyOnWriteArrayList<FromPlugin.Shown>()
 
+    /** A page's prompts and the grants the page had kept (PEN-297 T7); each prompt is answered so. */
+    private val asked = CopyOnWriteArrayList<FromPlugin.AskAccess>()
+    private val grants = CopyOnWriteArrayList<String>()
+    @Volatile private var allow = false
+
     private object NoServer : NoteSync {
         override val exchanges = MutableSharedFlow<ExchangeResult>()
 
@@ -87,11 +92,19 @@ class PluginFrameInstrumentedTest {
                         null -> controller.onPageMessage(raw)
                         is FromPlugin.Toast -> said += own.text
                         is FromPlugin.Shown -> shown += own
+                        is FromPlugin.AskAccess -> {
+                            asked += own
+                            channel.send(PluginProtocol.encode(ToPlugin.AccessAnswer(own.noteId, allow)))
+                        }
+                        is FromPlugin.SavePageGrant -> grants += own.grant
+                        // The engine page's answer, as the app relays it: the notebook's one tag.
+                        is FromPlugin.Data -> channel.send(PluginProtocol.encode(ToPlugin.DataReply(own.id, "[{\"tag\":\"garden\",\"count\":2}]", null)))
                         else -> Unit
                     }
                 },
                 onRendererGone = {},
                 attachment = { _, _ -> null },
+                chooseFiles = { it.onReceiveValue(null) },
             )
             activity.setContentView(webView)
             val bundle = JsonArray(
@@ -133,6 +146,87 @@ class PluginFrameInstrumentedTest {
         }
         waitUntil("the page's report", 60_000) { said.any { it.startsWith("page ") } }
         assertEquals("page ran:yes stored:1 parent:blocked bridge:blocked api:blocked fetch:blocked", said.first { it.startsWith("page ") })
+    }
+
+    /**
+     * PEN-297 T7 on the phone: a page's page.json asks for tags and a site. Don't Allow keeps it
+     * sealed (its call rejects NotAllowed, its CSP refuses the site, which the strip hears); Page
+     * Permissions… letting both in opens it again reaching both; taking them away seals it again.
+     */
+    @Test
+    fun aPageReachesOnlyWhatItWasAllowedHere() {
+        open("com.example.pagey", "com.example.pagey/card", mapOf("penmoss-plugin.json" to manifest("com.example.pagey", "[\"contentFrames\"]"), "viewer.html" to ASKING_VIEWER))
+        waitUntil("the page's first report", 60_000) { said.any { it.startsWith("asks ") } }
+        assertEquals(1, asked.size)
+        assertEquals(listOf("tags", "host:example.com"), asked.first().items.map { it.id })
+        assertEquals("asks tags:NotAllowed web:blocked", said.first { it.startsWith("asks ") })
+        waitUntil("the refusal in the strip", 30_000) { said.any { it.startsWith("refused ") && it.contains("example.com") } }
+        assertTrue(grants.last(), grants.last().contains("\"refused\":{\"permissions\":[\"tags\"],\"network\":[\"example.com\"]}"))
+
+        // Page Permissions… lets both in: the viewer opens the page again with them.
+        said.clear()
+        channel.send(PluginProtocol.encode(ToPlugin.SetPagePermissions(NOTE, listOf("tags", "host:example.com"))))
+        waitUntil("the page's report once allowed", 60_000) { said.any { it.startsWith("asks ") } }
+        assertEquals("asks tags:garden web:reached", said.first { it.startsWith("asks ") })
+
+        // Taken away again: sealed, and nothing asks again.
+        said.clear()
+        channel.send(PluginProtocol.encode(ToPlugin.SetPagePermissions(NOTE, emptyList())))
+        waitUntil("the page's report once taken away", 60_000) { said.any { it.startsWith("asks ") } }
+        assertEquals("asks tags:NotAllowed web:blocked", said.first { it.startsWith("asks ") })
+        assertEquals(1, asked.size)
+    }
+
+    /**
+     * PEN-297 T8 on the phone: Comment on an Element. The viewer asks the page to pick; a tap on
+     * the page's heading picks it (the runner's picker, in the page's own frame); the Comments
+     * draft says where (“Element: “Rain This Week””), and the thread written from it keeps that
+     * place, which the viewer is told when the thread is picked to be shown.
+     */
+    @Test
+    fun aTapPicksAPagesElementAndItsThreadSaysWhere() {
+        open("com.example.pagey", "com.example.pagey/card", mapOf("penmoss-plugin.json" to manifest("com.example.pagey", "[\"comments\",\"contentFrames\"]"), "viewer.html" to PICKING_VIEWER))
+        waitUntil("the page waiting for a pick", 60_000) { said.contains("picking") }
+        // A real tap on the heading, which fills the top of the page.
+        val density = instrumentation.targetContext.resources.displayMetrics.density
+        tap(120 * density, 60 * density)
+        waitUntil("the element picked", 30_000) { said.any { it.startsWith("picked ") } }
+        assertEquals("picked Rain This Week #title", said.first { it.startsWith("picked ") })
+        waitUntil("the draft on it", 30_000) { controller.comments.draft.value != null }
+        assertEquals("Element: “Rain This Week”", controller.comments.draft.value!!.place)
+
+        instrumentation.runOnMainSync { controller.comments.create("Make it bigger.", null) }
+        waitUntil("the thread listed", 30_000) { controller.comments.state.value.threads.isNotEmpty() }
+        val thread = controller.comments.state.value.threads.single()
+        assertEquals("Element: “Rain This Week”", thread.place)
+        assertEquals("Make it bigger.", thread.comments.single().body)
+
+        // Picked in the sheet to be shown: the viewer hears where it is.
+        instrumentation.runOnMainSync { controller.comments.setActive(thread.id, reveal = true) }
+        waitUntil("the viewer told", 30_000) { said.any { it.startsWith("shown ") } }
+        assertEquals("shown Element: “Rain This Week” #title", said.first { it.startsWith("shown ") })
+    }
+
+    /** A real tap at a point in the WebView, injected as the touchscreen's own input. */
+    private fun tap(x: Float, y: Float) {
+        val at = IntArray(2)
+        // Touch goes to the WebView once it has focus, as in DrawingInstrumentedTest.
+        instrumentation.runOnMainSync {
+            webView.requestFocus()
+            webView.getLocationOnScreen(at)
+        }
+        instrumentation.waitForIdleSync()
+        val down = SystemClock.uptimeMillis()
+        // Each event stamped as it is sent: one stamped ahead of the clock can be dropped.
+        val send = { action: Int ->
+            val event = android.view.MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, at[0] + x, at[1] + y, 0)
+            event.source = android.view.InputDevice.SOURCE_TOUCHSCREEN
+            instrumentation.sendPointerSync(event)
+            event.recycle()
+        }
+        send(android.view.MotionEvent.ACTION_DOWN)
+        SystemClock.sleep(80)
+        send(android.view.MotionEvent.ACTION_UP)
     }
 
     private fun js(expression: String): String? {
@@ -214,6 +308,77 @@ class PluginFrameInstrumentedTest {
               try { await fetch('https://appassets.androidplatform.net/assets/editor/index.html'); r.fetch = 'ESCAPED'; } catch (e) { r.fetch = 'blocked'; }
               penmoss.call('frame.problem', { message: 'page ran:' + r.ran + ' stored:' + r.stored + ' parent:' + r.parent + ' bridge:' + r.bridge + ' api:' + r.api + ' fetch:' + r.fetch });
             })();
+            </script></body></html>
+        """.trimIndent()
+
+        /** A page that asks for tags and a site, and says what it reached. */
+        val ASKING_PAGE = """
+            <!doctype html><html><body><script type="module">
+            let tags, web;
+            try { tags = (await penmoss.tags.list()).map((t) => t.tag).join(','); } catch (e) { tags = e.name; }
+            try { await fetch('https://example.com/', { mode: 'no-cors' }); web = 'reached'; } catch (e) { web = 'blocked'; }
+            penmoss.call('frame.problem', { message: 'asks tags:' + tags + ' web:' + web });
+            </script></body></html>
+        """.trimIndent()
+
+        /** A viewer allowed page frames that shows the page again when what it may reach changes. */
+        val ASKING_VIEWER = """
+            <!doctype html><html><body><script type="module">
+            await window.penmoss.call('item.files.write', { path: 'page.json', text: JSON.stringify({ permissions: ['tags'], network: ['example.com'] }) });
+            await window.penmoss.call('item.files.write', { path: 'index.html', text: ${org.json.JSONObject.quote(ASKING_PAGE)} });
+            window.penmoss.on('page.problem', (problem) => window.penmoss.call('ui.toast', {
+              text: (problem.kind === 'refused' ? 'refused ' : '') + String(problem.message).slice(0, 180),
+            }));
+            const show = async () => {
+              const { url } = await window.penmoss.call('frames.page');
+              const frame = document.createElement('iframe');
+              frame.setAttribute('sandbox', 'allow-scripts');
+              frame.src = url;
+              document.body.replaceChildren(frame);
+            };
+            window.penmoss.on('page.reload', () => void show());
+            await show();
+            </script></body></html>
+        """.trimIndent()
+
+        /** A page whose heading fills its top. */
+        val PICKED_PAGE = """
+            <!doctype html><html><body style="margin:0">
+            <main><h1 id="title" style="margin:0;padding:40px;font-size:40px">Rain This Week</h1><p>Mon</p></main>
+            </body></html>
+        """.trimIndent()
+
+        /**
+         * A viewer allowed comments and page frames: shows the page over the whole window, asks it
+         * to pick an element, then opens Comments on what was picked; says each step by toast.
+         */
+        val PICKING_VIEWER = """
+            <!doctype html><html><body style="margin:0"><script type="module">
+            const p = window.penmoss;
+            const say = (text) => p.call('ui.toast', { text });
+            await p.call('item.files.write', { path: 'index.html', text: ${org.json.JSONObject.quote(PICKED_PAGE)} });
+            p.on('comments.show', (d) => say('shown ' + d.place.label + ' ' + d.place.element.selector));
+            const { url } = await p.call('frames.page');
+            const frame = document.createElement('iframe');
+            frame.setAttribute('sandbox', 'allow-scripts');
+            frame.style.cssText = 'border:0;display:block;width:100vw;height:100vh';
+            frame.src = url;
+            document.body.append(frame);
+            await new Promise((done) => frame.addEventListener('load', done, { once: true }));
+            // The page's frame takes a pick once it has started: ask until one isn't refused.
+            const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+            let picking = null;
+            for (let i = 0; i < 50 && !picking; i++) {
+              const call = p.call('frames.pick');
+              const early = await Promise.race([call.then(() => 'answered', () => 'refused'), sleep(300).then(() => 'waiting')]);
+              if (early === 'refused') await sleep(200);
+              else picking = call;
+            }
+            say('picking');
+            const picked = await picking;
+            say('picked ' + picked.text + ' ' + picked.selector);
+            const { file, ...element } = picked;
+            await p.call('comments.compose', { file, element });
             </script></body></html>
         """.trimIndent()
 

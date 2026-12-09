@@ -179,7 +179,7 @@ describe('the plug-in page', () => {
     await vi.waitFor(() => expect(document.querySelector('iframe')).not.toBeNull());
     const iframe = document.querySelector('iframe')!;
     expect(iframe.getAttribute('src')).toBe(`${RUNNER_ORIGIN}/frame?n=${frame.id}`);
-    expect(iframe.getAttribute('sandbox')).toBe('allow-scripts');
+    expect(iframe.getAttribute('sandbox')).toBe('allow-scripts allow-forms');
     expect(sent.find((m) => m.type === 'shown')).toMatchObject({
       state: 'shown',
       panels: [{ id: 'outline', title: 'Card Outline' }],
@@ -222,6 +222,46 @@ describe('the plug-in page', () => {
     ]);
     // Data it wasn't given is refused, as on every platform.
     expect((await call(port, 5, 'frames.page')).error?.code).toBe('not_allowed');
+
+    // On a file's lines (PEN-297 T8): the sheet's composer says where, and opens as it is.
+    await call(port, 6, 'comments.compose', { file: 'card.md', from: 0, to: 3 });
+    expect(sent.filter((m) => m.type === 'commentDraft').at(-1)).toMatchObject({
+      kind: 'range',
+      quote: 'Second',
+      place: 'card.md, line 1',
+    });
+    expect(sent.filter((m) => m.type === 'ui').at(-1)).toEqual({
+      v: 1,
+      type: 'ui',
+      noteId: NOTE,
+      action: 'compose',
+      placed: true,
+    });
+    send({ v: 1, type: 'commentCreate', noteId: NOTE, body: 'Longer?', target: null });
+    await vi.waitFor(() =>
+      expect(sent.filter((m) => m.type === 'comments').at(-1)).toMatchObject({
+        threads: [{ kind: 'range', quote: 'Second', place: 'card.md, line 1' }],
+      }),
+    );
+    // Picked in the sheet to be shown: the viewer hears where it is.
+    const listed = sent.filter((m) => m.type === 'comments').at(-1) as unknown as {
+      threads: readonly { id: string }[];
+    };
+    const shown = new Promise<unknown>((resolve) => {
+      port.onmessage = (event: MessageEvent<{ event?: string; data?: unknown }>) => {
+        if (event.data.event === 'comments.show') resolve(event.data.data);
+      };
+    });
+    send({
+      v: 1,
+      type: 'commentActive',
+      noteId: NOTE,
+      threadId: listed.threads[0]!.id,
+      reveal: true,
+    });
+    expect(await shown).toMatchObject({
+      place: { file: 'card.md', label: 'card.md, line 1', lines: { from: 1, to: 1 } },
+    });
   });
 
   it('lists and writes whole-item comments for the Comments sheet', () => {
@@ -307,5 +347,167 @@ describe('the plug-in page', () => {
       expect(sent.find((m) => m.type === 'shown')).toMatchObject({ state: 'failed' }),
     );
     expect(document.getElementById('problem')!.hidden).toBe(false);
+  });
+});
+
+describe('a page’s access on the phone (PEN-297 T7)', () => {
+  const PAGES = {
+    ...MANIFEST,
+    id: 'com.example.pages',
+    name: 'Little Pages',
+    kinds: [{ ...MANIFEST.kinds[0]!, id: 'page', name: 'Page', extension: 'page' }],
+    panels: [],
+    permissions: ['contentFrames'],
+  };
+  const page = (() => {
+    const doc = new Y.Doc();
+    setItemExt(doc, 'page');
+    writeItemText(doc, 'index.html', '<h1>Austin</h1>');
+    writeItemText(
+      doc,
+      'page.json',
+      JSON.stringify({ permissions: ['bases'], network: ['api.open-meteo.com'] }),
+    );
+    return toBase64(Y.encodeStateAsUpdate(doc));
+  })();
+
+  /** The viewer shown and its port, the page's grant sent first as the app does. */
+  async function viewer(grant: string | null) {
+    const harness = setup();
+    const { sent, send } = harness;
+    send({
+      v: 1,
+      type: 'open',
+      noteId: NOTE,
+      synced: [{ id: 'u1', update: page }],
+      pending: [],
+      editable: true,
+    });
+    send({ v: 1, type: 'pageGrant', noteId: NOTE, grant });
+    send({
+      v: 1,
+      type: 'plugin',
+      noteId: NOTE,
+      kind: 'com.example.pages/page',
+      pluginId: 'com.example.pages',
+      files: [
+        file('penmoss-plugin.json', JSON.stringify(PAGES)),
+        file('viewer.html', '<p>Viewer</p>'),
+      ],
+    });
+    await vi.waitFor(() => expect(sent.some((m) => m.type === 'frame')).toBe(true));
+    const frame = sent.find((m) => m.type === 'frame') as Extract<FromPlugin, { type: 'frame' }>;
+    send({ v: 1, type: 'frameReady', id: frame.id });
+    await vi.waitFor(() => expect(sent.some((m) => m.type === 'shown')).toBe(true));
+    const port = hello(tokenOf(frame.html)).port!;
+    return { ...harness, port };
+  }
+
+  const frames = (sent: (FromEditor | FromPlugin)[]) =>
+    sent.filter((m): m is Extract<FromPlugin, { type: 'frame' }> => m.type === 'frame');
+
+  it('asks the app first, keeps the answer, and lets the page reach only what it allowed', async () => {
+    const { sent, send, port } = await viewer(null);
+    const opening = call(port, 1, 'frames.page');
+    await vi.waitFor(() => expect(sent.some((m) => m.type === 'askAccess')).toBe(true));
+    expect(sent.find((m) => m.type === 'askAccess')).toEqual({
+      v: 1,
+      type: 'askAccess',
+      noteId: NOTE,
+      title: '',
+      items: [
+        { id: 'bases', label: 'Read Your Bases', host: false, on: false },
+        { id: 'host:api.open-meteo.com', label: 'Reach api.open-meteo.com', host: true, on: false },
+      ],
+    });
+    send({ v: 1, type: 'accessAnswer', noteId: NOTE, allow: true });
+    const saved = sent.find((m) => m.type === 'savePageGrant') as Extract<
+      FromPlugin,
+      { type: 'savePageGrant' }
+    >;
+    expect(JSON.parse(saved.grant)).toEqual({
+      permissions: ['bases'],
+      network: ['api.open-meteo.com'],
+      refused: { permissions: [], network: [] },
+    });
+    // The page's frame: its CSP lets the allowed site through, and the app is told so.
+    await vi.waitFor(() => expect(frames(sent)).toHaveLength(2));
+    const pageFrame = frames(sent)[1]!;
+    expect(pageFrame.network).toEqual(['api.open-meteo.com']);
+    expect(pageFrame.csp).toContain('https://api.open-meteo.com');
+    send({ v: 1, type: 'frameReady', id: pageFrame.id });
+    expect((await opening).result).toMatchObject({
+      url: expect.stringContaining(pageFrame.id) as string,
+    });
+
+    // Its data calls go to the app, which asks the engine page.
+    const pagePort = hello(tokenOf(pageFrame.html)).port!;
+    const query = call(pagePort, 1, 'bases.query', { base: '01JC0000000000000000000002' });
+    await vi.waitFor(() => expect(sent.some((m) => m.type === 'data')).toBe(true));
+    const asked = sent.find((m) => m.type === 'data') as Extract<FromPlugin, { type: 'data' }>;
+    expect(asked).toMatchObject({ method: 'bases.query' });
+    expect(JSON.parse(asked.params)).toEqual({ base: '01JC0000000000000000000002' });
+    send({
+      v: 1,
+      type: 'dataReply',
+      id: asked.id,
+      result: JSON.stringify({
+        base: { id: '01JC0000000000000000000002', title: 'Books' },
+        view: { id: 'v1', name: 'All Books', type: 'table' },
+        columns: [{ id: 'file.name', label: 'Name' }],
+        rows: [{ id: 'r1', title: 'Dune', values: { 'file.name': 'Dune' } }],
+        total: 1,
+      }),
+      error: null,
+    });
+    expect((await query).result).toEqual({
+      id: '01JC0000000000000000000002',
+      name: 'Books',
+      view: { id: 'v1', name: 'All Books', type: 'table' },
+      columns: [{ id: 'file.name', name: 'Name' }],
+      rows: [{ id: 'r1', title: 'Dune', values: { 'file.name': 'Dune' } }],
+      total: 1,
+    });
+    // It asked for no tags: refused, naming what to add.
+    expect((await call(pagePort, 2, 'tags.list')).error?.code).toBe('not_allowed');
+
+    // Page Permissions… lists both on; turning the base off refuses it, and the viewer reloads.
+    send({ v: 1, type: 'pagePermissions', noteId: NOTE });
+    expect(sent.filter((m) => m.type === 'pagePermissions').at(-1)).toMatchObject({
+      items: [
+        { id: 'bases', on: true },
+        { id: 'host:api.open-meteo.com', on: true },
+      ],
+    });
+    send({ v: 1, type: 'setPagePermissions', noteId: NOTE, on: ['host:api.open-meteo.com'] });
+    expect(
+      JSON.parse(
+        (sent.filter((m) => m.type === 'savePageGrant').at(-1) as { grant: string }).grant,
+      ),
+    ).toEqual({
+      permissions: [],
+      network: ['api.open-meteo.com'],
+      refused: { permissions: ['bases'], network: [] },
+    });
+    expect((await call(pagePort, 3, 'bases.query', { base: 'x' })).error?.code).toBe('not_allowed');
+  });
+
+  it('opens sealed and asks nothing once it was refused', async () => {
+    const refused = JSON.stringify({
+      permissions: [],
+      network: [],
+      refused: { permissions: ['bases'], network: ['api.open-meteo.com'] },
+    });
+    const { sent, send, port } = await viewer(refused);
+    const opening = call(port, 1, 'frames.page');
+    await vi.waitFor(() => expect(frames(sent)).toHaveLength(2));
+    expect(sent.some((m) => m.type === 'askAccess')).toBe(false);
+    const pageFrame = frames(sent)[1]!;
+    expect(pageFrame.network).toEqual([]);
+    expect(pageFrame.csp).toContain('connect-src blob: data:;');
+    send({ v: 1, type: 'frameReady', id: pageFrame.id });
+    await opening;
+    const pagePort = hello(tokenOf(pageFrame.html)).port!;
+    expect((await call(pagePort, 1, 'bases.query', { base: 'x' })).error?.code).toBe('not_allowed');
   });
 });

@@ -163,6 +163,12 @@ describe('describeRegistry', () => {
       icon: 'page',
       extension: 'page',
       newTitle: 'New Page…',
+      views: [
+        { id: 'preview', title: 'Preview', wide: false },
+        { id: 'both', title: 'Side by Side', wide: true },
+        { id: 'source', title: 'Source', wide: false },
+      ],
+      describable: true,
     });
     expect(summary.broken).toEqual([
       { folder: 'x', problems: ['penmoss-plugin.json: is missing'] },

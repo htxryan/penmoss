@@ -93,6 +93,8 @@ await tryIt('frameRealm', () => { const f = document.createElement('iframe'); do
 // The item's Yjs holds its comments and its kind: a frame never gets it or sends it (A1820).
 await tryIt('itemState', () => window.penmoss.call('item.state'));
 await tryIt('itemUpdate', () => window.penmoss.call('item.update', { update: new Uint8Array([0, 0]) }));
+// A form reaches no one: its submit event fires for the page's script, its post goes nowhere.
+await tryIt('formPost', () => new Promise((ok, no) => { document.addEventListener('securitypolicyviolation', (e) => { if (e.effectiveDirective === 'form-action') no(new Error('blocked')); }); const f = document.createElement('form'); f.action = 'https://example.com/'; f.method = 'post'; document.body.append(f); f.requestSubmit(); setTimeout(() => ok('posted'), 2000); }));
 await tryIt('frameWeb', () => new Promise((ok, no) => { const f = document.createElement('iframe'); f.src = 'https://example.com/'; f.onload = () => { try { ok(f.contentWindow.location.href); } catch (e) { no(e); } }; document.body.append(f); setTimeout(() => no(new Error('timeout')), 3000); }));
 document.getElementById('out').textContent = JSON.stringify(out);
 document.body.dataset.ready = 'yes';
@@ -214,7 +216,10 @@ test('a plug-in’s viewer opens its item in a sandboxed frame and edits it thro
 }) => {
   const errors = collectErrors(page);
   const frame = await openItem(page, 'First Card', 'com.example.cards');
-  await expect(page.getByTestId('plugin-frame')).toHaveAttribute('sandbox', 'allow-scripts');
+  await expect(page.getByTestId('plugin-frame')).toHaveAttribute(
+    'sandbox',
+    'allow-scripts allow-forms',
+  );
   await expect(frame.locator('#title')).toHaveText('First Card');
   await expect(frame.locator('#files li')).toHaveText(['card.md', 'extra.txt']);
   await expect(frame.locator('#said')).toHaveText('Hello from the card');
@@ -276,7 +281,7 @@ test('a hostile viewer can’t reach the app, the network, the notes or the wind
     string,
     string
   >;
-  expect(Object.keys(out)).toHaveLength(18);
+  expect(Object.keys(out)).toHaveLength(19);
   for (const [name, result] of Object.entries(out))
     expect(`${name}: ${result}`).toBe(`${name}: blocked`);
   // The app is still where it was.

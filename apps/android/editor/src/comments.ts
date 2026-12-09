@@ -47,6 +47,7 @@ import {
   setThreadStatus,
   setThreadTarget,
   type CommentAuthor,
+  type ItemDraft,
 } from '@penmoss/model/comments';
 import type { Yjs14Replica } from '@penmoss/model/yjs14';
 import { threadView } from './comments-view';
@@ -101,17 +102,24 @@ export interface CommentServices {
    * has stored the target and `waiting` when it syncs.
    */
   readonly flush: () => void;
+  /** A thread was picked to be shown, on a plug-in's item: its viewer shows it (PEN-297 T8). */
+  readonly reveal?: (threadId: string) => void;
 }
 
 /** A draft on the note as a whole (T52 item 5), with no passage. */
 const WHOLE_NOTE = 'note' as const;
+
+/** A draft on lines or an element of a plug-in item's file (PEN-297 T8). */
+interface ItemDraftHeld {
+  readonly item: ItemDraft;
+}
 
 /** One open note's threads, for the Comments sheet. */
 export class NoteComments {
   /** The thread the sheet has open: highlighted in the note. */
   private active: string | null = null;
   /** Where the next thread goes, taken by `commentDraft`: a passage or point, or the whole note. */
-  private draft: SelectionAnchor | typeof WHOLE_NOTE | null = null;
+  private draft: SelectionAnchor | typeof WHOLE_NOTE | ItemDraftHeld | null = null;
   private lastSent = '';
   private lastShown = '';
   private bodyTimer: ReturnType<typeof setTimeout> | null = null;
@@ -208,7 +216,16 @@ export class NoteComments {
         // One update: the thread, and where its delivery stands.
         doc.transact(() => {
           if (draft === WHOLE_NOTE) createNoteThread(doc, first);
-          else createThread(doc, { ...first, anchor: draft.anchor, quote: draft.quote });
+          else if ('item' in draft) {
+            const { item } = draft;
+            createThread(doc, {
+              ...first,
+              anchor: item.anchor,
+              quote: item.quote,
+              scope: 'item',
+              place: item.place,
+            });
+          } else createThread(doc, { ...first, anchor: draft.anchor, quote: draft.quote });
           if (target) markWaiting(this.replica.doc, id, target.session, now);
         });
         this.draft = null;
@@ -343,11 +360,32 @@ export class NoteComments {
     });
   }
 
+  /**
+   * A new thread on lines or an element of a plug-in item's file (PEN-297 T8), the viewer having
+   * taken its place: the sheet's composer shows where.
+   */
+  itemDraft(item: ItemDraft): void {
+    if (!this.services.editable()) {
+      this.services.notice(COMMENT_READ_ONLY);
+      return;
+    }
+    this.draft = { item };
+    this.services.post({
+      v: 1,
+      type: 'commentDraft',
+      noteId: this.noteId,
+      quote: item.place.element ? '' : item.quote,
+      kind: 'range',
+      place: item.label,
+    });
+  }
+
   private setActive(threadId: string | null, reveal: boolean): void {
     this.active = threadId;
     this.push();
     if (threadId && reveal && this.editor && !this.editor.isDestroyed)
       revealThread(this.editor, threadId);
+    if (threadId && reveal && !this.editor) this.services.reveal?.(threadId);
   }
 
   /** Lists the threads soon: never inside the Yjs update (or the editor's dispatch) that changed them. */
@@ -368,7 +406,7 @@ export class NoteComments {
       COMMENT_ID.test(each.thread.id),
     );
     if (this.active && !placed.some((each) => each.thread.id === this.active)) this.active = null;
-    const threads = placed.map((each) => threadView(each.thread, each.anchor.orphaned));
+    const threads = placed.map((each) => threadView(each.thread, each.anchor.orphaned, each.item));
     const message: CommentFromEditor = {
       v: 1,
       type: 'comments',

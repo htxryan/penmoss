@@ -43,6 +43,9 @@ object CommentLimits {
     /** At most this many sessions in one [CommentToEditor.Sessions] (the page's `MAX_SESSIONS`). */
     const val MAX_SESSIONS = 500
 
+    /** A thread's place on a plug-in item's file, as the page words it (PEN-297 T8). */
+    const val MAX_PLACE = 300
+
     /** A device's actor id, as the server makes it: `device:` and the device's id. */
     val DEVICE_ACTOR_ID = Regex("^device:[A-Za-z0-9_-]{1,80}$")
 
@@ -154,6 +157,11 @@ data class CommentThread(
     val resolvedBy: CommentAuthor? = null,
     /** On the note as a whole (T52 item 5): no passage, listed first, never orphaned. */
     val note: Boolean = false,
+    /**
+     * On lines or an element of a plug-in item's file (PEN-297 T8): “app.js, lines 2–5”, or
+     * “Element: “Rain This Week””; the file alone when its lines were deleted.
+     */
+    val place: String? = null,
 )
 
 /**
@@ -231,7 +239,14 @@ sealed interface CommentFromEditor : FromEditor {
     data class Open(override val noteId: String, val threadId: String) : CommentFromEditor
 
     /** A new thread's place: its quote, on a passage ([range]), at a point, or on the whole [note] (T52 item 5). */
-    data class Draft(override val noteId: String, val quote: String, val range: Boolean, val note: Boolean = false) : CommentFromEditor
+    data class Draft(
+        override val noteId: String,
+        val quote: String,
+        val range: Boolean,
+        val note: Boolean = false,
+        /** On lines or an element of a plug-in item's file: where (PEN-297 T8). */
+        val place: String? = null,
+    ) : CommentFromEditor
 
     /**
      * A thread was sent to its agent session just now (T60, A1078), its update posted before
@@ -320,6 +335,7 @@ internal object CommentsBridge {
                 put("noteId", message.noteId)
                 put("quote", message.quote)
                 put("kind", kindOf(message.range, message.note))
+                message.place?.let { put("place", it) }
             }
             is CommentFromEditor.Sent -> {
                 put("type", "commentSent")
@@ -413,6 +429,7 @@ internal object CommentsBridge {
                 else -> return null
             },
             note = value.string("kind") == "note",
+            place = (placeOf(value) ?: return null).label,
         )
         "commentSent" -> CommentFromEditor.Sent(noteId, value.id("threadId") ?: return null)
         else -> null
@@ -450,6 +467,7 @@ internal object CommentsBridge {
         put("quote", thread.quote)
         put("orphaned", thread.orphaned)
         put("kind", kindOf(thread.range, thread.note))
+        thread.place?.let { put("place", it) }
         put("created", thread.created)
         author("author", thread.author)
         putJsonArray("comments") {
@@ -503,6 +521,17 @@ internal object CommentsBridge {
         return CommentAuthor(agent, item.string("label") ?: return null)
     }
 
+    /** A thread's or draft's `place` (PEN-297 T8): absent, or text no longer than a label. */
+    private fun placeOf(value: JsonObject): Place? = when (val raw = value["place"]) {
+        null -> Place(null)
+        is JsonPrimitive -> raw.takeIf { it.isString && it.content.length <= CommentLimits.MAX_PLACE }?.let { Place(it.content) }
+        else -> null
+    }
+
+    /** A `place` read: null inside when there is none. */
+    @JvmInline
+    private value class Place(val label: String?)
+
     private fun threadOf(element: JsonElement): CommentThread? {
         val item = element as? JsonObject ?: return null
         return CommentThread(
@@ -516,6 +545,7 @@ internal object CommentsBridge {
                 else -> return null
             },
             note = item.string("kind") == "note",
+            place = (placeOf(item) ?: return null).label,
             created = item.long("created") ?: return null,
             author = authorOf(item["author"]) ?: return null,
             comments = (item["comments"] as? JsonArray)?.map { entry ->

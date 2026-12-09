@@ -4,6 +4,8 @@ import android.content.Context
 import android.net.Uri
 import android.view.ViewGroup
 import android.webkit.RenderProcessGoneDetail
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
@@ -44,6 +46,8 @@ fun interface PluginPages {
         onMessage: (String) -> Unit,
         onRendererGone: () -> Unit,
         attachment: (String, String) -> File?,
+        /** A frame's file input (Pages' Add Files…, PEN-297 T6): the picker, answering [ValueCallback] once. */
+        chooseFiles: (ValueCallback<Array<Uri>>) -> Unit,
     ): android.view.View
 
     companion object {
@@ -208,6 +212,7 @@ object PluginPage {
         onMessage: (String) -> Unit,
         onRendererGone: () -> Unit,
         attachment: (String, String) -> File?,
+        chooseFiles: (ValueCallback<Array<Uri>>) -> Unit,
     ): WebView {
         val loader = assetLoader(context, EditorWebView.ASSET_HOST)
         val view = WebView(context)
@@ -221,6 +226,16 @@ object PluginPage {
             openExternally = { EditorWebView.openExternally(view.context, it) },
             onRendererGone = onRendererGone,
         )
+        view.webChromeClient = object : WebChromeClient() {
+            override fun onShowFileChooser(
+                view: WebView,
+                callback: ValueCallback<Array<Uri>>,
+                params: FileChooserParams,
+            ): Boolean {
+                chooseFiles(callback)
+                return true
+            }
+        }
         check(WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
             "This Android System WebView is too old for Penmoss; update it from Google Play."
         }

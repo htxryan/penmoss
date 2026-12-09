@@ -7,9 +7,26 @@
 import { MAX_QUICK_ACCESS } from '@penmoss/core/quick-access';
 import { displayTitle } from '@penmoss/core/titles';
 import { readTitle, setTitle } from '@penmoss/model/note';
-import type { KindInfo } from '@penmoss/plugins';
+import {
+  grantOfItems,
+  pageAccessItems,
+  pageAsks,
+  PAGES_ID,
+  type KindInfo,
+  type KindView,
+} from '@penmoss/plugins';
+import { PagePermissionsDialog } from './PageAccessDialog';
+import { plugins } from './service';
 import { Icon } from '@penmoss/ui/icons';
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import { createPortal } from 'react-dom';
 import { useCommand, useCommands } from '../commands/hooks';
 import { COPIED_AGENT_REFERENCE, useCopyAgentReference } from '../notes/agent-reference';
@@ -20,6 +37,7 @@ import { navigate } from '../router';
 import { useSource } from '../sources/hooks';
 import { AppBar } from '../shell/AppBar';
 import { Menu, MenuItem } from '../shell/Menu';
+import { Segmented } from '../shell/Segmented';
 import { useStripEnd } from '../tabs/hooks';
 import { closeTabsOfTrashed } from '../tabs/trash';
 import { showToast } from '../toasts/toasts';
@@ -60,6 +78,61 @@ function useTitle(open: OpenNote | null): string {
   return useSyncExternalStore(subscribe, read, read);
 }
 
+/** Where an item page is wide enough for a `wide` view (Side by Side). */
+const WIDE_PX = 900;
+
+/** Whether the element is at least WIDE_PX wide, as it resizes. */
+function useWide(ref: RefObject<HTMLElement | null>): boolean {
+  const [wide, setWide] = useState(() => window.innerWidth >= WIDE_PX);
+  useEffect(() => {
+    const element = ref.current;
+    if (!element) return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) setWide(entry.contentRect.width >= WIDE_PX);
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  });
+  return wide;
+}
+
+/** The views this width offers: a `wide` one only where there's room. */
+function shownViews(views: readonly KindView[] | undefined, wide: boolean): readonly KindView[] {
+  return (views ?? []).filter((each) => wide || !each.wide);
+}
+
+/**
+ * The view an item of `kind` shows, remembered on this device for wide windows and narrow ones
+ * apart; at first a wide view where there's room (Side by Side), elsewhere the first other one.
+ */
+function useItemView(
+  kind: string,
+  views: readonly KindView[] | undefined,
+  wide: boolean,
+): [string | undefined, (view: string) => void] {
+  const key = `penmoss.item-view.${kind}.${wide ? 'wide' : 'narrow'}`;
+  const [, rerender] = useState(0);
+  const shown = shownViews(views, wide);
+  if (shown.length === 0) return [undefined, () => undefined];
+  let saved: string | null = null;
+  try {
+    saved = localStorage.getItem(key);
+  } catch {
+    // Storage off: the default each time.
+  }
+  const fallback = (wide ? shown.find((each) => each.wide) : undefined) ?? shown[0]!;
+  const view = shown.some((each) => each.id === saved) ? saved! : fallback.id;
+  const set = (next: string) => {
+    try {
+      localStorage.setItem(key, next);
+    } catch {
+      // Kept for now only.
+    }
+    rerender((n) => n + 1);
+  };
+  return [view, set];
+}
+
 /** What a kind is called in a sentence: “a page”, “an outline”. */
 function aKind(name: string): string {
   const lower = name.toLowerCase();
@@ -73,6 +146,9 @@ export function PluginItemRoute({ id, kind }: { readonly id: string; readonly ki
   const title = useTitle(open);
   /** The side panel, for the viewer's comment calls. */
   const panelRef = useRef<ItemPanelControl | null>(null);
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const wide = useWide(sectionRef);
+  const [view, setView] = useItemView(kind, info?.manifest?.views, wide);
   if (!info || !open) {
     return (
       <p className="graph-loading" role="status">
@@ -82,9 +158,19 @@ export function PluginItemRoute({ id, kind }: { readonly id: string; readonly ki
     );
   }
   return (
-    <ItemPage id={id} info={info} open={open} title={title} panelRef={panelRef}>
+    <ItemPage
+      id={id}
+      info={info}
+      open={open}
+      title={title}
+      panelRef={panelRef}
+      sectionRef={sectionRef}
+      views={info.on ? shownViews(info.manifest?.views, wide) : []}
+      view={view}
+      onView={setView}
+    >
       {info.on ? (
-        <ItemViewer id={id} info={info} open={open} title={title} panelRef={panelRef} />
+        <ItemViewer id={id} info={info} open={open} title={title} panelRef={panelRef} view={view} />
       ) : (
         <PluginOff info={info} title={title} />
       )}
@@ -99,12 +185,14 @@ function ItemViewer({
   open,
   title,
   panelRef,
+  view,
 }: {
   readonly id: string;
   readonly info: KindInfo;
   readonly open: OpenNote;
   readonly title: string;
   readonly panelRef: { current: ItemPanelControl | null };
+  readonly view: string | undefined;
 }) {
   const registry = usePluginRegistry();
   const plugin = registry.get(info.pluginId);
@@ -117,6 +205,7 @@ function ItemViewer({
         item={{ id, kind: info.kind, title, doc: open.replica.doc }}
         title={displayTitle(title)}
         panel={panelRef}
+        {...(view ? { view } : {})}
       />
     </div>
   );
@@ -170,6 +259,10 @@ function ItemPage({
   open,
   title,
   panelRef,
+  sectionRef,
+  views,
+  view,
+  onView,
   children,
 }: {
   readonly id: string;
@@ -177,13 +270,22 @@ function ItemPage({
   readonly open: OpenNote;
   readonly title: string;
   readonly panelRef: { current: ItemPanelControl | null };
+  readonly sectionRef: RefObject<HTMLElement | null>;
+  readonly views: readonly KindView[];
+  readonly view: string | undefined;
+  readonly onView: (view: string) => void;
   readonly children: ReactNode;
 }) {
+  const viewsName = useId();
   const notes = useNotes();
   const registry = usePluginRegistry();
   const quickAccess = useQuickAccess();
   const copyAgentReference = useCopyAgentReference();
   const [renaming, setRenaming] = useState(false);
+  const [permissions, setPermissions] = useState(false);
+  const notebook = useSource()?.id;
+  // A page's Page Permissions… (PEN-297 T7): what its page.json asks, allowed here or not.
+  const isPage = info.pluginId === PAGES_ID && notebook !== undefined;
   useCommand('note.delete', () => {
     const done = notes.deleteNote(id);
     if (!closeTabsOfTrashed([id])) navigate('/');
@@ -237,6 +339,15 @@ function ItemPage({
         >
           Copy Agent Reference
         </MenuItem>
+        {isPage ? (
+          <MenuItem
+            icon="sliders"
+            data-event="page.permissions.open"
+            onClick={() => setPermissions(true)}
+          >
+            Page Permissions…
+          </MenuItem>
+        ) : null}
         <div className="menu-sep" role="separator" />
         <MenuItem
           icon="pin"
@@ -265,7 +376,17 @@ function ItemPage({
     <>
       <AppBar title={displayTitle(title)} />
       {stripEnd ? createPortal(actions, stripEnd) : null}
+      {permissions && isPage ? (
+        <PagePermissionsDialog
+          items={pageAccessItems(pageAsks(open.replica.doc), plugins.pageGrant(notebook, id))}
+          onSave={(on) =>
+            plugins.setPageGrant(notebook, id, grantOfItems(pageAsks(open.replica.doc), on))
+          }
+          onClose={() => setPermissions(false)}
+        />
+      ) : null}
       <section
+        ref={sectionRef}
         className="plugin-item"
         aria-label={displayTitle(title)}
         data-testid="plugin-item"
@@ -287,6 +408,23 @@ function ItemPage({
               {displayTitle(title)}
             </h2>
           )}
+          {views.length > 1 && view ? (
+            <div className="plugin-item-views">
+              <Segmented
+                name={viewsName}
+                label="Show"
+                testId="plugin-item-views"
+                value={view}
+                event="plugin.item.view"
+                options={views.map((each) => ({
+                  value: each.id,
+                  label: each.title,
+                  testId: `plugin-item-view-${each.id}`,
+                }))}
+                onChange={onView}
+              />
+            </div>
+          ) : null}
         </div>
         <ItemColumns
           id={id}
@@ -294,6 +432,7 @@ function ItemPage({
           title={title}
           open={open}
           plugin={registry.get(info.pluginId) ?? null}
+          noun={info.name.toLowerCase()}
           controlRef={panelRef}
         >
           {children}

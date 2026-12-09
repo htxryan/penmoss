@@ -18,6 +18,8 @@ import { CaptureDialog } from '../capture/CaptureDialog';
 import { FeedbackDialog, type FeedbackSnapshot } from '../feedback/FeedbackDialog';
 import { NewBaseDialog } from '../bases/NewBaseDialog';
 import { type NewBaseAsk, newBaseRequest } from '../bases/new-base-request';
+import { type NewItemAsk, newItemRequest } from '../plugins/new-item-request';
+import { NewItemDialog } from '../plugins/NewItemDialog';
 import { FeedbackToasts } from '../feedback/FeedbackToasts';
 import { captureWindow, openedFromLabel, openingFacts } from '../feedback/open';
 import { useFeedback } from '../feedback/service';
@@ -167,6 +169,7 @@ type Overlay =
   | { readonly kind: 'feedback'; readonly snapshot: FeedbackSnapshot }
   /** Guided New Base's steps (PEN-274), in the notebook and folder New Base was chosen in. */
   | { readonly kind: 'newBase'; readonly ask: NewBaseAsk }
+  | { readonly kind: 'newItem'; readonly ask: NewItemAsk }
   | null;
 
 /** How long "Moved to …" shows. */
@@ -419,6 +422,17 @@ export function CommandOverlays({ currentNoteId }: { currentNoteId: string | nul
       }),
     [],
   );
+  // New Page… (PEN-297 T6), chosen anywhere: its name and start.
+  useEffect(
+    () =>
+      newItemRequest.subscribe(() => {
+        const ask = newItemRequest.get();
+        if (!ask) return;
+        newItemRequest.set(null);
+        latestOpen.current({ kind: 'newItem', ask });
+      }),
+    [],
+  );
   // A tag chosen anywhere (the sidebar, a note's chips, ⌘-click on #tag, the Tags page): Search
   // lists its notes (finding 9 of Ryan's review of #192).
   useEffect(
@@ -540,6 +554,17 @@ export function CommandOverlays({ currentNoteId }: { currentNoteId: string | nul
         return (
           <SourceScopeOr source={overlay.ask.source}>
             <NewBaseDialog folderId={overlay.ask.folderId} onClose={(restore) => close(restore)} />
+          </SourceScopeOr>
+        );
+      case 'newItem':
+        return (
+          <SourceScopeOr source={overlay.ask.source}>
+            <NewItemDialog
+              folderId={overlay.ask.folderId}
+              pluginId={overlay.ask.pluginId}
+              kind={overlay.ask.kind}
+              onClose={(restore) => close(restore)}
+            />
           </SourceScopeOr>
         );
       case 'move':

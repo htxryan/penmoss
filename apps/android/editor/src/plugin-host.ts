@@ -12,12 +12,28 @@
  * the runner's own origin once it has them; a frame never gets the app's bridge (its origin is
  * opaque), and only frames whose token this page made are started.
  */
-import { FrameHost } from '@penmoss/plugin-runner/host';
 import {
+  filePath,
+  MAX_ATTACHMENT_BYTES,
+  sha256Hex,
+  SNIFF_BYTES,
+  sniffFileType,
+} from '@penmoss/core/attachments';
+import { FrameHost, type StartedFrame } from '@penmoss/plugin-runner/host';
+import {
+  answer as answerAccess,
+  grantOfItems,
   MANIFEST_FILE,
+  pageAccessItems,
+  pageAsks,
+  pageBaseOf,
   parseManifest,
+  parsePageGrants,
   SHIPPED,
   type Manifest,
+  type PageAsks,
+  type PageData,
+  type PageGrant,
   type PanelManifest,
 } from '@penmoss/plugins';
 import {
@@ -25,6 +41,7 @@ import {
   frameTheme,
   startPluginFrame,
   type FramePlatform,
+  type PageAccess,
 } from '@penmoss/plugins/frame';
 import type { CommentAuthor } from '@penmoss/model/comments';
 import { readTitle } from '@penmoss/model/note';
@@ -33,7 +50,13 @@ import { applyThemeTo, builtInTheme, COLOUR_TOKENS, parseTheme } from '@penmoss/
 import * as Y from '@y/y';
 import { fromBase64, toBase64 } from 'lib0/buffer';
 import { NoteComments, PHONE_AUTHOR } from './comments';
-import { compact, EDIT_IDLE_MS, EDIT_MAX_WAIT_MS, FROM_APP } from './host-support';
+import {
+  compact,
+  EDIT_IDLE_MS,
+  EDIT_MAX_WAIT_MS,
+  FROM_APP,
+  STORE_PICTURE_MS as STORE_FILE_MS,
+} from './host-support';
 import { parseToEditor } from './parse-to-editor';
 import { notebookBundle, shippedAssets } from './plugin-bundle';
 import { AndroidFrames } from './frame-signer';
@@ -56,6 +79,9 @@ export interface PluginElements {
 
 const COLOURS = COLOUR_TOKENS.flatMap((token) => token.css);
 
+/** How long a page's data call waits for the engine page's answer. */
+const DATA_MS = 30_000;
+
 interface OpenItem {
   readonly noteId: string;
   readonly replica: Yjs14Replica;
@@ -75,9 +101,33 @@ export class PluginHost {
   private current: OpenItem | null = null;
   private plugin: Extract<ToPlugin, { type: 'plugin' }> | null = null;
   private shown: Shown | null = null;
-  private viewer: { readonly dispose: () => void } | null = null;
+  private viewer: {
+    readonly dispose: () => void;
+    readonly showThread: (thread: string) => void;
+  } | null = null;
   private panel: { readonly id: string; readonly dispose: () => void } | null = null;
   private commentAuthor: CommentAuthor = PHONE_AUTHOR;
+  /** Files handed to the app to store, waiting for its answer, by path. */
+  private readonly storing = new Map<string, ((ok: boolean) => void)[]>();
+  /** The viewer's frame once started, and the view the app last asked for. */
+  private viewerFrame: StartedFrame | null = null;
+  private view: string | null = null;
+  /** The open page's grant on this phone (PEN-297 T7), as the app keeps it. */
+  private pageGrant: { readonly noteId: string; readonly grant: PageGrant | undefined } | null =
+    null;
+  /** The prompt waiting for its answer. */
+  private asking: {
+    readonly noteId: string;
+    readonly asks: PageAsks;
+    readonly done: () => void;
+  } | null = null;
+  /** Data calls waiting for the engine page, by id. */
+  private readonly calls = new Map<
+    number,
+    { readonly resolve: (value: unknown) => void; readonly reject: (error: Error) => void }
+  >();
+  private nextCall = 1;
+  private readonly changeListeners = new Set<() => void>();
   private readonly frames: AndroidFrames;
   private readonly host: FrameHost;
   private readonly platform: FramePlatform;
@@ -86,6 +136,8 @@ export class PluginHost {
     private readonly elements: PluginElements,
     private readonly post: (message: FromEditor | FromPlugin) => void,
     private readonly window: Window,
+    /** Bytes for the app, each right after the message they belong to (A304). */
+    private readonly postBytes: (bytes: Uint8Array<ArrayBuffer>) => void = () => undefined,
   ) {
     this.host = new FrameHost(window);
     this.frames = new AndroidFrames((message) => this.post(message));
@@ -100,6 +152,8 @@ export class PluginHost {
         const response = await fetch(`/${ref}`);
         return response.ok ? new Uint8Array(await response.arrayBuffer()) : null;
       },
+      // A file a page's Source adds (PEN-297 T6): stored by the app, as a note's files are.
+      store: (bytes, ext) => this.store(bytes, ext),
     };
   }
 
@@ -139,7 +193,137 @@ export class PluginHost {
       case 'panel':
         if (this.current?.noteId === message.noteId) void this.showPanel(message.panel);
         return;
+      case 'view':
+        if (this.current?.noteId === message.noteId) {
+          this.view = message.view;
+          this.viewerFrame?.emit('item.view', { view: message.view });
+        }
+        return;
+      case 'pageGrant': {
+        const grant = message.grant
+          ? parsePageGrants(JSON.stringify({ page: safeJson(message.grant) }))['page']
+          : undefined;
+        this.pageGrant = { noteId: message.noteId, grant };
+        return;
+      }
+      case 'accessAnswer': {
+        const asking = this.asking;
+        if (!asking || asking.noteId !== message.noteId) return;
+        this.asking = null;
+        this.keepGrant(
+          message.noteId,
+          answerAccess(this.grantOf(message.noteId), asking.asks, message.allow),
+        );
+        asking.done();
+        return;
+      }
+      case 'pagePermissions': {
+        const open = this.current;
+        if (open?.noteId !== message.noteId) return;
+        const items = pageAccessItems(pageAsks(open.replica.doc), this.grantOf(open.noteId));
+        this.post({ v: 1, type: 'pagePermissions', noteId: open.noteId, items });
+        return;
+      }
+      case 'setPagePermissions': {
+        const open = this.current;
+        if (open?.noteId !== message.noteId) return;
+        this.keepGrant(open.noteId, grantOfItems(pageAsks(open.replica.doc), message.on));
+        // Its CSP is set as it starts: the viewer opens the page again.
+        this.viewerFrame?.emit('page.reload', {});
+        return;
+      }
+      case 'dataReply': {
+        const call = this.calls.get(message.id);
+        if (!call) return;
+        this.calls.delete(message.id);
+        if (message.error !== null || message.result === null) {
+          call.reject(new Error(message.error ?? 'This phone couldn’t answer'));
+        } else call.resolve(safeJson(message.result));
+        return;
+      }
+      case 'dataChanged':
+        for (const listener of [...this.changeListeners]) listener();
+        return;
     }
+  }
+
+  private grantOf(noteId: string): PageGrant | undefined {
+    return this.pageGrant?.noteId === noteId ? this.pageGrant.grant : undefined;
+  }
+
+  /** Keeps a page's new grant here, and has the app keep it on this phone. */
+  private keepGrant(noteId: string, grant: PageGrant): void {
+    this.pageGrant = { noteId, grant };
+    this.post({ v: 1, type: 'savePageGrant', noteId, grant: JSON.stringify(grant) });
+  }
+
+  /** A page's access on this phone (PEN-297 T7): the app's prompt, and the engine page's data. */
+  private access(open: OpenItem): PageAccess {
+    const noteId = open.noteId;
+    const call = (method: string, params: Record<string, unknown>) =>
+      new Promise<unknown>((resolve, reject) => {
+        const id = this.nextCall++;
+        const timer = setTimeout(() => {
+          this.calls.delete(id);
+          reject(new Error('This phone didn’t answer in time'));
+        }, DATA_MS);
+        this.calls.set(id, {
+          resolve: (value) => {
+            clearTimeout(timer);
+            resolve(value);
+          },
+          reject: (error) => {
+            clearTimeout(timer);
+            reject(error);
+          },
+        });
+        this.post({ v: 1, type: 'data', id, method, params: JSON.stringify(params) });
+      });
+    const data: PageData = {
+      queryBase: async (base, view) =>
+        pageBaseOf(
+          (await call('bases.query', {
+            base,
+            ...(view !== undefined ? { view } : {}),
+          })) as Parameters<typeof pageBaseOf>[0],
+        ),
+      searchNotes: async (query, limit) =>
+        (await call('notes.search', { query, limit })) as Awaited<
+          ReturnType<PageData['searchNotes']>
+        >,
+      readNote: async (id) =>
+        (await call('notes.read', { id })) as Awaited<ReturnType<PageData['readNote']>>,
+      listTags: async () =>
+        (await call('tags.list', {})) as Awaited<ReturnType<PageData['listTags']>>,
+      onChange: (listener) => {
+        this.changeListeners.add(listener);
+        return () => this.changeListeners.delete(listener);
+      },
+    };
+    return {
+      grant: () => this.grantOf(noteId),
+      ask: (asks) =>
+        new Promise<void>((resolve) => {
+          // A prompt still waiting (a reload while it shows) is answered with this one.
+          const earlier = this.asking;
+          this.asking = {
+            noteId,
+            asks,
+            done: () => {
+              earlier?.done();
+              resolve();
+            },
+          };
+          this.post({
+            v: 1,
+            type: 'askAccess',
+            noteId,
+            title: readTitle(open.replica.doc),
+            items: pageAccessItems(asks),
+          });
+        }),
+      data,
+    };
   }
 
   private handle(message: ToEditor): void {
@@ -187,6 +371,12 @@ export class PluginHost {
       case 'commentAuthor':
         this.commentAuthor = { id: message.id, kind: 'device', label: message.label };
         return;
+      case 'fileStored': {
+        const waiting = this.storing.get(message.path);
+        this.storing.delete(message.path);
+        for (const done of waiting ?? []) done(message.ok);
+        return;
+      }
       case 'commentDraft':
       case 'commentCreate':
       case 'commentReply':
@@ -246,6 +436,8 @@ export class PluginHost {
       now: () => Date.now(),
       author: () => this.commentAuthor,
       flush,
+      // A thread picked in the sheet: the viewer shows its lines or element (PEN-297 T8).
+      reveal: (threadId) => this.viewer?.showThread(threadId),
     });
     const onUpdate = (update: Uint8Array, origin: unknown) => {
       comments.changed(true);
@@ -295,6 +487,7 @@ export class PluginHost {
     this.panel = null;
     this.viewer?.dispose();
     this.viewer = null;
+    this.viewerFrame = null;
     this.elements.viewer.replaceChildren();
     this.elements.panel.replaceChildren();
     this.elements.panel.hidden = true;
@@ -316,7 +509,10 @@ export class PluginHost {
       );
       if (!kind) throw new Error('It doesn’t show this kind of item.');
       this.shown = shown;
-      const frame = await this.frame(open, shown, kind.viewer, kind.name);
+      const frame = await this.frame(open, shown, kind.viewer, kind.name, (started) => {
+        this.viewerFrame = started;
+        if (this.view) started.emit('item.view', { view: this.view });
+      });
       if (this.current !== open) {
         frame.dispose();
         return;
@@ -401,7 +597,12 @@ export class PluginHost {
     shown: Shown,
     entry: string,
     title: string,
-  ): Promise<{ readonly element: HTMLIFrameElement; readonly dispose: () => void }> {
+    onStarted?: (frame: StartedFrame) => void,
+  ): Promise<{
+    readonly element: HTMLIFrameElement;
+    readonly dispose: () => void;
+    readonly showThread: (thread: string) => void;
+  }> {
     const noteId = open.noteId;
     const started = await startPluginFrame({
       platform: this.platform,
@@ -421,8 +622,14 @@ export class PluginHost {
         openLink: (url) => this.ui(noteId, { action: 'openLink', url }),
       },
       comments: {
-        compose: () => {
-          this.ui(noteId, { action: 'compose' });
+        compose: (draft) => {
+          // On lines or an element (PEN-297 T8): the sheet opens on the place taken here.
+          if (draft && this.current?.noteId === noteId) {
+            this.current.comments.itemDraft(draft);
+            this.ui(noteId, { action: 'compose', placed: true });
+          } else {
+            this.ui(noteId, { action: 'compose' });
+          }
           return true;
         },
         reveal: (thread) => {
@@ -430,15 +637,45 @@ export class PluginHost {
           return true;
         },
       },
+      ...(onStarted ? { onStarted } : {}),
+      access: this.access(open),
     });
     if (!started.url) throw new Error('Plug-ins can’t open here.');
     const element = this.window.document.createElement('iframe');
     element.className = 'plugin-frame';
-    element.setAttribute('sandbox', 'allow-scripts');
+    element.setAttribute('sandbox', 'allow-scripts allow-forms');
     element.title = title;
     element.dataset['testid'] = 'plugin-frame';
     element.src = started.url;
-    return { element, dispose: started.dispose };
+    return { element, dispose: started.dispose, showThread: started.showThread };
+  }
+
+  /** Hands `bytes` to the app to keep as an attachment; resolves with its path once kept. */
+  private async store(bytes: Uint8Array, ext: string): Promise<string> {
+    const noteId = this.current?.noteId;
+    if (!noteId) throw new Error('No item is open');
+    if (bytes.byteLength > MAX_ATTACHMENT_BYTES) throw new Error('Files over 50 MB can’t be added');
+    const name = `file.${ext}`;
+    const owned = new Uint8Array(bytes);
+    const path = filePath(
+      await sha256Hex(owned),
+      sniffFileType(owned.subarray(0, SNIFF_BYTES)),
+      name,
+    );
+    const stored = new Promise<boolean>((resolve) => {
+      const timer = setTimeout(() => resolve(false), STORE_FILE_MS);
+      const waiting = this.storing.get(path) ?? [];
+      waiting.push((ok) => {
+        clearTimeout(timer);
+        resolve(ok);
+      });
+      this.storing.set(path, waiting);
+    });
+    // The message, then its bytes as the very next one (A304).
+    this.post({ v: BRIDGE_VERSION, type: 'file', noteId, path, name, size: owned.byteLength });
+    this.postBytes(owned);
+    if (!(await stored)) throw new Error('It couldn’t be stored on this phone');
+    return path;
   }
 
   private ui(noteId: string, action: FrameUiAction): void {
@@ -447,5 +684,14 @@ export class PluginHost {
 
   private fail(noteId: string | null, message: string): void {
     this.post({ v: BRIDGE_VERSION, type: 'error', noteId, message });
+  }
+}
+
+/** JSON the app passed on, or null when it isn't. */
+function safeJson(text: string): unknown {
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return null;
   }
 }

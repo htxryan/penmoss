@@ -1,6 +1,8 @@
 package app.penmoss.ui.plugins
 
 import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsNotSelected
@@ -115,7 +117,7 @@ class PluginScreensTest {
         context,
         database = PenmossDatabase.inMemory(context),
         box = TestGraphs.box,
-        pluginPages = app.penmoss.editor.PluginPages { made, channel, _, onMessage, _, _ ->
+        pluginPages = app.penmoss.editor.PluginPages { made, channel, _, onMessage, _, _, _ ->
             pages += channel
             fromPage += onMessage
             android.view.View(made)
@@ -350,5 +352,78 @@ class PluginScreensTest {
         await("pluginLinkBody")
         compose.onNodeWithTag("pluginLinkOpen").performClick()
         assertEquals("https://example.com/c", app.nextStartedActivity?.data?.toString())
+    }
+
+    /** New Page… (A1874): a name, Describe It and Send To…, as the Mac's; a kind agents can't build asks only a name. */
+    @Test
+    fun newPageAsksWhatItShouldBeAndWhoBuildsIt() {
+        val session = app.penmoss.engine.api.AgentSession(
+            key = "a".repeat(24),
+            writer = "w1",
+            label = "Claude Code · notes",
+            active = true,
+            offered = true,
+        )
+        val api = object : app.penmoss.engine.api.PenmossCommentsApi {
+            override suspend fun agentSessions() = app.penmoss.engine.api.AgentSessionList(sessions = listOf(session))
+        }
+        val page = app.penmoss.engine.api.PluginKindSummary(
+            kind = PAGES_KIND, id = "page", name = "Page", icon = "page", extension = "page", describable = true,
+        )
+        val made = mutableListOf<NewItemChoice>()
+        var kind by androidx.compose.runtime.mutableStateOf(page)
+        compose.setContent {
+            PenmossTheme { NewItemDialog(kind, "Plans", api, onDismiss = {}, onCreate = { made += it }) }
+        }
+        compose.onNodeWithText("New Page").assertExists()
+        compose.onNodeWithTag("newItemName").performTextReplacement("Weather")
+        compose.onNodeWithTag("newItemDescribe").performTextReplacement("  A five-day forecast for Austin.  ")
+        compose.onNodeWithTag("newItemSendTo").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("sendTo-${session.key}").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("sendTo-${session.key}").performClick()
+        compose.onNodeWithText("Send to Claude Code · notes").assertExists()
+        compose.onNodeWithTag("newItemWhere").assertTextEquals(
+            "In Plans. Leave it empty for a blank page, or describe it and send it to an agent to build.",
+        )
+        compose.onNodeWithTag("newItemCreate").performClick()
+        assertEquals(
+            listOf(NewItemChoice("Weather", "A five-day forecast for Austin.", app.penmoss.engine.bridge.CommentTarget("w1", "a".repeat(24), "Claude Code · notes"))),
+            made,
+        )
+        kind = page.copy(kind = "com.example.cards/card", name = "Card", describable = false)
+        compose.onNodeWithTag("newItemDescribe").assertDoesNotExist()
+        compose.onNodeWithTag("newItemSendTo").assertDoesNotExist()
+    }
+
+    /** A page's prompt and Page Permissions… (PEN-297 T7), as the Mac's: equal answers, each ask on or off. */
+    @Test
+    fun aPageAsksFirstAndPagePermissionsChangesTheAnswer() {
+        val items = listOf(
+            app.penmoss.engine.bridge.PageAccessEntry("bases", "Read Your Bases", host = false, on = true),
+            app.penmoss.engine.bridge.PageAccessEntry("host:api.open-meteo.com", "Reach api.open-meteo.com", host = true, on = false),
+        )
+        val answers = mutableListOf<Boolean>()
+        val saved = mutableListOf<List<String>>()
+        var showing by androidx.compose.runtime.mutableStateOf("ask")
+        compose.setContent {
+            PenmossTheme {
+                if (showing == "ask") PageAccessDialog("Austin", items) { answers += it }
+                else PagePermissionsDialog(items, onSave = { saved += it }, onDismiss = {})
+            }
+        }
+        compose.onNodeWithText("Allow Austin To…").assertExists()
+        assertEquals(listOf("• Read Your Bases", "• Reach api.open-meteo.com"), compose.onAllNodesWithTag("pageAccessAsk").fetchSemanticsNodes().map { it.config[androidx.compose.ui.semantics.SemanticsProperties.Text].joinToString() })
+        compose.onNodeWithTag("pageAccessDeny").performClick()
+        compose.onNodeWithTag("pageAccessAllow").performClick()
+        assertEquals(listOf(false, true), answers)
+
+        showing = "permissions"
+        compose.onNodeWithText("Page Permissions").assertExists()
+        compose.onNodeWithTag("pagePermission:bases").assertIsOn()
+        compose.onNodeWithTag("pagePermission:host:api.open-meteo.com").assertIsOff()
+        compose.onNodeWithTag("pagePermission:bases").performClick()
+        compose.onNodeWithTag("pagePermission:host:api.open-meteo.com").performClick()
+        compose.onNodeWithTag("pagePermissionsSave").performClick()
+        assertEquals(listOf(listOf("host:api.open-meteo.com")), saved)
     }
 }

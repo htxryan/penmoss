@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Page</title>
+  </head>
+  <body>
+    <div id="pages" class="pages" data-view="both">
+      <section class="preview" aria-label="Preview">
+        <div class="stage" id="stage"></div>
+        <div class="strip-row">
+          <div class="strip" id="problems" role="status" data-testid="page-problems"></div>
+          <button
+            type="button"
+            class="text-btn"
+            id="pick"
+            hidden
+            data-testid="page-comment-element"
+          >
+            Comment on an Element
+          </button>
+        </div>
+      </section>
+      <section class="source" aria-label="Source" id="source"></section>
+    </div>
+    <script type="module" src="./viewer.ts"></script>
+  </body>
+</html>

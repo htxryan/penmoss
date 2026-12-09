@@ -102,6 +102,11 @@ export interface ThreadView {
   readonly orphaned: boolean;
   /** On a passage, at a point, or on the note as a whole (T52 item 5). */
   readonly kind: ThreadKind;
+  /**
+   * Where a thread on a plug-in item's file is (PEN-297 T8): “app.js, lines 2–5”, or
+   * “Element: “Rain This Week””; the file alone when its lines were deleted.
+   */
+  readonly place?: string;
   readonly created: number;
   readonly author: AuthorView;
   readonly comments: readonly CommentView[];
@@ -230,6 +235,8 @@ export type CommentFromEditor =
       readonly noteId: string;
       readonly quote: string;
       readonly kind: ThreadKind;
+      /** On lines or an element of a plug-in item's file: where (PEN-297 T8). */
+      readonly place?: string;
     }
   | {
       readonly v: 1;

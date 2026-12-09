@@ -252,7 +252,7 @@ export class CommentChannel {
         due.push({
           noteId,
           threadId: thread.id,
-          payloads: comments.map((comment) => deliveryPayload(noteId, title, thread, comment)),
+          payloads: comments.map((comment) => deliveryPayload(noteId, title, thread, comment, doc)),
         });
       }
       if (due.length > 0 && isDeleted(doc)) {

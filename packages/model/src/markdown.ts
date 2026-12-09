@@ -16,6 +16,7 @@ import type { DocJson } from '@penmoss/core/links';
 import { noteHeadings, noteSections, type NoteSection } from '@penmoss/core/search';
 import { baseYaml } from '@penmoss/core/bases';
 import { isBase, readBase } from './base';
+import { isItem, itemVersionMarkdown } from './item';
 import { NOTE_ROOT } from './replica';
 import { readAiSetting, readDescription, readIdentity, readTitle } from './note';
 import { frontmatterTags, noteTags } from './tags';
@@ -201,6 +202,8 @@ export function versionMarkdown(doc: Y.Doc): string {
   // rendered version, the diff, Android's text) read it as the file (PEN-27, B3).
   if (isBase(doc)) return `\`\`\`yaml\n${baseYaml(readBase(doc))}\`\`\`\n`;
   const title = readTitle(doc);
+  // A plug-in's item: its files, each under its path (PEN-297 T6).
+  if (isItem(doc)) return itemVersionMarkdown(doc, title);
   const tags = frontmatterTags(doc);
   const frontmatter = createFrontmatter({
     ...(title ? { title } : {}),

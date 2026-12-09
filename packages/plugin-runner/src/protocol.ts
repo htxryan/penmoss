@@ -37,6 +37,8 @@ export interface Start {
   readonly theme: FrameTheme;
   /** What it was opened for: the item and the plug-in, when there are. */
   readonly context: FrameContext;
+  /** Where a page opens scrolled to: where its last frame was (PEN-297). */
+  readonly scroll?: { readonly x: number; readonly y: number };
 }
 
 interface FrameContext {

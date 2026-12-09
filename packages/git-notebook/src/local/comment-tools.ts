@@ -29,6 +29,19 @@ const iso = (ms: number | null | undefined) =>
 function agentPlace(thread: ThreadView, full: boolean): Record<string, unknown> {
   const { place, context } = thread;
   if (place.found === 'note') return {};
+  // On a plug-in item's file (PEN-297 T8): the file, its lines now, its element.
+  if (thread.item) {
+    return {
+      on: {
+        file: thread.item.file,
+        where: thread.item.label,
+        ...(thread.item.lines ? { lines: thread.item.lines } : { linesDeleted: true }),
+        ...(thread.item.element ? { element: thread.item.element } : {}),
+        ...(thread.item.lines && thread.kind === 'range' ? { text: place.text } : {}),
+        ...(place.found === 'refound' ? { foundByQuote: true } : {}),
+      },
+    };
+  }
   const position = {
     found: place.found,
     ...(place.how ? { how: place.how, similarity: place.similarity } : {}),

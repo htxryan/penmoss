@@ -36,7 +36,13 @@ data class CommentsState(
 }
 
 /** Where a new thread goes, as the page took it: its quote, on a passage, at a point, or on the whole [note] (T52 item 5). */
-data class CommentDraft(val quote: String, val range: Boolean, val note: Boolean = false)
+data class CommentDraft(
+    val quote: String,
+    val range: Boolean,
+    val note: Boolean = false,
+    /** On lines or an element of a plug-in item's file: where, as the sheet says it (PEN-297 T8). */
+    val place: String? = null,
+)
 
 /** What asks the note screen to show the Comments sheet. */
 sealed interface CommentsRequest {
@@ -86,7 +92,7 @@ class NoteComments(
             is CommentFromEditor.Threads -> _state.value = CommentsState(message.threads, message.open, message.active, known = true)
             is CommentFromEditor.Open -> _requests.tryEmit(CommentsRequest.Thread(message.threadId))
             is CommentFromEditor.Draft -> {
-                _draft.value = CommentDraft(message.quote, message.range, message.note)
+                _draft.value = CommentDraft(message.quote, message.range, message.note, message.place)
                 _requests.tryEmit(CommentsRequest.Compose)
             }
             is CommentFromEditor.Sent -> onSent(message.threadId)

@@ -68,7 +68,15 @@ interface PenmossApi {
      * New <Kind>… (PEN-296): an item of a plug-in's [kind] (`app.penmoss.pages/page`), rendered
      * with [ext], from its first start, in [folderId] (null: the top level). Its id.
      */
-    suspend fun createItem(folderId: String?, kind: String, ext: String, title: String? = null): CreatedBase =
+    suspend fun createItem(
+        folderId: String?,
+        kind: String,
+        ext: String,
+        title: String? = null,
+        /** What it should be (New Page…'s Describe It, A1874): a thread on it, sent to [target]. */
+        describe: String? = null,
+        target: app.penmoss.engine.bridge.CommentTarget? = null,
+    ): CreatedBase =
         throw UnsupportedOperationException("createItem")
 
     /**
@@ -109,6 +117,13 @@ interface PenmossApi {
      * page's query engine works them out, [limit] rows from [offset]. [view] is its name or id
      * (the first view when null); [thisId] the note the base is seen beside.
      */
+    /**
+     * One of a page's calls for the notebook's data (PEN-297 T7: `bases.query`, `notes.search`,
+     * `notes.read`, `tags.list`), [params] and the answer as JSON, unread here.
+     */
+    suspend fun pageData(method: String, params: String): String =
+        throw UnsupportedOperationException("Pages' data needs a git notebook's engine page")
+
     suspend fun queryBase(baseId: String, view: String? = null, offset: Int = 0, limit: Int? = null, thisId: String? = null): BaseQueryReply =
         throw UnsupportedOperationException("Bases need a git notebook's engine page")
 

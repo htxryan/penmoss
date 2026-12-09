@@ -46,13 +46,29 @@ export type FrameUiAction =
   | { readonly action: 'openNote'; readonly id: string }
   /** A link to open, once asked; a block editor's names its plug-in, for the question. */
   | { readonly action: 'openLink'; readonly url: string; readonly pluginId?: string }
-  | { readonly action: 'compose' }
+  /** Opens Comments to write a thread; `placed`: on the lines or element it has taken already. */
+  | { readonly action: 'compose'; readonly placed?: true }
   | { readonly action: 'reveal'; readonly thread: string };
 
 export interface BlockPluginEntry {
   readonly pluginId: string;
   readonly files: readonly (readonly [string, string])[] | null;
 }
+
+/** One thing a page asks (PEN-297 T7), as the prompt and Page Permissions… list it. */
+interface PageAccessEntry {
+  /** The permission, or `host:<name>` for a site. */
+  readonly id: string;
+  readonly label: string;
+  /** A site the page named (its words, not Penmoss's). */
+  readonly host: boolean;
+  readonly on: boolean;
+}
+
+/** A page's grant on this phone as Kotlin keeps it: `@penmoss/plugins`' PageGrant, as JSON. */
+const MAX_GRANT_CHARS = 8000;
+/** A data call's id, and its method. */
+const DATA_METHOD = /^(bases\.query|notes\.search|notes\.read|tags\.list)$/;
 
 interface PanelEntry {
   readonly id: string;
@@ -90,7 +106,50 @@ export type ToPlugin =
       readonly type: 'panel';
       readonly noteId: string;
       readonly panel: string | null;
-    };
+    }
+  /** How the viewer shows the item, of its kind's views (PEN-297 T6: Pages' Preview, Source). */
+  | {
+      readonly v: 1;
+      readonly type: 'view';
+      readonly noteId: string;
+      readonly view: string;
+    }
+  /**
+   * A page's grant on this phone (PEN-297 T7), sent before `plugin`: what it was answered, as
+   * JSON the page reads, or null when it never was.
+   */
+  | {
+      readonly v: 1;
+      readonly type: 'pageGrant';
+      readonly noteId: string;
+      readonly grant: string | null;
+    }
+  /** The prompt's answer: Allow or Don't Allow. */
+  | {
+      readonly v: 1;
+      readonly type: 'accessAnswer';
+      readonly noteId: string;
+      readonly allow: boolean;
+    }
+  /** Page Permissions… opens: the page answers with what it asks (`pagePermissions`). */
+  | { readonly v: 1; readonly type: 'pagePermissions'; readonly noteId: string }
+  /** Page Permissions…' Save: the ids left on. */
+  | {
+      readonly v: 1;
+      readonly type: 'setPagePermissions';
+      readonly noteId: string;
+      readonly on: readonly string[];
+    }
+  /** A data call's answer, from the engine page: its result as JSON, or why there is none. */
+  | {
+      readonly v: 1;
+      readonly type: 'dataReply';
+      readonly id: number;
+      readonly result: string | null;
+      readonly error: string | null;
+    }
+  /** The notebook's notes changed: a base a page watches is queried again. */
+  | { readonly v: 1; readonly type: 'dataChanged' };
 
 export type FromPlugin =
   /** A frame's runner page and CSP, for the app to serve at `RUNNER_ORIGIN/frame?n=<id>`. */
@@ -113,6 +172,36 @@ export type FromPlugin =
       readonly state: 'shown' | 'failed';
       readonly why: string | null;
       readonly panels: readonly PanelEntry[];
+    }
+  /** A page asks for what it was never answered (PEN-297 T7): the app asks, Allow or Don't. */
+  | {
+      readonly v: 1;
+      readonly type: 'askAccess';
+      readonly noteId: string;
+      readonly title: string;
+      readonly items: readonly PageAccessEntry[];
+    }
+  /** What the page asks, each on or off here, for Page Permissions…. */
+  | {
+      readonly v: 1;
+      readonly type: 'pagePermissions';
+      readonly noteId: string;
+      readonly items: readonly PageAccessEntry[];
+    }
+  /** The page's new grant on this phone, for the app to keep. */
+  | {
+      readonly v: 1;
+      readonly type: 'savePageGrant';
+      readonly noteId: string;
+      readonly grant: string;
+    }
+  /** A page's data call, which it was allowed: the app asks the engine page (`pageData`). */
+  | {
+      readonly v: 1;
+      readonly type: 'data';
+      readonly id: number;
+      readonly method: string;
+      readonly params: string;
     };
 
 const isNoteId = (value: unknown): value is string => isString(value) && NOTE_ID.test(value);
@@ -195,9 +284,58 @@ export function parseToPlugin(raw: string): ToPlugin | null {
         return null;
       return { v: 1, type: 'panel', noteId, panel };
     }
+    case 'view': {
+      const { noteId, view } = value;
+      if (!isNoteId(noteId) || !(isString(view) && /^[a-z][a-z0-9-]{0,19}$/.test(view)))
+        return null;
+      return { v: 1, type: 'view', noteId, view };
+    }
+    case 'pageGrant': {
+      const { noteId, grant } = value;
+      if (!isNoteId(noteId)) return null;
+      if (grant !== null && !(isString(grant) && grant.length <= MAX_GRANT_CHARS)) return null;
+      return { v: 1, type: 'pageGrant', noteId, grant };
+    }
+    case 'accessAnswer': {
+      const { noteId, allow } = value;
+      return isNoteId(noteId) && typeof allow === 'boolean'
+        ? { v: 1, type: 'accessAnswer', noteId, allow }
+        : null;
+    }
+    case 'pagePermissions':
+      return isNoteId(value['noteId'])
+        ? { v: 1, type: 'pagePermissions', noteId: value['noteId'] }
+        : null;
+    case 'setPagePermissions': {
+      const { noteId } = value;
+      const on = strings(value['on'], 40, (id) => id.length <= 300);
+      return isNoteId(noteId) && on ? { v: 1, type: 'setPagePermissions', noteId, on } : null;
+    }
+    case 'dataReply': {
+      const { id, result, error } = value;
+      if (typeof id !== 'number' || !Number.isSafeInteger(id)) return null;
+      if (result !== null && !isString(result)) return null;
+      if (error !== null && !(isString(error) && error.length <= 500)) return null;
+      return { v: 1, type: 'dataReply', id, result, error };
+    }
+    case 'dataChanged':
+      return { v: 1, type: 'dataChanged' };
     default:
       return null;
   }
+}
+
+function entriesOf(value: unknown): PageAccessEntry[] | null {
+  if (!Array.isArray(value) || value.length > 40) return null;
+  const out: PageAccessEntry[] = [];
+  for (const each of value as unknown[]) {
+    if (!isRecord(each)) return null;
+    const { id, label, host, on } = each;
+    if (!isString(id) || !isString(label) || typeof host !== 'boolean' || typeof on !== 'boolean')
+      return null;
+    out.push({ id, label, host, on });
+  }
+  return out;
 }
 
 /** Reads a plug-in message the page sends (the contract tests' side of it). */
@@ -233,8 +371,11 @@ export function parseFromPlugin(raw: string): FromPlugin | null {
             ? { v: 1, type: 'ui', noteId, action, url, pluginId }
             : null;
         }
-        case 'compose':
-          return { v: 1, type: 'ui', noteId, action };
+        case 'compose': {
+          const { placed } = value;
+          if (placed === undefined) return { v: 1, type: 'ui', noteId, action };
+          return placed === true ? { v: 1, type: 'ui', noteId, action, placed } : null;
+        }
         case 'reveal':
           return isString(value['thread']) && value['thread'].length <= 80
             ? { v: 1, type: 'ui', noteId, action, thread: value['thread'] }
@@ -254,6 +395,35 @@ export function parseFromPlugin(raw: string): FromPlugin | null {
         list.push({ id: each['id'], title: each['title'] });
       }
       return { v: 1, type: 'shown', noteId, state, why, panels: list };
+    }
+    case 'askAccess': {
+      const { noteId, title } = value;
+      const items = entriesOf(value['items']);
+      return isNoteId(noteId) && isString(title) && items
+        ? { v: 1, type: 'askAccess', noteId, title, items }
+        : null;
+    }
+    case 'pagePermissions': {
+      const { noteId } = value;
+      const items = entriesOf(value['items']);
+      return isNoteId(noteId) && items ? { v: 1, type: 'pagePermissions', noteId, items } : null;
+    }
+    case 'savePageGrant': {
+      const { noteId, grant } = value;
+      return isNoteId(noteId) && isString(grant) && grant.length <= MAX_GRANT_CHARS
+        ? { v: 1, type: 'savePageGrant', noteId, grant }
+        : null;
+    }
+    case 'data': {
+      const { id, method, params } = value;
+      return typeof id === 'number' &&
+        Number.isSafeInteger(id) &&
+        isString(method) &&
+        DATA_METHOD.test(method) &&
+        isString(params) &&
+        params.length <= 2000
+        ? { v: 1, type: 'data', id, method, params }
+        : null;
     }
     default:
       return null;

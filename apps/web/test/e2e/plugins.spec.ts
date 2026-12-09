@@ -60,6 +60,11 @@ test.use({
 const tree = (page: Page) => page.getByRole('tree', { name: 'Folders and notes' });
 const row = (page: Page, name: string) => tree(page).getByRole('treeitem', { name, exact: true });
 
+/** Pages' viewer, in its frame. */
+const viewer = (page: Page) => page.frameLocator('[data-testid="plugin-frame"]');
+/** The page itself: the newest of the viewer's page frames (a reload adds one, then drops the old). */
+const preview = (page: Page) => viewer(page).frameLocator('[data-testid="page-frame"] >> nth=-1');
+
 async function open(page: Page) {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
@@ -92,7 +97,7 @@ test('a page shows in the sidebar with its icon, is found by search, and opens w
   await expect(item).toHaveAttribute('data-kind', 'app.penmoss.pages/page');
   await expect(item.getByRole('heading', { name: 'Garden Dashboard' })).toBeVisible();
   // Pages' viewer shows the page itself, in its own sandboxed frame inside the viewer's (T3).
-  const shown = page.frameLocator('[data-testid="plugin-frame"]').frameLocator('iframe');
+  const shown = preview(page);
   await expect(shown.getByRole('heading', { name: 'Tomato harvest tracker' })).toBeVisible({
     timeout: 15_000,
   });
@@ -102,6 +107,7 @@ test('a page shows in the sidebar with its icon, is found by search, and opens w
     'Rename Page',
     'Version History',
     'Copy Agent Reference',
+    'Page Permissions…',
     'Pin to Quick Access',
     'Open in New Window',
     'Move to Folder…',
@@ -163,8 +169,16 @@ test('New Page Here… and the notebook’s New Page… make a page that opens',
   await open(page);
   await row(page, 'Projects').click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'New Page Here…' }).click();
+  // New Page asks a name and, open-ended, what it should be; it says where the page goes.
+  const dialog = page.getByRole('dialog', { name: 'New Page' });
+  await expect(dialog.getByRole('textbox', { name: 'Describe It' })).toBeVisible();
+  await expect(dialog.getByTestId('new-item-send-to')).toBeVisible();
+  await expect(dialog.getByTestId('new-item-where')).toContainText('In Projects.');
+  await dialog.getByRole('textbox', { name: 'Name' }).fill('Seed Calendar');
+  await dialog.getByRole('button', { name: 'Create Page' }).click();
   const item = page.getByTestId('plugin-item');
   await expect(item).toHaveAttribute('data-kind', 'app.penmoss.pages/page');
+  await expect(item.getByRole('heading', { name: 'Seed Calendar' })).toBeVisible();
   await expect(page.getByTestId('plugin-item-viewer')).toBeVisible();
   await expect(tree(page).locator('[data-icon="page"]')).toHaveCount(2);
 
@@ -172,6 +186,10 @@ test('New Page Here… and the notebook’s New Page… make a page that opens',
   await head.hover();
   await head.getByTestId('notebook-more').click();
   await page.getByTestId('notebook-more-new-page').click();
+  await page
+    .getByRole('dialog', { name: 'New Page' })
+    .getByRole('button', { name: 'Create Page' })
+    .click();
   await expect(tree(page).locator('[data-icon="page"]')).toHaveCount(3);
   expect(errors).toEqual([]);
 });
@@ -226,7 +244,7 @@ test('the production build shows a page in Pages’ frames under the app’s CSP
     });
     await open(page);
     await row(page, 'Garden Dashboard').click();
-    const shown = page.frameLocator('[data-testid="plugin-frame"]').frameLocator('iframe');
+    const shown = preview(page);
     await expect(shown.getByRole('heading', { name: 'Tomato harvest tracker' })).toBeVisible({
       timeout: 30_000,
     });

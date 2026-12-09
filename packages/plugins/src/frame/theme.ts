@@ -16,6 +16,15 @@ const TYPE_VARS = [
   '--pm-text-code',
   '--pm-text-page-title',
   '--pm-text-group-head',
+  // The roles Pages' own controls use (PEN-297 T6), with their weights.
+  '--pm-text-item',
+  '--pm-text-field',
+  '--pm-text-badge',
+  '--pm-text-dialog-title',
+  '--pm-weight-regular',
+  '--pm-weight-semibold',
+  '--pm-weight-badge',
+  '--pm-weight-dialog-title',
 ];
 
 /** The theme on `root` now: `colours` names the colour tokens' CSS variables. */

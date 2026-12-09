@@ -38,7 +38,9 @@ export interface ShippedTemplate {
   readonly files: Readonly<Record<string, string>>;
 }
 
-/** The starts each shipped kind offers, by kind (`app.penmoss.pages/page`), the first the default. */
+export { templateFiles } from '@penmoss/plugin-pages/templates';
+
+/** What a new item of each shipped kind begins with, by kind (`app.penmoss.pages/page`). */
 export const SHIPPED_TEMPLATES: Readonly<Record<string, readonly ShippedTemplate[]>> = {
   [`${PAGES_ID}/page`]: PAGE_TEMPLATES,
 };

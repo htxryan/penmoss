@@ -8,6 +8,8 @@
 import {
   forget,
   frameGrant,
+  parsePageGrants,
+  type PageGrant,
   PluginRegistry,
   SHIPPED,
   parseStates,
@@ -23,6 +25,8 @@ import type { KeyValueStore } from '../shell/key-value';
 
 /** Where a notebook's plug-in state is kept on this device. */
 export const pluginStateKey = (notebookId: string): string => `penmoss.plugins.${notebookId}`;
+/** Where its pages' grants on this device are kept (PEN-297 T7). */
+const pageGrantsKey = (notebookId: string): string => `penmoss.pluginPages.${notebookId}`;
 /** Where its plug-in folders' manifests, as last read at its head, are kept. */
 const pluginFoldersKey = (notebookId: string): string => `penmoss.pluginFolders.${notebookId}`;
 
@@ -118,6 +122,17 @@ export class PluginService {
   /** Forgets a removed plug-in's state here. */
   forget(notebookId: string, id: string): void {
     this.save(notebookId, forget(this.states(notebookId), id));
+  }
+
+  /** A page's grant on this device, if it was ever answered (PEN-297 T7). */
+  pageGrant(notebookId: string, pageId: string): PageGrant | undefined {
+    return parsePageGrants(this.read(pageGrantsKey(notebookId)))[pageId];
+  }
+
+  /** Keeps a page's grant on this device: the prompt's answer, or Page Permissions…'. */
+  setPageGrant(notebookId: string, pageId: string, grant: PageGrant): void {
+    const grants = { ...parsePageGrants(this.read(pageGrantsKey(notebookId))), [pageId]: grant };
+    this.write(pageGrantsKey(notebookId), JSON.stringify(grants));
   }
 
   private states(notebookId: string): PluginStates {

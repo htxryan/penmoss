@@ -1,9 +1,9 @@
 /**
  * New <Kind>… (PEN-296 T2): an item of a plug-in's kind, made in a folder (null: the top level)
- * from the kind's first start, registered there and opened. Pages' starts ship with the app; a
+ * from what the kind begins with, registered there and opened. Pages' starts ship with the app; a
  * notebook plug-in's come from its own templates (T9), and an item without one starts empty.
  */
-import { SHIPPED_TEMPLATES, type KindManifest } from '@penmoss/plugins';
+import { SHIPPED_TEMPLATES, templateFiles, type KindManifest } from '@penmoss/plugins';
 import type { PluginKind } from '@penmoss/model/item';
 import { navigate, notePath } from '../router';
 import type { Workspace } from '../workspace/service';
@@ -15,14 +15,21 @@ export function newItem(
   folderId: string | null,
   pluginId: string,
   kind: KindManifest,
-  options: { readonly title?: string; readonly template?: string; readonly open?: boolean } = {},
+  options: {
+    readonly title?: string;
+    readonly open?: boolean;
+  } = {},
 ): string {
   const key: PluginKind = `${pluginId}/${kind.id}`;
   const starts = SHIPPED_TEMPLATES[key] ?? [];
-  const start = starts.find((each) => each.id === options.template) ?? starts[0];
+  const start = starts[0];
   const id = notes.create(new Date(), {
     title: options.title ?? '',
-    item: { kind: key, ext: kind.extension, files: start?.files ?? {} },
+    item: {
+      kind: key,
+      ext: kind.extension,
+      files: start ? templateFiles(start) : {},
+    },
   });
   workspace.registerNote(id, folderId);
   if (options.open !== false) navigate(notePath(id));

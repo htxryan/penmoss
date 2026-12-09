@@ -27,6 +27,15 @@
   white-space: nowrap;
   color: var(--pm-fg);
 }
+.plugin-item > .note-columns {
+  /* The viewer and the panel fill the page under its head (as a note's columns do). */
+  flex: 1 1 0;
+  min-height: 0;
+}
+.plugin-item-views {
+  margin-left: auto;
+  flex: none;
+}
 .plugin-item-name {
   min-width: 16rem;
   height: var(--pm-control-sm);
@@ -83,4 +92,17 @@
 .plugin-link {
   overflow-wrap: anywhere;
   color: var(--pm-muted);
+}
+
+/* New Page… (PEN-297 T6, A1874): a name, Describe It, and who builds it. */
+.new-item-dialog {
+  width: min(32rem, calc(100vw - 32px));
+}
+.new-item-describe {
+  width: 100%;
+  min-height: 6rem;
+  resize: vertical;
+}
+.new-item-send {
+  margin-top: 8px;
 }

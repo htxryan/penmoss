@@ -1,4 +1,6 @@
 /** Where a thread is, for agents (T52 item 5): the words around it and the headings above. */
+import { itemFileNode } from '../item';
+import { resolveItemPlace } from './item-places';
 import * as Y from '@y/y';
 import { NOTE_ROOT } from '../replica';
 import { findAnchorText, type AnchorFound } from '@penmoss/core/anchor-match';
@@ -191,6 +193,21 @@ export function locateThreads(doc: Y.Doc, threads: readonly ThreadData[]): Threa
   return threads.map((thread): ThreadPlace => {
     if (isNoteThread(thread)) {
       return { found: 'note', text: '', matches: true, headings: [], block: null };
+    }
+    // On a plug-in item's file (PEN-297 T8): its text there now, found by its anchor or quote.
+    if (thread.place) {
+      const item = resolveItemPlace(doc, thread);
+      if (!item || item.lost) {
+        return { found: 'lost', text: '', matches: false, headings: [], block: null };
+      }
+      const at = (itemFileNode(doc, item.file)?.toString() ?? '').slice(item.from, item.to);
+      return {
+        found: item.refound ? 'refound' : 'anchor',
+        text: at,
+        matches: at === thread.quote,
+        headings: [],
+        block: null,
+      };
     }
     const point = thread.anchor?.to == null;
     const resolved = resolveAnchor(doc, thread.anchor);

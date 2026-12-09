@@ -48,3 +48,5 @@ site/.mac-shots/
 
 # The Excalidraw plug-in's build (PEN-296 T11): `pnpm --filter @penmoss/plugin-excalidraw build`.
 plugins/excalidraw/app/
+# Pages' build (PEN-297 T6): `pnpm --filter @penmoss/plugin-pages build`.
+plugins/pages/app/
