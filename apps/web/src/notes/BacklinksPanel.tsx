@@ -87,6 +87,7 @@ export function BacklinksPanel({ noteId }: { noteId: string }) {
       titleOf={(id) => directory.title(id)}
       hrefOf={(id) => noteHref(id)}
       onOpen={onOpen}
+      headless
     />
   );
 }

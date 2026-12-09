@@ -26,19 +26,16 @@ const DESTINATIONS: ReadonlyArray<{
   readonly value: CaptureDestination;
   readonly label: string;
   readonly setting: string;
-  readonly help: string;
 }> = [
   {
     value: 'daily',
     label: 'Today’s Note',
     setting: 'todays-note',
-    help: 'At the end of ## Captures, with the time',
   },
   {
     value: 'inbox',
     label: 'New Note in Inbox',
     setting: 'new-note-in-inbox',
-    help: 'Titled by its first line',
   },
 ];
 
@@ -87,23 +84,16 @@ export function QuickCaptureSettings() {
               value={item.value}
               checked={destination === item.value}
               aria-labelledby={`${id}-${item.value}-label`}
-              aria-describedby={`${id}-${item.value}-help`}
               onChange={() => workspace.setSetting(CAPTURE_DESTINATION_SETTING, item.value)}
             />
             <span className="settings-row-text">
               <span className="settings-row-label" id={`${id}-${item.value}-label`}>
                 {item.label}
               </span>
-              <span className="settings-row-help" id={`${id}-${item.value}-help`}>
-                {item.help}
-              </span>
             </span>
           </label>
         ))}
       </div>
-      <p className="settings-help">
-        The capture window can choose the other place for a single capture.
-      </p>
       <PrimaryNotebookRow />
       <ClipSettings />
       {onMac() ? (

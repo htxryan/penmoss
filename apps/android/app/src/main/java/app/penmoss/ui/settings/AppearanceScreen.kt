@@ -135,14 +135,6 @@ fun AppearanceScreen(
         if (!previewing) TrackScroll("settings", panel, "appearance")
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(panel).padding(top = 12.dp, bottom = 24.dp).testTag(if (previewing) "appearancePreviewPanel" else "appearanceSettingsPanel")) {
         if (previewing) {
-            val theme = themes.firstOrNull { it.id == chosen }?.name ?: "This theme"
-            val dark = mode == "dark" || (mode == "system" && systemDark)
-            Text(
-                "$theme, ${if (dark) "dark" else "light"}, as the app draws it. Change it on Settings.",
-                Modifier.padding(horizontal = 16.dp, vertical = 8.dp).testTag("appearancePreviewCaption"),
-                style = MaterialTheme.roles.help,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
             PreviewApp(
                 homeShortcuts,
                 notePreview,
@@ -157,20 +149,12 @@ fun AppearanceScreen(
         }
         GroupTitle("Theme", Modifier.settingRow("theme"), deviceOnly = LocalSettings.isLocal(SettingKeys.THEME))
         Segments(MODES, mode, enabled, "themeMode", Modifier.settingRow("mode"), icons = MODE_ICONS, itemTag = { "mode-$it" }, event = "settings.appearance.mode", onChoose = onMode)
-        Help(
-            if (mode == "system") "System follows this phone’s setting: ${if (systemDark) "dark" else "light"} right now."
-            else "Always $mode, whatever the phone’s setting.",
-        )
         ThemeGrid(themes, chosen, enabled, onTheme)
         if (editor != null) {
             // One button for both (PEN-146): a built-in is duplicated first, your own opens as it is.
             FilledTonalButton(onClick = trackedClick("settings.appearance.customize-theme", editor.onOpen), enabled = enabled, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).settingRow("customize-theme").testTag("customizeTheme")) {
                 Text("Customize ${editor.name}…")
             }
-            Help(
-                if (editor.builtIn) "Built-in themes can’t be changed: Customize makes your own copy of ${editor.name} to change its colours, fonts and note width. It syncs to your other devices."
-                else "Change ${editor.name}’s colours, fonts and note width. Your changes sync to your other devices.",
-            )
         }
         if (fonts != null || dadJokes != null) GroupTitle("Text", deviceOnly = LocalSettings.isLocal(SettingKeys.INTERFACE_FONT))
         if (fonts != null) FontsGroup(fonts, enabled)
@@ -312,13 +296,6 @@ private fun ThemeCardView(theme: ThemeCard, selected: Boolean, enabled: Boolean,
             Row(Modifier.padding(start = 10.dp, end = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f)) {
                     Text(theme.name, style = MaterialTheme.roles.rowLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(
-                        if (theme.custom) "Custom · ${theme.description}" else theme.description,
-                        style = MaterialTheme.roles.meta,
-                        color = colours.onSurfaceVariant,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
                 }
                 if (selected) Icon(Icons.Default.Check, contentDescription = null, Modifier.size(18.dp), tint = colours.primary)
             }

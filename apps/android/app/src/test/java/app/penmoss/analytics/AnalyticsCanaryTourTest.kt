@@ -86,7 +86,7 @@ class AnalyticsCanaryTourTest {
                     )
                     1 -> FolderScreen("Okapicanary Folder", folders, notes, onBack = {}, onFolder = {}, onOpen = {}, onNewNote = {})
                     2 -> FolderSheet("Okapicanary Folder", onRename = {}, onNewSubfolder = {}, onMove = {}, onDelete = {}, onDismiss = {})
-                    else -> FolderDeleteDialog("Okapicanary Folder", notes = 2, subfolders = 1, destination = "Wombatcanary Notebook", onConfirm = {}, onDismiss = {})
+                    else -> FolderDeleteDialog("Okapicanary Folder", notes = 2, subfolders = 1, onConfirm = {}, onDismiss = {})
                 }
             }
         }

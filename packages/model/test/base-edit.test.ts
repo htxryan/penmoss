@@ -3,6 +3,7 @@ import * as Y from '@y/y';
 import { describe, expect, it } from 'vitest';
 import { readBase, writeBase } from '../src/base';
 import { BaseChangeError, applyBaseChange, findView } from '../src/base-edit';
+import { restoreContent } from '../src/history';
 import { initNote } from '../src/note';
 
 /** A base with a Table and a Board, as the phone's sheets and the Mac's page change it (PEN-271). */
@@ -66,6 +67,14 @@ describe('a base’s changes, one at a time (PEN-271)', () => {
       'Table Copy',
       'By Status',
       'Lanes',
+    ]);
+    applyBaseChange(doc, { op: 'moveView', view: 'Lanes', before: 'Table' });
+    applyBaseChange(doc, { op: 'moveView', view: 'Table Copy', before: null });
+    expect(readBase(doc).views.map((view) => view.name)).toEqual([
+      'Lanes',
+      'Table',
+      'By Status',
+      'Table Copy',
     ]);
     applyBaseChange(doc, { op: 'renameView', view: copy!, name: 'Shelf' });
     applyBaseChange(doc, { op: 'deleteView', view: 'Lanes' });
@@ -140,5 +149,19 @@ describe('a base’s changes, one at a time (PEN-271)', () => {
     applyBaseChange(doc, { op: 'setDisplayName', property: 'formula.double', name: null });
     applyBaseChange(doc, { op: 'setFormula', name: 'double', expression: null });
     expect(readBase(doc).formulas).toEqual({});
+  });
+});
+
+describe('restoring a base version (PEN-311 item 11)', () => {
+  it('brings back its views, filter and order', () => {
+    const doc = base();
+    const version = new Y.Doc();
+    Y.applyUpdate(version, Y.encodeStateAsUpdate(doc));
+    applyBaseChange(doc, { op: 'moveView', view: 'By Status', before: 'Table' });
+    applyBaseChange(doc, { op: 'renameView', view: 'Table', name: 'Shelf' });
+    applyBaseChange(doc, { op: 'addView', name: 'Covers', layout: 'cards' });
+    expect(restoreContent(doc, version)).toBe(true);
+    expect(readBase(doc).views.map((view) => view.name)).toEqual(['Table', 'By Status']);
+    expect(readBase(doc).filters).toEqual({ and: ['file.inFolder("Reading")'] });
   });
 });

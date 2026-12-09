@@ -306,6 +306,8 @@ const PATHS = {
   pencil: <path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17zM14 7l3 3" />,
   /** Keep on top (T46): a push pin. */
   pin: <path d="M9 4h6M10 4v5.5L6.5 13h11L14 9.5V4M12 13v7" />,
+  /** Unpin a tab: the pin, struck through. */
+  'pin-off': <path d="M9 4h6M10 4v5.5L6.5 13h11L14 9.5V4M12 13v7M4 4l16 16" />,
   phone: (
     <>
       <rect x="7" y="2.8" width="10" height="18.4" rx="2.2" />

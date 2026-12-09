@@ -157,6 +157,18 @@ class GitNotebookHub(
      * back to its default. Its own setting, sent by its next pass, which runs now if anything
      * watches the notebook (its page in Settings does).
      */
+    /**
+     * The GitHub account whose token the notebook keeps (PEN-311 item 6): the one it was added
+     * with, so its Git tab names it, not a typed token. Null for a typed token or none.
+     */
+    fun tokenAccount(localId: String): String? {
+        val accounts = main().githubToken
+        return accounts.accounts().firstOrNull { account ->
+            val token = accounts.tokenFor(account.login)
+            token != null && notebooks.tokenIs(localId, token)
+        }?.let { it.login ?: "GitHub" }
+    }
+
     fun setBadge(localId: String, key: String, value: JsonElement?) {
         require(key == NotebookBadges.COLOR || key == NotebookBadges.GLYPH) { "not a badge setting: $key" }
         graph(localId).changeSetting(key, value)
@@ -669,7 +681,7 @@ class GitNotebookHub(
             val entries = notebooks.entries()
             // A phone that never had a git notebook never touches WorkManager for them.
             if (entries.isEmpty() && !prefs.getBoolean(SCHEDULED, false)) return@launch
-            runCatching { scheduler.schedule(entries) }
+            runCatching { scheduler.schedule(entries, java.time.Duration.ofMinutes(backgroundEveryMin().toLong())) }
             prefs.edit { putBoolean(SCHEDULED, entries.isNotEmpty()) }
         }
     }
@@ -685,6 +697,17 @@ class GitNotebookHub(
         androidx.work.WorkManager.getInstance(context).getWorkInfosForUniqueWork(GitScheduler.PERIODIC).get()
             .firstOrNull { it.state == androidx.work.WorkInfo.State.ENQUEUED }?.nextScheduleTimeMillis?.takeIf { it in 1 until Long.MAX_VALUE }
     }.getOrNull()
+
+    /** How often notebooks sync while the app is closed, in minutes (PEN-311 item 2): 15 until chosen. */
+    fun backgroundEveryMin(): Int =
+        prefs.getInt(BACKGROUND_EVERY, GitScheduler.EVERY_MIN.first()).takeIf { it in GitScheduler.EVERY_MIN } ?: GitScheduler.EVERY_MIN.first()
+
+    /** Settings → Notebooks → Background Sync: the period, kept on this phone, the run moved to it. */
+    fun setBackgroundEveryMin(minutes: Int) {
+        require(minutes in GitScheduler.EVERY_MIN) { "not a background period: $minutes" }
+        prefs.edit { putInt(BACKGROUND_EVERY, minutes) }
+        scheduleWork()
+    }
 
     /** When the last background run ended, for Settings (G8). */
     fun lastBackgroundRun(): Long? = prefs.getLong(LAST_RUN, 0).takeIf { it > 0 }
@@ -743,6 +766,7 @@ class GitNotebookHub(
         private const val JOURNAL = "journalNotebook"
         private const val LAST_RUN = "background.lastRun"
         private const val SCHEDULED = "background.scheduled"
+        private const val BACKGROUND_EVERY = "background.everyMin"
         private const val IN_STEP = "settingsInStep"
 
         /** At most this many device settings in one change, as the notes server takes them. */

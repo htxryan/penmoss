@@ -189,8 +189,8 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   at('journal')('Daily Template', { aliases: ['template', 'placeholder', 'journal'] }),
   at('journal')('Weekly Template', { aliases: ['template', 'week'] }),
   // Quick Capture.
-  saves('Today’s Note', { help: 'At the end of ## Captures, with the time' }),
-  saves('New Note in Inbox', { help: 'Titled by its first line', aliases: ['inbox'] }),
+  saves('Today’s Note'),
+  saves('New Note in Inbox', { aliases: ['inbox'] }),
   saves('Notebook', { help: 'Your primary notebook' }),
   links('Save Page Text', {
     help: 'When a capture holds a link, start with its page’s text and pictures saved in a new note.',
@@ -249,7 +249,7 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
     aliases: ['sync settings'],
   }),
   between('Copy Tags When Copying Notes'),
-  between('Copy Settings…', { help: 'From one notebook to another, once' }),
+  between('Copy Settings…'),
   at('git-notebooks')('Commit Identity', {
     help: 'The name and email commits are made with',
     aliases: [
@@ -379,11 +379,9 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
     aliases: ['analytics', 'telemetry', 'tracking', 'events', 'what is recorded', 'usage'],
   }),
   privacy(said('privacy.id.label'), {
-    help: said('privacy.id.hint'),
     aliases: ['analytics', 'telemetry', 'install id', 'identifier'],
   }),
   privacy(said('privacy.resetId.button'), {
-    help: said('privacy.id.hint'),
     aliases: ['analytics', 'telemetry', 'new id', 'reset'],
   }),
   privacy(said('privacy.forget.button'), {
@@ -395,7 +393,6 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
     aliases: ['logs', 'log file', 'diagnostics', 'debug', 'crash'],
   }),
   privacy(said('privacy.advanced.label'), {
-    help: said('privacy.advanced.intro'),
     aliases: ['analytics', 'telemetry', 'limits', 'storage', 'retention', 'diagnostics'],
   }),
   advanced(said('limits.events.days.label'), { help: said('limits.usage.title'), aliases: USAGE }),

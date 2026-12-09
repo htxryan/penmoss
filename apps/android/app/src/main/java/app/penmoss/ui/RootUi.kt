@@ -110,6 +110,38 @@ internal class RootUi(
     /** A long press on a folder (T40 P4, NT3–NT5): rename it, make a subfolder, move or delete it. */
     var folderActing by mutableStateOf<FolderItem?>(null)
 
+    /** Add Tag… or Remove Tag… open (PEN-311 item 1), and on which notes. */
+    var tagging by mutableStateOf<app.penmoss.ui.tags.TagNotesTarget?>(null)
+
+    /** Add Tag… or Remove Tag… on the notes chosen. */
+    fun tagSelected(picked: List<Picked>, add: Boolean) {
+        tagging = app.penmoss.ui.tags.TagNotesTarget(add, picked.map { it.id }, picked.singleOrNull()?.title, folder = false)
+    }
+
+    /** Add Tag… or Remove Tag… on a folder's notes at any depth. */
+    fun tagFolder(folder: FolderItem, add: Boolean) {
+        screenScope.launch {
+            tagging = app.penmoss.ui.tags.TagNotesTarget(add, graph.store.folders.notesUnder(folder.id), folder.name, folder = true)
+        }
+    }
+
+    /** Applies a tag to [target]'s notes in the notebook; says how many changed, or answers why not. */
+    suspend fun applyTag(target: app.penmoss.ui.tags.TagNotesTarget, tag: String): String? {
+        val changed = try {
+            graph.api.tagNotes(target.ids, tag, target.add)
+        } catch (error: kotlinx.coroutines.CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            return error.message ?: "Couldn’t change the tags. Try again."
+        }
+        tagging = null
+        selection.clear()
+        graph.sync.requestSync()
+        snackbar.currentSnackbarData?.dismiss()
+        graph.device.scope.launch { snackbar.say(app.penmoss.ui.tags.TagNotesWords.said(target.add, tag, changed.size), SnackbarTone.Done) }
+        return null
+    }
+
     /** Naming a folder made or renamed here (T40 P4, NT2, NT3). */
     var folderNaming by mutableStateOf<FolderNaming?>(null)
 
@@ -250,9 +282,55 @@ internal class RootUi(
         keep { say(renameFolderAndSay(graph, id, name)) }
     }
 
+    /** A folder move held for the person's choice: one of its name is there (PEN-311 item 10). */
+    var folderClash by mutableStateOf<app.penmoss.ui.folders.FolderClash?>(null)
+
     fun moveFolder(id: String, parent: String?) {
         // Outlives the screen: a folder write the person asked for.
-        keep { say(moveFolderAndSay(graph, id, parent)) }
+        keep {
+            val folders = graph.store.folders.observeFolders().first()
+            val moving = folders.firstOrNull { it.id == id }
+            val beside = folders.filter { it.parentId == parent && it.id != id }
+            val twin = moving?.takeIf { it.parentId != parent }?.let { m -> beside.firstOrNull { it.name.trim().equals(m.name.trim(), ignoreCase = true) } }
+            if (moving != null && twin != null) {
+                folderClash = app.penmoss.ui.folders.FolderClash(
+                    movingId = id,
+                    movingName = moving.name,
+                    existingId = twin.id,
+                    existingName = twin.name,
+                    parentId = parent,
+                    destination = parent?.let { pid -> folders.firstOrNull { it.id == pid }?.name },
+                    taken = beside.map { it.name },
+                )
+                return@keep
+            }
+            say(moveFolderAndSay(graph, id, parent))
+        }
+    }
+
+    /** The person's choice on a name clash: merge the two, or rename one and move (PEN-311 item 10). */
+    fun resolveClash(clash: app.penmoss.ui.folders.FolderClash, choice: app.penmoss.ui.folders.ClashChoice) {
+        folderClash = null
+        keep {
+            when (choice) {
+                app.penmoss.ui.folders.ClashChoice.Merge -> {
+                    val ok = graph.store.folders.mergeFolder(clash.movingId, clash.existingId)
+                    if (ok) graph.sync.requestSync()
+                    say(
+                        if (ok) Said("Merged “${clash.movingName}” into “${clash.existingName}”.", SnackbarTone.Done)
+                        else Said("That folder can't move there.", SnackbarTone.Error),
+                    )
+                }
+                is app.penmoss.ui.folders.ClashChoice.RenameMoving -> {
+                    graph.store.folders.renameFolder(clash.movingId, choice.name)
+                    say(moveFolderAndSay(graph, clash.movingId, clash.parentId))
+                }
+                is app.penmoss.ui.folders.ClashChoice.RenameThere -> {
+                    graph.store.folders.renameFolder(clash.existingId, choice.name)
+                    say(moveFolderAndSay(graph, clash.movingId, clash.parentId))
+                }
+            }
+        }
     }
 
     fun sortFolder(id: String?, mode: String) {
@@ -563,6 +641,7 @@ internal fun RootSelectionBar(root: RootUi, modifier: Modifier = Modifier) {
             root.copyAgentReference(note.id)
         },
         onDuplicate = { root.duplicate(selection.picked.single().id) },
+        onTag = { add -> root.tagSelected(selection.picked, add) },
         onTransfer = transferOffer(root)?.let { { move -> root.transferSelected(selection.picked, move) } },
     )
 }
@@ -583,6 +662,24 @@ internal fun transferOffer(root: RootUi): List<app.penmoss.engine.git.GitNoteboo
 internal fun RootDialogs(root: RootUi) {
     val graph = root.graph
     val others = transferOffer(root)
+    // A folder moved beside one of its name (PEN-311 item 10): merge, or rename one, first.
+    root.folderClash?.let { clash ->
+        app.penmoss.ui.folders.FolderClashDialog(clash, onChoose = { root.resolveClash(clash, it) }, onDismiss = { root.folderClash = null })
+    }
+    // Add Tag… and Remove Tag… (PEN-311 item 1): the target's tags and every tag in use, from Room.
+    root.tagging?.let { target ->
+        val carried by produceState(emptyMap<String, Int>(), target) { value = graph.store.index.tagCounts(target.ids) }
+        val inUse by produceState(emptyMap<String, Int>(), target) {
+            value = graph.store.index.observeNoteTags().first().flatMap { it.toSet() }.groupingBy { it }.eachCount()
+        }
+        app.penmoss.ui.tags.TagNotesDialog(
+            target,
+            carried,
+            inUse,
+            onApply = { tag -> root.applyTag(target, tag) },
+            onDismiss = { root.tagging = null },
+        )
+    }
     root.acting?.let { note ->
         NoteActionsSheet(
             note.title,
@@ -639,6 +736,10 @@ internal fun RootDialogs(root: RootUi) {
             onMove = {
                 root.choosing = Choosing.MoveFolder(folder.id, folder.name)
                 root.folderActing = null
+            },
+            onTag = { add ->
+                root.folderActing = null
+                root.tagFolder(folder, add)
             },
             onDelete = {
                 root.folderDeleting = folder
@@ -799,7 +900,6 @@ private fun FolderDeleteHost(root: RootUi, folder: FolderItem, onDone: () -> Uni
         name = folder.name,
         notes = counted.notes,
         subfolders = counted.subfolders,
-        destination = counted.destination,
         onConfirm = {
             root.deleteFolder(folder)
             onDone()

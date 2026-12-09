@@ -26,6 +26,7 @@ import {
   mergedSettings,
   readWorkspace,
   registerNote,
+  removeEmptyFolder,
   renameFolder,
   restoreFolder,
   setSortMode,
@@ -239,9 +240,17 @@ export class Workspace {
     renameFolder(this.doc, id, name);
   }
 
-  /** Deletes a folder and its subfolders to Trash; their notes move up (A17, T42 A560). */
-  deleteFolder(id: string): void {
-    deleteFolder(this.doc, id);
+  /** Removes an emptied folder, as a merge leaves it (PEN-311 item 10); not to Trash. */
+  removeEmptyFolder(id: string): void {
+    removeEmptyFolder(this.doc, id);
+  }
+
+  /**
+   * Deletes a folder and its subfolders to Trash (A17, T42 A560). Notes still filed in them move
+   * up; `trashedNotes`, the notes moved to Trash with it (PEN-311 item 5), come back with it.
+   */
+  deleteFolder(id: string, trashedNotes: readonly string[] = []): void {
+    deleteFolder(this.doc, id, null, { trashedNotes });
   }
 
   /** Folders in Trash, newest first (T42, A560). Read from the document: it works offline. */

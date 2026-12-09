@@ -44,6 +44,8 @@ export type BaseChange =
   | { readonly op: 'duplicateView'; readonly view: string }
   | { readonly op: 'renameView'; readonly view: string; readonly name: string }
   | { readonly op: 'deleteView'; readonly view: string }
+  /** Puts a view before another (`before`), or last with null (PEN-311 item 12). */
+  | { readonly op: 'moveView'; readonly view: string; readonly before: string | null }
   | {
       readonly op: 'setView';
       readonly view: string;
@@ -140,6 +142,13 @@ export function applyBaseChange(
         const problem = viewNameProblem(base.views, change.name, view.id);
         if (problem) throw new BaseChangeError('invalid_change', problem);
         setView(doc, { ...view, name: change.name.trim() });
+        shown = view.id;
+        break;
+      }
+      case 'moveView': {
+        const view = viewOf(base, change.view);
+        const before = change.before === null ? null : viewOf(base, change.before);
+        if (before?.id !== view.id) setView(doc, view, null, before ? before.id : null);
         shown = view.id;
         break;
       }

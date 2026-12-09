@@ -110,9 +110,8 @@ describe('Settings → Sidebar (PEN-146)', () => {
     const search = $<HTMLInputElement>('input[aria-label="Search"]');
     expect(search.checked).toBe(true);
     expect(search.disabled).toBe(true);
-    expect(host.textContent).toContain(
-      'A hidden shortcut still works from its keys and the command palette.',
-    );
+    // No help line under the shortcuts (PEN-311 item 7).
+    expect(host.textContent).not.toContain('A hidden shortcut still works');
   });
 
   it('steps Recent Notes within 1 to 50', () => {

@@ -19,6 +19,7 @@ A design for Penmoss (a plan's mockups, a prototype, a deck, a page of the site)
 - **British spelling** in the interface: colour, licence, organise.
 - Short action names on buttons, such as **Restore**, **Revert** and **Copy**. The full name goes in the tooltip and the accessible name.
 - An action that opens something more (a dialog, a picker) ends with **…**.
+- **No noise labels** (PEN-318). A control's name is enough. Add help text only when someone would get it wrong without it. No sentence that describes what a setting does, where it syncs, how a preview is drawn or what a choice means; no theme or option descriptions; no page subtitles; no (i) buttons on a page. A line that reports something that just happened, or a live state such as a notebook's sync status, is fine.
 
 ## Type
 

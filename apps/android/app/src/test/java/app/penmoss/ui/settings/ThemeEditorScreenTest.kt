@@ -176,8 +176,7 @@ class ThemeEditorScreenTest {
             }
         }
         // One Customize… button for both (PEN-146): a built-in is copied first, your own opens.
-        compose.onNodeWithText("Built-in themes can’t be changed: Customize makes your own copy of Nord to change its colours, fonts and note width. It syncs to your other devices.")
-            .performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Built-in themes can’t be changed", substring = true).assertDoesNotExist()
         compose.onNodeWithTag("customizeTheme").performScrollTo().assertTextContains("Customize Nord…").performClick()
         entry = ThemeEditorEntry("Nord copy", builtIn = false) { opened++ }
         compose.onNodeWithTag("customizeTheme").performScrollTo().assertTextContains("Customize Nord copy…").performClick()

@@ -103,9 +103,9 @@ class PrivacyScreenTest {
         assertEquals(0, compose.onAllNodes(hasText("Penmoss records what you do in it", substring = true)).fetchSemanticsNodes().size)
         // Advanced is closed until opened, a disclosure with its hint and a down chevron.
         assertEquals(0, compose.onAllNodes(hasTestTag("privacyLimits")).fetchSemanticsNodes().size)
-        compose.onNodeWithText("How long and how much Penmoss keeps on this phone").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("How long and how much Penmoss keeps on this phone").assertDoesNotExist()
         compose.onNodeWithTag("privacyAdvanced").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Closed"))
-        compose.onNodeWithTag("privacyAdvanced").performClick()
+        compose.onNodeWithTag("privacyAdvanced").performScrollTo().performClick()
         compose.onNodeWithTag("privacyAdvanced").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Open"))
         compose.onNodeWithTag("privacyLimits").assertExists()
         // Reset My Analytics ID and Delete My Shared Data are buttons in the ID's row, side by side.

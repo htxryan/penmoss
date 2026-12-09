@@ -175,14 +175,7 @@ export function AdvancedLimits({
         <h3 className="settings-sub-name" id={`${id}-h`}>
           {copy('privacy.advanced.label')}
         </h3>
-        <span
-          className="settings-sub-hint privacy-advanced-hint"
-          data-testid="privacy-advanced-hint"
-        >
-          {copy('privacy.advanced.hint')}
-        </span>
       </summary>
-      <p className="privacy-advanced-intro">{copy('privacy.advanced.intro')}</p>
       <div className="privacy-limits">
         {GROUPS.filter((group) => group.id === 'usage' || keepsLogs()).map((group) => (
           <section

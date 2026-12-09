@@ -123,7 +123,7 @@ test('Help → Send feedback in a note window: the window offered unticked, file
   await go(page, '/settings/github');
   const section = page.getByTestId('github-token');
   await expect(section.getByTestId('github-token-none')).toBeVisible();
-  await expect(section.getByTestId('github-feedback-waiting')).toHaveText('· 1 report waiting');
+  await expect(section.getByTestId('github-feedback-waiting')).toHaveText('1 report waiting');
   const field = section.getByTestId('github-token-input');
   const open = section.getByTestId('github-token-open');
   await expect(field.or(open)).toBeVisible();

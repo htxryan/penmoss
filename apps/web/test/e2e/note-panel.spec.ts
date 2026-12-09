@@ -13,7 +13,7 @@ import { pushed } from './support/sync';
 
 const RUN = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
 
-const tab = (page: Page, name: 'info' | 'comments' | 'history' | 'graph') =>
+const tab = (page: Page, name: 'info' | 'backlinks' | 'comments' | 'history' | 'graph') =>
   page.getByTestId(`note-tab-${name}`);
 const side = (page: Page) => page.locator('aside.note-side');
 const rail = (page: Page) => page.getByTestId('note-rail');
@@ -54,7 +54,7 @@ test.describe('in a 1440 × 900 window', () => {
     await page.setViewportSize({ width: 1440, height: 900 });
   });
 
-  test('four vertical tabs down the note’s edge, tooltips, ↑ and ↓ between them, the last one remembered', async ({
+  test('five vertical tabs down the note’s edge, tooltips, ↑ and ↓ between them, the last one remembered', async ({
     page,
   }) => {
     const errors = collectErrors(page);
@@ -63,9 +63,10 @@ test.describe('in a 1440 × 900 window', () => {
     const tablist = page.getByRole('tablist', { name: 'Note panel' });
     await expect(tablist).toBeVisible();
     await expect(tablist).toHaveAttribute('aria-orientation', 'vertical');
-    await expect(tablist.getByRole('tab')).toHaveCount(4);
+    await expect(tablist.getByRole('tab')).toHaveCount(5);
     for (const [id, name] of [
       ['info', 'Metadata'],
+      ['backlinks', 'Backlinks'],
       ['comments', 'Comments'],
       ['history', 'History'],
       ['graph', 'Local Graph'],
@@ -108,6 +109,9 @@ test.describe('in a 1440 × 900 window', () => {
     await page.keyboard.press('ArrowRight');
     await expect(tab(page, 'info')).toBeFocused();
     await expect(tab(page, 'info')).toHaveAttribute('aria-selected', 'true');
+    await page.keyboard.press('ArrowDown');
+    await expect(tab(page, 'backlinks')).toBeFocused();
+    await expect(page.getByTestId('backlinks')).toBeVisible();
     await page.keyboard.press('ArrowDown');
     await expect(tab(page, 'comments')).toBeFocused();
     await expect(tab(page, 'comments')).toHaveAttribute('aria-selected', 'true');
@@ -483,7 +487,14 @@ test('the Info panel: tags edited there, the description, details with the id, a
   // The frontmatter shown nowhere else, the id, is a row of Details (PEN-161).
   await expect(panel.getByTestId('info-id')).toHaveText(id);
   await expect(panel.getByTestId('ai-description')).toBeVisible();
-  await expect(panel.getByTestId('backlinks')).toBeVisible();
+  // Backlinks have a tab of their own (PEN-311 item 14), with no second heading.
+  await expect(panel.getByTestId('backlinks')).toHaveCount(0);
+  await page.getByTestId('note-tab-backlinks').click();
+  const backlinks = page.getByRole('complementary', { name: 'Backlinks' });
+  await expect(backlinks.getByTestId('backlinks')).toBeVisible();
+  await expect(backlinks.locator('.bl-heading')).toHaveCount(0);
+  await expect(backlinks.getByRole('heading', { name: /^Linked Mentions/ })).toBeVisible();
+  await page.getByTestId('note-tab-info').click();
 
   // A tag added in the panel lands in the frontmatter.
   await panel.getByRole('button', { name: 'Add a Tag', exact: true }).click();
@@ -609,6 +620,7 @@ test('the note panel keeps one set of columns, rows and gaps on every tab', asyn
   const first = {
     // Metadata starts with its heading (layout A, PEN-161); the other tabs with their bar.
     info: '.note-side .note-info > :first-child',
+    backlinks: '.note-side .backlinks > :first-child',
     comments: '.note-side .comments-filter',
     history: '.note-side .history-scroll',
     graph: '.note-side .note-graph-bar',
@@ -666,9 +678,9 @@ test('the note panel keeps one set of columns, rows and gaps on every tab', asyn
   expect(new Set(sizes).size, JSON.stringify(sizes)).toBe(1);
 
   // Metadata: its rows one height, the details' values on one column, and each section heading
-  // (Description, Details, Backlinks) as far under what precedes it; Tags opens the panel.
+  // (Description, Details) as far under what precedes it; Tags opens the panel.
   await page.getByTestId('note-tab-info').click();
-  await expect(page.locator('.note-side .bl-heading')).toBeVisible();
+  await expect(page.locator('.note-side .info-list')).toBeVisible();
   // Settled first, as each tab is above: its frontmatter is read a moment after the tab opens,
   // and its names' column is as wide as their monospace text, once that font has loaded.
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
@@ -680,7 +692,12 @@ test('the note panel keeps one set of columns, rows and gaps on every tab', asyn
         .filter((head) => !head.previousElementSibling?.classList.contains('info-heading'))
         .map((head) => {
           const block = head.classList.contains('bl-heading') ? head.closest('.backlinks')! : head;
-          return r(rect(head).top - rect(block.previousElementSibling!).bottom);
+          // What shows above it: a collapsed section's hidden body is passed over (PEN-311).
+          let above = block.previousElementSibling!;
+          while ((above as HTMLElement).hidden && above.previousElementSibling) {
+            above = above.previousElementSibling;
+          }
+          return r(rect(head).top - rect(above).bottom);
         });
       return {
         heights: [...panel.querySelectorAll('.info-list dt, .info-list dd')].map((el) =>
@@ -700,8 +717,9 @@ test('the note panel keeps one set of columns, rows and gaps on every tab', asyn
   const info = await measure();
   expect(new Set(info.heights).size, JSON.stringify(info.heights)).toBe(1);
   expect(new Set(info.values).size, JSON.stringify(info.values)).toBe(1);
-  // Properties (PEN-208), Description, Details and Backlinks: the same gap above each.
-  expect(info.heads.length).toBe(4);
+  // Properties (PEN-208), Description and Details: the same gap above each (Backlinks have their
+  // own tab, PEN-311 item 14).
+  expect(info.heads.length).toBe(3);
   expect(new Set(info.heads).size, JSON.stringify(info.heads)).toBe(1);
   expect(errors).toEqual([]);
 });

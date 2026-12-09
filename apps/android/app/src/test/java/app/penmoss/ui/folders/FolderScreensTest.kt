@@ -10,6 +10,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -157,17 +158,19 @@ class FolderScreensTest {
     }
 
     @Test
-    fun deletingAFolderCountsWhatMovesUp() {
+    fun movingAFolderToTrashCountsWhatGoesWithIt() {
         val events = mutableListOf<String>()
         compose.setContent {
             PenmossTheme {
-                FolderDeleteDialog("A", notes = 2, subfolders = 1, destination = "Work", onConfirm = { events += "delete" }, onDismiss = {})
+                FolderDeleteDialog("A", notes = 2, subfolders = 1, onConfirm = { events += "delete" }, onDismiss = {})
             }
         }
-        // The web's words since T42 (A560): subfolders go to Trash with it; notes move up.
+        // The Mac's words (PEN-311 item 5): its notes and subfolders go to Trash with it.
+        compose.onNodeWithText("Move “A” to Trash?").assertIsDisplayed()
         compose.onNodeWithText(
-            "It and its subfolder will be deleted. Its 2 notes move to “Work”; no notes are deleted. You can restore it from Trash for 30 days.",
+            "It and its 2 notes and subfolder go to Trash. Restoring it from Trash, for 30 days, brings them back.",
         ).assertIsDisplayed()
+        compose.onNodeWithTag("folderDeleteConfirm").assertTextEquals("Move to Trash")
         compose.onNodeWithTag("folderDeleteConfirm").performClick()
         assertEquals(listOf("delete"), events)
     }
@@ -176,21 +179,21 @@ class FolderScreensTest {
     fun deletingAnEmptyTopLevelFolderSaysSo() {
         compose.setContent {
             PenmossTheme {
-                FolderDeleteDialog("A", notes = 0, subfolders = 0, destination = null, onConfirm = {}, onDismiss = {})
+                FolderDeleteDialog("A", notes = 0, subfolders = 0, onConfirm = {}, onDismiss = {})
             }
         }
-        compose.onNodeWithText("It holds no notes. You can restore it from Trash for 30 days.").assertIsDisplayed()
+        compose.onNodeWithText("Restoring it from Trash, for 30 days, brings them back.").assertIsDisplayed()
     }
 
     @Test
     fun deletingAFolderSaysItWentToTrash() {
-        assertEquals("Its note moves to the top level; no notes are deleted. You can restore it from Trash for 30 days.", folderDeleteText(1, 0, null))
+        assertEquals("It and its note go to Trash. Restoring it from Trash, for 30 days, brings them back.", folderDeleteText(1, 0))
         assertEquals(
-            "It and its 3 subfolders will be deleted. It holds no notes. You can restore it from Trash for 30 days.",
-            folderDeleteText(0, 3, "Work"),
+            "It and its 3 subfolders go to Trash. Restoring it from Trash, for 30 days, brings them back.",
+            folderDeleteText(0, 3),
         )
-        assertEquals("Moved “Projects” to Trash. Its notes moved up.", folderDeletedMessage("Projects"))
-        assertEquals("Moved the folder to Trash. Its notes moved up.", folderDeletedMessage(null))
+        assertEquals("Moved “Projects” and 2 notes to Trash.", folderDeletedMessage("Projects", 2))
+        assertEquals("Moved the folder to Trash.", folderDeletedMessage(null))
     }
 
     @Test
@@ -457,7 +460,7 @@ class FolderScreensTest {
         compose.onNodeWithTag("folderMore").performClick()
         compose.onNodeWithText("Reorder").performClick()
         compose.onNodeWithTag("folderMore").performClick()
-        compose.onNodeWithText("Delete Folder…").performClick()
+        compose.onNodeWithText("Move to Trash…").performClick()
         assertEquals(listOf("sort:modified", "new", "rename", "moveto", "delete"), events)
     }
 }

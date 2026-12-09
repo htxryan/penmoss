@@ -17,8 +17,17 @@ object GitTestRepos {
     /** Installs JGit's setup (the object's init); call before any repository is made. */
     fun ready() = Unit
 
+    /**
+     * A bare remote. Its `receive.autogc` is off: JGit's receive-pack starts a gc in the background
+     * once 50 pushes have each left a pack, and under load that gc raced the next push, which the
+     * remote then refused ("failed to lock", or an object it had just pruned "missing").
+     * A test that pushes 120 times hit it.
+     */
     fun bare(dir: File): File {
-        Git.init().setBare(true).setDirectory(dir).setInitialBranch("main").call().close()
+        Git.init().setBare(true).setDirectory(dir).setInitialBranch("main").call().use { git ->
+            git.repository.config.setBoolean("receive", null, "autogc", false)
+            git.repository.config.save()
+        }
         return dir
     }
 

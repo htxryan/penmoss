@@ -225,3 +225,26 @@ a.ai-src-chip:hover {
   flex: 1 1 100%;
   width: 100%;
 }
+
+/* AI Description's heading opens and closes it (PEN-311 item 15): the whole row, quiet. */
+.info-disclosure {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.info-disclosure > .ai-res {
+  margin-left: auto;
+}
+
+.ai-row[hidden] {
+  display: none;
+}

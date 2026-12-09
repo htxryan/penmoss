@@ -248,6 +248,11 @@ class DrawingInstrumentedTest {
         waitUntil("the rectangle drawn", 10_000) {
             js("document.querySelector('[data-testid=\"drawing-editor\"]').dataset.shapes") == "\"1\""
         }
+        // Excalidraw's double-tap window opens when the page handles a touch, not when it was
+        // sent: on a loaded runner the page handled the rectangle's late, and the text tap,
+        // timed from the send, fell inside it (PEN-298, again on #374). Timed from here instead,
+        // once the page has the rectangle.
+        touchedAt = SystemClock.uptimeMillis()
         writeText("Beds")
         waitUntil("the word written", 10_000) {
             js("document.querySelector('[data-testid=\"drawing-editor\"]').dataset.shapes") == "\"2\""

@@ -225,12 +225,6 @@ fun ShortcutsScreen(
         LazyColumn(Modifier.fillMaxSize().padding(padding).imePadding().testTag("shortcutList"), state = list) {
             item(key = "intro") {
                 Column(Modifier.settingRow("keyboard-shortcuts").padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        "For a hardware keyboard. Changes reach your Macs and your other phones. Shortcuts need Ctrl or Alt so typing never runs a command. " +
-                            "Meta+/ lists the ones that work where you are.",
-                        style = MaterialTheme.roles.help,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
                     if (!keyboard) {
                         Text(
                             "Connect a keyboard to change a shortcut.",
