@@ -227,6 +227,12 @@ class GitNotebookApi(
             thisId?.let { put("thisId", it) }
         }
 
+    override suspend fun pageData(method: String, params: String): String =
+        call("pageData") {
+            put("method", method)
+            put("params", PenmossJson.parseToJsonElement(params))
+        }.value.toString()
+
     override suspend fun baseScreen(baseId: String, view: String?, offset: Int, limit: Int?): BaseScreenReply =
         read("baseScreen", BaseScreenReply.serializer()) {
             put("id", baseId)

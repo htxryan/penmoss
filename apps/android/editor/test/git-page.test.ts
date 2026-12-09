@@ -2312,6 +2312,29 @@ describe('a base’s rows on the engine page (PEN-268)', () => {
     });
     const refused = await phone.call('queryBase', { id: notes[0]!.id });
     expect((refused.json?.['error'] as { code: string }).code).toBe('not_a_base');
+    // A page's data calls (PEN-297 T7), in @penmoss/plugins' PageData shapes.
+    const page = (method: string, params: unknown) => phone.call('pageData', { method, params });
+    expect((await page('bases.query', { base: baseId })).json).toMatchObject({
+      id: baseId,
+      view: { name: 'Table', type: 'table' },
+      columns: [{ id: 'file.name', name: 'Name' }],
+      total: 3,
+      rows: expect.arrayContaining([
+        expect.objectContaining({ id: notes[0]!.id, title: 'Dune' }),
+      ]) as unknown,
+    });
+    expect((await page('notes.read', { id: notes[1]!.id })).json).toMatchObject({
+      id: notes[1]!.id,
+      title: 'Piranesi',
+      markdown: expect.stringContaining('Piranesi') as string,
+    });
+    const found = (await page('notes.search', { query: 'Overstory' })).json as unknown as Array<{
+      id: string;
+    }>;
+    expect(found.map((hit) => hit.id)).toEqual([notes[2]!.id]);
+    expect(Array.isArray((await page('tags.list', {})).json)).toBe(true);
+    expect((await page('notes.write', {})).status).toBe(400);
+    expect((await page('bases.query', {})).status).toBe(400);
   });
 });
 

@@ -175,6 +175,19 @@ class SettingsStore(private val db: PenmossDatabase) {
 
     suspend fun keepPluginStates(json: String) = settings.put(SettingEntity(PLUGIN_STATES, json))
 
+    /**
+     * What one page may reach on this phone (PEN-297 T7): the JSON the plug-in page wrote for it,
+     * unread here, or null when it was never answered. Never sent, never in the notebook.
+     */
+    suspend fun pageGrant(pageId: String): String? = objectOf(settings.get(PAGE_GRANTS))[pageId]?.toString()
+
+    suspend fun keepPageGrant(pageId: String, grant: String) = db.withTransaction {
+        val parsed = runCatching { PenmossJson.parseToJsonElement(grant) }.getOrNull() as? JsonObject ?: return@withTransaction
+        val now = objectOf(settings.get(PAGE_GRANTS)).toMutableMap()
+        now[pageId] = parsed
+        settings.put(SettingEntity(PAGE_GRANTS, JsonObject(now).toString()))
+    }
+
     /** The synced settings as stored, to compare with what they should be. */
     fun observeSyncedSettings(): Flow<JsonObject?> = settings.observe(SYNCED_SETTINGS).map { it?.let(::objectOf) }
 
@@ -347,6 +360,7 @@ class SettingsStore(private val db: PenmossDatabase) {
 
         /** This phone's plug-in state for the notebook (PEN-296). */
         const val PLUGIN_STATES = "pluginStates"
+        const val PAGE_GRANTS = "pageGrants"
 
         /** The notebook's tag descriptions from its tree (PEN-68, A1677). */
         const val TAG_DESCRIPTIONS = "tagDescriptions"

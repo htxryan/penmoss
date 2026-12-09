@@ -152,6 +152,40 @@ test('a page shows in Pages’ frame, and a hostile plug-in finds every way out 
   await expect(pages.locator('#pages')).toHaveAttribute('data-view', 'source');
   await views.getByRole('radio', { name: 'Preview' }).click();
   await expect(pages.locator('#pages')).toHaveAttribute('data-view', 'preview');
+
+  // Its page.json asks to reach a site (PEN-297 T7): the Mac asks first; Don't Allow keeps it
+  // sealed, Page Permissions… lets it through (its CSP names the site), and takes it away again.
+  await views.getByRole('radio', { name: 'Side by Side' }).click();
+  await pages.getByTestId('page-file-actions').click();
+  await pages.getByTestId('page-new-file').click();
+  const newFile = pages.getByTestId('page-new-file-dialog');
+  await newFile.getByRole('textbox', { name: 'Name' }).fill('page.json');
+  await newFile.getByRole('button', { name: 'Create File' }).click();
+  await pages.locator('.cm-content').click();
+  await page.keyboard.type('{"network": ["example.com"]');
+  const ask = page.getByRole('dialog', { name: 'Allow Seed Calendar To…' });
+  await expect(ask.getByTestId('page-access-asks')).toHaveText('Reach example.com', {
+    timeout: 15_000,
+  });
+  await holdForProof(page);
+  await ask.getByRole('button', { name: 'Don’t Allow' }).click();
+  await expect(pages.getByTestId('page-problems')).toHaveText('Sealed · No Problems');
+  const permissions = async (on: boolean) => {
+    await page.getByTestId('plugin-item-menu').click();
+    await page.getByRole('menuitem', { name: 'Page Permissions…' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Page Permissions' });
+    await dialog.getByTestId('page-permission').setChecked(on);
+    await dialog.getByRole('button', { name: 'Save' }).click();
+  };
+  await permissions(true);
+  await expect(pages.getByTestId('page-problems')).toHaveText('Reaches example.com · No Problems', {
+    timeout: 15_000,
+  });
+  await permissions(false);
+  await expect(pages.getByTestId('page-problems')).toHaveText('Sealed · No Problems', {
+    timeout: 15_000,
+  });
+  await expect(ask).toHaveCount(0);
   // Nothing went wrong showing it (the hostile frame's refusals, below, are logged by design).
   expect(errors).toEqual([]);
 

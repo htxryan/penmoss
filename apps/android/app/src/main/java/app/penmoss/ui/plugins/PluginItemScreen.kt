@@ -231,6 +231,8 @@ fun PluginItemRoute(
             panels = page.panels,
             panel = page.panel,
             onPanel = page::showPanel,
+            // A page's Page Permissions… (PEN-297 T7), once Pages shows it.
+            onPermissions = if (kind == PAGES_KIND && page.shown == true) page::askPermissions else null,
         )
         ItemSheet.Rename -> ItemRenameDialog("Rename ${look.name}", title, onDismiss = { sheet = null }) { name ->
             scope.launch {
@@ -282,6 +284,7 @@ private fun ActionsSheet(
     panels: List<app.penmoss.engine.bridge.PluginPanel>,
     panel: String?,
     onPanel: (String?) -> Unit,
+    onPermissions: (() -> Unit)?,
 ) {
     val settings by graph.device.settings.collectAsStateWithLifecycle()
     val pinned = id in settings.settings.quickAccess
@@ -328,6 +331,12 @@ private fun ActionsSheet(
                 then(null)
                 onCopyAgentReference()
             })
+            if (onPermissions != null) {
+                SheetAction("Page Permissions…", "pluginItemPagePermissions", "page.permissions.open", {
+                    then(null)
+                    onPermissions()
+                })
+            }
             SheetAction("Move to Folder…", "pluginItemMove", "note.menu.move", { then(ItemSheet.Move) })
             SheetAction("History", "pluginItemHistory", "note.menu.history", { then(ItemSheet.History) })
             SheetAction("Move to Trash", "pluginItemTrash", "note.menu.trash", {

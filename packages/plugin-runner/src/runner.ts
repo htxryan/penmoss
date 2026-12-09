@@ -199,7 +199,10 @@ function makeBridge(port: MessagePort, data: Start) {
       if (!call) return;
       waiting.delete(message.id);
       if ('error' in message) {
-        call.reject(Object.assign(new Error(message.error.message), { code: message.error.code }));
+        const error = new Error(message.error.message);
+        // A call the page wasn't allowed: NotAllowed, as the guide says (PEN-297 T7).
+        if (message.error.code === 'not_allowed') error.name = 'NotAllowed';
+        call.reject(Object.assign(error, { code: message.error.code }));
       } else {
         call.resolve(message.result);
       }
@@ -239,6 +242,39 @@ function makeBridge(port: MessagePort, data: Start) {
       get: () => call('storage.get'),
       set: (value: unknown) => call('storage.set', { value }),
     }),
+    /**
+     * The notebook's data a page asked for in page.json and was allowed (PEN-297 T7). `watch`
+     * calls back with the base's rows now and each time they change; it resolves with a
+     * function that stops.
+     */
+    bases: Object.freeze({
+      query: (base: string, view?: string) => call('bases.query', { base, view }),
+      watch: async (
+        base: string,
+        listener: (result: unknown) => void,
+        view?: string,
+      ): Promise<() => void> => {
+        const { watch, result } = (await call('bases.watch', { base, view })) as {
+          watch: number;
+          result: unknown;
+        };
+        const off = on('bases.watched', (data) => {
+          const event = data as { watch: number; result: unknown };
+          if (event.watch === watch) listener(event.result);
+        });
+        listener(result);
+        return () => {
+          off();
+          void call('bases.unwatch', { watch }).catch(() => undefined);
+        };
+      },
+    }),
+    notes: Object.freeze({
+      search: (query: string, options?: { limit?: number }) =>
+        call('notes.search', { query, limit: options?.limit }),
+      read: (id: string) => call('notes.read', { id }),
+    }),
+    tags: Object.freeze({ list: () => call('tags.list') }),
   });
 }
 

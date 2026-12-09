@@ -394,4 +394,36 @@ class PluginScreensTest {
         compose.onNodeWithTag("newItemDescribe").assertDoesNotExist()
         compose.onNodeWithTag("newItemSendTo").assertDoesNotExist()
     }
+
+    /** A page's prompt and Page Permissions… (PEN-297 T7), as the Mac's: equal answers, each ask on or off. */
+    @Test
+    fun aPageAsksFirstAndPagePermissionsChangesTheAnswer() {
+        val items = listOf(
+            app.penmoss.engine.bridge.PageAccessEntry("bases", "Read Your Bases", host = false, on = true),
+            app.penmoss.engine.bridge.PageAccessEntry("host:api.open-meteo.com", "Reach api.open-meteo.com", host = true, on = false),
+        )
+        val answers = mutableListOf<Boolean>()
+        val saved = mutableListOf<List<String>>()
+        var showing by androidx.compose.runtime.mutableStateOf("ask")
+        compose.setContent {
+            PenmossTheme {
+                if (showing == "ask") PageAccessDialog("Austin", items) { answers += it }
+                else PagePermissionsDialog(items, onSave = { saved += it }, onDismiss = {})
+            }
+        }
+        compose.onNodeWithText("Allow Austin To…").assertExists()
+        assertEquals(listOf("• Read Your Bases", "• Reach api.open-meteo.com"), compose.onAllNodesWithTag("pageAccessAsk").fetchSemanticsNodes().map { it.config[androidx.compose.ui.semantics.SemanticsProperties.Text].joinToString() })
+        compose.onNodeWithTag("pageAccessDeny").performClick()
+        compose.onNodeWithTag("pageAccessAllow").performClick()
+        assertEquals(listOf(false, true), answers)
+
+        showing = "permissions"
+        compose.onNodeWithText("Page Permissions").assertExists()
+        compose.onNodeWithTag("pagePermission:bases").assertIsOn()
+        compose.onNodeWithTag("pagePermission:host:api.open-meteo.com").assertIsOff()
+        compose.onNodeWithTag("pagePermission:bases").performClick()
+        compose.onNodeWithTag("pagePermission:host:api.open-meteo.com").performClick()
+        compose.onNodeWithTag("pagePermissionsSave").performClick()
+        assertEquals(listOf(listOf("host:api.open-meteo.com")), saved)
+    }
 }

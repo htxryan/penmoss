@@ -36,10 +36,13 @@ let shown: HTMLIFrameElement | null = null;
 let scroll: { x: number; y: number } | null = null;
 let desktop = false;
 let problems: Problem[] = [];
+/** The sites the page shown may reach (PEN-297 T7); none: sealed. */
+let reaches: readonly string[] = [];
 
 function drawProblems(): void {
   if (problems.length === 0) {
-    strip.replaceChildren(el('span', { class: 'quiet' }, 'Sealed · No Problems'));
+    const access = reaches.length ? `Reaches ${reaches.join(', ')}` : 'Sealed';
+    strip.replaceChildren(el('span', { class: 'quiet' }, `${access} · No Problems`));
     return;
   }
   const errors = problems.filter((each) => each.kind === 'error').length;
@@ -97,7 +100,12 @@ async function show(): Promise<void> {
   desktop = await readDesktop();
   let url: string;
   try {
-    ({ url } = (await penmoss.call('frames.page', scroll ? { scroll } : {})) as { url: string });
+    let network: readonly string[] | undefined;
+    ({ url, network } = (await penmoss.call('frames.page', scroll ? { scroll } : {})) as {
+      url: string;
+      network?: readonly string[];
+    });
+    reaches = network ?? [];
   } catch (error) {
     problems = [{ kind: 'error', message: error instanceof Error ? error.message : String(error) }];
     drawProblems();
@@ -137,6 +145,8 @@ penmoss.on('page.problem', (data) => {
   problems = [...problems, data as Problem].slice(-MAX_PROBLEMS);
   drawProblems();
 });
+// What it may reach changed (Page Permissions…, PEN-297 T7): its CSP is set as it starts.
+penmoss.on('page.reload', () => reloadSoon());
 penmoss.on('page.scroll', (data) => {
   scroll = data as { x: number; y: number };
 });

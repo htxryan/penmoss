@@ -24,6 +24,7 @@ import {
   SHIPPED,
   SHIPPED_TEMPLATES,
   templateFiles,
+  pageBaseOf,
   parseStates,
 } from '@penmoss/plugins';
 import type { PropertyValue } from '@penmoss/core/properties';
@@ -749,6 +750,10 @@ export class LocalServer {
         return this.attachment(op, args, bytes);
       case 'tags':
         return done(this.notebook.tags());
+      // A page's calls for the notebook's data (PEN-297 T7), in @penmoss/plugins' PageData
+      // shapes. The plug-in page asks only for what the page was allowed on this phone.
+      case 'pageData':
+        return done(await this.pageData(textOf(args['method']), args['params']));
       // Add Property…'s suggestions (PEN-208): the names the notebook's notes use, with their type.
       case 'propertyNames':
         return done(this.notebook.propertyNames());
@@ -914,6 +919,49 @@ export class LocalServer {
   }
 
   // --- /sync ---
+
+  /** One of a page's data calls (PEN-297 T7): `bases.query`, `notes.search`/`read`, `tags.list`. */
+  private async pageData(method: string, raw: unknown): Promise<unknown> {
+    const params = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+    const text = (name: string): string => {
+      const value = params[name];
+      if (typeof value !== 'string' || value.length === 0 || value.length > 200) {
+        throw new LocalError(400, 'invalid_request', `${name} must be text`);
+      }
+      return value;
+    };
+    switch (method) {
+      case 'bases.query': {
+        const view = typeof params['view'] === 'string' ? params['view'] : undefined;
+        const json = this.notebook.queryBase({ id: text('base'), ...(view ? { view } : {}) });
+        return pageBaseOf({
+          ...json,
+          rows: json.rows.map((row) => ({ ...row, title: rowTitle(row.path) })),
+        });
+      }
+      case 'notes.search': {
+        const limit = typeof params['limit'] === 'number' ? params['limit'] : 20;
+        const answer = await this.notebook.search({
+          q: text('query'),
+          mode: 'full-text',
+          limit: Math.min(50, Math.max(1, Math.floor(limit))),
+        });
+        return answer.results.map((hit) => ({
+          id: hit.id,
+          title: hit.title,
+          excerpt: hit.description ?? hit.snippet,
+        }));
+      }
+      case 'notes.read': {
+        const note = this.notebook.content(text('id'));
+        return { id: note.id, title: note.title, tags: note.tags, markdown: note.markdown };
+      }
+      case 'tags.list':
+        return this.notebook.tags().tags.map((tag) => ({ tag: tag.name, count: tag.notes }));
+      default:
+        throw new LocalError(400, 'invalid_request', `Pages can't ask for ${method}`);
+    }
+  }
 
   /**
    * The last tree's hash and what it was read from (PEN-292): every part of the tree comes from
@@ -2062,6 +2110,11 @@ function versionOf(args: Body): number {
 
 function aiValueOf(raw: unknown): AiSetting | null {
   return raw === 'inherit' || raw === 'on' || raw === 'off' ? raw : null;
+}
+
+/** A page's title for a base row: its file's name, as the base's own title column shows it. */
+function rowTitle(path: string): string {
+  return (path.split('/').pop() ?? '').replace(/\.[^.]+$/, '');
 }
 
 /** A comment's target as Kotlin sends it (`writer`, `session`, `label`), or null. */

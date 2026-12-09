@@ -18,12 +18,27 @@ Leave **Describe It** empty to write the page yourself in **Source**. To start a
 
 A page's `page.json` takes:
 
-| Field   | What it does                                                   |
-| ------- | -------------------------------------------------------------- |
-| `entry` | The file the page opens with, instead of `index.html`.         |
-| `width` | `"desktop"` lays the page out 1280 pixels wide, scaled to fit. |
+| Field         | What it does                                                          |
+| ------------- | --------------------------------------------------------------------- |
+| `entry`       | The file the page opens with, instead of `index.html`.                |
+| `width`       | `"desktop"` lays the page out 1280 pixels wide, scaled to fit.        |
+| `permissions` | Your notebook's data it reads: any of `"bases"`, `"notes"`, `"tags"`. |
+| `network`     | The sites it reaches, such as `["api.open-meteo.com"]`.               |
 
-A page saves its own data with `await penmoss.storage.set(value)` and reads it back with `await penmoss.storage.get()`. It's kept in the page's `penmoss-data.json`, so it syncs with the notebook.
+The first time a page asks for `permissions` or `network`, Penmoss asks you to **Allow** or **Don't Allow** it. Your answer holds for that page on that device. To change it, choose **Page Permissions…** in the page's menu.
+
+A page reads what it was allowed with:
+
+| Call                                   | Gives                                             |
+| -------------------------------------- | ------------------------------------------------- |
+| `penmoss.bases.query(baseId, view?)`   | A base view's columns and rows.                   |
+| `penmoss.bases.watch(baseId, onRows)`  | The same, again each time the rows change.        |
+| `penmoss.notes.search(text)`           | Matching notes' ids, titles and excerpts.         |
+| `penmoss.notes.read(noteId)`           | A note's title, tags and Markdown.                |
+| `penmoss.tags.list()`                  | Every tag with its note count.                    |
+| `penmoss.storage.set(value)`, `.get()` | The page's own data, kept in `penmoss-data.json`. |
+
+A call for something not allowed fails with a `NotAllowed` error.
 
 ## Add a plug-in to a notebook
 

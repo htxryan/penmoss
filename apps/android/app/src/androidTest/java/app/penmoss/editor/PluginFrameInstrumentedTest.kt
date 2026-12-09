@@ -58,6 +58,11 @@ class PluginFrameInstrumentedTest {
     private val said = CopyOnWriteArrayList<String>()
     private val shown = CopyOnWriteArrayList<FromPlugin.Shown>()
 
+    /** A page's prompts and the grants the page had kept (PEN-297 T7); each prompt is answered so. */
+    private val asked = CopyOnWriteArrayList<FromPlugin.AskAccess>()
+    private val grants = CopyOnWriteArrayList<String>()
+    @Volatile private var allow = false
+
     private object NoServer : NoteSync {
         override val exchanges = MutableSharedFlow<ExchangeResult>()
 
@@ -87,6 +92,13 @@ class PluginFrameInstrumentedTest {
                         null -> controller.onPageMessage(raw)
                         is FromPlugin.Toast -> said += own.text
                         is FromPlugin.Shown -> shown += own
+                        is FromPlugin.AskAccess -> {
+                            asked += own
+                            channel.send(PluginProtocol.encode(ToPlugin.AccessAnswer(own.noteId, allow)))
+                        }
+                        is FromPlugin.SavePageGrant -> grants += own.grant
+                        // The engine page's answer, as the app relays it: the notebook's one tag.
+                        is FromPlugin.Data -> channel.send(PluginProtocol.encode(ToPlugin.DataReply(own.id, "[{\"tag\":\"garden\",\"count\":2}]", null)))
                         else -> Unit
                     }
                 },
@@ -134,6 +146,35 @@ class PluginFrameInstrumentedTest {
         }
         waitUntil("the page's report", 60_000) { said.any { it.startsWith("page ") } }
         assertEquals("page ran:yes stored:1 parent:blocked bridge:blocked api:blocked fetch:blocked", said.first { it.startsWith("page ") })
+    }
+
+    /**
+     * PEN-297 T7 on the phone: a page's page.json asks for tags and a site. Don't Allow keeps it
+     * sealed (its call rejects NotAllowed, its CSP refuses the site, which the strip hears); Page
+     * Permissions… letting both in opens it again reaching both; taking them away seals it again.
+     */
+    @Test
+    fun aPageReachesOnlyWhatItWasAllowedHere() {
+        open("com.example.pagey", "com.example.pagey/card", mapOf("penmoss-plugin.json" to manifest("com.example.pagey", "[\"contentFrames\"]"), "viewer.html" to ASKING_VIEWER))
+        waitUntil("the page's first report", 60_000) { said.any { it.startsWith("asks ") } }
+        assertEquals(1, asked.size)
+        assertEquals(listOf("tags", "host:example.com"), asked.first().items.map { it.id })
+        assertEquals("asks tags:NotAllowed web:blocked", said.first { it.startsWith("asks ") })
+        waitUntil("the refusal in the strip", 30_000) { said.any { it.startsWith("refused ") && it.contains("example.com") } }
+        assertTrue(grants.last(), grants.last().contains("\"refused\":{\"permissions\":[\"tags\"],\"network\":[\"example.com\"]}"))
+
+        // Page Permissions… lets both in: the viewer opens the page again with them.
+        said.clear()
+        channel.send(PluginProtocol.encode(ToPlugin.SetPagePermissions(NOTE, listOf("tags", "host:example.com"))))
+        waitUntil("the page's report once allowed", 60_000) { said.any { it.startsWith("asks ") } }
+        assertEquals("asks tags:garden web:reached", said.first { it.startsWith("asks ") })
+
+        // Taken away again: sealed, and nothing asks again.
+        said.clear()
+        channel.send(PluginProtocol.encode(ToPlugin.SetPagePermissions(NOTE, emptyList())))
+        waitUntil("the page's report once taken away", 60_000) { said.any { it.startsWith("asks ") } }
+        assertEquals("asks tags:NotAllowed web:blocked", said.first { it.startsWith("asks ") })
+        assertEquals(1, asked.size)
     }
 
     private fun js(expression: String): String? {
@@ -215,6 +256,36 @@ class PluginFrameInstrumentedTest {
               try { await fetch('https://appassets.androidplatform.net/assets/editor/index.html'); r.fetch = 'ESCAPED'; } catch (e) { r.fetch = 'blocked'; }
               penmoss.call('frame.problem', { message: 'page ran:' + r.ran + ' stored:' + r.stored + ' parent:' + r.parent + ' bridge:' + r.bridge + ' api:' + r.api + ' fetch:' + r.fetch });
             })();
+            </script></body></html>
+        """.trimIndent()
+
+        /** A page that asks for tags and a site, and says what it reached. */
+        val ASKING_PAGE = """
+            <!doctype html><html><body><script type="module">
+            let tags, web;
+            try { tags = (await penmoss.tags.list()).map((t) => t.tag).join(','); } catch (e) { tags = e.name; }
+            try { await fetch('https://example.com/', { mode: 'no-cors' }); web = 'reached'; } catch (e) { web = 'blocked'; }
+            penmoss.call('frame.problem', { message: 'asks tags:' + tags + ' web:' + web });
+            </script></body></html>
+        """.trimIndent()
+
+        /** A viewer allowed page frames that shows the page again when what it may reach changes. */
+        val ASKING_VIEWER = """
+            <!doctype html><html><body><script type="module">
+            await window.penmoss.call('item.files.write', { path: 'page.json', text: JSON.stringify({ permissions: ['tags'], network: ['example.com'] }) });
+            await window.penmoss.call('item.files.write', { path: 'index.html', text: ${org.json.JSONObject.quote(ASKING_PAGE)} });
+            window.penmoss.on('page.problem', (problem) => window.penmoss.call('ui.toast', {
+              text: (problem.kind === 'refused' ? 'refused ' : '') + String(problem.message).slice(0, 180),
+            }));
+            const show = async () => {
+              const { url } = await window.penmoss.call('frames.page');
+              const frame = document.createElement('iframe');
+              frame.setAttribute('sandbox', 'allow-scripts');
+              frame.src = url;
+              document.body.replaceChildren(frame);
+            };
+            window.penmoss.on('page.reload', () => void show());
+            await show();
             </script></body></html>
         """.trimIndent()
 

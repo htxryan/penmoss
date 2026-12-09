@@ -9,7 +9,7 @@ import type * as Y from '@y/y';
 import type { PluginGrant } from '../state';
 import { commentsApi } from './comments-api';
 import { itemApi, type UiActions } from './item-api';
-import { pageFrames, type FramePlatform } from './page-frames';
+import { pageFrames, type FramePlatform, type PageAccess } from './page-frames';
 import { blockApi } from './block-api';
 
 /**
@@ -44,6 +44,8 @@ type PluginFrameOptions = PluginFiles & {
   readonly comments: { readonly compose: () => boolean; readonly reveal: (id: string) => boolean };
   /** The frame started (again, after a reload). */
   readonly onStarted?: (frame: StartedFrame) => void;
+  /** What its item's pages may reach on this device (Pages, PEN-297 T7); none without. */
+  readonly access?: PageAccess;
 };
 
 /** The frame's runner URL, or null where frames can't run; `dispose` ends it. */
@@ -64,6 +66,7 @@ export async function startPluginFrame(
     item: { id: item.id, kind: item.kind, title: item.title },
     allowed: grant.permissions.includes('contentFrames'),
     viewer: () => viewer,
+    access: options.access,
   });
   let undo: (() => void) | null = null;
   const dispose = () => {

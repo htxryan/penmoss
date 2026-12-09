@@ -7,7 +7,16 @@
 import { MAX_QUICK_ACCESS } from '@penmoss/core/quick-access';
 import { displayTitle } from '@penmoss/core/titles';
 import { readTitle, setTitle } from '@penmoss/model/note';
-import type { KindInfo, KindView } from '@penmoss/plugins';
+import {
+  grantOfItems,
+  pageAccessItems,
+  pageAsks,
+  PAGES_ID,
+  type KindInfo,
+  type KindView,
+} from '@penmoss/plugins';
+import { PagePermissionsDialog } from './PageAccessDialog';
+import { plugins } from './service';
 import { Icon } from '@penmoss/ui/icons';
 import {
   useEffect,
@@ -273,6 +282,10 @@ function ItemPage({
   const quickAccess = useQuickAccess();
   const copyAgentReference = useCopyAgentReference();
   const [renaming, setRenaming] = useState(false);
+  const [permissions, setPermissions] = useState(false);
+  const notebook = useSource()?.id;
+  // A page's Page Permissions… (PEN-297 T7): what its page.json asks, allowed here or not.
+  const isPage = info.pluginId === PAGES_ID && notebook !== undefined;
   useCommand('note.delete', () => {
     const done = notes.deleteNote(id);
     if (!closeTabsOfTrashed([id])) navigate('/');
@@ -326,6 +339,15 @@ function ItemPage({
         >
           Copy Agent Reference
         </MenuItem>
+        {isPage ? (
+          <MenuItem
+            icon="sliders"
+            data-event="page.permissions.open"
+            onClick={() => setPermissions(true)}
+          >
+            Page Permissions…
+          </MenuItem>
+        ) : null}
         <div className="menu-sep" role="separator" />
         <MenuItem
           icon="pin"
@@ -354,6 +376,15 @@ function ItemPage({
     <>
       <AppBar title={displayTitle(title)} />
       {stripEnd ? createPortal(actions, stripEnd) : null}
+      {permissions && isPage ? (
+        <PagePermissionsDialog
+          items={pageAccessItems(pageAsks(open.replica.doc), plugins.pageGrant(notebook, id))}
+          onSave={(on) =>
+            plugins.setPageGrant(notebook, id, grantOfItems(pageAsks(open.replica.doc), on))
+          }
+          onClose={() => setPermissions(false)}
+        />
+      ) : null}
       <section
         ref={sectionRef}
         className="plugin-item"

@@ -3,12 +3,19 @@
  * runner sandboxed to scripts, signed for what the plug-in was allowed when it was turned on;
  * it starts with the plug-in's files and answers to the item's API.
  */
-import type { RegisteredPlugin } from '@penmoss/plugins';
+import {
+  answer as answerAccess,
+  pageAccessItems,
+  type PageAccessItem,
+  type RegisteredPlugin,
+} from '@penmoss/plugins';
 import { useEffect, useRef, useState } from 'react';
 import type * as Y from '@y/y';
 import { useSource } from '../../sources/hooks';
+import { PageAccessPrompt } from '../PageAccessDialog';
+import { webPageData } from '../page-data';
 import { plugins } from '../service';
-import { startPluginFrame, type FramePlatform } from '@penmoss/plugins/frame';
+import { startPluginFrame, type FramePlatform, type PageAccess } from '@penmoss/plugins/frame';
 import type { StartedFrame } from '@penmoss/plugin-runner/host';
 import { notePath, navigate } from '../../router';
 import { showToast } from '../../toasts/toasts';
@@ -59,6 +66,11 @@ export function PluginFrame({
   const state: State = current.key === key ? current : { key, at: 'opening' };
   // The link a frame asked to open, while Open Link? asks; further links wait for none.
   const [link, setLink] = useState<string | null>(null);
+  // What a page's page.json asks that this device never answered (PEN-297 T7), while it asks.
+  const [ask, setAsk] = useState<{
+    readonly items: readonly PageAccessItem[];
+    readonly answer: (allow: boolean) => void;
+  } | null>(null);
   const asking = useRef(false);
   const viewRef = useRef(view);
   const shownFrame = useRef<StartedFrame | null>(null);
@@ -71,6 +83,7 @@ export function PluginFrame({
     let live = true;
     let dispose: (() => void) | null = null;
     let closeOpen: (() => void) | null = null;
+    let offGrant: (() => void) | null = null;
     const platform: FramePlatform = {
       host: frameHost,
       sign: signFrame,
@@ -83,8 +96,37 @@ export function PluginFrame({
       try {
         const files = await pluginFiles(source, plugin);
         if (!live) return;
+        const notebook = source.id;
+        const grantText = () => JSON.stringify(plugins.pageGrant(notebook, item.id) ?? null);
+        let seen = grantText();
+        // Page Permissions… changed what it may reach: the viewer opens the page again.
+        offGrant = plugins.subscribe(() => {
+          const now = grantText();
+          if (now === seen) return;
+          seen = now;
+          shownFrame.current?.emit('page.reload', {});
+        });
+        const access: PageAccess = {
+          grant: () => plugins.pageGrant(notebook, item.id),
+          ask: (asks) =>
+            new Promise<void>((resolve) => {
+              setAsk({
+                items: pageAccessItems(asks),
+                answer: (allow) => {
+                  const next = answerAccess(plugins.pageGrant(notebook, item.id), asks, allow);
+                  // The page waiting on this answer opens with it: no reload.
+                  seen = JSON.stringify(next);
+                  plugins.setPageGrant(notebook, item.id, next);
+                  setAsk(null);
+                  resolve();
+                },
+              });
+            }),
+          data: webPageData(source),
+        };
         const started = await startPluginFrame({
           platform,
+          access,
           plugin: { id: plugin.id, name: plugin.manifest.name },
           grant,
           ...files,
@@ -143,6 +185,7 @@ export function PluginFrame({
       shownFrame.current = null;
       dispose?.();
       closeOpen?.();
+      offGrant?.();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` names what it depends on.
   }, [key, item.doc]);
@@ -176,6 +219,7 @@ export function PluginFrame({
         data-testid={testId}
         data-plugin={plugin.id}
       />
+      {ask && <PageAccessPrompt title={item.title} items={ask.items} onAnswer={ask.answer} />}
       {link && (
         <OpenLinkDialog
           name={plugin.manifest.name}

@@ -9,6 +9,8 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.JsonObjectBuilder
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
@@ -41,7 +43,31 @@ sealed interface ToPlugin {
      * notebook plug-in's files as the engine page read them, null for a shipped one's.
      */
     data class BlockPlugins(val plugins: List<BlockPlugin>) : ToPlugin
+
+    /**
+     * A page's grant on this phone (PEN-297 T7), sent before [Plugin]: the JSON the page wrote
+     * ([FromPlugin.SavePageGrant]), unread by Kotlin, or null when it was never answered.
+     */
+    data class PageGrant(val noteId: String, val grant: String?) : ToPlugin
+
+    /** The prompt's answer: Allow or Don't Allow. */
+    data class AccessAnswer(val noteId: String, val allow: Boolean) : ToPlugin
+
+    /** Page Permissions… opens: the page answers [FromPlugin.PagePermissions]. */
+    data class PagePermissions(val noteId: String) : ToPlugin
+
+    /** Page Permissions…' Save: the ids left on. */
+    data class SetPagePermissions(val noteId: String, val on: List<String>) : ToPlugin
+
+    /** A data call's answer, from the engine page: its result as JSON, or why there is none. */
+    data class DataReply(val id: Long, val result: String?, val error: String?) : ToPlugin
+
+    /** The notebook's notes changed: a base a page watches is queried again. */
+    data object DataChanged : ToPlugin
 }
+
+/** One thing a page asks (PEN-297 T7): a permission, or `host:<name>` for a site; on or off here. */
+data class PageAccessEntry(val id: String, val label: String, val host: Boolean, val on: Boolean)
 
 /** A plug-in whose blocks the note's editor page offers, and a notebook plug-in's files. */
 data class BlockPlugin(val pluginId: String, val files: JsonArray?)
@@ -71,6 +97,18 @@ sealed interface FromPlugin {
 
     /** The viewer shows, or couldn't; the kind's panels. */
     data class Shown(val noteId: String, val shown: Boolean, val why: String?, val panels: List<PluginPanel>) : FromPlugin
+
+    /** A page asks for what it was never answered (PEN-297 T7): Allow To…, Allow or Don't. */
+    data class AskAccess(val noteId: String, val title: String, val items: List<PageAccessEntry>) : FromPlugin
+
+    /** What the page asks, each on or off here, for Page Permissions…. */
+    data class PagePermissions(val noteId: String, val items: List<PageAccessEntry>) : FromPlugin
+
+    /** The page's new grant on this phone, to keep ([ToPlugin.PageGrant] sends it back). */
+    data class SavePageGrant(val noteId: String, val grant: String) : FromPlugin
+
+    /** A page's data call it was allowed, for the engine page's `pageData`; params as JSON. */
+    data class Data(val id: Long, val method: String, val params: String) : FromPlugin
 }
 
 object PluginProtocol {
@@ -83,6 +121,8 @@ object PluginProtocol {
     private val PLUGIN_ID = Regex("^[a-z0-9][a-z0-9.-]{0,99}$")
     private val KIND = Regex("^[a-z0-9][a-z0-9.-]{0,99}/[a-z0-9][a-z0-9-]{0,63}$")
     private val PANEL_ID = Regex("^[a-z0-9][a-z0-9-]{0,63}$")
+    private val DATA_METHOD = Regex("^(bases\\.query|notes\\.search|notes\\.read|tags\\.list)$")
+    private const val MAX_GRANT_CHARS = 8000
     private val HOST = Regex("^(\\*\\.)?([a-z0-9-]+\\.)+[a-z]{2,63}(:\\d{1,5})?$|^localhost(:\\d{1,5})?$")
 
     /** The most files, and characters of base64, a notebook plug-in's bundle may bring (20 MB). */
@@ -113,6 +153,32 @@ object PluginProtocol {
                 put("noteId", message.noteId)
                 put("view", message.view)
             }
+            is ToPlugin.PageGrant -> {
+                put("type", "pageGrant")
+                put("noteId", message.noteId)
+                put("grant", message.grant?.let(::JsonPrimitive) ?: JsonNull)
+            }
+            is ToPlugin.AccessAnswer -> {
+                put("type", "accessAnswer")
+                put("noteId", message.noteId)
+                put("allow", message.allow)
+            }
+            is ToPlugin.PagePermissions -> {
+                put("type", "pagePermissions")
+                put("noteId", message.noteId)
+            }
+            is ToPlugin.SetPagePermissions -> {
+                put("type", "setPagePermissions")
+                put("noteId", message.noteId)
+                putJsonArray("on") { message.on.forEach { add(it) } }
+            }
+            is ToPlugin.DataReply -> {
+                put("type", "dataReply")
+                put("id", message.id)
+                put("result", message.result?.let(::JsonPrimitive) ?: JsonNull)
+                put("error", message.error?.let(::JsonPrimitive) ?: JsonNull)
+            }
+            ToPlugin.DataChanged -> put("type", "dataChanged")
             is ToPlugin.BlockPlugins -> {
                 put("type", "blockPlugins")
                 putJsonArray("plugins") {
@@ -161,6 +227,28 @@ object PluginProtocol {
                         put("thread", message.thread)
                     }
                 }
+            }
+            is FromPlugin.AskAccess -> {
+                put("type", "askAccess")
+                put("noteId", message.noteId)
+                put("title", message.title)
+                putEntries(message.items)
+            }
+            is FromPlugin.PagePermissions -> {
+                put("type", "pagePermissions")
+                put("noteId", message.noteId)
+                putEntries(message.items)
+            }
+            is FromPlugin.SavePageGrant -> {
+                put("type", "savePageGrant")
+                put("noteId", message.noteId)
+                put("grant", message.grant)
+            }
+            is FromPlugin.Data -> {
+                put("type", "data")
+                put("id", message.id)
+                put("method", message.method)
+                put("params", message.params)
             }
             is FromPlugin.Shown -> {
                 put("type", "shown")
@@ -239,6 +327,24 @@ object PluginProtocol {
                     panels,
                 )
             }
+            "askAccess" -> FromPlugin.AskAccess(
+                value.string("noteId")?.takeIf(NOTE_ID::matches) ?: return null,
+                value.string("title") ?: return null,
+                value.entries() ?: return null,
+            )
+            "pagePermissions" -> FromPlugin.PagePermissions(
+                value.string("noteId")?.takeIf(NOTE_ID::matches) ?: return null,
+                value.entries() ?: return null,
+            )
+            "savePageGrant" -> FromPlugin.SavePageGrant(
+                value.string("noteId")?.takeIf(NOTE_ID::matches) ?: return null,
+                value.string("grant")?.takeIf { it.length <= MAX_GRANT_CHARS } ?: return null,
+            )
+            "data" -> FromPlugin.Data(
+                value.id() ?: return null,
+                value.string("method")?.takeIf(DATA_METHOD::matches) ?: return null,
+                value.string("params")?.takeIf { it.length <= 2000 } ?: return null,
+            )
             else -> null
         }
     }
@@ -282,6 +388,41 @@ object PluginProtocol {
                 }
                 ToPlugin.Panel(value.string("noteId")?.takeIf(NOTE_ID::matches) ?: return null, panel)
             }
+            "view" -> ToPlugin.View(
+                value.string("noteId")?.takeIf(NOTE_ID::matches) ?: return null,
+                value.string("view")?.takeIf { VIEW.matches(it) } ?: return null,
+            )
+            "pageGrant" -> ToPlugin.PageGrant(
+                value.string("noteId")?.takeIf(NOTE_ID::matches) ?: return null,
+                when (val raw = value["grant"]) {
+                    is JsonNull -> null
+                    is JsonPrimitive -> raw.takeIf { it.isString && it.content.length <= MAX_GRANT_CHARS }?.content ?: return null
+                    else -> return null
+                },
+            )
+            "accessAnswer" -> ToPlugin.AccessAnswer(
+                value.string("noteId")?.takeIf(NOTE_ID::matches) ?: return null,
+                (value["allow"] as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull ?: return null,
+            )
+            "pagePermissions" -> ToPlugin.PagePermissions(value.string("noteId")?.takeIf(NOTE_ID::matches) ?: return null)
+            "setPagePermissions" -> ToPlugin.SetPagePermissions(
+                value.string("noteId")?.takeIf(NOTE_ID::matches) ?: return null,
+                value.strings("on", 40) { it.length <= 300 } ?: return null,
+            )
+            "dataReply" -> ToPlugin.DataReply(
+                value.id() ?: return null,
+                when (val raw = value["result"]) {
+                    is JsonNull -> null
+                    is JsonPrimitive -> raw.takeIf { it.isString }?.content ?: return null
+                    else -> return null
+                },
+                when (val raw = value["error"]) {
+                    is JsonNull -> null
+                    is JsonPrimitive -> raw.takeIf { it.isString && it.content.length <= 500 }?.content ?: return null
+                    else -> return null
+                },
+            )
+            "dataChanged" -> ToPlugin.DataChanged
             else -> null
         }
     }
@@ -301,6 +442,34 @@ object PluginProtocol {
         }
         return true
     }
+
+    private val VIEW = Regex("^[a-z][a-z0-9-]{0,19}$")
+
+    private fun JsonObject.id(): Long? =
+        (this["id"] as? JsonPrimitive)?.takeIf { !it.isString }?.content?.toLongOrNull()
+
+    private fun JsonObject.entries(): List<PageAccessEntry>? =
+        (this["items"] as? JsonArray)?.takeIf { it.size <= 40 }?.map { entry ->
+            val item = entry as? JsonObject ?: return null
+            PageAccessEntry(
+                item.string("id") ?: return null,
+                item.string("label") ?: return null,
+                (item["host"] as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull ?: return null,
+                (item["on"] as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull ?: return null,
+            )
+        }
+
+    private fun JsonObjectBuilder.putEntries(items: List<PageAccessEntry>) =
+        putJsonArray("items") {
+            for (item in items) {
+                addJsonObject {
+                    put("id", item.id)
+                    put("label", item.label)
+                    put("host", item.host)
+                    put("on", item.on)
+                }
+            }
+        }
 
     private fun parse(raw: String): JsonObject? {
         val value = runCatching { Json.parseToJsonElement(raw) }.getOrNull() as? JsonObject ?: return null

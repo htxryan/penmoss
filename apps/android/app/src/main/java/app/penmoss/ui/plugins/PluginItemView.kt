@@ -36,7 +36,13 @@ import app.penmoss.ui.common.ConfirmDialog
 import app.penmoss.ui.common.Said
 import app.penmoss.ui.common.SnackbarTone
 import app.penmoss.ui.common.readableTheme
+import app.penmoss.data.throttled
+import app.penmoss.engine.bridge.PageAccessEntry
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 
 /**
@@ -68,6 +74,15 @@ internal class PluginItemPage(val graph: NotebookGraph, val id: String) {
     /** The link a frame asked to open, while Open Link? asks (A1820); others meanwhile are dropped. */
     var link by mutableStateOf<String?>(null)
 
+    /** A page's prompt while it asks (PEN-297 T7), and Page Permissions…' list while it shows. */
+    var ask by mutableStateOf<FromPlugin.AskAccess?>(null)
+    var permissions by mutableStateOf<List<PageAccessEntry>?>(null)
+
+    /** Page Permissions…: the page answers with what it asks, each on or off here. */
+    fun askPermissions() {
+        channel.send(PluginProtocol.encode(ToPlugin.PagePermissions(id)))
+    }
+
     fun showPanel(next: String?) {
         panel = next
         channel.send(PluginProtocol.encode(ToPlugin.Panel(id, next)))
@@ -87,8 +102,17 @@ internal fun PluginItemView(
     // Which plug-in shows it, with a notebook plug-in's files as the engine page read them.
     LaunchedEffect(page, plugin.id, plugin.folder) {
         val files = if (plugin.shipped) null else plugin.folder?.let { graph.api.pluginBundle(it) }
+        // What a page may reach on this phone (PEN-297 T7), before its frames open.
+        page.channel.send(PluginProtocol.encode(ToPlugin.PageGrant(page.id, graph.store.settings.pageGrant(page.id))))
         page.channel.send(PluginProtocol.encode(ToPlugin.Plugin(page.id, kind, plugin.id, files)))
     }
+    // The notebook's notes changed: a base a page watches is queried again.
+    LaunchedEffect(page) {
+        graph.database.throttled("notes") { Unit }.drop(1).collect {
+            page.channel.send(PluginProtocol.encode(ToPlugin.DataChanged))
+        }
+    }
+    val scope = rememberCoroutineScope()
     // The app's theme, as the editor's page gets it (A305): the frames follow it.
     val appearance by graph.device.appearance.collectAsStateWithLifecycle()
     val dark = appearance.isDark(isSystemInDarkTheme())
@@ -149,6 +173,20 @@ internal fun PluginItemView(
                         }
                         // Taken by the page's listener as it registers each frame.
                         is FromPlugin.Frame -> Unit
+                        is FromPlugin.AskAccess -> page.ask = own
+                        is FromPlugin.PagePermissions -> page.permissions = own.items
+                        is FromPlugin.SavePageGrant -> scope.launch { graph.store.settings.keepPageGrant(own.noteId, own.grant) }
+                        // A data call the page was allowed: the engine page answers it.
+                        is FromPlugin.Data -> scope.launch {
+                            val reply = try {
+                                ToPlugin.DataReply(own.id, graph.api.pageData(own.method, own.params), null)
+                            } catch (error: CancellationException) {
+                                throw error
+                            } catch (error: Exception) {
+                                ToPlugin.DataReply(own.id, null, error.message?.take(500) ?: "This phone couldn’t answer")
+                            }
+                            page.channel.send(PluginProtocol.encode(reply))
+                        }
                     }
                 },
                 onRendererGone = { page.shown = false },
@@ -165,6 +203,19 @@ internal fun PluginItemView(
         },
         modifier = Modifier.fillMaxSize().testTag("pluginItemViewer"),
     )
+    page.ask?.let { ask ->
+        PageAccessDialog(ask.title, ask.items) { allow ->
+            page.ask = null
+            page.channel.send(PluginProtocol.encode(ToPlugin.AccessAnswer(ask.noteId, allow)))
+        }
+    }
+    page.permissions?.let { items ->
+        PagePermissionsDialog(
+            items,
+            onSave = { on -> page.channel.send(PluginProtocol.encode(ToPlugin.SetPagePermissions(page.id, on))) },
+            onDismiss = { page.permissions = null },
+        )
+    }
     page.link?.let { url ->
         val context = LocalContext.current
         OpenLinkDialog(plugin.name, url, onOpen = {

@@ -384,6 +384,8 @@ export const DIALOG_NAMES: readonly string[] = [
   'pluginRename',
   // New Page… and New <Kind>… (PEN-297 T6): a name, a start, and a base for a Dashboard.
   'newPage',
+  'pageAccess',
+  'pagePermissions',
   'newItem',
   // A tag's description (A1677): its menu, the description, Generate All, no provider.
   'tagMenu',
@@ -1245,6 +1247,13 @@ export const CLICK_NAMES: readonly string[] = [
   'page.new.describe',
   'page.new.cancel',
   'page.new.create',
+  // A page's access (PEN-297 T7): the prompt, and Page Permissions… in its More.
+  'page.access.allow',
+  'page.access.deny',
+  'page.permissions.open',
+  'page.permissions.toggle',
+  'page.permissions.cancel',
+  'page.permissions.save',
   // New <Kind>… for another maker's kind: the same dialog.
   'plugin.new-item.name',
   'plugin.new-item.describe',

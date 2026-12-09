@@ -3,14 +3,35 @@
  * runs its item's own files (`frames.page`), and gets the runner URL to put in an iframe of its
  * own. The page is started by the app, not by the viewer: it says hello to the app's window with
  * its own token, which the viewer never sees, so the viewer can't take the page's port. A page
- * is sealed (no network) until T7 lets a page ask for hosts.
+ * is sealed unless its page.json asks for the notebook's data or sites and this device allowed
+ * them (PEN-297 T7): the first time it asks for something, the platform asks you.
  */
 import { readItemFiles, readItemText } from '@penmoss/model/item';
 import { FrameError, type Handler, type StartedFrame } from '@penmoss/plugin-runner/host';
 import type { FrameHost } from '@penmoss/plugin-runner/host';
 import type { FrameTheme } from '@penmoss/plugin-runner/protocol';
 import type * as Y from '@y/y';
+import {
+  allowedOf,
+  NO_ASKS,
+  pageAsks,
+  unanswered,
+  type PageAsks,
+  type PageGrant,
+} from '../page-access';
+import { pageDataHandlers, type PageData } from '../page-data';
 import { storageHandlers } from './item-api';
+
+/**
+ * What a page may reach on this device (PEN-297 T7): its grant here, the prompt for what it asks
+ * that was never answered (the platform keeps the answer, so `grant` gives it after), and the
+ * notebook's data as this device holds it.
+ */
+export interface PageAccess {
+  readonly grant: () => PageGrant | undefined;
+  readonly ask: (asks: PageAsks) => Promise<void>;
+  readonly data: PageData | null;
+}
 
 /** A page's entry when its page.json names none. */
 const DEFAULT_ENTRY = 'index.html';
@@ -85,18 +106,41 @@ export function pageFrames(options: {
   readonly item: { readonly id: string; readonly kind: string; readonly title: string };
   readonly allowed: boolean;
   readonly viewer: () => StartedFrame | null;
+  readonly access?: PageAccess | undefined;
 }): { readonly handlers: Record<string, Handler>; readonly dispose: () => void } {
   // The newest few: a viewer that reloads its page makes a new frame each time.
   const made: (() => void)[] = [];
+  const { access } = options;
+  // One prompt at a time: a viewer reloading while it shows waits for the same answer.
+  let asking: Promise<void> | null = null;
+  const allowedNow = (): PageAsks =>
+    access ? allowedOf(pageAsks(options.doc), access.grant()) : NO_ASKS;
   const handlers: Record<string, Handler> = {
     'frames.page': async (params) => {
       if (!options.allowed) {
         throw new FrameError('not_allowed', 'It needs Show Content of Its Own.');
       }
       const { platform } = options;
-      const signed = await platform.sign({ kind: 'page', network: [], frames: false });
+      if (access) {
+        const asked = unanswered(pageAsks(options.doc), access.grant());
+        if (asked) {
+          asking ??= access.ask(asked).finally(() => {
+            asking = null;
+          });
+          await asking;
+        }
+      }
+      const network = allowedNow().network;
+      const signed = await platform.sign({ kind: 'page', network, frames: false });
       if (!signed) throw new FrameError('failed', 'Pages can’t open here.');
-      const undo = platform.host().expect(signed.token, {
+      let page: StartedFrame | null = null;
+      const data = pageDataHandlers({
+        data: access?.data ?? null,
+        // What it may reach now, network aside (its CSP is fixed when it starts).
+        allowed: allowedNow,
+        emit: (event, payload) => page?.emit(event, payload),
+      });
+      const forget = platform.host().expect(signed.token, {
         start: {
           kind: 'page',
           entry: entryOf(options.doc),
@@ -105,8 +149,12 @@ export function pageFrames(options: {
           context: { item: options.item },
           ...scrollOf(params),
         },
+        onStarted: (frame) => {
+          page = frame;
+        },
         handlers: {
           ...storageHandlers(options.doc),
+          ...data.handlers,
           'frame.problem': (problem) => {
             options.viewer()?.emit('page.problem', problem);
             return null;
@@ -118,9 +166,13 @@ export function pageFrames(options: {
           },
         },
       });
-      made.push(undo);
+      made.push(() => {
+        data.dispose();
+        forget();
+      });
       if (made.length > MAX_PAGE_FRAMES) made.shift()?.();
-      return { url: signed.url };
+      // The sites its CSP lets through, for the viewer to say (none: sealed).
+      return { url: signed.url, network };
     },
   };
   return {
