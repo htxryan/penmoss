@@ -19,8 +19,11 @@ import type {
 } from '@penmoss/core/analytics';
 import type {
   BrowseError,
+  BrowseResult,
+  FetchedPlugin,
   GitHubOwner,
   GitHubRepo,
+  PluginOrigin,
   RepoFolders,
   RepoList,
 } from '@penmoss/git-notebook/github-browse';
@@ -34,6 +37,7 @@ import type {
 
 export type {
   BrowseError,
+  FetchedPlugin,
   GitHubOwner,
   GitHubRepo,
   RepoFolder,
@@ -299,6 +303,10 @@ export interface DesktopGit {
   readonly github: DesktopGitHubBrowse;
 }
 
+/** A plug-in call's answer (PEN-296 T9): a public repository needs no sign-in, so no `via`. */
+export type GitHubPluginAnswer<T> = BrowseResult<T>;
+export type { PluginOrigin };
+
 /** Which sign-in a browse call used: git's own, or Penmoss's (T82). */
 export type GitHubVia = 'git' | 'penmoss';
 
@@ -339,6 +347,19 @@ export interface DesktopGitHubBrowse {
   ): Promise<GitHubAnswer<GitHubRepo> | null>;
   /** Whose git's own GitHub sign-in is; null when git has none (A1617). */
   gitLogin?(): Promise<string | null>;
+  /**
+   * What a repository (`owner/name` or its address) offers as a plug-in now: its latest release,
+   * else its default branch's head (Check for Updates, PEN-296 T9).
+   */
+  pluginLatest?(
+    repo: string,
+    account?: GitHubAccountChoice,
+  ): Promise<GitHubPluginAnswer<PluginOrigin> | null>;
+  /** A repository's plug-in, downloaded (Install from GitHub, PEN-296 T9); at most 20 MB. */
+  plugin?(
+    repo: string,
+    account?: GitHubAccountChoice,
+  ): Promise<GitHubPluginAnswer<FetchedPlugin> | null>;
   /** Sign in with GitHub (T82, A1170). */
   readonly signIn: DesktopGitHubSignIn;
 }

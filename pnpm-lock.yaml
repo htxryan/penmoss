@@ -739,6 +739,9 @@ importers:
       '@penmoss/model':
         specifier: workspace:*
         version: link:../model
+      '@penmoss/plugins':
+        specifier: workspace:*
+        version: link:../plugins
       '@y/prosemirror':
         specifier: 2.0.0-15
         version: 2.0.0-15(@y/protocols@1.0.6-rc.1(@y/y@14.0.0-rc.29))(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-transform@1.12.2)(prosemirror-view@1.42.6)
@@ -752,9 +755,6 @@ importers:
       '@penmoss/embed':
         specifier: workspace:*
         version: link:../embed
-      '@penmoss/plugins':
-        specifier: workspace:*
-        version: link:../plugins
       '@types/node':
         specifier: 24.19.2
         version: 24.19.2

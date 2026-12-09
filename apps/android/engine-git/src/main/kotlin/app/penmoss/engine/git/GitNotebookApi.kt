@@ -30,6 +30,8 @@ import app.penmoss.engine.api.ClipRead
 import app.penmoss.engine.api.DailyNoteRef
 import app.penmoss.engine.api.DeviceSettingsReply
 import app.penmoss.engine.api.CreatedBase
+import app.penmoss.engine.api.PluginInstalled
+import app.penmoss.engine.api.PluginPreview
 import app.penmoss.engine.api.PluginsSummary
 import app.penmoss.engine.api.NewBaseChoice
 import app.penmoss.engine.api.NewBaseGuide
@@ -207,6 +209,20 @@ class GitNotebookApi(
 
     override suspend fun removePlugin(folder: String) {
         call("removePlugin") { put("folder", folder) }
+    }
+
+    override suspend fun pluginPreview(archive: ByteArray, kind: String, origin: String, states: String): PluginPreview =
+        read("pluginPreview", PluginPreview.serializer(), pluginArgs(archive, kind, origin, states))
+
+    override suspend fun installPlugin(archive: ByteArray, kind: String, origin: String, states: String): PluginInstalled =
+        read("installPlugin", PluginInstalled.serializer(), pluginArgs(archive, kind, origin, states))
+
+    /** An archive from GitHub as the engine page takes it: its bytes in base64. */
+    private fun pluginArgs(archive: ByteArray, kind: String, origin: String, states: String) = buildJsonObject {
+        put("archive", java.util.Base64.getEncoder().encodeToString(archive))
+        put("kind", kind)
+        put("origin", origin)
+        put("states", states)
     }
 
     override suspend fun guideNewBase(source: NewBaseSource, choice: NewBaseChoice?): NewBaseGuide =

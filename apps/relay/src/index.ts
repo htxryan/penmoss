@@ -55,6 +55,8 @@ const ADD_CALLS = new Set([
   'owners',
   'create',
   'gitLogin',
+  'pluginLatest',
+  'plugin',
   'status',
   'save',
   'remove',

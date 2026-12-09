@@ -15,14 +15,19 @@ import { githubInit } from '@penmoss/core/github-rest';
 import { TOKEN_MESSAGES, tokenIsWhole } from '@penmoss/core/feedback-github';
 import { ulid } from '@penmoss/core/ids';
 import {
+  fetchedPlugin,
   GitHubBrowse,
+  pluginToWire,
   type BrowseError,
+  type BrowseResult,
+  type WirePlugin,
   type GitHubOwner,
   type GitHubRepo,
   type RepoFolders,
   type RepoList,
 } from '@penmoss/git-notebook/github-browse';
 import { remoteParts } from '@penmoss/git-notebook/remote';
+import { parseRepo, type PluginOrigin } from '@penmoss/plugins/origin';
 import { checkPlace, placeKey, type Place } from './config';
 import { makeNotebookFile, notebookFileOf, type GitHubCall } from './github-api';
 import { ownerTokenFrom, type AppTokens, type OwnerToken } from './github-auth';
@@ -516,6 +521,47 @@ export class AddBridge {
     if (!fresh) return null;
     keepOwnerToken(this.options.blobs, fresh);
     return fresh.token;
+  }
+
+  /**
+   * A token for a plug-in's repository (PEN-296 T9): the account's, else the App's when it is
+   * installed there; null for none, which reaches a public repository.
+   */
+  private async pluginToken(
+    repo: unknown,
+    account: unknown,
+  ): Promise<{ name: string; token: string | null } | { ok: false; error: BrowseError }> {
+    const name = typeof repo === 'string' ? parseRepo(repo) : null;
+    if (!name) {
+      return {
+        ok: false,
+        error: { reason: 'invalid', message: 'Give a repository as owner/name or its address.' },
+      };
+    }
+    if (account !== undefined) {
+      const token = this.tokenOf(typeof account === 'string' ? account : null);
+      return token ? { name, token } : this.noAccount();
+    }
+    const token = await this.options.app?.token(name).catch(() => null);
+    return { name, token: token ?? null };
+  }
+
+  /** What a repository offers as a plug-in now, for Check for Updates (PEN-296 T9). */
+  async pluginLatest(repo: unknown, account?: unknown): Promise<BrowseResult<PluginOrigin>> {
+    const access = await this.pluginToken(repo, account);
+    if ('ok' in access) return access;
+    const offer = await this.options.browse.pluginOffer(access.token, access.name);
+    return offer.ok ? { ok: true, value: offer.value.origin } : offer;
+  }
+
+  /** A repository's plug-in for Install from GitHub (PEN-296 T9), its files in base64. */
+  async plugin(repo: unknown, account?: unknown): Promise<BrowseResult<WirePlugin>> {
+    const access = await this.pluginToken(repo, account);
+    if ('ok' in access) return access;
+    const offer = await this.options.browse.pluginOffer(access.token, access.name);
+    if (!offer.ok) return offer;
+    const got = await this.options.browse.plugin(access.token, offer.value);
+    return got.ok ? { ok: true, value: pluginToWire(fetchedPlugin(got.value)) } : got;
   }
 
   private noApp(): { ok: false; error: BrowseError } {

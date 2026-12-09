@@ -390,6 +390,8 @@ data class PluginSummary(
     val description: String,
     val shipped: Boolean,
     val folder: String? = null,
+    /** Where Install from GitHub took it from (PEN-296 T9). */
+    val origin: PluginOriginSummary? = null,
     /** `on`, `off` or `paused` (asks for more than it was allowed). */
     val status: String,
     val adds: String,
@@ -402,6 +404,41 @@ data class PluginSummary(
     /** Its block types as Search's actions offer them in a note (PEN-296 T5), but Excalidraw's. */
     val inserts: List<PluginBlockInsert> = emptyList(),
 )
+
+/**
+ * Where Install from GitHub took a plug-in from (PEN-296 T9): its repository, and the release (or
+ * the branch and commit); [version] names it (`v0.2.0`, `main @1a2b3c4`).
+ */
+@Serializable
+data class PluginOriginSummary(
+    val repo: String,
+    val release: String? = null,
+    val branch: String? = null,
+    val commit: String? = null,
+    val version: String = "",
+)
+
+/** What a plug-in from GitHub adds and asks (PEN-296 T9), as the engine page read its archive. */
+@Serializable
+data class PluginPreview(
+    val id: String,
+    val name: String,
+    val author: String,
+    val description: String,
+    val version: String,
+    val repo: String,
+    val adds: String,
+    val asks: List<String> = emptyList(),
+    /** What it asks beyond what the one in the notebook did. */
+    val more: List<String> = emptyList(),
+    val bytes: Long = 0,
+    /** One of this id is in the notebook already: installing it updates it. */
+    val update: Boolean = false,
+)
+
+/** An installed plug-in's id and its folder in `.penmoss/plugins`. */
+@Serializable
+data class PluginInstalled(val id: String, val folder: String)
 
 /** A block type as the palette offers it (PEN-296 T5): `Insert: …`, and the slash item that inserts one. */
 @Serializable

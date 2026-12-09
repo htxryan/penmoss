@@ -15,12 +15,15 @@ import {
   type ManifestProblem,
   type PanelManifest,
 } from './manifest';
+import { parseOrigin, type PluginOrigin } from './origin';
 import { pluginStatus, type PluginStates, type PluginStatus } from './state';
 
 /** A plug-in folder read from the notebook: its folder name and its manifest's text. */
 export interface NotebookPluginSource {
   readonly folder: string;
   readonly manifest: string | null;
+  /** Its `penmoss-origin.json`'s text, when Install from GitHub put it there (T9). */
+  readonly origin?: string | null;
 }
 
 export interface RegisteredPlugin {
@@ -29,6 +32,8 @@ export interface RegisteredPlugin {
   readonly shipped: boolean;
   /** The folder in `.penmoss/plugins/` (notebook plug-ins only). */
   readonly folder?: string;
+  /** Where Install from GitHub took it from (T9). */
+  readonly origin?: PluginOrigin;
   readonly status: PluginStatus;
 }
 
@@ -111,11 +116,13 @@ export class PluginRegistry {
         continue;
       }
       ids.add(result.manifest.id);
+      const origin = parseOrigin(source.origin);
       plugins.push({
         id: result.manifest.id,
         manifest: result.manifest,
         shipped: false,
         folder: source.folder,
+        ...(origin ? { origin } : {}),
         status: pluginStatus(result.manifest, false, states),
       });
     }

@@ -5,12 +5,13 @@
  * Reading them runs nothing; each device decides whether to turn one on (P4).
  */
 import { validItemPath } from '@penmoss/model/item';
+import { ORIGIN_FILE } from '@penmoss/plugins/origin';
 import type { Layout } from './layout';
 import type { GitTransport } from './transport';
 
 const PLUGIN_MANIFEST = 'penmoss-plugin.json';
 /** The most a plug-in folder holds (T9's limit). */
-const MAX_PLUGIN_BYTES = 20 * 1024 * 1024;
+export const MAX_PLUGIN_BYTES = 20 * 1024 * 1024;
 const FOLDER = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 
 /** A folder in `.penmoss/plugins/`: its name, and its files (path inside it → git blob id). */
@@ -20,7 +21,7 @@ interface PluginFolder {
 }
 
 /** Whether `folder` may name a plug-in's folder: lower case, as plug-in ids are. */
-function validPluginFolder(folder: string): boolean {
+export function validPluginFolder(folder: string): boolean {
   return FOLDER.test(folder) && !folder.includes('..');
 }
 
@@ -49,16 +50,26 @@ export async function readPluginManifests(
   git: GitTransport,
   layout: Layout,
   head: string,
-): Promise<{ folder: string; manifest: string | null }[]> {
+): Promise<{ folder: string; manifest: string | null; origin?: string }[]> {
   const folders = pluginFolders(layout, await git.list(head));
-  const paths = folders
-    .filter((f) => f.files.has(PLUGIN_MANIFEST))
-    .map((f) => `${layout.plugins}${f.folder}/${PLUGIN_MANIFEST}`);
+  const paths = folders.flatMap((f) =>
+    [PLUGIN_MANIFEST, ORIGIN_FILE]
+      .filter((name) => f.files.has(name))
+      .map((name) => `${layout.plugins}${f.folder}/${name}`),
+  );
   const bytes = paths.length > 0 ? await git.read(head, paths) : new Map<string, Uint8Array>();
   const decoder = new TextDecoder();
+  const textOf = (folder: string, name: string) => {
+    const data = bytes.get(`${layout.plugins}${folder}/${name}`);
+    return data ? decoder.decode(data) : null;
+  };
   return folders.map((f) => {
-    const data = bytes.get(`${layout.plugins}${f.folder}/${PLUGIN_MANIFEST}`);
-    return { folder: f.folder, manifest: data ? decoder.decode(data) : null };
+    const origin = textOf(f.folder, ORIGIN_FILE);
+    return {
+      folder: f.folder,
+      manifest: textOf(f.folder, PLUGIN_MANIFEST),
+      ...(origin !== null ? { origin } : {}),
+    };
   });
 }
 

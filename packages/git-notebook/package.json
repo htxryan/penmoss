@@ -17,6 +17,7 @@
     "./layout": "./src/layout.ts",
     "./github": "./src/github.ts",
     "./github-browse": "./src/github-browse.ts",
+    "./plugin-archive": "./src/plugin-archive.ts",
     "./remote": "./src/node/remote.ts"
   },
   "scripts": {
@@ -28,13 +29,13 @@
   "dependencies": {
     "@penmoss/core": "workspace:*",
     "@penmoss/model": "workspace:*",
+    "@penmoss/plugins": "workspace:*",
     "@y/prosemirror": "2.0.0-15",
     "@y/y": "14.0.0-rc.29"
   },
   "devDependencies": {
     "@cf-wasm/photon": "0.4.0",
     "@penmoss/embed": "workspace:*",
-    "@penmoss/plugins": "workspace:*",
     "@types/node": "24.19.2",
     "fast-check": "4.10.2",
     "vitest": "5.0.5"

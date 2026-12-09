@@ -126,6 +126,10 @@ export interface NotebookPlugins {
   kinds(): Promise<readonly AgentKind[]>;
   /** Changes which are on here, and what they were allowed. */
   change(change: (states: PluginStates) => PluginStates): Promise<void>;
+  /** Writes a plug-in's folder in `.penmoss/plugins/` (Install from GitHub, T9), or removes it (null). */
+  setFolder(folder: string, files: ReadonlyMap<string, Uint8Array> | null): Promise<void>;
+  /** A token for GitHub's API: the notebook's own when its remote is on github.com, else none. */
+  githubToken(): Promise<string | null>;
 }
 
 export interface NotebookSession {

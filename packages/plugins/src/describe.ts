@@ -4,6 +4,7 @@
  */
 import { networkWords, permissionWords } from './state';
 import { blockTypes, DRAWING_ITEM } from './blocks';
+import { originVersion, type PluginOrigin } from './origin';
 import type { PluginRegistry, RegisteredPlugin } from './registry';
 
 /** What a plug-in adds, in a few words: “Page items, 1 command”. */
@@ -36,6 +37,8 @@ interface PluginSummary {
   readonly description: string;
   readonly shipped: boolean;
   readonly folder: string | null;
+  /** Where Install from GitHub took it from (PEN-296 T9), and that version's name. */
+  readonly origin: (PluginOrigin & { readonly version: string }) | null;
   readonly status: 'on' | 'off' | 'paused';
   readonly adds: string;
   readonly asks: readonly string[];
@@ -85,6 +88,7 @@ export function describeRegistry(registry: PluginRegistry): RegistrySummary {
       description: plugin.manifest.description,
       shipped: plugin.shipped,
       folder: plugin.folder ?? null,
+      origin: plugin.origin ? { ...plugin.origin, version: originVersion(plugin.origin) } : null,
       status: plugin.status,
       adds: pluginAdds(plugin),
       asks: pluginAsks(plugin),

@@ -106,6 +106,8 @@ export const GITHUB_CALLS = [
   'githubOwners',
   'githubCreate',
   'githubGitLogin',
+  'githubPluginLatest',
+  'githubPlugin',
   'githubSignInStatus',
   'githubSignInStart',
   'githubSignInCancel',
@@ -495,6 +497,10 @@ export class GitHost {
         return this.browse.create(a, b, c);
       case 'githubGitLogin':
         return this.browse.gitLogin();
+      case 'githubPluginLatest':
+        return this.browse.pluginLatest(a, b);
+      case 'githubPlugin':
+        return this.browse.plugin(a, b);
       case 'githubSignInStatus':
         return {
           available: this.offerSignIn && this.signIn.available,

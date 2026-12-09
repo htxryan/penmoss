@@ -2,7 +2,9 @@
  * `penmoss page` and `penmoss plugin` (PEN-296 T5): Pages' items from the command line, and the
  * notebook's plug-ins on this computer's CLI, a device of its own.
  */
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { zipOf } from '../../git-notebook/test/support/archives';
+import { FakeGitHubBrowse } from '../../git-notebook/test/support/fake-github-browse';
 import {
   machine as machineAt,
   MemoryHosts,
@@ -138,5 +140,118 @@ describe('penmoss plugin', () => {
     const missing = await cli(['plugin', 'on', 'com.example.none']);
     expect(missing.code).toBe(4);
     expect(missing.stderr).toContain('The notebook has no plug-in com.example.none.');
+  });
+});
+
+describe('penmoss plugin install and remove (PEN-296 T9)', () => {
+  const github = new FakeGitHubBrowse({ token: 'gho_unused', login: 'ryan' });
+  let served: { origin: string; close: () => Promise<void> };
+  beforeAll(async () => {
+    served = await github.serve();
+  });
+  afterAll(() => served.close());
+  const manifest = (version: string, network: string[]) =>
+    JSON.stringify({ ...(JSON.parse(TIMELINE) as object), version, network });
+
+  it('installs a repository’s latest release into the notebook, updates it, and removes it', async () => {
+    github.reset();
+    const repo = {
+      owner: 'jo',
+      name: 'timeline',
+      visibility: 'public' as const,
+      files: { 'README.md': 'source' },
+      releases: [
+        {
+          tag: 'v0.1.0',
+          assets: {
+            'penmoss-plugin.zip': zipOf({
+              'penmoss-plugin.json': manifest('0.1.0', ['api.example.com']),
+              'viewer.html': '<p>Timeline</p>',
+            }),
+          },
+        },
+      ],
+    };
+    github.repos.push(repo);
+    const env = { cliEnv: { PENMOSS_TEST_GITHUB_API: served.origin } };
+    const url = hosts.url('install');
+    const cli = machine('m');
+    await cli(['notebook', 'add', url, '--name', 'nb']);
+
+    const installed = await cli(['plugin', 'install', 'https://github.com/jo/timeline'], env);
+    expect(installed.code, installed.stderr).toBe(0);
+    expect(installed.stdout).toContain(
+      'Installed Timeline v0.1.0 from github.com/jo/timeline into the notebook.',
+    );
+    expect(installed.stdout).toContain('Once on, it may: Read Your Bases, Reach api.example.com.');
+    expect(installed.stdout).toContain(
+      'Turn it on here with: penmoss plugin on com.example.timeline',
+    );
+    // No token went anywhere: the notebook isn't on github.com.
+    expect(github.requests.every((request) => !request.auth)).toBe(true);
+
+    // It is in the notebook, so another computer has it, off, with where it came from.
+    const other = machine('other');
+    await other(['notebook', 'add', url, '--name', 'nb']);
+    const listed = await other(['plugin', 'list']);
+    expect(listed.stdout).toMatch(
+      /com\.example\.timeline {2}Timeline 0\.1\.0 {2}off {2}\(github\.com\/jo\/timeline, v0\.1\.0\)/,
+    );
+    expect((await other(['plugin', 'on', 'com.example.timeline'])).code).toBe(0);
+
+    // A new release that asks for more: an update, which pauses it where it was on.
+    repo.releases.push({
+      tag: 'v0.2.0',
+      assets: {
+        'penmoss-plugin.zip': zipOf({
+          'penmoss-plugin.json': manifest('0.2.0', ['api.example.com', 'cdn.example.com']),
+          'viewer.html': '<p>Timeline 2</p>',
+        }),
+      },
+    });
+    const updated = await cli(['plugin', 'install', 'jo/timeline', '--json'], env);
+    expect(updated.code, updated.stderr).toBe(0);
+    expect(updated.json()).toMatchObject({
+      id: 'com.example.timeline',
+      folder: 'com.example.timeline',
+      version: 'v0.2.0',
+      update: true,
+      more: ['Reach cdn.example.com'],
+    });
+    await other(['notebook', 'sync', 'nb']);
+    expect((await other(['plugin', 'list'])).stdout).toMatch(
+      /com\.example\.timeline .*0\.2\.0 {2}paused/,
+    );
+
+    const removed = await cli(['plugin', 'remove', 'com.example.timeline']);
+    expect(removed.code, removed.stderr).toBe(0);
+    expect(removed.stdout).toBe(
+      'Removed Timeline from the notebook, so from every device that has it.\n',
+    );
+    await other(['notebook', 'sync', 'nb']);
+    expect((await other(['plugin', 'list'])).stdout).not.toContain('com.example.timeline');
+  });
+
+  it('says why when it can’t, and never removes Penmoss’s own', async () => {
+    github.reset();
+    const env = { cliEnv: { PENMOSS_TEST_GITHUB_API: served.origin } };
+    const cli = machine('m');
+    await cli(['notebook', 'add', hosts.url('refusals'), '--name', 'nb']);
+    const missing = await cli(['plugin', 'install', 'jo/missing'], env);
+    expect(missing.code).not.toBe(0);
+    expect(missing.stderr).toContain('GitHub has no such repository');
+    const odd = await cli(['plugin', 'install', 'not a repository'], env);
+    expect(odd.stderr).toContain('Give a repository as owner/name or its address.');
+    const elsewhere = await cli(['plugin', 'install', 'jo/x'], {
+      cliEnv: { PENMOSS_TEST_GITHUB_API: 'https://example.com' },
+    });
+    expect(elsewhere.stderr).toContain(
+      'PENMOSS_TEST_GITHUB_API must be an http address on this machine',
+    );
+    const own = await cli(['plugin', 'remove', 'app.penmoss.pages']);
+    expect(own.stderr).toContain('Pages comes with Penmoss, so it can’t be removed.');
+    expect((await cli(['plugin', 'remove', 'com.example.none'])).stderr).toContain(
+      'The notebook has no plug-in com.example.none.',
+    );
   });
 });

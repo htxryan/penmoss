@@ -123,6 +123,10 @@ const git = {
         accountArg(account),
       ),
     gitLogin: () => invoke('gitGithubGitLogin'),
+    // Install from GitHub and Check for Updates (PEN-296 T9).
+    pluginLatest: (repo, account) =>
+      invoke('gitGithubPluginLatest', String(repo), accountArg(account)),
+    plugin: (repo, account) => invoke('gitGithubPlugin', String(repo), accountArg(account)),
     // Sign in with GitHub (T82, A1170): the code to enter and the outcome, never the token.
     signIn: {
       status: () => invoke('githubSignInStatus'),

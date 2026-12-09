@@ -18,8 +18,13 @@
  * so every copy on the phone is replaced from git instead of being merged into nothing.
  */
 import { isPluginKind } from '@penmoss/model/item';
+import { unpackPlugin } from '@penmoss/git-notebook/plugin-archive';
 import {
   describeRegistry,
+  originVersion,
+  parseOrigin,
+  pluginAdds,
+  pluginAsks,
   PluginRegistry,
   SHIPPED,
   SHIPPED_TEMPLATES,
@@ -447,6 +452,60 @@ export class LocalServer {
         const states = parseStates(typeof args['states'] === 'string' ? args['states'] : null);
         const registry = new PluginRegistry(SHIPPED, await this.engine.notebookPlugins(), states);
         return done(describeRegistry(registry));
+      }
+      // Install from GitHub on the phone (PEN-296 T9): the app downloads the archive (its token
+      // stays in Kotlin) and hands it here, where the web's own code reads it. `pluginPreview` says
+      // what it adds and asks (and, for an update, what it asks beyond what it had);
+      // `installPlugin` reads it again and puts it in the notebook, pushed at once.
+      case 'pluginPreview':
+      case 'installPlugin': {
+        const archive = args['archive'];
+        const kind = args['kind'];
+        const origin = parseOrigin(typeof args['origin'] === 'string' ? args['origin'] : null);
+        if (typeof archive !== 'string' || (kind !== 'zip' && kind !== 'tar.gz') || !origin) {
+          return refusal(400, 'invalid_request', 'archive, kind and origin are needed');
+        }
+        const unpacked = await unpackPlugin({ kind, bytes: fromBase64(archive) }, origin);
+        if (!unpacked.ok) return refusal(422, unpacked.error.reason, unpacked.error.message);
+        const plugin = unpacked.value;
+        const states = parseStates(typeof args['states'] === 'string' ? args['states'] : null);
+        const there = new PluginRegistry(SHIPPED, await this.engine.notebookPlugins(), states).get(
+          plugin.manifest.id,
+        );
+        const folder = there?.folder ?? plugin.manifest.id;
+        if (op === 'installPlugin') {
+          try {
+            await this.engine.setPluginFolder(folder, plugin.files);
+          } catch (error) {
+            return refusal(
+              409,
+              'plugin_not_installed',
+              error instanceof Error ? error.message : String(error),
+            );
+          }
+          return done({ id: plugin.manifest.id, folder });
+        }
+        const registered = {
+          id: plugin.manifest.id,
+          manifest: plugin.manifest,
+          shipped: false,
+          status: 'off' as const,
+        };
+        const asks = pluginAsks(registered);
+        const before = there ? new Set(pluginAsks(there)) : null;
+        return done({
+          id: plugin.manifest.id,
+          name: plugin.manifest.name,
+          author: plugin.manifest.author,
+          description: plugin.manifest.description,
+          version: originVersion(origin),
+          repo: origin.repo,
+          adds: pluginAdds(registered),
+          asks,
+          more: before ? asks.filter((ask) => !before.has(ask)) : [],
+          bytes: plugin.bytes,
+          update: there !== undefined,
+        });
       }
       // A notebook plug-in's files, for its frames on the phone (PEN-296 T4): each path inside its
       // folder with its bytes as base64. The app hands them to the plug-in page unread.

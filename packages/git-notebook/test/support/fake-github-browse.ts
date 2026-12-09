@@ -10,6 +10,7 @@ import { createHash } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { BrowseFetch } from '../../src/github-browse';
+import { tarGzOf } from './archives';
 
 export interface FakeBrowseRepo {
   readonly owner: string;
@@ -31,6 +32,11 @@ export interface FakeBrowseRepo {
   /** GitHub's `size`; default 0 for an empty one, else 1. */
   readonly size?: number;
   readonly truncated?: boolean;
+  /**
+   * Its releases, the latest last, each with its assets (name → bytes), for Install from GitHub
+   * (PEN-296 T9). A public repository's are read without signing in, as GitHub's are.
+   */
+  releases?: { readonly tag: string; readonly assets: Readonly<Record<string, Uint8Array>> }[];
 }
 
 /** What a poll of the device flow answers: GitHub's errors, or the token. */
@@ -39,6 +45,7 @@ export type DevicePoll = 'pending' | 'slow_down' | 'denied' | 'expired' | 'token
 export interface FakeAnswer {
   readonly status: number;
   readonly headers: Record<string, string>;
+  /** JSON, or a download's bytes. */
   readonly body: unknown;
 }
 
@@ -166,6 +173,103 @@ export class FakeGitHubBrowse {
     };
   }
 
+  /** A branch's commit: changes with its files. */
+  private commitOf(repo: FakeBrowseRepo): string {
+    return sha(`commit:${JSON.stringify(this.filesOf(repo))}`);
+  }
+
+  /**
+   * Install from GitHub's calls (PEN-296 T9): a repository, its latest release, a branch, and
+   * the asset and tarball, which redirect to a download that refuses a token.
+   */
+  private pluginAnswer(method: string, url: URL, auth: string | null): FakeAnswer | null {
+    const json = (status: number, value: unknown, headers: Record<string, string> = {}) => ({
+      status,
+      headers,
+      body: value,
+    });
+    const path = url.pathname;
+    if (method !== 'GET') return null;
+    const download = /^\/download\/([^/]+)\/([^/]+)\/(asset|tarball)\/(.+)$/.exec(path);
+    const api =
+      /^\/repos\/([^/]+)\/([^/]+)(\/releases\/latest|\/releases\/assets\/\d+|\/branches\/[^/]+|\/tarball\/[^/]+)?$/.exec(
+        path,
+      );
+    const match = download ?? api;
+    if (!match) return null;
+    const repo = this.repos.find((each) => each.owner === match[1] && each.name === match[2]);
+    if (download) {
+      if (auth) return json(400, { message: 'A download never carries the token.' });
+      if (!repo) return json(404, { message: 'Not Found' });
+      let bytes: Uint8Array | undefined;
+      if (download[3] === 'asset') {
+        const [release, name] = decodeURIComponent(download[4]!).split('/');
+        bytes = repo.releases?.find((each) => each.tag === release)?.assets[name!];
+      } else if (download[4] === this.commitOf(repo)) {
+        bytes = tarGzOf(
+          this.filesOf(repo) ?? {},
+          `${repo.owner}-${repo.name}-${download[4].slice(0, 7)}`,
+        );
+      }
+      if (!bytes) return json(404, { message: 'Not Found' });
+      return {
+        status: 200,
+        headers: {
+          'content-type': 'application/octet-stream',
+          'content-length': String(bytes.length),
+        },
+        body: bytes,
+      };
+    }
+    const signedIn = auth === `Bearer ${this.options.token}`;
+    if (!repo || (!signedIn && repo.visibility !== 'public')) {
+      if (auth && !signedIn) return json(401, { message: 'Bad credentials' });
+      // Only a repository the request may see is asked about here; others go on as before.
+      // Without a sign-in, GitHub answers 404 for a repository it doesn't show.
+      if (!repo && !api![3] && auth) return null;
+      return json(404, { message: 'Not Found' });
+    }
+    const rest = api![3] ?? '';
+    const origin = url.origin;
+    const base = `/repos/${repo.owner}/${repo.name}`;
+    if (rest === '') return json(200, this.apiRepo(repo));
+    if (rest === '/releases/latest') {
+      const latest = repo.releases?.at(-1);
+      if (!latest) return json(404, { message: 'Not Found' });
+      return json(200, {
+        tag_name: latest.tag,
+        assets: Object.entries(latest.assets).map(([name, bytes], i) => ({
+          name,
+          size: bytes.length,
+          url: `${origin}${base}/releases/assets/${repo.releases!.length * 100 + i}`,
+        })),
+      });
+    }
+    const asset = /^\/releases\/assets\/(\d+)$/.exec(rest);
+    if (asset) {
+      const id = Number(asset[1]);
+      const release = repo.releases?.[Math.floor(id / 100) - 1];
+      const name = release ? Object.keys(release.assets)[id % 100] : undefined;
+      if (!release || !name) return json(404, { message: 'Not Found' });
+      return json(302, null, {
+        location: `${origin}/download/${repo.owner}/${repo.name}/asset/${encodeURIComponent(`${release.tag}/${name}`)}`,
+      });
+    }
+    const branch = /^\/branches\/(.+)$/.exec(rest);
+    if (branch) {
+      if (decodeURIComponent(branch[1]!) !== (repo.defaultBranch ?? 'main') || !this.filesOf(repo))
+        return json(404, { message: 'Branch not found' });
+      return json(200, {
+        name: repo.defaultBranch ?? 'main',
+        commit: { sha: this.commitOf(repo) },
+      });
+    }
+    const tarball = /^\/tarball\/(.+)$/.exec(rest);
+    return json(302, null, {
+      location: `${origin}/download/${repo.owner}/${repo.name}/tarball/${tarball![1]!}`,
+    });
+  }
+
   /** One request, as GitHub would answer it. */
   handle(method: string, url: string, auth: string | null, raw: unknown): FakeAnswer {
     const parsed = new URL(url);
@@ -191,6 +295,8 @@ export class FakeGitHubBrowse {
       headers,
       body: value,
     });
+    const plugin = this.pluginAnswer(method, parsed, auth);
+    if (plugin) return plugin;
     if (auth !== `Bearer ${this.options.token}`) return json(401, { message: 'Bad credentials' });
     if (method === 'GET' && path === '/user') return json(200, { login: this.options.login });
     if (method === 'GET' && path === '/user/orgs')
@@ -322,6 +428,12 @@ export class FakeGitHubBrowse {
       status: answer.status,
       headers: { get: (name: string) => headers.get(name.toLowerCase()) ?? null },
       json: () => Promise.resolve(answer.body),
+      arrayBuffer: () =>
+        Promise.resolve(
+          answer.body instanceof Uint8Array
+            ? answer.body.slice().buffer
+            : new TextEncoder().encode(JSON.stringify(answer.body)).buffer,
+        ),
     });
   };
 
@@ -343,7 +455,7 @@ export class FakeGitHubBrowse {
           'content-type': 'application/json',
           ...answer.headers,
         });
-        response.end(JSON.stringify(answer.body));
+        response.end(answer.body instanceof Uint8Array ? answer.body : JSON.stringify(answer.body));
       });
     });
     await new Promise<void>((resolve) => server.listen(port, '127.0.0.1', resolve));
