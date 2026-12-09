@@ -691,7 +691,10 @@ export const SelectionToolbarExtension = Extension.create<object, SelectionToolb
         editor,
         element: toolbar.element,
         updateDelay: 120,
-        shouldShow: ({ view }) => (view.hasFocus() || toolbar.hasFocus) && wantsToolbar(editor),
+        // Tiptap's destroy leaves its 120 ms update timer running: a selection made just before
+        // the editor closes lands here on a destroyed view, maybe after its document has gone.
+        shouldShow: ({ view }) =>
+          !view.isDestroyed && (view.hasFocus() || toolbar.hasFocus) && wantsToolbar(editor),
         options: {
           placement: 'top',
           offset: 8,
