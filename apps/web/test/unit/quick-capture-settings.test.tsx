@@ -84,11 +84,10 @@ describe('Settings → Quick Capture', () => {
     await render();
     expect(host.querySelector('h1')?.textContent).toBe('Quick Capture');
     expect(radio('todays-note').checked).toBe(true);
-    expect(host.querySelector('[data-setting="todays-note"]')?.textContent).toContain(
-      'At the end of ## Captures, with the time',
-    );
-    expect(host.querySelector('[data-setting="new-note-in-inbox"]')?.textContent).toContain(
-      'Titled by its first line',
+    // The choices are their names alone (PEN-311 item 7).
+    expect(host.querySelector('[data-setting="todays-note"]')?.textContent).toBe('Today’s Note');
+    expect(host.querySelector('[data-setting="new-note-in-inbox"]')?.textContent).toBe(
+      'New Note in Inbox',
     );
     act(() => radio('new-note-in-inbox').click());
     expect(writes).toEqual([['capture.destination', 'inbox']]);

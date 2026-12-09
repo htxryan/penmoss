@@ -566,6 +566,7 @@ export function NoteView({
   });
   useCommand('note.togglePanel', () => flipPanelRef.current());
   useCommand('note.backlinks', () => togglePanelRef.current('info'));
+  useCommand('note.backlinksPanel', () => togglePanelRef.current('backlinks'));
   useCommand('note.comments', () => togglePanelRef.current('comments'));
   useCommand('note.history', () => togglePanelRef.current('history'));
   useCommand('note.localGraph', () => togglePanelRef.current('graph'));

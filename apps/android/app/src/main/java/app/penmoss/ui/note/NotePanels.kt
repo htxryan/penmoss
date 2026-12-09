@@ -4,7 +4,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -50,6 +52,7 @@ internal fun NotePanelHost(note: NoteScreenState, tab: PanelTab, openComments: I
     ) { shown ->
         when (shown) {
             PanelTab.METADATA -> NoteInfoTab(note, onOpenNote)
+            PanelTab.BACKLINKS -> NoteBacklinksTab(note, onOpenNote)
             PanelTab.COMMENTS -> {
                 val comments = note.comments
                 // Leaving the tab ends a draft and the highlight, as closing the sheet did.
@@ -93,16 +96,32 @@ internal fun NotePanelHost(note: NoteScreenState, tab: PanelTab, openComments: I
     }
 }
 
+/** The panel's Backlinks tab (PEN-311 item 14; LK5, LK6): linked, then unlinked, mentions. */
+@Composable
+internal fun NoteBacklinksTab(note: NoteScreenState, onOpenNote: (String) -> Unit) {
+    val backlinksUi by note.backlinks.ui.collectAsStateWithLifecycle()
+    val directory by remember { note.graph.store.periodic.observeDirectory() }.collectAsStateWithLifecycle(emptyList())
+    val titles = remember(directory) { directory.associate { it.id to it.title.ifBlank { Items.UNTITLED } } }
+    // Read again each time the tab shows, with the title as the phone has it (LK6).
+    LaunchedEffect(Unit) { note.backlinks.load(note.editor.title) }
+    androidx.compose.foundation.lazy.LazyColumn(
+        Modifier.fillMaxWidth().navigationBarsPadding().testTag("backlinksList"),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        backlinksItems(note.noteId, backlinksUi, { titles[it] }, { id ->
+            note.closePanel()
+            onOpenNote(id)
+        }, System.currentTimeMillis())
+    }
+}
+
 /** The panel's Metadata tab (LK5, LK6, A502, A656): the note's details, its tags and the notes linking here. */
 @Composable
 internal fun NoteInfoTab(note: NoteScreenState, onOpenNote: (String) -> Unit) {
     val graph = note.graph
     val noteId = note.noteId
-    val backlinksUi by note.backlinks.ui.collectAsStateWithLifecycle()
     val directory by remember { graph.store.periodic.observeDirectory() }.collectAsStateWithLifecycle(emptyList())
     val titles = remember(directory) { directory.associate { it.id to it.title.ifBlank { Items.UNTITLED } } }
-    // Read again each time the tab shows, with the title as the phone has it (LK6).
-    LaunchedEffect(Unit) { note.backlinks.load(note.editor.title) }
     // Its tags as Room has them, frontmatter and inline (A656): the inline ones listed apart (A502).
     val allTags by remember(noteId) { graph.store.index.observeTagsOf(noteId) }.collectAsStateWithLifecycle(emptyList())
     val tags = note.tags
@@ -142,6 +161,9 @@ internal fun NoteInfoTab(note: NoteScreenState, onOpenNote: (String) -> Unit) {
     var describing by remember(noteId) { mutableStateOf(false) }
     var describeSaid by remember(noteId) { mutableStateOf<String?>(null) }
     val describeScope = rememberCoroutineScope()
+    // Closed until opened, and remembered on this phone (PEN-311 item 15).
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var aiOpen by remember { mutableStateOf(PanelMemory.aiOpen(context)) }
     LaunchedEffect(noteId, info?.ai, info?.description) {
         aiEffective = runCatching { graph.api.aiNote(noteId) }.getOrNull()
     }
@@ -183,6 +205,11 @@ internal fun NoteInfoTab(note: NoteScreenState, onOpenNote: (String) -> Unit) {
                         }
                     }
                 },
+                aiOpen = aiOpen,
+                onAiOpen = { open ->
+                    aiOpen = open
+                    PanelMemory.rememberAiOpen(context, open)
+                },
             )
         },
         properties = info?.let { known ->
@@ -218,7 +245,7 @@ internal fun NoteInfoTab(note: NoteScreenState, onOpenNote: (String) -> Unit) {
                 },
             )
         },
-        backlinks = backlinksUi,
+        backlinks = null,
         titleOf = { titles[it] },
         onTags = { note.tagging = true },
         onOpen = { id ->

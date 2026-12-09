@@ -37,7 +37,6 @@ import {
   deleteComment,
   deleteThread,
   editComment,
-  isNoteThread,
   markWaiting,
   shownInNote,
   MAX_COMMENTS_PER_THREAD,
@@ -48,19 +47,15 @@ import {
   setThreadStatus,
   setThreadTarget,
   type CommentAuthor,
-  type CommentDelivery,
-  type ThreadData,
 } from '@penmoss/model/comments';
 import type { Yjs14Replica } from '@penmoss/model/yjs14';
+import { threadView } from './comments-view';
 import type { Editor } from '@tiptap/core';
 import {
   COMMENT_ID,
-  type AuthorView,
   type CommentFromEditor,
   type CommentToEditor,
-  type CommentView,
   type DraftSource,
-  type ThreadView,
 } from './comments-protocol';
 
 /**
@@ -106,46 +101,6 @@ export interface CommentServices {
    * has stored the target and `waiting` when it syncs.
    */
   readonly flush: () => void;
-}
-
-const authorView = (author: CommentAuthor): AuthorView => ({
-  kind: author.kind,
-  label: author.label,
-});
-
-function threadView(thread: ThreadData, orphaned: boolean): ThreadView {
-  // On the note as a whole (T52 item 5): no passage, so never orphaned.
-  const note = isNoteThread(thread);
-  const comments: CommentView[] = thread.comments
-    .filter((comment) => COMMENT_ID.test(comment.id))
-    .map((comment) => ({
-      id: comment.id,
-      author: authorView(comment.author),
-      body: comment.body,
-      at: comment.at,
-      ...(comment.edited !== undefined ? { edited: comment.edited } : {}),
-      ...(comment.removed ? { removed: true as const } : {}),
-    }));
-  return {
-    id: thread.id,
-    status: thread.status,
-    quote: thread.quote,
-    orphaned: note ? false : orphaned,
-    kind: note ? 'note' : thread.anchor?.to ? 'range' : 'point',
-    created: thread.created,
-    author: authorView(thread.author),
-    comments,
-    ...(thread.target ? { target: { ...thread.target } } : {}),
-    ...(thread.delivery ? { delivery: deliveryView(thread.delivery) } : {}),
-    ...(thread.resolvedAt !== undefined ? { resolvedAt: thread.resolvedAt } : {}),
-    ...(thread.resolvedBy ? { resolvedBy: authorView(thread.resolvedBy) } : {}),
-  };
-}
-
-/** Where delivery stands, as the sheet shows it: why it failed, when the server said. */
-function deliveryView(delivery: CommentDelivery): NonNullable<ThreadView['delivery']> {
-  const { state, at, reason } = delivery;
-  return { state, at, ...(state === 'failed' && reason ? { reason } : {}) };
 }
 
 /** A draft on the note as a whole (T52 item 5), with no passage. */

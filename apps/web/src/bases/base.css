@@ -1,6 +1,13 @@
 /* A base's page (PEN-269): the bar of view tabs and tools, the Table, the popovers. Built from
    the design's Mac artboards with the app's own tokens and type roles. */
 
+/* The base and its side panel (PEN-311 item 11), as a note and its panel. */
+.bx-columns {
+  flex: 1 1 0;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+}
 .bx-page {
   position: relative;
   display: flex;
@@ -81,6 +88,16 @@
 .bx-viewtab[data-selected] {
   background: var(--pm-raised);
   box-shadow: inset 0 2px 0 var(--pm-accent);
+}
+/* A view's tab dragged along the strip (PEN-311 item 12): it dims, and a line shows where it goes. */
+.bx-viewtab[data-dragging] {
+  opacity: 0.5;
+}
+.bx-viewtab[data-drop='before'] {
+  box-shadow: inset 2px 0 0 var(--pm-accent);
+}
+.bx-viewtab[data-drop='after'] {
+  box-shadow: inset -2px 0 0 var(--pm-accent);
 }
 .bx-view {
   display: flex;
@@ -263,7 +280,13 @@
 .bx-page > .bx-pop.bx-basesettings {
   top: 8px;
   right: 16px;
-  width: 28rem;
+  /* The filter for every view (PEN-311 item 16) needs the Filter panel's width. */
+  width: 36rem;
+  max-height: calc(100vh - 6rem);
+  overflow-y: auto;
+}
+.bx-settings-head {
+  margin: 0.75rem 0 0.5rem;
 }
 .bx-poprow {
   padding-left: 0;
@@ -278,9 +301,6 @@
   gap: 6px;
   flex-wrap: wrap;
   justify-content: flex-end;
-}
-.bx-scopehelp {
-  margin: -4px 0 6px;
 }
 .bx-foot {
   margin: 10px 0 0;
@@ -711,10 +731,6 @@
   width: 100%;
   height: 100%;
   display: flex;
-}
-.bx-td .opt-menu {
-  top: calc(100% + 2px);
-  left: -10px;
 }
 .bx-cellinput {
   height: 28px;

@@ -264,10 +264,9 @@ test('the headers sort and filter: a click sorts, Shift adds a sort, a filter li
   await expect(filterButton).toBeFocused();
   await expect(filterButton).toHaveAttribute('data-on', 'true');
   await expect(filterButton).toHaveAccessibleName('Filter status (1 condition)');
-  await expect(page.getByTestId('base-options')).toContainText('2');
+  await expect(page.getByTestId('base-options')).toContainText('1');
   await openTool(page, 'Filter');
   const filter = page.getByTestId('base-filter');
-  await expect(filter.getByRole('radio', { name: 'All Books' })).toBeChecked();
   await expect(filter.getByTestId('filter-condition')).toHaveCount(1);
   await expect(filter.getByTestId('base-filter-count')).toHaveText('2 of 6 notes match');
   await page.keyboard.press('Escape');
@@ -280,49 +279,53 @@ test('the headers sort and filter: a click sorts, Shift adds a sort, a filter li
   expect(errors).toEqual([]);
 });
 
-test('Filter… builds groups for all views or this one, and shows them as a formula', async ({
+test('Base Settings filters every view, Filter… this one, each as groups and as a formula', async ({
   page,
   notebook,
 }) => {
   test.setTimeout(120_000);
   const errors = collectErrors(page);
   await openBase(page, seeded(notebook).noteIds[0]!);
-  await openTool(page, 'Filter');
-  const filter = page.getByTestId('base-filter');
-  // All Views holds the base's own filter: the folder.
-  await expect(filter.getByRole('radio', { name: 'All Views' })).toBeChecked();
-  const first = filter.getByTestId('filter-condition').first();
+  // Base Settings holds the base's own filter, for every view: the folder (PEN-311 item 16).
+  await page.getByTestId('base-menu').click();
+  await page.getByRole('menuitem', { name: 'Base Settings…' }).click();
+  const every = page.getByTestId('base-settings-filter');
+  const first = every.getByTestId('filter-condition').first();
   await expect(first.getByRole('combobox', { name: 'Property' })).toHaveValue('file.folder');
   await expect(first.getByRole('combobox', { name: 'Operator' })).toHaveValue('inFolder');
   await expect(first.getByRole('combobox', { name: 'Value' })).toHaveValue('Reading');
 
   // A None group: none of them Abandoned.
-  await filter.getByRole('button', { name: 'Add Group' }).click();
-  const group = filter.locator('[data-testid="filter-group"][data-depth="1"]');
+  await every.getByRole('button', { name: 'Add Group' }).click();
+  const group = every.locator('[data-testid="filter-group"][data-depth="1"]');
   await group.getByRole('combobox', { name: 'Group Rule' }).selectOption('none');
   await group.getByRole('combobox', { name: 'Property' }).selectOption('status');
   await group.getByRole('combobox', { name: 'Value' }).selectOption('Abandoned');
   await expect(rows(page)).toHaveCount(4);
-  await expect(filter.getByTestId('base-filter-count')).toHaveText('4 of 6 notes match');
+  await expect(every.getByTestId('base-filter-count')).toHaveText('4 of 6 notes match');
 
   // Edit as Formula shows the whole filter as one expression.
-  await filter.getByRole('button', { name: 'Edit as Formula' }).click();
-  await expect(filter.getByRole('textbox', { name: 'Filter as a Formula' })).toHaveValue(
+  await every.getByRole('button', { name: 'Edit as Formula' }).click();
+  await expect(every.getByRole('textbox', { name: 'Filter as a Formula' })).toHaveValue(
     'file.inFolder("Reading") && (!(status == "Abandoned"))',
   );
-  await filter.getByRole('button', { name: 'Edit as Formula' }).click();
+  await every.getByRole('button', { name: 'Edit as Formula' }).click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('base-settings')).toBeHidden();
 
-  // This View: rating at least 4, joined to All Views' with And.
-  await filter.getByRole('radio', { name: 'All Books' }).check();
-  await expect(filter).toContainText('Joined to All Views’ filter with And.');
+  // Options › Filter… is this view's alone: rating at least 4, with no choice of scope.
+  await openTool(page, 'Filter');
+  const filter = page.getByTestId('base-filter');
+  await expect(filter.getByRole('radio')).toHaveCount(0);
+  await expect(filter.getByTestId('filter-condition')).toHaveCount(0);
   await filter.getByRole('button', { name: 'Add Condition' }).click();
   const condition = filter.getByTestId('filter-condition');
   await condition.getByRole('combobox', { name: 'Property' }).selectOption('rating');
   await condition.getByRole('combobox', { name: 'Operator' }).selectOption('atLeast');
   await condition.getByRole('spinbutton', { name: 'Value' }).fill('4');
   await expect(names(page)).toHaveText(['Dune', 'Piranesi']);
-  // The folder, the None group's condition, and this view's.
-  await expect(page.getByTestId('base-options')).toContainText('3');
+  // Options counts the view's own conditions.
+  await expect(page.getByTestId('base-options')).toContainText('1');
   // An expression the builder can't show stays a formula row.
   await filter.getByRole('button', { name: 'Edit as Formula' }).click();
   await filter.getByRole('textbox', { name: 'Filter as a Formula' }).fill('rating * 2 > 9');
@@ -408,7 +411,7 @@ test('Sort…, Group…, Properties… and Results… change the view, each show
   expect(errors).toEqual([]);
 });
 
-test('views: Add View asks a unique name and a layout, Rename, Duplicate, Delete asks first', async ({
+test('views: Add View asks a unique name and a layout, Rename, Duplicate, Reorder, Delete asks first', async ({
   page,
   notebook,
 }) => {
@@ -456,6 +459,17 @@ test('views: Add View asks a unique name and a layout, Rename, Duplicate, Delete
   await page.getByRole('menuitem', { name: 'Duplicate View' }).click();
   await expect(tabs).toHaveText(['All Books', 'Next Up', 'Next Up Copy']);
   await expect(names(page)).toHaveText(['Braiding Sweetgrass']);
+
+  // A tab dragged along the strip moves its view (PEN-311 item 12): to the start, before All Books.
+  const drags = page.getByTestId('base-view-drag');
+  await drags.nth(2).dragTo(drags.nth(0), { targetPosition: { x: 4, y: 10 } });
+  await expect(tabs).toHaveText(['Next Up Copy', 'All Books', 'Next Up']);
+  await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'true');
+  // Where dragging is awkward, the view's menu moves it one place.
+  await page.getByTestId('base-view-menu').click();
+  await expect(page.getByRole('menuitem', { name: 'Move Left' })).toBeDisabled();
+  await page.getByRole('menuitem', { name: 'Move Right' }).click();
+  await expect(tabs).toHaveText(['All Books', 'Next Up Copy', 'Next Up']);
 
   // Delete View… asks first.
   await page.getByTestId('base-view-menu').click();
@@ -753,5 +767,46 @@ test('Cards: a picture from a property or none, its fit and shape, the card size
     /^Finished2$/,
     /^Abandoned1$/,
   ]);
+  expect(errors).toEqual([]);
+});
+
+test('a base has the note panel’s Metadata, Comments and History (PEN-311 item 11)', async ({
+  page,
+  notebook,
+}) => {
+  test.setTimeout(120_000);
+  const errors = collectErrors(page);
+  await openBase(page, seeded(notebook).noteIds[0]!);
+  // The strip has a base's three tabs: no Backlinks or Local Graph, it has no text.
+  const strip = page.getByRole('tablist', { name: 'Note panel' });
+  await expect(strip.getByRole('tab')).toHaveCount(3);
+  for (const id of ['info', 'comments', 'history']) {
+    await expect(page.getByTestId(`note-tab-${id}`)).toBeVisible();
+  }
+
+  // Metadata: its details, with no tags, properties or counts of text.
+  const infoTab = page.getByTestId('note-tab-info');
+  if ((await infoTab.getAttribute('aria-selected')) !== 'true') await infoTab.click();
+  const info = page.getByRole('complementary', { name: 'Metadata' });
+  await expect(info.getByTestId('info-folder')).toBeVisible();
+  await expect(info.getByTestId('info-id')).toBeVisible();
+  await expect(info.getByTestId('info-words')).toHaveCount(0);
+  await expect(info.getByRole('heading', { name: 'Tags' })).toHaveCount(0);
+
+  // Comments: a thread on the base as a whole, as on a note.
+  await page.getByTestId('note-tab-comments').click();
+  const comments = page.getByTestId('comments-panel');
+  await comments.getByTestId('comments-add-note').click();
+  await comments.getByTestId('comment-new').fill('Add a Rating column');
+  await comments.getByTestId('comment-new-send').click();
+  await expect(comments.getByTestId('comment-thread')).toHaveCount(1);
+  await expect(comments.getByTestId('comment-thread')).toContainText('Add a Rating column');
+  await expect(page.getByTestId('note-tab-comments')).toHaveAccessibleName('Comments, 1 open');
+
+  // History: the base's versions.
+  await page.getByTestId('note-tab-history').click();
+  await expect(page.getByRole('list', { name: 'Versions' })).toBeVisible();
+  // The base keeps working beside the panel.
+  await expect(rows(page)).toHaveCount(5);
   expect(errors).toEqual([]);
 });

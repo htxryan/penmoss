@@ -16,7 +16,7 @@ Type `[[` and part of a note's title, then pick it.
 
 ## Backlinks
 
-A note's **Metadata** tab lists the notes that link to it.
+A note's **Backlinks** tab lists the notes that link to it.
 
 ## The graph
 

@@ -226,15 +226,18 @@ fun SymbolsScreen(
                 modifier = Modifier.settingRow("restore-defaults").testTag("symbol-reset"),
             ) { Text("Restore Defaults") }
         }
-        Text(
-            said ?: "A glyph is a symbol or emoji without letters, digits or markdown characters.",
-            style = MaterialTheme.roles.help,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier
-                .padding(horizontal = 16.dp, vertical = 8.dp)
-                .testTag("symbols-notice")
-                .semantics { liveRegion = LiveRegionMode.Polite },
-        )
+        // Only what just happened (PEN-311 item 7): no standing help line.
+        said?.let { shown ->
+            Text(
+                shown,
+                style = MaterialTheme.roles.help,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .testTag("symbols-notice")
+                    .semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
     }
     editing?.let { slot ->
         val existing = symbols.getOrNull(slot)

@@ -38,8 +38,8 @@ describe('Settings → Sidebar (Display until PEN-146) after the T53 pass', () =
   });
 
   // Open or Close Notebooks went with the server's notebooks (T59, D49).
-  it('names the shortcuts always on the sidebar (A979)', () => {
-    expect(render('/settings/sidebar')).toContain(
+  it('says nothing under the sidebar’s shortcuts (A979; PEN-311 item 7)', () => {
+    expect(render('/settings/sidebar')).not.toContain(
       'New Note, Settings, Feedback and Trash are always on the sidebar.',
     );
   });

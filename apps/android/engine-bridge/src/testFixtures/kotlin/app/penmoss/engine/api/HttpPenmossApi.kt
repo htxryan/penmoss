@@ -240,7 +240,7 @@ class HttpPenmossApi(
     @Serializable
     private data class AiCount(val count: Int = 0)
 
-    override suspend fun deleteFolder(id: String): Boolean {
+    override suspend fun deleteFolder(id: String, trashNotes: List<String>): Boolean {
         val reply = send("DELETE", url("api/folders/$id"), "{}".toRequestBody(JSON_TYPE), FolderDeleted.serializer())
         return reply.deleted
     }

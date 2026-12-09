@@ -221,7 +221,7 @@ test('with no GitHub token, a report waits until one is saved in Settings → Gi
     .getByRole('link', { name: 'GitHub' })
     .click();
   const waiting = page.getByTestId('github-feedback-waiting');
-  await expect(waiting).toHaveText('· 1 report waiting');
+  await expect(waiting).toHaveText('1 report waiting');
   await expect(page.getByTestId('github-token-none')).toBeVisible();
   await page.getByTestId('github-token-input').fill(GITHUB_TOKEN);
   await page.getByTestId('github-token-save').click();
@@ -376,7 +376,7 @@ test('Edit in Waiting to Send reopens a refused report with the context it was c
     .getByRole('navigation', { name: 'Settings Sections' })
     .getByRole('link', { name: 'GitHub' })
     .click();
-  await expect(page.getByTestId('github-feedback-waiting')).toHaveText('· 1 report waiting');
+  await expect(page.getByTestId('github-feedback-waiting')).toHaveText('1 report waiting');
   await page.getByTestId('github-feedback-open').click();
   const entry = dialog(page).getByTestId('feedback-outbox-entry').filter({ hasText: title });
   await expect(entry).toHaveAttribute('data-state', 'failed');

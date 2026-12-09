@@ -5,6 +5,7 @@
 import type { IpcMainInvokeEvent } from 'electron';
 import type { IpcHandlers } from '../ipc';
 import { NEEDS_A_PERSON } from '../ipc-contract';
+import type { GitNotebookView } from '../git-notebooks';
 import { gitNotebooks, githubToken } from '../services';
 import { recordSetting } from '../setting-events';
 
@@ -19,7 +20,7 @@ export function registerGitIpc(
   /** The call came from the main window's page (Settings' Add, T54). */
   fromMainWindow: (event: IpcMainInvokeEvent) => boolean,
 ): void {
-  ipc.handle('gitList', () => gitNotebooks.list());
+  ipc.handle('gitList', async () => withAccounts(await gitNotebooks.list()));
   ipc.handle('gitAdd', async ({ event }, input) => {
     if (typeof input !== 'object' || input === null) return null;
     const fields = input as Record<string, unknown>;
@@ -74,4 +75,26 @@ export function registerGitIpc(
     return null;
   });
   ipc.handle('gitIdentity', () => gitNotebooks.identity());
+}
+
+/**
+ * Each notebook's GitHub account (PEN-311 item 6): the one whose token it keeps, which it was
+ * added with, so its Git tab says it syncs as that account rather than calling it a typed token.
+ */
+async function withAccounts(views: readonly GitNotebookView[]): Promise<GitNotebookView[]> {
+  if (!views.some((view) => view.hasToken)) return [...views];
+  const accounts = new Map<string, string>();
+  for (const login of await githubToken.logins()) {
+    const token = await githubToken.token(login);
+    if (token) accounts.set(token, login);
+  }
+  if (accounts.size === 0) return [...views];
+  const own = new Map(
+    (await gitNotebooks.forAgents()).map(({ entry, token }) => [entry.localId, token]),
+  );
+  return views.map((view) => {
+    const token = own.get(view.localId);
+    const account = token ? accounts.get(token) : undefined;
+    return account ? { ...view, account } : view;
+  });
 }

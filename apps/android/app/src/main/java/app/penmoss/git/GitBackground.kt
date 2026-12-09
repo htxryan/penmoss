@@ -96,7 +96,7 @@ class GitScheduler(private val workManager: () -> WorkManager) {
      * every notebook is Wi-Fi only); none once there are none. Kept as it is when it exists, so a
      * start never drops the run that started the process; updated when its network changes.
      */
-    fun schedule(entries: List<GitNotebookEntry>) {
+    fun schedule(entries: List<GitNotebookEntry>, every: Duration = PERIOD) {
         if (entries.isEmpty()) {
             workManager().cancelUniqueWork(PERIODIC)
             workManager().cancelUniqueWork(SOON)
@@ -105,10 +105,10 @@ class GitScheduler(private val workManager: () -> WorkManager) {
         val network = networkFor(entries)
         val existing = runCatching { workManager().getWorkInfosForUniqueWork(PERIODIC).get() }.getOrDefault(emptyList())
         val same = existing.any { info ->
-            info.state != WorkInfo.State.CANCELLED && info.tags.contains(network.tag())
+            info.state != WorkInfo.State.CANCELLED && info.tags.contains(network.tag()) && info.tags.contains(everyTag(every))
         }
         val policy = if (same) ExistingPeriodicWorkPolicy.KEEP else ExistingPeriodicWorkPolicy.UPDATE
-        workManager().enqueueUniquePeriodicWork(PERIODIC, policy, periodicRequest(network))
+        workManager().enqueueUniquePeriodicWork(PERIODIC, policy, periodicRequest(network, every))
     }
 
     /** One run soon: the app left the screen with something unpushed, or a capture was stored. */
@@ -121,8 +121,13 @@ class GitScheduler(private val workManager: () -> WorkManager) {
         const val SOON = "penmoss.git.soon"
         const val TAG = "penmoss.git"
 
-        /** Android's least period for periodic work, which Settings states (A825, #156). */
+        /** Android's least period for periodic work, which Settings states (A825, #156): the default. */
         val PERIOD: Duration = Duration.ofMinutes(15)
+
+        /** The periods Settings → Notebooks → Background Sync offers, in minutes (PEN-311 item 2). */
+        val EVERY_MIN: List<Int> = listOf(15, 30, 60, 120, 360)
+
+        private fun everyTag(every: Duration) = "$TAG.every.${every.toMinutes()}"
         val FLEX: Duration = Duration.ofMinutes(5)
         val BACKOFF: Duration = Duration.ofSeconds(30)
 
@@ -138,12 +143,13 @@ class GitScheduler(private val workManager: () -> WorkManager) {
             .setRequiresBatteryNotLow(true)
             .build()
 
-        fun periodicRequest(network: NetworkType = NetworkType.CONNECTED): PeriodicWorkRequest =
-            PeriodicWorkRequestBuilder<GitSyncWorker>(PERIOD, FLEX)
+        fun periodicRequest(network: NetworkType = NetworkType.CONNECTED, every: Duration = PERIOD): PeriodicWorkRequest =
+            PeriodicWorkRequestBuilder<GitSyncWorker>(every, FLEX)
                 .setConstraints(constraints(network))
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, BACKOFF)
                 .addTag(TAG)
                 .addTag(network.tag())
+                .addTag(everyTag(every))
                 .build()
 
         /** Expedited where the quota allows; ordinary work otherwise (A881). Any network: a capture waits for one. */

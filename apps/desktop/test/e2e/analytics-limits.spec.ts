@@ -44,9 +44,8 @@ test('Advanced opens in place; a limit out of range is refused, a lowering that 
   await section.getByTestId('privacy-advanced-summary').click();
   await expect(page).toHaveURL(/\/settings\/privacy$/);
   await expect(advanced).toHaveAttribute('open', '');
-  await expect(advanced).toContainText(
-    'How much Penmoss keeps on this Mac. Lowering a limit asks first, then deletes what falls outside it.',
-  );
+  // No intro under Advanced (PEN-318).
+  await expect(advanced).not.toContainText('How much Penmoss keeps');
   await expect(advanced.locator('.privacy-limit-group-title')).toHaveText([
     'Usage Record',
     'Logs',

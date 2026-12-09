@@ -154,14 +154,6 @@ fun GitHubScreen(
                         }
                         app.penmoss.ui.common.OutlinedButton(onClick = trackedClick("settings.github.token.open", onToken), Modifier.settingRow("github-token").testTag("githubUseToken")) { IconAndText("key-round", if (accounts.isEmpty()) "Use a Token Instead…" else "Add with a Token…") }
                     }
-                    if (accounts.isNotEmpty()) {
-                        Text(
-                            "Add Account signs in to another GitHub account, such as a work one, beside these. Signing in as one already here renews it.",
-                            Modifier.padding(horizontal = 16.dp, vertical = 4.dp).testTag("githubAddHelp"),
-                            style = MaterialTheme.roles.help,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
                 }
             }
             Text(
@@ -170,26 +162,12 @@ fun GitHubScreen(
                 style = MaterialTheme.roles.listHead,
                 color = MaterialTheme.colorScheme.primary,
             )
-            ListItem(
-                headlineContent = { Text("Add Notebook") },
-                supportingContent = { Text("Lists each account’s repositories. A notebook keeps a copy of the token of the account it was added with, so it syncs as that account.") },
-            )
+            ListItem(headlineContent = { Text("Add Notebook") })
             ListItem(
                 headlineContent = { Text("Send Feedback") },
-                supportingContent = {
-                    Text(
-                        "Opens issues in $repo with the first account: a bug report or a feature request, with where you are in the app and the note’s details, never its text." +
-                            if (onSendFeedback == null) " Send it from a notebook’s ⋮ menu." else "",
-                    )
-                },
+                supportingContent = if (onSendFeedback == null) ({ Text("Send it from a notebook’s ⋮ menu.") }) else null,
                 trailingContent = if (onSendFeedback != null) ({ Text("›", style = MaterialTheme.roles.rowLabel) }) else null,
                 modifier = (if (onSendFeedback != null) Modifier.clickable(role = Role.Button, onClick = trackedClick("settings.github.send-feedback", onSendFeedback)) else Modifier).settingRow("send-feedback").testTag("githubSendFeedback"),
-            )
-            Text(
-                "A notebook’s own repository uses the token typed on its Git tab, or the account it was added with.",
-                Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                style = MaterialTheme.roles.help,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             outbox()
         }

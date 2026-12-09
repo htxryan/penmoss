@@ -11,7 +11,7 @@ To make a blank base without **New Base…**'s steps, turn off **Settings → No
 
 ## Filters and new notes
 
-A view shows the notes that match both the filter for **All Views** and its own. **New Note** sets the properties the filter pins, such as `status` for **status is Reading**, and goes where **Base Settings…** says, or in the filter's folder.
+A view shows the notes that match both the base's filter, in **Base Settings…**, and its own, under **Options → Filter…**. **New Note** sets the properties the filter pins, such as `status` for **status is Reading**, and goes where **Base Settings…** says, or in the filter's folder.
 
 ## Boards
 

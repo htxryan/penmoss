@@ -93,14 +93,16 @@ suspend fun moveFolderAndSay(graph: NotebookGraph, id: String, parentId: String?
     }
 }
 
-/** What a delete says, in the web's words: the folder waits in Trash since T42 (A560). */
-internal fun folderDeletedMessage(name: String?): String =
-    "Moved ${name?.let { "“${Items.folderName(it)}”" } ?: "the folder"} to Trash. Its notes moved up."
+/** What Move to Trash says, in the Mac's words (PEN-311 item 5): the folder and its notes. */
+internal fun folderDeletedMessage(name: String?, notes: Int = 0): String =
+    "Moved ${name?.let { "“${Items.folderName(it)}”" } ?: "the folder"}" +
+        (if (notes == 0) "" else " and ${if (notes == 1) "1 note" else "$notes notes"}") + " to Trash."
 
 suspend fun deleteFolderAndSay(graph: NotebookGraph, id: String, name: String? = null): Said {
-    val ok = graph.store.folders.deleteFolder(id)
+    val notes = graph.store.folders.folderDeleteSummary(id)?.notes ?: 0
+    val ok = graph.store.folders.deleteFolder(id, withNotes = true)
     if (ok) graph.sync.requestSync()
-    return if (!ok) Said(FOLDER_GONE, SnackbarTone.Error) else Said(folderDeletedMessage(name), SnackbarTone.Trash)
+    return if (!ok) Said(FOLDER_GONE, SnackbarTone.Error) else Said(folderDeletedMessage(name, notes), SnackbarTone.Trash)
 }
 
 suspend fun sortFolderAndSay(graph: NotebookGraph, id: String?, mode: String): Said {

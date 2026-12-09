@@ -4,6 +4,7 @@
  * the note's text in a narrow pane), and the edge that resizes it (A1122). The note view holds
  * which tab shows and whether the panel is open, since its commands and menus change them.
  */
+import { BacklinksPanel } from './BacklinksPanel';
 import { ariaKeyShortcuts, withKeys } from '@penmoss/editor/keys';
 import type { PlacedThread } from '@penmoss/model/comments';
 import type { Yjs14Replica } from '@penmoss/model/yjs14';
@@ -66,8 +67,14 @@ export function NoteSidePanel<T extends SidePanelTab = NotePanelTab>({
   onNoteDraftDone,
   floatingThread,
   extraTabs = [],
+  only,
+  kind = 'note',
 }: {
   id: string;
+  /** The tabs shown, when not all of them: a base has Metadata, Comments and History (PEN-311). */
+  only?: readonly NotePanelTab[];
+  /** A base's Metadata is its details alone. */
+  kind?: 'note' | 'base';
   /** The tab shown, or shown last while the panel is closed. */
   tab: T;
   open: boolean;
@@ -107,23 +114,26 @@ export function NoteSidePanel<T extends SidePanelTab = NotePanelTab>({
   /** A plug-in item's panels, after the note's tabs (PEN-296 T3). */
   extraTabs?: readonly ExtraPanelTab[];
 }) {
+  const shown = only ? PANEL_TABS.filter((entry) => only.includes(entry.tab)) : PANEL_TABS;
   const infoKeys = useKeys('note.backlinks');
+  const backlinkKeys = useKeys('note.backlinksPanel');
   const commentKeys = useKeys('note.comments');
   const historyKeys = useKeys('note.history');
   const graphKeys = useKeys('note.localGraph');
   const tabKeys: Record<NotePanelTab, readonly string[]> = {
     info: infoKeys,
+    backlinks: backlinkKeys,
     comments: commentKeys,
     history: historyKeys,
     graph: graphKeys,
   };
-  /** The note's tabs, then a plug-in item's panels. */
+  /** The note's tabs (a base's few), then a plug-in item's panels. */
   const tabs: ReadonlyArray<{
     readonly tab: T;
     readonly label: string;
     readonly icon: IconName;
     readonly command?: string;
-  }> = [...PANEL_TABS, ...extraTabs] as unknown as ReadonlyArray<{
+  }> = [...shown, ...extraTabs] as unknown as ReadonlyArray<{
     readonly tab: T;
     readonly label: string;
     readonly icon: IconName;
@@ -225,6 +235,7 @@ export function NoteSidePanel<T extends SidePanelTab = NotePanelTab>({
               extra.render()
             ) : tab === 'info' ? (
               <InfoPanel
+                kind={kind}
                 noteId={id}
                 replica={replica}
                 folder={folder}
@@ -232,6 +243,8 @@ export function NoteSidePanel<T extends SidePanelTab = NotePanelTab>({
                 addingTag={addingTag}
                 onAddingTag={onAddingTag}
               />
+            ) : tab === 'backlinks' ? (
+              <BacklinksPanel noteId={id} />
             ) : tab === 'comments' ? (
               <CommentsPanel
                 noteId={id}

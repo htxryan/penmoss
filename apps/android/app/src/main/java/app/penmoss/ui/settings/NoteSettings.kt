@@ -129,11 +129,10 @@ fun NoteSettingsScreen(
                 "width",
                 event = "settings.note.width",
             ) { onFullWidth(it == "full") }
-            Help("The theme’s is $editorWidth rem. Kept on this phone. A phone already uses its whole width; this shows on a tablet or an unfolded phone. A hardware keyboard’s Toggle Full-Width Notes changes it too.")
             GroupTitle("Under the Title", deviceOnly = LocalSettings.isLocal(UNDER_TITLE))
             Toggle(
                 "Description",
-                "The note’s description, from its Metadata tab, under its title.",
+                null,
                 descriptionUnderTitle,
                 enabled,
                 "underTitle-description",
@@ -161,21 +160,9 @@ private val PREVIEW_NOTE_HEIGHT = 548.dp
 @Composable
 private fun NotePreview(note: (@Composable (Modifier) -> Unit)?, noteFont: String, noteSize: Int) {
     val colours = MaterialTheme.colorScheme
-    Text(
-        "A note as the app draws it, with these settings. Change them on Settings.",
-        Modifier.padding(horizontal = 16.dp, vertical = 8.dp).testTag("notePreviewCaption"),
-        style = MaterialTheme.roles.help,
-        color = colours.onSurfaceVariant,
-    )
     InertPreview(Modifier.padding(horizontal = 16.dp).fillMaxWidth().testTag("notePreviewApp"), "notePreviewShield") {
         Box(Modifier.fillMaxWidth().height(PREVIEW_NOTE_HEIGHT).border(1.dp, colours.outlineVariant).background(colours.surface)) {
             if (note != null) note(Modifier.fillMaxSize())
         }
     }
-    Text(
-        "Note · $noteFont · $noteSize px, at its real size. The fonts are on Appearance.",
-        Modifier.padding(horizontal = 16.dp, vertical = 8.dp).testTag("notePreviewFont"),
-        style = MaterialTheme.roles.help,
-        color = colours.onSurfaceVariant,
-    )
 }

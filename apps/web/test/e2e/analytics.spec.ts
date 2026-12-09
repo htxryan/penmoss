@@ -260,14 +260,10 @@ test.describe('Settings → Privacy', () => {
     await expect(section.getByRole('button', { name: 'Reset My Analytics ID' })).toBeVisible();
     await expect(section.getByRole('button', { name: 'Delete My Shared Data' })).toBeVisible();
     await expect(section.getByRole('button', { name: 'Show Log File' })).toBeVisible();
-    await expect(section.locator('[data-setting="logs"]')).toContainText(
-      'The last 7 days, on this Mac. They leave only when you attach them to a bug report.',
-    );
+    // No standing help on the row (PEN-311 item 7).
+    await expect(section.locator('[data-setting="logs"]')).not.toContainText('They leave only');
     await expect(section.getByTestId('privacy-advanced')).not.toHaveAttribute('open');
-    // Closed, Advanced says what is inside it.
-    await expect(section.getByTestId('privacy-advanced-hint')).toHaveText(
-      'How long and how much Penmoss keeps on this Mac',
-    );
+    await expect(section.getByTestId('privacy-advanced-hint')).toHaveCount(0);
     // Delete My Shared Data is the app's quiet destructive button: red words, no fill.
     const forget = section.getByRole('button', { name: 'Delete My Shared Data' });
     await expect(forget).toHaveClass(/\bquiet\b/);
@@ -309,11 +305,7 @@ test.describe('Settings → Privacy', () => {
     await expect(page).toHaveURL(/\/settings\/privacy$/);
     const advanced = section.getByTestId('privacy-advanced');
     await expect(advanced).toHaveAttribute('open', '');
-    // Open, the intro says it in full and the subhead's hint steps aside.
-    await expect(section.getByTestId('privacy-advanced-hint')).toBeHidden();
-    await expect(advanced).toContainText(
-      'How much Penmoss keeps on this Mac. Lowering a limit asks first, then deletes what falls outside it.',
-    );
+    await expect(advanced).not.toContainText('Lowering a limit asks first');
     await expect(advanced.locator('.privacy-limit-group-title')).toHaveText([
       'Usage Record',
       'Logs',

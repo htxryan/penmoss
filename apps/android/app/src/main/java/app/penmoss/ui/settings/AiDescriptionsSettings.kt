@@ -187,13 +187,7 @@ fun AiDescriptionsScreen(
             }
         }
         Text("Describe All Notes", Modifier.settingRow("describe-all-notes").padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp), style = MaterialTheme.roles.rowLabel)
-        Help(
-            if (provider == AiKeys.NONE) {
-                "Pick an AI provider below first."
-            } else {
-                "Every notebook’s notes with no description, or changed since theirs, now. Notes set to Off are left out."
-            },
-        )
+        if (provider == AiKeys.NONE) Help("Pick an AI provider below first.")
         Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
             OutlinedButton(
                 onClick = trackedClick("settings.ai.describe-all") {
@@ -219,8 +213,8 @@ fun AiDescriptionsScreen(
 
         GroupTitle("AI Provider", Modifier.settingRow("ai-provider"), deviceOnly = LocalSettings.isLocal(AiKeys.PROVIDER))
         Column(Modifier.selectableGroup()) {
-            ChoiceRow("Not Set Up", "Nothing is sent from this phone", provider == AiKeys.NONE, true, "aiProvider-none", event = "settings.ai.provider") { onProvider(AiKeys.NONE) }
-            ChoiceRow("Anthropic (API Key)", "Calls go straight to Anthropic and are billed to the key", provider == AiKeys.ANTHROPIC, true, "aiProvider-anthropic", event = "settings.ai.provider") { onProvider(AiKeys.ANTHROPIC) }
+            ChoiceRow("Not Set Up", null, provider == AiKeys.NONE, true, "aiProvider-none", event = "settings.ai.provider") { onProvider(AiKeys.NONE) }
+            ChoiceRow("Anthropic (API Key)", null, provider == AiKeys.ANTHROPIC, true, "aiProvider-anthropic", event = "settings.ai.provider") { onProvider(AiKeys.ANTHROPIC) }
         }
         if (provider == AiKeys.NONE) {
             Help("Not set up: nothing is sent. Your Mac describes this phone’s notes after they sync, when it is set up there. Claude Code is on the Mac only.", Modifier.testTag("aiVia"))
@@ -263,7 +257,7 @@ private fun AnthropicKey(
     }
     Text("Anthropic API Key", Modifier.settingRow("anthropic-api-key").padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp), style = MaterialTheme.roles.rowLabel)
     if (key.saved) {
-        Help(if (key.refused) "Anthropic refused this key. Remove it and save another." else "Saved on this phone, encrypted. It is never synced or shown again.")
+        if (key.refused) Help("Anthropic refused this key. Remove it and save another.")
         Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(
                 onClick = trackedClick("settings.ai.test") {
@@ -320,7 +314,7 @@ private fun AnthropicKey(
 
 /** What tells the note prompt's editor from the tag prompt's: words, tokens, default, ids. */
 private class PromptKind(
-    val help: String,
+    val help: String?,
     val tokens: List<String>,
     val default: String,
     /** The token without which the model sees nothing to describe (spaces inside its braces allowed, as core's `promptHasBody`), and what is said when it is missing (core's words). */
@@ -335,7 +329,7 @@ private class PromptKind(
 )
 
 private val NOTE_PROMPT = PromptKind(
-    help = "Sent for each note. The tokens are replaced with the note’s own.",
+    help = null,
     tokens = AI_PROMPT_TOKENS,
     default = DEFAULT_AI_PROMPT,
     needs = "{{body}}",
@@ -348,7 +342,7 @@ private val NOTE_PROMPT = PromptKind(
 )
 
 private val TAG_PROMPT = PromptKind(
-    help = "Sent for a tag when you generate its description on the Tags screen. The tokens are replaced with the tag’s own.",
+    help = null,
     tokens = AI_TAG_PROMPT_TOKENS,
     default = DEFAULT_AI_TAG_PROMPT,
     needs = "{{notes}}",
@@ -365,7 +359,7 @@ private val TAG_PROMPT = PromptKind(
 @Composable
 private fun PromptEditor(prompt: String, custom: Boolean, enabled: Boolean, kind: PromptKind, onSave: (String) -> Unit) {
     var draft by remember(prompt) { mutableStateOf(TextFieldValue(prompt, TextRange(prompt.length))) }
-    Help(kind.help)
+    kind.help?.let { Help(it) }
     OutlinedTextField(
         value = draft,
         onValueChange = { draft = it },

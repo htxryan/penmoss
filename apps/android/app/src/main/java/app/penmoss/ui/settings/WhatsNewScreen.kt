@@ -85,7 +85,6 @@ private fun VersionCard(version: String) {
                 color = MaterialTheme.colorScheme.onPrimaryContainer,
             )
         }
-        Text(VERSION_UPDATES, style = MaterialTheme.roles.help, color = MaterialTheme.colorScheme.onSurfaceVariant)
         OpenSourceNoticesLink()
     }
 }
@@ -127,11 +126,3 @@ private fun Block(block: NotesBlock, tag: String) {
     }
 }
 
-/**
- * The version card's line (PEN-146; PEN-148): how each install updates. One from Google Play (its
- * internal testing track) is updated by Google Play, as any app is; Penmoss.apk never updates
- * itself, so a newer one installs over it.
- */
-internal const val VERSION_UPDATES =
-    "Installed from Google Play: Google Play updates it, as it does your other apps. " +
-        "Installed from Penmoss.apk: it doesn’t update itself, so install a newer Penmoss.apk from GitHub over this one."
