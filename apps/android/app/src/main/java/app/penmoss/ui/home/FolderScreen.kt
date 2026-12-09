@@ -204,7 +204,7 @@ fun FolderScreen(
                                     )
                                 }
                                 DropdownMenuItem(
-                                    text = { Text("Delete Folder…") },
+                                    text = { Text("Move to Trash…") },
                                     onClick = trackedClick("tree.folder-menu.delete") {
                                         menu = false
                                         onDeleteFolder()

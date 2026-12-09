@@ -339,13 +339,9 @@ export function SymbolsSettings() {
           {SPACES_CLASH}
         </p>
       ) : null}
-      <p className="muted settings-help" data-testid="symbols-plain-text">
-        A symbol is plain text in the note (<code>★ Call the bank</code>), so agents see it too. Up
-        to {MAX_SYMBOLS}; each one&rsquo;s shortcut follows its place in the list.
-      </p>
+      {/* What just happened, and nothing standing (PEN-311 item 7). */}
       <p role="status" className="muted settings-help" data-testid="symbols-notice">
-        {notice ??
-          'Drag a row, or press Alt+↑ or Alt+↓ on it, to change its key. A glyph is a symbol or emoji without letters, digits or markdown characters. Removing a symbol leaves it as text in your notes.'}
+        {notice}
       </p>
     </section>
   );

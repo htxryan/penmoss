@@ -60,6 +60,7 @@ const PLACED: Readonly<Record<string, MenuLabel>> = {
   // How the window looks (T41): with the theme commands in View.
   'note.togglePanel': 'View',
   'note.backlinks': 'View',
+  'note.backlinksPanel': 'View',
   // T48: the Comments panel, beside Info.
   'note.comments': 'View',
   'note.addNoteComment': 'View',

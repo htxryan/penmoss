@@ -13,4 +13,4 @@ Penmoss runs on Android 17 or later. It isn't in Google Play yet.
 
 ## Syncing in the background
 
-With the app closed, Android syncs your notebooks about every 15 minutes, less often on low battery or Data Saver.
+With the app closed, Android syncs your notebooks every 15 minutes, or as set in **Settings → All Notebooks → Background Sync**, less often on low battery or Data Saver.

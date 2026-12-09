@@ -15,6 +15,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -309,7 +312,8 @@ internal fun InfoSheet(
     tags: List<String>?,
     canTag: Boolean,
     fields: List<app.penmoss.engine.bridge.InfoField>?,
-    backlinks: BacklinksUi,
+    /** The notes linking here; null leaves them out (the panel's Backlinks tab has them, PEN-311). */
+    backlinks: BacklinksUi?,
     titleOf: (String) -> String?,
     onTags: () -> Unit,
     onOpen: (String) -> Unit,
@@ -325,6 +329,8 @@ internal fun InfoSheet(
     description: DescriptionUi? = null,
     /** Its properties (PEN-208 T3), between Tags and Description as on the Mac; null leaves them out. */
     properties: PropertiesUi? = null,
+    /** A base's Metadata (PEN-311 item 11): its details alone, with no tags or frontmatter. */
+    base: Boolean = false,
 ) {
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = false)
     SheetOrPanel(embedded, onDismiss, sheet, "infoSheet") {
@@ -362,8 +368,8 @@ internal fun InfoSheet(
                     Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp).testTag("infoRow-${row.label}"),
                 )
             }
-            item { SheetHeading("Tags") }
-            item {
+            if (!base) item { SheetHeading("Tags") }
+            if (!base) item {
                 FlowRow(
                     Modifier.fillMaxWidth().padding(horizontal = 24.dp).testTag("infoTags"),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -380,7 +386,7 @@ internal fun InfoSheet(
                     }
                 }
             }
-            inlineTagsLine(if (tags == null) emptyList() else inline)?.let { line ->
+            if (!base) inlineTagsLine(if (tags == null) emptyList() else inline)?.let { line ->
                 item {
                     Text(
                         line,
@@ -392,7 +398,7 @@ internal fun InfoSheet(
             }
             if (properties != null) item { PropertiesSection(properties) }
             if (description != null) descriptionItems(description)
-            item { SheetHeading("Frontmatter") }
+            if (!base) item { SheetHeading("Frontmatter") }
             val fieldKeys = fields.orEmpty().map { it.key }
             items(fields.orEmpty()) { field ->
                 InfoPair(
@@ -403,8 +409,10 @@ internal fun InfoSheet(
                     Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 2.dp).testTag("frontmatter-${field.key}"),
                 )
             }
-            item { HorizontalDivider(Modifier.padding(vertical = 8.dp)) }
-            backlinksItems(noteId, backlinks, titleOf, onOpen, now)
+            if (backlinks != null) {
+                item { HorizontalDivider(Modifier.padding(vertical = 8.dp)) }
+                backlinksItems(noteId, backlinks, titleOf, onOpen, now)
+            }
         }
     }
 }
@@ -448,7 +456,7 @@ private fun SheetHeading(text: String, large: Boolean = false) {
 }
 
 /** The web's Backlinks panel, in its words: linked mentions with their text, then unlinked mentions. */
-private fun androidx.compose.foundation.lazy.LazyListScope.backlinksItems(
+internal fun androidx.compose.foundation.lazy.LazyListScope.backlinksItems(
     noteId: String,
     ui: BacklinksUi,
     titleOf: (String) -> String?,
@@ -570,6 +578,9 @@ data class DescriptionUi(
     /** What Describe Now came to, in plain words. */
     val said: String? = null,
     val onDescribeNow: () -> Unit = {},
+    /** The AI Description section is open: closed until opened, remembered on this phone (PEN-311 item 15). */
+    val aiOpen: Boolean = false,
+    val onAiOpen: (Boolean) -> Unit = {},
 )
 
 /** What the sheet says the note's setting does, here (the folders and notebook are the Mac's to show). */
@@ -653,7 +664,29 @@ private fun androidx.compose.foundation.lazy.LazyListScope.descriptionItems(ui: 
             }
         }
     }
-    item { SheetHeading("AI Description") }
+    item {
+        Row(
+            Modifier.fillMaxWidth()
+                .clickable(onClickLabel = if (ui.aiOpen) "Close" else "Open", onClick = trackedClick("note.ai.toggle") { ui.onAiOpen(!ui.aiOpen) })
+                .padding(horizontal = 24.dp, vertical = 12.dp)
+                .semantics { heading() }
+                .testTag("infoAiToggle"),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(
+                if (ui.aiOpen) Icons.Default.KeyboardArrowDown else Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                Modifier.size(18.dp),
+            )
+            Text("AI Description", Modifier.weight(1f), style = MaterialTheme.roles.listHead)
+            if (!ui.aiOpen) {
+                val on = ui.effective?.effective?.on == true
+                Text(if (on) "On" else "Off", Modifier.testTag("infoAiSummary"), style = MaterialTheme.roles.meta, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+    if (!ui.aiOpen) return
     item {
         app.penmoss.ui.settings.Segments(
             listOf("inherit" to "Inherit", "on" to "On", "off" to "Off"),

@@ -181,6 +181,8 @@ export interface GitNotebookInfo {
   /** This notebook's own commit name and email (#170 F6), or null for git's. */
   readonly author: { readonly name: string; readonly email: string } | null;
   readonly hasToken: boolean;
+  /** The GitHub account whose token it keeps: the one it was added with (PEN-311 item 6). */
+  readonly account?: string | null;
   /** The host ignored the partial-clone filter: the clone holds every file (A824). */
   readonly filterIgnored: boolean;
 }

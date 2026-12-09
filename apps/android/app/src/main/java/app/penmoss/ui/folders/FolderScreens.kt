@@ -123,6 +123,8 @@ fun FolderSheet(
     ai: FolderAi? = null,
     /** Move to Notebook… and Copy to Notebook… (PEN-217): none offered with no other notebook. */
     onTransfer: ((move: Boolean) -> Unit)? = null,
+    /** Add Tag… or Remove Tag… on its notes at any depth (PEN-311 item 1); none offered when null. */
+    onTag: ((add: Boolean) -> Unit)? = null,
 ) {
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val tracked = rememberTrackedDialog("folderMenu")
@@ -150,8 +152,13 @@ fun FolderSheet(
                     SheetAction(TransferWords.menu(move = true), "folderAction-moveToNotebook", event = "tree.transfer.move", tracked.done { transfer(true) })
                     SheetAction(TransferWords.menu(move = false), "folderAction-copyToNotebook", event = "tree.transfer.copy", tracked.done { transfer(false) })
                 }
+                // Add Tag… and Remove Tag… on its notes at any depth, as the Mac's (PEN-311 item 1).
+                onTag?.let { tag ->
+                    SheetAction("Add Tag…", "folderAction-addTag", event = "tree.folder-menu.add-tag", tracked.done { tag(true) })
+                    SheetAction("Remove Tag…", "folderAction-removeTag", event = "tree.folder-menu.remove-tag", tracked.done { tag(false) })
+                }
                 // The web's names, with "…" for what asks first (T39 pass 3, A891).
-                SheetAction("Delete Folder…", "folderAction-delete", event = "tree.folder-menu.delete", tracked.done(onDelete))
+                SheetAction("Move to Trash…", "folderAction-delete", event = "tree.folder-menu.delete", tracked.done(onDelete))
                 ai?.let { FolderAiSection(it, tracked.done(it.onDescribeAll)) }
             }
         }
@@ -231,32 +238,25 @@ fun FolderNameDialog(title: String, initial: String = "", onConfirm: (String) ->
 }
 
 /**
- * What deleting a folder does, in the web's words (`FolderTree`'s confirm, T42): it and its
- * subfolders go to Trash, its notes move up to [destination] (the parent's name, or null for the
- * top level), and it can be restored for 30 days (A560).
+ * What Move to Trash on a folder does, in the Mac's words (PEN-311 item 5): it, its subfolders
+ * and its notes at any depth go to Trash, and restoring it within 30 days brings them back (A560).
  */
-internal fun folderDeleteText(notes: Int, subfolders: Int, destination: String?): String {
-    val where = destination?.let { "“$it”" } ?: "the top level"
-    val folders = when (subfolders) {
-        0 -> ""
-        1 -> "It and its subfolder will be deleted. "
-        else -> "It and its $subfolders subfolders will be deleted. "
-    }
-    val moved = when (notes) {
-        0 -> "It holds no notes."
-        1 -> "Its note moves to $where; no notes are deleted."
-        else -> "Its $notes notes move to $where; no notes are deleted."
-    }
-    return "$folders$moved You can restore it from Trash for 30 days."
+internal fun folderDeleteText(notes: Int, subfolders: Int): String {
+    val parts = listOfNotNull(
+        when (notes) { 0 -> null; 1 -> "note"; else -> "$notes notes" },
+        when (subfolders) { 0 -> null; 1 -> "subfolder"; else -> "$subfolders subfolders" },
+    )
+    val going = if (parts.isEmpty()) "" else "It and its ${parts.joinToString(" and ")} go to Trash. "
+    return "${going}Restoring it from Trash, for 30 days, brings them back."
 }
 
 /** Deletes a folder (T40 P4, NT4): says what goes, what moves up and that Trash keeps it. */
 @Composable
-fun FolderDeleteDialog(name: String, notes: Int, subfolders: Int, destination: String?, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+fun FolderDeleteDialog(name: String, notes: Int, subfolders: Int, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     ConfirmDialog(
-        title = "Delete “${Items.folderName(name)}”?",
-        body = folderDeleteText(notes, subfolders, destination),
-        confirmLabel = "Delete Folder",
+        title = "Move “${Items.folderName(name)}” to Trash?",
+        body = folderDeleteText(notes, subfolders),
+        confirmLabel = "Move to Trash",
         confirmEvent = "tree.delete-folder.confirm",
         cancelEvent = "tree.delete-folder.cancel",
         onConfirm = onConfirm,

@@ -201,6 +201,13 @@
       "keys": ["Alt+Shift+I"]
     },
     {
+      "id": "note.backlinksPanel",
+      "title": "Show or Hide the Note’s Backlinks",
+      "area": "Navigation",
+      "scope": "global",
+      "keys": []
+    },
+    {
       "id": "note.comments",
       "title": "Show or Hide Comments",
       "area": "Note",

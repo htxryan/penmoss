@@ -110,7 +110,7 @@ test('Settings → Appearance previews the app, and a theme shows in it', async 
   await showTab(page, 'Settings');
   await page.locator('label.theme-card[data-theme-id="nord"]').click();
   await showTab(page, 'Preview');
-  await expect(page.getByTestId('appearance-preview-caption')).toContainText('Nord');
+  await expect(page.getByTestId('appearance-preview-caption')).toHaveCount(0);
   await expect.poll(background).not.toBe(before);
   expect(errors).toEqual([]);
 });

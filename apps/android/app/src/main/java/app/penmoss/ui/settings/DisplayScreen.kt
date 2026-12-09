@@ -37,7 +37,6 @@ import app.penmoss.ui.home.HomeActions
 import app.penmoss.ui.home.HomeDrawerSheet
 import app.penmoss.ui.home.HomeShortcutRow
 import app.penmoss.ui.home.HomeUi
-import app.penmoss.ui.common.roles
 import app.penmoss.ui.common.Toggle
 
 /**
@@ -78,7 +77,6 @@ fun DisplayScreen(
             HomePreview(preview.copy(shortcuts = HomeShortcuts.of(choices), layout = layout))
             return@Column
         }
-        Help("A hidden shortcut still works from Search and a keyboard. Search always shows.")
         GroupTitle("Shortcuts on Home", Modifier.settingRow("shortcuts-on-home"), deviceOnly = choices.all { LocalSettings.isLocal(it.key) })
         for (choice in choices) Toggle(choice.label, null, choice.shown, enabled, "display-${choice.key}", event = "settings.sidebar.item") { onChange(choice.key, it) }
         GroupTitle("Sections", Modifier.settingRow("sections"), deviceOnly = LocalSettings.isLocal(SettingKeys.SECTION_ORDER))
@@ -117,12 +115,12 @@ fun DisplayScreen(
                     },
                 )
                 if (section == SidebarLayout.QUICK_ACCESS) {
-                    Toggle("Show Notebook Names", "Under each note in Quick Access", layout.quickAccessNotebook, enabled, "display-quickAccessNotebook", Modifier.settingRow("show-notebook-names").padding(start = 40.dp), event = "settings.sidebar.show-notebook-names") {
+                    Toggle("Show Notebook Names", null, layout.quickAccessNotebook, enabled, "display-quickAccessNotebook", Modifier.settingRow("show-notebook-names").padding(start = 40.dp), event = "settings.sidebar.show-notebook-names") {
                         onQuickAccessNotebook(it)
                     }
                     Toggle(
                         "Notes in the Sidebar",
-                        "Each Quick Access note opens from the sidebar in one tap, in place of a Quick Access page",
+                        null,
                         layout.quickAccessInDrawer,
                         enabled,
                         "display-quickAccessInDrawer",
@@ -147,12 +145,6 @@ private val PREVIEW_DRAWER_HEIGHT = 480.dp
 @Composable
 private fun HomePreview(ui: HomeUi) {
     val colours = MaterialTheme.colorScheme
-    Text(
-        "Home as the app draws it: its shortcuts, then the sidebar its menu opens. Change it on Settings.",
-        Modifier.padding(horizontal = 16.dp, vertical = 8.dp).testTag("homePreviewCaption"),
-        style = MaterialTheme.roles.help,
-        color = colours.onSurfaceVariant,
-    )
     InertPreview(Modifier.padding(horizontal = 16.dp).fillMaxWidth().testTag("homePreviewApp"), "homePreviewShield") {
         Column(Modifier.fillMaxWidth().border(1.dp, colours.outlineVariant).background(colours.surface)) {
             HomeShortcutRow(ui.shortcuts, onSearch = {}, onToday = {}, onThisWeek = {}, onGraph = {}, onCommands = {})

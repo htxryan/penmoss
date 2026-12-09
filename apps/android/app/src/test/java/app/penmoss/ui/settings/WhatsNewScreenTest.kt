@@ -37,7 +37,7 @@ class WhatsNewScreenTest {
         // The version card first (PEN-146): the version once, and no update controls.
         compose.onNodeWithTag("whatsNewVersion").assertIsDisplayed()
         compose.onNodeWithText("Penmoss 0.2.1").assertIsDisplayed()
-        compose.onNodeWithText(VERSION_UPDATES).assertIsDisplayed()
+        compose.onNodeWithText("Installed from Google Play", substring = true).assertDoesNotExist()
         compose.onNodeWithTag("whatsNewCurrent").assertIsDisplayed()
         compose.onNodeWithText("In This Version").assertIsDisplayed()
         // Under the large top app bar (A1560) the list may start below the screen's fold.

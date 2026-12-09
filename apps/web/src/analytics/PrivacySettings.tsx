@@ -120,7 +120,6 @@ function PrivacyRows({
             <span className="settings-row-label" id={`${id}-id`}>
               {copy('privacy.id.label')}
             </span>
-            <span className="settings-row-help">{copy('privacy.id.hint')}</span>
             <code className="privacy-id" aria-labelledby={`${id}-id`} data-testid="privacy-id">
               {shortId(status.install)}
             </code>
@@ -222,20 +221,13 @@ function PrivacyRows({
           ) : null}
         </div>
         {keepsLogs() ? (
-          <SettingRow
-            setting="logs"
-            label={copy('privacy.logs.label')}
-            labelId={`${id}-logs`}
-            help={copy('privacy.logs.hint', { days: status.limits['logs.days'] })}
-            helpId={`${id}-logs-help`}
-          >
+          <SettingRow setting="logs" label={copy('privacy.logs.label')} labelId={`${id}-logs`}>
             <button
               type="button"
               className="btn"
               data-ui="item"
               data-event="privacy.show-log-file"
               data-testid="privacy-show-log"
-              aria-describedby={`${id}-logs-help`}
               onClick={() => void analytics.showLogFile().catch(() => false)}
             >
               {copy('privacy.logs.button')}

@@ -51,8 +51,6 @@ import app.penmoss.ui.common.rememberLucideIcons
 import app.penmoss.ui.common.roles
 import kotlinx.serialization.json.JsonElement
 
-/** The row's help (A1579), as the Mac's Badge row says it for the phone. */
-internal const val BADGE_HELP = "Shown before the notebook’s name in its rows and on its page. Changes sync with the notebook."
 
 private val KINDS = listOf(BadgeGlyph.LETTER to "Letter", BadgeGlyph.NUMBER to "Number", BadgeGlyph.ICON to "Icon")
 private val NUMBER = Regex("^(0|[1-9][0-9]?)$")
@@ -101,7 +99,6 @@ fun BadgeSettings(
         ListItem(
             leadingContent = { NotebookBadgeView(badge, name, size = 26.dp) },
             headlineContent = { Text(name) },
-            supportingContent = { Text(BADGE_HELP) },
             modifier = Modifier.testTag("badgePreview"),
         )
         Row(Modifier.padding(horizontal = 8.dp)) {

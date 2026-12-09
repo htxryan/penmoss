@@ -105,6 +105,10 @@ class GitBackgroundTest {
         scheduler.schedule(listOf(entry("01JBL0000000000000000000L1", wifiOnly = true)))
         val unmetered = workManager.getWorkInfosForUniqueWork(GitScheduler.PERIODIC).get().single { it.state == WorkInfo.State.ENQUEUED }
         assertEquals(NetworkType.UNMETERED, unmetered.constraints.requiredNetworkType)
+        // A period chosen in Settings (PEN-311 item 2): the run moves to it.
+        scheduler.schedule(listOf(entry("01JBL0000000000000000000L1", wifiOnly = true)), java.time.Duration.ofHours(1))
+        val hourly = workManager.getWorkInfosForUniqueWork(GitScheduler.PERIODIC).get().single { it.state == WorkInfo.State.ENQUEUED }
+        assertEquals(TimeUnit.HOURS.toMillis(1), hourly.periodicityInfo!!.repeatIntervalMillis)
         // None left: nothing runs.
         scheduler.schedule(emptyList())
         assertTrue(workManager.getWorkInfosForUniqueWork(GitScheduler.PERIODIC).get().all { it.state == WorkInfo.State.CANCELLED })

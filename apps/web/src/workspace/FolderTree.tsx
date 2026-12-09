@@ -34,6 +34,10 @@ import { ContextMenu } from '../shell/ContextMenu';
 import { OpenNoteItems } from '../shell/OpenNoteItems';
 import { MenuItem } from '../shell/Menu';
 import { trashAll, trashedNote } from '../trash/trashed';
+import { counted } from '@penmoss/core/words';
+import { changeTagInDoc, setFrontmatterTag } from '@penmoss/model/tags';
+import { TagNotesDialog, type TagNotesTarget } from '../tags/TagNotesDialog';
+import { FolderClashDialog, type ClashChoice } from './FolderClashDialog';
 import { moveRequest } from './move-request';
 import { isToggleClick, notesLabel, notesNamed, toggled, treeNoteClick } from './selection';
 import { duplicateNote, itemsCount, transfer, type TransferResult } from './transfer';
@@ -46,7 +50,8 @@ import {
   type Transferring,
 } from './TreeTransfer';
 import { useWorkspace, useWorkspaceState } from './hooks';
-import { useFolderTree } from './tree';
+import { folderTreeOf, useFolderTree } from './tree';
+import { useNoteList } from '../notes/hooks';
 import { useTreeCommands } from './tree-commands';
 import { useTreeDrop } from './tree-drop';
 import { onTreeKeyDown } from './tree-keys';
@@ -60,7 +65,8 @@ import { useSource, useSourcesState } from '../sources/hooks';
 import type { Source } from '../sources/registry';
 import {
   ancestors,
-  folderLabel,
+  planDrop,
+  planMoveTo,
   revealFolders,
   rowKey,
   visibleRows,
@@ -423,6 +429,66 @@ export function FolderTree({
     trashedNote.set({ notes: moved, done, from: notes });
   };
 
+  /**
+   * Move to Trash on a folder (PEN-311 item 5): its notes, at any depth, go to Trash first, each
+   * remembering its folder; then the folder and its subfolders, which keep their notes' ids, so
+   * restoring the folder brings them back. A note that would not go stays, moved up.
+   */
+  const trashFolder = async (folder: FolderNode) => {
+    const ids = notesIn(folder);
+    if (!closeTabsOfTrashed(ids) && activeId !== null && ids.includes(activeId)) navigate('/');
+    const trashed = await trashAll(ids, (id) => notes.deleteNote(id));
+    try {
+      workspace.deleteFolder(folder.id, trashed);
+    } catch (error) {
+      if (!(error instanceof WorkspaceError)) throw error;
+      say(`${error.message}.`, 'error');
+      return;
+    }
+    const parent = folder.effectiveParentId;
+    if (current === folder.id) onCurrentFolderChange(parent);
+    if (parent !== null) focusRow(rowKey({ kind: 'folder', id: parent }));
+    const kept = ids.length - trashed.length;
+    say(
+      `Moved “${folder.name}”${trashed.length > 0 ? ` and ${counted(trashed.length, 'note')}` : ''} to Trash.${kept > 0 ? ` ${counted(kept, 'note')} couldn’t go, so ${kept === 1 ? 'it' : 'they'} moved up.` : ''}`,
+      kept > 0 ? 'error' : undefined,
+    );
+  };
+
+  /** Add Tag… or Remove Tag… open, and on which notes (PEN-311 item 1). */
+  const [tagging, setTagging] = useState<TagNotesTarget | null>(null);
+  const tagNotes = (mode: 'add' | 'remove', ids: readonly string[], folder: FolderNode | null) => {
+    setMenu(null);
+    setTagging({
+      mode,
+      ids,
+      folder: folder !== null,
+      name: folder !== null ? folder.name : ids.length === 1 ? titleOf(ids[0]!) : null,
+    });
+  };
+  /** Adds or removes `tag` on each note that needs it; says how many changed. */
+  const applyTag = async (target: TagNotesTarget, tag: string) => {
+    const tagsOf = (id: string) => noteList.find((entry) => entry.id === id)?.tags ?? [];
+    const changing = target.ids.filter(
+      (id) => tagsOf(id).includes(tag) !== (target.mode === 'add'),
+    );
+    await Promise.all(
+      changing.map((id) =>
+        notes.editNote(id, (doc) => {
+          if (target.mode === 'add') setFrontmatterTag(doc, tag, true);
+          else changeTagInDoc(doc, { from: tag, to: null, nested: false });
+        }),
+      ),
+    );
+    setTagging(null);
+    setSelection([]);
+    say(
+      target.mode === 'add'
+        ? `Added #${tag} to ${counted(changing.length, 'note')}.`
+        : `Removed #${tag} from ${counted(changing.length, 'note')}.`,
+    );
+  };
+
   /** Every note's title in this notebook, for Duplicate's "(copy N)" (T68, #227). */
   const allTitles = () => [
     ...tree.notes.map((note) => note.title),
@@ -633,7 +699,77 @@ export function FolderTree({
 
   // --- drag and drop (tree-drop.ts) ---
 
-  const drop = useTreeDrop({ tree, rowOf, selected, setSelection, run, focusRow });
+  const noteList = useNoteList();
+  const freshTree = () => folderTreeOf(workspace.getState().snapshot, noteList).tree;
+  /** A folder dropped where one of its name is: asked before it moves (PEN-311 item 10). */
+  const [clash, setClash] = useState<{
+    readonly plan: Extract<MovePlan, { type: 'move' }>;
+    readonly existing: FolderNode;
+  } | null>(null);
+  const drop = useTreeDrop({
+    tree,
+    rowOf,
+    selected,
+    setSelection,
+    run,
+    freshTree,
+    onClash: (plan, existing) => {
+      if (plan.type === 'move') setClash({ plan, existing });
+    },
+    focusRow,
+  });
+  /** Moves every note and folder of `sourceId` into `targetId`, merging same-named folders. */
+  const mergeFolder = (sourceId: string, targetId: string) => {
+    const source = freshTree().byId.get(sourceId);
+    if (!source) return;
+    for (const note of source.notes) workspace.apply(planMoveTo(freshTree(), note.id, targetId));
+    for (const sub of source.folders) {
+      const now = freshTree();
+      const twin = now.byId
+        .get(targetId)
+        ?.folders.find(
+          (folder) =>
+            folder.name.trim().toLocaleLowerCase() === sub.name.trim().toLocaleLowerCase(),
+        );
+      if (twin) mergeFolder(sub.id, twin.id);
+      else
+        workspace.apply(
+          planDrop(
+            now,
+            { kind: 'folder', id: sub.id },
+            { kind: 'folder', id: targetId, zone: 'inside' },
+          ),
+        );
+    }
+    workspace.removeEmptyFolder(sourceId);
+  };
+  const resolveClash = (choice: ClashChoice) => {
+    if (!clash) return;
+    const { plan, existing } = clash;
+    setClash(null);
+    const moving = tree.byId.get(plan.item.id);
+    try {
+      if (choice.kind === 'merge') {
+        mergeFolder(plan.item.id, existing.id);
+        setExpanded(
+          [...ancestors(freshTree(), { kind: 'folder', id: existing.id }), existing.id],
+          true,
+        );
+        focusRow(rowKey({ kind: 'folder', id: existing.id }));
+        say(`Merged “${moving?.name ?? existing.name}” into “${existing.name}”.`);
+        return;
+      }
+      workspace.renameFolder(
+        choice.kind === 'rename-moving' ? plan.item.id : existing.id,
+        choice.name,
+      );
+    } catch (error) {
+      if (!(error instanceof WorkspaceError)) throw error;
+      say(`${error.message}.`, 'error');
+      return;
+    }
+    if (run(plan)) focusRow(rowKey(plan.item));
+  };
   const { dropHint } = drop;
 
   // --- rendering ---
@@ -872,6 +1008,7 @@ export function FolderTree({
                 setRenamingNote(id);
               }}
               onMove={moveSelected}
+              onTag={(mode, ids) => tagNotes(mode, ids, null)}
               onTrash={trashNotes}
             />
           ) : (
@@ -897,6 +1034,10 @@ export function FolderTree({
               onRename={(id) => {
                 setMenu(null);
                 setDraft({ mode: 'rename', id });
+              }}
+              onTag={(mode, id) => {
+                const folder = tree.byId.get(id);
+                if (folder) tagNotes(mode, notesIn(folder), folder);
               }}
               onDelete={(id) => {
                 setMenu(null);
@@ -934,27 +1075,45 @@ export function FolderTree({
           }}
         />
       ) : null}
+      {clash ? (
+        <FolderClashDialog
+          name={clash.existing.name}
+          destination={
+            clash.plan.parentId === null
+              ? 'the top level'
+              : `“${tree.byId.get(clash.plan.parentId)?.name ?? 'Folder'}”`
+          }
+          taken={(clash.plan.parentId === null
+            ? tree.folders
+            : (tree.byId.get(clash.plan.parentId)?.folders ?? [])
+          ).map((folder) => folder.name)}
+          onChoose={resolveClash}
+          onCancel={() => {
+            const item = clash.plan.item;
+            setClash(null);
+            focusRow(rowKey(item));
+          }}
+        />
+      ) : null}
+      {tagging ? (
+        <TagNotesDialog
+          target={tagging}
+          tagsOf={(id) => noteList.find((entry) => entry.id === id)?.tags ?? []}
+          allNotes={noteList.map((entry) => entry.tags)}
+          onApply={(tag) => applyTag(tagging, tag)}
+          onCancel={() => setTagging(null)}
+        />
+      ) : null}
       {deletingNode ? (
         <ConfirmDelete
           folder={deletingNode}
-          destination={folderLabel(tree, deletingNode.effectiveParentId)}
           onCancel={() => {
             setDeleting(null);
             focusRow(rowKey({ kind: 'folder', id: deletingNode.id }));
           }}
           onConfirm={() => {
             setDeleting(null);
-            try {
-              workspace.deleteFolder(deletingNode.id);
-            } catch (error) {
-              if (!(error instanceof WorkspaceError)) throw error;
-              say(`${error.message}.`, 'error');
-              return;
-            }
-            const parent = deletingNode.effectiveParentId;
-            if (current === deletingNode.id) onCurrentFolderChange(parent);
-            if (parent !== null) focusRow(rowKey({ kind: 'folder', id: parent }));
-            say(`Moved “${deletingNode.name}” to Trash. Its notes moved up.`);
+            void trashFolder(deletingNode);
           }}
         />
       ) : null}
@@ -976,6 +1135,7 @@ function NoteMenuItems({
   onPin,
   onRename,
   onMove,
+  onTag,
   onTrash,
 }: {
   ids: readonly string[];
@@ -999,6 +1159,8 @@ function NoteMenuItems({
   /** One note's title edited in its row (T62 item 13). */
   onRename: (id: string) => void;
   onMove: (ids: readonly string[]) => void;
+  /** Add Tag… or Remove Tag… on them (PEN-311 item 1). */
+  onTag: (mode: 'add' | 'remove', ids: readonly string[]) => void;
   onTrash: (ids: readonly string[]) => void;
 }) {
   const several = ids.length > 1;
@@ -1080,6 +1242,23 @@ function NoteMenuItems({
         />
       ) : null}
       <div className="menu-sep" role="separator" />
+      <MenuItem
+        icon="hash"
+        data-testid="note-menu-add-tag"
+        data-event="tree.note-menu.add-tag"
+        onClick={() => onTag('add', ids)}
+      >
+        Add Tag…
+      </MenuItem>
+      <MenuItem
+        icon="hash"
+        data-testid="note-menu-remove-tag"
+        data-event="tree.note-menu.remove-tag"
+        onClick={() => onTag('remove', ids)}
+      >
+        Remove Tag…
+      </MenuItem>
+      <div className="menu-sep" role="separator" />
       <MenuItem icon="trash" danger data-event="tree.note-menu.trash" onClick={() => onTrash(ids)}>
         {several ? `Move ${ids.length} Notes to Trash` : 'Move to Trash'}
       </MenuItem>
@@ -1103,6 +1282,7 @@ function FolderMenuItems({
   onNewFolder,
   onTransfer,
   onRename,
+  onTag,
   onDelete,
 }: {
   id: string;
@@ -1122,6 +1302,8 @@ function FolderMenuItems({
   /** With its notes and subfolders, to another open notebook (T68, #230); null with none. */
   onTransfer: ((id: string, mode: 'move' | 'copy') => void) | null;
   onRename: (id: string) => void;
+  /** Add Tag… or Remove Tag… on its notes, at any depth (PEN-311 item 1). */
+  onTag: (mode: 'add' | 'remove', id: string) => void;
   onDelete: (id: string) => void;
 }) {
   return (
@@ -1200,12 +1382,29 @@ function FolderMenuItems({
       </MenuItem>
       <div className="menu-sep" role="separator" />
       <MenuItem
+        icon="hash"
+        data-testid="folder-menu-add-tag"
+        data-event="tree.folder-menu.add-tag"
+        onClick={() => onTag('add', id)}
+      >
+        Add Tag…
+      </MenuItem>
+      <MenuItem
+        icon="hash"
+        data-testid="folder-menu-remove-tag"
+        data-event="tree.folder-menu.remove-tag"
+        onClick={() => onTag('remove', id)}
+      >
+        Remove Tag…
+      </MenuItem>
+      <div className="menu-sep" role="separator" />
+      <MenuItem
         icon="trash"
         danger
         data-event="tree.folder-menu.delete"
         onClick={() => onDelete(id)}
       >
-        Delete Folder…
+        Move to Trash…
       </MenuItem>
     </>
   );
@@ -1225,28 +1424,28 @@ function notesIn(folder: FolderNode): string[] {
 
 function ConfirmDelete({
   folder,
-  destination,
   onConfirm,
   onCancel,
 }: {
   folder: FolderNode;
-  destination: string;
   onConfirm: () => void;
   onCancel: () => void;
 }) {
   const notes = notesIn(folder).length;
-  const subfolders = folder.folders.length;
-  const into = destination === 'The top level' ? 'the top level' : destination;
+  const subfolders = countSubfolders(folder);
+  const parts = [
+    ...(subfolders > 0 ? [counted(subfolders, 'subfolder')] : []),
+    ...(notes > 0 ? [counted(notes, 'note')] : []),
+  ];
   return (
-    <ConfirmDialog title={`Delete “${folder.name}”?`} onCancel={onCancel} onSubmit={onConfirm}>
+    <ConfirmDialog
+      title={`Move “${folder.name}” to Trash?`}
+      onCancel={onCancel}
+      onSubmit={onConfirm}
+    >
       <p>
-        {subfolders > 0
-          ? `It and its ${subfolders === 1 ? 'subfolder' : `${subfolders} subfolders`} will be deleted. `
-          : ''}
-        {notes > 0
-          ? `${notes === 1 ? 'Its note moves' : `Its ${notes} notes move`} to ${into}; no notes are deleted.`
-          : 'It holds no notes.'}{' '}
-        You can restore it from Trash for {FOLDER_TRASH_DAYS} days.
+        {parts.length > 0 ? `It and its ${parts.join(' and ')} go to Trash. ` : ''}Restoring it from
+        Trash, for {FOLDER_TRASH_DAYS} days, brings them back.
       </p>
       <div className="confirm-actions">
         <button
@@ -1265,9 +1464,14 @@ function ConfirmDelete({
           data-ui="submit"
           data-event="tree.delete-folder.confirm"
         >
-          Delete Folder
+          Move to Trash
         </button>
       </div>
     </ConfirmDialog>
   );
+}
+
+/** A folder's subfolders, at any depth. */
+function countSubfolders(folder: FolderNode): number {
+  return folder.folders.reduce((sum, sub) => sum + 1 + countSubfolders(sub), 0);
 }

@@ -49,6 +49,7 @@ import { useNoteList, useNotes } from '../notes/hooks';
 import { useQuickAccess } from '../notes/quick-access';
 import { navigate, notePath } from '../router';
 import { AppBar } from '../shell/AppBar';
+import { useNarrowWindow } from '../shell/media';
 import { Menu, MenuItem } from '../shell/Menu';
 import { useSource } from '../sources/hooks';
 import { useStripEnd, useTabs } from '../tabs/hooks';
@@ -60,6 +61,7 @@ import { FolderPicker } from '../workspace/FolderPicker';
 import { folderChoices, planMoveTo } from '../workspace/model';
 import { useWorkspace, useWorkspaceState } from '../workspace/hooks';
 import { folderTreeOf, useFolderTree } from '../workspace/tree';
+import { BaseColumns } from './BasePanel';
 import { BoardView } from './BoardView';
 import { CardsView } from './CardsView';
 import { type BuilderContext, useOpenBase } from './model';
@@ -68,6 +70,7 @@ import { BasePopover, PopRow } from './Popover';
 import { useBaseFiles, useBaseQuery } from './query';
 import { TableView } from './TableView';
 import {
+  FilterEditor,
   FilterPanel,
   GroupPanel,
   OptionsMenu,
@@ -93,7 +96,11 @@ export function BaseRoute({ id }: { readonly id: string }) {
       </p>
     );
   }
-  return <BasePage id={id} doc={open.replica.doc} title={title} base={base} />;
+  return (
+    <BaseColumns id={id} replica={open.replica}>
+      <BasePage id={id} doc={open.replica.doc} title={title} base={base} />
+    </BaseColumns>
+  );
 }
 
 function BasePage({
@@ -303,6 +310,7 @@ function BasePage({
   const commands = useCommands();
   const runCommand = (command: string) => commands.run(command);
   const stripEnd = useStripEnd();
+  const phone = useNarrowWindow();
   const pinned = quickAccess.ids.includes(id);
   const actions = (
     <div className="note-actions" data-testid="base-actions">
@@ -320,6 +328,32 @@ function BasePage({
         <MenuItem icon="pencil" data-event="base.actions.rename" onClick={() => setRenaming(true)}>
           Rename Base
         </MenuItem>
+        {/* The panel's tabs (PEN-311 item 11): on a phone, where the strip is hidden. */}
+        {phone ? (
+          <>
+            <MenuItem
+              icon="info"
+              data-command="note.backlinks"
+              onClick={() => runCommand('note.backlinks')}
+            >
+              View Metadata
+            </MenuItem>
+            <MenuItem
+              icon="comment"
+              data-command="note.comments"
+              onClick={() => runCommand('note.comments')}
+            >
+              Comments
+            </MenuItem>
+            <MenuItem
+              icon="history"
+              data-command="note.history"
+              onClick={() => runCommand('note.history')}
+            >
+              Version History
+            </MenuItem>
+          </>
+        ) : null}
         <MenuItem
           icon="agentRef"
           data-command="note.copyAgentReference"
@@ -493,6 +527,9 @@ function BasePage({
             doc={doc}
             base={base}
             view={view}
+            context={context}
+            result={result}
+            total={files.length}
             onClose={() => setTool(null)}
           />
         ) : null}
@@ -645,6 +682,9 @@ function BaseSettings({
   doc,
   base,
   view,
+  context,
+  result,
+  total,
   onClose,
 }: {
   readonly id: string;
@@ -652,6 +692,9 @@ function BaseSettings({
   readonly doc: Y.Doc;
   readonly base: NonNullable<ReturnType<typeof useOpenBase>['base']>;
   readonly view: BaseView;
+  readonly context: BuilderContext;
+  readonly result: QueryResult | null;
+  readonly total: number;
   readonly onClose: () => void;
 }) {
   const { snapshot } = useWorkspaceState();
@@ -707,6 +750,19 @@ function BaseSettings({
               </button>
             )}
           </PopRow>
+        </div>
+        {/* The base's own filter, for every view (PEN-311 item 16): Options › Filter… is the view's. */}
+        <div className="settings-group" data-testid="base-settings-filter">
+          <h3 className="t-group-head bx-settings-head">Filter Every View</h3>
+          <FilterEditor
+            doc={doc}
+            base={base}
+            view={view}
+            scope="all"
+            context={context}
+            result={result}
+            total={total}
+          />
         </div>
       </BasePopover>
       {picking && tree ? (

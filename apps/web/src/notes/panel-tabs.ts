@@ -1,6 +1,7 @@
 /**
  * What a note's side panel shows (T51, A936): the note's Metadata (`info`, the Info panel of T41),
- * its Comments (T48), its Version History (T21) or its Local Graph (T17). The last one shown is
+ * its Backlinks (PEN-311 item 14), its Comments (T48), its Version History (T21) or its Local Graph
+ * (T17). The last one shown is
  * remembered per device.
  */
 import { devicePref } from '../shell/device-pref';
@@ -12,10 +13,11 @@ const PANEL_TAB_KEY = 'penmoss.notePanelTab';
 export const PANEL_TABS: ReadonlyArray<{
   readonly tab: NotePanelTab;
   readonly label: string;
-  readonly icon: 'info' | 'comment' | 'history' | 'graph';
+  readonly icon: 'info' | 'link' | 'comment' | 'history' | 'graph';
   readonly command: string;
 }> = [
   { tab: 'info', label: 'Metadata', icon: 'info', command: 'note.backlinks' },
+  { tab: 'backlinks', label: 'Backlinks', icon: 'link', command: 'note.backlinksPanel' },
   { tab: 'comments', label: 'Comments', icon: 'comment', command: 'note.comments' },
   { tab: 'history', label: 'History', icon: 'history', command: 'note.history' },
   { tab: 'graph', label: 'Local Graph', icon: 'graph', command: 'note.localGraph' },

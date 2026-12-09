@@ -45,14 +45,48 @@
 
 .status-counts {
   display: flex;
+  align-self: stretch;
+  align-items: center;
   gap: 0.9rem;
   /* At the bar's right end, whatever comes before it (the folder path, the save status). */
   margin-left: auto;
   white-space: nowrap;
 }
 
+/* The bar's text never wraps: what doesn't fit goes behind More (PEN-311 item 8). The fields
+   are measured in this hidden copy. */
+.status-measure {
+  position: absolute;
+  visibility: hidden;
+  display: flex;
+  gap: 0.9rem;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* More: the bar's full height, at its right end (a bar's control fills the bar). */
+.status-counts > .status-more,
+.status-measure > .status-more {
+  align-self: stretch;
+  height: auto;
+  margin-right: calc(-1 * var(--status-bar-inset, 0px));
+  padding: 0 0.6rem;
+  border-radius: 0;
+}
+
+.status-more-panel {
+  position: fixed;
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.5rem 0.75rem;
+  color: var(--pm-muted);
+  font-size: var(--pm-text-meta);
+  white-space: nowrap;
+}
+
 .save-status {
   display: inline-flex;
+  white-space: nowrap;
   align-items: center;
   gap: 0.4rem;
 }
@@ -159,7 +193,7 @@ a.save-status[data-state='stopped']:hover {
   text-align: center;
 }
 
-.note-tabpanel > :is(.note-info, .comments-panel, .history-panel, .note-graph) {
+.note-tabpanel > :is(.note-info, .backlinks, .comments-panel, .history-panel, .note-graph) {
   border: 0;
   padding: 0;
 }

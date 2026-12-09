@@ -35,6 +35,7 @@ class FolderSender(private val store: NoteStore, private val api: PenmossApi) {
             val done = when (op.kind) {
                 FolderOpEntity.CREATE -> sendCreate(op)
                 FolderOpEntity.DELETE -> sendDelete(op)
+                FolderOpEntity.MERGE -> sendMerge(op)
                 FolderOpEntity.ROOT_SORT -> sendRootSort(op)
                 // A rename of the default notebook, or a notebook flag, an older version queued: a
                 // git notebook has neither (A912).
@@ -126,13 +127,29 @@ class FolderSender(private val store: NoteStore, private val api: PenmossApi) {
         return true
     }
 
+    /** Merge Them (PEN-311 item 10): done or not, it is sent once; the next tree read is the engine's. */
+    private suspend fun sendMerge(op: FolderOpEntity): Boolean? {
+        val id = op.folderId ?: return true
+        val into = op.parentId ?: return true.also { store.folders.dropFolderOp(op.rowId) }
+        try {
+            api.mergeFolder(id, into)
+        } catch (error: ApiException) {
+            if (error.unauthorized) throw error
+            if (error.status >= 500 || error.status == 429) return null
+        } catch (error: IOException) {
+            return null
+        }
+        store.folders.dropFolderOp(op.rowId)
+        return true
+    }
+
     // The notes server's delete is idempotent, so a retry is always safe: a 404 waits (A449).
     private suspend fun sendDelete(op: FolderOpEntity): Boolean? {
         val id = op.folderId ?: return true
         // As a create: tried with no answer, the server may hold it (T40 P4 review B3).
         store.folders.markFolderOpTried(op.rowId)
         try {
-            api.deleteFolder(id)
+            api.deleteFolder(id, op.name?.split(',')?.filter { it.isNotEmpty() }.orEmpty())
         } catch (error: ApiException) {
             return when {
                 error.unauthorized -> throw error

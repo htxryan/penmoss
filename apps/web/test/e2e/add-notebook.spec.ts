@@ -419,9 +419,7 @@ test('Settings → GitHub signs in with the same device sign-in, and Sign Out fo
   await expect(github.locator('[data-setting="adding-notebooks"]')).toContainText(
     'Adding Notebooks',
   );
-  await expect(github.locator('[data-setting="send-feedback"]')).toContainText(
-    'Opens issues in htxryan/penmoss',
-  );
+  await expect(github.locator('[data-setting="send-feedback"]')).toContainText('Send Feedback');
 
   await github.getByTestId('github-signin-start').click();
   await expect(github.getByTestId('github-signin-code')).toHaveText('WDJB-MJHT');

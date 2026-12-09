@@ -78,7 +78,6 @@ class BasesInstrumentedTest {
             screen.tagged("baseTable")
             screen.tap("baseOptions")
             screen.dialogTap("Filter…")
-            screen.dialogText("Filter Applies To")
             screen.dialogText("Add Condition")
             SystemClock.sleep(1_500)
             ProofShot.take()

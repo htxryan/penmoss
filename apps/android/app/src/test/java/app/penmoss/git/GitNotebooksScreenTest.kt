@@ -355,7 +355,7 @@ class GitNotebooksScreenTest {
         }
         compose.onNodeWithText("2 notes held changes not pushed yet", substring = true).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("“Budget for 2027 (recovered)”", substring = true).assertIsDisplayed()
-        compose.onNodeWithTag("gitStorage-$id").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("gitStorage-$id").assertDoesNotExist()
         compose.onNodeWithTag("gitRecoveredDismiss").performScrollTo().performClick()
         assertEquals(listOf(id), dismissed)
         assertEquals(notice, GitRecoveryNotice.decode(notice.encode()))

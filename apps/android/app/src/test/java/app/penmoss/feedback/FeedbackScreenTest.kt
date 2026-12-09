@@ -402,7 +402,8 @@ class FeedbackScreenTest {
         }
         compose.onNodeWithTag("githubLogin", useUnmergedTree = true).assertTextEquals("htxryan")
         compose.onNodeWithTag("githubLogin-ryan-work", useUnmergedTree = true).assertTextEquals("ryan-work")
-        compose.onNodeWithTag("githubAddHelp").assertIsDisplayed()
+        // No standing help line (PEN-311 item 7).
+        compose.onNodeWithTag("githubAddHelp").assertDoesNotExist()
         compose.onNodeWithTag("githubAccountMenu-ryan-work").performClick()
         compose.onNodeWithTag("githubMakePrimary").performClick()
         assertEquals(listOf<String?>("ryan-work"), primaries)

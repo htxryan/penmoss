@@ -47,7 +47,7 @@ class PrivacySettingsTest {
     private val install = "5c0e8f6a" + "0".repeat(20) + "7a96"
 
     @Test
-    fun privacyIsLastInThisPhoneWithItsSummary() {
+    fun privacyIsLastInThisPhone() {
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
                 activity.setContent {
@@ -63,8 +63,8 @@ class PrivacySettingsTest {
             val tags = listOf("section-storage", "section-github", "section-whatsnew", "section-privacy")
             val tops = screen.layoutTops(tags)
             assertEquals(tops.toString(), tops.sorted(), tops)
+            // The row is its name alone (PEN-318).
             screen.text("Privacy")
-            screen.text("Sharing · 255 Events")
             SystemClock.sleep(2_000)
             ProofShot.take()
         }
@@ -94,8 +94,8 @@ class PrivacySettingsTest {
             val reset = screen.tagged("privacyResetId").boundsInWindow
             val forget = screen.tagged("privacyForget").boundsInWindow
             assertTrue("$reset $forget", forget.left >= reset.right || forget.top >= reset.bottom)
-            // Advanced is closed: a disclosure with its hint, not a row that goes somewhere.
-            screen.text("How long and how much Penmoss keeps on this phone")
+            // Advanced is closed: a disclosure with no hint (PEN-318), not a row that goes somewhere.
+            assertFalse(screen.has("How long and how much Penmoss keeps on this phone"))
             assertEquals("Closed", screen.tagged("privacyAdvanced").config.getOrNull(SemanticsProperties.StateDescription))
             assertFalse(screen.has(AnalyticsCopy.text("limits.usage.title")))
             // Share Log File is outlined like Reset My Analytics ID above it, as the Mac's

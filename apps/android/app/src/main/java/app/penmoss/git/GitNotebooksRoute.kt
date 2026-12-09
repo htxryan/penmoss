@@ -79,10 +79,17 @@ internal fun rememberGitNotebooks(
             }
         }
     }
+    // Which GitHub account each notebook's token is, read off the main thread (PEN-311 item 6).
+    val accounts by androidx.compose.runtime.produceState(emptyMap<String, String>(), views, tick) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            views.mapNotNull { view -> if (!view.hasToken) null else hub.tokenAccount(view.localId)?.let { view.localId to it } }.toMap()
+        }
+    }
     val ui = GitNotebooksUi(
         rows = views.map { view ->
             val row = GitRow(view, shownStatuses[view.localId], purges[view.localId], recoveries[view.localId], kept[view.localId], oldCopies[view.localId], withheld[view.localId].orEmpty(), keptNotes[view.localId].orEmpty())
-            badges[view.localId]?.let { row.copy(badge = it) } ?: row
+            val signedIn = accounts[view.localId]
+            (badges[view.localId]?.let { row.copy(badge = it) } ?: row).copy(account = signedIn)
         },
         identityName = name,
         identityEmail = email,
@@ -98,6 +105,7 @@ internal fun rememberGitNotebooks(
             value = runCatching { hub.signingKey() }.getOrNull()
         }.value,
         copyTags = copyTags,
+        backgroundEveryMin = remember(tick) { hub.backgroundEveryMin() },
         inStep = inStep,
     )
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -178,6 +186,7 @@ internal fun rememberGitNotebooks(
             }
         },
         onIdentity = { n, e -> run("identity") { hub.setIdentity(n, e); tick++ } },
+        onBackgroundEvery = { minutes -> hub.setBackgroundEveryMin(minutes); tick++ },
         onJournal = { id -> hub.setJournal(id); tick++ },
         onDismissMessage = { message = null },
         onCopyTags = onCopyTags,

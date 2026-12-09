@@ -312,6 +312,9 @@ class GitNotebooks(
 
     private fun token(entry: GitNotebookEntry): String? = secret("token:${entry.localId}")
 
+    /** Whether the notebook's own token is [candidate]: a GitHub account's it was added with (PEN-311 item 6). */
+    fun tokenIs(localId: String, candidate: String): Boolean = entry(localId)?.let { token(it) == candidate } == true
+
     fun entry(localId: String): GitNotebookEntry? =
         if (!LOCAL_ID.matches(localId)) null else readRegistry().notebooks.firstOrNull { it.localId == localId }
 

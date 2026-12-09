@@ -381,6 +381,36 @@ export function folderChoices(tree: WorkspaceTree): FolderChoice[] {
 }
 
 /**
+ * The folder a planned folder move would land beside with the same name, case aside, as the
+ * notebook's files would clash (PEN-311 item 10); null when there is none.
+ */
+export function nameClash(tree: WorkspaceTree, plan: MovePlan): FolderNode | null {
+  if (plan.type !== 'move' || plan.item.kind !== 'folder') return null;
+  const moving = tree.byId.get(plan.item.id);
+  if (!moving) return null;
+  const siblings =
+    plan.parentId === null ? tree.folders : (tree.byId.get(plan.parentId)?.folders ?? []);
+  const name = moving.name.trim().toLocaleLowerCase();
+  return (
+    siblings.find(
+      (folder) => folder.id !== moving.id && folder.name.trim().toLocaleLowerCase() === name,
+    ) ?? null
+  );
+}
+
+/** `ids` in the order the tree shows them, folder by folder; ids not in it are left out. */
+export function notesInTreeOrder(tree: WorkspaceTree, ids: readonly string[]): string[] {
+  const wanted = new Set(ids);
+  const found: string[] = [];
+  const walk = (folder: Pick<FolderNode, 'folders' | 'notes'>) => {
+    for (const child of folder.folders) walk(child);
+    for (const note of folder.notes) if (wanted.has(note.id)) found.push(note.id);
+  };
+  walk(tree);
+  return found;
+}
+
+/**
  * Plans "Move to folder…" (T39): the note goes to the end of `folderId`
  * (null: the top level), as a drop on that folder does. Choosing where it
  * already is changes nothing (a drop there would move it to the end).
@@ -391,7 +421,7 @@ export function planMoveTo(tree: WorkspaceTree, noteId: string, folderId: string
   return placeIn(tree, item, folderId, null);
 }
 
-export function folderLabel(tree: WorkspaceTree, folderId: string | null): string {
+function folderLabel(tree: WorkspaceTree, folderId: string | null): string {
   if (folderId === null) return 'The top level';
   return `“${tree.byId.get(folderId)?.name ?? 'Folder'}”`;
 }

@@ -80,6 +80,7 @@ import {
   type AiSetting,
 } from '@penmoss/core/ai-description';
 import type { NotebookDescriber } from './describer';
+import { phoneThreads } from '../comments-view';
 import type { TagDescriber } from './tag-describer';
 import { normaliseTag } from '@penmoss/core/tags';
 import { parseGuidedChoice, parseGuidedSource } from '@penmoss/core/bases';
@@ -524,9 +525,28 @@ export class LocalServer {
         return done(await this.restoreFolder(folderIdOf(args)));
       case 'patchFolder':
         return done(await this.patchFolder(folderIdOf(args), args));
+      // Merge Them on a folder name clash (PEN-311 item 10).
+      case 'mergeFolder': {
+        const source = folderIdOf(args);
+        const target = textOf(args['into']);
+        return done(await this.write(() => this.notebook.mergeFolder(source, target)));
+      }
+      // Add Tag… and Remove Tag… on notes or a folder's notes (PEN-311 item 1).
+      case 'tagNotes': {
+        const ids = Array.isArray(args['ids'])
+          ? args['ids'].filter((each): each is string => typeof each === 'string')
+          : [];
+        const tag = textOf(args['tag']);
+        const add = args['add'] !== false;
+        return done(await this.write(() => this.notebook.tagNotes(ids, tag, add)));
+      }
       case 'deleteFolder': {
         const id = folderIdOf(args);
-        return done(await this.write(() => this.notebook.deleteFolder(id)));
+        // Move to Trash (PEN-311 item 5): the notes that go to Trash with it.
+        const notes = Array.isArray(args['trashNotes'])
+          ? args['trashNotes'].filter((each): each is string => typeof each === 'string')
+          : [];
+        return done(await this.write(() => this.notebook.deleteFolder(id, notes)));
       }
       case 'purgeNote':
         return this.purge(noteIdOf(args));
@@ -586,6 +606,28 @@ export class LocalServer {
             this.notebook.changeBase(id, change as Parameters<LocalNotebook['changeBase']>[1]),
           ),
         );
+      }
+      // A base's comment threads (PEN-311 item 11): no editor page shows a base, so the git
+      // engine lists them, as the editor page lists a note's, and makes the sheet's changes.
+      case 'baseThreads': {
+        const id = noteIdOf(args);
+        const doc = this.ops.note(id);
+        if (!doc) return refusal(404, 'note_not_found', 'No such note');
+        return done(phoneThreads(doc));
+      }
+      case 'changeBaseComments': {
+        const change = args['change'];
+        if (!change || typeof change !== 'object' || typeof (change as Body)['op'] !== 'string') {
+          return refusal(400, 'invalid_request', 'change must be a comment change');
+        }
+        const id = noteIdOf(args);
+        await this.write(() =>
+          this.notebook.changeComments(
+            id,
+            change as Parameters<LocalNotebook['changeComments']>[1],
+          ),
+        );
+        return done(phoneThreads(this.ops.note(id)!));
       }
       case 'checkBaseFormula': {
         const view = textOf(args['view']);
@@ -898,6 +940,10 @@ export class LocalServer {
     const shown: Record<string, unknown> = { timeZone };
     for (const key of ['template.daily', 'template.weekly']) {
       if (typeof settings[key] === 'string') shown[key] = settings[key];
+    }
+    // Its badge (A1504): a phone's change comes back with the tree, so it stays (PEN-311 item 4).
+    for (const [key, value] of Object.entries(settings)) {
+      if (key.startsWith('badge.') && typeof value === 'string') shown[key] = value;
     }
     // Each note's kind from its summary (A1792), so a tree never decodes a note: describing all
     // 10,000 of a big notebook took 5 s on a Mac, on each app start's first pass.

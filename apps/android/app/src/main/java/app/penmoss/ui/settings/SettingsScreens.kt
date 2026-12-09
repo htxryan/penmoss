@@ -191,7 +191,8 @@ fun SettingsHome(
                                 }
                             }
                         },
-                        supportingContent = { Text(section.summary, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                        // Only a notebook says how it syncs; the other rows are their names (PEN-311 item 7).
+                        supportingContent = if (section.dot != null) ({ Text(section.summary, maxLines = 2, overflow = TextOverflow.Ellipsis) }) else null,
                         leadingContent = {
                             when {
                                 section.dot != null -> Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) { DotMarkOf(section.dot) }
@@ -237,7 +238,8 @@ internal fun SectionScreen(
     title: String,
     onBack: (() -> Unit)?,
     notice: String? = null,
-    info: Boolean = true,
+    /** The (i) button: the Settings list's own, never a page's (PEN-311 item 7). */
+    info: Boolean = false,
     actions: @Composable RowScope.() -> Unit = {},
     /** Before the title: a notebook's page has its badge there (A1579). */
     titleLead: (@Composable () -> Unit)? = null,
