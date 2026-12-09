@@ -195,7 +195,7 @@ export class GitNotebookEngine {
    * The plug-in folders in `.penmoss/plugins/` at the last sync's head, each with its manifest's
    * text (PEN-296 T2). None before a first sync.
    */
-  notebookPlugins(): Promise<{ folder: string; manifest: string | null }[]> {
+  notebookPlugins(): Promise<{ folder: string; manifest: string | null; origin?: string }[]> {
     const head = this.replica.state.lastHead;
     if (!head) return Promise.resolve([]);
     return this.exclusive(() => readPluginManifests(this.git, this.layout, head));

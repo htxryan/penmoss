@@ -7,7 +7,13 @@
  * (Link paging, rate limits). The token is given per call and goes only to `api`.
  */
 import { GITHUB_API, githubCall, type GitHubInit } from '@penmoss/core/github-rest';
+import type { Manifest } from '@penmoss/plugins/manifest';
+import { parseRepo, type PluginOrigin } from '@penmoss/plugins/origin';
+
+export type { PluginOrigin };
 import { fromBase64 } from './github';
+import { unpackPlugin, type PluginArchiveKind, type UnpackedPlugin } from './plugin-archive';
+import { MAX_PLUGIN_BYTES } from './plugins';
 
 /** A fetch as this module needs it: `globalThis.fetch` and Electron's `net.fetch` both fit. */
 export type BrowseFetch = (
@@ -18,6 +24,10 @@ export type BrowseFetch = (
   readonly status: number;
   readonly headers: { get(name: string): string | null };
   json(): Promise<unknown>;
+  /** A download's bytes (Install from GitHub). */
+  arrayBuffer?(): Promise<ArrayBuffer>;
+  /** The same as a stream, read only up to the 20 MB a plug-in may be. */
+  readonly body?: ReadableStream<Uint8Array> | null;
 }>;
 
 type RepoVisibility = 'private' | 'public' | 'internal';
@@ -62,6 +72,63 @@ export interface RepoFolders {
   readonly folders: readonly RepoFolder[];
 }
 
+/** The asset Install from GitHub takes from a release (PEN-296 T9). */
+const PLUGIN_ASSET = 'penmoss-plugin.zip';
+
+/** What Install from GitHub would take from a repository now. */
+export interface PluginOffer {
+  readonly origin: PluginOrigin;
+  readonly archive: {
+    readonly kind: PluginArchiveKind;
+    /** The API's address for it, which redirects to the download. */
+    readonly url: string;
+    /** Its size, when GitHub said. */
+    readonly size: number | null;
+  };
+}
+
+/** A plug-in fetched for Install from GitHub, as it crosses to a page: its files as pairs. */
+export interface FetchedPlugin {
+  readonly manifest: Manifest;
+  readonly files: readonly (readonly [string, Uint8Array])[];
+  readonly bytes: number;
+  readonly origin: PluginOrigin;
+}
+
+/** An unpacked plug-in as a page takes it. */
+export function fetchedPlugin(plugin: UnpackedPlugin): FetchedPlugin {
+  return {
+    manifest: plugin.manifest,
+    files: [...plugin.files],
+    bytes: plugin.bytes,
+    origin: plugin.origin,
+  };
+}
+
+/** A fetched plug-in as JSON carries it (the relay's answers): each file's bytes in base64. */
+export interface WirePlugin extends Omit<FetchedPlugin, 'files'> {
+  readonly files: readonly (readonly [string, string])[];
+}
+
+function base64(bytes: Uint8Array): string {
+  let text = '';
+  for (let at = 0; at < bytes.length; at += 0x8000) {
+    text += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
+  }
+  return btoa(text);
+}
+
+export function pluginToWire(plugin: FetchedPlugin): WirePlugin {
+  return { ...plugin, files: plugin.files.map(([path, bytes]) => [path, base64(bytes)] as const) };
+}
+
+export function pluginFromWire(plugin: WirePlugin): FetchedPlugin {
+  return {
+    ...plugin,
+    files: plugin.files.map(([path, text]) => [path, fromBase64(text)] as const),
+  };
+}
+
 export interface GitHubOwner {
   readonly login: string;
   readonly kind: 'user' | 'org';
@@ -84,6 +151,12 @@ type BrowseReason =
   | 'exists'
   /** GitHub could not be reached. */
   | 'offline'
+  /** The repository holds no plug-in (Install from GitHub, PEN-296 T9). */
+  | 'no_plugin'
+  /** The plug-in is over 20 MB. */
+  | 'too_big'
+  /** Its manifest or archive can't be read. */
+  | 'bad_plugin'
   /** Anything else GitHub answered. */
   | 'github';
 
@@ -91,6 +164,11 @@ export interface BrowseError {
   readonly reason: BrowseReason;
   readonly message: string;
 }
+
+const TOO_BIG: BrowseError = {
+  reason: 'too_big',
+  message: 'It’s bigger than 20 MB, the most a plug-in may be.',
+};
 
 export type BrowseResult<T> =
   { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: BrowseError };
@@ -182,8 +260,53 @@ function nextLink(link: string | null): string | null {
 
 export interface GitHubBrowseOptions {
   readonly fetch: BrowseFetch;
+  /**
+   * A fetch whose `redirect: 'manual'` answers the redirect with its `location`, for Install from
+   * GitHub's archive; `fetch` when it does (Node, Workers). Electron's `net.fetch` doesn't: it
+   * answers an opaque redirect with no address, so the Mac gives one built on `net.request`.
+   */
+  readonly redirects?: BrowseFetch;
   /** The API's origin (default `https://api.github.com`; tests point it at a fake). */
   readonly api?: string | null;
+}
+
+/**
+ * A download's bytes, read no further than `limit`: a branch's tarball comes chunked, with no
+ * length, so the read itself stops past it rather than holding a whole repository first.
+ */
+async function readCapped(
+  response: Awaited<ReturnType<BrowseFetch>>,
+  limit: number,
+): Promise<Uint8Array | 'too_big' | null> {
+  try {
+    if (response.body) {
+      const reader = response.body.getReader();
+      const chunks: Uint8Array[] = [];
+      let total = 0;
+      for (;;) {
+        const next = await reader.read();
+        if (next.done) break;
+        total += next.value.byteLength;
+        if (total > limit) {
+          await reader.cancel().catch(() => {});
+          return 'too_big';
+        }
+        chunks.push(next.value);
+      }
+      const bytes = new Uint8Array(total);
+      let at = 0;
+      for (const chunk of chunks) {
+        bytes.set(chunk, at);
+        at += chunk.byteLength;
+      }
+      return bytes;
+    }
+    if (!response.arrayBuffer) return null;
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    return bytes.byteLength > limit ? 'too_big' : bytes;
+  } catch {
+    return null;
+  }
 }
 
 export class GitHubBrowse {
@@ -196,8 +319,10 @@ export class GitHubBrowse {
   /** One call; a refusal as a reason and GitHub's words. */
   private async call(
     url: string,
-    token: string,
-    init: { method?: string; body?: unknown } = {},
+    token: string | null,
+    init: { method?: string; body?: unknown; accept?: string; redirect?: 'manual' } = {},
+    accepts?: (status: number) => boolean,
+    fetcher: BrowseFetch = this.options.fetch,
   ): Promise<
     | { ok: true; status: number; response: Awaited<ReturnType<BrowseFetch>> }
     | { ok: false; error: BrowseError; status: number }
@@ -210,12 +335,12 @@ export class GitHubBrowse {
         error: { reason: 'github', message: 'GitHub answered with another host.' },
       };
     }
-    const answer = await githubCall(this.options.fetch, url, {
-      userAgent: 'Penmoss',
-      token,
-      ...init,
-      redirect: 'error',
-    });
+    const answer = await githubCall(
+      fetcher,
+      url,
+      { userAgent: 'Penmoss', token, redirect: 'error', ...init },
+      accepts,
+    );
     if (answer.kind === 'unreached') {
       return {
         ok: false,
@@ -523,5 +648,131 @@ export class GitHubBrowse {
         error: { reason: 'github', message: 'GitHub made the repository but did not say where.' },
       };
     return { ok: true, value: { ...repo, canPush: true, empty: true } };
+  }
+
+  /**
+   * What `repo` (`owner/name` or a github.com address) offers as a plug-in now (PEN-296 T9): its
+   * latest release's `penmoss-plugin.zip`, else its default branch at its head. A null token asks
+   * GitHub without signing in, which reaches public repositories.
+   */
+  async pluginOffer(token: string | null, repo: string): Promise<BrowseResult<PluginOffer>> {
+    const name = parseRepo(repo);
+    if (!name) {
+      return {
+        ok: false,
+        error: { reason: 'invalid', message: 'Give a repository as owner/name or its address.' },
+      };
+    }
+    const base = `${this.api}/repos/${name}`;
+    const info = await this.call(base, token);
+    if (!info.ok) return info;
+    const body = (await info.response.json()) as { full_name?: unknown; default_branch?: unknown };
+    const fullName = typeof body.full_name === 'string' ? body.full_name : name;
+    const latest = await this.call(
+      `${base}/releases/latest`,
+      token,
+      {},
+      (s) => s === 200 || s === 404,
+    );
+    if (!latest.ok) return latest;
+    if (latest.status === 200) {
+      const release = (await latest.response.json()) as {
+        tag_name?: unknown;
+        assets?: { name?: unknown; size?: unknown; url?: unknown }[];
+      };
+      const asset = (Array.isArray(release.assets) ? release.assets : []).find(
+        (each) => each.name === PLUGIN_ASSET,
+      );
+      if (typeof release.tag_name === 'string' && asset && typeof asset.url === 'string') {
+        const size = typeof asset.size === 'number' ? asset.size : null;
+        if (size !== null && size > MAX_PLUGIN_BYTES) return { ok: false, error: TOO_BIG };
+        return {
+          ok: true,
+          value: {
+            origin: { repo: fullName, release: release.tag_name, branch: null, commit: null },
+            archive: { kind: 'zip', url: asset.url, size },
+          },
+        };
+      }
+    }
+    const branch = typeof body.default_branch === 'string' ? body.default_branch : 'main';
+    const head = await this.call(`${base}/branches/${encodeURIComponent(branch)}`, token);
+    if (!head.ok) {
+      return head.status === 404
+        ? { ok: false, error: { reason: 'no_plugin', message: 'That repository is empty.' } }
+        : head;
+    }
+    const sha = ((await head.response.json()) as { commit?: { sha?: unknown } }).commit?.sha;
+    if (typeof sha !== 'string') {
+      return { ok: false, error: { reason: 'github', message: 'GitHub didn’t name the commit.' } };
+    }
+    return {
+      ok: true,
+      value: {
+        origin: { repo: fullName, release: null, branch, commit: sha },
+        archive: { kind: 'tar.gz', url: `${base}/tarball/${sha}`, size: null },
+      },
+    };
+  }
+
+  /**
+   * The plug-in `offer` names, downloaded and unpacked. The token goes only to the API: the
+   * download it redirects to is fetched without it.
+   */
+  async plugin(token: string | null, offer: PluginOffer): Promise<BrowseResult<UnpackedPlugin>> {
+    const first = await this.call(
+      offer.archive.url,
+      token,
+      {
+        redirect: 'manual',
+        ...(offer.archive.kind === 'zip' ? { accept: 'application/octet-stream' } : {}),
+      },
+      (s) => s === 200 || (s >= 301 && s <= 308),
+      this.options.redirects ?? this.options.fetch,
+    );
+    if (!first.ok) return first;
+    let response = first.response;
+    if (first.status !== 200) {
+      const location = response.headers.get('location');
+      const scheme = new URL(this.api).protocol;
+      let to: URL | null;
+      try {
+        to = location ? new URL(location, offer.archive.url) : null;
+      } catch {
+        to = null;
+      }
+      if (!to || (to.protocol !== 'https:' && to.protocol !== scheme)) {
+        return { ok: false, error: { reason: 'github', message: 'GitHub gave no download.' } };
+      }
+      try {
+        response = await this.options.fetch(to.toString(), {
+          method: 'GET',
+          headers: { 'user-agent': 'Penmoss' },
+        });
+      } catch {
+        return {
+          ok: false,
+          error: { reason: 'offline', message: 'The download from GitHub didn’t finish.' },
+        };
+      }
+      if (response.status !== 200) {
+        return {
+          ok: false,
+          error: { reason: 'github', message: `GitHub’s download answered ${response.status}.` },
+        };
+      }
+    }
+    const length = Number(response.headers.get('content-length') ?? NaN);
+    if (Number.isFinite(length) && length > MAX_PLUGIN_BYTES) return { ok: false, error: TOO_BIG };
+    const read = await readCapped(response, MAX_PLUGIN_BYTES);
+    if (read === 'too_big') return { ok: false, error: TOO_BIG };
+    if (!read) {
+      return {
+        ok: false,
+        error: { reason: 'offline', message: 'The download from GitHub didn’t finish.' },
+      };
+    }
+    const bytes = read;
+    return unpackPlugin({ kind: offer.archive.kind, bytes }, offer.origin);
   }
 }

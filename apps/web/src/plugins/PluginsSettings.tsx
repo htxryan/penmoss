@@ -5,7 +5,15 @@
  * folder out of the notebook, on every device. `/settings/plugins/<notebook id>` shows that
  * notebook alone.
  */
-import { pluginAdds, pluginAsks, type BrokenPlugin, type RegisteredPlugin } from '@penmoss/plugins';
+import {
+  isNewer,
+  originVersion,
+  pluginAdds,
+  pluginAsks,
+  type BrokenPlugin,
+  type PluginOrigin,
+  type RegisteredPlugin,
+} from '@penmoss/plugins';
 import { Icon } from '@penmoss/ui/icons';
 import { useId, useState } from 'react';
 import { SettingsHeader } from '../pages/SettingsHeader';
@@ -15,6 +23,8 @@ import { ConfirmDialog } from '../shell/ConfirmDialog';
 import { showToast } from '../toasts/toasts';
 import { useAllSources, useGitInfo } from '../sources/hooks';
 import type { GitSource } from '../sources/git-source';
+import { desktop } from '../desktop/bridge';
+import { InstallFromGitHub, type InstallStart } from './InstallFromGitHub';
 import { plugins } from './service';
 import { TurnOnDialog } from './TurnOnDialog';
 import { usePluginRegistry } from './use-plugins';
@@ -52,10 +62,40 @@ function NotebookPlugins({
   const info = useGitInfo(source);
   const registry = usePluginRegistry(source.id);
   const headId = useId();
+  const addId = useId();
   const [asking, setAsking] = useState<RegisteredPlugin | null>(null);
   const [removing, setRemoving] = useState<{ folder: string; name: string; id?: string } | null>(
     null,
   );
+  const [installing, setInstalling] = useState<InstallStart | null>(null);
+  /** Check for Updates' answer: each plug-in from GitHub with a newer release, by id. */
+  const [updates, setUpdates] = useState<ReadonlyMap<string, PluginOrigin> | null>(null);
+  const [checking, setChecking] = useState(false);
+  const github = desktop()?.git?.github;
+  const fromGitHub = registry.plugins.filter((plugin) => plugin.origin);
+  const checkForUpdates = async () => {
+    if (!github?.pluginLatest) return;
+    setChecking(true);
+    const found = new Map<string, PluginOrigin>();
+    const failed: string[] = [];
+    for (const plugin of fromGitHub) {
+      const answer = await github.pluginLatest(plugin.origin!.repo).catch(() => null);
+      if (!answer?.ok) failed.push(plugin.manifest.name);
+      else if (isNewer(plugin.origin!, answer.value)) found.set(plugin.id, answer.value);
+    }
+    setChecking(false);
+    setUpdates(found);
+    showToast({
+      text:
+        failed.length > 0
+          ? `Couldn’t check ${failed.join(', ')}: GitHub didn’t answer.`
+          : found.size === 0
+            ? 'Every plug-in from GitHub is up to date.'
+            : `${found.size === 1 ? 'An update is' : `${found.size} updates are`} ready.`,
+      tone: failed.length > 0 ? 'error' : 'done',
+      testId: 'plugin-updates-checked',
+    });
+  };
   return (
     <div data-testid="plugins-notebook" data-notebook={source.id}>
       <GroupHead scope id={headId}>
@@ -66,6 +106,14 @@ function NotebookPlugins({
           <PluginRow
             key={plugin.id}
             plugin={plugin}
+            update={readyUpdate(plugin, updates)}
+            onUpdate={() =>
+              setInstalling({
+                at: 'repo',
+                repo: plugin.origin!.repo,
+                plugin: { id: plugin.id, name: plugin.manifest.name },
+              })
+            }
             onTurnOn={() => setAsking(plugin)}
             onTurnOff={() => plugins.turnOff(source.id, plugin.id)}
             onRemove={
@@ -88,10 +136,63 @@ function NotebookPlugins({
           />
         ))}
       </div>
+      {github?.plugin ? (
+        <>
+          <GroupHead id={addId}>Add a Plug-In</GroupHead>
+          <div className="settings-group" role="group" aria-labelledby={addId}>
+            <SettingRow
+              setting={settingId('From GitHub')}
+              testId="plugin-install-row"
+              label="From GitHub"
+              help="Copies a plug-in’s latest release into this notebook, so your other devices get it too."
+            >
+              <button
+                type="button"
+                className="btn"
+                data-ui="menu"
+                aria-haspopup="dialog"
+                data-event="settings.plugins.install-from-github"
+                data-testid="plugin-install-from-github"
+                onClick={() => setInstalling({ at: 'pick' })}
+              >
+                Install from GitHub…
+              </button>
+            </SettingRow>
+            {fromGitHub.length > 0 ? (
+              <SettingRow
+                setting={settingId('Plug-In Updates')}
+                testId="plugin-updates-row"
+                label="Plug-In Updates"
+                help="Compares each plug-in installed from GitHub with its latest release."
+              >
+                <button
+                  type="button"
+                  className="btn"
+                  data-ui="submit"
+                  data-event="settings.plugins.check-for-updates"
+                  data-testid="plugin-check-for-updates"
+                  disabled={checking}
+                  onClick={() => void checkForUpdates()}
+                >
+                  {checking ? 'Checking…' : 'Check for Updates'}
+                </button>
+              </SettingRow>
+            ) : null}
+          </div>
+        </>
+      ) : null}
       <p className="muted plugins-note">
         Plug-ins in the notebook’s .penmoss/plugins folder show here on every device, each off until
         turned on.
       </p>
+      {installing ? (
+        <InstallFromGitHub
+          source={source}
+          registry={registry}
+          start={installing}
+          onClose={() => setInstalling(null)}
+        />
+      ) : null}
       {asking ? (
         <TurnOnDialog notebookId={source.id} plugin={asking} onClose={() => setAsking(null)} />
       ) : null}
@@ -128,11 +229,16 @@ function NotebookPlugins({
 
 function PluginRow({
   plugin,
+  update,
+  onUpdate,
   onTurnOn,
   onTurnOff,
   onRemove,
 }: {
   readonly plugin: RegisteredPlugin;
+  /** A newer release Check for Updates found. */
+  readonly update: PluginOrigin | null;
+  readonly onUpdate: () => void;
   readonly onTurnOn: () => void;
   readonly onTurnOff: () => void;
   readonly onRemove: (() => void) | null;
@@ -160,7 +266,15 @@ function PluginRow({
             'Comes with Penmoss.'
           ) : (
             <>
-              From <span data-user-text="">{m.author}</span>, {m.version}.
+              From <span data-user-text="">{m.author}</span>,{' '}
+              {plugin.origin ? (
+                <span data-user-text="" data-testid="plugin-origin">
+                  {originVersion(plugin.origin)}, github.com/{plugin.origin.repo}
+                </span>
+              ) : (
+                m.version
+              )}
+              .
             </>
           )}{' '}
           Adds <span data-user-text="">{pluginAdds(plugin)}</span>.
@@ -171,6 +285,11 @@ function PluginRow({
           {asks.length > 0 && !plugin.shipped ? (
             <span className="settings-row-note">May: {asks.join(', ')}.</span>
           ) : null}
+          {update ? (
+            <span className="settings-row-note" role="status" data-testid="plugin-update-ready">
+              {originVersion(update)} is ready.
+            </span>
+          ) : null}
           {plugin.status === 'paused' ? (
             <span className="settings-row-note" role="status" data-testid="plugin-paused">
               Paused: it now asks for more than it was allowed. Turn it on again to allow it.
@@ -179,6 +298,19 @@ function PluginRow({
         </>
       }
     >
+      {update ? (
+        <button
+          type="button"
+          className="btn"
+          data-ui="menu"
+          aria-haspopup="dialog"
+          data-event="settings.plugins.update"
+          data-testid="plugin-update"
+          onClick={onUpdate}
+        >
+          Update…
+        </button>
+      ) : null}
       {onRemove ? (
         <button
           type="button"
@@ -299,4 +431,16 @@ function RemoveDialog({
       </div>
     </ConfirmDialog>
   );
+}
+
+/**
+ * The newer version Check for Updates found for `plugin`, while it is still newer than what the
+ * notebook has: an update installed here or on another device puts the note away by itself.
+ */
+function readyUpdate(
+  plugin: RegisteredPlugin,
+  updates: ReadonlyMap<string, PluginOrigin> | null,
+): PluginOrigin | null {
+  const latest = updates?.get(plugin.id);
+  return latest && plugin.origin && isNewer(plugin.origin, latest) ? latest : null;
 }

@@ -504,6 +504,8 @@ export function installFakeBridge(config: {
         owners: (account) => host('githubOwners', account),
         create: (owner, name, account) => host('githubCreate', owner, name, account),
         gitLogin: () => host('githubGitLogin'),
+        pluginLatest: (repo, account) => host('githubPluginLatest', repo, account),
+        plugin: (repo, account) => host('githubPlugin', repo, account),
         // Sign in with GitHub (T82): main's DeviceSignIn on the stand-in Mac.
         signIn: {
           status: () => host('githubSignInStatus'),

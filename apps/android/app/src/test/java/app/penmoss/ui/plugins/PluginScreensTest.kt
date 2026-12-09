@@ -28,6 +28,9 @@ import app.penmoss.engine.api.ChangedNote
 import app.penmoss.engine.api.ChangesPage
 import app.penmoss.engine.api.HttpPenmossApi
 import app.penmoss.engine.api.NotebookApi
+import app.penmoss.engine.api.PluginInstalled
+import app.penmoss.engine.api.PluginOriginSummary
+import app.penmoss.engine.api.PluginPreview
 import app.penmoss.engine.api.PluginsSummary
 import app.penmoss.stopMainScope
 import app.penmoss.ui.common.Items
@@ -44,6 +47,10 @@ import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import mockwebserver3.Dispatcher
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
+import mockwebserver3.RecordedRequest
 import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -74,6 +81,28 @@ class PluginScreensTest {
     private val removed = CopyOnWriteArrayList<String>()
     private val page = "01JPAGE0000000000000000000"
 
+    /** Install from GitHub (PEN-296 T9): a public repository's releases, the latest last. */
+    private val releases = CopyOnWriteArrayList(listOf("v0.1.0"))
+    private val installs = CopyOnWriteArrayList<String>()
+    private val github = MockWebServer().apply {
+        dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                val base = url("/").toString().trimEnd('/')
+                fun json(body: String) = MockResponse.Builder().code(200).addHeader("Content-Type", "application/json").body(body).build()
+                return when (request.url.encodedPath) {
+                    "/repos/jo/timeline" -> json("""{"full_name":"jo/timeline","default_branch":"main"}""")
+                    "/repos/jo/timeline/releases/latest" ->
+                        json("""{"tag_name":"${releases.last()}","assets":[{"name":"penmoss-plugin.zip","size":3,"url":"$base/repos/jo/timeline/releases/assets/1"}]}""")
+                    "/repos/jo/timeline/releases/assets/1" -> MockResponse.Builder().code(302).addHeader("Location", "$base/download").build()
+                    "/download" -> MockResponse.Builder().code(200).body("zip").build()
+                    else -> MockResponse.Builder().code(404).body("{}").build()
+                }
+            }
+        }
+        start()
+    }
+    private fun installedOrigin() = installs.lastOrNull()?.let { Json.parseToJsonElement(it).jsonObject["release"]?.jsonPrimitive?.content }
+
     private val api = object : NotebookApi by HttpPenmossApi("http://127.0.0.1:9/", OkHttpClient()) {
         /** The contract's answer, with each plug-in as this phone's states say (the web's rules). */
         override suspend fun plugins(states: String): PluginsSummary {
@@ -88,6 +117,7 @@ class PluginScreensTest {
                         else -> {
                             val allowed = state[plugin.id]?.jsonObject?.get("network")?.jsonArray?.map { it.jsonPrimitive.content }.orEmpty()
                             plugin.copy(
+                                origin = installedOrigin()?.let { PluginOriginSummary("jo/timeline", release = it, version = it) },
                                 status = when {
                                     on(plugin.id) != true -> "off"
                                     allowed.containsAll(plugin.network) -> "on"
@@ -108,6 +138,30 @@ class PluginScreensTest {
         override suspend fun removePlugin(folder: String) {
             removed += folder
         }
+
+        override suspend fun pluginPreview(archive: ByteArray, kind: String, origin: String, states: String): PluginPreview {
+            val release = Json.parseToJsonElement(origin).jsonObject["release"]!!.jsonPrimitive.content
+            val update = installs.isNotEmpty()
+            return PluginPreview(
+                id = "com.example.timeline",
+                name = "Timeline",
+                author = "Example",
+                description = "Timelines of dated notes.",
+                version = release,
+                repo = "jo/timeline",
+                adds = "Timeline items",
+                asks = listOf("Read Your Bases", "Reach api.example.com") + if (update) listOf("Read Your Notes") else emptyList(),
+                more = if (update) listOf("Read Your Notes") else emptyList(),
+                bytes = archive.size.toLong(),
+                update = update,
+            )
+        }
+
+        override suspend fun installPlugin(archive: ByteArray, kind: String, origin: String, states: String): PluginInstalled {
+            assertEquals("zip", String(archive))
+            installs += origin
+            return PluginInstalled("com.example.timeline", "timeline")
+        }
     }
 
     /** Its plug-in pages, stood in for (no WebView runs here): each item's channel, as the page sees it. */
@@ -117,6 +171,7 @@ class PluginScreensTest {
         context,
         database = PenmossDatabase.inMemory(context),
         box = TestGraphs.box,
+        githubApi = github.url("/").toString(),
         pluginPages = app.penmoss.editor.PluginPages { made, channel, _, onMessage, _, _, _ ->
             pages += channel
             fromPage += onMessage
@@ -127,6 +182,7 @@ class PluginScreensTest {
 
     @After
     fun close() {
+        github.close()
         stopMainScope(graph.device.scope)
         graph.database.close()
         graph.device.database.close()
@@ -425,5 +481,37 @@ class PluginScreensTest {
         compose.onNodeWithTag("pagePermission:host:api.open-meteo.com").performClick()
         compose.onNodeWithTag("pagePermissionsSave").performClick()
         assertEquals(listOf(listOf("host:api.open-meteo.com")), saved)
+    }
+
+    @Test
+    fun installFromGitHubSaysWhatItAddsThenCheckForUpdatesFindsTheNextRelease() {
+        showSettings()
+        compose.onNodeWithTag("pluginInstallFromGitHub").performScrollTo().performClick()
+        // Not signed in here: no list, so the address of a public repository.
+        await("pluginInstallNone")
+        compose.onNodeWithTag("pluginInstallSearch").performTextReplacement("https://github.com/jo/timeline")
+        await("pluginInstallRepo-jo/timeline")
+        compose.onNodeWithTag("pluginInstallRepo-jo/timeline").performClick()
+        await("pluginInstall")
+        compose.onNodeWithText("Install Timeline?").assertExists()
+        compose.onNodeWithTag("pluginInstallFrom", useUnmergedTree = true).assertTextEquals("Example · v0.1.0 · github.com/jo/timeline · 1 KB")
+        assertEquals(2, compose.onAllNodesWithTag("pluginAsk", useUnmergedTree = true).fetchSemanticsNodes().size)
+        compose.onNodeWithTag("pluginInstallConfirm").performClick()
+        compose.waitUntil(5_000) { installs.size == 1 }
+        assertEquals("""{"repo":"jo/timeline","release":"v0.1.0","branch":null,"commit":null}""", installs.single())
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("From Example, v0.1.0, github.com/jo/timeline.", substring = true).fetchSemanticsNodes().isNotEmpty() }
+
+        // A newer release, which asks for more.
+        releases += "v0.2.0"
+        compose.onNodeWithTag("pluginCheckForUpdates").performScrollTo().performClick()
+        await("pluginUpdateReady")
+        compose.onNodeWithTag("pluginUpdateReady", useUnmergedTree = true).assertTextEquals("v0.2.0 is ready.")
+        compose.onNodeWithTag("pluginUpdate-com.example.timeline").performScrollTo().performClick()
+        await("pluginInstallAsksMore")
+        compose.onNodeWithText("Update Timeline?").assertExists()
+        compose.onNodeWithTag("pluginInstallConfirm").performClick()
+        compose.waitUntil(5_000) { installs.size == 2 }
+        assertEquals("v0.2.0", installedOrigin())
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("pluginUpdateReady", useUnmergedTree = true).fetchSemanticsNodes().isEmpty() }
     }
 }

@@ -24,6 +24,8 @@ export interface Command {
    * pushed. It takes `--notebook` and `--no-sync`.
    */
   readonly onNotebook?: 'read' | 'change';
+  /** For a 'read' command, whether these arguments change the notebook after all (`plugin install`). */
+  readonly changes?: (positionals: readonly string[]) => boolean;
   run(context: Context): Promise<void>;
 }
 

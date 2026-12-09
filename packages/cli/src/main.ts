@@ -277,7 +277,7 @@ async function onNotebook(
 ): Promise<void> {
   const session = await notebooks.session(name, `penmoss ${command.name}`);
   const sync = flags['no-sync'] !== true;
-  const reads = command.onNotebook === 'read';
+  const reads = command.onNotebook === 'read' && command.changes?.(positionals) !== true;
   const timeoutMs = notebookSyncTimeout(io.env);
   /** The host did not answer in time: the rest goes to a sync in the background (A852). */
   let stalled = false;

@@ -42,10 +42,13 @@ A call for something not allowed fails with a `NotAllowed` error.
 
 ## Add a plug-in to a notebook
 
-1. Put the plug-in's folder, with its `penmoss-plugin.json`, in the notebook's `.penmoss/plugins/` folder.
-2. Commit and push it.
-3. On each device, turn it on in **Settings → Plug-Ins**.
+1. In **Settings → Plug-Ins**, choose **Install from GitHub…** and pick or paste a repository.
+2. On each device, turn it on.
+
+Penmoss takes the latest release's `penmoss-plugin.zip`, or else the repository's default branch, up to 20 MB. Its `penmoss-plugin.json` goes at the top, or in its one top folder. A plug-in with the same id as one you have installs only from that one's repository.
+
+A plug-in's folder, with its `penmoss-plugin.json`, can also go straight into the notebook's `.penmoss/plugins/` folder.
 
 ## What a plug-in can reach
 
-A plug-in runs sealed off from the rest of Penmoss. It reaches your other notes, their comments or the internet only if **Turn On…** listed it, and only on a device where you turned it on. If an update asks to reach more, the plug-in pauses until you turn it on again.
+A plug-in runs sealed off from the rest of Penmoss. It reaches your other notes, their comments or the internet only if **Turn On…** listed it, and only on a device where you turned it on. An update runs at once wherever the plug-in is on, unless it asks to reach more: then it pauses until you turn it on again.

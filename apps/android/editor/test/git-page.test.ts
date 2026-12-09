@@ -38,6 +38,7 @@ import { serveEngine, serveGuard } from '../src/git/page';
 import { commitPurges } from '@penmoss/git-notebook/purge-check';
 import { setBody } from '@penmoss/model/history';
 import { NOTE_ROOT } from '@penmoss/model/replica';
+import { zipOf } from '../../../../packages/git-notebook/test/support/archives';
 import { parseMarkdown } from '@penmoss/core';
 import { docToDelta } from '@y/prosemirror';
 import {
@@ -1243,6 +1244,107 @@ describe('plug-ins and their items (PEN-296)', () => {
     expect(after.plugins.map((p) => p.id)).toEqual(['app.penmoss.pages', 'app.penmoss.excalidraw']);
     const message = remote.commits.get(remote.branches.get('main')!)!.message;
     expect(message).toMatch(/^Penmoss: remove plug-in timeline \[skip ci\]/);
+  });
+
+  it('Install from GitHub: says what an archive adds and asks, then puts it in the notebook (PEN-296 T9)', async () => {
+    const remote = new MemoryRemote();
+    const phone = fakeApp({ remote });
+    await phone.app.call('open', { notebookId: NOTEBOOK, name: 'Work', create: true });
+    await settle(phone.app);
+    const zip = (manifest: object) =>
+      toBase64(
+        zipOf({ 'penmoss-plugin.json': JSON.stringify(manifest), 'view.html': '<p>Timeline</p>' }),
+      );
+    const origin = (release: string) =>
+      JSON.stringify({ repo: 'jo/timeline', release, branch: null, commit: null });
+    const first = { archive: zip(timeline), kind: 'zip', origin: origin('v0.1.0'), states: '{}' };
+    expect((await phone.call('pluginPreview', { ...first, origin: 'nope' })).status).toBe(400);
+    const empty = await phone.call('pluginPreview', {
+      ...first,
+      archive: toBase64(zipOf({ 'README.md': 'hi' })),
+    });
+    expect(empty.status).toBe(422);
+    const preview = await phone.call('pluginPreview', first);
+    const { bytes, ...shown } = preview.json as Record<string, unknown>;
+    expect(typeof bytes).toBe('number');
+    expect(shown).toEqual({
+      id: 'com.example.timeline',
+      name: 'Timeline',
+      author: 'Example',
+      description: 'Timelines of dated notes.',
+      version: 'v0.1.0',
+      repo: 'jo/timeline',
+      adds: 'Timeline items',
+      asks: ['Read Your Bases', 'Reach api.example.com'],
+      more: [],
+      update: false,
+    });
+    expect((await phone.call('installPlugin', first)).json).toEqual({
+      id: 'com.example.timeline',
+      folder: 'com.example.timeline',
+    });
+    await settle(phone.app);
+    const listed = (await phone.call('plugins', { states: '{}' })).json as {
+      plugins: Array<{
+        id: string;
+        status: string;
+        origin: { version: string; repo: string } | null;
+      }>;
+    };
+    expect(listed.plugins.find((p) => p.id === 'com.example.timeline')).toMatchObject({
+      status: 'off',
+      origin: { repo: 'jo/timeline', release: 'v0.1.0', version: 'v0.1.0' },
+    });
+
+    // An update that asks for more says so, and replaces the folder.
+    const next = {
+      ...first,
+      archive: zip({ ...timeline, version: '0.2.0', permissions: ['bases', 'notes'] }),
+      origin: origin('v0.2.0'),
+    };
+    expect((await phone.call('pluginPreview', next)).json).toMatchObject({
+      update: true,
+      version: 'v0.2.0',
+      more: ['Read Your Notes'],
+    });
+    expect((await phone.call('installPlugin', next)).status).toBe(200);
+
+    // Another repository's plug-in with the same id is refused, never put over it (A1877).
+    const impostor = {
+      ...first,
+      origin: JSON.stringify({
+        repo: 'someone/impostor',
+        release: 'v9',
+        branch: null,
+        commit: null,
+      }),
+    };
+    const refused = await phone.call('pluginPreview', impostor);
+    expect(refused.status).toBe(409);
+    expect(JSON.stringify(refused.json)).toContain(
+      'The notebook has Timeline from github.com/jo/timeline with the same id.',
+    );
+    expect((await phone.call('installPlugin', impostor)).status).toBe(409);
+    const mac = new MemoryTransport({
+      remote,
+      branch: 'main',
+      root: '',
+      author: { name: 'Mac', email: 'mac@example.invalid' },
+    });
+    const head = (await mac.fetch())!;
+    const read = await mac.read(head, [
+      '.penmoss/plugins/com.example.timeline/penmoss-origin.json',
+    ]);
+    expect(
+      JSON.parse(
+        new TextDecoder().decode(
+          read.get('.penmoss/plugins/com.example.timeline/penmoss-origin.json'),
+        ),
+      ),
+    ).toMatchObject({ release: 'v0.2.0' });
+    expect(remote.commits.get(remote.branches.get('main')!)!.message).toMatch(
+      /^Penmoss: add plug-in com.example.timeline \[skip ci\]/,
+    );
   });
 });
 

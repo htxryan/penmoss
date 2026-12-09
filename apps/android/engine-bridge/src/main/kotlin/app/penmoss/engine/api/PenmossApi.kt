@@ -100,6 +100,18 @@ interface PenmossApi {
     suspend fun removePlugin(folder: String): Unit = throw UnsupportedOperationException("removePlugin")
 
     /**
+     * Install from GitHub (PEN-296 T9): what [archive] (a release's zip, [kind] `zip`, or a
+     * branch's tarball, `tar.gz`) adds and asks, read by the web's own code. [origin] is the
+     * `penmoss-origin.json` it gets; [states] this phone's plug-in states.
+     */
+    suspend fun pluginPreview(archive: ByteArray, kind: String, origin: String, states: String): PluginPreview =
+        throw UnsupportedOperationException("pluginPreview")
+
+    /** Puts [archive]'s plug-in in the notebook's `.penmoss/plugins`, pushed at once (PEN-296 T9). */
+    suspend fun installPlugin(archive: ByteArray, kind: String, origin: String, states: String): PluginInstalled =
+        throw UnsupportedOperationException("installPlugin")
+
+    /**
      * Guided New Base's steps for [source] (PEN-274): the notebook's folders and tags, and the
      * source's notes, properties, lanes, picture and name, worked out by the engine page as the
      * Mac's dialog does; with [choice], the Name step's summary words too.

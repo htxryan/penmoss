@@ -6,8 +6,11 @@
  * same code.
  */
 import {
+  fetchedPlugin,
   GitHubBrowse,
   type BrowseError,
+  type FetchedPlugin,
+  type PluginOrigin,
   type BrowseFetch,
   type BrowseResult,
   type GitHubOwner,
@@ -26,6 +29,8 @@ type ViaResult<T> =
 
 interface GitHubBrowseHostOptions {
   readonly fetch: BrowseFetch;
+  /** A fetch that answers a manual redirect with its address (`net.request`'s, not `net.fetch`). */
+  readonly redirects?: BrowseFetch;
   /** `config.githubApi`: the suite's fake, else api.github.com. */
   readonly api?: string | null;
   /** git's environment (config.gitEnv). */
@@ -62,6 +67,11 @@ type BrowseAccount = string | null | undefined;
 const accountOf = (value: unknown): BrowseAccount | false =>
   value === undefined || value === null ? value : isString(value, 100) ? value : false;
 
+const NO_REPO: BrowseError = {
+  reason: 'invalid',
+  message: 'Give a repository as owner/name or its address.',
+};
+
 const NO_ACCOUNT: BrowseError = {
   reason: 'unauthorized',
   message: 'That GitHub account isn’t signed in on this Mac any more. Sign in again.',
@@ -71,7 +81,11 @@ export class GitHubBrowseHost {
   private readonly browse: GitHubBrowse;
 
   constructor(private readonly options: GitHubBrowseHostOptions) {
-    this.browse = new GitHubBrowse({ fetch: options.fetch, api: options.api ?? null });
+    this.browse = new GitHubBrowse({
+      fetch: options.fetch,
+      api: options.api ?? null,
+      ...(options.redirects ? { redirects: options.redirects } : {}),
+    });
   }
 
   /**
@@ -195,5 +209,47 @@ export class GitHubBrowseHost {
     const login = o.login;
     const kind = o.kind;
     return this.withToken((token) => this.browse.createRepo(token, { login, kind }, name), who);
+  }
+
+  /**
+   * Runs a plug-in call (PEN-296 T9) with a sign-in when there is one, else without: a public
+   * repository needs none.
+   */
+  private async signedInOrNot<T>(
+    call: (token: string | null) => Promise<BrowseResult<T>>,
+    account?: unknown,
+  ): Promise<BrowseResult<T>> {
+    const who = accountOf(account);
+    if (who === false) return { ok: false, error: NO_ACCOUNT };
+    const answer = await this.withToken((token) => call(token), who);
+    if (answer.ok) return { ok: true, value: answer.value };
+    // No sign-in, or one GitHub refuses: a public repository is read without one.
+    const reason = answer.error.reason;
+    return reason === 'no_credential' || reason === 'timeout' || reason === 'unauthorized'
+      ? call(null)
+      : answer;
+  }
+
+  /** What a repository offers as a plug-in now, for Check for Updates (PEN-296 T9). */
+  pluginLatest(repo: unknown, account?: unknown): Promise<BrowseResult<PluginOrigin>> {
+    if (!isString(repo, 300)) return Promise.resolve({ ok: false, error: NO_REPO });
+    return this.signedInOrNot(async (token) => {
+      const offer = await this.browse.pluginOffer(token, repo);
+      return offer.ok ? { ok: true, value: offer.value.origin } : offer;
+    }, account);
+  }
+
+  /**
+   * A repository's plug-in, downloaded for Install from GitHub (PEN-296 T9): its files go to the
+   * page, which shows what it adds and asks before putting them in the notebook; the token stays.
+   */
+  plugin(repo: unknown, account?: unknown): Promise<BrowseResult<FetchedPlugin>> {
+    if (!isString(repo, 300)) return Promise.resolve({ ok: false, error: NO_REPO });
+    return this.signedInOrNot(async (token) => {
+      const offer = await this.browse.pluginOffer(token, repo);
+      if (!offer.ok) return offer;
+      const got = await this.browse.plugin(token, offer.value);
+      return got.ok ? { ok: true, value: fetchedPlugin(got.value) } : got;
+    }, account);
   }
 }

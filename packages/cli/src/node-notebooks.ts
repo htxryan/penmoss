@@ -426,6 +426,11 @@ export function nodeNotebooks(options: NodeNotebooksOptions): NotebookIo {
           engine.engine,
           new PluginStatesFile(home),
           entry.notebookId ?? entry.localId,
+          // Only a github.com notebook's token goes to GitHub's API: another host's never does.
+          async () =>
+            remoteParts(entry.remote)?.host.toLowerCase() === 'github.com'
+              ? clones.tokenOf(entry)
+              : null,
         ),
         // Every change is on disk before the command goes on (B1 of #165): a command killed
         // during the sync that follows loses nothing; the next sync sends it.

@@ -92,6 +92,8 @@ class DeviceGraph(
      * local API build on it (`newBuilder`), so they share its connections and threads.
      */
     val http: OkHttpClient = newHttp(),
+    /** GitHub's API: tests give a local server's (PEN-296 T9's Install from GitHub). */
+    githubApi: String = app.penmoss.git.firstrun.GitHubBrowse.GITHUB_API,
 ) {
     private val appContext = context.applicationContext
 
@@ -125,7 +127,10 @@ class DeviceGraph(
     )
 
     /** GitHub's API for the first run and Add Notebook (A1404, A1405): repositories, folders, Create New Repo. */
-    val githubBrowse: app.penmoss.git.firstrun.GitHubBrowse = app.penmoss.git.firstrun.GitHubBrowse(app.penmoss.git.firstrun.okHttpBrowse(http))
+    val githubBrowse: app.penmoss.git.firstrun.GitHubBrowse = app.penmoss.git.firstrun.GitHubBrowse(app.penmoss.git.firstrun.okHttpBrowse(http), githubApi)
+
+    /** Install from GitHub and Check for Updates in Settings → Plug-Ins (PEN-296 T9). */
+    val githubPlugins: app.penmoss.ui.plugins.GitHubPlugins = app.penmoss.ui.plugins.GitHubPlugins(http, githubApi)
 
     /** Whether the network in use is metered (mobile data); true when unknown. */
     val metered: () -> Boolean = {

@@ -13,12 +13,15 @@ import type {
   GitAnswer,
   GitHubAnswer,
   GitHubOwner,
+  GitHubPluginAnswer,
   GitHubRepo,
   GitNotebookInfo,
   PenmossDesktop,
+  PluginOrigin,
   RepoFolders,
   RepoList,
 } from '../desktop/bridge';
+import { pluginFromWire, type WirePlugin } from '@penmoss/git-notebook/github-browse';
 import type { GitSyncStatus } from '../sources/engine-host';
 import type { GitSource } from '../sources/git-source';
 
@@ -119,6 +122,13 @@ export function relayDesktop(call: RelayCall): {
     create: (owner, name, account) =>
       call<GitHubAnswer<GitHubRepo>>('create', [owner, name, ...as(account)]),
     gitLogin: () => call<string>('gitLogin', []),
+    // Install from GitHub and Check for Updates (PEN-296 T9): the relay's App or an account.
+    pluginLatest: (repo, account) =>
+      call<GitHubPluginAnswer<PluginOrigin>>('pluginLatest', [repo, ...as(account)]),
+    plugin: async (repo, account) => {
+      const answer = await call<GitHubPluginAnswer<WirePlugin>>('plugin', [repo, ...as(account)]);
+      return answer?.ok ? { ok: true, value: pluginFromWire(answer.value) } : answer;
+    },
     // The relay signs in with its own GitHub App: no device sign-in of Penmoss's here.
     signIn: {
       status: () =>

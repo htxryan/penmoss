@@ -90,6 +90,7 @@ describe('searchSettings (PEN-146)', () => {
   it('ranks a label that starts with the query first', () => {
     expect(labels('note')[0]).toBe('Note Font');
     expect(labels('update').slice(0, 2)).toEqual(['Update Automatically', 'Update Channel']);
+    expect(labels('update')).toContain('Plug-In Updates');
   });
 
   it('needs every word, ignores case and spaces, and finds nothing for nothing', () => {

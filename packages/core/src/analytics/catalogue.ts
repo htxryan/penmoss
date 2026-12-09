@@ -378,6 +378,9 @@ export const DIALOG_NAMES: readonly string[] = [
   // Plug-ins (PEN-296): Turn On…, and Remove… in Settings → Plug-Ins.
   'pluginTurnOn',
   'pluginRemove',
+  // Install from GitHub… (PEN-296 T9): the repository picker, then what it adds and asks.
+  'pluginInstall',
+  'pluginInstallConfirm',
   // Android's actions sheet and Rename dialog for a plug-in's item (the Mac's are a menu and a field).
   'pluginItemActions',
   'pluginOpenLink',
@@ -1096,6 +1099,10 @@ export const CLICK_NAMES: readonly string[] = [
   // Settings → Plug-Ins (PEN-296).
   'settings.plugins.toggle',
   'settings.plugins.remove',
+  // Install from GitHub… and Check for Updates (PEN-296 T9).
+  'settings.plugins.install-from-github',
+  'settings.plugins.check-for-updates',
+  'settings.plugins.update',
   'settings.appearance.font.cancel',
   'settings.appearance.font.custom',
   'settings.appearance.font.preset',
@@ -1236,6 +1243,10 @@ export const CLICK_NAMES: readonly string[] = [
   'plugin.turn-on.confirm',
   'plugin.remove.cancel',
   'plugin.remove.confirm',
+  'plugin.install.pick',
+  'plugin.install.try-again',
+  'plugin.install.cancel',
+  'plugin.install.confirm',
   'plugin.open-link.cancel',
   'plugin.open-link.confirm',
   // A plug-in's panel's tab beside its item (PEN-296 T3); which panel is never recorded.

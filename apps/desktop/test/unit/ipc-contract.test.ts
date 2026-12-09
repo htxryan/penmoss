@@ -64,6 +64,8 @@ const POLICY: Record<keyof typeof INVOKE, [Caller, 'none' | 'handler' | { refuse
   gitGithubBranches: ['main', 'none'],
   gitGithubOwners: ['main', 'none'],
   gitGithubGitLogin: ['main', 'none'],
+  gitGithubPluginLatest: ['main', 'none'],
+  gitGithubPlugin: ['main', 'none'],
   gitGithubCreate: ['main', { refused: BROWSE_NOT_CONFIRMED }],
   agentsList: ['main', 'none'],
   agentsDisconnect: ['main', { refused: NEEDS_A_PERSON }],

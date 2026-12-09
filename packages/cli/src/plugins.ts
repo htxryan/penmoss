@@ -94,8 +94,11 @@ export function sessionPlugins(
   engine: GitNotebookEngine,
   file: PluginStatesFile,
   notebookId: string,
+  githubToken: () => Promise<string | null> = () => Promise.resolve(null),
 ): NotebookPlugins {
   return {
+    setFolder: (folder, files) => engine.setPluginFolder(folder, files),
+    githubToken,
     registry: async () => pluginRegistry(engine, await file.read(notebookId)),
     kinds: async () => (await notebookPlugins(engine, await file.read(notebookId), null)).kinds,
     change: async (change) => {

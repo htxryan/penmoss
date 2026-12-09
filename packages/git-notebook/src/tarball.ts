@@ -106,6 +106,9 @@ function paxPath(data: Uint8Array): string | null {
   return path;
 }
 
+/** The most a long name's extended header may hold (a path is a few KB at most). */
+const MAX_LONG_NAME = 64 * 1024;
+
 /**
  * The regular files of the tar `stream` that `keep` accepts, by path. `strip` drops that many
  * leading folders from each path (a GitHub tarball's one top folder, `owner-repo-sha/`).
@@ -113,7 +116,11 @@ function paxPath(data: Uint8Array): string | null {
 export async function readTar(
   stream: ReadableStream<Uint8Array>,
   keep: (entry: TarEntry) => boolean,
-  options: { readonly strip?: number } = {},
+  options: {
+    readonly strip?: number;
+    /** Stops reading (and inflating) as soon as it says so: a plug-in over its limit. */
+    readonly stop?: () => boolean;
+  } = {},
 ): Promise<Map<string, Uint8Array>> {
   const reader = stream.getReader();
   const bytes = new Bytes(reader);
@@ -122,12 +129,18 @@ export async function readTar(
   let longPath: string | null = null;
   try {
     for (;;) {
+      if (options.stop?.()) break;
       const header = await bytes.take(BLOCK);
       if (!header || header.every((byte) => byte === 0)) break;
       const size = sizeOf(header);
       const padded = Math.ceil(size / BLOCK) * BLOCK;
       const type = String.fromCharCode(header[156]!);
       if (type === 'x' || type === 'L') {
+        // A long name is a path, never more than a few KB: a bigger one is skipped unread.
+        if (size > MAX_LONG_NAME) {
+          if (!(await bytes.skip(padded))) break;
+          continue;
+        }
         const data = await bytes.take(padded);
         if (!data) break;
         longPath = type === 'x' ? paxPath(data.subarray(0, size)) : text(data, 0, size);

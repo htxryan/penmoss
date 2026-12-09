@@ -61,7 +61,7 @@ internal fun PluginsSettingsRoute(host: SettingsHost, onBack: () -> Unit) {
     SectionScreen("Plug-Ins", onBack) {
         Column(Modifier.fillMaxWidth().testTag("pluginsSettings")) {
             if (graphs.isEmpty()) Help("No notebooks here yet.")
-            for (graph in graphs) NotebookPlugins(graph, named = graphs.size > 1, watched = graph !== host.notebook) { said = it }
+            for (graph in graphs) NotebookPlugins(graph, host.device, named = graphs.size > 1, watched = graph !== host.notebook) { said = it }
             Help("Plug-ins in a notebook’s .penmoss/plugins folder show here on every device, each off until turned on.", Modifier.padding(top = 8.dp, bottom = 24.dp))
             said?.let { Help(it.text, Modifier.testTag("pluginsSaid")) }
         }
@@ -69,7 +69,7 @@ internal fun PluginsSettingsRoute(host: SettingsHost, onBack: () -> Unit) {
 }
 
 @Composable
-private fun NotebookPlugins(graph: NotebookGraph, named: Boolean, watched: Boolean, say: (Said) -> Unit) {
+private fun NotebookPlugins(graph: NotebookGraph, device: app.penmoss.DeviceGraph, named: Boolean, watched: Boolean, say: (Said) -> Unit) {
     DisposableEffect(graph, watched) {
         // Another notebook's engine page stays open while its plug-ins show (as rememberPrimary).
         val release = if (watched) graph.sync.watch() else null
@@ -80,6 +80,24 @@ private fun NotebookPlugins(graph: NotebookGraph, named: Boolean, watched: Boole
     var asking by remember { mutableStateOf<PluginSummary?>(null) }
     var removing by remember { mutableStateOf<Pair<String, String?>?>(null) }
     var removingName by remember { mutableStateOf("") }
+    // Install from GitHub… and Check for Updates (PEN-296 T9): the repository to start at, or
+    // "" for the picker; and the newer releases found, by plug-in id.
+    var installing by remember { mutableStateOf<Updating?>(null) }
+    var picking by remember { mutableStateOf(false) }
+    var updates by remember { mutableStateOf<Map<String, GitHubPlugins.Origin>>(emptyMap()) }
+    var checking by remember { mutableStateOf(false) }
+    val installer = remember(graph, device) {
+        PluginInstaller(
+            browse = device.githubBrowse,
+            plugins = device.githubPlugins,
+            token = device.githubToken::token,
+            preview = { archive -> graph.api.pluginPreview(archive.bytes, archive.kind, archive.origin.json, graph.store.settings.pluginStatesNow()) },
+            install = { archive ->
+                graph.api.installPlugin(archive.bytes, archive.kind, archive.origin.json, graph.store.settings.pluginStatesNow())
+                graph.sync.syncNow()
+            },
+        )
+    }
     GroupTitle(if (named) graph.name else "In This Notebook", deviceOnly = true)
     val summary = state.summary
     when {
@@ -89,6 +107,9 @@ private fun NotebookPlugins(graph: NotebookGraph, named: Boolean, watched: Boole
             for (plugin in summary.plugins) {
                 PluginRow(
                     plugin,
+                    // Put away by itself once the notebook has it, from here or another device.
+                    update = updates[plugin.id]?.takeIf { latest -> plugin.origin?.let { GitHubPlugins.isNewer(it, latest) } == true },
+                    onUpdate = { plugin.origin?.let { installing = Updating(it.repo, plugin.id, plugin.name) } },
                     onToggle = { on ->
                         if (on) asking = plugin else scope.launch { state.model.turnOff(plugin.id) }
                     },
@@ -107,6 +128,82 @@ private fun NotebookPlugins(graph: NotebookGraph, named: Boolean, watched: Boole
                 }
             }
         }
+    }
+    GroupTitle("Add a Plug-In")
+    ListItem(
+        headlineContent = { Text("From GitHub") },
+        supportingContent = {
+            Column {
+                Text("Copies a plug-in’s latest release into this notebook, so your other devices get it too.", style = MaterialTheme.roles.help)
+                TextButton(onClick = trackedClick("settings.plugins.install-from-github") { picking = true }, modifier = Modifier.testTag("pluginInstallFromGitHub")) { Text("Install from GitHub…") }
+            }
+        },
+        modifier = Modifier.settingRow(settingId("From GitHub")),
+    )
+    val fromGitHub = summary?.plugins.orEmpty().filter { it.origin != null }
+    if (fromGitHub.isNotEmpty()) {
+        ListItem(
+            headlineContent = { Text("Plug-In Updates") },
+            supportingContent = {
+                Column {
+                    Text("Compares each plug-in installed from GitHub with its latest release.", style = MaterialTheme.roles.help)
+                    TextButton(
+                        enabled = !checking,
+                        onClick = trackedClick("settings.plugins.check-for-updates") {
+                            scope.launch {
+                                checking = true
+                                val token = device.githubToken.token()
+                                val found = mutableMapOf<String, GitHubPlugins.Origin>()
+                                val failed = mutableListOf<String>()
+                                for (plugin in fromGitHub) {
+                                    val installed = plugin.origin ?: continue
+                                    when (val offer = device.githubPlugins.offer(token, installed.repo)) {
+                                        is GitHubPlugins.Answer.Ok -> if (GitHubPlugins.isNewer(installed, offer.value.origin)) found[plugin.id] = offer.value.origin
+                                        is GitHubPlugins.Answer.Failed -> failed += plugin.name
+                                    }
+                                }
+                                checking = false
+                                updates = found
+                                say(
+                                    when {
+                                        failed.isNotEmpty() -> Said("Couldn’t check ${failed.joinToString(", ")}: GitHub didn’t answer.", SnackbarTone.Error)
+                                        found.isEmpty() -> Said("Every plug-in from GitHub is up to date.", SnackbarTone.Done)
+                                        found.size == 1 -> Said("An update is ready.", SnackbarTone.Done)
+                                        else -> Said("${found.size} updates are ready.", SnackbarTone.Done)
+                                    },
+                                )
+                            }
+                        },
+                        modifier = Modifier.testTag("pluginCheckForUpdates"),
+                    ) { Text(if (checking) "Checking…" else "Check for Updates") }
+                }
+            },
+            modifier = Modifier.settingRow(settingId("Plug-In Updates")),
+        )
+    }
+    if (picking || installing != null) {
+        InstallFromGitHub(
+            installer,
+            updating = installing,
+            onInstall = { archive, p ->
+                scope.launch {
+                    runCatching { installer.install(archive) }
+                        .onSuccess {
+                            updates = updates - p.id
+                            state.again++
+                            say(Said(if (p.update) "Updated ${p.name} to ${p.version}" else "Installed ${p.name}. Turn it on to use it.", SnackbarTone.Done))
+                        }
+                        .onFailure {
+                            val verb = if (p.update) "update" else "install"
+                            say(Said("Couldn’t $verb ${p.name}: ${it.message?.trimEnd('.') ?: "the notebook didn’t answer"}.", SnackbarTone.Error))
+                        }
+                }
+            },
+            onDismiss = {
+                installing = null
+                picking = false
+            },
+        )
     }
     asking?.let { plugin ->
         TurnOnDialog(plugin, onTurnOn = { scope.launch { state.model.turnOn(plugin) } }, onDismiss = { asking = null })
@@ -131,9 +228,14 @@ private fun NotebookPlugins(graph: NotebookGraph, named: Boolean, watched: Boole
 }
 
 @Composable
-private fun PluginRow(plugin: PluginSummary, onToggle: (Boolean) -> Unit, onRemove: (() -> Unit)?) {
+private fun PluginRow(plugin: PluginSummary, update: GitHubPlugins.Origin?, onUpdate: () -> Unit, onToggle: (Boolean) -> Unit, onRemove: (() -> Unit)?) {
     val on = plugin.status == "on"
-    val from = if (plugin.shipped) "Comes with Penmoss." else "From ${plugin.author}, ${plugin.version}."
+    val origin = plugin.origin
+    val from = when {
+        plugin.shipped -> "Comes with Penmoss."
+        origin != null -> "From ${plugin.author}, ${origin.version}, github.com/${origin.repo}."
+        else -> "From ${plugin.author}, ${plugin.version}."
+    }
     ListItem(
         leadingContent = {
             Icon(KindIcons.of(plugin.kinds.firstOrNull()?.icon ?: "plugin"), contentDescription = null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
@@ -153,8 +255,16 @@ private fun PluginRow(plugin: PluginSummary, onToggle: (Boolean) -> Unit, onRemo
                         color = MaterialTheme.colorScheme.error,
                     )
                 }
-                onRemove?.let {
-                    TextButton(onClick = trackedClick("settings.plugins.remove", it), modifier = Modifier.testTag("pluginRemove-${plugin.id}")) { Text("Remove…") }
+                if (update != null) {
+                    Text("${update.version} is ready.", Modifier.testTag("pluginUpdateReady"), style = MaterialTheme.roles.help)
+                }
+                Row {
+                    if (update != null) {
+                        TextButton(onClick = trackedClick("settings.plugins.update", onUpdate), modifier = Modifier.testTag("pluginUpdate-${plugin.id}")) { Text("Update…") }
+                    }
+                    onRemove?.let {
+                        TextButton(onClick = trackedClick("settings.plugins.remove", it), modifier = Modifier.testTag("pluginRemove-${plugin.id}")) { Text("Remove…") }
+                    }
                 }
             }
         },

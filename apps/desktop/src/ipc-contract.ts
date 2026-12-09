@@ -35,8 +35,10 @@ import type {
   DesktopUpdateState,
   GitAddResult,
   GitAnswer,
+  FetchedPlugin,
   GitHubAnswer,
   GitHubOwner,
+  GitHubPluginAnswer,
   GitHubRepo,
   GitHubSignInState,
   GitNotebookInfo,
@@ -47,6 +49,7 @@ import type {
   MenuBarPin,
   MenuCommandEvent,
   PageEvent,
+  PluginOrigin,
   RepoFolders,
   RepoList,
   ReportLogs,
@@ -236,6 +239,14 @@ interface Invokes {
     GitHubAnswer<GitHubRepo> | null
   >;
   gitGithubGitLogin: Call<[], string | null>;
+  gitGithubPluginLatest: Call<
+    [repo: string, account?: string | null],
+    GitHubPluginAnswer<PluginOrigin> | null
+  >;
+  gitGithubPlugin: Call<
+    [repo: string, account?: string | null],
+    GitHubPluginAnswer<FetchedPlugin> | null
+  >;
   agentsList: Call<[localId: string], GitAnswer<readonly LocalAgentInfo[]> | null>;
   agentsDisconnect: Call<[name: string, force: boolean], GitAnswer<null> | null>;
   cliStatus: Call<[], CliInfo | null>;
@@ -407,6 +418,9 @@ export const INVOKE = {
   gitGithubOwners: { channel: 'penmoss:git:github-owners', from: 'main' },
   // Whose git's own GitHub sign-in is, for Pick GitHub Account (A1617).
   gitGithubGitLogin: { channel: 'penmoss:git:github-git-login', from: 'main' },
+  // Install from GitHub and Check for Updates in Settings → Plug-Ins (PEN-296 T9).
+  gitGithubPluginLatest: { channel: 'penmoss:git:github-plugin-latest', from: 'main' },
+  gitGithubPlugin: { channel: 'penmoss:git:github-plugin', from: 'main' },
   gitGithubCreate: {
     channel: 'penmoss:git:github-create',
     from: 'main',

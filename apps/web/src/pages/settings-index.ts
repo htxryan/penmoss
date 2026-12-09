@@ -266,6 +266,15 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
     help: 'Small web apps in your notebook, made with your agents',
     aliases: ['plug-ins', 'plugins', 'extensions', 'web app', 'artifact', 'page', 'turn off'],
   }),
+  // Install from GitHub… and Check for Updates (PEN-296 T9).
+  at('plugins')('From GitHub', {
+    help: 'Copies a plug-in’s latest release into this notebook',
+    aliases: ['install from github', 'install plug-in', 'add plug-in', 'plugin', 'github'],
+  }),
+  at('plugins')('Plug-In Updates', {
+    help: 'Compares each plug-in installed from GitHub with its latest release',
+    aliases: ['check for updates', 'update plug-in', 'plugin update'],
+  }),
   // Agents.
   // Each label is its row's (PEN-137): the card's heading, the group's heading.
   at('agents')('The penmoss Command', {
