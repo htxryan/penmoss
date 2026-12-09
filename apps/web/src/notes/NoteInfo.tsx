@@ -18,10 +18,9 @@ import { readIdentity } from '@penmoss/model/note';
 import type { Yjs14Replica } from '@penmoss/model/yjs14';
 import type { MetadataField } from '@penmoss/core/note-metadata';
 import { Icon } from '@penmoss/ui/icons';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { shortWhen } from '@penmoss/core/words';
 import { NoteTags } from '../tags/NoteTags';
-import { BacklinksPanel } from './BacklinksPanel';
 import { useAllSources, useSource } from '../sources/hooks';
 import { useNoteMetadataSettings } from './metadata-state';
 import { useNoteList } from './hooks';
@@ -36,6 +35,7 @@ import { tokensLabel } from './tokens';
 import { DescriptionSection } from './DescriptionSection';
 import { PropertiesSection } from './PropertiesSection';
 import { addressOf } from '../address';
+import { StatusFields } from './StatusFields';
 
 function SaveStatusLabel({ status }: { status: SaveStatus | null }) {
   const source = useSource();
@@ -116,6 +116,8 @@ export function StatusBar({
   stats: NoteStats;
 }) {
   const status = useSaveStatus(note);
+  const bar = useRef<HTMLElement>(null);
+  const slot = useRef<HTMLSpanElement>(null);
   const { selection } = useNoteCounts(stats);
   const { statusBar } = useNoteMetadataSettings();
   const texts = useFieldTexts(noteId, replica, folder, stats);
@@ -126,10 +128,11 @@ export function StatusBar({
       field !== 'tags' && field !== 'description' && !(selection && counted(field)),
   );
   return (
-    <footer className="status-bar" data-testid="status-bar" aria-label="Note status">
+    <footer ref={bar} className="status-bar" data-testid="status-bar" aria-label="Note status">
       {/* First, so Sync Stopped's band keeps the bar's left edge (R2-6). Where the note is, the
           sidebar and its tab show; the bar no longer does (A1587). */}
       <span
+        ref={slot}
         className="save-status-slot"
         data-testid="save-status"
         data-state={status?.state ?? 'opening'}
@@ -141,20 +144,24 @@ export function StatusBar({
       <span className="sr-only" role="status" data-testid="save-alert">
         {status && ANNOUNCED.has(status.state) ? `${status.label}. ${status.hint}` : ''}
       </span>
-      <span className="status-counts" data-testid="note-counts">
-        {shown.map((field) =>
-          texts[field] ? (
-            <span key={field} data-field={field}>
-              {texts[field]}
-            </span>
-          ) : null,
-        )}
-        {selection && statusBar.some(counted) ? (
-          <span data-testid="selection-counts">
-            {wordsLabel(selection.words)} and {charactersLabel(selection.characters)} selected
-          </span>
-        ) : null}
-      </span>
+      <StatusFields
+        bar={bar}
+        before={slot}
+        fields={[
+          ...shown.flatMap((field) =>
+            texts[field] ? [{ key: field, content: texts[field] }] : [],
+          ),
+          ...(selection && statusBar.some(counted)
+            ? [
+                {
+                  key: 'selection',
+                  testId: 'selection-counts',
+                  content: `${wordsLabel(selection.words)} and ${charactersLabel(selection.characters)} selected`,
+                },
+              ]
+            : []),
+        ]}
+      />
     </footer>
   );
 }
@@ -295,6 +302,7 @@ function useNoteNotebookName(): string {
 
 /** The Info panel, the side panel's Metadata tab since T51 (A936), beside the note (below it on narrow windows and phones). */
 export function InfoPanel({
+  kind: shown = 'note',
   noteId,
   replica,
   folder,
@@ -302,6 +310,8 @@ export function InfoPanel({
   addingTag,
   onAddingTag,
 }: {
+  /** A base's Metadata (PEN-311 item 11): its details, with no tags, properties or text. */
+  kind?: 'note' | 'base';
   noteId: string;
   replica: Yjs14Replica | null;
   /** The folders the note is in, outermost first; empty at the top level. */
@@ -333,21 +343,25 @@ export function InfoPanel({
       ) : null}
       {/* Layout A (Ryan, 20 Nov 2026; PEN-161): Tags, then Description, then Details, then Backlinks;
           Properties (PEN-208) between Tags and Description, as the file has them. */}
-      <h3 className="info-subheading">Tags</h3>
-      <NoteTags
-        replica={replica}
-        inline={inline}
-        adding={addingTag}
-        onAdding={onAddingTag}
-        button="btn"
-      />
-      {inline.length > 0 ? (
-        <p className="info-inline-tags muted" data-testid="info-inline-tags">
-          In the text: {inline.map((tag) => `#${tag}`).join(' ')}
-        </p>
-      ) : null}
-      <PropertiesSection replica={replica} noteId={noteId} />
-      <DescriptionSection noteId={noteId} replica={replica} />
+      {shown === 'base' ? null : (
+        <>
+          <h3 className="info-subheading">Tags</h3>
+          <NoteTags
+            replica={replica}
+            inline={inline}
+            adding={addingTag}
+            onAdding={onAddingTag}
+            button="btn"
+          />
+          {inline.length > 0 ? (
+            <p className="info-inline-tags muted" data-testid="info-inline-tags">
+              In the text: {inline.map((tag) => `#${tag}`).join(' ')}
+            </p>
+          ) : null}
+          <PropertiesSection replica={replica} noteId={noteId} />
+          <DescriptionSection noteId={noteId} replica={replica} />
+        </>
+      )}
       <h3 className="info-subheading">Details</h3>
       <dl className="info-list" data-testid="note-details">
         {/* Which notebook, so its repository; only once there are other notebooks. */}
@@ -359,34 +373,43 @@ export function InfoPanel({
         ) : null}
         <dt>Folder</dt>
         <dd data-testid="info-folder">{folder.length > 0 ? folder.join(' / ') : 'Top level'}</dd>
-        <dt>Created</dt>
-        <dd data-testid="info-created">
-          {createdLabel(typeof fields['created'] === 'string' ? fields['created'] : undefined)}
-        </dd>
+        {shown === 'base' ? null : (
+          <>
+            <dt>Created</dt>
+            <dd data-testid="info-created">
+              {createdLabel(typeof fields['created'] === 'string' ? fields['created'] : undefined)}
+            </dd>
+          </>
+        )}
         <dt>Edited</dt>
         <dd data-testid="info-edited">{entry?.updatedAt ? shortWhen(entry.updatedAt) : '—'}</dd>
         {/* No Saved row: it changed with every keystroke (T62 item 5); the status bar has it.
-            Length is three rows, one per count (T62 item 4). */}
-        <dt>Words</dt>
-        <dd data-testid="info-words">{doc ? doc.words.toLocaleString('en-US') : '…'}</dd>
-        <dt>Characters</dt>
-        <dd data-testid="info-characters">{doc ? doc.characters.toLocaleString('en-US') : '…'}</dd>
-        <dt>Reading Time</dt>
-        <dd data-testid="info-reading">
-          {doc ? (doc.minutes > 0 ? `${doc.minutes} min` : '—') : '…'}
-        </dd>
-        {/* An estimate, with GPT-4o's tokenizer (feedback of 6 Nov 2026; tokens.ts). */}
-        <dt>Token Count</dt>
-        <dd data-testid="info-tokens" title="Estimated with GPT-4o’s tokenizer">
-          {tokens !== null ? tokens.toLocaleString('en-US') : '…'}
-        </dd>
+            Length is three rows, one per count (T62 item 4). A base has no text to count. */}
+        {shown === 'base' ? null : (
+          <>
+            <dt>Words</dt>
+            <dd data-testid="info-words">{doc ? doc.words.toLocaleString('en-US') : '…'}</dd>
+            <dt>Characters</dt>
+            <dd data-testid="info-characters">
+              {doc ? doc.characters.toLocaleString('en-US') : '…'}
+            </dd>
+            <dt>Reading Time</dt>
+            <dd data-testid="info-reading">
+              {doc ? (doc.minutes > 0 ? `${doc.minutes} min` : '—') : '…'}
+            </dd>
+            {/* An estimate, with GPT-4o's tokenizer (feedback of 6 Nov 2026; tokens.ts). */}
+            <dt>Token Count</dt>
+            <dd data-testid="info-tokens" title="Estimated with GPT-4o’s tokenizer">
+              {tokens !== null ? tokens.toLocaleString('en-US') : '…'}
+            </dd>
+          </>
+        )}
         {/* The frontmatter shown nowhere else (PEN-161): the note's id. */}
         <dt>ID</dt>
         <dd className="info-id" data-testid="info-id">
           {typeof fields['id'] === 'string' ? fields['id'] : noteId}
         </dd>
       </dl>
-      <BacklinksPanel noteId={noteId} />
     </section>
   );
 }

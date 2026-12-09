@@ -26,3 +26,24 @@ export function useStoredCollapse(key: string): readonly [boolean, () => void] {
   const toggle = useCallback(() => setCollapsed(!pref.read()), [pref, setCollapsed]);
   return [collapsed, toggle] as const;
 }
+
+const opened = new Map<string, DevicePref<boolean>>();
+
+/**
+ * A section's open state, remembered on this device under `key` ("1" while open). Closed by
+ * default: the AI Description section in Metadata (PEN-311 item 15).
+ */
+export function useStoredOpen(key: string): readonly [boolean, () => void] {
+  let pref = opened.get(key);
+  if (!pref) {
+    pref = devicePref(key, {
+      parse: (stored) => stored === '1',
+      serialise: (open) => (open ? '1' : null),
+    });
+    opened.set(key, pref);
+  }
+  const current = pref;
+  const [open, setOpen] = useDevicePref(current);
+  const toggle = useCallback(() => setOpen(!current.read()), [current, setOpen]);
+  return [open, toggle] as const;
+}

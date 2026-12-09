@@ -53,7 +53,7 @@ export { checkWords, fitWords, noteWords, repositoryName } from './owner-words';
 export type { GitAnswer, GitRefusal, OwnerCheck } from './git-answers';
 
 /** What the page is told about a notebook: never its token. */
-interface GitNotebookView {
+export interface GitNotebookView {
   readonly localId: string;
   readonly notebookId: string;
   readonly salt?: string;
@@ -80,6 +80,8 @@ interface GitNotebookView {
   /** This notebook's own commit identity (#170 F6), or null for git's. */
   readonly author: { readonly name: string; readonly email: string } | null;
   readonly hasToken: boolean;
+  /** The GitHub account whose token it keeps: the one it was added with (PEN-311 item 6). */
+  readonly account?: string | null;
   readonly filterIgnored: boolean;
 }
 

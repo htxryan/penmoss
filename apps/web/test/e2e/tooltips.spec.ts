@@ -77,7 +77,7 @@ test.describe('in Quanta, with a folder and a long note', () => {
     await folder.click({ button: 'right' });
     const menu = page.getByRole('menu', { name: 'Folder Miscellaneous' });
     await expect(menu.getByRole('menuitem', { name: 'Rename' })).toBeVisible();
-    await expect(menu.getByRole('menuitem', { name: 'Delete Folder…' })).toBeVisible();
+    await expect(menu.getByRole('menuitem', { name: 'Move to Trash…' })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(menu).toBeHidden();
 

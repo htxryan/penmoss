@@ -23,7 +23,6 @@ import { GroupHead, SettingRow } from '../pages/settings-rows';
 import { ThemeEditor } from './ThemeEditor';
 import { SettingsHeader } from '../pages/SettingsHeader';
 import { Segmented } from '../shell/Segmented';
-import { thisDevice } from './device-only';
 
 const MODES: ReadonlyArray<{ mode: ThemeMode; label: string; icon: IconName }> = [
   { mode: 'light', label: 'Light', icon: 'sun' },
@@ -53,7 +52,6 @@ export function AppearanceSettings() {
   const [sizeDraft, setSizeDraft] = useState<number | null>(null);
   const builtIn = Boolean(builtInTheme(state.theme.id));
   const mac = Boolean(desktop()?.macWindow);
-  const device = thisDevice();
 
   if (editing !== null && editing === state.theme.id && !builtIn) {
     return (
@@ -101,16 +99,7 @@ export function AppearanceSettings() {
               Theme
             </GroupHead>
             <div className="settings-group" role="group" aria-labelledby={`${id}-theme`}>
-              <SettingRow
-                setting="mode"
-                label="Mode"
-                labelId={`${id}-mode`}
-                help={
-                  state.mode === 'system'
-                    ? `System follows ${device}: ${state.variant} right now.`
-                    : `Always ${state.mode}, whatever ${device} is set to.`
-                }
-              >
+              <SettingRow setting="mode" label="Mode" labelId={`${id}-mode`}>
                 <Segmented
                   name={`${id}-mode`}
                   labelledBy={`${id}-mode`}
@@ -194,9 +183,6 @@ export function AppearanceSettings() {
         }
         preview={
           <>
-            <p className="settings-help" data-testid="appearance-preview-caption">
-              {`${state.theme.name}, ${state.variant}, as the app draws it. Change it on Settings.`}
-            </p>
             {/* The tab is the larger view (A1633): the window as large as the page allows. */}
             <AppPreview style={previewStyle} enlarged />
             {/* The fonts at the size the app draws them, under the window (A1582). */}
@@ -269,10 +255,7 @@ function ThemeCard({
       />
       <ThemeSwatch theme={theme} />
       <span className="theme-card-foot">
-        <span className="theme-card-name">
-          {theme.name}
-          <span className="theme-card-note">{theme.description}</span>
-        </span>
+        <span className="theme-card-name">{theme.name}</span>
         {checked ? <Icon name="check" size={16} /> : null}
       </span>
     </label>

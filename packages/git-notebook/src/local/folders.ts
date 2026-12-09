@@ -218,9 +218,15 @@ export class LocalFolders {
     return { sortMode: readWorkspace(this.workspace).rootSortMode };
   }
 
-  deleteFolder(id: string) {
+  /** Merge Them (PEN-311 item 10): `sourceId`'s notes and folders into `targetId`, then it goes. */
+  mergeFolder(sourceId: string, targetId: string) {
+    return { merged: this.notes.op(() => this.notes.ops.mergeFolder(sourceId, targetId)) };
+  }
+
+  /** `trashNotes`: Move to Trash's notes, which go to Trash with it (PEN-311 item 5). */
+  deleteFolder(id: string, trashNotes: readonly string[] = []) {
     if (!this.notes.folder(id)) return { id, deleted: false, inTrash: false };
-    this.notes.op(() => this.notes.ops.deleteFolder(id));
+    this.notes.op(() => this.notes.ops.deleteFolder(id, trashNotes));
     return { id, deleted: true, inTrash: true };
   }
 }

@@ -50,7 +50,7 @@ describe('the note view', () => {
     ]);
     expect(root.querySelector('.note-columns')?.getAttribute('data-panel')).toBe('open');
     expect(root.querySelector('.note-side')).not.toBeNull();
-    expect(iconsIn(root, '.note-rail')).toEqual(['info', 'comment', 'history', 'graph']);
+    expect(iconsIn(root, '.note-rail')).toEqual(['info', 'link', 'comment', 'history', 'graph']);
     expect(document.documentElement.getAttribute('data-theme')).toBe('penmoss');
     expect(document.documentElement.getAttribute('data-mode')).toBe('light');
   });

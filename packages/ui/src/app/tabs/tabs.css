@@ -233,8 +233,7 @@
   white-space: nowrap;
 }
 
-.tab-close,
-.tab-pin {
+.tab-close {
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -249,14 +248,15 @@
   margin-left: auto;
 }
 
-/* The pin leads a pinned tab, before its badge (ac5). */
-.tab-pin {
-  width: auto;
+/* × shows on the active tab and the one pointed at; a pinned tab's Unpin always shows. */
+.tab:not([aria-selected='true'], :hover, :focus-visible) > .tab-close:not(.tab-unpin) {
+  visibility: hidden;
 }
 
-/* × shows on the active tab and the one pointed at. */
-.tab:not([aria-selected='true'], :hover, :focus-visible) > .tab-close {
-  visibility: hidden;
+/* Unpin shows the pin, struck through when pointed at. */
+.tab-unpin:not(:hover) > .tab-unpin-off,
+.tab-unpin:hover > .tab-unpin-on {
+  display: none;
 }
 
 .tab-close:hover {

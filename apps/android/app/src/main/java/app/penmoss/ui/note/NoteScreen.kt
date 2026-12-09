@@ -151,6 +151,7 @@ fun NoteRoute(
             copyRich = { tools.copy(CopyFormat.RICH, CopyScope.NOTE) },
             toggleSource = { tools.setSource(!source) },
             info = { note.togglePanel(PanelTab.METADATA) },
+            backlinks = { note.togglePanel(PanelTab.BACKLINKS) },
             localGraph = { note.togglePanel(PanelTab.GRAPH) },
             comments = { note.togglePanel(PanelTab.COMMENTS) },
             pinQuickAccess = note::pin,

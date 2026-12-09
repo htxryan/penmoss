@@ -261,11 +261,7 @@ function GitHubSection({
         <>
           <GroupHead>Used For</GroupHead>
           <div className="settings-group">
-            <SettingRow
-              setting="adding-notebooks"
-              label="Adding Notebooks"
-              help="Lists each account’s repositories. A notebook keeps a copy of its account’s token and syncs as that account."
-            />
+            <SettingRow setting="adding-notebooks" label="Adding Notebooks" />
             {onRelay() ? null : <FeedbackUse />}
           </div>
         </>
@@ -375,7 +371,7 @@ function FeedbackUse() {
   return feedback ? (
     <FeedbackRow feedback={feedback} />
   ) : (
-    <SettingRow setting="send-feedback" label="Send Feedback" help={`Opens issues in ${REPO}`} />
+    <SettingRow setting="send-feedback" label="Send Feedback" />
   );
 }
 
@@ -392,15 +388,9 @@ function FeedbackRow({ feedback }: { feedback: FeedbackService }) {
       label="Send Feedback"
       testId="github-feedback"
       help={
-        <>
-          Opens issues in {REPO}
-          {waiting > 0 ? (
-            <span data-testid="github-feedback-waiting">
-              {' '}
-              · {counted(waiting, 'report')} waiting
-            </span>
-          ) : null}
-        </>
+        waiting > 0 ? (
+          <span data-testid="github-feedback-waiting">{counted(waiting, 'report')} waiting</span>
+        ) : undefined
       }
     >
       <button

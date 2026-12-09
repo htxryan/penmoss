@@ -61,6 +61,10 @@ internal sealed interface BaseSheet {
     data object RenameBase : BaseSheet
     data object MoveBase : BaseSheet
     data object History : BaseSheet
+
+    /** PEN-311 item 11: the base's Metadata and Comments, as a note's. */
+    data object Info : BaseSheet
+    data object Comments : BaseSheet
     data object Filter : BaseSheet
     data class ColumnFilter(val property: String) : BaseSheet
     data object Sort : BaseSheet

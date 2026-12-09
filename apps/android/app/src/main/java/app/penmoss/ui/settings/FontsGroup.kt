@@ -92,7 +92,6 @@ internal fun FontsGroup(fonts: FontsUi, enabled: Boolean) {
             }
         },
     )
-    Help("The interface font is this app’s; the note font and size are your notes’. Headings scale with the size.")
     choosing?.let { which ->
         FontDialog(
             title = if (which == INTERFACE) "Interface Font" else "Note Font",

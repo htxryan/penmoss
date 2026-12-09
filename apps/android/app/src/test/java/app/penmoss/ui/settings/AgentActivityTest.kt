@@ -177,7 +177,7 @@ class AgentActivityTest {
         }
         compose.onNodeWithText(NO_AGENT_ACTIVITY).assertIsDisplayed()
         compose.onNodeWithTag("activityLoading").assertIsDisplayed()
-        compose.onNodeWithText("read from each notebook’s branch", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("read from each notebook’s branch", substring = true).assertDoesNotExist()
     }
 
     @Test

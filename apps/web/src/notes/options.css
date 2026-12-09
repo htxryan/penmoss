@@ -61,11 +61,13 @@
   font-size: var(--pm-text-field);
 }
 
+/* Fixed at its place beside the button (anchored.ts), so no scroller clips it (PEN-311). */
 .opt-menu {
-  top: calc(100% + 2px);
+  position: fixed;
   right: auto;
-  left: 0;
   min-width: 15rem;
+  max-height: calc(100vh - 1rem);
+  overflow-y: auto;
 }
 
 .opt-find {

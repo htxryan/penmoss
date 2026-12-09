@@ -34,6 +34,7 @@ import {
   readSettings,
   readWorkspace,
   registerNote,
+  removeEmptyFolder,
   renameFolder,
   restoreFolder,
   setSetting,
@@ -297,15 +298,65 @@ export class NotebookOps {
     moveFolder(this.workspace, id, parentId, position ?? keyBetween(null, null));
   }
 
-  deleteFolder(id: string) {
-    return deleteFolder(this.workspace, id, null, { now: this.clock() });
+  /**
+   * Deletes a folder to Trash. `trashNotes` (Move to Trash, PEN-311 item 5) go to Trash first,
+   * each remembering its folder, and the folder's record keeps their ids, so restoring it brings
+   * them back. A note the notebook doesn't hold is left out.
+   */
+  deleteFolder(id: string, trashNotes: readonly string[] = []) {
+    const held = new Set(readWorkspace(this.workspace).notes.map((note) => note.id));
+    const trashedNotes = trashNotes.filter((noteId) => held.has(noteId));
+    for (const noteId of trashedNotes) this.trash(noteId);
+    return deleteFolder(this.workspace, id, null, { now: this.clock(), trashedNotes });
   }
 
-  /** A note deleted for good (A828) is never filed again: kept out, and said (`keptOut`). */
+  /**
+   * Merges `sourceId` into `targetId` (PEN-311 item 10), as the Mac's Merge Them: its notes go
+   * into the target at its end, its folders too, one of the same name merged in turn, and the
+   * emptied folder goes (not to Trash: nothing in it is lost). False when either is gone.
+   */
+  mergeFolder(sourceId: string, targetId: string): boolean {
+    const now = readWorkspace(this.workspace);
+    if (sourceId === targetId) return false;
+    if (!now.folders.some((folder) => folder.id === sourceId)) return false;
+    if (!now.folders.some((folder) => folder.id === targetId)) return false;
+    for (const note of now.notes.filter((each) => each.folderId === sourceId)) {
+      this.move(note.id, targetId);
+    }
+    const key = (name: string) => name.trim().toLocaleLowerCase();
+    for (const sub of now.folders.filter((folder) => folder.parentId === sourceId)) {
+      const fresh = readWorkspace(this.workspace).folders;
+      const twin = fresh.find(
+        (folder) => folder.parentId === targetId && key(folder.name) === key(sub.name),
+      );
+      if (twin) {
+        this.mergeFolder(sub.id, twin.id);
+        continue;
+      }
+      const last = fresh
+        .filter((folder) => folder.parentId === targetId)
+        .map((folder) => folder.position)
+        .sort()
+        .at(-1);
+      moveFolder(this.workspace, sub.id, targetId, keyBetween(last ?? null, null));
+    }
+    removeEmptyFolder(this.workspace, sourceId);
+    return true;
+  }
+
+  /**
+   * A note deleted for good (A828) is never filed again: kept out, and said (`keptOut`). The
+   * notes that went to Trash with the folder (PEN-311 item 5) come back out of Trash with it.
+   */
   restoreFolder(id: string) {
-    return restoreFolder(this.workspace, id, null, {
+    const done = restoreFolder(this.workspace, id, null, {
       keepOut: (noteId) => isPurged(this.workspace, noteId),
     });
+    const held = new Set(readWorkspace(this.workspace).notes.map((note) => note.id));
+    for (const noteId of done.trashedNotes) {
+      if (held.has(noteId) && !isPurged(this.workspace, noteId)) this.restore(noteId);
+    }
+    return done;
   }
 
   /** Delete for good (A828): the id into `purged`, out of the tree, and the local copy gone. */

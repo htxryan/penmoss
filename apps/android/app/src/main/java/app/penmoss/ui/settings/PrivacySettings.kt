@@ -166,7 +166,6 @@ fun PrivacyScreen(ui: PrivacyUi, actions: PrivacyActions) {
             supportingContent = {
                 Column {
                     Text(shortId(ui.install), Modifier.testTag("privacyId"), style = MaterialTheme.roles.body)
-                    Text(AnalyticsCopy.text("privacy.id.hint"))
                     FlowRow(
                         Modifier.fillMaxWidth().padding(top = 8.dp).testTag("privacyIdButtons"),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -192,7 +191,6 @@ fun PrivacyScreen(ui: PrivacyUi, actions: PrivacyActions) {
         }
         ListItem(
             headlineContent = { Text(AnalyticsCopy.text("privacy.logs.label")) },
-            supportingContent = { Text(AnalyticsCopy.text("privacy.logs.hint", "days" to ui.limits.logsDays)) },
             // Outlined, as Reset My Analytics ID and the Mac's bordered Show Log File beside the
             // same row, so the two platforms read alike.
             trailingContent = {
@@ -208,7 +206,6 @@ fun PrivacyScreen(ui: PrivacyUi, actions: PrivacyActions) {
         val turn by animateFloatAsState(if (advanced) 180f else 0f, label = "advancedChevron")
         ListItem(
             headlineContent = { Text(AnalyticsCopy.text("privacy.advanced.label")) },
-            supportingContent = { Text(AnalyticsCopy.text("privacy.advanced.hint"), Modifier.testTag("privacyAdvancedHint")) },
             trailingContent = { Icon(Icons.Default.KeyboardArrowDown, contentDescription = null, modifier = Modifier.rotate(turn).testTag("privacyAdvancedChevron")) },
             modifier = Modifier.settingRow("advanced").testTag("privacyAdvanced").trackedId("privacy.advanced")
                 .semantics { stateDescription = if (advanced) "Open" else "Closed" }
@@ -268,7 +265,6 @@ private fun AdvancedLimits(limits: Limits, actions: PrivacyActions) {
         }
     }
     Column(Modifier.fillMaxWidth().testTag("privacyLimits")) {
-        Help(AnalyticsCopy.text("privacy.advanced.intro"))
         for ((group, title) in listOf("usage" to "limits.usage.title", "logs" to "limits.logs.title", "report" to "limits.report.title")) {
             GroupTitle(AnalyticsCopy.text(title))
             for (spec in Limits.SPECS.filter { it.group == group }) {

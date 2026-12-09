@@ -151,6 +151,28 @@ describe('workspace document', () => {
     ).toEqual(['n1', 'n2']);
   });
 
+  it('a folder moved to Trash with its notes counts them, and its restore names them (PEN-311)', () => {
+    const doc = new Y.Doc();
+    createFolder(doc, { id: 'gone', name: 'Gone', parentId: null });
+    createFolder(doc, { id: 'inner', name: 'Inner', parentId: 'gone' });
+    // The app trashed n1 and n2 first: they left the registry. n3 is still filed.
+    registerNote(doc, { id: 'n3', folderId: 'inner' });
+    deleteFolder(doc, 'gone', null, { trashedNotes: ['n1', 'n2'] });
+    const [trashed] = readFolderTrash(doc);
+    expect(trashed).toMatchObject({ id: 'gone', notes: 3, folders: 1 });
+    const result = restoreFolder(doc, 'gone');
+    expect(result.trashedNotes).toEqual(['n1', 'n2']);
+    expect(result.notes).toBe(1);
+    expect(
+      tree(doc)
+        .byId.get('inner')
+        ?.notes.map((n) => n.id),
+    ).toEqual(['n3']);
+    // A plain delete names none.
+    deleteFolder(doc, 'gone');
+    expect(restoreFolder(doc, 'gone').trashedNotes).toEqual([]);
+  });
+
   it('keeps the manual order of the notes it moves up', () => {
     const doc = new Y.Doc();
     createFolder(doc, { id: 'gone', name: 'Gone', parentId: null });
@@ -224,6 +246,7 @@ describe('workspace document', () => {
         parentId: 'home',
         notes: 3,
         skipped: [],
+        trashedNotes: [],
       });
       const after = readWorkspace(doc);
       const sorted = <T extends { id: string }>(items: readonly T[]) =>

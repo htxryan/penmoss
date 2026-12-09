@@ -189,6 +189,9 @@ object BaseChanges {
     fun renameView(view: String, name: String) = change("renameView") { put("view", view); put("name", name) }
     fun deleteView(view: String) = change("deleteView") { put("view", view) }
 
+    /** Puts [view] before the view [before], or last with null (PEN-311 item 12). */
+    fun moveView(view: String, before: String?) = change("moveView") { put("view", view); put("before", before) }
+
     /** A view key (`order`, `sort`, `groupBy`, `groupOrder`, `summaries`, `limit`); null takes it out. */
     fun setView(view: String, key: String, value: JsonElement) = change("setView") { put("view", view); put("key", key); put("value", value) }
 

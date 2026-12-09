@@ -257,7 +257,8 @@ test('nested folders: create, reorder, sort, refuse a loop, and sync to a second
     await chooseSort(page, rootSort, before);
     await carried(page, device, () => expect.poll(() => sortIn(device, rootSort)).toBe(before));
 
-    // Rename with F2, then delete: the notes move up into Projects, on both devices.
+    // Rename with F2, then Move to Trash: the folder and its notes go, on both devices (PEN-311
+    // item 5).
     await work.focus();
     await page.keyboard.press('F2');
     const rename = page.getByRole('textbox', { name: `Rename folder ${name('Work')}` });
@@ -267,15 +268,23 @@ test('nested folders: create, reorder, sort, refuse a loop, and sync to a second
     await expect(desk).toBeFocused();
     await carried(page, device, () => expect(item(device, name('Desk'))).toBeVisible());
     await page.keyboard.press('Delete');
-    const dialog = page.getByRole('dialog', { name: `Delete “${name('Desk')}”?` });
-    await expect(dialog).toContainText('Its 3 notes move to');
-    await dialog.getByRole('button', { name: 'Delete Folder' }).click();
+    const dialog = page.getByRole('dialog', { name: `Move “${name('Desk')}” to Trash?` });
+    await expect(dialog).toContainText('It and its 3 notes go to Trash.');
+    await dialog.getByRole('button', { name: 'Move to Trash' }).click();
     await expect(desk).toHaveCount(0);
-    await expect.poll(() => rows(page, tag)).toEqual(['Projects', 'Charlie', 'Bravo', 'Alpha']);
-    await expect(item(page, name('Alpha'))).toHaveAttribute('aria-level', '2');
-    await carried(page, device, () =>
-      expect.poll(() => rows(device, tag)).toEqual(['Projects', 'Charlie', 'Bravo', 'Alpha']),
-    );
+    await expect.poll(() => rows(page, tag)).toEqual(['Projects']);
+    await carried(page, device, () => expect.poll(() => rows(device, tag)).toEqual(['Projects']));
+    // Restoring the folder from Trash brings its notes back into it.
+    await page.goto('/trash');
+    await page
+      .getByTestId('trash-folders')
+      .getByRole('button', { name: `Restore the folder ${name('Desk')}` })
+      .click();
+    await expect(page.getByTestId('trash-status')).toContainText(`Restored “${name('Desk')}”`);
+    await expect(item(page, name('Desk'))).toBeVisible();
+    for (const note of ['Alpha', 'Bravo', 'Charlie']) {
+      await expect(page.getByTestId('trash').getByText(name(note), { exact: true })).toHaveCount(0);
+    }
     expect(otherErrors).toEqual([]);
   } finally {
     await other.context.close();
@@ -390,6 +399,48 @@ test('a context menu on notes, a selection and folders: Move, Trash with Undo, R
   await expect(one).toBeVisible();
   await expect(two).toBeVisible();
 
+  // A selected note dragged takes the whole selection, in order (PEN-311 item 9): one and two
+  // to the top level, three left in its folder.
+  await one.click();
+  await two.click({ modifiers: ['Shift'] });
+  await two.dragTo(page.getByTestId('tree-root-drop'));
+  await expect(one).toHaveAttribute('aria-level', '1');
+  await expect(two).toHaveAttribute('aria-level', '1');
+  await expect(three).toHaveAttribute('aria-level', '2');
+  // And back into the folder, the same way.
+  await one.click();
+  await two.click({ modifiers: ['Shift'] });
+  await one.dragTo(shelf);
+  for (const each of [one, two, three]) await expect(each).toHaveAttribute('aria-level', '2');
+
+  // Add Tag… on a folder tags every note in it; Remove Tag… on a selection takes it off them
+  // all (PEN-311 item 1).
+  const tag = `shelved-${RUN}`;
+  await shelf.click({ button: 'right' });
+  await page.getByTestId('folder-menu-add-tag').click();
+  const adding = page.getByTestId('tag-notes-dialog');
+  await expect(adding).toHaveAccessibleName('Add a Tag to 3 Notes');
+  await adding.getByRole('searchbox', { name: 'Find or Type a Tag' }).fill(tag);
+  await expect(adding.getByTestId('tag-notes-preview')).toHaveText(
+    `#${tag} will be added to 3 notes.`,
+  );
+  await adding.getByRole('button', { name: 'Add Tag' }).click();
+  await expect(page.getByTestId('tree-message')).toHaveText(`Added #${tag} to 3 notes.`);
+  // The drags left the folder's manual order three, one, two.
+  await three.click();
+  await two.click({ modifiers: ['Shift'] });
+  for (const each of [one, two, three]) await expect(each).toHaveAttribute('aria-selected', 'true');
+  await one.click({ button: 'right' });
+  await page.getByTestId('note-menu-remove-tag').click();
+  const removing = page.getByTestId('tag-notes-dialog');
+  await expect(removing).toHaveAccessibleName('Remove a Tag from 3 Notes');
+  await removing.getByRole('radio', { name: new RegExp(`#${tag}`) }).check();
+  await expect(removing.getByTestId('tag-notes-preview')).toContainText(
+    `#${tag} will be removed from 3 notes`,
+  );
+  await removing.getByRole('button', { name: 'Remove Tag' }).click();
+  await expect(page.getByTestId('tree-message')).toHaveText(`Removed #${tag} from 3 notes.`);
+
   // A selection never lingers once a note is opened another way (back, search, a link): the
   // next Move or Trash cannot reach notes chosen earlier (review S1). Trash closed their tab, so
   // the tab starts again at three: Home is in no tab's history to go back to (A1594).
@@ -417,7 +468,7 @@ test('a context menu on notes, a selection and folders: Move, Trash with Undo, R
   await shelf.focus();
   await page.keyboard.press('ContextMenu');
   const folderMenu = page.getByRole('menu', { name: `Folder Shelf ${RUN}` });
-  await expect(folderMenu.getByRole('menuitem', { name: 'Delete Folder…' })).toBeVisible();
+  await expect(folderMenu.getByRole('menuitem', { name: 'Move to Trash…' })).toBeVisible();
   await folderMenu.getByRole('menuitem', { name: 'Rename' }).click();
   const rename = page.getByRole('textbox', { name: `Rename folder Shelf ${RUN}` });
   await rename.fill(`Shelf2 ${RUN}`);
@@ -772,5 +823,74 @@ test('a note opened by its address shows in the tree, its folders open', async (
   await expect(treeRow(page, title)).toBeInViewport();
   await expect(treeRow(page, outer)).toHaveAttribute('aria-expanded', 'true');
   await expect(treeRow(page, inner)).toHaveAttribute('aria-expanded', 'true');
+  expect(errors).toEqual([]);
+});
+
+test('a folder moved beside one of its name asks first: merge, or rename either (PEN-311 item 10)', async ({
+  page,
+}) => {
+  const errors = collectErrors(page);
+  const tag = `c${Date.now().toString(36)}`;
+  const name = (base: string) => `${base} ${tag}`;
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  await expect(treeOf(page)).toBeVisible();
+  // Plans at the top level, with a note; Box/Draft with a note, then renamed Plans too.
+  await page.getByTestId('tree-root-drop').click();
+  await newFolder(page, name('Plans'), 'button');
+  await newNoteInSidebar(page, name('Top plan'));
+  await page.getByTestId('tree-root-drop').click();
+  const box = await newFolder(page, name('Box'), 'button');
+  const draft = await newFolder(page, name('Draft'), 'shortcut');
+  await newNoteInSidebar(page, name('Inner plan'));
+  const renameTo = async (row: Locator, from: string, to: string) => {
+    await row.focus();
+    await page.keyboard.press('F2');
+    const field = page.getByRole('textbox', { name: `Rename folder ${from}` });
+    await field.fill(to);
+    await field.press('Enter');
+  };
+  await renameTo(draft, name('Draft'), name('Plans'));
+  const plansAt = (level: number) =>
+    treeOf(page)
+      .getByRole('treeitem', { name: name('Plans'), exact: true })
+      .and(page.locator(`[aria-level="${level}"]`));
+  const inner = plansAt(2);
+  await expect(inner).toBeVisible();
+
+  // Dragged to the top level: nothing moves until a choice is made; Cancel leaves it.
+  await inner.dragTo(page.getByTestId('tree-root-drop'));
+  const dialog = page.getByTestId('folder-clash-dialog');
+  await expect(dialog).toHaveAccessibleName(`The Top Level Has a Folder Named “${name('Plans')}”`);
+  await expect(inner).toHaveAttribute('aria-level', '2');
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(inner).toHaveAttribute('aria-level', '2');
+
+  // Rename the one moving: it moves under its new name.
+  await inner.dragTo(page.getByTestId('tree-root-drop'));
+  await dialog.getByRole('radio', { name: 'Rename the Folder Moving' }).check();
+  await dialog.getByRole('textbox', { name: 'New Name for the Folder Moving' }).fill(name('Plans'));
+  await expect(dialog.getByRole('alert')).toContainText('has a folder named');
+  await dialog.getByRole('textbox', { name: 'New Name for the Folder Moving' }).fill(name('Later'));
+  await dialog.getByRole('button', { name: 'Rename and Move' }).click();
+  const later = item(page, name('Later'));
+  await expect(later).toHaveAttribute('aria-level', '1');
+
+  // Back into Box, renamed Plans again, then merged at the top level: one Plans, both notes.
+  await later.dragTo(box);
+  await expect(later).toHaveAttribute('aria-level', '2');
+  await renameTo(later, name('Later'), name('Plans'));
+  await plansAt(2).dragTo(page.getByTestId('tree-root-drop'));
+  await dialog.getByRole('button', { name: 'Merge Folders' }).click();
+  await expect(page.getByTestId('tree-message')).toHaveText(
+    `Merged “${name('Plans')}” into “${name('Plans')}”.`,
+  );
+  await expect(
+    treeOf(page).getByRole('treeitem', { name: name('Plans'), exact: true }),
+  ).toHaveCount(1);
+  for (const title of ['Top plan', 'Inner plan']) {
+    await expect(item(page, name(title))).toHaveAttribute('aria-level', '2');
+  }
   expect(errors).toEqual([]);
 });

@@ -49,8 +49,9 @@ export function TabMenu({
         label="Close Tab"
         icon="close"
         run={() => tabs.close(id)}
-        // ⌘W closes the active tab; a pinned one stays (A1499).
+        // A pinned tab never closes: unpin it first (A1499, PEN-311).
         keys={tab.pinned ? [] : closeKeys}
+        disabled={tab.pinned}
         onClose={onClose}
       />
       <Item

@@ -65,7 +65,10 @@ test('a right-click opens the page’s own menu; the note’s ⋯ menu; Display 
   const menu = page.getByRole('menu', { name: '2 notes' });
   await expect(menu).toBeVisible();
   await expect(menu.getByRole('menuitem', { name: 'Move 2 notes…' })).toBeFocused();
+  // Add Tag… and Remove Tag… come next (PEN-312), Move to Trash last.
   await page.keyboard.press('ArrowDown');
+  await expect(menu.getByRole('menuitem', { name: 'Add Tag…' })).toBeFocused();
+  await page.keyboard.press('End');
   await expect(menu.getByRole('menuitem', { name: 'Move 2 notes to Trash' })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(menu).toHaveCount(0);

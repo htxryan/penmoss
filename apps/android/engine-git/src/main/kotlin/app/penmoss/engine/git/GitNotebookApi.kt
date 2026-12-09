@@ -196,6 +196,15 @@ class GitNotebookApi(
             put("change", change)
         }
 
+    override suspend fun baseThreads(baseId: String): JsonObject =
+        read("baseThreads", JsonObject.serializer()) { put("id", baseId) }
+
+    override suspend fun changeBaseComments(baseId: String, change: JsonObject): JsonObject =
+        read("changeBaseComments", JsonObject.serializer()) {
+            put("id", baseId)
+            put("change", change)
+        }
+
     override suspend fun checkBaseFormula(baseId: String, view: String?, name: String, expression: String): BaseFormulaCheck =
         read("checkBaseFormula", BaseFormulaCheck.serializer()) {
             put("id", baseId)
@@ -360,7 +369,23 @@ class GitNotebookApi(
 
     override suspend fun tagsToDescribe(): TagsToDescribe = read("tagsToDescribe", TagsToDescribe.serializer())
 
-    override suspend fun deleteFolder(id: String): Boolean = read("deleteFolder", FolderDeleted.serializer()) { put("id", id) }.deleted
+    override suspend fun mergeFolder(id: String, into: String): Boolean =
+        read("mergeFolder", FolderMerged.serializer()) {
+            put("id", id)
+            put("into", into)
+        }.merged
+
+    override suspend fun tagNotes(ids: List<String>, tag: String, add: Boolean): List<String> =
+        read("tagNotes", TaggedNotes.serializer()) {
+            put("ids", kotlinx.serialization.json.JsonArray(ids.map { kotlinx.serialization.json.JsonPrimitive(it) }))
+            put("tag", tag)
+            put("add", add)
+        }.notes
+
+    override suspend fun deleteFolder(id: String, trashNotes: List<String>): Boolean = read("deleteFolder", FolderDeleted.serializer()) {
+        put("id", id)
+        if (trashNotes.isNotEmpty()) put("trashNotes", kotlinx.serialization.json.JsonArray(trashNotes.map { kotlinx.serialization.json.JsonPrimitive(it) }))
+    }.deleted
 
     override suspend fun trashNote(noteId: String, knownSeq: Long): TrashedNote =
         read("trashNote", TrashedNote.serializer()) {
@@ -538,6 +563,12 @@ class GitNotebookApi(
 
     @Serializable
     private data class FolderDeleted(val deleted: Boolean = false)
+
+    @Serializable
+    private data class FolderMerged(val merged: Boolean = false)
+
+    @Serializable
+    private data class TaggedNotes(val notes: List<String> = emptyList())
 
     @Serializable
     private data class AttachmentSize(val size: Long? = null)

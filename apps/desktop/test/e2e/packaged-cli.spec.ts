@@ -419,6 +419,10 @@ async function addNotebook(page: Page, w: ReturnType<typeof world>, name: string
   expect(seeded.status, seeded.stderr).toBe(0);
   // First Run C: Paste a URL; the remote holds the notebook, so it opens with no name asked.
   await firstRunPasteUrl(page, `file://${remote}`);
+  // The first run's last step on a new Mac, Describe Notes for Agents? (PEN-161): Not Now.
+  const ai = page.getByRole('region', { name: 'Describe Notes for Agents?' });
+  await expect(ai).toBeVisible({ timeout: 30_000 });
+  await ai.getByTestId('first-run-continue').click();
   await expect(page.locator('#app-sidebar').getByText(name, { exact: true }).first()).toBeVisible({
     timeout: 30_000,
   });

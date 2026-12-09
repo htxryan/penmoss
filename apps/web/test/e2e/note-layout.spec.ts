@@ -124,6 +124,33 @@ test('the status bar: save status, counts, and the selection’s counts', async 
   await page.keyboard.press(LINE_END);
   await expect(bar.getByTestId('selection-counts')).toHaveCount(0);
 
+  // Narrow, the bar stays one line: its text never wraps, and the fields that don't fit go,
+  // from the end, behind More (PEN-311 item 8). The widest sidebar, in a window just wider
+  // than a phone's layout, leaves the note about 280 px.
+  const height = (await bar.boundingBox())!.height;
+  await page.evaluate(() => localStorage.setItem('penmoss.sidebarWidth', '30'));
+  await page.reload();
+  await expect(bar.getByTestId('save-status')).toHaveAttribute('data-state', 'synced', {
+    timeout: 40_000,
+  });
+  await page.setViewportSize({ width: 760, height: 900 });
+  await expect(bar.getByTestId('status-more')).toBeVisible();
+  expect((await bar.boundingBox())!.height).toBe(height);
+  const status = (await bar.getByTestId('save-status').boundingBox())!;
+  expect(status.height).toBeLessThanOrEqual(height);
+  await expect(bar.getByTestId('note-counts')).not.toContainText('1 min read');
+  await bar.getByTestId('status-more').click();
+  await expect(page.getByTestId('status-more-panel')).toContainText('1 min read');
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('status-more-panel')).toHaveCount(0);
+  await expect(bar.getByTestId('status-more')).toBeFocused();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.evaluate(() => localStorage.removeItem('penmoss.sidebarWidth'));
+  await expect(bar.getByTestId('status-more')).toHaveCount(0);
+  await expect(bar.getByTestId('note-counts')).toContainText('1 min read');
+  await body(page).click();
+  await page.keyboard.press('ControlOrMeta+End');
+
   // Offline, the note is saved here and waits. A remote on this Mac needs no network (#174
   // review): git's goes too, so the push fails as it would.
   await page.context().setOffline(true);

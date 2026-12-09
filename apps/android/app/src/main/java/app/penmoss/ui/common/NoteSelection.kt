@@ -143,6 +143,8 @@ fun SelectionBar(
     onDuplicate: (() -> Unit)? = null,
     /** Move or copy the notes chosen to another notebook (PEN-217): none with no other notebook. */
     onTransfer: ((move: Boolean) -> Unit)? = null,
+    /** Add Tag… or Remove Tag… on the notes chosen (PEN-311 item 1); none offered when null. */
+    onTag: ((add: Boolean) -> Unit)? = null,
 ) {
     val name = selectionName(picked)
     TopAppBar(
@@ -157,7 +159,7 @@ fun SelectionBar(
         actions = {
             IconButton(onClick = trackedClick("selection.move", onMove), modifier = Modifier.testTag("selectionMove")) { Icon(FolderIcon, contentDescription = "Move $name to a folder") }
             IconButton(onClick = trackedClick("selection.trash", onTrash), modifier = Modifier.testTag("selectionTrash")) { Icon(Icons.Default.Delete, contentDescription = "Move $name to Trash") }
-            if (picked.size == 1 || onTransfer != null) {
+            if (picked.size == 1 || onTransfer != null || onTag != null) {
                 val one = picked.size == 1
                 var more by remember { mutableStateOf(false) }
                 IconButton(onClick = trackedClick("selection.more") { more = true }, modifier = Modifier.testTag("selectionMore")) { Icon(Icons.Default.MoreVert, contentDescription = "More Actions") }
@@ -221,6 +223,25 @@ fun SelectionBar(
                                 onTransfer(false)
                             },
                             modifier = Modifier.testTag("selectionCopyToNotebook"),
+                        )
+                    }
+                    // Add Tag… and Remove Tag…, as the Mac's sidebar menu (PEN-311 item 1).
+                    if (onTag != null) {
+                        DropdownMenuItem(
+                            text = { Text("Add Tag…") },
+                            onClick = trackedClick("tree.note-menu.add-tag") {
+                                more = false
+                                onTag(true)
+                            },
+                            modifier = Modifier.testTag("selectionAddTag"),
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Remove Tag…") },
+                            onClick = trackedClick("tree.note-menu.remove-tag") {
+                                more = false
+                                onTag(false)
+                            },
+                            modifier = Modifier.testTag("selectionRemoveTag"),
                         )
                     }
                     if (one && onCopyAgentReference != null) {

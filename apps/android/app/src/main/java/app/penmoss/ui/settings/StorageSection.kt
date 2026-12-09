@@ -1,6 +1,5 @@
 package app.penmoss.ui.settings
 
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.Text
 import app.penmoss.ui.common.TextButton
@@ -11,7 +10,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.unit.dp
 import app.penmoss.analytics.trackedClick
 import app.penmoss.editor.WebPictureSetting
 import app.penmoss.ui.common.ConfirmDialog
@@ -73,11 +71,6 @@ fun StorageScreen(
         Segments(WEB_PICTURE_CHOICES, webPictures.key, enabled = true, tag = "webPictures", event = "settings.storage.web-pictures") { key ->
             WebPictureSetting.entries.firstOrNull { it.key == key }?.let(onWebPictures)
         }
-        Help(
-            "Sites can tell a note was opened when a picture loads. Pictures in notes from web addresses are fetched by this phone; " +
-                "with On Wi-Fi, they wait for a tap on mobile data.",
-            Modifier.padding(top = 4.dp),
-        )
     }
     if (clearing) {
         ConfirmDialog(

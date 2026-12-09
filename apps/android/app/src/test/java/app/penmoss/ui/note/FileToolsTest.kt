@@ -216,7 +216,7 @@ class FileToolsTest {
         assertEquals(listOf(WebPictureSetting.WIFI_ONLY, WebPictureSetting.OFF), chosen)
         setting = WebPictureSetting.WIFI_ONLY
         compose.onNodeWithTag("webPictures-wifi").assert(SemanticsMatcher.expectValue(SemanticsProperties.Selected, true))
-        compose.onNodeWithText("Sites can tell a note was opened when a picture loads.", substring = true).assertExists()
+        compose.onNodeWithText("Sites can tell a note was opened", substring = true).assertDoesNotExist()
     }
 
     @Test

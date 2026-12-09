@@ -75,7 +75,8 @@ export class LocalComments {
     const status = input.status ?? 'open';
     const writer = this.writerId;
     const out: ListedThread[] = [];
-    for (const note of this.notes.live()) {
+    // Bases have threads too, on the base as a whole (PEN-311 item 11).
+    for (const note of this.notes.live({ bases: true })) {
       if (input.noteId !== undefined && note.id !== input.noteId) continue;
       const doc = this.notes.ops.note(note.id);
       if (!doc) continue;

@@ -68,17 +68,16 @@ class AnalyticsCopyContractTest {
         compose.setContent { PenmossTheme { PrivacyScreen(PrivacyUi(install = "0".repeat(32)), PrivacyActions()) } }
         val keys = listOf(
             "privacy.share.label", "privacy.share.hint", "privacy.viewData.label", "privacy.id.label",
-            "privacy.id.hint", "privacy.resetId.button", "privacy.forget.button", "privacy.logs.label", "privacy.logs.button",
-            "privacy.advanced.label", "privacy.advanced.hint", "privacy.policy.label",
+            "privacy.resetId.button", "privacy.forget.button", "privacy.logs.label", "privacy.logs.button",
+            "privacy.advanced.label", "privacy.policy.label",
         )
         for (key in keys) compose.onNodeWithText(text(key), useUnmergedTree = true).performScrollTo().assertIsDisplayed()
         // No lead under the title (A1674): it is Settings search's help for the row now.
         compose.onNodeWithText(text("privacy.lead"), useUnmergedTree = true).assertDoesNotExist()
         // The title, in the top bar (drawn large and small).
         assertTrue(compose.onAllNodes(hasText(text("privacy.title")), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
-        compose.onNodeWithText(text("privacy.logs.hint").replace("{days}", "7"), useUnmergedTree = true).performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("privacyAdvanced").performScrollTo().performClick()
-        for (key in listOf("privacy.advanced.intro", "limits.usage.title", "limits.report.title", "limits.reset.button")) {
+        for (key in listOf("limits.usage.title", "limits.report.title", "limits.reset.button")) {
             compose.onNodeWithText(text(key), useUnmergedTree = true).performScrollTo().assertIsDisplayed()
         }
         for (key in listOf("limits.events.days.label", "limits.events.max.label", "limits.logs.fileKb.label", "limits.logs.files.label", "limits.logs.days.label", "limits.report.hours.label")) {

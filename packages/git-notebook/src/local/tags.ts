@@ -7,6 +7,7 @@ import { describeTags, normaliseTag, tagMatches, type DescribedTag } from '@penm
 import type { EditOp } from '@penmoss/model/edit-engine';
 import {
   changeTagInDoc,
+  setFrontmatterTag,
   describedAfter,
   revertTagEdit,
   type TagChange,
@@ -181,6 +182,32 @@ export class LocalTags {
     });
     while (this.done.size > UNDOS_KEPT) this.done.delete(this.done.keys().next().value!);
     return { notes: [...logs.keys()], descriptions: moved, undo };
+  }
+
+  /**
+   * Add Tag… and Remove Tag… on notes or a folder's notes (PEN-311 item 1), as the Mac's sidebar
+   * does them: added to the frontmatter of each note without it, or removed from each note that
+   * has it, where it is written too. A note gone or not held is left out. Returns those changed.
+   */
+  tagNotes(ids: readonly string[], raw: string, add: boolean): { notes: string[] } {
+    const tag = normaliseTag(raw);
+    if (!tag) throw new LocalError(400, 'invalid_request', 'Not a valid tag');
+    const notes: string[] = [];
+    for (const id of new Set(ids)) {
+      let found: ReturnType<NoteCatalog['require']>;
+      try {
+        found = this.notes.require(id);
+      } catch (error) {
+        if (error instanceof LocalError) continue;
+        throw error;
+      }
+      const has = found.info.tags.includes(tag);
+      if (has === add) continue;
+      if (add) setFrontmatterTag(found.doc, tag, true);
+      else changeTagInDoc(found.doc, { from: tag, to: null, nested: false });
+      notes.push(id);
+    }
+    return { notes };
   }
 
   /**

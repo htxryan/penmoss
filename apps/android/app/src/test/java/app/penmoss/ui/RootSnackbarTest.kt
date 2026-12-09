@@ -98,7 +98,7 @@ class RootSnackbarTest {
         assertEquals(Said("Sorted A–Z.", SnackbarTone.Done), says { root.sortFolder(null, "alpha") })
         assertEquals(Said("Sorted by last modified.", SnackbarTone.Done), says { root.sortFolder(garden, "modified") })
         assertEquals(
-            Said("Moved “Kitchen” to Trash. Its notes moved up.", SnackbarTone.Trash),
+            Said("Moved “Kitchen” to Trash.", SnackbarTone.Trash),
             says { root.deleteFolder(FolderItem(garden, "Kitchen")) },
         )
         // A folder gone meanwhile is said as an error.

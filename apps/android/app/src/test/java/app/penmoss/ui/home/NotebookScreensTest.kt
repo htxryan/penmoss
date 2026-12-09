@@ -113,13 +113,13 @@ class NotebookScreensTest {
             PenmossTheme {
                 when (step) {
                     0 -> FolderSheet("Projects", onRename = {}, onNewSubfolder = {}, onMove = {}, onDelete = { ran += "delete" }, onDismiss = {})
-                    else -> FolderDeleteDialog("Projects", notes = 2, subfolders = 0, destination = null, onConfirm = { ran += "folder" }, onDismiss = {})
+                    else -> FolderDeleteDialog("Projects", notes = 2, subfolders = 0, onConfirm = { ran += "folder" }, onDismiss = {})
                 }
             }
         }
-        compose.onNodeWithText("Delete Folder…").performClick()
+        compose.onNodeWithText("Move to Trash…").performClick()
         step = 1
-        compose.onNodeWithTag("folderDeleteConfirm").assertTextEquals("Delete Folder").performClick()
+        compose.onNodeWithTag("folderDeleteConfirm").assertTextEquals("Move to Trash").performClick()
         assertEquals(listOf("delete", "folder"), ran)
     }
 
