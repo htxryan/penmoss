@@ -253,6 +253,11 @@ class DrawingInstrumentedTest {
         // A rectangle and a word, drawn with Excalidraw's own tools.
         drawRectangle()
         waitUntil("the rectangle drawn", 10_000) { shapes() == 1 }
+        // Excalidraw's double-tap window opens when the page handles a touch, not when it was
+        // sent: on a loaded runner the page handled the rectangle's late, and the text tap,
+        // timed from the send, fell inside it (PEN-298, again on #374). Timed from here instead,
+        // once the page has the rectangle.
+        touchedAt = SystemClock.uptimeMillis()
         writeText("Beds")
         waitUntil("the word written", 10_000) { shapes() == 2 && !status().contains("editing") }
         // The proof's screenshot: the drawing editor over the note.

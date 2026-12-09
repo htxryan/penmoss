@@ -102,11 +102,7 @@ export function BetweenNotebooks() {
           />
         </SettingRow>
         {several ? (
-          <SettingRow
-            setting="copy-settings"
-            label="Copy Settings…"
-            help="From one notebook to another, once"
-          >
+          <SettingRow setting="copy-settings" label="Copy Settings…">
             <button
               data-event="settings.git-notebooks.copy-settings.open"
               data-ui="item"

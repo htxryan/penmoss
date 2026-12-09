@@ -72,6 +72,13 @@ class SettingsHeaderTest {
     }
 
     @Test
+    fun aSettingsPageHasNoInfoButtonOfItsOwn() {
+        // Only the Settings list keeps (i) (PEN-311 item 7).
+        compose.setContent { PenmossTheme { SectionScreen("Appearance", onBack = {}) { Text("First row") } } }
+        compose.onNodeWithContentDescription("About Settings").assertDoesNotExist()
+    }
+
+    @Test
     fun theWordsReadWithoutANameWhenThereIsNoNotebook() {
         assertEquals(
             "Settings are synced through your primary notebook. Those marked ⁠laptop⁠ stay on this phone only.",

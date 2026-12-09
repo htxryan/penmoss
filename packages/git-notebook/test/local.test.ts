@@ -221,6 +221,65 @@ describe('the notes API, locally', () => {
     expect((await refusal(() => notebook.content('01JBNOPE000000000000000000'))).status).toBe(404);
   });
 
+  it('merges a folder into one of its name, its subfolders too, and removes it (PEN-311 item 10)', async () => {
+    const { notebook } = await setup();
+    const there = '01JBAAAAAA0000000000000010';
+    const moving = '01JBAAAAAA0000000000000011';
+    const thereSub = '01JBAAAAAA0000000000000012';
+    const movingSub = '01JBAAAAAA0000000000000013';
+    const other = '01JBAAAAAA0000000000000014';
+    notebook.createFolder({ id: there, name: 'Work', parentId: null });
+    notebook.createFolder({ id: moving, name: 'Work 2', parentId: null });
+    notebook.createFolder({ id: thereSub, name: 'Plans', parentId: there });
+    notebook.createFolder({ id: movingSub, name: 'plans', parentId: moving });
+    notebook.createFolder({ id: other, name: 'Old', parentId: moving });
+    const a = notebook.create(note('A')).reply.id;
+    const b = notebook.create(note('B')).reply.id;
+    notebook.move(a, moving);
+    notebook.move(b, movingSub);
+    expect(notebook.mergeFolder(moving, there)).toEqual({ merged: true });
+    expect(notebook.listFolder({ path: 'work' }).notes).toMatchObject([{ id: a }]);
+    expect(notebook.listFolder({ path: 'work/plans' }).notes).toMatchObject([{ id: b }]);
+    expect(notebook.listFolder({ path: 'work/old' }).folder).toMatchObject({ id: other });
+    expect(notebook.mergeFolder(moving, there)).toEqual({ merged: false });
+  });
+
+  it('adds and removes a tag on several notes, leaving those that need nothing (PEN-311 item 1)', async () => {
+    const { notebook } = await setup();
+    const one = notebook.create(note('One')).reply.id;
+    const two = notebook.create(note('Two')).reply.id;
+    expect(notebook.tagNotes([one], 'work', true)).toEqual({ notes: [one] });
+    expect(notebook.tagNotes([one, two, '01JBNOPE000000000000000000'], 'work', true)).toEqual({
+      notes: [two],
+    });
+    expect(
+      notebook
+        .tagged('work')
+        .notes.map((each) => each.id)
+        .sort(),
+    ).toEqual([one, two].sort());
+    expect(notebook.tagNotes([one, two], '#work', false)).toEqual({ notes: [one, two] });
+    expect(notebook.tagged('work').notes).toEqual([]);
+  });
+
+  it('moves a folder to Trash with its notes, and restoring it brings them back (PEN-311 item 5)', async () => {
+    const { notebook } = await setup();
+    const folderId = '01JBAAAAAA0000000000000003';
+    notebook.createFolder({ id: folderId, name: 'Old', parentId: null });
+    const id = notebook.create(note('Kept')).reply.id;
+    notebook.move(id, folderId);
+    expect(notebook.deleteFolder(folderId, [id, '01JBNOPE000000000000000000'])).toMatchObject({
+      deleted: true,
+    });
+    expect(notebook.listNotes({ title: 'Kept' }).notes).toEqual([]);
+    expect(notebook.ops.restoreFolder(folderId)).toMatchObject({
+      restored: true,
+      trashedNotes: [id],
+    });
+    expect(notebook.listNotes({ title: 'Kept' }).notes).toMatchObject([{ id }]);
+    expect(notebook.listFolder({ path: 'old' }).notes).toMatchObject([{ id }]);
+  });
+
   it('gets the notebook’s own daily note, from its template and with a salted id (A820, A827)', async () => {
     const { notebook } = await setup();
     expect(
@@ -260,6 +319,18 @@ describe('the notes API, locally', () => {
       'invalid_setting',
     );
     notebook.changeSettings({ set: { timeZone: 'Europe/Paris' }, base: { timeZone: null } });
+    // Its badge is its own (A1504), so a phone's change is kept (PEN-311 item 4).
+    notebook.changeSettings({
+      set: { 'badge.glyph': 'icon:book', 'badge.color': '#2f6f4f' },
+      base: { 'badge.glyph': null, 'badge.color': null },
+    });
+    expect(notebook.settings().settings).toMatchObject({
+      'badge.glyph': 'icon:book',
+      'badge.color': '#2f6f4f',
+    });
+    expect(
+      (await change({ 'badge.glyph': 'x'.repeat(65) }, { 'badge.glyph': 'icon:book' })).code,
+    ).toBe('invalid_setting');
     expect(await change({ timeZone: 'Asia/Tokyo' }, { timeZone: null })).toMatchObject({
       status: 409,
       code: 'setting_changed',

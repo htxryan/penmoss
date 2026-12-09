@@ -93,6 +93,8 @@ import kotlin.math.sin
 /** The panel's tabs, in the web's order, each with its name (its tooltip and content description). */
 enum class PanelTab(val label: String, val icon: ImageVector, val tag: String) {
     METADATA("Metadata", SettingsIcons.Info, "panelMetadata"),
+    // A tab of their own, out of Metadata (PEN-311 item 14).
+    BACKLINKS("Backlinks", EditorIcons.Link, "panelBacklinks"),
     COMMENTS("Comments", SettingsIcons.Comment, "panelComments"),
     HISTORY("History", SettingsIcons.History, "panelHistory"),
     GRAPH("Local Graph", SettingsIcons.Graph, "panelGraph"),
@@ -110,6 +112,16 @@ object PanelMemory {
     fun remember(context: Context, tab: PanelTab) {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putString(KEY, tab.name).apply()
     }
+
+    /** The Metadata tab's AI Description section is open (PEN-311 item 15): closed until opened. */
+    fun aiOpen(context: Context): Boolean =
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getBoolean(AI_OPEN, false)
+
+    fun rememberAiOpen(context: Context, open: Boolean) {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putBoolean(AI_OPEN, open).apply()
+    }
+
+    private const val AI_OPEN = "notePanel.aiOpen"
 }
 
 /**

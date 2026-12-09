@@ -197,6 +197,8 @@ open class FakeApi : PenmossApi {
     }
     val rootSorts = CopyOnWriteArrayList<String>()
     val deletedFolders = CopyOnWriteArrayList<String>()
+    /** Move to Trash's notes, by folder (PEN-311 item 5). */
+    val trashedWithFolders = mutableMapOf<String, List<String>>()
     var onDeleteFolder: (String) -> Boolean = { true }
 
     override suspend fun createFolder(id: String, name: String, parentId: String?): FolderRef {
@@ -213,8 +215,9 @@ open class FakeApi : PenmossApi {
         rootSorts += sortMode
     }
 
-    override suspend fun deleteFolder(id: String): Boolean {
+    override suspend fun deleteFolder(id: String, trashNotes: List<String>): Boolean {
         deletedFolders += id
+        trashedWithFolders[id] = trashNotes
         return onDeleteFolder(id)
     }
 

@@ -325,8 +325,9 @@ test.describe.serial('no serious axe violations on any main screen', () => {
       await page.keyboard.press(LINE_END);
       await expect(toolbar).toBeHidden();
 
-      // The note it links to, with its backlinks.
+      // The note it links to, with its backlinks, on their own tab (PEN-311 item 14).
       await openNote(page, target);
+      await page.getByTestId('note-tab-backlinks').click();
       await expect(page.getByTestId('note-view')).toContainText(MAIN);
       await check(page, `${scheme} backlinks`);
 
@@ -353,9 +354,9 @@ test.describe.serial('no serious axe violations on any main screen', () => {
       await folder.click({ button: 'right' });
       await page
         .getByRole('menu', { name: `Folder ${SUBFOLDER}` })
-        .getByRole('menuitem', { name: 'Delete Folder…' })
+        .getByRole('menuitem', { name: 'Move to Trash…' })
         .click();
-      const confirm = page.getByRole('dialog', { name: `Delete “${SUBFOLDER}”?` });
+      const confirm = page.getByRole('dialog', { name: `Move “${SUBFOLDER}” to Trash?` });
       await expect(confirm).toBeVisible();
       await check(page, `${scheme} delete folder`);
       await confirm.getByRole('button', { name: 'Cancel' }).click();

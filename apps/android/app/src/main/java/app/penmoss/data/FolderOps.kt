@@ -16,6 +16,7 @@ import kotlinx.serialization.builtins.serializer
  */
 class FolderOps(
     private val db: PenmossDatabase,
+    private val now: () -> Long = System::currentTimeMillis,
 ) {
     private val notes = db.notes()
     private val settings = db.settings()
@@ -84,6 +85,34 @@ class FolderOps(
         FolderMove.MOVED
     }
 
+    /**
+     * Merge Them (PEN-311 item 10): [id]'s notes and folders go into [into] here at once, a folder
+     * of the same name merged in turn, and [id] goes; one change queued, which the engine does
+     * whole. False when either is gone or [into] sits inside [id].
+     */
+    suspend fun mergeFolder(id: String, into: String): Boolean = db.withTransaction {
+        val folder = db.folders().get(id) ?: return@withTransaction false
+        if (db.folders().get(into) == null || isWithin(id, into)) return@withTransaction false
+        mergeHere(id, into)
+        db.folderOps().insert(FolderOpEntity(folderId = id, kind = FolderOpEntity.MERGE, parentId = into, label = folder.name))
+        true
+    }
+
+    /** The merge laid over Room: notes to [into]'s end, folders in (or merged), [id] removed. */
+    private suspend fun mergeHere(id: String, into: String) {
+        var last = lastNotePosition(into)
+        for (note in db.notes().inFolders(listOf(id)).sortedWith { a, b -> FolderTree.compareOrder(a.position, a.id, b.position, b.id) }) {
+            last += NotePlacement.END_KEY
+            db.notes().place(note.id, into, last)
+        }
+        fun key(name: String) = name.trim().lowercase()
+        for (sub in db.folders().children(id)) {
+            val twin = db.folders().children(into).firstOrNull { key(it.name) == key(sub.name) }
+            if (twin != null) mergeHere(sub.id, twin.id) else db.folders().move(sub.id, into, endFolderPosition(into, exclude = sub.id))
+        }
+        db.folders().delete(id)
+    }
+
     /** Whether [folderId] sits inside [id] (or is it): a move there would be a cycle (NT5). */
     private suspend fun isWithin(id: String, folderId: String): Boolean {
         var current: String? = folderId
@@ -124,7 +153,7 @@ class FolderOps(
      * server may hold the folder), when the delete is queued instead (T40 P4 review B3; DELETE
      * is idempotent, so sending it when unsure is safe).
      */
-    suspend fun deleteFolder(id: String): Boolean = db.withTransaction {
+    suspend fun deleteFolder(id: String, withNotes: Boolean = false): Boolean = db.withTransaction {
         val folder = db.folders().get(id) ?: return@withTransaction false
         val all = db.folders().all()
         val subtree = subtreeIds(all, id)
@@ -134,15 +163,26 @@ class FolderOps(
         val createdHere = queued.any { it.folderId == id && it.kind == FolderOpEntity.CREATE }
         val tried = queued.any { it.folderId == id && it.kind == FolderOpEntity.CREATE && it.tried }
         for (fid in subtree) db.folderOps().deleteFor(fid)
-        if (!createdHere || tried) {
-            db.folderOps().insert(FolderOpEntity(folderId = id, kind = FolderOpEntity.DELETE, label = folder.name))
-        }
         val notes = db.notes().inFolders(subtree.toList())
+        // Move to Trash (PEN-311 item 5): its notes go to Trash here at once, each queued as a
+        // note's own move to Trash; the delete names them, so restoring the folder brings them.
+        val trashed = if (withNotes) notes.filter { !it.toFile }.map { it.id } else emptyList()
+        for (noteId in trashed) db.notes().trashHere(noteId, now())
+        if (!createdHere || tried) {
+            db.folderOps().insert(
+                FolderOpEntity(
+                    folderId = id,
+                    kind = FolderOpEntity.DELETE,
+                    label = folder.name,
+                    name = trashed.joinToString(",").ifEmpty { null },
+                ),
+            )
+        }
         // Their notes move up to the deleted folder's parent (null when it has gone), at its end.
         val destination = folder.parentId?.takeIf { pid -> all.any { it.id == pid } }
         var last = lastNotePosition(destination)
         for (note in notes.sortedWith { a, b -> FolderTree.compareOrder(a.position, a.id, b.position, b.id) }) {
-            if (note.toFile) continue
+            if (note.toFile || note.id in trashed) continue
             last += NotePlacement.END_KEY
             db.notes().place(note.id, destination, last)
         }
@@ -304,6 +344,12 @@ class FolderOps(
                         db.folders().setPosition(folder.id, key.position)
                     }
                 }
+                FolderOpEntity.MERGE -> {
+                    // Laid over the tree until sent; either gone, the engine's tree stands.
+                    val id = op.folderId
+                    val into = op.parentId
+                    if (id != null && into != null && db.folders().get(id) != null && db.folders().get(into) != null) mergeHere(id, into)
+                }
                 FolderOpEntity.DELETE -> {
                     // The tree still has it: the sender deletes it. Gone already: the wanted end state.
                     if (op.folderId != null && db.folders().get(op.folderId) == null) db.folderOps().delete(op.rowId)
@@ -315,6 +361,11 @@ class FolderOps(
 
     private fun folderNoticesOf(json: String?): List<String> =
         json?.let { runCatching { PenmossJson.decodeFromString(FOLDER_NOTICE_LIST, it) }.getOrNull() }.orEmpty()
+
+    /** The live notes in a folder and every folder below it (Add Tag… on a folder, PEN-311 item 1). */
+    suspend fun notesUnder(id: String): List<String> = db.withTransaction {
+        db.notes().inFolders(subtreeIds(db.folders().all(), id).toList()).map { it.id }
+    }
 
     /** A folder and every folder below it, depth first (T40 P4, NT4). */
     private fun subtreeIds(all: List<FolderEntity>, id: String): Set<String> {

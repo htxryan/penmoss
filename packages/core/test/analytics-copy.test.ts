@@ -27,7 +27,6 @@ const PLATFORMS: readonly CopyPlatform[] = ['mac', 'android', 'browser'];
 const PLANNED_DIFFERENCES: readonly CopyKey[] = [
   'consent.recorded.4',
   'privacy.logs.button',
-  'privacy.logs.hint',
   'limits.reset.hint',
 ];
 
@@ -92,9 +91,9 @@ describe('ANALYTICS_COPY', () => {
   });
 
   it('names the device and fills in values, numbers in en-US', () => {
-    expect(analyticsCopy('privacy.lead', 'mac')).toBe(
-      'Penmoss records what you do in it, by name, on this Mac, and never anything you write or name.',
-    );
+    // The same lead on every device (PEN-311 item 7).
+    expect(analyticsCopy('privacy.lead', 'android')).toBe(analyticsCopy('privacy.lead', 'mac'));
+    expect(analyticsCopy('privacy.lead', 'mac')).toContain('never any note content');
     expect(analyticsCopy('consent.body', 'android')).toContain('on this phone');
     expect(analyticsCopy('consent.body', 'android')).not.toContain('Mac');
     expect(analyticsCopy('prune.events.title', 'mac', { count: 41_206 })).toBe(

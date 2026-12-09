@@ -144,6 +144,20 @@ class FolderStoreTest {
     }
 
     @Test
+    fun moveToTrashTakesTheFoldersNotesToTrashAndNamesThem() = runTest {
+        // PEN-311 item 5: its notes go to Trash, not up, and the delete names them.
+        synced()
+        assertTrue(store.folders.deleteFolder("a", withNotes = true))
+        assertNull(db.folders().get("a"))
+        assertEquals(listOf("n3"), store.editor.observeList().first().map { it.id })
+        assertTrue(db.notes().note("n1")!!.deleted)
+        assertTrue(db.notes().note("n2")!!.deleted)
+        val op = store.folders.folderOpsDue().single()
+        assertEquals(FolderOpEntity.DELETE, op.kind)
+        assertEquals(setOf("n1", "n2"), op.name!!.split(',').toSet())
+    }
+
+    @Test
     fun aFolderMadeAndDeletedBeforeItIsSentNeverReachesTheServer() = runTest {
         synced()
         val id = store.folders.createFolder("Temporary", "a")!!

@@ -104,6 +104,15 @@ function trashedNotes(value: unknown): TrashedNoteRecord[] {
   });
 }
 
+/** The notes that went to Trash with a folder (PEN-311 item 5), by id: restoring it brings them. */
+const WITH_NOTES_ATTR = 'trashedNotes';
+
+function notesTrashedWith(record: Y.Node): string[] {
+  const value: unknown = record.getAttr(WITH_NOTES_ATTR);
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((id) => (typeof id === 'string' && id !== '' ? [id] : []));
+}
+
 /**
  * A Trash record's key for one note it lists beside `notes` (A675): the server listed a note it
  * moved up later under a key of its own. `deleteFolder` writes its notes as one list.
@@ -196,16 +205,21 @@ function purgeFolderTrash(doc: Y.Doc, now: number): void {
 }
 
 /**
- * Deletes a folder and its subfolders. Their notes move up to the deleted folder's parent:
- * deleting a folder never deletes notes. The folder goes to Trash (T42, A560) with its
- * subfolders, their order and sort, and where each note was, so `restoreFolder` can put it
- * all back for FOLDER_TRASH_DAYS. `by` names who deleted it, for the Trash list.
+ * Deletes a folder and its subfolders. Their notes still filed move up to the deleted folder's
+ * parent. The folder goes to Trash (T42, A560) with its subfolders, their order and sort, and
+ * where each note was, so `restoreFolder` can put it all back for FOLDER_TRASH_DAYS. `by` names
+ * who deleted it, for the Trash list. `trashedNotes` are the notes the caller moved to Trash
+ * with it (Move to Trash, PEN-311 item 5): the record keeps their ids, so a restore names them.
  */
 export function deleteFolder(
   doc: Y.Doc,
   id: string,
   origin: unknown = null,
-  options: { readonly now?: number; readonly by?: FolderDeleter | null } = {},
+  options: {
+    readonly now?: number;
+    readonly by?: FolderDeleter | null;
+    readonly trashedNotes?: readonly string[];
+  } = {},
 ): void {
   const snapshot = readWorkspace(doc);
   const target = snapshot.folders.find((folder) => folder.id === id);
@@ -267,6 +281,7 @@ export function deleteFolder(
         })),
     );
     record.setAttr('notes', notes);
+    if (options.trashedNotes?.length) record.setAttr(WITH_NOTES_ATTR, [...options.trashedNotes]);
     for (const folderId of doomedIds) doc.get(WORKSPACE_FOLDERS).deleteAttr(folderId);
   }, origin);
 }
@@ -285,7 +300,7 @@ export function readFolderTrash(doc: Y.Doc, now: number = Date.now()): TrashedFo
       deletedAt,
       deletedBy: deleterOf(value),
       folders: trashedFoldersOf(value).length,
-      notes: trashedNotesOf(value).length,
+      notes: trashedNotesOf(value).length + notesTrashedWith(value).length,
     });
   }
   return out.sort((a, b) => b.deletedAt - a.deletedAt || a.id.localeCompare(b.id));
@@ -319,6 +334,11 @@ export interface FolderRestore {
   /** Notes moved, deleted or gone since the delete: they stay where they are now. */
   readonly skipped: readonly string[];
   /**
+   * Notes that went to Trash with the folder (PEN-311 item 5), for the caller to bring back from
+   * Trash now that their folder is back.
+   */
+  readonly trashedNotes: readonly string[];
+  /**
    * Not restored: the folder it was in is gone and Trash no longer remembers where that was
    * (`fallbackFolder` refused), so no place is known.
    */
@@ -342,7 +362,7 @@ export function restoreFolder(
   origin: unknown = null,
   options: { readonly keepOut?: (noteId: string) => boolean } = {},
 ): FolderRestore {
-  const nothing = { restored: false, parentGone: false, notes: 0, skipped: [] };
+  const nothing = { restored: false, parentGone: false, notes: 0, skipped: [], trashedNotes: [] };
   const record = child(doc, WORKSPACE_FOLDER_TRASH, id);
   if (!record) return nothing;
   const snapshot = readWorkspace(doc);
@@ -373,6 +393,7 @@ export function restoreFolder(
   const movedUp = keyedFoldersOf(record).filter((folder) => !folder.trashed);
   const coming = new Set([id, ...subfolders.map((folder) => folder.id)]);
   const notes = trashedNotesOf(record);
+  const trashedNotes = notesTrashedWith(record);
   const current = new Map(snapshot.notes.map((note) => [note.id, note]));
   let restoredNotes = 0;
   const skipped: string[] = [];
@@ -426,6 +447,7 @@ export function restoreFolder(
     parentId,
     notes: restoredNotes,
     skipped,
+    trashedNotes,
     ...(options.keepOut ? { keptOut } : {}),
   };
 }

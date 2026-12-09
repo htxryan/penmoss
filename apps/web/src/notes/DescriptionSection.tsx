@@ -31,6 +31,7 @@ import './ai-descriptions.css';
 import { Segmented } from '../shell/Segmented';
 import { addressOf } from '../address';
 import { onRelay } from '../desktop/bridge';
+import { useStoredOpen } from '../shell/collapsed';
 
 const MODES: readonly { readonly value: AiSetting; readonly label: string }[] = [
   { value: 'inherit', label: 'Inherit' },
@@ -107,6 +108,7 @@ export function DescriptionSection({
   replica: Yjs14Replica | null;
 }) {
   const id = useId();
+  const [aiOpen, toggleAi] = useStoredOpen('penmoss.aiDescriptionOpen');
   const source = useSource();
   const app = useAppWorkspace();
   useDocVersion(replica);
@@ -193,10 +195,29 @@ export function DescriptionSection({
       {/* AI Descriptions need the Mac (PEN-201): a browser keeps the description written here. */}
       {onRelay() ? null : (
         <>
-          <h4 className="info-subsub" id={`${id}-ai`}>
-            AI Description
+          {/* Collapsed until opened, and remembered on this device (PEN-311 item 15). */}
+          <h4 className="info-subsub">
+            <button
+              type="button"
+              className="info-disclosure"
+              data-ui="item"
+              data-event="note.ai.toggle"
+              data-testid="ai-toggle"
+              aria-expanded={aiOpen}
+              aria-controls={`${id}-ai-body`}
+              onClick={toggleAi}
+            >
+              <Icon name={aiOpen ? 'chevD' : 'chevR'} size={12} />
+              <span id={`${id}-ai`}>AI Description</span>
+              {aiOpen ? null : (
+                <span className="ai-res muted" data-testid="ai-summary">
+                  <span className={effective.on ? 'ai-dot' : 'ai-dot off'} aria-hidden="true" />
+                  {effective.on ? 'On' : 'Off'}
+                </span>
+              )}
+            </button>
           </h4>
-          <div className="ai-row" data-testid="ai-control">
+          <div className="ai-row" data-testid="ai-control" id={`${id}-ai-body`} hidden={!aiOpen}>
             <Segmented
               name={`${id}-mode`}
               labelledBy={`${id}-ai`}

@@ -4,13 +4,20 @@
  * writing the description, a hand edit asking Keep Mine or Let Claude Update It, Settings'
  * Describe All Notes, and the description under the title once Settings → Note shows it.
  */
-import { expect, type Page, test } from './fixtures';
+import { expect, type Locator, type Page, test } from './fixtures';
 import { collectErrors, newNote } from './support/app';
 
 test.use({ ai: true });
 
 const RUN = Date.now().toString(36);
 const info = (page: Page) => page.getByRole('complementary', { name: 'Metadata' });
+
+/** Opens the AI Description section, collapsed until opened (PEN-311 item 15). */
+async function openAi(panel: Locator) {
+  const toggle = panel.getByTestId('ai-toggle');
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+  await expect(panel.getByTestId('ai-control')).toBeVisible();
+}
 const calls = (page: Page) =>
   page.evaluate(() => (window as unknown as { __aiCalls: string[] }).__aiCalls.length);
 
@@ -25,9 +32,7 @@ async function setUp(page: Page) {
   await settings.getByTestId('ai-global').getByText('On', { exact: true }).click();
 }
 
-test('the Metadata tab: Tags, Description with AI Description, Details, Backlinks', async ({
-  page,
-}) => {
+test('the Metadata tab: Tags, Description with AI Description, Details', async ({ page }) => {
   const errors = collectErrors(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
@@ -42,10 +47,15 @@ test('the Metadata tab: Tags, Description with AI Description, Details, Backlink
     'tags',
     'properties',
     'description',
-    'ai description',
+    expect.stringMatching(/^ai description/),
     'details',
-    expect.stringMatching(/backlinks/),
   ]);
+  // Collapsed by default, saying whether it's on; open, it stays open on this device.
+  await expect(panel.getByTestId('ai-toggle')).toHaveAttribute('aria-expanded', 'false');
+  await expect(panel.getByTestId('ai-control')).toBeHidden();
+  await expect(panel.getByTestId('ai-summary')).toHaveText('Off');
+  await openAi(panel);
+  await expect(panel.getByTestId('ai-summary')).toHaveCount(0);
   // Off by default, from Settings: nothing is sent and Describe Now waits for a provider.
   await expect(panel.getByTestId('ai-effective')).toContainText('Off');
   await expect(panel.getByTestId('ai-source')).toContainText('Everywhere');
@@ -61,6 +71,7 @@ test('Describe Now writes the description; a hand edit asks first', async ({ pag
   await page.goto('/');
   await newNote(page, `Groceries ${RUN}`, 'Milk, eggs and bread.');
   const panel = info(page);
+  await openAi(panel);
   await expect(panel.getByTestId('ai-effective')).toContainText('On');
   await panel.getByTestId('ai-describe-now').click();
   await expect(panel.getByTestId('ai-description')).toHaveValue(`A note about Groceries ${RUN}.`);
@@ -151,6 +162,7 @@ test('the description shows under the title once Settings → Note shows it', as
   await page.goto('/');
   await newNote(page, `Under ${RUN}`, 'Body.');
   const panel = info(page);
+  await openAi(panel);
   await panel.getByTestId('ai-describe-now').click();
   await expect(panel.getByTestId('ai-description')).toHaveValue(`A note about Under ${RUN}.`);
   await expect(page.locator('.doc-meta-description')).toHaveCount(0);

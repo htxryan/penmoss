@@ -264,6 +264,11 @@
   letter-spacing: 0;
 }
 
+/* In its own tab (PEN-311 item 14), it starts where every tab's content does. */
+.bl-headless > :first-child {
+  margin-top: 0;
+}
+
 .bl-note {
   margin: 0 0 0.5rem;
   color: var(--pm-muted);

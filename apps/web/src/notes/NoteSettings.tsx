@@ -146,9 +146,6 @@ export function NoteSettings() {
         }
         preview={
           <>
-            <p className="settings-help" data-testid="note-preview-caption">
-              A note as the app draws it, with these settings. Change them on Settings.
-            </p>
             {/* The note itself (A1564): its title bar, the details under its title, its width,
                 its panel as it starts and its status bar, as these settings make them; as large
                 as the page allows, since the tab is the larger view (A1633). */}

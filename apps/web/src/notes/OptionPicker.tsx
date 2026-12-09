@@ -6,7 +6,8 @@
  */
 import { findOption, type PropertyOption } from '@penmoss/core/properties';
 import { Icon } from '@penmoss/ui/icons';
-import { useId, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useId, useState, type CSSProperties, type ReactNode } from 'react';
+import { anchoredStyle, useAnchoredPlace } from '../shell/anchored';
 import { useTrackedDialog } from '../analytics/dialog';
 import { PickerField, PickerListbox } from '../shell/picker';
 import { usePickerList } from '../shell/picker-list';
@@ -75,6 +76,18 @@ export function OptionPicker({
   readonly 'data-event': string;
 }) {
   const { open, setOpen, button, panel, close, onPanelKeyDown } = usePopover();
+  // Fixed beside its button, above or below as there is room: inside a base's table, a menu
+  // placed in the cell was clipped by the table's scroller, its field cut off (PEN-311 item 13).
+  const place = useAnchoredPlace(
+    panel,
+    () => (open ? button.current?.getBoundingClientRect() : null),
+    [open, options.length],
+    { flip: true },
+  );
+  // A hidden panel can't take focus: the field takes it once the panel is placed.
+  useEffect(() => {
+    if (place) panel.current?.querySelector<HTMLInputElement>('.opt-find input')?.focus();
+  }, [place, panel]);
   return (
     <div className="menu-anchor opt-anchor">
       <button
@@ -98,6 +111,7 @@ export function OptionPicker({
           role="dialog"
           aria-label={name}
           data-testid="option-menu"
+          style={anchoredStyle(place)}
           onKeyDown={onPanelKeyDown}
         >
           <OptionList

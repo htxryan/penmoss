@@ -54,19 +54,15 @@ export function TabFaceView({
   face,
   closeTip,
   onClose,
+  onUnpin,
 }: {
   readonly face: TabFace;
   readonly closeTip?: string | undefined;
   readonly onClose?: (() => void) | undefined;
+  readonly onUnpin?: (() => void) | undefined;
 }) {
   return (
     <>
-      {/* A pinned tab starts with its pin, before the badge, and has no × (ac5). */}
-      {face.pinned ? (
-        <span className="tab-pin" aria-hidden="true" data-testid="tab-pinned">
-          <Icon name="pin" size={12} />
-        </span>
-      ) : null}
       <span className="tab-mark" aria-hidden="true">
         <TabMark face={face} />
       </span>
@@ -80,7 +76,23 @@ export function TabFaceView({
           <bdi>{face.suffix}</bdi>
         </span>
       ) : null}
-      {face.pinned ? null : (
+      {/* A pinned tab never closes: its × is Unpin, a pin that strikes through when pointed at. */}
+      {face.pinned ? (
+        <span
+          className="tab-close tab-unpin"
+          aria-hidden="true"
+          data-event="tabs.tab.unpin"
+          data-testid="tab-pinned"
+          data-tip="Unpin Tab"
+          onClick={(event) => {
+            event.stopPropagation();
+            onUnpin?.();
+          }}
+        >
+          <Icon name="pin" size={12} className="tab-unpin-on" />
+          <Icon name="pin-off" size={12} className="tab-unpin-off" />
+        </span>
+      ) : (
         <span
           className="tab-close"
           aria-hidden="true"
@@ -313,6 +325,7 @@ export function TabStrip({
           face={face}
           closeTip={withKeys('Close Tab', closeKeys)}
           onClose={() => tabs.close(face.id)}
+          onUnpin={() => tabs.setPinned(face.id, false)}
         />
       </div>
     );

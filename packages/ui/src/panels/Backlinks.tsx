@@ -40,6 +40,8 @@ export interface BacklinksProps {
   readonly titleOf: (noteId: string) => string | null;
   readonly hrefOf: (noteId: string) => string;
   readonly onOpen: (noteId: string, event: MouseEvent<HTMLAnchorElement>) => void;
+  /** In a panel of its own, which names it (PEN-311 item 14): no heading of its own. */
+  readonly headless?: boolean;
 }
 
 const shownTitle = displayTitle;
@@ -67,13 +69,20 @@ function Context({
 }
 
 export function Backlinks(props: BacklinksProps) {
-  const { noteId, linked, unlinked, loading, note, titleOf, hrefOf, onOpen } = props;
+  const { noteId, linked, unlinked, loading, note, titleOf, hrefOf, onOpen, headless } = props;
   const count = linked.length;
   return (
-    <section className="backlinks" aria-labelledby="backlinks-heading" data-testid="backlinks">
-      <h2 id="backlinks-heading" className="bl-heading">
-        Backlinks <span className="bl-count">{loading ? '…' : count}</span>
-      </h2>
+    <section
+      className={headless ? 'backlinks bl-headless' : 'backlinks'}
+      aria-labelledby={headless ? undefined : 'backlinks-heading'}
+      aria-label={headless ? 'Backlinks' : undefined}
+      data-testid="backlinks"
+    >
+      {headless ? null : (
+        <h2 id="backlinks-heading" className="bl-heading">
+          Backlinks <span className="bl-count">{loading ? '…' : count}</span>
+        </h2>
+      )}
       {note ? <p className="bl-note">{note}</p> : null}
       <h3 className="bl-group">
         Linked Mentions <span className="bl-count">{count}</span>

@@ -99,6 +99,8 @@ test('links notes by id through [[ completion, follows renames, and lists backli
   await links.first().click();
   await expect(page).toHaveURL(new RegExp(`/notes/${alpha}$`));
   await expect(page.getByTestId('note-title')).toHaveValue(ALPHA);
+  // On the note panel's own Backlinks tab (PEN-311 item 14).
+  await page.getByTestId('note-tab-backlinks').click();
   const linked = page.getByTestId('linked-mentions');
   await expect(linked.getByRole('link', { name: GAMMA })).toBeVisible({ timeout: 20_000 });
   await expect(linked.getByRole('link', { name: BETA })).toBeVisible();

@@ -873,6 +873,11 @@ export class LocalNotebook {
     return this.tagger.changeTags(changes);
   }
 
+  /** Add Tag… and Remove Tag… on notes (PEN-311 item 1). */
+  tagNotes(ids: readonly string[], tag: string, add: boolean) {
+    return this.tagger.tagNotes(ids, tag, add);
+  }
+
   /** Undo for `changeTags`, while this notebook is open. */
   undoTagChange(undo: string) {
     return this.tagger.undoTagChange(undo);
@@ -1108,8 +1113,13 @@ export class LocalNotebook {
   }
 
   /** `DELETE /api/folders/:id`: the folder and its subfolders to Trash; their notes move up. */
-  deleteFolder(id: string) {
-    return this.folderer.deleteFolder(id);
+  /** Merge Them on a folder name clash (PEN-311 item 10). */
+  mergeFolder(sourceId: string, targetId: string) {
+    return this.folderer.mergeFolder(sourceId, targetId);
+  }
+
+  deleteFolder(id: string, trashNotes: readonly string[] = []) {
+    return this.folderer.deleteFolder(id, trashNotes);
   }
 
   // --- settings and attachments ---

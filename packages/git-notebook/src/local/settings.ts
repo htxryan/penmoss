@@ -1,16 +1,24 @@
-/** A git notebook's own settings (A827): its time zone and templates (T19 of PEN-219). */
+/**
+ * A git notebook's own settings (A827): its time zone and templates (T19 of PEN-219), its badge
+ * (A1504) and its AI Descriptions value: every key `isNotebookSetting` names, so a phone's badge
+ * change is kept, not refused (PEN-311 item 4).
+ */
 import { isRecord } from '@penmoss/core/guards';
 import { isTimeZone } from '@penmoss/core/periodic';
-import { TEMPLATE_MAX_CHARS, templateSetting, TIME_ZONE_SETTING } from '@penmoss/core/settings';
+import { isNotebookSetting, TEMPLATE_MAX_CHARS, templateSetting } from '@penmoss/core/settings';
 import type { NotebookOps } from '../ops';
 import { LocalError } from './catalog';
 
-/** The settings a git notebook keeps (A827): its time zone and templates. */
-const NOTEBOOK_SETTING_KEYS = [
-  TIME_ZONE_SETTING,
-  templateSetting('daily'),
-  templateSetting('weekly'),
-] as const;
+/** The templates a git notebook keeps (A827). */
+const TEMPLATE_KEYS: readonly string[] = [templateSetting('daily'), templateSetting('weekly')];
+
+/** The longest badge or AI Descriptions value: a colour, one glyph or an icon's name. */
+const SHORT_SETTING_MAX_CHARS = 64;
+
+/** Whether the notebook keeps `key`: its time zone, templates, badge and AI Descriptions value. */
+function keeps(key: string): boolean {
+  return isNotebookSetting(key) && (!key.startsWith('template.') || TEMPLATE_KEYS.includes(key));
+}
 
 /** The notebook's settings, for `LocalNotebook`. */
 export class LocalSettings {
@@ -21,7 +29,10 @@ export class LocalSettings {
     const all = this.ops.settings();
     return {
       settings: Object.fromEntries(
-        NOTEBOOK_SETTING_KEYS.filter((key) => all[key] !== undefined).map((key) => [key, all[key]]),
+        Object.keys(all)
+          .filter((key) => keeps(key) && all[key] !== undefined)
+          .sort()
+          .map((key) => [key, all[key]]),
       ),
     };
   }
@@ -36,11 +47,11 @@ export class LocalSettings {
     if (keys.length === 0) throw new LocalError(400, 'invalid_request', 'set names no setting');
     const now = this.ops.settings();
     for (const key of keys) {
-      if (!(NOTEBOOK_SETTING_KEYS as readonly string[]).includes(key)) {
+      if (!keeps(key)) {
         throw new LocalError(
           403,
           'setting_not_allowed',
-          `A git notebook keeps only ${NOTEBOOK_SETTING_KEYS.join(', ')}; ${key} is a setting of the apps`,
+          `A git notebook keeps only its time zone, templates, badge and AI Descriptions value; ${key} is a setting of the apps`,
         );
       }
       if (!(key in base))
@@ -58,14 +69,12 @@ export class LocalSettings {
           { key },
         );
       }
-      if (
-        key !== 'timeZone' &&
-        !(typeof value === 'string' && value.length <= TEMPLATE_MAX_CHARS)
-      ) {
+      const most = key.startsWith('template.') ? TEMPLATE_MAX_CHARS : SHORT_SETTING_MAX_CHARS;
+      if (key !== 'timeZone' && !(typeof value === 'string' && value.length <= most)) {
         throw new LocalError(
           400,
           'invalid_setting',
-          `${key} must be text of at most ${TEMPLATE_MAX_CHARS} characters`,
+          `${key} must be text of at most ${most} characters`,
           { key },
         );
       }

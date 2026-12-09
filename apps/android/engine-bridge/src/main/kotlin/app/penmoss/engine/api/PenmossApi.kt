@@ -122,6 +122,13 @@ interface PenmossApi {
     /** One change to a base ([BaseChanges]); the id of the view it made or changed. */
     suspend fun changeBase(baseId: String, change: JsonObject): BaseChanged = throw UnsupportedOperationException("changeBase")
 
+    /** A base's comment threads (PEN-311 item 11), as the editor page lists a note's: `open` and `threads`. */
+    suspend fun baseThreads(baseId: String): JsonObject = throw UnsupportedOperationException("baseThreads")
+
+    /** A change to a base's threads (a comment change, as the MCP tools make), answered with its threads. */
+    suspend fun changeBaseComments(baseId: String, change: JsonObject): JsonObject =
+        throw UnsupportedOperationException("changeBaseComments")
+
     /** Add Formula…'s check as you type. */
     suspend fun checkBaseFormula(baseId: String, view: String?, name: String, expression: String): BaseFormulaCheck =
         throw UnsupportedOperationException("checkBaseFormula")
@@ -234,6 +241,12 @@ interface PenmossApi {
      */
     suspend fun changeTags(changes: List<TagChange>): TagChangeReply = throw UnsupportedOperationException("changeTags")
 
+    /**
+     * Add Tag… and Remove Tag… on notes or a folder's notes (PEN-311 item 1): [tag] added to each
+     * of [ids] without it, or removed from each with it, where it is written too. The notes changed.
+     */
+    suspend fun tagNotes(ids: List<String>, tag: String, add: Boolean): List<String> = throw UnsupportedOperationException("tagNotes")
+
     /** The Undo of a [changeTags] (`POST /api/tags/undo`): the notes and descriptions put back. */
     suspend fun undoTagChange(undo: String): TagChangeReply = throw UnsupportedOperationException("undoTagChange")
 
@@ -254,9 +267,16 @@ interface PenmossApi {
 
     /**
      * Deletes a folder and its subfolders (`DELETE /api/folders/:id`, T40 P4, NT4): their notes
-     * move up. Idempotent: a missing folder answers false.
+     * move up. Idempotent: a missing folder answers false. [trashNotes] (Move to Trash, PEN-311
+     * item 5) go to Trash with it, and restoring the folder brings them back.
      */
-    suspend fun deleteFolder(id: String): Boolean
+    suspend fun deleteFolder(id: String, trashNotes: List<String> = emptyList()): Boolean
+
+    /**
+     * Merge Them on a folder name clash (PEN-311 item 10): [id]'s notes and folders go into [into],
+     * a folder of the same name merged in turn, and [id] goes. False when either is gone.
+     */
+    suspend fun mergeFolder(id: String, into: String): Boolean = throw UnsupportedOperationException("mergeFolder")
 
     /**
      * Moves a note to Trash (`POST /api/notes/:id/trash`, T40 P3a, NT12): the server records

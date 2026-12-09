@@ -127,12 +127,18 @@ object FeedbackWhere {
      * place, and an id passed in the query (a note's graph) added as a segment. Never a search
      * text or anything else from a query.
      */
+    /**
+     * A route's `{argument}`. Both braces escaped: Android's ICU regex refuses a bare `}`, which
+     * the JVM's takes, so Send Feedback crashed the app on every phone (PEN-311 item 3).
+     */
+    private val ARGUMENT = Regex("\\{([^}]+)\\}")
+
     fun route(pattern: String?, args: (String) -> String?): String {
         pattern ?: return "/"
         val path = pattern.substringBefore('?')
-        val filled = Regex("\\{([^}]+)}").replace(path) { match -> args(match.groupValues[1]).orEmpty() }
+        val filled = ARGUMENT.replace(path) { match -> args(match.groupValues[1]).orEmpty() }
         val query = pattern.substringAfter('?', "")
-        val ids = Regex("\\{([^}]+)}").findAll(query).mapNotNull { args(it.groupValues[1])?.takeIf(ID::matches) }.toList()
+        val ids = ARGUMENT.findAll(query).mapNotNull { args(it.groupValues[1])?.takeIf(ID::matches) }.toList()
         return "/" + (listOf(filled.trim('/')) + ids).filter { it.isNotEmpty() }.joinToString("/")
     }
 
