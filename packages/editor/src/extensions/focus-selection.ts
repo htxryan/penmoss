@@ -95,7 +95,8 @@ function focusSelectionPlugin(): Plugin {
           pending = watch;
           setTimeout(() => {
             if (pending === watch) pending = null;
-            if (view.isDestroyed || !view.hasFocus()) return;
+            // Closed or off the page meanwhile: its document may be gone (as the toolbar's).
+            if (view.isDestroyed || !view.dom.isConnected || !view.hasFocus()) return;
             if (observer.currentSelection.eq(rangeOf(view))) return;
             if (watch.keyed) readDOMSelection(view);
             // The editor's selection back on the page; view.focus() writes it, focus is kept.

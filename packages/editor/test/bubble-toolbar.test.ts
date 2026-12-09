@@ -320,6 +320,26 @@ describe('selection toolbar', () => {
     expect(asked).not.toHaveBeenCalled();
   });
 
+  it('asks nothing of a view taken off the page while its update waits', async () => {
+    const collab = openEditor([paragraph('Beds and borders')]);
+    const { view } = collab.editor;
+    view.focus();
+    const start = startOf(view, 'paragraph');
+    select(view, start, start + 4);
+    // Off the page, not destroyed, inside the 120 ms wait: its document may be gone by then. No
+    // timer of the editor's asks it anything (ProseMirror's own observer may, on its events).
+    view.dom.remove();
+    const fromTimers: string[] = [];
+    vi.spyOn(view, 'hasFocus').mockImplementation(() => {
+      const stack = new Error().stack ?? '';
+      if (stack.includes('Timeout._onTimeout') && !stack.includes('DOMObserver'))
+        fromTimers.push(stack);
+      return false;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(fromTimers).toEqual([]);
+  });
+
   it('opens the link field with Mod-K', async () => {
     const collab = await withSelection('one two', 'two');
     expect(press(collab.editor.view, 'k', { ctrlKey: true })).toBe(true);

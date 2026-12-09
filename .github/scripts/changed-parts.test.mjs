@@ -107,6 +107,28 @@ describe('what ships', () => {
     }
   });
 
+  it('a plug-in, the plug-in system or its runner tests every app and ships (PEN-296)', () => {
+    for (const file of [
+      'plugins/excalidraw/src/app.tsx',
+      'plugins/pages/penmoss-plugin.json',
+      'plugins/excalidraw/fonts/Liberation/LiberationSans-Regular.woff2',
+      'packages/plugins/src/manifest.ts',
+      'packages/plugin-runner/src/runner.ts',
+    ]) {
+      const p = parts([file]);
+      for (const part of ['check', 'web', 'android', 'desktop', 'browser', 'ships']) {
+        assert.equal(p[part], true, `${file}: ${part}`);
+      }
+    }
+    // Their tests test the apps, and ship nothing.
+    const tests = parts([
+      'plugins/excalidraw/test/app.test.ts',
+      'packages/plugins/test/manifest.test.ts',
+    ]);
+    assert.equal(tests.android, true);
+    assert.equal(tests.ships, false);
+  });
+
   it('one shipping file among CI and test changes ships the build', () => {
     const p = parts([
       '.github/workflows/ci.yml',
