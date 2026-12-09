@@ -9,6 +9,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import app.penmoss.ui.common.roles
 import app.penmoss.ui.common.OutlinedTextField
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Tab
@@ -175,7 +176,7 @@ private fun NotebookAiRow(id: String, name: String, actions: GitNotebooksActions
     LaunchedEffect(id) { value = actions.aiSetting(id) ?: "inherit" }
     ListItem(
         headlineContent = { Text("AI Descriptions") },
-        supportingContent = { Text(said ?: "For $name’s notes, unless a folder or note says otherwise", Modifier.testTag("gitAiSaid-$id")) },
+        supportingContent = said?.let { { Text(it, Modifier.testTag("gitAiSaid-$id")) } },
         modifier = Modifier.testTag("gitAi-$id"),
     )
     app.penmoss.ui.settings.Segments(
@@ -268,12 +269,6 @@ private fun OverviewTab(row: GitRow, ui: GitNotebooksUi, actions: GitNotebooksAc
             )
             TextButton(onClick = trackedClick("settings.git-notebooks.waiting.save") { actions.onSaveUnrecovered(id) }, Modifier.testTag("gitWaitingSave-$id")) { Text("Save Their Text") }
         }
-        if (row.storageKept == false) {
-            Help(
-                "Android may clear this notebook’s storage on the phone when space runs low. Changes not pushed yet then come back as notes of their own.",
-                Modifier.padding(0.dp).testTag("gitStorage-$id"),
-            )
-        }
         if (row.status?.code == "purge_unconfirmed" || row.purges != null) Purges(row, actions)
     }
     HorizontalDivider(Modifier.padding(top = 8.dp))
@@ -294,7 +289,7 @@ private fun SyncTab(row: GitRow, ui: GitNotebooksUi, actions: GitNotebooksAction
         Help("Left as they are, unreadable here: ${status.skipped.keys.take(5).joinToString(", ")}${if (status.skipped.size > 5) "…" else ""}")
     }
     if (passText != null) Help("Notes on this phone: ${passText.ifEmpty { "not read yet" }}")
-    Toggle("Wi-Fi Only", "In the background, sync this notebook only on Wi-Fi.", view.wifiOnly, enabled = true, "gitWifi-$id", event = "settings.git-notebooks.wifi-only") {
+    Toggle("Wi-Fi Only", null, view.wifiOnly, enabled = true, "gitWifi-$id", event = "settings.git-notebooks.wifi-only") {
         actions.onWifiOnly(id, it)
     }
     var push by rememberSaveable(id) { mutableStateOf(view.pushDelayS.toString()) }
@@ -327,10 +322,6 @@ private fun SyncTab(row: GitRow, ui: GitNotebooksUi, actions: GitNotebooksAction
             modifier = Modifier.padding(horizontal = 8.dp).testTag("gitCadenceSave-$id"),
         ) { Text("Save the Cadence") }
     }
-    Help(
-        "Pulls when you open the notebook and every ${view.pullEveryMin} min while it is open, pushes ${view.pushDelayS} s after edits settle, " +
-            "and syncs about every 15 minutes in the background.",
-    )
 }
 
 @Composable
@@ -340,24 +331,40 @@ private fun GitTab(row: GitRow, ui: GitNotebooksUi, actions: GitNotebooksActions
     var token by rememberSaveable(id) { mutableStateOf("") }
     GroupTitle("Token")
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        // Added with a GitHub account (PEN-311 item 6): it syncs as that account, no token typed.
+        row.account?.let { login ->
+            Text(
+                "Syncs as $login, the GitHub account it was added with.",
+                Modifier.testTag("gitTokenAccount-$id"),
+                style = MaterialTheme.roles.body,
+            )
+        }
         OutlinedTextField(
             token,
             { token = it.trim() },
             Modifier.fillMaxWidth().testTag("gitToken-$id"),
-            label = { Text(if (view.hasToken) "Personal Access Token (Saved; Type a New One to Replace It)" else "Personal Access Token") },
+            label = {
+                Text(
+                    when {
+                        row.account != null -> "Personal Access Token (Replaces the Account’s)"
+                        view.hasToken -> "Personal Access Token (Saved; Type a New One to Replace It)"
+                        else -> "Personal Access Token"
+                    },
+                )
+            },
             singleLine = true,
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TextButton(onClick = trackedClick("settings.git-notebooks.token.save") { actions.onToken(id, token); token = "" }, enabled = token.isNotEmpty(), modifier = Modifier.testTag("gitTokenSave-$id")) { Text("Save Token") }
-            if (view.hasToken) TextButton(onClick = trackedClick("settings.git-notebooks.token.forget") { actions.onToken(id, null) }, Modifier.testTag("gitTokenForget-$id")) { Text("Forget Token") }
+            if (view.hasToken && row.account == null) TextButton(onClick = trackedClick("settings.git-notebooks.token.forget") { actions.onToken(id, null) }, Modifier.testTag("gitTokenForget-$id")) { Text("Forget Token") }
         }
     }
     GroupTitle("Commits")
     Toggle(
         "Sign Commits",
-        "Sign every commit from this phone with its signing key (SSH), as a branch that requires signed commits needs. If it cannot sign, the sync stops: never an unsigned commit.",
+        null,
         view.signCommits,
         enabled = true,
         "gitSign-$id",
@@ -381,7 +388,6 @@ private fun GitTab(row: GitRow, ui: GitNotebooksUi, actions: GitNotebooksActions
             { authorEmail = it.trim() },
             Modifier.fillMaxWidth().testTag("gitAuthorEmail-$id"),
             label = { Text("Commit Email for This Notebook") },
-            supportingText = { Text("Blank: Commit Identity, on All Notebooks. A GitHub no-reply address (…@users.noreply.github.com) keeps yours private.") },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
         )

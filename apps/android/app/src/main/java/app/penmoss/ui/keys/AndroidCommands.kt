@@ -69,6 +69,7 @@ object AndroidCommands {
         "note.history" to Coverage.Native(NOTE),
         "note.saveVersion" to Coverage.Native(NOTE),
         "note.backlinks" to Coverage.Native(NOTE),
+        "note.backlinksPanel" to Coverage.Native(NOTE),
         "note.localGraph" to Coverage.Native(NOTE),
         "note.togglePanel" to Coverage.NotHere("The phone's note bar opens the panel on a tab: Info or Comments (T51, A936)"),
         // T51 (A946): the note ⋮ menu's Pin to Quick Access; the pins show on Home.

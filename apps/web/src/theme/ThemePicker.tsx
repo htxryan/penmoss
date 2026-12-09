@@ -98,7 +98,6 @@ export function ThemePicker({ themes, currentId, onChoose, onClose }: ThemePicke
                 {highlightRuns(item.theme.name, item.indices).map((run, i) =>
                   run.match ? <b key={i}>{run.text}</b> : <span key={i}>{run.text}</span>,
                 )}
-                <span className="p">{item.theme.description}</span>
               </span>
               <span className="os">
                 {item.theme.id === currentId ? <Icon name="check" size={14} /> : null}

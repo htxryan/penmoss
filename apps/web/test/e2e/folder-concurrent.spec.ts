@@ -97,8 +97,8 @@ test('a note filed into a folder another Mac deleted meanwhile shows at the top 
     // offline: the dev server has no service worker.)
     await item(page, doomed).focus();
     await page.keyboard.press('Delete');
-    const dialog = page.getByRole('dialog', { name: `Delete “${doomed}”?` });
-    await dialog.getByRole('button', { name: 'Delete Folder' }).click();
+    const dialog = page.getByRole('dialog', { name: `Move “${doomed}” to Trash?` });
+    await dialog.getByRole('button', { name: 'Move to Trash' }).click();
     await expect(item(page, doomed)).toHaveCount(0);
 
     await device.keyboard.press(PALETTE);

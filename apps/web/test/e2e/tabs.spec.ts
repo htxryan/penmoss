@@ -642,15 +642,20 @@ test('each tab keeps its own Back, scroll and panel, and a reload brings the tab
   await tab(page, BETA).click({ button: 'right' });
   await expect(page.getByTestId('tab-menu-close').locator('.menu-keys')).toHaveText(/W/);
   await page.keyboard.press('Escape');
-  // Pin tab 2: it moves to the start, with a pin and no ×; a plain click opens a new tab (AC5).
+  // Pin tab 2: it moves to the start, and its × becomes Unpin; a plain click opens a new tab
+  // (AC5, PEN-311).
   await rightClick(tab(page, BETA), 'tab-menu-pin');
   expect(await titles(page)).toEqual([`*${BETA}`, LONG]);
   await expect(tab(page, BETA).getByTestId('tab-pinned')).toBeVisible();
   await expect(tab(page, BETA).getByTestId('tab-close')).toHaveCount(0);
-  // The pin leads the tab, before its badge.
+  // Unpin sits where × was, after the title.
   const pinBox = (await tab(page, BETA).getByTestId('tab-pinned').boundingBox())!;
-  const markBox = (await tab(page, BETA).locator('.tab-mark').boundingBox())!;
-  expect(pinBox.x + pinBox.width).toBeLessThanOrEqual(markBox.x);
+  const titleBox = (await tab(page, BETA).locator('.tab-title').boundingBox())!;
+  expect(pinBox.x).toBeGreaterThanOrEqual(titleBox.x + titleBox.width);
+  // A pinned tab never closes: its menu's Close Tab is off.
+  await tab(page, BETA).click({ button: 'right' });
+  await expect(page.getByTestId('tab-menu-close')).toBeDisabled();
+  await page.keyboard.press('Escape');
   await open(page, GAMMA);
   expect(await titles(page)).toEqual([BETA, `*${GAMMA}`, LONG]);
   await page.keyboard.press('ControlOrMeta+Digit1');
@@ -684,6 +689,10 @@ test('each tab keeps its own Back, scroll and panel, and a reload brings the tab
   await expect(page.getByTestId('note-tab-history')).toHaveAttribute('aria-selected', 'true');
   await page.waitForTimeout(2_000);
   await expect(tab(page, BETA)).toHaveAttribute('aria-selected', 'true');
+  // Unpin: the tab rejoins the others, with its × back.
+  await tab(page, BETA).getByTestId('tab-pinned').click();
+  await expect(tab(page, BETA)).not.toHaveAttribute('data-pinned', '');
+  await expect(tab(page, BETA).getByTestId('tab-close')).toBeVisible();
   expect(errors).toEqual([]);
 });
 

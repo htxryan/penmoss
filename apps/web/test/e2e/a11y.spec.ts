@@ -353,9 +353,9 @@ test.describe.serial('no serious axe violations on any main screen', () => {
       await folder.click({ button: 'right' });
       await page
         .getByRole('menu', { name: `Folder ${SUBFOLDER}` })
-        .getByRole('menuitem', { name: 'Delete Folder…' })
+        .getByRole('menuitem', { name: 'Move to Trash…' })
         .click();
-      const confirm = page.getByRole('dialog', { name: `Delete “${SUBFOLDER}”?` });
+      const confirm = page.getByRole('dialog', { name: `Move “${SUBFOLDER}” to Trash?` });
       await expect(confirm).toBeVisible();
       await check(page, `${scheme} delete folder`);
       await confirm.getByRole('button', { name: 'Cancel' }).click();

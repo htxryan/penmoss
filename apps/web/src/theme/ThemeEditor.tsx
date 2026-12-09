@@ -82,10 +82,6 @@ export function ThemeEditor({
       </div>
       {builtIn ? (
         <div className="theme-editor-empty">
-          <p>
-            Built-in themes can’t be changed. Duplicate {theme.name} to edit its colours, fonts and
-            note width; your copy syncs to your other devices.
-          </p>
           <button
             type="button"
             className="btn primary"

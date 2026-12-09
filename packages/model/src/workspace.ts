@@ -275,6 +275,22 @@ export function renameFolder(doc: Y.Doc, id: string, name: string, origin: unkno
   doc.transact(() => node.setAttr('name', name), origin);
 }
 
+/**
+ * Removes a folder that holds nothing: what is left of one merged into another (PEN-311 item 10).
+ * Not Trash: nothing in it is lost. Refuses a folder with notes or subfolders.
+ */
+export function removeEmptyFolder(doc: Y.Doc, id: string, origin: unknown = null): void {
+  requireFolder(doc, id);
+  const { folders, notes } = readWorkspace(doc);
+  if (
+    folders.some((folder) => folder.parentId === id) ||
+    notes.some((note) => note.folderId === id)
+  ) {
+    throw new WorkspaceError('The folder is not empty');
+  }
+  doc.transact(() => doc.get(WORKSPACE_FOLDERS).deleteAttr(id), origin);
+}
+
 /** Moves a folder; refuses to put it inside itself (concurrent moves are resolved on read). */
 export function moveFolder(
   doc: Y.Doc,

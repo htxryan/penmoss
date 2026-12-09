@@ -136,7 +136,8 @@ class BaseScreenTest {
         show()
         compose.onNodeWithTag("baseOptions").performClick()
         compose.onNodeWithTag("baseOptionsFilter").performClick()
-        compose.onNodeWithText("Joined to All Views’ filter with And.").assertExists()
+        // The view's own filter alone: the base's is in Base Settings (PEN-311 item 16).
+        compose.onNodeWithText("Filter Applies To").assertDoesNotExist()
         compose.onNodeWithText("Is At Most").assertExists()
         compose.onNodeWithContentDescription("Remove Condition").performClick()
         compose.waitUntil(5_000) { changes.isNotEmpty() }

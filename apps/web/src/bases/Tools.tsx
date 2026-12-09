@@ -1,7 +1,7 @@
 /**
  * A view's tools (PEN-269): one Options button beside New Note, carrying the filter's count, its
  * items each showing their current setting and opening their popover under the button: Filter…
- * (the nested builder, All Views and This View, Edit as Formula), Sort… (several, dragged in
+ * (the view's own nested builder and Edit as Formula; the base's is in Base Settings), Sort… (several, dragged in
  * order), Group…, Properties… (show, order, display names, Add Formula…) and Results… (the
  * limit, Copy as Table, Export CSV…).
  */
@@ -33,7 +33,6 @@ import type * as Y from '@y/y';
 import { useId, useRef, useState, type RefObject } from 'react';
 import { Menu, MenuItem } from '../shell/Menu';
 import { useReorder } from '../shell/reorder';
-import { Segmented } from '../shell/Segmented';
 import { showToast } from '../toasts/toasts';
 import { GroupEditor } from './FilterBuilder';
 import { type BuilderContext, type FilterScope, saveTree, saveView, treeOf } from './model';
@@ -58,7 +57,8 @@ export function OptionsMenu({
   /** The menu opened: a tool's panel open under it closes, so it never covers the menu. */
   readonly onShow: () => void;
 }) {
-  const count = conditionCount(filterTree(base.filters)) + conditionCount(filterTree(view.filters));
+  // The view's own conditions: the base's are in Base Settings (PEN-311 item 16).
+  const count = conditionCount(filterTree(view.filters));
   const label = (id: string) => findProperty(properties, id)?.label ?? propertyLabel(base, id);
   const sorts = view.sort ?? [];
   const shown = (view.order ?? ['file.name']).length;
@@ -146,7 +146,10 @@ export function OptionsMenu({
   );
 }
 
-/** Filter…: the base's filter (All Views) or the view's (This View) as a tree of groups. */
+/**
+ * Filter…: the view's own filter, as a tree of groups (PEN-311 item 16). The base's filter, for
+ * every view, is in Base Settings, with the same controls (`FilterEditor`).
+ */
 export function FilterPanel({
   doc,
   base,
@@ -167,11 +170,6 @@ export function FilterPanel({
   readonly opener: RefObject<HTMLElement | null>;
   readonly onClose: () => void;
 }) {
-  const id = useId();
-  const [scope, setScope] = useState<FilterScope>(view.filters ? 'view' : 'all');
-  const [formula, setFormula] = useState<string | null>(null);
-  const tree = treeOf(base, view, scope);
-  const save = (next: FilterGroup) => saveTree(doc, view, scope, next);
   return (
     <BasePopover
       label="Filter"
@@ -182,23 +180,45 @@ export function FilterPanel({
       title={null}
       onClose={onClose}
     >
-      <Segmented<FilterScope>
-        name={`${id}-scope`}
-        label="Filter Applies To"
-        value={scope}
-        event="base.filter.scope"
-        options={[
-          { value: 'all', label: 'All Views' },
-          { value: 'view', label: view.name },
-        ]}
-        onChange={(next) => {
-          setScope(next);
-          setFormula(null);
-        }}
+      <FilterEditor
+        doc={doc}
+        base={base}
+        view={view}
+        scope="view"
+        context={context}
+        result={result}
+        total={total}
       />
-      {scope === 'view' ? (
-        <p className="t-help bx-scopehelp">Joined to All Views’ filter with And.</p>
-      ) : null}
+    </BasePopover>
+  );
+}
+
+/**
+ * A filter's builder, Edit as Formula and its count: the view's (Options › Filter…) or the
+ * base's, for every view (Base Settings), PEN-311 item 16.
+ */
+export function FilterEditor({
+  doc,
+  base,
+  view,
+  scope,
+  context,
+  result,
+  total,
+}: {
+  readonly doc: Y.Doc;
+  readonly base: BaseDefinition;
+  readonly view: BaseView;
+  readonly scope: FilterScope;
+  readonly context: BuilderContext;
+  readonly result: QueryResult | null;
+  readonly total: number;
+}) {
+  const [formula, setFormula] = useState<string | null>(null);
+  const tree = treeOf(base, view, scope);
+  const save = (next: FilterGroup) => saveTree(doc, view, scope, next);
+  return (
+    <>
       <GroupEditor group={tree} context={context} onChange={save} />
       <div className="bx-split">
         <button
@@ -231,7 +251,7 @@ export function FilterPanel({
           }}
         />
       ) : null}
-    </BasePopover>
+    </>
   );
 }
 

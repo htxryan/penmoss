@@ -89,35 +89,17 @@ class SettingsScreensTest {
         }
         val list = compose.onNodeWithTag("settingsSections")
         compose.onNodeWithText("Look and Feel").assertIsDisplayed()
-        compose.onNodeWithText("Nord · Dark").assertIsDisplayed()
-        compose.onNodeWithText("Every Shortcut on Home").assertIsDisplayed()
-        compose.onNodeWithTag("section-appearance").performClick()
-        compose.onNodeWithTag("section-home").performClick()
-        compose.onNodeWithText("The Theme’s Width").assertIsDisplayed()
-        compose.onNodeWithTag("section-note").performClick()
-        // Note pushes Symbols below a short screen (A1634).
-        // Strikethrough is the last default (A1679).
-        list.performScrollToNode(hasText("☐ ★ ? ! 💡 → ⊘"))
-        compose.onNodeWithText("☐ ★ ? ! 💡 → ⊘").assertIsDisplayed()
-        compose.onNodeWithTag("section-symbols").performClick()
+        // The rows are their names alone (PEN-311 item 7); only a notebook says how it syncs.
+        compose.onNodeWithText("Nord · Dark").assertDoesNotExist()
+        compose.onNodeWithText("Every Shortcut on Home").assertDoesNotExist()
+        for (id in listOf("appearance", "home", "note", "symbols", "shortcuts", "notebook-n1", "git", "agent-activity", "github")) {
+            list.performScrollToNode(hasTestTag("section-$id"))
+            compose.onNodeWithTag("section-$id").performClick()
+        }
         list.performScrollToNode(hasText("Writing"))
-        list.performScrollToNode(hasText("America/Chicago"))
-        list.performScrollToNode(hasText("New Note in Inbox"))
-        list.performScrollToNode(hasText("For a hardware keyboard"))
-        compose.onNodeWithTag("section-shortcuts").performClick()
-        // Each notebook with its dot, the primary first, then All Notebooks.
         list.performScrollToNode(hasText("Primary · Synced at 4:12 PM"))
-        compose.onNodeWithTag("section-notebook-n1").performClick()
-        list.performScrollToNode(hasText("Add, Primary Notebook, Between Notebooks"))
-        compose.onNodeWithTag("section-git").performClick()
-        list.performScrollToNode(hasText("What agents changed, with Undo"))
-        compose.onNodeWithTag("section-agent-activity").performClick()
-        list.performScrollToNode(hasText("79 MB"))
-        list.performScrollToNode(hasText("htxryan"))
-        compose.onNodeWithTag("section-github").performClick()
-        // The version once, on What's New; About and Sync and Storage are gone.
-        list.performScrollToNode(hasText("0.9.3"))
-        assertEquals(1, compose.onAllNodesWithText("0.9.3", substring = true).fetchSemanticsNodes().size)
+        // The version is said nowhere on the list now.
+        assertEquals(0, compose.onAllNodesWithText("0.9.3", substring = true).fetchSemanticsNodes().size)
         for (gone in listOf("about", "sync", "display")) compose.onNodeWithTag("section-$gone").assertDoesNotExist()
         assertEquals(
             listOf(
@@ -178,7 +160,7 @@ class SettingsScreensTest {
     }
 
     @Test
-    fun theModeButtonsChooseAndSayWhatEachMeans() {
+    fun theModeButtonsChooseWithNoHelpLine() {
         var mode by mutableStateOf("system")
         compose.setContent {
             PenmossTheme {
@@ -186,12 +168,11 @@ class SettingsScreensTest {
             }
         }
         compose.onNodeWithTag("mode-system").assertIsSelected()
-        compose.onNodeWithText("System follows this phone’s setting: dark right now.").assertIsDisplayed()
         compose.onNodeWithTag("mode-light").performClick()
         assertEquals("light", mode)
         compose.onNodeWithTag("mode-light").assertIsSelected()
         compose.onNodeWithTag("mode-system").assertIsNotSelected()
-        compose.onNodeWithText("Always light, whatever the phone’s setting.").assertIsDisplayed()
+        compose.onNodeWithText("whatever the phone’s setting", substring = true).assertDoesNotExist()
     }
 
     /** A1626: the laptop marks Appearance's Theme group, kept on this phone. */
@@ -223,10 +204,9 @@ class SettingsScreensTest {
         compose.onNodeWithTag("fontsAtSize").assertIsDisplayed()
         compose.onNodeWithText("Setting · Theme Default · 16 sp").assertExists()
         compose.onNodeWithText("Page Title · Theme Default · 24 sp").assertExists()
-        compose.onNodeWithText("Note · Theme Default · 16 px: the note in the preview is at its real size.").assertExists()
+        compose.onNodeWithTag("fontsAtSize-note").assertDoesNotExist()
         fonts = FontsUi("serif", "mono", 20, {}, {}, {})
         compose.onNodeWithText("Setting · Serif · 16 sp").assertExists()
-        compose.onNodeWithText("Note · Monospace · 20 px: the note in the preview is at its real size.").assertExists()
     }
 
     /** A1564: the preview is the app itself (Home's own shortcut row and the note page), inert. */
@@ -249,7 +229,8 @@ class SettingsScreensTest {
         compose.onNodeWithTag("appearancePreviewTab").performClick()
         compose.onNodeWithTag("appearancePreviewApp").assertIsDisplayed()
         compose.onNodeWithTag("themeGrid").assertDoesNotExist()
-        compose.onNodeWithTag("appearancePreviewCaption").assertTextEquals("Penmoss, light, as the app draws it. Change it on Settings.")
+        // The preview alone, no caption (PEN-311 item 7).
+        compose.onNodeWithTag("appearancePreviewCaption").assertDoesNotExist()
         // Its buttons and its note are drawn but out of reach: TalkBack and a test find none.
         compose.onNodeWithTag("homeShortcuts").assertDoesNotExist()
         compose.onNodeWithTag("homeSearch").assertDoesNotExist()
@@ -296,7 +277,7 @@ class SettingsScreensTest {
         compose.onNodeWithText("Layout").assertIsDisplayed()
         // Layout and Under the Title (PEN-161), both kept on this phone.
         compose.onAllNodesWithTag("deviceOnly", useUnmergedTree = true).assertCountEquals(2)
-        compose.onNodeWithText("The theme’s is 52 rem.", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("The theme’s is 52 rem.", substring = true).assertDoesNotExist()
         compose.onNodeWithTag("width-theme").assertIsSelected()
         compose.onNodeWithTag("width-full").performClick()
         assertTrue(full)
@@ -322,8 +303,8 @@ class SettingsScreensTest {
         compose.onNodeWithTag("notePreviewTab").performClick()
         compose.onNodeWithTag("notePreviewTab").assertIsSelected()
         compose.onNodeWithTag("width-full").assertDoesNotExist()
-        compose.onNodeWithTag("notePreviewCaption").assertTextEquals("A note as the app draws it, with these settings. Change them on Settings.")
-        compose.onNodeWithTag("notePreviewFont").assertTextEquals("Note · Serif · 18 px, at its real size. The fonts are on Appearance.")
+        compose.onNodeWithTag("notePreviewCaption").assertDoesNotExist()
+        compose.onNodeWithTag("notePreviewFont").assertDoesNotExist()
         compose.onNodeWithTag("previewNote").assertDoesNotExist()
         compose.onNodeWithTag("notePreviewApp").assertIsDisplayed().performTouchInput { click(center) }
         compose.waitForIdle()

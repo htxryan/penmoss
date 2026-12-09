@@ -200,11 +200,6 @@
   transition: transform var(--pm-fast) var(--pm-ease);
 }
 
-/* Closed, the subhead says what is inside; open, the intro says it in full. */
-.privacy-advanced[open] .privacy-advanced-hint {
-  display: none;
-}
-
 .privacy-advanced[open] .privacy-advanced-chevron {
   transform: rotate(90deg);
 }
@@ -213,13 +208,6 @@
   .privacy-advanced-chevron {
     transition: none;
   }
-}
-
-.privacy-advanced-intro {
-  margin: 0 0 1rem;
-  color: var(--pm-muted);
-  font-size: var(--pm-text-body);
-  line-height: var(--pm-leading-body);
 }
 
 /* The three groups in columns on a wide page, one under another on a narrow one. */

@@ -100,7 +100,7 @@ internal fun BaseSheets(
     when (sheet) {
         null -> Unit
         BaseSheet.Actions -> ActionsSheet(graph, state, reply, onSheet, onTrash, onCopyAgentReference, say)
-        BaseSheet.Settings -> SettingsSheet(state, reply, close)
+        BaseSheet.Settings -> SettingsSheet(state, reply, view, close)
         BaseSheet.RenameBase -> RenameDialog("Rename Base", Items.noteTitle(reply.base.title), onDismiss = close) { state.rename(it) }
         BaseSheet.MoveBase -> FolderPickerFor(
             graph,
@@ -113,6 +113,8 @@ internal fun BaseSheets(
             onDismiss = close,
         )
         BaseSheet.History -> HistorySheet(graph, state.baseId, close)
+        BaseSheet.Info -> BaseInfoSheet(graph, state.baseId, close)
+        BaseSheet.Comments -> BaseCommentsSheet(graph, state.baseId, close)
         BaseSheet.Filter -> FilterSheet(state, reply, view, close)
         is BaseSheet.ColumnFilter -> ColumnFilterSheet(state, reply, view, sheet.property, close)
         BaseSheet.Sort -> SortSheet(state, reply, view, close)
@@ -238,6 +240,8 @@ private fun ActionsSheet(
                 onCopyAgentReference()
             })
             SheetAction("Move to Folder…", "baseActionMove", "note.menu.move", { then(BaseSheet.MoveBase) })
+            SheetAction("View Metadata", "baseActionInfo", "note.menu.metadata", { then(BaseSheet.Info) })
+            SheetAction("Comments", "baseActionComments", "note.menu.comments", { then(BaseSheet.Comments) })
             SheetAction("History", "baseActionHistory", "note.menu.history", { then(BaseSheet.History) })
             SheetAction("Move to Trash", "baseActionTrash", "note.menu.trash", {
                 then(null)
@@ -247,10 +251,10 @@ private fun ActionsSheet(
     }
 }
 
-/** Base Settings…: New Notes Go In, Automatic or a folder (B10). */
+/** Base Settings…: New Notes Go In, Automatic or a folder (B10), and the filter for every view (PEN-311 item 16). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SettingsSheet(state: BaseScreenState, reply: BaseScreenReply, onDismiss: () -> Unit) {
+private fun SettingsSheet(state: BaseScreenState, reply: BaseScreenReply, view: BaseViewSpec, onDismiss: () -> Unit) {
     val tracked = rememberTrackedDialog("baseSettings")
     val set = reply.definition.newNotesIn?.takeIf { it == "/" || reply.folders.any { folder -> folder.id == it } }
     val pick = { folderId: String? -> state.change(BaseChanges.setNewNotesIn(folderId)) }
@@ -265,6 +269,8 @@ private fun SettingsSheet(state: BaseScreenState, reply: BaseScreenReply, onDism
                 SheetAction(folder.path, "baseNewIn-${folder.path}", "base.settings.new-in", { pick(folder.id) }, checked = set == folder.id)
             }
             SheetHelp("New Note and a Board lane’s New Note put notes here. Automatic is the folder the filter names, or else the base’s own folder.")
+            SheetLabel("Filter Every View")
+            FilterEditor(state, reply, view, "all")
         }
     }
 }
@@ -334,6 +340,21 @@ private fun OptionsSheet(state: BaseScreenState, reply: BaseScreenReply, view: B
                 then(null)
                 state.change(BaseChanges.duplicateView(view.id), show = true)
             })
+            // The views' order (PEN-311 item 12): one place along, as the Mac's tab menu has it.
+            val views = reply.definition.views
+            val at = views.indexOfFirst { it.id == view.id }
+            if (at > 0) {
+                SheetAction("Move Left", "baseOptionsMoveLeft", "base.view.move-left", {
+                    then(null)
+                    state.change(BaseChanges.moveView(view.id, views[at - 1].id))
+                })
+            }
+            if (at in 0 until views.size - 1) {
+                SheetAction("Move Right", "baseOptionsMoveRight", "base.view.move-right", {
+                    then(null)
+                    state.change(BaseChanges.moveView(view.id, views.getOrNull(at + 2)?.id))
+                })
+            }
             if (reply.definition.views.size > 1) {
                 SheetAction("Delete View…", "baseOptionsDelete", "base.view.delete", { then(BaseSheet.DeleteView) })
             }

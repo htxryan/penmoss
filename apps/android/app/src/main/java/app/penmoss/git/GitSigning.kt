@@ -83,9 +83,8 @@ internal fun CommitIdentity(ui: GitNotebooksUi, actions: GitNotebooksActions) {
     GroupTitle("Commit Identity", Modifier.settingRow("commit-identity"))
     ListItem(
         headlineContent = { Text(ui.identityName.ifBlank { "No Name Set" }) },
-        supportingContent = {
-            Text(listOfNotNull(ui.identityEmail.ifBlank { null }, if (ui.signingKey != null) "signing key on this phone" else null).joinToString(" · ").ifEmpty { "Name and email for your commits" })
-        },
+        supportingContent = listOfNotNull(ui.identityEmail.ifBlank { null }, if (ui.signingKey != null) "signing key on this phone" else null)
+            .joinToString(" · ").ifEmpty { null }?.let { { Text(it) } },
         trailingContent = { Text(if (open) "⌃" else "›", style = MaterialTheme.roles.rowLabel) },
         modifier = Modifier.testTag("gitCommits").clickable(role = Role.Button, onClick = trackedClick("settings.git-notebooks.commits.toggle") { open = !open }),
     )

@@ -100,19 +100,12 @@ export function SidebarSettings() {
                 </SettingRow>
               ))}
             </div>
-            <p className="settings-help">
-              New Note, Settings, Feedback and Trash are always on the sidebar. A hidden shortcut
-              still works from its keys and the command palette.
-            </p>
 
             <SectionSettings layout={layout} />
           </>
         }
         preview={
           <>
-            <p className="settings-help" data-testid="sidebar-preview-caption">
-              The sidebar as the app draws it, at its own width. Change it on Settings.
-            </p>
             <SidebarPreview layout={layout} />
           </>
         }

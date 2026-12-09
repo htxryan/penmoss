@@ -4,6 +4,7 @@
  * the note's text in a narrow pane), and the edge that resizes it (A1122). The note view holds
  * which tab shows and whether the panel is open, since its commands and menus change them.
  */
+import { BacklinksPanel } from './BacklinksPanel';
 import { ariaKeyShortcuts, withKeys } from '@penmoss/editor/keys';
 import type { PlacedThread } from '@penmoss/model/comments';
 import type { Yjs14Replica } from '@penmoss/model/yjs14';
@@ -49,8 +50,14 @@ export function NoteSidePanel({
   noteDraft,
   onNoteDraftDone,
   floatingThread,
+  only,
+  kind = 'note',
 }: {
   id: string;
+  /** The tabs shown, when not all of them: a base has Metadata, Comments and History (PEN-311). */
+  only?: readonly NotePanelTab[];
+  /** A base's Metadata is its details alone. */
+  kind?: 'note' | 'base';
   /** The tab shown, or shown last while the panel is closed. */
   tab: NotePanelTab;
   open: boolean;
@@ -88,12 +95,15 @@ export function NoteSidePanel({
   /** The thread floating over the note, if one does. */
   floatingThread: string | null;
 }) {
+  const tabs = only ? PANEL_TABS.filter((entry) => only.includes(entry.tab)) : PANEL_TABS;
   const infoKeys = useKeys('note.backlinks');
+  const backlinkKeys = useKeys('note.backlinksPanel');
   const commentKeys = useKeys('note.comments');
   const historyKeys = useKeys('note.history');
   const graphKeys = useKeys('note.localGraph');
   const tabKeys: Record<NotePanelTab, readonly string[]> = {
     info: infoKeys,
+    backlinks: backlinkKeys,
     comments: commentKeys,
     history: historyKeys,
     graph: graphKeys,
@@ -139,10 +149,10 @@ export function NoteSidePanel({
       return;
     }
     const keys: Record<string, (at: number) => number> = {
-      ArrowDown: (at) => (at + 1) % PANEL_TABS.length,
-      ArrowUp: (at) => (at - 1 + PANEL_TABS.length) % PANEL_TABS.length,
+      ArrowDown: (at) => (at + 1) % tabs.length,
+      ArrowUp: (at) => (at - 1 + tabs.length) % tabs.length,
       Home: () => 0,
-      End: () => PANEL_TABS.length - 1,
+      End: () => tabs.length - 1,
     };
     const move = keys[event.key];
     if (!move) return;
@@ -150,13 +160,13 @@ export function NoteSidePanel({
     const focused = (event.target as HTMLElement).closest<HTMLElement>('[role="tab"]')?.dataset[
       'tab'
     ];
-    const at = PANEL_TABS.findIndex((entry) => entry.tab === focused);
-    const next = PANEL_TABS[move(Math.max(at, 0))]!;
+    const at = tabs.findIndex((entry) => entry.tab === focused);
+    const next = tabs[move(Math.max(at, 0))]!;
     onOpenTab(next.tab);
     tabsRef.current?.querySelector<HTMLElement>(`[data-tab="${next.tab}"]`)?.focus();
   };
 
-  const tabLabel = PANEL_TABS.find((entry) => entry.tab === tab)?.label;
+  const tabLabel = tabs.find((entry) => entry.tab === tab)?.label;
   return (
     <>
       {open ? (
@@ -189,6 +199,7 @@ export function NoteSidePanel({
           >
             {tab === 'info' ? (
               <InfoPanel
+                kind={kind}
                 noteId={id}
                 replica={replica}
                 folder={folder}
@@ -196,6 +207,8 @@ export function NoteSidePanel({
                 addingTag={addingTag}
                 onAddingTag={onAddingTag}
               />
+            ) : tab === 'backlinks' ? (
+              <BacklinksPanel noteId={id} />
             ) : tab === 'comments' ? (
               <CommentsPanel
                 noteId={id}
@@ -251,7 +264,7 @@ export function NoteSidePanel({
           aria-orientation="vertical"
           onKeyDown={onTabKeyDown}
         >
-          {PANEL_TABS.map((entry, index) => {
+          {tabs.map((entry, index) => {
             const selected = open && tab === entry.tab;
             const keys = tabKeys[entry.tab];
             return (

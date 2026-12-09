@@ -40,12 +40,6 @@ internal fun FontsAtSize(fonts: FontsUi, modifier: Modifier = Modifier, framed: 
         Sample("Group", "Theme", roles.groupHead, ui, colours.primary)
         Sample("Setting", "Note Font Size", roles.rowLabel, ui)
         Sample("Help", "Syncs to your other devices.", roles.help, ui)
-        Text(
-            "Note · ${familyName(fonts.noteFont)} · ${fonts.noteSize} px: the note in the preview is at its real size.",
-            Modifier.testTag("fontsAtSize-note"),
-            style = roles.help,
-            color = colours.onSurfaceVariant,
-        )
     }
 }
 

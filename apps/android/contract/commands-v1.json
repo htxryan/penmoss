@@ -246,6 +246,15 @@
       }
     },
     {
+      "id": "note.backlinksPanel",
+      "title": "Show or Hide the Note’s Backlinks",
+      "area": "Navigation",
+      "scope": "global",
+      "android": {
+        "elsewhere": "The note panel's Backlinks tab, or the command's keys (PEN-311 item 14)"
+      }
+    },
+    {
       "id": "note.comments",
       "title": "Show or Hide Comments",
       "area": "Note",

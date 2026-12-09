@@ -116,6 +116,8 @@ data class GitRow(
     val kept: List<PendingPurge> = emptyList(),
     /** Its badge (A1579): the default until its settings are read. */
     val badge: app.penmoss.engine.settings.NotebookBadge = app.penmoss.engine.settings.NotebookBadges.defaultBadge(view.notebookId, view.name),
+    /** The GitHub account the notebook syncs as, when its token is that account's (PEN-311 item 6). */
+    val account: String? = null,
 )
 
 /** A copy withheld from the push (A886), as Settings and Sync name it: its title as this phone keeps it. */
@@ -156,6 +158,8 @@ data class GitNotebooksUi(
     val copyTags: Boolean? = null,
     /** Keep Settings in Step (A1137; PEN-148): this phone's choice. */
     val inStep: Boolean = false,
+    /** How often notebooks sync while the app is closed, in minutes (PEN-311 item 2). */
+    val backgroundEveryMin: Int = 15,
 )
 
 data class AddForm(val remote: String, val branch: String, val dir: String, val name: String, val token: String)
@@ -190,6 +194,8 @@ class GitNotebooksActions(
     /** Describe Notes Now for the whole notebook: how many go, or null when it could not start. */
     val onDescribeAll: suspend (String) -> Int? = { null },
     val onIdentity: (String, String) -> Unit = { _, _ -> },
+    /** Background Sync's period, in minutes (PEN-311 item 2). */
+    val onBackgroundEvery: (Int) -> Unit = {},
     val onJournal: (String) -> Unit = {},
     val onDismissMessage: () -> Unit = {},
     val onDismissRecovery: (String) -> Unit = {},
@@ -285,9 +291,19 @@ fun GitNotebooksScreen(
         CommitIdentity(ui, actions)
         if (ui.rows.isNotEmpty()) {
             GroupTitle("Background Sync", Modifier.settingRow("background-sync"))
+            // How often, while the app is closed (PEN-311 item 2); 15 minutes is Android's least.
+            for (minutes in app.penmoss.git.GitScheduler.EVERY_MIN) {
+                app.penmoss.ui.settings.ChoiceRow(
+                    label = everyLabel(minutes),
+                    supporting = null,
+                    selected = ui.backgroundEveryMin == minutes,
+                    enabled = true,
+                    tag = "gitBackgroundEvery-$minutes",
+                    event = "settings.git-notebooks.background-every",
+                ) { actions.onBackgroundEvery(minutes) }
+            }
             Help(
-                "Notebooks sync about every 15 minutes while the app is closed (Android's least; it may wait longer in Doze or battery saver), " +
-                    "and soon after you leave the app with changes not pushed." +
+                "Android may wait longer in Doze or battery saver. Leaving the app with changes not pushed syncs soon." +
                     (ui.lastRun?.let { " Last run at ${clockTime(it)}." } ?: "") +
                     (ui.nextRun?.let { " Next at about ${clockTime(it)}." } ?: ""),
                 Modifier.testTag("gitBackground"),
@@ -353,7 +369,7 @@ private fun BetweenNotebooks(ui: GitNotebooksUi, actions: GitNotebooksActions, o
     if (ui.copyTags != null) {
         Toggle(
             "Copy Tags When Copying Notes",
-            "Copy to Notebook on the Mac starts with this; it syncs from here.",
+            null,
             ui.copyTags,
             enabled = true,
             "gitCopyTags",
@@ -365,7 +381,6 @@ private fun BetweenNotebooks(ui: GitNotebooksUi, actions: GitNotebooksActions, o
     if (several) {
         ListItem(
             headlineContent = { Text("Copy Settings…") },
-            supportingContent = { Text("From one notebook to another, once") },
             modifier = Modifier.settingRow("copy-settings").testTag("gitCopySettingsOpen").clickable(role = Role.Button, onClick = trackedClick("settings.git-notebooks.copy-settings.open") { copying = true }),
         )
     }
@@ -539,4 +554,11 @@ private fun AddForm(ui: GitNotebooksUi, actions: GitNotebooksActions, onCancel: 
         }
         Help("GitHub: a fine-grained token with Contents read and write and Metadata read on that repository only. SSH is not supported on Android.", Modifier.padding(0.dp))
     }
+}
+
+/** A Background Sync period, as Settings names it: Every 15 Minutes, Every Hour, Every 6 Hours. */
+internal fun everyLabel(minutes: Int): String = when {
+    minutes == 60 -> "Every Hour"
+    minutes % 60 == 0 -> "Every ${minutes / 60} Hours"
+    else -> "Every $minutes Minutes"
 }

@@ -28,22 +28,10 @@ export function GitTab({
       <div className="settings-row nset-stack" data-setting="commit-name-and-email">
         <div className="settings-row-text">
           <span className="settings-row-label">Commit Name and Email</span>
-          <span className="settings-row-help">
-            This notebook’s own, over git’s; a GitHub no-reply address keeps yours private
-          </span>
         </div>
         <CommitIdentity info={info} git={git} identity={identity} answer={answer} busy={busy} />
       </div>
-      <SettingRow
-        setting="sign-commits"
-        label="Sign Commits"
-        labelFor={`${id}-sign`}
-        help={
-          info.sign
-            ? 'With the key git is configured to sign with'
-            : 'Never signs this notebook’s commits'
-        }
-      >
+      <SettingRow setting="sign-commits" label="Sign Commits" labelFor={`${id}-sign`}>
         <Switch
           id={`${id}-sign`}
           checked={info.sign}
@@ -66,9 +54,11 @@ export function GitTab({
             Sign-In
           </label>
           <span className="settings-row-help" data-testid="git-sign-in">
-            {info.hasToken
-              ? 'A personal access token, kept in the Keychain'
-              : 'Git’s own credentials, or a personal access token for an HTTPS host that needs one'}
+            {info.account
+              ? `Syncs as ${info.account}, the GitHub account it was added with`
+              : info.hasToken
+                ? 'A personal access token, kept in the Keychain'
+                : 'Git’s own credentials, or a personal access token for an HTTPS host that needs one'}
           </span>
         </div>
         <form
@@ -89,7 +79,11 @@ export function GitTab({
             className="input"
             autoComplete="off"
             placeholder={
-              info.hasToken ? 'A new token replaces the one set' : 'Personal access token'
+              info.account
+                ? 'A token here replaces the account’s'
+                : info.hasToken
+                  ? 'A new token replaces the one set'
+                  : 'Personal access token'
             }
             value={token}
             data-testid="git-token"
@@ -105,7 +99,7 @@ export function GitTab({
             >
               Save Token
             </button>
-            {info.hasToken ? (
+            {info.hasToken && !info.account ? (
               <button
                 data-event="settings.git-notebooks.token.forget"
                 data-ui="item"

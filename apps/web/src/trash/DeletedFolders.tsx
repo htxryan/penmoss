@@ -2,6 +2,7 @@ import { Icon } from '@penmoss/ui/icons';
 import { FOLDER_TRASH_DAYS, type TrashedFolder } from '@penmoss/model/workspace';
 import { useState } from 'react';
 import { useWorkspace, useWorkspaceState } from '../workspace/hooks';
+import { useNotes } from '../notes/hooks';
 import { folderContents, restoredMessage } from './deleted-folders';
 import { DeletedByChip } from './DeletedByChip';
 import { trashDaysLeft } from './days-left';
@@ -71,6 +72,7 @@ export function DeletedFolderList({
 /** Trash's folders, read from the workspace document (so offline too), and their Restore. */
 export function DeletedFolders({ onStatus }: { readonly onStatus: (text: string) => void }) {
   const workspace = useWorkspace();
+  const notes = useNotes();
   // Re-read on every change of the document, as the tree is.
   const { snapshot } = useWorkspaceState();
   const [now] = useState(() => Date.now());
@@ -86,8 +88,21 @@ export function DeletedFolders({ onStatus }: { readonly onStatus: (text: string)
       busy={false}
       folderName={folderName}
       onRestore={(folder) => {
-        onStatus(restoredMessage(folder.name, workspace.restoreFolder(folder.id)));
+        const result = workspace.restoreFolder(folder.id);
+        // The notes that went to Trash with it come back into it (PEN-311 item 5).
+        void restoreAll(result.trashedNotes, (id) => notes.restoreFromTrash(id)).then((back) =>
+          onStatus(restoredMessage(folder.name, { ...result, notes: result.notes + back })),
+        );
       }}
     />
   );
+}
+
+/** Brings notes back from Trash; how many came. One that won't (gone for good) stays. */
+async function restoreAll(
+  ids: readonly string[],
+  restore: (id: string) => Promise<unknown>,
+): Promise<number> {
+  const results = await Promise.allSettled(ids.map((id) => restore(id)));
+  return results.filter((result) => result.status === 'fulfilled').length;
 }

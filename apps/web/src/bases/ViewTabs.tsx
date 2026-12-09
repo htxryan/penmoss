@@ -47,6 +47,26 @@ export function ViewTabs({
   const [renaming, setRenaming] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [deleting, setDeleting] = useState<BaseView | null>(null);
+  // A view's tab dragged along the strip (PEN-311 item 12), and where it would go.
+  const [dragging, setDragging] = useState<string | null>(null);
+  const [dropAt, setDropAt] = useState<{
+    readonly id: string;
+    readonly side: 'before' | 'after';
+  } | null>(null);
+  /** Puts `id` before the view `before` (null: last), and keeps it shown. */
+  const place = (id: string, before: string | null) => {
+    const moved = base.views.find((each) => each.id === id);
+    if (!moved || before === id) return;
+    setView(doc, moved, null, before);
+  };
+  /** Moves the view one place along: Move Left and Move Right, where a drag is awkward. */
+  const shift = (index: number, step: -1 | 1) => {
+    const view = base.views[index]!;
+    const others = base.views.filter((each) => each.id !== view.id);
+    const at = index + step;
+    if (at < 0 || at > others.length) return;
+    place(view.id, others[at]?.id ?? null);
+  };
   const addButton = useRef<HTMLButtonElement>(null);
   const tabs = useRef<HTMLDivElement>(null);
   // The strip scrolls sideways, so the shown view's menu is placed in the window.
@@ -102,6 +122,43 @@ export function ViewTabs({
               key={view.id}
               className="bx-viewtab"
               data-selected={selected ? 'true' : undefined}
+              data-dragging={dragging === view.id ? 'true' : undefined}
+              data-drop={dropAt?.id === view.id ? dropAt.side : undefined}
+              data-testid="base-view-drag"
+              draggable
+              onDragStart={(event) => {
+                event.dataTransfer.effectAllowed = 'move';
+                event.dataTransfer.setData('text/plain', view.name);
+                setDragging(view.id);
+              }}
+              onDragOver={(event) => {
+                if (!dragging || dragging === view.id) return;
+                event.preventDefault();
+                event.dataTransfer.dropEffect = 'move';
+                const box = event.currentTarget.getBoundingClientRect();
+                const side = event.clientX < box.left + box.width / 2 ? 'before' : 'after';
+                if (dropAt?.id !== view.id || dropAt.side !== side)
+                  setDropAt({ id: view.id, side });
+              }}
+              onDragLeave={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget as Node | null))
+                  setDropAt(null);
+              }}
+              onDrop={(event) => {
+                event.preventDefault();
+                if (dragging && dropAt) {
+                  const after = base.views.filter((each) => each.id !== dragging);
+                  const at = after.findIndex((each) => each.id === dropAt.id);
+                  const before = dropAt.side === 'before' ? dropAt.id : (after[at + 1]?.id ?? null);
+                  place(dragging, before);
+                }
+                setDragging(null);
+                setDropAt(null);
+              }}
+              onDragEnd={() => {
+                setDragging(null);
+                setDropAt(null);
+              }}
             >
               <button
                 data-ui="option"
@@ -154,6 +211,23 @@ export function ViewTabs({
                       }}
                     >
                       Duplicate View
+                    </MenuItem>
+                    {/* Drag a tab along the strip, or these where dragging is awkward (PEN-311). */}
+                    <MenuItem
+                      icon="arrowL"
+                      data-event="base.view.move-left"
+                      disabled={index === 0}
+                      onClick={() => shift(index, -1)}
+                    >
+                      Move Left
+                    </MenuItem>
+                    <MenuItem
+                      icon="arrowR"
+                      data-event="base.view.move-right"
+                      disabled={index === base.views.length - 1}
+                      onClick={() => shift(index, 1)}
+                    >
+                      Move Right
                     </MenuItem>
                     <div className="menu-sep" role="separator" />
                     <MenuItem

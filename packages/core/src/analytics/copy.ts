@@ -45,36 +45,21 @@ export const ANALYTICS_COPY = {
     'You can change this at any time in Settings → Privacy, and see what is recorded there.',
 
   'privacy.title': 'Privacy',
-  'privacy.lead': {
-    mac: 'Penmoss records what you do in it, by name, on this Mac, and never anything you write or name.',
-    android:
-      'Penmoss records what you do in it, by name, on this phone, and never anything you write or name.',
-    // What a browser sends, and from where (PEN-203).
-    browser:
-      'Penmoss records what you do in it, by name, on your relay, and never anything you write or name. Shared, your relay sends it under this browser’s own ID, with its system but not which browser it is.',
-  },
+  // The same words on every device (PEN-311 item 7).
+  'privacy.lead':
+    'Penmoss records what you do in it and how you use it, but never any note content, note names, notebook names, or any other personal usage data. This data is collected (with your permission) to assist with enhancements and bug fixes.',
   'privacy.share.label': 'Share Usage Data',
   'privacy.share.hint':
     'Sends the record to Penmoss’s developer from now on. Off, it stays on this {device}.',
   'privacy.viewData.label': 'View Analytics Data',
   'privacy.id.label': 'Analytics ID',
-  'privacy.id.hint': 'A random ID you can reset. It says nothing about you.',
   'privacy.resetId.button': 'Reset My Analytics ID',
   'privacy.resetId.done': 'A new ID is in use. Events not yet sent stay on this {device}.',
   'privacy.forget.button': 'Delete My Shared Data',
   'privacy.logs.label': 'Logs',
   // A browser has no log file, and no terminal: its Privacy page leaves these rows out.
   'privacy.logs.button': { mac: 'Show Log File', android: 'Share Log File', browser: '' },
-  'privacy.logs.hint': {
-    mac: 'The last {days} days, on this Mac. They leave only when you attach them to a bug report.',
-    android:
-      'The last {days} days, on this phone. They leave only when you attach them to a bug report or share them.',
-    browser: '',
-  },
   'privacy.advanced.label': 'Advanced',
-  'privacy.advanced.hint': 'How long and how much Penmoss keeps on this {device}',
-  'privacy.advanced.intro':
-    'How much Penmoss keeps on this {device}. Lowering a limit asks first, then deletes what falls outside it.',
   'privacy.policy.label': 'Privacy Policy',
 
   'limits.usage.title': 'Usage Record',

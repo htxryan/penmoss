@@ -2008,6 +2008,24 @@ describe('the device settings in the Journal notebook (A1014)', () => {
     expect({ status: refused.status, body: refused.json }).toEqual(conflict);
   });
 
+  it('keeps a badge chosen on the phone, and sends it back in the tree (PEN-311 item 4)', async () => {
+    const phone = fakeApp({ remote: new MemoryRemote() });
+    await phone.app.call('open', {
+      notebookId: NOTEBOOK,
+      name: 'Work',
+      create: true,
+      host: 'github.com',
+    });
+    await settle(phone.app);
+    const set = await phone.call('putSettings', {
+      set: { 'badge.glyph': 'icon:book' },
+      base: { 'badge.glyph': null },
+    });
+    expect(set.status).toBe(200);
+    const tree = (await phone.call('tree')).json as { settings: Record<string, unknown> };
+    expect(tree.settings['badge.glyph']).toBe('icon:book');
+  });
+
   it('keeps the notebook’s own settings out, and agents’ settings route still refuses the device’s', async () => {
     const phone = fakeApp({ remote: new MemoryRemote() });
     await phone.app.call('open', {
@@ -2277,6 +2295,23 @@ describe('a base’s screen and its changes on the engine page (PEN-271)', () =>
     const id = (await phone.call('createBase', { folderId: null })).json?.['id'] as string;
     const change = async (body: Record<string, unknown>) =>
       phone.call('changeBase', { id, change: body });
+
+    // Its comment threads (PEN-311 item 11): on the base as a whole, listed as the sheet reads them.
+    expect((await phone.call('baseThreads', { id })).json).toEqual({ open: 0, threads: [] });
+    const commented = await phone.call('changeBaseComments', {
+      id,
+      change: { op: 'create', body: 'Add a Rating column' },
+    });
+    expect(commented.status).toBe(200);
+    const listed = commented.json as { open: number; threads: Array<Record<string, unknown>> };
+    expect(listed.open).toBe(1);
+    expect(listed.threads[0]).toMatchObject({ kind: 'note', status: 'open', quote: '' });
+    const threadId = listed.threads[0]!['id'] as string;
+    await phone.call('changeBaseComments', {
+      id,
+      change: { op: 'status', threadId, status: 'resolved' },
+    });
+    expect((await phone.call('baseThreads', { id })).json?.['open']).toBe(0);
 
     expect(
       (

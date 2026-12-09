@@ -162,7 +162,7 @@ data class FolderOpEntity(
     val folderId: String?,
     /** CREATE, RENAME, MOVE, SORT, REORDER, DELETE or ROOT_SORT (NOTEBOOK and ROOT_NAME: an older version's, dropped unsent). */
     val kind: String,
-    /** The new name (CREATE, RENAME). */
+    /** The new name (CREATE, RENAME); for DELETE, the ids of the notes Move to Trash took with it, comma-separated (PEN-311 item 5). */
     val name: String? = null,
     /** Precondition for RENAME when [checkName]: the name seen when it was asked. */
     val fromName: String? = null,
@@ -194,6 +194,9 @@ data class FolderOpEntity(
         const val SORT = "SORT"
         const val REORDER = "REORDER"
         const val DELETE = "DELETE"
+
+        /** Merge Them (PEN-311 item 10): [folderId] merged into [parentId], then gone. */
+        const val MERGE = "MERGE"
         const val ROOT_SORT = "ROOT_SORT"
 
         /**

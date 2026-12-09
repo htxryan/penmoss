@@ -714,8 +714,7 @@ function ColumnFilter({
         ) : null}
       </div>
       <p className="t-help bx-foot">
-        Only {viewName} filters this way. Options › Filter holds rules for every view and groups of
-        rules.
+        Only {viewName} filters this way. Base Settings filters every view.
       </p>
     </BasePopover>
   );

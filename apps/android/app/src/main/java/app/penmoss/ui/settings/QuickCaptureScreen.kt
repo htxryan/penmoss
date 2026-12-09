@@ -42,10 +42,9 @@ fun QuickCaptureScreen(
     SectionScreen("Quick Capture", onBack, notice = settingsWait(noNotebook).takeIf { !enabled }) {
         GroupTitle("Saves To", Modifier.settingRow("saves-to"))
         Column(Modifier.selectableGroup()) {
-            ChoiceRow("Today’s Note", "At the end of ## Captures, with the time", destination == "daily", enabled, "capture-daily", event = "settings.quick-capture.destination") { onChoose("daily") }
-            ChoiceRow("New Note in Inbox", "Titled by its first line", destination == "inbox", enabled, "capture-inbox", event = "settings.quick-capture.destination") { onChoose("inbox") }
+            ChoiceRow("Today’s Note", null, destination == "daily", enabled, "capture-daily", event = "settings.quick-capture.destination") { onChoose("daily") }
+            ChoiceRow("New Note in Inbox", null, destination == "inbox", enabled, "capture-inbox", event = "settings.quick-capture.destination") { onChoose("inbox") }
         }
-        Help("The capture sheet starts on this, and lets you pick the other for one capture.")
         GroupTitle("Notebook")
         ListItem(
             headlineContent = { Text(notebook ?: "No Notebook Yet") },

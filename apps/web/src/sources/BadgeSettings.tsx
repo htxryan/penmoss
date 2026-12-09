@@ -83,12 +83,7 @@ export function BadgeSettings({ source }: { source: GitSource }) {
   const name = source.name;
   return (
     <>
-      <SettingRow
-        setting="badge"
-        label="Badge"
-        testId="badge-row"
-        help="Shown before the notebook’s name in the sidebar and on its notes’ tabs. Changes sync with the notebook to your other Macs."
-      >
+      <SettingRow setting="badge" label="Badge" testId="badge-row">
         <div
           className="badge-preview"
           aria-label="Preview"

@@ -112,56 +112,59 @@ private fun rememberDraftTree(state: BaseScreenState, view: BaseViewSpec, scope:
 }
 
 /**
- * Filter (B8): the base's filter (All Views) or the view's (This View) as groups of conditions,
- * each group All, Any or None of the Following Are True, and Edit as Formula for the whole of it.
+ * Filter (B8): the view's own filter as groups of conditions, each group All, Any or None of the
+ * Following Are True, and Edit as Formula for the whole of it. The base's filter, for every view,
+ * is in Base Settings (PEN-311 item 16).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun FilterSheet(state: BaseScreenState, reply: BaseScreenReply, view: BaseViewSpec, onDismiss: () -> Unit) {
     val tracked = rememberTrackedDialog("baseFilter")
-    var scope by remember { mutableStateOf(if (view.filters != null && view.filters !is JsonNull) "view" else "all") }
-    val saved = if (scope == "view") reply.filters.view else reply.filters.all
-    val (tree, save) = rememberDraftTree(state, view, scope, saved)
-    var formula by remember(scope) { mutableStateOf<String?>(null) }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         SheetHead("Filter", tracked.done(onDismiss))
         SheetBody("baseFilterSheet") {
-            SheetLabel("Filter Applies To")
-            Segments(listOf("all" to "All Views", "view" to view.name), scope, "base.filter.scope", "baseFilterScope") { scope = it }
-            if (scope == "view") SheetHelp("Joined to All Views’ filter with And.")
-            Column(Modifier.padding(horizontal = 16.dp)) {
-                GroupEditor(reply, tree, depth = 0, onChange = save, onRemove = null)
-            }
-            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            FilterEditor(state, reply, view, "view")
+        }
+    }
+}
+
+/** A filter's builder, Edit as Formula and its count: the view's ([scope] `view`) or the base's (`all`). */
+@Composable
+internal fun FilterEditor(state: BaseScreenState, reply: BaseScreenReply, view: BaseViewSpec, scope: String) {
+    val saved = if (scope == "view") reply.filters.view else reply.filters.all
+    val (tree, save) = rememberDraftTree(state, view, scope, saved)
+    var formula by remember(scope) { mutableStateOf<String?>(null) }
+    Column(Modifier.padding(horizontal = 16.dp)) {
+        GroupEditor(reply, tree, depth = 0, onChange = save, onRemove = null)
+    }
+    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        TextButton(
+            onClick = trackedClick("base.filter.edit-formula") { formula = if (formula == null) (if (scope == "view") reply.filters.viewText else reply.filters.allText) else null },
+            modifier = Modifier.testTag("baseFilterEditFormula"),
+        ) { Text("Edit as Formula") }
+        Spacer(Modifier.weight(1f))
+        Text(if (reply.total == 1) "1 note matches" else "${reply.total} notes match", style = MaterialTheme.roles.meta, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(end = 12.dp).testTag("baseFilterCount"))
+    }
+    formula?.let { text ->
+        Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { formula = it },
+                label = { Text("Filter as a Formula") },
+                textStyle = MaterialTheme.roles.code,
+                minLines = 3,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false),
+                modifier = Modifier.fillMaxWidth().testTag("baseFilterFormula").typedLength("baseFilter", "other", text),
+            )
+            SheetHelp("One expression for the whole filter. Apply turns it back into conditions where it can.")
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 TextButton(
-                    onClick = trackedClick("base.filter.edit-formula") { formula = if (formula == null) (if (scope == "view") reply.filters.viewText else reply.filters.allText) else null },
-                    modifier = Modifier.testTag("baseFilterEditFormula"),
-                ) { Text("Edit as Formula") }
-                Spacer(Modifier.weight(1f))
-                Text(if (reply.total == 1) "1 note matches" else "${reply.total} notes match", style = MaterialTheme.roles.meta, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(end = 12.dp).testTag("baseFilterCount"))
-            }
-            formula?.let { text ->
-                Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = text,
-                        onValueChange = { formula = it },
-                        label = { Text("Filter as a Formula") },
-                        textStyle = MaterialTheme.roles.code,
-                        minLines = 3,
-                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false),
-                        modifier = Modifier.fillMaxWidth().testTag("baseFilterFormula").typedLength("baseFilter", "other", text),
-                    )
-                    SheetHelp("One expression for the whole filter. Apply turns it back into conditions where it can.")
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        TextButton(
-                            onClick = trackedClick("base.filter.formula-apply") {
-                                state.change(BaseChanges.setFilterText(scope, view.id, text.trim()))
-                                formula = null
-                            },
-                            modifier = Modifier.testTag("baseFilterApply"),
-                        ) { Text("Apply") }
-                    }
-                }
+                    onClick = trackedClick("base.filter.formula-apply") {
+                        state.change(BaseChanges.setFilterText(scope, view.id, text.trim()))
+                        formula = null
+                    },
+                    modifier = Modifier.testTag("baseFilterApply"),
+                ) { Text("Apply") }
             }
         }
     }

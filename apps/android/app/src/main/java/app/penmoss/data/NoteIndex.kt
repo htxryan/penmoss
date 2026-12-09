@@ -104,6 +104,10 @@ class NoteIndex(
      */
     suspend fun renameTagLocally(from: String, to: String, noteIds: List<String>) = changeTagLocally(from, to, noteIds)
 
+    /** Each tag on [noteIds] and how many of them have it (Remove Tag…, PEN-311 item 1). */
+    suspend fun tagCounts(noteIds: List<String>): Map<String, Int> =
+        if (noteIds.isEmpty()) emptyMap() else search.tagsOfNotes(noteIds).distinct().groupingBy { it.tag }.eachCount()
+
     /**
      * A tag changed on the Tags screen (PEN-216): renamed or merged into [to], or deleted when [to]
      * is null, the tags under it too, on [noteIds] here at once. The next pass's rows correct it.

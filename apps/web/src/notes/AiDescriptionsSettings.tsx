@@ -154,11 +154,7 @@ export function AiDescriptionsSettings() {
         <SettingRow
           setting="describe-all-notes"
           label="Describe All Notes"
-          help={
-            provider === 'none'
-              ? 'Pick an AI provider below first.'
-              : 'Every notebook’s notes with no description, or changed since theirs, now. Notes set to Off are left out.'
-          }
+          help={provider === 'none' ? 'Pick an AI provider below first.' : undefined}
           testId="ai-describe-all-setting"
         >
           <button
@@ -444,7 +440,6 @@ interface PromptKind {
   readonly label: string;
   /** Its row's `data-setting`, the label in kebab case. */
   readonly setting: string;
-  readonly help: string;
   readonly tokens: readonly string[];
   readonly fallback: string;
   readonly ready: (prompt: string) => boolean;
@@ -461,7 +456,6 @@ interface PromptKind {
 const NOTE_PROMPT: PromptKind = {
   label: 'Note Prompt',
   setting: 'note-prompt',
-  help: 'Sent for each note. The tokens are replaced with the note’s own.',
   tokens: PROMPT_TOKENS,
   fallback: DEFAULT_PROMPT,
   ready: promptHasBody,
@@ -477,7 +471,6 @@ const NOTE_PROMPT: PromptKind = {
 const TAG_PROMPT: PromptKind = {
   label: 'Tag Prompt',
   setting: 'tag-prompt',
-  help: 'Sent for a tag when you generate its description on the Tags page. The tokens are replaced with the tag’s own.',
   tokens: TAG_PROMPT_TOKENS,
   fallback: DEFAULT_TAG_PROMPT,
   ready: promptHasNotes,
@@ -519,7 +512,6 @@ function PromptEditor({
       <label className="settings-row-label" htmlFor={`${id}-prompt`}>
         {kind.label}
       </label>
-      <p className="settings-help">{kind.help}</p>
       <textarea
         ref={area}
         id={`${id}-prompt`}

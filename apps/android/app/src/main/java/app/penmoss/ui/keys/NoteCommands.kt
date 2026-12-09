@@ -25,6 +25,8 @@ data class NoteActions(
     val toggleSource: () -> Unit = {},
     /** The Info sheet with the backlinks (T40 P7, NT23), and the note's graph (LK8). */
     val info: () -> Unit = {},
+    /** The panel's Backlinks tab (PEN-311 item 14). */
+    val backlinks: () -> Unit = {},
     val localGraph: () -> Unit = {},
     /** The Comments sheet (T48). */
     val comments: () -> Unit = {},
@@ -106,6 +108,7 @@ internal fun NoteCommandSet(
     RegisterCommand("note.copyRich", enabled = { isReady }) { actions.copyRich() }
     RegisterCommand("note.toggleSource", enabled = { isReady }) { actions.toggleSource() }
     RegisterCommand("note.backlinks", enabled = { isReady }) { actions.info() }
+    RegisterCommand("note.backlinksPanel", enabled = { isReady }) { actions.backlinks() }
     RegisterCommand("note.localGraph", enabled = { isReady }) { actions.localGraph() }
     RegisterCommand("note.comments", enabled = { isReady }) { actions.comments() }
     RegisterCommand("note.pinQuickAccess", enabled = { isReady && actions.pinQuickAccess != null }) {
