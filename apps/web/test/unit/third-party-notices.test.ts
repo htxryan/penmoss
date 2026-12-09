@@ -3,7 +3,7 @@
  * licence as its package has it now, so an update that changes one fails here until the notice
  * follows. The Characters' notice is the one Android ships beside their file.
  */
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
 
@@ -37,6 +37,30 @@ describe('third-party-notices.txt', () => {
     const version = plugin.dependencies['@excalidraw/excalidraw'];
     expect(notices).toContain(`Excalidraw ${version} (https://excalidraw.com)`);
     expect(notices).toContain('MIT License\n\nCopyright (c) 2020 Excalidraw');
+  });
+
+  it('holds every Excalidraw font family’s notice, and the OFL and MIT licences they are under (A1878)', () => {
+    const fonts = at(
+      '../../../../plugins/excalidraw/node_modules/@excalidraw/excalidraw/dist/prod/fonts/',
+    );
+    const names: Record<string, string> = {
+      Assistant: 'Assistant: Copyright',
+      Cascadia: 'Cascadia Code: Copyright',
+      ComicShanns: 'Comic Shanns\n\nMIT License\n\nCopyright (c) 2018 Shannon Miwa',
+      Excalifont: 'Excalifont: Copyright',
+      Liberation: 'Liberation Sans 2.1.5: Digitized data copyright',
+      Lilita: 'Lilita One: Copyright',
+      Nunito: 'Nunito: Copyright',
+      Virgil: 'Virgil: Copyright',
+      Xiaolai: 'Xiaolai SC: Copyright',
+    };
+    const families = readdirSync(fonts, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name);
+    expect(families.sort()).toEqual(Object.keys(names).sort());
+    for (const family of families) expect(notices).toContain(names[family]);
+    expect(notices).toContain('SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007');
+    expect(notices).toContain('Original or Modified Versions, may be sold by itself.');
   });
 
   it('names the versions the app depends on', () => {

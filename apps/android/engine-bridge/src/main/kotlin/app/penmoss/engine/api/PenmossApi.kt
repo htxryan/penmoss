@@ -107,8 +107,11 @@ interface PenmossApi {
     suspend fun pluginPreview(archive: ByteArray, kind: String, origin: String, states: String): PluginPreview =
         throw UnsupportedOperationException("pluginPreview")
 
-    /** Puts [archive]'s plug-in in the notebook's `.penmoss/plugins`, pushed at once (PEN-296 T9). */
-    suspend fun installPlugin(archive: ByteArray, kind: String, origin: String, states: String): PluginInstalled =
+    /**
+     * Puts [archive]'s plug-in in the notebook's `.penmoss/plugins`, pushed at once (PEN-296 T9):
+     * the one [staged] names, as its preview kept it, else [archive] sent again.
+     */
+    suspend fun installPlugin(archive: ByteArray, kind: String, origin: String, states: String, staged: String? = null): PluginInstalled =
         throw UnsupportedOperationException("installPlugin")
 
     /**

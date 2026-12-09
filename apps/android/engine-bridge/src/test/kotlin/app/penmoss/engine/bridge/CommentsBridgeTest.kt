@@ -57,7 +57,7 @@ class CommentsBridgeTest {
     }
 
     @Test
-    fun readsARemovedFirstCommentAndSaysWhoThePhoneWritesAs() {
+    fun readsARemovedFirstCommentAndRefusesTheOldAuthorMessage() {
         // A784: the first comment removed, its reply kept; `removed` is there only when true.
         val message = BridgeProtocol.decodeFromEditor(
             """{"v":1,"type":"comments","noteId":"$note","open":1,"active":null,"threads":[{"id":"T1","status":"open","quote":"","orphaned":false,"kind":"point","created":1,"author":{"kind":"device","label":"Pixel 9"},"comments":[{"id":"C1","author":{"kind":"device","label":"Pixel 9"},"body":"","at":1,"removed":true},{"id":"C2","author":{"kind":"agent","label":"Codex"},"body":"Yes","at":2}]}]}""",
@@ -67,16 +67,8 @@ class CommentsBridgeTest {
         assertEquals(false, reply.removed)
         val written = Json.parseToJsonElement(BridgeProtocol.encode(message)).jsonObject.toString()
         assertEquals(1, Regex("\"removed\"").findAll(written).count())
-        // Review S5: the device's actor, about no note.
-        assertEquals(
-            Json.parseToJsonElement("""{"v":1,"type":"commentAuthor","id":"device:D1","label":"Android app (Pixel 9)"}"""),
-            encoded(CommentAuthorToEditor.of("D1", "Android app (Pixel 9)")!!),
-        )
-        assertNull(CommentAuthorToEditor.of(null, "Android app (Pixel 9)"))
-        assertNull(CommentAuthorToEditor.of("D1", null))
-        assertNull(CommentAuthorToEditor.of("D1", "  "))
-        assertNull(CommentAuthorToEditor.of("../x", "Pixel"))
-        assertNull(BridgeProtocol.decodeToEditor("""{"v":1,"type":"commentAuthor","id":"agent:T1","label":"Codex"}"""))
+        // The old hosted server's author message is gone: the phone writes as "You" (D49).
+        assertNull(BridgeProtocol.decodeToEditor("""{"v":1,"type":"commentAuthor","id":"device:D1","label":"Pixel"}"""))
     }
 
     @Test

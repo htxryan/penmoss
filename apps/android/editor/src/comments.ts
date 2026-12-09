@@ -60,9 +60,8 @@ import {
 } from './comments-protocol';
 
 /**
- * Who writes from the phone until the app says (`commentAuthor`, review S5). The server puts a
- * comment a device wrote under that device's own actor and label (A781), so a comment written
- * before the app said reads "You" until it syncs, as on the web.
+ * Who writes from the phone: "You", as on the Mac (`deviceAuthor`). A git notebook's comments
+ * are this device's, and its commits carry who wrote them (D49).
  */
 export const PHONE_AUTHOR: CommentAuthor = {
   id: 'device:this-device',
@@ -95,7 +94,7 @@ export interface CommentServices {
    */
   readonly restoreCaptured: () => boolean;
   readonly now: () => number;
-  /** Who this phone writes as: the app's `commentAuthor`, or PHONE_AUTHOR before it has said. */
+  /** Who this phone writes as: PHONE_AUTHOR. */
   readonly author: () => CommentAuthor;
   /**
    * Posts the note's unsent edits to the app now (T60, A1078): before `commentSent`, so the app

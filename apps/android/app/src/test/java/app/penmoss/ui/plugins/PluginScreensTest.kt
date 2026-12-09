@@ -154,11 +154,14 @@ class PluginScreensTest {
                 more = if (update) listOf("Read Your Notes") else emptyList(),
                 bytes = archive.size.toLong(),
                 update = update,
+                staged = "staged-$release",
             )
         }
 
-        override suspend fun installPlugin(archive: ByteArray, kind: String, origin: String, states: String): PluginInstalled {
+        override suspend fun installPlugin(archive: ByteArray, kind: String, origin: String, states: String, staged: String?): PluginInstalled {
             assertEquals("zip", String(archive))
+            // The install names the preview the engine page kept, so the archive crosses once.
+            assertEquals("staged-" + Json.parseToJsonElement(origin).jsonObject["release"]!!.jsonPrimitive.content, staged)
             installs += origin
             return PluginInstalled("com.example.timeline", "timeline")
         }

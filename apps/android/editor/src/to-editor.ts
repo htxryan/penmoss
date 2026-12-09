@@ -2,7 +2,7 @@
 
 import { type LineSymbol } from '@penmoss/core/line-symbols';
 import { type FontChoice } from '@penmoss/core/fonts';
-import { type CommentAuthorMessage, type CommentToEditor } from './comments-protocol';
+import { type CommentToEditor } from './comments-protocol';
 import {
   type BlockAction,
   type BlockPurpose,
@@ -377,6 +377,4 @@ export type ToEditor =
    */
   | { readonly v: 1; readonly type: 'symbol'; readonly noteId: string; readonly index: number }
   /** Comment threads (T48): `comments-protocol.ts`. */
-  | CommentToEditor
-  /** Who this phone's comments are by (T48 review S5): `comments-protocol.ts`. */
-  | CommentAuthorMessage;
+  | CommentToEditor;

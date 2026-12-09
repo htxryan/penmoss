@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Plugin } from 'vite';
@@ -15,11 +15,25 @@ const EXCALIDRAW_FONTS = fileURLToPath(
   new URL('./node_modules/@excalidraw/excalidraw/dist/prod/fonts', import.meta.url),
 );
 
+/**
+ * Fonts of Penmoss's own that take the place of Excalidraw's file at the same path. Excalidraw
+ * ships Liberation Sans 1.05, under the GPL; `fonts/Liberation/` here is Liberation Sans 2.1.5,
+ * under the OFL like the rest, with the same metrics (A1878). It is the release's
+ * `LiberationSans-Regular.ttf`, unchanged but for its WOFF2 compression.
+ */
+const OWN_FONTS = fileURLToPath(new URL('./fonts', import.meta.url));
+
+/** The file to serve for a font path: Penmoss's own if it has one, else Excalidraw's. */
+export function excalidrawFontSource(file: string): string {
+  const own = join(OWN_FONTS, file);
+  return existsSync(own) ? own : join(EXCALIDRAW_FONTS, file);
+}
+
 /** Where the fonts go, beside the editor's page. */
 const PREFIX = 'fonts/';
 
 /** Every font file to bundle, as paths relative to the fonts folder (`Excalifont/….woff2`). */
-function excalidrawFontFiles(root = EXCALIDRAW_FONTS): string[] {
+export function excalidrawFontFiles(root = EXCALIDRAW_FONTS): string[] {
   const files: string[] = [];
   const walk = (dir: string) => {
     for (const name of readdirSync(dir).sort()) {
@@ -47,7 +61,7 @@ export function excalidrawAssets(): Plugin {
           : null;
         if (!file || !files.has(file)) return next();
         response.setHeader('Content-Type', 'font/woff2');
-        response.end(readFileSync(join(EXCALIDRAW_FONTS, file)));
+        response.end(readFileSync(excalidrawFontSource(file)));
       });
     },
     generateBundle() {
@@ -55,7 +69,7 @@ export function excalidrawAssets(): Plugin {
         this.emitFile({
           type: 'asset',
           fileName: `${PREFIX}${file}`,
-          source: readFileSync(join(EXCALIDRAW_FONTS, file)),
+          source: readFileSync(excalidrawFontSource(file)),
         });
       }
     },

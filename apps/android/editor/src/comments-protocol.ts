@@ -6,9 +6,6 @@
  * the list, and whether it is orphaned.
  *
  * App → page:
- * - `commentAuthor`: who this phone writes as (review S5): its device actor's id and label, as
- *   the server names it, sent when the page is ready and whenever the account changes. New
- *   threads, replies and resolves carry it, so the server need not rewrite them (A781).
  * - `commentDraft`: start a new thread on the selection the selection menu captured
  *   (`selection`), at the caret (`caret`), or on the note as a whole (`note`, T52 item 5: Add
  *   Note Comment); the page answers `commentDraft` with its quote.
@@ -46,10 +43,6 @@ const SESSION_KEY = /^[0-9a-f]{24}$/;
 const MAX_TARGET_LABEL = 300;
 /** At most this many sessions in one `commentSessions`. */
 const MAX_SESSIONS = 500;
-/** A device's actor id, as the server makes it: `device:` and the device's id. */
-const DEVICE_ACTOR_ID = /^device:[A-Za-z0-9_-]{1,80}$/;
-/** The longest device name kept for the phone's own comments. */
-const MAX_AUTHOR_LABEL = 300;
 
 const DRAFT_SOURCES = ['selection', 'caret', 'note'] as const;
 export type DraftSource = (typeof DRAFT_SOURCES)[number];
@@ -119,18 +112,6 @@ export interface ThreadView {
   };
   readonly resolvedAt?: number;
   readonly resolvedBy?: AuthorView;
-}
-
-/**
- * Who this phone's comments are by (review S5): its device actor, as `/api/me` names it. About
- * no note in particular; the page keeps it for every note it opens.
- */
-export interface CommentAuthorMessage {
-  readonly v: 1;
-  readonly type: 'commentAuthor';
-  /** `device:` and the device's id. */
-  readonly id: string;
-  readonly label: string;
 }
 
 /** A session the WorkspaceDoc lists, as the gone check needs it (A1062, A1077). */
@@ -287,14 +268,6 @@ function sessions(value: unknown): SessionSeenWire[] | null {
     out.push({ key, lastSeen });
   }
   return out;
-}
-
-/** Reads `commentAuthor` from the app; null when malformed. */
-export function parseCommentAuthor(value: Record<string, unknown>): CommentAuthorMessage | null {
-  const { id, label } = value;
-  if (!isString(id) || !DEVICE_ACTOR_ID.test(id)) return null;
-  if (!isString(label) || !label.trim() || label.length > MAX_AUTHOR_LABEL) return null;
-  return { v: 1, type: 'commentAuthor', id, label };
 }
 
 /**

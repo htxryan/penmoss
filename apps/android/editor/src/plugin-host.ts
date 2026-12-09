@@ -43,7 +43,6 @@ import {
   type FramePlatform,
   type PageAccess,
 } from '@penmoss/plugins/frame';
-import type { CommentAuthor } from '@penmoss/model/comments';
 import { readTitle } from '@penmoss/model/note';
 import { createYjs14Replica, type Yjs14Replica } from '@penmoss/model/yjs14';
 import { applyThemeTo, builtInTheme, COLOUR_TOKENS, parseTheme } from '@penmoss/ui/theme';
@@ -106,7 +105,6 @@ export class PluginHost {
     readonly showThread: (thread: string) => void;
   } | null = null;
   private panel: { readonly id: string; readonly dispose: () => void } | null = null;
-  private commentAuthor: CommentAuthor = PHONE_AUTHOR;
   /** Files handed to the app to store, waiting for its answer, by path. */
   private readonly storing = new Map<string, ((ok: boolean) => void)[]>();
   /** The viewer's frame once started, and the view the app last asked for. */
@@ -368,9 +366,6 @@ export class PluginHost {
         if (theme) applyThemeTo(this.window.document.documentElement, theme, message.variant);
         return;
       }
-      case 'commentAuthor':
-        this.commentAuthor = { id: message.id, kind: 'device', label: message.label };
-        return;
       case 'fileStored': {
         const waiting = this.storing.get(message.path);
         this.storing.delete(message.path);
@@ -434,7 +429,7 @@ export class PluginHost {
       editable: () => message.editable && this.current?.noteId === noteId,
       restoreCaptured: () => false,
       now: () => Date.now(),
-      author: () => this.commentAuthor,
+      author: () => PHONE_AUTHOR,
       flush,
       // A thread picked in the sheet: the viewer shows its lines or element (PEN-297 T8).
       reveal: (threadId) => this.viewer?.showThread(threadId),

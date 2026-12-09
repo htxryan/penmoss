@@ -18,12 +18,13 @@
  * so every copy on the phone is replaced from git instead of being merged into nothing.
  */
 import { isPluginKind } from '@penmoss/model/item';
-import { unpackPlugin } from '@penmoss/git-notebook/plugin-archive';
+import { type UnpackedPlugin, unpackPlugin } from '@penmoss/git-notebook/plugin-archive';
 import {
   describeRegistry,
   installClash,
   originVersion,
   parseOrigin,
+  type PluginOrigin,
   pluginAdds,
   pluginAsks,
   PluginRegistry,
@@ -251,6 +252,16 @@ export class LocalServer {
   private readonly released = new Set<string>();
   /** AI Descriptions' describer (PEN-161): Describe Now and Describe Notes Now go through it. */
   private describer: NotebookDescriber | null = null;
+  /**
+   * The plug-in Install from GitHub last previewed (PEN-296 T9), kept so `installPlugin` names it
+   * by [staged] rather than the app sending the archive again.
+   */
+  private staged: {
+    readonly token: string;
+    readonly plugin: UnpackedPlugin;
+    readonly origin: PluginOrigin;
+  } | null = null;
+  private stagedCount = 0;
   /** A tag's AI description (A1677): Generate AI Description and Generate All. */
   private tagDescriber: TagDescriber | null = null;
 
@@ -455,20 +466,31 @@ export class LocalServer {
         return done(describeRegistry(registry));
       }
       // Install from GitHub on the phone (PEN-296 T9): the app downloads the archive (its token
-      // stays in Kotlin) and hands it here, where the web's own code reads it. `pluginPreview` says
-      // what it adds and asks (and, for an update, what it asks beyond what it had);
-      // `installPlugin` reads it again and puts it in the notebook, pushed at once.
+      // stays in Kotlin) and hands its bytes here, where the web's own code reads it.
+      // `pluginPreview` says what it adds and asks (and, for an update, what it asks beyond what
+      // it had), and keeps it as `staged`; `installPlugin` puts the staged plug-in in the
+      // notebook, pushed at once, or one from the archive again if this page has not kept it.
       case 'pluginPreview':
       case 'installPlugin': {
-        const archive = args['archive'];
-        const kind = args['kind'];
-        const origin = parseOrigin(typeof args['origin'] === 'string' ? args['origin'] : null);
-        if (typeof archive !== 'string' || (kind !== 'zip' && kind !== 'tar.gz') || !origin) {
-          return refusal(400, 'invalid_request', 'archive, kind and origin are needed');
+        let plugin: UnpackedPlugin;
+        let origin: PluginOrigin;
+        const staged = args['staged'];
+        if (op === 'installPlugin' && typeof staged === 'string') {
+          if (this.staged?.token !== staged) {
+            return refusal(410, 'plugin_preview_gone', 'This preview is no longer here');
+          }
+          ({ plugin, origin } = this.staged);
+        } else {
+          const kind = args['kind'];
+          const parsed = parseOrigin(typeof args['origin'] === 'string' ? args['origin'] : null);
+          if (!bytes || (kind !== 'zip' && kind !== 'tar.gz') || !parsed) {
+            return refusal(400, 'invalid_request', 'the archive, kind and origin are needed');
+          }
+          const unpacked = await unpackPlugin({ kind, bytes }, parsed);
+          if (!unpacked.ok) return refusal(422, unpacked.error.reason, unpacked.error.message);
+          plugin = unpacked.value;
+          origin = parsed;
         }
-        const unpacked = await unpackPlugin({ kind, bytes: fromBase64(archive) }, origin);
-        if (!unpacked.ok) return refusal(422, unpacked.error.reason, unpacked.error.message);
-        const plugin = unpacked.value;
         const states = parseStates(typeof args['states'] === 'string' ? args['states'] : null);
         const there = new PluginRegistry(SHIPPED, await this.engine.notebookPlugins(), states).get(
           plugin.manifest.id,
@@ -486,8 +508,11 @@ export class LocalServer {
               error instanceof Error ? error.message : String(error),
             );
           }
+          this.staged = null;
           return done({ id: plugin.manifest.id, folder });
         }
+        const token = `${Date.now().toString(36)}-${++this.stagedCount}`;
+        this.staged = { token, plugin, origin };
         const registered = {
           id: plugin.manifest.id,
           manifest: plugin.manifest,
@@ -508,6 +533,7 @@ export class LocalServer {
           more: before ? asks.filter((ask) => !before.has(ask)) : [],
           bytes: plugin.bytes,
           update: there !== undefined,
+          staged: token,
         });
       }
       // A notebook plug-in's files, for its frames on the phone (PEN-296 T4): each path inside its

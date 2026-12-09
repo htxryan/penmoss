@@ -10,11 +10,7 @@ import {
 } from '@penmoss/core/fonts';
 import { COMMAND_ID_PATTERN } from '@penmoss/editor/keys';
 import { isRecord, isString } from './guards';
-import {
-  COMMENT_TO_EDITOR_TYPES,
-  parseCommentAuthor,
-  parseCommentMessage,
-} from './comments-protocol';
+import { COMMENT_TO_EDITOR_TYPES, parseCommentMessage } from './comments-protocol';
 import {
   BLOCK_ACTIONS,
   BLOCK_ID,
@@ -229,8 +225,6 @@ export function parseToEditor(raw: string): ToEditor | null {
       if (!app.every((id) => isString(id) && COMMAND_ID_PATTERN.test(id))) return null;
       return { v: 1, type: 'keys', bindings, app: app as string[] };
     }
-    case 'commentAuthor':
-      return parseCommentAuthor(value);
   }
   const noteId = value['noteId'];
   if (!isString(noteId) || !NOTE_ID.test(noteId)) return null;

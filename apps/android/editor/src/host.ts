@@ -192,10 +192,6 @@ export class EditorHost extends HostNoteActions {
         for (const listener of [...this.symbolListeners]) listener();
         this.scheduleState();
         return;
-      case 'commentAuthor':
-        // This phone's device actor, as the server names it: new comments are written as it.
-        this.commentAuthor = { id: message.id, kind: 'device', label: message.label };
-        return;
       case 'symbol':
         this.toggleSymbol(message.noteId, message.index);
         return;
