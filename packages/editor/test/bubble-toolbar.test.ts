@@ -307,6 +307,19 @@ describe('selection toolbar', () => {
     expect(markdownOf(collab)).toBe('see [the guide](https://penmoss.app/guide) now\n');
   });
 
+  it('asks nothing of a view closed while its update waits', async () => {
+    const collab = openEditor([paragraph('Beds and borders')]);
+    const { view } = collab.editor;
+    view.focus();
+    const start = startOf(view, 'paragraph');
+    select(view, start, start + 4);
+    // Closed inside the toolbar's 120 ms wait, as the last test of a file is torn down.
+    collab.destroy();
+    const asked = vi.spyOn(view, 'hasFocus');
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(asked).not.toHaveBeenCalled();
+  });
+
   it('opens the link field with Mod-K', async () => {
     const collab = await withSelection('one two', 'two');
     expect(press(collab.editor.view, 'k', { ctrlKey: true })).toBe(true);
