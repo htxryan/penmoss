@@ -168,6 +168,8 @@ test('Anthropic (API Key): the key is checked, and Describe Now writes the reply
   const panel = page.getByRole('complementary', { name: 'Metadata' });
   if (!(await panel.isVisible())) await page.getByTestId('note-tab-info').click();
   await expect(panel).toBeVisible();
+  // AI Description is folded until opened (PEN-311 item 15).
+  await panel.getByTestId('ai-toggle').click();
   await expect(panel.getByTestId('ai-effective')).toContainText('On');
   await panel.getByTestId('ai-describe-now').click();
   await expect(panel.getByTestId('ai-description')).toHaveValue(REPLY, { timeout: 30_000 });

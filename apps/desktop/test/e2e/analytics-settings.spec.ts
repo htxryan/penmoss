@@ -86,11 +86,14 @@ test('Privacy is the last page of This Mac; Analytics Data pages the record; Off
   const section = page.getByTestId('privacy-settings');
   await expect(section.getByRole('heading', { level: 1 })).toHaveText('Privacy');
   await expect(section.getByTestId('settings-intro')).toHaveCount(0);
-  expect(
-    await section
-      .locator('.settings-group > [data-setting], [data-setting="advanced"]')
-      .evaluateAll((all) => all.map((row) => row.getAttribute('data-setting'))),
-  ).toEqual(['share-usage-data', 'view-analytics-data', 'analytics-id', 'logs', 'advanced']);
+  // Polled: the rows draw after the heading.
+  await expect
+    .poll(() =>
+      section
+        .locator('.settings-group > [data-setting], [data-setting="advanced"]')
+        .evaluateAll((all) => all.map((row) => row.getAttribute('data-setting'))),
+    )
+    .toEqual(['share-usage-data', 'view-analytics-data', 'analytics-id', 'logs', 'advanced']);
   const share = page.getByRole('switch', { name: 'Share Usage Data' });
   await expect(share).toBeChecked();
   await expect(section.getByTestId('privacy-counts')).toContainText(/Sent [\d,]+/);
