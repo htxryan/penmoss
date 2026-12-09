@@ -7,9 +7,9 @@
  */
 import { readItemFiles, readItemText } from '@penmoss/model/item';
 import { FrameError, type Handler, type StartedFrame } from '@penmoss/plugin-runner/host';
+import type { FrameHost } from '@penmoss/plugin-runner/host';
+import type { FrameTheme } from '@penmoss/plugin-runner/protocol';
 import type * as Y from '@y/y';
-import type { GitSource } from '../../sources/git-source';
-import { frameHost, frameTheme, signFrame } from './frames';
 import { storageHandlers } from './item-api';
 
 /** A page's entry when its page.json names none. */
@@ -31,15 +31,31 @@ function entryOf(doc: Y.Doc): string {
   return DEFAULT_ENTRY;
 }
 
+/** A runner URL and its token, signed by the platform for a frame; null where frames can't run. */
+export type FrameSigner = (request: {
+  readonly kind: 'plugin' | 'page';
+  readonly network: readonly string[];
+  readonly frames: boolean;
+}) => Promise<{ readonly url: string; readonly token: string } | null>;
+
+/** What a platform gives its frames: its host, its signer, its theme and attachments' bytes. */
+export interface FramePlatform {
+  readonly host: () => FrameHost;
+  readonly sign: FrameSigner;
+  readonly theme: () => FrameTheme;
+  /** An attachment's bytes (`attachments/<sha256>.<ext>`), or null when this device lacks it. */
+  readonly attachment: (ref: string) => Promise<Uint8Array | null>;
+}
+
 /** The page's files as the runner takes them: text as UTF-8, attachments' bytes. */
-async function pageFiles(source: GitSource, doc: Y.Doc): Promise<[string, Uint8Array][]> {
+async function pageFiles(platform: FramePlatform, doc: Y.Doc): Promise<[string, Uint8Array][]> {
   const encoder = new TextEncoder();
   const files: [string, Uint8Array][] = [];
   for (const file of readItemFiles(doc)) {
     if (file.kind === 'text') {
       files.push([file.path, encoder.encode(file.text)]);
     } else {
-      const bytes = await source.notes.attachments.bytes(file.attachment);
+      const bytes = await platform.attachment(file.attachment);
       if (bytes) files.push([file.path, bytes]);
     }
   }
@@ -51,7 +67,7 @@ async function pageFiles(source: GitSource, doc: Y.Doc): Promise<[string, Uint8A
  * page's problems (errors, refused requests) reach the viewer as `page.problem` events.
  */
 export function pageFrames(options: {
-  readonly source: GitSource;
+  readonly platform: FramePlatform;
   readonly doc: Y.Doc;
   readonly item: { readonly id: string; readonly kind: string; readonly title: string };
   readonly allowed: boolean;
@@ -64,14 +80,15 @@ export function pageFrames(options: {
       if (!options.allowed) {
         throw new FrameError('not_allowed', 'It needs Show Content of Its Own.');
       }
-      const signed = await signFrame({ kind: 'page', network: [], frames: false });
+      const { platform } = options;
+      const signed = await platform.sign({ kind: 'page', network: [], frames: false });
       if (!signed) throw new FrameError('failed', 'Pages can’t open here.');
-      const undo = frameHost().expect(signed.token, {
+      const undo = platform.host().expect(signed.token, {
         start: {
           kind: 'page',
           entry: entryOf(options.doc),
-          files: await pageFiles(options.source, options.doc),
-          theme: frameTheme(),
+          files: await pageFiles(platform, options.doc),
+          theme: platform.theme(),
           context: { item: options.item },
         },
         handlers: {

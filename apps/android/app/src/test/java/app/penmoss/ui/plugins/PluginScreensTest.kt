@@ -3,6 +3,8 @@ package app.penmoss.ui.plugins
 import android.content.Context
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -104,7 +106,19 @@ class PluginScreensTest {
         }
     }
 
-    private val device = DeviceGraph(context, database = PenmossDatabase.inMemory(context), box = TestGraphs.box)
+    /** Its plug-in pages, stood in for (no WebView runs here): each item's channel, as the page sees it. */
+    private val pages = mutableListOf<app.penmoss.editor.EditorWebView.Channel>()
+    private val fromPage = mutableListOf<(String) -> Unit>()
+    private val device = DeviceGraph(
+        context,
+        database = PenmossDatabase.inMemory(context),
+        box = TestGraphs.box,
+        pluginPages = app.penmoss.editor.PluginPages { made, channel, _, onMessage, _, _ ->
+            pages += channel
+            fromPage += onMessage
+            android.view.View(made)
+        },
+    )
     private val graph = NotebookGraph(context, device, PenmossDatabase.inMemory(context), "local-test", "01JBN00000000000000000TEST", "Work", api)
 
     @After
@@ -268,5 +282,45 @@ class PluginScreensTest {
         compose.onNodeWithTag("pluginTurnOnConfirm").performClick()
         await("pluginItemViewer")
         assertFalse(compose.onAllNodesWithTag("pluginItemOff").fetchSemanticsNodes().isNotEmpty())
+    }
+
+    @Test
+    fun theViewersPageListsItsPanelsAndCommentsInTheActions() {
+        showItem()
+        await("pluginItemViewer")
+        compose.waitUntil(5_000) { fromPage.isNotEmpty() }
+        // The page says the viewer shows, and the kind's panels.
+        compose.runOnUiThread {
+            fromPage.last()(
+                app.penmoss.engine.bridge.PluginProtocol.encode(
+                    app.penmoss.engine.bridge.FromPlugin.Shown(page, true, null, listOf(app.penmoss.engine.bridge.PluginPanel("outline", "Outline"))),
+                ),
+            )
+        }
+        compose.onNodeWithContentDescription("Page Actions").performClick()
+        await("pluginItemActionsSheet")
+        compose.onNodeWithTag("pluginItemComments").assertTextEquals("Comments")
+        compose.onNodeWithTag("pluginItemPanel-outline").assertIsNotSelected().performClick()
+        compose.onNodeWithContentDescription("Page Actions").performClick()
+        await("pluginItemActionsSheet")
+        compose.onNodeWithTag("pluginItemPanel-outline").assertIsSelected()
+        // Comments opens the Comments sheet on the item.
+        compose.onNodeWithTag("pluginItemComments").performClick()
+        await("commentsSheet")
+    }
+
+    @Test
+    fun aViewerThatCouldntOpenSaysWhy() {
+        showItem()
+        compose.waitUntil(5_000) { fromPage.isNotEmpty() }
+        compose.runOnUiThread {
+            fromPage.last()(
+                app.penmoss.engine.bridge.PluginProtocol.encode(
+                    app.penmoss.engine.bridge.FromPlugin.Shown(page, false, "It doesn’t show this kind of item.", emptyList()),
+                ),
+            )
+        }
+        await("pluginItemProblem")
+        compose.onNodeWithTag("pluginItemProblem").assertTextEquals("Pages couldn’t open: It doesn’t show this kind of item.")
     }
 }

@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <!--
+      The plug-in page (PEN-296 T4, P6): a plug-in's item, in a WebView of its own apart from the
+      note's editor page. It loads only from the APK and talks only to the app. Its one kind of
+      frame is the plug-in runner, at the runner's own origin, which the app serves; the plug-in's
+      code runs there, sandboxed to scripts, never in this page. It reads its own build's files
+      (a shipped plug-in's) and the item's attachments, both on this origin.
+    -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; media-src 'none'; object-src 'none'; frame-src https://penmoss-frame.invalid; worker-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Penmoss plug-in</title>
+    <script type="module" src="./src/plugin-main.ts"></script>
+  </head>
+  <body class="android-plugin">
+    <main id="viewer" class="plugin-viewer"></main>
+    <section id="panel" class="plugin-panel" hidden></section>
+    <p id="problem" class="plugin-problem" role="alert" hidden></p>
+  </body>
+</html>

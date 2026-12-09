@@ -10,7 +10,8 @@
     "./manifest": "./src/manifest.ts",
     "./registry": "./src/registry.ts",
     "./state": "./src/state.ts",
-    "./shipped": "./src/shipped.ts"
+    "./shipped": "./src/shipped.ts",
+    "./frame": "./src/frame/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p .",
@@ -22,6 +23,8 @@
   "dependencies": {
     "@penmoss/core": "workspace:*",
     "@penmoss/model": "workspace:*",
-    "@penmoss/plugin-pages": "workspace:*"
+    "@penmoss/plugin-pages": "workspace:*",
+    "@penmoss/plugin-runner": "workspace:*",
+    "@y/y": "14.0.0-rc.29"
   }
 }

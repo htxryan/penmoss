@@ -167,9 +167,11 @@ export class NoteComments {
   constructor(
     private readonly noteId: string,
     private readonly replica: Yjs14Replica,
-    private readonly editor: Editor,
+    /** The note's editor; null for a plug-in's item (PEN-296 T4), whose threads are on it whole. */
+    private readonly editor: Editor | null,
     private readonly services: CommentServices,
   ) {
+    if (!editor) return;
     const dom = editor.view.dom;
     const opened = (event: Event) => {
       const threadId = (event as CustomEvent<{ threadId?: unknown }>).detail?.threadId;
@@ -357,8 +359,8 @@ export class NoteComments {
       this.services.notice(COMMENT_READ_ONLY);
       return;
     }
-    // Add Note Comment (T52 item 5): no passage to take.
-    if (from === 'note') {
+    // Add Note Comment (T52 item 5): no passage to take; nor on a plug-in's item, which has none.
+    if (from === 'note' || !this.editor) {
       this.draft = WHOLE_NOTE;
       this.services.post({
         v: 1,
@@ -389,7 +391,8 @@ export class NoteComments {
   private setActive(threadId: string | null, reveal: boolean): void {
     this.active = threadId;
     this.push();
-    if (threadId && reveal && !this.editor.isDestroyed) revealThread(this.editor, threadId);
+    if (threadId && reveal && this.editor && !this.editor.isDestroyed)
+      revealThread(this.editor, threadId);
   }
 
   /** Lists the threads soon: never inside the Yjs update (or the editor's dispatch) that changed them. */
@@ -426,7 +429,7 @@ export class NoteComments {
     }
     const shown: ShownThread[] = shownInNote(placed, this.active);
     const shownKey = JSON.stringify([shown, this.active]);
-    if (shownKey !== this.lastShown && !this.editor.isDestroyed) {
+    if (shownKey !== this.lastShown && this.editor && !this.editor.isDestroyed) {
       this.lastShown = shownKey;
       showCommentThreads(this.editor, shown, this.active);
     }

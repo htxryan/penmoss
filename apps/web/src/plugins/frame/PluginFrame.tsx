@@ -3,19 +3,18 @@
  * runner sandboxed to scripts, signed for what the plug-in was allowed when it was turned on;
  * it starts with the plug-in's files and answers to the item's API.
  */
-import type { StartedFrame } from '@penmoss/plugin-runner/host';
 import type { RegisteredPlugin } from '@penmoss/plugins';
 import { useEffect, useState } from 'react';
 import type * as Y from '@y/y';
 import { useSource } from '../../sources/hooks';
 import { plugins } from '../service';
+import { startPluginFrame, type FramePlatform } from '@penmoss/plugins/frame';
+import { notePath, navigate } from '../../router';
+import { showToast } from '../../toasts/toasts';
 import { frameHost, frameTheme, signFrame } from './frames';
 import { pluginBundle } from './bundle';
 import type { ItemPanelControl } from '../ItemPanel';
-import { commentsApi } from './comments-api';
-import { itemApi } from './item-api';
 import { frameOpened } from './open-frames';
-import { pageFrames } from './page-frames';
 
 type State = { readonly key: string } & (
   | { readonly at: 'opening' }
@@ -56,57 +55,58 @@ export function PluginFrame({
   useEffect(() => {
     if (!source || !grant) return;
     let live = true;
-    let undo: (() => void) | null = null;
-    const api = itemApi(item.doc);
-    const comments = commentsApi({
-      doc: item.doc,
-      allowed: grant.permissions.includes('comments'),
-      panel,
-    });
-    let viewer: StartedFrame | null = null;
+    let dispose: (() => void) | null = null;
     let closeOpen: (() => void) | null = null;
-    const pages = pageFrames({
-      source,
-      doc: item.doc,
-      item: { id: item.id, kind: item.kind, title: item.title },
-      allowed: grant.permissions.includes('contentFrames'),
-      viewer: () => viewer,
-    });
+    const platform: FramePlatform = {
+      host: frameHost,
+      sign: signFrame,
+      theme: frameTheme,
+      attachment: (ref) => source.notes.attachments.bytes(ref),
+    };
     void (async () => {
       try {
         const files = await pluginBundle(source, plugin);
-        const signed = await signFrame({
-          kind: 'plugin',
-          network: grant.network,
-          frames: grant.permissions.includes('contentFrames'),
-        });
         if (!live) return;
-        if (!signed) {
-          setState({ key, at: 'failed', why: 'Plug-ins can’t open here.' });
-          return;
-        }
-        undo = frameHost().expect(signed.token, {
-          start: {
-            kind: 'plugin',
-            entry,
-            files: [...files],
-            theme: frameTheme(),
-            context: {
-              item: { id: item.id, kind: item.kind, title: item.title },
-              plugin: { id: plugin.id, name: plugin.manifest.name },
+        const started = await startPluginFrame({
+          platform,
+          plugin: { id: plugin.id, name: plugin.manifest.name },
+          grant,
+          files,
+          entry,
+          item,
+          ui: {
+            toast: (text, tone) => showToast({ text, tone }),
+            openNote: (id) => navigate(notePath(id)),
+            openLink: (url) => void window.open(url, '_blank', 'noopener'),
+          },
+          comments: {
+            compose: () => {
+              if (!panel?.current) return false;
+              panel.current.openComments(true);
+              return true;
+            },
+            reveal: (thread) => {
+              if (!panel?.current) return false;
+              panel.current.revealThread(thread);
+              return true;
             },
           },
-          handlers: { ...api.handlers, ...comments.handlers, ...pages.handlers },
           onStarted: (frame) => {
-            viewer = frame;
             // A frame that reloads starts again: the palette knows only its newest start.
             closeOpen?.();
             closeOpen = frameOpened(plugin.id, item.kind, frame);
-            api.started(frame);
-            comments.started(frame);
           },
         });
-        setState({ key, at: 'shown', url: signed.url });
+        if (!live) {
+          started.dispose();
+          return;
+        }
+        dispose = started.dispose;
+        setState(
+          started.url
+            ? { key, at: 'shown', url: started.url }
+            : { key, at: 'failed', why: 'Plug-ins can’t open here.' },
+        );
       } catch (error) {
         if (live)
           setState({
@@ -118,11 +118,8 @@ export function PluginFrame({
     })();
     return () => {
       live = false;
-      undo?.();
+      dispose?.();
       closeOpen?.();
-      pages.dispose();
-      comments.dispose();
-      api.dispose();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` names what it depends on.
   }, [key, item.doc]);

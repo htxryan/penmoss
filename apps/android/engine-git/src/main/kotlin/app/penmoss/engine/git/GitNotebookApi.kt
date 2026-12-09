@@ -176,6 +176,10 @@ class GitNotebookApi(
     override suspend fun plugins(states: String): PluginsSummary =
         read("plugins", PluginsSummary.serializer()) { put("states", states) }
 
+    override suspend fun pluginBundle(folder: String): JsonArray =
+        (call("pluginBundle") { put("folder", folder) }.value as? JsonObject)?.get("files") as? JsonArray
+            ?: JsonArray(emptyList())
+
     override suspend fun renameItem(id: String, title: String) {
         call("renameItem") {
             put("id", id)

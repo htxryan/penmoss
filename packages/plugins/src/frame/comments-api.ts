@@ -7,7 +7,6 @@
 import { readThreads, type ThreadData } from '@penmoss/model/comments';
 import { FrameError, type Handler, type StartedFrame } from '@penmoss/plugin-runner/host';
 import type * as Y from '@y/y';
-import type { ItemPanelControl } from '../ItemPanel';
 
 /** A thread as a frame sees it: who wrote what, never the anchors' internals. */
 function shown(thread: ThreadData) {
@@ -29,13 +28,16 @@ function shown(thread: ThreadData) {
 export function commentsApi(options: {
   readonly doc: Y.Doc;
   readonly allowed: boolean;
-  readonly panel: { readonly current: ItemPanelControl | null } | undefined;
+  /** Opens the app's Comments to write a thread on the item; false where it can't. */
+  readonly compose: () => boolean;
+  /** Opens the app's Comments at a thread; false where it can't. */
+  readonly reveal: (thread: string) => boolean;
 }): {
   readonly handlers: Record<string, Handler>;
   readonly started: (frame: StartedFrame) => void;
   readonly dispose: () => void;
 } {
-  const { doc, allowed, panel } = options;
+  const { doc, allowed } = options;
   const check = () => {
     if (!allowed) throw new FrameError('not_allowed', 'It needs Read and Add Comments.');
   };
@@ -58,8 +60,7 @@ export function commentsApi(options: {
     },
     'comments.compose': () => {
       check();
-      if (!panel?.current) throw new FrameError('failed', 'Comments can’t open here.');
-      panel.current.openComments(true);
+      if (!options.compose()) throw new FrameError('failed', 'Comments can’t open here.');
       return null;
     },
     'comments.reveal': (params) => {
@@ -68,8 +69,7 @@ export function commentsApi(options: {
       if (typeof thread !== 'string' || !readThreads(doc).some((each) => each.id === thread)) {
         throw new FrameError('not_found', 'No such thread on this item');
       }
-      if (!panel?.current) throw new FrameError('failed', 'Comments can’t open here.');
-      panel.current.revealThread(thread);
+      if (!options.reveal(thread)) throw new FrameError('failed', 'Comments can’t open here.');
       return null;
     },
   };

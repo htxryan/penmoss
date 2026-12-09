@@ -1,0 +1,99 @@
+{
+  "toPlugin": [
+    {
+      "v": 1,
+      "type": "plugin",
+      "noteId": "01JC0000000000000000000001",
+      "kind": "app.penmoss.pages/page",
+      "pluginId": "app.penmoss.pages",
+      "files": null
+    },
+    {
+      "v": 1,
+      "type": "plugin",
+      "noteId": "01JC0000000000000000000001",
+      "kind": "com.example.cards/card",
+      "pluginId": "com.example.cards",
+      "files": [
+        ["penmoss-plugin.json", "e30="],
+        ["viewer.html", "PGgxPkNhcmQ8L2gxPg=="]
+      ]
+    },
+    { "v": 1, "type": "frameReady", "id": "AbCdEfGhIjKlMnOpQrSt" },
+    { "v": 1, "type": "panel", "noteId": "01JC0000000000000000000001", "panel": "outline" },
+    { "v": 1, "type": "panel", "noteId": "01JC0000000000000000000001", "panel": null }
+  ],
+  "fromPlugin": [
+    {
+      "v": 1,
+      "type": "frame",
+      "id": "AbCdEfGhIjKlMnOpQrSt",
+      "csp": "default-src 'none'; sandbox allow-scripts",
+      "html": "<!doctype html><html><head></head><body></body></html>",
+      "network": ["api.example.com"]
+    },
+    {
+      "v": 1,
+      "type": "ui",
+      "noteId": "01JC0000000000000000000001",
+      "action": "toast",
+      "text": "Saved",
+      "tone": "done"
+    },
+    {
+      "v": 1,
+      "type": "ui",
+      "noteId": "01JC0000000000000000000001",
+      "action": "openNote",
+      "id": "01JC0000000000000000000002"
+    },
+    {
+      "v": 1,
+      "type": "ui",
+      "noteId": "01JC0000000000000000000001",
+      "action": "openLink",
+      "url": "https://example.com/"
+    },
+    { "v": 1, "type": "ui", "noteId": "01JC0000000000000000000001", "action": "compose" },
+    {
+      "v": 1,
+      "type": "ui",
+      "noteId": "01JC0000000000000000000001",
+      "action": "reveal",
+      "thread": "01JC0000000000000000000003"
+    },
+    {
+      "v": 1,
+      "type": "shown",
+      "noteId": "01JC0000000000000000000001",
+      "state": "shown",
+      "why": null,
+      "panels": [{ "id": "outline", "title": "Card Outline" }]
+    },
+    {
+      "v": 1,
+      "type": "shown",
+      "noteId": "01JC0000000000000000000001",
+      "state": "failed",
+      "why": "It doesn’t show this kind of item.",
+      "panels": []
+    }
+  ],
+  "invalidToPlugin": [
+    "not json",
+    "{\"v\":2,\"type\":\"frameReady\",\"id\":\"AbCdEfGhIjKlMnOpQrSt\"}",
+    "{\"v\":1,\"type\":\"frameReady\",\"id\":\"short\"}",
+    "{\"v\":1,\"type\":\"plugin\",\"noteId\":\"01JC0000000000000000000001\",\"kind\":\"com.other/card\",\"pluginId\":\"com.example.cards\",\"files\":null}",
+    "{\"v\":1,\"type\":\"plugin\",\"noteId\":\"01JC0000000000000000000001\",\"kind\":\"com.example.cards/card\",\"pluginId\":\"com.example.cards\",\"files\":[[\"a\"]]}",
+    "{\"v\":1,\"type\":\"panel\",\"noteId\":\"01JC0000000000000000000001\",\"panel\":\"Not An Id\"}",
+    "{\"v\":1,\"type\":\"open\",\"noteId\":\"01JC0000000000000000000001\"}"
+  ],
+  "invalidFromPlugin": [
+    "{\"v\":1,\"type\":\"frame\",\"id\":\"AbCdEfGhIjKlMnOpQrSt\",\"csp\":\"x\",\"html\":\"x\",\"network\":[\"not a host\"]}",
+    "{\"v\":1,\"type\":\"ui\",\"noteId\":\"01JC0000000000000000000001\",\"action\":\"openLink\",\"url\":\"javascript:alert(1)\"}",
+    "{\"v\":1,\"type\":\"ui\",\"noteId\":\"01JC0000000000000000000001\",\"action\":\"toast\",\"text\":\"Hi\",\"tone\":\"loud\"}",
+    "{\"v\":1,\"type\":\"ui\",\"noteId\":\"01JC0000000000000000000001\",\"action\":\"openNote\",\"id\":\"../x\"}",
+    "{\"v\":1,\"type\":\"ui\",\"noteId\":\"01JC0000000000000000000001\",\"action\":\"exec\"}",
+    "{\"v\":1,\"type\":\"shown\",\"noteId\":\"01JC0000000000000000000001\",\"state\":\"maybe\",\"why\":null,\"panels\":[]}"
+  ]
+}

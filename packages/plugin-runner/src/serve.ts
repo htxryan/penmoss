@@ -56,9 +56,7 @@ export async function serveRunner(
       headers: { ...headers, 'Content-Security-Policy': "default-src 'none'; sandbox" },
     });
   }
-  const token = await frameToken(key, grant.nonce);
-  const meta = `<meta name="penmoss-frame" content="${escapeAttr(JSON.stringify({ token, kind: grant.kind }))}">`;
-  const body = RUNNER_HTML.replace(FRAME_META, meta);
+  const body = runnerPage(await frameToken(key, grant.nonce), grant.kind);
   return new Response(request.method === 'HEAD' ? null : body, {
     status: 200,
     // A custom scheme's origin is opaque to URL (`penmoss-frame:`): its scheme and host instead.
@@ -67,6 +65,15 @@ export async function serveRunner(
       'Content-Security-Policy': frameCsp(grant, `${url.protocol}//${url.host}`),
     },
   });
+}
+
+/**
+ * The runner's page for a frame that holds `token`: what a platform answers its runner URL with,
+ * under `frameCsp`. Android's plug-in page, which makes its own tokens, hands it to the app.
+ */
+export function runnerPage(token: string, kind: FrameGrant['kind']): string {
+  const meta = `<meta name="penmoss-frame" content="${escapeAttr(JSON.stringify({ token, kind }))}">`;
+  return RUNNER_HTML.replace(FRAME_META, meta);
 }
 
 function escapeAttr(text: string): string {

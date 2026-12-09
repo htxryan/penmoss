@@ -439,6 +439,16 @@ export class LocalServer {
         const registry = new PluginRegistry(SHIPPED, await this.engine.notebookPlugins(), states);
         return done(describeRegistry(registry));
       }
+      // A notebook plug-in's files, for its frames on the phone (PEN-296 T4): each path inside its
+      // folder with its bytes as base64. The app hands them to the plug-in page unread.
+      case 'pluginBundle': {
+        const folder = args['folder'];
+        if (typeof folder !== 'string' || !/^[a-z0-9][a-z0-9._-]{0,63}$/.test(folder)) {
+          return refusal(400, 'invalid_request', 'folder must be a plug-in folder');
+        }
+        const files = await this.engine.pluginBundle(folder);
+        return done({ files: [...files].map(([path, bytes]) => [path, toBase64(bytes)]) });
+      }
       // Rename… on a plug-in's item (PEN-296).
       case 'renameItem': {
         const id = args['id'];

@@ -2,7 +2,8 @@
  * What a plug-in's viewer may ask about the item it was opened for (PEN-296 T3, API v1): its
  * files (list, read, write, delete, rename), its Yjs state and updates both ways, its own
  * storage (`penmoss-data.json`), and the app's toasts, notes and links. Each call is checked
- * here; the frame is trusted with nothing it didn't ask for by name.
+ * here; the frame is trusted with nothing it didn't ask for by name. Every platform's host runs
+ * this same code; only what a `ui.*` call does is the platform's ([UiActions]).
  */
 import { FrameError, type Handler, type StartedFrame } from '@penmoss/plugin-runner/host';
 import {
@@ -16,8 +17,6 @@ import {
 } from '@penmoss/model/item';
 import { readTitle } from '@penmoss/model/note';
 import * as Y from '@y/y';
-import { notePath, navigate } from '../../router';
-import { showToast } from '../../toasts/toasts';
 
 /** The frame's own origin for its edits, so its updates aren't echoed back to it. */
 const FRAME_ORIGIN = Symbol('plugin frame');
@@ -68,8 +67,43 @@ export function storageHandlers(doc: Y.Doc): Record<string, Handler> {
   };
 }
 
+/** What the app does for a frame's `ui.*` calls, on each platform; each takes checked values. */
+export interface UiActions {
+  readonly toast: (text: string, tone: 'done' | 'error') => void;
+  readonly openNote: (id: string) => void;
+  readonly openLink: (url: string) => void;
+}
+
+/** The `ui.*` calls: a toast, a note opened by its id, a web link in the browser. */
+function uiHandlers(ui: UiActions): Record<string, Handler> {
+  return {
+    'ui.toast': (params) => {
+      const text = stringParam(params, 'text').slice(0, 200);
+      const tone = (params as { tone?: unknown }).tone === 'error' ? 'error' : 'done';
+      ui.toast(text, tone);
+      return null;
+    },
+    'ui.openNote': (params) => {
+      const id = stringParam(params, 'id');
+      if (!/^[0-9A-HJKMNP-TV-Z]{26}$/.test(id))
+        throw new FrameError('bad_request', 'That isn’t a note id');
+      ui.openNote(id);
+      return null;
+    },
+    'ui.openLink': (params) => {
+      const url = stringParam(params, 'url');
+      if (!/^https?:\/\//i.test(url)) throw new FrameError('bad_request', 'Only web links open');
+      ui.openLink(url);
+      return null;
+    },
+  };
+}
+
 /** The calls about the item, and the events that follow it; `dispose` stops the events. */
-export function itemApi(doc: Y.Doc): {
+export function itemApi(
+  doc: Y.Doc,
+  ui: UiActions,
+): {
   readonly handlers: Record<string, Handler>;
   readonly started: (frame: StartedFrame) => void;
   readonly dispose: () => void;
@@ -125,25 +159,7 @@ export function itemApi(doc: Y.Doc): {
       return null;
     },
     ...storageHandlers(doc),
-    'ui.toast': (params) => {
-      const text = stringParam(params, 'text').slice(0, 200);
-      const tone = (params as { tone?: unknown }).tone === 'error' ? 'error' : 'done';
-      showToast({ text, tone });
-      return null;
-    },
-    'ui.openNote': (params) => {
-      const id = stringParam(params, 'id');
-      if (!/^[0-9A-HJKMNP-TV-Z]{26}$/.test(id))
-        throw new FrameError('bad_request', 'That isn’t a note id');
-      navigate(notePath(id));
-      return null;
-    },
-    'ui.openLink': (params) => {
-      const url = stringParam(params, 'url');
-      if (!/^https?:\/\//i.test(url)) throw new FrameError('bad_request', 'Only web links open');
-      window.open(url, '_blank', 'noopener');
-      return null;
-    },
+    ...uiHandlers(ui),
     'frame.problem': () => null,
   };
   return {

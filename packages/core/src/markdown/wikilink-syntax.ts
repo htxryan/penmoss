@@ -14,6 +14,8 @@ import type {
 } from 'micromark-util-types';
 import type { WikiEmbed, WikiLink, WikiReference } from './mdast-types';
 import { fromTableCell, toTableCell } from './table-pipes';
+// The `tableCell` construct comes from GFM tables' types, wherever this file is compiled.
+import type {} from 'mdast-util-gfm-table';
 
 const EXCLAMATION = 33;
 const LEFT_BRACKET = 91;

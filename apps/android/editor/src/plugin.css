@@ -1,0 +1,45 @@
+/* The plug-in page (PEN-296 T4): the viewer fills the screen; a panel takes its lower half. */
+html,
+body {
+  height: 100%;
+  margin: 0;
+  background: var(--pm-bg);
+  color: var(--pm-fg);
+}
+
+body.android-plugin {
+  display: flex;
+  flex-direction: column;
+}
+
+.plugin-viewer {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+}
+
+.plugin-panel {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  border-top: 1px solid var(--pm-border);
+}
+
+.plugin-panel[hidden] {
+  display: none;
+}
+
+.plugin-frame {
+  flex: 1;
+  border: 0;
+  width: 100%;
+  height: 100%;
+  background: var(--pm-bg);
+}
+
+.plugin-problem {
+  margin: 24px;
+  font: var(--pm-text-body) var(--pm-font);
+  color: var(--pm-muted);
+  text-align: center;
+}
