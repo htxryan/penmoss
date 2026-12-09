@@ -4,7 +4,7 @@
  * it starts with the plug-in's files and answers to the item's API.
  */
 import type { RegisteredPlugin } from '@penmoss/plugins';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type * as Y from '@y/y';
 import { useSource } from '../../sources/hooks';
 import { plugins } from '../service';
@@ -15,6 +15,7 @@ import { frameHost, frameTheme, signFrame } from './frames';
 import { pluginBundle } from './bundle';
 import type { ItemPanelControl } from '../ItemPanel';
 import { frameOpened } from './open-frames';
+import { ConfirmDialog } from '../../shell/ConfirmDialog';
 
 type State = { readonly key: string } & (
   | { readonly at: 'opening' }
@@ -52,6 +53,9 @@ export function PluginFrame({
   const key = JSON.stringify([source?.id, plugin.id, entry, item.id, grantKey]);
   const [current, setState] = useState<State>({ key, at: 'opening' });
   const state: State = current.key === key ? current : { key, at: 'opening' };
+  // The link a frame asked to open, while Open Link? asks; further links wait for none.
+  const [link, setLink] = useState<string | null>(null);
+  const asking = useRef(false);
   useEffect(() => {
     if (!source || !grant) return;
     let live = true;
@@ -77,7 +81,11 @@ export function PluginFrame({
           ui: {
             toast: (text, tone) => showToast({ text, tone }),
             openNote: (id) => navigate(notePath(id)),
-            openLink: (url) => void window.open(url, '_blank', 'noopener'),
+            openLink: (url) => {
+              if (asking.current) return;
+              asking.current = true;
+              setLink(url);
+            },
           },
           comments: {
             compose: () => {
@@ -138,14 +146,79 @@ export function PluginFrame({
       </p>
     );
   }
+  const answered = (open: boolean) => {
+    if (open && link) window.open(link, '_blank', 'noopener');
+    asking.current = false;
+    setLink(null);
+  };
   return (
-    <iframe
-      className="plugin-frame"
-      sandbox="allow-scripts"
-      src={state.url}
-      title={title}
-      data-testid={testId}
-      data-plugin={plugin.id}
-    />
+    <>
+      <iframe
+        className="plugin-frame"
+        sandbox="allow-scripts"
+        src={state.url}
+        title={title}
+        data-testid={testId}
+        data-plugin={plugin.id}
+      />
+      {link && (
+        <OpenLinkDialog
+          name={plugin.manifest.name}
+          link={link}
+          onCancel={() => answered(false)}
+          onOpen={() => answered(true)}
+        />
+      )}
+    </>
+  );
+}
+
+/** Open Link? (A1820): a plug-in's link opens only once you've seen where it goes. */
+function OpenLinkDialog({
+  name,
+  link,
+  onCancel,
+  onOpen,
+}: {
+  readonly name: string;
+  readonly link: string;
+  readonly onCancel: () => void;
+  readonly onOpen: () => void;
+}) {
+  return (
+    <ConfirmDialog
+      title="Open Link?"
+      testId="plugin-link-dialog"
+      dialog="pluginOpenLink"
+      onCancel={onCancel}
+      onSubmit={onOpen}
+    >
+      <p>
+        <span data-user-text="">{name}</span> wants to open this link in your browser:
+      </p>
+      <p className="plugin-link" data-user-text="" data-testid="plugin-link">
+        {link}
+      </p>
+      <div className="confirm-actions">
+        <button
+          type="button"
+          className="btn"
+          data-ui="dismiss"
+          data-event="plugin.open-link.cancel"
+          onClick={onCancel}
+          autoFocus
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          className="btn primary"
+          data-ui="submit"
+          data-event="plugin.open-link.confirm"
+        >
+          Open
+        </button>
+      </div>
+    </ConfirmDialog>
   );
 }

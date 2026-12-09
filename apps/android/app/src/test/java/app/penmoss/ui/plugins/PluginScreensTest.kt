@@ -323,4 +323,28 @@ class PluginScreensTest {
         await("pluginItemProblem")
         compose.onNodeWithTag("pluginItemProblem").assertTextEquals("Pages couldn’t open: It doesn’t show this kind of item.")
     }
+
+    @Test
+    fun aFramesLinkOpensOnlyOnceYouSayOpen() {
+        showItem()
+        compose.waitUntil(5_000) { fromPage.isNotEmpty() }
+        val send = { url: String ->
+            compose.runOnUiThread {
+                fromPage.last()(app.penmoss.engine.bridge.PluginProtocol.encode(app.penmoss.engine.bridge.FromPlugin.OpenLink(page, url)))
+            }
+        }
+        val app = org.robolectric.Shadows.shadowOf(org.robolectric.RuntimeEnvironment.getApplication())
+        send("https://example.com/a?d=secret")
+        // Another link while it asks is dropped.
+        send("https://example.com/b")
+        await("pluginLinkBody")
+        compose.onNodeWithTag("pluginLinkBody").assertTextEquals("Pages wants to open this link in your browser:\nhttps://example.com/a?d=secret")
+        compose.onNodeWithTag("pluginLinkCancel").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("pluginLinkBody").fetchSemanticsNodes().isEmpty() }
+        assertEquals(null, app.nextStartedActivity)
+        send("https://example.com/c")
+        await("pluginLinkBody")
+        compose.onNodeWithTag("pluginLinkOpen").performClick()
+        assertEquals("https://example.com/c", app.nextStartedActivity?.data?.toString())
+    }
 }

@@ -13,9 +13,10 @@ const FRAME_META = '<!--penmoss-frame-->';
  * The CSP of a frame with `grant`. Scripts and styles may be inline or from the frame's own
  * blob: URLs; nothing loads from or reaches anywhere but the hosts it was granted. It runs
  * sandboxed even if opened on its own (`sandbox`), can't post a form or change its base URL
- * away from the runner, and shows a page frame only with the contentFrames permission.
+ * away from the runner, and shows a page frame only with the contentFrames permission: the
+ * runner's own path, never anything else its origin serves (on the relay, the app; A1820).
  */
-export function frameCsp(grant: FrameGrant, runnerOrigin: string): string {
+export function frameCsp(grant: FrameGrant, runnerOrigin: string, runnerPath = '/'): string {
   const hosts = grant.network.map((host) => `https://${host}`).join(' ');
   const from = (...sources: string[]) => [...sources, hosts].filter(Boolean).join(' ');
   return [
@@ -27,7 +28,7 @@ export function frameCsp(grant: FrameGrant, runnerOrigin: string): string {
     `media-src ${from('blob:', 'data:')}`,
     `connect-src ${from('blob:', 'data:')}`,
     'worker-src blob:',
-    `frame-src ${grant.frames ? runnerOrigin : "'none'"}`,
+    `frame-src ${grant.frames ? `${runnerOrigin}${runnerPath}` : "'none'"}`,
     "form-action 'none'",
     `base-uri ${runnerOrigin}`,
     'sandbox allow-scripts',
@@ -62,7 +63,7 @@ export async function serveRunner(
     // A custom scheme's origin is opaque to URL (`penmoss-frame:`): its scheme and host instead.
     headers: {
       ...headers,
-      'Content-Security-Policy': frameCsp(grant, `${url.protocol}//${url.host}`),
+      'Content-Security-Policy': frameCsp(grant, `${url.protocol}//${url.host}`, url.pathname),
     },
   });
 }

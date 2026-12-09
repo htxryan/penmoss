@@ -44,7 +44,10 @@ export interface StartedFrame {
 
 export class FrameHost {
   private readonly issued = new Map<string, FrameSpec>();
-  private readonly started = new Map<string, { port: MessagePort; frame: StartedFrame }>();
+  private readonly started = new Map<
+    string,
+    { port: MessagePort; frame: StartedFrame; source: Window }
+  >();
 
   constructor(private readonly target: Window) {
     target.addEventListener('message', this.onMessage);
@@ -81,15 +84,19 @@ export class FrameHost {
     const spec = this.issued.get(token);
     const source = event.source as Window | null;
     if (!spec || !source) return;
-    // A frame that reloads says hello again: its old port goes, and it starts afresh.
-    this.started.get(token)?.port.close();
+    // A frame that reloads says hello again from the same window: its old port goes, and it
+    // starts afresh. Another window with the same URL (a viewer framing its page's runner
+    // twice) is refused: the first to start keeps the token (A1820).
+    const before = this.started.get(token);
+    if (before && before.source !== source) return;
+    before?.port.close();
     const channel = new MessageChannel();
     const port = channel.port1;
     const frame: StartedFrame = {
       emit: (name, data) => port.postMessage({ event: name, data }),
       close: () => this.forget(token),
     };
-    this.started.set(token, { port, frame });
+    this.started.set(token, { port, frame, source });
     port.onmessage = (message: MessageEvent) => {
       if (isCall(message.data)) void this.answer(port, spec, message.data);
     };

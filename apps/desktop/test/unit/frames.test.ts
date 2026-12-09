@@ -14,7 +14,7 @@ describe('the runner on the Mac', () => {
     expect(response.status).toBe(200);
     const csp = response.headers.get('content-security-policy') ?? '';
     expect(csp).toContain('connect-src blob: data: https://api.example.com');
-    expect(csp).toContain('frame-src penmoss-frame://runner;');
+    expect(csp).toContain('frame-src penmoss-frame://runner/frame;');
     expect(csp).toContain('sandbox allow-scripts');
     expect(await response.text()).toContain(signed!.token);
   });

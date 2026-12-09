@@ -88,15 +88,20 @@ describe('the frame host', () => {
     host.dispose();
   });
 
-  it('starts a reloaded frame afresh, and forgets one it was told to', () => {
+  it('starts a reloaded frame afresh, refuses another window with its token, and forgets one it was told to', () => {
     const { host, frame } = setup();
     const forget = host.expect('tok', spec());
     const first = frame();
     first.hello('tok');
-    const again = frame();
-    again.hello('tok');
-    expect(again.got.port).toBeDefined();
-    expect(again.got.port).not.toBe(first.got.port);
+    const port = first.got.port;
+    // The same window, reloaded: a new port.
+    first.hello('tok');
+    expect(first.got.port).toBeDefined();
+    expect(first.got.port).not.toBe(port);
+    // Another window with the same runner URL can't take the frame over (A1820).
+    const copy = frame();
+    copy.hello('tok');
+    expect(copy.got.start).toBeUndefined();
     forget();
     const after = frame();
     after.hello('tok');

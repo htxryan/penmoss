@@ -17,7 +17,7 @@ async function show() {
 }
 
 let timer = 0;
-penmoss.on('item.update', () => {
+penmoss.on('item.files', () => {
   clearTimeout(timer);
   timer = setTimeout(() => void show(), RELOAD_MS);
 });

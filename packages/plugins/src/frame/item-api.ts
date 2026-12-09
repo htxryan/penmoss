@@ -1,9 +1,11 @@
 /**
  * What a plug-in's viewer may ask about the item it was opened for (PEN-296 T3, API v1): its
- * files (list, read, write, delete, rename), its Yjs state and updates both ways, its own
- * storage (`penmoss-data.json`), and the app's toasts, notes and links. Each call is checked
- * here; the frame is trusted with nothing it didn't ask for by name. Every platform's host runs
- * this same code; only what a `ui.*` call does is the platform's ([UiActions]).
+ * files (list, read, write, delete, rename) and which of them others changed, its own storage
+ * (`penmoss-data.json`), and the app's toasts, notes and links. Each call is checked here; the
+ * frame is trusted with nothing it didn't ask for by name. It never gets or sends the item's Yjs:
+ * that holds its comments and what kind it is, which a raw update could read or forge (A1820).
+ * Every platform's host runs this same code; only what a `ui.*` call does is the platform's
+ * ([UiActions]).
  */
 import { FrameError, type Handler, type StartedFrame } from '@penmoss/plugin-runner/host';
 import {
@@ -16,12 +18,33 @@ import {
   writeItemText,
 } from '@penmoss/model/item';
 import { readTitle } from '@penmoss/model/note';
-import * as Y from '@y/y';
+import type * as Y from '@y/y';
 
 /** The frame's own origin for its edits, so its updates aren't echoed back to it. */
 const FRAME_ORIGIN = Symbol('plugin frame');
 
 const STORAGE = 'penmoss-data.json';
+
+/** The longest link a frame may ask to open. */
+const MAX_LINK = 2000;
+
+/** Each file's text or attachment, to tell which ones a change touched. */
+function fileStamps(doc: Y.Doc): Map<string, string> {
+  return new Map(
+    readItemFiles(doc).map((file) => [
+      file.path,
+      file.kind === 'text' ? `t:${file.text}` : `a:${file.attachment}`,
+    ]),
+  );
+}
+
+/** The paths whose file was added, changed or removed between two stamps. */
+function changedPaths(before: Map<string, string>, after: Map<string, string>): string[] {
+  const paths = new Set<string>();
+  for (const [path, stamp] of after) if (before.get(path) !== stamp) paths.add(path);
+  for (const path of before.keys()) if (!after.has(path)) paths.add(path);
+  return [...paths].sort();
+}
 
 function stringParam(params: unknown, name: string): string {
   const value = (params as Record<string, unknown> | null)?.[name];
@@ -67,7 +90,11 @@ export function storageHandlers(doc: Y.Doc): Record<string, Handler> {
   };
 }
 
-/** What the app does for a frame's `ui.*` calls, on each platform; each takes checked values. */
+/**
+ * What the app does for a frame's `ui.*` calls, on each platform; each takes checked values.
+ * `openLink` asks first, naming the link (a frame could otherwise send the item's words to any
+ * site in a URL), and ignores further links while it asks.
+ */
 export interface UiActions {
   readonly toast: (text: string, tone: 'done' | 'error') => void;
   readonly openNote: (id: string) => void;
@@ -92,7 +119,15 @@ function uiHandlers(ui: UiActions): Record<string, Handler> {
     },
     'ui.openLink': (params) => {
       const url = stringParam(params, 'url');
-      if (!/^https?:\/\//i.test(url)) throw new FrameError('bad_request', 'Only web links open');
+      let parsed: URL;
+      try {
+        parsed = new URL(url);
+      } catch {
+        throw new FrameError('bad_request', 'Only web links open');
+      }
+      if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:')
+        throw new FrameError('bad_request', 'Only web links open');
+      if (url.length > MAX_LINK) throw new FrameError('bad_request', 'That link is too long');
       ui.openLink(url);
       return null;
     },
@@ -110,14 +145,20 @@ export function itemApi(
 } {
   const frames = new Set<StartedFrame>();
   let title = readTitle(doc);
-  const onUpdate = (update: Uint8Array, origin: unknown) => {
+  let stamps = fileStamps(doc);
+  const onUpdate = (_update: Uint8Array, origin: unknown) => {
     const now = readTitle(doc);
     if (now !== title) {
       title = now;
       for (const frame of frames) frame.emit('item.meta', { title: now });
     }
-    if (origin === FRAME_ORIGIN) return;
-    for (const frame of frames) frame.emit('item.update', update);
+    if (frames.size === 0) return;
+    const next = fileStamps(doc);
+    const paths = changedPaths(stamps, next);
+    stamps = next;
+    // Its own writes aren't news to it; a change outside the files (comments) isn't its to see.
+    if (origin === FRAME_ORIGIN || paths.length === 0) return;
+    for (const frame of frames) frame.emit('item.files', { paths });
   };
   doc.on('update', onUpdate);
   const handlers: Record<string, Handler> = {
@@ -146,25 +187,16 @@ export function itemApi(
       fileCall(() => renameItemFile(doc, from, to, FRAME_ORIGIN));
       return null;
     },
-    'item.state': () => Y.encodeStateAsUpdate(doc),
-    'item.update': (params) => {
-      const update = (params as { update?: unknown } | null)?.update;
-      if (!(update instanceof Uint8Array))
-        throw new FrameError('bad_request', 'update must be bytes');
-      try {
-        Y.applyUpdate(doc, update, FRAME_ORIGIN);
-      } catch {
-        throw new FrameError('bad_request', 'That update doesn’t apply to this item');
-      }
-      return null;
-    },
     ...storageHandlers(doc),
     ...uiHandlers(ui),
     'frame.problem': () => null,
   };
   return {
     handlers,
-    started: (frame) => frames.add(frame),
+    started: (frame) => {
+      if (frames.size === 0) stamps = fileStamps(doc);
+      frames.add(frame);
+    },
     dispose: () => {
       doc.off('update', onUpdate);
       frames.clear();

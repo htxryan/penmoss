@@ -61,12 +61,12 @@ Each viewer and panel runs in a frame sealed off from Penmoss: no cookies, stora
 | `frames.page`                                                          | A frame URL showing the item's own files. Needs `contentFrames`. |
 | `ui.toast` `{ text }`, `ui.openNote` `{ id }`, `ui.openLink` `{ url }` | What they say.                                                   |
 
-| Event         | When                                          |
-| ------------- | --------------------------------------------- |
-| `item.update` | Someone else changed the item (a Yjs update). |
-| `item.meta`   | The item was renamed: `{ title }`.            |
-| `comments`    | Its threads changed.                          |
-| `command`     | One of its commands ran: `{ id }`.            |
-| `theme`       | The app's theme changed.                      |
+| Event        | When                                         |
+| ------------ | -------------------------------------------- |
+| `item.files` | Someone else changed its files: `{ paths }`. |
+| `item.meta`  | The item was renamed: `{ title }`.           |
+| `comments`   | Its threads changed.                         |
+| `command`    | One of its commands ran: `{ id }`.           |
+| `theme`      | The app's theme changed.                     |
 
 A refused call rejects with an error whose `code` is `not_allowed` and whose message names the permission it needs.

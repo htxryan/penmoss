@@ -46,7 +46,8 @@ describe('a frame’s grant', () => {
       'api.example.com',
       '*.example.com',
       'tiles.example.co.uk:8443',
-      'localhost:3000',
+      '*.example.co.uk',
+      'my-app.workers.dev',
     ]) {
       expect(validNetworkHost(host)).toBe(true);
     }
@@ -57,6 +58,16 @@ describe('a frame’s grant', () => {
       "x.org 'unsafe-inline'",
       'x.org;script-src *',
       '',
+      // Local and Penmoss's own names (A1820).
+      'localhost:3000',
+      'printer.local',
+      'penmoss-frame.invalid',
+      'appassets.androidplatform.net',
+      'db.internal',
+      // A wildcard over a whole public suffix is anyone's site.
+      '*.co.uk',
+      '*.workers.dev',
+      '*.github.io',
     ]) {
       expect(validNetworkHost(host)).toBe(false);
     }
@@ -69,9 +80,10 @@ describe('a frame’s grant', () => {
     expect(csp).toContain("frame-src 'none'");
     expect(csp).toContain('sandbox allow-scripts');
     expect(csp).toContain('base-uri penmoss-frame://runner');
-    expect(frameCsp(grant({ network: [], frames: true }), 'https://relay.example')).toContain(
-      'frame-src https://relay.example',
-    );
+    // Only the runner's own path: on the relay its origin is the app's (A1820).
+    expect(
+      frameCsp(grant({ network: [], frames: true }), 'https://relay.example', '/app/frame'),
+    ).toContain('frame-src https://relay.example/app/frame;');
     expect(frameCsp(grant({ network: [] }), 'x')).toContain('connect-src blob: data:;');
   });
 

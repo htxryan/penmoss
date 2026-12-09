@@ -12,6 +12,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Stable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
@@ -30,6 +31,7 @@ import app.penmoss.engine.bridge.PluginPanel
 import app.penmoss.engine.bridge.PluginProtocol
 import app.penmoss.engine.bridge.ToEditor
 import app.penmoss.engine.bridge.ToPlugin
+import app.penmoss.ui.common.ConfirmDialog
 import app.penmoss.ui.common.Said
 import app.penmoss.ui.common.SnackbarTone
 import app.penmoss.ui.common.readableTheme
@@ -58,6 +60,9 @@ internal class PluginItemPage(val graph: NotebookGraph, val id: String) {
 
     /** The Comments sheet is open. */
     var comments by mutableStateOf(false)
+
+    /** The link a frame asked to open, while Open Link? asks (A1820); others meanwhile are dropped. */
+    var link by mutableStateOf<String?>(null)
 
     fun showPanel(next: String?) {
         panel = next
@@ -121,7 +126,7 @@ internal fun PluginItemView(
                         }
                         is FromPlugin.Toast -> say(Said(own.text, if (own.error) SnackbarTone.Error else SnackbarTone.Done))
                         is FromPlugin.OpenNote -> onOpenNote(own.id)
-                        is FromPlugin.OpenLink -> EditorWebView.openExternally(context, Uri.parse(own.url))
+                        is FromPlugin.OpenLink -> if (page.link == null) page.link = own.url
                         is FromPlugin.Compose -> {
                             page.comments = true
                             controller.comments.startDraft(DraftSource.NOTE)
@@ -142,5 +147,30 @@ internal fun PluginItemView(
             ).also { page.view = it }
         },
         modifier = Modifier.fillMaxSize().testTag("pluginItemViewer"),
+    )
+    page.link?.let { url ->
+        val context = LocalContext.current
+        OpenLinkDialog(plugin.name, url, onOpen = {
+            page.link = null
+            EditorWebView.openExternally(context, Uri.parse(url))
+        }) { page.link = null }
+    }
+}
+
+/** Open Link? (A1820): a plug-in's link opens only once you've seen where it goes, as on the Mac. */
+@Composable
+internal fun OpenLinkDialog(name: String, url: String, onOpen: () -> Unit, onCancel: () -> Unit) {
+    ConfirmDialog(
+        title = "Open Link?",
+        body = "$name wants to open this link in your browser:\n$url",
+        confirmLabel = "Open",
+        confirmEvent = "plugin.open-link.confirm",
+        cancelEvent = "plugin.open-link.cancel",
+        onConfirm = onOpen,
+        onDismiss = onCancel,
+        bodyTag = "pluginLinkBody",
+        confirmTag = "pluginLinkOpen",
+        cancelTag = "pluginLinkCancel",
+        dialog = "pluginOpenLink",
     )
 }

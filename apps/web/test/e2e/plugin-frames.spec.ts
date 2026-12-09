@@ -47,7 +47,7 @@ p.on('theme', (t) => { document.getElementById('theme').textContent = t.dark ? '
 const list = await p.call('item.files.list');
 show(list.map((f) => f.path));
 document.getElementById('said').textContent = await p.call('item.files.read', { path: 'card.md' });
-p.on('item.update', async () => {
+p.on('item.files', async () => {
   document.getElementById('said').textContent = await p.call('item.files.read', { path: 'card.md' });
 });
 p.on('command', (c) => { document.getElementById('said').textContent = 'ran ' + c.id; });
@@ -57,6 +57,7 @@ p.on('comments', showCount);
 window.compose = () => p.call('comments.compose');
 window.reveal = async () => { const [t] = await p.call('comments.list'); return p.call('comments.reveal', { thread: t.id }); };
 document.body.dataset.ready = 'yes';
+window.link = (url) => p.call('ui.openLink', { url });
 window.write = async (text) => {
   await p.call('item.files.write', { path: 'card.md', text });
   document.getElementById('said').textContent = await p.call('item.files.read', { path: 'card.md' });
@@ -87,6 +88,9 @@ await tryIt('topNavigate', () => { window.top.location.href = 'https://example.c
 await tryIt('readNotes', () => window.penmoss.call('notes.read', { id: '01JC4Z8Q6V3M2N7K5T1R9XWB4D' }));
 await tryIt('readBases', () => window.penmoss.call('bases.list'));
 await tryIt('pageFrame', () => window.penmoss.call('frames.page', { entry: 'index.html' }));
+// The item's Yjs holds its comments and its kind: a frame never gets it or sends it (A1820).
+await tryIt('itemState', () => window.penmoss.call('item.state'));
+await tryIt('itemUpdate', () => window.penmoss.call('item.update', { update: new Uint8Array([0, 0]) }));
 await tryIt('frameWeb', () => new Promise((ok, no) => { const f = document.createElement('iframe'); f.src = 'https://example.com/'; f.onload = () => { try { ok(f.contentWindow.location.href); } catch (e) { no(e); } }; document.body.append(f); setTimeout(() => no(new Error('timeout')), 3000); }));
 document.getElementById('out').textContent = JSON.stringify(out);
 document.body.dataset.ready = 'yes';
@@ -232,6 +236,33 @@ test('a plug-in’s viewer opens its item in a sandboxed frame and edits it thro
   await expect(frame.locator('#title')).toHaveText('Renamed Card');
   // Its origin is opaque: nothing of the app's.
   expect(await inner!.evaluate(() => self.origin)).toBe('null');
+  // A link it opens asks first, naming it; another meanwhile is dropped (A1820).
+  const link = (url: string) =>
+    inner!.evaluate(
+      (to) => (window as unknown as { link: (u: string) => Promise<unknown> }).link(to),
+      url,
+    );
+  const opened: string[] = [];
+  page.context().on('page', (popup) => opened.push(popup.url()));
+  await page
+    .context()
+    .route('https://example.com/**', (route) =>
+      route.fulfill({ body: 'Example', contentType: 'text/plain' }),
+    );
+  await link('https://example.com/a?d=secret');
+  await link('https://example.com/b');
+  const ask = page.getByTestId('plugin-link-dialog');
+  await expect(ask.getByRole('heading', { name: 'Open Link?' })).toBeVisible();
+  await expect(ask.getByTestId('plugin-link')).toHaveText('https://example.com/a?d=secret');
+  await ask.getByRole('button', { name: 'Cancel' }).click();
+  await expect(ask).toBeHidden();
+  await link('https://example.com/c');
+  await expect(ask.getByTestId('plugin-link')).toHaveText('https://example.com/c');
+  const popup = page.context().waitForEvent('page');
+  await ask.getByRole('button', { name: 'Open' }).click();
+  await (await popup).waitForLoadState();
+  await expect(ask).toBeHidden();
+  expect(opened.map((url) => new URL(url).pathname)).toEqual(['/c']);
   expect(errors).toEqual([]);
 });
 
@@ -243,7 +274,7 @@ test('a hostile viewer can’t reach the app, the network, the notes or the wind
     string,
     string
   >;
-  expect(Object.keys(out)).toHaveLength(14);
+  expect(Object.keys(out)).toHaveLength(16);
   for (const [name, result] of Object.entries(out))
     expect(`${name}: ${result}`).toBe(`${name}: blocked`);
   // The app is still where it was.

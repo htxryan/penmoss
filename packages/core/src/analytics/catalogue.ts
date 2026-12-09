@@ -379,6 +379,7 @@ export const DIALOG_NAMES: readonly string[] = [
   'pluginRemove',
   // Android's actions sheet and Rename dialog for a plug-in's item (the Mac's are a menu and a field).
   'pluginItemActions',
+  'pluginOpenLink',
   'pluginRename',
   // A tag's description (A1677): its menu, the description, Generate All, no provider.
   'tagMenu',
@@ -1213,6 +1214,8 @@ export const CLICK_NAMES: readonly string[] = [
   'plugin.turn-on.confirm',
   'plugin.remove.cancel',
   'plugin.remove.confirm',
+  'plugin.open-link.cancel',
+  'plugin.open-link.confirm',
   // A plug-in's panel's tab beside its item (PEN-296 T3); which panel is never recorded.
   'plugin.panel.toggle',
   'base.cell.check',

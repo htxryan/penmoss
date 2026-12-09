@@ -474,6 +474,7 @@ export class PluginHost {
         nonce: id,
       },
       RUNNER_ORIGIN,
+      '/frame',
     );
     const ready = new Promise<void>((resolve) => this.registering.set(id, resolve));
     this.post({

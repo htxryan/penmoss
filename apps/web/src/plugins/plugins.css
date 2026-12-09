@@ -78,3 +78,9 @@
 .plugins-note {
   margin: 8px 0 24px;
 }
+
+/* Open Link?'s link, in full however long (A1820). */
+.plugin-link {
+  overflow-wrap: anywhere;
+  color: var(--pm-muted);
+}
