@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -72,15 +73,16 @@ class PluginScreensTest {
     private val page = "01JPAGE0000000000000000000"
 
     private val api = object : NotebookApi by HttpPenmossApi("http://127.0.0.1:9/", OkHttpClient()) {
-        /** The contract's answer, with Pages and Timeline as this phone's states say (the web's rules). */
+        /** The contract's answer, with each plug-in as this phone's states say (the web's rules). */
         override suspend fun plugins(states: String): PluginsSummary {
             asked += states
             val state = Json.parseToJsonElement(states).jsonObject
             fun on(id: String) = state[id]?.jsonObject?.get("on")?.jsonPrimitive?.boolean
             return contract.copy(
                 plugins = contract.plugins.filter { it.folder == null || it.folder !in removed }.map { plugin ->
-                    when (plugin.id) {
-                        "app.penmoss.pages" -> plugin.copy(status = if (on(plugin.id) == false) "off" else "on")
+                    when {
+                        // Penmoss's own are on until turned off.
+                        plugin.shipped -> plugin.copy(status = if (on(plugin.id) == false) "off" else "on")
                         else -> {
                             val allowed = state[plugin.id]?.jsonObject?.get("network")?.jsonArray?.map { it.jsonPrimitive.content }.orEmpty()
                             plugin.copy(
@@ -135,8 +137,8 @@ class PluginScreensTest {
 
     @Test
     fun theEnginePagesAnswerDecodesAndEachKindHasAnIcon() {
-        assertEquals(listOf("app.penmoss.pages", "com.example.timeline"), contract.plugins.map { it.id })
-        assertEquals(listOf("on", "paused"), contract.plugins.map { it.status })
+        assertEquals(listOf("app.penmoss.pages", "app.penmoss.excalidraw", "com.example.timeline"), contract.plugins.map { it.id })
+        assertEquals(listOf("on", "on", "paused"), contract.plugins.map { it.status })
         assertEquals(listOf("odd"), contract.broken.map { it.folder })
         assertEquals("New Page…", contract.plugins[0].kinds.single().newTitle)
         // Every kind's icon is one the phone draws, never the fallback by accident.
@@ -177,7 +179,9 @@ class PluginScreensTest {
         showSettings()
         compose.onNodeWithText("In This Notebook").assertExists()
         compose.onNodeWithTag("pluginRow-app.penmoss.pages").assertIsOn()
-        compose.onNodeWithText("Comes with Penmoss.", substring = true).assertExists()
+        // Pages and Excalidraw both come with Penmoss.
+        assertEquals(2, compose.onAllNodesWithText("Comes with Penmoss.", substring = true).fetchSemanticsNodes().size)
+        compose.waitUntil(5_000) { runCatching { compose.onNodeWithTag("pluginRow-app.penmoss.excalidraw").assertIsOn() }.isSuccess }
         // Pages comes with Penmoss: it can be turned off, never removed.
         compose.onAllNodesWithTag("pluginRemove-app.penmoss.pages").fetchSemanticsNodes().let { assertTrue(it.isEmpty()) }
         compose.onNodeWithTag("pluginRow-com.example.timeline").assertIsOff()
