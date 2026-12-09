@@ -3,18 +3,13 @@ title: Pages and Plug-Ins
 description: Pages, small web apps kept in your notebook, and plug-ins that add new kinds of items or blocks, each turned on on each device.
 ---
 
-A plug-in adds a kind of item to your notebooks, or a kind of block to your notes. Two come with Penmoss:
-
-- **Pages:** a page is a small web app, its HTML, CSS and JavaScript kept in your notebook as one item.
-- **Excalidraw:** [drawings](/docs/editor/#drawings).
-
 ## Pages
 
 1. Choose **New Page…** in a folder's menu.
 2. In **Describe It**, say what the page should be, for example "a five-day weather forecast for Austin".
-3. In **Send To…**, pick an agent session, then **Create Page**. The agent builds the page while you watch. Ask it for changes in a comment on the page, on lines you select in **Source**, or on an element you pick with **Comment on an Element**.
+3. In **Send To…**, pick an [agent session](/docs/agents/), then **Create Page**.
 
-Leave **Describe It** empty to write the page yourself in **Source**. To start an agent session, see [Agents](/docs/agents/).
+To ask the agent for changes, comment on the page, on lines in **Source**, or on an element.
 
 A page's `page.json` takes:
 
@@ -25,7 +20,7 @@ A page's `page.json` takes:
 | `permissions` | Your notebook's data it reads: any of `"bases"`, `"notes"`, `"tags"`. |
 | `network`     | The sites it reaches, such as `["api.open-meteo.com"]`.               |
 
-The first time a page asks for `permissions` or `network`, Penmoss asks you to **Allow** or **Don't Allow** it. Your answer holds for that page on that device. To change it, choose **Page Permissions…** in the page's menu.
+Your answer to a page's request for `permissions` or `network` holds for that page on that device. To change it, choose **Page Permissions…** in the page's menu.
 
 A page reads what it was allowed with:
 
@@ -44,10 +39,6 @@ A call for something not allowed fails with a `NotAllowed` error.
 
 1. In **Settings → Plug-Ins**, choose **Install from GitHub…** and pick or paste a repository.
 2. On each device, turn it on.
-
-Penmoss takes the latest release's `penmoss-plugin.zip`, or else the repository's default branch, up to 20 MB. Its `penmoss-plugin.json` goes at the top, or in its one top folder. A plug-in with the same id as one you have installs only from that one's repository.
-
-A plug-in's folder, with its `penmoss-plugin.json`, can also go straight into the notebook's `.penmoss/plugins/` folder.
 
 ## What a plug-in can reach
 

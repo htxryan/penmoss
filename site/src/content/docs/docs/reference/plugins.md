@@ -1,9 +1,9 @@
 ---
 title: Build a Plug-In
-description: A plug-in's manifest, the files it runs from, and the calls and events its frames have.
+description: A plug-in's manifest, the files it runs from, the calls and events its frames have, and how to publish it.
 ---
 
-A plug-in is a folder: a `penmoss-plugin.json` and the web files it shows. To try one, [add it to a notebook](/docs/plugins/#add-a-plug-in-to-a-notebook).
+A plug-in is a folder: a `penmoss-plugin.json` and the web files it shows.
 
 ## The manifest
 
@@ -144,3 +144,9 @@ A tool is a JavaScript module whose default export takes the input and returns t
 | A block  | `{ source, args }`                                              | `{ text, source }`                                              |
 
 Any other answer is given to the agent as text or JSON.
+
+## Publish it
+
+[htxryan/penmoss-sample-plugin](https://github.com/htxryan/penmoss-sample-plugin) is a small one to start from.
+
+**Install from GitHub…** takes the latest release's `penmoss-plugin.zip`, or else the repository's default branch, up to 20 MB, with `penmoss-plugin.json` at the top or in its one top folder. An update installs only from the repository the plug-in came from. To try one without GitHub, put its folder in the notebook's [`.penmoss/plugins/`](/docs/reference/notebook-format/#the-penmoss-folder).
