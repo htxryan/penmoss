@@ -1,0 +1,15 @@
+/*
+ * The drawing editor's canvas (PEN-28), inside its plug-in's frame (PEN-296 T11): Excalidraw
+ * fills the frame, which the app shows under its own bar.
+ */
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+/* Excalidraw's libraries are not part of Penmoss's drawings (PEN-28): no Library button. */
+.default-sidebar-trigger {
+  display: none;
+}

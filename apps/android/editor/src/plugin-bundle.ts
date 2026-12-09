@@ -1,7 +1,6 @@
 /**
- * A shipped plug-in's frame files on the phone (PEN-296 T4): its `app/` folder, built into the
- * APK beside this page as the web app builds them into its own (each file an asset of the build,
- * fetched from the page's origin when a frame opens). A notebook plug-in's come from the app.
+ * A plug-in's frame files on the phone (PEN-296 T4, P11): a shipped plug-in's `app/` folder is in
+ * the APK beside this page, loaded by URL; a notebook plug-in's come from the app.
  */
 import { fromBase64 } from 'lib0/buffer';
 
@@ -10,12 +9,6 @@ const MANIFESTS = import.meta.glob<{ readonly id: string }>(
   '../../../../plugins/*/penmoss-plugin.json',
   { eager: true, import: 'default' },
 );
-
-/** Each shipped plug-in's frame files, as the URLs the build gave them. */
-const FILES = import.meta.glob<string>('../../../../plugins/*/app/**', {
-  query: '?url',
-  import: 'default',
-});
 
 const FOLDER = /\/plugins\/([^/]+)\//;
 
@@ -26,22 +19,13 @@ function shippedFolder(id: string): string | null {
   return null;
 }
 
-/** A shipped plug-in's frame files by their path inside its `app/` folder. */
-export async function shippedBundle(id: string): Promise<Map<string, Uint8Array>> {
+/**
+ * A shipped plug-in's folder in the APK, beside this page (`…/assets/editor/plugins/<folder>/`,
+ * vite.config.ts copies it there): its frames load its files by URL (P11).
+ */
+export function shippedAssets(id: string): string | null {
   const folder = shippedFolder(id);
-  const files = new Map<string, Uint8Array>();
-  if (!folder) return files;
-  const prefix = `/plugins/${folder}/app/`;
-  await Promise.all(
-    Object.entries(FILES).map(async ([path, load]) => {
-      const at = path.indexOf(prefix);
-      if (at < 0) return;
-      const response = await fetch(await load());
-      if (!response.ok) throw new Error(`The app is missing ${path.slice(at + prefix.length)}.`);
-      files.set(path.slice(at + prefix.length), new Uint8Array(await response.arrayBuffer()));
-    }),
-  );
-  return files;
+  return folder ? new URL(`plugins/${folder}/`, document.baseURI).href : null;
 }
 
 /** A notebook plug-in's files as the app sent them. */

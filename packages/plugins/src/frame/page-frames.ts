@@ -36,6 +36,8 @@ export type FrameSigner = (request: {
   readonly kind: 'plugin' | 'page';
   readonly network: readonly string[];
   readonly frames: boolean;
+  /** A shipped plug-in's folder on the app's origin, its files loaded by URL (P11). */
+  readonly assets?: string;
 }) => Promise<{ readonly url: string; readonly token: string } | null>;
 
 /** What a platform gives its frames: its host, its signer, its theme and attachments' bytes. */

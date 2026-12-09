@@ -50,7 +50,7 @@ import type { Fragment, Node as PMNode, ResolvedPos } from '@tiptap/pm/model';
 import type { EditorState, Transaction } from '@tiptap/pm/state';
 import { AddMarkStep, RemoveMarkStep, ReplaceStep } from '@tiptap/pm/transform';
 import { isRemoteTransaction } from './collab/binding';
-import { drawingOf } from './extensions/drawing';
+import { isBlockPicture } from './extensions/drawing';
 
 const LISTS: Readonly<Record<string, 'b' | 'n' | 't'>> = {
   bulletList: 'b',
@@ -94,7 +94,7 @@ function blockInfo(node: PMNode): BlockInfo {
     case 'paragraph': {
       if (node.childCount === 1) {
         const only = node.firstChild!;
-        if (only.type.name === 'image') return { kind: drawingOf(only) ? 'drawing' : 'image' };
+        if (only.type.name === 'image') return { kind: isBlockPicture(only) ? 'drawing' : 'image' };
         if (only.type.name === 'attachment') return { kind: 'file' };
       }
       return { kind: 'p', chars: measure(node) };

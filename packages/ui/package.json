@@ -21,11 +21,7 @@
     "./theme": "./src/theme/index.ts",
     "./theme/builtins": "./src/theme/builtins.ts",
     "./theme/css": "./src/theme/css.ts",
-    "./app/*": "./src/app/*",
-    "./drawing/DrawingCanvas": "./src/drawing/DrawingCanvas.tsx",
-    "./drawing/scene": "./src/drawing/scene.ts",
-    "./drawing/font-faces": "./src/drawing/font-faces.ts",
-    "./excalidraw-assets": "./excalidraw-assets.ts"
+    "./app/*": "./src/app/*"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p .",
@@ -33,7 +29,6 @@
     "budgets": "PENMOSS_BUDGETS=1 vitest run"
   },
   "dependencies": {
-    "@excalidraw/excalidraw": "0.18.1",
     "@penmoss/core": "workspace:*",
     "d3-force": "3.0.0",
     "react": "19.3.1"

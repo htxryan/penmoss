@@ -71,27 +71,49 @@ import {
   STORE_PICTURE_MS,
 } from './host-support';
 import { HostBase } from './host-base';
-import { androidDrawings, type AndroidDrawings } from './drawings';
+import { androidBlocks, type AndroidBlocks } from './blocks';
+import { AndroidFrames } from './frame-signer';
+import type { ToPlugin } from './plugin-protocol';
+import { FrameHost } from '@penmoss/plugin-runner/host';
+import { followTheme, frameTheme } from '@penmoss/plugins/frame';
+import { COLOUR_TOKENS } from '@penmoss/ui/theme';
+import { fromBase64 } from 'lib0/buffer';
+
+const COLOURS = COLOUR_TOKENS.flatMap((token) => token.css);
 
 export abstract class HostServices extends HostBase {
-  /** Drawings' scene files asked of the app, by path (PEN-189). */
-  protected readonly scenes = new Map<string, Array<(text: string | null) => void>>();
+  /** Blocks' source files asked of the app, by path (PEN-189; PEN-296 T10). */
+  protected readonly scenes = new Map<string, Array<(data: string | null) => void>>();
+
+  /** Block editors' frames (P12): made here, served by the app at the runner's origin. */
+  private readonly frames = new AndroidFrames((message) => this.postPlugin(message));
+  private frameHost: FrameHost | null = null;
+
+  /** The page's frame host, made the first time a block's editor opens; frames follow the theme. */
+  private framesHost(): FrameHost {
+    if (this.frameHost) return this.frameHost;
+    const made = new FrameHost(window);
+    this.frameHost = made;
+    followTheme(document.documentElement, COLOURS, (theme) => made.broadcast('theme', theme));
+    return made;
+  }
 
   /**
-   * Drawings (PEN-189): Excalidraw over the open note, under the note screen's drawing bar; the
-   * scene comes from the app and both files go back to it as any file does.
+   * Plug-in blocks (PEN-296 T10), drawings among them (PEN-189): each in its plug-in's editor over
+   * the open note, under the note screen's drawing bar; the source comes from the app and both
+   * files go back to it as any file does.
    */
-  protected readonly drawings: AndroidDrawings = androidDrawings({
-    scene: (link) => {
+  protected readonly pluginBlocks: AndroidBlocks = androidBlocks({
+    source: (link) => {
       const noteId = this.current?.noteId;
       // The note may link it from a folder (`../attachments/…`); the app keeps it at the top.
       const found = parseAttachmentPath(link);
-      if (!noteId || found?.ext !== 'excalidraw') return Promise.resolve(null);
-      const path = `attachments/${found.sha256}.excalidraw`;
-      return new Promise<string | null>((resolve) => {
-        const answer = (text: string | null) => {
+      if (!noteId || !found) return Promise.resolve(null);
+      const path = `attachments/${found.sha256}.${found.ext}`;
+      return new Promise<Uint8Array | null>((resolve) => {
+        const answer = (data: string | null) => {
           clearTimeout(timer);
-          resolve(text);
+          resolve(data === null ? null : fromBase64(data));
         };
         const timer = setTimeout(() => {
           // Given up: a late answer finds nothing waiting.
@@ -117,11 +139,40 @@ export abstract class HostServices extends HostBase {
     },
     shown: (state) => this.post({ v: BRIDGE_VERSION, type: 'drawing', ...state }),
     notice: (message) => this.notice(this.current?.noteId ?? null, message),
+    openLink: (url, pluginId) => {
+      const noteId = this.current?.noteId;
+      if (noteId) this.postPlugin({ v: 1, type: 'ui', noteId, action: 'openLink', url, pluginId });
+    },
+    platform: {
+      host: () => this.framesHost(),
+      sign: this.frames.sign,
+      theme: () => frameTheme(document.documentElement, COLOURS),
+      attachment: () => Promise.resolve(null),
+    },
+    get document() {
+      return document;
+    },
   });
 
-  /** The note's keys go to Excalidraw while it is open over the note. */
+  protected override handlePlugin(message: ToPlugin): void {
+    if (message.type === 'frameReady') this.frames.ready(message.id);
+    else if (message.type === 'blockPlugins' && this.pluginBlocks.setPlugins(message.plugins)) {
+      // The open note's pictures are drawn again: a block's picture is its plug-in's block
+      // while that is on, a plain picture otherwise.
+      const view = this.current?.collab?.editor.view;
+      if (view && !view.isDestroyed) {
+        // New functions for the same views: ProseMirror makes every node view again.
+        const views = Object.entries(view.props.nodeViews ?? {}).map(
+          ([name, make]) => [name, (...args: Parameters<typeof make>) => make(...args)] as const,
+        );
+        view.setProps({ nodeViews: Object.fromEntries(views) });
+      }
+    }
+  }
+
+  /** The note's keys go to a block's editor while it is open over the note. */
   protected override drawingShown(): boolean {
-    return this.drawings.open();
+    return this.pluginBlocks.open();
   }
 
   /**

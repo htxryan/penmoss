@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PluginRegistry } from '../src/registry';
-import { SHIPPED, PAGES_ID } from '../src/shipped';
+import { SHIPPED, PAGES_ID, EXCALIDRAW_ID } from '../src/shipped';
 import {
   forget,
   frameGrant,
@@ -112,7 +112,7 @@ describe('the plug-in registry', () => {
       ],
       {},
     );
-    expect(registry.plugins.map((p) => p.id)).toEqual([PAGES_ID]);
+    expect(registry.plugins.map((p) => p.id)).toEqual([PAGES_ID, EXCALIDRAW_ID]);
     expect(registry.broken.map((b) => [b.folder, b.problems[0]!.field])).toEqual([
       ['bad-json', 'penmoss-plugin.json'],
       ['bad-version', 'version'],
@@ -147,6 +147,8 @@ describe('describeRegistry', () => {
         'Page items, 1 command, 1 agent tool',
         ['Read and Add Comments', 'Show Content of Its Own'],
       ],
+      // Drawings, shipped and on, asking for nothing (PEN-296 T11).
+      [EXCALIDRAW_ID, 'on', 'Excalidraw Diagram blocks', []],
       [
         'com.example.timeline',
         'off',

@@ -5,6 +5,7 @@ import {
   GRANT_TTL_MS,
   newNonce,
   signGrant,
+  signRequest,
   validNetworkHost,
   verifyGrant,
   type FrameGrant,
@@ -105,5 +106,42 @@ describe('a frame’s grant', () => {
     expect(bad.status).toBe(403);
     expect(bad.headers.get('Content-Security-Policy')).toBe("default-src 'none'; sandbox");
     expect(await bad.text()).not.toContain('<script');
+  });
+
+  it('lets only a plug-in’s own UI load from its folder on the app’s origin (P11)', async () => {
+    const k = await key();
+    const assets = 'app://penmoss/plugins/excalidraw/';
+    const signed = await signRequest(
+      k,
+      { kind: 'plugin', network: [], frames: false, assets },
+      NOW,
+    );
+    expect(signed).not.toBeNull();
+    const verified = await verifyGrant(k, new URLSearchParams(signed!.query), NOW);
+    expect(verified?.assets).toBe(assets);
+    const csp = frameCsp(verified!, 'penmoss-frame://runner', '/frame');
+    expect(csp).toContain(`script-src 'unsafe-inline' 'unsafe-eval' blob: ${assets};`);
+    expect(csp).toContain(`font-src blob: data: ${assets};`);
+    expect(csp).toContain(`base-uri penmoss-frame://runner ${assets};`);
+    // A page never loads from the app's files, and the folder must be a plain folder URL.
+    expect(
+      await signRequest(k, { kind: 'page', network: [], frames: false, assets }, NOW),
+    ).toBeNull();
+    for (const bad of [
+      'app://penmoss/plugins/x',
+      'app://penmoss/plugins/../x/',
+      'javascript:alert(1)//',
+      'https://app.example/x/?q=1/',
+      "https://app.example/x'/",
+      'file:///etc/',
+      // The app's own files, never anything but a plug-in's folder.
+      'app://penmoss/',
+      'app://penmoss/assets/',
+    ]) {
+      expect(
+        await signRequest(k, { kind: 'plugin', network: [], frames: false, assets: bad }, NOW),
+        bad,
+      ).toBeNull();
+    }
   });
 });

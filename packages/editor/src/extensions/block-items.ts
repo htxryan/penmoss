@@ -9,7 +9,7 @@ import { NodeSelection, TextSelection, type Transaction } from '@tiptap/pm/state
 import { insertFiles, type FileServices } from './attachment';
 import { CALLOUT_TYPES } from './callout';
 import { IMAGE_TYPES, insertImageFiles, type ImageServices } from './image';
-import { drawingServicesOf, insertDrawing } from './drawing';
+import { blockTypesOf, drawingServicesOf, insertDrawing, type BlockType } from './drawing';
 import { canHaveSymbols, openSymbolPicker } from './line-symbols';
 import { editFormulaAt } from './math';
 import { tableFromHeaders } from './table';
@@ -46,8 +46,6 @@ export interface BlockItem {
   readonly needsLinks?: boolean;
   /** Needs file storage (T13; the slash menu hides it without). */
   readonly needsFiles?: boolean;
-  /** Needs the drawing editor (PEN-28; the slash menu hides it without). */
-  readonly needsDrawings?: boolean;
   /** Offered by the selection toolbar's "Turn into" menu. */
   readonly turnInto?: boolean;
   /** Whether the selection's block is already this kind (for "Turn into"). */
@@ -318,22 +316,6 @@ export const BLOCK_ITEMS: readonly BlockItem[] = [
     insert: (context) => start(context).setNode('codeBlock', { language: 'mermaid' }).run(),
   },
   {
-    // PEN-28: a new drawing, in the drawing editor at once; it goes in the note on Done. The two
-    // diagrams are "Diagram: …" and sit together (R2-15); "draw" and "drawing" still find it.
-    id: 'drawing',
-    label: 'Diagram: Excalidraw',
-    keywords: ['draw', 'drawing', 'sketch', 'whiteboard', 'canvas'],
-    icon: '✎',
-    needsDrawings: true,
-    insert: (context) => {
-      const { editor } = context;
-      if (!drawingServicesOf(editor)) return false;
-      const ok = start(context).run();
-      if (ok) void insertDrawing(editor, editor.state.selection.from);
-      return ok;
-    },
-  },
-  {
     id: 'blockMath',
     label: 'Math Block',
     keywords: ['equation', 'formula', 'latex', 'katex', 'display'],
@@ -502,6 +484,34 @@ export function canTurnInto(editor: Editor): boolean {
   return !table;
 }
 
+/**
+ * A plug-in block's item (PEN-296 T10): a new block, in its plug-in's editor at once; it goes in
+ * the note on Done. Excalidraw's is "Diagram: Excalidraw", beside Mermaid's (A1444).
+ */
+export function blockItem(type: BlockType): BlockItem {
+  return {
+    id: type.item,
+    label: type.insert.title,
+    keywords: type.insert.keywords,
+    icon: '✎',
+    insert: (context) => {
+      const { editor } = context;
+      if (!drawingServicesOf(editor)) return false;
+      const ok = start(context).run();
+      if (ok) void insertDrawing(editor, type, editor.state.selection.from);
+      return ok;
+    },
+  };
+}
+
+/** Every item, with the plug-in blocks on here after the Mermaid diagram. */
+function itemsWithBlocks(editor: Editor): readonly BlockItem[] {
+  const blocks = blockTypesOf(editor).map(blockItem);
+  if (blocks.length === 0) return BLOCK_ITEMS;
+  const at = BLOCK_ITEMS.findIndex((item) => item.id === 'mermaid') + 1;
+  return [...BLOCK_ITEMS.slice(0, at), ...blocks, ...BLOCK_ITEMS.slice(at)];
+}
+
 /** The items to offer for the caret's position and the editor's services. */
 export function availableBlockItems(
   editor: Editor,
@@ -511,12 +521,11 @@ export function availableBlockItems(
 ): readonly BlockItem[] {
   const cell = inlineOnly(editor);
   const embeds = links !== undefined && editor.schema.nodes['embed'] !== undefined;
-  return BLOCK_ITEMS.filter(
+  return itemsWithBlocks(editor).filter(
     (item) =>
       (!item.needsImages || images !== undefined) &&
       (!item.needsLinks || links !== undefined) &&
       (!item.needsFiles || files !== undefined) &&
-      (!item.needsDrawings || drawingServicesOf(editor) !== undefined) &&
       (item.id !== 'embed' || embeds) &&
       (!cell || item.inline),
   );

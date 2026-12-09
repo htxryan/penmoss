@@ -1,0 +1,22 @@
+{
+  "id": "app.penmoss.excalidraw",
+  "name": "Excalidraw",
+  "version": "1.0.0",
+  "api": 1,
+  "description": "Hand-drawn diagrams in your notes, kept as a picture linked to its drawing.",
+  "author": "Penmoss",
+  "homepage": "https://penmoss.app/docs/drawings/",
+  "blocks": [
+    {
+      "id": "excalidraw",
+      "name": "Excalidraw Diagram",
+      "source": "excalidraw",
+      "picture": "svg",
+      "editor": "editor.html",
+      "insert": {
+        "title": "Diagram: Excalidraw",
+        "keywords": ["draw", "drawing", "sketch", "whiteboard", "canvas"]
+      }
+    }
+  ]
+}

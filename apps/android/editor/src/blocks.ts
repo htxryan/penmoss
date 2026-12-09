@@ -1,0 +1,231 @@
+/**
+ * Plug-in blocks on Android (PEN-296 T10, P12; drawings, PEN-189): the editor's `DrawingServices`
+ * for the note's page, as apps/web/src/blocks is the Mac's. The block types are the plug-ins'
+ * that are on here, which the app sends (`blockPlugins`); opening one shows its plug-in's editor,
+ * a runner frame sandboxed to scripts, over the note, under the note screen's drawing bar (its
+ * title, Cancel and Done), whose Done or Cancel comes back as `finish`. Done stores the source and
+ * its picture through the app, as any file, and the note points at the new pair. The frame never
+ * gets the app's bridge: its origin is opaque, and only this page, the main frame, may speak.
+ */
+import type { DrawingFiles, DrawingServices } from '@penmoss/editor';
+import {
+  blockTypes,
+  MANIFEST_FILE,
+  parseManifest,
+  PluginRegistry,
+  SHIPPED,
+  type PluginBlockType,
+  type PluginStates,
+} from '@penmoss/plugins';
+import { startBlockFrame, type FramePlatform } from '@penmoss/plugins/frame';
+import { drawingMissing, DRAWING_EDITOR_UNLOADED } from '@penmoss/core/drawing';
+import { notebookBundle, shippedAssets } from './plugin-bundle';
+import type { BlockPluginEntry } from './plugin-protocol';
+import type { DrawingShown } from './protocol';
+
+/** The app's end of a block: its files, its drawing bar, and the frames' platform. */
+export interface BlockHooks {
+  /** A block's source file, from the phone (null when it isn't there). */
+  source(path: string): Promise<Uint8Array | null>;
+  /** Stores a file of the block; resolves with its attachment path, rejects when it can't. */
+  store(bytes: Uint8Array<ArrayBuffer>, name: string): Promise<string>;
+  shown(state: DrawingShown): void;
+  notice(message: string): void;
+  /** A link the editor of plug-in `pluginId` asked to open, which the app asks about first (A1820). */
+  openLink(url: string, pluginId: string): void;
+  readonly platform: FramePlatform;
+  readonly document: Document;
+}
+
+/** The app's Done or Cancel on its drawing bar. */
+type BlockFinish = 'done' | 'cancel';
+
+export interface AndroidBlocks {
+  readonly services: DrawingServices;
+  /** The app's drawing bar: Done keeps the block, Cancel leaves the note as it was. */
+  finish(action: BlockFinish): void;
+  /** Whether a block's editor is open now. */
+  open(): boolean;
+  /** The plug-ins with blocks that are on here, as the app says; true when the types changed. */
+  setPlugins(entries: readonly BlockPluginEntry[]): boolean;
+}
+
+interface Known {
+  readonly types: readonly PluginBlockType[];
+  /** A notebook plug-in's files, by its id. */
+  readonly files: ReadonlyMap<string, ReadonlyMap<string, Uint8Array>>;
+}
+
+/** The block types of the plug-ins the app says are on, through the web's own rules. */
+function known(entries: readonly BlockPluginEntry[]): Known {
+  const ids = new Set(entries.map((entry) => entry.pluginId));
+  const shipped = SHIPPED.filter((manifest) => ids.has(manifest.id));
+  const files = new Map<string, ReadonlyMap<string, Uint8Array>>();
+  const sources: { folder: string; manifest: string | null }[] = [];
+  const states: Record<string, PluginStates[string]> = {};
+  for (const manifest of SHIPPED) {
+    if (!ids.has(manifest.id)) states[manifest.id] = { on: false, permissions: [], network: [] };
+  }
+  for (const entry of entries) {
+    if (entry.files === null) continue;
+    const bundle = notebookBundle(entry.files);
+    const raw = bundle.get(MANIFEST_FILE);
+    const text = raw ? new TextDecoder().decode(raw) : null;
+    let parsed;
+    try {
+      parsed = text ? parseManifest(JSON.parse(text)) : null;
+    } catch {
+      parsed = null;
+    }
+    if (!parsed?.ok || parsed.manifest.id !== entry.pluginId) continue;
+    files.set(entry.pluginId, bundle);
+    sources.push({ folder: entry.pluginId, manifest: text });
+    // On here, as the app said, allowed what it asks.
+    states[entry.pluginId] = {
+      on: true,
+      permissions: parsed.manifest.permissions,
+      network: parsed.manifest.network,
+    };
+  }
+  return { types: blockTypes(new PluginRegistry(shipped, sources, states)), files };
+}
+
+export function androidBlocks(hooks: BlockHooks): AndroidBlocks {
+  let plugins: Known = { types: [], files: new Map() };
+  /** How the bar's Done or Cancel reaches the editor open now. */
+  let current: { readonly finish: (action: BlockFinish) => void } | null = null;
+  let busy = false;
+
+  const services: DrawingServices = {
+    types: () => plugins.types,
+    async edit(asked, path): Promise<DrawingFiles | null> {
+      if (busy) return null;
+      const type = plugins.types.find((each) => each.id === asked.id);
+      if (!type) return null;
+      busy = true;
+      const title = `${path ? 'Edit' : 'New'} ${type.name}`;
+      let shown = false;
+      let kept: DrawingFiles | null = null;
+      let dispose: (() => void) | null = null;
+      let element: HTMLElement | null = null;
+      try {
+        let source: Uint8Array | null = null;
+        if (path) {
+          source = await hooks.source(path);
+          if (!source) {
+            hooks.notice(drawingMissing('phone'));
+            return null;
+          }
+        }
+        let files: { assets: string } | { files: ReadonlyMap<string, Uint8Array> };
+        if (type.plugin.shipped) {
+          const assets = shippedAssets(type.plugin.id);
+          if (!assets) {
+            hooks.notice(DRAWING_EDITOR_UNLOADED);
+            return null;
+          }
+          files = { assets };
+        } else {
+          files = { files: plugins.files.get(type.plugin.id) ?? new Map() };
+        }
+        const outcome = new Promise<DrawingFiles | null>((resolve) => {
+          let finish: (() => boolean) | null = null;
+          current = {
+            finish: (action) => {
+              // Done before the editor started has nothing to keep; once it has, the frame
+              // answers (a second Done while the first is saved does nothing).
+              if (action === 'cancel' || !finish) resolve(null);
+              else finish();
+            },
+          };
+          void (async () => {
+            const started = await startBlockFrame({
+              platform: hooks.platform,
+              plugin: { id: type.plugin.id, name: type.plugin.manifest.name },
+              grant: { network: type.plugin.manifest.network },
+              ...files,
+              entry: type.block.editor,
+              open: { source, title, dark: hooks.platform.theme().dark },
+              picture: type.picture,
+              actions: {
+                saving: (saving) => hooks.shown({ title, saving }),
+                done: async (result) => {
+                  // Not stored: the frame says why, and stays open, so nothing drawn is lost.
+                  const stored = await hooks.store(result.source.slice(), `drawing.${type.source}`);
+                  const picture = await hooks.store(
+                    result.picture.slice(),
+                    `drawing.${type.picture}`,
+                  );
+                  resolve({
+                    source: stored,
+                    picture,
+                    ...(result.alt ? { alt: result.alt } : {}),
+                  });
+                },
+                cancel: () => resolve(null),
+                status: (text) => {
+                  if (!element) return;
+                  element.setAttribute('aria-description', text);
+                  element.dataset['status'] = text;
+                },
+              },
+              ui: {
+                toast: (text) => hooks.notice(text),
+                openNote: () => undefined,
+                openLink: (url) => hooks.openLink(url, type.plugin.id),
+              },
+            });
+            dispose = started.dispose;
+            if (!started.url) {
+              hooks.notice(DRAWING_EDITOR_UNLOADED);
+              resolve(null);
+              return;
+            }
+            finish = started.finish;
+            const frame = hooks.document.createElement('iframe');
+            frame.setAttribute('sandbox', 'allow-scripts');
+            frame.title = title;
+            frame.dataset['testid'] = 'drawing-editor-frame';
+            frame.dataset['plugin'] = type.plugin.id;
+            // The editor takes the keys at once.
+            frame.addEventListener('load', () => frame.focus());
+            frame.src = started.url;
+            element?.append(frame);
+          })().catch(() => {
+            hooks.notice(DRAWING_EDITOR_UNLOADED);
+            resolve(null);
+          });
+        });
+        element = hooks.document.createElement('div');
+        element.className = 'drawing-editor android-drawing-editor';
+        element.setAttribute('role', 'dialog');
+        element.setAttribute('aria-modal', 'true');
+        element.setAttribute('aria-label', title);
+        element.dataset['testid'] = 'drawing-editor';
+        element.dataset['block'] = type.id;
+        hooks.document.body.append(element);
+        shown = true;
+        hooks.shown({ title, saving: false });
+        kept = await outcome;
+        return kept;
+      } finally {
+        current = null;
+        (dispose as (() => void) | null)?.();
+        element?.remove();
+        if (shown) hooks.shown({ title: null, kept: kept !== null });
+        busy = false;
+      }
+    },
+  };
+
+  return {
+    services,
+    finish: (action) => current?.finish(action),
+    open: () => busy,
+    setPlugins: (entries) => {
+      const before = plugins.types.map((type) => type.id).join('\n');
+      plugins = known(entries);
+      return plugins.types.map((type) => type.id).join('\n') !== before;
+    },
+  };
+}

@@ -118,6 +118,12 @@
           ]
         }
       },
+      "plugins/excalidraw": {
+        "entry": [
+          "src/editor.tsx",
+          "excalidraw-assets.ts"
+        ]
+      },
       "packages/plugin-runner": {
         "entry": [
           "src/runner.ts",

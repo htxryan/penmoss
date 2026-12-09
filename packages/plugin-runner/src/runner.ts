@@ -46,6 +46,7 @@ if (me && host && host !== window) {
 }
 
 async function start(data: Start, port: MessagePort): Promise<void> {
+  if (data.assets) return startFromAssets(data, data.assets, port);
   await ready;
   const files = new Map(data.files.map(([path, bytes]) => [path, bytes] as const));
   const urls = new UrlMap(files);
@@ -91,6 +92,58 @@ async function start(data: Start, port: MessagePort): Promise<void> {
           return;
         }
         void bridge.call('ui.openLink', { url: new URL(href, document.baseURI).href });
+      },
+      true,
+    );
+    document.write(text);
+    document.close();
+  }
+}
+
+/**
+ * A shipped plug-in (P11): its pages load by URL from its folder on the app's origin, which the
+ * frame's CSP allows and nothing else of the app's; relative references resolve there through the
+ * document's base, so a page loads only the files it uses.
+ */
+async function startFromAssets(data: Start, assets: string, port: MessagePort): Promise<void> {
+  const bridge = makeBridge(port, data);
+  Object.defineProperty(window, 'penmoss', { value: bridge, configurable: false, writable: false });
+  await open(data.entry);
+
+  async function open(entry: string): Promise<void> {
+    let html = `<!doctype html><p>${escapeHtml(entry)} isn’t one of this frame’s files.</p>`;
+    try {
+      const response = await fetch(new URL(entry, assets), { credentials: 'omit' });
+      if (response.ok) html = await response.text();
+    } catch {
+      // Not found: the page says so.
+    }
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const base = doc.createElement('base');
+    base.href = new URL(dirOf(entry), assets).href;
+    doc.head.prepend(base);
+    const tokens = doc.createElement('style');
+    tokens.id = 'penmoss-tokens';
+    tokens.textContent = themeCss(data.theme);
+    doc.head.prepend(tokens);
+    doc.documentElement.dataset['theme'] = data.theme.dark ? 'dark' : 'light';
+    const text = `<!doctype html>\n${doc.documentElement.outerHTML}`;
+    document.open();
+    reportProblems(port);
+    document.addEventListener(
+      'click',
+      (event) => {
+        const link = (event.target as Element | null)?.closest?.('a[href]');
+        if (!link || event.defaultPrevented) return;
+        const href = link.getAttribute('href')!;
+        if (href.startsWith('#')) return;
+        event.preventDefault();
+        const url = new URL(href, document.baseURI);
+        if (url.href.startsWith(assets) && typeOf(url.pathname) === 'text/html') {
+          void open(decodeURIComponent(url.pathname.slice(new URL(assets).pathname.length)));
+          return;
+        }
+        void bridge.call('ui.openLink', { url: url.href });
       },
       true,
     );

@@ -145,13 +145,13 @@ export class EditorHost extends HostNoteActions {
         return;
       case 'drawing':
         // The note screen's drawing bar (PEN-189): Done (the back gesture too) or Cancel.
-        this.drawings.finish(message.action);
+        this.pluginBlocks.finish(message.action);
         return;
       case 'drawingScene': {
         if (message.noteId !== this.current?.noteId) return;
         const waiting = this.scenes.get(message.path);
         this.scenes.delete(message.path);
-        for (const done of waiting ?? []) done(message.text);
+        for (const done of waiting ?? []) done(message.data);
         return;
       }
       case 'ime':

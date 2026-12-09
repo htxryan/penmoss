@@ -4,6 +4,7 @@
  * told apart yet, A1511) and theme tokens, and the bridge to the app. Loaded from the APK
  * through WebViewAssetLoader; the `penmossNative` listener exists only there.
  */
+import { encodePlugin, type FromPlugin } from './plugin-protocol';
 import '@penmoss/ui/app/theme/defaults.css';
 import '@penmoss/ui/app/styles.css';
 import '@penmoss/ui/app/blocks.css';
@@ -40,7 +41,9 @@ const postBytes = (bytes: Uint8Array<ArrayBuffer>) =>
       ? bytes.buffer
       : bytes.slice().buffer,
   );
-const host = new EditorHost(elements, post, { postBytes });
+// A block editor's frames and links (PEN-296 T10): the plug-in page's messages, on the same port.
+const postPlugin = (message: FromPlugin) => port?.postMessage(encodePlugin(message));
+const host = new EditorHost(elements, post, { postBytes, postPlugin });
 if (port) {
   port.onmessage = (event) => host.receive(String(event.data));
 }

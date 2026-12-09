@@ -78,6 +78,8 @@ export default {
     '**/dist/**',
     // The app built for a relay (A1710).
     'apps/relay/app-dist/**',
+    // A shipped plug-in's build, copied into each app (A1850).
+    'plugins/*/app/**',
     '**/.wrangler/**',
     'apps/android/**/build/**',
     'apps/android/app/src/main/assets/editor/**',

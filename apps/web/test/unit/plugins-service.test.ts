@@ -62,7 +62,7 @@ describe('the plug-in service', () => {
     expect(other.registryFor('NB1').get('com.example.timeline')?.status).toBe('on');
     service.forget('NB1', 'com.example.timeline');
     service.setNotebookPlugins('NB1', []);
-    expect(service.registryFor('NB1').plugins.map((p) => p.id)).toEqual([PAGES_ID]);
+    expect(service.registryFor('NB1').plugins.map((p) => p.id)).toEqual(SHIPPED.map((m) => m.id));
     expect(changes).toBe(5);
     // Nothing changed: no change.
     service.setNotebookPlugins('NB1', []);
@@ -76,6 +76,6 @@ describe('the plug-in service', () => {
     expect(kindIcon('base', registry)).toBe('base');
     expect(kindIcon(undefined, registry)).toBe('file');
     expect(kindIcon('com.gone/thing', registry)).toBe('file');
-    expect(SHIPPED.map((m) => m.id)).toEqual([PAGES_ID]);
+    expect(SHIPPED.map((m) => m.id)).toEqual([PAGES_ID, 'app.penmoss.excalidraw']);
   });
 });

@@ -126,9 +126,9 @@ export interface EditorState {
 
 /** Messages from the editor to the app. */
 /**
- * What the drawing bar shows: the editor open with its title, and whether Done is being saved
- * (its buttons wait meanwhile); or the editor closed, and whether it kept a drawing (Done, as the
- * Mac's dialog records it).
+ * What the drawing bar shows: a block's editor open with its title, and whether Done is being
+ * saved (its buttons wait meanwhile); or the editor closed, and whether it kept the block (Done,
+ * as the Mac's dialog records it).
  */
 export type DrawingShown =
   | { readonly title: string; readonly saving: boolean }
@@ -147,7 +147,7 @@ export type FromEditor =
    * Cancel. `saving` holds the bar's buttons while Done is saved; `kept` says Done kept a drawing.
    */
   | ({ readonly v: 1; readonly type: 'drawing' } & DrawingShown)
-  /** A drawing's `.excalidraw` file, to open it (PEN-189): the app answers `drawingScene`. */
+  /** A block's source file, to open it (PEN-189; PEN-296 T10): the app answers `drawingScene`. */
   | { readonly v: 1; readonly type: 'drawingScene'; readonly noteId: string; readonly path: string }
   | {
       readonly v: 1;

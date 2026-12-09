@@ -39,7 +39,11 @@ export async function frameRoute(request: Request, kv: KVNamespace): Promise<Res
 /** `POST /app/frame-grant` from the owner's page: the runner URL and token for a grant. */
 export async function frameGrant(request: Request, url: URL, kv: KVNamespace): Promise<Response> {
   const asked = await request.json<unknown>().catch(() => null);
-  const signed = await signRequest(await relayFrameKey(kv), asked);
+  // A shipped plug-in's files load only from this relay's own app (P11).
+  const assets = (asked as { assets?: unknown } | null)?.assets;
+  const own = `${url.origin}/app/plugins/`;
+  const fromHere = assets === undefined || (typeof assets === 'string' && assets.startsWith(own));
+  const signed = fromHere ? await signRequest(await relayFrameKey(kv), asked) : null;
   const headers = { 'content-type': 'application/json', 'cache-control': 'no-store' };
   if (!signed) {
     return new Response(

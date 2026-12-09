@@ -12,7 +12,7 @@ import { startPluginFrame, type FramePlatform } from '@penmoss/plugins/frame';
 import { notePath, navigate } from '../../router';
 import { showToast } from '../../toasts/toasts';
 import { frameHost, frameTheme, signFrame } from './frames';
-import { pluginBundle } from './bundle';
+import { pluginFiles } from './bundle';
 import type { ItemPanelControl } from '../ItemPanel';
 import { frameOpened } from './open-frames';
 import { ConfirmDialog } from '../../shell/ConfirmDialog';
@@ -69,13 +69,13 @@ export function PluginFrame({
     };
     void (async () => {
       try {
-        const files = await pluginBundle(source, plugin);
+        const files = await pluginFiles(source, plugin);
         if (!live) return;
         const started = await startPluginFrame({
           platform,
           plugin: { id: plugin.id, name: plugin.manifest.name },
           grant,
-          files,
+          ...files,
           entry,
           item,
           ui: {
@@ -174,7 +174,7 @@ export function PluginFrame({
 }
 
 /** Open Link? (A1820): a plug-in's link opens only once you've seen where it goes. */
-function OpenLinkDialog({
+export function OpenLinkDialog({
   name,
   link,
   onCancel,

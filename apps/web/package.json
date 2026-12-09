@@ -15,7 +15,6 @@
     "budgets": "PENMOSS_BUDGETS=1 vitest run"
   },
   "dependencies": {
-    "@excalidraw/excalidraw": "0.18.1",
     "@lucide/icons": "1.70.0",
     "@penmoss/core": "workspace:*",
     "@penmoss/editor": "workspace:*",

@@ -93,8 +93,8 @@ const imageShortcut = () =>
 
 /**
  * The image node; without services, attachment images show their alt text. A picture that is a
- * drawing (an SVG linked to its Excalidraw scene, PEN-28) shows as a drawing block, which opens
- * in `drawings`' editor.
+ * plug-in's block (a picture linked to its source, PEN-28, PEN-296 T10) shows as a block, which
+ * opens in its plug-in's editor through `drawings`, when that plug-in is on here.
  */
 export function imageExtension(services?: ImageServices, drawings?: DrawingServices) {
   const spec = nodeSpecs.image;
@@ -108,10 +108,14 @@ export function imageExtension(services?: ImageServices, drawings?: DrawingServi
     renderHTML: ({ HTMLAttributes }) => ['img', HTMLAttributes],
     addNodeView:
       () =>
-      ({ node, view, getPos }) =>
-        drawingOf(node)
-          ? new DrawingView(node, view, getPos, services, drawings)
-          : new ImageView(node, view, getPos, services),
+      ({ node, view, getPos }) => {
+        const block = drawings ? drawingOf(node, drawings.types()) : null;
+        return block && drawings
+          ? new DrawingView(node, view, getPos, services, drawings, block.type)
+          : new ImageView(node, view, getPos, services, (next) =>
+              drawings ? drawingOf(next, drawings.types()) !== null : false,
+            );
+      },
     addInputRules: () => [imageShortcut()],
     addProseMirrorPlugins: () => (services ? [imageInputPlugin(services)] : []),
   });
@@ -254,6 +258,8 @@ class ImageView implements NodeView {
     private readonly view: EditorView,
     private readonly getPos: () => number | undefined,
     private readonly services: ImageServices | undefined,
+    /** Whether a picture is a block of a plug-in on here, which a block's view draws. */
+    private readonly isBlock: (node: PMNode) => boolean = () => false,
   ) {
     const doc = view.dom.ownerDocument;
     this.dom = doc.createElement('span');
@@ -392,8 +398,8 @@ class ImageView implements NodeView {
   }
 
   update(node: PMNode): boolean {
-    // A picture that became a drawing is drawn by a drawing's view.
-    if (node.type !== this.node.type || drawingOf(node)) return false;
+    // A picture that became a block is drawn by a block's view.
+    if (node.type !== this.node.type || this.isBlock(node)) return false;
     const srcChanged = node.attrs['src'] !== this.node.attrs['src'];
     this.node = node;
     this.render(srcChanged);

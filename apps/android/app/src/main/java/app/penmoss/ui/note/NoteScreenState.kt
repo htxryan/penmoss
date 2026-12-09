@@ -230,6 +230,9 @@ internal class NoteScreenState(
     /** The drawing's Done is being saved: the drawing bar's buttons wait. */
     var drawingSaving by mutableStateOf(false)
 
+    /** The link a block's editor asked to open, while Open Link? asks (A1820). */
+    var blockLink by mutableStateOf<app.penmoss.engine.bridge.FromPlugin.OpenLink?>(null)
+
     fun openPanel(tab: PanelTab) {
         panelName = tab.name
         PanelMemory.remember(context, tab)

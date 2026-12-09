@@ -10,14 +10,27 @@ import type { PluginGrant } from '../state';
 import { commentsApi } from './comments-api';
 import { itemApi, type UiActions } from './item-api';
 import { pageFrames, type FramePlatform } from './page-frames';
+import { blockApi } from './block-api';
 
-interface PluginFrameOptions {
+/**
+ * Where a frame's files come from: a notebook plug-in's bundle by path, or a shipped plug-in's
+ * folder on the app's own origin, loaded by URL (P11).
+ */
+type PluginFiles =
+  { readonly files: ReadonlyMap<string, Uint8Array> } | { readonly assets: string };
+
+function startFiles(from: PluginFiles): {
+  files: [string, Uint8Array][];
+  assets?: string;
+} {
+  return 'assets' in from ? { files: [], assets: from.assets } : { files: [...from.files] };
+}
+
+type PluginFrameOptions = PluginFiles & {
   readonly platform: FramePlatform;
   readonly plugin: { readonly id: string; readonly name: string };
   /** What this device allowed the plug-in. */
   readonly grant: Pick<PluginGrant, 'permissions' | 'network'>;
-  /** Every file the plug-in's frames run from, by its path inside the plug-in. */
-  readonly files: ReadonlyMap<string, Uint8Array>;
   /** The plug-in file to open: its kind's viewer, or a panel's view. */
   readonly entry: string;
   readonly item: {
@@ -31,7 +44,7 @@ interface PluginFrameOptions {
   readonly comments: { readonly compose: () => boolean; readonly reveal: (id: string) => boolean };
   /** The frame started (again, after a reload). */
   readonly onStarted?: (frame: StartedFrame) => void;
-}
+};
 
 /** The frame's runner URL, or null where frames can't run; `dispose` ends it. */
 export async function startPluginFrame(
@@ -64,6 +77,7 @@ export async function startPluginFrame(
       kind: 'plugin',
       network: grant.network,
       frames: grant.permissions.includes('contentFrames'),
+      ...('assets' in options ? { assets: options.assets } : {}),
     });
     if (!signed) {
       dispose();
@@ -73,7 +87,7 @@ export async function startPluginFrame(
       start: {
         kind: 'plugin',
         entry: options.entry,
-        files: [...options.files],
+        ...startFiles(options),
         theme: platform.theme(),
         context: {
           item: { id: item.id, kind: item.kind, title: item.title },
@@ -93,4 +107,48 @@ export async function startPluginFrame(
     dispose();
     throw error;
   }
+}
+
+/**
+ * A plug-in's block editor, started (PEN-296 T10): its `editor` file over the window, opened on
+ * a block's source (or none), answering to the block API. `finish` is the app's Done.
+ */
+export async function startBlockFrame(
+  options: {
+    readonly platform: FramePlatform;
+    readonly plugin: { readonly id: string; readonly name: string };
+    readonly grant: Pick<PluginGrant, 'network'>;
+    readonly entry: string;
+    readonly onStarted?: (frame: StartedFrame) => void;
+  } & PluginFiles &
+    Parameters<typeof blockApi>[0],
+): Promise<{
+  readonly url: string | null;
+  readonly finish: () => boolean;
+  readonly dispose: () => void;
+}> {
+  const { platform, plugin } = options;
+  const api = blockApi(options);
+  const signed = await platform.sign({
+    kind: 'plugin',
+    network: options.grant.network,
+    frames: false,
+    ...('assets' in options ? { assets: options.assets } : {}),
+  });
+  if (!signed) return { url: null, finish: () => false, dispose: () => undefined };
+  const undo = platform.host().expect(signed.token, {
+    start: {
+      kind: 'plugin',
+      entry: options.entry,
+      ...startFiles(options),
+      theme: platform.theme(),
+      context: { plugin: { id: plugin.id, name: plugin.name } },
+    },
+    handlers: api.handlers,
+    onStarted: (frame) => {
+      api.started(frame);
+      options.onStarted?.(frame);
+    },
+  });
+  return { url: signed.url, finish: api.finish, dispose: undo };
 }

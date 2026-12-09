@@ -109,7 +109,7 @@ export const MAX_FOLD_KEY = 2000;
  */
 export const FILE_PATH = /^attachments\/[0-9a-f]{64}\.[a-z0-9]{1,10}$/;
 /** A drawing's scene file (PEN-28): `attachments/<sha256>.excalidraw`. */
-export const SCENE_PATH = /^attachments\/[0-9a-f]{64}\.excalidraw$/;
+export const SCENE_PATH = /^attachments\/[0-9a-f]{64}\.[a-z0-9]{1,10}$/;
 
 /** The longest file name carried (a chip's name; most file systems stop at 255). */
 export const MAX_FILE_NAME = 255;

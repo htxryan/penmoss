@@ -18,7 +18,9 @@ const FRAME_META = '<!--penmoss-frame-->';
  */
 export function frameCsp(grant: FrameGrant, runnerOrigin: string, runnerPath = '/'): string {
   const hosts = grant.network.map((host) => `https://${host}`).join(' ');
-  const from = (...sources: string[]) => [...sources, hosts].filter(Boolean).join(' ');
+  // A shipped plug-in's own folder on the app's origin, and nothing else of the app's (P11).
+  const assets = grant.assets ?? '';
+  const from = (...sources: string[]) => [...sources, assets, hosts].filter(Boolean).join(' ');
   return [
     "default-src 'none'",
     `script-src ${from("'unsafe-inline'", "'unsafe-eval'", 'blob:')}`,
@@ -30,7 +32,7 @@ export function frameCsp(grant: FrameGrant, runnerOrigin: string, runnerPath = '
     'worker-src blob:',
     `frame-src ${grant.frames ? `${runnerOrigin}${runnerPath}` : "'none'"}`,
     "form-action 'none'",
-    `base-uri ${runnerOrigin}`,
+    `base-uri ${[runnerOrigin, assets].filter(Boolean).join(' ')}`,
     'sandbox allow-scripts',
   ].join('; ');
 }

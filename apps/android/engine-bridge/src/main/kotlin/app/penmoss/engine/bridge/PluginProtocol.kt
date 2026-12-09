@@ -32,7 +32,16 @@ sealed interface ToPlugin {
 
     /** Show one of the kind's panels under the viewer, or none. */
     data class Panel(val noteId: String, val panel: String?) : ToPlugin
+
+    /**
+     * The plug-ins with blocks that are on here (PEN-296 T10), for the note's editor page: a
+     * notebook plug-in's files as the engine page read them, null for a shipped one's.
+     */
+    data class BlockPlugins(val plugins: List<BlockPlugin>) : ToPlugin
 }
+
+/** A plug-in whose blocks the note's editor page offers, and a notebook plug-in's files. */
+data class BlockPlugin(val pluginId: String, val files: JsonArray?)
 
 /** A plug-in's panel for its kind, as the page lists it. */
 data class PluginPanel(val id: String, val title: String)
@@ -50,7 +59,8 @@ sealed interface FromPlugin {
 
     data class OpenNote(override val noteId: String, val id: String) : Ui
 
-    data class OpenLink(override val noteId: String, val url: String) : Ui
+    /** A link to open, once asked; a block editor's names its plug-in ([pluginId]) for the question. */
+    data class OpenLink(override val noteId: String, val url: String, val pluginId: String? = null) : Ui
 
     data class Compose(override val noteId: String) : Ui
 
@@ -95,6 +105,17 @@ object PluginProtocol {
                 put("noteId", message.noteId)
                 put("panel", message.panel?.let(::JsonPrimitive) ?: JsonNull)
             }
+            is ToPlugin.BlockPlugins -> {
+                put("type", "blockPlugins")
+                putJsonArray("plugins") {
+                    for (plugin in message.plugins) {
+                        addJsonObject {
+                            put("pluginId", plugin.pluginId)
+                            put("files", plugin.files ?: JsonNull)
+                        }
+                    }
+                }
+            }
         }
     }.toString()
 
@@ -124,6 +145,7 @@ object PluginProtocol {
                     is FromPlugin.OpenLink -> {
                         put("action", "openLink")
                         put("url", message.url)
+                        message.pluginId?.let { put("pluginId", it) }
                     }
                     is FromPlugin.Compose -> put("action", "compose")
                     is FromPlugin.Reveal -> {
@@ -177,6 +199,11 @@ object PluginProtocol {
                         value.string("url")?.takeIf {
                             it.length <= 4000 && (it.startsWith("https://", ignoreCase = true) || it.startsWith("http://", ignoreCase = true))
                         } ?: return null,
+                        when (val raw = value["pluginId"]) {
+                            null -> null
+                            is JsonPrimitive -> raw.takeIf { it.isString && PLUGIN_ID.matches(it.content) }?.content ?: return null
+                            else -> return null
+                        },
                     )
                     "compose" -> FromPlugin.Compose(noteId)
                     "reveal" -> FromPlugin.Reveal(noteId, value.string("thread")?.takeIf { it.length <= 80 } ?: return null)
@@ -223,6 +250,22 @@ object PluginProtocol {
                 ToPlugin.Plugin(value.string("noteId")?.takeIf(NOTE_ID::matches) ?: return null, kind, pluginId, files)
             }
             "frameReady" -> ToPlugin.FrameReady(value.string("id")?.takeIf(FRAME_ID::matches) ?: return null)
+            "blockPlugins" -> {
+                val entries = (value["plugins"] as? JsonArray)?.takeIf { it.size <= 50 } ?: return null
+                ToPlugin.BlockPlugins(
+                    entries.map { entry ->
+                        val item = entry as? JsonObject ?: return null
+                        BlockPlugin(
+                            item.string("pluginId")?.takeIf(PLUGIN_ID::matches) ?: return null,
+                            when (val raw = item["files"]) {
+                                is JsonNull -> null
+                                is JsonArray -> raw.takeIf { files(it) } ?: return null
+                                else -> return null
+                            },
+                        )
+                    },
+                )
+            }
             "panel" -> {
                 val panel = when (val raw = value["panel"]) {
                     is JsonNull -> null

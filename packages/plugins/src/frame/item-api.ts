@@ -102,7 +102,7 @@ export interface UiActions {
 }
 
 /** The `ui.*` calls: a toast, a note opened by its id, a web link in the browser. */
-function uiHandlers(ui: UiActions): Record<string, Handler> {
+export function uiHandlers(ui: UiActions): Record<string, Handler> {
   return {
     'ui.toast': (params) => {
       const text = stringParam(params, 'text').slice(0, 200);

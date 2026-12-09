@@ -150,7 +150,7 @@ object PluginPage {
         fun intercept(url: Uri): WebResourceResponse? {
             if (EditorWebView.isEditorAsset(url)) {
                 return try {
-                    serve(url)
+                    EditorWebView.servedAsset(url, serve(url))
                 } catch (error: Exception) {
                     null
                 } ?: refused()

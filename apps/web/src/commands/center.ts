@@ -13,7 +13,12 @@
  * working as the user expects.
  */
 import type { CollabEditor } from '@penmoss/editor';
-import { EDITOR_COMMANDS, type EditorCommandContext } from '@penmoss/editor/commands';
+import {
+  EDITOR_COMMANDS,
+  insertBlockOfType,
+  paletteBlockTypes,
+  type EditorCommandContext,
+} from '@penmoss/editor/commands';
 import {
   bindingProblem,
   comboFromEvent,
@@ -243,6 +248,33 @@ export class CommandCenter {
   /** Whether the user changed this command's keys. */
   isCustom(id: string): boolean {
     return this.bindings[id] !== undefined;
+  }
+
+  /** Other plug-ins' blocks the focused note offers (PEN-296 T10), for the palette's Insert: …. */
+  blockInserts(): readonly {
+    readonly id: string;
+    readonly title: string;
+    readonly plugin: string;
+  }[] {
+    if (!this.active) return [];
+    return paletteBlockTypes(this.active.editor).map((type) => ({
+      id: type.id,
+      title: `Insert: ${type.insert.title}`,
+      plugin: type.id.slice(0, type.id.lastIndexOf('/')),
+    }));
+  }
+
+  /** Inserts a block of type `id` in the focused note: counted as a plug-in's command (P9). */
+  insertBlock(id: string): boolean {
+    const active = this.active;
+    const ran = active
+      ? insertBlockOfType(
+          { editor: active.editor, images: active.images, files: active.files, source: 'palette' },
+          id,
+        )
+      : false;
+    recordCommand({ id: 'plugin.command', source: 'palette', ran });
+    return ran;
   }
 
   /** Whether the command can run now (palette, buttons). */
