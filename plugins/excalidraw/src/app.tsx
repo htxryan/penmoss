@@ -77,7 +77,9 @@ export async function run(penmoss: Penmoss): Promise<void> {
   });
   document.body.dataset['shapes'] = String(initial?.elements?.length ?? 0);
   document.body.dataset['tool'] = 'selection';
-  status();
+  // Nothing is said until Excalidraw's first change, which comes once it has mounted, focused
+  // itself and loaded the scene (it says nothing while `isLoading`): said sooner, a key pressed
+  // at "Selection tool" met an editor not yet there, and was lost (once on CI's emulator).
   createRoot(document.getElementById('root')!).render(
     <DrawingCanvas
       initial={initial}
@@ -88,7 +90,11 @@ export async function run(penmoss: Penmoss): Promise<void> {
         instance.onChange((_elements, state) => {
           const editing = state.editingTextElement ? 'yes' : 'no';
           const body = document.body.dataset;
-          if (body['tool'] === state.activeTool.type && body['editing'] === editing) return;
+          const first = body['ready'] !== 'yes';
+          body['ready'] = 'yes';
+          if (!first && body['tool'] === state.activeTool.type && body['editing'] === editing) {
+            return;
+          }
           body['tool'] = state.activeTool.type;
           body['editing'] = editing;
           status();
@@ -96,10 +102,9 @@ export async function run(penmoss: Penmoss): Promise<void> {
       }}
       onShapes={(count) => {
         document.body.dataset['shapes'] = String(count);
-        status();
+        if (document.body.dataset['ready'] === 'yes') status();
       }}
       saving={opened.saveFile}
     />,
   );
-  document.body.dataset['ready'] = 'yes';
 }
