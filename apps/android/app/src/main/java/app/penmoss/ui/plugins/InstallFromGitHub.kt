@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import app.penmoss.analytics.rememberTrackedDialog
+import app.penmoss.analytics.typedLength
 import app.penmoss.analytics.trackedClick
 import app.penmoss.engine.api.PluginPreview
 import app.penmoss.git.firstrun.BrowseResult
@@ -244,7 +245,7 @@ private fun RepoPicker(installer: PluginInstaller, onPick: (String) -> Unit, onD
                         TextField(
                             value = query,
                             onValueChange = { query = it },
-                            modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag("pluginInstallSearch"),
+                            modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag("pluginInstallSearch").typedLength("pluginInstall", "query", query),
                             placeholder = { Text("Search your repositories, or paste a GitHub address") },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
