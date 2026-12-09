@@ -77,6 +77,14 @@ interface PenmossApi {
      */
     suspend fun plugins(states: String): PluginsSummary = throw UnsupportedOperationException("plugins")
 
+    /**
+     * A notebook plug-in's files for its frames (PEN-296 T4): each path inside its folder and its
+     * bytes as base64, as the engine page read them at the synced head. Kotlin passes them to the
+     * plug-in page unread.
+     */
+    suspend fun pluginBundle(folder: String): kotlinx.serialization.json.JsonArray =
+        throw UnsupportedOperationException("pluginBundle")
+
     /** Renames a plug-in's item (PEN-296). */
     suspend fun renameItem(id: String, title: String): Unit = throw UnsupportedOperationException("renameItem")
 

@@ -28,7 +28,7 @@ const BLANK_HTML = `<!doctype html>
 
 const BLANK_CSS = `:root {
   color-scheme: light dark;
-  font-family: var(--pm-font-ui, system-ui, sans-serif);
+  font-family: var(--pm-font, system-ui, sans-serif);
 }
 
 body {

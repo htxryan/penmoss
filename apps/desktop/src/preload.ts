@@ -176,6 +176,9 @@ const analytics = {
 const appWindow = {
   analytics,
   // AI Descriptions (PEN-161): the key is saved after a gesture and never read back.
+  frames: {
+    sign: (request) => invoke('framesSign', request),
+  },
   ai: {
     status: () => invoke('aiStatus'),
     saveKey: (key) => invoke('aiSaveKey', String(key)),
@@ -232,7 +235,7 @@ const appWindow = {
   },
 } satisfies Pick<
   PenmossDesktop,
-  'ai' | 'analytics' | 'feedback' | 'githubToken' | 'meaning' | 'updates'
+  'ai' | 'analytics' | 'feedback' | 'frames' | 'githubToken' | 'meaning' | 'updates'
 >;
 
 /** Keep on top and the compact title bar (T46, T47; A720–A725), for `titleBar`'s windows. */

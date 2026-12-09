@@ -1,0 +1,172 @@
+/**
+ * A plug-in item's columns (PEN-296 T3): its viewer, and the note's side panel beside it with the
+ * same tabs a note has (Metadata, Comments, History, Local Graph) and then its plug-in's panels,
+ * each a frame of the plug-in's. The panel opens, closes and remembers itself as a note's does.
+ */
+import type { RegisteredPlugin } from '@penmoss/plugins';
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useCommand } from '../commands/hooks';
+import { useLayoutPart } from '../analytics/layout';
+import type { OpenNote } from '../notes/open-note';
+import { useThreads } from '../notes/comments';
+import { NoteStats } from '../notes/note-stats';
+import type { SidePanelTab } from '../notes/NoteActions';
+import { NoteSidePanel, type ExtraPanelTab } from '../notes/NoteSidePanel';
+import { useNotePanelInTab } from '../notes/panel-in-tab';
+import { panelTabPref } from '../notes/panel-tabs';
+import { usePaneWidth } from '../notes/panel-mode';
+import { usePaneSize } from '../shell/pane-widths';
+import { useNoteFolders } from '../workspace/tree';
+import { PluginFrame } from './frame/PluginFrame';
+
+/** What the item's frames ask of the panel: open a tab, write a comment, show a thread. */
+export interface ItemPanelControl {
+  readonly openComments: (draft: boolean) => void;
+  readonly revealThread: (thread: string) => void;
+}
+
+export function ItemColumns({
+  id,
+  kind,
+  title,
+  open,
+  plugin,
+  children,
+  controlRef,
+}: {
+  readonly id: string;
+  readonly kind: string;
+  readonly title: string;
+  readonly open: OpenNote;
+  readonly plugin: RegisteredPlugin | null;
+  readonly children: ReactNode;
+  /** Filled in for the viewer's comment calls. */
+  readonly controlRef?: { current: ItemPanelControl | null };
+}) {
+  const columnsRef = useRef<HTMLDivElement>(null);
+  const [panelWidth, setPanelWidth] = usePaneSize('panel');
+  const pane = usePaneWidth(columnsRef, panelWidth);
+  const inTab = useNotePanelInTab(id, pane.wide);
+  const { panelMode, setPanelMode } = inTab;
+  const [tab, setTab] = useState<SidePanelTab>(inTab.panelTab);
+  const [tabFocus, setTabFocus] = useState(0);
+  const [activeThread, setActiveThread] = useState<string | null>(null);
+  const [noteDraft, setNoteDraft] = useState(false);
+  const [addingTag, setAddingTag] = useState(false);
+  const [stats] = useState(() => new NoteStats());
+  const threads = useThreads(open.replica);
+  const folder = useNoteFolders(id);
+  const showPanel = panelMode === 'open';
+  useLayoutPart('panel', panelMode);
+  // Only the item's own plug-in's panels, for its kind: a panel's frame gets this item, so no
+  // other plug-in's may (PEN-296 T3).
+  const panels: ExtraPanelTab[] =
+    plugin?.status === 'on'
+      ? plugin.manifest.panels
+          .filter((panel) => !panel.when || kind === `${plugin.id}/${panel.when.slice(5)}`)
+          .map((panel) => ({
+            tab: `panel:${plugin.id}/${panel.id}`,
+            label: panel.title,
+            icon: 'plugin',
+            render: () => (
+              <PluginFrame
+                plugin={plugin}
+                entry={panel.view}
+                item={{ id, kind, title, doc: open.replica.doc }}
+                title={panel.title}
+                {...(controlRef ? { panel: controlRef } : {})}
+                testId="plugin-panel-frame"
+              />
+            ),
+          }))
+      : [];
+
+  const openTab = (next: SidePanelTab) => {
+    setTab(next);
+    if (!next.startsWith('panel:')) {
+      inTab.setPanelTab(next as Exclude<SidePanelTab, `panel:${string}`>);
+      panelTabPref.write(next as Exclude<SidePanelTab, `panel:${string}`>);
+    }
+    if (!showPanel) setPanelMode('open');
+  };
+  const toggleTab = (next: SidePanelTab) => {
+    if (showPanel && tab === next) {
+      setPanelMode('closed');
+      return;
+    }
+    openTab(next);
+    setTabFocus((count) => count + 1);
+  };
+  const toggleRef = useRef(toggleTab);
+  const openRef = useRef(openTab);
+  useLayoutEffect(() => {
+    toggleRef.current = toggleTab;
+    openRef.current = openTab;
+  });
+  useCommand('note.togglePanel', () => {
+    if (showPanel) setPanelMode('closed');
+    else openRef.current(tab);
+  });
+  useCommand('note.backlinks', () => toggleRef.current('info'));
+  useCommand('note.comments', () => toggleRef.current('comments'));
+  useCommand('note.history', () => toggleRef.current('history'));
+  useCommand('note.localGraph', () => toggleRef.current('graph'));
+  useCommand('note.addNoteComment', () => {
+    setNoteDraft(true);
+    openRef.current('comments');
+  });
+  useLayoutEffect(() => {
+    if (!controlRef) return;
+    controlRef.current = {
+      openComments: (draft) => {
+        if (draft) setNoteDraft(true);
+        openRef.current('comments');
+      },
+      revealThread: (thread) => {
+        setActiveThread(thread);
+        openRef.current('comments');
+      },
+    };
+    return () => {
+      controlRef.current = null;
+    };
+  }, [controlRef]);
+  const shownTab = showPanel ? tab : null;
+  return (
+    <div
+      ref={columnsRef}
+      className="note-columns plugin-item-columns"
+      data-panel={showPanel ? 'open' : 'closed'}
+      data-over={showPanel && !pane.wide ? '' : undefined}
+      data-tab={shownTab ?? undefined}
+      style={{ '--pm-panel-width': `${panelWidth}rem` } as CSSProperties}
+    >
+      {children}
+      <NoteSidePanel<SidePanelTab>
+        id={id}
+        tab={tab}
+        open={showPanel}
+        over={showPanel && !pane.wide}
+        width={panelWidth}
+        onWidth={setPanelWidth}
+        columnsRef={columnsRef}
+        tabFocus={tabFocus}
+        onOpenTab={openTab}
+        onToggleTab={toggleTab}
+        onClose={() => setPanelMode('closed')}
+        replica={open.replica}
+        folder={folder}
+        stats={stats}
+        addingTag={addingTag}
+        onAddingTag={setAddingTag}
+        threads={threads}
+        activeThread={activeThread}
+        onActiveThread={(thread) => setActiveThread(thread)}
+        noteDraft={noteDraft}
+        onNoteDraftDone={() => setNoteDraft(false)}
+        floatingThread={null}
+        extraTabs={panels}
+      />
+    </div>
+  );
+}

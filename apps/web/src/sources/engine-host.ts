@@ -481,6 +481,15 @@ export class GitEngineHost {
     await this.syncNow('now');
   }
 
+  /** Every file of a plug-in folder at the synced head, for its frames (PEN-296 T3). */
+  pluginBundle(folder: string): Promise<Map<string, Uint8Array>> {
+    const engine = this.engine;
+    if (!engine || this.stopped) {
+      return Promise.reject(new Error('The notebook isn’t open here yet: try again in a moment.'));
+    }
+    return engine.pluginBundle(folder);
+  }
+
   /** The threads still watched for a reply (tests). */
   get watchedThreads(): readonly string[] {
     return [...this.watched.keys()];

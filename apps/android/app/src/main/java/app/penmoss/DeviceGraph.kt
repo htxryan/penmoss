@@ -56,6 +56,8 @@ class DeviceGraph(
     val errors: app.penmoss.feedback.RecentErrors = app.penmoss.feedback.RecentErrors(),
     /** What a note screen shows its note in: the editor's WebView; a stand-in in tests (T40 P7 review). */
     val notePages: NotePages = NotePages.Editor,
+    /** What a plug-in's item shows its plug-in page in: its own WebView; a stand-in in tests (PEN-296 T4). */
+    val pluginPages: app.penmoss.editor.PluginPages = app.penmoss.editor.PluginPages.WebViews,
     /**
      * Where Send feedback files the issue (A1010): GitHub itself, a debug build's override, or a
      * fake GitHub in tests.

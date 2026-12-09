@@ -187,3 +187,45 @@ describe('the app’s files', () => {
     expect(await answer.text()).toContain('The App Isn’t in This Relay');
   });
 });
+
+describe('plug-in frames (PEN-296 T3)', () => {
+  const post = (session: PageSession, path: string, body: unknown) =>
+    call(path, {
+      method: 'POST',
+      headers: { ...ownHeaders(session), 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+
+  it('signs a grant only for the owner’s own page, and serves the runner for it signed out', async () => {
+    const asked = { kind: 'plugin', network: ['api.example.com'], frames: true };
+    const signedOut = await call('/app/frame-grant', {
+      method: 'POST',
+      body: JSON.stringify(asked),
+    });
+    expect(signedOut.status).toBe(401);
+    const session = await signedIn();
+    const elsewhere = await call('/app/frame-grant', {
+      method: 'POST',
+      headers: { ...ownHeaders(session), 'sec-fetch-site': 'cross-site' },
+      body: JSON.stringify(asked),
+    });
+    expect(elsewhere.status).toBe(403);
+    expect((await post(session, '/app/frame-grant', { kind: 'root' })).status).toBe(400);
+    const answer = await post(session, '/app/frame-grant', asked);
+    expect(answer.status).toBe(200);
+    const { url, token } = await answer.json<{ url: string; token: string }>();
+    expect(url).toMatch(/^https?:\/\/[^/]+\/app\/frame\?g=/);
+    // A sandboxed frame sends no cookie: the runner is served without one.
+    const runner = await call(new URL(url).pathname + new URL(url).search);
+    expect(runner.status).toBe(200);
+    const csp = runner.headers.get('content-security-policy') ?? '';
+    expect(csp).toContain('connect-src blob: data: https://api.example.com');
+    expect(csp).toContain('sandbox allow-scripts');
+    expect(runner.headers.get('x-frame-options')).toBeNull();
+    expect(await runner.text()).toContain(token);
+    // A grant changed by hand doesn't verify.
+    const forged = new URL(url);
+    forged.searchParams.set('g', `${forged.searchParams.get('g')}x`);
+    expect((await call(forged.pathname + forged.search)).status).toBe(403);
+  });
+});

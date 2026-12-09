@@ -434,8 +434,10 @@ describe('the bundled app on app://penmoss', () => {
     expect(csp).toContain("connect-src 'self' blob:;");
     expect(csp).not.toMatch(/penmoss\.app|wss?:/);
     expect(csp).toContain("frame-ancestors 'none'");
-    // One policy (A12): the page's own, the one the web suite runs the build under.
-    expect(csp).toBe(contentSecurityPolicy());
+    // One policy (A12): the page's own, the one the web suite runs the build under, which may
+    // also frame the plug-in runner's origin and nothing else (PEN-296 T3).
+    expect(csp).toContain("frame-src 'self' blob: penmoss-frame://runner;");
+    expect(csp).toBe(contentSecurityPolicy('penmoss-frame://runner'));
   });
 
   it('refuses missing files, other hosts and writes', async () => {

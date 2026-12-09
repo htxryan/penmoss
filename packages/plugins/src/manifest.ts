@@ -8,6 +8,7 @@
  */
 import { titleCaseProblem } from '@penmoss/core/title-case';
 import { KIND_ID, PLUGIN_ID, validItemExt, validItemPath } from '@penmoss/model/item';
+import { validNetworkHost } from '@penmoss/plugin-runner/grant';
 
 /** The manifest's file name, at the top of a plug-in's folder. */
 export const MANIFEST_FILE = 'penmoss-plugin.json';
@@ -474,7 +475,7 @@ export function parseManifest(json: unknown): ManifestResult {
 
   const network: string[] = [];
   check.array(root, 'network').forEach((value, i) => {
-    if (typeof value !== 'string' || !HOST.test(value)) {
+    if (typeof value !== 'string' || !HOST.test(value) || !validNetworkHost(value)) {
       check.fail(`network[${i}]`, 'must be a host name such as api.example.com');
     } else if (!network.includes(value)) {
       network.push(value);

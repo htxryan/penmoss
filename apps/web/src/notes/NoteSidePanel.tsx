@@ -8,15 +8,23 @@ import { BacklinksPanel } from './BacklinksPanel';
 import { ariaKeyShortcuts, withKeys } from '@penmoss/editor/keys';
 import type { PlacedThread } from '@penmoss/model/comments';
 import type { Yjs14Replica } from '@penmoss/model/yjs14';
-import { Icon } from '@penmoss/ui/icons';
-import { lazy, Suspense, useEffect, useRef, type KeyboardEvent, type RefObject } from 'react';
+import { Icon, type IconName } from '@penmoss/ui/icons';
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useRef,
+  type KeyboardEvent,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import { useKeys } from '../commands/hooks';
 import { AboutVersions } from '../history/AboutVersions';
 import { HistoryPanel } from '../history/HistoryPanel';
 import { NOTE_MIN_REM, PANE_LIMITS } from '../shell/pane-widths';
 import { PaneResizer } from '../shell/PaneResizer';
 import { CommentsPanel } from './CommentsPanel';
-import type { NotePanelTab } from './NoteActions';
+import type { NotePanelTab, SidePanelTab } from './NoteActions';
 import { InfoPanel } from './NoteInfo';
 import type { NoteStats } from './note-stats';
 import { PANEL_TABS } from './panel-tabs';
@@ -27,7 +35,15 @@ const NoteGraph = lazy(() =>
   import('../graph/NoteGraph').then((module) => ({ default: module.NoteGraph })),
 );
 
-export function NoteSidePanel({
+/** A tab a plug-in item's panel adds after the note's (PEN-296 T3): one of its plug-in's panels. */
+export interface ExtraPanelTab {
+  readonly tab: `panel:${string}`;
+  readonly label: string;
+  readonly icon: IconName;
+  readonly render: () => ReactNode;
+}
+
+export function NoteSidePanel<T extends SidePanelTab = NotePanelTab>({
   id,
   tab,
   open,
@@ -50,6 +66,7 @@ export function NoteSidePanel({
   noteDraft,
   onNoteDraftDone,
   floatingThread,
+  extraTabs = [],
   only,
   kind = 'note',
 }: {
@@ -59,7 +76,7 @@ export function NoteSidePanel({
   /** A base's Metadata is its details alone. */
   kind?: 'note' | 'base';
   /** The tab shown, or shown last while the panel is closed. */
-  tab: NotePanelTab;
+  tab: T;
   open: boolean;
   /** The open panel lies over the note's text: a narrow pane has no room beside it. */
   over: boolean;
@@ -74,9 +91,9 @@ export function NoteSidePanel({
    */
   tabFocus: number;
   /** Opens the panel on a tab. */
-  onOpenTab: (tab: NotePanelTab) => void;
+  onOpenTab: (tab: T) => void;
   /** A tab's icon: it opens its tab, or closes the panel while that tab shows. */
-  onToggleTab: (tab: NotePanelTab) => void;
+  onToggleTab: (tab: T) => void;
   onClose: () => void;
   replica: Yjs14Replica | null;
   /** The folders the note is in, outermost first. */
@@ -94,8 +111,10 @@ export function NoteSidePanel({
   onNoteDraftDone: () => void;
   /** The thread floating over the note, if one does. */
   floatingThread: string | null;
+  /** A plug-in item's panels, after the note's tabs (PEN-296 T3). */
+  extraTabs?: readonly ExtraPanelTab[];
 }) {
-  const tabs = only ? PANEL_TABS.filter((entry) => only.includes(entry.tab)) : PANEL_TABS;
+  const shown = only ? PANEL_TABS.filter((entry) => only.includes(entry.tab)) : PANEL_TABS;
   const infoKeys = useKeys('note.backlinks');
   const backlinkKeys = useKeys('note.backlinksPanel');
   const commentKeys = useKeys('note.comments');
@@ -108,6 +127,21 @@ export function NoteSidePanel({
     history: historyKeys,
     graph: graphKeys,
   };
+  /** The note's tabs (a base's few), then a plug-in item's panels. */
+  const tabs: ReadonlyArray<{
+    readonly tab: T;
+    readonly label: string;
+    readonly icon: IconName;
+    readonly command?: string;
+  }> = [...shown, ...extraTabs] as unknown as ReadonlyArray<{
+    readonly tab: T;
+    readonly label: string;
+    readonly icon: IconName;
+    readonly command?: string;
+  }>;
+  const keysOf = (tab: SidePanelTab): readonly string[] =>
+    tab.startsWith('panel:') ? [] : tabKeys[tab as NotePanelTab];
+  const extra = extraTabs.find((entry) => entry.tab === tab);
   /** The strip of tab icons (vertical tabs, T53 item 9), for arrow keys between them. */
   const tabsRef = useRef<HTMLDivElement>(null);
   const openThreads = threads.filter((placed) => placed.thread.status === 'open').length;
@@ -197,7 +231,9 @@ export function NoteSidePanel({
             aria-labelledby={`note-tab-${id}-${tab}`}
             data-tab={tab}
           >
-            {tab === 'info' ? (
+            {extra ? (
+              extra.render()
+            ) : tab === 'info' ? (
               <InfoPanel
                 kind={kind}
                 noteId={id}
@@ -266,7 +302,7 @@ export function NoteSidePanel({
         >
           {tabs.map((entry, index) => {
             const selected = open && tab === entry.tab;
-            const keys = tabKeys[entry.tab];
+            const keys = keysOf(entry.tab);
             return (
               <button
                 key={entry.tab}
@@ -285,6 +321,8 @@ export function NoteSidePanel({
                 tabIndex={(open ? tab === entry.tab : index === 0) ? 0 : -1}
                 data-tab={entry.tab}
                 data-command={entry.command}
+                data-ui={entry.command ? undefined : 'option'}
+                data-event={entry.command ? undefined : 'plugin.panel.toggle'}
                 data-tip={withKeys(selected ? `Close ${entry.label}` : entry.label, keys)}
                 data-testid={`note-tab-${entry.tab}`}
                 onClick={() => onToggleTab(entry.tab)}

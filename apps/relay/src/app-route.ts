@@ -13,6 +13,7 @@
 import { appJson, appRefusal, refusal } from './answers';
 import { encodeWire } from '@penmoss/git-notebook';
 import { contentSecurityPolicy } from '../../web/csp';
+import { FRAME_PATH, frameGrant, frameRoute, GRANT_PATH } from './frames';
 import { analyticsCall, osNamed } from './browser-analytics';
 import { MAX_CALL_BYTES } from './browser-git';
 import { clipRoute } from './clip';
@@ -175,6 +176,23 @@ async function gitCall(
  * Keychain. `{ notebook, browser?, call }`: a kept browser names itself; a shared computer is its
  * session.
  */
+/** `POST /app/frame-grant`: a plug-in frame's grant, signed for the owner's page (PEN-296 T3). */
+async function frameGrantRoute(
+  request: Request,
+  url: URL,
+  env: LoginEnv,
+  basics: RelayBasics,
+): Promise<Response> {
+  const session = await readSession(env.OAUTH_KV, request);
+  if (!session || !sameLogin(session.login, basics.owner)) {
+    return appRefusal(401, 'signed_out', 'Sign in to this relay again.');
+  }
+  if (!callIsOwn(request, session)) {
+    return appRefusal(403, 'not_own', 'This call isn’t from this relay’s page.');
+  }
+  return frameGrant(request, url, env.OAUTH_KV);
+}
+
 async function writerRoute(
   request: Request,
   env: LoginEnv,
@@ -312,6 +330,14 @@ export async function appRoute(
   env: LoginEnv,
   basics: RelayBasics,
 ): Promise<Response | null> {
+  if (url.pathname === FRAME_PATH) {
+    return request.method === 'GET' || request.method === 'HEAD'
+      ? frameRoute(request, env.OAUTH_KV)
+      : null;
+  }
+  if (url.pathname === GRANT_PATH) {
+    return request.method === 'POST' ? frameGrantRoute(request, url, env, basics) : null;
+  }
   if (url.pathname.startsWith('/app/git/')) {
     return request.method === 'POST' ? gitCall(request, url, env, basics) : null;
   }

@@ -117,6 +117,12 @@
             "scripts/screenshots.config.ts"
           ]
         }
+      },
+      "packages/plugin-runner": {
+        "entry": [
+          "src/runner.ts",
+          "scripts/*.mjs"
+        ]
       }
     }
   }

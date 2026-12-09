@@ -7,6 +7,7 @@
  */
 import {
   forget,
+  frameGrant,
   PluginRegistry,
   SHIPPED,
   parseStates,
@@ -14,6 +15,7 @@ import {
   turnOn,
   type Manifest,
   type NotebookPluginSource,
+  type PluginGrant,
   type PluginStates,
 } from '@penmoss/plugins';
 import { deviceStorage } from '../shell/device-pref';
@@ -102,6 +104,15 @@ export class PluginService {
 
   turnOff(notebookId: string, id: string): void {
     this.save(notebookId, turnOff(this.states(notebookId), id));
+  }
+
+  /** What a plug-in's frames may reach in a notebook on this device; null unless it is on. */
+  grantOf(
+    notebookId: string,
+    pluginId: string,
+  ): Pick<PluginGrant, 'permissions' | 'network'> | null {
+    const plugin = this.registryFor(notebookId).get(pluginId);
+    return plugin ? frameGrant(plugin.manifest, plugin.shipped, this.states(notebookId)) : null;
   }
 
   /** Forgets a removed plug-in's state here. */

@@ -1,0 +1,311 @@
+/**
+ * The plug-in page (PEN-296 T4, P6): its own messages against apps/android/contract/plugin-v1.json
+ * (the Kotlin PluginProtocolTest reads the same file), and its host as the app drives it: the
+ * item opened from stored updates, the plug-in's viewer registered with the app before its frame
+ * loads, the shared item API's edits handed back as updates, whole-item comments, and a frame
+ * that says hello with a token the page never made left unstarted.
+ */
+import { writeItemText, readItemText, setItemExt } from '@penmoss/model/item';
+import * as Y from '@y/y';
+import { toBase64 } from 'lib0/buffer';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import contractJson from '../../contract/plugin-v1.json';
+import { PluginHost } from '../src/plugin-host';
+import {
+  encodePlugin,
+  parseFromPlugin,
+  parseToPlugin,
+  RUNNER_ORIGIN,
+  type FromPlugin,
+} from '../src/plugin-protocol';
+import type { FromEditor } from '../src/protocol';
+
+const contract = contractJson as unknown as {
+  toPlugin: unknown[];
+  fromPlugin: unknown[];
+  invalidToPlugin: string[];
+  invalidFromPlugin: string[];
+};
+
+describe('the plug-in page’s messages', () => {
+  it('reads every example the app sends, and writes them back the same', () => {
+    for (const example of contract.toPlugin) {
+      const message = parseToPlugin(JSON.stringify(example));
+      expect(message, JSON.stringify(example)).not.toBeNull();
+      expect(JSON.parse(encodePlugin(message!))).toEqual(example);
+    }
+  });
+
+  it('reads every example the page sends', () => {
+    for (const example of contract.fromPlugin) {
+      const message = parseFromPlugin(JSON.stringify(example));
+      expect(message, JSON.stringify(example)).not.toBeNull();
+      expect(JSON.parse(encodePlugin(message!))).toEqual(example);
+    }
+  });
+
+  it('refuses malformed messages and other versions', () => {
+    for (const raw of contract.invalidToPlugin) expect(parseToPlugin(raw), raw).toBeNull();
+    for (const raw of contract.invalidFromPlugin) expect(parseFromPlugin(raw), raw).toBeNull();
+  });
+});
+
+const NOTE = '01JC0000000000000000000001';
+const MANIFEST = {
+  id: 'com.example.cards',
+  name: 'Cards',
+  version: '1.0.0',
+  api: 1,
+  description: 'Index cards.',
+  author: 'Penmoss Tests',
+  kinds: [
+    {
+      id: 'card',
+      name: 'Card',
+      icon: 'file',
+      storage: 'files',
+      extension: 'card',
+      viewer: 'viewer.html',
+      new: { title: 'New Card…' },
+    },
+  ],
+  panels: [{ id: 'outline', title: 'Card Outline', view: 'panel.html', when: 'kind:card' }],
+  permissions: ['comments'],
+};
+
+const encoder = new TextEncoder();
+const file = (path: string, text: string): [string, string] => [
+  path,
+  toBase64(encoder.encode(text)),
+];
+
+/** A card item as another device made it: its kind and one file. */
+const STORED = (() => {
+  const doc = new Y.Doc();
+  setItemExt(doc, 'card');
+  writeItemText(doc, 'card.md', 'First draft');
+  return toBase64(Y.encodeStateAsUpdate(doc));
+})();
+const storedCard = () => STORED;
+
+function setup() {
+  document.body.innerHTML =
+    '<main id="viewer"></main><section id="panel" hidden></section><p id="problem" hidden></p>';
+  const sent: (FromEditor | FromPlugin)[] = [];
+  const host = new PluginHost(
+    {
+      viewer: document.getElementById('viewer')!,
+      panel: document.getElementById('panel')!,
+      problem: document.getElementById('problem')!,
+    },
+    (message) => sent.push(message),
+    window,
+  );
+  const send = (message: unknown) => host.receive(JSON.stringify(message));
+  return { host, sent, send };
+}
+
+/** Says hello to the page's frame host as a frame with `token` would, and takes its port. */
+function hello(token: string): { port: MessagePort | null } {
+  const got: { port: MessagePort | null } = { port: null };
+  const source = {
+    postMessage: (_data: unknown, _origin: string, ports: MessagePort[]) => {
+      got.port = ports[0] ?? null;
+    },
+  };
+  const event = new MessageEvent('message', { data: { penmoss: 'hello', api: 1, token } });
+  Object.defineProperty(event, 'source', { value: source });
+  window.dispatchEvent(event);
+  return got;
+}
+
+function call(port: MessagePort, id: number, method: string, params?: unknown) {
+  return new Promise<{ id: number; result?: unknown; error?: { code: string } }>((resolve) => {
+    port.onmessage = (
+      event: MessageEvent<{ id: number; result?: unknown; error?: { code: string } }>,
+    ) => {
+      if (event.data.id === id) resolve(event.data);
+    };
+    port.postMessage({ id, method, params });
+  });
+}
+
+const tokenOf = (html: string) =>
+  (
+    JSON.parse(
+      /content="([^"]+)"/
+        .exec(html)![1]!
+        .replace(/&quot;/g, '"')
+        .replace(/&amp;/g, '&'),
+    ) as { token: string }
+  ).token;
+
+afterEach(() => vi.useRealTimers());
+
+describe('the plug-in page', () => {
+  it('opens the item, shows its viewer once the app serves the frame, and syncs edits back', async () => {
+    const { sent, send } = setup();
+    send({
+      v: 1,
+      type: 'open',
+      noteId: NOTE,
+      synced: [{ id: 'u1', update: storedCard() }],
+      pending: [],
+      editable: true,
+    });
+    expect(sent.find((m) => m.type === 'opened')).toMatchObject({ noteId: NOTE });
+    send({
+      v: 1,
+      type: 'plugin',
+      noteId: NOTE,
+      kind: 'com.example.cards/card',
+      pluginId: 'com.example.cards',
+      files: [
+        file('penmoss-plugin.json', JSON.stringify(MANIFEST)),
+        file('viewer.html', '<h1>Card</h1>'),
+        file('panel.html', '<p>Outline</p>'),
+      ],
+    });
+    await vi.waitFor(() => expect(sent.some((m) => m.type === 'frame')).toBe(true));
+    const frame = sent.find((m) => m.type === 'frame') as Extract<FromPlugin, { type: 'frame' }>;
+    // Its CSP is the runner's, for what the manifest asks: no network, no page frames.
+    expect(frame.csp).toContain('connect-src blob: data:;');
+    expect(frame.csp).toContain("frame-src 'none'");
+    expect(frame.csp).toContain('sandbox allow-scripts');
+    expect(frame.network).toEqual([]);
+    // Nothing loads until the app says it serves the frame.
+    expect(document.querySelector('iframe')).toBeNull();
+    send({ v: 1, type: 'frameReady', id: frame.id });
+    await vi.waitFor(() => expect(document.querySelector('iframe')).not.toBeNull());
+    const iframe = document.querySelector('iframe')!;
+    expect(iframe.getAttribute('src')).toBe(`${RUNNER_ORIGIN}/frame?n=${frame.id}`);
+    expect(iframe.getAttribute('sandbox')).toBe('allow-scripts');
+    expect(sent.find((m) => m.type === 'shown')).toMatchObject({
+      state: 'shown',
+      panels: [{ id: 'outline', title: 'Card Outline' }],
+    });
+
+    // A frame with a token the page never made isn't started.
+    expect(hello('made-up').port).toBeNull();
+    const viewer = hello(tokenOf(frame.html));
+    expect(viewer.port).not.toBeNull();
+    const port = viewer.port!;
+    expect(await call(port, 1, 'item.files.read', { path: 'card.md' })).toMatchObject({
+      result: 'First draft',
+    });
+    expect(await call(port, 2, 'item.files.write', { path: 'card.md', text: 'Second' })).toEqual({
+      id: 2,
+      result: null,
+    });
+    // The edit reaches the app as an update it stores and syncs.
+    await vi.waitFor(() => expect(sent.some((m) => m.type === 'update')).toBe(true), {
+      timeout: 3000,
+    });
+    const update = sent.find((m) => m.type === 'update') as Extract<FromEditor, { type: 'update' }>;
+    const copy = new Y.Doc();
+    Y.applyUpdate(
+      copy,
+      Uint8Array.from(atob(storedCard()), (c) => c.charCodeAt(0)),
+    );
+    Y.applyUpdate(
+      copy,
+      Uint8Array.from(atob(update.update), (c) => c.charCodeAt(0)),
+    );
+    expect(readItemText(copy, 'card.md')).toBe('Second');
+
+    // ui calls go to the app; comments.compose opens its Comments sheet.
+    await call(port, 3, 'ui.toast', { text: 'Saved' });
+    await call(port, 4, 'comments.compose');
+    expect(sent.filter((m) => m.type === 'ui')).toEqual([
+      { v: 1, type: 'ui', noteId: NOTE, action: 'toast', text: 'Saved', tone: 'done' },
+      { v: 1, type: 'ui', noteId: NOTE, action: 'compose' },
+    ]);
+    // Data it wasn't given is refused, as on every platform.
+    expect((await call(port, 5, 'frames.page')).error?.code).toBe('not_allowed');
+  });
+
+  it('lists and writes whole-item comments for the Comments sheet', () => {
+    const { sent, send } = setup();
+    send({
+      v: 1,
+      type: 'open',
+      noteId: NOTE,
+      synced: [{ id: 'u1', update: storedCard() }],
+      pending: [],
+      editable: true,
+    });
+    send({ v: 1, type: 'commentDraft', noteId: NOTE, from: 'caret' });
+    expect(sent.find((m) => m.type === 'commentDraft')).toMatchObject({ kind: 'note', quote: '' });
+    send({ v: 1, type: 'commentCreate', noteId: NOTE, body: 'Shorter, please', target: null });
+    return vi.waitFor(() =>
+      expect(sent.filter((m) => m.type === 'comments').at(-1)).toMatchObject({
+        open: 1,
+        threads: [{ kind: 'note', comments: [{ body: 'Shorter, please' }] }],
+      }),
+    );
+  });
+
+  it('shows a kind’s panel under the viewer when the app asks', async () => {
+    const { sent, send } = setup();
+    send({
+      v: 1,
+      type: 'open',
+      noteId: NOTE,
+      synced: [{ id: 'u1', update: storedCard() }],
+      pending: [],
+      editable: true,
+    });
+    send({
+      v: 1,
+      type: 'plugin',
+      noteId: NOTE,
+      kind: 'com.example.cards/card',
+      pluginId: 'com.example.cards',
+      files: [
+        file('penmoss-plugin.json', JSON.stringify(MANIFEST)),
+        file('viewer.html', '<h1>Card</h1>'),
+        file('panel.html', '<p>Outline</p>'),
+      ],
+    });
+    const ready = async (count: number) => {
+      await vi.waitFor(() =>
+        expect(sent.filter((m) => m.type === 'frame').length).toBeGreaterThanOrEqual(count),
+      );
+      const frame = sent.filter((m) => m.type === 'frame')[count - 1] as { id: string };
+      send({ v: 1, type: 'frameReady', id: frame.id });
+    };
+    await ready(1);
+    await vi.waitFor(() => expect(sent.some((m) => m.type === 'shown')).toBe(true));
+    send({ v: 1, type: 'panel', noteId: NOTE, panel: 'outline' });
+    await ready(2);
+    const panel = document.getElementById('panel')!;
+    await vi.waitFor(() => expect(panel.hidden).toBe(false));
+    expect(panel.querySelector('iframe')?.title).toBe('Card Outline');
+    send({ v: 1, type: 'panel', noteId: NOTE, panel: null });
+    await vi.waitFor(() => expect(panel.hidden).toBe(true));
+  });
+
+  it('says so when its plug-in can’t show the item’s kind', async () => {
+    const { sent, send } = setup();
+    send({
+      v: 1,
+      type: 'open',
+      noteId: NOTE,
+      synced: [{ id: 'u1', update: storedCard() }],
+      pending: [],
+      editable: true,
+    });
+    send({
+      v: 1,
+      type: 'plugin',
+      noteId: NOTE,
+      kind: 'com.example.cards/deck',
+      pluginId: 'com.example.cards',
+      files: [file('penmoss-plugin.json', JSON.stringify(MANIFEST))],
+    });
+    await vi.waitFor(() =>
+      expect(sent.find((m) => m.type === 'shown')).toMatchObject({ state: 'failed' }),
+    );
+    expect(document.getElementById('problem')!.hidden).toBe(false);
+  });
+});

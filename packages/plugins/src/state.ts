@@ -49,6 +49,26 @@ export function pluginStatus(
   return missing.permissions.length + missing.network.length > 0 ? 'paused' : 'on';
 }
 
+/**
+ * What a plug-in's frames may reach here (PEN-296 T3): what it was given, or, for one shipped
+ * with the app and never turned off, what it asks. Null unless it is on.
+ */
+export function frameGrant(
+  manifest: Pick<Manifest, 'id' | 'permissions' | 'network'>,
+  shipped: boolean,
+  states: PluginStates,
+): Pick<PluginGrant, 'permissions' | 'network'> | null {
+  if (pluginStatus(manifest, shipped, states) !== 'on') return null;
+  const grant = states[manifest.id];
+  if (!grant || shipped)
+    return { permissions: [...manifest.permissions], network: [...manifest.network] };
+  // Only what it still asks: a grant outlives an update that asks for less.
+  return {
+    permissions: grant.permissions.filter((p) => manifest.permissions.includes(p)),
+    network: grant.network.filter((h) => manifest.network.includes(h)),
+  };
+}
+
 /** The states with a plug-in turned on and given everything its manifest asks. */
 export function turnOn(
   states: PluginStates,

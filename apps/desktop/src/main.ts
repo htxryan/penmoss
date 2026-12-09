@@ -55,6 +55,8 @@ import { loadPreferences } from './preferences';
 import { IpcHandlers } from './ipc';
 import { registerAgentsIpc } from './ipc/agents';
 import { registerAiIpc } from './ipc/ai';
+import { registerFramesIpc } from './ipc/frames';
+import { FRAME_SCHEME, serveFrame } from './frames';
 import { registerAnalyticsIpc } from './ipc/analytics';
 import { registerClipIpc } from './ipc/clip';
 import { registerFeedbackIpc } from './ipc/feedback';
@@ -124,6 +126,7 @@ function registerIpc(): void {
   registerClipIpc(ipc);
   registerAnalyticsIpc(ipc);
   registerAiIpc(ipc);
+  registerFramesIpc(ipc);
 }
 
 // --- the log file and usage analytics (PEN-137) ---
@@ -197,6 +200,8 @@ if (!app.requestSingleInstanceLock()) {
 
   void app.whenReady().then(() => {
     protocol.handle(APP_SCHEME, (request) => serveAsset(config.webRoot, request));
+    // Plug-in frames' runner (PEN-296 T3), under the CSP of each frame's signed grant.
+    protocol.handle(FRAME_SCHEME, (request) => serveFrame(request));
     const allowed = (permission: string) => ALLOWED_PERMISSIONS.has(permission);
     session.defaultSession.setPermissionRequestHandler((_contents, permission, callback) =>
       callback(allowed(permission)),

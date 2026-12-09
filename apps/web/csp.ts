@@ -12,9 +12,11 @@
  *
  * `frame-src` adds `blob:` to 'self' for one use: previewing an attached PDF (T13, A64) in the
  * browser's viewer, from an object URL the app made itself. A blob URL can only be minted by
- * script already running here, so this lets no new origin or content in.
+ * script already running here, so this lets no new origin or content in. It also names the
+ * origin of the platform's plug-in runner (PEN-296 T3) when that isn't this one: the Mac's
+ * `penmoss-frame://runner`. Each runner frame is sandboxed and runs under its own CSP.
  */
-export function contentSecurityPolicy(): string {
+export function contentSecurityPolicy(runnerOrigin?: string): string {
   return [
     "default-src 'self'",
     "script-src 'self'",
@@ -26,7 +28,7 @@ export function contentSecurityPolicy(): string {
     "connect-src 'self' blob:",
     "worker-src 'self'",
     // Attached PDFs preview in an iframe of an object URL the app made (T13; see above).
-    "frame-src 'self' blob:",
+    `frame-src 'self' blob:${runnerOrigin ? ` ${runnerOrigin}` : ''}`,
     "frame-ancestors 'none'",
     "base-uri 'none'",
     "form-action 'self'",

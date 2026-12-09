@@ -1,0 +1,224 @@
+/**
+ * A plug-in's frame (PEN-296 T3): its viewer for an item, or one of its panels. The frame is a
+ * runner sandboxed to scripts, signed for what the plug-in was allowed when it was turned on;
+ * it starts with the plug-in's files and answers to the item's API.
+ */
+import type { RegisteredPlugin } from '@penmoss/plugins';
+import { useEffect, useRef, useState } from 'react';
+import type * as Y from '@y/y';
+import { useSource } from '../../sources/hooks';
+import { plugins } from '../service';
+import { startPluginFrame, type FramePlatform } from '@penmoss/plugins/frame';
+import { notePath, navigate } from '../../router';
+import { showToast } from '../../toasts/toasts';
+import { frameHost, frameTheme, signFrame } from './frames';
+import { pluginBundle } from './bundle';
+import type { ItemPanelControl } from '../ItemPanel';
+import { frameOpened } from './open-frames';
+import { ConfirmDialog } from '../../shell/ConfirmDialog';
+
+type State = { readonly key: string } & (
+  | { readonly at: 'opening' }
+  | { readonly at: 'shown'; readonly url: string }
+  | { readonly at: 'failed'; readonly why: string }
+);
+
+export function PluginFrame({
+  plugin,
+  entry,
+  item,
+  title,
+  panel,
+  testId = 'plugin-frame',
+}: {
+  readonly plugin: RegisteredPlugin;
+  /** The plug-in file to open: its kind's viewer, or a panel's view. */
+  readonly entry: string;
+  readonly item: {
+    readonly id: string;
+    readonly kind: string;
+    readonly title: string;
+    readonly doc: Y.Doc;
+  };
+  /** The frame's accessible name. */
+  readonly title: string;
+  /** The item page's side panel, for comment calls. */
+  readonly panel?: { readonly current: ItemPanelControl | null };
+  readonly testId?: string;
+}) {
+  const source = useSource();
+  const grant = source ? plugins.grantOf(source.id, plugin.id) : null;
+  const grantKey = JSON.stringify(grant);
+  // The frame starts again only for another item, entry, plug-in or grant.
+  const key = JSON.stringify([source?.id, plugin.id, entry, item.id, grantKey]);
+  const [current, setState] = useState<State>({ key, at: 'opening' });
+  const state: State = current.key === key ? current : { key, at: 'opening' };
+  // The link a frame asked to open, while Open Link? asks; further links wait for none.
+  const [link, setLink] = useState<string | null>(null);
+  const asking = useRef(false);
+  useEffect(() => {
+    if (!source || !grant) return;
+    let live = true;
+    let dispose: (() => void) | null = null;
+    let closeOpen: (() => void) | null = null;
+    const platform: FramePlatform = {
+      host: frameHost,
+      sign: signFrame,
+      theme: frameTheme,
+      attachment: (ref) => source.notes.attachments.bytes(ref),
+    };
+    void (async () => {
+      try {
+        const files = await pluginBundle(source, plugin);
+        if (!live) return;
+        const started = await startPluginFrame({
+          platform,
+          plugin: { id: plugin.id, name: plugin.manifest.name },
+          grant,
+          files,
+          entry,
+          item,
+          ui: {
+            toast: (text, tone) => showToast({ text, tone }),
+            openNote: (id) => navigate(notePath(id)),
+            openLink: (url) => {
+              if (asking.current) return;
+              asking.current = true;
+              setLink(url);
+            },
+          },
+          comments: {
+            compose: () => {
+              if (!panel?.current) return false;
+              panel.current.openComments(true);
+              return true;
+            },
+            reveal: (thread) => {
+              if (!panel?.current) return false;
+              panel.current.revealThread(thread);
+              return true;
+            },
+          },
+          onStarted: (frame) => {
+            // A frame that reloads starts again: the palette knows only its newest start.
+            closeOpen?.();
+            closeOpen = frameOpened(plugin.id, item.kind, frame);
+          },
+        });
+        if (!live) {
+          started.dispose();
+          return;
+        }
+        dispose = started.dispose;
+        setState(
+          started.url
+            ? { key, at: 'shown', url: started.url }
+            : { key, at: 'failed', why: 'Plug-ins can’t open here.' },
+        );
+      } catch (error) {
+        if (live)
+          setState({
+            key,
+            at: 'failed',
+            why: error instanceof Error ? error.message : String(error),
+          });
+      }
+    })();
+    return () => {
+      live = false;
+      dispose?.();
+      closeOpen?.();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` names what it depends on.
+  }, [key, item.doc]);
+  if (state.at === 'failed') {
+    return (
+      <p className="plugin-frame-problem" role="alert" data-testid={`${testId}-problem`}>
+        {plugin.manifest.name} couldn’t open: {state.why}
+      </p>
+    );
+  }
+  if (state.at === 'opening') {
+    return (
+      <p className="graph-loading" role="status">
+        <span className="spinner" aria-hidden="true" />
+        Opening…
+      </p>
+    );
+  }
+  const answered = (open: boolean) => {
+    if (open && link) window.open(link, '_blank', 'noopener');
+    asking.current = false;
+    setLink(null);
+  };
+  return (
+    <>
+      <iframe
+        className="plugin-frame"
+        sandbox="allow-scripts"
+        src={state.url}
+        title={title}
+        data-testid={testId}
+        data-plugin={plugin.id}
+      />
+      {link && (
+        <OpenLinkDialog
+          name={plugin.manifest.name}
+          link={link}
+          onCancel={() => answered(false)}
+          onOpen={() => answered(true)}
+        />
+      )}
+    </>
+  );
+}
+
+/** Open Link? (A1820): a plug-in's link opens only once you've seen where it goes. */
+function OpenLinkDialog({
+  name,
+  link,
+  onCancel,
+  onOpen,
+}: {
+  readonly name: string;
+  readonly link: string;
+  readonly onCancel: () => void;
+  readonly onOpen: () => void;
+}) {
+  return (
+    <ConfirmDialog
+      title="Open Link?"
+      testId="plugin-link-dialog"
+      dialog="pluginOpenLink"
+      onCancel={onCancel}
+      onSubmit={onOpen}
+    >
+      <p>
+        <span data-user-text="">{name}</span> wants to open this link in your browser:
+      </p>
+      <p className="plugin-link" data-user-text="" data-testid="plugin-link">
+        {link}
+      </p>
+      <div className="confirm-actions">
+        <button
+          type="button"
+          className="btn"
+          data-ui="dismiss"
+          data-event="plugin.open-link.cancel"
+          onClick={onCancel}
+          autoFocus
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          className="btn primary"
+          data-ui="submit"
+          data-event="plugin.open-link.confirm"
+        >
+          Open
+        </button>
+      </div>
+    </ConfirmDialog>
+  );
+}

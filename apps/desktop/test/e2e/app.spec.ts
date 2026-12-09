@@ -79,6 +79,8 @@ test('edits a note in a git notebook, opens it again with the network blocked, a
       'clip',
       'clipboard',
       'feedback',
+      // Plug-in frames (PEN-296): main signs each frame's grant and serves its runner.
+      'frames',
       'git',
       'githubToken',
       // The Mac's window behaviours (A720–A725) and its menu bar icon (T51, A945): a Mac only.

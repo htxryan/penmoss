@@ -229,6 +229,9 @@ importers:
       '@penmoss/model':
         specifier: workspace:*
         version: link:../../../packages/model
+      '@penmoss/plugin-runner':
+        specifier: workspace:*
+        version: link:../../../packages/plugin-runner
       '@penmoss/plugins':
         specifier: workspace:*
         version: link:../../../packages/plugins
@@ -293,6 +296,9 @@ importers:
       '@penmoss/git-notebook':
         specifier: workspace:*
         version: link:../../packages/git-notebook
+      '@penmoss/plugin-runner':
+        specifier: workspace:*
+        version: link:../../packages/plugin-runner
       '@penmoss/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -335,6 +341,9 @@ importers:
       '@penmoss/git-notebook':
         specifier: workspace:*
         version: link:../../packages/git-notebook
+      '@penmoss/plugin-runner':
+        specifier: workspace:*
+        version: link:../../packages/plugin-runner
       '@penmoss/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -449,6 +458,9 @@ importers:
       '@penmoss/model':
         specifier: workspace:*
         version: link:../../packages/model
+      '@penmoss/plugin-runner':
+        specifier: workspace:*
+        version: link:../../packages/plugin-runner
       '@penmoss/plugins':
         specifier: workspace:*
         version: link:../../packages/plugins
@@ -784,6 +796,22 @@ importers:
         specifier: 5.0.5
         version: 5.0.5(@types/node@24.19.2)(happy-dom@21.0.4)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
 
+  packages/plugin-runner:
+    dependencies:
+      es-module-lexer:
+        specifier: 3.0.4
+        version: 3.0.4
+    devDependencies:
+      esbuild:
+        specifier: 0.28.2
+        version: 0.28.2
+      happy-dom:
+        specifier: 21.0.4
+        version: 21.0.4
+      vitest:
+        specifier: 5.0.5
+        version: 5.0.5(@types/node@24.19.2)(happy-dom@21.0.4)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
   packages/plugins:
     dependencies:
       '@penmoss/core':
@@ -795,6 +823,12 @@ importers:
       '@penmoss/plugin-pages':
         specifier: workspace:*
         version: link:../../plugins/pages
+      '@penmoss/plugin-runner':
+        specifier: workspace:*
+        version: link:../plugin-runner
+      '@y/y':
+        specifier: 14.0.0-rc.29
+        version: 14.0.0-rc.29
     devDependencies:
       vitest:
         specifier: 5.0.5

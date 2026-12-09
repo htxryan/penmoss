@@ -422,6 +422,19 @@ export interface CliInfo {
   readonly server?: AgentServerInfo;
 }
 
+/** What a plug-in frame may reach, for `frames.sign` (the signer adds its time and nonce). */
+export interface DesktopFrameRequest {
+  readonly kind: 'plugin' | 'page';
+  readonly network: readonly string[];
+  readonly frames: boolean;
+}
+
+interface DesktopFrames {
+  sign(
+    request: DesktopFrameRequest,
+  ): Promise<{ readonly url: string; readonly token: string } | null>;
+}
+
 export interface PenmossDesktop {
   readonly platform: string;
   readonly version: string;
@@ -480,6 +493,11 @@ export interface PenmossDesktop {
   readonly analytics?: DesktopAnalytics;
   /** AI Descriptions' providers on this Mac (PEN-161): main and note windows. */
   readonly ai?: DesktopAi;
+  /**
+   * Plug-in frames (PEN-296 T3): signs a frame's grant and gives its runner URL and token; null
+   * when the request is refused. Main and note windows; in a browser, the relay signs it.
+   */
+  readonly frames?: DesktopFrames;
   readonly clipboard: {
     /** Only just after a key press or click, or a menu command (false otherwise). */
     write(data: ClipboardWrite): Promise<boolean>;

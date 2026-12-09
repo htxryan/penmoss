@@ -107,6 +107,7 @@ export default defineConfig({
             { label: 'CLI', slug: 'docs/reference/cli' },
             { label: 'MCP', slug: 'docs/reference/mcp' },
             { label: 'Repository Structure', slug: 'docs/reference/notebook-format' },
+            { label: 'Build a Plug-In', slug: 'docs/reference/plugins' },
             { label: 'Settings', slug: 'docs/reference/settings' },
           ],
         },

@@ -1,0 +1,229 @@
+/**
+ * The plug-in page's own messages (PEN-296 T4, P6): `plugin.html`, a page of the APK in a
+ * WebView of its own, apart from the note's editor page, on the same `penmossNative` listener
+ * and origin. It syncs its item with the app through the editor's messages (`open`, `update`,
+ * `remote`, `flush`, `close`, `compact`, comments, `theme`), so the app's NoteEditorController
+ * drives it as it drives a note; these messages are what only a plug-in's item needs.
+ *
+ * - The app says which plug-in shows the item (`plugin`): a notebook plug-in's files come with
+ *   it, as the engine page read them (base64, unread by Kotlin); a shipped one's are the page's.
+ * - The page makes each frame's runner page and CSP and hands them to the app (`frame`), which
+ *   serves them at the runner's origin once registered (`frameReady`). Only this page, the main
+ *   frame of the app's origin, can register one; a frame's opaque origin never gets the bridge.
+ * - What a frame asks of the app (`ui`): a toast, a note, a web link, the Comments sheet.
+ * - Whether the viewer shows (`shown`), and the kind's panels, which the app lists in its
+ *   sheet; `panel` shows one under the viewer.
+ *
+ * Version 1 grows by adding messages (A300). `apps/android/contract/plugin-v1.json` holds an
+ * example of every message; this file's tests and the Kotlin `PluginProtocol` tests check it.
+ */
+import { isRecord, isString } from './guards';
+import { NOTE_ID } from './protocol';
+
+const PLUGIN_VERSION = 1;
+
+/** Where Android serves the runner: intercepted by the app, never the network. */
+export const RUNNER_ORIGIN = 'https://penmoss-frame.invalid';
+
+/** A frame's id in its runner URL: the nonce the page made. */
+const FRAME_ID = /^[A-Za-z0-9_-]{16,64}$/;
+
+/** A plug-in's id, as its manifest names it (`@penmoss/plugins`' rule, loosely). */
+const PLUGIN_ID = /^[a-z0-9][a-z0-9.-]{0,99}$/;
+
+/** A kind: `<plugin id>/<kind id>`. */
+const KIND = /^[a-z0-9][a-z0-9.-]{0,99}\/[a-z0-9][a-z0-9-]{0,63}$/;
+
+/** A host a grant may name (`@penmoss/plugin-runner`'s rule). */
+const HOST = /^(\*\.)?([a-z0-9-]+\.)+[a-z]{2,63}(:\d{1,5})?$|^localhost(:\d{1,5})?$/;
+
+/** The most files, and bytes as base64, a notebook plug-in's bundle may bring (20 MB). */
+const MAX_FILES = 2000;
+const MAX_BUNDLE_CHARS = 28 * 1024 * 1024;
+
+export type FrameUiAction =
+  | { readonly action: 'toast'; readonly text: string; readonly tone: 'done' | 'error' }
+  | { readonly action: 'openNote'; readonly id: string }
+  | { readonly action: 'openLink'; readonly url: string }
+  | { readonly action: 'compose' }
+  | { readonly action: 'reveal'; readonly thread: string };
+
+interface PanelEntry {
+  readonly id: string;
+  readonly title: string;
+}
+
+export type ToPlugin =
+  /**
+   * Which plug-in shows the item, sent only while it is on here; a notebook plug-in's files. An
+   * on plug-in is allowed what its manifest asks (a grant that asks more pauses it, A1810).
+   */
+  | {
+      readonly v: 1;
+      readonly type: 'plugin';
+      readonly noteId: string;
+      readonly kind: string;
+      readonly pluginId: string;
+      /** A notebook plug-in's files, each path with its bytes as base64; null for a shipped one. */
+      readonly files: readonly (readonly [string, string])[] | null;
+    }
+  /** The app serves the frame now: its iframe may load. */
+  | { readonly v: 1; readonly type: 'frameReady'; readonly id: string }
+  /** Show one of the kind's panels under the viewer, or none. */
+  | {
+      readonly v: 1;
+      readonly type: 'panel';
+      readonly noteId: string;
+      readonly panel: string | null;
+    };
+
+export type FromPlugin =
+  /** A frame's runner page and CSP, for the app to serve at `RUNNER_ORIGIN/frame?n=<id>`. */
+  | {
+      readonly v: 1;
+      readonly type: 'frame';
+      readonly id: string;
+      readonly csp: string;
+      readonly html: string;
+      /** The hosts the frame may reach (its CSP's), which the app lets through. */
+      readonly network: readonly string[];
+    }
+  /** What a frame asked of the app. */
+  | ({ readonly v: 1; readonly type: 'ui'; readonly noteId: string } & FrameUiAction)
+  /** The viewer shows, or couldn't; the kind's panels, for the app's sheet. */
+  | {
+      readonly v: 1;
+      readonly type: 'shown';
+      readonly noteId: string;
+      readonly state: 'shown' | 'failed';
+      readonly why: string | null;
+      readonly panels: readonly PanelEntry[];
+    };
+
+const isNoteId = (value: unknown): value is string => isString(value) && NOTE_ID.test(value);
+const strings = (value: unknown, max: number, each: (text: string) => boolean): string[] | null =>
+  Array.isArray(value) && value.length <= max && value.every((item) => isString(item) && each(item))
+    ? (value as string[])
+    : null;
+
+function filesOf(value: unknown): (readonly [string, string])[] | null {
+  if (!Array.isArray(value) || value.length > MAX_FILES) return null;
+  let size = 0;
+  const out: (readonly [string, string])[] = [];
+  for (const entry of value as unknown[]) {
+    if (!Array.isArray(entry) || entry.length !== 2) return null;
+    const [path, data] = entry as unknown[];
+    if (!isString(path) || path.length > 500 || !isString(data)) return null;
+    size += data.length;
+    if (size > MAX_BUNDLE_CHARS) return null;
+    out.push([path, data]);
+  }
+  return out;
+}
+
+function parse(raw: string): Record<string, unknown> | null {
+  let value: unknown;
+  try {
+    value = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  return isRecord(value) && value['v'] === PLUGIN_VERSION ? value : null;
+}
+
+/** Reads a plug-in message from the app; null for anything else (an editor message, say). */
+export function parseToPlugin(raw: string): ToPlugin | null {
+  const value = parse(raw);
+  if (!value) return null;
+  switch (value['type']) {
+    case 'plugin': {
+      const { noteId, kind, pluginId } = value;
+      if (!isNoteId(noteId) || !isString(kind) || !KIND.test(kind)) return null;
+      if (!isString(pluginId) || !PLUGIN_ID.test(pluginId) || !kind.startsWith(`${pluginId}/`))
+        return null;
+      const files = value['files'] === null ? null : filesOf(value['files']);
+      if (files === null && value['files'] !== null) return null;
+      return {
+        v: 1,
+        type: 'plugin',
+        noteId,
+        kind,
+        pluginId,
+        files,
+      };
+    }
+    case 'frameReady':
+      return isString(value['id']) && FRAME_ID.test(value['id'])
+        ? { v: 1, type: 'frameReady', id: value['id'] }
+        : null;
+    case 'panel': {
+      const { noteId, panel } = value;
+      if (!isNoteId(noteId)) return null;
+      if (panel !== null && !(isString(panel) && /^[a-z0-9][a-z0-9-]{0,63}$/.test(panel)))
+        return null;
+      return { v: 1, type: 'panel', noteId, panel };
+    }
+    default:
+      return null;
+  }
+}
+
+/** Reads a plug-in message the page sends (the contract tests' side of it). */
+export function parseFromPlugin(raw: string): FromPlugin | null {
+  const value = parse(raw);
+  if (!value) return null;
+  switch (value['type']) {
+    case 'frame': {
+      const { id, csp, html } = value;
+      if (!isString(id) || !FRAME_ID.test(id) || !isString(csp) || !isString(html)) return null;
+      const network = strings(value['network'], 50, (h) => HOST.test(h));
+      return network ? { v: 1, type: 'frame', id, csp, html, network } : null;
+    }
+    case 'ui': {
+      const { noteId, action } = value;
+      if (!isNoteId(noteId)) return null;
+      switch (action) {
+        case 'toast': {
+          const { text, tone } = value;
+          if (!isString(text) || text.length > 200 || (tone !== 'done' && tone !== 'error'))
+            return null;
+          return { v: 1, type: 'ui', noteId, action, text, tone };
+        }
+        case 'openNote':
+          return isNoteId(value['id'])
+            ? { v: 1, type: 'ui', noteId, action, id: value['id'] }
+            : null;
+        case 'openLink': {
+          const url = value['url'];
+          return isString(url) && /^https?:\/\//i.test(url) && url.length <= 4000
+            ? { v: 1, type: 'ui', noteId, action, url }
+            : null;
+        }
+        case 'compose':
+          return { v: 1, type: 'ui', noteId, action };
+        case 'reveal':
+          return isString(value['thread']) && value['thread'].length <= 80
+            ? { v: 1, type: 'ui', noteId, action, thread: value['thread'] }
+            : null;
+        default:
+          return null;
+      }
+    }
+    case 'shown': {
+      const { noteId, state, why, panels } = value;
+      if (!isNoteId(noteId) || (state !== 'shown' && state !== 'failed')) return null;
+      if (why !== null && !(isString(why) && why.length <= 500)) return null;
+      if (!Array.isArray(panels) || panels.length > 20) return null;
+      const list: PanelEntry[] = [];
+      for (const each of panels as unknown[]) {
+        if (!isRecord(each) || !isString(each['id']) || !isString(each['title'])) return null;
+        list.push({ id: each['id'], title: each['title'] });
+      }
+      return { v: 1, type: 'shown', noteId, state, why, panels: list };
+    }
+    default:
+      return null;
+  }
+}
+
+export const encodePlugin = (message: ToPlugin | FromPlugin): string => JSON.stringify(message);

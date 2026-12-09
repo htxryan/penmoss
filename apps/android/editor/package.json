@@ -16,6 +16,7 @@
     "@penmoss/editor": "workspace:*",
     "@penmoss/git-notebook": "workspace:*",
     "@penmoss/model": "workspace:*",
+    "@penmoss/plugin-runner": "workspace:*",
     "@penmoss/plugins": "workspace:*",
     "@penmoss/ui": "workspace:*",
     "@tiptap/core": "3.32.0",

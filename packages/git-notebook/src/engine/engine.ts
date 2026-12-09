@@ -23,7 +23,7 @@ import { sha256HexText } from '@penmoss/core/attachments';
 import { ulid } from '@penmoss/core/ids';
 import { cleanNotebookName, formatOf, Layout, RENDER_VERSION, type NotebookInfo } from '../layout';
 import { purgedIds } from '../purge';
-import { pluginFolderChanges, readPluginFiles, readPluginManifests } from '../plugins';
+import { pluginFolderChanges, readPluginBundle, readPluginManifests } from '../plugins';
 import { renderItemFiles, renderNoteFile } from '../render';
 import {
   NotebookReplica,
@@ -226,11 +226,11 @@ export class GitNotebookEngine {
     });
   }
 
-  /** Files of one plug-in folder at the last sync's head (path inside it → bytes). */
-  pluginFiles(folder: string, paths: readonly string[]): Promise<Map<string, Uint8Array>> {
+  /** Every file of one plug-in folder at the last sync's head, for its frames (PEN-296 T3). */
+  pluginBundle(folder: string): Promise<Map<string, Uint8Array>> {
     const head = this.replica.state.lastHead;
     if (!head) return Promise.resolve(new Map<string, Uint8Array>());
-    return this.exclusive(() => readPluginFiles(this.git, this.layout, head, folder, paths));
+    return this.exclusive(() => readPluginBundle(this.git, this.layout, head, folder));
   }
 
   /**

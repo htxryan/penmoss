@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { testNotebook } from './support/notebooks';
 
 describe('plug-ins in .penmoss/plugins/', () => {
-  it('lists each folder with its manifest, and reads its files', async () => {
+  it('lists each folder with its manifest, and reads a folder’s files', async () => {
     const nb = testNotebook();
     const a = await nb.open('A', { create: true });
     expect(await a.engine.notebookPlugins()).toEqual([]);
@@ -25,10 +25,12 @@ describe('plug-ins in .penmoss/plugins/', () => {
       { folder: 'no-manifest', manifest: null },
       { folder: 'timeline', manifest: '{"id":"com.example.timeline"}' },
     ]);
-    const files = await a.engine.pluginFiles('timeline', ['view.html', 'js/app.js', 'gone.js']);
-    expect([...files.keys()].sort()).toEqual(['js/app.js', 'view.html']);
+    // A frame's files (T3): the whole folder, and nothing for a name that isn't one.
+    const files = await a.engine.pluginBundle('timeline');
+    expect([...files.keys()].sort()).toEqual(['js/app.js', 'penmoss-plugin.json', 'view.html']);
     expect(new TextDecoder().decode(files.get('view.html'))).toBe('<p>view</p>');
-    expect(await a.engine.pluginFiles('../notes', ['x'])).toEqual(new Map());
+    expect(await a.engine.pluginBundle('../notes')).toEqual(new Map());
+    expect(await a.engine.pluginBundle('gone')).toEqual(new Map());
     // The engine renders around them and never removes them.
     expect(nb.files()).toContain('.penmoss/plugins/timeline/view.html');
   });

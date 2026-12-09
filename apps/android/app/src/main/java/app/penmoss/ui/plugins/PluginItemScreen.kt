@@ -54,16 +54,19 @@ import app.penmoss.ui.common.TipIconButton
 import app.penmoss.ui.common.roles
 import app.penmoss.ui.folders.FolderPickerFor
 import app.penmoss.ui.folders.moveNoteAndSay
+import app.penmoss.ui.note.NoteCommentsSheet
 import app.penmoss.ui.note.toggleQuickAccess
+import app.penmoss.editor.NoteEditorController
 import kotlinx.coroutines.launch
 
 private enum class ItemSheet { Actions, Rename, Move, History }
 
 /**
- * A plug-in's item (PEN-296): its title in the bar with its actions (Rename, Quick Access, Copy
- * Agent Reference, Move to Folder…, History, Move to Trash), around its plug-in's view. While its
- * plug-in is off here, or isn't in the notebook, it says so and offers Turn On…, as the Mac does.
- * It opens from the note route, so links, Recent and the back stack treat it as a note.
+ * A plug-in's item (PEN-296): its title in the bar with its actions (Rename, Comments, its
+ * plug-in's panels, Quick Access, Copy Agent Reference, Move to Folder…, History, Move to Trash),
+ * around its plug-in's viewer, which runs in a page of its own (T4, P6). While its plug-in is off
+ * here, or isn't in the notebook, it says so and offers Turn On…, as the Mac does. It opens from
+ * the note route, so links, Recent and the back stack treat it as a note.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -74,6 +77,7 @@ fun PluginItemRoute(
     onBack: () -> Unit,
     onTrash: () -> Unit = {},
     onCopyAgentReference: () -> Unit = {},
+    onOpenNote: (String) -> Unit = {},
     say: (Said) -> Unit = {},
 ) {
     val note by remember(id) { graph.store.editor.observeNote(id) }.collectAsStateWithLifecycle(initialValue = null)
@@ -85,6 +89,29 @@ fun PluginItemRoute(
     val scope = rememberCoroutineScope()
     var sheet by remember { mutableStateOf<ItemSheet?>(null) }
     var asking by remember { mutableStateOf(false) }
+    val on = plugin != null && plugin.status == "on"
+    // Its viewer's page and the controller that syncs it with Room, while its plug-in is on here.
+    val page = remember(id) { PluginItemPage(graph, id) }
+    val controller = remember(id, on) {
+        if (!on) {
+            null
+        } else {
+            NoteEditorController(
+                id,
+                graph.store,
+                graph.sync,
+                graph.device.scope,
+                page.channel::send,
+                onOpenNote,
+                pictures = graph.attachments,
+                openEditors = graph.openEditors,
+                onPageError = { graph.device.errors.report(it) },
+                files = graph.attachments,
+                onCommentSent = graph::syncNotebookNow,
+            )
+        }
+    }
+    val comments = controller?.comments?.state?.collectAsStateWithLifecycle()
     Scaffold(
         topBar = {
             TopAppBar(
@@ -102,6 +129,20 @@ fun PluginItemRoute(
         },
         modifier = Modifier.testTag("pluginItemScreen"),
     ) { padding ->
+        if (on && controller != null) {
+            Column(Modifier.fillMaxSize().padding(padding)) {
+                if (page.shown == false) {
+                    Text(
+                        "${plugin.name} couldn’t open: ${page.why?.trimEnd('.') ?: "its page stopped"}.",
+                        Modifier.fillMaxWidth().padding(24.dp).testTag("pluginItemProblem"),
+                        textAlign = TextAlign.Center,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                PluginItemView(graph, page, plugin, kind, controller, onOpenNote, say)
+            }
+            return@Scaffold
+        }
         Column(
             Modifier.fillMaxSize().padding(padding).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
@@ -115,11 +156,6 @@ fun PluginItemRoute(
             )
             when {
                 plugins.summary == null -> Unit
-                plugin != null && plugin.status == "on" -> Text(
-                    "${plugin.name} shows this ${look.name.lowercase()} here.",
-                    Modifier.testTag("pluginItemViewer"),
-                    textAlign = TextAlign.Center,
-                )
                 else -> {
                     Text(
                         "$title is ${aKind(look.name)}, from ${plugin?.name ?: look.pluginName}.",
@@ -157,7 +193,21 @@ fun PluginItemRoute(
         )
     }
     when (sheet) {
-        ItemSheet.Actions -> ActionsSheet(graph, id, title, look.name, onSheet = { sheet = it }, onTrash, onCopyAgentReference, say)
+        ItemSheet.Actions -> ActionsSheet(
+            graph,
+            id,
+            title,
+            look.name,
+            onSheet = { sheet = it },
+            onTrash,
+            onCopyAgentReference,
+            say,
+            openComments = comments?.value?.open?.takeIf { comments.value.known },
+            onComments = if (controller != null) ({ page.comments = true }) else null,
+            panels = page.panels,
+            panel = page.panel,
+            onPanel = page::showPanel,
+        )
         ItemSheet.Rename -> ItemRenameDialog("Rename ${look.name}", title, onDismiss = { sheet = null }) { name ->
             scope.launch {
                 runCatching { graph.api.renameItem(id, name) }
@@ -178,6 +228,9 @@ fun PluginItemRoute(
         ItemSheet.History -> HistorySheet(graph, id) { sheet = null }
         null -> Unit
     }
+    if (page.comments && controller != null) {
+        NoteCommentsSheet(graph, id, controller.comments, editable = true, onDismiss = { page.comments = false })
+    }
 }
 
 /** “a page”, “an outline”: a kind in a sentence. */
@@ -197,6 +250,14 @@ private fun ActionsSheet(
     onTrash: () -> Unit,
     onCopyAgentReference: () -> Unit,
     say: (Said) -> Unit,
+    /** The item's open threads, beside Comments; null until its page says. */
+    openComments: Int?,
+    /** Comments; none offered until its plug-in shows it. */
+    onComments: (() -> Unit)?,
+    /** Its plug-in's panels for its kind, each shown under the viewer or hidden again. */
+    panels: List<app.penmoss.engine.bridge.PluginPanel>,
+    panel: String?,
+    onPanel: (String?) -> Unit,
 ) {
     val settings by graph.device.settings.collectAsStateWithLifecycle()
     val pinned = id in settings.settings.quickAccess
@@ -206,6 +267,30 @@ private fun ActionsSheet(
         SheetBody("pluginItemActionsSheet") {
             SheetTitle(title)
             SheetAction("Rename $kindName", "pluginItemRename", "plugin.item.rename", { then(ItemSheet.Rename) })
+            if (onComments != null) {
+                SheetAction(
+                    if (openComments != null && openComments > 0) "Comments ($openComments)" else "Comments",
+                    "pluginItemComments",
+                    "note.menu.comments",
+                    {
+                        then(null)
+                        onComments()
+                    },
+                )
+            }
+            for (each in panels) {
+                val showing = panel == each.id
+                SheetAction(
+                    each.title,
+                    "pluginItemPanel-${each.id}",
+                    "plugin.panel.toggle",
+                    {
+                        then(null)
+                        onPanel(if (showing) null else each.id)
+                    },
+                    checked = showing,
+                )
+            }
             SheetAction(
                 if (pinned) "Unpin from Quick Access" else "Pin to Quick Access",
                 "pluginItemPin",

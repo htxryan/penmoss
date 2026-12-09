@@ -543,6 +543,16 @@ export function installFakeBridge(config: {
       onNotes: () => () => undefined,
       onChange: (listener) => listen(updateListeners, listener as (state: unknown) => void),
     },
+    // Plug-in frames (PEN-296 T3): main's signer, here the dev server's (frame-dev-server.ts).
+    frames: {
+      sign: (request) =>
+        fetch('/__penmoss/frame-grant', { method: 'POST', body: JSON.stringify(request) }).then(
+          (response) =>
+            response.ok
+              ? (response.json() as Promise<{ readonly url: string; readonly token: string }>)
+              : null,
+        ),
+    },
     // Search by meaning (T77): main's relay to the stand-in Mac's service, when it has one.
     ...(config.meaning
       ? {

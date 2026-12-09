@@ -16,6 +16,9 @@ export default defineConfig({
   // Relative URLs: the asset loader serves the page under /assets/editor/.
   base: './',
   build: {
+    // A shipped plug-in's frame files stay files the page fetches (PEN-296 T4): inlined, they
+    // would be data: URLs, which the plug-in page's CSP doesn't let it fetch.
+    assetsInlineLimit: (file: string) => (/\/plugins\/[^/]+\/app\//.test(file) ? false : undefined),
     outDir: fileURLToPath(new URL('../app/src/main/assets/editor', import.meta.url)),
     emptyOutDir: true,
     // Three pages (T40 P7, A478; T50 G7, A872): the editor, the graph and the git engine, each with a fixed entry name (the
@@ -27,10 +30,12 @@ export default defineConfig({
         graph: fileURLToPath(new URL('graph.html', import.meta.url)),
         // The git engine page (T50 G7, A872): headless, beside the editor and the graph.
         git: fileURLToPath(new URL('git.html', import.meta.url)),
+        // A plug-in's item (PEN-296 T4, P6): its own WebView, apart from the editor's page.
+        plugin: fileURLToPath(new URL('plugin.html', import.meta.url)),
       },
       output: {
         entryFileNames: (chunk) =>
-          chunk.name === 'graph' ? 'graph.js' : chunk.name === 'git' ? 'git.js' : 'editor.js',
+          ['graph', 'git', 'plugin'].includes(chunk.name) ? `${chunk.name}.js` : 'editor.js',
         chunkFileNames: 'chunks/[name]-[hash].js',
         assetFileNames: 'assets/[name]-[hash][extname]',
       },

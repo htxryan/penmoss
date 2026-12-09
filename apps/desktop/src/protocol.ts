@@ -11,6 +11,7 @@ import { readFile, stat } from 'node:fs/promises';
 import { extname, isAbsolute, join, relative, sep } from 'node:path';
 import { APP_HOST } from './config';
 import { contentSecurityPolicy } from '../../web/csp';
+import { FRAME_ORIGIN } from './frames';
 
 const TYPES: Readonly<Record<string, string>> = {
   '.html': 'text/html; charset=utf-8',
@@ -61,7 +62,7 @@ function securityHeaders(type: string): Record<string, string> {
     'Cache-Control': 'no-cache',
   };
   if (type.startsWith('text/html')) {
-    headers['Content-Security-Policy'] = contentSecurityPolicy();
+    headers['Content-Security-Policy'] = contentSecurityPolicy(FRAME_ORIGIN);
   }
   return headers;
 }

@@ -8,6 +8,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { app, protocol, type BrowserWindow } from 'electron';
 import { APP_SCHEME, desktopConfig } from './config';
+import { FRAME_SCHEME } from './frames';
 import { LogFile, type LogLevel } from './log-file';
 import { savePreferences, type Preferences } from './preferences';
 import { macWindowsOn, type TitleBarStyle } from './mac-window';
@@ -22,6 +23,12 @@ protocol.registerSchemesAsPrivileged([
     scheme: APP_SCHEME,
     // A standard, secure origin: IndexedDB, localStorage, fetch and the clipboard work as on https.
     privileges: { standard: true, secure: true, supportFetchAPI: true, codeCache: true },
+  },
+  {
+    // Plug-in frames' runner (PEN-296 T3): standard and secure, so a frame of it is a secure
+    // context; each frame is sandboxed to scripts, so its origin is opaque all the same.
+    scheme: FRAME_SCHEME,
+    privileges: { standard: true, secure: true },
   },
 ]);
 app.enableSandbox();

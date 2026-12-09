@@ -90,6 +90,8 @@ const POLICY: Record<keyof typeof INVOKE, [Caller, 'none' | 'handler' | { refuse
   aiAsked: ['main', 'none'],
   aiTest: ['main', 'none'],
   aiDescribe: ['window', 'none'],
+  // Plug-in frames (PEN-296 T3): signing a frame's grant needs no gesture.
+  framesSign: ['window', 'none'],
 };
 
 describe('the IPC contract', () => {
