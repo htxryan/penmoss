@@ -302,10 +302,29 @@ failed_tests() {
     awk '/^T /{ t = $2 } /^F$/{ if (t != "" && !seen[t]++) out = out (out ? "," : "") t } END { if (out) print out }' || true
 }
 
+# Whether an adb server listens on the default port, 5037.
+default_adb() { (exec 3<> /dev/tcp/127.0.0.1/5037) 2> /dev/null; }
+
+# Gradle's test engine runs adb on the default port, 5037, whatever ANDROID_ADB_SERVER_PORT says:
+# a server it starts there scans for emulators as it starts, so it finds emulator-5580, and is
+# left running. The next run's engine then asks that server, which never saw the new emulator
+# boot: "device 'emulator-5580' not found" (and no test ran). So a 5037 server the tests started
+# is stopped after them; one that was there before is someone else's, and stays.
+tests_then_tidy() {
+  local before=0 status=0
+  default_adb && before=1
+  [ "$before" = 1 ] && say "an adb server on 5037 was already running: Gradle's test engine asks it, and it must know $SERIAL"
+  run_tests || status=$?
+  if [ "$before" = 0 ] && default_adb; then
+    "$ADB" -P 5037 kill-server > /dev/null 2>&1 || true
+  fi
+  return "$status"
+}
+
 # The lock: one CI emulator on this Mac at a time, since every runner uses the same two ports.
 locked() {
   if [ "${PENMOSS_EMULATOR_LOCKED:-}" = 1 ]; then
-    run_tests
+    tests_then_tidy
   elif command -v lockf > /dev/null; then
     say "waiting for $LOCK (one CI emulator on this Mac at a time, up to ${LOCK_SECONDS}s)"
     PENMOSS_EMULATOR_LOCKED=1 exec lockf -k -t "$LOCK_SECONDS" "$LOCK" bash "$0" test
