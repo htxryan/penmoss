@@ -149,6 +149,13 @@ export function androidBlocks(hooks: BlockHooks): AndroidBlocks {
       let kept: DrawingFiles | null = null;
       let dispose: (() => void) | null = null;
       let element: HTMLElement | null = null;
+      let frame: HTMLIFrameElement | null = null;
+      // A modal dialog: while it is open, focus stays in its frame, so its keys reach the editor
+      // even when the note's editor takes focus back after putting the block in.
+      const keepFocus = (event: FocusEvent) => {
+        if (frame && element && !element.contains(event.target as Node)) frame.focus();
+      };
+      hooks.document.addEventListener('focusin', keepFocus);
       try {
         let source: Uint8Array | null = null;
         if (path) {
@@ -231,13 +238,13 @@ export function androidBlocks(hooks: BlockHooks): AndroidBlocks {
               return;
             }
             finish = started.finish;
-            const frame = hooks.document.createElement('iframe');
+            frame = hooks.document.createElement('iframe');
             frame.setAttribute('sandbox', 'allow-scripts');
             frame.title = title;
             frame.dataset['testid'] = 'drawing-editor-frame';
             frame.dataset['plugin'] = type.plugin.id;
             // The editor takes the keys at once.
-            frame.addEventListener('load', () => frame.focus());
+            frame.addEventListener('load', () => frame?.focus());
             frame.src = started.url;
             element?.append(frame);
           })().catch(() => {
@@ -258,6 +265,7 @@ export function androidBlocks(hooks: BlockHooks): AndroidBlocks {
         kept = await outcome;
         return kept;
       } finally {
+        hooks.document.removeEventListener('focusin', keepFocus);
         current = null;
         (dispose as (() => void) | null)?.();
         element?.remove();

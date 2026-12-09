@@ -428,11 +428,18 @@ class DrawingInstrumentedTest {
     }
 
     /**
-     * Picks one of Excalidraw's tools by its key, in its frame, and waits until Excalidraw's state
-     * has it: a touch sent before it lands meets the tool before (the text box then never opened,
-     * once on CI after #306).
+     * Picks one of Excalidraw's tools by its key, in its frame once the frame has focus, and waits
+     * until Excalidraw's state has it: a touch sent before it lands meets the tool before (the
+     * text box then never opened, once on CI after #306).
      */
     private fun tool(name: String, key: Int) {
+        // The key goes where focus is: the WebView, and in it the editor's frame, which keeps it
+        // while open (aria-modal); once, the note's editor had it and the key was lost.
+        waitUntil("the drawing editor focused", 5_000) {
+            var viewFocused = false
+            instrumentation.runOnMainSync { viewFocused = webView.hasFocus() }
+            viewFocused && decode(js("document.activeElement && document.activeElement.dataset.testid")) == "drawing-editor-frame"
+        }
         instrumentation.sendKeyDownUpSync(key)
         waitUntil("the $name tool chosen", 5_000) { status().startsWith("$name tool") }
     }
