@@ -40,6 +40,8 @@ A plug-in is a folder: a `penmoss-plugin.json` and the web files it shows. To tr
 | `panels`      | Tabs in the side panel of its own items.                                                                  |
 | `permissions` | `comments`, and `contentFrames` to show the item's own files in a frame of their own (`frames.page`).     |
 | `network`     | The only hosts its frames can load from or send to.                                                       |
+| `blocks`      | Kinds of block in notes ([below](#blocks)).                                                               |
+| `tools`       | Tools agents get over MCP ([below](#agent-tools)).                                                        |
 
 ## Its frames
 
@@ -70,3 +72,64 @@ Each viewer and panel runs in a frame sealed off from Penmoss: no cookies, stora
 | `theme`      | The app's theme changed.                     |
 
 A refused call rejects with an error whose `code` is `not_allowed` and whose message names the permission it needs.
+
+## Blocks
+
+A block is a picture in a note, linked to its source file; choosing it opens the plug-in's editor.
+
+```json
+"blocks": [
+  {
+    "id": "stamp",
+    "name": "Stamp",
+    "source": "stamp",
+    "picture": "svg",
+    "editor": "editor.html",
+    "insert": { "title": "Stamp", "keywords": ["seal"] },
+    "agentGuide": "stamp-guide.md",
+    "agentView": "stamp-view.html"
+  }
+]
+```
+
+| Field        | What it does                                                                                                                                                   |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `source`     | The source file's extension.                                                                                                                                   |
+| `picture`    | `svg` or `png`.                                                                                                                                                |
+| `insert`     | Its name in the note's + and `/` menus; the command palette has **Insert: Stamp**.                                                                             |
+| `agentGuide` | A Markdown file that tells agents how to write a good source file.                                                                                             |
+| `agentView`  | One self-contained HTML file that shows a block in an agent's chat, as an MCP App. It gets the block's source as the tool result's `structuredContent.source`. |
+
+The editor calls `block.open` for `{ source, title, dark, render }` (`source` is null for a new block), then `block.done` with `{ source, picture, alt }` as bytes, or `block.cancel`. It listens for `block.finish`, the app's **Done**.
+
+When an agent makes or changes a block, the apps open the editor hidden, with `render: true`, to draw its picture: call `block.done` as soon as it's drawn.
+
+## Agent tools
+
+A tool is a JavaScript module whose default export takes the input and returns the agent's answer. It runs sealed off, with no network, files or timers, for at most 2 seconds and 64 MB.
+
+```json
+"tools": [
+  {
+    "name": "recolour_stamp",
+    "description": "Gives a stamp another colour.",
+    "module": "tools/recolour.js",
+    "for": "block:stamp",
+    "input": { "type": "object", "properties": { "colour": { "type": "string" } }, "required": ["colour"] },
+    "writes": true
+  }
+]
+```
+
+| Field    | What it does                                                                                                 |
+| -------- | ------------------------------------------------------------------------------------------------------------ |
+| `for`    | `kind:<id>`, an item of that kind, or `block:<id>`, a block. Left out: the first kind, else the first block. |
+| `input`  | The agent's arguments, as JSON Schema. The item or block it works on is added.                               |
+| `writes` | It may change what it works on.                                                                              |
+
+| Works on | It gets                                                         | A tool that `writes` returns                                    |
+| -------- | --------------------------------------------------------------- | --------------------------------------------------------------- |
+| An item  | `{ files, attachments, args }`: text files by path, other paths | `{ text, files }`, each path's new text, or `null` to remove it |
+| A block  | `{ source, args }`                                              | `{ text, source }`                                              |
+
+Any other answer is given to the agent as text or JSON.

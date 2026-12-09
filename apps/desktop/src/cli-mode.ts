@@ -82,7 +82,10 @@ const analytics = {
   channel: channelOf(app.getVersion(), app.isPackaged),
 };
 
-void run(process.argv.slice(at + 1), nodeIo({ self, meaning, analytics })).then(
+// Penmoss's own plug-ins' files, beside the web bundle in app.asar: their views in agents' chats.
+const shippedPlugins = join(__dirname, 'web', 'plugins');
+
+void run(process.argv.slice(at + 1), nodeIo({ self, meaning, analytics, shippedPlugins })).then(
   (code) => app.exit(code),
   (error: unknown) => {
     process.stderr.write(`penmoss: ${error instanceof Error ? error.message : String(error)}\n`);

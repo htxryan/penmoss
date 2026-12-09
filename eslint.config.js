@@ -66,6 +66,10 @@ export default defineConfig(
       'apps/relay/test/e2e/global-setup.ts',
       'apps/telemetry/src/index.ts',
       'apps/telemetry-dashboard/src/index.ts',
+      // Stand-ins for modules with default exports: a Worker's wasm, Excalidraw's view's left-outs.
+      'apps/relay/src/wasm.d.ts',
+      'plugins/excalidraw/src/no-locale.ts',
+      'plugins/excalidraw/src/no-mermaid.ts',
     ],
     rules: { 'no-restricted-exports': 'off' },
   },

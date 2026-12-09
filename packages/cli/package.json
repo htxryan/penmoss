@@ -24,7 +24,9 @@
     "@cf-wasm/photon": "0.4.0",
     "@penmoss/core": "workspace:*",
     "@penmoss/embed": "workspace:*",
-    "@penmoss/git-notebook": "workspace:*"
+    "@penmoss/git-notebook": "workspace:*",
+    "@penmoss/plugin-pages": "workspace:*",
+    "@penmoss/plugins": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "24.19.2",

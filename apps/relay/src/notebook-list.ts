@@ -15,6 +15,8 @@ export interface StoredNotebook extends Place {
    */
   readonly id?: string;
   readonly name?: string;
+  /** Its own plug-ins are on for the relay (PEN-296 T5). */
+  readonly plugins?: true;
 }
 
 const KEY = 'settings:notebooks';
@@ -36,6 +38,7 @@ export const placesOf = (list: readonly StoredNotebook[]): NotebookPlace[] =>
     access: each.token ? { kind: 'token', token: each.token } : { kind: 'app' },
     ...(each.id ? { id: each.id } : {}),
     ...(each.name ? { name: each.name } : {}),
+    ...(each.plugins ? { plugins: true as const } : {}),
   }));
 
 /**

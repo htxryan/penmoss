@@ -30,6 +30,15 @@ describe('third-party-notices.txt', () => {
     expect(data).toContain('UNICODE LICENSE V3');
   });
 
+  it('holds Excalidraw’s MIT licence, at the version its plug-in ships (PEN-296 T11)', () => {
+    const plugin = JSON.parse(
+      readFileSync(at('../../../../plugins/excalidraw/package.json'), 'utf8'),
+    ) as { dependencies: Record<string, string> };
+    const version = plugin.dependencies['@excalidraw/excalidraw'];
+    expect(notices).toContain(`Excalidraw ${version} (https://excalidraw.com)`);
+    expect(notices).toContain('MIT License\n\nCopyright (c) 2020 Excalidraw');
+  });
+
   it('names the versions the app depends on', () => {
     const web = JSON.parse(readFileSync(at('../../package.json'), 'utf8')) as {
       dependencies: Record<string, string>;

@@ -224,6 +224,7 @@ object PluginPage {
         check(WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
             "This Android System WebView is too old for Penmoss; update it from Google Play."
         }
+        EditorWebView.refuseWebRtc(view)
         WebViewCompat.addWebMessageListener(view, "penmossNative", setOf(EditorWebView.ORIGIN)) { _, message, _, isMainFrame, reply ->
             // Only the page itself: a frame inside it (an opaque origin) never reaches here.
             if (!isMainFrame || message.type != WebMessageCompat.TYPE_STRING) return@addWebMessageListener

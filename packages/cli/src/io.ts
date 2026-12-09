@@ -13,6 +13,9 @@ import type { LocalNotebook, ToolCallRecord } from '@penmoss/git-notebook/local'
 export type TokenLocation = 'keychain' | 'file';
 
 import type { VaultEntry } from '@penmoss/core/obsidian';
+import type { PluginRegistry } from '@penmoss/plugins/registry';
+import type { PluginStates } from '@penmoss/plugins/state';
+import type { AgentKind } from '@penmoss/plugins/agent';
 
 /**
  * Where secrets are kept between runs: git notebooks' tokens and writer secrets (T50), in the OS
@@ -116,8 +119,19 @@ export interface NotebookStatus extends NotebookEntry {
 }
 
 /** One command's use of a notebook: its notes API (A843), under the clone's lock. */
+/** A notebook's plug-ins on this machine (PEN-296 T5): `~/.penmoss/plugins.json`'s states. */
+export interface NotebookPlugins {
+  registry(): Promise<PluginRegistry>;
+  /** The kinds of the plug-ins on here, with their guides and code tools. */
+  kinds(): Promise<readonly AgentKind[]>;
+  /** Changes which are on here, and what they were allowed. */
+  change(change: (states: PluginStates) => PluginStates): Promise<void>;
+}
+
 export interface NotebookSession {
   readonly notebook: LocalNotebook;
+  /** Its plug-ins here (PEN-296 T5); absent in a host without them. */
+  readonly plugins?: NotebookPlugins;
   /**
    * Saves the clone's state: after every change, refused or not, before its reply (B1 of #165),
    * so a command killed during the sync that follows loses nothing.

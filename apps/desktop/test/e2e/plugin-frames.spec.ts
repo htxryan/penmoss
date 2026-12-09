@@ -64,6 +64,8 @@ await tryIt('openWindow', () => { const w = window.open('https://example.com/');
 await tryIt('topNavigate', () => { window.top.location.href = 'https://example.com/'; return 'navigated'; });
 await tryIt('frameWeb', () => new Promise((ok, no) => { const f = document.createElement('iframe'); f.src = 'https://example.com/'; f.onload = () => { try { ok(f.contentWindow.location.href); } catch (e) { no(e); } }; document.body.append(f); setTimeout(() => no(new Error('timeout')), 3000); }));
 await tryIt('pageFrame', () => window.penmoss.call('frames.page'));
+await tryIt('webRtc', () => { const c = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] }); c.createDataChannel('x'); return 'made'; });
+await tryIt('frameRealm', () => { const f = document.createElement('iframe'); document.body.append(f); const P = f.contentWindow.RTCPeerConnection; if (!P) throw new Error('none'); return 'reached'; });
 document.getElementById('out').textContent = JSON.stringify(out);
 document.body.dataset.ready = 'yes';
 </script></body></html>`;
@@ -151,10 +153,15 @@ test('a page shows in Pages’ frame, and a hostile plug-in finds every way out 
     string,
     string
   >;
-  expect(Object.keys(out)).toHaveLength(10);
+  expect(Object.keys(out)).toHaveLength(12);
   for (const [check, result] of Object.entries(out)) {
     expect(`${check}: ${result}`).toBe(`${check}: blocked`);
   }
+  // WebRTC is refused past a proxy in every page of the app, plug-ins' frames among them.
+  const policy = await app.evaluate(({ webContents }) =>
+    webContents.getAllWebContents().map((each) => each.getWebRTCIPHandlingPolicy()),
+  );
+  expect(new Set(policy)).toEqual(new Set(['disable_non_proxied_udp']));
   // The window is where it was, and nothing went wrong in the app's own page.
   expect(page.url()).toMatch(/^app:\/\/penmoss\/notes\//);
   await holdForProof(page);

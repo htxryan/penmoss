@@ -12,6 +12,9 @@ import { drawingMissing, DRAWING_EDITOR_UNLOADED } from '@penmoss/core/drawing';
 import type { Source } from '../sources/registry';
 import { plugins } from '../plugins/service';
 import { pluginFiles } from '../plugins/frame/bundle';
+import { frameHost, frameTheme, signFrame } from '../plugins/frame/frames';
+import { renderBlockInPage } from '@penmoss/plugins/frame';
+import { trackBlockSave } from './saves';
 import { BlockEditor, type BlockStep } from './BlockEditor';
 
 /** Where a block's files are kept: this device's attachment store (A1032). */
@@ -44,6 +47,34 @@ export function blockServices(
 ): DrawingServices {
   return {
     types: () => blockTypes(plugins.registryFor(source.id)),
+    // A block an agent made or changed (PEN-296 T5): drawn by its plug-in where no one sees it.
+    async render(asked, sourcePath): Promise<string | null> {
+      const type = blockTypes(plugins.registryFor(source.id)).find((each) => each.id === asked.id);
+      const grant = type ? plugins.grantOf(source.id, type.plugin.id) : null;
+      if (!type || !grant) return null;
+      try {
+        const bytes = await store.bytes(sourcePath);
+        if (!bytes) return null;
+        const picture = await renderBlockInPage(document, {
+          platform: {
+            host: frameHost,
+            sign: signFrame,
+            theme: frameTheme,
+            attachment: () => Promise.resolve(null),
+          },
+          plugin: { id: type.plugin.id, name: type.plugin.manifest.name },
+          grant,
+          entry: type.block.editor,
+          ...(await pluginFiles(source, type.plugin)),
+          source: bytes,
+          picture: type.picture,
+        });
+        if (!picture) return null;
+        return (await store.addFile(picture.slice(), `drawing.${type.picture}`)).path;
+      } catch {
+        return null;
+      }
+    },
     async edit(asked, sourcePath): Promise<DrawingFiles | null> {
       if (open) return null;
       const type = blockTypes(plugins.registryFor(source.id)).find((each) => each.id === asked.id);
@@ -87,23 +118,32 @@ export function blockServices(
                   files={files}
                   source={bytes}
                   onDone={async (result, went) => {
+                    // Until the note has it: a window closing now waits (saves.ts).
+                    let landed: () => void = () => undefined;
+                    trackBlockSave(new Promise<void>((resolve) => (landed = resolve)));
+                    // The note's editor puts the files in before a timer's turn (R2-18).
+                    const land = () => setTimeout(landed, 0);
                     // Not stored: the frame says why, and stays open.
-                    const kept = await store.addFile(
-                      result.source.slice(),
-                      `drawing.${type.source}`,
-                    );
-                    const picture = await store.addFile(
-                      result.picture.slice(),
-                      `drawing.${type.picture}`,
-                    );
-                    close(
-                      {
-                        source: kept.path,
-                        picture: picture.path,
-                        ...(result.alt ? { alt: result.alt } : {}),
-                      },
-                      went,
-                    );
+                    try {
+                      const kept = await store.addFile(
+                        result.source.slice(),
+                        `drawing.${type.source}`,
+                      );
+                      const picture = await store.addFile(
+                        result.picture.slice(),
+                        `drawing.${type.picture}`,
+                      );
+                      close(
+                        {
+                          source: kept.path,
+                          picture: picture.path,
+                          ...(result.alt ? { alt: result.alt } : {}),
+                        },
+                        went,
+                      );
+                    } finally {
+                      land();
+                    }
                   }}
                   onCancel={() => close(null, null)}
                   {...(commands ? { commands } : {})}

@@ -14,6 +14,7 @@ import { isDeleted, readIdentity } from '@penmoss/model/note';
 import { propertyTypesOf, propertyValuesOf } from '@penmoss/model/properties';
 import type { PropertyType, PropertyValue } from '@penmoss/core/properties';
 import { readWorkspace } from '@penmoss/model/workspace';
+import { isItem, itemSearchText } from '@penmoss/model/item';
 import { isPluginKind } from '@penmoss/model/plugin-kind';
 import * as Y from '@y/y';
 import type { GitNotebookEngine } from '../engine';
@@ -130,7 +131,9 @@ export class NoteCatalog {
         state.description && readDescriptionOf(doc) !== null && needsDescription(doc)
           ? null
           : (state.description ?? null),
-      text: search.text,
+      // A plug-in's item is found by its files' words (PEN-296 T5).
+      text:
+        isPluginKind(identity.kind ?? 'note') && isItem(doc) ? itemSearchText(doc) : search.text,
       headings: search.headings,
       sections: search.sections,
       deleted: isDeleted(doc),

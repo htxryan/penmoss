@@ -307,7 +307,7 @@ export class NotebookRouter {
         };
       }
     }
-    const located = await this.locate(tool.name, args, served);
+    const located = await this.locate(tool, args, served);
     if (located.kind === 'error') return { error: located.error, result: 'notFound' };
     let target: ServedNotebook | null = wanted;
     if (located.kind === 'some') {
@@ -352,13 +352,16 @@ export class NotebookRouter {
 
   /** The notebooks holding what the call names, if it names a note or a folder. */
   private async locate(
-    name: string,
+    tool: ToolDefinition,
     args: Args,
     served: readonly ServedNotebook[],
   ): Promise<Located> {
+    const { name, route } = tool;
     const id = args['id'];
-    if (NOTE_TOOLS.has(name) && typeof id === 'string') return this.byNote(id, served);
-    const folderArg = FOLDER_TOOLS[name];
+    const byNote = NOTE_TOOLS.has(name) || (route !== undefined && 'note' in route);
+    if (byNote && typeof id === 'string') return this.byNote(id, served);
+    const folderArg =
+      FOLDER_TOOLS[name] ?? (route !== undefined && 'folder' in route ? route.folder : undefined);
     const folder = folderArg === undefined ? undefined : args[folderArg];
     if (typeof folder === 'string') {
       const candidates = await this.holding(served, (notebook) => notebook.holdsFolder(folder));

@@ -341,6 +341,24 @@ class NoteEditorControllerTest {
         waitFor { runBlocking { db.updates().updates("n", UpdateEntity.PENDING).isNotEmpty() } }
     }
 
+    /** PEN-296 T5: a block's Done still saving goes in the note before it closes, past the usual second. */
+    @Test
+    fun closingWhileABlockSavesWaitsForThePageLongerThanASecond() {
+        runBlocking { db.updates().insert(UpdateEntity(noteId = "n", state = UpdateEntity.SYNCED, update = "S1")) }
+        val controller = controller()
+        page(controller, FromEditor.Ready)
+        waitFor { sent.isNotEmpty() }
+        controller.blockSaving = true
+        val closing = scope.async { controller.close() }
+        waitFor { sent.any { it is ToEditor.Close } }
+        Thread.sleep(NoteEditorController.CLOSE_TIMEOUT_MS + 300)
+        assertFalse(closing.isCompleted)
+        page(controller, FromEditor.Update("n", "BLCK"))
+        page(controller, FromEditor.Closed("n"))
+        assertTrue(runBlocking { closing.await() })
+        waitFor { runBlocking { stored(UpdateEntity.PENDING).contains("BLCK") } }
+    }
+
     /** History actions (T40 P3b, NT18–NT20) flush first: the wait ends once the last edits are stored. */
     @Test
     fun flushAndWaitStoresThePagesLastEditsBeforeReturning() {

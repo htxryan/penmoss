@@ -10,6 +10,7 @@ import type { EditorView } from '@tiptap/pm/view';
 import { yUndoPluginKey } from '@y/prosemirror';
 import { describe, expect, it, vi } from 'vitest';
 import { DRAWING_ALT } from '@penmoss/core/drawing';
+import { BLOCK_PLACEHOLDER_PATH } from '@penmoss/core/block-picture';
 import type { CollabEditor } from '../src/collab';
 import { availableBlockItems, BLOCK_ITEMS, filterBlockItems } from '../src/extensions/block-items';
 import {
@@ -352,5 +353,68 @@ describe('a drawing in a note', () => {
     type(view, ' and paths\nMore text');
     expect(markdownOf(collab)).toBe(`Beds and paths\n\nMore text\n\n${LINE(FIRST)}\n`);
     expect(replicaMarkdown(collab)).toBe(markdownOf(collab));
+  });
+});
+
+// PEN-296 T5: a block an agent made shows the placeholder until a frame draws it.
+describe('a block an agent made', () => {
+  const AGENT = { picture: BLOCK_PLACEHOLDER_PATH, source: FIRST.source };
+  /** A note with a block whose picture is the placeholder, and services that draw it. */
+  function agentDrawing(render: DrawingServices['render'], editable = true) {
+    const services: DrawingServices = {
+      types: () => TYPES,
+      edit: vi.fn(),
+      ...(render ? { render } : {}),
+    };
+    const collab = openEditor([{ type: 'paragraph', content: [{ type: 'text', text: 'Beds' }] }], {
+      images: images(),
+      drawings: services,
+    });
+    const { view } = collab.editor;
+    const tr = view.state.tr;
+    placeDrawing(tr, view.state.doc.content.size - 1, EXCALIDRAW, AGENT);
+    view.dispatch(tr);
+    if (!editable) collab.editor.setEditable(false);
+    return collab;
+  }
+
+  it('is a block of its type whatever its picture, until drawn', () => {
+    const { schema } = openEditor().editor;
+
+    expect(
+      blockOf(drawingNode(schema, EXCALIDRAW, AGENT), [{ ...EXCALIDRAW, picture: 'png' }]),
+    ).not.toBeNull();
+  });
+
+  it('is drawn when the note shows it, once, and Undo leaves the picture', async () => {
+    const render = vi.fn<NonNullable<DrawingServices['render']>>(() =>
+      Promise.resolve(SECOND.picture),
+    );
+    const collab = agentDrawing(render);
+    await flush();
+    await flush();
+    expect(render).toHaveBeenCalledTimes(1);
+    expect(render.mock.calls[0]![1]).toBe(FIRST.source);
+    expect(markdownOf(collab)).toBe(
+      `Beds\n\n[![Excalidraw Diagram](${SECOND.picture})](${FIRST.source})\n`,
+    );
+    expect(replicaMarkdown(collab)).toBe(markdownOf(collab));
+    type(collab.editor.view, '!');
+    await flush();
+    expect(render).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the placeholder when it can’t be drawn, and in a read-only note', async () => {
+    const failing = vi.fn<NonNullable<DrawingServices['render']>>(() => Promise.resolve(null));
+    const collab = agentDrawing(failing);
+    await flush();
+    await flush();
+    expect(markdownOf(collab)).toContain(BLOCK_PLACEHOLDER_PATH);
+    const readOnly = vi.fn<NonNullable<DrawingServices['render']>>(() =>
+      Promise.resolve(SECOND.picture),
+    );
+    agentDrawing(readOnly, false);
+    await flush();
+    expect(readOnly).not.toHaveBeenCalled();
   });
 });

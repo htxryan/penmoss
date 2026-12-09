@@ -36,6 +36,11 @@ export interface McpSessionOptions {
   readonly claimEveryMs?: number;
   /** The server's environment: Claude Code's `CLAUDE_CODE_SESSION_ID` names its session (PEN-152). */
   readonly env?: Readonly<Record<string, string | undefined>>;
+  /**
+   * The app's folder of its own plug-ins (`<folder>/agent-view.html`…), where the CLI is the Mac
+   * app's: their larger files for agents (a block's view in the chat, PEN-296 T5).
+   */
+  readonly shippedPlugins?: string;
 }
 /** Push this long after edits settle (A825), unless a channel pushes at once. */
 export const PUSH_DELAY_MS = 60_000;

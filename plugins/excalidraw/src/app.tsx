@@ -10,10 +10,23 @@ import { DRAWING_UNREADABLE, drawingNotSaved } from '@penmoss/core/drawing';
 import { DrawingCanvas } from './DrawingCanvas';
 import { saveDownloads } from './downloads';
 import type { BlockOpen, Penmoss } from './penmoss';
-import { parseScene, takeDrawing } from './scene';
+import { parseScene, renderScene, takeDrawing } from './scene';
 
 export async function run(penmoss: Penmoss): Promise<void> {
   const opened = (await penmoss.call('block.open')) as BlockOpen;
+  if (opened.render) {
+    // Render mode (PEN-296 T5): the picture of a drawing an agent wrote, and nothing shown.
+    try {
+      const svg = await renderScene(new TextDecoder().decode(opened.source ?? new Uint8Array()));
+      await penmoss.call('block.done', {
+        source: opened.source,
+        picture: new TextEncoder().encode(svg),
+      });
+    } catch {
+      await penmoss.call('block.cancel');
+    }
+    return;
+  }
   let initial = null;
   if (opened.source) {
     try {

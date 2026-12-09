@@ -4,13 +4,19 @@
  * none, for a new one); the frame gives back the source and its picture when the app's Done asks
  * (`block.finish`), or cancels. The app stores both as attachments and points the note's picture
  * at them; the frame never touches the note. Every platform's host runs this same code.
+ *
+ * Render mode (PEN-296 T5): a hidden frame opened with `render: true` draws a block an agent made
+ * or changed, from its source, and answers with `block.done` (the same source, its picture) as
+ * soon as it can, showing nothing. The host also asks `block.finish` while it waits, so an editor
+ * that knows nothing of render mode draws it too.
  */
 import { FrameError, type Handler, type StartedFrame } from '@penmoss/plugin-runner/host';
 import type { BlockPicture } from '../manifest';
 import { uiHandlers, type UiActions } from './item-api';
+import { isPicture, MAX_BLOCK_BYTES } from '../block-picture';
 
-/** The most a block's source or picture may weigh. */
-const MAX_BLOCK_BYTES = 50 * 1024 * 1024;
+export { isPicture };
+
 /** The most a file the frame saves (Save To…, Export Image…) may weigh. */
 const MAX_SAVE_BYTES = 100 * 1024 * 1024;
 
@@ -44,25 +50,6 @@ function bytesParam(params: unknown, name: string): Uint8Array {
   return value;
 }
 
-const startsWith = (bytes: Uint8Array, at: number, ascii: string) =>
-  [...ascii].every((char, i) => bytes[at + i] === char.charCodeAt(0));
-
-/** Whether `bytes` are a picture of `type`: its signature, or an SVG's root element. */
-export function isPicture(bytes: Uint8Array, type: BlockPicture): boolean {
-  switch (type) {
-    case 'png':
-      return bytes[0] === 0x89 && startsWith(bytes, 1, 'PNG\r\n\u001a\n');
-    case 'webp':
-      return startsWith(bytes, 0, 'RIFF') && startsWith(bytes, 8, 'WEBP');
-    case 'svg': {
-      const head = new TextDecoder().decode(bytes.subarray(0, 4096)).trimStart();
-      return /^(?:<\?xml[^>]*>\s*)?(?:<!--[\s\S]*?-->\s*)*(?:<!DOCTYPE[^>]*>\s*)?<svg[\s>]/i.test(
-        head,
-      );
-    }
-  }
-}
-
 /** A file name a frame may save under: its own words, no folders, an extension. */
 function fileName(params: unknown): string {
   const value = (params as Record<string, unknown> | null)?.['name'];
@@ -85,6 +72,8 @@ export function blockApi(options: {
     readonly source: Uint8Array | null;
     readonly title: string;
     readonly dark: boolean;
+    /** Render mode: draw the source's picture, show nothing, answer at once. */
+    readonly render?: boolean;
   };
   readonly picture: BlockPicture;
   readonly actions: BlockActions;
@@ -105,7 +94,8 @@ export function blockApi(options: {
       title: options.open.title,
       dark: options.open.dark,
       picture: options.picture,
-      saveFile: actions.saveFile !== undefined,
+      saveFile: actions.saveFile !== undefined && options.open.render !== true,
+      render: options.open.render === true,
     }),
     'block.saving': (params) => {
       actions.saving((params as { saving?: unknown } | null)?.saving === true);

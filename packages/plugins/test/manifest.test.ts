@@ -114,4 +114,105 @@ describe('penmoss-plugin.json', () => {
       '(manifest): adds nothing: give it kinds, commands, panels, tools or blocks',
     ]);
   });
+
+  // PEN-296 T5: what a tool works on, its arguments, and whether it writes.
+  describe('tools', () => {
+    const stampBlock = {
+      id: 'stamp',
+      name: 'Stamp',
+      source: 'stamp',
+      picture: 'svg',
+      editor: 'editor.html',
+      insert: { title: 'Stamp' },
+      agentGuide: 'guide.md',
+    };
+    const tool = (over: Record<string, unknown>) => ({
+      name: 'count_cards',
+      description: 'Counts.',
+      module: 'tools/count.js',
+      ...over,
+    });
+
+    it('is for the first kind by default, with no arguments, reading only', () => {
+      const result = parseManifest({ ...minimal, tools: [tool({})] });
+      expect(result).toMatchObject({
+        ok: true,
+        manifest: {
+          tools: [
+            { for: 'kind:timeline', input: { type: 'object', properties: {} }, writes: false },
+          ],
+        },
+      });
+    });
+
+    it('is for a block, with arguments, and may write', () => {
+      const result = parseManifest({
+        ...minimal,
+        kinds: [],
+        blocks: [stampBlock],
+        tools: [
+          tool({
+            name: 'recolour_stamp',
+            writes: true,
+            input: {
+              type: 'object',
+              properties: {
+                colour: { type: 'string', enum: ['red', 'blue'], description: 'The colour' },
+                size: { type: 'number', minimum: 0 },
+                tags: { type: 'array', items: { type: 'string' }, maxItems: 5 },
+              },
+              required: ['colour'],
+            },
+          }),
+        ],
+      });
+      expect(result).toMatchObject({
+        ok: true,
+        manifest: {
+          blocks: [{ agentGuide: 'guide.md' }],
+          tools: [{ for: 'block:stamp', writes: true, input: { required: ['colour'] } }],
+        },
+      });
+    });
+
+    it('refuses what it can’t be for, and arguments Penmoss can’t check', () => {
+      expect(problems({ ...minimal, tools: [tool({ for: 'block:nope' })] })).toEqual([
+        'tools[0].for: names no block “nope” of this plug-in',
+      ]);
+      expect(problems({ ...minimal, tools: [tool({ for: 'page' })] })).toEqual([
+        'tools[0].for: must be kind:<kind id> or block:<block id>',
+      ]);
+      expect(
+        problems({
+          ...minimal,
+          tools: [
+            tool({
+              writes: 'yes',
+              input: {
+                type: 'object',
+                properties: {
+                  id: { type: 'string' },
+                  when: { type: 'string', format: 'date' },
+                  deep: {
+                    type: 'array',
+                    items: { type: 'array', items: { type: 'array', items: { type: 'string' } } },
+                  },
+                },
+                required: ['missing'],
+              },
+            }),
+          ],
+        }),
+      ).toEqual([
+        'tools[0].input.properties.id: is given by Penmoss itself: name it otherwise',
+        'tools[0].input.properties.when: has format, which Penmoss doesn’t check: use type, description, enum, maxLength, minimum, maximum, items or maxItems',
+        'tools[0].input.properties.deep: lists nest at most two deep',
+        'tools[0].input.required: must list arguments it declares',
+        'tools[0].writes: must be true or false',
+      ]);
+      expect(problems({ ...minimal, kinds: [], commands: [], tools: [tool({})] })).toContain(
+        'tools[0].for: a tool works on an item of a kind, or a block: add one to the plug-in',
+      );
+    });
+  });
 });

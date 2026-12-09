@@ -494,6 +494,8 @@ internal fun SearchRoute(
     /** Opened by Ctrl+K (FD6): every action listed before anything is typed, and all that match after. */
     actionsFirst: Boolean = false,
     onAction: (SearchAction) -> Unit = {},
+    /** The note Search opened over, whose plug-in blocks it offers to insert (PEN-296 T5). */
+    overNote: String? = null,
     /** Opens a note of another notebook, by its local id, in that notebook (PEN-218). */
     onOpenElsewhere: (localId: String, noteId: String) -> Unit = { _, id -> onOpen(id) },
 ) {
@@ -567,7 +569,7 @@ internal fun SearchRoute(
         onOpenResult = { result -> if (here(result)) onOpen(result.id) else onOpenElsewhere(result.notebookId!!, result.id) },
         actsOn = here,
         dateOf = { if (it > 0) dates.label(it) else "" },
-        actions = searchActionsFor(query, actionsFirst),
+        actions = searchActionsFor(query, actionsFirst, rememberBlockActions(graph, overNote)),
         onAction = onAction,
     )
 }
@@ -577,10 +579,30 @@ internal fun SearchRoute(
  * [SearchActions.SHOWN] above the notes; opened by Ctrl+K ([actionsFirst]), every action before
  * anything is typed and every match after, as the palette lists commands.
  */
-internal fun searchActionsFor(query: String, actionsFirst: Boolean): List<SearchAction> = when {
-    query.isBlank() -> if (actionsFirst) SearchActions.ALL else emptyList()
-    actionsFirst -> SearchActions.matching(query)
-    else -> SearchActions.matching(query).take(SearchActions.SHOWN)
+internal fun searchActionsFor(
+    query: String,
+    actionsFirst: Boolean,
+    extra: List<SearchAction> = emptyList(),
+): List<SearchAction> {
+    val all = SearchActions.ALL + extra
+    return when {
+        query.isBlank() -> if (actionsFirst) all else emptyList()
+        actionsFirst -> SearchActions.matching(query, all)
+        else -> SearchActions.matching(query, all).take(SearchActions.SHOWN)
+    }
+}
+
+/**
+ * `Insert: …` for each plug-in block on here (PEN-296 T5), while Search is open over a note
+ * ([noteId]), as the Mac's palette offers them while a note is edited; none over anything else.
+ */
+@Composable
+internal fun rememberBlockActions(graph: NotebookGraph, noteId: String?): List<SearchAction> {
+    if (noteId == null) return emptyList()
+    val summary = app.penmoss.ui.plugins.rememberPlugins(graph).summary ?: return emptyList()
+    return summary.plugins
+        .filter { it.status == "on" }
+        .flatMap { plugin -> plugin.inserts.map { SearchAction(blockActionId(noteId, it.item), it.title) } }
 }
 
 /** Search (T32; T40 P6), its results' long press, and its actions ([targets], FD6). */
@@ -593,6 +615,11 @@ internal fun NavGraphBuilder.searchRoutes(root: RootUi, targets: ActionTargets) 
             { root.acting = it },
             actionsFirst = entry.arguments?.getBoolean("actions") == true,
             onAction = { runSearchAction(it.id, targets) },
+            overNote = remember(entry) {
+                root.nav.previousBackStackEntry
+                    ?.takeIf { it.destination.route == app.penmoss.ui.NOTE_ROUTE }
+                    ?.arguments?.getString("id")
+            },
             onOpenElsewhere = { localId, id -> app.penmoss.ui.MainActivity.openNotebook(root.context, localId, note = id) },
         )
     }

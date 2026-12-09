@@ -169,6 +169,13 @@ fun NoteRoute(
     val commentsState by note.comments.state.collectAsStateWithLifecycle()
     // Plug-in blocks (PEN-296 T10): the page offers those of the plug-ins on here.
     val blockPlugins = rememberNoteBlocks(graph, note.channel, note.ready)
+    // One chosen in Search's actions over this note (PEN-296 T5) goes in once the editor shows.
+    val inserting by NoteInserts.pending.collectAsStateWithLifecycle()
+    LaunchedEffect(inserting, note.ready) {
+        val pending = inserting ?: return@LaunchedEffect
+        if (pending.noteId != noteId || !note.ready) return@LaunchedEffect
+        NoteInserts.taken(pending, note.tools.insert(pending.item))
+    }
     note.blockLink?.let { link ->
         val context = LocalContext.current
         app.penmoss.ui.plugins.OpenLinkDialog(
@@ -280,6 +287,8 @@ fun NoteRoute(
                                             (BridgeProtocol.decodeFromEditor(raw) as? DrawingFromEditor.Shown)?.let {
                                                 if (it.title == null && it.kept) drawingDialog.done()
                                                 note.drawingSaving = it.saving
+                                                // A note closed now waits for the save to land (PEN-296 T5).
+                                                controller.blockSaving = it.saving && it.title != null
                                                 note.drawing = it.title
                                             }
                                         }

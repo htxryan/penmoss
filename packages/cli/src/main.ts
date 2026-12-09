@@ -29,6 +29,8 @@ import { importCommand } from './commands/import';
 import { models } from './commands/models';
 import { analytics } from './commands/analytics';
 import { base } from './commands/base';
+import { page } from './commands/page';
+import { plugin } from './commands/plugin';
 import { recordRun, type RunSeen } from './analytics';
 import { CliError, EXIT } from './errors';
 import type { Io, NotebookIo } from './io';
@@ -51,6 +53,8 @@ export const COMMANDS: readonly Command[] = [
   prop,
   propType,
   base,
+  page,
+  plugin,
   retag,
   attach,
   importCommand,

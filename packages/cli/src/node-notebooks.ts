@@ -36,6 +36,7 @@ import {
   type StoredNotebook,
 } from './notebooks/registry';
 import { nodeTokenStore } from './token-store';
+import { PluginStatesFile, sessionPlugins } from './plugins';
 
 /**
  * A one-shot search embeds at most this long of the chunks the cache lacks (A1157, A1160).
@@ -77,6 +78,8 @@ export interface NodeNotebooksOptions {
   readonly terminal?: () => boolean;
   /** For the tests: each clone over another transport than system git (A1516). */
   readonly transport?: NonNullable<ClonesOptions['transport']>;
+  /** The Mac app's folder of its own plug-ins, for their views in agents' chats (PEN-296 T5). */
+  readonly shippedPlugins?: string;
 }
 
 /** How long a command waits for its stopped sync to end once its time is up (A852). */
@@ -419,6 +422,11 @@ export function nodeNotebooks(options: NodeNotebooksOptions): NotebookIo {
           });
         },
         notebook,
+        plugins: sessionPlugins(
+          engine.engine,
+          new PluginStatesFile(home),
+          entry.notebookId ?? entry.localId,
+        ),
         // Every change is on disk before the command goes on (B1 of #165): a command killed
         // during the sync that follows loses nothing; the next sync sends it.
         save: () => engine.engine.save(),

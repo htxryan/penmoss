@@ -19,6 +19,8 @@ import {
   type WriterAnswer,
   type WriterCall,
 } from './browser-writers';
+import type { LaunchBlockBrowser } from './block-render';
+import './quickjs-wasm';
 import { DurableObject } from 'cloudflare:workers';
 import { credentialsOf, keepApp, readApp, summaryOf, type AppSummary, type StoredApp } from './app';
 import { placeKey, readBasics, readConfig, sameLogin, type RelaySettings } from './config';
@@ -86,6 +88,10 @@ export class RelayNotebook extends DurableObject<Env> implements RelayStore {
             blobs: this.blobs,
             scheduleSync: (at) => this.ctx.storage.setAlarm(at),
             log: (text) => console.log(text),
+            // Penmoss's own plug-ins' files, from the app's assets, and Browser Rendering for the
+            // blocks agents make (PEN-296 T5).
+            ...(this.env.ASSETS ? { shippedFile: shippedFileOf(this.env.ASSETS) } : {}),
+            ...(this.env.BROWSER ? { launchBrowser: blockBrowser(this.env.BROWSER) } : {}),
             // Kept for the next build; this one names it from its copy already.
             keepName: (key, id, name) => {
               const named = namedIn(readNotebookList(this.blobs), key, id, name);
@@ -314,6 +320,30 @@ export class RelayNotebook extends DurableObject<Env> implements RelayStore {
     return { name: gone.repository };
   }
 
+  async ownPlugins(key: string): Promise<readonly string[] | null> {
+    const relay = this.relay();
+    return 'problem' in relay ? null : relay.ownPlugins(key);
+  }
+
+  /** Turns a notebook's own plug-ins on or off for Claude (PEN-296 T5). */
+  setPlugins(key: string, on: boolean): Promise<Answer<{ name: string }>> {
+    const list = readNotebookList(this.blobs);
+    const notebook = list.find((each) => placeKey(each) === key);
+    if (!notebook) return Promise.resolve({ problem: 'This relay doesn’t serve that notebook.' });
+    writeNotebookList(
+      this.blobs,
+      list.map((each) => {
+        if (each !== notebook) return each;
+        if (on) return { ...each, plugins: true as const };
+        const rest = { ...each };
+        delete rest.plugins;
+        return rest;
+      }),
+    );
+    this.built = null;
+    return Promise.resolve({ name: notebook.repository });
+  }
+
   async replaceToken(key: string, token: string): Promise<Answer<{ name: string }>> {
     const list = readNotebookList(this.blobs);
     const notebook = list.find((each) => placeKey(each) === key);
@@ -376,3 +406,25 @@ export default {
     return oauth(env, request).fetch(request, env, ctx);
   },
 } satisfies ExportedHandler<Env>;
+
+/** A file of one of Penmoss's own plug-ins, from the app's assets (`/app/plugins/`). */
+function shippedFileOf(assets: Fetcher) {
+  return async (folder: string, path: string): Promise<Uint8Array | null> => {
+    if (path.split('/').some((part) => part === '..' || part === '')) return null;
+    const url = new URL(`/app/plugins/${folder}/${path}`, 'https://relay.invalid');
+    const response = await assets.fetch(new Request(url, { method: 'GET' }));
+    if (!response.ok) {
+      await response.body?.cancel();
+      return null;
+    }
+    return new Uint8Array(await response.arrayBuffer());
+  };
+}
+
+/** Browser Rendering's browser for a block, through `@cloudflare/puppeteer`, loaded when used. */
+function blockBrowser(binding: BrowserRun): LaunchBlockBrowser {
+  return async () => {
+    const { default: puppeteer } = await import('@cloudflare/puppeteer');
+    return await puppeteer.launch(binding);
+  };
+}

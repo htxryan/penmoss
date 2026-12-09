@@ -17,6 +17,7 @@ import {
 } from './protocol';
 import { ready, rewriteDocument } from './rewrite';
 import { UrlMap } from './url-map';
+import { seal } from './seal';
 
 interface FrameMeta {
   readonly token: string;
@@ -34,6 +35,8 @@ function readMeta(): FrameMeta | null {
 
 const me = readMeta();
 const host = window.top;
+// Before any page's code: no WebRTC, no frames of its own (seal.ts).
+if (me) seal(window);
 if (me && host && host !== window) {
   window.addEventListener('message', function onStart(event) {
     // Only the app's own window starts a frame: a viewer can't start the page it shows.

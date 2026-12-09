@@ -10,6 +10,15 @@
   // Latest date supported by the workerd bundled with the pinned Wrangler.
   "compatibility_date": "2026-10-19",
   "compatibility_flags": ["nodejs_compat"],
+  // QuickJS for plug-ins' tools (PEN-296 T5): its WebAssembly, imported by its package's export
+  // (no .wasm in the name), as a compiled module.
+  "rules": [
+    {
+      "type": "CompiledWasm",
+      "globs": ["**/*.wasm", "@jitl/quickjs-wasmfile-release-sync/wasm"],
+      "fallthrough": true,
+    },
+  ],
   "observability": { "enabled": true },
   // Someone else's relay answers on its workers.dev address until they give it a domain.
   "workers_dev": true,

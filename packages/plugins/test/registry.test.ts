@@ -170,6 +170,40 @@ describe('describeRegistry', () => {
   });
 });
 
+describe('describeRegistry’s inserts (PEN-296 T5)', () => {
+  it('gives each block type on its palette title and slash item, but Excalidraw’s', async () => {
+    const { describeRegistry } = await import('../src/describe');
+    const stamps = {
+      id: 'com.example.stamps',
+      name: 'Stamps',
+      version: '1.0.0',
+      api: 1,
+      description: 'Stamps.',
+      author: 'Tests',
+      blocks: [
+        {
+          id: 'stamp',
+          name: 'Stamp',
+          source: 'stamp',
+          picture: 'png',
+          editor: 'editor.html',
+          insert: { title: 'Stamp' },
+        },
+      ],
+    };
+    const summary = describeRegistry(
+      new PluginRegistry(SHIPPED, [{ folder: 'stamps', manifest: JSON.stringify(stamps) }], {
+        'com.example.stamps': { on: true, permissions: [], network: [] },
+      }),
+    );
+    const inserts = Object.fromEntries(summary.plugins.map((p) => [p.id, p.inserts]));
+    expect(inserts[EXCALIDRAW_ID]).toEqual([]);
+    expect(inserts['com.example.stamps']).toEqual([
+      { title: 'Insert: Stamp', item: 'plugin-com-example-stamps-stamp' },
+    ]);
+  });
+});
+
 describe('frameGrant (PEN-296 T3)', () => {
   const pages = SHIPPED.find((manifest) => manifest.id === PAGES_ID)!;
   const manifest = {

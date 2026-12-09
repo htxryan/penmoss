@@ -19,13 +19,29 @@ import { ulid } from '@penmoss/core/ids';
 import {
   checkArguments,
   commentToolDefinitions,
+  adviceFor,
+  describePlugins,
   describeRefusal,
   folderArguments,
   inOldWords,
+  LIST_PLUGINS,
   OLD_FOLDER_WORDS,
   toolDefinitions,
+  pluginInstructions,
+  pluginOwner,
+  pluginTools,
+  blockViewUri,
+  MCP_APP_MIME,
+  showsAppViews,
+  type BlockTool,
+  type BlockToolSpec,
+  type PluginSpecs,
+  type PluginTool,
   type ToolDefinition,
 } from './tools';
+import { blockHandler } from './handlers/blocks';
+import { kindHandler } from './handlers/kinds';
+import type { Handler } from './handlers';
 import { callSession, type AgentSession } from '../sessions';
 import {
   NotebookBusy,
@@ -128,6 +144,8 @@ export function localTools(meaning = false): readonly ToolDefinition[] {
 const INVALID_REQUEST = -32600;
 const METHOD_NOT_FOUND = -32601;
 const INVALID_PARAMS = -32602;
+/** MCP's resource-not-found error. */
+const RESOURCE_NOT_FOUND = -32002;
 const INTERNAL_ERROR = -32603;
 export const PARSE_ERROR = -32700;
 
@@ -149,6 +167,11 @@ export const rpcError = (id: Id, code: number, message: string) => ({
 
 /** How a host presents the server: the relay (T55), or `penmoss mcp --channel` (T60). */
 export interface LocalServerPresentation {
+  /**
+   * What plug-ins add here, whose tools it offers (PEN-296 T5): their kinds and block types, as
+   * they are on now, asked again at each `initialize`, `tools/list` and `checkPlugins`.
+   */
+  readonly plugins?: () => Promise<PluginSpecs> | PluginSpecs;
   /** `serverInfo.title` (default `Penmoss git notebook <name>`). */
   readonly title?: string;
   /** `serverInfo.icons`: what a client such as claude.ai shows beside the server (the relay's). */
@@ -188,6 +211,8 @@ export interface LocalServerPresentation {
    * which the CLI's `penmoss mcp` records. The relay's hosted server never sets it (N7).
    */
   readonly onToolCall?: (call: ToolCallRecord) => void;
+  /** Sends the client a notification (`tools/list_changed` when plug-ins' tools change). */
+  readonly notify?: (message: object) => void;
 }
 
 export class LocalMcpServer {
@@ -198,6 +223,13 @@ export class LocalMcpServer {
   private clientInfo: { readonly name?: unknown; readonly title?: unknown } | null = null;
   /** This process's own session id, for a client that names none (A1583). */
   private readonly ownSession = `penmoss-${ulid()}`;
+  /** Plug-ins' tools as last listed (PEN-296 T5), and their handlers. */
+  private pluginTools: ReadonlyMap<string, PluginTool> = new Map();
+  private pluginHandlers: ReadonlyMap<string, Handler> = new Map();
+  /** The client said `notifications/initialized`: it may be told the tools changed. */
+  private initialized = false;
+  /** The client shows MCP App views (SEP-1865), as its `initialize` said. */
+  private appViews = false;
 
   /** One notebook: `penmoss mcp --notebook`, the relay. */
   constructor(
@@ -222,16 +254,18 @@ export class LocalMcpServer {
     const several = 'notebooks' in access;
     this.router =
       'notebooks' in access
-        ? new NotebookRouter(access, (notebook, tool, args, waitMs, session) =>
-            this.run(
+        ? new NotebookRouter(access, (notebook, tool, args, waitMs, session) => {
+            const notHere = this.kindNotHere(tool, notebook);
+            if (notHere) return Promise.resolve(notHere);
+            return this.run(
               (write, run) =>
                 access.use(notebook, write, run, waitMs === undefined ? {} : { waitMs }),
               tool,
               args,
               session ?? null,
               access.fresh?.(notebook) ?? null,
-            ),
-          )
+            );
+          })
         : null;
     this.tools = new Map(
       localTools(presentation.meaning).map((tool) => [
@@ -264,6 +298,7 @@ export class LocalMcpServer {
     if (typeof method !== 'string') return null;
     if (id === undefined || id === null) {
       if (method === 'notifications/initialized') {
+        this.initialized = true;
         this.presentation.onInitialized?.(this.clientInfo);
       }
       return null;
@@ -284,13 +319,20 @@ export class LocalMcpServer {
         const asked = params['protocolVersion'];
         const info = params['clientInfo'];
         this.clientInfo = typeof info === 'object' && info !== null ? info : null;
+        // MCP Apps (PEN-296 T5): a client that shows views gets plug-in blocks' views.
+        this.appViews = showsAppViews(params['capabilities']);
         return {
           protocolVersion:
             typeof asked === 'string' && LOCAL_PROTOCOL_VERSIONS.includes(asked)
               ? asked
               : LOCAL_PROTOCOL_VERSIONS[0],
           capabilities: {
-            tools: { listChanged: false },
+            // Plug-ins come and go while a client is connected (PEN-296 T5).
+            ...(this.presentation.plugins ? { resources: { listChanged: false } } : {}),
+            tools: {
+              listChanged:
+                this.presentation.plugins !== undefined && this.presentation.notify !== undefined,
+            },
             ...(this.presentation.channel ? { experimental: { 'claude/channel': {} } } : {}),
           },
           serverInfo: {
@@ -301,37 +343,62 @@ export class LocalMcpServer {
             version: LOCAL_SERVER_VERSION,
             ...(this.presentation.icons ? { icons: this.presentation.icons } : {}),
           },
-          instructions:
+          instructions: this.withPlugins(
             (typeof this.presentation.instructions === 'function'
               ? this.presentation.instructions(this.router ? await this.router.notebooks() : [])
               : this.presentation.instructions) ??
-            (this.router
-              ? notebooksInstructions(
-                  await this.router.notebooks(),
-                  this.presentation.meaning === true,
-                ) +
-                (this.presentation.channel
-                  ? `\n${CHANNEL_INSTRUCTIONS}\nEach event also says which notebook its thread is in (notebook="…"); the note_id finds it, so pass no notebook.`
-                  : '')
-              : (this.presentation.meaning ? LOCAL_MEANING_INSTRUCTIONS : LOCAL_INSTRUCTIONS) +
-                (this.presentation.channel ? `\n${CHANNEL_INSTRUCTIONS}` : '')),
+              (this.router
+                ? notebooksInstructions(
+                    await this.router.notebooks(),
+                    this.presentation.meaning === true,
+                  ) +
+                  (this.presentation.channel
+                    ? `\n${CHANNEL_INSTRUCTIONS}\nEach event also says which notebook its thread is in (notebook="…"); the note_id finds it, so pass no notebook.`
+                    : '')
+                : (this.presentation.meaning ? LOCAL_MEANING_INSTRUCTIONS : LOCAL_INSTRUCTIONS) +
+                  (this.presentation.channel ? `\n${CHANNEL_INSTRUCTIONS}` : '')),
+            await this.refreshPlugins(),
+          ),
         };
       }
       case 'ping':
         return {};
       case 'tools/list':
+        await this.refreshPlugins();
         return {
-          tools: [...this.tools.values()].map((tool) => ({
-            name: tool.name,
-            title: tool.title,
-            description: tool.description,
-            inputSchema: tool.inputSchema,
-            annotations: tool.annotations,
-          })),
+          tools: [...this.tools.values(), ...this.listPlugins(), ...this.pluginTools.values()].map(
+            (tool) => {
+              const view = this.viewOf(tool);
+              return {
+                name: tool.name,
+                title: tool.title,
+                description: tool.description,
+                inputSchema: tool.inputSchema,
+                annotations: tool.annotations,
+                ...(view ? { _meta: { ui: { resourceUri: view } } } : {}),
+              };
+            },
+          ),
         };
       case 'tools/call': {
         const name = params['name'];
-        const tool = typeof name === 'string' ? this.tools.get(name) : undefined;
+        let tool = typeof name === 'string' ? this.tools.get(name) : undefined;
+        if (name === LIST_PLUGINS.name && this.presentation.plugins) {
+          const started = Date.now();
+          const args = params['arguments'] as { name?: unknown } | undefined;
+          const outcome = describePlugins(
+            await this.refreshPlugins(),
+            typeof args?.name === 'string' ? args.name : undefined,
+          );
+          this.told(LIST_PLUGINS.name, 'error' in outcome ? 'invalid' : 'ok', Date.now() - started);
+          return result(outcome);
+        }
+        if (!tool && typeof name === 'string') {
+          // A kind's tool: as last listed, or as the plug-ins are now.
+          tool =
+            this.pluginTools.get(name) ??
+            (await this.refreshPlugins()).find((each) => each.name === name);
+        }
         if (!tool) throw new RpcError(INVALID_PARAMS, `Unknown tool: ${String(name)}`);
         const meta = params['_meta'];
         const session = callSession({
@@ -348,12 +415,139 @@ export class LocalMcpServer {
           ended = toolResultOf(outcome);
           return result(outcome);
         } finally {
-          this.told(tool.name, ended, Date.now() - started);
+          // A plug-in's tool from a notebook is recorded only as one (PEN-296 T5): its name is
+          // the plug-in author's, not in the catalogue.
+          const owner = pluginOwner(tool);
+          this.told(
+            owner && !owner.shipped ? 'plugin.tool' : tool.name,
+            ended,
+            Date.now() - started,
+          );
         }
+      }
+      case 'resources/list': {
+        await this.refreshPlugins();
+        return { resources: this.appViews ? this.viewResources() : [] };
+      }
+      case 'resources/templates/list':
+        return { resourceTemplates: [] };
+      case 'resources/read': {
+        const uri = params['uri'];
+        await this.refreshPlugins();
+        const spec = this.viewSpecs().find((each) => blockViewUri(each) === uri);
+        const html = spec ? await spec.view!().catch(() => null) : null;
+        if (!spec || html === null) {
+          throw new RpcError(RESOURCE_NOT_FOUND, `Resource not found: ${String(uri)}`);
+        }
+        return {
+          contents: [
+            {
+              uri,
+              mimeType: MCP_APP_MIME,
+              text: html,
+              _meta: { ui: { prefersBorder: true } },
+            },
+          ],
+        };
       }
       default:
         throw new RpcError(METHOD_NOT_FOUND, `Method not found: ${method}`);
     }
+  }
+
+  /** The block types whose tools have a view in an agent's chat (PEN-296 T5). */
+  private viewSpecs(): BlockToolSpec[] {
+    const specs = new Map<string, BlockToolSpec>();
+    for (const tool of this.pluginTools.values()) {
+      const spec = (tool as Partial<BlockTool>).blockSpec;
+      if (spec?.view) specs.set(spec.block, spec);
+    }
+    return [...specs.values()];
+  }
+
+  private viewResources() {
+    return this.viewSpecs().map((spec) => ({
+      uri: blockViewUri(spec),
+      name: `${spec.name} view`,
+      description: `Shows a ${spec.name} block from ${spec.pluginName}.`,
+      mimeType: MCP_APP_MIME,
+    }));
+  }
+
+  /** A tool's view in a client that shows MCP Apps: a block type's that has one. */
+  private viewOf(tool: ToolDefinition): string | null {
+    if (!this.appViews) return null;
+    const spec = (tool as Partial<BlockTool>).blockSpec;
+    return spec?.view ? blockViewUri(spec) : null;
+  }
+
+  /** `list_plugins`, where the host has plug-ins (PEN-296 T5). */
+  private listPlugins(): readonly ToolDefinition[] {
+    return this.presentation.plugins ? [LIST_PLUGINS] : [];
+  }
+
+  /**
+   * Asks the host what plug-ins add again (after a sync, or a plug-in turned on or off) and,
+   * when their tools changed, tells the client to list them again (PEN-296 T5).
+   */
+  async checkPlugins(): Promise<void> {
+    if (!this.presentation.plugins) return;
+    const before = this.pluginsKey();
+    await this.refreshPlugins();
+    if (this.initialized && this.pluginsKey() !== before) {
+      this.presentation.notify?.({ jsonrpc: '2.0', method: 'notifications/tools/list_changed' });
+    }
+  }
+
+  /** What the plug-ins' tools say, to see when they change. */
+  private pluginsKey(): string {
+    return JSON.stringify(
+      [...this.pluginTools.values()].map((tool) => [
+        tool.name,
+        tool.description,
+        pluginOwner(tool)?.notebooks ?? null,
+      ]),
+    );
+  }
+
+  /** Plug-ins' tools now (PEN-296 T5): asked of the host, never more than it says. */
+  private async refreshPlugins(): Promise<readonly PluginTool[]> {
+    const ask = this.presentation.plugins;
+    if (!ask) return [];
+    let specs: PluginSpecs = { kinds: [], blocks: [] };
+    try {
+      specs = await ask();
+    } catch (error) {
+      this.log(
+        `[mcp] plug-ins unavailable: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+    const tools = pluginTools(specs, new Set([...this.tools.keys(), LIST_PLUGINS.name]));
+    const several = this.router !== null;
+    this.pluginTools = new Map(
+      tools.map((tool) => [tool.name, several ? { ...tool, ...withNotebookArgument(tool) } : tool]),
+    );
+    this.pluginHandlers = new Map(
+      tools.map((tool) => [tool.name, 'kindSpec' in tool ? kindHandler(tool) : blockHandler(tool)]),
+    );
+    return [...this.pluginTools.values()];
+  }
+
+  /** The instructions, with what plug-ins add. */
+  private withPlugins(instructions: string, tools: readonly PluginTool[]): string {
+    if (!this.presentation.plugins) return instructions;
+    const now = tools.length > 0 ? `\n${pluginInstructions(tools)}` : '';
+    return `${instructions}\n- Plug-ins add kinds of item besides notes and bases, and kinds of block in notes, and are turned on and off while you work: list_plugins says what is on now, with each one's tools and its guide to making one well.${now}`;
+  }
+
+  /** A plug-in's tool called on a notebook where its plug-in isn't on: refused. */
+  private kindNotHere(tool: ToolDefinition, notebook: string): LocalToolOutcome | null {
+    const spec = pluginOwner(tool);
+    if (!spec || spec.notebooks === null || spec.notebooks.includes(notebook)) return null;
+    return {
+      result: 'invalid',
+      error: `${spec.pluginName} is not on for the notebook “${notebook}” on this device, so it has no ${spec.name.toLowerCase()}s there. ${adviceFor('kind_not_here') ?? ''}`,
+    };
   }
 
   /** Tells the host's analytics of a call (never its arguments); never throws. */
@@ -428,7 +622,7 @@ export class LocalMcpServer {
     args: Record<string, unknown>,
     session: AgentSession | null,
   ): Promise<LocalToolOutcome> {
-    const handler = HANDLERS[tool.name]!;
+    const handler = HANDLERS[tool.name] ?? this.pluginHandlers.get(tool.name)!;
     const ref = args['id'];
     try {
       // get_daily_note may make the day's note, read_comment_thread mark a thread seen: they

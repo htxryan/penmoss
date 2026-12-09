@@ -232,6 +232,11 @@ private fun rememberActionTargets(root: RootUi): ActionTargets {
             nav.popBackStack(SEARCH_ROUTE, true)
             root.openFeedback("Search's actions", null, null, null, SEARCH_CLOSE_MS)
         },
+        // The note it opened over inserts the block once it shows again (PEN-296 T5).
+        insertBlock = { noteId, item ->
+            nav.popBackStack(SEARCH_ROUTE, true)
+            app.penmoss.ui.note.NoteInserts.ask(noteId, item)
+        },
     )
 }
 

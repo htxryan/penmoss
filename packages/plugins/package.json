@@ -12,7 +12,9 @@
     "./state": "./src/state.ts",
     "./shipped": "./src/shipped.ts",
     "./frame": "./src/frame/index.ts",
-    "./vite": "./vite.ts"
+    "./vite": "./vite.ts",
+    "./agent": "./src/agent/index.ts",
+    "./block-picture": "./src/block-picture.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p .",
@@ -24,11 +26,13 @@
     "vitest": "5.0.5"
   },
   "dependencies": {
+    "@jitl/quickjs-wasmfile-release-sync": "0.32.0",
     "@penmoss/core": "workspace:*",
     "@penmoss/model": "workspace:*",
     "@penmoss/plugin-excalidraw": "workspace:*",
     "@penmoss/plugin-pages": "workspace:*",
     "@penmoss/plugin-runner": "workspace:*",
-    "@y/y": "14.0.0-rc.29"
+    "@y/y": "14.0.0-rc.29",
+    "quickjs-emscripten-core": "0.32.0"
   }
 }

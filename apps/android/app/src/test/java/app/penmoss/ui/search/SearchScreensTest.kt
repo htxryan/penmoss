@@ -266,6 +266,37 @@ class SearchScreensTest {
         )
     }
 
+    @Test
+    fun aPluginBlocksInsertActionGoesToTheNoteSearchOpenedOver() {
+        // PEN-296 T5: Search's actions are the phone's palette; `Insert: …` as the Mac's.
+        val stamp = app.penmoss.search.SearchAction(blockActionId("01NOTE", "plugin-com-example-stamps-stamp"), "Insert: Stamp")
+        assertEquals(listOf(stamp), searchActionsFor("insert stamp", actionsFirst = false, extra = listOf(stamp)))
+        assertTrue(searchActionsFor("", actionsFirst = true, extra = listOf(stamp)).contains(stamp))
+        val asked = mutableListOf<Pair<String, String>>()
+        val targets = ActionTargets(
+            open = {}, home = {}, newNote = {}, newFolder = {}, capture = {}, periodic = {}, toggleDark = {},
+            insertBlock = { note, item -> asked += note to item },
+        )
+        assertTrue(runSearchAction(stamp.id, targets))
+        assertEquals(listOf("01NOTE" to "plugin-com-example-stamps-stamp"), asked)
+        assertFalse(runSearchAction("block:nothing", targets))
+    }
+
+    @Test
+    fun aNoteTakesItsInsertOnceAndOnlyItsOwn() {
+        val notes = app.penmoss.ui.note.NoteInserts
+        notes.ask("01NOTE", "plugin-x")
+        val pending = notes.pending.value!!
+        assertEquals("01NOTE", pending.noteId)
+        notes.taken(pending, ran = true)
+        assertEquals(null, notes.pending.value)
+        // A later ask isn't cleared by an earlier one's answer.
+        notes.ask("01NOTE", "plugin-y")
+        notes.taken(pending, ran = true)
+        assertEquals("plugin-y", notes.pending.value?.item)
+        notes.taken(notes.pending.value!!, ran = false)
+    }
+
     // --- Ctrl+E (FD7) ---
 
     private fun key(code: Int, action: Int = KeyEvent.ACTION_DOWN, ctrl: Boolean = true, shift: Boolean = false): KeyEvent {

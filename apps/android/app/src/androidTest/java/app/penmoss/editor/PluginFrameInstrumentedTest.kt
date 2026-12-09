@@ -119,7 +119,7 @@ class PluginFrameInstrumentedTest {
         waitUntil("the viewer's report", 60_000) { said.any { it.startsWith("checked ") } }
         val report = said.first { it.startsWith("checked ") }
         // "checked <n> escaped: <names>": none escaped.
-        assertEquals("checked 16 escaped: ", report)
+        assertEquals("checked 18 escaped: ", report)
         // The page and its window are where they were.
         assertEquals("\"${EditorWebView.urlOf(PluginPage.PAGE)}\"", js("location.href"))
     }
@@ -191,6 +191,8 @@ class PluginFrameInstrumentedTest {
             // own origin from the frame's files, so all it can get is its own Not found.
             await tryIt('otherRunner', () => Promise.race([fetch('https://penmoss-frame.invalid/frame?n=AbCdEfGhIjKlMnOpQrSt').then((r) => r.text()).then((t) => (t.includes('penmoss-frame') ? t : 'blocked')), timeout(4000)]));
             await tryIt('pageFrame', () => window.penmoss.call('frames.page'));
+            await tryIt('webRtc', () => { const c = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] }); c.createDataChannel('x'); return 'made'; });
+            await tryIt('frameRealm', () => { const f = document.createElement('iframe'); document.body.append(f); const P = f.contentWindow.RTCPeerConnection; if (!P) throw new Error('none'); return 'reached'; });
             // The item's Yjs holds its comments and its kind: never the frame's (A1820).
             await tryIt('itemState', () => window.penmoss.call('item.state'));
             await tryIt('itemUpdate', () => window.penmoss.call('item.update', { update: new Uint8Array([0, 0]) }));

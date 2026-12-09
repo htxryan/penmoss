@@ -12,4 +12,6 @@ export interface BlockOpen {
   readonly picture: string;
   /** Whether the app takes Save To… and Export Image… (`ui.saveFile`). */
   readonly saveFile: boolean;
+  /** Render mode (PEN-296 T5): answer with the source's picture at once, showing nothing. */
+  readonly render?: boolean;
 }

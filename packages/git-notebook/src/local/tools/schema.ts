@@ -12,7 +12,7 @@ export type Schema =
       readonly maxLength?: number;
     }
   | {
-      readonly type: 'integer';
+      readonly type: 'integer' | 'number';
       readonly description?: string;
       readonly minimum?: number;
       readonly maximum?: number;
@@ -83,10 +83,15 @@ function checkValue(schema: Schema, value: unknown, name: string): string | null
       }
       return null;
     }
-    case 'integer': {
-      if (typeof value !== 'number' || !Number.isSafeInteger(value)) {
+    case 'integer':
+    case 'number': {
+      if (
+        schema.type === 'integer' &&
+        (typeof value !== 'number' || !Number.isSafeInteger(value))
+      ) {
         return `${name} must be a whole number`;
       }
+      if (typeof value !== 'number' || !Number.isFinite(value)) return `${name} must be a number`;
       if (schema.minimum !== undefined && value < schema.minimum) {
         return `${name} must be at least ${schema.minimum}`;
       }

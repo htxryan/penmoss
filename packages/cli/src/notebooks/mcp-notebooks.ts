@@ -50,6 +50,13 @@ import {
   serveLines,
 } from './mcp-shared';
 import type { NotebookRegistry, StoredNotebook } from './registry';
+import {
+  mergeAgentBlocks,
+  mergeAgentKinds,
+  type AgentBlock,
+  type AgentKind,
+} from '@penmoss/plugins/agent';
+import { notebookPlugins, PluginStatesFile, type NotebookAgentSpecs } from '../plugins';
 
 // read_attachment scales pictures down with Photon (A1784), loaded on the first picture.
 usePictures(() => import('@cf-wasm/photon'));
@@ -147,6 +154,18 @@ class Slot implements MeaningTarget {
 
   get owner(): string {
     return this.host.clones.dir(this.entry);
+  }
+
+  /** What its plug-ins that are on here add (PEN-296 T5), for agents' tools. */
+  plugins(
+    file: PluginStatesFile,
+    notebooks: readonly string[] | null,
+    shippedPlugins: string | undefined,
+  ): Promise<NotebookAgentSpecs> {
+    const id = this.entry.notebookId ?? this.entry.localId;
+    return this.exclusive('penmoss mcp (plug-ins)', async (current) =>
+      notebookPlugins(current.engine, await file.read(id), notebooks, shippedPlugins),
+    );
   }
 
   /** Reads under the clone's lock for indexing: not an agent's use, so no pull follows. */
@@ -496,8 +515,31 @@ export class McpNotebooks {
       fresh: (name) => freshness(this.slotNamed(name)),
     };
     const channels = this.channelOptions !== undefined;
+    const pluginStates = new PluginStatesFile(this.home);
     const presentation: LocalServerPresentation = {
       env: this.options.env ?? {},
+      notify: (message) => io.write(JSON.stringify(message)),
+      // What the plug-ins on here add, each notebook's (PEN-296 T5).
+      plugins: async () => {
+        const slots = this.only ? [this.served[0]!] : await this.refresh();
+        const kinds = new Map<string, readonly AgentKind[]>();
+        const blocks = new Map<string, readonly AgentBlock[]>();
+        for (const slot of slots) {
+          const specs = await slot
+            .plugins(pluginStates, this.only ? null : [slot.name], this.options.shippedPlugins)
+            .catch((error: unknown) => {
+              io.log(`penmoss: ${slot.name}'s plug-ins: ${String(error)}`);
+              return { kinds: [], blocks: [] };
+            });
+          kinds.set(slot.name, specs.kinds);
+          blocks.set(slot.name, specs.blocks);
+        }
+        if (this.only) {
+          const name = slots[0]!.name;
+          return { kinds: kinds.get(name) ?? [], blocks: blocks.get(name) ?? [] };
+        }
+        return { kinds: mergeAgentKinds(kinds), blocks: mergeAgentBlocks(blocks) };
+      },
       meaning: meaningOn,
       ...(io.onToolCall ? { onToolCall: (call) => io.onToolCall?.(call) } : {}),
       ...(channels
@@ -538,7 +580,10 @@ export class McpNotebooks {
         )
       : new LocalMcpServer(set, 'penmoss', log, presentation);
     const pulls = setInterval(() => {
-      for (const slot of this.served) void slot.pull();
+      // A pull may bring a plug-in, and `penmoss plugin on` may have turned one on (PEN-296 T5).
+      void Promise.allSettled(this.served.map((slot) => slot.pull()))
+        .then(() => server.checkPlugins())
+        .catch((error: unknown) => io.log(`penmoss: plug-ins: ${String(error)}`));
     }, this.host.pullEveryMs);
     const ticks = channels
       ? setInterval(() => {

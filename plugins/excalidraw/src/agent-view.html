@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Excalidraw Diagram</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: #ffffff;
+        font:
+          14px system-ui,
+          sans-serif;
+        color: #4b4b47;
+      }
+      #drawing svg {
+        display: block;
+        max-width: 100%;
+        height: auto;
+        margin: 0 auto;
+      }
+      #note {
+        padding: 12px 16px;
+      }
+      #note:empty {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="drawing"></div>
+    <p id="note"></p>
+    <script type="module" src="./agent-view.ts"></script>
+  </body>
+</html>

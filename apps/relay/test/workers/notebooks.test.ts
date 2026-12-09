@@ -382,6 +382,29 @@ describe('the Notebooks page', () => {
     expect(await (await get('/notebooks')).text()).toContain('Token ending 1234');
   });
 
+  it('turns a notebook’s own plug-ins on and off for Claude (PEN-296 T5)', async () => {
+    await keepTestNotebooks([{ repository: 'ryan/other', branch: 'main', root: '' }]);
+    const { get, post } = await owner();
+    const key = encodeURIComponent('ryan/other#main:');
+    expect(await (await get('/notebooks')).text()).toContain(
+      `href="/notebooks/plugins?n=${key}">Plug-Ins…</a>`,
+    );
+    const page = await (await get(`/notebooks/plugins?n=${key}`)).text();
+    expect(page).toContain('<h1 class="t-page-title">Plug-Ins in “ryan/other”</h1>');
+    expect(page).toContain('Pages and Excalidraw come with Penmoss and are always on.');
+    expect(page).toContain('>Turn On Its Plug-Ins</button>');
+    const on = await post(`/notebooks/plugins?n=${key}`, { on: 'yes' });
+    expect(on.status).toBe(303);
+    expect(on.headers.get('location')).toBe(`/notebooks/plugins?n=${key}`);
+    expect(await (await get(`/notebooks/plugins?n=${key}`)).text()).toContain(
+      '>Turn Off Its Plug-Ins</button>',
+    );
+    await post(`/notebooks/plugins?n=${key}`, { on: 'no' });
+    expect(await (await get(`/notebooks/plugins?n=${key}`)).text()).toContain(
+      '>Turn On Its Plug-Ins</button>',
+    );
+  });
+
   it('refuses a form, or a call, without its token', async () => {
     const { post, bridge } = await owner();
     const forged = await post('/notebooks/remove?n=x', { csrf: 'f'.repeat(48) });

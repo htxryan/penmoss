@@ -39,7 +39,7 @@ internal fun DrawingBar(title: String, saving: Boolean, onCancel: () -> Unit, on
                     onClick = trackedClick("drawing.done", onDone),
                     enabled = !saving,
                     modifier = Modifier.testTag("drawingDone"),
-                ) { IconAndText("check", "Done") }
+                ) { IconAndText("check", if (saving) "Saving…" else "Done") }
             }
         },
         modifier = Modifier.testTag("drawingBar"),

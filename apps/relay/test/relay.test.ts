@@ -27,7 +27,7 @@ import {
   FAKE_TOKEN,
   fakeGitHub,
 } from '../../../packages/git-notebook/test/support/fake-github';
-import { readConfig, type RelayConfig } from '../src/config';
+import { placeKey, readConfig, type RelayConfig } from '../src/config';
 import { namedIn } from '../src/notebook-list';
 import {
   PULL_AFTER_MS,
@@ -38,6 +38,8 @@ import {
   SESSION_NAME,
 } from '../src/relay';
 import { BlobStorage, MemoryBlobs, PrefixedBlobs } from '../src/storage';
+import type { BlockBrowser, LaunchBlockBrowser } from '../src/block-render';
+import { BLOCK_PLACEHOLDER_PATH } from '@penmoss/core/block-picture';
 
 const NOTEBOOK = { id: '01JBNOTEBOOK00000000000001', name: 'Personal' };
 const APP_KEY = generateKeyPairSync('rsa', { modulusLength: 2048 })
@@ -69,20 +71,30 @@ async function call(relay: Relay, name: string, args: Record<string, unknown>) {
   ).result;
 }
 
-function config(): RelayConfig {
+function config(plugins = false): RelayConfig {
   const read = readConfig({ OWNER_GITHUB_LOGIN: 'htxryan', GITHUB_API: FAKE_API }, null, [
     {
       repository: FAKE_REPO,
       branch: 'main',
       root: 'notes/',
       access: { kind: 'token', token: FAKE_TOKEN },
+      ...(plugins ? { plugins: true as const } : {}),
     },
   ]);
   if ('problem' in read) throw new Error(read.problem);
   return read;
 }
 
-async function setup(options: { private?: boolean } = {}) {
+async function setup(
+  options: {
+    private?: boolean;
+    /** The notebook's own plug-ins are on for the relay (PEN-296 T5). */
+    plugins?: boolean;
+    /** A notebook plug-in's files, pushed before the relay opens. */
+    pluginFiles?: Record<string, string>;
+    launchBrowser?: LaunchBlockBrowser;
+  } = {},
+) {
   const remote = new MemoryRemote();
   let time = Date.UTC(2026, 10, 4, 9, 0, 0);
   const clock = () => time;
@@ -97,15 +109,24 @@ async function setup(options: { private?: boolean } = {}) {
   const macOps = new NotebookOps(mac, clock);
   const garden = macOps.createNote({ title: 'Garden plan', markdown: 'Tomatoes and basil' });
   await mac.sync();
+  if (options.pluginFiles) {
+    await remote.commitAs(
+      'main',
+      Object.fromEntries(
+        Object.entries(options.pluginFiles).map(([path, text]) => [`notes/${path}`, text]),
+      ),
+    );
+  }
 
   const github = fakeGitHub(remote, { private: options.private ?? true });
   const blobs = new MemoryBlobs();
   const alarms: number[] = [];
   const logs: string[] = [];
   const relay = new Relay(
-    config(),
+    config(options.plugins),
     {
       blobs,
+      ...(options.launchBrowser ? { launchBrowser: options.launchBrowser } : {}),
       scheduleSync: (at) => {
         alarms.push(at);
         return Promise.resolve();
@@ -162,10 +183,18 @@ describe('the relay over MCP', () => {
       protocolVersion: '2025-06-18',
       // claude.ai shows the logo beside the connector, not a letter (PEN-195's trial).
       serverInfo: { title: 'Penmoss', icons: SERVER_ICONS },
-      instructions: relayInstructions('htxryan', 'claude.ai', [
-        { name: 'Personal', tag: notebookTag(NOTEBOOK.id) },
-      ]),
     });
+    // Then what Penmoss's own plug-ins add (PEN-296 T5).
+    const instructions = String(init.result!['instructions']);
+    expect(
+      instructions.startsWith(
+        relayInstructions('htxryan', 'claude.ai', [
+          { name: 'Personal', tag: notebookTag(NOTEBOOK.id) },
+        ]),
+      ),
+    ).toBe(true);
+    expect(instructions).toContain('a page (kind app.penmoss.pages/page, from the Pages plug-in)');
+    expect(instructions).toContain('an Excalidraw Diagram block (from the Excalidraw plug-in)');
     const list = await rpc('tools/list');
     const names = (list.result!['tools'] as { name: string }[]).map((t) => t.name);
     expect(names).toEqual(expect.arrayContaining(['search_notes', 'read_note', 'create_note']));
@@ -175,7 +204,21 @@ describe('the relay over MCP', () => {
     const { rpc } = await setup();
     const list = await rpc('tools/list');
     const names = (list.result!['tools'] as { name: string }[]).map((t) => t.name);
-    expect(names).toEqual(localTools().map((t) => t.name));
+    // The local tools, then what Penmoss's own plug-ins add (PEN-296 T5).
+    expect(names).toEqual([
+      ...localTools().map((t) => t.name),
+      'list_plugins',
+      'create_page',
+      'read_page',
+      'write_page_file',
+      'edit_page_file',
+      'delete_page_file',
+      'rename_page_file',
+      'check_page',
+      'read_excalidraw',
+      'create_excalidraw',
+      'update_excalidraw',
+    ]);
     expect(names).toEqual(expect.arrayContaining([...COMMENT_TOOL_NAMES]));
     const init = await rpc('initialize', { protocolVersion: '2025-06-18' });
     // No channel: nothing is pushed to claude.ai.
@@ -879,5 +922,132 @@ describe('several notebooks in one relay (PEN-192)', () => {
       `Personal (short ids ${notebookTag(PERSONAL.id)}-…), Quanta (short ids ${notebookTag(QUANTA.id)}-…)`,
     );
     expect(instructions).not.toMatch(/Ryan/);
+  });
+});
+
+/** A notebook plug-in with a block and a code tool (PEN-296 T5). */
+const STAMPS = {
+  '.penmoss/plugins/stamps/penmoss-plugin.json': JSON.stringify({
+    id: 'com.example.stamps',
+    name: 'Stamps',
+    version: '1.0.0',
+    api: 1,
+    description: 'Stamps.',
+    author: 'Tests',
+    blocks: [
+      {
+        id: 'stamp',
+        name: 'Stamp',
+        source: 'stamp',
+        picture: 'png',
+        editor: 'editor.html',
+        insert: { title: 'Stamp' },
+      },
+    ],
+    tools: [
+      {
+        name: 'count_stamp',
+        description: 'Counts its letters.',
+        module: 'count.js',
+        for: 'block:stamp',
+      },
+    ],
+  }),
+  '.penmoss/plugins/stamps/editor.html': '<p>stamp</p>',
+  '.penmoss/plugins/stamps/count.js': 'export default ({ source }) => `${source.length} letters`;',
+};
+
+const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
+
+/** Browser Rendering as the relay drives it, its editor answering with PNG at once. */
+function fakeBrowser(seen: string[]): LaunchBlockBrowser {
+  return () => {
+    let handler: ((request: never) => void) | null = null;
+    const browser: BlockBrowser = {
+      newPage: () =>
+        Promise.resolve({
+          setViewport: () => Promise.resolve(),
+          setRequestInterception: () => Promise.resolve(),
+          evaluateOnNewDocument: (script: string) => {
+            seen.push(script);
+            return Promise.resolve();
+          },
+          on: (_event: 'request', listen: (request: never) => void) => {
+            handler = listen;
+          },
+          goto: async (url: string) => {
+            seen.push(url);
+            const answered: string[] = [];
+            handler?.({
+              url: () => url,
+              isNavigationRequest: () => true,
+              abort: () => Promise.resolve(),
+              continue: () => Promise.resolve(),
+              respond: (response: { body: Uint8Array }) => {
+                answered.push(new TextDecoder().decode(response.body));
+                return Promise.resolve();
+              },
+            } as never);
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            seen.push(...answered);
+            return null;
+          },
+          evaluate: () => {
+            let text = '';
+            for (const byte of PNG) text += String.fromCharCode(byte);
+            return Promise.resolve(JSON.stringify({ picture: btoa(text) }));
+          },
+        }),
+      close: () => Promise.resolve(),
+    };
+    return Promise.resolve(browser);
+  };
+}
+
+describe('plug-ins through the relay (PEN-296 T5)', () => {
+  const names = async (rpc: Awaited<ReturnType<typeof setup>>['rpc']) =>
+    ((await rpc('tools/list')).result!['tools'] as { name: string }[]).map((t) => t.name);
+
+  it('leaves a notebook’s own plug-ins off until its owner turns them on for the relay', async () => {
+    const off = await setup({ pluginFiles: STAMPS });
+    expect(await names(off.rpc)).not.toContain('create_stamp');
+    expect(await off.relay.ownPlugins(placeKey(config().notebooks[0]!))).toEqual(['Stamps']);
+    const on = await setup({ pluginFiles: STAMPS, plugins: true });
+    expect(await names(on.rpc)).toEqual(
+      expect.arrayContaining(['read_stamp', 'create_stamp', 'update_stamp', 'count_stamp']),
+    );
+    const rows = await on.relay.rows();
+    expect(rows[0]!.plugins).toBe(true);
+  });
+
+  it('runs a notebook plug-in’s tool in QuickJS, and draws its block in Browser Rendering', async () => {
+    const seen: string[] = [];
+    const { tool, garden } = await setup({
+      pluginFiles: STAMPS,
+      plugins: true,
+      launchBrowser: fakeBrowser(seen),
+    });
+    const made = await tool('create_stamp', { id: garden, text: 'HELLO' });
+    expect(made.isError).toBeFalsy();
+    // The editor was opened at the plug-in's made-up origin, its own file served there.
+    expect(seen).toContain('https://plugin.penmoss.invalid/editor.html');
+    expect(seen).toContain('<p>stamp</p>');
+    expect(seen.find((each) => each.includes('render: true'))).toContain('RTC');
+    const read = await tool('read_note', { id: garden });
+    const markdown = read.content.map((each) => each.text).join('\n');
+    expect(markdown).toMatch(
+      /\[!\[[^\]]*\]\(attachments\/[0-9a-f]{64}\.png\)\]\(attachments\/[0-9a-f]{64}\.stamp\)/,
+    );
+    expect(markdown).not.toContain(BLOCK_PLACEHOLDER_PATH);
+    const block = String(made.structuredContent?.['block']);
+    const counted = await tool('count_stamp', { id: garden, block });
+    expect(counted.content[0]!.text).toBe('5 letters');
+  });
+
+  it('links the placeholder where the relay has no Browser Rendering', async () => {
+    const { tool, garden } = await setup({ pluginFiles: STAMPS, plugins: true });
+    await tool('create_stamp', { id: garden, text: 'HI' });
+    const read = await tool('read_note', { id: garden });
+    expect(read.content.map((each) => each.text).join('\n')).toContain(BLOCK_PLACEHOLDER_PATH);
   });
 });

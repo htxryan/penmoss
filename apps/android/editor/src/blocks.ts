@@ -17,7 +17,7 @@ import {
   type PluginBlockType,
   type PluginStates,
 } from '@penmoss/plugins';
-import { startBlockFrame, type FramePlatform } from '@penmoss/plugins/frame';
+import { renderBlockInPage, startBlockFrame, type FramePlatform } from '@penmoss/plugins/frame';
 import { drawingMissing, DRAWING_EDITOR_UNLOADED } from '@penmoss/core/drawing';
 import { notebookBundle, shippedAssets } from './plugin-bundle';
 import type { BlockPluginEntry } from './plugin-protocol';
@@ -40,12 +40,20 @@ export interface BlockHooks {
 /** The app's Done or Cancel on its drawing bar. */
 type BlockFinish = 'done' | 'cancel';
 
+/** How long a closing note waits for a block's Done to land (PEN-296 T5). */
+export const BLOCK_SAVE_CLOSE_MS = 10_000;
+
 export interface AndroidBlocks {
   readonly services: DrawingServices;
   /** The app's drawing bar: Done keeps the block, Cancel leaves the note as it was. */
   finish(action: BlockFinish): void;
   /** Whether a block's editor is open now. */
   open(): boolean;
+  /**
+   * A Done being saved (PEN-296 T5): resolves once its block has landed in the note; null when
+   * none is. The note waits for it before it closes, so nothing drawn is lost.
+   */
+  saved(): Promise<void> | null;
   /** The plug-ins with blocks that are on here, as the app says; true when the types changed. */
   setPlugins(entries: readonly BlockPluginEntry[]): boolean;
 }
@@ -95,9 +103,42 @@ export function androidBlocks(hooks: BlockHooks): AndroidBlocks {
   /** How the bar's Done or Cancel reaches the editor open now. */
   let current: { readonly finish: (action: BlockFinish) => void } | null = null;
   let busy = false;
+  /** A Done being saved, until the note has its block. */
+  let saving: Promise<void> | null = null;
+
+  /** A block type's plug-in's files: Penmoss's own from the app, a notebook's from the app. */
+  const filesOf = (
+    type: PluginBlockType,
+  ): { assets: string } | { files: ReadonlyMap<string, Uint8Array> } | null => {
+    if (!type.plugin.shipped) return { files: plugins.files.get(type.plugin.id) ?? new Map() };
+    const assets = shippedAssets(type.plugin.id);
+    return assets ? { assets } : null;
+  };
 
   const services: DrawingServices = {
     types: () => plugins.types,
+    // A block an agent made or changed (PEN-296 T5): drawn by its plug-in where no one sees it.
+    async render(asked, path): Promise<string | null> {
+      const type = plugins.types.find((each) => each.id === asked.id);
+      const files = type ? filesOf(type) : null;
+      if (!type || !files) return null;
+      try {
+        const source = await hooks.source(path);
+        if (!source) return null;
+        const picture = await renderBlockInPage(hooks.document, {
+          platform: hooks.platform,
+          plugin: { id: type.plugin.id, name: type.plugin.manifest.name },
+          grant: { network: type.plugin.manifest.network },
+          ...files,
+          entry: type.block.editor,
+          source,
+          picture: type.picture,
+        });
+        return picture ? await hooks.store(picture.slice(), `drawing.${type.picture}`) : null;
+      } catch {
+        return null;
+      }
+    },
     async edit(asked, path): Promise<DrawingFiles | null> {
       if (busy) return null;
       const type = plugins.types.find((each) => each.id === asked.id);
@@ -117,16 +158,10 @@ export function androidBlocks(hooks: BlockHooks): AndroidBlocks {
             return null;
           }
         }
-        let files: { assets: string } | { files: ReadonlyMap<string, Uint8Array> };
-        if (type.plugin.shipped) {
-          const assets = shippedAssets(type.plugin.id);
-          if (!assets) {
-            hooks.notice(DRAWING_EDITOR_UNLOADED);
-            return null;
-          }
-          files = { assets };
-        } else {
-          files = { files: plugins.files.get(type.plugin.id) ?? new Map() };
+        const files = filesOf(type);
+        if (!files) {
+          hooks.notice(DRAWING_EDITOR_UNLOADED);
+          return null;
         }
         const outcome = new Promise<DrawingFiles | null>((resolve) => {
           let finish: (() => boolean) | null = null;
@@ -150,17 +185,31 @@ export function androidBlocks(hooks: BlockHooks): AndroidBlocks {
               actions: {
                 saving: (saving) => hooks.shown({ title, saving }),
                 done: async (result) => {
-                  // Not stored: the frame says why, and stays open, so nothing drawn is lost.
-                  const stored = await hooks.store(result.source.slice(), `drawing.${type.source}`);
-                  const picture = await hooks.store(
-                    result.picture.slice(),
-                    `drawing.${type.picture}`,
-                  );
-                  resolve({
-                    source: stored,
-                    picture,
-                    ...(result.alt ? { alt: result.alt } : {}),
-                  });
+                  let landed: () => void = () => undefined;
+                  const save = new Promise<void>((done) => (landed = done));
+                  saving = save;
+                  try {
+                    // Not stored: the frame says why, and stays open, so nothing drawn is lost.
+                    const stored = await hooks.store(
+                      result.source.slice(),
+                      `drawing.${type.source}`,
+                    );
+                    const picture = await hooks.store(
+                      result.picture.slice(),
+                      `drawing.${type.picture}`,
+                    );
+                    resolve({
+                      source: stored,
+                      picture,
+                      ...(result.alt ? { alt: result.alt } : {}),
+                    });
+                  } finally {
+                    // The note's editor puts the block in before a timer's turn.
+                    setTimeout(() => {
+                      if (saving === save) saving = null;
+                      landed();
+                    }, 0);
+                  }
                 },
                 cancel: () => resolve(null),
                 status: (text) => {
@@ -222,6 +271,7 @@ export function androidBlocks(hooks: BlockHooks): AndroidBlocks {
     services,
     finish: (action) => current?.finish(action),
     open: () => busy,
+    saved: () => saving,
     setPlugins: (entries) => {
       const before = plugins.types.map((type) => type.id).join('\n');
       plugins = known(entries);

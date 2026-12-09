@@ -27,10 +27,24 @@ internal class ActionTargets(
     val toggleDark: () -> Unit,
     /** Send feedback (T49, D41): the screen behind is captured, then the form opens. */
     val feedback: () -> Unit = {},
+    /** A plug-in's block, in the note Search opened over (PEN-296 T5): Search closes first. */
+    val insertBlock: (noteId: String, item: String) -> Unit = { _, _ -> },
 )
+
+/** A plug-in block's action's id: `block:<note id>:<slash item>` (PEN-296 T5). */
+internal fun blockActionId(noteId: String, item: String) = "$BLOCK_ACTION$noteId:$item"
+
+private const val BLOCK_ACTION = "block:"
 
 /** Runs the Search action [id] (a `{"search": true}` command of `commands-v1.json`); false when unknown. */
 internal fun runSearchAction(id: String, to: ActionTargets): Boolean {
+    if (id.startsWith(BLOCK_ACTION)) {
+        val rest = id.removePrefix(BLOCK_ACTION)
+        val at = rest.lastIndexOf(':')
+        if (at <= 0) return false
+        to.insertBlock(rest.substring(0, at), rest.substring(at + 1))
+        return true
+    }
     when (id) {
         // Settings → Keyboard shortcuts lists the keys and changes them (T40 P9, ST8, FD8).
         "app.cheatsheet", "app.shortcuts" -> to.open(app.penmoss.ui.keys.CommandRoutes.SHORTCUTS)

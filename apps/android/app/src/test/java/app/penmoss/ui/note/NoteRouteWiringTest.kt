@@ -276,6 +276,8 @@ class NoteRouteWiringTest {
             }
             await { runCatching { compose.onNodeWithTag("drawingDone").assertIsNotEnabled() }.isSuccess }
             compose.onNodeWithTag("drawingCancel").assertIsNotEnabled()
+            // Done says it saves, as the Mac's does (PEN-296 T5).
+            compose.onNodeWithText("Saving…").assertExists()
             scenario!!.onActivity { it.onBackPressedDispatcher.onBackPressed() }
             compose.waitForIdle()
             assertTrue(sent.none { it is DrawingToEditor.Finish })

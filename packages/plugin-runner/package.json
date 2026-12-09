@@ -9,7 +9,8 @@
     "./host": "./src/host.ts",
     "./serve": "./src/serve.ts",
     "./grant": "./src/grant.ts",
-    "./protocol": "./src/protocol.ts"
+    "./protocol": "./src/protocol.ts",
+    "./hosts": "./src/hosts.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p .",

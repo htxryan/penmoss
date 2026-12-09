@@ -88,6 +88,8 @@ await tryIt('topNavigate', () => { window.top.location.href = 'https://example.c
 await tryIt('readNotes', () => window.penmoss.call('notes.read', { id: '01JC4Z8Q6V3M2N7K5T1R9XWB4D' }));
 await tryIt('readBases', () => window.penmoss.call('bases.list'));
 await tryIt('pageFrame', () => window.penmoss.call('frames.page', { entry: 'index.html' }));
+await tryIt('webRtc', () => { const c = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] }); c.createDataChannel('x'); return 'made'; });
+await tryIt('frameRealm', () => { const f = document.createElement('iframe'); document.body.append(f); const P = f.contentWindow.RTCPeerConnection; if (!P) throw new Error('none'); return 'reached'; });
 // The item's Yjs holds its comments and its kind: a frame never gets it or sends it (A1820).
 await tryIt('itemState', () => window.penmoss.call('item.state'));
 await tryIt('itemUpdate', () => window.penmoss.call('item.update', { update: new Uint8Array([0, 0]) }));
@@ -274,7 +276,7 @@ test('a hostile viewer can’t reach the app, the network, the notes or the wind
     string,
     string
   >;
-  expect(Object.keys(out)).toHaveLength(16);
+  expect(Object.keys(out)).toHaveLength(18);
   for (const [name, result] of Object.entries(out))
     expect(`${name}: ${result}`).toBe(`${name}: blocked`);
   // The app is still where it was.

@@ -3,6 +3,7 @@
  * Mac and Android (Android's screens read `describeRegistry` from the engine page).
  */
 import { networkWords, permissionWords } from './state';
+import { blockTypes, DRAWING_ITEM } from './blocks';
 import type { PluginRegistry, RegisteredPlugin } from './registry';
 
 /** What a plug-in adds, in a few words: “Page items, 1 command”. */
@@ -50,6 +51,11 @@ interface PluginSummary {
   }[];
   /** Its block types' ids (PEN-296 T10): the note's page asks for its files when it has any. */
   readonly blocks: readonly string[];
+  /**
+   * Its block types as the palette offers them (PEN-296 T5; Android's Search actions): the
+   * `Insert: …` title and the slash item that inserts one. Excalidraw's has a command of its own.
+   */
+  readonly inserts: readonly { readonly title: string; readonly item: string }[];
 }
 
 export interface RegistrySummary {
@@ -82,6 +88,9 @@ export function describeRegistry(registry: PluginRegistry): RegistrySummary {
         newTitle: kind.new?.title ?? null,
       })),
       blocks: plugin.manifest.blocks.map((block) => block.id),
+      inserts: blockTypes(registry)
+        .filter((type) => type.plugin.id === plugin.id && type.item !== DRAWING_ITEM)
+        .map((type) => ({ title: `Insert: ${type.insert.title}`, item: type.item })),
     })),
     broken: registry.broken.map((broken) => ({
       folder: broken.folder,
