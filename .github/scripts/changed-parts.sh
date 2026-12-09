@@ -63,6 +63,10 @@ else
         check=true web=true android=true desktop=true ;;
       # The web app's source is also the Android editor's and the Mac app's.
       apps/web/*) check=true web=true android=true desktop=true ;;
+      # Plug-ins (PEN-296): the shipped ones (Pages, Excalidraw), the plug-in system and its
+      # frames' runner. The web app, the Android editor and the Mac app all bundle them.
+      plugins/* | packages/plugins/* | packages/plugin-runner/*)
+        check=true web=true android=true desktop=true ;;
       # The CLI ships inside the Mac app, and so does search by meaning (D59).
       packages/cli/* | packages/embed/*) check=true desktop=true ;;
       apps/desktop/*) check=true desktop=true ;;
@@ -86,8 +90,8 @@ else
         *.test.* | *.spec.* | */playwright.config.* | */vitest.config.* | */vitest.*.config.*) ;;
       apps/android/play/*) ;;
       packages/core/* | packages/editor/* | packages/git-notebook/* | packages/model/* | \
-        packages/ui/* | packages/cli/* | packages/embed/* | apps/web/* | apps/desktop/* | \
-        apps/android/*)
+        packages/ui/* | packages/cli/* | packages/embed/* | packages/plugins/* | \
+        packages/plugin-runner/* | plugins/* | apps/web/* | apps/desktop/* | apps/android/*)
         ships=true ;;
     esac
   done
