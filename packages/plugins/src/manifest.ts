@@ -44,7 +44,7 @@ export type Permission = (typeof PERMISSIONS)[number];
 
 /** A picture type a block's editor gives back. */
 const BLOCK_PICTURES = ['svg', 'png', 'webp'] as const;
-type BlockPicture = (typeof BLOCK_PICTURES)[number];
+export type BlockPicture = (typeof BLOCK_PICTURES)[number];
 
 export interface KindManifest {
   readonly id: string;

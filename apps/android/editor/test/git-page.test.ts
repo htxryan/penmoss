@@ -1148,6 +1148,7 @@ describe('plug-ins and their items (PEN-296)', () => {
     };
     expect(off.plugins.map((p) => [p.id, p.status])).toEqual([
       ['app.penmoss.pages', 'on'],
+      ['app.penmoss.excalidraw', 'on'],
       ['com.example.timeline', 'off'],
     ]);
     expect(off.broken.map((b) => b.folder)).toEqual(['odd']);
@@ -1163,7 +1164,10 @@ describe('plug-ins and their items (PEN-296)', () => {
       );
     }
     expect(summary).toEqual(pluginsContract);
-    expect((summary['plugins'] as Array<{ status: string }>)[1]!.status).toBe('paused');
+    const paused = (summary['plugins'] as Array<{ id: string; status: string }>).find(
+      (plugin) => plugin.id === 'com.example.timeline',
+    );
+    expect(paused!.status).toBe('paused');
 
     // New Page… in a folder: Pages' Blank, a page in the tree and the changes.
     await phone.call('createFolder', { id: FOLDER, name: 'Plans', parentId: null });
@@ -1206,7 +1210,7 @@ describe('plug-ins and their items (PEN-296)', () => {
     const after = (await phone.call('plugins', { states: '{}' })).json as {
       plugins: Array<{ id: string }>;
     };
-    expect(after.plugins.map((p) => p.id)).toEqual(['app.penmoss.pages']);
+    expect(after.plugins.map((p) => p.id)).toEqual(['app.penmoss.pages', 'app.penmoss.excalidraw']);
     const message = remote.commits.get(remote.branches.get('main')!)!.message;
     expect(message).toMatch(/^Penmoss: remove plug-in timeline \[skip ci\]/);
   });

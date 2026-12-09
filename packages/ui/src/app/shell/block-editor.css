@@ -1,7 +1,7 @@
 /*
  * The drawing editor (PEN-28): Excalidraw over the whole window, under a bar that is the window's
- * title bar while it is open (R2-17, R2-18). Loaded with the editor's chunk, the first time a
- * drawing opens. Above the lightbox and menus, below tooltips.
+ * title bar while it is open (R2-17, R2-18). A plug-in's block editor (PEN-296 T10) is the same: its frame
+ * fills the canvas. Above the lightbox and menus, below tooltips.
  */
 .drawing-editor {
   position: fixed;
@@ -71,7 +71,9 @@
   min-height: 0;
 }
 
-/* Excalidraw's libraries are not part of Penmoss's drawings (PEN-28): no Library button. */
-.drawing-editor .default-sidebar-trigger {
-  display: none;
+.drawing-editor-canvas iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
 }

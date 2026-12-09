@@ -31,8 +31,11 @@ sealed interface DrawingToEditor : ToEditor {
     /** The drawing bar's Done or Cancel, for the drawing open now. */
     data class Finish(val action: DrawingAction) : DrawingToEditor
 
-    /** The answer to [DrawingFromEditor.SceneWanted]: the scene's text, or null when the phone lacks it. */
-    data class Scene(val noteId: String, val path: String, val text: String?) : DrawingToEditor
+    /**
+     * The answer to [DrawingFromEditor.SceneWanted]: a block's source file (PEN-296 T10), its bytes
+     * as base64, or null when the phone lacks it.
+     */
+    data class Scene(val noteId: String, val path: String, val data: String?) : DrawingToEditor
 }
 
 sealed interface DrawingFromEditor : FromEditor {
@@ -42,13 +45,13 @@ sealed interface DrawingFromEditor : FromEditor {
      */
     data class Shown(val title: String?, val saving: Boolean = false, val kept: Boolean = false) : DrawingFromEditor
 
-    /** A drawing's `.excalidraw` file, to open it in the drawing editor. */
+    /** A block's source file (a drawing's `.excalidraw`), to open it in its editor. */
     data class SceneWanted(val noteId: String, val path: String) : DrawingFromEditor
 }
 
 object DrawingBridge {
-    /** A drawing's scene file: `attachments/<sha256>.excalidraw`. */
-    val SCENE_PATH = Regex("^attachments/[0-9a-f]{64}\\.excalidraw$")
+    /** A block's source file: `attachments/<sha256>.<ext>` (`.excalidraw` for a drawing). */
+    val SCENE_PATH = Regex("^attachments/[0-9a-f]{64}\\.[a-z0-9]{1,10}$")
 
     /** The longest title the drawing bar shows ("Edit Excalidraw Diagram" is 23). */
     const val MAX_TITLE = 100
@@ -63,7 +66,7 @@ object DrawingBridge {
                 put("type", "drawingScene")
                 put("noteId", message.noteId)
                 put("path", message.path)
-                put("text", message.text)
+                put("data", message.data)
             }
         }
     }
@@ -100,7 +103,7 @@ object DrawingBridge {
         "drawingScene" -> DrawingToEditor.Scene(
             noteId,
             value.string("path")?.takeIf(SCENE_PATH::matches) ?: return null,
-            when (val raw = value["text"]) {
+            when (val raw = value["data"]) {
                 is JsonNull -> null
                 is JsonPrimitive -> raw.takeIf { it.isString }?.content ?: return null
                 else -> return null

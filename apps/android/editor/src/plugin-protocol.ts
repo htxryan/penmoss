@@ -44,9 +44,15 @@ const MAX_BUNDLE_CHARS = 28 * 1024 * 1024;
 export type FrameUiAction =
   | { readonly action: 'toast'; readonly text: string; readonly tone: 'done' | 'error' }
   | { readonly action: 'openNote'; readonly id: string }
-  | { readonly action: 'openLink'; readonly url: string }
+  /** A link to open, once asked; a block editor's names its plug-in, for the question. */
+  | { readonly action: 'openLink'; readonly url: string; readonly pluginId?: string }
   | { readonly action: 'compose' }
   | { readonly action: 'reveal'; readonly thread: string };
+
+export interface BlockPluginEntry {
+  readonly pluginId: string;
+  readonly files: readonly (readonly [string, string])[] | null;
+}
 
 interface PanelEntry {
   readonly id: string;
@@ -69,6 +75,15 @@ export type ToPlugin =
     }
   /** The app serves the frame now: its iframe may load. */
   | { readonly v: 1; readonly type: 'frameReady'; readonly id: string }
+  /**
+   * The plug-ins with blocks that are on here (PEN-296 T10), for the note's editor page: a
+   * notebook plug-in's files as the engine page read them, null for a shipped one's (the APK's).
+   */
+  | {
+      readonly v: 1;
+      readonly type: 'blockPlugins';
+      readonly plugins: readonly BlockPluginEntry[];
+    }
   /** Show one of the kind's panels under the viewer, or none. */
   | {
       readonly v: 1;
@@ -152,6 +167,23 @@ export function parseToPlugin(raw: string): ToPlugin | null {
         files,
       };
     }
+    case 'blockPlugins': {
+      const raw = value['plugins'];
+      if (!Array.isArray(raw) || raw.length > 50) return null;
+      const plugins: BlockPluginEntry[] = [];
+      let size = 0;
+      for (const entry of raw as unknown[]) {
+        if (!isRecord(entry)) return null;
+        const { pluginId } = entry;
+        if (!isString(pluginId) || !PLUGIN_ID.test(pluginId)) return null;
+        const files = entry['files'] === null ? null : filesOf(entry['files']);
+        if (files === null && entry['files'] !== null) return null;
+        size += (files ?? []).reduce((sum, [, data]) => sum + data.length, 0);
+        if (size > MAX_BUNDLE_CHARS) return null;
+        plugins.push({ pluginId, files });
+      }
+      return { v: 1, type: 'blockPlugins', plugins };
+    }
     case 'frameReady':
       return isString(value['id']) && FRAME_ID.test(value['id'])
         ? { v: 1, type: 'frameReady', id: value['id'] }
@@ -194,9 +226,11 @@ export function parseFromPlugin(raw: string): FromPlugin | null {
             ? { v: 1, type: 'ui', noteId, action, id: value['id'] }
             : null;
         case 'openLink': {
-          const url = value['url'];
-          return isString(url) && /^https?:\/\//i.test(url) && url.length <= 4000
-            ? { v: 1, type: 'ui', noteId, action, url }
+          const { url, pluginId } = value;
+          if (!isString(url) || !/^https?:\/\//i.test(url) || url.length > 4000) return null;
+          if (pluginId === undefined) return { v: 1, type: 'ui', noteId, action, url };
+          return isString(pluginId) && PLUGIN_ID.test(pluginId)
+            ? { v: 1, type: 'ui', noteId, action, url, pluginId }
             : null;
         }
         case 'compose':

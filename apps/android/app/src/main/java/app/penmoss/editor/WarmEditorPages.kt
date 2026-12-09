@@ -74,6 +74,8 @@ class WarmEditorPages internal constructor() : NotePages {
             onPickFiles = { page.hooks?.onPickFiles?.invoke() },
             remote = { page.hooks?.remote?.invoke(it) },
             dispatchesKeys = true,
+            // A plug-in block's editor over the note (PEN-296 P12).
+            blockFrames = true,
             onReply = { reply ->
                 page.reply = reply
                 page.channel?.attach(reply)

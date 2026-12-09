@@ -14,9 +14,10 @@ import type { CollabEditor } from '../src/collab';
 import { availableBlockItems, BLOCK_ITEMS, filterBlockItems } from '../src/extensions/block-items';
 import {
   drawingNode,
-  drawingOf,
+  drawingOf as blockOf,
   placeDrawing,
   replaceDrawing,
+  type BlockType,
   type DrawingFiles,
   type DrawingServices,
 } from '../src/extensions/drawing';
@@ -24,13 +25,29 @@ import type { ImageServices } from '../src/extensions/image';
 import { noteBody } from '@penmoss/model/markdown';
 import { openEditor, press, type } from './support/editor';
 
+/** Excalidraw's block, as its plug-in declares it (PEN-296 T11). */
+const EXCALIDRAW: BlockType = {
+  id: 'app.penmoss.excalidraw/excalidraw',
+  name: 'Excalidraw Diagram',
+  source: 'excalidraw',
+  picture: 'svg',
+  insert: {
+    title: 'Diagram: Excalidraw',
+    keywords: ['draw', 'drawing', 'sketch', 'whiteboard', 'canvas'],
+  },
+  item: 'drawing',
+};
+const TYPES = [EXCALIDRAW];
+/** The drawing's files when a node is one, as before blocks were a plug-in's. */
+const drawingOf = (node: Parameters<typeof blockOf>[0]) => blockOf(node, TYPES)?.files ?? null;
+
 const pair = (svg: string, scene: string): DrawingFiles => ({
-  svg: `attachments/${svg.repeat(64)}.svg`,
-  scene: `attachments/${scene.repeat(64)}.excalidraw`,
+  picture: `attachments/${svg.repeat(64)}.svg`,
+  source: `attachments/${scene.repeat(64)}.excalidraw`,
 });
 const FIRST = pair('a', 'b');
 const SECOND = pair('c', 'd');
-const LINE = (files: DrawingFiles) => `[![Excalidraw Diagram](${files.svg})](${files.scene})`;
+const LINE = (files: DrawingFiles) => `[![Excalidraw Diagram](${files.picture})](${files.source})`;
 
 const images = (): ImageServices => ({
   add: vi.fn(() => Promise.resolve({ path: 'attachments/x.png' })),
@@ -47,7 +64,7 @@ function drawings() {
         finish = resolve;
       }),
   );
-  const services: DrawingServices = { edit };
+  const services: DrawingServices = { types: () => TYPES, edit };
   return { services, edit, finish: (files: DrawingFiles | null) => finish(files) };
 }
 
@@ -82,7 +99,7 @@ function withDrawing(options: Parameters<typeof openEditor>[1] = {}) {
   });
   const { view } = collab.editor;
   const tr = view.state.tr;
-  placeDrawing(tr, view.state.doc.content.size - 1, FIRST);
+  placeDrawing(tr, view.state.doc.content.size - 1, EXCALIDRAW, FIRST);
   view.dispatch(tr);
   return collab;
 }
@@ -90,22 +107,24 @@ function withDrawing(options: Parameters<typeof openEditor>[1] = {}) {
 describe('what a drawing is', () => {
   const { schema } = openEditor().editor;
   const link = (href: string) => schema.marks['link']!.create({ href });
-  const image = (src: string, marks = [link(FIRST.scene)]) =>
+  const image = (src: string, marks = [link(FIRST.source)]) =>
     schema.nodes['image']!.create({ src }, null, marks);
 
   it('is an SVG attachment linked to an .excalidraw attachment, with any folder before them', () => {
-    expect(drawingOf(drawingNode(schema, FIRST))).toEqual(FIRST);
+    expect(drawingOf(drawingNode(schema, EXCALIDRAW, FIRST))).toEqual(FIRST);
     const nested = pair('e', 'f');
-    const relative = { svg: `../${nested.svg}`, scene: `../${nested.scene}` };
-    expect(drawingOf(drawingNode(schema, relative))).toEqual(relative);
+    const relative = { picture: `../${nested.picture}`, source: `../${nested.source}` };
+    expect(drawingOf(drawingNode(schema, EXCALIDRAW, relative))).toEqual(relative);
   });
 
   it('is not a picture of another type, an unlinked SVG, or a web address', () => {
     expect(drawingOf(image(`attachments/${'a'.repeat(64)}.png`))).toBeNull();
-    expect(drawingOf(image(FIRST.svg, []))).toBeNull();
-    expect(drawingOf(image(FIRST.svg, [link('https://example.com/a.excalidraw')]))).toBeNull();
+    expect(drawingOf(image(FIRST.picture, []))).toBeNull();
+    expect(drawingOf(image(FIRST.picture, [link('https://example.com/a.excalidraw')]))).toBeNull();
     expect(drawingOf(image('https://example.com/attachments/x.svg'))).toBeNull();
-    expect(drawingOf(image(FIRST.svg, [link(`attachments/${'b'.repeat(64)}.json`)]))).toBeNull();
+    expect(
+      drawingOf(image(FIRST.picture, [link(`attachments/${'b'.repeat(64)}.json`)])),
+    ).toBeNull();
   });
 });
 
@@ -121,12 +140,17 @@ describe('a new drawing from the slash menu', () => {
   });
 
   it('is "Diagram: Excalidraw", right after "Diagram: Mermaid", and the old words still find it', () => {
-    const item = BLOCK_ITEMS.find((block) => block.id === 'drawing')!;
+    const { services } = drawings();
+    const collab = openEditor(undefined, { images: images(), drawings: services });
+    const items = availableBlockItems(collab.editor);
+    const item = items.find((block) => block.id === 'drawing')!;
     expect(item.label).toBe('Diagram: Excalidraw');
-    expect(BLOCK_ITEMS.find((block) => block.id === 'mermaid')!.label).toBe('Diagram: Mermaid');
-    const ids = BLOCK_ITEMS.map((block) => block.id);
+    expect(items.find((block) => block.id === 'mermaid')!.label).toBe('Diagram: Mermaid');
+    const ids = items.map((block) => block.id);
     expect(ids.indexOf('drawing')).toBe(ids.indexOf('mermaid') + 1);
-    const found = (query: string) => filterBlockItems(BLOCK_ITEMS, query).map((block) => block.id);
+    // Without the plug-in, the static list holds no drawing.
+    expect(BLOCK_ITEMS.map((block) => block.id)).not.toContain('drawing');
+    const found = (query: string) => filterBlockItems(items, query).map((block) => block.id);
     expect(found('dia')).toEqual(['mermaid', 'drawing']);
     expect(found('diagram')).toEqual(['mermaid', 'drawing']);
     expect(found('mermaid')).toEqual(['mermaid']);
@@ -135,6 +159,7 @@ describe('a new drawing from the slash menu', () => {
     expect(found('drawing')).toEqual(['drawing']);
     // The editor's title and a new drawing's alt text keep the thing's name.
     expect(DRAWING_ALT).toBe('Excalidraw Diagram');
+    expect(EXCALIDRAW.name).toBe(DRAWING_ALT);
   });
 
   it('opens the drawing editor at once and, on Done, puts the drawing on its own line', async () => {
@@ -143,7 +168,7 @@ describe('a new drawing from the slash menu', () => {
     const { view } = collab.editor;
     type(view, 'The beds:\n/drawing');
     expect(press(view, 'Enter')).toBe(true);
-    expect(edit).toHaveBeenCalledWith(null);
+    expect(edit).toHaveBeenCalledWith(EXCALIDRAW, null);
     // Typed while the editor is open (another device): the drawing still goes where the menu was.
     view.dispatch(view.state.tr.insertText('Plan. ', 1));
     finish(FIRST);
@@ -187,7 +212,7 @@ describe('a drawing in a note', () => {
     const shown = view.dom.querySelector<HTMLElement>('[data-testid="drawing"]')!;
     await flush();
     expect(shown.querySelector('img')!.getAttribute('src')).toBe(
-      `data:image/svg+xml;base64,${btoa(FIRST.svg)}`,
+      `data:image/svg+xml;base64,${btoa(FIRST.picture)}`,
     );
     expect(shown.getAttribute('aria-label')).toBe('Excalidraw Diagram: press Enter to edit');
     const editButton = button(view, 'edit');
@@ -198,7 +223,7 @@ describe('a drawing in a note', () => {
     expect(editButton.parentElement!.className).toBe('pm-drawing-tools');
     expect(editButton.parentElement!.hidden).toBe(false);
     click(editButton);
-    expect(edit).toHaveBeenCalledWith(FIRST.scene);
+    expect(edit).toHaveBeenCalledWith(EXCALIDRAW, FIRST.source);
     finish(SECOND);
     await flush();
     expect(markdownOf(collab)).toBe(`Beds\n\n${LINE(SECOND)}\n`);
@@ -206,7 +231,7 @@ describe('a drawing in a note', () => {
     // next edit opens the new scene, and git gets it.
     expect(replicaMarkdown(collab)).toBe(`Beds\n\n${LINE(SECOND)}\n`);
     click(button(view, 'edit'));
-    expect(edit).toHaveBeenLastCalledWith(SECOND.scene);
+    expect(edit).toHaveBeenLastCalledWith(EXCALIDRAW, SECOND.source);
   });
 
   it('is selected by a click, which does not open it or follow its link', () => {
@@ -287,7 +312,7 @@ describe('a drawing in a note', () => {
     });
     view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, at)));
     expect(press(view, 'Enter')).toBe(true);
-    expect(edit).toHaveBeenCalledWith(FIRST.scene);
+    expect(edit).toHaveBeenCalledWith(EXCALIDRAW, FIRST.source);
     expect(markdownOf(collab)).toBe(`Beds\n\n${LINE(FIRST)}\n`);
   });
 
@@ -299,23 +324,29 @@ describe('a drawing in a note', () => {
       if (drawingOf(node)) at = pos;
     });
     view.dispatch(
-      view.state.tr.setNodeMarkup(at, undefined, { src: FIRST.svg, alt: 'Beds plan', width: 480 }),
+      view.state.tr.setNodeMarkup(at, undefined, {
+        src: FIRST.picture,
+        alt: 'Beds plan',
+        width: 480,
+      }),
     );
-    expect(replaceDrawing(view, at, SECOND)).toBe(true);
-    expect(markdownOf(collab)).toBe(`Beds\n\n[![Beds plan|480](${SECOND.svg})](${SECOND.scene})\n`);
+    expect(replaceDrawing(view, at, SECOND, TYPES)).toBe(true);
+    expect(markdownOf(collab)).toBe(
+      `Beds\n\n[![Beds plan|480](${SECOND.picture})](${SECOND.source})\n`,
+    );
     expect(replicaMarkdown(collab)).toBe(markdownOf(collab));
   });
 
-  it('without a drawing editor, shows as a picture that a click does not follow', async () => {
+  it('without its plug-in, shows as a plain linked picture, kept whole', async () => {
     const collab = withDrawing();
     const { view } = collab.editor;
-    const shown = view.dom.querySelector<HTMLElement>('[data-testid="drawing"]')!;
+    // Not a block here (T10): the picture, as any client that doesn't know the block shows it.
+    expect(view.dom.querySelector('[data-testid="drawing"]')).toBeNull();
+    const shown = view.dom.querySelector<HTMLElement>('[data-testid="image"]')!;
     await flush();
     expect(shown.querySelector('img')!.getAttribute('src')).toMatch(/^data:image\/svg\+xml;/);
-    expect(shown.hasAttribute('aria-label')).toBe(false);
-    // No Edit or Delete buttons: this editor was made without a drawing editor.
+    // No Edit or Delete buttons: this editor was made without the plug-in's editor.
     expect(shown.querySelector('.pm-drawing-tools')).toBeNull();
-    expect(click(shown).defaultPrevented).toBe(true);
     // Edited around: the drawing stays as it is.
     view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 5)));
     type(view, ' and paths\nMore text');

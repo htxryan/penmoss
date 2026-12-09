@@ -20,6 +20,11 @@ export interface FrameGrant {
   readonly network: readonly string[];
   /** It may show a page frame of its own (the contentFrames permission). */
   readonly frames: boolean;
+  /**
+   * A shipped plug-in's files on the app's own origin (P11), a folder URL ending in `/`: the
+   * frame loads its files from there and may reach nothing else of the app's.
+   */
+  readonly assets?: string;
   /** Until when the URL is good (ms since 1970). */
   readonly exp: number;
   /** Makes each grant's URL and token its own. */
@@ -84,6 +89,17 @@ export function validNetworkHost(host: string): boolean {
   if (NEVER.some((never) => name === never || name.endsWith(`.${never}`))) return false;
   if (wildcard && (SHARED.has(name) || COUNTRY_SECOND.test(name))) return false;
   return true;
+}
+
+/**
+ * A shipped plug-in's folder on the app's own origin (P11): absolute, the app's `plugins/<folder>/`,
+ * no query. Each platform's signer also checks it is its own app's origin.
+ */
+const ASSETS =
+  /^(?:https?|app):\/\/[a-z0-9.-]+(?::\d{1,5})?\/(?:[A-Za-z0-9._~-]+\/)*plugins\/[a-z0-9-]+\/$/;
+
+function validAssets(url: unknown): url is string {
+  return typeof url === 'string' && url.length <= 300 && ASSETS.test(url) && !url.includes('/../');
 }
 
 const encoder = new TextEncoder();
@@ -176,6 +192,7 @@ function isGrant(value: unknown): value is FrameGrant {
     Array.isArray(g['network']) &&
     g['network'].every((host) => typeof host === 'string' && validNetworkHost(host)) &&
     typeof g['frames'] === 'boolean' &&
+    (g['assets'] === undefined || validAssets(g['assets'])) &&
     typeof g['exp'] === 'number' &&
     typeof g['nonce'] === 'string'
   );
@@ -191,17 +208,26 @@ export async function signRequest(
   asked: unknown,
   now: number = Date.now(),
 ): Promise<{ readonly query: string; readonly token: string } | null> {
-  const request = asked as { kind?: unknown; network?: unknown; frames?: unknown } | null;
+  const request = asked as {
+    kind?: unknown;
+    network?: unknown;
+    frames?: unknown;
+    assets?: unknown;
+  } | null;
   if (!request || (request.kind !== 'plugin' && request.kind !== 'page')) return null;
   if (typeof request.frames !== 'boolean' || !Array.isArray(request.network)) return null;
   const network = request.network as unknown[];
   if (network.length > 50) return null;
   if (!network.every((host) => typeof host === 'string' && validNetworkHost(host))) return null;
+  // Only a plug-in's own UI loads from the app's files; a page runs only its item's (P11).
+  if (request.assets !== undefined && (request.kind !== 'plugin' || !validAssets(request.assets)))
+    return null;
   return signGrant(key, {
     v: 1,
     kind: request.kind,
     network: network as string[],
     frames: request.frames,
+    ...(request.assets === undefined ? {} : { assets: request.assets }),
     exp: now + GRANT_TTL_MS,
     nonce: newNonce(),
   });

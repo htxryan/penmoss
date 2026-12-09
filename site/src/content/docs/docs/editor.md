@@ -36,7 +36,7 @@ Paste or drop any file, up to 50 MB. Pictures can be PNG, JPEG, GIF, WebP or AVI
 
 ## Drawings
 
-Type `/` and choose **Diagram: Excalidraw** to draw.
+Type `/` and choose **Diagram: Excalidraw** to draw. With the Excalidraw plug-in turned off in **Settings → Plug-Ins**, drawings show as pictures you can't edit.
 
 ## Line symbols
 

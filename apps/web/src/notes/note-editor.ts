@@ -18,7 +18,8 @@ import { bindTitleField } from '@penmoss/model/title';
 import type { Yjs14Replica } from '@penmoss/model/yjs14';
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { useCommands } from '../commands/hooks';
-import { drawingServices } from '../drawing/drawings';
+import { blockServices } from '../blocks/blocks';
+import { useSource } from '../sources/hooks';
 import { deviceStorage } from '../shell/device-pref';
 import { assertFileSize } from '../store/attachments';
 import type { NoteDirectory } from './directory';
@@ -104,6 +105,7 @@ export function useNoteEditor({
   onCopied: (text: string, ok: boolean) => void;
 }): NoteEditorView {
   const notes = useNotes();
+  const source = useSource();
   const directory = useDirectory();
   const commands = useCommands();
   const titleRef = useRef<HTMLTextAreaElement>(null);
@@ -271,13 +273,15 @@ export function useNoteEditor({
           release: (src) => notes.attachments.release(src),
           onError: (message) => created?.host?.notice(message),
         };
-        // Drawings (PEN-28): Excalidraw, loaded the first time one opens; its files are
-        // attachments like the rest.
-        const drawings = drawingServices(notes.attachments, {
-          onError: (message) => created?.host?.notice(message),
-          suspendShortcuts: () => commands.suspend(),
-          commands,
-        });
+        // Plug-in blocks (PEN-296 T10), drawings among them (PEN-28): each in its plug-in's
+        // editor; their files are attachments like the rest.
+        const drawings = source
+          ? blockServices(source, notes.attachments, {
+              onError: (message) => created?.host?.notice(message),
+              suspendShortcuts: () => commands.suspend(),
+              commands,
+            })
+          : undefined;
         // The editor's own element: it moves to whichever view shows the note next. In the
         // page before the editor is made, as node views may measure.
         const element = document.createElement('div');
@@ -291,7 +295,7 @@ export function useNoteEditor({
             extensions: noteExtensions({
               images: files,
               files,
-              drawings,
+              ...(drawings ? { drawings } : {}),
               // A right-click with nothing selected opens the block menu there (Mac and web).
               blockContextMenu: true,
               foldState: localFoldState(id, deviceStorage()),
@@ -380,7 +384,7 @@ export function useNoteEditor({
       }
       unmounted();
     };
-  }, [id, notes, commands, generation, links, directory, symbols, onNotice, onCopied]);
+  }, [id, notes, source, commands, generation, links, directory, symbols, onNotice, onCopied]);
 
   /** Enter in the title goes to the start of the body. */
   const enterBody = useCallback(() => {

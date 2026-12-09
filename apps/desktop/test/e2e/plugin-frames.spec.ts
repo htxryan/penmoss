@@ -3,6 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import {
+  body,
   dataDir,
   gitNotebook,
   go,
@@ -11,6 +12,7 @@ import {
   mainBounds,
   notebookSection,
   removeDataDirs,
+  ULID,
   type Launched,
 } from './support';
 
@@ -156,4 +158,101 @@ test('a page shows in Pages’ frame, and a hostile plug-in finds every way out 
   // The window is where it was, and nothing went wrong in the app's own page.
   expect(page.url()).toMatch(/^app:\/\/penmoss\/notes\//);
   await holdForProof(page);
+});
+
+/** A notebook plug-in's block (PEN-296 T10): a PNG drawn from its text, linked to its source. */
+const STAMPS_MANIFEST = JSON.stringify({
+  id: 'com.example.stamps',
+  name: 'Stamps',
+  version: '1.0.0',
+  api: 1,
+  description: 'A test plug-in with a block.',
+  author: 'Penmoss Tests',
+  blocks: [
+    {
+      id: 'stamp',
+      name: 'Stamp',
+      source: 'stamp',
+      picture: 'png',
+      editor: 'editor.html',
+      insert: { title: 'Stamp', keywords: ['rubber'] },
+    },
+  ],
+});
+
+const STAMP_EDITOR = `<!doctype html><html><body><textarea id="text"></textarea><script type="module">
+const p = window.penmoss;
+const open = await p.call('block.open');
+const field = document.getElementById('text');
+field.value = open.source ? new TextDecoder().decode(open.source) : '';
+p.on('block.finish', async () => {
+  const canvas = document.createElement('canvas');
+  canvas.width = 200; canvas.height = 60;
+  const g = canvas.getContext('2d');
+  g.fillStyle = '#36c'; g.fillRect(0, 0, 200, 60);
+  const blob = await new Promise((ok) => canvas.toBlob(ok, 'image/png'));
+  await p.call('block.done', {
+    source: new TextEncoder().encode(field.value),
+    picture: new Uint8Array(await blob.arrayBuffer()),
+  });
+});
+document.body.dataset.ready = 'yes';
+</script></body></html>`;
+
+test('a plug-in’s block opens its editor in the runner’s frame, and Done and Cancel act', async () => {
+  test.setTimeout(240_000);
+  const launched = await launch({ macWindow: true });
+  opened.push(launched);
+  const { app, page, errors } = launched;
+  await mainBounds(app, { x: 0, y: 0, width: 1280, height: 800 });
+  const { remote } = await gitNotebook(launched, 'Personal');
+  pushPlugin(remote, 'stamps', {
+    'penmoss-plugin.json': STAMPS_MANIFEST,
+    'editor.html': STAMP_EDITOR,
+  });
+  await runCommand(page, 'Sync This Git Notebook Now');
+  await go(page, '/settings/plugins');
+  const row = page.getByTestId('plugin-row-com.example.stamps');
+  await expect(row).toBeVisible({ timeout: 30_000 });
+  await row.getByTestId('plugin-switch').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Turn On' }).click();
+  await go(page, '/');
+  await runCommand(page, 'New Note');
+  await expect(page).toHaveURL(ULID);
+  await page.keyboard.type('Stamped');
+  await page.keyboard.press('Enter');
+
+  const editor = page.getByTestId('drawing-editor');
+  const inner = page.frameLocator('[data-testid="drawing-editor-frame"]');
+  const stamp = async (text: string) => {
+    await expect(inner.locator('body')).toHaveAttribute('data-ready', 'yes', { timeout: 30_000 });
+    await inner.locator('#text').fill(text);
+  };
+  // Cancel leaves the note as it was.
+  await page.keyboard.type('/rubber');
+  await page.keyboard.press('Enter');
+  await expect(editor).toHaveAttribute('aria-label', 'New Stamp');
+  await expect(page.locator('[data-testid="drawing-editor-frame"]')).toHaveAttribute(
+    'src',
+    /^penmoss-frame:\/\/runner\/frame\?g=/,
+  );
+  await stamp('Never');
+  await editor.getByRole('button', { name: 'Cancel' }).click();
+  await expect(editor).toBeHidden();
+  await expect(body(page).getByTestId('drawing')).toHaveCount(0);
+  // Done puts the picture in the note, linked to its source; Edit opens that source again.
+  await page.keyboard.type('/stamp');
+  await page.keyboard.press('Enter');
+  await stamp('Approved');
+  await editor.getByRole('button', { name: 'Done' }).click();
+  await expect(editor).toBeHidden();
+  const block = body(page).getByTestId('drawing');
+  await expect(block).toHaveAttribute('data-state', 'ready');
+  await block.hover();
+  await block.getByRole('button', { name: 'Edit Stamp' }).click();
+  await expect(inner.locator('#text')).toHaveValue('Approved', { timeout: 30_000 });
+  await editor.getByRole('button', { name: 'Cancel' }).click();
+  await expect(editor).toBeHidden();
+  await holdForProof(page);
+  expect(errors).toEqual([]);
 });

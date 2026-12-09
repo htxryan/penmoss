@@ -10,6 +10,8 @@ import { penmossLintPlugin } from './packages/ui/lint/no-literal-colours.js';
 
 export default defineConfig(
   globalIgnores([
+    // A shipped plug-in's build, copied into each app (A1850).
+    'plugins/*/app/',
     '**/node_modules/',
     '**/dist/',
     // The app built for a relay (A1710).

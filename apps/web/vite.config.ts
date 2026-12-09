@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 import { ports } from '../../scripts/ports.mjs';
 import { contentSecurityPolicy } from './csp';
-import { excalidrawAssets } from '@penmoss/ui/excalidraw-assets';
+import { shippedPlugins } from '@penmoss/plugins/vite';
 import { frameDevServer } from './frame-dev-server';
 
 const page = (path: string) => fileURLToPath(new URL(path, import.meta.url));
@@ -13,8 +13,9 @@ const page = (path: string) => fileURLToPath(new URL(path, import.meta.url));
  * T59 (D49) it is the only build: no server to proxy to, no service worker and no spike page.
  */
 export default defineConfig(() => ({
-  // Excalidraw's fonts, bundled for the drawing editor (PEN-28).
-  plugins: [react(), excalidrawAssets(), frameDevServer()],
+  // The plug-ins shipped with the app, as files of its own (PEN-296 P11): Pages, and Excalidraw
+  // with its fonts (PEN-28).
+  plugins: [react(), shippedPlugins(), frameDevServer()],
   resolve: {
     alias: [
       {
@@ -39,9 +40,6 @@ export default defineConfig(() => ({
     headers: { 'Content-Security-Policy': contentSecurityPolicy() },
   },
   build: {
-    // A shipped plug-in's frame files stay files the app fetches (PEN-296 T3): inlined, they would
-    // be data: URLs, which the app's CSP doesn't let it fetch.
-    assetsInlineLimit: (file: string) => (/\/plugins\/[^/]+\/app\//.test(file) ? false : undefined),
     rollupOptions: {
       input: { main: page('./index.html') },
     },

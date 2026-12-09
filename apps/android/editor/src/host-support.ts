@@ -3,6 +3,7 @@
  * layers (`host-base.ts` to `host.ts`) share. `host.ts` exports the constants the tests and the
  * page import.
  */
+import type { FromPlugin } from './plugin-protocol';
 import { type ScrollClock } from '@penmoss/core/analytics';
 import {
   type BlockItem,
@@ -276,6 +277,8 @@ export interface HostElements {
 export interface HostOptions {
   /** Sends bytes to the app (an `attachment`'s picture, A304), right after its message. */
   readonly postBytes?: (bytes: Uint8Array<ArrayBuffer>) => void;
+  /** Sends a plug-in message (a block editor's frame or link, PEN-296 T10). */
+  readonly postPlugin?: (message: FromPlugin) => void;
   readonly idleMs?: number;
   readonly maxWaitMs?: number;
   /** How long typing pauses before the open note's text is reported (FD4). */

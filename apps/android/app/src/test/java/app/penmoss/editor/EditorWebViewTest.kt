@@ -3,8 +3,10 @@ package app.penmoss.editor
 import android.net.Uri
 import android.webkit.WebResourceResponse
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.penmoss.engine.bridge.FromPlugin
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -80,6 +82,39 @@ class EditorWebViewTest {
         assertFalse(client.allowNavigation(uri("mailto:ryan@example.com")))
         assertFalse(client.allowNavigation(uri("tel:+15125550100")))
         assertEquals(listOf("mailto:ryan@example.com", "tel:+15125550100"), external.drop(2).map { it.toString() })
+    }
+
+    @Test
+    fun aBlockEditorsFramesLoadOnlyTheRunnerTheyRegistered() {
+        // PEN-296 P12: the note's page may show a plug-in block's editor, the runner the page made.
+        val frames = PluginPage.PluginFrames()
+        val notes = EditorWebView.Client(serve = { asset }, openExternally = { external += it }, onRendererGone = {}, frames = frames)
+        val runner = "https://penmoss-frame.invalid/frame?n=AbCdEfGhIjKlMnOpQrSt"
+        assertEquals(403, notes.intercept(uri(runner)).statusCode)
+        frames.register(FromPlugin.Frame("AbCdEfGhIjKlMnOpQrSt", "default-src 'none'", "<p>Runner</p>", emptyList()))
+        val served = notes.intercept(uri(runner))
+        assertEquals(200, served.statusCode)
+        assertEquals("default-src 'none'", served.responseHeaders["Content-Security-Policy"])
+        // A frame navigates only to the runner; the page itself, never.
+        assertTrue(notes.allowNavigation(uri(runner), mainFrame = false))
+        assertFalse(notes.allowNavigation(uri("https://example.com/"), mainFrame = false))
+        assertFalse(notes.allowNavigation(uri(EditorWebView.PAGE_URL), mainFrame = false))
+        assertFalse(notes.allowNavigation(uri(runner)))
+        // Without a block's frames (the theme preview, the graph), not even the runner.
+        assertFalse(client.allowNavigation(uri(runner), mainFrame = false))
+        assertEquals(403, client.intercept(uri(runner)).statusCode)
+        assertEquals(listOf("https://penmoss-frame.invalid/frame?n=AbCdEfGhIjKlMnOpQrSt"), external.map { it.toString() })
+    }
+
+    @Test
+    fun aShippedPluginsFilesAreReadableByItsFramesAndNothingElseIs() {
+        // P11: a frame's origin is opaque, so its module scripts and fonts are CORS requests.
+        val font = client.intercept(uri("https://${EditorWebView.ASSET_HOST}/assets/editor/plugins/excalidraw/fonts/Excalifont.woff2"))
+        assertEquals("*", font.responseHeaders["Access-Control-Allow-Origin"])
+        val own = WebResourceResponse("text/javascript", "utf-8", ByteArrayInputStream(ByteArray(1)))
+        val editor = EditorWebView.Client(serve = { own }, openExternally = {}, onRendererGone = {})
+            .intercept(uri("https://${EditorWebView.ASSET_HOST}/assets/editor/editor.js"))
+        assertNull(editor.responseHeaders?.get("Access-Control-Allow-Origin"))
     }
 
     @Test

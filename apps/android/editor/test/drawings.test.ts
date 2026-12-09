@@ -1,10 +1,11 @@
 /**
- * Drawings on Android (PEN-189): the note editor's drawing services through the app. Excalidraw
- * itself is stood in for (it needs a real browser; `DrawingInstrumentedTest` runs it in the
- * phone's WebView): what is tested is the page's side of the bridge. Diagram: Excalidraw is
- * offered, the app is told when the editor opens and closes, its Done stores the scene and the
- * SVG as files and puts the drawing in the note, its Cancel puts nothing, Edit asks the app for
- * the scene, and a drawing that couldn't be saved keeps the editor open.
+ * Plug-in blocks on Android (PEN-296 T10; drawings, PEN-189): the note editor's block services
+ * through the app. The plug-in's frame is stood in for (it needs a real WebView;
+ * `DrawingInstrumentedTest` runs Excalidraw's in the phone's): it answers the app's Done as
+ * Excalidraw's editor does. What is tested is the page's side: Diagram: Excalidraw is offered
+ * while its plug-in is on, the app is told when the editor opens and closes, its Done stores the
+ * source and the picture as files and puts the block in the note, its Cancel puts nothing, Edit
+ * asks the app for the source, and a block that couldn't be saved keeps the editor open.
  */
 import { NOTE_ROOT } from '@penmoss/model/replica';
 import { initNote } from '@penmoss/model/note';
@@ -15,21 +16,69 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EditorHost } from '../src/host';
 import type { FromEditor, ToEditor } from '../src/protocol';
 
-/** The stand-in drawing editor: what it was opened on, and what Done will take. */
+type StartBlock = (typeof import('@penmoss/plugins/frame'))['startBlockFrame'];
+type BlockOptions = Parameters<StartBlock>[0];
+
+const encode = (text: string) => new TextEncoder().encode(text);
+
+/** The stand-in frame: what it was opened on, and what its Done gives back. */
 const editors = vi.hoisted(() => ({
-  opened: [] as Array<{ scene: string | null; title: string }>,
+  opened: [] as Array<{ source: string | null; title: string; assets: string | null }>,
   closed: 0,
   take: (): Promise<{ scene: string; svg: string } | null> =>
     Promise.resolve({ scene: '{"type":"excalidraw","elements":[{}]}', svg: '<svg>1</svg>' }),
 }));
 
-vi.mock('../src/drawing-editor', () => ({
-  openDrawingEditor: (scene: string | null, title: string) => {
-    if (scene === 'not a scene') throw new Error('not an Excalidraw scene');
-    editors.opened.push({ scene, title });
-    return { take: () => editors.take(), close: () => void editors.closed++ };
-  },
-}));
+vi.mock('@penmoss/plugins/frame', async (original) => {
+  const actual = await original<typeof import('@penmoss/plugins/frame')>();
+  const start = (options: BlockOptions) => {
+    const source = options.open.source ? new TextDecoder().decode(options.open.source) : null;
+    editors.opened.push({
+      source,
+      title: options.open.title,
+      assets: 'assets' in options ? options.assets : null,
+    });
+    let busy = false;
+    let done = false;
+    // As Excalidraw's editor answers `block.finish`.
+    const finish = () => {
+      if (busy || done) return !done;
+      busy = true;
+      options.actions.saving(true);
+      void (async () => {
+        try {
+          const drawn = await editors.take();
+          if (!drawn) {
+            done = true;
+            options.actions.cancel();
+            return;
+          }
+          await options.actions.done({
+            source: encode(drawn.scene),
+            picture: encode(drawn.svg),
+            alt: null,
+          });
+          done = true;
+        } catch (error) {
+          options.actions.saving(false);
+          options.ui.toast(
+            `The drawing couldn't be saved: ${error instanceof Error ? error.message : String(error)}`,
+            'error',
+          );
+        } finally {
+          busy = false;
+        }
+      })();
+      return true;
+    };
+    return Promise.resolve({
+      url: 'https://penmoss-frame.invalid/frame?n=AbCdEfGhIjKlMnOpQrSt',
+      finish,
+      dispose: () => void editors.closed++,
+    });
+  };
+  return { ...actual, startBlockFrame: start };
+});
 
 const NOTE = '01JD2Z7Q8R4T6Y8W0E2R4T6YB2';
 const hosts: EditorHost[] = [];
@@ -74,6 +123,14 @@ function opened() {
     pending: [],
     editable: true,
   });
+  // Excalidraw is on here, a shipped plug-in.
+  host.receive(
+    JSON.stringify({
+      v: 1,
+      type: 'blockPlugins',
+      plugins: [{ pluginId: 'app.penmoss.excalidraw', files: null }],
+    }),
+  );
   const { editor } = host.editor!;
   /** Answers each `file` the page sends as the app does: stored. */
   const storeFiles = () => {
@@ -107,22 +164,74 @@ function drawings(editor: ReturnType<typeof opened>['editor']): Array<[string, s
   return found;
 }
 
-describe('drawings on Android (PEN-189)', () => {
-  it('offers Diagram: Excalidraw in the + sheet and the slash menu', () => {
+const offered = (host: EditorHost, sent: FromEditor[]) => {
+  host.handle(message({ type: 'blocks', purpose: 'insert', query: 'excalidraw' }));
+  const blocks = sent.filter((each) => each.type === 'blocks').at(-1) as Extract<
+    FromEditor,
+    { type: 'blocks' }
+  >;
+  return blocks.items.map((item) => item.label);
+};
+
+describe('plug-in blocks on Android (PEN-296 T10, PEN-189)', () => {
+  it('offers Diagram: Excalidraw in the + sheet and the slash menu while its plug-in is on', () => {
     const { host, sent } = opened();
-    host.handle(message({ type: 'blocks', purpose: 'insert', query: 'excalidraw' }));
-    const blocks = sent.filter((each) => each.type === 'blocks').at(-1) as Extract<
-      FromEditor,
-      { type: 'blocks' }
-    >;
-    expect(blocks.items.map((item) => item.label)).toContain('Diagram: Excalidraw');
+    expect(offered(host, sent)).toContain('Diagram: Excalidraw');
+    host.receive(JSON.stringify({ v: 1, type: 'blockPlugins', plugins: [] }));
+    expect(offered(host, sent)).not.toContain('Diagram: Excalidraw');
+  });
+
+  it('draws the open note’s pictures again as its plug-ins come and go', async () => {
+    const { host, editor } = opened();
+    editor.commands.insertContent({
+      type: 'paragraph',
+      content: [
+        {
+          type: 'image',
+          attrs: { src: `attachments/${'6'.repeat(64)}.svg`, alt: 'Excalidraw Diagram' },
+          marks: [{ type: 'link', attrs: { href: `attachments/${'5'.repeat(64)}.excalidraw` } }],
+        },
+      ],
+    });
+    await settle();
+    expect(document.querySelectorAll('[data-testid="drawing"]')).toHaveLength(1);
+    host.receive(JSON.stringify({ v: 1, type: 'blockPlugins', plugins: [] }));
+    await settle();
+    expect(document.querySelectorAll('[data-testid="drawing"]')).toHaveLength(0);
+    expect(document.querySelectorAll('[data-testid="image"]')).toHaveLength(1);
+    host.receive(
+      JSON.stringify({
+        v: 1,
+        type: 'blockPlugins',
+        plugins: [{ pluginId: 'app.penmoss.excalidraw', files: null }],
+      }),
+    );
+    await settle();
+    expect(document.querySelectorAll('[data-testid="drawing"]')).toHaveLength(1);
+  });
+
+  it('opens its editor from the APK’s own copy of the plug-in', async () => {
+    const { host } = opened();
+    host.handle(message({ type: 'insert', item: 'drawing' }));
+    await settle();
+    expect(editors.opened[0]!.assets).toMatch(/\/plugins\/excalidraw\/$/);
+    const shown = document.querySelector('[data-testid="drawing-editor"]')!;
+    expect(shown.getAttribute('aria-label')).toBe('New Excalidraw Diagram');
+    const frame = shown.querySelector('iframe')!;
+    expect(frame.getAttribute('sandbox')).toBe('allow-scripts');
+    expect(frame.getAttribute('src')).toMatch(/^https:\/\/penmoss-frame\.invalid\/frame\?n=/);
+    host.handle({ v: 1, type: 'drawing', action: 'cancel' });
+    await settle();
+    expect(document.querySelector('[data-testid="drawing-editor"]')).toBeNull();
   });
 
   it('opens over the note, and Done stores both files and puts the drawing in', async () => {
     const { host, sent, bytes, editor, storeFiles, later } = opened();
     host.handle(message({ type: 'insert', item: 'drawing' }));
     await settle();
-    expect(editors.opened).toEqual([{ scene: null, title: 'New Excalidraw Diagram' }]);
+    expect(editors.opened.map(({ source, title }) => ({ source, title }))).toEqual([
+      { source: null, title: 'New Excalidraw Diagram' },
+    ]);
     expect(sent).toContainEqual({
       v: 1,
       type: 'drawing',
@@ -246,10 +355,16 @@ describe('drawings on Android (PEN-189)', () => {
     button!.click();
     await settle();
     expect(sent).toContainEqual({ v: 1, type: 'drawingScene', noteId: NOTE, path: scene });
-    host.handle(message({ type: 'drawingScene', path: scene, text: '{"type":"excalidraw"}' }));
+    host.handle(
+      message({
+        type: 'drawingScene',
+        path: scene,
+        data: toBase64(encode('{"type":"excalidraw"}')),
+      }),
+    );
     await settle();
-    expect(editors.opened).toEqual([
-      { scene: '{"type":"excalidraw"}', title: 'Edit Excalidraw Diagram' },
+    expect(editors.opened.map(({ source, title }) => ({ source, title }))).toEqual([
+      { source: '{"type":"excalidraw"}', title: 'Edit Excalidraw Diagram' },
     ]);
     host.handle({ v: 1, type: 'drawing', action: 'cancel' });
     await settle();
@@ -257,7 +372,7 @@ describe('drawings on Android (PEN-189)', () => {
 
     document.querySelector<HTMLButtonElement>('.pm-drawing-edit')!.click();
     await settle();
-    host.handle(message({ type: 'drawingScene', path: scene, text: null }));
+    host.handle(message({ type: 'drawingScene', path: scene, data: null }));
     await settle();
     expect(editors.opened).toHaveLength(1);
     expect(sent).toContainEqual(
@@ -302,8 +417,8 @@ describe('drawings on Android (PEN-189)', () => {
     expect(drawings(editor)).toEqual([]);
   });
 
-  it('closing the note while Done is saved closes the drawing once the save gives up', async () => {
-    const { host } = opened();
+  it('closing the note while Done is saved closes the editor, and nothing goes in', async () => {
+    const { host, editor } = opened();
     let fail: (error: Error) => void = () => {};
     editors.take = () => new Promise((_, reject) => (fail = reject));
     host.handle(message({ type: 'insert', item: 'drawing' }));
@@ -312,9 +427,9 @@ describe('drawings on Android (PEN-189)', () => {
     await settle();
     host.handle(message({ type: 'close' }));
     await settle();
-    expect(editors.closed).toBe(0);
+    expect(editors.closed).toBe(1);
     fail(new Error('the note has closed'));
     await settle();
-    expect(editors.closed).toBe(1);
+    expect(drawings(editor)).toEqual([]);
   });
 });

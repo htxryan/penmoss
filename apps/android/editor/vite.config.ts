@@ -1,7 +1,6 @@
 import { fileURLToPath } from 'node:url';
-import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
-import { excalidrawAssets } from '@penmoss/ui/excalidraw-assets';
+import { shippedPlugins } from '@penmoss/plugins/vite';
 
 /**
  * The editor page the Android app serves from its APK through
@@ -10,15 +9,12 @@ import { excalidrawAssets } from '@penmoss/ui/excalidraw-assets';
  * Gradle build fails with a clear message when it is missing.
  */
 export default defineConfig({
-  // React for the drawing editor alone (PEN-189): Excalidraw, a lazy chunk loaded the first time
-  // a drawing opens; its fonts are files of the build at `excalidraw/fonts/`, as on the Mac.
-  plugins: [react(), excalidrawAssets()],
+  // The plug-ins shipped with the app as files of the APK beside the pages (PEN-296 P11): their
+  // frames load them by URL, Excalidraw's fonts too (PEN-189).
+  plugins: [shippedPlugins()],
   // Relative URLs: the asset loader serves the page under /assets/editor/.
   base: './',
   build: {
-    // A shipped plug-in's frame files stay files the page fetches (PEN-296 T4): inlined, they
-    // would be data: URLs, which the plug-in page's CSP doesn't let it fetch.
-    assetsInlineLimit: (file: string) => (/\/plugins\/[^/]+\/app\//.test(file) ? false : undefined),
     outDir: fileURLToPath(new URL('../app/src/main/assets/editor', import.meta.url)),
     emptyOutDir: true,
     // Three pages (T40 P7, A478; T50 G7, A872): the editor, the graph and the git engine, each with a fixed entry name (the

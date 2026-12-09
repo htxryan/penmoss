@@ -14,7 +14,8 @@ import { blockTypeKey, codeBlockKey } from './block-keys';
 import { indentCode } from './extensions/code-block';
 import { openBlockMenu } from './extensions/slash-menu';
 import { CLIPBOARD_COMMANDS, defaultKeys } from './clipboard/commands';
-import { BLOCK_ITEMS, type BlockItem } from './extensions/block-items';
+import { BLOCK_ITEMS, blockItem, type BlockItem } from './extensions/block-items';
+import { blockTypesOf, type BlockType } from './extensions/drawing';
 import {
   deleteSelectedBlock,
   duplicateSelectedBlock,
@@ -380,6 +381,40 @@ const INSERTS: readonly EditorCommand[] = BLOCK_ITEMS.map((item) => ({
   },
 }));
 
+/**
+ * Insert: Diagram: Excalidraw (A1444), the drawing plug-in's block (PEN-296 T11): a command of
+ * its own, under the name analytics and the shortcut settings have always had; it does nothing
+ * while that plug-in is off here. Other plug-ins' blocks are in the palette as their commands.
+ */
+const INSERT_DRAWING: EditorCommand = {
+  id: 'editor.insert.drawing',
+  title: 'Insert: Diagram: Excalidraw',
+  keys: [],
+  area: 'Insert',
+  run: ({ editor, images, files }) => {
+    const type = blockTypesOf(editor).find((each) => each.item === 'drawing');
+    if (!type) return false;
+    const { from } = editor.state.selection;
+    return blockItem(type).insert({ editor, range: { from, to: from }, images, files });
+  },
+};
+
+/**
+ * The palette's Insert: … for another plug-in's block (PEN-296 T10): the block types on in
+ * `editor`, but Excalidraw's, which is a command of its own (`editor.insert.drawing`).
+ */
+export function paletteBlockTypes(editor: Editor): readonly BlockType[] {
+  return blockTypesOf(editor).filter((type) => type.item !== 'drawing');
+}
+
+/** Inserts a new block of the type `id` (`<plugin id>/<block id>`) at the caret, in its editor. */
+export function insertBlockOfType(context: EditorCommandContext, id: string): boolean {
+  const type = blockTypesOf(context.editor).find((each) => each.id === id);
+  if (!type) return false;
+  const { from } = context.editor.state.selection;
+  return blockItem(type).insert({ ...context, range: { from, to: from } });
+}
+
 /** The slash menu's blocks, opened from a button or the palette (the phone's +, A482). */
 const INSERT_BLOCK: EditorCommand = {
   id: 'editor.insertBlock',
@@ -411,7 +446,10 @@ export const EDITOR_COMMANDS: readonly EditorCommand[] = [
   ...SYMBOL_COMMANDS,
   ...CLIPBOARD,
   INSERT_BLOCK,
-  ...INSERTS,
+  // In the slash menu's order: the drawing after Mermaid's diagram (A1444).
+  ...INSERTS.flatMap((command) =>
+    command.id === 'editor.insert.mermaid' ? [command, INSERT_DRAWING] : [command],
+  ),
 ];
 
 /**

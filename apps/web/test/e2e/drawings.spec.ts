@@ -4,7 +4,8 @@ import { remoteFiles, remoteMarkdown } from './support/remote';
 import { pushedUntil, remoteBytes } from './support/sync';
 import { ULID, body, collectErrors, holdForProof } from './support/app';
 
-// PEN-28: drawings. The slash menu's Diagram: Excalidraw opens Excalidraw over the window; Done
+// PEN-28: drawings, Excalidraw's plug-in blocks since PEN-296 T11. The slash menu's Diagram:
+// Excalidraw opens the plug-in's editor (its frame, under the app's bar) over the window; Done
 // stores the scene as `attachments/<sha256>.excalidraw` and its picture as
 // `attachments/<sha256>.svg`, and the note shows the SVG, linked to the scene:
 // `[![Excalidraw Diagram](….svg)](….excalidraw)`. A click selects it; its Edit button (or Enter)
@@ -16,6 +17,10 @@ const DRAWING =
   /\[!\[Excalidraw Diagram\]\(attachments\/([0-9a-f]{64})\.svg\)\]\(attachments\/([0-9a-f]{64})\.excalidraw\)/;
 
 const editor = (page: Page) => page.getByTestId('drawing-editor');
+/** Excalidraw, in the plug-in's frame. */
+const canvasFrame = (page: Page) => page.frameLocator('[data-testid="drawing-editor-frame"]');
+/** The frame's page, which counts the scene's shapes (`data-shapes`). */
+const drawn = (page: Page) => canvasFrame(page).locator('body');
 
 /** Whether `button`'s background, in whatever colour syntax it computes to, is fully opaque. */
 async function opaque(button: Locator): Promise<boolean> {
@@ -54,7 +59,7 @@ async function newDrawing(page: Page) {
  * button in it (its close button shows only at a phone's width).
  */
 async function closeExcalidrawDialog(page: Page) {
-  const modal = page.locator('.excalidraw-modal-container .Modal');
+  const modal = canvasFrame(page).locator('.excalidraw-modal-container .Modal');
   if (await modal.count()) await modal.getByRole('button').first().press('Escape');
   await expect(modal).toHaveCount(0);
 }
@@ -69,19 +74,19 @@ async function drawShape(
   from: { x: number; y: number },
   to: { x: number; y: number },
 ) {
-  const canvas = editor(page).locator('canvas.interactive');
+  const canvas = canvasFrame(page).locator('canvas.interactive');
   await expect(canvas).toBeVisible();
   const box = (await canvas.boundingBox())!;
-  const before = Number(await editor(page).getAttribute('data-shapes'));
+  const before = Number(await drawn(page).getAttribute('data-shapes'));
   await page.keyboard.press(TOOL_KEYS[tool]!);
   await expect(
-    editor(page).getByRole('radio', { name: new RegExp(`^${tool}`, 'i') }),
+    canvasFrame(page).getByRole('radio', { name: new RegExp(`^${tool}`, 'i') }),
   ).toBeChecked();
   await page.mouse.move(box.x + from.x, box.y + from.y);
   await page.mouse.down();
   await page.mouse.move(box.x + to.x, box.y + to.y, { steps: 8 });
   await page.mouse.up();
-  await expect(editor(page)).toHaveAttribute('data-shapes', String(before + 1));
+  await expect(drawn(page)).toHaveAttribute('data-shapes', String(before + 1));
 }
 
 /** A scene file's elements, by type. */
@@ -166,7 +171,7 @@ test('PEN-28: draw in a note, save it as files in git, open it again and edit it
   await editButton.click();
   await expect(editor(page)).toBeVisible();
   await expect(editor(page)).toHaveAttribute('aria-label', 'Edit Excalidraw Diagram');
-  await expect(editor(page)).toHaveAttribute('data-shapes', '1');
+  await expect(drawn(page)).toHaveAttribute('data-shapes', '1');
   await drawShape(page, 'ellipse', { x: 700, y: 200 }, { x: 880, y: 360 });
   await editor(page).getByRole('button', { name: 'Done' }).click();
   await expect(editor(page)).toBeHidden();
@@ -191,7 +196,7 @@ test('PEN-28: draw in a note, save it as files in git, open it again and edit it
   await expect(drawing).toHaveClass(/ProseMirror-selectednode/);
   await page.keyboard.press('Enter');
   await expect(editor(page)).toBeVisible();
-  await expect(editor(page)).toHaveAttribute('data-shapes', '2');
+  await expect(drawn(page)).toHaveAttribute('data-shapes', '2');
   await holdForProof(page, 2_000);
   await editor(page).getByRole('button', { name: 'Cancel' }).click();
   await expect(editor(page)).toBeHidden();
@@ -209,7 +214,7 @@ test('PEN-28: draw in a note, save it as files in git, open it again and edit it
   // Done does, then goes back; Forward comes back to the note with it.
   await drawing.hover();
   await editButton.click();
-  await expect(editor(page)).toHaveAttribute('data-shapes', '2');
+  await expect(drawn(page)).toHaveAttribute('data-shapes', '2');
   const bar = editor(page).getByTestId('drawing-editor-bar');
   await expect(bar.getByRole('button', { name: 'Back' })).toBeEnabled();
   await expect(bar.getByRole('button', { name: 'Forward' })).toBeDisabled();
@@ -267,13 +272,14 @@ test('R2-19: Save To… saves the scene, and Export Image… its picture, as dow
   await drawShape(page, 'rectangle', { x: 420, y: 200 }, { x: 640, y: 360 });
 
   // The ☰ menu: Save To… and Export Image…, nothing that opens a file over the drawing.
-  await editor(page).getByTestId('main-menu-trigger').click();
-  await expect(editor(page).getByTestId('json-export-button')).toBeVisible();
-  await expect(editor(page).getByTestId('image-export-button')).toBeVisible();
-  await expect(editor(page).getByTestId('load-button')).toHaveCount(0);
+  const excalidraw = canvasFrame(page);
+  await excalidraw.getByTestId('main-menu-trigger').click();
+  await expect(excalidraw.getByTestId('json-export-button')).toBeVisible();
+  await expect(excalidraw.getByTestId('image-export-button')).toBeVisible();
+  await expect(excalidraw.getByTestId('load-button')).toHaveCount(0);
 
-  // In the Mac app (this suite's page has its bridge) a file is a download, which the main
-  // process asks where to save; Chromium's own file picker is not used.
+  // The frame hands each file to the app (`ui.saveFile`), whose page saves it as a download: in
+  // the Mac app (this suite's page has its bridge) the main process asks where to save it.
   const saved = async (click: () => Promise<void>) => {
     const download = page.waitForEvent('download');
     await click();
@@ -282,19 +288,19 @@ test('R2-19: Save To… saves the scene, and Export Image… its picture, as dow
   };
 
   // Save To… saves the scene, a `.excalidraw` file with its rectangle.
-  await editor(page).getByTestId('json-export-button').click();
-  const scene = await saved(() => page.getByRole('button', { name: 'Save to file' }).click());
+  await excalidraw.getByTestId('json-export-button').click();
+  const scene = await saved(() => excalidraw.getByRole('button', { name: 'Save to file' }).click());
   expect(scene.name).toMatch(/\.excalidraw$/);
   expect(shapes(scene.bytes)).toEqual(['rectangle']);
   await closeExcalidrawDialog(page);
 
   // Export Image…: a PNG, and an SVG, of the drawing.
-  await editor(page).getByTestId('main-menu-trigger').click();
-  await editor(page).getByTestId('image-export-button').click();
-  const png = await saved(() => page.getByRole('button', { name: 'Export to PNG' }).click());
+  await excalidraw.getByTestId('main-menu-trigger').click();
+  await excalidraw.getByTestId('image-export-button').click();
+  const png = await saved(() => excalidraw.getByRole('button', { name: 'Export to PNG' }).click());
   expect(png.name).toMatch(/\.png$/);
   expect([...png.bytes.subarray(0, 4)]).toEqual([0x89, 0x50, 0x4e, 0x47]);
-  const svg = await saved(() => page.getByRole('button', { name: 'Export to SVG' }).click());
+  const svg = await saved(() => excalidraw.getByRole('button', { name: 'Export to SVG' }).click());
   expect(svg.name).toMatch(/\.svg$/);
   expect(svg.bytes.toString('utf8')).toMatch(/<svg[^>]* xmlns="http:\/\/www\.w3\.org\/2000\/svg"/);
   await closeExcalidrawDialog(page);
@@ -315,7 +321,8 @@ test('PEN-28: the production build draws offline under the app CSP, its fonts bu
   try {
     const page = await context.newPage();
     const errors = collectErrors(page, /WebSocket|net::/);
-    // Nothing the drawing editor needs comes from anywhere but the app (no CDN fonts).
+    // Nothing the drawing editor needs comes from anywhere but the app: its plug-in's files and
+    // fonts are the app's own (P11), never a CDN's. A violation in the frame is a console error.
     const elsewhere: string[] = [];
     page.on('request', (request) => {
       const url = new URL(request.url());
@@ -335,13 +342,13 @@ test('PEN-28: the production build draws offline under the app CSP, its fonts bu
     await newDrawing(page);
     await drawShape(page, 'rectangle', { x: 420, y: 200 }, { x: 620, y: 320 });
     // Text, in Excalidraw's hand-drawn font, which the SVG carries inlined.
-    const canvas = editor(page).locator('canvas.interactive');
+    const canvas = canvasFrame(page).locator('canvas.interactive');
     const box = (await canvas.boundingBox())!;
     await page.keyboard.press(TOOL_KEYS['text']!);
     await page.mouse.click(box.x + 700, box.y + 260);
     await page.keyboard.type('Beds');
     await page.keyboard.press('Escape');
-    await expect(editor(page)).toHaveAttribute('data-shapes', '2');
+    await expect(drawn(page)).toHaveAttribute('data-shapes', '2');
     await editor(page).getByRole('button', { name: 'Done' }).click();
     await expect(editor(page)).toBeHidden();
     const drawing = body(page).getByTestId('drawing');

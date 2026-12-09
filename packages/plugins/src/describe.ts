@@ -48,6 +48,8 @@ interface PluginSummary {
     readonly extension: string;
     readonly newTitle: string | null;
   }[];
+  /** Its block types' ids (PEN-296 T10): the note's page asks for its files when it has any. */
+  readonly blocks: readonly string[];
 }
 
 export interface RegistrySummary {
@@ -79,6 +81,7 @@ export function describeRegistry(registry: PluginRegistry): RegistrySummary {
         extension: kind.extension,
         newTitle: kind.new?.title ?? null,
       })),
+      blocks: plugin.manifest.blocks.map((block) => block.id),
     })),
     broken: registry.broken.map((broken) => ({
       folder: broken.folder,

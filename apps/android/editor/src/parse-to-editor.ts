@@ -424,10 +424,10 @@ export function parseToEditor(raw: string): ToEditor | null {
       return files ? { v: 1, type: 'insertFiles', noteId, files } : null;
     }
     case 'drawingScene': {
-      const { path, text } = value;
+      const { path, data } = value;
       if (!isString(path) || !SCENE_PATH.test(path)) return null;
-      if (text !== null && !isString(text)) return null;
-      return { v: 1, type: 'drawingScene', noteId, path, text };
+      if (data !== null && !isString(data)) return null;
+      return { v: 1, type: 'drawingScene', noteId, path, data };
     }
     case 'fileInfo': {
       const { path, info } = value;

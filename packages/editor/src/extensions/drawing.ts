@@ -1,8 +1,9 @@
 /**
- * Drawings (PEN-28): hand-drawn sketches made in Excalidraw, kept as plain files in the notebook.
+ * Plug-in blocks (PEN-296 T10, P10), first made for drawings (PEN-28): a block a plug-in adds is a
+ * picture linked to its source file, made and edited in the plug-in's own full-window editor.
  *
- * A drawing is not a node of its own: it is core's `image` of a rendered SVG, linked to the
- * Excalidraw scene it was drawn from, alone in its paragraph:
+ * A block is not a node of its own: it is core's `image` of a rendered picture, linked to the
+ * source it was made from, alone in its paragraph. An Excalidraw drawing is one:
  *
  *     [![Excalidraw Diagram](attachments/<sha256>.svg)](attachments/<sha256>.excalidraw)
  *
@@ -10,15 +11,14 @@
  * any age keeps it as a linked picture: no schema change and no new notebook format. Both files
  * are content-addressed attachments; an edit writes a new pair and points the picture at it.
  *
- * The editor shows such a picture as a drawing block: the SVG as wide as a picture. A click selects
- * it, as it does a picture; Edit and Delete buttons in its top-right corner (on hover, or while it
- * is selected) open it in the drawing editor, through `DrawingServices`, or remove it, as Enter
- * and Backspace do on the selected drawing. The editor itself is the app's (the Mac's apps/web
- * and Android's note page each load Excalidraw only then, PEN-189); without the services or in a
- * read-only note, a drawing is a picture you can look at, with no buttons.
+ * The editor shows such a picture as a block when a plug-in that is on here declares its pair of
+ * extensions (`BlockType`): the picture as wide as a picture. A click selects it, as it does a
+ * picture; Edit and Delete buttons in its top-right corner (on hover, or while it is selected)
+ * open it in the plug-in's editor, through `DrawingServices`, or remove it, as Enter and Backspace
+ * do on the selected block. Without the services, in a read-only note, or with its plug-in off,
+ * a block is a picture you can look at, with no buttons.
  */
 import { parseAttachmentPath } from '@penmoss/core/attachments';
-import { DRAWING_ALT, drawingTitle } from '@penmoss/core/drawing';
 import { Extension, type Editor } from '@tiptap/core';
 import type { Mark, Node as PMNode, Schema } from '@tiptap/pm/model';
 import { NodeSelection, Plugin, TextSelection, type Transaction } from '@tiptap/pm/state';
@@ -26,25 +26,49 @@ import type { EditorView, NodeView } from '@tiptap/pm/view';
 import type { ImageServices } from './image';
 import { ICON_PATHS, lineIcon } from '../icons';
 
-/** The pair of files one version of a drawing is: its rendered SVG and its Excalidraw scene. */
-export interface DrawingFiles {
-  /** `attachments/<sha256>.svg`, what the note shows. */
-  readonly svg: string;
-  /** `attachments/<sha256>.excalidraw`, what the editor opens. */
-  readonly scene: string;
+/** A kind of block a plug-in adds (its manifest's `blocks`), as the editor needs it. */
+export interface BlockType {
+  /** `<plugin id>/<block id>`. */
+  readonly id: string;
+  /** Its name, and a new block's alt text: `Excalidraw Diagram`. */
+  readonly name: string;
+  /** The source attachment's extension: `excalidraw`. */
+  readonly source: string;
+  /** The picture's: `svg`, `png` or `webp`. */
+  readonly picture: string;
+  /** Its entry in the slash menu, the block menu and the palette. */
+  readonly insert: { readonly title: string; readonly keywords: readonly string[] };
+  /**
+   * Its slash-menu item's id, and its palette command's (`editor.insert.<item>`): `drawing` for
+   * Excalidraw, whose names analytics has always had (A1444).
+   */
+  readonly item: string;
 }
 
-/** The drawing editor, from the app (apps/web); without it, drawings show but do not open. */
+/** The pair of files one version of a block is: its picture and its source. */
+export interface DrawingFiles {
+  /** `attachments/<sha256>.svg`, what the note shows. */
+  readonly picture: string;
+  /** `attachments/<sha256>.excalidraw`, what the editor opens. */
+  readonly source: string;
+  /** A new block's alt text, if its editor gave one (else the type's name). */
+  readonly alt?: string;
+}
+
+/** The plug-in blocks on here and their editors, from the app; without them, blocks are pictures. */
 export interface DrawingServices {
+  /** The block types whose plug-ins are on here, read each time a block is shown or offered. */
+  types(): readonly BlockType[];
   /**
-   * Opens the drawing editor on the scene at `scene` (an attachment path), or on an empty one
-   * for a new drawing. Resolves with the files Done stored, or null when it was cancelled (or
-   * a new drawing was left empty).
+   * Opens `type`'s editor on the source at `source` (an attachment path), or on nothing for a
+   * new block. Resolves with the files Done stored, or null when it was cancelled (or a new
+   * block was left empty).
    */
-  edit(scene: string | null): Promise<DrawingFiles | null>;
+  edit(type: BlockType, source: string | null): Promise<DrawingFiles | null>;
 }
 
 const SCHEME = /^[a-z][a-z0-9+.-]*:/i;
+const PICTURES = new Set(['svg', 'png', 'webp', 'jpg', 'jpeg', 'gif', 'avif']);
 
 /** The attachment extension a path inside the notebook names, or null (web addresses too). */
 function attachmentExt(path: unknown): string | null {
@@ -52,64 +76,99 @@ function attachmentExt(path: unknown): string | null {
   return parseAttachmentPath(path)?.ext ?? null;
 }
 
-/** The link mark on a picture that makes it a drawing: one to an `.excalidraw` attachment. */
-function sceneLink(marks: readonly Mark[]): Mark | null {
+/** The link mark on a picture to an attachment that isn't a picture: a block's source. */
+function sourceLink(marks: readonly Mark[]): Mark | null {
   return (
-    marks.find(
-      (mark) => mark.type.name === 'link' && attachmentExt(mark.attrs['href']) === 'excalidraw',
-    ) ?? null
+    marks.find((mark) => {
+      if (mark.type.name !== 'link') return false;
+      const ext = attachmentExt(mark.attrs['href']);
+      return ext !== null && !PICTURES.has(ext);
+    }) ?? null
   );
 }
 
-/** The drawing's files when `node` is one (an SVG attachment linked to its scene), else null. */
-export function drawingOf(node: PMNode): DrawingFiles | null {
-  if (node.type.name !== 'image' || attachmentExt(node.attrs['src']) !== 'svg') return null;
-  const link = sceneLink(node.marks);
-  return link ? { svg: node.attrs['src'] as string, scene: link.attrs['href'] as string } : null;
+/**
+ * Whether `node` is a block of some plug-in, on here or not: a picture attachment linked to a
+ * source attachment (usage analytics counts it as a drawing).
+ */
+export function isBlockPicture(node: PMNode): boolean {
+  return (
+    node.type.name === 'image' &&
+    attachmentExt(node.attrs['src']) !== null &&
+    sourceLink(node.marks) !== null
+  );
 }
 
-/** A drawing's picture, linked to its scene: what goes in the note. */
+/** The block `node` is, of one of `types`, with its files; else null. */
+export function drawingOf(
+  node: PMNode,
+  types: readonly BlockType[],
+): { readonly type: BlockType; readonly files: DrawingFiles } | null {
+  if (node.type.name !== 'image') return null;
+  const pictureExt = attachmentExt(node.attrs['src']);
+  const link = sourceLink(node.marks);
+  if (!pictureExt || !link) return null;
+  const sourceExt = attachmentExt(link.attrs['href']);
+  const type = types.find((each) => each.source === sourceExt && each.picture === pictureExt);
+  if (!type) return null;
+  return {
+    type,
+    files: { picture: node.attrs['src'] as string, source: link.attrs['href'] as string },
+  };
+}
+
+/** A block's picture, linked to its source: what goes in the note. */
 export function drawingNode(
   schema: Schema,
+  type: BlockType,
   files: DrawingFiles,
   attrs: Record<string, unknown> = {},
 ) {
-  const link = schema.marks['link']!.create({ href: files.scene, title: null });
-  return schema.nodes['image']!.create({ alt: DRAWING_ALT, ...attrs, src: files.svg }, null, [
-    link,
-  ]);
+  const link = schema.marks['link']!.create({ href: files.source, title: null });
+  const alt = files.alt ?? type.name;
+  return schema.nodes['image']!.create({ alt, ...attrs, src: files.picture }, null, [link]);
 }
 
 /**
- * Points the drawing at `pos` at a new pair of files, keeping its alt text and width, and
- * selects it. False when `pos` no longer holds a drawing.
+ * Points the block at `pos` at a new pair of files, keeping its alt text and width, and selects
+ * it. False when `pos` no longer holds a block of `types`.
  *
  * Two transactions: the picture, then the link. The Yjs binding (`@y/prosemirror`) writes a
  * change of both an inline node's attributes and its link in one transaction to its own document
- * but leaves the editor's with the old link, which would open the old scene (PEN-28,
- * drawing.test.ts). The note is a drawing at every step, and Undo takes both back together (the
+ * but leaves the editor's with the old link, which would open the old source (PEN-28,
+ * drawing.test.ts). The note is a block at every step, and Undo takes both back together (the
  * undo manager merges changes this close).
  */
-export function replaceDrawing(view: EditorView, pos: number, files: DrawingFiles): boolean {
+export function replaceDrawing(
+  view: EditorView,
+  pos: number,
+  files: DrawingFiles,
+  types: readonly BlockType[],
+): boolean {
   const node = view.state.doc.nodeAt(pos);
-  if (!node || !drawingOf(node)) return false;
+  if (!node || !drawingOf(node, types)) return false;
   const link = view.state.schema.marks['link']!;
-  view.dispatch(view.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, src: files.svg }));
+  view.dispatch(view.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, src: files.picture }));
   const tr = view.state.tr
     .removeMark(pos, pos + 1, link)
-    .addMark(pos, pos + 1, link.create({ href: files.scene, title: null }));
+    .addMark(pos, pos + 1, link.create({ href: files.source, title: null }));
   tr.setSelection(NodeSelection.create(tr.doc, pos));
   view.dispatch(tr.scrollIntoView());
   return true;
 }
 
 /**
- * Puts a new drawing at `at`: in the paragraph there when it is empty, else in a paragraph of its
- * own after the textblock holding `at` (a drawing is a block, never beside text). Selects it.
+ * Puts a new block at `at`: in the paragraph there when it is empty, else in a paragraph of its
+ * own after the textblock holding `at` (a block is never beside text). Selects it.
  */
-export function placeDrawing(tr: Transaction, at: number, files: DrawingFiles): void {
+export function placeDrawing(
+  tr: Transaction,
+  at: number,
+  type: BlockType,
+  files: DrawingFiles,
+): void {
   const { schema } = tr.doc.type;
-  const node = drawingNode(schema, files);
+  const node = drawingNode(schema, type, files);
   const $at = tr.doc.resolve(Math.min(Math.max(at, 0), tr.doc.content.size));
   const block = $at.parent;
   let pos: number;
@@ -128,20 +187,25 @@ export function placeDrawing(tr: Transaction, at: number, files: DrawingFiles): 
   tr.scrollIntoView();
 }
 
-/** The drawing services an editor was made with (the Drawing extension's), if any. */
+/** The block services an editor was made with (the Drawing extension's), if any. */
 export function drawingServicesOf(editor: Editor): DrawingServices | undefined {
   const storage = editor.storage as unknown as { drawing?: DrawingStorage };
   return storage.drawing?.services;
 }
 
-/** One drawing editor at a time per editor: a second open while one is up does nothing. */
+/** The block types on here, for an editor's menus: none without services. */
+export function blockTypesOf(editor: Editor): readonly BlockType[] {
+  return drawingServicesOf(editor)?.types() ?? [];
+}
+
+/** One block editor at a time per editor: a second open while one is up does nothing. */
 const editing = new WeakSet<EditorView>();
 
 /**
- * Opens a new drawing for the place `at` and, on Done, puts it there. The place is mapped
- * through every edit made while the drawing editor is open (another device's, an agent's).
+ * Opens a new block of `type` for the place `at` and, on Done, puts it there. The place is mapped
+ * through every edit made while the block's editor is open (another device's, an agent's).
  */
-export async function insertDrawing(editor: Editor, at: number): Promise<boolean> {
+export async function insertDrawing(editor: Editor, type: BlockType, at: number): Promise<boolean> {
   const services = drawingServicesOf(editor);
   const { view } = editor;
   if (!services || editing.has(view)) return false;
@@ -152,13 +216,13 @@ export async function insertDrawing(editor: Editor, at: number): Promise<boolean
   };
   editor.on('transaction', follow);
   try {
-    const files = await services.edit(null);
+    const files = await services.edit(type, null);
     if (editor.isDestroyed) return false;
-    // Focus comes back to the note, where the menu was, whether or not a drawing was made.
+    // Focus comes back to the note, where the menu was, whether or not a block was made.
     view.focus();
     if (!files) return false;
     const tr = editor.state.tr;
-    placeDrawing(tr, point, files);
+    placeDrawing(tr, point, type, files);
     view.dispatch(tr);
     return true;
   } finally {
@@ -168,8 +232,8 @@ export async function insertDrawing(editor: Editor, at: number): Promise<boolean
 }
 
 /**
- * Opens the drawing at `getPos()` in the drawing editor and, on Done, points it at the new files.
- * `getPos` is read again once the editor closes, so the drawing is found where it moved to.
+ * Opens the block at `getPos()` in its editor and, on Done, points it at the new files.
+ * `getPos` is read again once the editor closes, so the block is found where it moved to.
  */
 async function editDrawing(
   view: EditorView,
@@ -178,19 +242,21 @@ async function editDrawing(
 ): Promise<boolean> {
   const pos = getPos();
   const node = pos === undefined ? null : view.state.doc.nodeAt(pos);
-  const files = node ? drawingOf(node) : null;
-  if (!files || !view.editable || editing.has(view)) return false;
+  const types = services.types();
+  const found = node ? drawingOf(node, types) : null;
+  if (!found || !view.editable || editing.has(view)) return false;
   editing.add(view);
   try {
-    const saved = await services.edit(files.scene);
+    const saved = await services.edit(found.type, found.files.source);
     if (view.isDestroyed) return false;
     view.focus();
     if (!saved) return false;
     const now = getPos();
     const current = now === undefined ? null : view.state.doc.nodeAt(now);
-    // Still the drawing that was opened (not one another device changed meanwhile).
-    if (now === undefined || !current || drawingOf(current)?.scene !== files.scene) return false;
-    return replaceDrawing(view, now, saved);
+    // Still the block that was opened (not one another device changed meanwhile).
+    if (now === undefined || !current) return false;
+    if (drawingOf(current, types)?.files.source !== found.files.source) return false;
+    return replaceDrawing(view, now, saved, types);
   } finally {
     editing.delete(view);
   }
@@ -235,7 +301,8 @@ export class DrawingView implements NodeView {
     private readonly view: EditorView,
     private readonly getPos: () => number | undefined,
     private readonly images: ImageServices | undefined,
-    private readonly drawings: DrawingServices | undefined,
+    private readonly drawings: DrawingServices,
+    private readonly type: BlockType,
   ) {
     const doc = view.dom.ownerDocument;
     // `pm-image` too: a drawing sits on its own line exactly as a picture does (A506).
@@ -254,10 +321,10 @@ export class DrawingView implements NodeView {
       // Laid over the picture in the frame's one grid cell, not positioned (A1283).
       const tools = doc.createElement('span');
       tools.className = 'pm-drawing-tools';
-      const edit = toolButton(doc, drawingTitle(false), ICON_PATHS.pencil, 'edit');
+      const edit = toolButton(doc, `Edit ${type.name}`, ICON_PATHS.pencil, 'edit');
       edit.dataset['event'] = 'editor.drawing.edit';
       edit.addEventListener('click', () => this.open());
-      const remove = toolButton(doc, `Delete ${DRAWING_ALT}`, ICON_PATHS.trash, 'delete');
+      const remove = toolButton(doc, `Delete ${type.name}`, ICON_PATHS.trash, 'delete');
       remove.dataset['event'] = 'editor.drawing.delete';
       remove.addEventListener('click', () => this.remove());
       tools.append(edit, remove);
@@ -279,12 +346,12 @@ export class DrawingView implements NodeView {
 
   /** Whether the drawing can be edited or deleted here. */
   private get editable(): boolean {
-    return this.drawings !== undefined && this.view.editable;
+    return this.view.editable;
   }
 
   /** Opens this drawing in the drawing editor (its Edit button, or Enter while it is selected). */
   open(): boolean {
-    if (!this.editable || !this.drawings) return false;
+    if (!this.editable) return false;
     void editDrawing(this.view, this.drawings, this.getPos);
     return true;
   }
@@ -306,7 +373,8 @@ export class DrawingView implements NodeView {
   remove(): boolean {
     const pos = this.getPos();
     const node = pos === undefined ? null : this.view.state.doc.nodeAt(pos);
-    if (!this.editable || pos === undefined || !node || !drawingOf(node)) return false;
+    if (!this.editable || pos === undefined || !node || !drawingOf(node, this.drawings.types()))
+      return false;
     const tr = this.view.state.tr.delete(pos, pos + node.nodeSize);
     tr.setSelection(TextSelection.near(tr.doc.resolve(tr.mapping.map(pos))));
     this.view.dispatch(tr.scrollIntoView());
@@ -315,7 +383,8 @@ export class DrawingView implements NodeView {
   }
 
   update(node: PMNode): boolean {
-    if (node.type !== this.node.type || !drawingOf(node)) return false;
+    if (node.type !== this.node.type || drawingOf(node, this.drawings.types())?.type !== this.type)
+      return false;
     const reload = node.attrs['src'] !== this.node.attrs['src'];
     this.node = node;
     this.render(reload);
@@ -358,7 +427,7 @@ export class DrawingView implements NodeView {
 
   private render(reload: boolean): void {
     const { alt, width } = this.node.attrs as { alt: string; width: number | null };
-    const label = alt || DRAWING_ALT;
+    const label = alt || this.type.name;
     this.img.alt = label;
     this.img.style.width = width === null ? '' : `${width}px`;
     this.fallback.textContent = label;
@@ -453,7 +522,7 @@ export const DrawingExtension = Extension.create<DrawingOptions, DrawingStorage>
         const services = this.options.services;
         const { selection } = editor.state;
         if (!services || !editor.isEditable || !(selection instanceof NodeSelection)) return false;
-        if (!drawingOf(selection.node)) return false;
+        if (!drawingOf(selection.node, services.types())) return false;
         const dom = editor.view.nodeDOM(selection.from);
         const view = dom ? views.get(dom) : undefined;
         if (view) return view.open();

@@ -13,7 +13,6 @@
  * opaque), and only frames whose token this page made are started.
  */
 import { FrameHost } from '@penmoss/plugin-runner/host';
-import { frameCsp, runnerPage } from '@penmoss/plugin-runner/serve';
 import {
   MANIFEST_FILE,
   parseManifest,
@@ -26,7 +25,6 @@ import {
   frameTheme,
   startPluginFrame,
   type FramePlatform,
-  type FrameSigner,
 } from '@penmoss/plugins/frame';
 import type { CommentAuthor } from '@penmoss/model/comments';
 import { readTitle } from '@penmoss/model/note';
@@ -37,10 +35,10 @@ import { fromBase64, toBase64 } from 'lib0/buffer';
 import { NoteComments, PHONE_AUTHOR } from './comments';
 import { compact, EDIT_IDLE_MS, EDIT_MAX_WAIT_MS, FROM_APP } from './host-support';
 import { parseToEditor } from './parse-to-editor';
-import { notebookBundle, shippedBundle } from './plugin-bundle';
+import { notebookBundle, shippedAssets } from './plugin-bundle';
+import { AndroidFrames } from './frame-signer';
 import {
   parseToPlugin,
-  RUNNER_ORIGIN,
   type FromPlugin,
   type FrameUiAction,
   type ToPlugin,
@@ -58,14 +56,6 @@ export interface PluginElements {
 
 const COLOURS = COLOUR_TOKENS.flatMap((token) => token.css);
 
-/** A random id or token, base64url. */
-function randomText(bytes: number): string {
-  return toBase64(crypto.getRandomValues(new Uint8Array(bytes)))
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_')
-    .replace(/=+$/, '');
-}
-
 interface OpenItem {
   readonly noteId: string;
   readonly replica: Yjs14Replica;
@@ -76,7 +66,8 @@ interface OpenItem {
 
 interface Shown {
   readonly plugin: Manifest;
-  readonly files: ReadonlyMap<string, Uint8Array>;
+  /** A shipped plug-in's folder in the APK (P11), or a notebook plug-in's files. */
+  readonly files: { readonly assets: string } | { readonly files: ReadonlyMap<string, Uint8Array> };
   readonly kind: string;
 }
 
@@ -87,8 +78,7 @@ export class PluginHost {
   private viewer: { readonly dispose: () => void } | null = null;
   private panel: { readonly id: string; readonly dispose: () => void } | null = null;
   private commentAuthor: CommentAuthor = PHONE_AUTHOR;
-  /** Frames the app is registering: each resolves once it serves them. */
-  private readonly registering = new Map<string, () => void>();
+  private readonly frames: AndroidFrames;
   private readonly host: FrameHost;
   private readonly platform: FramePlatform;
 
@@ -98,11 +88,12 @@ export class PluginHost {
     private readonly window: Window,
   ) {
     this.host = new FrameHost(window);
+    this.frames = new AndroidFrames((message) => this.post(message));
     const root = window.document.documentElement;
     followTheme(root, COLOURS, (theme) => this.host.broadcast('theme', theme));
     this.platform = {
       host: () => this.host,
-      sign: this.sign,
+      sign: this.frames.sign,
       theme: () => frameTheme(root, COLOURS),
       // A page's pictures and fonts, served by the app on this page's own origin.
       attachment: async (ref) => {
@@ -143,8 +134,7 @@ export class PluginHost {
         void this.showWhenReady();
         return;
       case 'frameReady':
-        this.registering.get(message.id)?.();
-        this.registering.delete(message.id);
+        this.frames.ready(message.id);
         return;
       case 'panel':
         if (this.current?.noteId === message.noteId) void this.showPanel(message.panel);
@@ -319,7 +309,7 @@ export class PluginHost {
     if (!open || !plugin || plugin.noteId !== open.noteId || this.viewer) return;
     const noteId = open.noteId;
     try {
-      const shown = await this.load(plugin);
+      const shown = this.load(plugin);
       if (this.current !== open || this.viewer) return;
       const kind = shown.plugin.kinds.find(
         (each) => `${shown.plugin.id}/${each.id}` === plugin.kind,
@@ -350,15 +340,13 @@ export class PluginHost {
   }
 
   /** The plug-in's manifest and files. */
-  private async load(plugin: Extract<ToPlugin, { type: 'plugin' }>): Promise<Shown> {
+  private load(plugin: Extract<ToPlugin, { type: 'plugin' }>): Shown {
     if (plugin.files === null) {
       const manifest = SHIPPED.find((each) => each.id === plugin.pluginId);
       if (!manifest) throw new Error('It isn’t one of Penmoss’s.');
-      return {
-        plugin: manifest,
-        files: await shippedBundle(manifest.id),
-        kind: plugin.kind,
-      };
+      const assets = shippedAssets(manifest.id);
+      if (!assets) throw new Error('The app is missing its files.');
+      return { plugin: manifest, files: { assets }, kind: plugin.kind };
     }
     const files = notebookBundle(plugin.files);
     const raw = files.get(MANIFEST_FILE);
@@ -372,7 +360,7 @@ export class PluginHost {
     if (!parsed.ok || parsed.manifest.id !== plugin.pluginId) {
       throw new Error('Its penmoss-plugin.json isn’t one this app can read.');
     }
-    return { plugin: parsed.manifest, files, kind: plugin.kind };
+    return { plugin: parsed.manifest, files: { files }, kind: plugin.kind };
   }
 
   /** The kind's panels: only its own plug-in's (A1818). */
@@ -419,7 +407,7 @@ export class PluginHost {
       platform: this.platform,
       plugin: { id: shown.plugin.id, name: shown.plugin.name },
       grant: { permissions: shown.plugin.permissions, network: shown.plugin.network },
-      files: shown.files,
+      ...shown.files,
       entry,
       item: {
         id: noteId,
@@ -456,37 +444,6 @@ export class PluginHost {
   private ui(noteId: string, action: FrameUiAction): void {
     this.post({ v: 1, type: 'ui', noteId, ...action });
   }
-
-  /**
-   * A frame's runner URL and token: its page and CSP made here, handed to the app to serve at the
-   * runner's origin, and used once the app says it serves them.
-   */
-  private readonly sign: FrameSigner = (request) => {
-    const id = randomText(18);
-    const token = randomText(32);
-    const csp = frameCsp(
-      {
-        v: 1,
-        kind: request.kind,
-        network: request.network,
-        frames: request.frames,
-        exp: 0,
-        nonce: id,
-      },
-      RUNNER_ORIGIN,
-      '/frame',
-    );
-    const ready = new Promise<void>((resolve) => this.registering.set(id, resolve));
-    this.post({
-      v: 1,
-      type: 'frame',
-      id,
-      csp,
-      html: runnerPage(token, request.kind),
-      network: [...request.network],
-    });
-    return ready.then(() => ({ url: `${RUNNER_ORIGIN}/frame?n=${id}`, token }));
-  };
 
   private fail(noteId: string | null, message: string): void {
     this.post({ v: BRIDGE_VERSION, type: 'error', noteId, message });

@@ -425,6 +425,8 @@ export interface DesktopFrameRequest {
   readonly kind: 'plugin' | 'page';
   readonly network: readonly string[];
   readonly frames: boolean;
+  /** A shipped plug-in's folder on the app's origin, its files loaded by URL (P11). */
+  readonly assets?: string;
 }
 
 interface DesktopFrames {

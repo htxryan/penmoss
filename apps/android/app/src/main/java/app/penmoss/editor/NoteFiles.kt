@@ -84,16 +84,20 @@ class NoteFiles(
     }
 
     /**
-     * A drawing's scene, to edit it (PEN-189): the `.excalidraw` file's text, fetched first when
-     * the phone lacks it, read off the main thread; null when it can't be had or is larger than a
-     * message to the page may carry ([MAX_SCENE_BYTES]), which the page says.
+     * A block's source, to edit it (PEN-189; PEN-296 T10): the file's bytes as base64 (a drawing's
+     * `.excalidraw`), fetched first when the phone lacks it, read off the main thread; null when it
+     * can't be had or is larger than a message to the page may carry ([MAX_SCENE_BYTES]), which
+     * the page says.
      */
     fun scene(message: DrawingFromEditor.SceneWanted) {
         if (message.noteId != noteId) return
         scope.launch {
             val text = try {
                 store?.document(message.path)?.let { file ->
-                    withContext(Dispatchers.IO) { file.takeIf { it.length() <= MAX_SCENE_BYTES }?.readText() }
+                    withContext(Dispatchers.IO) {
+                        file.takeIf { it.length() <= MAX_SCENE_BYTES }?.readBytes()
+                            ?.let { java.util.Base64.getEncoder().encodeToString(it) }
+                    }
                 }
             } catch (error: CancellationException) {
                 throw error
@@ -183,7 +187,7 @@ class NoteFiles(
         /** Files the document picker takes at once (the page inserts at most [FileLimits.MAX_INSERT] per message). */
         const val MAX_PICKED = 10
 
-        /** The largest drawing scene handed to the page to edit (a scene of shapes is far smaller). */
-        const val MAX_SCENE_BYTES = 16L * 1024 * 1024
+        /** The largest block source handed to the page to edit, 16 MB as base64 (a drawing is far smaller). */
+        const val MAX_SCENE_BYTES = 12L * 1024 * 1024
     }
 }

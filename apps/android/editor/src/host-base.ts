@@ -15,6 +15,7 @@ import { type Theme } from '@penmoss/ui/theme';
 import { installClickListener } from '@penmoss/ui/analytics/clicks';
 import type { Editor } from '@tiptap/core';
 import { LinkedNotes } from './linked';
+import { parseToPlugin, type FromPlugin, type ToPlugin } from './plugin-protocol';
 import { PHONE_AUTHOR } from './comments';
 import {
   BRIDGE_VERSION,
@@ -52,6 +53,7 @@ export abstract class HostBase {
   protected readonly textIdleMs: number;
   protected readonly now: () => Date;
   protected readonly postBytes: (bytes: Uint8Array<ArrayBuffer>) => void;
+  protected readonly postPlugin: (message: FromPlugin) => void;
 
   /** The phone's notes, newest first (A303), and who wants to hear when titles change. */
   protected notes: readonly DirectoryEntry[] = [];
@@ -148,6 +150,7 @@ export abstract class HostBase {
     this.textIdleMs = options.textIdleMs ?? TEXT_IDLE_MS;
     this.now = options.now ?? (() => new Date());
     this.postBytes = options.postBytes ?? (() => undefined);
+    this.postPlugin = options.postPlugin ?? (() => undefined);
     this.usageClock = options.usageClock ?? null;
     this.scrollGate = new ScrollGate((position) => {
       const open = this.current;
@@ -278,6 +281,12 @@ export abstract class HostBase {
 
   /** Handles one raw message from the app. */
   receive(raw: string): void {
+    // The plug-in messages a block's editor needs (PEN-296 T10): its frames, the plug-ins on.
+    const own = parseToPlugin(raw);
+    if (own) {
+      this.handlePlugin(own);
+      return;
+    }
     const message = parseToEditor(raw);
     if (!message) {
       this.fail(null, 'The app sent a message this editor cannot read');
@@ -297,6 +306,11 @@ export abstract class HostBase {
         ? { v: BRIDGE_VERSION, type: 'error', noteId, message }
         : { v: BRIDGE_VERSION, type: 'error', noteId, message, request },
     );
+  }
+
+  /** A plug-in message from the app; the layers above take the ones they need. */
+  protected handlePlugin(message: ToPlugin): void {
+    void message;
   }
 
   // Defined by the layers above.

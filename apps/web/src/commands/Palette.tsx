@@ -36,6 +36,8 @@ type Item =
       readonly pluginName: string;
       /** The kinds it was asked for (its `when`), or null for any of the plug-in's. */
       readonly kinds: ReadonlySet<string> | null;
+      /** Insert: … a block of this type (`<plugin id>/<block id>`), not a frame's command. */
+      readonly block?: string;
       readonly match: FuzzyMatch;
       readonly group: string;
     }
@@ -96,7 +98,14 @@ export function Palette({ mode, notes, onRunCommand, onOpenNote, onClose }: Pale
             )
           : [];
     // Plug-ins' commands, while a frame of theirs is open on an item they apply to.
-    const pluginCommands =
+    const pluginCommands: {
+      pluginId: string;
+      commandId: string;
+      title: string;
+      pluginName: string;
+      kinds: ReadonlySet<string> | null;
+      block?: string;
+    }[] =
       mode === 'all'
         ? registry.on().flatMap((plugin) => {
             const kinds = openFrames.kinds(plugin.id);
@@ -116,6 +125,21 @@ export function Palette({ mode, notes, onRunCommand, onOpenNote, onClose }: Pale
             });
           })
         : [];
+    // Insert: … each other plug-in's block, while a note is being edited (PEN-296 T10).
+    if (mode === 'all') {
+      for (const block of commands.blockInserts()) {
+        const plugin = registry.get(block.plugin);
+        if (!plugin) continue;
+        pluginCommands.push({
+          pluginId: plugin.id,
+          commandId: `block:${block.id}`,
+          title: block.title,
+          pluginName: plugin.manifest.name,
+          kinds: null,
+          block: block.id,
+        });
+      }
+    }
     const q = query.trim();
     if (!q) {
       const recent = notes.slice(0, mode === 'all' ? RECENT_IN_PALETTE : MAX_RESULTS);
@@ -181,7 +205,10 @@ export function Palette({ mode, notes, onRunCommand, onOpenNote, onClose }: Pale
     if (!item) return;
     tracked.done();
     if (item.kind === 'command') onRunCommand(item.command.id);
-    else if (item.kind === 'plugin') {
+    else if (item.kind === 'plugin' && item.block) {
+      onClose();
+      commands.insertBlock(item.block);
+    } else if (item.kind === 'plugin') {
       onClose();
       // Counted as plugin.command, never by its own id (P9).
       const ran = openFrames.run(item.pluginId, item.commandId, item.kinds);

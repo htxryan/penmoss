@@ -44,6 +44,14 @@ export const isInstallFile = (pathname: string): boolean =>
   pathname === '/app/apple-touch-icon.png' ||
   /^\/app\/icons\/[a-z0-9-]+\.png$/.test(pathname);
 
+/**
+ * A shipped plug-in's file (PEN-296 P11): its frames, whose origin is opaque and which send no
+ * cookie, load them by URL. They are the app's own public files, holding nothing of the owner's,
+ * so they are served signed out too, readable from any origin.
+ */
+const isShippedPluginFile = (pathname: string): boolean =>
+  /^\/app\/plugins\/[a-z0-9-]+\/[A-Za-z0-9_./-]+$/.test(pathname) && !pathname.includes('..');
+
 /** Whether `next`, from a sign-in, is a place in the app to come back to. */
 export const isAppPath = (next: unknown): next is string =>
   typeof next === 'string' && /^\/app\/[A-Za-z0-9/_.-]*$/.test(next) && !next.includes('..');
@@ -83,6 +91,7 @@ export async function appFiles(
   }
   const headers = new Headers(response.headers);
   for (const [name, value] of Object.entries(HEADERS)) headers.set(name, value);
+  if (isShippedPluginFile(url.pathname)) headers.set('access-control-allow-origin', '*');
   const html = (headers.get('content-type') ?? '').startsWith('text/html');
   if (html) {
     headers.set('content-security-policy', contentSecurityPolicy());
@@ -367,7 +376,8 @@ export async function appRoute(
     const renewed = owner.mode ? await keepSession(env.OAUTH_KV, owner, owner.mode) : null;
     return sessionAnswer(owner, url.origin, Boolean(env.BROWSER), renewed);
   }
-  if (!owner && isInstallFile(url.pathname)) return appFiles(request, env.ASSETS, basics.owner);
+  if (!owner && (isInstallFile(url.pathname) || isShippedPluginFile(url.pathname)))
+    return appFiles(request, env.ASSETS, basics.owner);
   if (!owner) {
     if (!(await storeOf(env).summary())) return notSetUp();
     // A file the page asks for, signed out: nothing to come back to.

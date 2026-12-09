@@ -24,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.penmoss.NotebookGraph
@@ -43,7 +44,9 @@ import app.penmoss.engine.bridge.DrawingFromEditor
 import app.penmoss.engine.bridge.DrawingToEditor
 import app.penmoss.engine.bridge.FormatCommand
 import app.penmoss.engine.bridge.FromEditor
+import app.penmoss.engine.bridge.FromPlugin
 import app.penmoss.engine.bridge.PeriodKind
+import app.penmoss.engine.bridge.PluginProtocol
 import app.penmoss.engine.bridge.ToEditor
 import app.penmoss.engine.notes.Tags
 import app.penmoss.ui.common.BackButton
@@ -163,6 +166,19 @@ fun NoteRoute(
     )
     val background = MaterialTheme.colorScheme.background.toArgb()
     val commentsState by note.comments.state.collectAsStateWithLifecycle()
+    // Plug-in blocks (PEN-296 T10): the page offers those of the plug-ins on here.
+    val blockPlugins = rememberNoteBlocks(graph, note.channel, note.ready)
+    note.blockLink?.let { link ->
+        val context = LocalContext.current
+        app.penmoss.ui.plugins.OpenLinkDialog(
+            link.pluginId?.let(blockPlugins::get) ?: "A plug-in",
+            link.url,
+            onOpen = {
+                note.blockLink = null
+                EditorWebView.openExternally(context, android.net.Uri.parse(link.url))
+            },
+        ) { note.blockLink = null }
+    }
 
     Scaffold(
         topBar = {
@@ -250,7 +266,12 @@ fun NoteRoute(
                                 noteId,
                                 note.channel,
                                 NotePages.Hooks(
-                                    onMessage = { raw ->
+                                    onMessage = onMessage@{ raw ->
+                                        // A block editor's link (PEN-296 T10): asked about first, never the note's.
+                                        if (raw.contains("\"type\":\"ui\"")) {
+                                            (PluginProtocol.decodeFromPlugin(raw) as? FromPlugin.OpenLink)?.let { note.blockLink = it }
+                                            return@onMessage
+                                        }
                                         if (raw.contains("\"lightbox\"")) {
                                             (BridgeProtocol.decodeFromEditor(raw) as? FromEditor.Lightbox)?.let { note.lightbox = it.open }
                                         }

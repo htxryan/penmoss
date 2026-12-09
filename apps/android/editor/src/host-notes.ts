@@ -208,7 +208,7 @@ export abstract class HostNotes extends HostEditing {
   close(): void {
     // A drawing open over the note goes with it, as Cancel (PEN-189): the note it would go in is
     // closing (`close`, or the note opened again).
-    this.drawings.finish('cancel');
+    this.pluginBlocks.finish('cancel');
     const open = this.current;
     this.current = null;
     // A selection or a delete belongs to the note as it was shown (re-review).
@@ -404,7 +404,7 @@ export abstract class HostNotes extends HostEditing {
           images,
           files,
           // Drawings (PEN-189): Excalidraw over the note, under the note screen's drawing bar.
-          drawings: this.drawings.services,
+          drawings: this.pluginBlocks.services,
           // Toggles open as this phone left them (T40 P8, ED8), kept by the app per note.
           foldState: this.foldState(noteId),
           // Line symbols (T44, A747): the synced list, the picker's Edit symbols… opening

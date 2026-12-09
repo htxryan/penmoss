@@ -16,8 +16,9 @@ import {
   type Launched,
 } from './support';
 
-// PEN-28 in the Mac app: the slash menu's Diagram: Excalidraw opens Excalidraw over the window,
-// from the app's own files (its fonts too: the app works offline, and its CSP allows nothing else). Done
+// PEN-28 in the Mac app: the slash menu's Diagram: Excalidraw opens Excalidraw over the window, in
+// its plug-in's frame (PEN-296 T11), from the app's own files (its fonts too: the app works
+// offline, and the frame's CSP allows nothing else). Done
 // puts the drawing in the note and its two files in the notebook's repository; a click selects it
 // and its Edit button opens it again with its shapes. The editor's bar is the window's title bar
 // (R2-17, R2-18): its empty part drags the window, after the lights come Back, Forward and the
@@ -37,6 +38,10 @@ test.afterEach(async () => {
 test.afterAll(() => removeDataDirs());
 
 const editor = (page: Page) => page.getByTestId('drawing-editor');
+/** Excalidraw, in its plug-in's frame (PEN-296 T11). */
+const canvasFrame = (page: Page) => page.frameLocator('[data-testid="drawing-editor-frame"]');
+/** The frame's page, which counts the scene's shapes (`data-shapes`). */
+const drawn = (page: Page) => canvasFrame(page).locator('body');
 
 /**
  * The region Electron gives the point (A723, A1123): of the elements with one there, the last in
@@ -93,7 +98,7 @@ async function catchDownloads(app: ElectronApplication, dir: string) {
  * button in it (its close button shows only at a phone's width).
  */
 async function closeExcalidrawDialog(page: Page) {
-  const modal = page.locator('.excalidraw-modal-container .Modal');
+  const modal = canvasFrame(page).locator('.excalidraw-modal-container .Modal');
   if (await modal.count()) await modal.getByRole('button').first().press('Escape');
   await expect(modal).toHaveCount(0);
 }
@@ -104,17 +109,17 @@ async function drawRectangle(
   from: { x: number; y: number },
   to: { x: number; y: number },
 ) {
-  const canvas = editor(page).locator('canvas.interactive');
+  const canvas = canvasFrame(page).locator('canvas.interactive');
   await expect(canvas).toBeVisible();
   const box = (await canvas.boundingBox())!;
-  const before = Number(await editor(page).getAttribute('data-shapes'));
+  const before = Number(await drawn(page).getAttribute('data-shapes'));
   await page.keyboard.press('r');
-  await expect(editor(page).getByRole('radio', { name: /^Rectangle/ })).toBeChecked();
+  await expect(canvasFrame(page).getByRole('radio', { name: /^Rectangle/ })).toBeChecked();
   await page.mouse.move(box.x + from.x, box.y + from.y);
   await page.mouse.down();
   await page.mouse.move(box.x + to.x, box.y + to.y, { steps: 8 });
   await page.mouse.up();
-  await expect(editor(page)).toHaveAttribute('data-shapes', String(before + 1));
+  await expect(drawn(page)).toHaveAttribute('data-shapes', String(before + 1));
 }
 
 test('a drawing made from the slash menu shows in the note and is kept as files in git', async () => {
@@ -180,7 +185,7 @@ test('a drawing made from the slash menu shows in the note and is kept as files 
   await drawing.getByRole('button', { name: 'Edit Excalidraw Diagram' }).click();
   await expect(editor(page)).toBeVisible();
   await expect(editor(page)).toHaveAttribute('aria-label', 'Edit Excalidraw Diagram');
-  await expect(editor(page)).toHaveAttribute('data-shapes', '1');
+  await expect(drawn(page)).toHaveAttribute('data-shapes', '1');
 
   // Its bar is the window's title bar (R2-17, R2-18): the lights' room, then Back, Forward and the
   // pin, the title, and Cancel and Done. Its empty part drags the window; its buttons click.
@@ -217,10 +222,12 @@ test('a drawing made from the slash menu shows in the note and is kept as files 
   const folder = join(tmpdir(), `penmoss-drawing-downloads-${Date.now()}`);
   const downloads = await catchDownloads(app, folder);
   const downloadsFolder = await app.evaluate(({ app: electron }) => electron.getPath('downloads'));
-  await editor(page).getByTestId('main-menu-trigger').click();
-  await expect(editor(page).getByTestId('load-button')).toHaveCount(0);
-  await editor(page).getByTestId('json-export-button').click();
-  await page.getByRole('button', { name: 'Save to file' }).click();
+  // The frame hands each file to the app (`ui.saveFile`), which saves it as that download.
+  const excalidraw = canvasFrame(page);
+  await excalidraw.getByTestId('main-menu-trigger').click();
+  await expect(excalidraw.getByTestId('load-button')).toHaveCount(0);
+  await excalidraw.getByTestId('json-export-button').click();
+  await excalidraw.getByRole('button', { name: 'Save to file' }).click();
   await expect.poll(async () => (await downloads.list()).length, { timeout: 20_000 }).toBe(1);
   const [sceneFile] = await downloads.list();
   expect(sceneFile!.name).toMatch(/\.excalidraw$/);
@@ -239,9 +246,9 @@ test('a drawing made from the slash menu shows in the note and is kept as files 
     })
     .toBe('excalidraw');
   await closeExcalidrawDialog(page);
-  await editor(page).getByTestId('main-menu-trigger').click();
-  await editor(page).getByTestId('image-export-button').click();
-  await page.getByRole('button', { name: 'Export to PNG' }).click();
+  await excalidraw.getByTestId('main-menu-trigger').click();
+  await excalidraw.getByTestId('image-export-button').click();
+  await excalidraw.getByRole('button', { name: 'Export to PNG' }).click();
   await expect.poll(async () => (await downloads.list()).length, { timeout: 20_000 }).toBe(2);
   const image = (await downloads.list())[1]!;
   expect(image.name).toMatch(/\.png$/);

@@ -1,9 +1,12 @@
 ---
 title: Pages and Plug-Ins
-description: Pages, small web apps kept in your notebook, and plug-ins that add new kinds of items, each turned on on each device.
+description: Pages, small web apps kept in your notebook, and plug-ins that add new kinds of items or blocks, each turned on on each device.
 ---
 
-A plug-in adds a kind of item to your notebooks. **Pages** comes with Penmoss: a page is a small web app, its HTML, CSS and JavaScript kept in your notebook as one item.
+A plug-in adds a kind of item to your notebooks, or a kind of block to your notes. Two come with Penmoss:
+
+- **Pages:** a page is a small web app, its HTML, CSS and JavaScript kept in your notebook as one item.
+- **Excalidraw:** [drawings](/docs/editor/#drawings).
 
 ## Add a plug-in to a notebook
 

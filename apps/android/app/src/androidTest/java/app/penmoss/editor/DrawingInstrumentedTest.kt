@@ -12,18 +12,24 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.penmoss.data.Attachments
 import app.penmoss.data.FileStore
-import app.penmoss.engine.bridge.StoredFile
+import app.penmoss.data.NoteStore
+import app.penmoss.data.PenmossDatabase
+import app.penmoss.data.UpdateEntity
+import app.penmoss.engine.bridge.BlockPlugin
 import app.penmoss.engine.bridge.BridgeProtocol
 import app.penmoss.engine.bridge.DrawingAction
 import app.penmoss.engine.bridge.DrawingFromEditor
 import app.penmoss.engine.bridge.DrawingToEditor
 import app.penmoss.engine.bridge.ParityToEditor
-import app.penmoss.data.NoteStore
-import app.penmoss.data.PenmossDatabase
-import app.penmoss.data.UpdateEntity
+import app.penmoss.engine.bridge.PluginProtocol
+import app.penmoss.engine.bridge.StoredFile
+import app.penmoss.engine.bridge.ToPlugin
 import app.penmoss.engine.sync.ExchangeResult
 import app.penmoss.proof.ProofShot
 import app.penmoss.sync.NoteSync
+import java.io.InputStream
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -40,9 +46,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.InputStream
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 
 /**
  * PEN-28 and PEN-189 on the phone. A drawing made on the Mac (an SVG picture linked to its
@@ -142,12 +145,16 @@ class DrawingInstrumentedTest {
                 onRendererGone = {},
                 onBytes = controller::onPageBytes,
                 picture = ::serve,
+                // Excalidraw's editor is its plug-in's frame over the note (PEN-296 T11, P12).
+                blockFrames = true,
             )
             activity.setContentView(webView)
         }
         waitUntil("the note open", 30_000) {
             controller.state.value.phase == EditorUiState.Phase.READY && js("!!window.penmossEditor?.editor") == "true"
         }
+        // Excalidraw is on, as the note screen says of the plug-ins on here.
+        channel.send(PluginProtocol.encode(ToPlugin.BlockPlugins(listOf(BlockPlugin(EXCALIDRAW, null)))))
     }
 
     @After
@@ -238,20 +245,16 @@ class DrawingInstrumentedTest {
         js("penmossEditor.editor.editor.chain().focus().insertContent('Garden plan').run(), true")
         // Diagram: Excalidraw, as the slash menu and the + sheet insert it.
         channel.send(BridgeProtocol.encode(ParityToEditor.Insert(NOTE, "drawing")))
-        waitUntil("the drawing editor open", 30_000) {
-            js("!!document.querySelector('[data-testid=\"drawing-editor\"] canvas.interactive')") == "true"
-        }
+        // Excalidraw says what it shows once it is ready, in its plug-in's sandboxed frame.
+        waitUntil("the drawing editor open", 30_000) { status().startsWith("Selection tool, 0 shapes") }
+        assertEquals("\"allow-scripts\"", js("document.querySelector('[data-testid=\"drawing-editor-frame\"]').getAttribute('sandbox')"))
         waitUntil("the drawing bar told", 5_000) { shown.lastOrNull() == "New Excalidraw Diagram" }
 
         // A rectangle and a word, drawn with Excalidraw's own tools.
         drawRectangle()
-        waitUntil("the rectangle drawn", 10_000) {
-            js("document.querySelector('[data-testid=\"drawing-editor\"]').dataset.shapes") == "\"1\""
-        }
+        waitUntil("the rectangle drawn", 10_000) { shapes() == 1 }
         writeText("Beds")
-        waitUntil("the word written", 10_000) {
-            js("document.querySelector('[data-testid=\"drawing-editor\"]').dataset.shapes") == "\"2\""
-        }
+        waitUntil("the word written", 10_000) { shapes() == 2 && !status().contains("editing") }
         // The proof's screenshot: the drawing editor over the note.
         SystemClock.sleep(1_000)
         ProofShot.take()
@@ -277,14 +280,17 @@ class DrawingInstrumentedTest {
         waitUntil("the new drawing shown", 20_000) {
             js("document.querySelector('[data-testid=\"drawing\"]')?.dataset.state") == "\"ready\""
         }
+        // Excalidraw's double-tap window opens when the page handles a touch, not when it was
+        // sent: on a loaded runner the page handled the rectangle's late, and the text tap,
+        // timed from the send, fell inside it (PEN-298, again on #374). Timed from here instead,
+        // once the page has the rectangle.
+        touchedAt = SystemClock.uptimeMillis()
 
         // Edit opens it again from its scene, which the app reads for the page; Cancel leaves it.
         js("document.querySelector('[data-testid=\"drawing\"]').click(), true")
         js("document.querySelector('[data-testid=\"drawing\"] .pm-drawing-edit').click(), true")
         // The rectangle and the word, from the scene the app read.
-        waitUntil("the drawing open again", 30_000) {
-            js("document.querySelector('[data-testid=\"drawing-editor\"]')?.dataset.shapes") == "\"2\""
-        }
+        waitUntil("the drawing open again", 30_000) { shapes() == 2 }
         waitUntil("the drawing bar told", 5_000) { shown.lastOrNull() == "Edit Excalidraw Diagram" }
         channel.send(BridgeProtocol.encode(DrawingToEditor.Finish(DrawingAction.CANCEL)))
         waitUntil("the drawing editor closed", 10_000) {
@@ -304,10 +310,57 @@ class DrawingInstrumentedTest {
         waitUntil("the drawing deleted", 5_000) { drawingFiles() == null }
     }
 
+    @Test
+    fun aNotebookPluginsBlockIsMadeEditedAndCancelledOnThePhone() {
+        // PEN-296 T10: a notebook plug-in's block, its editor a frame of the plug-in's own files.
+        val files = kotlinx.serialization.json.buildJsonArray {
+            for ((path, text) in listOf("penmoss-plugin.json" to STAMPS_MANIFEST, "editor.html" to STAMP_EDITOR)) {
+                add(kotlinx.serialization.json.buildJsonArray {
+                    add(kotlinx.serialization.json.JsonPrimitive(path))
+                    add(kotlinx.serialization.json.JsonPrimitive(java.util.Base64.getEncoder().encodeToString(text.toByteArray())))
+                })
+            }
+        }
+        channel.send(PluginProtocol.encode(ToPlugin.BlockPlugins(listOf(BlockPlugin(EXCALIDRAW, null), BlockPlugin(STAMPS, files)))))
+        instrumentation.runOnMainSync { webView.requestFocus() }
+        js("penmossEditor.editor.editor.chain().focus().insertContent('Approvals').run(), true")
+        // The + sheet inserts it by its item, as it does Diagram: Excalidraw.
+        channel.send(BridgeProtocol.encode(ParityToEditor.Insert(NOTE, STAMP_ITEM)))
+        waitUntil("the stamp editor open", 30_000) { status() == "Stamp ready" }
+        waitUntil("the drawing bar told", 5_000) { shown.lastOrNull() == "New Stamp" }
+        channel.send(BridgeProtocol.encode(DrawingToEditor.Finish(DrawingAction.DONE)))
+        waitUntil("the stamp in the note", 20_000) { blockFiles("stamp") != null }
+        val (png, source) = blockFiles("stamp")!!
+        assertEquals(true, png.endsWith(".png"))
+        assertEquals("Approved", String(kept.getValue(source)))
+        assertEquals(listOf(0x89, 0x50, 0x4e, 0x47), kept.getValue(png).take(4).map { it.toInt() and 0xff })
+
+        // Edit opens it on its source; its Done keeps a new pair, Cancel the old.
+        waitUntil("the stamp shown", 20_000) {
+            js("document.querySelector('[data-testid=\"drawing\"]')?.dataset.state") == "\"ready\""
+        }
+        js("document.querySelector('[data-testid=\"drawing\"]').click(), true")
+        js("document.querySelector('[data-testid=\"drawing\"] .pm-drawing-edit').click(), true")
+        waitUntil("the stamp open again", 30_000) { status() == "Stamp ready" }
+        waitUntil("the drawing bar told", 5_000) { shown.lastOrNull() == "Edit Stamp" }
+        channel.send(BridgeProtocol.encode(DrawingToEditor.Finish(DrawingAction.CANCEL)))
+        waitUntil("the stamp editor closed", 10_000) { js("!!document.querySelector('[data-testid=\"drawing-editor\"]')") == "false" }
+        assertEquals(png to source, blockFiles("stamp"))
+        js("document.querySelector('[data-testid=\"drawing\"]').click(), true")
+        js("document.querySelector('[data-testid=\"drawing\"] .pm-drawing-edit').click(), true")
+        waitUntil("the stamp open again", 30_000) { status() == "Stamp ready" }
+        channel.send(BridgeProtocol.encode(DrawingToEditor.Finish(DrawingAction.DONE)))
+        waitUntil("the stamp kept again", 20_000) { blockFiles("stamp")?.let { it.second != source } == true }
+        assertEquals("Approved!", String(kept.getValue(blockFiles("stamp")!!.second)))
+    }
+
     // ---- helpers ----------------------------------------------------------------
 
     /** The note's drawing, as its picture's and its scene's paths; null when it has none. */
-    private fun drawingFiles(): Pair<String, String>? {
+    private fun drawingFiles(): Pair<String, String>? = blockFiles("excalidraw")
+
+    /** The note's block whose source is a `.ext` file, as its picture's and its source's paths. */
+    private fun blockFiles(ext: String): Pair<String, String>? {
         val found = decode(
             js(
                 """
@@ -315,7 +368,7 @@ class DrawingInstrumentedTest {
                   let found = null;
                   penmossEditor.editor.editor.state.doc.descendants((node) => {
                     const link = node.type.name === 'image' && node.marks.find((mark) => mark.type.name === 'link');
-                    if (!found && link && link.attrs.href.endsWith('.excalidraw')) found = node.attrs.src + ' ' + link.attrs.href;
+                    if (!found && link && link.attrs.href.endsWith('.$ext')) found = node.attrs.src + ' ' + link.attrs.href;
                   });
                   return found;
                 })()
@@ -326,12 +379,19 @@ class DrawingInstrumentedTest {
         return svg to scene
     }
 
-    /** Picks Excalidraw's rectangle and drags one out on its canvas with a finger. */
+    /** What the drawing editor shows now, as Excalidraw says it (`block.status`): `Rectangle tool, 1 shape`. */
+    private fun status(): String =
+        decode(js("document.querySelector('[data-testid=\"drawing-editor\"]')?.dataset.status ?? ''")).orEmpty()
+
+    /** How many shapes the drawing has now, from Excalidraw's words; -1 before it says. */
+    private fun shapes(): Int = Regex("(\\d+) shapes?").find(status())?.groupValues?.get(1)?.toInt() ?: -1
+
     /** When the last touch on the canvas began. */
     private var touchedAt = 0L
 
+    /** Picks Excalidraw's rectangle and drags one out on its canvas with a finger. */
     private fun drawRectangle() {
-        tool("rectangle")
+        tool("Rectangle", KeyEvent.KEYCODE_R)
         val (x, y) = canvasAt(60f, 120f)
         val (toX, toY) = canvasAt(220f, 216f)
         val down = SystemClock.uptimeMillis()
@@ -349,7 +409,7 @@ class DrawingInstrumentedTest {
      * tap's, which closed both. That failed 12 times in 20 on the CI emulator (PEN-298).
      */
     private fun writeText(words: String) {
-        tool("text")
+        tool("Text", KeyEvent.KEYCODE_T)
         val (x, y) = canvasAt(80f, 320f)
         val waitFor = touchedAt + EXCALIDRAW_TAP_TWICE_MS + 200 - SystemClock.uptimeMillis()
         if (waitFor > 0) SystemClock.sleep(waitFor)
@@ -357,34 +417,27 @@ class DrawingInstrumentedTest {
         touchedAt = down
         touch(MotionEvent.ACTION_DOWN, x, y, down)
         touch(MotionEvent.ACTION_UP, x, y, down)
-        waitUntil("the text box open", 5_000) {
-            js("document.activeElement?.classList.contains('excalidraw-wysiwyg') ?? false") == "true"
-        }
+        waitUntil("the text box open", 5_000) { status().endsWith("editing text") }
         instrumentation.sendStringSync(words)
-        waitUntil("the words typed", 5_000) {
-            decode(js("document.querySelector('textarea.excalidraw-wysiwyg')?.value ?? ''")) == words
-        }
         instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_ESCAPE)
     }
 
     /**
-     * Picks one of Excalidraw's tools from its toolbar, and waits until Excalidraw's state has it:
-     * the click is a React update, and a touch sent before it lands meets the tool before (the
-     * text box then never opened, once on CI after #306).
+     * Picks one of Excalidraw's tools by its key, in its frame, and waits until Excalidraw's state
+     * has it: a touch sent before it lands meets the tool before (the text box then never opened,
+     * once on CI after #306).
      */
-    private fun tool(name: String) {
-        js("document.querySelector('[data-testid=\"drawing-editor\"] [data-testid=\"toolbar-$name\"]').click(), true")
-        waitUntil("the $name tool chosen", 5_000) {
-            decode(js("document.querySelector('[data-testid=\"drawing-editor\"]').dataset.tool")) == name
-        }
+    private fun tool(name: String, key: Int) {
+        instrumentation.sendKeyDownUpSync(key)
+        waitUntil("the $name tool chosen", 5_000) { status().startsWith("$name tool") }
     }
 
-    /** A point on Excalidraw's canvas, given in CSS pixels from its top left, as screen pixels. */
+    /** A point on Excalidraw's canvas (its frame, which it fills), in CSS pixels from its top left, as screen pixels. */
     private fun canvasAt(cssX: Float, cssY: Float): Pair<Float, Float> {
         val box = JSONArray(
             decode(
                 js(
-                    "JSON.stringify((() => { const r = document.querySelector('[data-testid=\"drawing-editor\"] canvas.interactive')" +
+                    "JSON.stringify((() => { const r = document.querySelector('[data-testid=\"drawing-editor-frame\"]')" +
                         ".getBoundingClientRect(); return [r.left, r.top]; })())",
                 ),
             ),
@@ -440,6 +493,34 @@ class DrawingInstrumentedTest {
     private companion object {
         /** Excalidraw's TAP_TWICE_TIMEOUT: two touches starting this close are a double tap. */
         const val EXCALIDRAW_TAP_TWICE_MS = 300L
+
+        const val EXCALIDRAW = "app.penmoss.excalidraw"
+
+        /** A notebook plug-in with a block (PEN-296 T10): a PNG stamp of its source's words. */
+        const val STAMPS = "com.example.stamps"
+        const val STAMP_ITEM = "plugin-com-example-stamps-stamp"
+        val STAMPS_MANIFEST = """
+            {"id":"com.example.stamps","name":"Stamps","version":"1.0.0","api":1,"description":"A test plug-in.",
+             "author":"Penmoss Tests","blocks":[{"id":"stamp","name":"Stamp","source":"stamp","picture":"png",
+             "editor":"editor.html","insert":{"title":"Stamp"}}]}
+        """.trimIndent()
+
+        /** Its editor: `Approved` for a new stamp, a `!` more each Done after; it says when it's ready. */
+        val STAMP_EDITOR = """
+            <!doctype html><body><script type="module">
+            const p = window.penmoss;
+            const open = await p.call('block.open');
+            const text = open.source ? new TextDecoder().decode(open.source) + '!' : 'Approved';
+            p.on('block.finish', async () => {
+              const canvas = document.createElement('canvas');
+              canvas.width = 120; canvas.height = 40;
+              canvas.getContext('2d').fillRect(0, 0, 120, 40);
+              const blob = await new Promise((ok) => canvas.toBlob(ok, 'image/png'));
+              await p.call('block.done', { source: new TextEncoder().encode(text), picture: new Uint8Array(await blob.arrayBuffer()) });
+            });
+            await p.call('block.status', { text: 'Stamp ready' });
+            </script></body>
+        """.trimIndent()
 
         const val NOTE = "01JD2Z7Q8R4T6Y8W0E2R4T6YD8"
 

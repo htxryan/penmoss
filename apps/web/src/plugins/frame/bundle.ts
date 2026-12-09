@@ -1,7 +1,7 @@
 /**
- * A plug-in's files for its frames (PEN-296 T3): a shipped plug-in's come with the app, from its
- * `app/` folder (each file an asset of the build, fetched when a frame opens); a notebook's are
- * read from its folder in `.penmoss/plugins/` at the synced head.
+ * Where a plug-in's frames load its files from (PEN-296 T3, P11): a shipped plug-in's are files
+ * of the app, at `plugins/<folder>/` under the page's base (vite.config.ts copies them there), and
+ * load by URL; a notebook's are read from its folder in `.penmoss/plugins/` at the synced head.
  */
 import type { RegisteredPlugin } from '@penmoss/plugins';
 import type { GitSource } from '../../sources/git-source';
@@ -11,12 +11,6 @@ const MANIFESTS = import.meta.glob<{ readonly id: string }>(
   '../../../../../plugins/*/penmoss-plugin.json',
   { eager: true, import: 'default' },
 );
-
-/** Each shipped plug-in's frame files, as the URLs the build gave them. */
-const FILES = import.meta.glob<string>('../../../../../plugins/*/app/**', {
-  query: '?url',
-  import: 'default',
-});
 
 const FOLDER = /\/plugins\/([^/]+)\//;
 
@@ -28,29 +22,24 @@ function shippedFolder(id: string): string | null {
   return null;
 }
 
-async function shippedBundle(id: string): Promise<Map<string, Uint8Array>> {
+/** A shipped plug-in's folder on the app's own origin, as an absolute URL ending in `/`. */
+function shippedAssets(id: string): string | null {
   const folder = shippedFolder(id);
-  const files = new Map<string, Uint8Array>();
-  if (!folder) return files;
-  const prefix = `/plugins/${folder}/app/`;
-  await Promise.all(
-    Object.entries(FILES).map(async ([path, load]) => {
-      const at = path.indexOf(prefix);
-      if (at < 0) return;
-      const response = await fetch(await load());
-      if (!response.ok) throw new Error(`The app is missing ${path.slice(at + prefix.length)}.`);
-      files.set(path.slice(at + prefix.length), new Uint8Array(await response.arrayBuffer()));
-    }),
-  );
-  return files;
+  return folder
+    ? new URL(`${import.meta.env.BASE_URL}plugins/${folder}/`, location.href).href
+    : null;
 }
 
-/** Every file the plug-in's frames run from, by its path inside the plug-in. */
-export function pluginBundle(
+/** Where the plug-in's frames load its files from. */
+export async function pluginFiles(
   source: GitSource,
   plugin: RegisteredPlugin,
-): Promise<Map<string, Uint8Array>> {
-  if (plugin.shipped) return shippedBundle(plugin.id);
-  if (!plugin.folder) return Promise.resolve(new Map<string, Uint8Array>());
-  return source.pluginBundle(plugin.folder);
+): Promise<{ readonly assets: string } | { readonly files: ReadonlyMap<string, Uint8Array> }> {
+  if (plugin.shipped) {
+    const assets = shippedAssets(plugin.id);
+    if (!assets) throw new Error('The app is missing this plug-in’s files.');
+    return { assets };
+  }
+  if (!plugin.folder) return { files: new Map() };
+  return { files: await source.pluginBundle(plugin.folder) };
 }

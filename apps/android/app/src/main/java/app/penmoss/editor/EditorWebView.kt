@@ -18,6 +18,9 @@ import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import app.penmoss.BuildConfig
 import app.penmoss.data.Attachments
+import app.penmoss.engine.bridge.FromPlugin
+import app.penmoss.engine.bridge.PluginProtocol
+import app.penmoss.engine.bridge.ToPlugin
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.FileInputStream
@@ -138,6 +141,19 @@ object EditorWebView {
     /** One of the APK's pages by file name, with `?debug` on a debug build. */
     fun urlOf(page: String): String = "$ORIGIN$ASSET_PATH$page" + if (BuildConfig.DEBUG) "?debug" else ""
 
+    /** Where the APK keeps the plug-ins shipped with the app (PEN-296 P11), beside the pages. */
+    const val SHIPPED_PLUGINS_PATH = "${ASSET_PATH}plugins/"
+
+    /**
+     * An editor asset as answered: a shipped plug-in's file is readable from any origin (P11),
+     * since its frames, whose origin is opaque, load it by URL; nothing else of the APK's is.
+     */
+    fun servedAsset(url: Uri, response: WebResourceResponse?): WebResourceResponse? {
+        if (response == null || !url.path.orEmpty().startsWith(SHIPPED_PLUGINS_PATH)) return response
+        response.responseHeaders = (response.responseHeaders.orEmpty() + ("Access-Control-Allow-Origin" to "*"))
+        return response
+    }
+
     /** One of the editor page's own files, served from the APK. */
     fun isEditorAsset(url: Uri): Boolean =
         url.scheme == "https" && url.host == ASSET_HOST && url.port == -1 &&
@@ -207,9 +223,12 @@ object EditorWebView {
         private val picture: (String, String) -> WebResourceResponse? = { _, _ -> null },
         /** A picture from a web address (ED13); null when it may not or cannot be had. */
         private val remote: (RemoteRequest) -> WebResourceResponse? = { null },
+        /** A block editor's frames the page registered (PEN-296 P12); none for the theme preview or the graph. */
+        private val frames: PluginPage.PluginFrames? = null,
     ) : WebViewClientCompat() {
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
-            intercept(request.url)
+            // A host a block's frame was granted: the WebView fetches it; the frame's CSP names it too.
+            if (frames?.granted(request.url) == true) null else intercept(request.url)
 
         /**
          * The response for one request: an asset, a picture, or a refusal that never reaches
@@ -218,11 +237,13 @@ object EditorWebView {
         fun intercept(url: Uri): WebResourceResponse {
             if (isEditorAsset(url)) {
                 return try {
-                    serve(url)
+                    servedAsset(url, serve(url))
                 } catch (error: Exception) {
                     null
                 } ?: refused()
             }
+            // A block editor's runner page, as the page registered it (P12).
+            frames?.runner(url)?.let { return it }
             remoteOf(url)?.let { asked ->
                 return try {
                     remote(asked)
@@ -239,10 +260,18 @@ object EditorWebView {
         }
 
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
-            !allowNavigation(request.url)
+            !allowNavigation(request.url, request.isForMainFrame)
 
-        /** True only for the page's own documents; anything else goes outside or nowhere. */
-        fun allowNavigation(url: Uri): Boolean {
+        /**
+         * True only for the page's own documents, and in a frame a block editor's runner (P12);
+         * anything else goes outside or nowhere.
+         */
+        fun allowNavigation(url: Uri, mainFrame: Boolean = true): Boolean {
+            if (!mainFrame) {
+                return frames != null &&
+                    (url.scheme == "blob" || url.toString() == "about:blank" ||
+                        (url.scheme == "https" && url.host == PluginProtocol.RUNNER_HOST && url.port == -1))
+            }
             if (isEditorAsset(url)) return true
             val web = url.host != ASSET_HOST && (url.scheme == "https" || url.scheme == "http")
             // Mail and phone links (A301) go to the apps that handle them.
@@ -311,7 +340,10 @@ object EditorWebView {
         dispatchesKeys: Boolean = false,
         /** Where the page's reply proxy goes as it speaks: [channel], or the note it serves now (PEN-294). */
         onReply: (JavaScriptReplyProxy) -> Unit = channel::attach,
+        /** The note's page may show a plug-in block's editor (PEN-296 P12): its frames, registered here. */
+        blockFrames: Boolean = false,
     ): WebView {
+        val frames = if (blockFrames) PluginPage.PluginFrames() else null
         val loader = assetLoader(context, ASSET_HOST)
         // Its selection menu gains the copies and Penmoss's Paste as plain text (T40 P8).
         val view = SelectionWebView(context)
@@ -328,6 +360,7 @@ object EditorWebView {
             onRendererGone = onRendererGone,
             picture = picture,
             remote = remote,
+            frames = frames,
         )
         view.webChromeClient = Chrome(onPickFiles, onPickImages)
         check(WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
@@ -342,6 +375,14 @@ object EditorWebView {
                 return@addWebMessageListener
             }
             val data = message.data ?: return@addWebMessageListener
+            // A block editor's frame (P12): registered here and answered at once, never the note's.
+            if (frames != null && data.contains("\"frame\"")) {
+                (PluginProtocol.decodeFromPlugin(data) as? FromPlugin.Frame)?.let { frame ->
+                    frames.register(frame)
+                    reply.postMessage(PluginProtocol.encode(ToPlugin.FrameReady(frame.id)))
+                    return@addWebMessageListener
+                }
+            }
             onReply(reply)
             onMessage(data)
         }

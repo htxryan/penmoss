@@ -389,6 +389,8 @@ data class PluginSummary(
     val permissions: List<String> = emptyList(),
     val network: List<String> = emptyList(),
     val kinds: List<PluginKindSummary> = emptyList(),
+    /** Its block types' ids (PEN-296 T10): the note's page gets its files when it has any. */
+    val blocks: List<String> = emptyList(),
 )
 
 /** A folder in `.penmoss/plugins` that can't load, and why. */

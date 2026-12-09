@@ -151,14 +151,22 @@ body {
 }
 
 /*
- * The drawing editor (PEN-189): Excalidraw fills the note's page, with no bar of its own; the note
- * screen's drawing bar (the title, Cancel and Done) is the app's, above the page. Doubled classes:
- * the Mac's drawing.css loads later, with the editor's chunk, and would otherwise win.
+ * A block's editor (PEN-189; PEN-296 T10): its plug-in's frame fills the note's page, with no bar
+ * of its own; the note screen's drawing bar (the title, Cancel and Done) is the app's, above it.
  */
-.drawing-editor.android-drawing-editor {
-  grid-template-rows: minmax(0, 1fr);
+.android-drawing-editor {
+  position: fixed;
+  z-index: 115;
+  inset: 0;
+  background: var(--pm-bg);
 }
 
-.drawing-editor.android-drawing-editor .drawing-editor-canvas {
-  grid-row: 1;
+.android-drawing-editor iframe {
+  /* Over the whole editor: the shared block editor's grid rows are the Mac's bar and canvas. */
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
 }

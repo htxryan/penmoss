@@ -324,15 +324,15 @@ export type ToEditor =
       readonly files: readonly FileEntry[];
     }
   /**
-   * The answer to `drawingScene` (PEN-189): the `.excalidraw` file's text, or null when the phone
-   * does not have it.
+   * The answer to `drawingScene` (PEN-189; PEN-296 T10): a block's source file, its bytes as
+   * base64, or null when the phone does not have it.
    */
   | {
       readonly v: 1;
       readonly type: 'drawingScene';
       readonly noteId: string;
       readonly path: string;
-      readonly text: string | null;
+      readonly data: string | null;
     }
   /** The answer to `fileInfo`: the stored file's size and type, or null when unknown (ED12). */
   | {

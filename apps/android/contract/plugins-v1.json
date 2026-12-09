@@ -22,7 +22,24 @@
           "extension": "page",
           "newTitle": "New Page…"
         }
-      ]
+      ],
+      "blocks": []
+    },
+    {
+      "id": "app.penmoss.excalidraw",
+      "name": "Excalidraw",
+      "version": "1.0.0",
+      "author": "Penmoss",
+      "description": "Hand-drawn diagrams in your notes, kept as a picture linked to its drawing.",
+      "shipped": true,
+      "folder": null,
+      "status": "on",
+      "adds": "Excalidraw Diagram blocks",
+      "asks": [],
+      "permissions": [],
+      "network": [],
+      "kinds": [],
+      "blocks": ["excalidraw"]
     },
     {
       "id": "com.example.timeline",
@@ -46,7 +63,8 @@
           "extension": "timeline",
           "newTitle": "New Timeline…"
         }
-      ]
+      ],
+      "blocks": []
     }
   ],
   "broken": [

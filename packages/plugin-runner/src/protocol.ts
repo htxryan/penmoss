@@ -29,6 +29,11 @@ export interface Start {
   readonly entry: string;
   /** The frame's files by path: a plug-in's bundle, or a page's own files. */
   readonly files: readonly (readonly [string, Uint8Array])[];
+  /**
+   * A shipped plug-in's folder on the app's own origin (P11): its files load from there by URL,
+   * so a big one (Excalidraw's fonts) loads only what it uses. `files` is then empty.
+   */
+  readonly assets?: string;
   readonly theme: FrameTheme;
   /** What it was opened for: the item and the plug-in, when there are. */
   readonly context: FrameContext;

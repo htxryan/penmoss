@@ -232,14 +232,14 @@
       "type": "drawingScene",
       "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
       "path": "attachments/abababababababababababababababababababababababababababababababab.excalidraw",
-      "text": "{\"type\":\"excalidraw\",\"version\":2,\"elements\":[]}"
+      "data": "eyJ0eXBlIjoiZXhjYWxpZHJhdyIsInZlcnNpb24iOjIsImVsZW1lbnRzIjpbXX0="
     },
     {
       "v": 1,
       "type": "drawingScene",
       "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
       "path": "attachments/abababababababababababababababababababababababababababababababab.excalidraw",
-      "text": null
+      "data": null
     },
     {
       "v": 1,
@@ -1851,8 +1851,8 @@
     "{\"v\":1,\"type\":\"underTitle\",\"description\":\"yes\"}",
     "{\"v\":1,\"type\":\"drawing\",\"action\":\"save\"}",
     "{\"v\":1,\"type\":\"drawing\"}",
-    "{\"v\":1,\"type\":\"drawingScene\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"path\":\"attachments/abababababababababababababababababababababababababababababababab.svg\",\"text\":null}",
-    "{\"v\":1,\"type\":\"drawingScene\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"path\":\"attachments/abababababababababababababababababababababababababababababababab.excalidraw\",\"text\":3}"
+    "{\"v\":1,\"type\":\"drawingScene\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"path\":\"notes/abababababababababababababababababababababababababababababababab.excalidraw\",\"data\":null}",
+    "{\"v\":1,\"type\":\"drawingScene\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"path\":\"attachments/abababababababababababababababababababababababababababababababab.excalidraw\",\"data\":3}"
   ],
   "invalidFromEditor": [
     "{\"v\":1,\"type\":\"drawing\",\"title\":\"New Excalidraw Diagram\"}",
@@ -1929,6 +1929,6 @@
     "{\"v\":1,\"type\":\"comments\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"open\":1,\"active\":null,\"threads\":[{\"id\":\"01JD3A0C0MM3NT0THREAD00004\",\"status\":\"open\",\"quote\":\"Raised beds\",\"orphaned\":false,\"kind\":\"range\",\"created\":1761680000000,\"author\":{\"kind\":\"device\",\"label\":\"Pixel 9\"},\"comments\":[{\"id\":\"01JD3A0C0MM3NT0C0MMENT0004\",\"author\":{\"kind\":\"device\",\"label\":\"Pixel 9\"},\"body\":\"Can you check?\",\"at\":1761680000000}],\"target\":{\"token\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YT1\",\"session\":\"0123456789abcdef01234567\",\"label\":\"Codex · garden\"}}]}",
     "{\"v\":1,\"type\":\"drawing\",\"title\":\"\"}",
     "{\"v\":1,\"type\":\"drawing\",\"title\":true}",
-    "{\"v\":1,\"type\":\"drawingScene\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"path\":\"attachments/abababababababababababababababababababababababababababababababab.png\"}"
+    "{\"v\":1,\"type\":\"drawingScene\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"path\":\"attachments/abababababababababababababababababababababababababababababababab.Excalidraw\"}"
   ]
 }

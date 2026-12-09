@@ -6,6 +6,10 @@
 import { randomBytes } from 'node:crypto';
 import { frameKey, signRequest } from '@penmoss/plugin-runner/grant';
 import { serveRunner } from '@penmoss/plugin-runner/serve';
+import { APP_HOST, APP_SCHEME } from './config';
+
+/** Where the app keeps its shipped plug-ins' files (protocol.ts serves them to frames). */
+const SHIPPED_PLUGINS = `${APP_SCHEME}://${APP_HOST}/plugins/`;
 
 /** The runner's scheme: privileged as standard and secure, so its frames get a real origin. */
 export const FRAME_SCHEME = 'penmoss-frame';
@@ -31,6 +35,10 @@ export async function serveFrame(request: Request): Promise<Response> {
 export async function signFrame(
   asked: unknown,
 ): Promise<{ readonly url: string; readonly token: string } | null> {
+  // A shipped plug-in's files load only from the app's own `plugins/` (P11).
+  const assets = (asked as { assets?: unknown } | null)?.assets;
+  if (assets !== undefined && !(typeof assets === 'string' && assets.startsWith(SHIPPED_PLUGINS)))
+    return null;
   const signed = await signRequest(await launchKey(), asked);
   return signed ? { url: `${FRAME_URL}?${signed.query}`, token: signed.token } : null;
 }

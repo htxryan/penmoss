@@ -4,6 +4,7 @@
  * static files).
  */
 import pages from '@penmoss/plugin-pages/manifest';
+import excalidraw from '@penmoss/plugin-excalidraw/manifest';
 import { PAGE_TEMPLATES } from '@penmoss/plugin-pages/templates';
 import { parseManifest, describeProblems, type Manifest } from './manifest';
 
@@ -15,10 +16,13 @@ function shipped(json: unknown): Manifest {
 }
 
 /** Every shipped plug-in, in the order Settings lists them. */
-export const SHIPPED: readonly Manifest[] = [shipped(pages)];
+export const SHIPPED: readonly Manifest[] = [shipped(pages), shipped(excalidraw)];
 
 /** Pages' id (PEN-297). */
 export const PAGES_ID = 'app.penmoss.pages';
+
+/** Excalidraw's id (PEN-296 T11): drawings, a block type. */
+export const EXCALIDRAW_ID = 'app.penmoss.excalidraw';
 
 /** A start for a new item of a shipped kind: its name and first files. */
 export interface ShippedTemplate {

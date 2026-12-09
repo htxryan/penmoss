@@ -54,13 +54,16 @@ export function resolveAsset(root: string, pathname: string): string | null {
 }
 
 /** Headers every response carries; pages also get the CSP. */
-function securityHeaders(type: string): Record<string, string> {
+function securityHeaders(type: string, pathname: string): Record<string, string> {
   const headers: Record<string, string> = {
     'Content-Type': type,
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'no-referrer',
     'Cache-Control': 'no-cache',
   };
+  // A shipped plug-in's files load by URL into its frames (P11), whose origin is opaque: they
+  // are the app's own public files, readable from any origin, and nothing else is.
+  if (pathname.startsWith('/plugins/')) headers['Access-Control-Allow-Origin'] = '*';
   if (type.startsWith('text/html')) {
     headers['Content-Security-Policy'] = contentSecurityPolicy(FRAME_ORIGIN);
   }
@@ -91,5 +94,5 @@ export async function serveAsset(root: string, request: Request): Promise<Respon
   }
   const type = TYPES[extname(file).toLowerCase()] ?? 'application/octet-stream';
   const body = request.method === 'HEAD' ? null : await readFile(file);
-  return new Response(body, { status: 200, headers: securityHeaders(type) });
+  return new Response(body, { status: 200, headers: securityHeaders(type, url.pathname) });
 }

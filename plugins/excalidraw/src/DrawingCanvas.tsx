@@ -1,6 +1,6 @@
 /**
- * Excalidraw as Penmoss draws with it (PEN-28, A1370; PEN-189): the one canvas the Mac's drawing
- * editor (DrawingDialog, under its own bar) and Android's (under the app's top bar) both show. It
+ * Excalidraw as Penmoss draws with it (PEN-28, A1370; PEN-189): the one canvas the Excalidraw
+ * plug-in's block editor shows (PEN-296 T11), under the app's own bar on the Mac and on Android. It
  * follows the app's light or dark mode, offers only drawing (no opening a file, no image tool, no
  * theme toggle, no libraries, no collaboration and no AI), and reports how many shapes it has
  * (`onShapes`), which each editor shows to assistive technology and tests. scene.ts's
@@ -13,11 +13,11 @@ import type {
   ExcalidrawInitialDataState,
 } from '@excalidraw/excalidraw/types';
 import { useEffect, useState } from 'react';
-import './drawing.css';
+import './canvas.css';
 
-/** The app's mode as shown now (`data-mode` on `<html>`, set by the theme, T28). */
+/** The app's mode as the frame shows it now (`data-theme` on `<html>`, set by the runner). */
 function darkNow(): boolean {
-  return document.documentElement.getAttribute('data-mode') === 'dark';
+  return document.documentElement.getAttribute('data-theme') === 'dark';
 }
 
 /** Follows the app's light or dark mode while the editor is open. */
@@ -27,7 +27,7 @@ function useDark(): boolean {
     const observer = new MutationObserver(() => setDark(darkNow()));
     observer.observe(document.documentElement, {
       attributes: true,
-      attributeFilter: ['data-mode'],
+      attributeFilter: ['data-theme'],
     });
     return () => observer.disconnect();
   }, []);

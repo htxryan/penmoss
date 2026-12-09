@@ -10,11 +10,6 @@
  */
 export const DRAWING_ALT = 'Excalidraw Diagram';
 
-/** The editor's title: a new drawing's, or one opened again. */
-export function drawingTitle(isNew: boolean): string {
-  return `${isNew ? 'New' : 'Edit'} ${DRAWING_ALT}`;
-}
-
 /** A drawing whose scene file this device doesn't have yet. */
 export function drawingMissing(device: 'Mac' | 'phone'): string {
   return `This drawing's file isn't on this ${device} yet`;

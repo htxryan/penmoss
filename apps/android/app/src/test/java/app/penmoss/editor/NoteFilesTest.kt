@@ -293,7 +293,10 @@ class NoteFilesTest {
 
         page(controller, DrawingFromEditor.SceneWanted("n", scenePath))
         waitFor { sent.any { it is DrawingToEditor.Scene } }
-        assertEquals(DrawingToEditor.Scene("n", scenePath, String(scene)), sent.last { it is DrawingToEditor.Scene })
+        assertEquals(
+            DrawingToEditor.Scene("n", scenePath, java.util.Base64.getEncoder().encodeToString(scene)),
+            sent.last { it is DrawingToEditor.Scene },
+        )
 
         val missing = "attachments/${"7".repeat(64)}.excalidraw"
         page(controller, DrawingFromEditor.SceneWanted("n", missing))
