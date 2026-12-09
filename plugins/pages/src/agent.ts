@@ -10,7 +10,8 @@ export const PAGE_GUIDE = `A page is a small web app kept in the notebook as one
 - Keep everything the page loads in its own files: copy a library into the page (lib/chart.js) rather than loading it from a CDN. Name files by relative paths (app.js, css/style.css), never absolute ones.
 - A page reaches only the hosts page.json's network names, and only once the person allows it; it can't load anything else from the internet.
 - window.penmoss gives a page the notebook's data page.json asks for, once the person allows it: penmoss.bases.query(baseId, view?) and penmoss.bases.watch(baseId, onRows) ("bases"), penmoss.notes.search(text) and penmoss.notes.read(noteId) ("notes"), penmoss.tags.list() ("tags"). A call it wasn't allowed rejects with an error named NotAllowed: show the person what to allow instead of failing silently. penmoss.storage.set(value) and get() keep the page's own data.
-- Change one file at a time with edit_page_file, then run check_page: it lists files the page names but doesn't have, and hosts it loads that page.json doesn't ask for.`;
+- Change one file at a time with edit_page_file, then run check_page: it lists files the page names but doesn't have, and hosts it loads that page.json doesn't ask for.
+- A comment on the page may be on lines of a file or on an element of it: its thread's on says which file, the lines now, or the element's CSS selector and text. Change that place, then reply to say what you changed.`;
 
 /** check_page: what a page names that it doesn't have. Runs in QuickJS, on the page's files. */
 export const CHECK_PAGE = `// check_page (Pages, PEN-296 T5): what a page names that it doesn't have.

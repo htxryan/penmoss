@@ -12,7 +12,7 @@ A plug-in adds a kind of item to your notebooks, or a kind of block to your note
 
 1. Choose **New Page…** in a folder's menu.
 2. In **Describe It**, say what the page should be, for example "a five-day weather forecast for Austin".
-3. In **Send To…**, pick an agent session, then **Create Page**. The agent builds the page while you watch. Ask it for changes in a comment on the page.
+3. In **Send To…**, pick an agent session, then **Create Page**. The agent builds the page while you watch. Ask it for changes in a comment on the page, on lines you select in **Source**, or on an element you pick with **Comment on an Element**.
 
 Leave **Describe It** empty to write the page yourself in **Source**. To start an agent session, see [Agents](/docs/agents/).
 

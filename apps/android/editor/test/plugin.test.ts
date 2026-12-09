@@ -222,6 +222,46 @@ describe('the plug-in page', () => {
     ]);
     // Data it wasn't given is refused, as on every platform.
     expect((await call(port, 5, 'frames.page')).error?.code).toBe('not_allowed');
+
+    // On a file's lines (PEN-297 T8): the sheet's composer says where, and opens as it is.
+    await call(port, 6, 'comments.compose', { file: 'card.md', from: 0, to: 3 });
+    expect(sent.filter((m) => m.type === 'commentDraft').at(-1)).toMatchObject({
+      kind: 'range',
+      quote: 'Second',
+      place: 'card.md, line 1',
+    });
+    expect(sent.filter((m) => m.type === 'ui').at(-1)).toEqual({
+      v: 1,
+      type: 'ui',
+      noteId: NOTE,
+      action: 'compose',
+      placed: true,
+    });
+    send({ v: 1, type: 'commentCreate', noteId: NOTE, body: 'Longer?', target: null });
+    await vi.waitFor(() =>
+      expect(sent.filter((m) => m.type === 'comments').at(-1)).toMatchObject({
+        threads: [{ kind: 'range', quote: 'Second', place: 'card.md, line 1' }],
+      }),
+    );
+    // Picked in the sheet to be shown: the viewer hears where it is.
+    const listed = sent.filter((m) => m.type === 'comments').at(-1) as unknown as {
+      threads: readonly { id: string }[];
+    };
+    const shown = new Promise<unknown>((resolve) => {
+      port.onmessage = (event: MessageEvent<{ event?: string; data?: unknown }>) => {
+        if (event.data.event === 'comments.show') resolve(event.data.data);
+      };
+    });
+    send({
+      v: 1,
+      type: 'commentActive',
+      noteId: NOTE,
+      threadId: listed.threads[0]!.id,
+      reveal: true,
+    });
+    expect(await shown).toMatchObject({
+      place: { file: 'card.md', label: 'card.md, line 1', lines: { from: 1, to: 1 } },
+    });
   });
 
   it('lists and writes whole-item comments for the Comments sheet', () => {

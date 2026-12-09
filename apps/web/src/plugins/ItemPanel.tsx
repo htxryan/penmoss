@@ -17,12 +17,16 @@ import { panelTabPref } from '../notes/panel-tabs';
 import { usePaneWidth } from '../notes/panel-mode';
 import { usePaneSize } from '../shell/pane-widths';
 import { useNoteFolders } from '../workspace/tree';
+import type { CommentsDraft } from '../notes/CommentsPanel';
 import { PluginFrame } from './frame/PluginFrame';
 
 /** What the item's frames ask of the panel: open a tab, write a comment, show a thread. */
 export interface ItemPanelControl {
-  readonly openComments: (draft: boolean) => void;
+  /** Opens Comments, writing a thread on the item (true) or on part of it (PEN-297 T8). */
+  readonly openComments: (draft: CommentsDraft) => void;
   readonly revealThread: (thread: string) => void;
+  /** Calls back when a thread is picked in Comments to be shown (its lines, its element). */
+  readonly onShowThread: (listener: (thread: string) => void) => () => void;
 }
 
 export function ItemColumns({
@@ -32,6 +36,7 @@ export function ItemColumns({
   open,
   plugin,
   children,
+  noun,
   controlRef,
 }: {
   readonly id: string;
@@ -40,6 +45,8 @@ export function ItemColumns({
   readonly open: OpenNote;
   readonly plugin: RegisteredPlugin | null;
   readonly children: ReactNode;
+  /** What the item is, for the Comments tab's words (“page”). */
+  readonly noun?: string;
   /** Filled in for the viewer's comment calls. */
   readonly controlRef?: { current: ItemPanelControl | null };
 }) {
@@ -51,7 +58,8 @@ export function ItemColumns({
   const [tab, setTab] = useState<SidePanelTab>(inTab.panelTab);
   const [tabFocus, setTabFocus] = useState(0);
   const [activeThread, setActiveThread] = useState<string | null>(null);
-  const [noteDraft, setNoteDraft] = useState(false);
+  const [noteDraft, setNoteDraft] = useState<CommentsDraft>(false);
+  const [showers] = useState(() => new Set<(thread: string) => void>());
   const [addingTag, setAddingTag] = useState(false);
   const [stats] = useState(() => new NoteStats());
   const threads = useThreads(open.replica);
@@ -119,18 +127,22 @@ export function ItemColumns({
     if (!controlRef) return;
     controlRef.current = {
       openComments: (draft) => {
-        if (draft) setNoteDraft(true);
+        if (draft) setNoteDraft(draft);
         openRef.current('comments');
       },
       revealThread: (thread) => {
         setActiveThread(thread);
         openRef.current('comments');
       },
+      onShowThread: (listener) => {
+        showers.add(listener);
+        return () => showers.delete(listener);
+      },
     };
     return () => {
       controlRef.current = null;
     };
-  }, [controlRef]);
+  }, [controlRef, showers]);
   const shownTab = showPanel ? tab : null;
   return (
     <div
@@ -161,9 +173,14 @@ export function ItemColumns({
         onAddingTag={setAddingTag}
         threads={threads}
         activeThread={activeThread}
-        onActiveThread={(thread) => setActiveThread(thread)}
+        onActiveThread={(thread, reveal) => {
+          setActiveThread(thread);
+          // Its quote was chosen: the viewer shows its lines or element (PEN-297 T8).
+          if (thread && reveal) for (const show of showers) show(thread);
+        }}
         noteDraft={noteDraft}
         onNoteDraftDone={() => setNoteDraft(false)}
+        {...(noun ? { noun } : {})}
         floatingThread={null}
         extraTabs={panels}
       />

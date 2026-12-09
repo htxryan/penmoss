@@ -5,10 +5,12 @@
  */
 import {
   isNoteThread,
+  itemPlaceLabel,
   orderThreads,
   readThreads,
   type CommentAuthor,
   type CommentDelivery,
+  type ItemPlaceNow,
   type ThreadData,
 } from '@penmoss/model/comments';
 import type * as Y from '@y/y';
@@ -24,7 +26,12 @@ const authorView = (author: CommentAuthor): AuthorView => ({
   label: author.label,
 });
 
-export function threadView(thread: ThreadData, orphaned: boolean): ThreadView {
+export function threadView(
+  thread: ThreadData,
+  orphaned: boolean,
+  /** Where a thread on a plug-in item's file is now (PEN-297 T8). */
+  item?: ItemPlaceNow,
+): ThreadView {
   // On the note as a whole (T52 item 5): no passage, so never orphaned.
   const note = isNoteThread(thread);
   const comments: CommentView[] = thread.comments
@@ -37,10 +44,13 @@ export function threadView(thread: ThreadData, orphaned: boolean): ThreadView {
       ...(comment.edited !== undefined ? { edited: comment.edited } : {}),
       ...(comment.removed ? { removed: true as const } : {}),
     }));
+  // On a file's lines, or an element (its quote is only its tag: nothing to show).
+  const place = thread.place && item ? itemPlaceLabel(thread.place, item) : null;
   return {
     id: thread.id,
     status: thread.status,
-    quote: thread.quote,
+    quote: place && thread.place?.element ? '' : thread.quote,
+    ...(place ? { place } : {}),
     orphaned: note ? false : orphaned,
     kind: note ? 'note' : thread.anchor?.to ? 'range' : 'point',
     created: thread.created,
@@ -66,6 +76,6 @@ export function phoneThreads(doc: Y.Doc): {
 } {
   const threads = orderThreads(doc, readThreads(doc))
     .filter((each) => COMMENT_ID.test(each.thread.id))
-    .map((each) => threadView(each.thread, each.anchor.orphaned));
+    .map((each) => threadView(each.thread, each.anchor.orphaned, each.item));
   return { open: threads.filter((thread) => thread.status === 'open').length, threads };
 }

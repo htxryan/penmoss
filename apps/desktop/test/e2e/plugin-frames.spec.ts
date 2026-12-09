@@ -186,6 +186,35 @@ test('a page shows in Pages’ frame, and a hostile plug-in finds every way out 
     timeout: 15_000,
   });
   await expect(ask).toHaveCount(0);
+
+  // Comments on its parts (PEN-297 T8): an element picked on the preview, then lines in Source;
+  // the Comments panel names each, and shows the element outlined when its place is chosen.
+  await pages.getByTestId('page-comment-element').click();
+  await expect(pages.getByTestId('page-picking')).toBeVisible();
+  const beans = shown.getByRole('heading', { name: 'Beans' });
+  await beans.hover();
+  await expect(shown.locator('[data-penmoss="outline"]')).toHaveCount(1);
+  await beans.click();
+  const comments = page.getByTestId('comments-panel');
+  await expect(comments.getByTestId('comment-item-draft')).toContainText('Element: “Beans”');
+  await comments.getByTestId('comment-new').fill('Make it bigger.');
+  await comments.getByTestId('comment-new-send').click();
+  await expect(comments.getByTestId('comment-place')).toHaveText('Element: “Beans”');
+  await comments.getByTestId('comment-place').click();
+  await expect(shown.locator('[data-penmoss="outline"]')).toHaveCount(1);
+  await holdForProof(page);
+  await pages.getByTestId('page-file-tab').filter({ hasText: 'index.html' }).click();
+  await pages.locator('.cm-line').first().click();
+  await page.keyboard.press('Home');
+  await page.keyboard.press('Shift+End');
+  await pages.getByTestId('page-comment-lines').click();
+  await expect(comments.getByTestId('comment-item-draft')).toContainText('index.html, line 1');
+  await comments.getByTestId('comment-new').fill('A subtitle?');
+  await comments.getByTestId('comment-new-send').click();
+  await expect(comments.getByTestId('comment-place')).toHaveCount(2);
+  await expect(pages.getByTestId('page-comment-marker').first()).toBeVisible();
+  await holdForProof(page);
+
   // Nothing went wrong showing it (the hostile frame's refusals, below, are logged by design).
   expect(errors).toEqual([]);
 

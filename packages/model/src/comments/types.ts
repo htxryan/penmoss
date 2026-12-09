@@ -99,13 +99,25 @@ export interface AnchorContext {
  * at the note's start, so apps from before T52 show it as before; those apps list it among the
  * others, and these first.
  */
-export type ThreadScope = 'note';
+export type ThreadScope = 'note' | 'item';
+
+/**
+ * Where a thread on a plug-in item's file is (PEN-297 T8, `scope: 'item'`): the file, and for a
+ * thread on an element of the page it renders, the element's CSS selector and its text when
+ * picked (P8). Its `anchor` is in the file's text: the lines it is on, or the element's tag.
+ */
+export interface ItemPlace {
+  readonly file: string;
+  readonly element?: { readonly selector: string; readonly text: string };
+}
 
 export interface ThreadData {
   readonly id: string;
   readonly anchor: CommentAnchor | null;
   readonly quote: string;
   readonly scope?: ThreadScope;
+  /** A thread on an item's file: which, and the element (`scope: 'item'`). */
+  readonly place?: ItemPlace;
   /** Where it was when it was made (threads from before T52 have none). */
   readonly context?: AnchorContext;
   readonly status: ThreadStatus;

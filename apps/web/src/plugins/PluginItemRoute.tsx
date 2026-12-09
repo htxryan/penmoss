@@ -432,6 +432,7 @@ function ItemPage({
           title={title}
           open={open}
           plugin={registry.get(info.pluginId) ?? null}
+          noun={info.name.toLowerCase()}
           controlRef={panelRef}
         >
           {children}

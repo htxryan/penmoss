@@ -165,7 +165,8 @@ internal fun PluginItemView(
                         is FromPlugin.OpenLink -> if (page.link == null) page.link = own.url
                         is FromPlugin.Compose -> {
                             page.comments = true
-                            controller.comments.startDraft(DraftSource.NOTE)
+                            // Lines or an element (PEN-297 T8): the page sent that draft already.
+                            if (!own.placed) controller.comments.startDraft(DraftSource.NOTE)
                         }
                         is FromPlugin.Reveal -> {
                             page.comments = true

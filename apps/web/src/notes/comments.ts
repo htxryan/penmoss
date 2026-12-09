@@ -23,6 +23,7 @@ import {
   type CommentTarget,
   type PlacedThread,
   type ThreadData,
+  type ItemDraft,
 } from '@penmoss/model/comments';
 import { failGoneDeliveries, type AgentSession } from '@penmoss/model/agent-sessions';
 import type { Yjs14Replica } from '@penmoss/model/yjs14';
@@ -156,6 +157,30 @@ export function startThread(
   return id;
 }
 
+/** Starts a thread on lines or an element of a plug-in item's file (PEN-297 T8); its id. */
+export function startItemThread(
+  replica: Yjs14Replica,
+  draft: ItemDraft,
+  body: string,
+  author: CommentAuthor,
+  target: CommentTarget | null,
+): string {
+  const id = ulid();
+  createThread(replica.doc, {
+    id,
+    anchor: draft.anchor,
+    quote: draft.quote,
+    scope: 'item',
+    place: draft.place,
+    author,
+    at: Date.now(),
+    comment: { id: ulid(), body },
+    ...(target ? { target } : {}),
+  });
+  if (target) markTargetWaiting(replica, id);
+  return id;
+}
+
 /** Starts a thread on the note as a whole (T52 item 5): no passage, listed first; its id. */
 export function startNoteThread(
   replica: Yjs14Replica,
@@ -180,7 +205,7 @@ export function startNoteThread(
  * the text. A thread on the note as a whole, or one whose text was deleted, opens in the list.
  */
 export const floats = (placed: PlacedThread): boolean =>
-  !isNoteThread(placed.thread) && !placed.anchor.orphaned;
+  !isNoteThread(placed.thread) && !placed.item && !placed.anchor.orphaned;
 
 /** Adds Ryan's reply; true when the thread is sent to an agent session and now waits for it. */
 export function reply(

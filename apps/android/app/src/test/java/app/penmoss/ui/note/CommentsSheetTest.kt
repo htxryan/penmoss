@@ -91,6 +91,7 @@ class CommentsSheetTest {
         draft: CommentDraft? = null,
         editable: Boolean = true,
         sendTo: SendToUi = SendToUi(),
+        noun: String = "note",
     ) {
         compose.setContent {
             PenmossTheme {
@@ -113,6 +114,7 @@ class CommentsSheetTest {
                     onDismiss = { calls += "dismiss" },
                     now = now,
                     onNewNoteComment = { calls += "newNote" },
+                    noun = noun,
                 )
             }
         }
@@ -271,6 +273,45 @@ class CommentsSheetTest {
         compose.onNodeWithText("At the start of the note").assertDoesNotExist()
         compose.onNodeWithTag("commentNewNote").assertTextEquals("Add Note Comment").performClick()
         assertEquals(listOf("newNote"), calls)
+    }
+
+    /**
+     * PEN-297 T8: on a page, threads on its lines and elements say where they are, a quote of
+     * lines reads as code, deleted lines say so with the quote struck out, and the page as a
+     * whole is the page's.
+     */
+    @Test
+    fun aPagesThreadsSayWhereTheyAre() {
+        fun onPage(id: String, quote: String, place: String, orphaned: Boolean = false) = CommentThread(
+            id, ThreadStatus.OPEN, quote, orphaned = orphaned, range = true, created = 0, author = you,
+            comments = listOf(CommentEntry("C$id", you, "Look here", 0)), place = place,
+        )
+        val whole = CommentThread(
+            "P0", ThreadStatus.OPEN, "", orphaned = false, range = false, created = 0, author = you,
+            comments = listOf(CommentEntry("CP0", you, "Bluer", 0)), note = true,
+        )
+        val threads = listOf(
+            whole,
+            onPage("P1", "const city = \"Austin\";", "app.js, lines 2–3"),
+            onPage("P2", "", "Element: “Rain This Week”"),
+            onPage("P3", "draw();", "app.js", orphaned = true),
+        )
+        show(state = CommentsState(threads, open = 4, active = null, known = true), noun = "page")
+        compose.onNodeWithTag("commentQuote-P0").assertTextContains("The page as a whole")
+        compose.onNodeWithTag("commentQuote-P1").assertTextContains("app.js, lines 2–3")
+        compose.onNodeWithTag("commentQuote-P1").assertTextContains("const city = \"Austin\";")
+        compose.onNodeWithTag("commentQuote-P2").assertTextContains("Element: “Rain This Week”")
+        compose.onNodeWithTag("commentQuote-P3").assertTextContains("app.js: the lines this was on were deleted")
+        compose.onNodeWithTag("commentNewNote").assertTextEquals("Add Page Comment")
+        compose.onNodeWithTag("commentQuote-P1").performClick()
+        assertEquals(listOf("select P1"), calls)
+    }
+
+    @Test
+    fun aDraftOnAPagesLinesSaysWhere() {
+        show(draft = CommentDraft("fetchForecast(city, days);", range = true, place = "app.js, line 3"), noun = "page")
+        compose.onNode(hasText("app.js, line 3") and hasAnyAncestor(hasTestTag("commentComposer"))).assertExists()
+        compose.onNode(hasText("fetchForecast(city, days);") and hasAnyAncestor(hasTestTag("commentComposer"))).assertExists()
     }
 
     @Test

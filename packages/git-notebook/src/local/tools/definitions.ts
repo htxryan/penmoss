@@ -1214,6 +1214,7 @@ export function commentToolDefinitions(): readonly ToolDefinition[] {
         'status is open by default; resolved threads are kept for good. sentToMe lists the threads the user sent to you (to this agent, across notes). ' +
         'On one note threads on the note as a whole (kind "note") come first, then the rest in the order of the text, orphans last (their text was deleted; the quote stays). ' +
         'Each says where it is now (position: the text there, whether it still matchesQuote, the headings it is under, its block number; for an orphan, whether it was found again by its text and how). ' +
+        'On a page, a thread on lines of one of its files or on an element of it says so in on: file, lines (first and last, now) or linesDeleted, element (its CSS selector and text) and where (as the app words it). ' +
         'Each thread is a summary (its quote, state, how many comments and who wrote the last): read one with read_comment_thread for its comments.',
       inputSchema: object({
         id: { ...THREAD_NOTE, description: 'Only this note’s threads (all notes without it).' },
@@ -1235,6 +1236,7 @@ export function commentToolDefinitions(): readonly ToolDefinition[] {
         'position is where it is now: text (a range’s text there now), matchesQuote, headings (outermost first), block (the nth block of text) and paragraph (that block’s text now); ' +
         'found is "anchor", or for a thread whose text was deleted "refound" (found again by its quote and the text around it; how: exact, exact-context, fuzzy or context, with similarity) or "lost". ' +
         'context is where it was when it was made: the text just before and after it, its headings, block and paragraph then. read_note gives the whole note. ' +
+        'On a page, on gives a thread’s file, its lines now (or linesDeleted) and their text, or its element (CSS selector and text, as picked on the page); change the page with edit_page_file. ' +
         'Reading a thread the user sent to you tells them you have seen it.',
       inputSchema: object({ id: THREAD_NOTE, threadId: THREAD }, ['id', 'threadId']),
       write: false,

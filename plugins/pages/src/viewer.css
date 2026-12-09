@@ -270,3 +270,47 @@ body {
 .quiet {
   color: var(--pm-muted);
 }
+/* Comments (PEN-297 T8): Comment on an Element beside the strip, Comment in Source's bar, and
+   a marker in the gutter at each thread's first line. */
+.strip-row {
+  flex: none;
+  display: flex;
+  align-items: stretch;
+  border-top: 1px solid var(--pm-border);
+}
+.strip-row .strip {
+  flex: 1;
+  border-top: 0;
+}
+.text-btn {
+  flex: none;
+  padding: 0 12px;
+  border: 0;
+  border-left: 1px solid var(--pm-border-soft);
+  background: none;
+  color: var(--pm-fg);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.text-btn:hover {
+  background: var(--pm-hover);
+}
+.text-btn:disabled {
+  color: var(--pm-muted);
+  cursor: default;
+  background: none;
+}
+.text-btn[hidden] {
+  display: none;
+}
+.comment-marker,
+.comment-marker-space {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+}
+.comment-marker {
+  border-radius: 5px 5px 5px 1px;
+  background: var(--pm-accent);
+}

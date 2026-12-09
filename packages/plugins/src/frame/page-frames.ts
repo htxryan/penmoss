@@ -96,6 +96,23 @@ async function pageFiles(platform: FramePlatform, doc: Y.Doc): Promise<[string, 
   return files;
 }
 
+/** An element the page picked, as the viewer gets it to comment on. */
+interface Picked {
+  readonly selector: string;
+  readonly text: string;
+  /** Its opening tag as the page has it, to find it in the source. */
+  readonly tag: string;
+}
+
+function pickedOf(value: unknown): Picked | null {
+  if (!value || typeof value !== 'object') return null;
+  const { selector, text, tag } = value as Record<string, unknown>;
+  if (typeof selector !== 'string' || typeof text !== 'string' || typeof tag !== 'string') {
+    return null;
+  }
+  return { selector: selector.slice(0, 500), text: text.slice(0, 200), tag: tag.slice(0, 500) };
+}
+
 /**
  * The `frames.page` call for a viewer, and `dispose`, which ends every page frame it made. Each
  * page's problems (errors, refused requests) reach the viewer as `page.problem` events.
@@ -115,7 +132,36 @@ export function pageFrames(options: {
   let asking: Promise<void> | null = null;
   const allowedNow = (): PageAsks =>
     access ? allowedOf(pageAsks(options.doc), access.grant()) : NO_ASKS;
+  // The page frame shown last, and a pick waiting for it (Comment on an Element, PEN-297 T8).
+  let current: StartedFrame | null = null;
+  let picking: ((picked: Picked | null) => void) | null = null;
   const handlers: Record<string, Handler> = {
+    /** Comment on an Element: the page picks one; null when cancelled. */
+    'frames.pick': () => {
+      if (!current) throw new FrameError('failed', 'The page isn’t showing.');
+      picking?.(null);
+      current.emit('page.pick', {});
+      // The element is in the page's entry: its file, for a thread on it.
+      const file = entryOf(options.doc);
+      return new Promise<(Picked & { file: string }) | null>((resolve) => {
+        picking = (picked) => resolve(picked ? { ...picked, file } : null);
+      });
+    },
+    'frames.unpick': () => {
+      current?.emit('page.unpick', {});
+      picking?.(null);
+      picking = null;
+      return null;
+    },
+    /** Shows a thread's element in the page, outlined for a moment. */
+    'frames.outline': (params) => {
+      const selector = (params as { selector?: unknown } | null)?.selector;
+      if (typeof selector !== 'string' || selector.length > 500) {
+        throw new FrameError('bad_request', 'selector must be text');
+      }
+      current?.emit('page.outline', { selector });
+      return null;
+    },
     'frames.page': async (params) => {
       if (!options.allowed) {
         throw new FrameError('not_allowed', 'It needs Show Content of Its Own.');
@@ -151,10 +197,21 @@ export function pageFrames(options: {
         },
         onStarted: (frame) => {
           page = frame;
+          current = frame;
+          // A pick on the page this one replaced ends unanswered.
+          picking?.(null);
+          picking = null;
         },
         handlers: {
           ...storageHandlers(options.doc),
           ...data.handlers,
+          'page.picked': (params) => {
+            if (page !== current) return null;
+            const answer = picking;
+            picking = null;
+            answer?.(pickedOf(params));
+            return null;
+          },
           'frame.problem': (problem) => {
             options.viewer()?.emit('page.problem', problem);
             return null;

@@ -5,6 +5,7 @@
  * window with its token, takes the port and files the host answers with, turns the files into
  * blob: URLs, writes the entry page into its own document, and gives the page `window.penmoss`.
  */
+import { installPicker } from './picker';
 import { dirOf, resolveRef, typeOf } from './paths';
 import {
   API_VERSION,
@@ -55,6 +56,8 @@ async function start(data: Start, port: MessagePort): Promise<void> {
   const urls = new UrlMap(files);
   const root = new URL('./', location.href);
   const bridge = makeBridge(port, data);
+  // A page's Comment on an Element (PEN-297 T8): the runner picks, never the page's own code.
+  if (data.kind === 'page') installPicker(bridge);
   patchRuntime(urls, root);
   Object.defineProperty(window, 'penmoss', { value: bridge, configurable: false, writable: false });
   open(data.entry);

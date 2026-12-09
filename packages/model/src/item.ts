@@ -93,6 +93,11 @@ function asAttachment(value: unknown): ItemAttachment | null {
 }
 
 /** The text node of a text file, or null when the path holds none (or an attachment). */
+/** A text file's node (its Y text), for anchors in it (PEN-297 T8); null for any other. */
+export function itemFileNode(doc: Y.Doc, path: string): Y.Node | null {
+  return itemTextNode(doc, path);
+}
+
 function itemTextNode(doc: Y.Doc, path: string): Y.Node | null {
   const value: unknown = doc.get(ITEM_FILES).getAttr(path);
   return value instanceof Y.Node ? value : null;

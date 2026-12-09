@@ -4,6 +4,7 @@
  * Source). The preview opens again 400 ms after the files stop changing, where it was scrolled,
  * and a strip under it lists the page's errors and refused requests.
  */
+import type { ShownThread } from './comments';
 import type { FileEvent } from './live';
 import { Source } from './source';
 import { el } from './ui';
@@ -31,6 +32,7 @@ const MAX_PROBLEMS = 20;
 const root = document.getElementById('pages')!;
 const stage = document.getElementById('stage')!;
 const strip = document.getElementById('problems')!;
+const pickButton = document.getElementById('pick') as HTMLButtonElement;
 
 let shown: HTMLIFrameElement | null = null;
 let scroll: { x: number; y: number } | null = null;
@@ -38,8 +40,17 @@ let desktop = false;
 let problems: Problem[] = [];
 /** The sites the page shown may reach (PEN-297 T7); none: sealed. */
 let reaches: readonly string[] = [];
+/** Comment on an Element is waiting for a click on the page (PEN-297 T8). */
+let picking = false;
 
 function drawProblems(): void {
+  pickButton.textContent = picking ? 'Cancel' : 'Comment on an Element';
+  if (picking) {
+    strip.replaceChildren(
+      el('span', { 'data-testid': 'page-picking' }, 'Choose an element on the page to comment on.'),
+    );
+    return;
+  }
   if (problems.length === 0) {
     const access = reaches.length ? `Reaches ${reaches.join(', ')}` : 'Sealed';
     strip.replaceChildren(el('span', { class: 'quiet' }, `${access} · No Problems`));
@@ -160,6 +171,75 @@ penmoss.on('item.view', (data) => {
 new ResizeObserver(fit).observe(stage);
 
 const source = new Source(document.getElementById('source')!, penmoss, reloadSoon);
+
+/**
+ * Comment on an Element (PEN-297 T8): the page outlines what the pointer is over, a click or a
+ * tap picks it, and the app's Comments opens on it. Esc or Cancel stops.
+ */
+async function commentOnElement(): Promise<void> {
+  if (picking) return;
+  if (root.dataset['view'] === 'source') {
+    void penmoss.call('ui.toast', { text: 'Show the Preview to choose an element.' });
+    return;
+  }
+  picking = true;
+  drawProblems();
+  try {
+    const picked = (await penmoss.call('frames.pick')) as {
+      selector: string;
+      text: string;
+      tag: string;
+      file: string;
+    } | null;
+    if (picked) {
+      const { file, ...element } = picked;
+      await penmoss.call('comments.compose', { file, element });
+    }
+  } catch (error) {
+    void penmoss.call('ui.toast', {
+      text: error instanceof Error ? error.message : String(error),
+      tone: 'error',
+    });
+  } finally {
+    picking = false;
+    drawProblems();
+  }
+}
+const stopPicking = () => {
+  if (picking) void penmoss.call('frames.unpick').catch(() => undefined);
+};
+pickButton.addEventListener('click', () => (picking ? stopPicking() : void commentOnElement()));
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && picking) stopPicking();
+});
+penmoss.on('command', (data) => {
+  if ((data as { id?: unknown }).id === 'comment-element') void commentOnElement();
+});
+
+/** A thread picked in the app's Comments: its lines in Source, its element outlined. */
+penmoss.on('comments.show', (data) => {
+  const { place } = data as { place: ShownThread['place'] };
+  if (!place) return;
+  if (place.element && root.dataset['view'] !== 'source') {
+    void penmoss
+      .call('frames.outline', { selector: place.element.selector })
+      .catch(() => undefined);
+  }
+  if (place.lines && (root.dataset['view'] !== 'preview' || !place.element)) {
+    void source.reveal(place.file, place.lines);
+  }
+});
+
+/** The item's threads, for Source's markers; none, and no Comment, without the permission. */
+async function readThreads(): Promise<void> {
+  try {
+    source.setThreads((await penmoss.call('comments.list')) as ShownThread[]);
+    pickButton.hidden = false;
+  } catch {
+    // Not allowed to comment here.
+  }
+}
+penmoss.on('comments', (data) => source.setThreads(data as ShownThread[]));
 penmoss.on('item.file.changed', (data) => source.heard(data as FileEvent));
 penmoss.on('item.files', () => {
   void source.refresh();
@@ -168,4 +248,5 @@ penmoss.on('item.files', () => {
 
 drawProblems();
 await Promise.all([show(), source.refresh()]);
+await readThreads();
 document.body.dataset['ready'] = 'yes';

@@ -4,6 +4,7 @@
  * starts with the plug-in's files and answers to the item's API, its comments and its page
  * frames. The web app's PluginFrame and Android's plug-in page both start frames here.
  */
+import type { ItemDraft } from './comments-api';
 import type { StartedFrame } from '@penmoss/plugin-runner/host';
 import type * as Y from '@y/y';
 import type { PluginGrant } from '../state';
@@ -41,7 +42,11 @@ type PluginFrameOptions = PluginFiles & {
   };
   readonly ui: UiActions;
   /** Opens the app's Comments to write a thread, or at a thread; false where they can't. */
-  readonly comments: { readonly compose: () => boolean; readonly reveal: (id: string) => boolean };
+  readonly comments: {
+    /** A thread on the item, or on lines or an element of it (`draft`, PEN-297 T8). */
+    readonly compose: (draft?: ItemDraft) => boolean;
+    readonly reveal: (id: string) => boolean;
+  };
   /** The frame started (again, after a reload). */
   readonly onStarted?: (frame: StartedFrame) => void;
   /** What its item's pages may reach on this device (Pages, PEN-297 T7); none without. */
@@ -49,9 +54,12 @@ type PluginFrameOptions = PluginFiles & {
 };
 
 /** The frame's runner URL, or null where frames can't run; `dispose` ends it. */
-export async function startPluginFrame(
-  options: PluginFrameOptions,
-): Promise<{ readonly url: string | null; readonly dispose: () => void }> {
+export async function startPluginFrame(options: PluginFrameOptions): Promise<{
+  readonly url: string | null;
+  /** Shows a thread the app's panel picked in the frame (its lines, its element). */
+  readonly showThread: (thread: string) => void;
+  readonly dispose: () => void;
+}> {
   const { platform, plugin, grant, item } = options;
   const api = itemApi(item.doc, options.ui, platform.store);
   const comments = commentsApi({
@@ -84,7 +92,7 @@ export async function startPluginFrame(
     });
     if (!signed) {
       dispose();
-      return { url: null, dispose: () => undefined };
+      return { url: null, showThread: () => undefined, dispose: () => undefined };
     }
     undo = platform.host().expect(signed.token, {
       start: {
@@ -105,7 +113,7 @@ export async function startPluginFrame(
         options.onStarted?.(frame);
       },
     });
-    return { url: signed.url, dispose };
+    return { url: signed.url, showThread: comments.show, dispose };
   } catch (error) {
     dispose();
     throw error;

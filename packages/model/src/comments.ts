@@ -33,6 +33,7 @@ export type {
   CommentDelivery,
   CommentTarget,
   DeliveryState,
+  ItemPlace,
   RelativePositionJson,
   ThreadData,
   ThreadStatus,
@@ -69,3 +70,5 @@ export {
 export type { PlacedThread } from './comments/anchors';
 export { anchorContext, locateThreads } from './comments/places';
 export type { ThreadPlace } from './comments/places';
+export { itemAnchor, itemPlaceLabel, resolveItemPlace, wholeLines } from './comments/item-places';
+export type { ItemDraft, ItemPlaceNow } from './comments/item-places';

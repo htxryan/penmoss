@@ -91,7 +91,8 @@ sealed interface FromPlugin {
     /** A link to open, once asked; a block editor's names its plug-in ([pluginId]) for the question. */
     data class OpenLink(override val noteId: String, val url: String, val pluginId: String? = null) : Ui
 
-    data class Compose(override val noteId: String) : Ui
+    /** Comments, to write a thread; [placed]: on lines or an element the page took already (PEN-297 T8). */
+    data class Compose(override val noteId: String, val placed: Boolean = false) : Ui
 
     data class Reveal(override val noteId: String, val thread: String) : Ui
 
@@ -221,7 +222,10 @@ object PluginProtocol {
                         put("url", message.url)
                         message.pluginId?.let { put("pluginId", it) }
                     }
-                    is FromPlugin.Compose -> put("action", "compose")
+                    is FromPlugin.Compose -> {
+                        put("action", "compose")
+                        if (message.placed) put("placed", true)
+                    }
                     is FromPlugin.Reveal -> {
                         put("action", "reveal")
                         put("thread", message.thread)
@@ -301,7 +305,14 @@ object PluginProtocol {
                             else -> return null
                         },
                     )
-                    "compose" -> FromPlugin.Compose(noteId)
+                    "compose" -> FromPlugin.Compose(
+                        noteId,
+                        when (val raw = value["placed"]) {
+                            null -> false
+                            is JsonPrimitive -> raw.takeIf { !it.isString && it.content == "true" }?.let { true } ?: return null
+                            else -> return null
+                        },
+                    )
                     "reveal" -> FromPlugin.Reveal(noteId, value.string("thread")?.takeIf { it.length <= 80 } ?: return null)
                     else -> null
                 }

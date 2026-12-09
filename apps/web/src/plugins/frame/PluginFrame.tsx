@@ -142,9 +142,9 @@ export function PluginFrame({
             },
           },
           comments: {
-            compose: () => {
+            compose: (draft) => {
               if (!panel?.current) return false;
-              panel.current.openComments(true);
+              panel.current.openComments(draft ?? true);
               return true;
             },
             reveal: (thread) => {
@@ -165,7 +165,12 @@ export function PluginFrame({
           started.dispose();
           return;
         }
-        dispose = started.dispose;
+        // A thread picked in Comments shows in the viewer: its lines, its element (PEN-297 T8).
+        const offShow = panel?.current?.onShowThread(started.showThread);
+        dispose = () => {
+          offShow?.();
+          started.dispose();
+        };
         setState(
           started.url
             ? { key, at: 'shown', url: started.url }

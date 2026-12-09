@@ -177,6 +177,58 @@ class PluginFrameInstrumentedTest {
         assertEquals(1, asked.size)
     }
 
+    /**
+     * PEN-297 T8 on the phone: Comment on an Element. The viewer asks the page to pick; a tap on
+     * the page's heading picks it (the runner's picker, in the page's own frame); the Comments
+     * draft says where (“Element: “Rain This Week””), and the thread written from it keeps that
+     * place, which the viewer is told when the thread is picked to be shown.
+     */
+    @Test
+    fun aTapPicksAPagesElementAndItsThreadSaysWhere() {
+        open("com.example.pagey", "com.example.pagey/card", mapOf("penmoss-plugin.json" to manifest("com.example.pagey", "[\"comments\",\"contentFrames\"]"), "viewer.html" to PICKING_VIEWER))
+        waitUntil("the page waiting for a pick", 60_000) { said.contains("picking") }
+        // A real tap on the heading, which fills the top of the page.
+        val density = instrumentation.targetContext.resources.displayMetrics.density
+        tap(120 * density, 60 * density)
+        waitUntil("the element picked", 30_000) { said.any { it.startsWith("picked ") } }
+        assertEquals("picked Rain This Week #title", said.first { it.startsWith("picked ") })
+        waitUntil("the draft on it", 30_000) { controller.comments.draft.value != null }
+        assertEquals("Element: “Rain This Week”", controller.comments.draft.value!!.place)
+
+        instrumentation.runOnMainSync { controller.comments.create("Make it bigger.", null) }
+        waitUntil("the thread listed", 30_000) { controller.comments.state.value.threads.isNotEmpty() }
+        val thread = controller.comments.state.value.threads.single()
+        assertEquals("Element: “Rain This Week”", thread.place)
+        assertEquals("Make it bigger.", thread.comments.single().body)
+
+        // Picked in the sheet to be shown: the viewer hears where it is.
+        instrumentation.runOnMainSync { controller.comments.setActive(thread.id, reveal = true) }
+        waitUntil("the viewer told", 30_000) { said.any { it.startsWith("shown ") } }
+        assertEquals("shown Element: “Rain This Week” #title", said.first { it.startsWith("shown ") })
+    }
+
+    /** A real tap at a point in the WebView, injected as the touchscreen's own input. */
+    private fun tap(x: Float, y: Float) {
+        val at = IntArray(2)
+        // Touch goes to the WebView once it has focus, as in DrawingInstrumentedTest.
+        instrumentation.runOnMainSync {
+            webView.requestFocus()
+            webView.getLocationOnScreen(at)
+        }
+        instrumentation.waitForIdleSync()
+        val down = SystemClock.uptimeMillis()
+        // Each event stamped as it is sent: one stamped ahead of the clock can be dropped.
+        val send = { action: Int ->
+            val event = android.view.MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, at[0] + x, at[1] + y, 0)
+            event.source = android.view.InputDevice.SOURCE_TOUCHSCREEN
+            instrumentation.sendPointerSync(event)
+            event.recycle()
+        }
+        send(android.view.MotionEvent.ACTION_DOWN)
+        SystemClock.sleep(80)
+        send(android.view.MotionEvent.ACTION_UP)
+    }
+
     private fun js(expression: String): String? {
         val done = java.util.concurrent.CountDownLatch(1)
         var result: String? = null
@@ -286,6 +338,47 @@ class PluginFrameInstrumentedTest {
             };
             window.penmoss.on('page.reload', () => void show());
             await show();
+            </script></body></html>
+        """.trimIndent()
+
+        /** A page whose heading fills its top. */
+        val PICKED_PAGE = """
+            <!doctype html><html><body style="margin:0">
+            <main><h1 id="title" style="margin:0;padding:40px;font-size:40px">Rain This Week</h1><p>Mon</p></main>
+            </body></html>
+        """.trimIndent()
+
+        /**
+         * A viewer allowed comments and page frames: shows the page over the whole window, asks it
+         * to pick an element, then opens Comments on what was picked; says each step by toast.
+         */
+        val PICKING_VIEWER = """
+            <!doctype html><html><body style="margin:0"><script type="module">
+            const p = window.penmoss;
+            const say = (text) => p.call('ui.toast', { text });
+            await p.call('item.files.write', { path: 'index.html', text: ${org.json.JSONObject.quote(PICKED_PAGE)} });
+            p.on('comments.show', (d) => say('shown ' + d.place.label + ' ' + d.place.element.selector));
+            const { url } = await p.call('frames.page');
+            const frame = document.createElement('iframe');
+            frame.setAttribute('sandbox', 'allow-scripts');
+            frame.style.cssText = 'border:0;display:block;width:100vw;height:100vh';
+            frame.src = url;
+            document.body.append(frame);
+            await new Promise((done) => frame.addEventListener('load', done, { once: true }));
+            // The page's frame takes a pick once it has started: ask until one isn't refused.
+            const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+            let picking = null;
+            for (let i = 0; i < 50 && !picking; i++) {
+              const call = p.call('frames.pick');
+              const early = await Promise.race([call.then(() => 'answered', () => 'refused'), sleep(300).then(() => 'waiting')]);
+              if (early === 'refused') await sleep(200);
+              else picking = call;
+            }
+            say('picking');
+            const picked = await picking;
+            say('picked ' + picked.text + ' ' + picked.selector);
+            const { file, ...element } = picked;
+            await p.call('comments.compose', { file, element });
             </script></body></html>
         """.trimIndent()
 

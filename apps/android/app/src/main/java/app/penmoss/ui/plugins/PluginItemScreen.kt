@@ -255,7 +255,16 @@ fun PluginItemRoute(
         null -> Unit
     }
     if (page.comments && controller != null) {
-        NoteCommentsSheet(graph, id, controller.comments, editable = true, onDismiss = { page.comments = false })
+        NoteCommentsSheet(
+            graph,
+            id,
+            controller.comments,
+            editable = true,
+            onDismiss = { page.comments = false },
+            noun = look.name.lowercase(),
+            // Its lines or element shown on the page (PEN-297 T8): the sheet steps aside.
+            onShowPart = { page.comments = false },
+        )
     }
 }
 

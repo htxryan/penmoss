@@ -5,6 +5,7 @@
  */
 import { Annotation, Transaction, type ChangeSet, type EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
+import { commentGutter, setLineThreads, threadsOnFile, type ShownThread } from './comments';
 import { fileState } from './editor';
 import { LiveFile, type Bridge, type FileEvent } from './live';
 import { askName, confirmDanger, el, showMenu } from './ui';
@@ -50,6 +51,9 @@ export class Source {
   private readonly note: HTMLElement;
   private readonly status: HTMLElement;
   private readonly upload: HTMLInputElement;
+  private readonly comment: HTMLButtonElement;
+  /** The item's threads, for the gutter's markers (PEN-297 T8). */
+  private threads: readonly ShownThread[] = [];
 
   constructor(
     root: HTMLElement,
@@ -78,6 +82,19 @@ export class Source {
       '⋯',
     );
     actions.addEventListener('click', () => this.menu(actions));
+    // Comment on the lines selected, or the caret's line (PEN-297 T8); shown once comments are.
+    this.comment = el(
+      'button',
+      {
+        type: 'button',
+        class: 'text-btn',
+        title: 'Comment on the Selected Lines',
+        hidden: '',
+        'data-testid': 'page-comment-lines',
+      },
+      'Comment',
+    );
+    this.comment.addEventListener('click', () => void this.commentOnLines());
     this.upload = el('input', {
       type: 'file',
       multiple: '',
@@ -89,7 +106,7 @@ export class Source {
     this.note = el('p', { class: 'code-note', hidden: '' });
     this.status = el('div', { class: 'strip', 'data-testid': 'page-source-status' });
     root.append(
-      el('div', { class: 'files' }, this.tabs, this.picker, actions, this.upload),
+      el('div', { class: 'files' }, this.tabs, this.picker, this.comment, actions, this.upload),
       this.code,
       this.note,
       this.status,
@@ -119,6 +136,49 @@ export class Source {
     }
   }
 
+  /** The item's threads changed: the gutter's markers follow. */
+  setThreads(threads: readonly ShownThread[]): void {
+    this.threads = threads;
+    this.comment.hidden = false;
+    for (const [path, state] of this.states) {
+      const effects = setLineThreads.of(threadsOnFile(threads, path));
+      if (path === this.current) this.view.dispatch({ effects });
+      else this.states.set(path, state.update({ effects }).state);
+    }
+  }
+
+  /** Shows lines of a file, selected and scrolled to: a thread picked in Comments. */
+  async reveal(file: string, lines: { readonly from: number; readonly to: number }): Promise<void> {
+    if (this.current !== file) await this.show(file);
+    if (this.current !== file || this.code.hidden) return;
+    const doc = this.view.state.doc;
+    const from = doc.line(Math.min(Math.max(1, lines.from), doc.lines)).from;
+    const to = doc.line(Math.min(Math.max(1, lines.to), doc.lines)).to;
+    this.view.dispatch({
+      selection: { anchor: from, head: to },
+      effects: EditorView.scrollIntoView(from, { y: 'center' }),
+    });
+  }
+
+  /** Opens the app's Comments on the lines selected, or the caret's line. */
+  private async commentOnLines(): Promise<void> {
+    const path = this.current;
+    if (!path || this.code.hidden) return;
+    // The host counts in the file as it has it: what was typed here gets there first.
+    for (let waited = 0; !this.settled && waited < 2000; waited += 50) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    const { from, to } = this.view.state.selection.main;
+    try {
+      await this.bridge.call('comments.compose', { file: path, from, to });
+    } catch (error) {
+      void this.bridge.call('ui.toast', {
+        text: error instanceof Error ? error.message : String(error),
+        tone: 'error',
+      });
+    }
+  }
+
   /** Someone else's change to an open file. */
   heard(event: FileEvent): void {
     this.live.get(event.path)?.remote(event);
@@ -137,12 +197,14 @@ export class Source {
     this.drawTabs();
     if (file.kind === 'attachment') {
       this.code.hidden = true;
+      this.comment.disabled = true;
       this.note.hidden = false;
       this.note.textContent = `${path} is a file the page loads, such as a picture or a font. It can’t be edited here.`;
       this.status.textContent = path;
       return;
     }
     this.code.hidden = false;
+    this.comment.disabled = false;
     this.note.hidden = true;
     let state: EditorState | null | undefined = this.states.get(path);
     if (!state) {
@@ -186,7 +248,10 @@ export class Source {
     } catch {
       return null;
     }
-    const state = fileState(path, text, [
+    const made = fileState(path, text, [
+      commentGutter((thread) => {
+        void this.bridge.call('comments.reveal', { thread }).catch(() => undefined);
+      }),
       EditorView.updateListener.of((update) => {
         this.states.set(path, update.state);
         if (update.selectionSet && this.current === path) this.drawStatus();
@@ -196,6 +261,9 @@ export class Source {
         this.edited();
       }),
     ]);
+    const state = made.update({
+      effects: setLineThreads.of(threadsOnFile(this.threads, path)),
+    }).state;
     this.live.set(path, live);
     this.states.set(path, state);
     if (this.live.size > KEEP_OPEN) {

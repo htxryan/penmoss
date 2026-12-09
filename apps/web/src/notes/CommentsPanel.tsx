@@ -14,11 +14,11 @@
  * `CommentThread`). The list keeps every thread, threads on the note as a whole first; Add Note
  * Comment starts one of those here.
  */
-import type { CommentTarget, PlacedThread } from '@penmoss/model/comments';
+import type { CommentTarget, ItemDraft, PlacedThread } from '@penmoss/model/comments';
 import { isActive, offeredSessions, type AgentSession } from '@penmoss/model/agent-sessions';
 import type { Yjs14Replica } from '@penmoss/model/yjs14';
 import type { SelectionAnchor } from '@penmoss/editor';
-import { isNoteThread } from '@penmoss/model/comments';
+import { isNoteThread, itemPlaceLabel } from '@penmoss/model/comments';
 import { Select } from '@penmoss/ui/controls/Select';
 import { Icon } from '@penmoss/ui/icons';
 import {
@@ -45,6 +45,7 @@ import {
   reply,
   resolve,
   sendTo,
+  startItemThread,
   startNoteThread,
   startThread,
   targetOf,
@@ -275,14 +276,55 @@ function Composer({
   );
 }
 
-function Quote({ placed, onShow }: { readonly placed: PlacedThread; readonly onShow: () => void }) {
-  const { thread, anchor } = placed;
+/**
+ * What a new or open thread is a comment on: the whole note (or page), a passage, lines of a file
+ * or an element (PEN-297 T8).
+ */
+export type CommentsDraft = boolean | ItemDraft;
+
+function Quote({
+  placed,
+  noun,
+  onShow,
+}: {
+  readonly placed: PlacedThread;
+  readonly noun: string;
+  readonly onShow: () => void;
+}) {
+  const { thread, anchor, item } = placed;
   if (isNoteThread(thread)) {
     return (
       <p className="comment-quote comment-quote-whole" data-testid="comment-note-level">
         <Icon name="comment" size={12} />
-        The note as a whole
+        The {noun} as a whole
       </p>
+    );
+  }
+  // On lines of an item's file, or an element of its page: where it is now, then the quote.
+  if (item && thread.place) {
+    if (anchor.orphaned) {
+      return (
+        <p className="comment-quote orphaned" data-testid="comment-orphaned">
+          <span className="comment-quote-note">
+            {thread.place.file}: the lines this was on were deleted
+          </span>
+          {thread.quote ? <s className="comment-quote-code">{thread.quote}</s> : null}
+        </p>
+      );
+    }
+    return (
+      <button
+        type="button"
+        className="comment-quote comment-quote-place"
+        data-ui="item"
+        data-event="comments.quote"
+        onClick={onShow}
+        title={`Show in the ${noun[0]!.toUpperCase()}${noun.slice(1)}`}
+        data-testid="comment-place"
+      >
+        <span className="comment-quote-note">{itemPlaceLabel(thread.place, item)}</span>
+        {thread.place.element ? null : <code className="comment-quote-code">{thread.quote}</code>}
+      </button>
     );
   }
   if (anchor.orphaned) {
@@ -320,6 +362,7 @@ export function CommentThread({
   onResolved,
   compose = true,
   floating = false,
+  noun = 'note',
 }: {
   readonly placed: PlacedThread;
   readonly noteId: string;
@@ -332,6 +375,8 @@ export function CommentThread({
   readonly compose?: boolean;
   /** Floating over the note (CommentPopover): the list does not scroll to it. */
   readonly floating?: boolean;
+  /** What the thread is in: a note, or a plug-in item's kind (a page). */
+  readonly noun?: string;
 }) {
   const { thread } = placed;
   const author = () => deviceAuthor();
@@ -362,7 +407,7 @@ export function CommentThread({
       data-thread={thread.id}
       data-testid={floating ? 'comment-floating-thread' : 'comment-thread'}
     >
-      <Quote placed={placed} onShow={() => onActivate(true)} />
+      <Quote placed={placed} noun={noun} onShow={() => onActivate(true)} />
       <ol className="comment-list">
         {thread.comments.map((comment, index) => (
           <li
@@ -579,12 +624,17 @@ export function CommentDraft({
   noteId,
   replica,
   draft,
+  item = null,
+  noun = 'note',
   onCancel,
   onCreated,
 }: {
   readonly noteId: string;
   readonly replica: Yjs14Replica;
   readonly draft: SelectionAnchor | null;
+  /** On lines or an element of a plug-in item's file instead (PEN-297 T8). */
+  readonly item?: ItemDraft | null;
+  readonly noun?: string;
   readonly onCancel: () => void;
   readonly onCreated: (id: string) => void;
 }) {
@@ -593,12 +643,21 @@ export function CommentDraft({
   return (
     <div
       className="comment-thread comment-draft"
-      data-testid={draft ? 'comment-draft' : 'comment-note-draft'}
+      data-testid={draft ? 'comment-draft' : item ? 'comment-item-draft' : 'comment-note-draft'}
     >
-      <p className={draft ? 'comment-quote' : 'comment-quote comment-quote-whole'}>
-        {draft?.kind === 'point' ? <span className="comment-quote-note">At a point in</span> : null}
-        {draft?.quote || 'The note as a whole'}
-      </p>
+      {item ? (
+        <p className="comment-quote comment-quote-place">
+          <span className="comment-quote-note">{item.label}</span>
+          {item.place.element ? null : <code className="comment-quote-code">{item.quote}</code>}
+        </p>
+      ) : (
+        <p className={draft ? 'comment-quote' : 'comment-quote comment-quote-whole'}>
+          {draft?.kind === 'point' ? (
+            <span className="comment-quote-note">At a point in</span>
+          ) : null}
+          {draft?.quote || `The ${noun} as a whole`}
+        </p>
+      )}
       <Composer
         label="Comment"
         placeholder="Add a comment"
@@ -606,9 +665,11 @@ export function CommentDraft({
         testId="comment-new"
         data-event="comments.new.send"
         onSend={(body) => {
-          const id = draft
-            ? startThread(replica, draft, body, deviceAuthor(), target)
-            : startNoteThread(replica, body, deviceAuthor(), target);
+          const id = item
+            ? startItemThread(replica, item, body, deviceAuthor(), target)
+            : draft
+              ? startThread(replica, draft, body, deviceAuthor(), target)
+              : startNoteThread(replica, body, deviceAuthor(), target);
           if (target) sent(id);
           onCreated(id);
         }}
@@ -628,6 +689,7 @@ export function CommentsPanel({
   noteDraft,
   onNoteDraftDone,
   floating,
+  noun = 'note',
 }: {
   readonly noteId: string;
   readonly replica: Yjs14Replica | null;
@@ -635,12 +697,18 @@ export function CommentsPanel({
   readonly active: string | null;
   /** A thread was picked (`reveal`: scroll the note to its passage). */
   readonly onActive: (id: string | null, reveal: boolean) => void;
-  /** A new thread on the note as a whole is being written (Add Note Comment, T52 item 5). */
-  readonly noteDraft: boolean;
+  /**
+   * A new thread being written here: on the note as a whole (Add Note Comment, T52 item 5), or on
+   * lines or an element of a plug-in item's file (PEN-297 T8).
+   */
+  readonly noteDraft: CommentsDraft;
   readonly onNoteDraftDone: () => void;
   /** The thread floating over the note at its passage (it composes there, not here). */
   readonly floating: string | null;
+  /** What the threads are in: a note, or a plug-in item's kind (“page”). */
+  readonly noun?: string;
 }) {
+  const Noun = `${noun[0]!.toUpperCase()}${noun.slice(1)}`;
   const commands = useCommands();
   const [filter, setFilter] = useState<CommentsFilter>('open');
   const open = threads.filter((placed) => placed.thread.status === 'open');
@@ -697,14 +765,18 @@ export function CommentsPanel({
           data-testid="comments-add-note"
         >
           <Icon name="plus" size={14} />
-          Add Note Comment
+          Add {Noun} Comment
         </button>
       ) : null}
       {noteDraft && replica ? (
         <CommentDraft
+          // A new draft on other lines starts again.
+          key={typeof noteDraft === 'object' ? noteDraft.label + noteDraft.quote : 'whole'}
           noteId={noteId}
           replica={replica}
           draft={null}
+          item={typeof noteDraft === 'object' ? noteDraft : null}
+          noun={noun}
           onCancel={onNoteDraftDone}
           onCreated={(id) => {
             onNoteDraftDone();
@@ -715,9 +787,11 @@ export function CommentsPanel({
       ) : null}
       {shown.length === 0 && !noteDraft ? (
         <p className="muted comments-empty" data-testid="comments-empty">
-          {effective === 'open'
-            ? 'No open comments. Select text and choose Comment, or add a comment on the whole note.'
-            : 'No resolved comments.'}
+          {effective !== 'open'
+            ? 'No resolved comments.'
+            : noun === 'note'
+              ? 'No open comments. Select text and choose Comment, or add a comment on the whole note.'
+              : `No open comments. Add one on the whole ${noun}, or on part of it.`}
         </p>
       ) : null}
       {replica ? (
@@ -732,6 +806,7 @@ export function CommentsPanel({
               compose={placed.thread.id !== floating}
               onActivate={(reveal) => onActive(placed.thread.id, reveal)}
               onResolved={() => onActive(null, false)}
+              noun={noun}
             />
           ))}
         </ol>

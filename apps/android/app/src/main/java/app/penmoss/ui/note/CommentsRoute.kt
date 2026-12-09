@@ -25,6 +25,10 @@ internal fun NoteCommentsSheet(
     onDismiss: () -> Unit,
     /** The note panel's Comments tab (T51, A936). */
     embedded: Boolean = false,
+    /** What the comments are on: a note, or a plug-in item's kind (“page”). */
+    noun: String = "note",
+    /** A thread on part of a plug-in's item was chosen: the sheet steps aside to show it (PEN-297 T8). */
+    onShowPart: (() -> Unit)? = null,
 ) {
     val state by comments.state.collectAsStateWithLifecycle()
     val draft by comments.draft.collectAsStateWithLifecycle()
@@ -52,7 +56,10 @@ internal fun NoteCommentsSheet(
         onNewNoteComment = { comments.startDraft(DraftSource.NOTE) },
         onCancelDraft = comments::cancelDraft,
         onCreate = comments::create,
-        onSelect = { comments.setActive(it, reveal = true) },
+        onSelect = { id ->
+            comments.setActive(id, reveal = true)
+            if (state.threads.firstOrNull { it.id == id }?.place != null) onShowPart?.invoke()
+        },
         onReply = comments::reply,
         onEdit = comments::edit,
         onDelete = { thread, comment -> comments.delete(thread, comment) },
@@ -66,5 +73,6 @@ internal fun NoteCommentsSheet(
         },
         initialFilter = initialFilter,
         embedded = embedded,
+        noun = noun,
     )
 }

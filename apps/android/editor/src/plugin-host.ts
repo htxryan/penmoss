@@ -101,7 +101,10 @@ export class PluginHost {
   private current: OpenItem | null = null;
   private plugin: Extract<ToPlugin, { type: 'plugin' }> | null = null;
   private shown: Shown | null = null;
-  private viewer: { readonly dispose: () => void } | null = null;
+  private viewer: {
+    readonly dispose: () => void;
+    readonly showThread: (thread: string) => void;
+  } | null = null;
   private panel: { readonly id: string; readonly dispose: () => void } | null = null;
   private commentAuthor: CommentAuthor = PHONE_AUTHOR;
   /** Files handed to the app to store, waiting for its answer, by path. */
@@ -433,6 +436,8 @@ export class PluginHost {
       now: () => Date.now(),
       author: () => this.commentAuthor,
       flush,
+      // A thread picked in the sheet: the viewer shows its lines or element (PEN-297 T8).
+      reveal: (threadId) => this.viewer?.showThread(threadId),
     });
     const onUpdate = (update: Uint8Array, origin: unknown) => {
       comments.changed(true);
@@ -593,7 +598,11 @@ export class PluginHost {
     entry: string,
     title: string,
     onStarted?: (frame: StartedFrame) => void,
-  ): Promise<{ readonly element: HTMLIFrameElement; readonly dispose: () => void }> {
+  ): Promise<{
+    readonly element: HTMLIFrameElement;
+    readonly dispose: () => void;
+    readonly showThread: (thread: string) => void;
+  }> {
     const noteId = open.noteId;
     const started = await startPluginFrame({
       platform: this.platform,
@@ -613,8 +622,14 @@ export class PluginHost {
         openLink: (url) => this.ui(noteId, { action: 'openLink', url }),
       },
       comments: {
-        compose: () => {
-          this.ui(noteId, { action: 'compose' });
+        compose: (draft) => {
+          // On lines or an element (PEN-297 T8): the sheet opens on the place taken here.
+          if (draft && this.current?.noteId === noteId) {
+            this.current.comments.itemDraft(draft);
+            this.ui(noteId, { action: 'compose', placed: true });
+          } else {
+            this.ui(noteId, { action: 'compose' });
+          }
           return true;
         },
         reveal: (thread) => {
@@ -632,7 +647,7 @@ export class PluginHost {
     element.title = title;
     element.dataset['testid'] = 'plugin-frame';
     element.src = started.url;
-    return { element, dispose: started.dispose };
+    return { element, dispose: started.dispose, showThread: started.showThread };
   }
 
   /** Hands `bytes` to the app to keep as an attachment; resolves with its path once kept. */

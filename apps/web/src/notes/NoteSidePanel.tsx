@@ -23,7 +23,7 @@ import { AboutVersions } from '../history/AboutVersions';
 import { HistoryPanel } from '../history/HistoryPanel';
 import { NOTE_MIN_REM, PANE_LIMITS } from '../shell/pane-widths';
 import { PaneResizer } from '../shell/PaneResizer';
-import { CommentsPanel } from './CommentsPanel';
+import { CommentsPanel, type CommentsDraft } from './CommentsPanel';
 import type { NotePanelTab, SidePanelTab } from './NoteActions';
 import { InfoPanel } from './NoteInfo';
 import type { NoteStats } from './note-stats';
@@ -65,6 +65,7 @@ export function NoteSidePanel<T extends SidePanelTab = NotePanelTab>({
   onActiveThread,
   noteDraft,
   onNoteDraftDone,
+  noun,
   floatingThread,
   extraTabs = [],
   only,
@@ -106,8 +107,10 @@ export function NoteSidePanel<T extends SidePanelTab = NotePanelTab>({
   activeThread: string | null;
   /** A thread was picked in the Comments tab (`reveal`: scroll the note to its passage). */
   onActiveThread: (thread: string | null, reveal: boolean) => void;
-  /** Add Note Comment: a thread on the note as a whole being written in the Comments tab. */
-  noteDraft: boolean;
+  /** Add Note Comment: a thread on the note as a whole (or on part of an item) being written. */
+  noteDraft: CommentsDraft;
+  /** What it is: a note, or a plug-in item's kind (“page”), for the Comments tab's words. */
+  noun?: string;
   onNoteDraftDone: () => void;
   /** The thread floating over the note, if one does. */
   floatingThread: string | null;
@@ -255,6 +258,7 @@ export function NoteSidePanel<T extends SidePanelTab = NotePanelTab>({
                 noteDraft={noteDraft}
                 onNoteDraftDone={onNoteDraftDone}
                 floating={floatingThread}
+                {...(noun ? { noun } : {})}
               />
             ) : tab === 'history' ? (
               <HistoryPanel noteId={id} />

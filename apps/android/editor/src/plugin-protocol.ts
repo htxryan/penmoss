@@ -46,7 +46,8 @@ export type FrameUiAction =
   | { readonly action: 'openNote'; readonly id: string }
   /** A link to open, once asked; a block editor's names its plug-in, for the question. */
   | { readonly action: 'openLink'; readonly url: string; readonly pluginId?: string }
-  | { readonly action: 'compose' }
+  /** Opens Comments to write a thread; `placed`: on the lines or element it has taken already. */
+  | { readonly action: 'compose'; readonly placed?: true }
   | { readonly action: 'reveal'; readonly thread: string };
 
 export interface BlockPluginEntry {
@@ -370,8 +371,11 @@ export function parseFromPlugin(raw: string): FromPlugin | null {
             ? { v: 1, type: 'ui', noteId, action, url, pluginId }
             : null;
         }
-        case 'compose':
-          return { v: 1, type: 'ui', noteId, action };
+        case 'compose': {
+          const { placed } = value;
+          if (placed === undefined) return { v: 1, type: 'ui', noteId, action };
+          return placed === true ? { v: 1, type: 'ui', noteId, action, placed } : null;
+        }
         case 'reveal':
           return isString(value['thread']) && value['thread'].length <= 80
             ? { v: 1, type: 'ui', noteId, action, thread: value['thread'] }
