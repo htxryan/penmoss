@@ -23,7 +23,7 @@ Run the batches in parallel, as read-only `general-purpose` subagents (`model: "
 - a two-column table: Issue (`[PEN-n](url)`), Status, Labels, Priority, Estimate, Project, Parent, Related, Created, Completed, Links (attachments as `[title](url)`), with `none` for an empty field;
 - `## Description`: verbatim, never summarised; `(none)` if empty;
 - `## Comments`: `### <author> · <date>` and the body verbatim, oldest first; `(none)` if there are none;
-- pictures: each `uploads.linear.app` URL downloaded with `curl` straight after `get_issue` (the signed URLs last minutes) to `$S/out/img/PEN-<n>-<k>.<ext>`, checked with `file` to be an image, not an error page.
+- pictures: the k-th `uploads.linear.app` URL in the file, in order, downloaded with `curl` straight after `get_issue` or `list_comments` (the signed URLs last five minutes) to `$S/out/img/PEN-<n>-<k>.<ext>`, checked with `file` to be an image, not an error page. Leave the links in the file: the import puts each picture in its link's place.
 
 Tell them "copy, never retype": the first run's exporters copied some long comments by hand and dropped one.
 
@@ -38,7 +38,7 @@ Tell them "copy, never retype": the first run's exporters copied some long comme
 bash .claude/skills/penmoss-linear-cleanup/import.sh "$S"
 ```
 
-It makes `Penmoss/Linear Archive/Done` and `/Canceled` in the `personal-agent` clone (Ryan's Personal notebook), creates one note per file titled `PEN-<n>: <title>`, attaches its pictures under `## Pictures`, then syncs once. It keeps a log, so running it again skips what is in. Count the result with `penmoss ls --recent --limit 500 --notebook personal-agent | grep -oE 'PEN-[0-9]+:' | sort -u | wc -l`: a folder's `ls` stops at 200.
+It makes `Penmoss/Linear Archive/Done` and `/Canceled` in the `personal-agent` clone (Ryan's Personal notebook), creates one note per file titled `PEN-<n>: <title>`, and syncs once. `place_pictures.py` attaches each picture and puts it where its Linear link was (a markdown image or Linear's `<linear-image>` line), so no dead link is left; run it alone, with the note's id, for a picture fetched later. It keeps a log, so running it again skips what is in. Count the result with `penmoss ls --recent --limit 500 --notebook personal-agent | grep -oE 'PEN-[0-9]+:' | sort -u | wc -l`: a folder's `ls` stops at 200.
 
 ## 5. Check nothing open goes with them
 
@@ -55,6 +55,8 @@ Read the `chrome-browser` skill first; open a new tab.
 5. Actions, type "Delete", choose Delete issues. The dialog says how many, plus any sub-issues it takes with them; those must be finished ones (on the first run, Canceled sub-issues of Done parents). It says deleted issues stay in Recently deleted for 30 days.
 6. Confirm, then repeat from step 2 for Canceled (and Duplicate).
 7. Clear the filter and put the display options back as they were. Close the tab.
+
+A deleted issue stays readable through `get_issue` and `list_comments` for those 30 days, with fresh picture links: a picture the export missed can still be fetched and placed then.
 
 ## 7. Report
 
