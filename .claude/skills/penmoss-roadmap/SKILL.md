@@ -75,7 +75,7 @@ The roadmap is the set of open issues in Linear's **Penmoss** team (key `PEN`, R
    - **A chore or an internal fix** gets the label `Chore`.
    - **Work that is ready to build** uses the team's **Task** template (`template: "Task"`): goal, acceptance criteria, automated and manual checks, evidence. Use it only when Ryan says the item is ready and agreed. It still goes to Triage unless he names another status.
 
-3. **Create it** with `save_issue`: `team: "PEN"`, `title`, `description` (Markdown), `labels`, `state: "Triage"`, and `project` or `parentId` if Ryan says where it belongs. A title names the outcome, as in "Searchable images: find notes by the text inside their pictures".
+3. **Create it** with `save_issue`: `team: "PEN"`, `title`, `description` (Markdown), `labels`, `state: "Triage"`, and `project` or `parentId` if Ryan says where it belongs. A title names the outcome, as in "Searchable images: find notes by the text inside their pictures". If Linear refuses it for the free issue limit, offer Ryan the `penmoss-linear-cleanup` skill, which archives and deletes finished issues.
 4. **Report** each new issue as a link (`PEN-<n>`), with its status and labels. Several items Ryan asks for together are one issue each, unless he asks for them combined.
 
 ## Plan an item
