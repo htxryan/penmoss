@@ -175,6 +175,11 @@ boot_emulator() {
     "$ADB" -s "$SERIAL" shell settings put global "$setting" 0
   done
   "$ADB" -s "$SERIAL" shell svc power stayon true || true
+  # No "isn't responding" or crash dialogs: on a loaded runner the launcher stops responding now
+  # and then, and its dialog takes the tests' focus. Without dialogs Android closes a stuck app
+  # instead (the launcher comes back), and an app under test that stops responding still fails.
+  # The watcher below stays, for any dialog that comes up regardless.
+  "$ADB" -s "$SERIAL" shell settings put global hide_error_dialogs 1 || true
   "$ADB" -s "$SERIAL" shell wm dismiss-keyguard || true
   # Booted isn't idle: wait for the launcher to hold the focus with no "isn't responding" dialog
   # in front, as the factory's proof does (PEN-97: a test timed out waiting for window focus).
@@ -237,8 +242,27 @@ run_tests() {
   local log="${RUNNER_TEMP:-/tmp}/connected-test-$$.log" tries=0 again=0 failed
   while :; do
     tries=$((tries + 1))
+    # This run's results only: an earlier run's would count as tests this one ran.
+    rm -rf "$ROOT/apps/android/app/build/outputs/androidTest-results/connected/debug"
     if (cd "$ROOT/apps/android" && ./gradlew --console=plain :app:connectedDebugAndroidTest "${args[@]}") 2>&1 | tee "$log"; then
-      return 0
+      # Gradle says it passed even when its test runner lost the device before any test ran
+      # ("device 'emulator-5580' not found"): no test ran is a failure, never a pass. Once, it
+      # goes again.
+      if [ "$(ran_tests)" -gt 0 ]; then
+        return 0
+      fi
+      if [ "$tries" -lt 3 ] && grep -q 'not found' "$log"; then
+        say "the test runner lost $SERIAL before any test ran; trying again ($tries of 3)"
+        "$ADB" reconnect offline > /dev/null 2>&1 || true
+        local waited=0
+        while ! registered && [ "$waited" -lt 120 ]; do
+          sleep 1
+          waited=$((waited + 1))
+        done
+        continue
+      fi
+      echo "::error::no instrumented test ran on $SERIAL"
+      return 1
     fi
     if [ "$tries" -lt 3 ] && grep -qE 'Could not resolve|status code 429' "$log" && ! grep -q 'Running tests on devices' "$log"; then
       say "the test runner's jars could not be downloaded; trying again in 60s ($tries of 3)"
@@ -263,6 +287,16 @@ run_tests() {
   done
 }
 
+# How many tests the last run's results hold (0 when the runner never reached the device).
+ran_tests() {
+  local results="$ROOT/apps/android/app/build/outputs/androidTest-results/connected/debug"
+  [ -d "$results" ] || {
+    echo 0
+    return 0
+  }
+  find "$results" -name '*.xml' -exec cat {} + 2> /dev/null | grep -c '<testcase ' || true
+}
+
 # The tests that failed in the last run, as the runner's `class` argument takes them
 # (`Class#method`, comma-separated), from Gradle's results.
 failed_tests() {
@@ -273,10 +307,29 @@ failed_tests() {
     awk '/^T /{ t = $2 } /^F$/{ if (t != "" && !seen[t]++) out = out (out ? "," : "") t } END { if (out) print out }' || true
 }
 
+# Whether an adb server listens on the default port, 5037.
+default_adb() { (exec 3<> /dev/tcp/127.0.0.1/5037) 2> /dev/null; }
+
+# Gradle's test engine runs adb on the default port, 5037, whatever ANDROID_ADB_SERVER_PORT says:
+# a server it starts there scans for emulators as it starts, so it finds emulator-5580, and is
+# left running. The next run's engine then asks that server, which never saw the new emulator
+# boot: "device 'emulator-5580' not found" (and no test ran). So a 5037 server the tests started
+# is stopped after them; one that was there before is someone else's, and stays.
+tests_then_tidy() {
+  local before=0 status=0
+  default_adb && before=1
+  [ "$before" = 1 ] && say "an adb server on 5037 was already running: Gradle's test engine asks it, and it must know $SERIAL"
+  run_tests || status=$?
+  if [ "$before" = 0 ] && default_adb; then
+    "$ADB" -P 5037 kill-server > /dev/null 2>&1 || true
+  fi
+  return "$status"
+}
+
 # The lock: one CI emulator on this Mac at a time, since every runner uses the same two ports.
 locked() {
   if [ "${PENMOSS_EMULATOR_LOCKED:-}" = 1 ]; then
-    run_tests
+    tests_then_tidy
   elif command -v lockf > /dev/null; then
     say "waiting for $LOCK (one CI emulator on this Mac at a time, up to ${LOCK_SECONDS}s)"
     PENMOSS_EMULATOR_LOCKED=1 exec lockf -k -t "$LOCK_SECONDS" "$LOCK" bash "$0" test
