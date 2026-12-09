@@ -38,6 +38,8 @@ internal fun rootActions(
     feedback: () -> Unit = {},
     /** New Base (PEN-27) at the top level. */
     newBase: () -> Unit = {},
+    /** New Page… (PEN-297) at the top level. */
+    newPage: () -> Unit = {},
     newFolder: () -> Unit,
 ): RootActions = RootActions(
     feedback = feedback,
@@ -51,6 +53,7 @@ internal fun rootActions(
     newNote = { newNote(null) },
     newFolder = newFolder,
     newBase = newBase,
+    newPage = newPage,
     sort = sort,
     capture = { openCapture(context) },
     // The opposite of the variant shown, as the web's `toggleDarkMode` does.

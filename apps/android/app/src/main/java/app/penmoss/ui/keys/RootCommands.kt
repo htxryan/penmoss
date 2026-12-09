@@ -22,6 +22,8 @@ data class RootActions(
     val newFolder: () -> Unit,
     /** New Base (PEN-27): a base at the top level, opened, as the Mac's `base.new`. */
     val newBase: () -> Unit = {},
+    /** New Page… (PEN-297): a page at the top level, opened, as the Mac's `page.new`. */
+    val newPage: () -> Unit = {},
     val sort: (mode: String) -> Unit,
     val capture: () -> Unit,
     val toggleDark: () -> Unit,
@@ -88,6 +90,7 @@ fun RootCommands(actions: RootActions, inbox: DeepLinkInbox) {
     RegisterCommand("note.new") { actions.newNote() }
     RegisterCommand("folder.new") { actions.newFolder() }
     RegisterCommand("base.new") { actions.newBase() }
+    RegisterCommand("page.new") { actions.newPage() }
     RegisterCommand("folder.sortManual") { actions.sort("manual") }
     RegisterCommand("folder.sortAlpha") { actions.sort("alpha") }
     RegisterCommand("folder.sortModified") { actions.sort("modified") }
@@ -115,10 +118,17 @@ fun RootCommands(actions: RootActions, inbox: DeepLinkInbox) {
 
 /** What a folder's screen does with the folder commands (T40 P9): its own folder, not the top level. */
 @Composable
-fun FolderCommands(newNote: () -> Unit, newFolder: () -> Unit, sort: (String) -> Unit, newBase: () -> Unit = {}) {
+fun FolderCommands(
+    newNote: () -> Unit,
+    newFolder: () -> Unit,
+    sort: (String) -> Unit,
+    newBase: () -> Unit = {},
+    newPage: () -> Unit = {},
+) {
     RegisterCommand("note.new") { newNote() }
     RegisterCommand("folder.new") { newFolder() }
     RegisterCommand("base.new") { newBase() }
+    RegisterCommand("page.new") { newPage() }
     RegisterCommand("folder.sortManual") { sort("manual") }
     RegisterCommand("folder.sortAlpha") { sort("alpha") }
     RegisterCommand("folder.sortModified") { sort("modified") }

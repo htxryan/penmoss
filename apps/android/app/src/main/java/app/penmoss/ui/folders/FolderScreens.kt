@@ -587,6 +587,7 @@ internal fun NavGraphBuilder.folderRoutes(root: RootUi) {
             newFolder = { root.folderNaming = FolderNaming.Create(folderId) },
             sort = { if (folderId != null) root.sortFolder(folderId, it) },
             newBase = { root.newBase(folderId) },
+            newPage = { root.newPage(folderId) },
         )
         val contents by remember(folderId) {
             combine(graph.store.editor.observeList(), graph.store.folders.observeFolders(), graph.store.folders.observeRootSortMode()) { notes, folders, mode ->

@@ -346,6 +346,15 @@ internal class RootUi(
         }
     }
 
+    /** New Page… (PEN-297, `page.new`): a page in [folderId], while Pages is on here. */
+    fun newPage(folderId: String?) = keep {
+        val kinds = creatable.takeIf { list -> list.any { it.kind == app.penmoss.ui.plugins.PAGES_KIND } }
+            ?: runCatching { app.penmoss.ui.plugins.PluginsModel(graph).summary() }.getOrNull()
+                ?.plugins?.filter { it.status == "on" }?.flatMap { it.kinds }.orEmpty()
+        val page = kinds.firstOrNull { it.kind == app.penmoss.ui.plugins.PAGES_KIND }
+        if (page == null) say(Said("Pages is turned off here.", SnackbarTone.Info)) else newItem(folderId, page)
+    }
+
     /** Opens Move to Notebook…'s or Copy to Notebook…'s picker for one note (PEN-217). */
     fun transferNote(note: NoteItem, move: Boolean) {
         transferring = TransferJob(listOf(note.id), emptyList(), move, "“${Items.noteTitle(note.title)}”")
