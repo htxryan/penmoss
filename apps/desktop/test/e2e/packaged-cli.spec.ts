@@ -605,7 +605,7 @@ test('agents run the CLI bundle; Penmoss opens from the Dock and Finder while on
   await expect(direct).toContainText(`'${CLI_EXE}' --penmoss-cli`);
   await holdForProof(page);
 
-  // The notebook's automatic agent: claude mcp add and the Codex lines name the CLI bundle.
+  // The notebook's automatic agent copy, which the one MCP server reaches it through (D52).
   const row = page.getByTestId('agents-notebook-row').filter({ hasText: 'Notes' });
   await expect(row).toBeVisible({ timeout: 30_000 });
   // Its address opens Agents with it unfolded (PEN-146).
@@ -617,13 +617,15 @@ test('agents run the CLI bundle; Penmoss opens from the Dock and Finder while on
     await go(page, href);
     await expect(automatic).toBeVisible({ timeout: 2_000 });
   }).toPass({ timeout: 90_000 });
-  const claude = automatic.getByTestId('git-local-agent-claude').locator('code');
+  // The MCP Server, one for every notebook (PEN-155): claude mcp add and the Codex lines name
+  // the CLI bundle.
+  const mcp = page.getByTestId('agents-server');
+  const claude = mcp.getByTestId('agents-server-claude').locator('code');
+  await expect(claude).toBeVisible({ timeout: 30_000 });
   await claude.scrollIntoViewIfNeeded();
   const command = (await claude.textContent())!;
-  expect(command).toContain(`'${CLI_EXE}' --penmoss-cli mcp --notebook notes-agent`);
-  await expect(automatic.getByTestId('git-local-agent-codex')).toContainText(
-    `command = "${CLI_EXE}"`,
-  );
+  expect(command).toContain(`'${CLI_EXE}' --penmoss-cli mcp`);
+  await expect(mcp.getByTestId('agents-server-codex')).toContainText(`command = "${CLI_EXE}"`);
   await holdForProof(page);
 
   // The agent runs the command it was given: the MCP server answers, and LaunchServices knows it
@@ -727,11 +729,14 @@ test('agents run the CLI bundle; Penmoss opens from the Dock and Finder while on
 
   // The command, on screen at the end.
   await go(page, href);
-  // The app opened again: its page is a new one, so the locator is made again from it.
-  const shown = page.locator('[data-testid="git-local-agent"][data-name="notes-agent"]');
+  // The app opened again: its page is a new one, so the locators are made again from it.
+  await expect(
+    page.locator('[data-testid="git-local-agent"][data-name="notes-agent"]'),
+  ).toBeVisible({ timeout: 30_000 });
+  const shown = page.getByTestId('agents-server-claude');
   await expect(shown).toBeVisible({ timeout: 30_000 });
-  await shown.getByTestId('git-local-agent-claude').scrollIntoViewIfNeeded();
-  await expect(shown.getByTestId('git-local-agent-claude')).toContainText('Penmoss CLI.app');
+  await shown.scrollIntoViewIfNeeded();
+  await expect(shown).toContainText('Penmoss CLI.app');
   await holdForProof(page);
   await shots.finish();
   await browser.close().catch(() => undefined);
