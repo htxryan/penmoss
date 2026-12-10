@@ -261,19 +261,24 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
       'git config',
     ],
   }),
-  // Plug-Ins (PEN-296): Pages' row, in every notebook.
+  // Plugins (PEN-296): Pages' row, in every notebook.
   at('plugins')('Pages', {
     help: 'Small web apps in your notebook, made with your agents',
-    aliases: ['plug-ins', 'plugins', 'extensions', 'web app', 'artifact', 'page', 'turn off'],
+    aliases: ['plugins', 'plug-ins', 'extensions', 'web app', 'artifact', 'page', 'turn off'],
+  }),
+  // Same Plugins in Every Notebook (PEN-338): this Mac's, shown with more than one notebook.
+  at('plugins')('Same Plugins in Every Notebook', {
+    help: 'Every notebook uses the primary notebook’s plugins',
+    aliases: ['sync plugins', 'all notebooks', 'between notebooks', 'primary notebook'],
   }),
   // Install from GitHub… and Check for Updates (PEN-296 T9).
   at('plugins')('From GitHub', {
-    help: 'Copies a plug-in’s latest release into this notebook',
-    aliases: ['install from github', 'install plug-in', 'add plug-in', 'plugin', 'github'],
+    help: 'Copies a plugin’s latest release into this notebook',
+    aliases: ['install from github', 'install plugin', 'add plugin', 'plugin', 'github'],
   }),
-  at('plugins')('Plug-In Updates', {
-    help: 'Compares each plug-in installed from GitHub with its latest release',
-    aliases: ['check for updates', 'update plug-in', 'plugin update'],
+  at('plugins')('Plugin Updates', {
+    help: 'Compares each plugin installed from GitHub with its latest release',
+    aliases: ['check for updates', 'update plugin', 'plugin update'],
   }),
   // Agents.
   // Each label is its row's (PEN-137): the card's heading, the group's heading.

@@ -1,6 +1,6 @@
 import { ChangeSet, Text } from '@codemirror/state';
 import { readItemText, writeItemText } from '@penmoss/model/item';
-import { LiveFile, type FileEvent } from '@penmoss/plugin-pages/live';
+import { LiveFile, type FileEvent } from './support/live-file';
 import * as Y from '@y/y';
 import { describe, expect, it } from 'vitest';
 import { liveFiles, spanChange } from '../src/frame/live-files';

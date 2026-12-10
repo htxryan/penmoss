@@ -13,7 +13,7 @@ const page = (path: string) => fileURLToPath(new URL(path, import.meta.url));
  * T59 (D49) it is the only build: no server to proxy to, no service worker and no spike page.
  */
 export default defineConfig(() => ({
-  // The plug-ins shipped with the app, as files of its own (PEN-296 P11): Pages, and Excalidraw
+  // The plugins shipped with the app, as files of its own (PEN-296 P11): Pages, and Excalidraw
   // with its fonts (PEN-28).
   plugins: [react(), shippedPlugins(), frameDevServer()],
   resolve: {

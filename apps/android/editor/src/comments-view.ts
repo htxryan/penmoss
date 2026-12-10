@@ -29,7 +29,7 @@ const authorView = (author: CommentAuthor): AuthorView => ({
 export function threadView(
   thread: ThreadData,
   orphaned: boolean,
-  /** Where a thread on a plug-in item's file is now (PEN-297 T8). */
+  /** Where a thread on a plugin item's file is now (PEN-297 T8). */
   item?: ItemPlaceNow,
 ): ThreadView {
   // On the note as a whole (T52 item 5): no passage, so never orphaned.

@@ -12,6 +12,35 @@
       "status": "on",
       "adds": "Page items, 1 command, 1 agent tool",
       "asks": ["Read and Add Comments", "Show Content of Its Own"],
+      "addRows": [
+        {
+          "icon": "page",
+          "name": "Page Items",
+          "detail": "New → Page… in a folder’s menu"
+        },
+        {
+          "icon": "command",
+          "name": "Comment on an Element",
+          "detail": "In the command palette while a page is open"
+        },
+        {
+          "icon": "sparkle",
+          "name": "check_page",
+          "detail": "An agent tool that finds what a page names that it doesn't have"
+        }
+      ],
+      "askRows": [
+        {
+          "icon": "comment",
+          "name": "Read and Add Comments",
+          "detail": "On its own pages"
+        },
+        {
+          "icon": "page",
+          "name": "Show Content of Its Own",
+          "detail": "A page’s own files, in a frame of their own"
+        }
+      ],
       "permissions": ["comments", "contentFrames"],
       "network": [],
       "kinds": [
@@ -22,23 +51,7 @@
           "icon": "page",
           "extension": "page",
           "newTitle": "New Page…",
-          "views": [
-            {
-              "id": "preview",
-              "title": "Preview",
-              "wide": false
-            },
-            {
-              "id": "both",
-              "title": "Side by Side",
-              "wide": true
-            },
-            {
-              "id": "source",
-              "title": "Source",
-              "wide": false
-            }
-          ],
+          "views": [],
           "describable": true
         }
       ],
@@ -57,6 +70,14 @@
       "status": "on",
       "adds": "Excalidraw Diagram blocks",
       "asks": [],
+      "addRows": [
+        {
+          "icon": "picture",
+          "name": "Excalidraw Diagram Blocks",
+          "detail": "Diagram: Excalidraw in a note’s / menu"
+        }
+      ],
+      "askRows": [],
       "permissions": [],
       "network": [],
       "kinds": [],
@@ -75,6 +96,25 @@
       "status": "paused",
       "adds": "Timeline items",
       "asks": ["Read Your Bases", "Reach api.example.com"],
+      "addRows": [
+        {
+          "icon": "graph",
+          "name": "Timeline Items",
+          "detail": "New → Timeline… in a folder’s menu"
+        }
+      ],
+      "askRows": [
+        {
+          "icon": "base",
+          "name": "Read Your Bases",
+          "detail": "Every base in this notebook"
+        },
+        {
+          "icon": "globe",
+          "name": "Reach api.example.com",
+          "detail": "Over the internet, from this device"
+        }
+      ],
       "permissions": ["bases"],
       "network": ["api.example.com"],
       "kinds": [
@@ -100,7 +140,7 @@
         "id: must be a non-empty string",
         "name: must be a non-empty string",
         "version: must be a non-empty string",
-        "api: must be the plug-in API version, 1",
+        "api: must be the plugin API version, 1",
         "description: must be a non-empty string",
         "author: must be a non-empty string"
       ]

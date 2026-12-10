@@ -1,6 +1,6 @@
 /**
  * Install from GitHub (PEN-296 T9): a repository's latest release's `penmoss-plugin.zip`, else its
- * default branch, unpacked into a plug-in's folder with where it came from; the token never
+ * default branch, unpacked into a plugin's folder with where it came from; the token never
  * leaves the API; at most 20 MB, counted before anything is inflated.
  */
 import { describe, expect, it } from 'vitest';
@@ -106,7 +106,7 @@ describe('Install from GitHub (PEN-296 T9)', () => {
     ).toBe(true);
   });
 
-  it('takes the plug-in from the zip’s one top folder, deflated or stored', async () => {
+  it('takes the plugin from the zip’s one top folder, deflated or stored', async () => {
     const nested = Object.fromEntries(
       Object.entries(PLUGIN).map(([path, body]) => [`timeline-0.2/${path}`, body]),
     );
@@ -144,11 +144,11 @@ describe('Install from GitHub (PEN-296 T9)', () => {
     expect(originVersion(got.value.origin)).toMatch(/^trunk @[0-9a-f]{7}$/);
   });
 
-  it('says why when it can’t: no repository, no plug-in, a bad manifest, Penmoss’s own id', async () => {
+  it('says why when it can’t: no repository, no plugin, a bad manifest, Penmoss’s own id', async () => {
     const { github, browse } = setUp();
     github.repos.push(
       { owner: 'jo', name: 'secret', files: PLUGIN },
-      { owner: 'jo', name: 'empty', visibility: 'public', files: { 'README.md': 'no plug-in' } },
+      { owner: 'jo', name: 'empty', visibility: 'public', files: { 'README.md': 'no plugin' } },
       {
         owner: 'jo',
         name: 'bad',
@@ -235,7 +235,7 @@ describe('Install from GitHub (PEN-296 T9)', () => {
     expect(isNewer(branch, { ...branch, release: 'v1' })).toBe(true);
   });
 
-  it('reads a repository as typed or pasted, and lists a plug-in with where it came from', () => {
+  it('reads a repository as typed or pasted, and lists a plugin with where it came from', () => {
     for (const input of [
       'jo/timeline',
       ' github.com/jo/timeline ',
@@ -301,7 +301,7 @@ describe('Install from GitHub (PEN-296 T9)', () => {
     expect(got).toMatchObject({ ok: false, error: { reason: 'too_big' } });
   });
 
-  it('installs over a plug-in only from the same repository (A1877)', () => {
+  it('installs over a plugin only from the same repository (A1877)', () => {
     const from = (repo: string) => ({ repo, release: 'v1', branch: null, commit: null });
     const timeline = {
       shipped: false,

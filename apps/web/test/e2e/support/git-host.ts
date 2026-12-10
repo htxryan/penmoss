@@ -216,10 +216,10 @@ export interface SeedNote {
   readonly folder?: string;
   /** Its properties (PEN-268), as the Metadata tab would set them. */
   readonly properties?: Readonly<Record<string, PropertyValue>>;
-  /** `base` for a base (PEN-27), with its definition; a plug-in's kind for its item (PEN-296). */
+  /** `base` for a base (PEN-27), with its definition; a plugin's kind for its item (PEN-296). */
   readonly kind?: string;
   readonly base?: BaseDefinition;
-  /** A plug-in item's extension and files (PEN-296), with a plug-in `kind`. */
+  /** A plugin item's extension and files (PEN-296), with a plugin `kind`. */
   readonly item?: { readonly ext: string; readonly files?: Readonly<Record<string, string>> };
 }
 
@@ -637,7 +637,7 @@ export class GitHost {
       readonly images?: readonly Uint8Array[];
       /** The notebook's property schema (PEN-267): Selects with their options. */
       readonly schema?: Readonly<Record<string, PropertySchemaEntry>>;
-      /** Plug-in folders in `.penmoss/plugins/` (PEN-296): folder → path → text. */
+      /** Plugin folders in `.penmoss/plugins/` (PEN-296): folder → path → text. */
       readonly plugins?: Readonly<Record<string, Readonly<Record<string, string>>>>;
     } = {},
   ): Promise<SeededNotebook> {

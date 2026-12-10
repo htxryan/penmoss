@@ -213,6 +213,15 @@
     animation: pm-sheet var(--pm-medium) var(--pm-ease);
   }
 
+  /* A flyout on a phone's sheet: its items under it, indented (PEN-341). */
+  .menu[data-sheet] .menu.menu-flyout {
+    position: static;
+    min-width: 0;
+    padding: 0 0 0 1.5rem;
+    border: 0;
+    box-shadow: none;
+    background: transparent;
+  }
   .menu[data-sheet] .menu-item {
     gap: 0.9rem;
     min-height: 3rem;

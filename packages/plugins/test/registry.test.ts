@@ -38,15 +38,15 @@ const timeline = {
 };
 const source = (json: unknown, folder = 'timeline') => ({ folder, manifest: JSON.stringify(json) });
 
-describe('the plug-in registry', () => {
-  it('has Pages on by default, and a notebook plug-in off until turned on', () => {
+describe('the plugin registry', () => {
+  it('has Pages on by default, and a notebook plugin off until turned on', () => {
     const registry = new PluginRegistry(SHIPPED, [source(timeline)], {});
     expect(registry.get(PAGES_ID)?.status).toBe('on');
     expect(registry.get('com.example.timeline')?.status).toBe('off');
     expect(registry.creatable().map((c) => c.key)).toEqual(['app.penmoss.pages/page']);
   });
 
-  it('turns a plug-in on with what it asks, and pauses it when it asks for more', () => {
+  it('turns a plugin on with what it asks, and pauses it when it asks for more', () => {
     const plugin = new PluginRegistry(SHIPPED, [source(timeline)], {}).get('com.example.timeline')!;
     let states = turnOn({}, plugin.manifest);
     expect(new PluginRegistry(SHIPPED, [source(timeline)], states).get(plugin.id)?.status).toBe(
@@ -135,7 +135,7 @@ describe('the plug-in registry', () => {
 });
 
 describe('describeRegistry', () => {
-  it('gives Android the plug-ins with the web’s words', async () => {
+  it('gives Android the plugins with the web’s words', async () => {
     const { describeRegistry } = await import('../src/describe');
     const summary = describeRegistry(
       new PluginRegistry(SHIPPED, [source(timeline), { folder: 'x', manifest: null }], {}),
@@ -163,11 +163,8 @@ describe('describeRegistry', () => {
       icon: 'page',
       extension: 'page',
       newTitle: 'New Page…',
-      views: [
-        { id: 'preview', title: 'Preview', wide: false },
-        { id: 'both', title: 'Side by Side', wide: true },
-        { id: 'source', title: 'Source', wide: false },
-      ],
+      // A page is only ever the page (PEN-334): no views to switch between.
+      views: [],
       describable: true,
     });
     expect(summary.broken).toEqual([
@@ -218,7 +215,7 @@ describe('frameGrant (PEN-296 T3)', () => {
     network: ['api.example.com'],
   };
 
-  it('gives a shipped plug-in what it asks until it is turned off', () => {
+  it('gives a shipped plugin what it asks until it is turned off', () => {
     expect(frameGrant(pages, true, {})).toEqual({
       permissions: pages.permissions,
       network: pages.network,
@@ -226,7 +223,7 @@ describe('frameGrant (PEN-296 T3)', () => {
     expect(frameGrant(pages, true, turnOff({}, PAGES_ID))).toBeNull();
   });
 
-  it('gives a notebook plug-in only what it was given and still asks', () => {
+  it('gives a notebook plugin only what it was given and still asks', () => {
     expect(frameGrant(manifest, false, {})).toBeNull();
     const on = turnOn({}, { ...manifest, network: ['api.example.com', 'old.example.com'] });
     expect(frameGrant(manifest, false, on)).toEqual({

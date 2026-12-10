@@ -1,9 +1,9 @@
 /**
- * Plug-ins and their items on the Mac and the web (PEN-296, PEN-297 T1–T2): a Pages page in the
+ * Plugins and their items on the Mac and the web (PEN-296, PEN-297 T1–T2): a Pages page in the
  * sidebar with its kind's icon, found by search, opened to its own screen with its actions;
- * Settings → Plug-Ins with Pages on, a notebook plug-in off until Turn On… and a folder that
+ * Settings → Plugins with Pages on, a notebook plugin off until Turn On… and a folder that
  * can't load; Pages turned off and on again from the page itself; New Page… from the folder's
- * and the notebook's menus; and Remove… taking a plug-in's folder out of the notebook.
+ * and the notebook's menus; and Remove… taking a plugin's folder out of the notebook.
  */
 import { expect, macContext, type Page, PREVIEW, seeded, test } from './fixtures';
 import { collectErrors } from './support/app';
@@ -122,7 +122,7 @@ test('a page shows in the sidebar with its icon, is found by search, and opens w
   expect(errors).toEqual([]);
 });
 
-test('Settings → Plug-Ins lists Pages, a notebook plug-in off until turned on, and one that can’t load', async ({
+test('Settings → Plugins lists Pages, a notebook plugin off until turned on, and one that can’t load', async ({
   page,
 }) => {
   const errors = collectErrors(page);
@@ -132,7 +132,10 @@ test('Settings → Plug-Ins lists Pages, a notebook plug-in off until turned on,
   const pages = settings.getByTestId('plugin-row-app.penmoss.pages');
   const timeline = settings.getByTestId('plugin-row-com.example.timeline');
   await expect(pages.getByTestId('plugin-switch')).toBeChecked();
-  await expect(pages).toContainText('Comes with Penmoss.');
+  // A built-in plugin says only what it is (PEN-340).
+  await expect(pages).toContainText('Small web apps in your notebook, made with your agents.');
+  await expect(pages).not.toContainText('Comes with Penmoss');
+  await expect(pages).not.toContainText('Adds');
   await expect(pages.getByTestId('plugin-remove')).toHaveCount(0);
   await expect(timeline.getByTestId('plugin-switch')).not.toBeChecked();
   await expect(timeline).toContainText('From Example, 0.1.0.');
@@ -142,6 +145,11 @@ test('Settings → Plug-Ins lists Pages, a notebook plug-in off until turned on,
   await timeline.getByTestId('plugin-switch').click();
   const dialog = page.getByRole('dialog', { name: 'Turn On Timeline?' });
   await expect(dialog.getByTestId('plugin-asks').getByRole('listitem')).toHaveCount(2);
+  // Ryan's option C (PEN-331): each row says where it shows, and who made it sits by the buttons.
+  await expect(dialog.getByTestId('plugin-adds').getByRole('listitem').first()).toContainText(
+    'Timeline ItemsNew → Timeline… in a folder’s menu',
+  );
+  await expect(dialog.getByTestId('plugin-by')).toHaveText('Example · 0.1.0');
   await dialog.getByRole('button', { name: 'Turn On' }).click();
   await expect(timeline.getByTestId('plugin-switch')).toBeChecked();
 
@@ -164,11 +172,14 @@ test('Settings → Plug-Ins lists Pages, a notebook plug-in off until turned on,
   expect(errors).toEqual([]);
 });
 
-test('New Page Here… and the notebook’s New Page… make a page that opens', async ({ page }) => {
+test('A folder’s New → Page… and the notebook’s New Page… make a page that opens', async ({
+  page,
+}) => {
   const errors = collectErrors(page);
   await open(page);
   await row(page, 'Projects').click({ button: 'right' });
-  await page.getByRole('menuitem', { name: 'New Page Here…' }).click();
+  await page.getByRole('menuitem', { name: 'New', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Page…' }).click();
   // New Page asks a name and, open-ended, what it should be; it says where the page goes.
   const dialog = page.getByRole('dialog', { name: 'New Page' });
   await expect(dialog.getByRole('textbox', { name: 'Describe It' })).toBeVisible();
@@ -194,7 +205,7 @@ test('New Page Here… and the notebook’s New Page… make a page that opens',
   expect(errors).toEqual([]);
 });
 
-test('Remove… asks first, then takes the plug-in’s folder out of the notebook', async ({
+test('Remove… asks first, then takes the plugin’s folder out of the notebook', async ({
   page,
   host,
   notebook,
@@ -224,6 +235,66 @@ test('Remove… asks first, then takes the plug-in’s folder out of the noteboo
     )
     .toEqual([]);
   expect(remoteFiles(host, remote)).toContain('.penmoss/plugins/odd/penmoss-plugin.json');
+  expect(errors).toEqual([]);
+});
+
+test('Same Plugins in Every Notebook gives every notebook the primary’s plugins (PEN-338)', async ({
+  page,
+  host,
+}) => {
+  test.setTimeout(120_000);
+  const errors = collectErrors(page);
+  const work = await host.seed({ name: 'Work', folders: ['Clients'] });
+  await open(page);
+  await page.goto('/settings/plugins');
+  const settings = page.getByTestId('plugins-settings');
+  const groups = settings.getByTestId('plugins-notebook');
+  // Off: each notebook's own, and only the first holds Timeline.
+  await expect(groups).toHaveCount(2);
+  await expect(groups.nth(1).getByTestId('plugin-row-com.example.timeline')).toHaveCount(0);
+  const same = settings.getByTestId('plugins-same');
+  await expect(same).not.toBeChecked();
+  await expect(settings.getByTestId('plugins-same-row')).toContainText(
+    'Every notebook uses Notes’s plugins.',
+  );
+
+  // On: one group, every notebook's; Timeline turned on there is on in Work too.
+  await same.click();
+  await expect(same).toBeChecked();
+  await expect(groups).toHaveCount(1);
+  await expect(settings.getByRole('heading', { name: 'Every Notebook' })).toBeVisible();
+  const timeline = groups.getByTestId('plugin-row-com.example.timeline');
+  await timeline.getByTestId('plugin-switch').click();
+  await page
+    .getByRole('dialog', { name: 'Turn On Timeline?' })
+    .getByRole('button', { name: 'Turn On' })
+    .click();
+  await expect(timeline.getByTestId('plugin-switch')).toBeChecked();
+  if (process.env['PENMOSS_EVIDENCE']) {
+    await page.screenshot({ path: `${process.env['PENMOSS_EVIDENCE']}/same-plugins.png` });
+  }
+  // Work's repository gets Timeline's folder; Pages and Timeline are on in Work.
+  await expect
+    .poll(() => remoteFiles(host, work.remote), { timeout: 40_000 })
+    .toContain('.penmoss/plugins/timeline/penmoss-plugin.json');
+  // Work's own link shows the plugins it uses, the primary's; Remove… says Work keeps its copy.
+  await page.goto(`/settings/plugins/${work.info.notebookId}`);
+  await expect(settings.getByRole('heading', { name: 'Every Notebook' })).toBeVisible();
+  await settings
+    .getByTestId('plugin-row-com.example.timeline')
+    .getByTestId('plugin-remove')
+    .click();
+  await expect(page.getByTestId('plugin-remove-primary')).toContainText(
+    'leaves Notes on every device. Your other notebooks keep their copies.',
+  );
+  await page.getByTestId('plugin-remove-dialog').getByRole('button', { name: 'Cancel' }).click();
+  await page.goto('/settings/plugins');
+  await same.click();
+  await expect(groups).toHaveCount(2);
+  const inWork = groups.nth(1).getByTestId('plugin-row-com.example.timeline');
+  await expect(inWork.getByTestId('plugin-switch')).toBeChecked({ timeout: 40_000 });
+  // The broken folder isn't copied, and nothing was taken out of Work.
+  expect(remoteFiles(host, work.remote)).not.toContain('.penmoss/plugins/odd/penmoss-plugin.json');
   expect(errors).toEqual([]);
 });
 

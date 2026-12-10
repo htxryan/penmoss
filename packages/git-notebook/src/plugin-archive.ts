@@ -1,6 +1,6 @@
 /**
- * A plug-in from GitHub, unpacked into the files of its `.penmoss/plugins/<id>/` folder (PEN-296
- * T9): a release's `penmoss-plugin.zip`, or the default branch's tarball. The plug-in is the
+ * A plugin from GitHub, unpacked into the files of its `.penmoss/plugins/<id>/` folder (PEN-296
+ * T9): a release's `penmoss-plugin.zip`, or the default branch's tarball. The plugin is the
  * folder holding `penmoss-plugin.json`: the archive's top, or its one top folder. Hidden files
  * (`.github/`, `.gitignore`) are left out; the whole is at most 20 MB, counted before anything is
  * inflated. Its folder is named by its manifest's id, and `penmoss-origin.json` says where it came
@@ -29,7 +29,7 @@ export type UnpackResult =
   | { readonly ok: true; readonly value: UnpackedPlugin }
   | { readonly ok: false; readonly error: { reason: UnpackReason; message: string } };
 
-const TOO_BIG = 'It’s bigger than 20 MB, the most a plug-in may be.';
+const TOO_BIG = 'It’s bigger than 20 MB, the most a plugin may be.';
 const encoder = new TextEncoder();
 
 class ArchiveError extends Error {
@@ -156,7 +156,7 @@ function wanted(path: string): boolean {
   return !path.split('/').some((part) => part.startsWith('.') || part === '__MACOSX');
 }
 
-/** The plug-in's folder in the archive: its top, or its one top folder holding the manifest. */
+/** The plugin's folder in the archive: its top, or its one top folder holding the manifest. */
 function pluginRoot(paths: readonly string[]): string | null {
   if (paths.includes(MANIFEST_FILE)) return '';
   const tops = new Set(paths.map((path) => path.split('/')[0]!));
@@ -165,7 +165,7 @@ function pluginRoot(paths: readonly string[]): string | null {
   return paths.includes(`${top}/${MANIFEST_FILE}`) ? `${top}/` : null;
 }
 
-/** The plug-in in `archive`, as the files of its folder, from `origin`. */
+/** The plugin in `archive`, as the files of its folder, from `origin`. */
 export async function unpackPlugin(
   archive: { readonly kind: PluginArchiveKind; readonly bytes: Uint8Array },
   origin: PluginOrigin,
@@ -191,7 +191,7 @@ export async function unpackPlugin(
       if (!path.startsWith(root)) continue;
       const rel = path.slice(root.length);
       if (rel === ORIGIN_FILE) continue;
-      const said = `“${rel}” can’t be a plug-in’s file name.`;
+      const said = `“${rel}” can’t be a plugin’s file name.`;
       if (!validItemPath(rel)) throw new ArchiveError('bad_plugin', said);
       const data = all.get(path)!;
       files.set(rel, data);

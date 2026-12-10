@@ -167,7 +167,7 @@ fun NoteRoute(
     )
     val background = MaterialTheme.colorScheme.background.toArgb()
     val commentsState by note.comments.state.collectAsStateWithLifecycle()
-    // Plug-in blocks (PEN-296 T10): the page offers those of the plug-ins on here.
+    // Plugin blocks (PEN-296 T10): the page offers those of the plugins on here.
     val blockPlugins = rememberNoteBlocks(graph, note.channel, note.ready)
     // One chosen in Search's actions over this note (PEN-296 T5) goes in once the editor shows.
     val inserting by NoteInserts.pending.collectAsStateWithLifecycle()
@@ -179,7 +179,7 @@ fun NoteRoute(
     note.blockLink?.let { link ->
         val context = LocalContext.current
         app.penmoss.ui.plugins.OpenLinkDialog(
-            link.pluginId?.let(blockPlugins::get) ?: "A plug-in",
+            link.pluginId?.let(blockPlugins::get) ?: "A plugin",
             link.url,
             onOpen = {
                 note.blockLink = null

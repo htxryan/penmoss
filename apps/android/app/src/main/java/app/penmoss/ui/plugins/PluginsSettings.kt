@@ -15,6 +15,7 @@ import androidx.compose.material3.Text
 import app.penmoss.ui.common.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,8 +44,8 @@ import app.penmoss.ui.settings.settingRow
 import kotlinx.coroutines.launch
 
 /**
- * Settings → Plug-Ins on the phone (PEN-296, A1810), the Mac's page: each notebook's plug-ins on
- * this phone, Pages on until turned off, a notebook plug-in off until Turn On…, Remove… for one
+ * Settings → Plugins on the phone (PEN-296, A1810), the Mac's page: each notebook's plugins on
+ * this phone, Pages on until turned off, a notebook plugin off until Turn On…, Remove… for one
  * in the notebook's `.penmoss/plugins`. A notebook whose screens are closed is watched while shown.
  */
 @Composable
@@ -58,30 +59,57 @@ internal fun PluginsSettingsRoute(host: SettingsHost, onBack: () -> Unit) {
         }
     }
     var said by remember { mutableStateOf<Said?>(null) }
-    SectionScreen("Plug-Ins", onBack) {
+    // Same Plugins in Every Notebook (PEN-338): on, the primary's plugins are every notebook's.
+    val same = hub?.samePlugins?.collectAsStateWithLifecycle()?.value ?: false
+    val primaryId = remember(list) { hub?.journal() }
+    val primary = graphs.firstOrNull { it.localId == primaryId } ?: graphs.firstOrNull()
+    val several = graphs.size > 1
+    val every = same && several && primary != null
+    val shown = if (every) listOfNotNull(primary) else graphs
+    SectionScreen("Plugins", onBack) {
         Column(Modifier.fillMaxWidth().testTag("pluginsSettings")) {
             if (graphs.isEmpty()) Help("No notebooks here yet.")
-            for (graph in graphs) NotebookPlugins(graph, host.device, named = graphs.size > 1, watched = graph !== host.notebook) { said = it }
-            Help("Plug-ins in a notebook’s .penmoss/plugins folder show here on every device, each off until turned on.", Modifier.padding(top = 8.dp, bottom = 24.dp))
+            if (several && hub != null && primary != null) {
+                app.penmoss.ui.common.Toggle(
+                    "Same Plugins in Every Notebook",
+                    "Every notebook uses ${primary.name}’s plugins.",
+                    same,
+                    enabled = true,
+                    "pluginsSame",
+                    Modifier.settingRow(settingId("Same Plugins in Every Notebook")),
+                    event = "settings.plugins.same-everywhere",
+                    headline = { app.penmoss.ui.settings.DeviceOnlyHeadline(it) },
+                    onChange = hub::setSamePlugins,
+                )
+            }
+            for (graph in shown) {
+                NotebookPlugins(graph, host.device, named = several, every = every, watched = graph !== host.notebook) {
+                    said = it
+                    hub?.pluginsChanged()
+                }
+            }
+            Help("Plugins in a notebook’s .penmoss/plugins folder show here on every device, each off until turned on.", Modifier.padding(top = 8.dp, bottom = 24.dp))
             said?.let { Help(it.text, Modifier.testTag("pluginsSaid")) }
         }
     }
 }
 
 @Composable
-private fun NotebookPlugins(graph: NotebookGraph, device: app.penmoss.DeviceGraph, named: Boolean, watched: Boolean, say: (Said) -> Unit) {
+private fun NotebookPlugins(graph: NotebookGraph, device: app.penmoss.DeviceGraph, named: Boolean, every: Boolean, watched: Boolean, say: (Said) -> Unit) {
     DisposableEffect(graph, watched) {
-        // Another notebook's engine page stays open while its plug-ins show (as rememberPrimary).
+        // Another notebook's engine page stays open while its plugins show (as rememberPrimary).
         val release = if (watched) graph.sync.watch() else null
         onDispose { release?.invoke() }
     }
     val state = rememberPlugins(graph)
     val scope = rememberCoroutineScope()
     var asking by remember { mutableStateOf<PluginSummary?>(null) }
+    // A plugin just installed here: Turn On asks once the notebook lists it (PEN-339).
+    var justInstalled by remember { mutableStateOf<String?>(null) }
     var removing by remember { mutableStateOf<Pair<String, String?>?>(null) }
     var removingName by remember { mutableStateOf("") }
     // Install from GitHub… and Check for Updates (PEN-296 T9): the repository to start at, or
-    // "" for the picker; and the newer releases found, by plug-in id.
+    // "" for the picker; and the newer releases found, by plugin id.
     var installing by remember { mutableStateOf<Updating?>(null) }
     var picking by remember { mutableStateOf(false) }
     var updates by remember { mutableStateOf<Map<String, GitHubPlugins.Origin>>(emptyMap()) }
@@ -98,11 +126,18 @@ private fun NotebookPlugins(graph: NotebookGraph, device: app.penmoss.DeviceGrap
             },
         )
     }
-    GroupTitle(if (named) graph.name else "In This Notebook", deviceOnly = true)
+    GroupTitle(if (every) "Every Notebook" else if (named) graph.name else "In This Notebook", deviceOnly = true)
     val summary = state.summary
+    LaunchedEffect(summary, justInstalled) {
+        val id = justInstalled ?: return@LaunchedEffect
+        summary?.plugins?.firstOrNull { it.id == id }?.let {
+            justInstalled = null
+            if (it.status != "on") asking = it
+        }
+    }
     when {
-        summary == null && state.problem != null -> Help("Couldn’t read its plug-ins: ${state.problem!!.trimEnd('.')}.")
-        summary == null -> Help("Reading its plug-ins…")
+        summary == null && state.problem != null -> Help("Couldn’t read its plugins: ${state.problem!!.trimEnd('.')}.")
+        summary == null -> Help("Reading its plugins…")
         else -> {
             for (plugin in summary.plugins) {
                 PluginRow(
@@ -129,12 +164,12 @@ private fun NotebookPlugins(graph: NotebookGraph, device: app.penmoss.DeviceGrap
             }
         }
     }
-    GroupTitle("Add a Plug-In")
+    GroupTitle("Add a Plugin")
     ListItem(
         headlineContent = { Text("From GitHub") },
         supportingContent = {
             Column {
-                Text("Copies a plug-in’s latest release into this notebook, so your other devices get it too.", style = MaterialTheme.roles.help)
+                Text("Copies a plugin’s latest release into this notebook, so your other devices get it too.", style = MaterialTheme.roles.help)
                 TextButton(onClick = trackedClick("settings.plugins.install-from-github") { picking = true }, modifier = Modifier.testTag("pluginInstallFromGitHub")) { Text("Install from GitHub…") }
             }
         },
@@ -143,10 +178,10 @@ private fun NotebookPlugins(graph: NotebookGraph, device: app.penmoss.DeviceGrap
     val fromGitHub = summary?.plugins.orEmpty().filter { it.origin != null }
     if (fromGitHub.isNotEmpty()) {
         ListItem(
-            headlineContent = { Text("Plug-In Updates") },
+            headlineContent = { Text("Plugin Updates") },
             supportingContent = {
                 Column {
-                    Text("Compares each plug-in installed from GitHub with its latest release.", style = MaterialTheme.roles.help)
+                    Text("Compares each plugin installed from GitHub with its latest release.", style = MaterialTheme.roles.help)
                     TextButton(
                         enabled = !checking,
                         onClick = trackedClick("settings.plugins.check-for-updates") {
@@ -167,7 +202,7 @@ private fun NotebookPlugins(graph: NotebookGraph, device: app.penmoss.DeviceGrap
                                 say(
                                     when {
                                         failed.isNotEmpty() -> Said("Couldn’t check ${failed.joinToString(", ")}: GitHub didn’t answer.", SnackbarTone.Error)
-                                        found.isEmpty() -> Said("Every plug-in from GitHub is up to date.", SnackbarTone.Done)
+                                        found.isEmpty() -> Said("Every plugin from GitHub is up to date.", SnackbarTone.Done)
                                         found.size == 1 -> Said("An update is ready.", SnackbarTone.Done)
                                         else -> Said("${found.size} updates are ready.", SnackbarTone.Done)
                                     },
@@ -178,25 +213,26 @@ private fun NotebookPlugins(graph: NotebookGraph, device: app.penmoss.DeviceGrap
                     ) { Text(if (checking) "Checking…" else "Check for Updates") }
                 }
             },
-            modifier = Modifier.settingRow(settingId("Plug-In Updates")),
+            modifier = Modifier.settingRow(settingId("Plugin Updates")),
         )
     }
     if (picking || installing != null) {
         InstallFromGitHub(
             installer,
             updating = installing,
-            onInstall = { archive, p ->
+            onInstall = { archive, p, done ->
                 scope.launch {
                     runCatching { installer.install(archive, p) }
                         .onSuccess {
                             updates = updates - p.id
                             state.again++
-                            say(Said(if (p.update) "Updated ${p.name} to ${p.version}" else "Installed ${p.name}. Turn it on to use it.", SnackbarTone.Done))
+                            if (p.update) say(Said("Updated ${p.name} to ${p.version}", SnackbarTone.Done)) else justInstalled = p.id
                         }
                         .onFailure {
                             val verb = if (p.update) "update" else "install"
                             say(Said("Couldn’t $verb ${p.name}: ${it.message?.trimEnd('.') ?: "the notebook didn’t answer"}.", SnackbarTone.Error))
                         }
+                    done()
                 }
             },
             onDismiss = {
@@ -223,6 +259,7 @@ private fun NotebookPlugins(graph: NotebookGraph, device: app.penmoss.DeviceGrap
                 }
             },
             onDismiss = { removing = null },
+            primary = if (every) graph.name else null,
         )
     }
 }
@@ -231,10 +268,11 @@ private fun NotebookPlugins(graph: NotebookGraph, device: app.penmoss.DeviceGrap
 private fun PluginRow(plugin: PluginSummary, update: GitHubPlugins.Origin?, onUpdate: () -> Unit, onToggle: (Boolean) -> Unit, onRemove: (() -> Unit)?) {
     val on = plugin.status == "on"
     val origin = plugin.origin
-    val from = when {
-        plugin.shipped -> "Comes with Penmoss."
-        origin != null -> "From ${plugin.author}, ${origin.version}, github.com/${origin.repo}."
-        else -> "From ${plugin.author}, ${plugin.version}."
+    // A built-in plugin says only what it is (PEN-340); the web's words.
+    val line = when {
+        plugin.shipped -> plugin.description
+        origin != null -> "${plugin.description} From ${plugin.author}, ${origin.version}, github.com/${origin.repo}. Adds ${plugin.adds}."
+        else -> "${plugin.description} From ${plugin.author}, ${plugin.version}. Adds ${plugin.adds}."
     }
     ListItem(
         leadingContent = {
@@ -243,7 +281,7 @@ private fun PluginRow(plugin: PluginSummary, update: GitHubPlugins.Origin?, onUp
         headlineContent = { Text(plugin.name) },
         supportingContent = {
             Column {
-                Text("${plugin.description} $from Adds ${plugin.adds}.", style = MaterialTheme.roles.help)
+                Text(line, style = MaterialTheme.roles.help)
                 if (!plugin.shipped && plugin.asks.isNotEmpty()) {
                     Text("May: ${plugin.asks.joinToString(", ")}.", style = MaterialTheme.roles.help)
                 }

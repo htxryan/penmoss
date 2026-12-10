@@ -127,8 +127,8 @@ test('notes open in the tab on screen or in new tabs, and the keys switch betwee
 
   // Open in New Tab from a tree row's menu, then ⇧⌘-click in the tree. The menu
   // leads with its open group, Open in New Tab and its ⌘-Click (a tab there too, A1570) above
-  // Open in New Window and its ⌥-Click (mockup ac2), then a separator, New Note Here and New
-  // Folder Here, the copy and pin, and the edits (A1571).
+  // Open in New Window and its ⌥-Click (mockup ac2), then a separator, New (its Note and Folder,
+  // PEN-341), the copy and pin, and the edits (A1571).
   await row(page, ALPHA).click({ button: 'right' });
   const rowMenu = page.getByRole('menu', { name: `“${ALPHA}”` });
   const openTab = rowMenu.getByTestId('note-open-tab');
@@ -137,12 +137,11 @@ test('notes open in the tab on screen or in new tabs, and the keys switch betwee
   await expect(openTab.getByTestId('menu-click-hint')).toHaveText(/^(⌘|Ctrl)-Click$/);
   await expect(openWindow.getByTestId('menu-click-hint')).toHaveText(/^(⌥|Alt)-Click$/);
   await expect(openWindow).toHaveAccessibleName('Open in New Window');
-  expect((await menuLayout(rowMenu)).slice(0, 12)).toEqual([
+  expect((await menuLayout(rowMenu)).slice(0, 11)).toEqual([
     'note-open-tab',
     'note-open-window',
     '—',
-    'note-new-note',
-    'note-new-folder',
+    'note-new',
     '—',
     'note-menu-copy-agent-reference',
     'note-menu-quick-access',

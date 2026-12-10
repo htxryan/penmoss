@@ -42,7 +42,7 @@ export interface NotebookRow {
   readonly syncedAt: number | null;
   /** What went wrong with its last sync or push, in a sentence. */
   readonly problem: string | null;
-  /** Its own plug-ins are on for Claude through the relay (PEN-296 T5). */
+  /** Its own plugins are on for Claude through the relay (PEN-296 T5). */
   readonly plugins: boolean;
 }
 
@@ -58,9 +58,9 @@ export interface NotebooksStore {
   addCall(name: string, args: readonly unknown[]): Promise<unknown>;
   remove(key: string): Promise<Answer<{ readonly name: string }>>;
   replaceToken(key: string, token: string): Promise<Answer<{ readonly name: string }>>;
-  /** Its own plug-ins' names, or null before its first sync (PEN-296 T5). */
+  /** Its own plugins' names, or null before its first sync (PEN-296 T5). */
   ownPlugins(key: string): Promise<readonly string[] | null>;
-  /** Turns its own plug-ins on or off for Claude. */
+  /** Turns its own plugins on or off for Claude. */
   setPlugins(key: string, on: boolean): Promise<Answer<{ readonly name: string }>>;
 }
 
@@ -119,7 +119,7 @@ async function listPage(
           (each.access === 'token'
             ? linkButton(keyLink('/notebooks/token', each.key), 'Replace Token…')
             : '') +
-          linkButton(keyLink('/notebooks/plugins', each.key), 'Plug-Ins…') +
+          linkButton(keyLink('/notebooks/plugins', each.key), 'Plugins…') +
           linkButton(keyLink('/notebooks/remove', each.key), 'Remove…');
         return row(each.name, `${where(each)} · ${reached}`, controls, 'div', state);
       })
@@ -250,7 +250,7 @@ function tokenPage(
   );
 }
 
-/** Plug-Ins… (PEN-296 T5): a notebook's own plug-ins, on or off for Claude through the relay. */
+/** Plugins… (PEN-296 T5): a notebook's own plugins, on or off for Claude through the relay. */
 async function pluginsPage(
   session: Session,
   store: NotebooksStore,
@@ -259,20 +259,20 @@ async function pluginsPage(
   const names = await store.ownPlugins(notebook.key);
   const listed =
     names === null
-      ? row('Not Synced Yet', 'Its plug-ins show once the relay has synced it.')
+      ? row('Not Synced Yet', 'Its plugins show once the relay has synced it.')
       : names.length === 0
-        ? row('No Plug-Ins of Its Own', 'It has none in <code>.penmoss/plugins/</code>.')
+        ? row('No Plugins of Its Own', 'It has none in <code>.penmoss/plugins/</code>.')
         : names.map((name) => row(escape(name), notebook.plugins ? 'On' : 'Off'));
   const on = notebook.plugins;
   return ownPage(
     session,
     200,
-    `Plug-Ins in “${notebook.name}”`,
+    `Plugins in “${notebook.name}”`,
     para(
-      'Pages and Excalidraw come with Penmoss and are always on. Turn on the notebook’s own plug-ins, and Claude gets their tools and blocks too. Their tools run sealed off on the relay, and their blocks are drawn in Cloudflare’s browser, where they reach nothing but their own files.',
+      'Pages and Excalidraw come with Penmoss and are always on. Turn on the notebook’s own plugins, and Claude gets their tools and blocks too. Their tools run sealed off on the relay, and their blocks are drawn in Cloudflare’s browser, where they reach nothing but their own files.',
     ) +
       group(Array.isArray(listed) ? listed : [listed]) +
-      `<form method="post" action="${escape(keyLink('/notebooks/plugins', notebook.key))}" class="relay-actions"><input type="hidden" name="csrf" value="${escape(session.csrf)}"><input type="hidden" name="on" value="${on ? 'no' : 'yes'}"><button type="submit" class="btn ${on ? '' : 'primary'}" data-testid="relay-plugins-switch">${on ? 'Turn Off Its Plug-Ins' : 'Turn On Its Plug-Ins'}</button>${linkButton('/notebooks', 'Done')}</form>`,
+      `<form method="post" action="${escape(keyLink('/notebooks/plugins', notebook.key))}" class="relay-actions"><input type="hidden" name="csrf" value="${escape(session.csrf)}"><input type="hidden" name="on" value="${on ? 'no' : 'yes'}"><button type="submit" class="btn ${on ? '' : 'primary'}" data-testid="relay-plugins-switch">${on ? 'Turn Off Its Plugins' : 'Turn On Its Plugins'}</button>${linkButton('/notebooks', 'Done')}</form>`,
   );
 }
 

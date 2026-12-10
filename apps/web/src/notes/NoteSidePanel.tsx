@@ -35,12 +35,14 @@ const NoteGraph = lazy(() =>
   import('../graph/NoteGraph').then((module) => ({ default: module.NoteGraph })),
 );
 
-/** A tab a plug-in item's panel adds after the note's (PEN-296 T3): one of its plug-in's panels. */
+/** A tab a plugin item's panel adds after the note's (PEN-296 T3): one of its plugin's panels. */
 export interface ExtraPanelTab {
   readonly tab: `panel:${string}`;
   readonly label: string;
   readonly icon: IconName;
   readonly render: () => ReactNode;
+  /** Its tracked id, when it isn't a plugin's panel (`plugin.panel.toggle`): a page's Chat. */
+  readonly event?: string;
 }
 
 export function NoteSidePanel<T extends SidePanelTab = NotePanelTab>({
@@ -109,12 +111,12 @@ export function NoteSidePanel<T extends SidePanelTab = NotePanelTab>({
   onActiveThread: (thread: string | null, reveal: boolean) => void;
   /** Add Note Comment: a thread on the note as a whole (or on part of an item) being written. */
   noteDraft: CommentsDraft;
-  /** What it is: a note, or a plug-in item's kind (“page”), for the Comments tab's words. */
+  /** What it is: a note, or a plugin item's kind (“page”), for the Comments tab's words. */
   noun?: string;
   onNoteDraftDone: () => void;
   /** The thread floating over the note, if one does. */
   floatingThread: string | null;
-  /** A plug-in item's panels, after the note's tabs (PEN-296 T3). */
+  /** A plugin item's panels, after the note's tabs (PEN-296 T3). */
   extraTabs?: readonly ExtraPanelTab[];
 }) {
   const shown = only ? PANEL_TABS.filter((entry) => only.includes(entry.tab)) : PANEL_TABS;
@@ -130,17 +132,19 @@ export function NoteSidePanel<T extends SidePanelTab = NotePanelTab>({
     history: historyKeys,
     graph: graphKeys,
   };
-  /** The note's tabs (a base's few), then a plug-in item's panels. */
+  /** The note's tabs (a base's few), then a plugin item's panels. */
   const tabs: ReadonlyArray<{
     readonly tab: T;
     readonly label: string;
     readonly icon: IconName;
     readonly command?: string;
+    readonly event?: string;
   }> = [...shown, ...extraTabs] as unknown as ReadonlyArray<{
     readonly tab: T;
     readonly label: string;
     readonly icon: IconName;
     readonly command?: string;
+    readonly event?: string;
   }>;
   const keysOf = (tab: SidePanelTab): readonly string[] =>
     tab.startsWith('panel:') ? [] : tabKeys[tab as NotePanelTab];
@@ -326,7 +330,7 @@ export function NoteSidePanel<T extends SidePanelTab = NotePanelTab>({
                 data-tab={entry.tab}
                 data-command={entry.command}
                 data-ui={entry.command ? undefined : 'option'}
-                data-event={entry.command ? undefined : 'plugin.panel.toggle'}
+                data-event={entry.command ? undefined : (entry.event ?? 'plugin.panel.toggle')}
                 data-tip={withKeys(selected ? `Close ${entry.label}` : entry.label, keys)}
                 data-testid={`note-tab-${entry.tab}`}
                 onClick={() => onToggleTab(entry.tab)}

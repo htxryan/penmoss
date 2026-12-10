@@ -1,7 +1,7 @@
 /**
- * What plug-ins give agents (PEN-296 T5, P7): each "files" kind and each block type of a plug-in
+ * What plugins give agents (PEN-296 T5, P7): each "files" kind and each block type of a plugin
  * that is on, with its guide and its code tools, which run in QuickJS. Nothing here knows any one
- * plug-in: every kind, block and tool comes from a manifest and its files. The shapes are
+ * plugin: every kind, block and tool comes from a manifest and its files. The shapes are
  * `@penmoss/git-notebook`'s `KindToolSpec` and `BlockToolSpec`, which make the MCP tools.
  */
 import type { Manifest, ToolInput, ToolManifest } from '../manifest';
@@ -10,7 +10,7 @@ import { runCodeTool, type CodeAnswer, type CodeLimits } from './quickjs';
 
 export { SHIPPED_AGENT_FILES };
 
-/** A plug-in whose kinds and blocks agents may use: its manifest and its text files, by path. */
+/** A plugin whose kinds and blocks agents may use: its manifest and its text files, by path. */
 export interface AgentPlugin {
   readonly manifest: Manifest;
   /** One of Penmoss's own (its tools are named in usage analytics). */
@@ -39,12 +39,13 @@ interface BlockInput {
 
 /** What a code tool answered: its text, and what it changes (only a tool that `writes`). */
 type CodeResult<Change> =
-  { readonly text: string; readonly change?: Change } | { readonly error: string };
+  | { readonly text: string; readonly change?: Change }
+  | { readonly error: string; readonly engine?: true };
 
 /** An item's files a tool writes (text) or removes (null), by path. */
 type ItemChange = Readonly<Record<string, string | null>>;
 
-/** A plug-in's code tool, as the MCP server runs it. */
+/** A plugin's code tool, as the MCP server runs it. */
 interface AgentCodeTool<Input, Change> {
   readonly name: string;
   readonly description: string;
@@ -159,7 +160,7 @@ function codeTool<Input, Change>(
 }
 
 /**
- * Every "files" kind of these plug-ins (each one on where `notebooks` says: null, every notebook
+ * Every "files" kind of these plugins (each one on where `notebooks` says: null, every notebook
  * served), with its guide and the code tools that are for it.
  */
 export function agentKinds(
@@ -185,7 +186,7 @@ export function agentKinds(
   );
 }
 
-/** Every block type of these plug-ins, with its guide and the code tools that are for it. */
+/** Every block type of these plugins, with its guide and the code tools that are for it. */
 export function agentBlocks(
   plugins: readonly AgentPlugin[],
   notebooks: readonly string[] | null = null,

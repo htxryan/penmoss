@@ -83,7 +83,7 @@ type StatusMessage =
       readonly error: string | null;
     };
 
-/** How long a window waits for the engine's window to write a plug-in folder. */
+/** How long a window waits for the engine's window to write a plugin folder. */
 const PLUGIN_WAIT_MS = 60_000;
 
 /** How long a window waits for the engine's window to say what is not pushed. */
@@ -100,9 +100,9 @@ export class GitStatusFeed {
   private host: GitEngineHost | null = null;
   /** Asked of the engine's window: what is not pushed once it took in every stored change. */
   private readonly settling = new Map<string, (status: GitSyncStatus) => void>();
-  /** Plug-in folders asked of the engine's window, by request id. */
+  /** Plugin folders asked of the engine's window, by request id. */
   private readonly pluginWrites = new Map<string, (error: string | null) => void>();
-  /** Plug-in folders' files asked of the engine's window (T3), by request id. */
+  /** Plugin folders' files asked of the engine's window (T3), by request id. */
   private readonly pluginReads = new Map<
     string,
     (answer: { files: ReadonlyMap<string, Uint8Array> | null; error: string | null }) => void
@@ -209,7 +209,7 @@ export class GitStatusFeed {
   }
 
   /**
-   * Puts or removes a plug-in folder in the notebook (PEN-296), here or in the engine's window,
+   * Puts or removes a plugin folder in the notebook (PEN-296), here or in the engine's window,
    * then syncs. Rejects with why it couldn't.
    */
   async setPluginFolder(
@@ -234,7 +234,7 @@ export class GitStatusFeed {
   }
 
   /**
-   * Every file of a plug-in folder at the synced head (PEN-296 T3), for its frames: read here or
+   * Every file of a plugin folder at the synced head (PEN-296 T3), for its frames: read here or
    * in the engine's window. Rejects with why it couldn't.
    */
   async pluginBundle(folder: string): Promise<Map<string, Uint8Array>> {
@@ -607,7 +607,7 @@ export class GitSource {
       ...(this.deps.log ? { log: this.deps.log } : {}),
       // What notebook.json is called after a sync: main follows another device's rename, and
       // knows this Mac's landed.
-      // The notebook's own plug-ins, for every window's registry (PEN-296).
+      // The notebook's own plugins, for every window's registry (PEN-296).
       onPlugins: (sources) => plugins.setNotebookPlugins(this.id, sources),
       onName: (name) => {
         if (name === this.infoNow.name && !this.infoNow.pendingName) return;
@@ -651,12 +651,12 @@ export class GitSource {
     this.feed.syncNow();
   }
 
-  /** Puts or removes a plug-in folder in `.penmoss/plugins/` (PEN-296), then syncs. */
+  /** Puts or removes a plugin folder in `.penmoss/plugins/` (PEN-296), then syncs. */
   setPluginFolder(folder: string, files: ReadonlyMap<string, Uint8Array> | null): Promise<void> {
     return this.feed.setPluginFolder(folder, files);
   }
 
-  /** Every file of a plug-in folder in `.penmoss/plugins/`, for its frames (PEN-296 T3). */
+  /** Every file of a plugin folder in `.penmoss/plugins/`, for its frames (PEN-296 T3). */
   pluginBundle(folder: string): Promise<Map<string, Uint8Array>> {
     return this.feed.pluginBundle(folder);
   }

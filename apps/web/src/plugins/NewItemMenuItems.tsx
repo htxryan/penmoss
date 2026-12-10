@@ -1,5 +1,5 @@
 /**
- * New <Kind>… for each kind a turned-on plug-in can make (PEN-296 T2), in the sidebar's menus:
+ * New <Kind>… for each kind a turned-on plugin can make (PEN-296 T2), in the sidebar's menus:
  * New Page… for Pages, and a third-party kind's own title.
  */
 import { PAGES_ID } from '@penmoss/plugins';
@@ -12,7 +12,7 @@ export function NewItemMenuItems({
   testId,
   onNew,
 }: {
-  /** “Here”: the folder menu's wording, New Page Here…. */
+  /** In the folder menu's New flyout (PEN-341): the kind's name alone, Page…. */
   readonly here?: boolean;
   readonly testId: string;
   readonly onNew: (pluginId: string, kind: KindManifest) => void;
@@ -22,7 +22,7 @@ export function NewItemMenuItems({
     <>
       {registry.creatable().map(({ plugin, kind, key }) => {
         const title = kind.new?.title ?? `New ${kind.name}…`;
-        const label = here ? title.replace(/…$/, '').concat(' Here…') : title;
+        const label = here ? `${kind.name}…` : title;
         const own = plugin.id === PAGES_ID && kind.id === 'page';
         const testIdOf = `${testId}-${kind.id}`;
         const choose = () => onNew(plugin.id, kind);

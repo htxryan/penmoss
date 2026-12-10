@@ -1,9 +1,9 @@
 /**
- * Plug-in blocks on Android (PEN-296 T10; drawings, PEN-189): the note editor's block services
- * through the app. The plug-in's frame is stood in for (it needs a real WebView;
+ * Plugin blocks on Android (PEN-296 T10; drawings, PEN-189): the note editor's block services
+ * through the app. The plugin's frame is stood in for (it needs a real WebView;
  * `DrawingInstrumentedTest` runs Excalidraw's in the phone's): it answers the app's Done as
  * Excalidraw's editor does. What is tested is the page's side: Diagram: Excalidraw is offered
- * while its plug-in is on, the app is told when the editor opens and closes, its Done stores the
+ * while its plugin is on, the app is told when the editor opens and closes, its Done stores the
  * source and the picture as files and puts the block in the note, its Cancel puts nothing, Edit
  * asks the app for the source, and a block that couldn't be saved keeps the editor open.
  */
@@ -80,7 +80,7 @@ vi.mock('@penmoss/plugins/frame', async (original) => {
       dispose: () => void editors.closed++,
     });
   };
-  // A block an agent wrote, drawn by its plug-in in a hidden frame (PEN-296 T5).
+  // A block an agent wrote, drawn by its plugin in a hidden frame (PEN-296 T5).
   const render = (_doc: Document, options: Parameters<typeof actual.renderBlockInPage>[1]) => {
     editors.rendered.push(new TextDecoder().decode(options.source));
     return Promise.resolve(editors.picture);
@@ -133,7 +133,7 @@ function opened() {
     pending: [],
     editable: true,
   });
-  // Excalidraw is on here, a shipped plug-in.
+  // Excalidraw is on here, a shipped plugin.
   host.receive(
     JSON.stringify({
       v: 1,
@@ -183,15 +183,15 @@ const offered = (host: EditorHost, sent: FromEditor[]) => {
   return blocks.items.map((item) => item.label);
 };
 
-describe('plug-in blocks on Android (PEN-296 T10, PEN-189)', () => {
-  it('offers Diagram: Excalidraw in the + sheet and the slash menu while its plug-in is on', () => {
+describe('plugin blocks on Android (PEN-296 T10, PEN-189)', () => {
+  it('offers Diagram: Excalidraw in the + sheet and the slash menu while its plugin is on', () => {
     const { host, sent } = opened();
     expect(offered(host, sent)).toContain('Diagram: Excalidraw');
     host.receive(JSON.stringify({ v: 1, type: 'blockPlugins', plugins: [] }));
     expect(offered(host, sent)).not.toContain('Diagram: Excalidraw');
   });
 
-  it('draws the open note’s pictures again as its plug-ins come and go', async () => {
+  it('draws the open note’s pictures again as its plugins come and go', async () => {
     const { host, editor } = opened();
     editor.commands.insertContent({
       type: 'paragraph',
@@ -220,7 +220,7 @@ describe('plug-in blocks on Android (PEN-296 T10, PEN-189)', () => {
     expect(document.querySelectorAll('[data-testid="drawing"]')).toHaveLength(1);
   });
 
-  it('opens its editor from the APK’s own copy of the plug-in', async () => {
+  it('opens its editor from the APK’s own copy of the plugin', async () => {
     const { host } = opened();
     host.handle(message({ type: 'insert', item: 'drawing' }));
     await settle();
@@ -499,7 +499,7 @@ describe('plug-in blocks on Android (PEN-296 T10, PEN-189)', () => {
     expect(linked).toBe(scene);
   });
 
-  it('keeps the placeholder when its plug-in couldn’t draw it', async () => {
+  it('keeps the placeholder when its plugin couldn’t draw it', async () => {
     editors.picture = null;
     const { host, editor } = opened();
     const scene = `attachments/${'5'.repeat(64)}.excalidraw`;

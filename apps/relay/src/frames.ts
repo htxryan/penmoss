@@ -1,5 +1,5 @@
 /**
- * Plug-in frames in the browser app (PEN-296 T3, P3): the runner at `/app/frame`, under the CSP
+ * Plugin frames in the browser app (PEN-296 T3, P3): the runner at `/app/frame`, under the CSP
  * of its signed grant, and `POST /app/frame-grant`, which signs a grant for this relay's own
  * page. The key is the relay's, made once and kept in its KV, so a grant another relay signed
  * never verifies here. The runner holds nothing of the owner's: it is served signed out, since a
@@ -39,7 +39,7 @@ export async function frameRoute(request: Request, kv: KVNamespace): Promise<Res
 /** `POST /app/frame-grant` from the owner's page: the runner URL and token for a grant. */
 export async function frameGrant(request: Request, url: URL, kv: KVNamespace): Promise<Response> {
   const asked = await request.json<unknown>().catch(() => null);
-  // A shipped plug-in's files load only from this relay's own app (P11).
+  // A shipped plugin's files load only from this relay's own app (P11).
   const assets = (asked as { assets?: unknown } | null)?.assets;
   const own = `${url.origin}/app/plugins/`;
   const fromHere = assets === undefined || (typeof assets === 'string' && assets.startsWith(own));

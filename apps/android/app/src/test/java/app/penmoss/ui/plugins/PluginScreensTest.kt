@@ -61,9 +61,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Plug-ins on the phone (PEN-296): Settings → Plug-Ins, a plug-in's item and the kind icon in
+ * Plugins on the phone (PEN-296): Settings → Plugins, a plugin's item and the kind icon in
  * lists, drawn from what the engine page answers (`apps/android/contract/plugins-v1.json`, written
- * by the page's own test): Pages, which comes with Penmoss; Timeline, a notebook plug-in allowed
+ * by the page's own test): Pages, which comes with Penmoss; Timeline, a notebook plugin allowed
  * less than it now asks, so paused; and a folder whose manifest can't load.
  */
 @RunWith(AndroidJUnit4::class)
@@ -104,7 +104,7 @@ class PluginScreensTest {
     private fun installedOrigin() = installs.lastOrNull()?.let { Json.parseToJsonElement(it).jsonObject["release"]?.jsonPrimitive?.content }
 
     private val api = object : NotebookApi by HttpPenmossApi("http://127.0.0.1:9/", OkHttpClient()) {
-        /** The contract's answer, with each plug-in as this phone's states say (the web's rules). */
+        /** The contract's answer, with each plugin as this phone's states say (the web's rules). */
         override suspend fun plugins(states: String): PluginsSummary {
             asked += states
             val state = Json.parseToJsonElement(states).jsonObject
@@ -167,7 +167,7 @@ class PluginScreensTest {
         }
     }
 
-    /** Its plug-in pages, stood in for (no WebView runs here): each item's channel, as the page sees it. */
+    /** Its plugin pages, stood in for (no WebView runs here): each item's channel, as the page sees it. */
     private val pages = mutableListOf<app.penmoss.editor.EditorWebView.Channel>()
     private val fromPage = mutableListOf<(String) -> Unit>()
     private val device = DeviceGraph(
@@ -204,7 +204,7 @@ class PluginScreensTest {
         assertEquals("New Page…", contract.plugins[0].kinds.single().newTitle)
         // Every kind's icon is one the phone draws, never the fallback by accident.
         for (kind in contract.plugins.flatMap { it.kinds }) assertTrue(kind.icon, kind.icon in app.penmoss.ui.common.KIND_ICON_SHAPES)
-        assertEquals("New Page Here…", newItemHere(contract.plugins[0].kinds.single()))
+        assertEquals("Page…", newItemHere(contract.plugins[0].kinds.single()))
         assertEquals("an outline", aKind("Outline"))
         assertEquals("a page", aKind("Page"))
     }
@@ -226,6 +226,32 @@ class PluginScreensTest {
         assertEquals("file", PluginKinds.look("com.gone.thing/mind-map").icon)
     }
 
+    @Test
+    fun aPagesChatShowsItsThreadAsAConversationWithItsSession() {
+        val comments = app.penmoss.editor.NoteComments(page, {}, showing = { true }, notify = {})
+        val ryan = app.penmoss.engine.bridge.CommentAuthor(agent = false, label = "Ryan")
+        val claude = app.penmoss.engine.bridge.CommentAuthor(agent = true, label = "Claude Code · garden")
+        val session = app.penmoss.engine.bridge.CommentTarget(writer = "w", session = "s", label = "Claude Code · garden")
+        val thread = app.penmoss.engine.bridge.CommentThread(
+            "T1", app.penmoss.engine.bridge.ThreadStatus.OPEN, quote = "", orphaned = false, range = false, created = 1, author = ryan,
+            comments = listOf(
+                app.penmoss.engine.bridge.CommentEntry("c1", ryan, "Make the header green", 1),
+                app.penmoss.engine.bridge.CommentEntry("c2", claude, "Done: the header is green now.", 2),
+            ),
+            target = session, note = true,
+        )
+        comments.onMessage(app.penmoss.engine.bridge.CommentFromEditor.Threads(page, 1, null, listOf(thread)))
+        compose.setContent { PenmossTheme { PageChatSheet(graph, page, comments, onDismiss = {}) } }
+        await("pageChatSheet")
+        compose.onNodeWithText("Chat").assertExists()
+        assertEquals(2, compose.onAllNodesWithTag("pageChatMessage", useUnmergedTree = true).fetchSemanticsNodes().size)
+        compose.onNodeWithText("Make the header green").assertExists()
+        compose.onNodeWithText("Done: the header is green now.").assertExists()
+        compose.onNodeWithTag("pageChatSendTo").assertExists()
+        compose.onNodeWithTag("pageChatNew").assertExists()
+        compose.onNodeWithTag("pageChatBody").assertExists()
+    }
+
     private fun showSettings() {
         compose.setContent {
             PenmossTheme {
@@ -240,8 +266,9 @@ class PluginScreensTest {
         showSettings()
         compose.onNodeWithText("In This Notebook").assertExists()
         compose.onNodeWithTag("pluginRow-app.penmoss.pages").assertIsOn()
-        // Pages and Excalidraw both come with Penmoss.
-        assertEquals(2, compose.onAllNodesWithText("Comes with Penmoss.", substring = true).fetchSemanticsNodes().size)
+        // Pages and Excalidraw come with Penmoss, and say only what they are (PEN-340).
+        assertEquals(0, compose.onAllNodesWithText("Comes with Penmoss", substring = true).fetchSemanticsNodes().size)
+        compose.onNodeWithText("Small web apps in your notebook, made with your agents.").assertExists()
         compose.waitUntil(5_000) { runCatching { compose.onNodeWithTag("pluginRow-app.penmoss.excalidraw").assertIsOn() }.isSuccess }
         // Pages comes with Penmoss: it can be turned off, never removed.
         compose.onAllNodesWithTag("pluginRemove-app.penmoss.pages").fetchSemanticsNodes().let { assertTrue(it.isEmpty()) }
@@ -262,7 +289,12 @@ class PluginScreensTest {
         compose.onNodeWithTag("pluginRow-app.penmoss.pages").performClick()
         await("pluginTurnOn")
         compose.onNodeWithText("Turn On Pages?").assertExists()
-        assertEquals(contract.plugins[0].asks.size, compose.onAllNodesWithTag("pluginAsk").fetchSemanticsNodes().size)
+        assertEquals(contract.plugins[0].askRows.size, compose.onAllNodesWithTag("pluginAsk").fetchSemanticsNodes().size)
+        // Ryan's option C (PEN-331): each row says where it shows; who made it is under them.
+        assertEquals(contract.plugins[0].addRows.size, compose.onAllNodesWithTag("pluginAdd").fetchSemanticsNodes().size)
+        compose.onNodeWithText("New → Page… in a folder’s menu").assertExists()
+        compose.onNodeWithText("On its own pages").assertExists()
+        compose.onNodeWithTag("pluginBy").assertTextEquals("Penmoss · ${contract.plugins[0].version}")
         compose.onNodeWithTag("pluginTurnOnConfirm").performClick()
         compose.waitUntil(5_000) { states()["app.penmoss.pages"]?.jsonObject?.get("on")?.jsonPrimitive?.boolean == true }
         val granted = states().getValue("app.penmoss.pages").jsonObject
@@ -503,6 +535,10 @@ class PluginScreensTest {
         compose.waitUntil(5_000) { installs.size == 1 }
         assertEquals("""{"repo":"jo/timeline","release":"v0.1.0","branch":null,"commit":null}""", installs.single())
         compose.waitUntil(5_000) { compose.onAllNodesWithText("From Example, v0.1.0, github.com/jo/timeline.", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        // Once it's in, Turn On asks at once (PEN-339).
+        await("pluginTurnOn")
+        compose.onNodeWithText("Turn On Timeline?").assertExists()
+        compose.onNodeWithText("Cancel").performClick()
 
         // A newer release, which asks for more.
         releases += "v0.2.0"

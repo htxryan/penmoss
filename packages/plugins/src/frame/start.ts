@@ -1,8 +1,8 @@
 /**
- * A plug-in's frame, started (PEN-296 T3, T4): its viewer for an item, or one of its panels, on
- * any platform. The frame is signed for what the plug-in was allowed when it was turned on,
- * starts with the plug-in's files and answers to the item's API, its comments and its page
- * frames. The web app's PluginFrame and Android's plug-in page both start frames here.
+ * A plugin's frame, started (PEN-296 T3, T4): its viewer for an item, or one of its panels, on
+ * any platform. The frame is signed for what the plugin was allowed when it was turned on,
+ * starts with the plugin's files and answers to the item's API, its comments and its page
+ * frames. The web app's PluginFrame and Android's plugin page both start frames here.
  */
 import type { ItemDraft } from './comments-api';
 import type { StartedFrame } from '@penmoss/plugin-runner/host';
@@ -14,7 +14,7 @@ import { pageFrames, type FramePlatform, type PageAccess } from './page-frames';
 import { blockApi } from './block-api';
 
 /**
- * Where a frame's files come from: a notebook plug-in's bundle by path, or a shipped plug-in's
+ * Where a frame's files come from: a notebook plugin's bundle by path, or a shipped plugin's
  * folder on the app's own origin, loaded by URL (P11).
  */
 type PluginFiles =
@@ -30,9 +30,9 @@ function startFiles(from: PluginFiles): {
 type PluginFrameOptions = PluginFiles & {
   readonly platform: FramePlatform;
   readonly plugin: { readonly id: string; readonly name: string };
-  /** What this device allowed the plug-in. */
+  /** What this device allowed the plugin. */
   readonly grant: Pick<PluginGrant, 'permissions' | 'network'>;
-  /** The plug-in file to open: its kind's viewer, or a panel's view. */
+  /** The plugin file to open: its kind's viewer, or a panel's view. */
   readonly entry: string;
   readonly item: {
     readonly id: string;
@@ -75,6 +75,7 @@ export async function startPluginFrame(options: PluginFrameOptions): Promise<{
     allowed: grant.permissions.includes('contentFrames'),
     viewer: () => viewer,
     access: options.access,
+    ui: options.ui,
   });
   let undo: (() => void) | null = null;
   const dispose = () => {
@@ -121,7 +122,7 @@ export async function startPluginFrame(options: PluginFrameOptions): Promise<{
 }
 
 /**
- * A plug-in's block editor, started (PEN-296 T10): its `editor` file over the window, opened on
+ * A plugin's block editor, started (PEN-296 T10): its `editor` file over the window, opened on
  * a block's source (or none), answering to the block API. `finish` is the app's Done.
  */
 export async function startBlockFrame(
@@ -168,7 +169,7 @@ export async function startBlockFrame(
 const BLOCK_RENDER_MS = 20_000;
 
 /**
- * A block drawn in a hidden frame (PEN-296 T5): the plug-in's editor in render mode, on a source
+ * A block drawn in a hidden frame (PEN-296 T5): the plugin's editor in render mode, on a source
  * an agent wrote. `picture` settles with the picture the frame drew, or null when it didn't (it
  * cancelled, failed or ran out of time). The platform shows `url` in a frame no one sees, and
  * calls `dispose` once `picture` settles.

@@ -9,6 +9,7 @@
  */
 import type { ContextPart } from '@penmoss/core/links';
 import type { SnippetPart } from '@penmoss/core/search';
+import type { NoteText } from '../store/idb';
 import type { LocalLinks } from './service-types';
 import type { Notes } from './service';
 import type { NoteListEntry } from './list';
@@ -40,15 +41,46 @@ export interface Backlinks {
 const SNIPPET_RADIUS = 60;
 const MAX_UNLINKED = 50;
 
+/**
+ * Every note's stored text, read once per state of the list (PEN-337): a note opened next, with
+ * nothing changed in between, finds its unlinked mentions without reading the store again.
+ */
+let texts: { readonly key: string; readonly read: Promise<NoteText[]> } | null = null;
+
+/** The last lists shown for each note, shown at once when it opens again (PEN-337). */
+const shown = new Map<string, Backlinks>();
+const MAX_SHOWN = 100;
+
+/** The lists last shown for a note, if any: shown at once while they are looked for again. */
+export const cachedBacklinks = (noteId: string): Backlinks | null => shown.get(noteId) ?? null;
+
+/**
+ * The note's backlinks: `listKey` names the state of the note list (`listKey`), so the stored
+ * texts are read again only once a note changed.
+ */
 export async function loadBacklinks(
   notes: Notes,
   noteId: string,
   title: string,
+  listKey = '',
 ): Promise<Backlinks> {
   const linked = localLinked(notes.localLinks(), noteId);
-  const texts = await notes.localTexts();
-  return { linked, unlinked: localUnlinked(texts, noteId, title, linked) };
+  if (!texts || texts.key !== listKey || !listKey) {
+    const read = notes.localTexts();
+    texts = { key: listKey, read };
+    read.catch(() => {
+      if (texts?.read === read) texts = null;
+    });
+  }
+  const found = { linked, unlinked: localUnlinked(await texts.read, noteId, title, linked) };
+  shown.delete(noteId);
+  shown.set(noteId, found);
+  if (shown.size > MAX_SHOWN) shown.delete(shown.keys().next().value!);
+  return found;
 }
+
+/** A key for the whole note list: it changes when any note is added, removed or edited. */
+export const listKey = (list: readonly NoteListEntry[]): string => othersKey(list, '');
 
 /** Linked mentions from the local link index, most recently edited first. */
 export function localLinked(local: readonly LocalLinks[], noteId: string): LinkedNote[] {

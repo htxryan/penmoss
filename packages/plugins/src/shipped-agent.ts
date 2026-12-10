@@ -1,5 +1,5 @@
 /**
- * The files Penmoss's own plug-ins give agents (PEN-296 T5), by plug-in id, at the paths their
+ * The files Penmoss's own plugins give agents (PEN-296 T5), by plugin id, at the paths their
  * manifests name: they ship with the app, not in a notebook, so every host bundles them here.
  */
 import { EXCALIDRAW_GUIDE } from '@penmoss/plugin-excalidraw/agent';

@@ -1,7 +1,7 @@
 /**
- * The plug-in page (PEN-296 T4, P6): its own messages against apps/android/contract/plugin-v1.json
+ * The plugin page (PEN-296 T4, P6): its own messages against apps/android/contract/plugin-v1.json
  * (the Kotlin PluginProtocolTest reads the same file), and its host as the app drives it: the
- * item opened from stored updates, the plug-in's viewer registered with the app before its frame
+ * item opened from stored updates, the plugin's viewer registered with the app before its frame
  * loads, the shared item API's edits handed back as updates, whole-item comments, and a frame
  * that says hello with a token the page never made left unstarted.
  */
@@ -27,7 +27,7 @@ const contract = contractJson as unknown as {
   invalidFromPlugin: string[];
 };
 
-describe('the plug-in page’s messages', () => {
+describe('the plugin page’s messages', () => {
   it('reads every example the app sends, and writes them back the same', () => {
     for (const example of contract.toPlugin) {
       const message = parseToPlugin(JSON.stringify(example));
@@ -142,7 +142,7 @@ const tokenOf = (html: string) =>
 
 afterEach(() => vi.useRealTimers());
 
-describe('the plug-in page', () => {
+describe('the plugin page', () => {
   it('opens the item, shows its viewer once the app serves the frame, and syncs edits back', async () => {
     const { sent, send } = setup();
     send({
@@ -325,7 +325,7 @@ describe('the plug-in page', () => {
     await vi.waitFor(() => expect(panel.hidden).toBe(true));
   });
 
-  it('says so when its plug-in can’t show the item’s kind', async () => {
+  it('says so when its plugin can’t show the item’s kind', async () => {
     const { sent, send } = setup();
     send({
       v: 1,

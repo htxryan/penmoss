@@ -1,4 +1,4 @@
-/* A plug-in item's page (PEN-296): its head like a base's (PEN-278), the viewer under it. */
+/* A plugin item's page (PEN-296): its head like a base's (PEN-278), the viewer under it. */
 .plugin-item {
   position: relative;
   display: flex;
@@ -58,7 +58,7 @@
 .plugin-item-viewer > .plugin-frame-problem {
   margin: auto;
 }
-/* A plug-in's frame fills what its place gives it (PEN-296 T3). */
+/* A plugin's frame fills what its place gives it (PEN-296 T3). */
 .plugin-frame {
   flex: 1 1 0;
   width: 100%;
@@ -74,6 +74,55 @@
 .plugin-asks {
   margin: 0 0 8px;
   padding-left: 20px;
+}
+/* Turn On… and Install's rows (PEN-331, option C): an icon, a name, where it shows. */
+.plugin-turn-on-dialog {
+  width: min(30rem, calc(100vw - 32px));
+}
+.confirm .plugin-rows-heading {
+  margin: 12px 0 4px;
+  color: var(--pm-muted);
+  font-size: var(--pm-text-meta);
+  font-weight: var(--pm-weight-semibold);
+  line-height: var(--pm-leading-meta);
+}
+.plugin-rows {
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--pm-border);
+  background: var(--pm-raised);
+}
+.plugin-row {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 10px 12px;
+}
+.plugin-row + .plugin-row {
+  border-top: 1px solid var(--pm-border);
+}
+.plugin-row > svg {
+  flex: none;
+  margin-top: 1px;
+}
+.plugin-row-words {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.plugin-row-name {
+  font-weight: var(--pm-weight-semibold);
+  overflow-wrap: anywhere;
+}
+.plugin-row-detail {
+  color: var(--pm-muted);
+}
+.plugin-by {
+  align-self: center;
+  margin-right: auto;
+  color: var(--pm-muted);
 }
 .plugin-name {
   display: inline-flex;
@@ -105,4 +154,11 @@
 }
 .new-item-send {
   margin-top: 8px;
+}
+/* Install's spinner while a plugin goes into the notebook (PEN-339). */
+.plugin-installing {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--pm-muted);
 }

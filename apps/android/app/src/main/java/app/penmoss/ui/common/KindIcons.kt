@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * The icons a plug-in's kind shows (PEN-296): each of `KIND_ICONS`, drawn from the web's own
+ * The icons a plugin's kind shows (PEN-296): each of `KIND_ICONS`, drawn from the web's own
  * paths (`KindIconsCore.kt`, generated), so a page has the same icon on the phone as on the Mac.
  */
 object KindIcons {
@@ -42,7 +42,7 @@ object KindIcons {
         }.build()
 }
 
-/** How a plug-in's kind shows: its name (Page), its icon, its plug-in's name and id. */
+/** How a plugin's kind shows: its name (Page), its icon, its plugin's name and id. */
 data class KindLook(
     val name: String,
     val icon: String,
@@ -53,8 +53,8 @@ data class KindLook(
 )
 
 /**
- * The kinds the phone knows how to show: the shipped plug-ins' from the start, and each notebook
- * plug-in's once its notebook's plug-ins were read. A kind no plug-in here names shows with a
+ * The kinds the phone knows how to show: the shipped plugins' from the start, and each notebook
+ * plugin's once its notebook's plugins were read. A kind no plugin here names shows with a
  * name from its id and a note's icon, as on the Mac (`PluginRegistry.kind`).
  */
 object PluginKinds {
@@ -73,7 +73,7 @@ object PluginKinds {
         KindLook(name, "file", plugin, plugin)
     }
 
-    /** Learns a notebook's plug-ins' kinds. */
+    /** Learns a notebook's plugins' kinds. */
     fun learn(summary: PluginsSummary) {
         val more = summary.plugins.flatMap { plugin ->
             plugin.kinds.map { kind ->

@@ -1,11 +1,11 @@
 /**
- * Plug-ins kept in a notebook (PEN-296 T2): folders in `.penmoss/plugins/`, read at the synced head
+ * Plugins kept in a notebook (PEN-296 T2): folders in `.penmoss/plugins/`, read at the synced head
  * with their manifests, left alone by the engine's rendering.
  */
 import { describe, expect, it } from 'vitest';
 import { testNotebook } from './support/notebooks';
 
-describe('plug-ins in .penmoss/plugins/', () => {
+describe('plugins in .penmoss/plugins/', () => {
   it('lists each folder with its manifest, and reads a folder’s files', async () => {
     const nb = testNotebook();
     const a = await nb.open('A', { create: true });
@@ -35,7 +35,7 @@ describe('plug-ins in .penmoss/plugins/', () => {
     expect(nb.files()).toContain('.penmoss/plugins/timeline/view.html');
   });
 
-  it('adds and removes a plug-in folder as one pushed commit, which another device then sees', async () => {
+  it('adds and removes a plugin folder as one pushed commit, which another device then sees', async () => {
     const nb = testNotebook();
     const a = await nb.open('A', { create: true });
     await a.engine.sync();
@@ -52,7 +52,7 @@ describe('plug-ins in .penmoss/plugins/', () => {
       '.penmoss/plugins/timeline/view.html',
     ]);
     expect(nb.remote.commits.get(nb.remote.branches.get(nb.branch)!)!.message).toMatch(
-      /^Penmoss: add plug-in timeline \[skip ci\]\n\nPenmoss-Writer: /,
+      /^Penmoss: add plugin timeline \[skip ci\]\n\nPenmoss-Writer: /,
     );
     // Replaced: a file it no longer has goes.
     await a.engine.setPluginFolder(

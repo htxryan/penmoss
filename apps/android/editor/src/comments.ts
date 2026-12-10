@@ -101,14 +101,14 @@ export interface CommentServices {
    * has stored the target and `waiting` when it syncs.
    */
   readonly flush: () => void;
-  /** A thread was picked to be shown, on a plug-in's item: its viewer shows it (PEN-297 T8). */
+  /** A thread was picked to be shown, on a plugin's item: its viewer shows it (PEN-297 T8). */
   readonly reveal?: (threadId: string) => void;
 }
 
 /** A draft on the note as a whole (T52 item 5), with no passage. */
 const WHOLE_NOTE = 'note' as const;
 
-/** A draft on lines or an element of a plug-in item's file (PEN-297 T8). */
+/** A draft on lines or an element of a plugin item's file (PEN-297 T8). */
 interface ItemDraftHeld {
   readonly item: ItemDraft;
 }
@@ -129,7 +129,7 @@ export class NoteComments {
   constructor(
     private readonly noteId: string,
     private readonly replica: Yjs14Replica,
-    /** The note's editor; null for a plug-in's item (PEN-296 T4), whose threads are on it whole. */
+    /** The note's editor; null for a plugin's item (PEN-296 T4), whose threads are on it whole. */
     private readonly editor: Editor | null,
     private readonly services: CommentServices,
   ) {
@@ -330,7 +330,7 @@ export class NoteComments {
       this.services.notice(COMMENT_READ_ONLY);
       return;
     }
-    // Add Note Comment (T52 item 5): no passage to take; nor on a plug-in's item, which has none.
+    // Add Note Comment (T52 item 5): no passage to take; nor on a plugin's item, which has none.
     if (from === 'note' || !this.editor) {
       this.draft = WHOLE_NOTE;
       this.services.post({
@@ -360,7 +360,7 @@ export class NoteComments {
   }
 
   /**
-   * A new thread on lines or an element of a plug-in item's file (PEN-297 T8), the viewer having
+   * A new thread on lines or an element of a plugin item's file (PEN-297 T8), the viewer having
    * taken its place: the sheet's composer shows where.
    */
   itemDraft(item: ItemDraft): void {

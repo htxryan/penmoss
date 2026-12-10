@@ -1,5 +1,5 @@
 /**
- * The plug-ins on in a notebook, with their files, for agents' tools (PEN-296 T5): the same for
+ * The plugins on in a notebook, with their files, for agents' tools (PEN-296 T5): the same for
  * every server, the CLI's and the relay's. Penmoss's own carry their small files in the bundle
  * (`SHIPPED_AGENT_FILES`) and read larger ones (a block's view) where the host keeps them; a
  * notebook's are read from its `.penmoss/plugins/` folder.
@@ -15,12 +15,12 @@ import {
   type AgentPlugin,
 } from './kinds';
 
-/** Where a notebook's own plug-ins' files are: its engine. */
+/** Where a notebook's own plugins' files are: its engine. */
 export interface PluginBundles {
   pluginBundle(folder: string): Promise<ReadonlyMap<string, Uint8Array>>;
 }
 
-/** Reads a file of one of Penmoss's own plug-ins, by its folder and path; null when it can't. */
+/** Reads a file of one of Penmoss's own plugins, by its folder and path; null when it can't. */
 export type ReadShipped = (folder: string, path: string) => Promise<string | null>;
 
 const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: false });
@@ -38,7 +38,7 @@ function textFiles(bundle: ReadonlyMap<string, Uint8Array>): Map<string, string>
   return out;
 }
 
-/** The plug-ins that are on in `registry`, with their files. */
+/** The plugins that are on in `registry`, with their files. */
 async function agentPlugins(
   bundles: PluginBundles,
   registry: PluginRegistry,
@@ -65,7 +65,7 @@ async function agentPlugins(
   return out;
 }
 
-/** What plug-ins add for agents in one notebook: kinds and block types. */
+/** What plugins add for agents in one notebook: kinds and block types. */
 export interface NotebookAgentSpecs {
   readonly kinds: AgentKind[];
   readonly blocks: AgentBlock[];

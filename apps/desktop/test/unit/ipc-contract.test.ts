@@ -85,6 +85,12 @@ const POLICY: Record<keyof typeof INVOKE, [Caller, 'none' | 'handler' | { refuse
   analyticsSetLimits: ['main', 'none'],
   analyticsShowLogFile: ['window', 'none'],
   analyticsReportLogs: ['window', 'none'],
+  pageFolderOpen: ['window', 'none'],
+  pageFolderWrite: ['window', 'none'],
+  pageFolderClose: ['window', 'none'],
+  pageFolderApps: ['window', 'none'],
+  pageFolderOpenIn: ['window', { refused: false }],
+  pageFolderLaunch: ['window', { refused: false }],
   // AI Descriptions (PEN-161): the key is saved and removed from Settings after a gesture.
   aiStatus: ['window', 'none'],
   aiSaveKey: ['main', { refused: NOT_CONFIRMED }],
@@ -92,7 +98,7 @@ const POLICY: Record<keyof typeof INVOKE, [Caller, 'none' | 'handler' | { refuse
   aiAsked: ['main', 'none'],
   aiTest: ['main', 'none'],
   aiDescribe: ['window', 'none'],
-  // Plug-in frames (PEN-296 T3): signing a frame's grant needs no gesture.
+  // Plugin frames (PEN-296 T3): signing a frame's grant needs no gesture.
   framesSign: ['window', 'none'],
 };
 
@@ -113,7 +119,14 @@ describe('the IPC contract', () => {
         .filter(([, rule]) => 'refused' in rule)
         .map(([name, rule]) => [name, 'refused' in rule ? rule.refused : undefined]),
     );
-    expect(refused).toEqual({ clipboardWrite: false, meaningUpdate: [], gitList: [] });
+    expect(refused).toEqual({
+      clipboardWrite: false,
+      meaningUpdate: [],
+      gitList: [],
+      // A page's folder (PEN-334): opening it in an app answers false, as it does when it can't.
+      pageFolderOpenIn: false,
+      pageFolderLaunch: false,
+    });
   });
 
   it('takes messages from the windows written here', () => {

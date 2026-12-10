@@ -277,7 +277,7 @@ export interface HostElements {
 export interface HostOptions {
   /** Sends bytes to the app (an `attachment`'s picture, A304), right after its message. */
   readonly postBytes?: (bytes: Uint8Array<ArrayBuffer>) => void;
-  /** Sends a plug-in message (a block editor's frame or link, PEN-296 T10). */
+  /** Sends a plugin message (a block editor's frame or link, PEN-296 T10). */
   readonly postPlugin?: (message: FromPlugin) => void;
   readonly idleMs?: number;
   readonly maxWaitMs?: number;

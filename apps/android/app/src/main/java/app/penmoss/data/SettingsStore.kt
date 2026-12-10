@@ -163,10 +163,10 @@ class SettingsStore(private val db: PenmossDatabase) {
         settings.put(SettingEntity(LOCAL_SETTINGS, JsonObject(now).toString()))
     }
 
-    // --- this phone's plug-ins for this notebook (PEN-296, A1810) ---
+    // --- this phone's plugins for this notebook (PEN-296, A1810) ---
 
     /**
-     * Which plug-ins are on in this notebook on this phone, and what each was allowed: the JSON
+     * Which plugins are on in this notebook on this phone, and what each was allowed: the JSON
      * `@penmoss/plugins`' `PluginStates` reads. Never sent, never in the notebook.
      */
     fun observePluginStates(): Flow<String> = settings.observe(PLUGIN_STATES).map { it ?: "{}" }
@@ -176,7 +176,7 @@ class SettingsStore(private val db: PenmossDatabase) {
     suspend fun keepPluginStates(json: String) = settings.put(SettingEntity(PLUGIN_STATES, json))
 
     /**
-     * What one page may reach on this phone (PEN-297 T7): the JSON the plug-in page wrote for it,
+     * What one page may reach on this phone (PEN-297 T7): the JSON the plugin page wrote for it,
      * unread here, or null when it was never answered. Never sent, never in the notebook.
      */
     suspend fun pageGrant(pageId: String): String? = objectOf(settings.get(PAGE_GRANTS))[pageId]?.toString()
@@ -358,7 +358,7 @@ class SettingsStore(private val db: PenmossDatabase) {
         /** This phone's own look and layout (A1626). */
         const val LOCAL_SETTINGS = "localSettings"
 
-        /** This phone's plug-in state for the notebook (PEN-296). */
+        /** This phone's plugin state for the notebook (PEN-296). */
         const val PLUGIN_STATES = "pluginStates"
         const val PAGE_GRANTS = "pageGrants"
 

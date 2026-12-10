@@ -1,12 +1,12 @@
 /**
- * The plug-in page's host (PEN-296 T4, P6): a plug-in's item on the phone, in a WebView of its
+ * The plugin page's host (PEN-296 T4, P6): a plugin's item on the phone, in a WebView of its
  * own apart from the note's editor page. It owns the item's Yjs document, built from the update
  * bytes the app stores, and hands each local change back as bytes, through the editor's own
  * messages, so the app's NoteEditorController syncs it as it syncs a note (A11: Kotlin never
  * reads Yjs). Its comment threads are listed and written for the Comments sheet by the editor's
  * `NoteComments`, whole-item only.
  *
- * The item shows in its plug-in's viewer: a runner frame sandboxed to scripts, started with the
+ * The item shows in its plugin's viewer: a runner frame sandboxed to scripts, started with the
  * shared `@penmoss/plugins/frame` code every platform runs, so the API and its checks are the
  * web's and the Mac's. Each frame's runner page and CSP are made here and served by the app at
  * the runner's own origin once it has them; a frame never gets the app's bridge (its origin is
@@ -72,7 +72,7 @@ export interface PluginElements {
   readonly viewer: HTMLElement;
   /** Where a panel's frame goes, under the viewer. */
   readonly panel: HTMLElement;
-  /** What the page says when the plug-in couldn't open. */
+  /** What the page says when the plugin couldn't open. */
   readonly problem: HTMLElement;
 }
 
@@ -91,7 +91,7 @@ interface OpenItem {
 
 interface Shown {
   readonly plugin: Manifest;
-  /** A shipped plug-in's folder in the APK (P11), or a notebook plug-in's files. */
+  /** A shipped plugin's folder in the APK (P11), or a notebook plugin's files. */
   readonly files: { readonly assets: string } | { readonly files: ReadonlyMap<string, Uint8Array> };
   readonly kind: string;
 }
@@ -159,7 +159,7 @@ export class PluginHost {
     this.post({ v: BRIDGE_VERSION, type: 'ready' });
   }
 
-  /** One raw message from the app: the plug-in page's own, or one of the editor's. */
+  /** One raw message from the app: the plugin page's own, or one of the editor's. */
   receive(raw: string): void {
     const own = parseToPlugin(raw);
     if (own) {
@@ -490,7 +490,7 @@ export class PluginHost {
     this.current = null;
   }
 
-  /** Shows the viewer once both the item and its plug-in have arrived. */
+  /** Shows the viewer once both the item and its plugin have arrived. */
   private async showWhenReady(): Promise<void> {
     const open = this.current;
     const plugin = this.plugin;
@@ -524,13 +524,13 @@ export class PluginHost {
       });
     } catch (error) {
       const why = error instanceof Error ? error.message : String(error);
-      this.elements.problem.textContent = `${this.plugin?.pluginId ?? 'The plug-in'} couldn’t open: ${why}`;
+      this.elements.problem.textContent = `${this.plugin?.pluginId ?? 'The plugin'} couldn’t open: ${why}`;
       this.elements.problem.hidden = false;
       this.post({ v: 1, type: 'shown', noteId, state: 'failed', why, panels: [] });
     }
   }
 
-  /** The plug-in's manifest and files. */
+  /** The plugin's manifest and files. */
   private load(plugin: Extract<ToPlugin, { type: 'plugin' }>): Shown {
     if (plugin.files === null) {
       const manifest = SHIPPED.find((each) => each.id === plugin.pluginId);
@@ -554,7 +554,7 @@ export class PluginHost {
     return { plugin: parsed.manifest, files: { files }, kind: plugin.kind };
   }
 
-  /** The kind's panels: only its own plug-in's (A1818). */
+  /** The kind's panels: only its own plugin's (A1818). */
   private panelsOf(shown: Shown): PanelManifest[] {
     return shown.plugin.panels.filter(
       (panel) => !panel.when || shown.kind === `${shown.plugin.id}/${panel.when.slice(5)}`,
@@ -586,7 +586,7 @@ export class PluginHost {
     }
   }
 
-  /** A frame of the plug-in's on the item: its iframe, and the way to end it. */
+  /** A frame of the plugin's on the item: its iframe, and the way to end it. */
   private async frame(
     open: OpenItem,
     shown: Shown,
@@ -635,7 +635,7 @@ export class PluginHost {
       ...(onStarted ? { onStarted } : {}),
       access: this.access(open),
     });
-    if (!started.url) throw new Error('Plug-ins can’t open here.');
+    if (!started.url) throw new Error('Plugins can’t open here.');
     const element = this.window.document.createElement('iframe');
     element.className = 'plugin-frame';
     element.setAttribute('sandbox', 'allow-scripts allow-forms');

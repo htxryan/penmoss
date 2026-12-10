@@ -1,5 +1,17 @@
 package app.penmoss.ui.plugins
 
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.ui.text.font.FontWeight
+import app.penmoss.engine.api.TurnOnRow
+import app.penmoss.ui.common.KindIcons
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -32,19 +44,18 @@ import kotlinx.serialization.json.jsonObject
 /** Pages' kind (PEN-297): its New Page… is tracked by its own name. */
 internal const val PAGES_KIND = "app.penmoss.pages/page"
 
-/** New <Kind> Here…: a folder's wording of a kind's New command, as the Mac's folder menu. */
-internal fun newItemHere(kind: app.penmoss.engine.api.PluginKindSummary): String =
-    (kind.newTitle ?: "New ${kind.name}…").removeSuffix("…") + " Here…"
+/** <Kind>…: a kind in a folder's New (PEN-341), as the Mac's folder menu. */
+internal fun newItemHere(kind: app.penmoss.engine.api.PluginKindSummary): String = "${kind.name}…"
 
 /**
- * A notebook's plug-ins on this phone (PEN-296, A1810): read from its engine page, which applies
- * the web's rules (`@penmoss/plugins`) to the shipped plug-ins, the notebook's `.penmoss/plugins`
+ * A notebook's plugins on this phone (PEN-296, A1810): read from its engine page, which applies
+ * the web's rules (`@penmoss/plugins`) to the shipped plugins, the notebook's `.penmoss/plugins`
  * folders and this phone's state, kept in the notebook's own database and never sent.
  */
 internal class PluginsModel(private val graph: NotebookGraph) {
     private val settings get() = graph.store.settings
 
-    /** The plug-ins as they are now; their kinds are learned for the lists' icons. */
+    /** The plugins as they are now; their kinds are learned for the lists' icons. */
     suspend fun summary(): PluginsSummary =
         graph.api.plugins(settings.pluginStatesNow()).also(PluginKinds::learn)
 
@@ -80,7 +91,7 @@ internal class PluginsModel(private val graph: NotebookGraph) {
 }
 
 /**
- * The notebook's plug-ins, read again whenever this phone's state for them changes, or [again]
+ * The notebook's plugins, read again whenever this phone's state for them changes, or [again]
  * is bumped (after a Remove, or a sync). Null until read; [problem] when the page couldn't answer.
  */
 internal class PluginsState(val model: PluginsModel) {
@@ -105,7 +116,7 @@ internal fun rememberPlugins(graph: NotebookGraph): PluginsState {
     return state
 }
 
-/** Turn On… (PEN-296): what a plug-in adds and may reach, before it runs here; the web's words. */
+/** Turn On… (PEN-296): what a plugin adds and may reach, before it runs here; the web's words. */
 @Composable
 internal fun TurnOnDialog(plugin: PluginSummary, onTurnOn: () -> Unit, onDismiss: () -> Unit) {
     val tracked = rememberTrackedDialog("pluginTurnOn")
@@ -126,19 +137,27 @@ internal fun TurnOnDialog(plugin: PluginSummary, onTurnOn: () -> Unit, onDismiss
             )
         },
     ) {
-        Column {
-            Text("${plugin.author} · ${plugin.version}", style = MaterialTheme.roles.meta, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(plugin.description, Modifier.padding(top = 8.dp))
-            Text("It adds ${plugin.adds}.", Modifier.padding(top = 8.dp))
-            if (plugin.asks.isEmpty()) {
-                Text("It asks for nothing beyond its own items.", Modifier.padding(top = 8.dp))
+        // Ryan's option C (PEN-331): rows that say where each thing shows or what it reaches.
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            Text(plugin.description)
+            if (plugin.addRows.isNotEmpty()) {
+                RowsHeading("Adds")
+                TurnOnRows(plugin.addRows, "pluginAdd")
+            }
+            if (plugin.askRows.isEmpty()) {
+                Text(
+                    "It asks for nothing beyond its own items.",
+                    Modifier.padding(top = 12.dp),
+                    style = MaterialTheme.roles.meta,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             } else {
-                Text("It may:", Modifier.padding(top = 8.dp))
-                for (ask in plugin.asks) Text("• $ask", Modifier.padding(start = 8.dp, top = 2.dp).testTag("pluginAsk"))
+                RowsHeading("May")
+                TurnOnRows(plugin.askRows, "pluginAsk")
             }
             Text(
-                "It runs sealed off from the rest of Penmoss, and is turned on only on this phone.",
-                Modifier.padding(top = 8.dp),
+                "${plugin.author} · ${plugin.version}",
+                Modifier.padding(top = 12.dp).testTag("pluginBy"),
                 style = MaterialTheme.roles.meta,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -146,9 +165,46 @@ internal fun TurnOnDialog(plugin: PluginSummary, onTurnOn: () -> Unit, onDismiss
     }
 }
 
-/** Remove… (PEN-296): a notebook plug-in's folder out of the notebook, on every device. */
 @Composable
-internal fun RemovePluginDialog(name: String, folder: String, onRemove: () -> Unit, onDismiss: () -> Unit) {
+private fun RowsHeading(text: String) {
+    Text(
+        text,
+        Modifier.padding(top = 12.dp, bottom = 4.dp),
+        style = MaterialTheme.roles.meta.copy(fontWeight = FontWeight.SemiBold),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+/** Turn On…'s rows, boxed as one list: an icon, a name, and a line under it. */
+@Composable
+private fun TurnOnRows(rows: List<TurnOnRow>, tag: String) {
+    Column(Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+        rows.forEachIndexed { i, row ->
+            if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp).testTag(tag),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Icon(KindIcons.of(row.icon), contentDescription = null, Modifier.padding(top = 1.dp).size(16.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(row.name, style = MaterialTheme.roles.body.copy(fontWeight = FontWeight.SemiBold))
+                    Text(row.detail, style = MaterialTheme.roles.meta, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+    }
+}
+
+/** Remove… (PEN-296): a notebook plugin's folder out of the notebook, on every device. */
+@Composable
+internal fun RemovePluginDialog(
+    name: String,
+    folder: String,
+    onRemove: () -> Unit,
+    onDismiss: () -> Unit,
+    /** Same Plugins is on: the primary notebook it leaves; the others keep their copies (A1879). */
+    primary: String? = null,
+) {
     val tracked = rememberTrackedDialog("pluginRemove")
     PenmossDialog(
         title = "Remove $name?",
@@ -169,7 +225,11 @@ internal fun RemovePluginDialog(name: String, folder: String, onRemove: () -> Un
         },
     ) {
         Text(
-            "Its folder, .penmoss/plugins/$folder, leaves the notebook on every device. Anything made with it stays in your notebook, and opens again if you add it back.",
+            if (primary == null) {
+                "Its folder, .penmoss/plugins/$folder, leaves the notebook on every device. Anything made with it stays in your notebook, and opens again if you add it back."
+            } else {
+                "Its folder, .penmoss/plugins/$folder, leaves $primary on every device. Your other notebooks keep their copies. Anything made with it stays, and opens again if you add it back."
+            },
         )
     }
 }

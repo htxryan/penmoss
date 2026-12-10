@@ -1,5 +1,5 @@
 /**
- * A plug-in block's editor (PEN-296 T10; the drawing editor of PEN-28): the plug-in's frame over
+ * A plugin block's editor (PEN-296 T10; the drawing editor of PEN-28): the plugin's frame over
  * the whole window, under the app's bar. The bar is the window's title bar while it is open
  * (R2-17, R2-18): it drags the window in the Mac app, the traffic lights before it, then Back,
  * Forward and the pin as the app's own title bar has them, the editor's title, and Cancel and
@@ -24,7 +24,7 @@ export type BlockStep = 'back' | 'forward';
 export interface BlockEditorProps {
   readonly type: PluginBlockType;
   readonly grant: Pick<PluginGrant, 'network'>;
-  /** Where the frame loads the plug-in's files from. */
+  /** Where the frame loads the plugin's files from. */
   readonly files: { readonly assets: string } | { readonly files: ReadonlyMap<string, Uint8Array> };
   /** The block's source, or null for a new block. */
   readonly source: Uint8Array | null;
@@ -126,7 +126,7 @@ export function BlockEditor({
         dispose = started.dispose;
         finish.current = started.finish;
         if (started.url) setUrl(started.url);
-        else setProblem('Plug-ins can’t open here.');
+        else setProblem('Plugins can’t open here.');
       } catch (error) {
         if (live) setProblem(error instanceof Error ? error.message : String(error));
       }

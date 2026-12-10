@@ -78,7 +78,7 @@ fun FolderScreen(
     onNewFolder: () -> Unit = {},
     /** Makes a base filtered to this folder (PEN-27). */
     onNewBase: () -> Unit = {},
-    /** New <Kind> Here… for each kind a plug-in on here makes (PEN-296). */
+    /** New’s <Kind>… for each kind a plugin on here makes (PEN-296, PEN-341). */
     newItems: List<app.penmoss.engine.api.PluginKindSummary> = emptyList(),
     onNewItem: (app.penmoss.engine.api.PluginKindSummary) -> Unit = {},
     /** Renames, moves or deletes this folder (T40 P4, NT3–NT5). */
@@ -141,41 +141,33 @@ fun FolderScreen(
                                         },
                                     )
                                 }
-                                DropdownMenuItem(
-                                    text = { Text("New Folder") },
-                                    onClick = trackedClick("tree.folder-menu.new-folder") {
-                                        menu = false
-                                        onNewFolder()
-                                    },
-                                    modifier = Modifier.testTag("folderNew"),
-                                )
-                                // New Base Here (PEN-27): the folder menu's, as on the Mac.
-                                DropdownMenuItem(
-                                    text = { Text(app.penmoss.ui.bases.newBaseWords(here = true)) },
-                                    onClick = trackedClick("tree.folder-menu.new-base") {
+                                // One New, its items every kind of thing the folder can hold, as the Mac's (PEN-341).
+                                app.penmoss.ui.common.DropdownSubmenu("New", "folderNewMenu", event = "tree.folder-menu.new") {
+                                    onNewNote?.let { new ->
+                                        app.penmoss.ui.common.DropdownIconItem(app.penmoss.ui.settings.SettingsIcons.Note, "Note", "folderNewNote", event = "tree.folder-menu.new-note") {
+                                            menu = false
+                                            new()
+                                        }
+                                    }
+                                    app.penmoss.ui.common.DropdownIconItem(app.penmoss.ui.settings.SettingsIcons.Base, app.penmoss.ui.bases.newBaseWords(here = true), "folderNewBase", event = "tree.folder-menu.new-base") {
                                         menu = false
                                         onNewBase()
-                                    },
-                                    modifier = Modifier.testTag("folderNewBase"),
-                                )
-                                // New Page Here… (PEN-296), as the Mac's folder menu.
-                                for (kind in newItems) {
-                                    val pages = kind.kind == PAGES_KIND
-                                    DropdownMenuItem(
-                                        text = { Text(newItemHere(kind)) },
-                                        onClick = if (pages) {
-                                            trackedClick("tree.folder-menu.new-item.page") {
-                                                menu = false
-                                                onNewItem(kind)
-                                            }
-                                        } else {
-                                            trackedClick("tree.folder-menu.new-item") {
-                                                menu = false
-                                                onNewItem(kind)
-                                            }
-                                        },
-                                        modifier = Modifier.testTag("folderNew-${kind.id}"),
-                                    )
+                                    }
+                                    for (kind in newItems) {
+                                        app.penmoss.ui.common.DropdownIconItem(
+                                            app.penmoss.ui.common.KindIcons.of(kind.icon),
+                                            newItemHere(kind),
+                                            "folderNew-${kind.id}",
+                                            event = if (kind.kind == PAGES_KIND) "tree.folder-menu.new-item.page" else "tree.folder-menu.new-item",
+                                        ) {
+                                            menu = false
+                                            onNewItem(kind)
+                                        }
+                                    }
+                                    app.penmoss.ui.common.DropdownIconItem(app.penmoss.ui.settings.SettingsIcons.FolderPlus, "Folder", "folderNew", event = "tree.folder-menu.new-folder") {
+                                        menu = false
+                                        onNewFolder()
+                                    }
                                 }
                                 DropdownMenuItem(
                                     text = { Text("Rename Folder") },

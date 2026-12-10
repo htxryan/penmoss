@@ -250,7 +250,7 @@ export class CommandCenter {
     return this.bindings[id] !== undefined;
   }
 
-  /** Other plug-ins' blocks the focused note offers (PEN-296 T10), for the palette's Insert: …. */
+  /** Other plugins' blocks the focused note offers (PEN-296 T10), for the palette's Insert: …. */
   blockInserts(): readonly {
     readonly id: string;
     readonly title: string;
@@ -264,7 +264,7 @@ export class CommandCenter {
     }));
   }
 
-  /** Inserts a block of type `id` in the focused note: counted as a plug-in's command (P9). */
+  /** Inserts a block of type `id` in the focused note: counted as a plugin's command (P9). */
   insertBlock(id: string): boolean {
     const active = this.active;
     const ran = active

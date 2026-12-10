@@ -1,7 +1,7 @@
 /**
- * Settings → Plug-Ins (PEN-296 T2, A1810): each notebook's plug-ins on this device. Pages ships
- * with the app and is on until turned off; a plug-in in the notebook's `.penmoss/plugins/` is off
- * until turned on, which names what it adds and may reach first. Remove… takes a notebook plug-in's
+ * Settings → Plugins (PEN-296 T2, A1810): each notebook's plugins on this device. Pages ships
+ * with the app and is on until turned off; a plugin in the notebook's `.penmoss/plugins/` is off
+ * until turned on, which names what it adds and may reach first. Remove… takes a notebook plugin's
  * folder out of the notebook, on every device. `/settings/plugins/<notebook id>` shows that
  * notebook alone.
  */
@@ -26,38 +26,86 @@ import type { GitSource } from '../sources/git-source';
 import { desktop } from '../desktop/bridge';
 import { InstallFromGitHub, type InstallStart } from './InstallFromGitHub';
 import { plugins } from './service';
+import { setSamePlugins, useSamePluginsChoice } from './same-plugins';
 import { TurnOnDialog } from './TurnOnDialog';
 import { usePluginRegistry } from './use-plugins';
 import './plugins.css';
 
 export function PluginsSettings({ item }: { readonly item?: string | undefined }) {
   const id = useId();
-  const all = useAllSources().all;
-  const sources = item ? all.filter((source) => source.id === item) : all;
+  const { all, journal } = useAllSources();
+  const same = useSamePluginsChoice();
+  const several = all.length > 1;
+  // Same Plugins (PEN-338): the primary's plugins are every notebook's, so they alone show.
+  const shown = same && several && journal ? [journal] : all;
+  const asked = item ? shown.filter((source) => source.id === item) : shown;
+  // Another notebook's link, with Same Plugins on, shows the plugins it uses: the primary's.
+  const sources =
+    item && asked.length === 0 && shown !== all && all.some((source) => source.id === item)
+      ? shown
+      : asked;
   return (
     <section
       className="settings-section"
       aria-labelledby={`${id}-h`}
       data-testid="plugins-settings"
     >
-      <SettingsHeader id={`${id}-h`} title="Plug-Ins" />
+      <SettingsHeader id={`${id}-h`} title="Plugins" />
+      {several && journal ? <SamePluginsRow primary={journal} on={same} /> : null}
       {sources.length === 0 ? (
         <p className="muted">{item ? 'That notebook isn’t here.' : 'No notebooks here yet.'}</p>
       ) : (
         sources.map((source) => (
-          <NotebookPlugins key={source.id} source={source} named={all.length > 1} />
+          <NotebookPlugins
+            key={source.id}
+            source={source}
+            named={several}
+            every={same && several}
+          />
         ))
       )}
     </section>
   );
 }
 
+/**
+ * Same Plugins in Every Notebook (PEN-338), this Mac's choice: on, every notebook takes the
+ * primary's plugins; off, each notebook's are set on their own.
+ */
+function SamePluginsRow({ primary, on }: { readonly primary: GitSource; readonly on: boolean }) {
+  const id = useId();
+  const name = useGitInfo(primary).name;
+  return (
+    <div className="settings-group">
+      <SettingRow
+        setting={settingId('Same Plugins in Every Notebook')}
+        label="Same Plugins in Every Notebook"
+        labelFor={`${id}-same`}
+        help={`Every notebook uses ${name}’s plugins.`}
+        testId="plugins-same-row"
+        scope
+      >
+        <Switch
+          id={`${id}-same`}
+          checked={on}
+          data-event="settings.plugins.same-everywhere"
+          data-testid="plugins-same"
+          onChange={(event) => setSamePlugins(event.target.checked)}
+        />
+      </SettingRow>
+    </div>
+  );
+}
+
 function NotebookPlugins({
   source,
   named,
+  every,
 }: {
   readonly source: GitSource;
   readonly named: boolean;
+  /** Same Plugins is on: this, the primary's, is every notebook's (PEN-338). */
+  readonly every: boolean;
 }) {
   const info = useGitInfo(source);
   const registry = usePluginRegistry(source.id);
@@ -68,7 +116,7 @@ function NotebookPlugins({
     null,
   );
   const [installing, setInstalling] = useState<InstallStart | null>(null);
-  /** Check for Updates' answer: each plug-in from GitHub with a newer release, by id. */
+  /** Check for Updates' answer: each plugin from GitHub with a newer release, by id. */
   const [updates, setUpdates] = useState<ReadonlyMap<string, PluginOrigin> | null>(null);
   const [checking, setChecking] = useState(false);
   const github = desktop()?.git?.github;
@@ -90,7 +138,7 @@ function NotebookPlugins({
         failed.length > 0
           ? `Couldn’t check ${failed.join(', ')}: GitHub didn’t answer.`
           : found.size === 0
-            ? 'Every plug-in from GitHub is up to date.'
+            ? 'Every plugin from GitHub is up to date.'
             : `${found.size === 1 ? 'An update is' : `${found.size} updates are`} ready.`,
       tone: failed.length > 0 ? 'error' : 'done',
       testId: 'plugin-updates-checked',
@@ -99,7 +147,13 @@ function NotebookPlugins({
   return (
     <div data-testid="plugins-notebook" data-notebook={source.id}>
       <GroupHead scope id={headId}>
-        {named ? <span data-user-text="">{info.name}</span> : 'In This Notebook'}
+        {every ? (
+          'Every Notebook'
+        ) : named ? (
+          <span data-user-text="">{info.name}</span>
+        ) : (
+          'In This Notebook'
+        )}
       </GroupHead>
       <div className="settings-group" role="group" aria-labelledby={headId}>
         {registry.plugins.map((plugin) => (
@@ -138,13 +192,13 @@ function NotebookPlugins({
       </div>
       {github?.plugin ? (
         <>
-          <GroupHead id={addId}>Add a Plug-In</GroupHead>
+          <GroupHead id={addId}>Add a Plugin</GroupHead>
           <div className="settings-group" role="group" aria-labelledby={addId}>
             <SettingRow
               setting={settingId('From GitHub')}
               testId="plugin-install-row"
               label="From GitHub"
-              help="Copies a plug-in’s latest release into this notebook, so your other devices get it too."
+              help="Copies a plugin’s latest release into this notebook, so your other devices get it too."
             >
               <button
                 type="button"
@@ -160,10 +214,10 @@ function NotebookPlugins({
             </SettingRow>
             {fromGitHub.length > 0 ? (
               <SettingRow
-                setting={settingId('Plug-In Updates')}
+                setting={settingId('Plugin Updates')}
                 testId="plugin-updates-row"
-                label="Plug-In Updates"
-                help="Compares each plug-in installed from GitHub with its latest release."
+                label="Plugin Updates"
+                help="Compares each plugin installed from GitHub with its latest release."
               >
                 <button
                   type="button"
@@ -182,7 +236,7 @@ function NotebookPlugins({
         </>
       ) : null}
       <p className="muted plugins-note">
-        Plug-ins in the notebook’s .penmoss/plugins folder show here on every device, each off until
+        Plugins in the notebook’s .penmoss/plugins folder show here on every device, each off until
         turned on.
       </p>
       {installing ? (
@@ -191,6 +245,7 @@ function NotebookPlugins({
           registry={registry}
           start={installing}
           onClose={() => setInstalling(null)}
+          onInstalled={setAsking}
         />
       ) : null}
       {asking ? (
@@ -200,6 +255,7 @@ function NotebookPlugins({
         <RemoveDialog
           name={removing.name}
           folder={removing.folder}
+          primary={every ? info.name : null}
           onCancel={() => setRemoving(null)}
           onRemove={() => {
             const { folder, id } = removing;
@@ -261,11 +317,11 @@ function PluginRow({
       labelId={labelId}
       help={
         <>
-          <span data-user-text="">{m.description}</span>{' '}
-          {plugin.shipped ? (
-            'Comes with Penmoss.'
-          ) : (
+          <span data-user-text="">{m.description}</span>
+          {/* A built-in plugin says only what it is (PEN-340): where it's from and what it adds are noise. */}
+          {plugin.shipped ? null : (
             <>
+              {' '}
               From <span data-user-text="">{m.author}</span>,{' '}
               {plugin.origin ? (
                 <span data-user-text="" data-testid="plugin-origin">
@@ -274,10 +330,9 @@ function PluginRow({
               ) : (
                 m.version
               )}
-              .
+              . Adds <span data-user-text="">{pluginAdds(plugin)}</span>.
             </>
-          )}{' '}
-          Adds <span data-user-text="">{pluginAdds(plugin)}</span>.
+          )}
         </>
       }
       extra={
@@ -384,11 +439,14 @@ function BrokenRow({
 function RemoveDialog({
   name,
   folder,
+  primary,
   onCancel,
   onRemove,
 }: {
   readonly name: string;
   readonly folder: string;
+  /** Same Plugins is on: the primary notebook it leaves; the others keep their copies (A1879). */
+  readonly primary: string | null;
   readonly onCancel: () => void;
   readonly onRemove: () => void;
 }) {
@@ -404,11 +462,19 @@ function RemoveDialog({
       onCancel={onCancel}
       onSubmit={onRemove}
     >
-      <p>
-        Its folder, <span data-user-text="">.penmoss/plugins/{folder}</span>, leaves the notebook on
-        every device. Anything made with it stays in your notebook, and opens again if you add it
-        back.
-      </p>
+      {primary === null ? (
+        <p>
+          Its folder, <span data-user-text="">.penmoss/plugins/{folder}</span>, leaves the notebook
+          on every device. Anything made with it stays in your notebook, and opens again if you add
+          it back.
+        </p>
+      ) : (
+        <p data-testid="plugin-remove-primary">
+          Its folder, <span data-user-text="">.penmoss/plugins/{folder}</span>, leaves{' '}
+          <span data-user-text="">{primary}</span> on every device. Your other notebooks keep their
+          copies. Anything made with it stays, and opens again if you add it back.
+        </p>
+      )}
       <div className="confirm-actions">
         <button
           type="button"

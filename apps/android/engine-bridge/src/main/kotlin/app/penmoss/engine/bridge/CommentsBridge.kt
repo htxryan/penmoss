@@ -43,7 +43,7 @@ object CommentLimits {
     /** At most this many sessions in one [CommentToEditor.Sessions] (the page's `MAX_SESSIONS`). */
     const val MAX_SESSIONS = 500
 
-    /** A thread's place on a plug-in item's file, as the page words it (PEN-297 T8). */
+    /** A thread's place on a plugin item's file, as the page words it (PEN-297 T8). */
     const val MAX_PLACE = 300
 
     /** Whether [body] can be a comment's text: something besides spaces, and not too long. */
@@ -152,7 +152,7 @@ data class CommentThread(
     /** On the note as a whole (T52 item 5): no passage, listed first, never orphaned. */
     val note: Boolean = false,
     /**
-     * On lines or an element of a plug-in item's file (PEN-297 T8): “app.js, lines 2–5”, or
+     * On lines or an element of a plugin item's file (PEN-297 T8): “app.js, lines 2–5”, or
      * “Element: “Rain This Week””; the file alone when its lines were deleted.
      */
     val place: String? = null,
@@ -217,7 +217,7 @@ sealed interface CommentFromEditor : FromEditor {
         val quote: String,
         val range: Boolean,
         val note: Boolean = false,
-        /** On lines or an element of a plug-in item's file: where (PEN-297 T8). */
+        /** On lines or an element of a plugin item's file: where (PEN-297 T8). */
         val place: String? = null,
     ) : CommentFromEditor
 

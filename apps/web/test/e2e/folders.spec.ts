@@ -481,7 +481,7 @@ const tree = (page: Page) => page.getByRole('tree', { name: 'Folders and notes' 
 
 const row = (page: Page, name: string) => tree(page).getByRole('treeitem', { name, exact: true });
 // T53, items 4, 5, 12.
-test('New Note on a notebook and a folder; New Folder Here and New Note Here beside a note', async ({
+test('New Note on a notebook and a folder; New’s Note and Folder beside a note', async ({
   page,
 }) => {
   const errors = collectErrors(page);
@@ -519,25 +519,50 @@ test('New Note on a notebook and a folder; New Folder Here and New Note Here bes
   await page.keyboard.type(inside);
   await expect(row(page, inside)).toHaveAttribute('aria-level', String(boxLevel + 1));
 
-  // The folder's menu starts New Note Here, New Base Here (PEN-27), New Page Here… (PEN-297),
-  // New Folder Here.
+  // The folder's menu starts with New (PEN-341): its flyout holds Note, Base (PEN-27), Page…
+  // (PEN-297) and Folder, each with its icon; → opens it from the keyboard, ← closes it.
   await row(page, box).click({ button: 'right' });
-  const folderMenu = page.getByRole('menu');
-  await expect(folderMenu.getByRole('menuitem').nth(0)).toHaveText(/New Note Here/);
-  await expect(folderMenu.getByRole('menuitem').nth(1)).toHaveText(/New Base Here/);
-  await expect(folderMenu.getByRole('menuitem').nth(2)).toHaveText(/New Page Here…/);
-  await expect(folderMenu.getByRole('menuitem').nth(3)).toHaveText(/New Folder Here/);
+  const folderMenu = page.getByRole('menu', { name: /^Folder / });
+  await expect(folderMenu.getByRole('menuitem').nth(0)).toHaveText('New');
+  await folderMenu.getByTestId('folder-new').focus();
+  await page.keyboard.press('ArrowRight');
+  const flyout = page.getByTestId('folder-new-flyout');
+  await expect(flyout.getByRole('menuitem')).toHaveText([/^Note$/, /^Base/, /^Page…$/, /^Folder$/]);
+  await expect(flyout.getByRole('menuitem').first()).toBeFocused();
+  await expect(flyout.locator('svg.i')).toHaveCount(4);
+  await page.keyboard.press('ArrowLeft');
+  await expect(flyout).toHaveCount(0);
+  await expect(folderMenu.getByTestId('folder-new')).toBeFocused();
+  // With the mouse: hovering New opens it, and a slow move across the gap to Page… keeps it.
+  const newItem = (await folderMenu.getByTestId('folder-new').boundingBox())!;
+  await page.mouse.move(newItem.x + newItem.width / 2, newItem.y + newItem.height / 2);
+  await expect(flyout).toBeVisible();
+  const pageItem = (await flyout.getByRole('menuitem', { name: 'Page…' }).boundingBox())!;
+  // A slow, slanted move: across the menu's own items, towards Page….
+  const from = { x: newItem.x + newItem.width / 2, y: newItem.y + newItem.height / 2 };
+  const to = { x: pageItem.x + 8, y: pageItem.y + pageItem.height / 2 };
+  for (let i = 1; i <= 20; i++) {
+    await page.mouse.move(from.x + ((to.x - from.x) * i) / 20, from.y + ((to.y - from.y) * i) / 20);
+    await page.waitForTimeout(30);
+  }
+  await expect(flyout).toBeVisible();
+  await expect(flyout.getByRole('menuitem', { name: 'Page…' })).toBeVisible();
+  // Turning away, down the menu, closes it.
+  await page.mouse.move(newItem.x + 20, newItem.y + newItem.height * 3.5, { steps: 4 });
+  await expect(flyout).toHaveCount(0);
   await page.keyboard.press('Escape');
 
-  // A note's menu has New Note Here and New Folder Here, under its open group (A1571), beside it
-  // in its folder.
+  // A note's menu has New's Note and Folder, under its open group (A1571), beside it in its
+  // folder.
   await row(page, inside).click({ button: 'right' });
+  await page.getByTestId('note-new').click();
   await page.getByTestId('note-new-folder').click();
   const sibling = `Sibling ${RUN}`;
   await page.getByRole('textbox', { name: 'New folder name' }).fill(sibling);
   await page.getByRole('textbox', { name: 'New folder name' }).press('Enter');
   await expect(row(page, sibling)).toHaveAttribute('aria-level', String(boxLevel + 1));
   await row(page, inside).click({ button: 'right' });
+  await page.getByTestId('note-new').click();
   await page.getByTestId('note-new-note').click();
   await expect(page.getByTestId('note-title')).toBeFocused();
   const next = `Next to it ${RUN}`;

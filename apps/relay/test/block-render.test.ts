@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { renderBlock, type BlockBrowser, type BlockRequest } from '../src/block-render';
 
-// PEN-296 T5: a block drawn in Browser Rendering reaches only its plug-in's own files.
+// PEN-296 T5: a block drawn in Browser Rendering reaches only its plugin's own files.
 
 const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 7];
 
@@ -67,7 +67,7 @@ const said = (bytes: number[] | null) =>
   JSON.stringify({ picture: bytes ? btoa(String.fromCharCode(...bytes)) : null });
 
 describe('a block drawn on the relay', () => {
-  it('serves the plug-in’s files under its CSP and refuses everything else', async () => {
+  it('serves the plugin’s files under its CSP and refuses everything else', async () => {
     const { launch, log, closed } = browser(said(PNG), [
       'https://plugin.penmoss.invalid/editor.html',
       'https://plugin.penmoss.invalid/missing.js',

@@ -192,7 +192,7 @@ export class GitNotebookEngine {
   }
 
   /**
-   * The plug-in folders in `.penmoss/plugins/` at the last sync's head, each with its manifest's
+   * The plugin folders in `.penmoss/plugins/` at the last sync's head, each with its manifest's
    * text (PEN-296 T2). None before a first sync.
    */
   notebookPlugins(): Promise<{ folder: string; manifest: string | null; origin?: string }[]> {
@@ -202,7 +202,7 @@ export class GitNotebookEngine {
   }
 
   /**
-   * Puts a plug-in folder in `.penmoss/plugins/` (its files, replacing what was there), or
+   * Puts a plugin folder in `.penmoss/plugins/` (its files, replacing what was there), or
    * removes it (null), as one commit pushed now (PEN-296: Remove, and Install from GitHub). The
    * next sync takes it like anyone's commit.
    */
@@ -211,7 +211,7 @@ export class GitNotebookEngine {
       const changes = (listing: ReadonlyMap<string, string>) =>
         pluginFolderChanges(this.layout, listing, folder, files);
       const writer = this.writerRecord;
-      const subject = `Penmoss: ${files ? 'add' : 'remove'} plug-in ${folder} [skip ci]`;
+      const subject = `Penmoss: ${files ? 'add' : 'remove'} plugin ${folder} [skip ci]`;
       const message = writer
         ? `${subject}\n\nPenmoss-Writer: ${writer.id} (${writer.kind} "${writer.label.replace(/["\r\n]/g, ' ').trim()}")\n`
         : subject;
@@ -226,7 +226,7 @@ export class GitNotebookEngine {
     });
   }
 
-  /** Every file of one plug-in folder at the last sync's head, for its frames (PEN-296 T3). */
+  /** Every file of one plugin folder at the last sync's head, for its frames (PEN-296 T3). */
   pluginBundle(folder: string): Promise<Map<string, Uint8Array>> {
     const head = this.replica.state.lastHead;
     if (!head) return Promise.resolve(new Map<string, Uint8Array>());

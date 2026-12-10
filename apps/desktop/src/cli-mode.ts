@@ -13,8 +13,14 @@ import { channelOf } from '@penmoss/core/analytics';
 import { penmossHome } from '@penmoss/core/node/home';
 import { NodeMeaning } from '@penmoss/embed';
 import { CLI_FLAG } from './local-agents';
+import { previewPage, registerPreviewScheme } from './page-preview';
 
 app.dock?.hide();
+// preview_page's pages (PEN-335), served from memory: the scheme is set up before ready.
+registerPreviewScheme();
+// Its offscreen window is the CLI's only one: closing it must not quit the CLI (Electron's
+// default when the last window closes), which would drop preview_page's answer.
+app.on('window-all-closed', () => undefined);
 // Chromium's own log lines (a helper process starting as the CLI exits) are not the CLI's output.
 app.commandLine.appendSwitch('log-level', '3');
 app.commandLine.appendSwitch('disable-gpu');
@@ -82,10 +88,13 @@ const analytics = {
   channel: channelOf(app.getVersion(), app.isPackaged),
 };
 
-// Penmoss's own plug-ins' files, beside the web bundle in app.asar: their views in agents' chats.
+// Penmoss's own plugins' files, beside the web bundle in app.asar: their views in agents' chats.
 const shippedPlugins = join(__dirname, 'web', 'plugins');
 
-void run(process.argv.slice(at + 1), nodeIo({ self, meaning, analytics, shippedPlugins })).then(
+void run(
+  process.argv.slice(at + 1),
+  nodeIo({ self, meaning, analytics, shippedPlugins, previewPage }),
+).then(
   (code) => app.exit(code),
   (error: unknown) => {
     process.stderr.write(`penmoss: ${error instanceof Error ? error.message : String(error)}\n`);

@@ -1,5 +1,5 @@
 /**
- * Each notebook's plug-ins in the web app (PEN-296 T2): the shipped ones and the notebook's
+ * Each notebook's plugins in the web app (PEN-296 T2): the shipped ones and the notebook's
  * `.penmoss/plugins/` folders, merged into one registry with this device's turned-on state (P4).
  * Both are kept in `localStorage` under the notebook's id: the state because it belongs to this
  * device, the folders' manifests because the window that runs the notebook's engine reads them
@@ -23,11 +23,11 @@ import {
 import { deviceStorage } from '../shell/device-pref';
 import type { KeyValueStore } from '../shell/key-value';
 
-/** Where a notebook's plug-in state is kept on this device. */
+/** Where a notebook's plugin state is kept on this device. */
 export const pluginStateKey = (notebookId: string): string => `penmoss.plugins.${notebookId}`;
 /** Where its pages' grants on this device are kept (PEN-297 T7). */
 const pageGrantsKey = (notebookId: string): string => `penmoss.pluginPages.${notebookId}`;
-/** Where its plug-in folders' manifests, as last read at its head, are kept. */
+/** Where its plugin folders' manifests, as last read at its head, are kept. */
 const pluginFoldersKey = (notebookId: string): string => `penmoss.pluginFolders.${notebookId}`;
 
 const SHIPPED_ONLY = new PluginRegistry(SHIPPED, [], {});
@@ -73,7 +73,7 @@ export class PluginService {
 
   /**
    * A notebook's registry as it is now (the same object until something changes). Without a
-   * notebook, the shipped plug-ins alone.
+   * notebook, the shipped plugins alone.
    */
   registryFor = (notebookId: string | null | undefined): PluginRegistry => {
     if (!notebookId) return SHIPPED_ONLY;
@@ -94,12 +94,27 @@ export class PluginService {
     return () => this.listeners.delete(listener);
   };
 
-  /** The notebook's plug-in folders, read at its head after a sync. */
+  /** The notebook's plugin folders, read at its head after a sync. */
   setNotebookPlugins(notebookId: string, sources: readonly NotebookPluginSource[]): void {
     const text = JSON.stringify(sources);
     const key = pluginFoldersKey(notebookId);
     if ((this.read(key) ?? '[]') === text) return;
     this.write(key, sources.length > 0 ? text : null);
+  }
+
+  /** The notebook's plugin folders as last read at its head (Same Plugins, PEN-338). */
+  sourcesOf(notebookId: string): NotebookPluginSource[] {
+    return parseSources(this.read(pluginFoldersKey(notebookId)));
+  }
+
+  /**
+   * Same Plugins in Every Notebook (PEN-338): `to`'s states on this device become `from`'s.
+   * Nothing is written when they already match.
+   */
+  copyStates(from: string, to: string): void {
+    const text = this.read(pluginStateKey(from));
+    if ((this.read(pluginStateKey(to)) ?? null) === (text ?? null)) return;
+    this.write(pluginStateKey(to), text);
   }
 
   turnOn(notebookId: string, manifest: Manifest): void {
@@ -110,7 +125,7 @@ export class PluginService {
     this.save(notebookId, turnOff(this.states(notebookId), id));
   }
 
-  /** What a plug-in's frames may reach in a notebook on this device; null unless it is on. */
+  /** What a plugin's frames may reach in a notebook on this device; null unless it is on. */
   grantOf(
     notebookId: string,
     pluginId: string,
@@ -119,7 +134,7 @@ export class PluginService {
     return plugin ? frameGrant(plugin.manifest, plugin.shipped, this.states(notebookId)) : null;
   }
 
-  /** Forgets a removed plug-in's state here. */
+  /** Forgets a removed plugin's state here. */
   forget(notebookId: string, id: string): void {
     this.save(notebookId, forget(this.states(notebookId), id));
   }
@@ -172,5 +187,5 @@ export class PluginService {
   }
 }
 
-/** The app's one plug-in service. */
+/** The app's one plugin service. */
 export const plugins = new PluginService();

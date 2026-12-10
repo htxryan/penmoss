@@ -1,6 +1,6 @@
 {
-  "$comment": "Copy Agent Reference (T52 item 4, PEN-69; version 3, PEN-155: no server or notebook named, since one penmoss mcp serves every notebook; version 4, PEN-279: asOf): each case is the input (id: the note’s ULID; notebookId: its notebook.json id, which gives the note its short id; noteIds: the notebook’s other notes, an older one ending as this one does making the short id the whole ULID; updatedAt: when the note last changed, in ms, which gives asOf, UTC to the second rounded down) and the exact one line every client copies. Written from core’s agentReference by apps/web/test/unit/agent-reference-contract.test.ts; read by the Android app’s contract test.",
-  "version": 4,
+  "$comment": "Copy Agent Reference (T52 item 4, PEN-69; version 3, PEN-155: no server or notebook named, since one penmoss mcp serves every notebook; version 4, PEN-279: asOf; version 5, PEN-335: a plugin’s item named with its kind’s read tool): each case is the input (id: the note’s ULID; notebookId: its notebook.json id, which gives the note its short id; noteIds: the notebook’s other notes, an older one ending as this one does making the short id the whole ULID; updatedAt: when the note last changed, in ms, which gives asOf, UTC to the second rounded down; kind: its kind, a plugin’s (with a slash) naming read_<word> of its id after the slash, hyphens as underscores) and the exact one line every client copies. Written from core’s agentReference by apps/web/test/unit/agent-reference-contract.test.ts; read by the Android app’s contract test.",
+  "version": 5,
   "cases": [
     {
       "name": "a git notebook’s note: its short id, which finds its notebook",
@@ -67,6 +67,34 @@
         "id": "01JBXYZ0000000000000000000"
       },
       "expected": "Reference note via Penmoss MCP tool read_note {\"id\":\"01JBXYZ0000000000000000000\"}"
+    },
+    {
+      "name": "a plugin’s item: its kind’s read tool (PEN-335)",
+      "input": {
+        "id": "01M6VAE8YFZ99TCZV2SXF7SQ9W",
+        "notebookId": "01JQ7M1WQ3R4ZK3V8N2C5D6E7F",
+        "updatedAt": 1796306320987,
+        "kind": "app.penmoss.pages/page"
+      },
+      "expected": "Reference page via Penmoss MCP tool read_page {\"id\":\"ETD7-SXF7SQ9W\",\"asOf\":\"2026-12-03T13:58:40Z\"}"
+    },
+    {
+      "name": "a kind with a hyphen: underscores in its tool, spaces in its word",
+      "input": {
+        "id": "01M6VAE8YFZ99TCZV2SXF7SQ9W",
+        "notebookId": "01JQ7M1WQ3R4ZK3V8N2C5D6E7F",
+        "kind": "com.example.garden/garden-plan"
+      },
+      "expected": "Reference garden plan via Penmoss MCP tool read_garden_plan {\"id\":\"ETD7-SXF7SQ9W\"}"
+    },
+    {
+      "name": "a daily note is a note",
+      "input": {
+        "id": "01M6VAE8YFZ99TCZV2SXF7SQ9W",
+        "notebookId": "01JQ7M1WQ3R4ZK3V8N2C5D6E7F",
+        "kind": "daily"
+      },
+      "expected": "Reference note via Penmoss MCP tool read_note {\"id\":\"ETD7-SXF7SQ9W\"}"
     }
   ]
 }

@@ -26,7 +26,7 @@ export type BrowseFetch = (
   json(): Promise<unknown>;
   /** A download's bytes (Install from GitHub). */
   arrayBuffer?(): Promise<ArrayBuffer>;
-  /** The same as a stream, read only up to the 20 MB a plug-in may be. */
+  /** The same as a stream, read only up to the 20 MB a plugin may be. */
   readonly body?: ReadableStream<Uint8Array> | null;
 }>;
 
@@ -87,7 +87,7 @@ export interface PluginOffer {
   };
 }
 
-/** A plug-in fetched for Install from GitHub, as it crosses to a page: its files as pairs. */
+/** A plugin fetched for Install from GitHub, as it crosses to a page: its files as pairs. */
 export interface FetchedPlugin {
   readonly manifest: Manifest;
   readonly files: readonly (readonly [string, Uint8Array])[];
@@ -95,7 +95,7 @@ export interface FetchedPlugin {
   readonly origin: PluginOrigin;
 }
 
-/** An unpacked plug-in as a page takes it. */
+/** An unpacked plugin as a page takes it. */
 export function fetchedPlugin(plugin: UnpackedPlugin): FetchedPlugin {
   return {
     manifest: plugin.manifest,
@@ -105,7 +105,7 @@ export function fetchedPlugin(plugin: UnpackedPlugin): FetchedPlugin {
   };
 }
 
-/** A fetched plug-in as JSON carries it (the relay's answers): each file's bytes in base64. */
+/** A fetched plugin as JSON carries it (the relay's answers): each file's bytes in base64. */
 export interface WirePlugin extends Omit<FetchedPlugin, 'files'> {
   readonly files: readonly (readonly [string, string])[];
 }
@@ -151,9 +151,9 @@ type BrowseReason =
   | 'exists'
   /** GitHub could not be reached. */
   | 'offline'
-  /** The repository holds no plug-in (Install from GitHub, PEN-296 T9). */
+  /** The repository holds no plugin (Install from GitHub, PEN-296 T9). */
   | 'no_plugin'
-  /** The plug-in is over 20 MB. */
+  /** The plugin is over 20 MB. */
   | 'too_big'
   /** Its manifest or archive can't be read. */
   | 'bad_plugin'
@@ -167,7 +167,7 @@ export interface BrowseError {
 
 const TOO_BIG: BrowseError = {
   reason: 'too_big',
-  message: 'It’s bigger than 20 MB, the most a plug-in may be.',
+  message: 'It’s bigger than 20 MB, the most a plugin may be.',
 };
 
 export type BrowseResult<T> =
@@ -651,7 +651,7 @@ export class GitHubBrowse {
   }
 
   /**
-   * What `repo` (`owner/name` or a github.com address) offers as a plug-in now (PEN-296 T9): its
+   * What `repo` (`owner/name` or a github.com address) offers as a plugin now (PEN-296 T9): its
    * latest release's `penmoss-plugin.zip`, else its default branch at its head. A null token asks
    * GitHub without signing in, which reaches public repositories.
    */
@@ -716,7 +716,7 @@ export class GitHubBrowse {
   }
 
   /**
-   * The plug-in `offer` names, downloaded and unpacked. The token goes only to the API: the
+   * The plugin `offer` names, downloaded and unpacked. The token goes only to the API: the
    * download it redirects to is fetched without it.
    */
   async plugin(token: string | null, offer: PluginOffer): Promise<BrowseResult<UnpackedPlugin>> {

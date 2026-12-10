@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * A plug-in's block chosen in Search's actions (PEN-296 T5), the phone's palette: Search closes,
+ * A plugin's block chosen in Search's actions (PEN-296 T5), the phone's palette: Search closes,
  * and the note it opened over inserts it at its caret, as the Mac's palette's `Insert: …` does.
  */
 object NoteInserts {
@@ -20,7 +20,7 @@ object NoteInserts {
         wanted.value = Pending(noteId, item)
     }
 
-    /** The note took it: inserted ([ran]) or not, counted as a plug-in's command from the palette (P9). */
+    /** The note took it: inserted ([ran]) or not, counted as a plugin's command from the palette (P9). */
     fun taken(pending: Pending, ran: Boolean) {
         if (wanted.compareAndSet(pending, null)) Analytics.command("plugin.command", "palette", ran)
     }

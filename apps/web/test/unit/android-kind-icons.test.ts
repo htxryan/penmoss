@@ -1,5 +1,5 @@
 /**
- * Plug-in kinds' icons on Android (PEN-296): `KindIconsCore.kt` is each of `KIND_ICONS` drawn by
+ * Plugin kinds' icons on Android (PEN-296): `KindIconsCore.kt` is each of `KIND_ICONS` drawn by
  * the web's Icon (`packages/ui/src/icons/Icon.tsx`) as path data, its circles and rectangles made
  * paths, so the phone shows a kind with the Mac's icon and nothing is copied by hand.
  *
@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { generated, kotlinFile, kotlinString } from '@penmoss/core/node/kotlin-source';
-import { KIND_ICONS, SHIPPED } from '@penmoss/plugins';
+import { KIND_ICONS, SHIPPED, TURN_ON_ROW_ICONS } from '@penmoss/plugins';
 import { Icon } from '@penmoss/ui/icons';
 import { describe, expect, it } from 'vitest';
 
@@ -63,8 +63,10 @@ const round = (d: string) =>
   d.replace(/-?\d+\.\d{4,}/g, (n) => String(Math.round(Number(n) * 1000) / 1000));
 
 function kotlin(): string {
-  // Settings → Plug-Ins' own icon too (`plugin`), which the phone's Settings draws.
-  const entries = [...KIND_ICONS, 'plugin' as const].map((name) => {
+  // Settings → Plugins' own icon too (`plugin`), which the phone's Settings draws, and Turn On…'s
+  // rows' icons (PEN-331).
+  const names = [...new Set([...KIND_ICONS, 'plugin' as const, ...TURN_ON_ROW_ICONS])];
+  const entries = names.map((name) => {
     const drawn = shapes(renderToStaticMarkup(createElement(Icon, { name })));
     const parts = drawn.map(
       (shape) => `KindShape(${kotlinString(round(shape.d))}, filled = ${shape.filled})`,
@@ -75,7 +77,7 @@ function kotlin(): string {
     pkg: 'app.penmoss.ui.common',
     writer: { package: '@penmoss/web', test: 'test/unit/android-kind-icons.test.ts' },
     about: [
-      'The icons a plug-in’s kind may show (`KIND_ICONS`, PEN-296), drawn as the web’s Icon draws',
+      'The icons a plugin’s kind may show (`KIND_ICONS`, PEN-296), drawn as the web’s Icon draws',
       'them: 24 × 24, a 1.5 stroke, round caps and joins; a filled shape is a dot.',
     ],
     declarations: [
@@ -84,7 +86,7 @@ function kotlin(): string {
         'internal data class KindShape(val path: String, val filled: Boolean)',
       ].join('\n'),
       [
-        '/** A kind of a plug-in shipped with the app, as lists and screens name it. */',
+        '/** A kind of a plugin shipped with the app, as lists and screens name it. */',
         'internal data class ShippedKind(',
         '    val name: String,',
         '    val icon: String,',
@@ -95,7 +97,7 @@ function kotlin(): string {
         ')',
       ].join('\n'),
       [
-        '/** The shipped plug-ins’ kinds (Pages’ page), by kind: known before any notebook is read. */',
+        '/** The shipped plugins’ kinds (Pages’ page), by kind: known before any notebook is read. */',
         'internal val SHIPPED_KINDS: Map<String, ShippedKind> = linkedMapOf(',
         ...SHIPPED.flatMap((plugin) =>
           plugin.kinds.map(

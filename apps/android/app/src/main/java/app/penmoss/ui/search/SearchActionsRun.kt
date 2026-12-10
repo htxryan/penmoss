@@ -27,11 +27,11 @@ internal class ActionTargets(
     val toggleDark: () -> Unit,
     /** Send feedback (T49, D41): the screen behind is captured, then the form opens. */
     val feedback: () -> Unit = {},
-    /** A plug-in's block, in the note Search opened over (PEN-296 T5): Search closes first. */
+    /** A plugin's block, in the note Search opened over (PEN-296 T5): Search closes first. */
     val insertBlock: (noteId: String, item: String) -> Unit = { _, _ -> },
 )
 
-/** A plug-in block's action's id: `block:<note id>:<slash item>` (PEN-296 T5). */
+/** A plugin block's action's id: `block:<note id>:<slash item>` (PEN-296 T5). */
 internal fun blockActionId(noteId: String, item: String) = "$BLOCK_ACTION$noteId:$item"
 
 private const val BLOCK_ACTION = "block:"

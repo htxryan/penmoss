@@ -83,6 +83,8 @@ import app.penmoss.ui.common.NoteItem
 import app.penmoss.ui.common.OutlinedTextField
 import app.penmoss.ui.common.PenmossDialog
 import app.penmoss.ui.common.SheetAction
+import app.penmoss.ui.common.SheetIconAction
+import app.penmoss.ui.common.SheetSubmenu
 import app.penmoss.ui.common.SheetTitle
 import app.penmoss.ui.common.roles
 import app.penmoss.ui.home.FolderScreen
@@ -116,7 +118,7 @@ fun FolderSheet(
     onNewNoteHere: (() -> Unit)? = null,
     /** Makes a base filtered to this folder and opens it (PEN-27); none offered when null. */
     onNewBaseHere: (() -> Unit)? = null,
-    /** New <Kind> Here… for each kind a plug-in on here makes (PEN-296). */
+    /** New’s <Kind>… for each kind a plugin on here makes (PEN-296, PEN-341). */
     newItems: List<app.penmoss.engine.api.PluginKindSummary> = emptyList(),
     onNewItemHere: (app.penmoss.engine.api.PluginKindSummary) -> Unit = {},
     /** AI Descriptions for this folder (PEN-161): its setting, and Describe Notes Now. */
@@ -133,19 +135,20 @@ fun FolderSheet(
         Box(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
             // Scrolls: with AI Descriptions (PEN-161) it can be taller than a small phone's sheet.
             Column(Modifier.fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState())) {
-                onNewNoteHere?.let { SheetAction("New Note Here", "folderAction-newNote", event = "tree.folder-menu.new-note", tracked.done(it)) }
-                // Below New Note Here, as the Mac's folder menu has it (PEN-27).
-                onNewBaseHere?.let { SheetAction(app.penmoss.ui.bases.newBaseWords(here = true), "folderAction-newBase", event = "tree.folder-menu.new-base", tracked.done(it)) }
-                // New Page Here… (PEN-296), below New Base Here, as on the Mac.
-                for (kind in newItems) {
-                    if (kind.kind == app.penmoss.ui.plugins.PAGES_KIND) {
-                        SheetAction(app.penmoss.ui.plugins.newItemHere(kind), "folderAction-new-${kind.id}", event = "tree.folder-menu.new-item.page", tracked.done { onNewItemHere(kind) })
-                    } else {
-                        SheetAction(app.penmoss.ui.plugins.newItemHere(kind), "folderAction-new-${kind.id}", event = "tree.folder-menu.new-item", tracked.done { onNewItemHere(kind) })
+                // One New, its items every kind of thing the folder can hold, as the Mac's (PEN-341).
+                SheetSubmenu("New", "folderAction-new", event = "tree.folder-menu.new") {
+                    onNewNoteHere?.let { SheetIconAction(app.penmoss.ui.settings.SettingsIcons.Note, "Note", "folderAction-newNote", event = "tree.folder-menu.new-note", tracked.done(it)) }
+                    onNewBaseHere?.let { SheetIconAction(app.penmoss.ui.settings.SettingsIcons.Base, app.penmoss.ui.bases.newBaseWords(here = true), "folderAction-newBase", event = "tree.folder-menu.new-base", tracked.done(it)) }
+                    for (kind in newItems) {
+                        val icon = app.penmoss.ui.common.KindIcons.of(kind.icon)
+                        if (kind.kind == app.penmoss.ui.plugins.PAGES_KIND) {
+                            SheetIconAction(icon, app.penmoss.ui.plugins.newItemHere(kind), "folderAction-new-${kind.id}", event = "tree.folder-menu.new-item.page", tracked.done { onNewItemHere(kind) })
+                        } else {
+                            SheetIconAction(icon, app.penmoss.ui.plugins.newItemHere(kind), "folderAction-new-${kind.id}", event = "tree.folder-menu.new-item", tracked.done { onNewItemHere(kind) })
+                        }
                     }
+                    SheetIconAction(app.penmoss.ui.settings.SettingsIcons.FolderPlus, "Folder", "folderAction-subfolder", event = "tree.folder-menu.new-folder", tracked.done(onNewSubfolder))
                 }
-                // The web's name for it, beside New Note Here (T53 item 12).
-                SheetAction("New Folder Here", "folderAction-subfolder", event = "tree.folder-menu.new-folder", tracked.done(onNewSubfolder))
                 SheetAction("Rename", "folderAction-rename", event = "tree.folder-menu.rename", tracked.done(onRename))
                 SheetAction("Move To…", "folderAction-move", event = "tree.folder-menu.move", tracked.done(onMove))
                 onTransfer?.let { transfer ->

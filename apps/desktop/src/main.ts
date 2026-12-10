@@ -59,6 +59,7 @@ import { registerFramesIpc } from './ipc/frames';
 import { FRAME_SCHEME, serveFrame } from './frames';
 import { registerAnalyticsIpc } from './ipc/analytics';
 import { registerClipIpc } from './ipc/clip';
+import { registerPageFolderIpc } from './ipc/page-folders';
 import { registerFeedbackIpc } from './ipc/feedback';
 import { registerGitIpc } from './ipc/git';
 import { registerGitHubIpc } from './ipc/github';
@@ -124,6 +125,7 @@ function registerIpc(): void {
   registerUpdatesIpc(ipc);
   registerFeedbackIpc(ipc);
   registerClipIpc(ipc);
+  registerPageFolderIpc(ipc);
   registerAnalyticsIpc(ipc);
   registerAiIpc(ipc);
   registerFramesIpc(ipc);
@@ -200,7 +202,7 @@ if (!app.requestSingleInstanceLock()) {
 
   void app.whenReady().then(() => {
     protocol.handle(APP_SCHEME, (request) => serveAsset(config.webRoot, request));
-    // Plug-in frames' runner (PEN-296 T3), under the CSP of each frame's signed grant.
+    // Plugin frames' runner (PEN-296 T3), under the CSP of each frame's signed grant.
     protocol.handle(FRAME_SCHEME, (request) => serveFrame(request));
     const allowed = (permission: string) => ALLOWED_PERMISSIONS.has(permission);
     session.defaultSession.setPermissionRequestHandler((_contents, permission, callback) =>

@@ -1,13 +1,13 @@
 /**
- * Every tool plug-ins give agents (PEN-296 T5): their kinds' and block types' tools, made from
+ * Every tool plugins give agents (PEN-296 T5): their kinds' and block types' tools, made from
  * what the host says is on, and `list_plugins`, which says the same at any time. The server
- * knows no plug-in: names, guides and tools all come from the host's specs.
+ * knows no plugin: names, guides and tools all come from the host's specs.
  */
 import { blockTools, type BlockTool, type BlockToolSpec } from './blocks';
 import type { ToolDefinition } from './definitions';
 import { kindTools, type KindTool, type KindToolSpec } from './kinds';
 
-/** What the host says plug-ins add here now. */
+/** What the host says plugins add here now. */
 export interface PluginSpecs {
   readonly kinds: readonly KindToolSpec[];
   readonly blocks: readonly BlockToolSpec[];
@@ -15,7 +15,7 @@ export interface PluginSpecs {
 
 export type PluginTool = KindTool | BlockTool;
 
-/** What every plug-in tool's owner (a kind or a block type) has. */
+/** What every plugin tool's owner (a kind or a block type) has. */
 export interface PluginOwner {
   /** `<plugin id>/<kind or block id>`. */
   readonly id: string;
@@ -27,7 +27,7 @@ export interface PluginOwner {
   readonly notebooks: readonly string[] | null;
 }
 
-/** A plug-in tool's kind or block type; null for the server's own tools. */
+/** A plugin tool's kind or block type; null for the server's own tools. */
 export function pluginOwner(tool: ToolDefinition): PluginOwner | null {
   const kind = (tool as Partial<KindTool>).kindSpec;
   const owner = (id: string, what: 'kind' | 'block', spec: KindToolSpec | BlockToolSpec) => ({
@@ -45,7 +45,7 @@ export function pluginOwner(tool: ToolDefinition): PluginOwner | null {
   return null;
 }
 
-/** The tools of what plug-ins add, kinds first: none takes a name already taken. */
+/** The tools of what plugins add, kinds first: none takes a name already taken. */
 export function pluginTools(specs: PluginSpecs, taken: ReadonlySet<string>): PluginTool[] {
   const kinds = kindTools(specs.kinds, taken);
   const names = new Set([...taken, ...kinds.map((each) => each.name)]);
@@ -74,15 +74,15 @@ const thing = (owner: PluginOwner) => {
   return `${article(name)} ${name}`;
 };
 
-/** What the server's instructions say of what plug-ins add. */
+/** What the server's instructions say of what plugins add. */
 export function pluginInstructions(tools: readonly PluginTool[]): string {
   const lines: string[] = [];
   for (const { owner, tools: list } of byOwner(tools).values()) {
     const names = list.map((each) => each.name).join(', ');
     lines.push(
       owner.what === 'kind'
-        ? `- ${thing(owner)} (kind ${owner.id}, from the ${owner.pluginName} plug-in) is an item, not a note: the note tools refuse it. Make and change one with ${names}.`
-        : `- ${thing(owner)} (from the ${owner.pluginName} plug-in) is a picture in a note linked to its source file. Read, make and change one with ${names}, never by editing its links.`,
+        ? `- ${thing(owner)} (kind ${owner.id}, from the ${owner.pluginName} plugin) is an item, not a note: the note tools refuse it. Make and change one with ${names}.`
+        : `- ${thing(owner)} (from the ${owner.pluginName} plugin) is a picture in a note linked to its source file. Read, make and change one with ${names}, never by editing its links.`,
     );
     if (owner.guide) {
       lines.push(`  How to make a good one: ${owner.guide.trim().replace(/\n+/g, ' ')}`);
@@ -92,15 +92,15 @@ export function pluginInstructions(tools: readonly PluginTool[]): string {
 }
 
 /**
- * `list_plugins`: what plug-ins add here as they are now, with how to make each and the tools
- * that do. Always listed where the host has plug-ins, so an agent can ask at any time, whatever
+ * `list_plugins`: what plugins add here as they are now, with how to make each and the tools
+ * that do. Always listed where the host has plugins, so an agent can ask at any time, whatever
  * its client did with the tool list.
  */
 export const LIST_PLUGINS: ToolDefinition = {
   name: 'list_plugins',
-  title: 'List what plug-ins add',
+  title: 'List what plugins add',
   description:
-    'What plug-ins add to the notebook as they are on now: kinds of item besides notes and bases (a page…) and kinds of block in notes (a drawing…), each with its plug-in, its tools and its guide to making one well. Call it before making or changing something of a kind you don’t know, or when a plug-in’s tool is missing. With name, only that kind or block.',
+    'What plugins add to the notebook as they are on now: kinds of item besides notes and bases (a page…) and kinds of block in notes (a drawing…), each with its plugin, its tools and its guide to making one well. Call it before making or changing something of a kind you don’t know, or when a plugin’s tool is missing. With name, only that kind or block.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -114,10 +114,10 @@ export const LIST_PLUGINS: ToolDefinition = {
     additionalProperties: false,
   },
   write: false,
-  annotations: { title: 'List what plug-ins add', readOnlyHint: true, openWorldHint: false },
+  annotations: { title: 'List what plugins add', readOnlyHint: true, openWorldHint: false },
 };
 
-/** `list_plugins`' answer, from the plug-ins' tools as they are now. */
+/** `list_plugins`' answer, from the plugins' tools as they are now. */
 export function describePlugins(
   tools: readonly PluginTool[],
   only?: string,
@@ -141,15 +141,15 @@ export function describePlugins(
     }));
   if (wanted !== undefined && out.length === 0) {
     return {
-      error: `Nothing called “${only}” is on here. Call list_plugins without name for what is; a plug-in from the notebook is on only once turned on in Settings → Plug-Ins on this device (penmoss plugin on <id> for the CLI).`,
+      error: `Nothing called “${only}” is on here. Call list_plugins without name for what is; a plugin from the notebook is on only once turned on in Settings → Plugins on this device (penmoss plugin on <id> for the CLI).`,
     };
   }
   const text =
     out.length === 0
-      ? ['No plug-in adds anything here: notes and bases are all there is.']
+      ? ['No plugin adds anything here: notes and bases are all there is.']
       : out.map((each) =>
           [
-            `${each.name} (${each.what} ${each.id}, from the ${each.plugin} plug-in${each.notebooks ? `, on in ${each.notebooks.join(', ')}` : ''})`,
+            `${each.name} (${each.what} ${each.id}, from the ${each.plugin} plugin${each.notebooks ? `, on in ${each.notebooks.join(', ')}` : ''})`,
             `Tools: ${each.tools.map((tool) => tool.name).join(', ')}`,
             ...(each.guide ? [`Guide:\n${each.guide.trim()}`] : []),
           ].join('\n'),

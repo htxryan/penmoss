@@ -1,6 +1,6 @@
 /**
- * Plug-ins on this machine's CLI (PEN-296 T5): like each app, the CLI is a device of its own
- * (P4). Which plug-ins it has turned on for each notebook, and what it allowed them, are kept in
+ * Plugins on this machine's CLI (PEN-296 T5): like each app, the CLI is a device of its own
+ * (P4). Which plugins it has turned on for each notebook, and what it allowed them, are kept in
  * `~/.penmoss/plugins.json`, never in the notebook: one shipped with Penmoss (Pages) is on until
  * turned off; one from the notebook is off until `penmoss plugin on`. The kinds of those that
  * are on get agent tools (`penmoss mcp`) and commands (`penmoss page …`).
@@ -16,11 +16,11 @@ import type { NotebookPlugins } from './io';
 
 interface StatesFile {
   readonly version: 1;
-  /** By notebook id: that notebook's plug-ins' states on this machine. */
+  /** By notebook id: that notebook's plugins' states on this machine. */
   readonly notebooks: Readonly<Record<string, PluginStates>>;
 }
 
-/** `~/.penmoss/plugins.json`: each notebook's plug-ins' states on this machine. */
+/** `~/.penmoss/plugins.json`: each notebook's plugins' states on this machine. */
 export class PluginStatesFile {
   private readonly path: string;
 
@@ -64,7 +64,7 @@ export class PluginStatesFile {
   }
 }
 
-/** A notebook's plug-ins with their states here: Penmoss's own and its `.penmoss/plugins/`. */
+/** A notebook's plugins with their states here: Penmoss's own and its `.penmoss/plugins/`. */
 async function pluginRegistry(
   engine: GitNotebookEngine,
   states: PluginStates,
@@ -89,7 +89,7 @@ export async function notebookPlugins(
   );
 }
 
-/** A session's plug-ins: its registry and kinds as `~/.penmoss/plugins.json` says now. */
+/** A session's plugins: its registry and kinds as `~/.penmoss/plugins.json` says now. */
 export function sessionPlugins(
   engine: GitNotebookEngine,
   file: PluginStatesFile,

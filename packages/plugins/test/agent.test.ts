@@ -13,7 +13,7 @@ import {
 import { parseManifest, type Manifest } from '../src/manifest';
 import { PAGES_ID, SHIPPED } from '../src/shipped';
 
-// PEN-296 T5: plug-ins' code tools in QuickJS, and the kinds agents get tools for.
+// PEN-296 T5: plugins' code tools in QuickJS, and the kinds agents get tools for.
 
 const run = (
   source: string,
@@ -40,7 +40,7 @@ describe('a code tool in QuickJS (P7)', () => {
     });
   });
 
-  it('imports the plug-in’s own modules, relative to it', async () => {
+  it('imports the plugin’s own modules, relative to it', async () => {
     expect(
       await run(
         'import { twice } from "./lib/math.js"; export default () => String(twice(21))',
@@ -164,7 +164,7 @@ describe('the kinds agents get tools for', () => {
   });
 });
 
-describe('a plug-in’s tools that write (PEN-296 T5)', () => {
+describe('a plugin’s tools that write (PEN-296 T5)', () => {
   const manifest = (
     parseManifest({
       id: 'com.example.cards',

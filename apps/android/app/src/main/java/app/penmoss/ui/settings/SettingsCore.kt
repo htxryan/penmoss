@@ -33,7 +33,7 @@ internal object SettingsCore {
         SettingsPage("shortcuts", "Keyboard Shortcuts", "writing", "keyboard"),
         SettingsPage("ai-descriptions", "AI Descriptions", "writing", "sparkle"),
         SettingsPage("git", "All Notebooks", "notebooks", "terminal"),
-        SettingsPage("plugins", "Plug-Ins", "notebooks", "plugin"),
+        SettingsPage("plugins", "Plugins", "notebooks", "plugin"),
         SettingsPage("agent-activity", "Agent Activity", "agents", "history"),
         SettingsPage("storage", "Storage", "device", "storage"),
         SettingsPage("github", "GitHub", "device", "key"),

@@ -27,13 +27,13 @@ export function harden(contents: WebContents): void {
   contents.on('will-redirect', (event) => {
     if (!isAppUrl(event.url)) event.preventDefault();
   });
-  // A frame inside a page shows only the plug-in runner or the page's own blob: (an attached
+  // A frame inside a page shows only the plugin runner or the page's own blob: (an attached
   // PDF), whatever its CSP allows (PEN-296 T3, amends A224).
   contents.on('will-frame-navigate', (event) => {
     if (!event.isMainFrame && !isFrameUrl(event.url)) event.preventDefault();
   });
   contents.on('will-attach-webview', (event) => event.preventDefault());
-  // No WebRTC past a proxy (PEN-296 T5): Penmoss uses none, and a plug-in's frame could otherwise
+  // No WebRTC past a proxy (PEN-296 T5): Penmoss uses none, and a plugin's frame could otherwise
   // reach a host its network grant doesn't name. The runner also takes WebRTC away (seal.ts).
   contents.setWebRTCIPHandlingPolicy('disable_non_proxied_udp');
   contents.setWindowOpenHandler(({ url }) => {

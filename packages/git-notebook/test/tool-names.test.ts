@@ -17,14 +17,22 @@ const GENERATED = fileURLToPath(
 
 function generated(): string {
   const own = localTools(true);
-  // Penmoss's own plug-ins' tools by name (PEN-296 T5); any other plug-in's as plugin.tool.
+  // Penmoss's own plugins' tools by name (PEN-296 T5); any other plugin's as plugin.tool.
   const plugins = SHIPPED.map((manifest) => ({
     manifest,
     shipped: true,
     files: SHIPPED_AGENT_FILES[manifest.id] ?? new Map<string, string>(),
   }));
   const kinds = pluginTools(
-    { kinds: agentKinds(plugins), blocks: agentBlocks(plugins) },
+    {
+      // The Mac app previews pages (PEN-335): preview_page is one of the tools.
+      kinds: agentKinds(plugins).map((kind) =>
+        kind.kind === 'app.penmoss.pages/page'
+          ? { ...kind, preview: () => Promise.resolve({ error: 'not here' }) }
+          : kind,
+      ),
+      blocks: agentBlocks(plugins),
+    },
     new Set(own.map((tool) => tool.name)),
   );
   const names = new Set([...own, LIST_PLUGINS, ...kinds].map((tool) => tool.name));

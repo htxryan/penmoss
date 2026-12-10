@@ -56,7 +56,7 @@ class DeviceGraph(
     val errors: app.penmoss.feedback.RecentErrors = app.penmoss.feedback.RecentErrors(),
     /** What a note screen shows its note in: the editor's WebView; a stand-in in tests (T40 P7 review). */
     val notePages: NotePages = NotePages.Editor,
-    /** What a plug-in's item shows its plug-in page in: its own WebView; a stand-in in tests (PEN-296 T4). */
+    /** What a plugin's item shows its plugin page in: its own WebView; a stand-in in tests (PEN-296 T4). */
     val pluginPages: app.penmoss.editor.PluginPages = app.penmoss.editor.PluginPages.WebViews,
     /**
      * Where Send feedback files the issue (A1010): GitHub itself, a debug build's override, or a
@@ -129,7 +129,7 @@ class DeviceGraph(
     /** GitHub's API for the first run and Add Notebook (A1404, A1405): repositories, folders, Create New Repo. */
     val githubBrowse: app.penmoss.git.firstrun.GitHubBrowse = app.penmoss.git.firstrun.GitHubBrowse(app.penmoss.git.firstrun.okHttpBrowse(http), githubApi)
 
-    /** Install from GitHub and Check for Updates in Settings → Plug-Ins (PEN-296 T9). */
+    /** Install from GitHub and Check for Updates in Settings → Plugins (PEN-296 T9). */
     val githubPlugins: app.penmoss.ui.plugins.GitHubPlugins = app.penmoss.ui.plugins.GitHubPlugins(http, githubApi)
 
     /** Whether the network in use is metered (mobile data); true when unknown. */
@@ -233,6 +233,8 @@ class DeviceGraph(
                 kotlinx.coroutines.coroutineScope {
                     // Keep Settings in Step (A1137; PEN-148): the primary's changes go to the others.
                     launch { hub.keepInStep(journal) }
+                    // Same Plugins in Every Notebook (PEN-338): the primary's plugins go to the others.
+                    launch { hub.keepPluginsSame(journal) }
                     follower.follow()
                 }
             }

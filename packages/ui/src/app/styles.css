@@ -22,7 +22,7 @@
 @import './tabs/tabs.css'; /* the tab strip, All Tabs and the narrow window's tabs sheet */
 @import './shell/narrow.css'; /* the phone layout */
 @import './shell/touch.css'; /* touch targets */
-@import './shell/block-editor.css'; /* a plug-in block's editor, over the window (PEN-296 T10) */
+@import './shell/block-editor.css'; /* a plugin block's editor, over the window (PEN-296 T10) */
 @import './capture/capture.css'; /* quick capture */
 @import './notes/note-panel.css'; /* full width, the status bar and the note's side panel */
 @import './shell/sidebar-sections.css'; /* the sidebar's sections and the rail */

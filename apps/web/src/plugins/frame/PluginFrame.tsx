@@ -1,7 +1,7 @@
 /**
- * A plug-in's frame (PEN-296 T3): its viewer for an item, or one of its panels. The frame is a
- * runner sandboxed to scripts, signed for what the plug-in was allowed when it was turned on;
- * it starts with the plug-in's files and answers to the item's API.
+ * A plugin's frame (PEN-296 T3): its viewer for an item, or one of its panels. The frame is a
+ * runner sandboxed to scripts, signed for what the plugin was allowed when it was turned on;
+ * it starts with the plugin's files and answers to the item's API.
  */
 import {
   answer as answerAccess,
@@ -41,7 +41,7 @@ export function PluginFrame({
   testId = 'plugin-frame',
 }: {
   readonly plugin: RegisteredPlugin;
-  /** The plug-in file to open: its kind's viewer, or a panel's view. */
+  /** The plugin file to open: its kind's viewer, or a panel's view. */
   readonly entry: string;
   readonly item: {
     readonly id: string;
@@ -60,7 +60,7 @@ export function PluginFrame({
   const source = useSource();
   const grant = source ? plugins.grantOf(source.id, plugin.id) : null;
   const grantKey = JSON.stringify(grant);
-  // The frame starts again only for another item, entry, plug-in or grant.
+  // The frame starts again only for another item, entry, plugin or grant.
   const key = JSON.stringify([source?.id, plugin.id, entry, item.id, grantKey]);
   const [current, setState] = useState<State>({ key, at: 'opening' });
   const state: State = current.key === key ? current : { key, at: 'opening' };
@@ -174,7 +174,7 @@ export function PluginFrame({
         setState(
           started.url
             ? { key, at: 'shown', url: started.url }
-            : { key, at: 'failed', why: 'Plug-ins can’t open here.' },
+            : { key, at: 'failed', why: 'Plugins can’t open here.' },
         );
       } catch (error) {
         if (live)
@@ -237,7 +237,7 @@ export function PluginFrame({
   );
 }
 
-/** Open Link? (A1820): a plug-in's link opens only once you've seen where it goes. */
+/** Open Link? (A1820): a plugin's link opens only once you've seen where it goes. */
 export function OpenLinkDialog({
   name,
   link,

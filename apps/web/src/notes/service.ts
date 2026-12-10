@@ -55,7 +55,7 @@ import { untilStored } from './until-stored';
 import { Trash, type TrashEntry } from './trash';
 import { browserOnline, browserPersist, followPage } from './page-follow';
 
-/** A new plug-in item (PEN-296): its kind, the extension it renders with, its first text files. */
+/** A new plugin item (PEN-296): its kind, the extension it renders with, its first text files. */
 export interface NewItem {
   readonly kind: PluginKind;
   readonly ext: string;
@@ -436,7 +436,7 @@ export class Notes {
       readonly focus?: boolean;
       /** Makes a base with this definition instead of a note (PEN-27). */
       readonly base?: BaseDefinition;
-      /** Makes a plug-in's item instead (PEN-296): its kind, extension and first text files. */
+      /** Makes a plugin's item instead (PEN-296): its kind, extension and first text files. */
       readonly item?: NewItem;
     } = {},
   ): string {
@@ -579,7 +579,7 @@ export class Notes {
   baseNotes(place: (id: string) => Pick<BaseNote, 'folderPath' | 'path'>): BaseNote[] {
     const out: BaseNote[] = [];
     for (const meta of this.local.values()) {
-      // Bases see notes: no base, no plug-in item (PEN-296).
+      // Bases see notes: no base, no plugin item (PEN-296).
       if (meta.deleted || !isNoteKind(meta.kind)) continue;
       if (this.deleted.has(meta.noteId) || isReserved(meta.noteId)) continue;
       const live = this.live.get(meta.noteId);

@@ -2,6 +2,9 @@ import { Icon, type IconName } from '@penmoss/ui/icons';
 import {
   useEffect,
   useId,
+  useLayoutEffect,
+  useRef,
+  useState,
   type ButtonHTMLAttributes,
   type KeyboardEvent,
   type MouseEvent,
@@ -184,5 +187,165 @@ export function MenuItem({
       <span className="menu-label">{children}</span>
       {hint}
     </button>
+  );
+}
+
+/**
+ * An item that opens a flyout of its own items (PEN-341: the folder menu's New): beside the menu
+ * on hover, a click, → or Enter; ← or Escape closes it and gives focus back to the item. On a
+ * phone's sheet its items show under it instead (shell/narrow.css).
+ */
+/** How long a flyout stays while the pointer, heading for it, rests outside it. */
+const SUBMENU_REST_MS = 400;
+
+/** Whether [at] is in the triangle [a] [b] [c]: the pointer heading from [a] for a flyout's edge. */
+function towards(
+  at: { readonly x: number; readonly y: number },
+  a: { readonly x: number; readonly y: number },
+  b: { readonly x: number; readonly y: number },
+  c: { readonly x: number; readonly y: number },
+): boolean {
+  const side = (p: typeof at, q: typeof at, r: typeof at) =>
+    (p.x - r.x) * (q.y - r.y) - (q.x - r.x) * (p.y - r.y);
+  const [d1, d2, d3] = [side(at, a, b), side(at, b, c), side(at, c, a)];
+  const negative = d1 < 0 || d2 < 0 || d3 < 0;
+  const positive = d1 > 0 || d2 > 0 || d3 > 0;
+  return !(negative && positive);
+}
+
+export function SubMenu({
+  icon,
+  label,
+  children,
+  'data-testid': testId,
+  'data-event': event,
+}: {
+  readonly icon: IconName;
+  readonly label: string;
+  readonly children: ReactNode;
+  readonly 'data-testid'?: string;
+  /** Its own tracked id (PEN-137), as an item's. */
+  readonly 'data-event': string;
+}) {
+  const [open, setOpen] = useState(false);
+  const item = useRef<HTMLButtonElement>(null);
+  const flyout = useRef<HTMLDivElement>(null);
+  const closing = useRef<(() => void) | null>(null);
+  const id = useId();
+  const stay = () => {
+    closing.current?.();
+    closing.current = null;
+  };
+  useEffect(() => stay, []);
+  /**
+   * The pointer left New and its flyout: the flyout stays while the pointer heads for it (inside
+   * the triangle from where it was to the flyout's near edge, as menus on the Mac do), and closes
+   * once it turns away or rests elsewhere.
+   */
+  const leave = (from: { readonly x: number; readonly y: number }) => {
+    stay();
+    const box = flyout.current?.getBoundingClientRect();
+    if (!box) return setOpen(false);
+    const near = flyout.current?.dataset['flip'] === undefined ? box.left : box.right;
+    let last = from;
+    let rest: ReturnType<typeof setTimeout> | null = null;
+    const close = () => {
+      stay();
+      setOpen(false);
+    };
+    const wait = () => {
+      if (rest) clearTimeout(rest);
+      rest = setTimeout(close, SUBMENU_REST_MS);
+    };
+    const move = (event: globalThis.MouseEvent) => {
+      const at = { x: event.clientX, y: event.clientY };
+      if (!towards(at, last, { x: near, y: box.top - 4 }, { x: near, y: box.bottom + 4 })) {
+        close();
+        return;
+      }
+      last = at;
+      wait();
+    };
+    document.addEventListener('mousemove', move);
+    wait();
+    closing.current = () => {
+      document.removeEventListener('mousemove', move);
+      if (rest) clearTimeout(rest);
+    };
+  };
+  const show = (focus: boolean) => {
+    stay();
+    setOpen(true);
+    if (focus) {
+      requestAnimationFrame(() => flyout.current?.querySelector<HTMLElement>(MENU_ITEMS)?.focus());
+    }
+  };
+  const hide = () => {
+    setOpen(false);
+    item.current?.focus();
+  };
+  // Kept in the window: it opens to the left when the right has no room.
+  useLayoutEffect(() => {
+    const box = flyout.current;
+    if (!open || !box) return;
+    if (box.getBoundingClientRect().right > window.innerWidth - 4) box.dataset['flip'] = '';
+  }, [open]);
+  return (
+    <div
+      className="menu-sub"
+      onMouseEnter={() => show(false)}
+      onMouseLeave={(event) => (open ? leave({ x: event.clientX, y: event.clientY }) : undefined)}
+    >
+      <button
+        ref={item}
+        type="button"
+        role="menuitem"
+        tabIndex={-1}
+        className="menu-item"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={open ? id : undefined}
+        data-ui="item"
+        data-event={event}
+        data-testid={testId}
+        onClick={(click) => {
+          // Opens its flyout; the menu stays.
+          click.stopPropagation();
+          show(true);
+        }}
+        onKeyDown={(key) => {
+          if (key.key === 'ArrowRight' || key.key === 'Enter' || key.key === ' ') {
+            key.preventDefault();
+            key.stopPropagation();
+            show(true);
+          }
+        }}
+      >
+        <Icon name={icon} />
+        <span className="menu-label">{label}</span>
+        <Icon name="chevR" size={12} className="menu-sub-chev" />
+      </button>
+      {open ? (
+        <div
+          ref={flyout}
+          id={id}
+          className="menu menu-flyout"
+          role="menu"
+          aria-label={label}
+          data-testid={testId ? `${testId}-flyout` : undefined}
+          onKeyDown={(key) => {
+            key.stopPropagation();
+            if (key.key === 'ArrowLeft' || key.key === 'Escape') {
+              key.preventDefault();
+              hide();
+              return;
+            }
+            menuKeyDown(flyout.current, key, hide);
+          }}
+        >
+          {children}
+        </div>
+      ) : null}
+    </div>
   );
 }

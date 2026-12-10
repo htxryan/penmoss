@@ -16,17 +16,17 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 
 /**
- * The app's side of the plug-in page's own messages (PEN-296 T4, P6); the page's side is
+ * The app's side of the plugin page's own messages (PEN-296 T4, P6); the page's side is
  * `apps/android/editor/src/plugin-protocol.ts`, and `apps/android/contract/plugin-v1.json` holds an
- * example of every message for both test suites. The plug-in page is a page of the APK in a WebView
+ * example of every message for both test suites. The plugin page is a page of the APK in a WebView
  * of its own, on the editor's `penmossNative` listener and origin; it syncs its item through the
  * editor's own messages (so NoteEditorController drives it) and these carry the rest. Kotlin never
- * reads a plug-in's files (they pass through as the engine page wrote them) or its frames' pages.
+ * reads a plugin's files (they pass through as the engine page wrote them) or its frames' pages.
  */
 const val PLUGIN_VERSION = 1
 
 sealed interface ToPlugin {
-    /** Which plug-in shows the item, sent only while it is on here; a notebook plug-in's files. */
+    /** Which plugin shows the item, sent only while it is on here; a notebook plugin's files. */
     data class Plugin(val noteId: String, val kind: String, val pluginId: String, val files: JsonArray?) : ToPlugin
 
     /** The app serves the frame now: its iframe may load. */
@@ -39,8 +39,8 @@ sealed interface ToPlugin {
     data class View(val noteId: String, val view: String) : ToPlugin
 
     /**
-     * The plug-ins with blocks that are on here (PEN-296 T10), for the note's editor page: a
-     * notebook plug-in's files as the engine page read them, null for a shipped one's.
+     * The plugins with blocks that are on here (PEN-296 T10), for the note's editor page: a
+     * notebook plugin's files as the engine page read them, null for a shipped one's.
      */
     data class BlockPlugins(val plugins: List<BlockPlugin>) : ToPlugin
 
@@ -69,10 +69,10 @@ sealed interface ToPlugin {
 /** One thing a page asks (PEN-297 T7): a permission, or `host:<name>` for a site; on or off here. */
 data class PageAccessEntry(val id: String, val label: String, val host: Boolean, val on: Boolean)
 
-/** A plug-in whose blocks the note's editor page offers, and a notebook plug-in's files. */
+/** A plugin whose blocks the note's editor page offers, and a notebook plugin's files. */
 data class BlockPlugin(val pluginId: String, val files: JsonArray?)
 
-/** A plug-in's panel for its kind, as the page lists it. */
+/** A plugin's panel for its kind, as the page lists it. */
 data class PluginPanel(val id: String, val title: String)
 
 sealed interface FromPlugin {
@@ -88,7 +88,7 @@ sealed interface FromPlugin {
 
     data class OpenNote(override val noteId: String, val id: String) : Ui
 
-    /** A link to open, once asked; a block editor's names its plug-in ([pluginId]) for the question. */
+    /** A link to open, once asked; a block editor's names its plugin ([pluginId]) for the question. */
     data class OpenLink(override val noteId: String, val url: String, val pluginId: String? = null) : Ui
 
     /** Comments, to write a thread; [placed]: on lines or an element the page took already (PEN-297 T8). */
@@ -126,7 +126,7 @@ object PluginProtocol {
     private const val MAX_GRANT_CHARS = 8000
     private val HOST = Regex("^(\\*\\.)?([a-z0-9-]+\\.)+[a-z]{2,63}(:\\d{1,5})?$|^localhost(:\\d{1,5})?$")
 
-    /** The most files, and characters of base64, a notebook plug-in's bundle may bring (20 MB). */
+    /** The most files, and characters of base64, a notebook plugin's bundle may bring (20 MB). */
     const val MAX_FILES = 2000
     const val MAX_BUNDLE_CHARS = 28 * 1024 * 1024
 

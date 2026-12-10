@@ -54,7 +54,7 @@ internal fun NavGraphBuilder.noteRoutes(root: RootUi) {
                 return@composable
             }
         }
-        // A plug-in's item (PEN-296) opens to its plug-in's screen.
+        // A plugin's item (PEN-296) opens to its plugin's screen.
         val itemKind = kind
         if (itemKind != null && isPluginKind(itemKind)) {
             PluginItemRoute(

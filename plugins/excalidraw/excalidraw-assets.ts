@@ -4,9 +4,9 @@ import { fileURLToPath } from 'node:url';
 import type { Plugin } from 'vite';
 
 /**
- * Excalidraw's fonts as files of the plug-in's own build (PEN-28, PEN-296 T11), at `fonts/…`
+ * Excalidraw's fonts as files of the plugin's own build (PEN-28, PEN-296 T11), at `fonts/…`
  * beside its editor, where editor.tsx points `EXCALIDRAW_ASSET_PATH`: the drawing editor never
- * fetches a font from a CDN (the apps work offline, and the frame's CSP allows only the plug-in's
+ * fetches a font from a CDN (the apps work offline, and the frame's CSP allows only the plugin's
  * own folder on the app's origin, P11). Copied at build, served from node_modules in dev. All of them, Xiaolai too (Excalidraw's Chinese, Japanese and
  * Korean hand-drawn font, 12 MB of the 13 in many small files): Excalidraw reads it for any text it
  * puts in a drawing's SVG, and would otherwise ask a CDN.

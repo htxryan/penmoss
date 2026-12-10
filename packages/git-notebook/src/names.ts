@@ -62,7 +62,7 @@ export interface Foreign {
   /** Copies of Penmoss's files (a note's id, not where Penmoss put it), relative to `<dir>`. */
   readonly copies: readonly string[];
   /**
-   * The directory (a repository path) of each of Penmoss's files that belongs to a plug-in item
+   * The directory (a repository path) of each of Penmoss's files that belongs to a plugin item
    * (PEN-296): an item renders as a directory of files, and is named by it.
    */
   readonly itemDirs: ReadonlyMap<string, string>;
@@ -108,7 +108,7 @@ export function foreignOf(
   known: ReadonlySet<string>,
   /** Whether Penmoss put the file at `rel` for note `id` (default: every file with a known id). */
   owns: (rel: string, id: string) => boolean = () => true,
-  /** Plug-in items' directories (repository paths) → item id (PEN-296). */
+  /** Plugin items' directories (repository paths) → item id (PEN-296). */
   items: ReadonlyMap<string, string> = new Map(),
 ): Foreign {
   const reserved = new Set<string>();
@@ -331,7 +331,7 @@ export function assignNames(input: {
   for (const entry of live) {
     const held = summaries.get(entry.id)!;
     if (held.deleted) continue;
-    // A plug-in item with no directory extension of its own has nothing to render.
+    // A plugin item with no directory extension of its own has nothing to render.
     if (isPluginKind(held.kind) && !held.ext) continue;
     const dir = entry.folderId === null ? '' : (dirs.get(entry.folderId) ?? '');
     const path = notePath(dir, names.get(entry.id)!.name);

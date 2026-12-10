@@ -33,6 +33,8 @@ import {
   templateFiles,
   pageBaseOf,
   parseStates,
+  foldersToCopy,
+  type NotebookPluginSource,
 } from '@penmoss/plugins';
 import type { PropertyValue } from '@penmoss/core/properties';
 import { isNotebookSetting } from '@penmoss/core/settings';
@@ -253,7 +255,7 @@ export class LocalServer {
   /** AI Descriptions' describer (PEN-161): Describe Now and Describe Notes Now go through it. */
   private describer: NotebookDescriber | null = null;
   /**
-   * The plug-in Install from GitHub last previewed (PEN-296 T9), kept so `installPlugin` names it
+   * The plugin Install from GitHub last previewed (PEN-296 T9), kept so `installPlugin` names it
    * by [staged] rather than the app sending the archive again.
    */
   private staged: {
@@ -424,7 +426,7 @@ export class LocalServer {
           ),
         });
       }
-      // New <Kind>… (PEN-296): an item of a plug-in's kind from its start (Pages' Blank), in a
+      // New <Kind>… (PEN-296): an item of a plugin's kind from its start (Pages' Blank), in a
       // folder or at the top level.
       case 'createItem': {
         const folderId = args['folderId'] ?? null;
@@ -457,7 +459,7 @@ export class LocalServer {
           ),
         });
       }
-      // The notebook's plug-ins (PEN-296): the shipped ones and its .penmoss/plugins folders,
+      // The notebook's plugins (PEN-296): the shipped ones and its .penmoss/plugins folders,
       // with this phone's state (kept by Kotlin, passed as `states`), as Settings and the item
       // screen show them. The rules are the web app's, from @penmoss/plugins.
       case 'plugins': {
@@ -468,7 +470,7 @@ export class LocalServer {
       // Install from GitHub on the phone (PEN-296 T9): the app downloads the archive (its token
       // stays in Kotlin) and hands its bytes here, where the web's own code reads it.
       // `pluginPreview` says what it adds and asks (and, for an update, what it asks beyond what
-      // it had), and keeps it as `staged`; `installPlugin` puts the staged plug-in in the
+      // it had), and keeps it as `staged`; `installPlugin` puts the staged plugin in the
       // notebook, pushed at once, or one from the archive again if this page has not kept it.
       case 'pluginPreview':
       case 'installPlugin': {
@@ -536,17 +538,59 @@ export class LocalServer {
           staged: token,
         });
       }
-      // A notebook plug-in's files, for its frames on the phone (PEN-296 T4): each path inside its
-      // folder with its bytes as base64. The app hands them to the plug-in page unread.
+      // A notebook plugin's files, for its frames on the phone (PEN-296 T4): each path inside its
+      // folder with its bytes as base64. The app hands them to the plugin page unread.
       case 'pluginBundle': {
         const folder = args['folder'];
         if (typeof folder !== 'string' || !/^[a-z0-9][a-z0-9._-]{0,63}$/.test(folder)) {
-          return refusal(400, 'invalid_request', 'folder must be a plug-in folder');
+          return refusal(400, 'invalid_request', 'folder must be a plugin folder');
         }
         const files = await this.engine.pluginBundle(folder);
         return done({ files: [...files].map(([path, bytes]) => [path, toBase64(bytes)]) });
       }
-      // Rename… on a plug-in's item (PEN-296).
+      // Same Plugins in Every Notebook (PEN-338): the primary's folders as read at its head; which
+      // of them another notebook lacks or holds otherwise; and one put in it, pushed at once.
+      case 'pluginSources':
+        return done({ sources: await this.engine.notebookPlugins() });
+      case 'pluginFoldersToCopy': {
+        const from = Array.isArray(args['sources'])
+          ? args['sources'].filter(
+              (each): each is NotebookPluginSource =>
+                !!each &&
+                typeof each === 'object' &&
+                typeof (each as NotebookPluginSource).folder === 'string' &&
+                (typeof (each as NotebookPluginSource).manifest === 'string' ||
+                  (each as NotebookPluginSource).manifest === null),
+            )
+          : [];
+        return done({ folders: foldersToCopy(from, await this.engine.notebookPlugins()) });
+      }
+      case 'putPluginFolder': {
+        const folder = args['folder'];
+        const files = args['files'];
+        if (typeof folder !== 'string' || !/^[a-z0-9][a-z0-9._-]{0,63}$/.test(folder)) {
+          return refusal(400, 'invalid_request', 'folder must be a plugin folder');
+        }
+        if (!Array.isArray(files)) return refusal(400, 'invalid_request', 'files must be a list');
+        const map = new Map<string, Uint8Array>();
+        for (const each of files) {
+          if (!Array.isArray(each) || typeof each[0] !== 'string' || typeof each[1] !== 'string') {
+            return refusal(400, 'invalid_request', 'each file is [path, base64]');
+          }
+          map.set(each[0], fromBase64(each[1]));
+        }
+        try {
+          await this.engine.setPluginFolder(folder, map);
+        } catch (error) {
+          return refusal(
+            409,
+            'plugin_not_copied',
+            error instanceof Error ? error.message : String(error),
+          );
+        }
+        return done({});
+      }
+      // Rename… on a plugin's item (PEN-296).
       case 'renameItem': {
         const id = args['id'];
         const title = args['title'];
@@ -556,7 +600,7 @@ export class LocalServer {
         await this.write(() => this.notebook.renameItem(id, title));
         return done({});
       }
-      // Remove… (PEN-296): a plug-in's folder out of the notebook, pushed at once.
+      // Remove… (PEN-296): a plugin's folder out of the notebook, pushed at once.
       case 'removePlugin': {
         const folder = args['folder'];
         if (typeof folder !== 'string')
@@ -839,7 +883,7 @@ export class LocalServer {
       case 'tags':
         return done(this.notebook.tags());
       // A page's calls for the notebook's data (PEN-297 T7), in @penmoss/plugins' PageData
-      // shapes. The plug-in page asks only for what the page was allowed on this phone.
+      // shapes. The plugin page asks only for what the page was allowed on this phone.
       case 'pageData':
         return done(await this.pageData(textOf(args['method']), args['params']));
       // Add Property…'s suggestions (PEN-208): the names the notebook's notes use, with their type.
@@ -1100,7 +1144,7 @@ export class LocalServer {
         // A base (PEN-27): its own row and icon, left out of the note lists.
         kinds.set(note.id, { kind: 'base' });
       } else if (info && isPluginKind(info.kind)) {
-        // A plug-in's item (PEN-296): its kind's icon, and its plug-in's screen.
+        // A plugin's item (PEN-296): its kind's icon, and its plugin's screen.
         kinds.set(note.id, { kind: info.kind });
       }
     }

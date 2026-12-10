@@ -18,7 +18,7 @@ const FRAME_META = '<!--penmoss-frame-->';
  */
 export function frameCsp(grant: FrameGrant, runnerOrigin: string, runnerPath = '/'): string {
   const hosts = grant.network.map((host) => `https://${host}`).join(' ');
-  // A shipped plug-in's own folder on the app's origin, and nothing else of the app's (P11).
+  // A shipped plugin's own folder on the app's origin, and nothing else of the app's (P11).
   const assets = grant.assets ?? '';
   const from = (...sources: string[]) => [...sources, assets, hosts].filter(Boolean).join(' ');
   return [
@@ -73,7 +73,7 @@ export async function serveRunner(
 
 /**
  * The runner's page for a frame that holds `token`: what a platform answers its runner URL with,
- * under `frameCsp`. Android's plug-in page, which makes its own tokens, hands it to the app.
+ * under `frameCsp`. Android's plugin page, which makes its own tokens, hands it to the app.
  */
 export function runnerPage(token: string, kind: FrameGrant['kind']): string {
   const meta = `<meta name="penmoss-frame" content="${escapeAttr(JSON.stringify({ token, kind }))}">`;

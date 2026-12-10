@@ -1,9 +1,9 @@
 /**
  * Install from GitHub… and Check for Updates (PEN-296 T9), on the stand-in Mac: pick one of your
- * repositories, see what its plug-in adds and asks, install it into the notebook (pushed at once,
+ * repositories, see what its plugin adds and asks, install it into the notebook (pushed at once,
  * for every device) where it is off until turned on; a newer release is found, and one that asks
  * for more pauses it until it is turned on again. A pasted address of a public repository needs
- * no sign-in, and a repository with no plug-in says so.
+ * no sign-in, and a repository with no plugin says so.
  */
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -103,13 +103,16 @@ test('Install from GitHub… picks a repository, says what it adds, and Check fo
   await expect(dialog.getByTestId('plugin-install-from')).toContainText(
     'Jo Example · v0.1.0 · github.com/jo/timeline',
   );
-  await expect(dialog).toContainText('It adds Timeline items.');
+  await expect(dialog.getByTestId('plugin-adds')).toContainText('Timeline Items');
   await expect(dialog.getByTestId('plugin-asks').getByRole('listitem')).toHaveCount(1);
   await shoot(page, 'install-confirm', dir);
   await dialog.getByRole('button', { name: 'Install' }).click();
-  await expect(page.getByTestId('plugin-installed')).toContainText(
-    'Installed Timeline. Turn it on to use it.',
-  );
+  // Once it's in, Turn On asks at once (PEN-339): no toast to miss.
+  const turnOn = page.getByRole('dialog', { name: 'Turn On Timeline?' });
+  await expect(turnOn).toBeVisible();
+  await expect(page.getByTestId('plugin-installed')).toHaveCount(0);
+  await shoot(page, 'install-turn-on', dir);
+  await turnOn.getByRole('button', { name: 'Turn On' }).click();
 
   // In the notebook, pushed at once for every device, with where it came from; off here.
   await expect
@@ -132,18 +135,12 @@ test('Install from GitHub… picks a repository, says what it adds, and Check fo
   await expect(row).toContainText('From Jo Example, v0.1.0, github.com/jo/timeline.', {
     timeout: 30_000,
   });
-  await expect(row.getByTestId('plugin-switch')).not.toBeChecked();
-  await row.getByTestId('plugin-switch').click();
-  await page
-    .getByRole('dialog', { name: 'Turn On Timeline?' })
-    .getByRole('button', { name: 'Turn On' })
-    .click();
   await expect(row.getByTestId('plugin-switch')).toBeChecked();
 
   // Up to date, then a release that asks for more.
   await view.getByTestId('plugin-check-for-updates').click();
   await expect(page.getByTestId('plugin-updates-checked').last()).toContainText(
-    'Every plug-in from GitHub is up to date.',
+    'Every plugin from GitHub is up to date.',
   );
   timelineRepo.releases.push(
     release('v0.2.0', { ...TIMELINE, version: '0.2.0', permissions: ['bases', 'notes'] }),
@@ -164,7 +161,7 @@ test('Install from GitHub… picks a repository, says what it adds, and Check fo
   expect(errors).toEqual([]);
 });
 
-test('a pasted address needs no sign-in; a repository with no plug-in says so', async ({
+test('a pasted address needs no sign-in; a repository with no plugin says so', async ({
   page,
   host,
 }) => {
@@ -211,9 +208,16 @@ test('a pasted address needs no sign-in; a repository with no plug-in says so', 
     /· main @[0-9a-f]{7} · github.com\/someone\/board/,
   );
   await dialog.getByRole('button', { name: 'Install' }).click();
-  await expect(view.getByTestId('plugin-row-com.example.board')).toBeVisible({ timeout: 30_000 });
+  // Turn On asks once it's in (PEN-339); Cancel leaves it off.
+  const turnOn = page.getByRole('dialog', { name: 'Turn On Board?' });
+  await expect(turnOn).toBeVisible({ timeout: 30_000 });
+  await turnOn.getByRole('button', { name: 'Cancel' }).click();
+  await expect(view.getByTestId('plugin-row-com.example.board')).toBeVisible();
+  await expect(
+    view.getByTestId('plugin-row-com.example.board').getByTestId('plugin-switch'),
+  ).not.toBeChecked();
 
-  // Another repository's plug-in with Board's id is refused, never put over it (A1877).
+  // Another repository's plugin with Board's id is refused, never put over it (A1877).
   host.githubRepos.repos.push({
     owner: 'other',
     name: 'board',

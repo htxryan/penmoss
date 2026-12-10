@@ -25,7 +25,7 @@ class AgentReferenceContractTest {
 
     @Test
     fun everyCaseReadsAsCoreWritesIt() {
-        assertEquals(4, contract.getValue("version").jsonPrimitive.content.toInt())
+        assertEquals(5, contract.getValue("version").jsonPrimitive.content.toInt())
         val cases = contract.getValue("cases").jsonArray
         assertTrue("the fixture has cases", cases.size >= 5)
         for (case in cases) {
@@ -36,6 +36,7 @@ class AgentReferenceContractTest {
                 notebookId = input["notebookId"]?.jsonPrimitive?.content,
                 noteIds = input["noteIds"]?.jsonArray?.map { it.jsonPrimitive.content } ?: emptyList(),
                 updatedAt = input["updatedAt"]?.jsonPrimitive?.content?.toLong(),
+                kind = input["kind"]?.jsonPrimitive?.content,
             )
             assertEquals(name, case.jsonObject.getValue("expected").jsonPrimitive.content, text)
         }

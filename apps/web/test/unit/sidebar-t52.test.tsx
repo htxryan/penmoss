@@ -195,7 +195,7 @@ describe('the notebook’s actions (T52, T53)', () => {
   });
 });
 
-describe('a folder’s New Note Here (T52)', () => {
+describe('a folder’s New → Note (T52, PEN-341)', () => {
   it('is a + on the folder’s row too, its only button: Rename and Delete are in its menu (T53 item 5, A1120)', () => {
     const actions = row('Garden').querySelector<HTMLElement>('.row-actions')!;
     expect(
@@ -213,8 +213,11 @@ describe('a folder’s New Note Here (T52)', () => {
         new MouseEvent('contextmenu', { bubbles: true, clientX: 20, clientY: 20 }),
       );
     });
-    expect(menuItems()[0]).toBe('New Note Here');
+    // New leads it, its flyout's Note first (PEN-341).
+    expect(menuItems()[0]).toBe('New');
+    act(() => document.querySelector<HTMLElement>('[data-testid="folder-new"]')!.click());
     const item = document.querySelector<HTMLElement>('[data-testid="folder-new-note"]')!;
+    expect(item.textContent).toBe('Note');
     act(() => item.click());
     expect(document.querySelector('[role="menu"]')).toBeNull();
     const match = /^\/notes\/(.+)$/.exec(location.pathname);

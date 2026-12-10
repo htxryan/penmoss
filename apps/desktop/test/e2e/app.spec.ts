@@ -79,7 +79,7 @@ test('edits a note in a git notebook, opens it again with the network blocked, a
       'clip',
       'clipboard',
       'feedback',
-      // Plug-in frames (PEN-296): main signs each frame's grant and serves its runner.
+      // Plugin frames (PEN-296): main signs each frame's grant and serves its runner.
       'frames',
       'git',
       'githubToken',
@@ -92,6 +92,8 @@ test('edits a note in a git notebook, opens it again with the network blocked, a
       'onBeforeClose',
       'onOpenPath',
       'onStoreChanged',
+      // A page's folder (PEN-334, PEN-333): Open In and Launch Claude Code, each page checked in main.
+      'pageFolder',
       'platform',
       'stored',
       'theme',

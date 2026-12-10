@@ -1,12 +1,9 @@
 /**
- * Pages' viewer (PEN-297 T6): the page itself, in a page frame of its own that runs its files,
- * beside its Source. The app's bar says which to show (`item.view`: Preview, Side by Side or
- * Source). The preview opens again 400 ms after the files stop changing, where it was scrolled,
- * and a strip under it lists the page's errors and refused requests.
+ * Pages' viewer (PEN-297 T6, PEN-334): the page itself, in a page frame of its own that runs its
+ * files, and nothing else: a page's files are edited by an agent, or in its folder (Open In…).
+ * The page opens again 400 ms after its files stop changing, where it was scrolled, and a strip
+ * under it lists the page's errors and refused requests.
  */
-import type { ShownThread } from './comments';
-import type { FileEvent } from './live';
-import { Source } from './source';
 import { el } from './ui';
 import './viewer.css';
 
@@ -29,7 +26,6 @@ const DESKTOP_PX = 1280;
 /** The problems the strip lists, newest last. */
 const MAX_PROBLEMS = 20;
 
-const root = document.getElementById('pages')!;
 const stage = document.getElementById('stage')!;
 const strip = document.getElementById('problems')!;
 const pickButton = document.getElementById('pick') as HTMLButtonElement;
@@ -161,16 +157,7 @@ penmoss.on('page.reload', () => reloadSoon());
 penmoss.on('page.scroll', (data) => {
   scroll = data as { x: number; y: number };
 });
-penmoss.on('item.view', (data) => {
-  const view = (data as { view?: unknown }).view;
-  if (view === 'preview' || view === 'source' || view === 'both') {
-    root.dataset['view'] = view;
-    requestAnimationFrame(fit);
-  }
-});
 new ResizeObserver(fit).observe(stage);
-
-const source = new Source(document.getElementById('source')!, penmoss, reloadSoon);
 
 /**
  * Comment on an Element (PEN-297 T8): the page outlines what the pointer is over, a click or a
@@ -178,10 +165,6 @@ const source = new Source(document.getElementById('source')!, penmoss, reloadSoo
  */
 async function commentOnElement(): Promise<void> {
   if (picking) return;
-  if (root.dataset['view'] === 'source') {
-    void penmoss.call('ui.toast', { text: 'Show the Preview to choose an element.' });
-    return;
-  }
   picking = true;
   drawProblems();
   try {
@@ -216,37 +199,33 @@ penmoss.on('command', (data) => {
   if ((data as { id?: unknown }).id === 'comment-element') void commentOnElement();
 });
 
-/** A thread picked in the app's Comments: its lines in Source, its element outlined. */
+/** A thread picked in the app's Comments: its element outlined on the page. */
 penmoss.on('comments.show', (data) => {
-  const { place } = data as { place: ShownThread['place'] };
-  if (!place) return;
-  if (place.element && root.dataset['view'] !== 'source') {
-    void penmoss
-      .call('frames.outline', { selector: place.element.selector })
-      .catch(() => undefined);
-  }
-  if (place.lines && (root.dataset['view'] !== 'preview' || !place.element)) {
-    void source.reveal(place.file, place.lines);
+  const selector = (data as { place?: { element?: { selector?: unknown } } }).place?.element
+    ?.selector;
+  if (typeof selector === 'string') {
+    void penmoss.call('frames.outline', { selector }).catch(() => undefined);
   }
 });
 
-/** The item's threads, for Source's markers; none, and no Comment, without the permission. */
-async function readThreads(): Promise<void> {
+/** Comment on an Element shows only where the page may be commented on. */
+async function canComment(): Promise<void> {
   try {
-    source.setThreads((await penmoss.call('comments.list')) as ShownThread[]);
+    await penmoss.call('comments.list');
     pickButton.hidden = false;
   } catch {
     // Not allowed to comment here.
   }
 }
-penmoss.on('comments', (data) => source.setThreads(data as ShownThread[]));
-penmoss.on('item.file.changed', (data) => source.heard(data as FileEvent));
-penmoss.on('item.files', () => {
-  void source.refresh();
+// Its files changed (an agent, the page's folder, another device): it opens again. Its own data
+// (`penmoss.storage`, penmoss-data.json) is the page's to read, not a reason to reload it.
+penmoss.on('item.files', (data) => {
+  const paths = (data as { paths?: unknown }).paths;
+  if (Array.isArray(paths) && paths.every((path) => path === 'penmoss-data.json')) return;
   reloadSoon();
 });
 
 drawProblems();
-await Promise.all([show(), source.refresh()]);
-await readThreads();
+await show();
+await canComment();
 document.body.dataset['ready'] = 'yes';

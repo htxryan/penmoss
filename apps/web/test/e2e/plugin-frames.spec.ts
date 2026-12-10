@@ -1,5 +1,5 @@
 /**
- * Plug-in frames on the Mac and the web (PEN-296 T3): a notebook plug-in's viewer opens an item
+ * Plugin frames on the Mac and the web (PEN-296 T3): a notebook plugin's viewer opens an item
  * in a sandboxed runner frame, reads and writes the item's files through the message API, and
  * follows the app's theme. The escape suite: a hostile viewer tries every way out, and each one
  * fails; what it reports is read from inside its own frame.
@@ -18,7 +18,7 @@ const manifest = (
     name,
     version: '1.0.0',
     api: 1,
-    description: 'A test plug-in.',
+    description: 'A test plugin.',
     author: 'Penmoss Tests',
     kinds: [
       {
@@ -211,7 +211,7 @@ async function openItem(page: Page, name: string, plugin: string) {
   return frame;
 }
 
-test('a plug-in’s viewer opens its item in a sandboxed frame and edits it through the API', async ({
+test('a plugin’s viewer opens its item in a sandboxed frame and edits it through the API', async ({
   page,
 }) => {
   const errors = collectErrors(page);
@@ -288,7 +288,7 @@ test('a hostile viewer can’t reach the app, the network, the notes or the wind
   await expect(page).toHaveURL(/\/notes\//);
 });
 
-test('a plug-in’s panel, its command in the palette, and comments reach its frames', async ({
+test('a plugin’s panel, its command in the palette, and comments reach its frames', async ({
   page,
 }) => {
   const errors = collectErrors(page);

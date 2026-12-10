@@ -8,7 +8,7 @@ Open Settings with ⌘, on the Mac, or from **☰** on Android. **Search Setting
 ## Where settings are kept
 
 - **In your [Primary Notebook](/docs/organise/#the-primary-notebook)**, so on every device: most settings, such as custom themes, Quick Access, symbols, keyboard shortcuts, Daily Notes, Quick Capture and the AI prompts. **Copy Settings…** and **Keep Settings in Step** copy these to another notebook.
-- **On each device**, marked with a laptop: Appearance, Sidebar (Home), Note, which [plug-ins](/docs/plugins/) are on, the AI provider and key, and everything under This Mac or This Phone.
+- **On each device**, marked with a laptop: Appearance, Sidebar (Home), Note, which [plugins](/docs/plugins/) are on, the AI provider and key, and everything under This Mac or This Phone.
 - **In each notebook**, the same for every device and agent: its time zone, templates, name and badge.
 
 ## From the CLI or an agent

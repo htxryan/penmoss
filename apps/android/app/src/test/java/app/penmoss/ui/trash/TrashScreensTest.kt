@@ -279,8 +279,11 @@ class TrashScreensTest {
                 )
             }
         }
-        compose.onNodeWithTag("noteAction-newNote").assertTextEquals("New Note Here").performClick()
-        compose.onNodeWithTag("noteAction-newFolder").assertTextEquals("New Folder Here").performClick()
+        // One New, opening Note and Folder under it (PEN-341).
+        compose.onNodeWithTag("noteAction-newNote").assertDoesNotExist()
+        compose.onNodeWithTag("noteAction-new").assertTextEquals("New").performClick()
+        compose.onNodeWithTag("noteAction-newNote").assertTextEquals("Note").performClick()
+        compose.onNodeWithTag("noteAction-newFolder").assertTextEquals("Folder").performClick()
         assertEquals(listOf("note", "folder"), events)
     }
 }

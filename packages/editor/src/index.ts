@@ -2,7 +2,7 @@
 export { createCollabEditor, UnsupportedContentError, type CollabEditor } from './collab';
 export { noteExtensions } from './extensions';
 export type { ImageServices } from './extensions/image';
-// PEN-28, PEN-296 T10: plug-in blocks (a drawing), a picture linked to its source.
+// PEN-28, PEN-296 T10: plugin blocks (a drawing), a picture linked to its source.
 export { type DrawingFiles, type DrawingServices } from './extensions/drawing';
 // T51 (A948): the image lightbox, opened from an image's tools or a double click.
 export { openLightbox, openLightboxNow, setLightboxHooks } from './lightbox';

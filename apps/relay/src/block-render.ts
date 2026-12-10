@@ -1,8 +1,8 @@
 /**
- * A block an agent made, drawn on the relay by its plug-in (PEN-296 T5): the plug-in's block
+ * A block an agent made, drawn on the relay by its plugin (PEN-296 T5): the plugin's block
  * editor opened in Cloudflare's Browser Rendering in render mode, as the apps open it in a hidden
  * frame, answering with the picture of the source it was given. A fresh browser each time; the
- * page reaches only the plug-in's own files, served here from a made-up origin, and nothing else
+ * page reaches only the plugin's own files, served here from a made-up origin, and nothing else
  * (every other request is refused, its CSP allows no other host, and WebRTC is taken away before
  * it runs). No picture in time, or one that isn't of its type: null, and the block keeps the
  * placeholder the apps draw again when the note opens.
@@ -42,16 +42,16 @@ export interface BlockBrowser {
 
 export type LaunchBlockBrowser = () => Promise<BlockBrowser>;
 
-/** What to draw: the plug-in's editor and files, the block's source and picture type. */
+/** What to draw: the plugin's editor and files, the block's source and picture type. */
 export interface BlockJob {
   readonly editor: string;
   readonly picture: BlockPicture;
   readonly source: string;
-  /** One of the plug-in's files by its path, or null. */
+  /** One of the plugin's files by its path, or null. */
   readonly file: (path: string) => Promise<Uint8Array | null>;
 }
 
-/** The plug-in's own made-up origin in the browser: no request leaves it. */
+/** The plugin's own made-up origin in the browser: no request leaves it. */
 const PLUGIN_ORIGIN = 'https://plugin.penmoss.invalid';
 /** How long a drawing may take, as the apps allow (BLOCK_RENDER_MS). */
 const BLOCK_RENDER_MS = 20_000;

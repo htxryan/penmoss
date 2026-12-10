@@ -1,7 +1,7 @@
 /**
  * The picture of a block an agent made or changed (PEN-296 T5): the MCP server can't draw a
- * block (only its plug-in's editor can), so it links this one picture, the same bytes in every
- * notebook. An app with the block's plug-in on sees its path and draws the block again, headless,
+ * block (only its plugin's editor can), so it links this one picture, the same bytes in every
+ * notebook. An app with the block's plugin on sees its path and draws the block again, headless,
  * when the note opens; until then, every client and GitHub show this.
  */
 

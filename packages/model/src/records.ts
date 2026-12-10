@@ -286,7 +286,7 @@ export function copyNote(state: Uint8Array, options: NoteCopyOptions): NoteRecor
   const copy = new Y.Doc();
   try {
     copy.transact(() => {
-      // A base's copy is a base, with its definition (PEN-27), and a plug-in item's an item with
+      // A base's copy is a base, with its definition (PEN-27), and a plugin item's an item with
       // its files (PEN-296); every other copy is a note.
       const sourceKind = readIdentity(source).kind;
       const kind = sourceKind === 'base' || isPluginKind(sourceKind) ? sourceKind : 'note';

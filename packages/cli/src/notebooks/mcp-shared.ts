@@ -4,6 +4,7 @@
  * they serve, name a channel session and stop.
  */
 import { clientName } from '@penmoss/git-notebook';
+import type { ItemPreviewer } from '@penmoss/git-notebook/local';
 import { hostname } from 'node:os';
 import { basename, join } from 'node:path';
 import type { MeaningIo, NotebookIo } from '../io';
@@ -37,10 +38,12 @@ export interface McpSessionOptions {
   /** The server's environment: Claude Code's `CLAUDE_CODE_SESSION_ID` names its session (PEN-152). */
   readonly env?: Readonly<Record<string, string | undefined>>;
   /**
-   * The app's folder of its own plug-ins (`<folder>/agent-view.html`…), where the CLI is the Mac
+   * The app's folder of its own plugins (`<folder>/agent-view.html`…), where the CLI is the Mac
    * app's: their larger files for agents (a block's view in the chat, PEN-296 T5).
    */
   readonly shippedPlugins?: string;
+  /** The Mac app's binary runs a page out of sight (PEN-335): `preview_page`. */
+  readonly previewPage?: ItemPreviewer;
 }
 /** Push this long after edits settle (A825), unless a channel pushes at once. */
 export const PUSH_DELAY_MS = 60_000;

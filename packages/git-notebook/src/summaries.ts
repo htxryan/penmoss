@@ -30,9 +30,9 @@ export interface NoteSummary {
   readonly deleted: boolean;
   /** A base (B3): its file is `.base` YAML. */
   readonly base: boolean;
-  /** Its kind (`note`, `daily`, `weekly`, `base` or a plug-in's), as its identity says. */
+  /** Its kind (`note`, `daily`, `weekly`, `base` or a plugin's), as its identity says. */
   readonly kind: NoteKind;
-  /** A plug-in item's directory extension (PEN-296): it renders as `Name.<ext>/`; null otherwise. */
+  /** A plugin item's directory extension (PEN-296): it renders as `Name.<ext>/`; null otherwise. */
   readonly ext: string | null;
   /** A daily or weekly note's period; null for any other. */
   readonly period: string | null;

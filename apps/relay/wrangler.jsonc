@@ -10,7 +10,7 @@
   // Latest date supported by the workerd bundled with the pinned Wrangler.
   "compatibility_date": "2026-10-19",
   "compatibility_flags": ["nodejs_compat"],
-  // QuickJS for plug-ins' tools (PEN-296 T5): its WebAssembly, imported by its package's export
+  // QuickJS for plugins' tools (PEN-296 T5): its WebAssembly, imported by its package's export
   // (no .wasm in the name), as a compiled module.
   "rules": [
     {

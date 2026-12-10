@@ -15,7 +15,7 @@ import java.io.ByteArrayInputStream
 import java.io.File
 
 /**
- * What the plug-in page's WebView may reach (PEN-296 T4, P6): its own assets, the runner frames
+ * What the plugin page's WebView may reach (PEN-296 T4, P6): its own assets, the runner frames
  * the page registered (each under the CSP the page made), the item's attachments as data, and the
  * hosts a registered frame was granted. Everything else is refused without the network, and the
  * window never leaves the page.

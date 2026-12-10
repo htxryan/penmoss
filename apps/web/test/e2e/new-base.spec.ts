@@ -1,5 +1,5 @@
 /**
- * Guided New Base (PEN-274): New Base's steps from a folder's New Base Here… and the notebook's ⋯
+ * Guided New Base (PEN-274): New Base's steps from a folder's New → Base… and the notebook's ⋯
  * menu. Notes (the first run's Pick Folder tree, a tag, every note), Properties, Layout and Name
  * make the base as chosen; Skip and Make a Blank Base makes the blank one; the dialog keeps one
  * height on every step; and Settings → Note → Guided New Base off makes New Base go straight to
@@ -71,14 +71,15 @@ async function open(page: Page) {
   await expect(folderRow(page, 'Reading')).toBeVisible({ timeout: 30_000 });
 }
 
-test('New Base Here… asks for notes, properties, a layout and a name, and makes that base', async ({
+test('New → Base… asks for notes, properties, a layout and a name, and makes that base', async ({
   page,
 }) => {
   const errors = collectErrors(page);
   await open(page);
 
   await folderRow(page, 'Reading').click({ button: 'right' });
-  await page.getByRole('menuitem', { name: 'New Base Here…' }).click();
+  await page.getByRole('menuitem', { name: 'New', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Base…' }).click();
   await expect(dialog(page)).toBeVisible();
   const height = (await dialog(page).boundingBox())!.height;
 
@@ -197,8 +198,9 @@ test('Settings → Note → Guided New Base off: New Base makes the blank base a
 
   await page.goto('/');
   await folderRow(page, 'Reading').click({ button: 'right' });
-  await expect(page.getByRole('menuitem', { name: 'New Base Here', exact: true })).toBeVisible();
-  await page.getByRole('menuitem', { name: 'New Base Here', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'New', exact: true }).click();
+  await expect(page.getByRole('menuitem', { name: 'Base', exact: true })).toBeVisible();
+  await page.getByRole('menuitem', { name: 'Base', exact: true }).click();
   await expect(page.getByTestId('base-page')).toBeVisible();
   await expect(page.getByTestId('new-base-dialog')).toHaveCount(0);
   await expect(page.getByTestId('base-view-tab')).toHaveText(['Table']);
@@ -209,7 +211,8 @@ test('Escape closes New Base as soon as it opens, from a menu, with nothing made
 }) => {
   await open(page);
   await folderRow(page, 'Reading').click({ button: 'right' });
-  await page.getByRole('menuitem', { name: 'New Base Here…' }).click();
+  await page.getByRole('menuitem', { name: 'New', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Base…' }).click();
   await expect(dialog(page)).toBeVisible();
   // Opened from a menu that has gone, focus is in the dialog, so its keys reach it.
   await expect(dialog(page)).toBeFocused();

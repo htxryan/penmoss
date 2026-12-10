@@ -3,7 +3,7 @@ import { LocalMcpServer, LocalNotebook, type NotebookSet } from '../src/local';
 import { kindTools, type KindToolSpec } from '../src/local/tools';
 import { testNotebook } from './support/notebooks';
 
-// PEN-296 T5: a plug-in kind's tools, made by the host from its manifest.
+// PEN-296 T5: a plugin kind's tools, made by the host from its manifest.
 
 interface ToolResult {
   isError?: boolean;
@@ -62,7 +62,7 @@ async function server(
   return { notebook, rpc, tool, mcp };
 }
 
-describe('a plug-in kind’s tools (PEN-296 T5)', () => {
+describe('a plugin kind’s tools (PEN-296 T5)', () => {
   it('lists them with the kind’s guide, and says what they are for', async () => {
     const { rpc } = await server();
     const listed = (await rpc('tools/list')).result as {
@@ -160,9 +160,16 @@ describe('a plug-in kind’s tools (PEN-296 T5)', () => {
       kind: string;
     }[];
     expect(recent.find((each) => each.id === id)?.kind).toBe(PAGE);
-    const refused = await tool('read_note', { id });
-    expect(refused.isError).toBe(true);
-    expect(refused.content[0]!.text).toContain('read_page');
+    // A copied reference may name read_note (PEN-335): it answers with the page, and the tools.
+    const asNote = await tool('read_note', { id });
+    expect(asNote.isError).toBeFalsy();
+    expect(asNote.structuredContent).toMatchObject({
+      id,
+      title: 'Garden Dashboard',
+      files: [expect.objectContaining({ path: 'index.html' })],
+      baseVersion: expect.any(Number) as unknown,
+    });
+    expect(asNote.structuredContent['notice']).toContain('write_page_file, write_page_files');
     const edit = await tool('append_to_note', { id, markdown: 'x' });
     expect(edit.content[0]!.text).toContain('is_item');
   });
@@ -196,7 +203,7 @@ describe('a plug-in kind’s tools (PEN-296 T5)', () => {
     expect(stopped.content[0]!.text).toContain('check_page stopped: it ran out of time (2 s)');
   });
 
-  it('never lets a plug-in take a tool’s name, and offers no tools for kinds it isn’t given', async () => {
+  it('never lets a plugin take a tool’s name, and offers no tools for kinds it isn’t given', async () => {
     const taken = new Set(['read_note', 'create_note']);
     const note = pages({ kind: 'com.example.evil/note', name: 'Note', shipped: false, code: [] });
     expect(kindTools([note], taken)).toEqual([]);
@@ -228,8 +235,8 @@ describe('a plug-in kind’s tools (PEN-296 T5)', () => {
   });
 });
 
-describe('a plug-in kind’s tools over several notebooks (PEN-296 T5)', () => {
-  it('run on the notebook the id or folder names, and only where the plug-in is on', async () => {
+describe('a plugin kind’s tools over several notebooks (PEN-296 T5)', () => {
+  it('run on the notebook the id or folder names, and only where the plugin is on', async () => {
     const { notebookTag } = await import('@penmoss/core/note-ref');
     const books = new Map<string, LocalNotebook>();
     const ids = { Personal: '01JBNOTEBOOK00000000000P01', Work: '01JBNOTEBOOK00000000000W02' };
@@ -283,7 +290,7 @@ describe('a plug-in kind’s tools over several notebooks (PEN-296 T5)', () => {
   });
 
   it('lets an agent ask which kinds are on, and tells the client when that changes', async () => {
-    // A plug-in Penmoss knows nothing of: its kind, guide and tool come only from the host.
+    // A plugin Penmoss knows nothing of: its kind, guide and tool come only from the host.
     const board: KindToolSpec = {
       kind: 'com.example.boards/board',
       name: 'Board',
@@ -351,5 +358,212 @@ describe('a plug-in kind’s tools over several notebooks (PEN-296 T5)', () => {
     on = [];
     await mcp.checkPlugins();
     expect(sent).toHaveLength(2);
+  });
+
+  it('reads a page at least as new as a reference, and offers asOf and pull (PEN-335)', async () => {
+    const { rpc } = await server();
+    const listed = (await rpc('tools/list')).result as {
+      tools: { name: string; inputSchema: { properties: Record<string, unknown> } }[];
+    };
+    const read = listed.tools.find((each) => each.name === 'read_page')!;
+    expect(Object.keys(read.inputSchema.properties)).toEqual(
+      expect.arrayContaining(['asOf', 'pull']),
+    );
+    for (const name of [
+      'write_page_file',
+      'write_page_files',
+      'edit_page_file',
+      'delete_page_file',
+      'rename_page_file',
+    ]) {
+      const each = listed.tools.find((tool) => tool.name === name)!;
+      expect(Object.keys(each.inputSchema.properties)).toContain('baseVersion');
+    }
+  });
+
+  it('refuses a write to a file changed since its baseVersion, and lets other files through (PEN-335)', async () => {
+    const { tool } = await server();
+    const id = (
+      await tool('create_page', {
+        title: 'Game',
+        files: { 'index.html': '<h1>Tic-tac-toe</h1>', 'app.js': 'let turn = "X";' },
+      })
+    ).structuredContent['id'] as string;
+    const base = (await tool('read_page', { id })).structuredContent['baseVersion'] as number;
+    // Someone else changes app.js.
+    const theirs = await tool('edit_page_file', {
+      id,
+      path: 'app.js',
+      find: '"X"',
+      replace: '"O"',
+      baseVersion: base,
+    });
+    expect(theirs.isError).toBeFalsy();
+    const next = theirs.structuredContent['baseVersion'] as number;
+    expect(next).not.toBe(base);
+
+    const stale = await tool('write_page_file', {
+      id,
+      path: 'app.js',
+      text: 'let turn = "X"; // mine',
+      baseVersion: base,
+    });
+    expect(stale.isError).toBe(true);
+    expect(stale.content[0]!.text).toContain('conflict');
+    expect(stale.content[0]!.text).toContain('app.js changed since version');
+    const staleEdit = await tool('edit_page_file', {
+      id,
+      path: 'app.js',
+      find: 'turn',
+      replace: 'player',
+      baseVersion: base,
+    });
+    expect(staleEdit.isError).toBe(true);
+
+    // index.html is as it was: a write to it with the old version goes ahead.
+    const other = await tool('write_page_file', {
+      id,
+      path: 'index.html',
+      text: '<h1>Noughts and Crosses</h1>',
+      baseVersion: base,
+    });
+    expect(other.isError).toBeFalsy();
+    expect((await tool('read_page', { id, path: 'app.js' })).structuredContent['text']).toBe(
+      'let turn = "O";',
+    );
+
+    const unknown = await tool('write_page_file', {
+      id,
+      path: 'app.js',
+      text: 'x',
+      baseVersion: 999_999,
+    });
+    expect(unknown.content[0]!.text).toContain('base_unknown');
+  });
+
+  it('writes several files in one call, all or none (PEN-335)', async () => {
+    const { tool, notebook } = await server();
+    const id = (
+      await tool('create_page', {
+        title: 'Game',
+        files: { 'index.html': '<h1>Old</h1>', 'old.js': 'x' },
+      })
+    ).structuredContent['id'] as string;
+    const base = (await tool('read_page', { id })).structuredContent['baseVersion'] as number;
+
+    const refused = await tool('write_page_files', {
+      id,
+      files: { 'index.html': '<h1>New</h1>', '../escape.js': 'x' },
+      baseVersion: base,
+    });
+    expect(refused.isError).toBe(true);
+    expect(refused.content[0]!.text).toContain('bad_path');
+    expect(notebook.readItemFile(id, PAGE, 'index.html')).toBe('<h1>Old</h1>');
+
+    const missing = await tool('write_page_files', {
+      id,
+      files: { 'index.html': '<h1>New</h1>', 'nothing.js': null },
+    });
+    expect(missing.isError).toBe(true);
+    expect(notebook.readItemFile(id, PAGE, 'index.html')).toBe('<h1>Old</h1>');
+
+    const done = await tool('write_page_files', {
+      id,
+      files: {
+        'index.html': '<script src="app.js"></script><h1>New</h1>',
+        'app.js': 'let board = [];',
+        'old.js': null,
+      },
+      baseVersion: base,
+    });
+    expect(done.isError).toBeFalsy();
+    expect(done.structuredContent).toMatchObject({
+      changed: ['index.html'],
+      created: ['app.js'],
+      removed: ['old.js'],
+    });
+    expect(
+      notebook
+        .readItem(id, PAGE)
+        .files.map((file) => file.path)
+        .sort(),
+    ).toEqual(['app.js', 'index.html']);
+  });
+
+  it('falls back to a scan of file references when the plugin engine can’t load (PEN-335)', async () => {
+    const { tool } = await server(() => [
+      pages({
+        code: [
+          {
+            name: 'check_page',
+            description: 'Checks.',
+            input: NO_INPUT,
+            writes: false,
+            run: () =>
+              Promise.resolve({
+                error: 'the plugin engine couldn’t load here: no emscripten-module.wasm',
+                engine: true,
+              }),
+          },
+        ],
+      }),
+    ]);
+    const id = (
+      await tool('create_page', {
+        title: 'P',
+        files: {
+          'index.html':
+            '<link href="style.css" rel="stylesheet"><script src="app.js"></script><a href="https://example.com">x</a>',
+          'style.css': 'body { background: url(img/bg.png) }',
+        },
+      })
+    ).structuredContent['id'] as string;
+    const checked = await tool('check_page', { id });
+    expect(checked.isError).toBeFalsy();
+    const text = checked.structuredContent['result'] as string;
+    expect(text).toContain('couldn’t run here');
+    expect(text).toContain('app.js is missing (named in index.html).');
+    expect(text).toContain('img/bg.png is missing (named in style.css).');
+    expect(text).not.toContain('example.com');
+  });
+
+  it('previews a page where the host can run one: its errors and a screenshot (PEN-335)', async () => {
+    const seen: { entryText?: string | undefined; width?: number } = {};
+    const { tool, rpc } = await server(() => [
+      pages({
+        preview: (input) => {
+          seen.entryText = input.files['index.html'];
+          seen.width = input.width;
+          return Promise.resolve({
+            errors: ['Uncaught ReferenceError: board is not defined (app.js:3)'],
+            blocked: ['https://cdn.example.com/lib.js'],
+            png: new Uint8Array([137, 80, 78, 71]),
+          });
+        },
+      }),
+    ]);
+    const listed = (await rpc('tools/list')).result as { tools: { name: string }[] };
+    expect(listed.tools.map((each) => each.name)).toContain('preview_page');
+    const id = (await tool('create_page', { title: 'P', files: { 'index.html': '<h1>Hi</h1>' } }))
+      .structuredContent['id'] as string;
+    const shown = (await rpc('tools/call', {
+      name: 'preview_page',
+      arguments: { id, width: 390 },
+    })) as { result: ToolResult & { content: { type: string; data?: string }[] } };
+    expect(shown.result.isError).toBeFalsy();
+    expect(seen).toEqual({ entryText: '<h1>Hi</h1>', width: 390 });
+    expect(shown.result.structuredContent).toMatchObject({
+      errors: ['Uncaught ReferenceError: board is not defined (app.js:3)'],
+      blocked: ['https://cdn.example.com/lib.js'],
+    });
+    expect(shown.result.content).toContainEqual(
+      expect.objectContaining({ type: 'image', mimeType: 'image/png', data: 'iVBORw==' }),
+    );
+  });
+
+  it('offers no preview where the host can’t run a page', async () => {
+    const { rpc } = await server();
+    const listed = (await rpc('tools/list')).result as { tools: { name: string }[] };
+    expect(listed.tools.map((each) => each.name)).not.toContain('preview_page');
   });
 });

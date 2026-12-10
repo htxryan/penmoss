@@ -277,7 +277,8 @@ class OrganiseScreensTest {
                 }
             }
         }
-        compose.onNodeWithTag("folderAction-newNote").assertTextEquals("New Note Here").performClick()
+        compose.onNodeWithTag("folderAction-new").performClick()
+        compose.onNodeWithTag("folderAction-newNote").assertTextEquals("Note").performClick()
         compose.waitForIdle()
         val made = nav.currentBackStack.value.single { it.destination.route == NOTE_ROUTE }
         assertEquals(NewNoteRequest("garden"), newNoteRequest(made))

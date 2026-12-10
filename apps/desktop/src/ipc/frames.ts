@@ -1,5 +1,5 @@
 /**
- * Plug-in frames' IPC (PEN-296 T3): a main or note window asks main to sign a frame's grant.
+ * Plugin frames' IPC (PEN-296 T3): a main or note window asks main to sign a frame's grant.
  * The request is checked in `signRequest`, the same check every platform makes.
  */
 import { signFrame } from '../frames';

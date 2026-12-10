@@ -41,9 +41,9 @@ Quick Capture's **Save Screenshot** shows in the browser app only when the relay
 
 Cloudflare charges for Browser Rendering beyond its free allowance.
 
-## Plug-ins
+## Plugins
 
-A notebook's own [plug-ins](/docs/plugins/) are off for Claude until you turn them on: on the **Notebooks** page, choose the notebook's **Plug-Ins…**, then **Turn On Its Plug-Ins**.
+A notebook's own [plugins](/docs/plugins/) are off for Claude until you turn them on: on the **Notebooks** page, choose the notebook's **Plugins…**, then **Turn On Its Plugins**.
 
 A drawing Claude makes or changes shows a placeholder picture until an app redraws it, unless the relay has Browser Rendering ([above](#screenshots-of-clipped-pages)), which draws it at once.
 

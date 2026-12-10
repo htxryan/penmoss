@@ -8,6 +8,7 @@ import type { Node as PMNode } from '@tiptap/pm/model';
 import { NodeSelection, TextSelection, type Transaction } from '@tiptap/pm/state';
 import { insertFiles, type FileServices } from './attachment';
 import { CALLOUT_TYPES } from './callout';
+import { codeBlockInListItem, inListItemLine } from './code-block';
 import { IMAGE_TYPES, insertImageFiles, type ImageServices } from './image';
 import { blockTypesOf, drawingServicesOf, insertDrawing, type BlockType } from './drawing';
 import { canHaveSymbols, openSymbolPicker } from './line-symbols';
@@ -91,6 +92,20 @@ function placeBlock(tr: Transaction, node: PMNode, select: 'node' | 'inside'): n
   tr.scrollIntoView();
   return pos;
 }
+
+/**
+ * A code block where the caret is: in a list item's line, inside the item after it (PEN-336),
+ * since an item starts with text; elsewhere in the caret's block's place.
+ */
+const codeBlock = (context: BlockContext, language: string | null): boolean => {
+  const { editor, lift } = context;
+  if (!lift && inListItemLine(editor.state)) {
+    return start(context)
+      .command(({ tr }) => codeBlockInListItem(tr, editor.schema.nodes['codeBlock']!, { language }))
+      .run();
+  }
+  return start(context).setNode('codeBlock', { language }).run();
+};
 
 const heading = (level: 1 | 2 | 3, keywords: string[]): BlockItem => ({
   id: `heading${level}`,
@@ -272,7 +287,7 @@ export const BLOCK_ITEMS: readonly BlockItem[] = [
     turnInto: true,
     isActive: (editor) =>
       editor.isActive('codeBlock') && !editor.isActive('codeBlock', { language: 'mermaid' }),
-    insert: (context) => start(context).setNode('codeBlock', { language: null }).run(),
+    insert: (context) => codeBlock(context, null),
   },
   {
     id: 'table',
@@ -313,7 +328,7 @@ export const BLOCK_ITEMS: readonly BlockItem[] = [
     keywords: ['flowchart', 'chart', 'graph', 'sequence'],
     icon: '⧉',
     hint: '```mermaid',
-    insert: (context) => start(context).setNode('codeBlock', { language: 'mermaid' }).run(),
+    insert: (context) => codeBlock(context, 'mermaid'),
   },
   {
     id: 'blockMath',
@@ -485,7 +500,7 @@ export function canTurnInto(editor: Editor): boolean {
 }
 
 /**
- * A plug-in block's item (PEN-296 T10): a new block, in its plug-in's editor at once; it goes in
+ * A plugin block's item (PEN-296 T10): a new block, in its plugin's editor at once; it goes in
  * the note on Done. Excalidraw's is "Diagram: Excalidraw", beside Mermaid's (A1444).
  */
 export function blockItem(type: BlockType): BlockItem {
@@ -504,7 +519,7 @@ export function blockItem(type: BlockType): BlockItem {
   };
 }
 
-/** Every item, with the plug-in blocks on here after the Mermaid diagram. */
+/** Every item, with the plugin blocks on here after the Mermaid diagram. */
 function itemsWithBlocks(editor: Editor): readonly BlockItem[] {
   const blocks = blockTypesOf(editor).map(blockItem);
   if (blocks.length === 0) return BLOCK_ITEMS;

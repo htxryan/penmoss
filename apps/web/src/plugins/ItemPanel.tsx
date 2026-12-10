@@ -1,7 +1,7 @@
 /**
- * A plug-in item's columns (PEN-296 T3): its viewer, and the note's side panel beside it with the
- * same tabs a note has (Metadata, Comments, History, Local Graph) and then its plug-in's panels,
- * each a frame of the plug-in's. The panel opens, closes and remembers itself as a note's does.
+ * A plugin item's columns (PEN-296 T3): its viewer, and the note's side panel beside it with the
+ * same tabs a note has (Metadata, Comments, History, Local Graph) and then its plugin's panels,
+ * each a frame of the plugin's. The panel opens, closes and remembers itself as a note's does.
  */
 import type { RegisteredPlugin } from '@penmoss/plugins';
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
@@ -19,6 +19,7 @@ import { usePaneSize } from '../shell/pane-widths';
 import { useNoteFolders } from '../workspace/tree';
 import type { CommentsDraft } from '../notes/CommentsPanel';
 import { PluginFrame } from './frame/PluginFrame';
+import { PageChat } from './PageChat';
 
 /** What the item's frames ask of the panel: open a tab, write a comment, show a thread. */
 export interface ItemPanelControl {
@@ -38,6 +39,7 @@ export function ItemColumns({
   children,
   noun,
   controlRef,
+  chat = false,
 }: {
   readonly id: string;
   readonly kind: string;
@@ -49,6 +51,8 @@ export function ItemColumns({
   readonly noun?: string;
   /** Filled in for the viewer's comment calls. */
   readonly controlRef?: { current: ItemPanelControl | null };
+  /** A page's Chat tab with a Claude Code session (PEN-333). */
+  readonly chat?: boolean;
 }) {
   const columnsRef = useRef<HTMLDivElement>(null);
   const [panelWidth, setPanelWidth] = usePaneSize('panel');
@@ -66,9 +70,20 @@ export function ItemColumns({
   const folder = useNoteFolders(id);
   const showPanel = panelMode === 'open';
   useLayoutPart('panel', panelMode);
-  // Only the item's own plug-in's panels, for its kind: a panel's frame gets this item, so no
-  // other plug-in's may (PEN-296 T3).
-  const panels: ExtraPanelTab[] =
+  // Only the item's own plugin's panels, for its kind: a panel's frame gets this item, so no
+  // other plugin's may (PEN-296 T3).
+  const chatTab: ExtraPanelTab[] = chat
+    ? [
+        {
+          tab: 'panel:chat',
+          label: 'Chat',
+          icon: 'comment',
+          event: 'page.chat.open',
+          render: () => <PageChat id={id} open={open} threads={threads} />,
+        },
+      ]
+    : [];
+  const pluginPanels: ExtraPanelTab[] =
     plugin?.status === 'on'
       ? plugin.manifest.panels
           .filter((panel) => !panel.when || kind === `${plugin.id}/${panel.when.slice(5)}`)
@@ -89,6 +104,7 @@ export function ItemColumns({
           }))
       : [];
 
+  const panels = [...chatTab, ...pluginPanels];
   const openTab = (next: SidePanelTab) => {
     setTab(next);
     if (!next.startsWith('panel:')) {

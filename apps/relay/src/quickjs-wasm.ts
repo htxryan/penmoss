@@ -1,5 +1,5 @@
 /**
- * QuickJS's WebAssembly for plug-ins' tools (PEN-296 T5), imported as a compiled module: a Worker
+ * QuickJS's WebAssembly for plugins' tools (PEN-296 T5), imported as a compiled module: a Worker
  * can't compile WebAssembly from bytes, so QuickJS is handed it before any tool runs.
  */
 import { useQuickJSWasm } from '@penmoss/plugins/agent';

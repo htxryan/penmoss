@@ -1,5 +1,5 @@
 /**
- * `penmoss plugin` (PEN-296 T5): the plug-ins of a notebook on this computer's CLI, a device of
+ * `penmoss plugin` (PEN-296 T5): the plugins of a notebook on this computer's CLI, a device of
  * its own (P4). `list` shows each with its status here; `on` turns one on, allowing what its
  * manifest asks, which it says; `off` turns one off. Penmoss's own are on until turned off; one
  * from the notebook is off until turned on, so a shared notebook can't arrive with its code on.
@@ -19,7 +19,7 @@ type Subcommand = (typeof SUBCOMMANDS)[number];
 
 function plugins(context: Context) {
   const found = context.session?.plugins;
-  if (!found) throw new UsageError('this CLI has no plug-ins');
+  if (!found) throw new UsageError('this CLI has no plugins');
   return found;
 }
 
@@ -65,7 +65,7 @@ async function change(context: Context, id: string, on: boolean): Promise<void> 
   if (!plugin) {
     throw new CliError(
       EXIT.NOT_FOUND,
-      `The notebook has no plug-in ${id}.`,
+      `The notebook has no plugin ${id}.`,
       'not_found',
       undefined,
       ['List them with: penmoss plugin list'],
@@ -177,12 +177,12 @@ async function remove(context: Context, id: string): Promise<void> {
       'plugin_shipped',
     );
   }
-  // A plug-in by its id, or a folder that can't load by its folder's name.
+  // A plugin by its id, or a folder that can't load by its folder's name.
   const folder = found?.folder ?? registry.broken.find((each) => each.folder === id)?.folder;
   if (!folder) {
     throw new CliError(
       EXIT.NOT_FOUND,
-      `The notebook has no plug-in ${id}.`,
+      `The notebook has no plugin ${id}.`,
       'not_found',
       undefined,
       ['List them with: penmoss plugin list'],
@@ -201,7 +201,7 @@ export const plugin: Command = {
   onNotebook: 'read',
   // Install and remove change the notebook, so they sync after; list, on and off don't.
   changes: ([action]) => action === 'install' || action === 'remove',
-  summary: 'List the notebook’s plug-ins, turn them on or off here, install or remove them',
+  summary: 'List the notebook’s plugins, turn them on or off here, install or remove them',
   usage: [
     'plugin list',
     'plugin on <id>',
@@ -210,7 +210,7 @@ export const plugin: Command = {
     'plugin remove <id>',
   ],
   description: [
-    'A plug-in adds a kind of item to a notebook (Pages adds pages), with tools for agents. Penmoss’s own are on until turned off; one kept in the notebook’s .penmoss/plugins/ is off on each computer until turned on there.',
+    'A plugin adds a kind of item to a notebook (Pages adds pages), with tools for agents. Penmoss’s own are on until turned off; one kept in the notebook’s .penmoss/plugins/ is off on each computer until turned on there.',
     'Turning one on allows what it asks (reading bases, notes or tags, or reaching named sites), and on lists that. Which are on is kept on this computer only (~/.penmoss/plugins.json), never in the notebook.',
     'install takes a GitHub repository’s latest release’s penmoss-plugin.zip, else its default branch, at most 20 MB, into the notebook’s .penmoss/plugins/, off on each device until turned on there. Installing one the notebook has updates it; a version that asks for more is paused where it was on. A github.com notebook’s token reads private repositories; others are read without one.',
   ],
@@ -234,14 +234,14 @@ export const plugin: Command = {
         return list(context);
       case 'on':
       case 'off':
-        if (id === undefined) throw new UsageError('missing the plug-in’s id');
+        if (id === undefined) throw new UsageError('missing the plugin’s id');
         return change(context, id, action === 'on');
       case 'install':
         if (id === undefined)
           throw new UsageError('missing the repository (owner/name or its address)');
         return install(context, id);
       case 'remove':
-        if (id === undefined) throw new UsageError('missing the plug-in’s id');
+        if (id === undefined) throw new UsageError('missing the plugin’s id');
         return remove(context, id);
     }
   },

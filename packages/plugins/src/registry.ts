@@ -1,7 +1,7 @@
 /**
- * The plug-ins a notebook has (T2): the ones shipped with the app and the folders in its
+ * The plugins a notebook has (T2): the ones shipped with the app and the folders in its
  * `.penmoss/plugins/`, each with its status on this device. Kinds, commands, panels and blocks are
- * read from here; a kind whose plug-in is missing or off still lists, with a fallback name.
+ * read from here; a kind whose plugin is missing or off still lists, with a fallback name.
  */
 import { isPluginKind, pluginOfKind, type PluginKind } from '@penmoss/model/item';
 import {
@@ -18,7 +18,7 @@ import {
 import { parseOrigin, type PluginOrigin } from './origin';
 import { pluginStatus, type PluginStates, type PluginStatus } from './state';
 
-/** A plug-in folder read from the notebook: its folder name and its manifest's text. */
+/** A plugin folder read from the notebook: its folder name and its manifest's text. */
 export interface NotebookPluginSource {
   readonly folder: string;
   readonly manifest: string | null;
@@ -30,7 +30,7 @@ export interface RegisteredPlugin {
   readonly id: string;
   readonly manifest: Manifest;
   readonly shipped: boolean;
-  /** The folder in `.penmoss/plugins/` (notebook plug-ins only). */
+  /** The folder in `.penmoss/plugins/` (notebook plugins only). */
   readonly folder?: string;
   /** Where Install from GitHub took it from (T9). */
   readonly origin?: PluginOrigin;
@@ -48,12 +48,12 @@ export interface KindInfo {
   readonly kind: PluginKind;
   readonly name: string;
   readonly icon: KindIcon;
-  /** The plug-in's name, or its id when it isn't here. */
+  /** The plugin's name, or its id when it isn't here. */
   readonly pluginName: string;
   readonly pluginId: string;
-  /** The plug-in is here and on. */
+  /** The plugin is here and on. */
   readonly on: boolean;
-  /** The plug-in is here (on or not). */
+  /** The plugin is here (on or not). */
   readonly known: boolean;
   readonly manifest?: KindManifest;
 }
@@ -110,7 +110,7 @@ export class PluginRegistry {
         broken.push({
           folder: source.folder,
           problems: [
-            { field: 'id', message: `“${result.manifest.id}” is taken by another plug-in` },
+            { field: 'id', message: `“${result.manifest.id}” is taken by another plugin` },
           ],
         });
         continue;
@@ -135,12 +135,12 @@ export class PluginRegistry {
     return this.byId.get(id);
   }
 
-  /** The plug-ins that are on here. */
+  /** The plugins that are on here. */
   on(): RegisteredPlugin[] {
     return this.plugins.filter((p) => p.status === 'on');
   }
 
-  /** How a kind shows: its plug-in's name and icon, or a fallback from the kind's id. */
+  /** How a kind shows: its plugin's name and icon, or a fallback from the kind's id. */
   kind(kind: string): KindInfo | null {
     if (!isPluginKind(kind)) return null;
     const pluginId = pluginOfKind(kind);
@@ -170,7 +170,7 @@ export class PluginRegistry {
     };
   }
 
-  /** Every kind that can be made here: its plug-in on and the kind with a New command. */
+  /** Every kind that can be made here: its plugin on and the kind with a New command. */
   creatable(): {
     readonly plugin: RegisteredPlugin;
     readonly kind: KindManifest;
@@ -183,7 +183,7 @@ export class PluginRegistry {
     );
   }
 
-  /** The commands of plug-ins that are on, with when respected for the open item's kind. */
+  /** The commands of plugins that are on, with when respected for the open item's kind. */
   commands(
     openKind?: string,
   ): { readonly plugin: RegisteredPlugin; readonly command: CommandManifest }[] {
@@ -194,7 +194,7 @@ export class PluginRegistry {
     );
   }
 
-  /** The side-panel tabs of plug-ins that are on, for the open item's kind. */
+  /** The side-panel tabs of plugins that are on, for the open item's kind. */
   panels(
     openKind?: string,
   ): { readonly plugin: RegisteredPlugin; readonly panel: PanelManifest }[] {
@@ -205,7 +205,7 @@ export class PluginRegistry {
     );
   }
 
-  /** The block types of plug-ins that are on, by source extension (the first plug-in wins). */
+  /** The block types of plugins that are on, by source extension (the first plugin wins). */
   blocks(): ReadonlyMap<
     string,
     { readonly plugin: RegisteredPlugin; readonly block: BlockManifest }

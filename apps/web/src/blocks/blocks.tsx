@@ -1,6 +1,6 @@
 /**
- * Plug-in blocks (PEN-296 T10; drawings, PEN-28): the editor's `DrawingServices` for the app's
- * page. The block types are the notebook's plug-ins' that are on; opening one shows its plug-in's
+ * Plugin blocks (PEN-296 T10; drawings, PEN-28): the editor's `DrawingServices` for the app's
+ * page. The block types are the notebook's plugins' that are on; opening one shows its plugin's
  * editor over the window (BlockEditor), and Done stores the source and its picture as
  * attachments, content-addressed like any other (`attachments/<sha256>.excalidraw` and `.svg`),
  * and the note points at the new pair.
@@ -47,7 +47,7 @@ export function blockServices(
 ): DrawingServices {
   return {
     types: () => blockTypes(plugins.registryFor(source.id)),
-    // A block an agent made or changed (PEN-296 T5): drawn by its plug-in where no one sees it.
+    // A block an agent made or changed (PEN-296 T5): drawn by its plugin where no one sees it.
     async render(asked, sourcePath): Promise<string | null> {
       const type = blockTypes(plugins.registryFor(source.id)).find((each) => each.id === asked.id);
       const grant = type ? plugins.grantOf(source.id, type.plugin.id) : null;

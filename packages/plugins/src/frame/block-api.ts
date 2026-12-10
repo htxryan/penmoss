@@ -1,5 +1,5 @@
 /**
- * A plug-in's block editor (PEN-296 T10, P10): the full-window frame that makes or edits one of
+ * A plugin's block editor (PEN-296 T10, P10): the full-window frame that makes or edits one of
  * its blocks, a picture linked to its source file. The app opens it with the block's source (or
  * none, for a new one); the frame gives back the source and its picture when the app's Done asks
  * (`block.finish`), or cancels. The app stores both as attachments and points the note's picture

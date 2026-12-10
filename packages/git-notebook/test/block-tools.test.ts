@@ -4,7 +4,7 @@ import { LocalMcpServer, LocalNotebook } from '../src/local';
 import type { BlockToolSpec } from '../src/local/tools';
 import { testNotebook } from './support/notebooks';
 
-// PEN-296 T5: a plug-in block type's tools, made by the host from its manifest. Penmoss knows
+// PEN-296 T5: a plugin block type's tools, made by the host from its manifest. Penmoss knows
 // nothing of this block: its name, source, guide and tool come only from the spec.
 
 interface ToolResult {
@@ -66,7 +66,7 @@ async function server(spec: BlockToolSpec) {
 
 const markdownOf = (notebook: LocalNotebook, id: string) => notebook.content(id).markdown;
 
-describe('a plug-in block type’s tools (PEN-296 T5)', () => {
+describe('a plugin block type’s tools (PEN-296 T5)', () => {
   it('lists read, create, update and its own tools, with its guide and arguments', async () => {
     const { rpc } = await server(stamp());
     const { tools } = (await rpc('tools/list')).result as {

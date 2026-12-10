@@ -52,6 +52,8 @@ import app.penmoss.ui.common.PenmossSnackbar
 import app.penmoss.ui.common.Said
 import app.penmoss.ui.common.SectionTitle
 import app.penmoss.ui.common.SheetAction
+import app.penmoss.ui.common.SheetIconAction
+import app.penmoss.ui.common.SheetSubmenu
 import app.penmoss.ui.common.SheetTitle
 import app.penmoss.ui.common.TextButton
 import app.penmoss.ui.common.roles
@@ -71,7 +73,7 @@ data class TrashEntryUi(
     val spoken: String = detail,
     /** A base (PEN-27): its icon beside the name. */
     val base: Boolean = false,
-    /** A plug-in's item (PEN-296): its kind, whose icon is beside the name. */
+    /** A plugin's item (PEN-296): its kind, whose icon is beside the name. */
     val kind: String? = null,
 )
 
@@ -265,8 +267,13 @@ fun NoteActionsSheet(
         SheetTitle(Items.noteTitle(title))
         Box(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
             Column(Modifier.fillMaxWidth()) {
-                onNewNoteHere?.let { SheetAction("New Note Here", "noteAction-newNote", event = "tree.note-menu.new-note", tracked.done(it)) }
-                onNewFolderHere?.let { SheetAction("New Folder Here", "noteAction-newFolder", event = "tree.note-menu.new-folder", tracked.done(it)) }
+                // New's Note and Folder, beside the note, as the Mac's (PEN-341).
+                if (onNewNoteHere != null || onNewFolderHere != null) {
+                    SheetSubmenu("New", "noteAction-new", event = "tree.note-menu.new") {
+                        onNewNoteHere?.let { SheetIconAction(app.penmoss.ui.settings.SettingsIcons.Note, "Note", "noteAction-newNote", event = "tree.note-menu.new-note", tracked.done(it)) }
+                        onNewFolderHere?.let { SheetIconAction(app.penmoss.ui.settings.SettingsIcons.FolderPlus, "Folder", "noteAction-newFolder", event = "tree.note-menu.new-folder", tracked.done(it)) }
+                    }
+                }
                 SheetAction("Move to Folder…", "noteAction-move", event = "tree.note-menu.move", tracked.done(onMove))
                 onTransfer?.let { transfer ->
                     SheetAction(TransferWords.menu(move = true), "noteAction-moveToNotebook", event = "tree.transfer.move", tracked.done { transfer(true) })

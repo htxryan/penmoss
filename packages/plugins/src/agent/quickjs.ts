@@ -1,8 +1,8 @@
 /**
- * A plug-in's code tools run in QuickJS (PEN-296 T5, P7): a JavaScript engine compiled to
+ * A plugin's code tools run in QuickJS (PEN-296 T5, P7): a JavaScript engine compiled to
  * WebAssembly, inside the MCP server's process but sealed off from it. The tool's module sees no
  * file system, no network, no timers and nothing of the host's: only the input it is given (the
- * item's text files, its other files' paths and the agent's arguments) and the plug-in's own
+ * item's text files, its other files' paths and the agent's arguments) and the plugin's own
  * modules to import. It stops after 2 seconds and at 64 MB, and says so.
  *
  * A tool's module default-exports a function of that input, returning (or resolving to) the text
@@ -28,7 +28,9 @@ const CODE_LIMITS: CodeLimits = { timeMs: 2_000, memoryBytes: 64 * 1024 * 1024 }
 
 /** What a run gives the agent, or why it stopped. */
 export type CodeAnswer =
-  { readonly text: string; readonly value: unknown } | { readonly error: string };
+  | { readonly text: string; readonly value: unknown }
+  /** `engine`: QuickJS itself couldn't load here, so the tool never ran (PEN-335). */
+  | { readonly error: string; readonly engine?: true };
 
 let engine: Promise<QuickJSWASMModule> | null = null;
 let compiled: WebAssembly.Module | null = null;
@@ -50,7 +52,7 @@ function quickjs(): Promise<QuickJSWASMModule> {
   return engine;
 }
 
-/** The plug-in's own module at a path, as `import` asks for it, relative to the importer. */
+/** The plugin's own module at a path, as `import` asks for it, relative to the importer. */
 function resolvePath(importer: string, wanted: string): string {
   if (!wanted.startsWith('.')) return wanted;
   const parts = importer.split('/').slice(0, -1);
@@ -124,7 +126,7 @@ async function settle(
 }
 
 /**
- * Runs `path`, one of the plug-in's modules (`files` holds them all, by path), calling its default
+ * Runs `path`, one of the plugin's modules (`files` holds them all, by path), calling its default
  * export with `input`.
  */
 export async function runCodeTool(options: {
@@ -135,8 +137,19 @@ export async function runCodeTool(options: {
 }): Promise<CodeAnswer> {
   const limits = options.limits ?? CODE_LIMITS;
   const source = options.files.get(options.path);
-  if (source === undefined) return { error: `the plug-in has no file ${options.path}` };
-  const runtime = (await quickjs()).newRuntime();
+  if (source === undefined) return { error: `the plugin has no file ${options.path}` };
+  let module: QuickJSWASMModule;
+  try {
+    module = await quickjs();
+  } catch (error) {
+    // Its WebAssembly missing from a bundle (PEN-335): load it again next time, not this failure.
+    engine = null;
+    return {
+      error: `the plugin engine couldn’t load here: ${error instanceof Error ? error.message : String(error)}`,
+      engine: true,
+    };
+  }
+  const runtime = module.newRuntime();
   const deadline = Date.now() + limits.timeMs;
   runtime.setMemoryLimit(limits.memoryBytes);
   runtime.setMaxStackSize(1024 * 1024);
@@ -144,7 +157,7 @@ export async function runCodeTool(options: {
   runtime.setModuleLoader(
     (name) => {
       const found = options.files.get(name);
-      if (found === undefined) throw new Error(`no module ${name} in the plug-in`);
+      if (found === undefined) throw new Error(`no module ${name} in the plugin`);
       return found;
     },
     (importer, wanted) => resolvePath(importer, wanted),

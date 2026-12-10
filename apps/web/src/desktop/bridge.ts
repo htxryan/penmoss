@@ -303,7 +303,7 @@ export interface DesktopGit {
   readonly github: DesktopGitHubBrowse;
 }
 
-/** A plug-in call's answer (PEN-296 T9): a public repository needs no sign-in, so no `via`. */
+/** A plugin call's answer (PEN-296 T9): a public repository needs no sign-in, so no `via`. */
 export type GitHubPluginAnswer<T> = BrowseResult<T>;
 export type { PluginOrigin };
 
@@ -348,14 +348,14 @@ export interface DesktopGitHubBrowse {
   /** Whose git's own GitHub sign-in is; null when git has none (A1617). */
   gitLogin?(): Promise<string | null>;
   /**
-   * What a repository (`owner/name` or its address) offers as a plug-in now: its latest release,
+   * What a repository (`owner/name` or its address) offers as a plugin now: its latest release,
    * else its default branch's head (Check for Updates, PEN-296 T9).
    */
   pluginLatest?(
     repo: string,
     account?: GitHubAccountChoice,
   ): Promise<GitHubPluginAnswer<PluginOrigin> | null>;
-  /** A repository's plug-in, downloaded (Install from GitHub, PEN-296 T9); at most 20 MB. */
+  /** A repository's plugin, downloaded (Install from GitHub, PEN-296 T9); at most 20 MB. */
   plugin?(
     repo: string,
     account?: GitHubAccountChoice,
@@ -443,12 +443,12 @@ export interface CliInfo {
   readonly server?: AgentServerInfo;
 }
 
-/** What a plug-in frame may reach, for `frames.sign` (the signer adds its time and nonce). */
+/** What a plugin frame may reach, for `frames.sign` (the signer adds its time and nonce). */
 export interface DesktopFrameRequest {
   readonly kind: 'plugin' | 'page';
   readonly network: readonly string[];
   readonly frames: boolean;
-  /** A shipped plug-in's folder on the app's origin, its files loaded by URL (P11). */
+  /** A shipped plugin's folder on the app's origin, its files loaded by URL (P11). */
   readonly assets?: string;
 }
 
@@ -517,7 +517,7 @@ export interface PenmossDesktop {
   /** AI Descriptions' providers on this Mac (PEN-161): main and note windows. */
   readonly ai?: DesktopAi;
   /**
-   * Plug-in frames (PEN-296 T3): signs a frame's grant and gives its runner URL and token; null
+   * Plugin frames (PEN-296 T3): signs a frame's grant and gives its runner URL and token; null
    * when the request is refused. Main and note windows; in a browser, the relay signs it.
    */
   readonly frames?: DesktopFrames;
@@ -548,6 +548,28 @@ export interface PenmossDesktop {
    * has a web view, a screenshot. Absent on a host that cannot fetch.
    */
   readonly clip?: ClipHost;
+  /**
+   * A page's folder on this Mac (PEN-334, PEN-333): Open In… writes the page's files there and
+   * keeps them in step while the page is open; Launch Claude Code opens a terminal there.
+   */
+  readonly pageFolder?: {
+    open(
+      key: string,
+      title: string,
+      files: readonly PageFolderChange[],
+    ): Promise<PageFolderOpened | null>;
+    write(key: string, changes: readonly PageFolderChange[]): Promise<boolean>;
+    close(key: string): Promise<boolean>;
+    apps(): Promise<PageFolderApps | null>;
+    openIn(key: string, using: PageFolderApp, entry: string): Promise<boolean>;
+    launch(key: string, terminal: string, context: string): Promise<boolean>;
+    onChanged(
+      listener: (event: {
+        readonly key: string;
+        readonly changes: readonly PageFolderChange[];
+      }) => void,
+    ): () => void;
+  };
   readonly capture: {
     /** Hides the capture window (after Escape, or a save: `saved` tells the main window). */
     done(saved: boolean): void;
@@ -909,4 +931,22 @@ export interface DesktopAnalytics {
   showLogFile(): Promise<boolean>;
   /** The logs for a bug report, with `names` (note titles, folders, tags…) scrubbed too. */
   reportLogs(names: readonly string[]): Promise<ReportLogs>;
+}
+
+/** A page's file as it crosses to its folder and back (PEN-334): null bytes, removed. */
+export type PageFolderChange = readonly [path: string, bytes: Uint8Array | null];
+
+/** A page's folder, opened: where it is, and what was saved there while Penmoss was closed. */
+export interface PageFolderOpened {
+  readonly path: string;
+  readonly changes: readonly PageFolderChange[];
+}
+
+/** What opens a page's folder: Finder, VS Code, or TextEdit (its entry file). */
+export type PageFolderApp = 'finder' | 'vscode' | 'textedit';
+
+/** What this Mac has: VS Code, and the terminals Launch Claude Code can start (PEN-333). */
+export interface PageFolderApps {
+  readonly vscode: boolean;
+  readonly terminals: ReadonlyArray<{ readonly id: string; readonly name: string }>;
 }

@@ -1,7 +1,7 @@
 /**
- * A plug-in item's page (PEN-296): its title in the app bar and the actions a base has (Rename,
+ * A plugin item's page (PEN-296): its title in the app bar and the actions a base has (Rename,
  * Copy Agent Reference, Quick Access, New Window, Move to Folder…, Move to Trash), around the
- * plug-in's viewer. While its plug-in is off here, or isn't in this notebook, it says so and
+ * plugin's viewer. While its plugin is off here, or isn't in this notebook, it says so and
  * offers to turn it on (T1).
  */
 import { MAX_QUICK_ACCESS } from '@penmoss/core/quick-access';
@@ -44,6 +44,7 @@ import { showToast } from '../toasts/toasts';
 import { trashedNote } from '../trash/trashed';
 import { openNoteWindow } from '../window/open';
 import { PluginFrame } from './frame/PluginFrame';
+import { PageFolderMenu } from './PageFolderMenu';
 import { ItemColumns, type ItemPanelControl } from './ItemPanel';
 import { TurnOnDialog } from './TurnOnDialog';
 import { usePluginRegistry } from './use-plugins';
@@ -178,7 +179,7 @@ export function PluginItemRoute({ id, kind }: { readonly id: string; readonly ki
   );
 }
 
-/** The plug-in's viewer for the item, in its sandboxed frame (T3). */
+/** The plugin's viewer for the item, in its sandboxed frame (T3). */
 function ItemViewer({
   id,
   info,
@@ -244,7 +245,7 @@ function PluginOff({ info, title }: { readonly info: KindInfo; readonly title: s
           </button>
         </>
       ) : (
-        <p>That plug-in isn’t in this notebook, so it can’t open here.</p>
+        <p>That plugin isn’t in this notebook, so it can’t open here.</p>
       )}
       {asking && plugin && notebookId ? (
         <TurnOnDialog notebookId={notebookId} plugin={plugin} onClose={() => setAsking(false)} />
@@ -283,7 +284,9 @@ function ItemPage({
   const copyAgentReference = useCopyAgentReference();
   const [renaming, setRenaming] = useState(false);
   const [permissions, setPermissions] = useState(false);
-  const notebook = useSource()?.id;
+  const source = useSource();
+  const notebook = source?.id;
+  const pagesPlugin = registry.get(info.pluginId);
   // A page's Page Permissions… (PEN-297 T7): what its page.json asks, allowed here or not.
   const isPage = info.pluginId === PAGES_ID && notebook !== undefined;
   useCommand('note.delete', () => {
@@ -347,6 +350,16 @@ function ItemPage({
           >
             Page Permissions…
           </MenuItem>
+        ) : null}
+        {isPage && source && pagesPlugin && info.manifest ? (
+          <PageFolderMenu
+            source={source}
+            id={id}
+            title={displayTitle(title)}
+            doc={open.replica.doc}
+            plugin={pagesPlugin}
+            kind={info.manifest}
+          />
         ) : null}
         <div className="menu-sep" role="separator" />
         <MenuItem
@@ -434,6 +447,7 @@ function ItemPage({
           plugin={registry.get(info.pluginId) ?? null}
           noun={info.name.toLowerCase()}
           controlRef={panelRef}
+          chat={isPage && info.on}
         >
           {children}
         </ItemColumns>

@@ -1,5 +1,5 @@
 /**
- * Plug-in frames under `vite dev` and `vite preview` (PEN-296 T3): the runner at `FRAME_PATH`,
+ * Plugin frames under `vite dev` and `vite preview` (PEN-296 T3): the runner at `FRAME_PATH`,
  * as the relay serves its own, and `GRANT_PATH`, which signs a grant for the web suite's
  * stand-in Mac (`frames.sign` in test/e2e/support). The key is made when the server starts, so
  * only this server's grants verify. Neither route is in a built app: the Mac and the relay serve

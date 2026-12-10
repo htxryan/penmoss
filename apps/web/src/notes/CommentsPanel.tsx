@@ -22,7 +22,6 @@ import { isNoteThread, itemPlaceLabel } from '@penmoss/model/comments';
 import { Select } from '@penmoss/ui/controls/Select';
 import { Icon } from '@penmoss/ui/icons';
 import {
-  useCallback,
   useEffect,
   useId,
   useRef,
@@ -32,6 +31,7 @@ import {
 } from 'react';
 import { useCommands } from '../commands/hooks';
 import { useSource } from '../sources/hooks';
+import { useAgentSent } from './use-agent-sent';
 import { ConfirmBlock } from '../shell/ConfirmBlock';
 import { shortWhen } from '@penmoss/core/words';
 import {
@@ -93,18 +93,6 @@ function useOfferedSessions(): Offered | null {
   const source = useSource();
   const read = () => (source ? readOffered(source.workspace.doc) : null);
   return useSyncExternalStore(source?.workspace.subscribe ?? NO_SUBSCRIPTION, read, read);
-}
-
-/**
- * After a Send to, or Ryan's comment in a thread sent to a session (A1061, A1072): the notebook
- * syncs at once and watches the thread for its reply.
- */
-function useAgentSent(noteId: string): (threadId: string) => void {
-  const source = useSource();
-  return useCallback(
-    (threadId: string) => void source?.agentSent(noteId, threadId).catch(() => undefined),
-    [source, noteId],
-  );
 }
 
 /** How a session reads in the picker: its label, and its name when another shares the label. */
@@ -190,7 +178,7 @@ export function SendTo({
   );
 }
 
-function Composer({
+export function Composer({
   label,
   placeholder,
   onSend,
@@ -375,7 +363,7 @@ export function CommentThread({
   readonly compose?: boolean;
   /** Floating over the note (CommentPopover): the list does not scroll to it. */
   readonly floating?: boolean;
-  /** What the thread is in: a note, or a plug-in item's kind (a page). */
+  /** What the thread is in: a note, or a plugin item's kind (a page). */
   readonly noun?: string;
 }) {
   const { thread } = placed;
@@ -632,7 +620,7 @@ export function CommentDraft({
   readonly noteId: string;
   readonly replica: Yjs14Replica;
   readonly draft: SelectionAnchor | null;
-  /** On lines or an element of a plug-in item's file instead (PEN-297 T8). */
+  /** On lines or an element of a plugin item's file instead (PEN-297 T8). */
   readonly item?: ItemDraft | null;
   readonly noun?: string;
   readonly onCancel: () => void;
@@ -699,13 +687,13 @@ export function CommentsPanel({
   readonly onActive: (id: string | null, reveal: boolean) => void;
   /**
    * A new thread being written here: on the note as a whole (Add Note Comment, T52 item 5), or on
-   * lines or an element of a plug-in item's file (PEN-297 T8).
+   * lines or an element of a plugin item's file (PEN-297 T8).
    */
   readonly noteDraft: CommentsDraft;
   readonly onNoteDraftDone: () => void;
   /** The thread floating over the note at its passage (it composes there, not here). */
   readonly floating: string | null;
-  /** What the threads are in: a note, or a plug-in item's kind (“page”). */
+  /** What the threads are in: a note, or a plugin item's kind (“page”). */
   readonly noun?: string;
 }) {
   const Noun = `${noun[0]!.toUpperCase()}${noun.slice(1)}`;

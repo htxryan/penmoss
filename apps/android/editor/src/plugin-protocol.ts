@@ -1,11 +1,11 @@
 /**
- * The plug-in page's own messages (PEN-296 T4, P6): `plugin.html`, a page of the APK in a
+ * The plugin page's own messages (PEN-296 T4, P6): `plugin.html`, a page of the APK in a
  * WebView of its own, apart from the note's editor page, on the same `penmossNative` listener
  * and origin. It syncs its item with the app through the editor's messages (`open`, `update`,
  * `remote`, `flush`, `close`, `compact`, comments, `theme`), so the app's NoteEditorController
- * drives it as it drives a note; these messages are what only a plug-in's item needs.
+ * drives it as it drives a note; these messages are what only a plugin's item needs.
  *
- * - The app says which plug-in shows the item (`plugin`): a notebook plug-in's files come with
+ * - The app says which plugin shows the item (`plugin`): a notebook plugin's files come with
  *   it, as the engine page read them (base64, unread by Kotlin); a shipped one's are the page's.
  * - The page makes each frame's runner page and CSP and hands them to the app (`frame`), which
  *   serves them at the runner's origin once registered (`frameReady`). Only this page, the main
@@ -28,7 +28,7 @@ export const RUNNER_ORIGIN = 'https://penmoss-frame.invalid';
 /** A frame's id in its runner URL: the nonce the page made. */
 const FRAME_ID = /^[A-Za-z0-9_-]{16,64}$/;
 
-/** A plug-in's id, as its manifest names it (`@penmoss/plugins`' rule, loosely). */
+/** A plugin's id, as its manifest names it (`@penmoss/plugins`' rule, loosely). */
 const PLUGIN_ID = /^[a-z0-9][a-z0-9.-]{0,99}$/;
 
 /** A kind: `<plugin id>/<kind id>`. */
@@ -37,14 +37,14 @@ const KIND = /^[a-z0-9][a-z0-9.-]{0,99}\/[a-z0-9][a-z0-9-]{0,63}$/;
 /** A host a grant may name (`@penmoss/plugin-runner`'s rule). */
 const HOST = /^(\*\.)?([a-z0-9-]+\.)+[a-z]{2,63}(:\d{1,5})?$|^localhost(:\d{1,5})?$/;
 
-/** The most files, and bytes as base64, a notebook plug-in's bundle may bring (20 MB). */
+/** The most files, and bytes as base64, a notebook plugin's bundle may bring (20 MB). */
 const MAX_FILES = 2000;
 const MAX_BUNDLE_CHARS = 28 * 1024 * 1024;
 
 export type FrameUiAction =
   | { readonly action: 'toast'; readonly text: string; readonly tone: 'done' | 'error' }
   | { readonly action: 'openNote'; readonly id: string }
-  /** A link to open, once asked; a block editor's names its plug-in, for the question. */
+  /** A link to open, once asked; a block editor's names its plugin, for the question. */
   | { readonly action: 'openLink'; readonly url: string; readonly pluginId?: string }
   /** Opens Comments to write a thread; `placed`: on the lines or element it has taken already. */
   | { readonly action: 'compose'; readonly placed?: true }
@@ -77,8 +77,8 @@ interface PanelEntry {
 
 export type ToPlugin =
   /**
-   * Which plug-in shows the item, sent only while it is on here; a notebook plug-in's files. An
-   * on plug-in is allowed what its manifest asks (a grant that asks more pauses it, A1810).
+   * Which plugin shows the item, sent only while it is on here; a notebook plugin's files. An
+   * on plugin is allowed what its manifest asks (a grant that asks more pauses it, A1810).
    */
   | {
       readonly v: 1;
@@ -86,14 +86,14 @@ export type ToPlugin =
       readonly noteId: string;
       readonly kind: string;
       readonly pluginId: string;
-      /** A notebook plug-in's files, each path with its bytes as base64; null for a shipped one. */
+      /** A notebook plugin's files, each path with its bytes as base64; null for a shipped one. */
       readonly files: readonly (readonly [string, string])[] | null;
     }
   /** The app serves the frame now: its iframe may load. */
   | { readonly v: 1; readonly type: 'frameReady'; readonly id: string }
   /**
-   * The plug-ins with blocks that are on here (PEN-296 T10), for the note's editor page: a
-   * notebook plug-in's files as the engine page read them, null for a shipped one's (the APK's).
+   * The plugins with blocks that are on here (PEN-296 T10), for the note's editor page: a
+   * notebook plugin's files as the engine page read them, null for a shipped one's (the APK's).
    */
   | {
       readonly v: 1;
@@ -235,7 +235,7 @@ function parse(raw: string): Record<string, unknown> | null {
   return isRecord(value) && value['v'] === PLUGIN_VERSION ? value : null;
 }
 
-/** Reads a plug-in message from the app; null for anything else (an editor message, say). */
+/** Reads a plugin message from the app; null for anything else (an editor message, say). */
 export function parseToPlugin(raw: string): ToPlugin | null {
   const value = parse(raw);
   if (!value) return null;
@@ -338,7 +338,7 @@ function entriesOf(value: unknown): PageAccessEntry[] | null {
   return out;
 }
 
-/** Reads a plug-in message the page sends (the contract tests' side of it). */
+/** Reads a plugin message the page sends (the contract tests' side of it). */
 export function parseFromPlugin(raw: string): FromPlugin | null {
   const value = parse(raw);
   if (!value) return null;

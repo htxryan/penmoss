@@ -28,14 +28,16 @@ function agentReferenceInput(
   id: string,
   git: { readonly id: string } | null = null,
   updatedAt: number | null = null,
+  kind: string | null = null,
 ): AgentReferenceInput {
   return git === null
-    ? { id }
+    ? { id, kind }
     : {
         id,
         notebookId: git.id,
         noteIds: snapshot.notes.map((note) => note.id),
         updatedAt,
+        kind,
       };
 }
 
@@ -50,13 +52,20 @@ export function useCopyAgentReference(): (id: string) => Promise<boolean> {
   const gitId = source?.kind === 'git' ? source.id : null;
   return useCallback(
     (id) => {
-      const updatedAt = notes.find((note) => note.id === id)?.updatedAt ?? null;
+      const listed = notes.find((note) => note.id === id);
+      const updatedAt = listed?.updatedAt ?? null;
       // Pushed now, so the agent's copy can pull what is shown here (PEN-279).
       if (source?.kind === 'git') source.syncNow();
       return copyText(
         document,
         agentReference(
-          agentReferenceInput(snapshot, id, gitId !== null ? { id: gitId } : null, updatedAt),
+          agentReferenceInput(
+            snapshot,
+            id,
+            gitId !== null ? { id: gitId } : null,
+            updatedAt,
+            listed?.kind ?? null,
+          ),
         ),
       );
     },

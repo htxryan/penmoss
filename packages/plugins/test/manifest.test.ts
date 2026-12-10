@@ -61,7 +61,7 @@ describe('penmoss-plugin.json', () => {
     ).toMatch(/^kinds\[0\]\.icon: must be one of the app's icons/);
     expect(
       problems({ ...minimal, kinds: [{ ...minimal.kinds[0], viewer: '../app.html' }] }),
-    ).toEqual(['kinds[0].viewer: must be a relative path inside the plug-in, such as viewer.html']);
+    ).toEqual(['kinds[0].viewer: must be a relative path inside the plugin, such as viewer.html']);
     expect(problems({ ...minimal, permissions: ['everything'] })[0]).toMatch(
       /^permissions\[0\]: must be one of/,
     );
@@ -70,7 +70,7 @@ describe('penmoss-plugin.json', () => {
     ]);
     expect(
       problems({ ...minimal, commands: [{ id: 'go', title: 'Go', when: 'kind:other' }] }),
-    ).toEqual(['commands[0].when: names no kind of this plug-in (other)']);
+    ).toEqual(['commands[0].when: names no kind of this plugin (other)']);
     expect(
       problems({ ...minimal, tools: [{ name: 'Check', description: 'x', module: 't.js' }] }),
     ).toEqual(['tools[0].name: must be snake_case, such as check_page']);
@@ -86,10 +86,11 @@ describe('penmoss-plugin.json', () => {
     ];
     const result = parseManifest({ ...minimal, kinds: [{ ...kind, views }] });
     expect(result.ok && result.manifest.kinds[0]!.views).toEqual(views);
+    // Pages has none (PEN-334): a page is only ever the page.
     expect(
       parseManifest(pages).ok &&
-        (parseManifest(pages) as { manifest: Manifest }).manifest.kinds[0]!.views?.map((v) => v.id),
-    ).toEqual(['preview', 'both', 'source']);
+        (parseManifest(pages) as { manifest: Manifest }).manifest.kinds[0]!.views,
+    ).toBeUndefined();
     expect(problems({ ...minimal, kinds: [{ ...kind, views: views.slice(0, 1) }] })).toEqual([
       'kinds[0].views: must hold 2 to 4 views',
     ]);
@@ -107,7 +108,7 @@ describe('penmoss-plugin.json', () => {
     ).toEqual(['kinds[0].views: needs a view that isn’t wide, for a phone']);
   });
 
-  it('refuses a manifest for a newer plug-in API, saying to update', () => {
+  it('refuses a manifest for a newer plugin API, saying to update', () => {
     expect(problems({ ...minimal, api: API_VERSION + 1 })[0]).toMatch(/update Penmoss/);
   });
 
@@ -139,7 +140,7 @@ describe('penmoss-plugin.json', () => {
     ]);
   });
 
-  it('refuses a plug-in that adds nothing', () => {
+  it('refuses a plugin that adds nothing', () => {
     expect(problems({ ...minimal, kinds: [] })).toEqual([
       '(manifest): adds nothing: give it kinds, commands, panels, tools or blocks',
     ]);
@@ -207,7 +208,7 @@ describe('penmoss-plugin.json', () => {
 
     it('refuses what it can’t be for, and arguments Penmoss can’t check', () => {
       expect(problems({ ...minimal, tools: [tool({ for: 'block:nope' })] })).toEqual([
-        'tools[0].for: names no block “nope” of this plug-in',
+        'tools[0].for: names no block “nope” of this plugin',
       ]);
       expect(problems({ ...minimal, tools: [tool({ for: 'page' })] })).toEqual([
         'tools[0].for: must be kind:<kind id> or block:<block id>',
@@ -241,7 +242,7 @@ describe('penmoss-plugin.json', () => {
         'tools[0].writes: must be true or false',
       ]);
       expect(problems({ ...minimal, kinds: [], commands: [], tools: [tool({})] })).toContain(
-        'tools[0].for: a tool works on an item of a kind, or a block: add one to the plug-in',
+        'tools[0].for: a tool works on an item of a kind, or a block: add one to the plugin',
       );
     });
   });

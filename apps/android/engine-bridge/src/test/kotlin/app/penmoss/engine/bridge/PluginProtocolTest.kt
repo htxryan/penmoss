@@ -13,7 +13,7 @@ import org.junit.Test
 import java.io.File
 
 /**
- * The plug-in page's own messages (PEN-296 T4, P6), from the app's side: every example in
+ * The plugin page's own messages (PEN-296 T4, P6), from the app's side: every example in
  * apps/android/contract/plugin-v1.json the page sends is read here, every message the app sends
  * is written exactly as the example, and the malformed ones are refused. The page's vitest suite
  * (`plugin.test.ts`) checks the same file.

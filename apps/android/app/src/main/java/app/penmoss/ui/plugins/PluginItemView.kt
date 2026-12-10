@@ -46,7 +46,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 
 /**
- * The plug-in page for one item (PEN-296 T4, P6): its WebView, the controller that syncs the item
+ * The plugin page for one item (PEN-296 T4, P6): its WebView, the controller that syncs the item
  * with Room as a note's does, and what the page's frames ask of the app. Held by the item screen,
  * which shows its Comments and panels.
  */
@@ -99,7 +99,7 @@ internal fun PluginItemView(
     onOpenNote: (String) -> Unit,
     say: (Said) -> Unit,
 ) {
-    // Which plug-in shows it, with a notebook plug-in's files as the engine page read them.
+    // Which plugin shows it, with a notebook plugin's files as the engine page read them.
     LaunchedEffect(page, plugin.id, plugin.folder) {
         val files = if (plugin.shipped) null else plugin.folder?.let { graph.api.pluginBundle(it) }
         // What a page may reach on this phone (PEN-297 T7), before its frames open.
@@ -226,7 +226,7 @@ internal fun PluginItemView(
     }
 }
 
-/** Open Link? (A1820): a plug-in's link opens only once you've seen where it goes, as on the Mac. */
+/** Open Link? (A1820): a plugin's link opens only once you've seen where it goes, as on the Mac. */
 @Composable
 internal fun OpenLinkDialog(name: String, url: String, onOpen: () -> Unit, onCancel: () -> Unit) {
     ConfirmDialog(

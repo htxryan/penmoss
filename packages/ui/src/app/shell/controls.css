@@ -199,6 +199,42 @@
   color: var(--pm-muted);
 }
 
+/* A flyout's item (PEN-341): its chevron at the end; the flyout beside the menu, at its top. */
+.menu-sub {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+.menu-sub > .menu-item .menu-sub-chev {
+  margin-left: auto;
+}
+.menu-sub > .menu-item[aria-expanded='true'] {
+  background: var(--pm-hover);
+}
+.menu.menu-flyout {
+  top: calc(-0.25rem - 1px);
+  right: auto;
+  left: calc(100% + 0.25rem);
+  min-width: 11rem;
+}
+.menu.menu-flyout[data-flip] {
+  left: auto;
+  right: calc(100% + 0.25rem);
+}
+/* The gap between an item and its flyout still counts as inside them, so crossing it keeps it. */
+.menu.menu-flyout::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 100%;
+  width: calc(0.25rem + 2px);
+}
+.menu.menu-flyout[data-flip]::before {
+  right: auto;
+  left: 100%;
+}
+
 .menu-item:hover,
 .menu-item:focus {
   outline: none;

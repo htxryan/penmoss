@@ -1,7 +1,7 @@
 /**
- * Plug-in frames on the phone (PEN-296 T4, P6, P12): each frame's runner page and CSP made on the
+ * Plugin frames on the phone (PEN-296 T4, P6, P12): each frame's runner page and CSP made on the
  * page, handed to the app to serve at the runner's origin, and used once the app says it serves
- * them (`frameReady`). The plug-in page and the note's editor page (a block's editor) each make
+ * them (`frameReady`). The plugin page and the note's editor page (a block's editor) each make
  * their own; a frame never gets the app's bridge (its origin is opaque).
  */
 import { frameCsp, runnerPage } from '@penmoss/plugin-runner/serve';

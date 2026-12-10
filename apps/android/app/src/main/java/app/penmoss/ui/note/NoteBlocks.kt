@@ -10,10 +10,10 @@ import app.penmoss.engine.bridge.ToPlugin
 import app.penmoss.ui.plugins.rememberPlugins
 
 /**
- * The plug-ins whose blocks the note's page offers (PEN-296 T10): those on here that add any, a
- * notebook plug-in's files as the engine page read them (a shipped one's are the APK's). Sent
+ * The plugins whose blocks the note's page offers (PEN-296 T10): those on here that add any, a
+ * notebook plugin's files as the engine page read them (a shipped one's are the APK's). Sent
  * whenever they change and each time the page is ready (a new or reloaded page holds none).
- * Answers each plug-in's name by its id, for a block editor's Open Link? (A1820).
+ * Answers each plugin's name by its id, for a block editor's Open Link? (A1820).
  */
 @Composable
 internal fun rememberNoteBlocks(graph: NotebookGraph, channel: EditorWebView.Channel, ready: Boolean): Map<String, String> {
@@ -27,7 +27,7 @@ internal fun rememberNoteBlocks(graph: NotebookGraph, channel: EditorWebView.Cha
                 if (plugin.shipped) {
                     BlockPlugin(plugin.id, null)
                 } else {
-                    // A notebook plug-in whose files can't be read now offers no blocks.
+                    // A notebook plugin whose files can't be read now offers no blocks.
                     val folder = plugin.folder ?: return@mapNotNull null
                     runCatching { graph.api.pluginBundle(folder) }.getOrNull()?.let { BlockPlugin(plugin.id, it) }
                 }

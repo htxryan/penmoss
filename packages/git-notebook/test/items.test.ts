@@ -1,5 +1,5 @@
 /**
- * Plug-in items in a git notebook (PEN-296 T1, P2): an item renders as the directory
+ * Plugin items in a git notebook (PEN-296 T1, P2): an item renders as the directory
  * `Name.<ext>/` holding its files, moves, renames, goes to Trash and comes back like a note, and
  * its binary files are copies of their attachments.
  */
@@ -14,7 +14,7 @@ import { testNotebook } from './support/notebooks';
 const PAGE = 'app.penmoss.pages/page' as const;
 const HTML = '<!doctype html>\n<h1>Harvest</h1>\n<script src="app.js"></script>\n';
 
-describe('a plug-in item in a git notebook (P2)', () => {
+describe('a plugin item in a git notebook (P2)', () => {
   it('renders as Name.page/ with its files, beside the notes, and a second device renders the same', async () => {
     const nb = testNotebook();
     const a = await nb.open('A', { create: true });
@@ -161,7 +161,7 @@ describe('a plug-in item in a git notebook (P2)', () => {
     expect([...nb.rendered().keys()]).toEqual([]);
   });
 
-  it('a copy of an item is an item with its files; a plug-in kind with no extension renders nothing', async () => {
+  it('a copy of an item is an item with its files; a plugin kind with no extension renders nothing', async () => {
     const nb = testNotebook();
     const a = await nb.open('A', { create: true });
     const id = a.ops.createNote({

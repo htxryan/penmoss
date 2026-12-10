@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import {
@@ -16,8 +16,8 @@ import {
   type Launched,
 } from './support';
 
-// PEN-296 T3 in the Mac app: plug-in frames from main's own runner (`penmoss-frame://runner`).
-// New Page… makes a page that Pages shows in a page frame inside its viewer; a notebook plug-in
+// PEN-296 T3 in the Mac app: plugin frames from main's own runner (`penmoss-frame://runner`).
+// New Page… makes a page that Pages shows in a page frame inside its viewer; a notebook plugin
 // that tries every way out of its frame is refused each one, here where the app's own scheme,
 // its IPC and the frame guard (will-frame-navigate) are real.
 
@@ -70,7 +70,7 @@ document.getElementById('out').textContent = JSON.stringify(out);
 document.body.dataset.ready = 'yes';
 </script></body></html>`;
 
-/** Puts a plug-in folder in the notebook's repository, as another device would. */
+/** Puts a plugin folder in the notebook's repository, as another device would. */
 function pushPlugin(remote: string, folder: string, files: Record<string, string>): void {
   const work = join(dataDir(), `clone-${folder}`);
   execFileSync('git', ['clone', '--quiet', remote, work]);
@@ -90,7 +90,7 @@ function pushPlugin(remote: string, folder: string, files: Record<string, string
     'commit',
     '--quiet',
     '-m',
-    'Add a plug-in',
+    'Add a plugin',
   ]);
   execFileSync('git', ['-C', work, 'push', '--quiet', 'origin', 'HEAD:main']);
 }
@@ -111,7 +111,7 @@ async function runCommand(page: Page, name: string) {
   await expect(palette).toBeHidden();
 }
 
-test('a page shows in Pages’ frame, and a hostile plug-in finds every way out shut', async () => {
+test('a page shows in Pages’ frame, and a hostile plugin finds every way out shut', async () => {
   test.setTimeout(240_000);
   const launched = await launch();
   opened.push(launched);
@@ -137,32 +137,57 @@ test('a page shows in Pages’ frame, and a hostile plug-in finds every way out 
   const shown = pages.frameLocator('[data-testid="page-frame"] >> nth=-1');
   await expect(shown.getByRole('heading', { name: 'New Page' })).toBeVisible({ timeout: 30_000 });
 
-  // Preview, Side by Side and Source in the bar; typing in the source changes the preview.
-  const views = page.getByTestId('plugin-item-views');
-  await expect(views.getByRole('radio')).toHaveCount(3);
-  await expect(views.getByRole('radio', { name: 'Side by Side' })).toBeChecked();
-  await pages.getByTestId('page-file-tab').filter({ hasText: 'index.html' }).click();
-  await pages.locator('.cm-content').click();
-  await page.keyboard.press('Meta+End');
-  await page.keyboard.type('<h2>Beans</h2>');
-  await expect(shown.getByRole('heading', { name: 'Beans' })).toBeVisible({ timeout: 10_000 });
+  // The page alone: no views bar, no source (PEN-334).
+  await expect(page.getByTestId('plugin-item-views')).toHaveCount(0);
+  await expect(pages.locator('.source')).toHaveCount(0);
   await expect(pages.getByTestId('page-problems')).toHaveText('Sealed · No Problems');
-  await holdForProof(page);
-  await views.getByRole('radio', { name: 'Source' }).click();
-  await expect(pages.locator('#pages')).toHaveAttribute('data-view', 'source');
-  await views.getByRole('radio', { name: 'Preview' }).click();
-  await expect(pages.locator('#pages')).toHaveAttribute('data-view', 'preview');
 
-  // Its page.json asks to reach a site (PEN-297 T7): the Mac asks first; Don't Allow keeps it
-  // sealed, Page Permissions… lets it through (its CSP names the site), and takes it away again.
-  await views.getByRole('radio', { name: 'Side by Side' }).click();
-  await pages.getByTestId('page-file-actions').click();
-  await pages.getByTestId('page-new-file').click();
-  const newFile = pages.getByTestId('page-new-file-dialog');
-  await newFile.getByRole('textbox', { name: 'Name' }).fill('page.json');
-  await newFile.getByRole('button', { name: 'Create File' }).click();
-  await pages.locator('.cm-content').click();
-  await page.keyboard.type('{"network": ["example.com"]');
+  // Open In → Finder writes the page's files to a folder of its own, and opens it (Finder is
+  // stood in for here); a file saved there goes into the page, which opens again.
+  await app.evaluate(({ shell }) => {
+    const opened: string[] = [];
+    (globalThis as { openedPaths?: string[] }).openedPaths = opened;
+    shell.openPath = (path: string) => {
+      opened.push(path);
+      return Promise.resolve('');
+    };
+  });
+  await page.getByTestId('plugin-item-menu').click();
+  await page.getByTestId('page-open-in').click();
+  const openIn = page.getByTestId('page-open-in-flyout');
+  await expect(openIn.getByRole('menuitem').first()).toHaveText('Finder');
+  await holdForProof(page);
+  await openIn.getByRole('menuitem', { name: 'Finder' }).click();
+  const openedPath = () =>
+    app.evaluate(() => (globalThis as { openedPaths?: string[] }).openedPaths?.[0] ?? '');
+  await expect.poll(openedPath).toMatch(/\/Pages\/Seed Calendar \(\w{6}\)$/);
+  const folder = await openedPath();
+  const indexHtml = join(folder, 'index.html');
+  await expect.poll(() => existsSync(indexHtml)).toBe(true);
+  writeFileSync(indexHtml, `${readFileSync(indexHtml, 'utf8')}<h2>Beans</h2>`);
+  await expect(shown.getByRole('heading', { name: 'Beans' })).toBeVisible({ timeout: 15_000 });
+  await holdForProof(page);
+
+  // Launch Claude Code (PEN-333) offers this Mac's terminals, Terminal first; where there is no
+  // terminal it knows (CI's Linux runners), it isn't offered.
+  await page.getByTestId('plugin-item-menu').click();
+  if (process.platform === 'darwin') {
+    await page.getByTestId('page-launch-claude').click();
+    await expect(
+      page.getByTestId('page-launch-claude-flyout').getByRole('menuitem').first(),
+    ).toHaveText('Terminal');
+    await holdForProof(page);
+    await page.keyboard.press('Escape');
+  } else {
+    await expect(page.getByTestId('page-open-in')).toBeVisible();
+    await expect(page.getByTestId('page-launch-claude')).toHaveCount(0);
+  }
+  await page.keyboard.press('Escape');
+
+  // Its page.json asks to reach a site (PEN-297 T7), saved in the folder: the Mac asks first;
+  // Don't Allow keeps it sealed, Page Permissions… lets it through (its CSP names the site), and
+  // takes it away again.
+  writeFileSync(join(folder, 'page.json'), '{"network": ["example.com"]}');
   const ask = page.getByRole('dialog', { name: 'Allow Seed Calendar To…' });
   await expect(ask.getByTestId('page-access-asks')).toHaveText('Reach example.com', {
     timeout: 15_000,
@@ -187,8 +212,8 @@ test('a page shows in Pages’ frame, and a hostile plug-in finds every way out 
   });
   await expect(ask).toHaveCount(0);
 
-  // Comments on its parts (PEN-297 T8): an element picked on the preview, then lines in Source;
-  // the Comments panel names each, and shows the element outlined when its place is chosen.
+  // Comments on its parts (PEN-297 T8): an element picked on the page; the Comments panel names
+  // it, and shows it outlined when its place is chosen.
   await pages.getByTestId('page-comment-element').click();
   await expect(pages.getByTestId('page-picking')).toBeVisible();
   const beans = shown.getByRole('heading', { name: 'Beans' });
@@ -203,22 +228,11 @@ test('a page shows in Pages’ frame, and a hostile plug-in finds every way out 
   await comments.getByTestId('comment-place').click();
   await expect(shown.locator('[data-penmoss="outline"]')).toHaveCount(1);
   await holdForProof(page);
-  await pages.getByTestId('page-file-tab').filter({ hasText: 'index.html' }).click();
-  await pages.locator('.cm-line').first().click();
-  await page.keyboard.press('Home');
-  await page.keyboard.press('Shift+End');
-  await pages.getByTestId('page-comment-lines').click();
-  await expect(comments.getByTestId('comment-item-draft')).toContainText('index.html, line 1');
-  await comments.getByTestId('comment-new').fill('A subtitle?');
-  await comments.getByTestId('comment-new-send').click();
-  await expect(comments.getByTestId('comment-place')).toHaveCount(2);
-  await expect(pages.getByTestId('page-comment-marker').first()).toBeVisible();
-  await holdForProof(page);
 
   // Nothing went wrong showing it (the hostile frame's refusals, below, are logged by design).
   expect(errors).toEqual([]);
 
-  // A notebook plug-in from another device, turned on here, then its item.
+  // A notebook plugin from another device, turned on here, then its item.
   pushPlugin(remote, 'hostile', {
     'penmoss-plugin.json': HOSTILE_MANIFEST,
     'viewer.html': HOSTILE,
@@ -246,7 +260,7 @@ test('a page shows in Pages’ frame, and a hostile plug-in finds every way out 
   for (const [check, result] of Object.entries(out)) {
     expect(`${check}: ${result}`).toBe(`${check}: blocked`);
   }
-  // WebRTC is refused past a proxy in every page of the app, plug-ins' frames among them.
+  // WebRTC is refused past a proxy in every page of the app, plugins' frames among them.
   const policy = await app.evaluate(({ webContents }) =>
     webContents.getAllWebContents().map((each) => each.getWebRTCIPHandlingPolicy()),
   );
@@ -256,13 +270,13 @@ test('a page shows in Pages’ frame, and a hostile plug-in finds every way out 
   await holdForProof(page);
 });
 
-/** A notebook plug-in's block (PEN-296 T10): a PNG drawn from its text, linked to its source. */
+/** A notebook plugin's block (PEN-296 T10): a PNG drawn from its text, linked to its source. */
 const STAMPS_MANIFEST = JSON.stringify({
   id: 'com.example.stamps',
   name: 'Stamps',
   version: '1.0.0',
   api: 1,
-  description: 'A test plug-in with a block.',
+  description: 'A test plugin with a block.',
   author: 'Penmoss Tests',
   blocks: [
     {
@@ -295,7 +309,7 @@ p.on('block.finish', async () => {
 document.body.dataset.ready = 'yes';
 </script></body></html>`;
 
-test('a plug-in’s block opens its editor in the runner’s frame, and Done and Cancel act', async () => {
+test('a plugin’s block opens its editor in the runner’s frame, and Done and Cancel act', async () => {
   test.setTimeout(240_000);
   const launched = await launch({ macWindow: true });
   opened.push(launched);

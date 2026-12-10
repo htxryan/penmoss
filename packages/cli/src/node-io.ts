@@ -1,4 +1,5 @@
 /** The CLI's `Io` in Node: process streams, the opener and git notebooks. */
+import type { ItemPreviewer } from '@penmoss/git-notebook/local';
 import { spawn } from 'node:child_process';
 import { closeSync, openSync, renameSync, statSync, writeSync } from 'node:fs';
 import { readdir, readFile, stat } from 'node:fs/promises';
@@ -22,8 +23,10 @@ export function nodeIo(
     readonly meaning?: MeaningIo;
     /** Usage analytics (PEN-137): the Mac app gives its version and channel. */
     readonly analytics?: Pick<NodeAnalyticsOptions, 'version' | 'channel'>;
-    /** The Mac app's folder of its own plug-ins (PEN-296 T5): their views in agents' chats. */
+    /** The Mac app's folder of its own plugins (PEN-296 T5): their views in agents' chats. */
     readonly shippedPlugins?: string;
+    /** The Mac app's binary runs a page out of sight (PEN-335): agents' `preview_page`. */
+    readonly previewPage?: ItemPreviewer;
   } = {},
 ): Io {
   selfCommand = options.self ?? null;
@@ -46,6 +49,7 @@ export function nodeIo(
     notebooks: nodeNotebooks({
       ...(options.meaning ? { meaning: options.meaning } : {}),
       ...(options.shippedPlugins ? { shippedPlugins: options.shippedPlugins } : {}),
+      ...(options.previewPage ? { previewPage: options.previewPage } : {}),
       terminal: terminalAvailable,
       home: penmossHome(env),
       env,

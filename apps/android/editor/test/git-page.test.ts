@@ -1094,7 +1094,7 @@ describe('bases on the phone (PEN-27)', () => {
   });
 });
 
-describe('plug-ins and their items (PEN-296)', () => {
+describe('plugins and their items (PEN-296)', () => {
   const timeline = {
     id: 'com.example.timeline',
     name: 'Timeline',
@@ -1117,12 +1117,12 @@ describe('plug-ins and their items (PEN-296)', () => {
     network: ['api.example.com'],
   };
 
-  it('lists the plug-ins with this phone’s state, makes and renames a page, and removes a folder', async () => {
+  it('lists the plugins with this phone’s state, makes and renames a page, and removes a folder', async () => {
     const remote = new MemoryRemote();
     const phone = fakeApp({ remote });
     await phone.app.call('open', { notebookId: NOTEBOOK, name: 'Work', create: true });
     await settle(phone.app);
-    // The Mac adds a plug-in's folder and one whose manifest can't load.
+    // The Mac adds a plugin's folder and one whose manifest can't load.
     const mac = new MemoryTransport({
       remote,
       branch: 'main',
@@ -1137,7 +1137,7 @@ describe('plug-ins and their items (PEN-296)', () => {
         ['.penmoss/plugins/timeline/view.html', text('<p>Timeline</p>')],
         ['.penmoss/plugins/odd/penmoss-plugin.json', text('{"id": 3}')],
       ]),
-      'plug-ins',
+      'plugins',
     );
     await mac.push(commit!);
     await settle(phone.app);
@@ -1157,7 +1157,7 @@ describe('plug-ins and their items (PEN-296)', () => {
       'com.example.timeline': { on: true, permissions: ['bases'], network: [] },
     });
     const summary = (await phone.call('plugins', { states })).json!;
-    // As Settings → Plug-Ins and Turn On… draw it (PluginsSettingsTest): a contract Kotlin reads.
+    // As Settings → Plugins and Turn On… draw it (PluginsSettingsTest): a contract Kotlin reads.
     if (process.env['PENMOSS_WRITE_CONTRACTS']) {
       writeFileSync(
         resolvePath(process.cwd(), '../contract/plugins-v1.json'),
@@ -1243,7 +1243,7 @@ describe('plug-ins and their items (PEN-296)', () => {
     };
     expect(after.plugins.map((p) => p.id)).toEqual(['app.penmoss.pages', 'app.penmoss.excalidraw']);
     const message = remote.commits.get(remote.branches.get('main')!)!.message;
-    expect(message).toMatch(/^Penmoss: remove plug-in timeline \[skip ci\]/);
+    expect(message).toMatch(/^Penmoss: remove plugin timeline \[skip ci\]/);
   });
 
   it('Install from GitHub: says what an archive adds and asks, then puts it in the notebook (PEN-296 T9)', async () => {
@@ -1311,7 +1311,7 @@ describe('plug-ins and their items (PEN-296)', () => {
     });
     expect((await phone.call('installPlugin', next, nextZip)).status).toBe(200);
 
-    // Another repository's plug-in with the same id is refused, never put over it (A1877),
+    // Another repository's plugin with the same id is refused, never put over it (A1877),
     // whether the app names its preview or sends it again.
     const impostor = {
       ...first,
@@ -1346,7 +1346,7 @@ describe('plug-ins and their items (PEN-296)', () => {
       ),
     ).toMatchObject({ release: 'v0.2.0' });
     expect(remote.commits.get(remote.branches.get('main')!)!.message).toMatch(
-      /^Penmoss: add plug-in com.example.timeline \[skip ci\]/,
+      /^Penmoss: add plugin com.example.timeline \[skip ci\]/,
     );
   });
 });

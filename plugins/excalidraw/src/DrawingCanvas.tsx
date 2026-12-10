@@ -1,6 +1,6 @@
 /**
  * Excalidraw as Penmoss draws with it (PEN-28, A1370; PEN-189): the one canvas the Excalidraw
- * plug-in's block editor shows (PEN-296 T11), under the app's own bar on the Mac and on Android. It
+ * plugin's block editor shows (PEN-296 T11), under the app's own bar on the Mac and on Android. It
  * follows the app's light or dark mode, offers only drawing (no opening a file, no image tool, no
  * theme toggle, no libraries, no collaboration and no AI), and reports how many shapes it has
  * (`onShapes`), which each editor shows to assistive technology and tests. scene.ts's

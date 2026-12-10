@@ -86,7 +86,7 @@ class EditorWebViewTest {
 
     @Test
     fun aBlockEditorsFramesLoadOnlyTheRunnerTheyRegistered() {
-        // PEN-296 P12: the note's page may show a plug-in block's editor, the runner the page made.
+        // PEN-296 P12: the note's page may show a plugin block's editor, the runner the page made.
         val frames = PluginPage.PluginFrames()
         val notes = EditorWebView.Client(serve = { asset }, openExternally = { external += it }, onRendererGone = {}, frames = frames)
         val runner = "https://penmoss-frame.invalid/frame?n=AbCdEfGhIjKlMnOpQrSt"

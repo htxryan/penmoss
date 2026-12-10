@@ -111,7 +111,7 @@ describe('a frame’s grant', () => {
     expect(await bad.text()).not.toContain('<script');
   });
 
-  it('lets only a plug-in’s own UI load from its folder on the app’s origin (P11)', async () => {
+  it('lets only a plugin’s own UI load from its folder on the app’s origin (P11)', async () => {
     const k = await key();
     const assets = 'app://penmoss/plugins/excalidraw/';
     const signed = await signRequest(
@@ -137,7 +137,7 @@ describe('a frame’s grant', () => {
       'https://app.example/x/?q=1/',
       "https://app.example/x'/",
       'file:///etc/',
-      // The app's own files, never anything but a plug-in's folder.
+      // The app's own files, never anything but a plugin's folder.
       'app://penmoss/',
       'app://penmoss/assets/',
     ]) {

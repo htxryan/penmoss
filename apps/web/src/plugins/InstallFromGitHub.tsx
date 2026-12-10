@@ -1,7 +1,7 @@
 /**
  * Install from GitHub… and Update… (PEN-296 T9). Pick one of your repositories, or paste a
  * repository's address, in the app's picker; Penmoss takes its latest release's
- * `penmoss-plugin.zip`, else its default branch, at most 20 MB; then names what the plug-in adds
+ * `penmoss-plugin.zip`, else its default branch, at most 20 MB; then names what the plugin adds
  * and may reach before it goes into the notebook's `.penmoss/plugins/`, so the notebook's other
  * devices get it too, each off until turned on there. An update that asks for more says so: each
  * device that had it on keeps it paused until it is turned on again. The download is main's (or
@@ -10,7 +10,6 @@
 import { fuzzyMatch } from '@penmoss/core/fuzzy';
 import {
   originVersion,
-  pluginAdds,
   pluginAsks,
   type PluginRegistry,
   type RegisteredPlugin,
@@ -20,6 +19,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useTrackedDialog } from '../analytics/dialog';
 import { desktop, type FetchedPlugin, type GitHubRepo } from '../desktop/bridge';
 import { ConfirmDialog } from '../shell/ConfirmDialog';
+import { PluginRows } from './PluginRows';
 import { DialogClose } from '../shell/DialogClose';
 import { ModalOverlay } from '../shell/ModalOverlay';
 import { PickerField, PickerListbox } from '../shell/picker';
@@ -29,7 +29,7 @@ import { pushedWords } from '../sources/repo-words';
 import { showToast } from '../toasts/toasts';
 import { installClash, parseRepo } from '@penmoss/plugins/origin';
 
-/** Where the dialog starts: the picker, or the repository of a plug-in to update (Update…). */
+/** Where the dialog starts: the picker, or the repository of a plugin to update (Update…). */
 export type InstallStart =
   | { readonly at: 'pick' }
   | {
@@ -44,7 +44,7 @@ type Stage =
   | { readonly at: 'failed'; readonly repo: string; readonly message: string }
   | { readonly at: 'ready'; readonly repo: string; readonly plugin: FetchedPlugin };
 
-/** A plug-in fetched from GitHub as Settings' words take it. */
+/** A plugin fetched from GitHub as Settings' words take it. */
 const asRegistered = (plugin: FetchedPlugin): RegisteredPlugin => ({
   id: plugin.manifest.id,
   manifest: plugin.manifest,
@@ -62,11 +62,14 @@ export function InstallFromGitHub({
   registry,
   start,
   onClose,
+  onInstalled,
 }: {
   readonly source: GitSource;
   readonly registry: PluginRegistry;
   readonly start: InstallStart;
   readonly onClose: () => void;
+  /** A new plugin is in the notebook: Settings asks to turn it on here (PEN-339). */
+  readonly onInstalled?: (plugin: RegisteredPlugin) => void;
 }) {
   const github = desktop()?.git?.github ?? null;
   const [stage, setStage] = useState<Stage>(
@@ -128,7 +131,7 @@ export function InstallFromGitHub({
       >
         {shown.at === 'loading' ? (
           <p role="status" data-testid="plugin-install-working">
-            Getting the plug-in from <span data-user-text="">{repo}</span>…
+            Getting the plugin from <span data-user-text="">{repo}</span>…
           </p>
         ) : (
           <p role="alert" className="field-error" data-testid="plugin-install-problem">
@@ -159,13 +162,19 @@ export function InstallFromGitHub({
     );
   }
   return (
-    <InstallConfirm source={source} registry={registry} plugin={shown.plugin} onClose={onClose} />
+    <InstallConfirm
+      source={source}
+      registry={registry}
+      plugin={shown.plugin}
+      onClose={onClose}
+      onInstalled={onInstalled}
+    />
   );
 }
 
 /**
- * A fetched plug-in that may not go into the notebook, as the reason: its id is another's
- * (A1877), or Update… found the repository now holds a plug-in with another id.
+ * A fetched plugin that may not go into the notebook, as the reason: its id is another's
+ * (A1877), or Update… found the repository now holds a plugin with another id.
  */
 function refusal(
   stage: Extract<Stage, { at: 'ready' }>,
@@ -180,18 +189,24 @@ function refusal(
   return message ? { at: 'failed', repo: stage.repo, message } : stage;
 }
 
-/** What it adds and may reach, and where it goes; Install puts it in the notebook. */
+/**
+ * What it adds and may reach, and where it goes; Install puts it in the notebook. The dialog
+ * stays, with a spinner, until it's in (PEN-339); then a new plugin is offered Turn On.
+ */
 function InstallConfirm({
   source,
   registry,
   plugin,
   onClose,
+  onInstalled,
 }: {
   readonly source: GitSource;
   readonly registry: PluginRegistry;
   readonly plugin: FetchedPlugin;
   readonly onClose: () => void;
+  readonly onInstalled?: ((plugin: RegisteredPlugin) => void) | undefined;
 }) {
+  const [installing, setInstalling] = useState(false);
   const m = plugin.manifest;
   const there = registry.get(m.id);
   const asks = pluginAsks(asRegistered(plugin));
@@ -200,22 +215,31 @@ function InstallConfirm({
   const folder = there?.folder ?? m.id;
   const verb = there ? 'Update' : 'Install';
   const install = () => {
-    onClose();
+    if (installing) return;
+    setInstalling(true);
     source.setPluginFolder(folder, new Map(plugin.files)).then(
-      () =>
-        showToast({
-          text: there
-            ? `Updated ${m.name} to ${originVersion(plugin.origin)}`
-            : `Installed ${m.name}. Turn it on to use it.`,
-          tone: 'done',
-          testId: 'plugin-installed',
-        }),
-      (error: unknown) =>
+      () => {
+        onClose();
+        if (there || !onInstalled) {
+          showToast({
+            text: there
+              ? `Updated ${m.name} to ${originVersion(plugin.origin)}`
+              : `Installed ${m.name}. Turn it on to use it.`,
+            tone: 'done',
+            testId: 'plugin-installed',
+          });
+        } else {
+          onInstalled(asRegistered(plugin));
+        }
+      },
+      (error: unknown) => {
+        onClose();
         showToast({
           text: `Couldn’t ${verb.toLowerCase()} ${m.name}: ${error instanceof Error ? error.message : String(error)}`,
           tone: 'error',
           testId: 'plugin-install-error',
-        }),
+        });
+      },
     );
   };
   return (
@@ -225,9 +249,10 @@ function InstallConfirm({
           {verb} <span data-user-text="">{m.name}</span>?
         </>
       }
+      className="confirm plugin-turn-on-dialog"
       testId="plugin-install"
       dialog="pluginInstallConfirm"
-      onCancel={onClose}
+      onCancel={installing ? () => undefined : onClose}
       onSubmit={install}
     >
       <p className="t-meta" data-user-text="" data-testid="plugin-install-from">
@@ -235,21 +260,7 @@ function InstallConfirm({
         {megabytes(plugin.bytes)}
       </p>
       <p data-user-text="">{m.description}</p>
-      <p>
-        It adds <span data-user-text="">{pluginAdds(asRegistered(plugin))}</span>.
-      </p>
-      {asks.length > 0 ? (
-        <>
-          <p>Once turned on, it may:</p>
-          <ul className="plugin-asks" data-testid="plugin-asks">
-            {asks.map((ask) => (
-              <li key={ask}>{ask}</li>
-            ))}
-          </ul>
-        </>
-      ) : (
-        <p>It asks for nothing beyond its own items.</p>
-      )}
+      <PluginRows plugin={asRegistered(plugin)} />
       {more.length > 0 ? (
         <p data-testid="plugin-install-asks-more">
           This version asks for more than before ({more.join(', ')}), so each device that has it on
@@ -261,12 +272,19 @@ function InstallConfirm({
           ? 'Every device with this notebook gets the update.'
           : 'It goes into this notebook, so your other devices get it too, each off until turned on there.'}
       </p>
+      {installing ? (
+        <p role="status" className="plugin-installing" data-testid="plugin-install-working">
+          <span className="spinner" aria-hidden="true" />
+          {there ? 'Updating' : 'Installing'} <span data-user-text="">{m.name}</span>…
+        </p>
+      ) : null}
       <div className="confirm-actions">
         <button
           type="button"
           className="btn"
           data-ui="dismiss"
           data-event="plugin.install.cancel"
+          disabled={installing}
           onClick={onClose}
         >
           Cancel
@@ -276,6 +294,7 @@ function InstallConfirm({
           className="btn primary"
           data-ui="submit"
           data-event="plugin.install.confirm"
+          disabled={installing}
           autoFocus
         >
           {verb}
@@ -409,7 +428,7 @@ function RepoPicker({
         <span className="keys">
           <kbd>↵</kbd>
         </span>
-        Get Plug-In
+        Get Plugin
         <span className="grow" />
         <span className="keys">
           <kbd>Esc</kbd>

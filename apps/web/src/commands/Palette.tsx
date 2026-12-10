@@ -27,14 +27,14 @@ type Item =
       readonly group: string;
     }
   | {
-      /** A plug-in's command (PEN-296 T3), while one of its frames is open where it applies. */
+      /** A plugin's command (PEN-296 T3), while one of its frames is open where it applies. */
       readonly kind: 'plugin';
       readonly key: string;
       readonly pluginId: string;
       readonly commandId: string;
       readonly title: string;
       readonly pluginName: string;
-      /** The kinds it was asked for (its `when`), or null for any of the plug-in's. */
+      /** The kinds it was asked for (its `when`), or null for any of the plugin's. */
       readonly kinds: ReadonlySet<string> | null;
       /** Insert: … a block of this type (`<plugin id>/<block id>`), not a frame's command. */
       readonly block?: string;
@@ -97,7 +97,7 @@ export function Palette({ mode, notes, onRunCommand, onOpenNote, onClose }: Pale
                 command !== undefined && commands.available(command.id),
             )
           : [];
-    // Plug-ins' commands, while a frame of theirs is open on an item they apply to.
+    // Plugins' commands, while a frame of theirs is open on an item they apply to.
     const pluginCommands: {
       pluginId: string;
       commandId: string;
@@ -125,7 +125,7 @@ export function Palette({ mode, notes, onRunCommand, onOpenNote, onClose }: Pale
             });
           })
         : [];
-    // Insert: … each other plug-in's block, while a note is being edited (PEN-296 T10).
+    // Insert: … each other plugin's block, while a note is being edited (PEN-296 T10).
     if (mode === 'all') {
       for (const block of commands.blockInserts()) {
         const plugin = registry.get(block.plugin);

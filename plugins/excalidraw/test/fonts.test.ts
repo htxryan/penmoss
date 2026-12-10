@@ -1,6 +1,6 @@
 // @vitest-environment node
 /**
- * The plug-in's fonts (A1878): Penmoss's own Liberation Sans 2.1.5, under the OFL, takes the place
+ * The plugin's fonts (A1878): Penmoss's own Liberation Sans 2.1.5, under the OFL, takes the place
  * of the GPL 1.05 copy in Excalidraw's package, at the same path, so Excalidraw finds it.
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -13,7 +13,7 @@ const ownFiles = readdirSync(own, { recursive: true, withFileTypes: true })
   .filter((entry) => entry.isFile())
   .map((entry) => `${entry.parentPath.slice(own.length + 1)}/${entry.name}`);
 
-describe('the Excalidraw fonts the plug-in ships', () => {
+describe('the Excalidraw fonts the plugin ships', () => {
   it('puts each of its own fonts at a path Excalidraw has, so none is left unused', () => {
     expect(ownFiles).toEqual(['Liberation/LiberationSans-Regular.woff2']);
     const files = excalidrawFontFiles();

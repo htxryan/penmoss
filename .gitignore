@@ -50,3 +50,6 @@ site/.mac-shots/
 plugins/excalidraw/app/
 # Pages' build (PEN-297 T6): `pnpm --filter @penmoss/plugin-pages build`.
 plugins/pages/app/
+
+# QuickJS's engine, copied beside a bundle by its build (PEN-335); never kept in a package.
+/packages/*/emscripten-module.wasm

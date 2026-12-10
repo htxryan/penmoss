@@ -40,7 +40,7 @@ data class CommentDraft(
     val quote: String,
     val range: Boolean,
     val note: Boolean = false,
-    /** On lines or an element of a plug-in item's file: where, as the sheet says it (PEN-297 T8). */
+    /** On lines or an element of a plugin item's file: where, as the sheet says it (PEN-297 T8). */
     val place: String? = null,
 )
 

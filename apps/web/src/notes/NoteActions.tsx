@@ -49,7 +49,7 @@ function Item({
 /** What the note's side panel shows (T51, A936), or null while it is closed. */
 export type NotePanelTab = 'info' | 'backlinks' | 'comments' | 'history' | 'graph';
 
-/** A side panel's tab: a note's, or a plug-in's panel on a plug-in item (PEN-296 T3). */
+/** A side panel's tab: a note's, or a plugin's panel on a plugin item (PEN-296 T3). */
 export type SidePanelTab = NotePanelTab | `panel:${string}`;
 
 /**

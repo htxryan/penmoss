@@ -87,10 +87,13 @@ import kotlinx.coroutines.CancellationException
 /** Whether New Base asks first (Settings → Note → Guided New Base): its menu items end in "…". */
 val LocalGuidedNewBase = compositionLocalOf { true }
 
-/** New Base's words where it's chosen: "New Base…" or "New Base Here…" while it asks first. */
+/**
+ * New Base's words where it's chosen: "New Base…", or "Base…" in a folder's New (PEN-341), with
+ * "…" while it asks first.
+ */
 @Composable
 internal fun newBaseWords(here: Boolean): String {
-    val words = if (here) "New Base Here" else "New Base"
+    val words = if (here) "Base" else "New Base"
     return if (LocalGuidedNewBase.current) "$words…" else words
 }
 

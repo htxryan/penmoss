@@ -1,15 +1,17 @@
 ---
-title: Pages and Plug-Ins
-description: Pages, small web apps kept in your notebook, and plug-ins that add new kinds of items or blocks, each turned on on each device.
+title: Pages and Plugins
+description: Pages, small web apps kept in your notebook, and plugins that add new kinds of items or blocks, each turned on on each device.
 ---
 
 ## Pages
 
-1. Choose **New Page…** in a folder's menu.
+1. In a folder's menu, choose **New → Page…**.
 2. In **Describe It**, say what the page should be, for example "a five-day weather forecast for Austin".
 3. In **Send To…**, pick an [agent session](/docs/agents/), then **Create Page**.
 
-To ask the agent for changes, comment on the page, on lines in **Source**, or on an element.
+To ask the agent for changes, write in the page's **Chat**, or comment on the page or on an element.
+
+On the Mac, **Open In** in a page's ⋯ menu puts its files in a folder and opens it in Finder, VS Code or TextEdit. What you save there goes into the page, even while Penmoss is closed; if the page changed too, your copy is kept beside it as a hidden `.<name>.mine-…` file. **Launch Claude Code** opens a terminal in that folder running `claude`, which needs [Claude Code](https://claude.com/claude-code) installed.
 
 A page's `page.json` takes:
 
@@ -35,11 +37,13 @@ A page reads what it was allowed with:
 
 A call for something not allowed fails with a `NotAllowed` error.
 
-## Add a plug-in to a notebook
+## Add a plugin to a notebook
 
-1. In **Settings → Plug-Ins**, choose **Install from GitHub…** and pick or paste a repository.
+1. In **Settings → Plugins**, choose **Install from GitHub…** and pick or paste a repository.
 2. On each device, turn it on.
 
-## What a plug-in can reach
+With several notebooks, **Same Plugins in Every Notebook** copies your primary notebook's plugins into the others, on the device where you turn it on.
 
-A plug-in runs sealed off from the rest of Penmoss. It reaches your other notes, their comments or the internet only if **Turn On…** listed it, and only on a device where you turned it on. An update runs at once wherever the plug-in is on, unless it asks to reach more: then it pauses until you turn it on again.
+## What a plugin can reach
+
+A plugin runs sealed off from the rest of Penmoss. It reaches your other notes, their comments or the internet only if **Turn On…** listed it, and only on a device where you turned it on. An update runs at once wherever the plugin is on, unless it asks to reach more: then it pauses until you turn it on again.

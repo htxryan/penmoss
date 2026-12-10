@@ -65,7 +65,7 @@ interface PenmossApi {
         throw UnsupportedOperationException("createBase")
 
     /**
-     * New <Kind>… (PEN-296): an item of a plug-in's [kind] (`app.penmoss.pages/page`), rendered
+     * New <Kind>… (PEN-296): an item of a plugin's [kind] (`app.penmoss.pages/page`), rendered
      * with [ext], from its first start, in [folderId] (null: the top level). Its id.
      */
     suspend fun createItem(
@@ -80,35 +80,49 @@ interface PenmossApi {
         throw UnsupportedOperationException("createItem")
 
     /**
-     * The notebook's plug-ins (PEN-296): the shipped ones and its `.penmoss/plugins` folders, with
+     * The notebook's plugins (PEN-296): the shipped ones and its `.penmoss/plugins` folders, with
      * this phone's [states] (the JSON it keeps for this notebook), in the web's words.
      */
     suspend fun plugins(states: String): PluginsSummary = throw UnsupportedOperationException("plugins")
 
     /**
-     * A notebook plug-in's files for its frames (PEN-296 T4): each path inside its folder and its
+     * A notebook plugin's files for its frames (PEN-296 T4): each path inside its folder and its
      * bytes as base64, as the engine page read them at the synced head. Kotlin passes them to the
-     * plug-in page unread.
+     * plugin page unread.
      */
     suspend fun pluginBundle(folder: String): kotlinx.serialization.json.JsonArray =
         throw UnsupportedOperationException("pluginBundle")
 
-    /** Renames a plug-in's item (PEN-296). */
+    /**
+     * Same Plugins in Every Notebook (PEN-338): the notebook's `.penmoss/plugins` folders as read
+     * at its head (each `folder`, `manifest` and `origin`); which of another notebook's [sources]
+     * this one lacks or holds otherwise; and a folder's [files] (as [pluginBundle] gives them) put
+     * in this notebook, pushed at once.
+     */
+    suspend fun pluginSources(): kotlinx.serialization.json.JsonArray = throw UnsupportedOperationException("pluginSources")
+
+    suspend fun pluginFoldersToCopy(sources: kotlinx.serialization.json.JsonArray): List<String> =
+        throw UnsupportedOperationException("pluginFoldersToCopy")
+
+    suspend fun putPluginFolder(folder: String, files: kotlinx.serialization.json.JsonArray): Unit =
+        throw UnsupportedOperationException("putPluginFolder")
+
+    /** Renames a plugin's item (PEN-296). */
     suspend fun renameItem(id: String, title: String): Unit = throw UnsupportedOperationException("renameItem")
 
-    /** Remove… (PEN-296): a plug-in's [folder] out of the notebook, pushed at once. */
+    /** Remove… (PEN-296): a plugin's [folder] out of the notebook, pushed at once. */
     suspend fun removePlugin(folder: String): Unit = throw UnsupportedOperationException("removePlugin")
 
     /**
      * Install from GitHub (PEN-296 T9): what [archive] (a release's zip, [kind] `zip`, or a
      * branch's tarball, `tar.gz`) adds and asks, read by the web's own code. [origin] is the
-     * `penmoss-origin.json` it gets; [states] this phone's plug-in states.
+     * `penmoss-origin.json` it gets; [states] this phone's plugin states.
      */
     suspend fun pluginPreview(archive: ByteArray, kind: String, origin: String, states: String): PluginPreview =
         throw UnsupportedOperationException("pluginPreview")
 
     /**
-     * Puts [archive]'s plug-in in the notebook's `.penmoss/plugins`, pushed at once (PEN-296 T9):
+     * Puts [archive]'s plugin in the notebook's `.penmoss/plugins`, pushed at once (PEN-296 T9):
      * the one [staged] names, as its preview kept it, else [archive] sent again.
      */
     suspend fun installPlugin(archive: ByteArray, kind: String, origin: String, states: String, staged: String? = null): PluginInstalled =

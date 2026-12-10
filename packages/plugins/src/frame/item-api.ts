@@ -1,5 +1,5 @@
 /**
- * What a plug-in's viewer may ask about the item it was opened for (PEN-296 T3, API v1): its
+ * What a plugin's viewer may ask about the item it was opened for (PEN-296 T3, API v1): its
  * files (list, read, write, delete, rename) and which of them others changed, its own storage
  * (`penmoss-data.json`), and the app's toasts, notes and links. Each call is checked here; the
  * frame is trusted with nothing it didn't ask for by name. It never gets or sends the item's Yjs:

@@ -1,6 +1,6 @@
 /**
  * What a frame's page may not reach, taken away before it runs (PEN-296 T5): WebRTC, which the
- * frame's CSP can't govern (no browser enforces its `webrtc` directive yet), so a plug-in could
+ * frame's CSP can't govern (no browser enforces its `webrtc` directive yet), so a plugin could
  * otherwise reach any host past the network it was allowed. Its globals go from the window; and
  * since a frame of the page's own origin (about:blank, srcdoc, blob:, data:) would be a fresh
  * window with them back, such frames are taken out of the document as they go in, before the code
@@ -29,7 +29,7 @@ function dropWebRtc(win: Window): void {
 }
 
 /**
- * Schemes whose frame is a fresh window the plug-in could reach or that runs what it wrote:
+ * Schemes whose frame is a fresh window the plugin could reach or that runs what it wrote:
  * every other URL loads a page from elsewhere (the web's https runner, the Mac's
  * `penmoss-frame://`), which the frames' CSP limits and which seals itself.
  */

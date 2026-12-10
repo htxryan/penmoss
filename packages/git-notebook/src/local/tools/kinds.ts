@@ -1,20 +1,22 @@
 /**
- * Agent tools for a plug-in's kind of item (PEN-296 T5, P7): from each "files" kind that is on,
+ * Agent tools for a plugin's kind of item (PEN-296 T5, P7): from each "files" kind that is on,
  * the host makes the same tools a third-party kind gets as Pages does: create, read, write,
  * edit, delete and rename a file, named by the kind (`create_page`, `read_page`,
  * `write_page_file`…), with the kind's guide for agents in their words and the server's. A
- * plug-in's own code tools (`check_page`) run its module in a sandbox the host gives (QuickJS).
- * No plug-in code runs here: these tools only change the item's files, as its frames do.
+ * plugin's own code tools (`check_page`) run its module in a sandbox the host gives (QuickJS).
+ * No plugin code runs here: these tools only change the item's files, as its frames do.
  */
 import type { ObjectSchema, Schema } from './schema';
 import type { ToolDefinition } from './definitions';
 
 /**
- * A plug-in's code tool's answer: what to tell the agent and, from a tool that writes, what it
+ * A plugin's code tool's answer: what to tell the agent and, from a tool that writes, what it
  * changes; or why it stopped.
  */
 type CodeToolAnswer<Change> =
-  { readonly text: string; readonly change?: Change } | { readonly error: string };
+  | { readonly text: string; readonly change?: Change }
+  /** `engine`: the host's sandbox couldn't load, so the tool never ran (PEN-335). */
+  | { readonly error: string; readonly engine?: true };
 
 /** A code tool's own arguments (its manifest's `input`), besides the item or block. */
 interface CodeToolInput {
@@ -23,7 +25,7 @@ interface CodeToolInput {
   readonly required?: readonly string[];
 }
 
-/** A plug-in's code tool (`tools` in its manifest), run by the host's sandbox. */
+/** A plugin's code tool (`tools` in its manifest), run by the host's sandbox. */
 export interface CodeToolSpec<Input = ItemToolInput, Change = ItemToolChange> {
   /** Its name, as the manifest gives it (`check_page`). */
   readonly name: string;
@@ -44,34 +46,60 @@ interface ItemToolInput {
 /** An item's files a tool writes (text) or removes (null), by path. */
 type ItemToolChange = Readonly<Record<string, string | null>>;
 
+/** What a preview shows an item's page to (PEN-335): its size and how long it runs first. */
+export interface ItemPreviewInput {
+  readonly files: Readonly<Record<string, string>>;
+  /** Its other files (pictures, fonts): their bytes, read when the page asks for them. */
+  readonly attachment: (path: string) => Promise<Uint8Array | null>;
+  readonly width: number;
+  readonly height: number;
+  readonly waitMs: number;
+}
+
+/** What a preview saw: its script errors, what it couldn't fetch, and a picture of it. */
+export type ItemPreviewAnswer =
+  | {
+      readonly errors: readonly string[];
+      /** Addresses outside the item it asked for, which a preview never fetches. */
+      readonly blocked: readonly string[];
+      readonly png: Uint8Array | null;
+    }
+  | { readonly error: string };
+
+/** The host's preview: loads an item's page out of sight (never on screen) and reports. */
+export type ItemPreviewer = (input: ItemPreviewInput) => Promise<ItemPreviewAnswer>;
+
 /** One "files" kind whose tools a server offers (PEN-296 T5). */
 export interface KindToolSpec {
   /** `app.penmoss.pages/page`. */
   readonly kind: string;
   /** The kind's name, as people read it (`Page`). */
   readonly name: string;
-  /** The plug-in's name (`Pages`). */
+  /** The plugin's name (`Pages`). */
   readonly pluginName: string;
   /** Its items' directory extension (`page`). */
   readonly ext: string;
   /** The kind's guide for agents (its manifest's `agentGuide`), or null. */
   readonly guide: string | null;
-  /** One of Penmoss's own plug-ins: usage analytics name its tools; others' are `plugin.tool`. */
+  /** One of Penmoss's own plugins: usage analytics name its tools; others' are `plugin.tool`. */
   readonly shipped: boolean;
   /** The notebooks (by name) where the kind is on; null: every notebook served. */
   readonly notebooks: readonly string[] | null;
   readonly code: readonly CodeToolSpec[];
+  /** The host can run its items' pages out of sight (PEN-335): it gets `preview_<kind>`. */
+  readonly preview?: ItemPreviewer;
 }
 
 /** A kind's tool: its definition, and which kind and action it is. */
 export interface KindTool extends ToolDefinition {
   readonly kindSpec: KindToolSpec;
   readonly action: KindAction;
-  /** For a code tool, the plug-in's tool. */
+  /** For a code tool, the plugin's tool. */
   readonly codeTool?: CodeToolSpec;
 }
 
-type KindAction = 'create' | 'read' | 'write' | 'edit' | 'delete' | 'rename' | 'code';
+type KindAction =
+  'create' | 'read' | 'write' | 'writeFiles' | 'edit' | 'delete' | 'rename' | 'preview' | 'code';
 
 /** The part of a kind's tool names its id gives: `page`, `garden_plan`. */
 function kindWord(kind: string): string {
@@ -90,6 +118,22 @@ const PATH: Schema = {
   type: 'string',
   maxLength: 200,
   description: 'The file’s path inside the item, such as index.html or js/app.js.',
+};
+const BASE_VERSION = (thing: string): Schema => ({
+  type: 'integer',
+  minimum: 0,
+  description: `The baseVersion read_… or your last change to this ${thing} returned: the change goes ahead only while the files it changes are as they were then. Leave it out only for a ${thing} no one else is editing.`,
+});
+const AS_OF: Schema = {
+  type: 'string',
+  maxLength: 40,
+  description:
+    'When it last changed as the user saw it (ISO 8601), from a copied reference: read it at least as new as that.',
+};
+const PULL: Schema = {
+  type: 'boolean',
+  description:
+    'true: pull from the remote first, for changes made on other devices. Pass it on your first call of a turn, not on every call.',
 };
 const READ = { readOnlyHint: true, openWorldHint: false } as const;
 const WRITE = { readOnlyHint: false, destructiveHint: false, openWorldHint: false } as const;
@@ -164,8 +208,8 @@ function kindToolDefinitions(spec: KindToolSpec): readonly KindTool[] {
       'read',
       `read_${word}`,
       `Read a ${thing}`,
-      `Reads a ${thing}: its title, folder and files, with each text file's text (or only path's, when given). Pictures and fonts are listed by path.${guided(spec)}`,
-      object({ id: ID(thing), path: PATH }, ['id']),
+      `Reads a ${thing}: its title, folder and files, with each text file's text (or only path's, when given), when it last changed (updatedAt) and its baseVersion: pass that to the tools that change it. Pictures and fonts are listed by path. A reference the user copied in Penmoss passes asOf: when this copy is older, the server pulls and waits a few seconds for it.${guided(spec)}`,
+      object({ id: ID(thing), path: PATH, asOf: AS_OF, pull: PULL }, ['id']),
       READ,
       false,
     ),
@@ -173,14 +217,34 @@ function kindToolDefinitions(spec: KindToolSpec): readonly KindTool[] {
       'write',
       `write_${word}_file`,
       `Write a ${thing} file`,
-      `Makes one text file of a ${thing} hold text, creating it when it isn't there. Prefer edit_${word}_file for a small change to a long file: others may be editing it too.`,
+      `Makes one text file of a ${thing} hold text, creating it when it isn't there. Prefer edit_${word}_file for a small change to a long file, and write_${word}_files to change several files at once: others may be editing it too.`,
       object(
         {
           id: ID(thing),
           path: PATH,
           text: { type: 'string', description: 'The file’s whole text.' },
+          baseVersion: BASE_VERSION(thing),
         },
         ['id', 'path', 'text'],
+      ),
+      WRITE,
+      true,
+    ),
+    tool(
+      'writeFiles',
+      `write_${word}_files`,
+      `Write ${thing} files`,
+      `Changes several files of a ${thing} in one go, all of them or none: each path's whole text, or null to delete that file. Use it when files depend on each other (HTML, its CSS and its JavaScript), so the ${thing} is never half changed.`,
+      object(
+        {
+          id: ID(thing),
+          files: {
+            type: 'object',
+            description: `By path, each file's whole text, or null to delete it: {"index.html": "…", "app.js": "…", "old.js": null}.`,
+          },
+          baseVersion: BASE_VERSION(thing),
+        },
+        ['id', 'files'],
       ),
       WRITE,
       true,
@@ -197,6 +261,7 @@ function kindToolDefinitions(spec: KindToolSpec): readonly KindTool[] {
           find: { type: 'string', description: 'The exact text to find.' },
           replace: { type: 'string', description: 'What to put in its place.' },
           all: { type: 'boolean', description: 'Replace every occurrence (default false).' },
+          baseVersion: BASE_VERSION(thing),
         },
         ['id', 'path', 'find', 'replace'],
       ),
@@ -208,7 +273,7 @@ function kindToolDefinitions(spec: KindToolSpec): readonly KindTool[] {
       `delete_${word}_file`,
       `Delete a ${thing} file`,
       `Deletes one file of a ${thing}. The ${thing}'s history keeps it.`,
-      object({ id: ID(thing), path: PATH }, ['id', 'path']),
+      object({ id: ID(thing), path: PATH, baseVersion: BASE_VERSION(thing) }, ['id', 'path']),
       DESTROY,
       true,
     ),
@@ -217,10 +282,51 @@ function kindToolDefinitions(spec: KindToolSpec): readonly KindTool[] {
       `rename_${word}_file`,
       `Rename a ${thing} file`,
       `Moves one file of a ${thing} to another path. Update what names it (links, imports) yourself.`,
-      object({ id: ID(thing), from: PATH, to: PATH }, ['id', 'from', 'to']),
+      object({ id: ID(thing), from: PATH, to: PATH, baseVersion: BASE_VERSION(thing) }, [
+        'id',
+        'from',
+        'to',
+      ]),
       WRITE,
       true,
     ),
+    ...(spec.preview
+      ? [
+          tool(
+            'preview',
+            `preview_${word}`,
+            `Preview a ${thing}`,
+            `Runs a ${thing} out of sight, as it is saved now, and returns a screenshot of it with its script errors (uncaught errors and console.error) and the addresses outside it that it asked for, which a preview never fetches. Call it after changing a ${thing}, to see that it works.`,
+            object(
+              {
+                id: ID(thing),
+                width: {
+                  type: 'integer',
+                  minimum: 320,
+                  maximum: 2560,
+                  description: 'The window’s width in pixels (default 1280).',
+                },
+                height: {
+                  type: 'integer',
+                  minimum: 240,
+                  maximum: 2560,
+                  description: 'Its height in pixels (default 800).',
+                },
+                waitMs: {
+                  type: 'integer',
+                  minimum: 0,
+                  maximum: 10_000,
+                  description:
+                    'How long it runs after loading before the screenshot (default 1000 ms).',
+                },
+              },
+              ['id'],
+            ),
+            READ,
+            false,
+          ),
+        ]
+      : []),
     ...spec.code.map((code): KindTool => ({
       ...tool(
         'code',
@@ -238,7 +344,7 @@ function kindToolDefinitions(spec: KindToolSpec): readonly KindTool[] {
 
 /**
  * The tools of every kind given, in order: a kind or code tool whose name another tool has
- * already (the server's own, or an earlier kind's) is left out, so a plug-in can't take a tool's
+ * already (the server's own, or an earlier kind's) is left out, so a plugin can't take a tool's
  * name. Penmoss's own kinds come first.
  */
 export function kindTools(

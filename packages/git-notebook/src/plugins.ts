@@ -1,7 +1,7 @@
 /**
- * The plug-ins a notebook holds (PEN-296 T2, T9): folders in `.penmoss/plugins/`, each with its
+ * The plugins a notebook holds (PEN-296 T2, T9): folders in `.penmoss/plugins/`, each with its
  * `penmoss-plugin.json` and the files it names. They are plain files in the repository, synced
- * with the notes, and never Yjs: a plug-in is code someone wrote, not something edited together.
+ * with the notes, and never Yjs: a plugin is code someone wrote, not something edited together.
  * Reading them runs nothing; each device decides whether to turn one on (P4).
  */
 import { validItemPath } from '@penmoss/model/item';
@@ -10,7 +10,7 @@ import type { Layout } from './layout';
 import type { GitTransport } from './transport';
 
 const PLUGIN_MANIFEST = 'penmoss-plugin.json';
-/** The most a plug-in folder holds (T9's limit). */
+/** The most a plugin folder holds (T9's limit). */
 export const MAX_PLUGIN_BYTES = 20 * 1024 * 1024;
 const FOLDER = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 
@@ -20,12 +20,12 @@ interface PluginFolder {
   readonly files: ReadonlyMap<string, string>;
 }
 
-/** Whether `folder` may name a plug-in's folder: lower case, as plug-in ids are. */
+/** Whether `folder` may name a plugin's folder: lower case, as plugin ids are. */
 export function validPluginFolder(folder: string): boolean {
   return FOLDER.test(folder) && !folder.includes('..');
 }
 
-/** The plug-in folders in a listing of the repository at some head. */
+/** The plugin folders in a listing of the repository at some head. */
 function pluginFolders(layout: Layout, listing: ReadonlyMap<string, string>): PluginFolder[] {
   const prefix = layout.plugins;
   const folders = new Map<string, Map<string, string>>();
@@ -45,7 +45,7 @@ function pluginFolders(layout: Layout, listing: ReadonlyMap<string, string>): Pl
     .map(([folder, files]) => ({ folder, files }));
 }
 
-/** Each plug-in folder's manifest text (null when it has none), read at `head`. */
+/** Each plugin folder's manifest text (null when it has none), read at `head`. */
 export async function readPluginManifests(
   git: GitTransport,
   layout: Layout,
@@ -73,7 +73,7 @@ export async function readPluginManifests(
   });
 }
 
-/** Files of one plug-in folder at `head` (each path inside it → bytes); a path not there is left out. */
+/** Files of one plugin folder at `head` (each path inside it → bytes); a path not there is left out. */
 async function readPluginFiles(
   git: GitTransport,
   layout: Layout,
@@ -93,7 +93,7 @@ async function readPluginFiles(
 }
 
 /**
- * Every file of one plug-in folder at `head` (path inside it → bytes), for its frames (PEN-296
+ * Every file of one plugin folder at `head` (path inside it → bytes), for its frames (PEN-296
  * T3); an unknown folder has none. Throws when the folder holds more than `MAX_PLUGIN_BYTES`.
  */
 export async function readPluginBundle(
@@ -108,7 +108,7 @@ export async function readPluginBundle(
   const files = await readPluginFiles(git, layout, head, folder, [...found.files.keys()]);
   let total = 0;
   for (const bytes of files.values()) total += bytes.byteLength;
-  if (total > MAX_PLUGIN_BYTES) throw new RangeError('A plug-in holds at most 20 MB.');
+  if (total > MAX_PLUGIN_BYTES) throw new RangeError('A plugin holds at most 20 MB.');
   return files;
 }
 
@@ -123,18 +123,18 @@ export function pluginFolderChanges(
   folder: string,
   files: ReadonlyMap<string, Uint8Array> | null,
 ): Map<string, Uint8Array | null> {
-  if (!validPluginFolder(folder)) throw new RangeError(`“${folder}” can't name a plug-in's folder`);
+  if (!validPluginFolder(folder)) throw new RangeError(`“${folder}” can't name a plugin's folder`);
   const base = `${layout.plugins}${folder}/`;
   const changes = new Map<string, Uint8Array | null>();
   for (const path of listing.keys()) if (path.startsWith(base)) changes.set(path, null);
   if (files) {
     let total = 0;
     for (const [rel, bytes] of files) {
-      if (!validItemPath(rel)) throw new RangeError(`“${String(rel)}” can't name a plug-in's file`);
+      if (!validItemPath(rel)) throw new RangeError(`“${String(rel)}” can't name a plugin's file`);
       total += bytes.length;
       changes.set(`${base}${rel}`, bytes);
     }
-    if (total > MAX_PLUGIN_BYTES) throw new RangeError('A plug-in holds at most 20 MB.');
+    if (total > MAX_PLUGIN_BYTES) throw new RangeError('A plugin holds at most 20 MB.');
   }
   return changes;
 }

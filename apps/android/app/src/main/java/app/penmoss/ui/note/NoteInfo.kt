@@ -238,6 +238,17 @@ class BacklinksModel(
         loading?.cancel()
         loading = scope.launch {
             state.update { it.copy(loading = true) }
+            // The last answer read shows at once (PEN-337), while the lists are read again.
+            if (server == null) {
+                val cached = app.penmoss.engine.attempt { store.index.cachedBacklinks(noteId) }.getOrNull()
+                val reply = cached?.let { row ->
+                    runCatching { PenmossJson.decodeFromString(BacklinksReply.serializer(), row.json) }.getOrNull()
+                }
+                if (reply != null) {
+                    server = Backlinks.lists(reply) to BacklinksSource.SERVER
+                    publish()
+                }
+            }
             try {
                 val reply = api.backlinks(noteId, title)
                 app.penmoss.engine.attempt { store.index.cacheBacklinks(noteId, PenmossJson.encodeToString(BacklinksReply.serializer(), reply)) }

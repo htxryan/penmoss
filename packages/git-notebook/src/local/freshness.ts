@@ -69,7 +69,8 @@ export async function freshened(
 ): Promise<LocalToolOutcome> {
   const now = options.now ?? Date.now;
   const sleep = options.sleep ?? pause;
-  const asOfText = tool === 'read_note' ? args['asOf'] : undefined;
+  // read_note's and a plugin kind's read_<kind>'s (PEN-335): only tools that take it get it.
+  const asOfText = args['asOf'];
   const asOf = typeof asOfText === 'string' ? Date.parse(asOfText) : Number.NaN;
   const named = typeof args['id'] === 'string';
   const stale = (outcome: LocalToolOutcome) =>

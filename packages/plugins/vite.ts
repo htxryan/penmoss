@@ -6,12 +6,12 @@ import { fileURLToPath } from 'node:url';
 import type { Plugin } from 'vite';
 
 /**
- * The plug-ins shipped with the app as files of its own (PEN-296 P11): each plug-in's `app/`
+ * The plugins shipped with the app as files of its own (PEN-296 P11): each plugin's `app/`
  * folder at `plugins/<folder>/` under the page's root, where its frames load them by URL. Copied
  * into the build; served from the repository in dev and preview, readable from any origin, as the
  * Mac's protocol and the relay serve them (a frame's origin is opaque).
  *
- * A plug-in with a `build` script (Excalidraw) is built here first whenever its sources changed
+ * A plugin with a `build` script (Excalidraw) is built here first whenever its sources changed
  * since its `app/` was (`app/.source-hash`), so every build of the app (the Mac's, the relay's,
  * Android's, the tests') ships it current.
  */
@@ -31,7 +31,7 @@ const TYPES: Readonly<Record<string, string>> = {
 
 const STAMP = '.source-hash';
 
-/** Every file a plug-in's build reads: all but its output and dependencies. */
+/** Every file a plugin's build reads: all but its output and dependencies. */
 function sourceHash(dir: string): string {
   const hash = createHash('sha256');
   const walk = (at: string) => {
@@ -46,7 +46,7 @@ function sourceHash(dir: string): string {
   return hash.digest('hex');
 }
 
-/** Builds a plug-in that has a build, unless its `app/` is from these sources. */
+/** Builds a plugin that has a build, unless its `app/` is from these sources. */
 function ensureBuilt(dir: string): void {
   const scripts = (
     JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as {
@@ -61,7 +61,7 @@ function ensureBuilt(dir: string): void {
   writeFileSync(stamp, hash);
 }
 
-/** Every shipped plug-in's frame files: `<folder>/<path inside app/>` → its file on disk. */
+/** Every shipped plugin's frame files: `<folder>/<path inside app/>` → its file on disk. */
 function shippedPluginFiles(root = ROOT): Map<string, string> {
   const out = new Map<string, string>();
   for (const folder of readdirSync(root).sort()) {
@@ -71,7 +71,7 @@ function shippedPluginFiles(root = ROOT): Map<string, string> {
     const app = join(dir, 'app');
     if (!existsSync(app)) {
       throw new Error(
-        `The ${folder} plug-in hasn't been built: run \`pnpm --filter "./plugins/${folder}" build\`.`,
+        `The ${folder} plugin hasn't been built: run \`pnpm --filter "./plugins/${folder}" build\`.`,
       );
     }
     const walk = (at: string) => {

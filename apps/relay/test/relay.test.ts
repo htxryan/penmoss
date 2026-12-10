@@ -88,9 +88,9 @@ function config(plugins = false): RelayConfig {
 async function setup(
   options: {
     private?: boolean;
-    /** The notebook's own plug-ins are on for the relay (PEN-296 T5). */
+    /** The notebook's own plugins are on for the relay (PEN-296 T5). */
     plugins?: boolean;
-    /** A notebook plug-in's files, pushed before the relay opens. */
+    /** A notebook plugin's files, pushed before the relay opens. */
     pluginFiles?: Record<string, string>;
     launchBrowser?: LaunchBlockBrowser;
   } = {},
@@ -184,7 +184,7 @@ describe('the relay over MCP', () => {
       // claude.ai shows the logo beside the connector, not a letter (PEN-195's trial).
       serverInfo: { title: 'Penmoss', icons: SERVER_ICONS },
     });
-    // Then what Penmoss's own plug-ins add (PEN-296 T5).
+    // Then what Penmoss's own plugins add (PEN-296 T5).
     const instructions = String(init.result!['instructions']);
     expect(
       instructions.startsWith(
@@ -193,8 +193,8 @@ describe('the relay over MCP', () => {
         ]),
       ),
     ).toBe(true);
-    expect(instructions).toContain('a page (kind app.penmoss.pages/page, from the Pages plug-in)');
-    expect(instructions).toContain('an Excalidraw Diagram block (from the Excalidraw plug-in)');
+    expect(instructions).toContain('a page (kind app.penmoss.pages/page, from the Pages plugin)');
+    expect(instructions).toContain('an Excalidraw Diagram block (from the Excalidraw plugin)');
     const list = await rpc('tools/list');
     const names = (list.result!['tools'] as { name: string }[]).map((t) => t.name);
     expect(names).toEqual(expect.arrayContaining(['search_notes', 'read_note', 'create_note']));
@@ -204,13 +204,14 @@ describe('the relay over MCP', () => {
     const { rpc } = await setup();
     const list = await rpc('tools/list');
     const names = (list.result!['tools'] as { name: string }[]).map((t) => t.name);
-    // The local tools, then what Penmoss's own plug-ins add (PEN-296 T5).
+    // The local tools, then what Penmoss's own plugins add (PEN-296 T5).
     expect(names).toEqual([
       ...localTools().map((t) => t.name),
       'list_plugins',
       'create_page',
       'read_page',
       'write_page_file',
+      'write_page_files',
       'edit_page_file',
       'delete_page_file',
       'rename_page_file',
@@ -925,7 +926,7 @@ describe('several notebooks in one relay (PEN-192)', () => {
   });
 });
 
-/** A notebook plug-in with a block and a code tool (PEN-296 T5). */
+/** A notebook plugin with a block and a code tool (PEN-296 T5). */
 const STAMPS = {
   '.penmoss/plugins/stamps/penmoss-plugin.json': JSON.stringify({
     id: 'com.example.stamps',
@@ -1004,11 +1005,11 @@ function fakeBrowser(seen: string[]): LaunchBlockBrowser {
   };
 }
 
-describe('plug-ins through the relay (PEN-296 T5)', () => {
+describe('plugins through the relay (PEN-296 T5)', () => {
   const names = async (rpc: Awaited<ReturnType<typeof setup>>['rpc']) =>
     ((await rpc('tools/list')).result!['tools'] as { name: string }[]).map((t) => t.name);
 
-  it('leaves a notebook’s own plug-ins off until its owner turns them on for the relay', async () => {
+  it('leaves a notebook’s own plugins off until its owner turns them on for the relay', async () => {
     const off = await setup({ pluginFiles: STAMPS });
     expect(await names(off.rpc)).not.toContain('create_stamp');
     expect(await off.relay.ownPlugins(placeKey(config().notebooks[0]!))).toEqual(['Stamps']);
@@ -1020,7 +1021,7 @@ describe('plug-ins through the relay (PEN-296 T5)', () => {
     expect(rows[0]!.plugins).toBe(true);
   });
 
-  it('runs a notebook plug-in’s tool in QuickJS, and draws its block in Browser Rendering', async () => {
+  it('runs a notebook plugin’s tool in QuickJS, and draws its block in Browser Rendering', async () => {
     const seen: string[] = [];
     const { tool, garden } = await setup({
       pluginFiles: STAMPS,
@@ -1029,7 +1030,7 @@ describe('plug-ins through the relay (PEN-296 T5)', () => {
     });
     const made = await tool('create_stamp', { id: garden, text: 'HELLO' });
     expect(made.isError).toBeFalsy();
-    // The editor was opened at the plug-in's made-up origin, its own file served there.
+    // The editor was opened at the plugin's made-up origin, its own file served there.
     expect(seen).toContain('https://plugin.penmoss.invalid/editor.html');
     expect(seen).toContain('<p>stamp</p>');
     expect(seen.find((each) => each.includes('render: true'))).toContain('RTC');

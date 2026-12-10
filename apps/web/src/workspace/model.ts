@@ -95,7 +95,7 @@ export interface NoteRow extends RowBase {
   readonly untitled: boolean;
   /** A base (PEN-27): its own icon, and Rename says base. */
   readonly base?: true;
-  /** A plug-in's item (PEN-296): its kind's icon, and Rename says its kind. */
+  /** A plugin's item (PEN-296): its kind's icon, and Rename says its kind. */
   readonly item?: string;
 }
 

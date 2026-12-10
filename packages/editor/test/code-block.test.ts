@@ -1,8 +1,10 @@
-import { serializeMarkdown } from '@penmoss/core';
+import { parseMarkdown, serializeMarkdown } from '@penmoss/core';
 import { schema as coreSchema } from '@penmoss/core/schema';
 import { NOTE_ROOT } from '@penmoss/model/replica';
 import { describe, expect, it, vi } from 'vitest';
 import { setNativeClipboard, type NativeClipboardPayload } from '../src/clipboard';
+import { BLOCK_ITEMS } from '../src/extensions/block-items';
+import { EDITOR_COMMANDS } from '../src/commands';
 import { DEFER_CHARS, DEFER_MS } from '../src/extensions/code-highlight';
 import { CODE_LANGUAGES, codeHighlighter, resolveLanguage } from '../src/extensions/highlight';
 import { codeBlock, openEditor, paragraph, press, select, startOf, type } from './support/editor';
@@ -245,5 +247,80 @@ describe('code block view', () => {
       if (original) Object.defineProperty(navigator, 'clipboard', original);
       else Reflect.deleteProperty(navigator, 'clipboard');
     }
+  });
+});
+
+// PEN-336: a list item starts with its text, so a code block goes inside the item, after it.
+describe('code blocks in list items', () => {
+  it('``` on an empty item after another puts the code in the item above', () => {
+    const collab = openEditor();
+    const { view } = collab.editor;
+    type(view, '- Install it\n```sh\nnpm install penmoss');
+    expect(collab.editor.state.selection.$from.parent.type.name).toBe('codeBlock');
+    expect(markdownOf(collab)).toBe('- Install it\n  ```sh\n  npm install penmoss\n  ```\n');
+  });
+
+  it('keeps a numbered list going after the code block', () => {
+    const collab = openEditor();
+    const { view } = collab.editor;
+    type(view, '1. One\n```\nx = 1');
+    // Out of the code block (Enter on its last empty line, twice), then Enter for the next step.
+    press(view, 'Enter');
+    press(view, 'Enter');
+    press(view, 'Enter');
+    press(view, 'Enter');
+    type(view, 'Two');
+    expect(markdownOf(collab)).toBe('1. One\n   ```\n   x = 1\n   ```\n2. Two\n');
+  });
+
+  it('the slash menu’s Code Block on an item with text puts it under that text', () => {
+    const collab = openEditor();
+    const { editor } = collab;
+    type(editor.view, '- Run this');
+    const item = BLOCK_ITEMS.find((each) => each.id === 'codeBlock')!;
+    expect(item.insert({ editor, range: { from: 0, to: 0 } })).toBe(true);
+    type(editor.view, 'make check');
+    expect(markdownOf(collab)).toBe('- Run this\n  ```\n  make check\n  ```\n');
+  });
+
+  it('the Code Block key on an item’s line does the same, in a task list too', () => {
+    const collab = openEditor();
+    const { view } = collab.editor;
+    type(view, '- [ ] Deploy');
+    const apple = /Mac|iPhone|iPad/.test(navigator.platform);
+    expect(press(view, 'c', apple ? { metaKey: true, altKey: true } : { altKey: true })).toBe(true);
+    type(view, 'task ship');
+    expect(markdownOf(collab)).toBe('- [ ] Deploy\n  ```\n  task ship\n  ```\n');
+  });
+
+  it('reads back as the same list item with its code block', () => {
+    const doc = parseMarkdown('- Install it\n  ```sh\n  npm install penmoss\n  ```\n- Next\n').doc;
+    const item = doc.firstChild!.firstChild!;
+    expect(item.type.name).toBe('listItem');
+    expect(item.childCount).toBe(2);
+    expect(item.child(1).type.name).toBe('codeBlock');
+    expect(item.child(1).textContent).toBe('npm install penmoss');
+    expect(doc.firstChild!.childCount).toBe(2);
+  });
+
+  it('turns a paragraph into a code block as before, outside a list', () => {
+    const collab = openEditor([paragraph('plain')]);
+    const { editor } = collab;
+    select(editor.view, 1);
+    const item = BLOCK_ITEMS.find((each) => each.id === 'codeBlock')!;
+    expect(item.insert({ editor, range: { from: 0, to: 0 } })).toBe(true);
+    expect(markdownOf(collab)).toBe('```\nplain\n```\n');
+  });
+});
+
+describe('the Code Block command in a list item (PEN-336)', () => {
+  it('puts the code block under the item’s text, as the format bar and Android’s toolbar run it', () => {
+    const collab = openEditor();
+    const { editor } = collab;
+    type(editor.view, '- Build');
+    const command = EDITOR_COMMANDS.find((each) => each.id === 'editor.codeBlock')!;
+    command.run({ editor });
+    type(editor.view, 'task build');
+    expect(markdownOf(collab)).toBe('- Build\n  ```\n  task build\n  ```\n');
   });
 });

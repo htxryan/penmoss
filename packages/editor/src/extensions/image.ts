@@ -93,8 +93,8 @@ const imageShortcut = () =>
 
 /**
  * The image node; without services, attachment images show their alt text. A picture that is a
- * plug-in's block (a picture linked to its source, PEN-28, PEN-296 T10) shows as a block, which
- * opens in its plug-in's editor through `drawings`, when that plug-in is on here.
+ * plugin's block (a picture linked to its source, PEN-28, PEN-296 T10) shows as a block, which
+ * opens in its plugin's editor through `drawings`, when that plugin is on here.
  */
 export function imageExtension(services?: ImageServices, drawings?: DrawingServices) {
   const spec = nodeSpecs.image;
@@ -258,7 +258,7 @@ class ImageView implements NodeView {
     private readonly view: EditorView,
     private readonly getPos: () => number | undefined,
     private readonly services: ImageServices | undefined,
-    /** Whether a picture is a block of a plug-in on here, which a block's view draws. */
+    /** Whether a picture is a block of a plugin on here, which a block's view draws. */
     private readonly isBlock: (node: PMNode) => boolean = () => false,
   ) {
     const doc = view.dom.ownerDocument;

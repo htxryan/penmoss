@@ -1,12 +1,12 @@
 /**
- * The block types the note's editor offers (PEN-296 T10, P10): each plug-in block that is on, as
+ * The block types the note's editor offers (PEN-296 T10, P10): each plugin block that is on, as
  * the editor's `BlockType`. Every platform reads them from here.
  */
 import type { BlockManifest, BlockPicture } from './manifest';
 import type { PluginRegistry, RegisteredPlugin } from './registry';
 import { EXCALIDRAW_ID } from './shipped';
 
-/** A block type the editor offers, with the plug-in and file that edit it. */
+/** A block type the editor offers, with the plugin and file that edit it. */
 export interface PluginBlockType {
   /** `<plugin id>/<block id>`. */
   readonly id: string;
@@ -44,7 +44,7 @@ export function blockItemId(id: string): string {
   return `${plain.slice(0, 40 - tail.length)}${tail}`;
 }
 
-/** Every block type of a plug-in that is on, in the order the plug-ins are listed. */
+/** Every block type of a plugin that is on, in the order the plugins are listed. */
 export function blockTypes(registry: PluginRegistry): PluginBlockType[] {
   return [...registry.blocks().values()].map(({ plugin, block }) => {
     const id = `${plugin.id}/${block.id}`;

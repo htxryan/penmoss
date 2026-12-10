@@ -4,7 +4,7 @@
   "private": true,
   "license": "MIT",
   "type": "module",
-  "description": "Plug-in frames (PEN-296 T3): the runner every plug-in UI and page runs in, its signed grants and CSP, the server every platform answers its runner URL with, and the host's side of the message API. Platform-free",
+  "description": "Plugin frames (PEN-296 T3): the runner every plugin UI and page runs in, its signed grants and CSP, the server every platform answers its runner URL with, and the host's side of the message API. Platform-free",
   "exports": {
     "./host": "./src/host.ts",
     "./serve": "./src/serve.ts",

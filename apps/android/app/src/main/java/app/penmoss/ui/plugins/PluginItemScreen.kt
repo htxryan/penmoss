@@ -70,9 +70,9 @@ private enum class ItemSheet { Actions, Rename, Move, History }
 private const val WIDE_DP = 900
 
 /**
- * A plug-in's item (PEN-296): its title in the bar with its actions (Rename, Comments, its
- * plug-in's panels, Quick Access, Copy Agent Reference, Move to Folder…, History, Move to Trash),
- * around its plug-in's viewer, which runs in a page of its own (T4, P6). While its plug-in is off
+ * A plugin's item (PEN-296): its title in the bar with its actions (Rename, Comments, its
+ * plugin's panels, Quick Access, Copy Agent Reference, Move to Folder…, History, Move to Trash),
+ * around its plugin's viewer, which runs in a page of its own (T4, P6). While its plugin is off
  * here, or isn't in the notebook, it says so and offers Turn On…, as the Mac does. It opens from
  * the note route, so links, Recent and the back stack treat it as a note.
  */
@@ -97,8 +97,10 @@ fun PluginItemRoute(
     val scope = rememberCoroutineScope()
     var sheet by remember { mutableStateOf<ItemSheet?>(null) }
     var asking by remember { mutableStateOf(false) }
+    /** A page's Chat is open (PEN-333). */
+    var chatting by remember { mutableStateOf(false) }
     val on = plugin != null && plugin.status == "on"
-    // Its viewer's page and the controller that syncs it with Room, while its plug-in is on here.
+    // Its viewer's page and the controller that syncs it with Room, while its plugin is on here.
     val page = remember(id) { PluginItemPage(graph, id) }
     val controller = remember(id, on) {
         if (!on) {
@@ -200,7 +202,7 @@ fun PluginItemRoute(
                         ) { Text("Turn On ${plugin.name}…") }
                     } else {
                         Text(
-                            "That plug-in isn’t in this notebook, so it can’t open here.",
+                            "That plugin isn’t in this notebook, so it can’t open here.",
                             textAlign = TextAlign.Center,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -233,6 +235,8 @@ fun PluginItemRoute(
             onPanel = page::showPanel,
             // A page's Page Permissions… (PEN-297 T7), once Pages shows it.
             onPermissions = if (kind == PAGES_KIND && page.shown == true) page::askPermissions else null,
+            // A page's Chat with a Claude Code session (PEN-333), the Mac's Chat tab.
+            onChat = if (kind == PAGES_KIND && controller != null) ({ chatting = true }) else null,
         )
         ItemSheet.Rename -> ItemRenameDialog("Rename ${look.name}", title, onDismiss = { sheet = null }) { name ->
             scope.launch {
@@ -253,6 +257,9 @@ fun PluginItemRoute(
         )
         ItemSheet.History -> HistorySheet(graph, id) { sheet = null }
         null -> Unit
+    }
+    if (chatting && controller != null) {
+        PageChatSheet(graph, id, controller.comments, onDismiss = { chatting = false })
     }
     if (page.comments && controller != null) {
         NoteCommentsSheet(
@@ -287,13 +294,14 @@ private fun ActionsSheet(
     say: (Said) -> Unit,
     /** The item's open threads, beside Comments; null until its page says. */
     openComments: Int?,
-    /** Comments; none offered until its plug-in shows it. */
+    /** Comments; none offered until its plugin shows it. */
     onComments: (() -> Unit)?,
-    /** Its plug-in's panels for its kind, each shown under the viewer or hidden again. */
+    /** Its plugin's panels for its kind, each shown under the viewer or hidden again. */
     panels: List<app.penmoss.engine.bridge.PluginPanel>,
     panel: String?,
     onPanel: (String?) -> Unit,
     onPermissions: (() -> Unit)?,
+    onChat: (() -> Unit)? = null,
 ) {
     val settings by graph.device.settings.collectAsStateWithLifecycle()
     val pinned = id in settings.settings.quickAccess
@@ -313,6 +321,12 @@ private fun ActionsSheet(
                         onComments()
                     },
                 )
+            }
+            if (onChat != null) {
+                SheetAction("Chat", "pluginItemChat", "page.chat.open", {
+                    then(null)
+                    onChat()
+                })
             }
             for (each in panels) {
                 val showing = panel == each.id

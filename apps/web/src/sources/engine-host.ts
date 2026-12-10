@@ -176,8 +176,8 @@ export interface EngineHostOptions {
    */
   readonly onName?: (name: string) => void;
   /**
-   * After a sync that moved the head: the notebook's plug-in folders in `.penmoss/plugins/`, each
-   * with its manifest's text (PEN-296 T2), for the plug-in registry.
+   * After a sync that moved the head: the notebook's plugin folders in `.penmoss/plugins/`, each
+   * with its manifest's text (PEN-296 T2), for the plugin registry.
    */
   readonly onPlugins?: (sources: { folder: string; manifest: string | null }[]) => void;
 }
@@ -195,7 +195,7 @@ export const describeMacFailure = (error: unknown, host: string) =>
 
 export class GitEngineHost {
   private engine: GitNotebookEngine | null = null;
-  /** The head whose plug-in folders were last read (PEN-296). */
+  /** The head whose plugin folders were last read (PEN-296). */
   private pluginsHead: string | null = null;
   /** The read of `.penmoss/plugins/` after a sync, while it runs: closing waits for it. */
   private readingPlugins: Promise<void> | null = null;
@@ -468,7 +468,7 @@ export class GitEngineHost {
     return this.syncNow('push');
   }
 
-  /** Puts or removes a plug-in folder (PEN-296), pushed at once, then syncs to take it in. */
+  /** Puts or removes a plugin folder (PEN-296), pushed at once, then syncs to take it in. */
   async setPluginFolder(
     folder: string,
     files: ReadonlyMap<string, Uint8Array> | null,
@@ -481,7 +481,7 @@ export class GitEngineHost {
     await this.syncNow('now');
   }
 
-  /** Every file of a plug-in folder at the synced head, for its frames (PEN-296 T3). */
+  /** Every file of a plugin folder at the synced head, for its frames (PEN-296 T3). */
   pluginBundle(folder: string): Promise<Map<string, Uint8Array>> {
     const engine = this.engine;
     if (!engine || this.stopped) {
@@ -778,7 +778,7 @@ export class GitEngineHost {
           if (!this.stopped) this.options.onPlugins?.(sources);
         })
         .catch((error: unknown) =>
-          this.options.log?.('could not read the notebook’s plug-ins', error),
+          this.options.log?.('could not read the notebook’s plugins', error),
         )
         .finally(() => {
           if (this.readingPlugins === reading) this.readingPlugins = null;

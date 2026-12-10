@@ -20,7 +20,7 @@ A personal notes app Ryan fully owns: Notion-level polish on plain markdown docu
 - Copy and paste as markdown and rich text, paste-and-match-style, pasted images.
 - Nested folders with manual, A–Z and modified sorting; tags; wikilinks, backlinks and the graph.
 - Note properties, and bases: saved views over notes and their properties (Table, Board, Cards, formulas), written as Obsidian-compatible `.base` files (A1768, A1769).
-- Plug-ins: sandboxed web plug-ins, shipped or kept in a notebook's `.penmoss/plugins/`, that add kinds of items, blocks, commands, panels and agent tools, each turned on per device (A1808–A1811). Pages, small web apps kept as one item, is the first (PEN-296, PEN-297).
+- Plugins: sandboxed web plugins, shipped or kept in a notebook's `.penmoss/plugins/`, that add kinds of items, blocks, commands, panels and agent tools, each turned on per device (A1808–A1811). Pages, small web apps kept as one item, is the first (PEN-296, PEN-297).
 - Daily and weekly notes, templates, the calendar and quick capture.
 - The recent-notes switcher, the command palette, and every action bound to a customisable shortcut.
 - Search by words everywhere, and by meaning on the Mac (the app and agents' `penmoss`), with EmbeddingGemma running on the Mac (D59). The relay and Android search by words.

@@ -64,6 +64,7 @@ class FolderScreensTest {
                 )
             }
         }
+        compose.onNodeWithTag("folderAction-new").performClick()
         for (tag in listOf("folderAction-rename", "folderAction-subfolder", "folderAction-move", "folderAction-delete")) {
             compose.onNodeWithTag(tag).performClick()
         }
@@ -117,12 +118,14 @@ class FolderScreensTest {
                 )
             }
         }
+        compose.onNodeWithTag("folderAction-new").performClick()
         compose.onNodeWithTag("folderAction-newNote").assertDoesNotExist()
         withIt = true
         compose.waitForIdle()
-        val newNote = compose.onNodeWithTag("folderAction-newNote").fetchSemanticsNode().boundsInRoot
+        // New leads the sheet, its Note first (PEN-341).
+        val newNote = compose.onNodeWithTag("folderAction-newNote").assertTextEquals("Note").fetchSemanticsNode().boundsInRoot
         val rename = compose.onNodeWithTag("folderAction-rename").fetchSemanticsNode().boundsInRoot
-        assertTrue("New Note Here is above Rename", newNote.bottom <= rename.top)
+        assertTrue("New's Note is above Rename", newNote.bottom <= rename.top)
         compose.onNodeWithTag("folderAction-newNote").performClick()
         assertEquals(listOf("new"), events)
     }
@@ -452,7 +455,9 @@ class FolderScreensTest {
         compose.onNodeWithTag("folderSort").performClick()
         compose.onNodeWithTag("sort-modified").performClick()
         compose.onNodeWithTag("folderMore").performClick()
-        compose.onNodeWithText("New Folder").performClick()
+        // New opens its items under it (PEN-341): Folder is one of them.
+        compose.onNodeWithTag("folderNewMenu").performClick()
+        compose.onNodeWithTag("folderNew").assertTextEquals("Folder").performClick()
         compose.onNodeWithTag("folderMore").performClick()
         compose.onNodeWithText("Rename Folder").performClick()
         compose.onNodeWithTag("folderMore").performClick()

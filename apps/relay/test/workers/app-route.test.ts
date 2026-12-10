@@ -188,7 +188,7 @@ describe('the app’s files', () => {
   });
 });
 
-describe('plug-in frames (PEN-296 T3)', () => {
+describe('plugin frames (PEN-296 T3)', () => {
   const post = (session: PageSession, path: string, body: unknown) =>
     call(path, {
       method: 'POST',

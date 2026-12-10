@@ -16,7 +16,10 @@ export function menuKeyDown(
   event: KeyboardEvent<HTMLElement>,
   close: () => void,
 ): void {
-  const items = [...(container?.querySelectorAll<HTMLElement>(MENU_ITEMS) ?? [])];
+  // Its own items, not those of a flyout open inside it (SubMenu).
+  const items = [...(container?.querySelectorAll<HTMLElement>(MENU_ITEMS) ?? [])].filter(
+    (item) => item.parentElement?.closest('[role="menu"]') === container,
+  );
   const at = items.indexOf(document.activeElement as HTMLElement);
   const move = (index: number) => {
     event.preventDefault();

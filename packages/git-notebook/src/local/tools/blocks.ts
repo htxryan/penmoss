@@ -1,9 +1,9 @@
 /**
- * Agent tools for a plug-in's block type (PEN-296 T5, P10): from each block type that is on, the
+ * Agent tools for a plugin's block type (PEN-296 T5, P10): from each block type that is on, the
  * host makes `read_<id>` (a note's blocks of the type, or one's source), `create_<id>` (a new
  * block from its source) and `update_<id>` (a block's new source), named by the block's id
- * (`create_excalidraw`), with its guide for agents; and the plug-in's own tools for the block.
- * No plug-in code runs here: a block's picture is drawn by the host's `render`, else linked as
+ * (`create_excalidraw`), with its guide for agents; and the plugin's own tools for the block.
+ * No plugin code runs here: a block's picture is drawn by the host's `render`, else linked as
  * the placeholder every app redraws.
  */
 import type { BlockPicture } from '../blocks';
@@ -33,7 +33,7 @@ export interface BlockToolSpec {
   readonly guide: string | null;
   readonly shipped: boolean;
   readonly notebooks: readonly string[] | null;
-  /** The plug-in's tools for the block; one that writes gives the new source. */
+  /** The plugin's tools for the block; one that writes gives the new source. */
   readonly code: readonly CodeToolSpec<BlockToolInput, string>[];
   /** Draws a block from its source here, or null (the placeholder is linked). */
   readonly render?: (source: string) => Promise<BlockPicture | null>;

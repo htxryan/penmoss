@@ -1,5 +1,5 @@
 /**
- * The Android plug-in page (PEN-296 T4, P6): a plug-in's item in a WebView of its own, fed by the
+ * The Android plugin page (PEN-296 T4, P6): a plugin's item in a WebView of its own, fed by the
  * app over `penmossNative`. Loaded from the APK through WebViewAssetLoader beside the editor page.
  */
 import '@penmoss/ui/app/theme/defaults.css';
@@ -17,7 +17,7 @@ const port = (window as unknown as { penmossNative?: NativePort }).penmossNative
 
 function element(id: string): HTMLElement {
   const found = document.getElementById(id);
-  if (!found) throw new Error(`The plug-in page has no #${id}`);
+  if (!found) throw new Error(`The plugin page has no #${id}`);
   return found;
 }
 

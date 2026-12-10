@@ -52,7 +52,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ===============================================================================================
-Excalidraw 0.18.1 (https://excalidraw.com): the drawing editor of the Excalidraw plug-in
+Excalidraw 0.18.1 (https://excalidraw.com): the drawing editor of the Excalidraw plugin
 Package: @excalidraw/excalidraw
 
 MIT License
@@ -78,7 +78,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ===============================================================================================
-Excalidraw's fonts: the fonts of the Excalidraw plug-in's drawings
+Excalidraw's fonts: the fonts of the Excalidraw plugin's drawings
 
 Eight are under the SIL Open Font License 1.1, copied once below their copyright notices; Comic
 Shanns is under the MIT License, after it. Liberation Sans is the 2.1.5 release, in place of the

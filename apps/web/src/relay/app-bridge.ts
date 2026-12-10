@@ -307,7 +307,7 @@ export function appDesktop(options: Options): PenmossDesktop {
     git,
     ...(analytics ? { analytics } : {}),
     clip,
-    // Plug-in frames (PEN-296 T3): the relay signs each frame's grant and serves its runner.
+    // Plugin frames (PEN-296 T3): the relay signs each frame's grant and serves its runner.
     frames: {
       sign: async (request) => {
         try {
