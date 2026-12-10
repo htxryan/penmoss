@@ -17,9 +17,9 @@ async function startPage(ui?: { openLink: (url: string) => void }) {
           return () => undefined;
         },
       }) as unknown as ReturnType<FramePlatform['host']>,
-    sign: async () => ({ url: 'https://frames.example/run', token: 't' }),
+    sign: () => Promise.resolve({ url: 'https://frames.example/run', token: 't' }),
     theme: () => ({}) as ReturnType<FramePlatform['theme']>,
-    attachment: async () => null,
+    attachment: () => Promise.resolve(null),
   };
   const frames = pageFrames({
     platform,

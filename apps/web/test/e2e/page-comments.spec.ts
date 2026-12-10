@@ -1,9 +1,8 @@
 /**
- * Comments on a page (PEN-297 T8), on the web and the Mac: Add Page Comment for the page as a
- * whole; lines selected in Source and Comment; Comment on an Element, picked on the preview. The
- * Comments panel names each thread's place ("app.js, lines 2–3", "Element: “Rain This Week”"),
- * follows edits around it, shows it when chosen (the lines selected, the element outlined), and
- * a marker in Source's gutter shows its thread. Deleted lines leave the quote, struck out.
+ * Comments on a page (PEN-297 T8, PEN-334), on the web and the Mac: Add Page Comment for the
+ * page as a whole, and Comment on an Element, picked on the page. The Comments panel names each
+ * thread's place ("Element: “Rain This Week”") and outlines its element when chosen. A page has
+ * no Source since PEN-334, so no lines to comment on.
  */
 import { expect, type Page, test } from './fixtures';
 import { collectErrors } from './support/app';
@@ -76,59 +75,6 @@ test('Add Page Comment writes a thread on the page as a whole', async ({ page })
   expect(errors).toEqual([]);
 });
 
-test('lines selected in Source get a thread that follows edits, a marker and a reveal', async ({
-  page,
-}) => {
-  const errors = collectErrors(page);
-  await openPage(page);
-  await viewer(page).locator('[data-testid="page-file-tab"][data-path="app.js"]').click();
-  const content = viewer(page).locator('.cm-content');
-  await expect(content).toContainText('fetchForecast');
-  // Lines 2 and 3: from the start of line 2, down a line.
-  await content.locator('.cm-line').nth(1).click();
-  await page.keyboard.press('Home');
-  await page.keyboard.press('Shift+ArrowDown');
-  await page.keyboard.press('Shift+End');
-  await viewer(page).getByTestId('page-comment-lines').click();
-
-  const draft = panel(page).getByTestId('comment-item-draft');
-  await expect(draft).toContainText('app.js, lines 2–3');
-  await expect(draft).toContainText('fetchForecast(city, days);');
-  await send(page, 'Ask for seven days?');
-  const place = panel(page).getByTestId('comment-place');
-  await expect(place).toContainText('app.js, lines 2–3');
-  await expect(viewer(page).getByTestId('page-comment-marker')).toHaveCount(1);
-
-  // Lines typed above it: the thread moves down with its lines.
-  await content.locator('.cm-line').first().click();
-  await page.keyboard.press('Home');
-  await page.keyboard.type('// Weather\n');
-  await expect(place).toContainText('app.js, lines 3–4');
-
-  // Its marker shows the thread; its place shows its lines, selected.
-  await panel(page).getByRole('button', { name: 'Resolved' }).click();
-  await viewer(page).getByTestId('page-comment-marker').click();
-  await expect(panel(page).getByRole('button', { name: /^Open/ })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
-  await content.locator('.cm-line').first().click();
-  await place.click();
-  await expect(viewer(page).locator('.cm-activeLine')).toContainText('fetchForecast');
-  await expect(viewer(page).locator('.cm-selectionBackground').first()).toBeVisible();
-
-  // Its lines deleted: the quote stays, struck out.
-  await content.click();
-  await page.keyboard.press('ControlOrMeta+A');
-  await page.keyboard.type('function draw() {}\ndraw();\n');
-  await expect(panel(page).getByTestId('comment-orphaned')).toContainText(
-    'app.js: the lines this was on were deleted',
-  );
-  await expect(panel(page).getByTestId('comment-orphaned').locator('s')).toContainText('Austin');
-  await expect(viewer(page).getByTestId('page-comment-marker')).toHaveCount(0);
-  expect(errors).toEqual([]);
-});
-
 test('Comment on an Element picks one on the preview and outlines it when shown', async ({
   page,
 }) => {
@@ -152,9 +98,6 @@ test('Comment on an Element picks one on the preview and outlines it when shown'
   await expect(draft).toContainText('Element: “Rain This Week”');
   await send(page, 'Make it bigger.');
   await expect(panel(page).getByTestId('comment-place')).toHaveText('Element: “Rain This Week”');
-  // Its tag is on line 2 of index.html: the marker is there.
-  await expect(viewer(page).locator('.cm-content')).toContainText('<main>');
-  await expect(viewer(page).getByTestId('page-comment-marker')).toHaveCount(1);
   // The heading is still a heading: the click picked it and went no further.
   await expect(heading).toBeVisible();
   await expect(preview(page).locator('[data-penmoss="outline"]')).toHaveCount(0);

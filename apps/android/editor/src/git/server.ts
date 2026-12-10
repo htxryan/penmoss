@@ -33,6 +33,8 @@ import {
   templateFiles,
   pageBaseOf,
   parseStates,
+  foldersToCopy,
+  type NotebookPluginSource,
 } from '@penmoss/plugins';
 import type { PropertyValue } from '@penmoss/core/properties';
 import { isNotebookSetting } from '@penmoss/core/settings';
@@ -545,6 +547,48 @@ export class LocalServer {
         }
         const files = await this.engine.pluginBundle(folder);
         return done({ files: [...files].map(([path, bytes]) => [path, toBase64(bytes)]) });
+      }
+      // Same Plugins in Every Notebook (PEN-338): the primary's folders as read at its head; which
+      // of them another notebook lacks or holds otherwise; and one put in it, pushed at once.
+      case 'pluginSources':
+        return done({ sources: await this.engine.notebookPlugins() });
+      case 'pluginFoldersToCopy': {
+        const from = Array.isArray(args['sources'])
+          ? args['sources'].filter(
+              (each): each is NotebookPluginSource =>
+                !!each &&
+                typeof each === 'object' &&
+                typeof (each as NotebookPluginSource).folder === 'string' &&
+                (typeof (each as NotebookPluginSource).manifest === 'string' ||
+                  (each as NotebookPluginSource).manifest === null),
+            )
+          : [];
+        return done({ folders: foldersToCopy(from, await this.engine.notebookPlugins()) });
+      }
+      case 'putPluginFolder': {
+        const folder = args['folder'];
+        const files = args['files'];
+        if (typeof folder !== 'string' || !/^[a-z0-9][a-z0-9._-]{0,63}$/.test(folder)) {
+          return refusal(400, 'invalid_request', 'folder must be a plugin folder');
+        }
+        if (!Array.isArray(files)) return refusal(400, 'invalid_request', 'files must be a list');
+        const map = new Map<string, Uint8Array>();
+        for (const each of files) {
+          if (!Array.isArray(each) || typeof each[0] !== 'string' || typeof each[1] !== 'string') {
+            return refusal(400, 'invalid_request', 'each file is [path, base64]');
+          }
+          map.set(each[0], fromBase64(each[1]));
+        }
+        try {
+          await this.engine.setPluginFolder(folder, map);
+        } catch (error) {
+          return refusal(
+            409,
+            'plugin_not_copied',
+            error instanceof Error ? error.message : String(error),
+          );
+        }
+        return done({});
       }
       // Rename… on a plugin's item (PEN-296).
       case 'renameItem': {

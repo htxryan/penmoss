@@ -233,6 +233,54 @@ test('Remove… asks first, then takes the plugin’s folder out of the notebook
   expect(errors).toEqual([]);
 });
 
+test('Same Plugins in Every Notebook gives every notebook the primary’s plugins (PEN-338)', async ({
+  page,
+  host,
+}) => {
+  test.setTimeout(120_000);
+  const errors = collectErrors(page);
+  const work = await host.seed({ name: 'Work', folders: ['Clients'] });
+  await open(page);
+  await page.goto('/settings/plugins');
+  const settings = page.getByTestId('plugins-settings');
+  const groups = settings.getByTestId('plugins-notebook');
+  // Off: each notebook's own, and only the first holds Timeline.
+  await expect(groups).toHaveCount(2);
+  await expect(groups.nth(1).getByTestId('plugin-row-com.example.timeline')).toHaveCount(0);
+  const same = settings.getByTestId('plugins-same');
+  await expect(same).not.toBeChecked();
+  await expect(settings.getByTestId('plugins-same-row')).toContainText(
+    'Every notebook uses Notes’s plugins',
+  );
+
+  // On: one group, every notebook's; Timeline turned on there is on in Work too.
+  await same.click();
+  await expect(same).toBeChecked();
+  await expect(groups).toHaveCount(1);
+  await expect(settings.getByRole('heading', { name: 'Every Notebook' })).toBeVisible();
+  const timeline = groups.getByTestId('plugin-row-com.example.timeline');
+  await timeline.getByTestId('plugin-switch').click();
+  await page
+    .getByRole('dialog', { name: 'Turn On Timeline?' })
+    .getByRole('button', { name: 'Turn On' })
+    .click();
+  await expect(timeline.getByTestId('plugin-switch')).toBeChecked();
+  if (process.env['PENMOSS_EVIDENCE']) {
+    await page.screenshot({ path: `${process.env['PENMOSS_EVIDENCE']}/same-plugins.png` });
+  }
+  // Work's repository gets Timeline's folder; Pages and Timeline are on in Work.
+  await expect
+    .poll(() => remoteFiles(host, work.remote), { timeout: 40_000 })
+    .toContain('.penmoss/plugins/timeline/penmoss-plugin.json');
+  await same.click();
+  await expect(groups).toHaveCount(2);
+  const inWork = groups.nth(1).getByTestId('plugin-row-com.example.timeline');
+  await expect(inWork.getByTestId('plugin-switch')).toBeChecked({ timeout: 40_000 });
+  // The broken folder isn't copied, and nothing was taken out of Work.
+  expect(remoteFiles(host, work.remote)).not.toContain('.penmoss/plugins/odd/penmoss-plugin.json');
+  expect(errors).toEqual([]);
+});
+
 test('the production build shows a page in Pages’ frames under the app’s CSP', async ({
   browser,
   host,

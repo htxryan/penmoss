@@ -264,7 +264,12 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   // Plugins (PEN-296): Pages' row, in every notebook.
   at('plugins')('Pages', {
     help: 'Small web apps in your notebook, made with your agents',
-    aliases: ['plugins', 'plugins', 'extensions', 'web app', 'artifact', 'page', 'turn off'],
+    aliases: ['plugins', 'plug-ins', 'extensions', 'web app', 'artifact', 'page', 'turn off'],
+  }),
+  // Same Plugins in Every Notebook (PEN-338): this Mac's, shown with more than one notebook.
+  at('plugins')('Same Plugins in Every Notebook', {
+    help: 'Every notebook uses the primary notebook’s plugins',
+    aliases: ['sync plugins', 'all notebooks', 'between notebooks', 'primary notebook'],
   }),
   // Install from GitHub… and Check for Updates (PEN-296 T9).
   at('plugins')('From GitHub', {

@@ -49,6 +49,10 @@ import type {
   MenuBarPin,
   MenuCommandEvent,
   PageEvent,
+  PageFolderApp,
+  PageFolderApps,
+  PageFolderChange,
+  PageFolderOpened,
   PluginOrigin,
   RepoFolders,
   RepoList,
@@ -282,6 +286,16 @@ interface Invokes {
   >;
   analyticsShowLogFile: Call<[], boolean | null>;
   analyticsReportLogs: Call<[names: readonly string[]], ReportLogs | null>;
+  // A page's folder (PEN-334, PEN-333): Open In… and Launch Claude Code.
+  pageFolderOpen: Call<
+    [key: string, title: string, files: readonly PageFolderChange[]],
+    PageFolderOpened | null
+  >;
+  pageFolderWrite: Call<[key: string, changes: readonly PageFolderChange[]], boolean>;
+  pageFolderClose: Call<[key: string], boolean>;
+  pageFolderApps: Call<[], PageFolderApps | null>;
+  pageFolderOpenIn: Call<[key: string, using: PageFolderApp, entry: string], boolean>;
+  pageFolderLaunch: Call<[key: string, terminal: string, context: string], boolean>;
 }
 
 export type InvokeName = keyof Invokes;
@@ -478,6 +492,24 @@ export const INVOKE = {
   analyticsSetLimits: { channel: 'penmoss:analytics:set-limits', from: 'main' },
   analyticsShowLogFile: { channel: 'penmoss:analytics:show-log-file', from: 'window' },
   analyticsReportLogs: { channel: 'penmoss:analytics:report-logs', from: 'window' },
+  // A page's folder (PEN-334, PEN-333): kept in step by the window that opened it; opening it in
+  // an app, or a terminal running Claude Code, needs a click.
+  pageFolderOpen: { channel: 'penmoss:page-folder:open', from: 'window' },
+  pageFolderWrite: { channel: 'penmoss:page-folder:write', from: 'window' },
+  pageFolderClose: { channel: 'penmoss:page-folder:close', from: 'window' },
+  pageFolderApps: { channel: 'penmoss:page-folder:apps', from: 'window' },
+  pageFolderOpenIn: {
+    channel: 'penmoss:page-folder:open-in',
+    from: 'window',
+    gesture: { refused: false },
+    refused: false,
+  },
+  pageFolderLaunch: {
+    channel: 'penmoss:page-folder:launch',
+    from: 'window',
+    gesture: { refused: false },
+    refused: false,
+  },
 } as const satisfies { readonly [K in InvokeName]: InvokeRule<InvokeResult<K>> };
 
 /** Every message a page sends main with no answer (`ipcRenderer.send`, `ipcMain.on`). */
@@ -535,6 +567,8 @@ export interface Events {
   analyticsChanged: DesktopAnalyticsStatus;
   /** An AI provider's key or sign-in changed (PEN-161): read the status again. */
   aiChanged: undefined;
+  /** An edit saved in a page's folder (PEN-334), to the window that opened it. */
+  pageFolderChanged: { readonly key: string; readonly changes: readonly PageFolderChange[] };
 }
 
 export type EventName = keyof Events;
@@ -554,6 +588,7 @@ export const EVENT = {
   gitChanged: 'penmoss:git:changed',
   analyticsChanged: 'penmoss:analytics:changed',
   aiChanged: 'penmoss:ai:changed',
+  pageFolderChanged: 'penmoss:page-folder:changed',
 } as const satisfies { readonly [K in EventName]: string };
 
 /** The argument that tells the preload which window it is in. */

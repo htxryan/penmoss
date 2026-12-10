@@ -93,6 +93,20 @@ interface PenmossApi {
     suspend fun pluginBundle(folder: String): kotlinx.serialization.json.JsonArray =
         throw UnsupportedOperationException("pluginBundle")
 
+    /**
+     * Same Plugins in Every Notebook (PEN-338): the notebook's `.penmoss/plugins` folders as read
+     * at its head (each `folder`, `manifest` and `origin`); which of another notebook's [sources]
+     * this one lacks or holds otherwise; and a folder's [files] (as [pluginBundle] gives them) put
+     * in this notebook, pushed at once.
+     */
+    suspend fun pluginSources(): kotlinx.serialization.json.JsonArray = throw UnsupportedOperationException("pluginSources")
+
+    suspend fun pluginFoldersToCopy(sources: kotlinx.serialization.json.JsonArray): List<String> =
+        throw UnsupportedOperationException("pluginFoldersToCopy")
+
+    suspend fun putPluginFolder(folder: String, files: kotlinx.serialization.json.JsonArray): Unit =
+        throw UnsupportedOperationException("putPluginFolder")
+
     /** Renames a plugin's item (PEN-296). */
     suspend fun renameItem(id: String, title: String): Unit = throw UnsupportedOperationException("renameItem")
 

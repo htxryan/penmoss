@@ -14,16 +14,20 @@
       "storage": "files",
       "extension": "page",
       "viewer": "viewer.html",
-      "new": { "title": "New Page…", "templates": "templates" },
-      "agentGuide": "guide.md",
-      "views": [
-        { "id": "preview", "title": "Preview" },
-        { "id": "both", "title": "Side by Side", "wide": true },
-        { "id": "source", "title": "Source" }
-      ]
+      "new": {
+        "title": "New Page…",
+        "templates": "templates"
+      },
+      "agentGuide": "guide.md"
     }
   ],
-  "commands": [{ "id": "comment-element", "title": "Comment on an Element", "when": "kind:page" }],
+  "commands": [
+    {
+      "id": "comment-element",
+      "title": "Comment on an Element",
+      "when": "kind:page"
+    }
+  ],
   "tools": [
     {
       "name": "check_page",
@@ -31,5 +35,8 @@
       "module": "tools/check.js"
     }
   ],
-  "permissions": ["comments", "contentFrames"]
+  "permissions": [
+    "comments",
+    "contentFrames"
+  ]
 }

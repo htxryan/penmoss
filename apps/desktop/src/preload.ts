@@ -307,6 +307,16 @@ const api = {
   stored: (ids) => send('stored', Array.isArray(ids) ? ids : null),
   onOpenPath: (listener) => on('openPath', listener),
   // Web clips (PEN-213): main fetches the page, its pictures and a screenshot.
+  pageFolder: {
+    open: (key, title, files) => invoke('pageFolderOpen', String(key), String(title), files),
+    write: (key, changes) => invoke('pageFolderWrite', String(key), changes),
+    close: (key) => invoke('pageFolderClose', String(key)),
+    apps: () => invoke('pageFolderApps'),
+    openIn: (key, using, entry) => invoke('pageFolderOpenIn', String(key), using, String(entry)),
+    launch: (key, terminal, context) =>
+      invoke('pageFolderLaunch', String(key), String(terminal), String(context)),
+    onChanged: (listener) => on('pageFolderChanged', (event) => listener(event)),
+  },
   clip: {
     page: (url) => invoke('clipPage', String(url)),
     picture: (url) => invoke('clipPicture', String(url)),

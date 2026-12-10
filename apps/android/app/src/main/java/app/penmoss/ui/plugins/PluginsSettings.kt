@@ -59,10 +59,35 @@ internal fun PluginsSettingsRoute(host: SettingsHost, onBack: () -> Unit) {
         }
     }
     var said by remember { mutableStateOf<Said?>(null) }
+    // Same Plugins in Every Notebook (PEN-338): on, the primary's plugins are every notebook's.
+    val same = hub?.samePlugins?.collectAsStateWithLifecycle()?.value ?: false
+    val primaryId = remember(list) { hub?.journal() }
+    val primary = graphs.firstOrNull { it.localId == primaryId } ?: graphs.firstOrNull()
+    val several = graphs.size > 1
+    val every = same && several && primary != null
+    val shown = if (every) listOfNotNull(primary) else graphs
     SectionScreen("Plugins", onBack) {
         Column(Modifier.fillMaxWidth().testTag("pluginsSettings")) {
             if (graphs.isEmpty()) Help("No notebooks here yet.")
-            for (graph in graphs) NotebookPlugins(graph, host.device, named = graphs.size > 1, watched = graph !== host.notebook) { said = it }
+            if (several && hub != null && primary != null) {
+                app.penmoss.ui.common.Toggle(
+                    "Same Plugins in Every Notebook",
+                    "Every notebook uses ${primary.name}’s plugins",
+                    same,
+                    enabled = true,
+                    "pluginsSame",
+                    Modifier.settingRow(settingId("Same Plugins in Every Notebook")),
+                    event = "settings.plugins.same-everywhere",
+                    headline = { app.penmoss.ui.settings.DeviceOnlyHeadline(it) },
+                    onChange = hub::setSamePlugins,
+                )
+            }
+            for (graph in shown) {
+                NotebookPlugins(graph, host.device, named = several, every = every, watched = graph !== host.notebook) {
+                    said = it
+                    hub?.pluginsChanged()
+                }
+            }
             Help("Plugins in a notebook’s .penmoss/plugins folder show here on every device, each off until turned on.", Modifier.padding(top = 8.dp, bottom = 24.dp))
             said?.let { Help(it.text, Modifier.testTag("pluginsSaid")) }
         }
@@ -70,7 +95,7 @@ internal fun PluginsSettingsRoute(host: SettingsHost, onBack: () -> Unit) {
 }
 
 @Composable
-private fun NotebookPlugins(graph: NotebookGraph, device: app.penmoss.DeviceGraph, named: Boolean, watched: Boolean, say: (Said) -> Unit) {
+private fun NotebookPlugins(graph: NotebookGraph, device: app.penmoss.DeviceGraph, named: Boolean, every: Boolean, watched: Boolean, say: (Said) -> Unit) {
     DisposableEffect(graph, watched) {
         // Another notebook's engine page stays open while its plugins show (as rememberPrimary).
         val release = if (watched) graph.sync.watch() else null
@@ -101,7 +126,7 @@ private fun NotebookPlugins(graph: NotebookGraph, device: app.penmoss.DeviceGrap
             },
         )
     }
-    GroupTitle(if (named) graph.name else "In This Notebook", deviceOnly = true)
+    GroupTitle(if (every) "Every Notebook" else if (named) graph.name else "In This Notebook", deviceOnly = true)
     val summary = state.summary
     LaunchedEffect(summary, justInstalled) {
         val id = justInstalled ?: return@LaunchedEffect

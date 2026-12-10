@@ -1,5 +1,6 @@
 import { buildTree } from '@penmoss/core/workspace';
 import { useSettingsInStep } from '../sources/settings-in-step';
+import { useSamePlugins } from '../plugins/same-plugins';
 import { openLightboxNow, setLightboxHooks } from '@penmoss/editor';
 import { TrashedToast } from '../trash/TrashedToast';
 import { showToast } from '../toasts/toasts';
@@ -195,6 +196,8 @@ export function CommandOverlays({ currentNoteId }: { currentNoteId: string | nul
   const settingsWorkspace = sourcesState.journal.workspace;
   // The other notebooks' settings in step with the primary's, when this Mac chose so (A1137).
   useSettingsInStep(sourcesState);
+  // Their plugins the primary's, when this Mac chose so (PEN-338).
+  useSamePlugins(sourcesState);
   // "Toggle Symbol ★": the symbol commands are titled by the person's glyphs (A940).
   useSymbolCommandTitles(commands, settingsWorkspace);
   const search = useSourcesSearch(sourcesState);

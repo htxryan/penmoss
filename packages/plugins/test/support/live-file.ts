@@ -1,5 +1,6 @@
 /**
- * One file open in the Source editor, edited live with others and agents (PEN-297 T6). The host
+ * A reference client of the live-files API (A1869): one file open in an editor, edited live with
+ * others and agents (PEN-297 T6; Pages' Source used it until PEN-334). The host
  * holds the truth (the item's Yjs) and numbers each change to the file; this side sends its own
  * changes against the number it has seen, one batch at a time, and maps everything it hasn't
  * sent yet over each change it hears, so nobody's typing is lost or doubled.

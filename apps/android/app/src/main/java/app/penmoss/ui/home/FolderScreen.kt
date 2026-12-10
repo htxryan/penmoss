@@ -78,7 +78,7 @@ fun FolderScreen(
     onNewFolder: () -> Unit = {},
     /** Makes a base filtered to this folder (PEN-27). */
     onNewBase: () -> Unit = {},
-    /** New <Kind> Here… for each kind a plugin on here makes (PEN-296). */
+    /** New’s <Kind>… for each kind a plugin on here makes (PEN-296, PEN-341). */
     newItems: List<app.penmoss.engine.api.PluginKindSummary> = emptyList(),
     onNewItem: (app.penmoss.engine.api.PluginKindSummary) -> Unit = {},
     /** Renames, moves or deletes this folder (T40 P4, NT3–NT5). */

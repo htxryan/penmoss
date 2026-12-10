@@ -233,6 +233,8 @@ class DeviceGraph(
                 kotlinx.coroutines.coroutineScope {
                     // Keep Settings in Step (A1137; PEN-148): the primary's changes go to the others.
                     launch { hub.keepInStep(journal) }
+                    // Same Plugins in Every Notebook (PEN-338): the primary's plugins go to the others.
+                    launch { hub.keepPluginsSame(journal) }
                     follower.follow()
                 }
             }

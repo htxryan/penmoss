@@ -210,7 +210,6 @@ export function SubMenu({
   readonly 'data-event': string;
 }) {
   const [open, setOpen] = useState(false);
-  const [flip, setFlip] = useState(false);
   const item = useRef<HTMLButtonElement>(null);
   const flyout = useRef<HTMLDivElement>(null);
   const id = useId();
@@ -228,12 +227,9 @@ export function SubMenu({
   };
   // Kept in the window: it opens to the left when the right has no room.
   useLayoutEffect(() => {
-    if (!open || !flyout.current) return;
-    const box = flyout.current.getBoundingClientRect();
-    if (box.right > window.innerWidth - 4 && !flip) setFlip(true);
-  }, [open, flip]);
-  useEffect(() => {
-    if (!open) setFlip(false);
+    const box = flyout.current;
+    if (!open || !box) return;
+    if (box.getBoundingClientRect().right > window.innerWidth - 4) box.dataset['flip'] = '';
   }, [open]);
   return (
     <div
@@ -277,7 +273,6 @@ export function SubMenu({
           className="menu menu-flyout"
           role="menu"
           aria-label={label}
-          data-flip={flip ? '' : undefined}
           data-testid={testId ? `${testId}-flyout` : undefined}
           onKeyDown={(key) => {
             key.stopPropagation();

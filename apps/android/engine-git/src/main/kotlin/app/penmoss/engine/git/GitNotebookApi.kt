@@ -201,6 +201,21 @@ class GitNotebookApi(
         (call("pluginBundle") { put("folder", folder) }.value as? JsonObject)?.get("files") as? JsonArray
             ?: JsonArray(emptyList())
 
+    override suspend fun pluginSources(): JsonArray =
+        (call("pluginSources", JsonObject(emptyMap())).value as? JsonObject)?.get("sources") as? JsonArray ?: JsonArray(emptyList())
+
+    override suspend fun pluginFoldersToCopy(sources: JsonArray): List<String> =
+        ((call("pluginFoldersToCopy") { put("sources", sources) }.value as? JsonObject)?.get("folders") as? JsonArray)
+            ?.mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content }
+            .orEmpty()
+
+    override suspend fun putPluginFolder(folder: String, files: JsonArray) {
+        call("putPluginFolder") {
+            put("folder", folder)
+            put("files", files)
+        }
+    }
+
     override suspend fun renameItem(id: String, title: String) {
         call("renameItem") {
             put("id", id)

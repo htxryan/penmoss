@@ -44,6 +44,7 @@ import { showToast } from '../toasts/toasts';
 import { trashedNote } from '../trash/trashed';
 import { openNoteWindow } from '../window/open';
 import { PluginFrame } from './frame/PluginFrame';
+import { PageFolderMenu } from './PageFolderMenu';
 import { ItemColumns, type ItemPanelControl } from './ItemPanel';
 import { TurnOnDialog } from './TurnOnDialog';
 import { usePluginRegistry } from './use-plugins';
@@ -283,7 +284,9 @@ function ItemPage({
   const copyAgentReference = useCopyAgentReference();
   const [renaming, setRenaming] = useState(false);
   const [permissions, setPermissions] = useState(false);
-  const notebook = useSource()?.id;
+  const source = useSource();
+  const notebook = source?.id;
+  const pagesPlugin = registry.get(info.pluginId);
   // A page's Page Permissions… (PEN-297 T7): what its page.json asks, allowed here or not.
   const isPage = info.pluginId === PAGES_ID && notebook !== undefined;
   useCommand('note.delete', () => {
@@ -347,6 +350,16 @@ function ItemPage({
           >
             Page Permissions…
           </MenuItem>
+        ) : null}
+        {isPage && source && pagesPlugin && info.manifest ? (
+          <PageFolderMenu
+            source={source}
+            id={id}
+            title={displayTitle(title)}
+            doc={open.replica.doc}
+            plugin={pagesPlugin}
+            kind={info.manifest}
+          />
         ) : null}
         <div className="menu-sep" role="separator" />
         <MenuItem

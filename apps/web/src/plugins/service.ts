@@ -102,6 +102,21 @@ export class PluginService {
     this.write(key, sources.length > 0 ? text : null);
   }
 
+  /** The notebook's plugin folders as last read at its head (Same Plugins, PEN-338). */
+  sourcesOf(notebookId: string): NotebookPluginSource[] {
+    return parseSources(this.read(pluginFoldersKey(notebookId)));
+  }
+
+  /**
+   * Same Plugins in Every Notebook (PEN-338): `to`'s states on this device become `from`'s.
+   * Nothing is written when they already match.
+   */
+  copyStates(from: string, to: string): void {
+    const text = this.read(pluginStateKey(from));
+    if ((this.read(pluginStateKey(to)) ?? null) === (text ?? null)) return;
+    this.write(pluginStateKey(to), text);
+  }
+
   turnOn(notebookId: string, manifest: Manifest): void {
     this.save(notebookId, turnOn(this.states(notebookId), manifest));
   }

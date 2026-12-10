@@ -59,6 +59,7 @@ import { registerFramesIpc } from './ipc/frames';
 import { FRAME_SCHEME, serveFrame } from './frames';
 import { registerAnalyticsIpc } from './ipc/analytics';
 import { registerClipIpc } from './ipc/clip';
+import { registerPageFolderIpc } from './ipc/page-folders';
 import { registerFeedbackIpc } from './ipc/feedback';
 import { registerGitIpc } from './ipc/git';
 import { registerGitHubIpc } from './ipc/github';
@@ -124,6 +125,7 @@ function registerIpc(): void {
   registerUpdatesIpc(ipc);
   registerFeedbackIpc(ipc);
   registerClipIpc(ipc);
+  registerPageFolderIpc(ipc);
   registerAnalyticsIpc(ipc);
   registerAiIpc(ipc);
   registerFramesIpc(ipc);

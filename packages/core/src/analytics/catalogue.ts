@@ -1103,6 +1103,8 @@ export const CLICK_NAMES: readonly string[] = [
   // Settings → Plugins (PEN-296).
   'settings.plugins.toggle',
   'settings.plugins.remove',
+  // Same Plugins in Every Notebook (PEN-338).
+  'settings.plugins.same-everywhere',
   // Install from GitHub… and Check for Updates (PEN-296 T9).
   'settings.plugins.install-from-github',
   'settings.plugins.check-for-updates',
@@ -1266,6 +1268,13 @@ export const CLICK_NAMES: readonly string[] = [
   'page.access.allow',
   'page.access.deny',
   'page.permissions.open',
+  // A page's folder (PEN-334) and Launch Claude Code (PEN-333), on the Mac.
+  'page.open-in',
+  'page.open-in.finder',
+  'page.open-in.vscode',
+  'page.open-in.textedit',
+  'page.launch-claude',
+  'page.launch-claude.terminal',
   'page.permissions.toggle',
   'page.permissions.cancel',
   'page.permissions.save',

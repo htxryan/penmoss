@@ -33,6 +33,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
@@ -426,6 +428,60 @@ class GitNotebookHub(
         inStep.value = on
     }
 
+    private val samePluginsChoice = MutableStateFlow(prefs.getBoolean(SAME_PLUGINS, false))
+
+    /** Same Plugins in Every Notebook (PEN-338): this phone's choice, off until turned on in Plugins. */
+    val samePlugins: StateFlow<Boolean> = samePluginsChoice.asStateFlow()
+
+    fun setSamePlugins(on: Boolean) {
+        prefs.edit { if (on) putBoolean(SAME_PLUGINS, true) else remove(SAME_PLUGINS) }
+        samePluginsChoice.value = on
+    }
+
+    private val pluginChanges = MutableStateFlow(0)
+
+    /** A plugin was installed, updated or removed in a notebook: Same Plugins copies again. */
+    fun pluginsChanged() = pluginChanges.update { it + 1 }
+
+    /**
+     * Same Plugins (PEN-338), as the Mac's `copyPlugins`: [to]'s plugin states on this phone become
+     * [from]'s, then each plugin folder [from] holds that [to] lacks or holds otherwise is copied
+     * in, pushed at once. Nothing is removed from [to]. Answers the folders copied.
+     */
+    suspend fun copyPlugins(from: NotebookGraph, to: NotebookGraph): List<String> = withContext(Dispatchers.IO) {
+        to.store.settings.keepPluginStates(from.store.settings.pluginStatesNow())
+        val folders = to.api.pluginFoldersToCopy(from.api.pluginSources())
+        for (folder in folders) to.api.putPluginFolder(folder, from.api.pluginBundle(folder))
+        folders
+    }
+
+    /**
+     * While Same Plugins is on, the [primary]'s plugins go to every other notebook: once when it is
+     * turned on or a notebook is added, then a moment after each change of the primary's plugin
+     * states (Turn On, Turn Off) or its folders ([pluginsChanged]). A copy that fails is left for
+     * the next.
+     */
+    @OptIn(kotlinx.coroutines.FlowPreview::class)
+    suspend fun keepPluginsSame(primary: NotebookGraph) {
+        val others = list.map { views -> views.map { it.localId }.filter { it != primary.localId } }
+        samePluginsChoice.collectLatest { on ->
+            if (!on) return@collectLatest
+            combine(primary.store.settings.observePluginStates(), others, pluginChanges) { _, ids, _ -> ids }
+                .debounce(SettingsCopy.IN_STEP_DELAY_MS)
+                .collectLatest { ids ->
+                    for (id in ids) {
+                        try {
+                            copyPlugins(primary, graph(id))
+                        } catch (error: kotlinx.coroutines.CancellationException) {
+                            throw error
+                        } catch (error: Throwable) {
+                            app.penmoss.log.PenmossLog.warn("PenmossGit", "Same Plugins could not copy", error)
+                        }
+                    }
+                }
+        }
+    }
+
     /**
      * A notebook's settings now (its device map as its page holds it, and its own as its last
      * pass read them, a pass running first if none has); null while they cannot be read.
@@ -768,6 +824,7 @@ class GitNotebookHub(
         private const val SCHEDULED = "background.scheduled"
         private const val BACKGROUND_EVERY = "background.everyMin"
         private const val IN_STEP = "settingsInStep"
+        private const val SAME_PLUGINS = "samePlugins"
 
         /** At most this many device settings in one change, as the notes server takes them. */
         private const val DEVICE_PER_CHANGE = 50

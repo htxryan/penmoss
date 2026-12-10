@@ -26,14 +26,19 @@ import type { GitSource } from '../sources/git-source';
 import { desktop } from '../desktop/bridge';
 import { InstallFromGitHub, type InstallStart } from './InstallFromGitHub';
 import { plugins } from './service';
+import { setSamePlugins, useSamePluginsChoice } from './same-plugins';
 import { TurnOnDialog } from './TurnOnDialog';
 import { usePluginRegistry } from './use-plugins';
 import './plugins.css';
 
 export function PluginsSettings({ item }: { readonly item?: string | undefined }) {
   const id = useId();
-  const all = useAllSources().all;
-  const sources = item ? all.filter((source) => source.id === item) : all;
+  const { all, journal } = useAllSources();
+  const same = useSamePluginsChoice();
+  const several = all.length > 1;
+  // Same Plugins (PEN-338): the primary's plugins are every notebook's, so they alone show.
+  const shown = same && several && journal ? [journal] : all;
+  const sources = item ? shown.filter((source) => source.id === item) : shown;
   return (
     <section
       className="settings-section"
@@ -41,23 +46,61 @@ export function PluginsSettings({ item }: { readonly item?: string | undefined }
       data-testid="plugins-settings"
     >
       <SettingsHeader id={`${id}-h`} title="Plugins" />
+      {several && journal ? <SamePluginsRow primary={journal} on={same} /> : null}
       {sources.length === 0 ? (
         <p className="muted">{item ? 'That notebook isn’t here.' : 'No notebooks here yet.'}</p>
       ) : (
         sources.map((source) => (
-          <NotebookPlugins key={source.id} source={source} named={all.length > 1} />
+          <NotebookPlugins
+            key={source.id}
+            source={source}
+            named={several}
+            every={same && several}
+          />
         ))
       )}
     </section>
   );
 }
 
+/**
+ * Same Plugins in Every Notebook (PEN-338), this Mac's choice: on, every notebook takes the
+ * primary's plugins; off, each notebook's are set on their own.
+ */
+function SamePluginsRow({ primary, on }: { readonly primary: GitSource; readonly on: boolean }) {
+  const id = useId();
+  const name = useGitInfo(primary).name;
+  return (
+    <div className="settings-group">
+      <SettingRow
+        setting={settingId('Same Plugins in Every Notebook')}
+        label="Same Plugins in Every Notebook"
+        labelFor={`${id}-same`}
+        help={`Every notebook uses ${name}’s plugins`}
+        testId="plugins-same-row"
+        scope
+      >
+        <Switch
+          id={`${id}-same`}
+          checked={on}
+          data-event="settings.plugins.same-everywhere"
+          data-testid="plugins-same"
+          onChange={(event) => setSamePlugins(event.target.checked)}
+        />
+      </SettingRow>
+    </div>
+  );
+}
+
 function NotebookPlugins({
   source,
   named,
+  every,
 }: {
   readonly source: GitSource;
   readonly named: boolean;
+  /** Same Plugins is on: this, the primary's, is every notebook's (PEN-338). */
+  readonly every: boolean;
 }) {
   const info = useGitInfo(source);
   const registry = usePluginRegistry(source.id);
@@ -99,7 +142,13 @@ function NotebookPlugins({
   return (
     <div data-testid="plugins-notebook" data-notebook={source.id}>
       <GroupHead scope id={headId}>
-        {named ? <span data-user-text="">{info.name}</span> : 'In This Notebook'}
+        {every ? (
+          'Every Notebook'
+        ) : named ? (
+          <span data-user-text="">{info.name}</span>
+        ) : (
+          'In This Notebook'
+        )}
       </GroupHead>
       <div className="settings-group" role="group" aria-labelledby={headId}>
         {registry.plugins.map((plugin) => (

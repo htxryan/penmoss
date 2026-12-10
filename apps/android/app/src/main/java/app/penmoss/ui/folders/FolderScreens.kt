@@ -118,7 +118,7 @@ fun FolderSheet(
     onNewNoteHere: (() -> Unit)? = null,
     /** Makes a base filtered to this folder and opens it (PEN-27); none offered when null. */
     onNewBaseHere: (() -> Unit)? = null,
-    /** New <Kind> Here… for each kind a plugin on here makes (PEN-296). */
+    /** New’s <Kind>… for each kind a plugin on here makes (PEN-296, PEN-341). */
     newItems: List<app.penmoss.engine.api.PluginKindSummary> = emptyList(),
     onNewItemHere: (app.penmoss.engine.api.PluginKindSummary) -> Unit = {},
     /** AI Descriptions for this folder (PEN-161): its setting, and Describe Notes Now. */

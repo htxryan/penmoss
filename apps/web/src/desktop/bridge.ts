@@ -548,6 +548,25 @@ export interface PenmossDesktop {
    * has a web view, a screenshot. Absent on a host that cannot fetch.
    */
   readonly clip?: ClipHost;
+  /**
+   * A page's folder on this Mac (PEN-334, PEN-333): Open In… writes the page's files there and
+   * keeps them in step while the page is open; Launch Claude Code opens a terminal there.
+   */
+  readonly pageFolder?: {
+    open(
+      key: string,
+      title: string,
+      files: readonly PageFolderChange[],
+    ): Promise<PageFolderOpened | null>;
+    write(key: string, changes: readonly PageFolderChange[]): Promise<boolean>;
+    close(key: string): Promise<boolean>;
+    apps(): Promise<PageFolderApps | null>;
+    openIn(key: string, using: PageFolderApp, entry: string): Promise<boolean>;
+    launch(key: string, terminal: string, context: string): Promise<boolean>;
+    onChanged(
+      listener: (event: { readonly key: string; readonly changes: readonly PageFolderChange[] }) => void,
+    ): () => void;
+  };
   readonly capture: {
     /** Hides the capture window (after Escape, or a save: `saved` tells the main window). */
     done(saved: boolean): void;
@@ -909,4 +928,22 @@ export interface DesktopAnalytics {
   showLogFile(): Promise<boolean>;
   /** The logs for a bug report, with `names` (note titles, folders, tags…) scrubbed too. */
   reportLogs(names: readonly string[]): Promise<ReportLogs>;
+}
+
+/** A page's file as it crosses to its folder and back (PEN-334): null bytes, removed. */
+export type PageFolderChange = readonly [path: string, bytes: Uint8Array | null];
+
+/** A page's folder, opened: where it is, and what was saved there while Penmoss was closed. */
+export interface PageFolderOpened {
+  readonly path: string;
+  readonly changes: readonly PageFolderChange[];
+}
+
+/** What opens a page's folder: Finder, VS Code, or TextEdit (its entry file). */
+export type PageFolderApp = 'finder' | 'vscode' | 'textedit';
+
+/** What this Mac has: VS Code, and the terminals Launch Claude Code can start (PEN-333). */
+export interface PageFolderApps {
+  readonly vscode: boolean;
+  readonly terminals: ReadonlyArray<{ readonly id: string; readonly name: string }>;
 }
