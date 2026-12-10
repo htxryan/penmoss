@@ -1,6 +1,6 @@
 /*
  * The drawing editor (PEN-28): Excalidraw over the whole window, under a bar that is the window's
- * title bar while it is open (R2-17, R2-18). A plug-in's block editor (PEN-296 T10) is the same: its frame
+ * title bar while it is open (R2-17, R2-18). A plugin's block editor (PEN-296 T10) is the same: its frame
  * fills the canvas. Above the lightbox and menus, below tooltips.
  */
 .drawing-editor {

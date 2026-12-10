@@ -27,7 +27,7 @@ export const AI_DESCRIPTION_ATTR = 'aiDescription';
 /**
  * What a document is: a note, a daily or weekly note, a base (PEN-27, B3), a saved query over
  * notes whose definition `./base` keeps and which renders as `Name.base`, never as a note, or a
- * plug-in's item (PEN-296, `./item`), `<plugin id>/<kind id>`, rendered as a directory.
+ * plugin's item (PEN-296, `./item`), `<plugin id>/<kind id>`, rendered as a directory.
  */
 export type NoteKind = 'note' | 'daily' | 'weekly' | 'base' | PluginKind;
 

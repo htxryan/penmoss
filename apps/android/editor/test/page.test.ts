@@ -36,7 +36,7 @@ describe('the editor page CSP', () => {
     for (const name of ['worker-src', 'object-src', 'media-src', 'connect-src']) {
       expect(csp.get(name), name).toEqual(["'none'"]);
     }
-    // One frame, a plug-in block's editor (PEN-296 P12): the runner the app serves, never the web.
+    // One frame, a plugin block's editor (PEN-296 P12): the runner the app serves, never the web.
     expect(csp.get('frame-src')).toEqual(['https://penmoss-frame.invalid/frame']);
     expect(csp.get('base-uri')).toEqual(["'none'"]);
     expect(csp.get('form-action')).toEqual(["'none'"]);

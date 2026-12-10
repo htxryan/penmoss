@@ -276,7 +276,7 @@ export abstract class HostBase {
 
   /** Handles one raw message from the app. */
   receive(raw: string): void {
-    // The plug-in messages a block's editor needs (PEN-296 T10): its frames, the plug-ins on.
+    // The plugin messages a block's editor needs (PEN-296 T10): its frames, the plugins on.
     const own = parseToPlugin(raw);
     if (own) {
       this.handlePlugin(own);
@@ -303,7 +303,7 @@ export abstract class HostBase {
     );
   }
 
-  /** A plug-in message from the app; the layers above take the ones they need. */
+  /** A plugin message from the app; the layers above take the ones they need. */
   protected handlePlugin(message: ToPlugin): void {
     void message;
   }

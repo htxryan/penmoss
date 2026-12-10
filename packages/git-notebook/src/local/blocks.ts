@@ -1,5 +1,5 @@
 /**
- * Plug-in blocks in notes, for agents (PEN-296 T5): a block is a picture linked to its source
+ * Plugin blocks in notes, for agents (PEN-296 T5): a block is a picture linked to its source
  * file, both attachments, alone in its paragraph:
  *
  *     [![Excalidraw Diagram](attachments/<sha256>.svg)](attachments/<sha256>.excalidraw)

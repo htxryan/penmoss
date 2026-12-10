@@ -231,13 +231,13 @@ class RoomSyncStore(
 }
 
 /**
- * A `/sync` row's kind, as Room holds it: daily, weekly, base or a plug-in's kind
+ * A `/sync` row's kind, as Room holds it: daily, weekly, base or a plugin's kind
  * (`app.penmoss.pages/page`, PEN-296), else `note` (T40 P5, PEN-27).
  */
 internal fun noteKind(kind: String?): String =
     if (kind == "daily" || kind == "weekly" || kind == BASE_KIND || isPluginKind(kind)) kind!! else "note"
 
-/** Whether [kind] is a plug-in's, `<plugin id>/<kind id>`, as `packages/model/src/plugin-kind.ts` reads it. */
+/** Whether [kind] is a plugin's, `<plugin id>/<kind id>`, as `packages/model/src/plugin-kind.ts` reads it. */
 fun isPluginKind(kind: String?): Boolean =
     kind != null && kind.length <= 120 && PLUGIN_KIND.matches(kind)
 

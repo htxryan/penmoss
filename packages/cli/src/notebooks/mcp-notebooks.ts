@@ -156,14 +156,14 @@ class Slot implements MeaningTarget {
     return this.host.clones.dir(this.entry);
   }
 
-  /** What its plug-ins that are on here add (PEN-296 T5), for agents' tools. */
+  /** What its plugins that are on here add (PEN-296 T5), for agents' tools. */
   plugins(
     file: PluginStatesFile,
     notebooks: readonly string[] | null,
     shippedPlugins: string | undefined,
   ): Promise<NotebookAgentSpecs> {
     const id = this.entry.notebookId ?? this.entry.localId;
-    return this.exclusive('penmoss mcp (plug-ins)', async (current) =>
+    return this.exclusive('penmoss mcp (plugins)', async (current) =>
       notebookPlugins(current.engine, await file.read(id), notebooks, shippedPlugins),
     );
   }
@@ -519,7 +519,7 @@ export class McpNotebooks {
     const presentation: LocalServerPresentation = {
       env: this.options.env ?? {},
       notify: (message) => io.write(JSON.stringify(message)),
-      // What the plug-ins on here add, each notebook's (PEN-296 T5).
+      // What the plugins on here add, each notebook's (PEN-296 T5).
       plugins: async () => {
         const slots = this.only ? [this.served[0]!] : await this.refresh();
         const kinds = new Map<string, readonly AgentKind[]>();
@@ -528,7 +528,7 @@ export class McpNotebooks {
           const specs = await slot
             .plugins(pluginStates, this.only ? null : [slot.name], this.options.shippedPlugins)
             .catch((error: unknown) => {
-              io.log(`penmoss: ${slot.name}'s plug-ins: ${String(error)}`);
+              io.log(`penmoss: ${slot.name}'s plugins: ${String(error)}`);
               return { kinds: [], blocks: [] };
             });
           kinds.set(slot.name, specs.kinds);
@@ -580,10 +580,10 @@ export class McpNotebooks {
         )
       : new LocalMcpServer(set, 'penmoss', log, presentation);
     const pulls = setInterval(() => {
-      // A pull may bring a plug-in, and `penmoss plugin on` may have turned one on (PEN-296 T5).
+      // A pull may bring a plugin, and `penmoss plugin on` may have turned one on (PEN-296 T5).
       void Promise.allSettled(this.served.map((slot) => slot.pull()))
         .then(() => server.checkPlugins())
-        .catch((error: unknown) => io.log(`penmoss: plug-ins: ${String(error)}`));
+        .catch((error: unknown) => io.log(`penmoss: plugins: ${String(error)}`));
     }, this.host.pullEveryMs);
     const ticks = channels
       ? setInterval(() => {

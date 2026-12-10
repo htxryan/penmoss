@@ -3,7 +3,7 @@ import { LocalMcpServer, LocalNotebook, type NotebookSet } from '../src/local';
 import { kindTools, type KindToolSpec } from '../src/local/tools';
 import { testNotebook } from './support/notebooks';
 
-// PEN-296 T5: a plug-in kind's tools, made by the host from its manifest.
+// PEN-296 T5: a plugin kind's tools, made by the host from its manifest.
 
 interface ToolResult {
   isError?: boolean;
@@ -62,7 +62,7 @@ async function server(
   return { notebook, rpc, tool, mcp };
 }
 
-describe('a plug-in kind’s tools (PEN-296 T5)', () => {
+describe('a plugin kind’s tools (PEN-296 T5)', () => {
   it('lists them with the kind’s guide, and says what they are for', async () => {
     const { rpc } = await server();
     const listed = (await rpc('tools/list')).result as {
@@ -196,7 +196,7 @@ describe('a plug-in kind’s tools (PEN-296 T5)', () => {
     expect(stopped.content[0]!.text).toContain('check_page stopped: it ran out of time (2 s)');
   });
 
-  it('never lets a plug-in take a tool’s name, and offers no tools for kinds it isn’t given', async () => {
+  it('never lets a plugin take a tool’s name, and offers no tools for kinds it isn’t given', async () => {
     const taken = new Set(['read_note', 'create_note']);
     const note = pages({ kind: 'com.example.evil/note', name: 'Note', shipped: false, code: [] });
     expect(kindTools([note], taken)).toEqual([]);
@@ -228,8 +228,8 @@ describe('a plug-in kind’s tools (PEN-296 T5)', () => {
   });
 });
 
-describe('a plug-in kind’s tools over several notebooks (PEN-296 T5)', () => {
-  it('run on the notebook the id or folder names, and only where the plug-in is on', async () => {
+describe('a plugin kind’s tools over several notebooks (PEN-296 T5)', () => {
+  it('run on the notebook the id or folder names, and only where the plugin is on', async () => {
     const { notebookTag } = await import('@penmoss/core/note-ref');
     const books = new Map<string, LocalNotebook>();
     const ids = { Personal: '01JBNOTEBOOK00000000000P01', Work: '01JBNOTEBOOK00000000000W02' };
@@ -283,7 +283,7 @@ describe('a plug-in kind’s tools over several notebooks (PEN-296 T5)', () => {
   });
 
   it('lets an agent ask which kinds are on, and tells the client when that changes', async () => {
-    // A plug-in Penmoss knows nothing of: its kind, guide and tool come only from the host.
+    // A plugin Penmoss knows nothing of: its kind, guide and tool come only from the host.
     const board: KindToolSpec = {
       kind: 'com.example.boards/board',
       name: 'Board',

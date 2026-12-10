@@ -111,7 +111,7 @@ class HomeActions(
     val onNewFolder: () -> Unit = {},
     /** Makes a base at the top level, over every note (PEN-27), from the overflow menu. */
     val onNewBase: () -> Unit = {},
-    /** New <Kind>… for each kind a plug-in on here makes (PEN-296): New Page…. */
+    /** New <Kind>… for each kind a plugin on here makes (PEN-296): New Page…. */
     val newItems: List<app.penmoss.engine.api.PluginKindSummary> = emptyList(),
     val onNewItem: (app.penmoss.engine.api.PluginKindSummary) -> Unit = {},
     val onSort: (String) -> Unit = {},

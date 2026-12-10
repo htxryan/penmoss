@@ -64,6 +64,7 @@ class FolderScreensTest {
                 )
             }
         }
+        compose.onNodeWithTag("folderAction-new").performClick()
         for (tag in listOf("folderAction-rename", "folderAction-subfolder", "folderAction-move", "folderAction-delete")) {
             compose.onNodeWithTag(tag).performClick()
         }
@@ -117,12 +118,14 @@ class FolderScreensTest {
                 )
             }
         }
+        compose.onNodeWithTag("folderAction-new").performClick()
         compose.onNodeWithTag("folderAction-newNote").assertDoesNotExist()
         withIt = true
         compose.waitForIdle()
-        val newNote = compose.onNodeWithTag("folderAction-newNote").fetchSemanticsNode().boundsInRoot
+        // New leads the sheet, its Note first (PEN-341).
+        val newNote = compose.onNodeWithTag("folderAction-newNote").assertTextEquals("Note").fetchSemanticsNode().boundsInRoot
         val rename = compose.onNodeWithTag("folderAction-rename").fetchSemanticsNode().boundsInRoot
-        assertTrue("New Note Here is above Rename", newNote.bottom <= rename.top)
+        assertTrue("New's Note is above Rename", newNote.bottom <= rename.top)
         compose.onNodeWithTag("folderAction-newNote").performClick()
         assertEquals(listOf("new"), events)
     }

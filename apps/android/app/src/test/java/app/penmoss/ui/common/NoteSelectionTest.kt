@@ -354,7 +354,7 @@ class NoteSelectionTest {
         assertEquals(emptyList<String>(), store.trash.observeTrash().first().map { it.id })
     }
 
-    /** T53 item 12: one note's ⋮ menu starts with New Note Here and New Folder Here, beside it. */
+    /** T53 item 12, PEN-341: one note's ⋮ menu starts with New's Note and Folder, beside it. */
     @Test
     fun oneNotesMoreMenuMakesANoteOrFolderBesideIt() {
         val did = mutableListOf<String>()
@@ -371,10 +371,13 @@ class NoteSelectionTest {
                 )
             }
         }
+        // One New, opening Note and Folder under it (PEN-341).
         compose.onNodeWithTag("selectionMore").performClick()
-        compose.onNodeWithTag("selectionNewNote").assertTextEquals("New Note Here").performClick()
+        compose.onNodeWithTag("selectionNew").performClick()
+        compose.onNodeWithTag("selectionNewNote").assertTextEquals("Note").performClick()
         compose.onNodeWithTag("selectionMore").performClick()
-        compose.onNodeWithTag("selectionNewFolder").assertTextEquals("New Folder Here").performClick()
+        compose.onNodeWithTag("selectionNew").performClick()
+        compose.onNodeWithTag("selectionNewFolder").assertTextEquals("Folder").performClick()
         assertEquals(listOf("note", "folder"), did)
     }
 }

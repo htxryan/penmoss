@@ -1,10 +1,10 @@
 /**
- * Plug-in items (PEN-296 T1): documents of a kind a plug-in defines, such as Pages' page.
+ * Plugin items (PEN-296 T1): documents of a kind a plugin defines, such as Pages' page.
  *
  * An item is a Yjs document like a note or a base: the same ids, writers, title, Trash, history
  * and comments. Its identity's `kind` is `<plugin id>/<kind id>` (`app.penmoss.pages/page`), and
  * `meta` holds `item/ext`, the extension its directory is rendered with (`page`), so the engine
- * renders an item from its document alone, whether or not its plug-in is here or turned on.
+ * renders an item from its document alone, whether or not its plugin is here or turned on.
  *
  * A files item keeps its files in the `files` root: each attribute is a path relative to the
  * item (`index.html`, `assets/app.js`), and its value is either a `Y.Node` holding the file's text
@@ -34,7 +34,7 @@ const MAX_ITEM_TEXT = 10 * 1024 * 1024;
 /** The longest path inside an item. */
 const MAX_PATH = 200;
 
-/** The plug-in a kind belongs to. */
+/** The plugin a kind belongs to. */
 export function pluginOfKind(kind: PluginKind): string {
   return kind.slice(0, kind.indexOf('/'));
 }
@@ -44,7 +44,7 @@ export function validItemExt(ext: unknown): ext is string {
   return typeof ext === 'string' && ITEM_EXT.test(ext) && !RESERVED_EXTS.has(ext);
 }
 
-/** Whether the document is a plug-in item. */
+/** Whether the document is a plugin item. */
 export function isItem(doc: Y.Doc): boolean {
   return isPluginKind(readIdentity(doc).kind);
 }

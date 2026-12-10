@@ -38,7 +38,7 @@ export interface TrashEntry {
   readonly folderId?: string | null;
   /** A base (PEN-27): its own icon. */
   readonly base?: true;
-  /** A plug-in's item (PEN-296): its kind, whose icon it shows. */
+  /** A plugin's item (PEN-296): its kind, whose icon it shows. */
   readonly item?: string;
 }
 

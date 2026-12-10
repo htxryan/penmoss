@@ -284,13 +284,13 @@ function NameInput({
 }
 
 const FolderIcon = () => <Icon name="folder" className="tree-icon" />;
-/** A note's, a base's or a plug-in kind's icon (PEN-296). */
+/** A note's, a base's or a plugin kind's icon (PEN-296). */
 function RowIcon({ row }: { readonly row: NoteRow }) {
   const registry = usePluginRegistry();
   return <Icon name={kindIcon(row.base ? 'base' : row.item, registry)} className="tree-icon" />;
 }
 
-/** A plug-in kind's name for a label, “page”, whatever is turned on. */
+/** A plugin kind's name for a label, “page”, whatever is turned on. */
 function kindNoun(kind: string): string {
   return plugins.registryFor(null).kind(kind)?.name.toLowerCase() ?? 'item';
 }

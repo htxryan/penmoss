@@ -114,7 +114,7 @@ describe('block.status', () => {
 });
 
 describe('blockTypes (PEN-296 T10)', () => {
-  it('gives another plug-in’s block an item id every platform takes', async () => {
+  it('gives another plugin’s block an item id every platform takes', async () => {
     const { blockItemId } = await import('../src/blocks');
     expect(blockItemId('com.example.stamps/stamp')).toBe('plugin-com-example-stamps-stamp');
     const long = blockItemId('org.example.a-very-long-plugin-name/and-a-long-block');
@@ -122,7 +122,7 @@ describe('blockTypes (PEN-296 T10)', () => {
     expect(long).not.toBe(blockItemId('org.example.a-very-long-plugin-name/and-a-long-blocks'));
   });
 
-  it('offers each block of a plug-in that is on, Excalidraw as the drawing it always was', async () => {
+  it('offers each block of a plugin that is on, Excalidraw as the drawing it always was', async () => {
     const { blockTypes } = await import('../src/blocks');
     const { PluginRegistry } = await import('../src/registry');
     const { SHIPPED, EXCALIDRAW_ID } = await import('../src/shipped');

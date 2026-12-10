@@ -1,16 +1,16 @@
 /**
- * Agent tools for a plug-in's kind of item (PEN-296 T5, P7): from each "files" kind that is on,
+ * Agent tools for a plugin's kind of item (PEN-296 T5, P7): from each "files" kind that is on,
  * the host makes the same tools a third-party kind gets as Pages does: create, read, write,
  * edit, delete and rename a file, named by the kind (`create_page`, `read_page`,
  * `write_page_file`…), with the kind's guide for agents in their words and the server's. A
- * plug-in's own code tools (`check_page`) run its module in a sandbox the host gives (QuickJS).
- * No plug-in code runs here: these tools only change the item's files, as its frames do.
+ * plugin's own code tools (`check_page`) run its module in a sandbox the host gives (QuickJS).
+ * No plugin code runs here: these tools only change the item's files, as its frames do.
  */
 import type { ObjectSchema, Schema } from './schema';
 import type { ToolDefinition } from './definitions';
 
 /**
- * A plug-in's code tool's answer: what to tell the agent and, from a tool that writes, what it
+ * A plugin's code tool's answer: what to tell the agent and, from a tool that writes, what it
  * changes; or why it stopped.
  */
 type CodeToolAnswer<Change> =
@@ -23,7 +23,7 @@ interface CodeToolInput {
   readonly required?: readonly string[];
 }
 
-/** A plug-in's code tool (`tools` in its manifest), run by the host's sandbox. */
+/** A plugin's code tool (`tools` in its manifest), run by the host's sandbox. */
 export interface CodeToolSpec<Input = ItemToolInput, Change = ItemToolChange> {
   /** Its name, as the manifest gives it (`check_page`). */
   readonly name: string;
@@ -50,13 +50,13 @@ export interface KindToolSpec {
   readonly kind: string;
   /** The kind's name, as people read it (`Page`). */
   readonly name: string;
-  /** The plug-in's name (`Pages`). */
+  /** The plugin's name (`Pages`). */
   readonly pluginName: string;
   /** Its items' directory extension (`page`). */
   readonly ext: string;
   /** The kind's guide for agents (its manifest's `agentGuide`), or null. */
   readonly guide: string | null;
-  /** One of Penmoss's own plug-ins: usage analytics name its tools; others' are `plugin.tool`. */
+  /** One of Penmoss's own plugins: usage analytics name its tools; others' are `plugin.tool`. */
   readonly shipped: boolean;
   /** The notebooks (by name) where the kind is on; null: every notebook served. */
   readonly notebooks: readonly string[] | null;
@@ -67,7 +67,7 @@ export interface KindToolSpec {
 export interface KindTool extends ToolDefinition {
   readonly kindSpec: KindToolSpec;
   readonly action: KindAction;
-  /** For a code tool, the plug-in's tool. */
+  /** For a code tool, the plugin's tool. */
   readonly codeTool?: CodeToolSpec;
 }
 
@@ -238,7 +238,7 @@ function kindToolDefinitions(spec: KindToolSpec): readonly KindTool[] {
 
 /**
  * The tools of every kind given, in order: a kind or code tool whose name another tool has
- * already (the server's own, or an earlier kind's) is left out, so a plug-in can't take a tool's
+ * already (the server's own, or an earlier kind's) is left out, so a plugin can't take a tool's
  * name. Penmoss's own kinds come first.
  */
 export function kindTools(

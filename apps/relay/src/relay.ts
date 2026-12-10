@@ -93,7 +93,7 @@ export function relayInstructions(
 export interface RelayHost {
   readonly blobs: Blobs;
   /**
-   * A file of one of Penmoss's own plug-ins (the app's assets: `app/plugins/<folder>/<path>`), or
+   * A file of one of Penmoss's own plugins (the app's assets: `app/plugins/<folder>/<path>`), or
    * null; absent where the relay has no app (PEN-296 T5).
    */
   readonly shippedFile?: (folder: string, path: string) => Promise<Uint8Array | null>;
@@ -242,7 +242,7 @@ class Copy {
     });
   }
 
-  /** Its own plug-ins' names (its `.penmoss/plugins/`), or null before its first sync. */
+  /** Its own plugins' names (its `.penmoss/plugins/`), or null before its first sync. */
   ownPlugins(): Promise<string[] | null> {
     return this.exclusive(async () => {
       const { engine } = await this.opened();
@@ -253,8 +253,8 @@ class Copy {
   }
 
   /**
-   * What plug-ins add for agents here (PEN-296 T5): Penmoss's own, and the notebook's own when its
-   * owner turned them on for the relay (the Notebooks page's Plug-Ins…). A block is drawn in
+   * What plugins add for agents here (PEN-296 T5): Penmoss's own, and the notebook's own when its
+   * owner turned them on for the relay (the Notebooks page's Plugins…). A block is drawn in
    * Browser Rendering where the relay has it.
    */
   agentSpecs(notebooks: readonly string[] | null): Promise<NotebookAgentSpecs> {
@@ -560,7 +560,7 @@ export class Relay {
       title: 'Penmoss',
       icons: SERVER_ICONS,
       instructions: (served) => relayInstructions(config.owner, config.agentLabel, served),
-      // What plug-ins add for agents, each notebook's (PEN-296 T5): Penmoss's own, and a
+      // What plugins add for agents, each notebook's (PEN-296 T5): Penmoss's own, and a
       // notebook's own where the owner turned them on for the relay.
       plugins: async () => {
         const named = await this.named();
@@ -568,7 +568,7 @@ export class Relay {
         const blocks = new Map<string, readonly AgentBlock[]>();
         for (const [name, copy] of named) {
           const specs = await copy.agentSpecs([name]).catch((error: unknown) => {
-            host.log(`relay: ${name}'s plug-ins: ${message(error)}`);
+            host.log(`relay: ${name}'s plugins: ${message(error)}`);
             return { kinds: [], blocks: [] };
           });
           kinds.set(name, specs.kinds);
@@ -659,7 +659,7 @@ export class Relay {
     }));
   }
 
-  /** A notebook's own plug-ins' names, for its Plug-Ins page; null before its first sync. */
+  /** A notebook's own plugins' names, for its Plugins page; null before its first sync. */
   async ownPlugins(key: string): Promise<string[] | null> {
     return (await this.copies.find((copy) => placeKey(copy.place) === key)?.ownPlugins()) ?? null;
   }

@@ -168,7 +168,7 @@ export const rpcError = (id: Id, code: number, message: string) => ({
 /** How a host presents the server: the relay (T55), or `penmoss mcp --channel` (T60). */
 export interface LocalServerPresentation {
   /**
-   * What plug-ins add here, whose tools it offers (PEN-296 T5): their kinds and block types, as
+   * What plugins add here, whose tools it offers (PEN-296 T5): their kinds and block types, as
    * they are on now, asked again at each `initialize`, `tools/list` and `checkPlugins`.
    */
   readonly plugins?: () => Promise<PluginSpecs> | PluginSpecs;
@@ -211,7 +211,7 @@ export interface LocalServerPresentation {
    * which the CLI's `penmoss mcp` records. The relay's hosted server never sets it (N7).
    */
   readonly onToolCall?: (call: ToolCallRecord) => void;
-  /** Sends the client a notification (`tools/list_changed` when plug-ins' tools change). */
+  /** Sends the client a notification (`tools/list_changed` when plugins' tools change). */
   readonly notify?: (message: object) => void;
 }
 
@@ -223,7 +223,7 @@ export class LocalMcpServer {
   private clientInfo: { readonly name?: unknown; readonly title?: unknown } | null = null;
   /** This process's own session id, for a client that names none (A1583). */
   private readonly ownSession = `penmoss-${ulid()}`;
-  /** Plug-ins' tools as last listed (PEN-296 T5), and their handlers. */
+  /** Plugins' tools as last listed (PEN-296 T5), and their handlers. */
   private pluginTools: ReadonlyMap<string, PluginTool> = new Map();
   private pluginHandlers: ReadonlyMap<string, Handler> = new Map();
   /** The client said `notifications/initialized`: it may be told the tools changed. */
@@ -319,7 +319,7 @@ export class LocalMcpServer {
         const asked = params['protocolVersion'];
         const info = params['clientInfo'];
         this.clientInfo = typeof info === 'object' && info !== null ? info : null;
-        // MCP Apps (PEN-296 T5): a client that shows views gets plug-in blocks' views.
+        // MCP Apps (PEN-296 T5): a client that shows views gets plugin blocks' views.
         this.appViews = showsAppViews(params['capabilities']);
         return {
           protocolVersion:
@@ -327,7 +327,7 @@ export class LocalMcpServer {
               ? asked
               : LOCAL_PROTOCOL_VERSIONS[0],
           capabilities: {
-            // Plug-ins come and go while a client is connected (PEN-296 T5).
+            // Plugins come and go while a client is connected (PEN-296 T5).
             ...(this.presentation.plugins ? { resources: { listChanged: false } } : {}),
             tools: {
               listChanged:
@@ -394,7 +394,7 @@ export class LocalMcpServer {
           return result(outcome);
         }
         if (!tool && typeof name === 'string') {
-          // A kind's tool: as last listed, or as the plug-ins are now.
+          // A kind's tool: as last listed, or as the plugins are now.
           tool =
             this.pluginTools.get(name) ??
             (await this.refreshPlugins()).find((each) => each.name === name);
@@ -415,8 +415,8 @@ export class LocalMcpServer {
           ended = toolResultOf(outcome);
           return result(outcome);
         } finally {
-          // A plug-in's tool from a notebook is recorded only as one (PEN-296 T5): its name is
-          // the plug-in author's, not in the catalogue.
+          // A plugin's tool from a notebook is recorded only as one (PEN-296 T5): its name is
+          // the plugin author's, not in the catalogue.
           const owner = pluginOwner(tool);
           this.told(
             owner && !owner.shipped ? 'plugin.tool' : tool.name,
@@ -481,13 +481,13 @@ export class LocalMcpServer {
     return spec?.view ? blockViewUri(spec) : null;
   }
 
-  /** `list_plugins`, where the host has plug-ins (PEN-296 T5). */
+  /** `list_plugins`, where the host has plugins (PEN-296 T5). */
   private listPlugins(): readonly ToolDefinition[] {
     return this.presentation.plugins ? [LIST_PLUGINS] : [];
   }
 
   /**
-   * Asks the host what plug-ins add again (after a sync, or a plug-in turned on or off) and,
+   * Asks the host what plugins add again (after a sync, or a plugin turned on or off) and,
    * when their tools changed, tells the client to list them again (PEN-296 T5).
    */
   async checkPlugins(): Promise<void> {
@@ -499,7 +499,7 @@ export class LocalMcpServer {
     }
   }
 
-  /** What the plug-ins' tools say, to see when they change. */
+  /** What the plugins' tools say, to see when they change. */
   private pluginsKey(): string {
     return JSON.stringify(
       [...this.pluginTools.values()].map((tool) => [
@@ -510,7 +510,7 @@ export class LocalMcpServer {
     );
   }
 
-  /** Plug-ins' tools now (PEN-296 T5): asked of the host, never more than it says. */
+  /** Plugins' tools now (PEN-296 T5): asked of the host, never more than it says. */
   private async refreshPlugins(): Promise<readonly PluginTool[]> {
     const ask = this.presentation.plugins;
     if (!ask) return [];
@@ -519,7 +519,7 @@ export class LocalMcpServer {
       specs = await ask();
     } catch (error) {
       this.log(
-        `[mcp] plug-ins unavailable: ${error instanceof Error ? error.message : String(error)}`,
+        `[mcp] plugins unavailable: ${error instanceof Error ? error.message : String(error)}`,
       );
     }
     const tools = pluginTools(specs, new Set([...this.tools.keys(), LIST_PLUGINS.name]));
@@ -533,14 +533,14 @@ export class LocalMcpServer {
     return [...this.pluginTools.values()];
   }
 
-  /** The instructions, with what plug-ins add. */
+  /** The instructions, with what plugins add. */
   private withPlugins(instructions: string, tools: readonly PluginTool[]): string {
     if (!this.presentation.plugins) return instructions;
     const now = tools.length > 0 ? `\n${pluginInstructions(tools)}` : '';
-    return `${instructions}\n- Plug-ins add kinds of item besides notes and bases, and kinds of block in notes, and are turned on and off while you work: list_plugins says what is on now, with each one's tools and its guide to making one well.${now}`;
+    return `${instructions}\n- Plugins add kinds of item besides notes and bases, and kinds of block in notes, and are turned on and off while you work: list_plugins says what is on now, with each one's tools and its guide to making one well.${now}`;
   }
 
-  /** A plug-in's tool called on a notebook where its plug-in isn't on: refused. */
+  /** A plugin's tool called on a notebook where its plugin isn't on: refused. */
   private kindNotHere(tool: ToolDefinition, notebook: string): LocalToolOutcome | null {
     const spec = pluginOwner(tool);
     if (!spec || spec.notebooks === null || spec.notebooks.includes(notebook)) return null;

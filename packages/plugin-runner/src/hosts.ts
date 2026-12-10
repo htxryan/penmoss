@@ -1,4 +1,4 @@
-/** The hosts a plug-in or a page may name for its frames (PEN-296), with nothing of Web Crypto. */
+/** The hosts a plugin or a page may name for its frames (PEN-296), with nothing of Web Crypto. */
 
 const HOST = /^(\*\.)?(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}(:\d{1,5})?$/;
 

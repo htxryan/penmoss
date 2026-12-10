@@ -17,7 +17,7 @@ import {
 } from './support';
 
 // PEN-28 in the Mac app: the slash menu's Diagram: Excalidraw opens Excalidraw over the window, in
-// its plug-in's frame (PEN-296 T11), from the app's own files (its fonts too: the app works
+// its plugin's frame (PEN-296 T11), from the app's own files (its fonts too: the app works
 // offline, and the frame's CSP allows nothing else). Done
 // puts the drawing in the note and its two files in the notebook's repository; a click selects it
 // and its Edit button opens it again with its shapes. The editor's bar is the window's title bar
@@ -38,7 +38,7 @@ test.afterEach(async () => {
 test.afterAll(() => removeDataDirs());
 
 const editor = (page: Page) => page.getByTestId('drawing-editor');
-/** Excalidraw, in its plug-in's frame (PEN-296 T11). */
+/** Excalidraw, in its plugin's frame (PEN-296 T11). */
 const canvasFrame = (page: Page) => page.frameLocator('[data-testid="drawing-editor-frame"]');
 /** The frame's page, which counts the scene's shapes (`data-shapes`). */
 const drawn = (page: Page) => canvasFrame(page).locator('body');

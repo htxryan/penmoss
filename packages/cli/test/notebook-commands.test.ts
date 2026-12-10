@@ -559,7 +559,7 @@ describe('penmoss mcp, every notebook (PEN-151)', () => {
     expect(instructions).toContain('Work');
     expect(instructions).not.toContain('Diary');
     expect(list!.result.tools).toHaveLength(58);
-    // Penmoss's own plug-ins' tools (PEN-296 T5): Pages' kind and Excalidraw's block.
+    // Penmoss's own plugins' tools (PEN-296 T5): Pages' kind and Excalidraw's block.
     expect((list!.result.tools as { name: string }[]).map((tool) => tool.name)).toEqual(
       expect.arrayContaining(['list_plugins', 'create_page', 'check_page', 'create_excalidraw']),
     );

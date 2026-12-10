@@ -49,7 +49,7 @@ export const COMMAND_NAMES: readonly string[] = [
   'app.graph',
   'note.new',
   'base.new',
-  // PEN-297: New Page… (Pages, shipped with the app). Another maker's plug-in's command is
+  // PEN-297: New Page… (Pages, shipped with the app). Another maker's plugin's command is
   // recorded as plugin.command, never by its id (P9, A1811).
   'page.new',
   'plugin.command',
@@ -228,7 +228,7 @@ const SETTINGS_SCREENS: readonly string[] = [
   'quick-capture',
   'shortcuts',
   'ai-descriptions',
-  // Plug-Ins (PEN-296).
+  // Plugins (PEN-296).
   'plugins',
   'git-notebooks',
   'git-notebook',
@@ -375,13 +375,13 @@ export const DIALOG_NAMES: readonly string[] = [
   'baseRename',
   // File → Import Obsidian Vault… (PEN-208 T5).
   'importObsidian',
-  // Plug-ins (PEN-296): Turn On…, and Remove… in Settings → Plug-Ins.
+  // Plugins (PEN-296): Turn On…, and Remove… in Settings → Plugins.
   'pluginTurnOn',
   'pluginRemove',
   // Install from GitHub… (PEN-296 T9): the repository picker, then what it adds and asks.
   'pluginInstall',
   'pluginInstallConfirm',
-  // Android's actions sheet and Rename dialog for a plug-in's item (the Mac's are a menu and a field).
+  // Android's actions sheet and Rename dialog for a plugin's item (the Mac's are a menu and a field).
   'pluginItemActions',
   'pluginOpenLink',
   'pluginRename',
@@ -897,10 +897,12 @@ export const CLICK_NAMES: readonly string[] = [
   'tree.folder-clash.submit',
   'tree.folder-menu.add-tag',
   'tree.folder-menu.delete',
+  // New's flyout (PEN-341): opened, then its Note, Base, Page… and Folder.
+  'tree.folder-menu.new',
   'tree.folder-menu.new-folder',
   'tree.folder-menu.new-note',
   'tree.folder-menu.new-base',
-  // New <Kind> Here… (PEN-296): Pages' own, and another maker's kind's.
+  // New's <Kind>… (PEN-296, PEN-341): Pages' own, and another maker's kind's.
   'tree.folder-menu.new-item.page',
   'tree.folder-menu.new-item',
   'tree.folder-menu.remove-tag',
@@ -916,6 +918,7 @@ export const CLICK_NAMES: readonly string[] = [
   'tree.note-menu.copy-agent-reference',
   'tree.note-menu.duplicate',
   'tree.note-menu.move',
+  'tree.note-menu.new',
   'tree.note-menu.new-folder',
   'tree.note-menu.new-note',
   'tree.note-menu.quick-access.pin',
@@ -1086,6 +1089,7 @@ export const CLICK_NAMES: readonly string[] = [
   'selection.close',
   'selection.more',
   'selection.more.copy-agent-reference',
+  'selection.more.new',
   'selection.more.new-folder',
   'selection.more.new-note',
   'selection.more.rename',
@@ -1096,7 +1100,7 @@ export const CLICK_NAMES: readonly string[] = [
   'settings.agent-activity.filter.notebook',
   'settings.agent-activity.filter.open',
   'settings.agent-activity.retry',
-  // Settings → Plug-Ins (PEN-296).
+  // Settings → Plugins (PEN-296).
   'settings.plugins.toggle',
   'settings.plugins.remove',
   // Install from GitHub… and Check for Updates (PEN-296 T9).
@@ -1231,7 +1235,7 @@ export const CLICK_NAMES: readonly string[] = [
   'base.actions.open',
   'base.actions.rename',
   'base.actions.settings',
-  // A plug-in's item (PEN-296): its actions, its name, Turn On… where its plug-in is off, and
+  // A plugin's item (PEN-296): its actions, its name, Turn On… where its plugin is off, and
   // the Turn On and Remove dialogs' buttons.
   'plugin.item.actions.open',
   'plugin.item.rename',
@@ -1249,9 +1253,9 @@ export const CLICK_NAMES: readonly string[] = [
   'plugin.install.confirm',
   'plugin.open-link.cancel',
   'plugin.open-link.confirm',
-  // A plug-in's panel's tab beside its item (PEN-296 T3); which panel is never recorded.
+  // A plugin's panel's tab beside its item (PEN-296 T3); which panel is never recorded.
   'plugin.panel.toggle',
-  // How a plug-in's item shows (PEN-297 T6: Pages' Preview, Side by Side, Source).
+  // How a plugin's item shows (PEN-297 T6: Pages' Preview, Side by Side, Source).
   'plugin.item.view',
   // New Page…'s dialog (PEN-297 T6, A1874): its name, Describe It, its buttons (never the words).
   'page.new.name',

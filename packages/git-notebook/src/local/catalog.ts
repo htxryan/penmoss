@@ -26,7 +26,7 @@ import { changedAtOf } from '../render';
  * A refusal, as the notes API answers one: a status and `{ error: { code, message, details } }`
  * (Android's engine page, the MCP tools and the CLI all read it).
  */
-/** What a list takes beside notes: bases (PEN-27) and plug-in items (PEN-296). */
+/** What a list takes beside notes: bases (PEN-27) and plugin items (PEN-296). */
 export interface ListOptions {
   readonly bases?: boolean;
   readonly items?: boolean;
@@ -131,7 +131,7 @@ export class NoteCatalog {
         state.description && readDescriptionOf(doc) !== null && needsDescription(doc)
           ? null
           : (state.description ?? null),
-      // A plug-in's item is found by its files' words (PEN-296 T5).
+      // A plugin's item is found by its files' words (PEN-296 T5).
       text:
         isPluginKind(identity.kind ?? 'note') && isItem(doc) ? itemSearchText(doc) : search.text,
       headings: search.headings,
@@ -169,7 +169,7 @@ export class NoteCatalog {
     return out;
   }
 
-  /** Every note not in Trash (bases and plug-in items too when asked). */
+  /** Every note not in Trash (bases and plugin items too when asked). */
   live(options: ListOptions = {}): NoteInfo[] {
     return this.all(options).filter((note) => !note.deleted);
   }
@@ -191,7 +191,7 @@ export class NoteCatalog {
   }
 
   /**
-   * A note this notebook holds, never a base (`is_base`) or a plug-in item (`is_item`, PEN-296):
+   * A note this notebook holds, never a base (`is_base`) or a plugin item (`is_item`, PEN-296):
    * what the note tools read and edit.
    */
   requireNote(id: string): { doc: Y.Doc; info: NoteInfo } {

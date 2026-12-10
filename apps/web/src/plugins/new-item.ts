@@ -1,7 +1,7 @@
 /**
- * New <Kind>… (PEN-296 T2): an item of a plug-in's kind, made in a folder (null: the top level)
+ * New <Kind>… (PEN-296 T2): an item of a plugin's kind, made in a folder (null: the top level)
  * from what the kind begins with, registered there and opened. Pages' starts ship with the app; a
- * notebook plug-in's come from its own templates (T9), and an item without one starts empty.
+ * notebook plugin's come from its own templates (T9), and an item without one starts empty.
  */
 import { SHIPPED_TEMPLATES, templateFiles, type KindManifest } from '@penmoss/plugins';
 import type { PluginKind } from '@penmoss/model/item';

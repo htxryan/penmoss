@@ -78,7 +78,7 @@ export interface NodeNotebooksOptions {
   readonly terminal?: () => boolean;
   /** For the tests: each clone over another transport than system git (A1516). */
   readonly transport?: NonNullable<ClonesOptions['transport']>;
-  /** The Mac app's folder of its own plug-ins, for their views in agents' chats (PEN-296 T5). */
+  /** The Mac app's folder of its own plugins, for their views in agents' chats (PEN-296 T5). */
   readonly shippedPlugins?: string;
 }
 

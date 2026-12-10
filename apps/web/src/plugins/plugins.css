@@ -1,4 +1,4 @@
-/* A plug-in item's page (PEN-296): its head like a base's (PEN-278), the viewer under it. */
+/* A plugin item's page (PEN-296): its head like a base's (PEN-278), the viewer under it. */
 .plugin-item {
   position: relative;
   display: flex;
@@ -58,7 +58,7 @@
 .plugin-item-viewer > .plugin-frame-problem {
   margin: auto;
 }
-/* A plug-in's frame fills what its place gives it (PEN-296 T3). */
+/* A plugin's frame fills what its place gives it (PEN-296 T3). */
 .plugin-frame {
   flex: 1 1 0;
   width: 100%;
@@ -105,4 +105,11 @@
 }
 .new-item-send {
   margin-top: 8px;
+}
+/* Install's spinner while a plugin goes into the notebook (PEN-339). */
+.plugin-installing {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--pm-muted);
 }

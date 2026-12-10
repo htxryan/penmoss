@@ -2,6 +2,8 @@ package app.penmoss.ui.plugins
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -12,6 +14,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
@@ -28,6 +31,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -54,7 +58,7 @@ import app.penmoss.ui.settings.Help
 /**
  * What Install from GitHub needs on the phone (PEN-296 T9): GitHub's API (its token stays here),
  * and the notebook's engine page, which reads the archive with the web's own code and puts the
- * plug-in in the notebook.
+ * plugin in the notebook.
  */
 internal class PluginInstaller(
     val browse: GitHubBrowse,
@@ -78,13 +82,20 @@ private fun sizeWords(bytes: Long) =
  * Install from GitHub… and Update… (PEN-296 T9), the Mac's dialog on the phone: pick one of your
  * repositories or paste an address; Penmoss takes its latest release's `penmoss-plugin.zip`, else
  * its default branch, at most 20 MB, says what it adds and may reach, and puts it in the notebook,
- * off on each device until turned on there. [repo] starts at one repository's plug-in (Update…).
+ * off on each device until turned on there. [repo] starts at one repository's plugin (Update…).
  */
-/** The plug-in Update… started from: its repository, id and name. */
+/** The plugin Update… started from: its repository, id and name. */
 internal data class Updating(val repo: String, val id: String, val name: String)
 
 @Composable
-internal fun InstallFromGitHub(installer: PluginInstaller, updating: Updating?, onInstall: (GitHubPlugins.Archive, PluginPreview) -> Unit, onDismiss: () -> Unit) {
+internal fun InstallFromGitHub(
+    installer: PluginInstaller,
+    updating: Updating?,
+    // The screen's own scope installs it, and calls done once it's in (or failed): the dialog
+    // stays until then, with a spinner (PEN-339).
+    onInstall: (GitHubPlugins.Archive, PluginPreview, done: () -> Unit) -> Unit,
+    onDismiss: () -> Unit,
+) {
     var stage by remember { mutableStateOf<Stage>(updating?.let { Stage.Loading(it.repo) } ?: Stage.Pick) }
     val current = stage
     LaunchedEffect(current) {
@@ -96,7 +107,7 @@ internal fun InstallFromGitHub(installer: PluginInstaller, updating: Updating?, 
                 is GitHubPlugins.Answer.Failed -> Stage.Failed(current.repo, got.message)
                 is GitHubPlugins.Answer.Ok -> runCatching { installer.preview(got.value) }.fold(
                     onSuccess = { preview ->
-                        // Update… found the repository holds another plug-in now: never an update.
+                        // Update… found the repository holds another plugin now: never an update.
                         if (updating != null && preview.id != updating.id) {
                             Stage.Failed(current.repo, "github.com/${got.value.origin.repo} now holds ${preview.name} (${preview.id}), not ${updating.name}. Remove ${updating.name}, then install it.")
                         } else {
@@ -129,7 +140,7 @@ internal fun InstallFromGitHub(installer: PluginInstaller, updating: Updating?, 
                 if (current is Stage.Failed) {
                     Text(current.message, Modifier.testTag("pluginInstallProblem"), color = MaterialTheme.colorScheme.error)
                 } else {
-                    Text("Getting the plug-in from ${(current as Stage.Loading).repo}…", Modifier.testTag("pluginInstallWorking"))
+                    Text("Getting the plugin from ${(current as Stage.Loading).repo}…", Modifier.testTag("pluginInstallWorking"))
                 }
             }
         }
@@ -137,25 +148,32 @@ internal fun InstallFromGitHub(installer: PluginInstaller, updating: Updating?, 
             val p = current.preview
             val verb = if (p.update) "Update" else "Install"
             val tracked = rememberTrackedDialog("pluginInstallConfirm")
+            var installing by remember { mutableStateOf(false) }
             PenmossDialog(
                 title = "$verb ${p.name}?",
-                onDismiss = onDismiss,
+                onDismiss = { if (!installing) onDismiss() },
                 modifier = Modifier.testTag("pluginInstall"),
-                dismiss = { DialogButton("Cancel", event = "plugin.install.cancel", onClick = onDismiss) },
+                dismiss = { DialogButton("Cancel", event = "plugin.install.cancel", enabled = !installing, onClick = onDismiss) },
                 confirm = {
                     DialogButton(
                         verb,
                         event = "plugin.install.confirm",
+                        enabled = !installing,
                         modifier = Modifier.testTag("pluginInstallConfirm"),
-                        // The screen's own scope installs it: this dialog is gone as it starts.
                         onClick = tracked.done {
-                            onDismiss()
-                            onInstall(current.archive, p)
+                            installing = true
+                            onInstall(current.archive, p) { onDismiss() }
                         },
                     )
                 },
             ) {
                 Column {
+                    if (installing) {
+                        Row(Modifier.padding(bottom = 8.dp).testTag("pluginInstallWorking"), verticalAlignment = Alignment.CenterVertically) {
+                            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                            Text("${if (p.update) "Updating" else "Installing"} ${p.name}…", Modifier.padding(start = 8.dp))
+                        }
+                    }
                     Text(
                         "${p.author} · ${p.version} · github.com/${p.repo} · ${sizeWords(p.bytes)}",
                         Modifier.testTag("pluginInstallFrom"),

@@ -48,7 +48,7 @@ Links between notes are written by file name, as `[[Garden plan]]`, or `[[File n
 
 ### Pages and other items
 
-A [page](/docs/plugins/), or another plug-in's item, is a folder named after its title with its kind's extension, such as `Launch site.page/`, holding its files. As with a note's `.md` file, editing them by hand does not change the item.
+A [page](/docs/plugins/), or another plugin's item, is a folder named after its title with its kind's extension, such as `Launch site.page/`, holding its files. As with a note's `.md` file, editing them by hand does not change the item.
 
 ### Attachments
 
@@ -56,7 +56,7 @@ Pictures and files go in `attachments/`. Notes link to them by a relative path, 
 
 ## The `.penmoss` folder
 
-The `.penmoss` folder holds the notebook itself: its history, folders, Trash, comments and settings. Leave it as it is, except `.penmoss/plugins/`, where the notebook's [plug-ins](/docs/plugins/#add-a-plug-in-to-a-notebook) go.
+The `.penmoss` folder holds the notebook itself: its history, folders, Trash, comments and settings. Leave it as it is, except `.penmoss/plugins/`, where the notebook's [plugins](/docs/plugins/#add-a-plugin-to-a-notebook) go.
 
 ## Files you did not write
 

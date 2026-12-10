@@ -418,7 +418,7 @@ export const INVOKE = {
   gitGithubOwners: { channel: 'penmoss:git:github-owners', from: 'main' },
   // Whose git's own GitHub sign-in is, for Pick GitHub Account (A1617).
   gitGithubGitLogin: { channel: 'penmoss:git:github-git-login', from: 'main' },
-  // Install from GitHub and Check for Updates in Settings → Plug-Ins (PEN-296 T9).
+  // Install from GitHub and Check for Updates in Settings → Plugins (PEN-296 T9).
   gitGithubPluginLatest: { channel: 'penmoss:git:github-plugin-latest', from: 'main' },
   gitGithubPlugin: { channel: 'penmoss:git:github-plugin', from: 'main' },
   gitGithubCreate: {
@@ -448,7 +448,7 @@ export const INVOKE = {
   // description; the key is typed in Settings, in the main window, after a key press or click,
   // and never sent back.
   aiStatus: { channel: 'penmoss:ai:status', from: 'window' },
-  // Plug-in frames (PEN-296 T3): a main or note window asks main to sign a frame's grant; the
+  // Plugin frames (PEN-296 T3): a main or note window asks main to sign a frame's grant; the
   // request is checked as every platform checks it (signRequest).
   framesSign: { channel: 'penmoss:frames:sign', from: 'window' },
   aiSaveKey: {

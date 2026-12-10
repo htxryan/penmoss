@@ -1,4 +1,4 @@
-/** What a plug-in block type's tools do (PEN-296 T5): blocks in a note, read and changed. */
+/** What a plugin block type's tools do (PEN-296 T5): blocks in a note, read and changed. */
 import type { BlockPicture } from '../blocks';
 import type { LocalNotebook } from '../notebook';
 import type { BlockTool } from '../tools/blocks';

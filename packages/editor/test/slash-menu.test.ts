@@ -61,7 +61,7 @@ describe('filterBlockItems', () => {
       'callout',
       'toggle',
       'mermaid',
-      // A plug-in's blocks (Excalidraw's drawing) come in with the editor's services (T10).
+      // A plugin's blocks (Excalidraw's drawing) come in with the editor's services (T10).
       'blockMath',
       'inlineMath',
       'wikilink',

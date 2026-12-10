@@ -4,7 +4,7 @@
   "private": true,
   "license": "MIT",
   "type": "module",
-  "description": "Plug-ins (PEN-296): the manifest and its checks, the registry of shipped and notebook plug-ins, and each device's turned-on state and grants. Platform-free, shared by every client",
+  "description": "Plugins (PEN-296): the manifest and its checks, the registry of shipped and notebook plugins, and each device's turned-on state and grants. Platform-free, shared by every client",
   "exports": {
     ".": "./src/index.ts",
     "./manifest": "./src/manifest.ts",

@@ -375,7 +375,7 @@ export function CommentThread({
   readonly compose?: boolean;
   /** Floating over the note (CommentPopover): the list does not scroll to it. */
   readonly floating?: boolean;
-  /** What the thread is in: a note, or a plug-in item's kind (a page). */
+  /** What the thread is in: a note, or a plugin item's kind (a page). */
   readonly noun?: string;
 }) {
   const { thread } = placed;
@@ -632,7 +632,7 @@ export function CommentDraft({
   readonly noteId: string;
   readonly replica: Yjs14Replica;
   readonly draft: SelectionAnchor | null;
-  /** On lines or an element of a plug-in item's file instead (PEN-297 T8). */
+  /** On lines or an element of a plugin item's file instead (PEN-297 T8). */
   readonly item?: ItemDraft | null;
   readonly noun?: string;
   readonly onCancel: () => void;
@@ -699,13 +699,13 @@ export function CommentsPanel({
   readonly onActive: (id: string | null, reveal: boolean) => void;
   /**
    * A new thread being written here: on the note as a whole (Add Note Comment, T52 item 5), or on
-   * lines or an element of a plug-in item's file (PEN-297 T8).
+   * lines or an element of a plugin item's file (PEN-297 T8).
    */
   readonly noteDraft: CommentsDraft;
   readonly onNoteDraftDone: () => void;
   /** The thread floating over the note at its passage (it composes there, not here). */
   readonly floating: string | null;
-  /** What the threads are in: a note, or a plug-in item's kind (“page”). */
+  /** What the threads are in: a note, or a plugin item's kind (“page”). */
   readonly noun?: string;
 }) {
   const Noun = `${noun[0]!.toUpperCase()}${noun.slice(1)}`;

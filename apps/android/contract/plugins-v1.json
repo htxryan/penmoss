@@ -100,7 +100,7 @@
         "id: must be a non-empty string",
         "name: must be a non-empty string",
         "version: must be a non-empty string",
-        "api: must be the plug-in API version, 1",
+        "api: must be the plugin API version, 1",
         "description: must be a non-empty string",
         "author: must be a non-empty string"
       ]

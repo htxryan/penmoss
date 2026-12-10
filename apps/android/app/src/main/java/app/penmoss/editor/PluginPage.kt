@@ -22,10 +22,10 @@ import java.io.FileInputStream
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * A plug-in's item on the phone (PEN-296 T4, P6): `plugin.html`, a page of the APK in a WebView of
+ * A plugin's item on the phone (PEN-296 T4, P6): `plugin.html`, a page of the APK in a WebView of
  * its own, never the note's editor page, which stays sealed (A293) and warm (A1807). The page talks
  * to the app on the editor's `penmossNative` listener, for its origin and main frame only, and
- * holds the item; the plug-in's code runs in runner frames inside it, sandboxed to scripts.
+ * holds the item; the plugin's code runs in runner frames inside it, sandboxed to scripts.
  *
  * The runner is served here, at [PluginProtocol.RUNNER_ORIGIN], which no network ever answers: the
  * page makes each frame's runner page and CSP with the shared `@penmoss/plugin-runner` code and
@@ -35,7 +35,7 @@ import java.util.concurrent.ConcurrentHashMap
  * attachments on the page's origin; everything else is refused here.
  */
 /**
- * What a plug-in's item screen shows its plug-in page in (PEN-296 T4): the real WebView, or under
+ * What a plugin's item screen shows its plugin page in (PEN-296 T4): the real WebView, or under
  * test a stand-in handed the same channel and hooks, as [NotePages] is for notes.
  */
 fun interface PluginPages {
@@ -139,7 +139,7 @@ object PluginPage {
         FileInputStream(file),
     )
 
-    /** What the plug-in page's WebView may load (P6): see [PluginPage]. */
+    /** What the plugin page's WebView may load (P6): see [PluginPage]. */
     class Client(
         private val serve: (Uri) -> WebResourceResponse?,
         private val frames: PluginFrames,
@@ -176,7 +176,7 @@ object PluginPage {
             !allowNavigation(request.url, request.isForMainFrame)
 
         /**
-         * The window stays on the plug-in page; a frame may load only the runner, a blob of its own
+         * The window stays on the plugin page; a frame may load only the runner, a blob of its own
          * or a blank page. A web link from the main frame opens in a Custom Tab.
          */
         fun allowNavigation(url: Uri, mainFrame: Boolean): Boolean {
@@ -202,7 +202,7 @@ object PluginPage {
     }
 
     /**
-     * Makes the plug-in page's WebView. Every message from the page goes to [onMessage]: the page's
+     * Makes the plugin page's WebView. Every message from the page goes to [onMessage]: the page's
      * own `frame` registrations are taken here first, and answered once served.
      */
     fun create(

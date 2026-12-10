@@ -361,7 +361,7 @@ data class PropertySchemaSet(
 @Serializable
 data class CreatedBase(val id: String)
 
-/** A plug-in's kind as `plugins` gives it (PEN-296). */
+/** A plugin's kind as `plugins` gives it (PEN-296). */
 @Serializable
 data class PluginKindSummary(
     val kind: String,
@@ -380,7 +380,7 @@ data class PluginKindSummary(
 @Serializable
 data class PluginKindView(val id: String, val title: String, val wide: Boolean = false)
 
-/** A plug-in as Settings → Plug-Ins shows it (PEN-296), in the web's words (`describeRegistry`). */
+/** A plugin as Settings → Plugins shows it (PEN-296), in the web's words (`describeRegistry`). */
 @Serializable
 data class PluginSummary(
     val id: String,
@@ -406,7 +406,7 @@ data class PluginSummary(
 )
 
 /**
- * Where Install from GitHub took a plug-in from (PEN-296 T9): its repository, and the release (or
+ * Where Install from GitHub took a plugin from (PEN-296 T9): its repository, and the release (or
  * the branch and commit); [version] names it (`v0.2.0`, `main @1a2b3c4`).
  */
 @Serializable
@@ -418,7 +418,7 @@ data class PluginOriginSummary(
     val version: String = "",
 )
 
-/** What a plug-in from GitHub adds and asks (PEN-296 T9), as the engine page read its archive. */
+/** What a plugin from GitHub adds and asks (PEN-296 T9), as the engine page read its archive. */
 @Serializable
 data class PluginPreview(
     val id: String,
@@ -438,7 +438,7 @@ data class PluginPreview(
     val staged: String? = null,
 )
 
-/** An installed plug-in's id and its folder in `.penmoss/plugins`. */
+/** An installed plugin's id and its folder in `.penmoss/plugins`. */
 @Serializable
 data class PluginInstalled(val id: String, val folder: String)
 

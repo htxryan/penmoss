@@ -16,8 +16,8 @@ import {
   type Launched,
 } from './support';
 
-// PEN-296 T3 in the Mac app: plug-in frames from main's own runner (`penmoss-frame://runner`).
-// New Page… makes a page that Pages shows in a page frame inside its viewer; a notebook plug-in
+// PEN-296 T3 in the Mac app: plugin frames from main's own runner (`penmoss-frame://runner`).
+// New Page… makes a page that Pages shows in a page frame inside its viewer; a notebook plugin
 // that tries every way out of its frame is refused each one, here where the app's own scheme,
 // its IPC and the frame guard (will-frame-navigate) are real.
 
@@ -70,7 +70,7 @@ document.getElementById('out').textContent = JSON.stringify(out);
 document.body.dataset.ready = 'yes';
 </script></body></html>`;
 
-/** Puts a plug-in folder in the notebook's repository, as another device would. */
+/** Puts a plugin folder in the notebook's repository, as another device would. */
 function pushPlugin(remote: string, folder: string, files: Record<string, string>): void {
   const work = join(dataDir(), `clone-${folder}`);
   execFileSync('git', ['clone', '--quiet', remote, work]);
@@ -90,7 +90,7 @@ function pushPlugin(remote: string, folder: string, files: Record<string, string
     'commit',
     '--quiet',
     '-m',
-    'Add a plug-in',
+    'Add a plugin',
   ]);
   execFileSync('git', ['-C', work, 'push', '--quiet', 'origin', 'HEAD:main']);
 }
@@ -111,7 +111,7 @@ async function runCommand(page: Page, name: string) {
   await expect(palette).toBeHidden();
 }
 
-test('a page shows in Pages’ frame, and a hostile plug-in finds every way out shut', async () => {
+test('a page shows in Pages’ frame, and a hostile plugin finds every way out shut', async () => {
   test.setTimeout(240_000);
   const launched = await launch();
   opened.push(launched);
@@ -218,7 +218,7 @@ test('a page shows in Pages’ frame, and a hostile plug-in finds every way out 
   // Nothing went wrong showing it (the hostile frame's refusals, below, are logged by design).
   expect(errors).toEqual([]);
 
-  // A notebook plug-in from another device, turned on here, then its item.
+  // A notebook plugin from another device, turned on here, then its item.
   pushPlugin(remote, 'hostile', {
     'penmoss-plugin.json': HOSTILE_MANIFEST,
     'viewer.html': HOSTILE,
@@ -246,7 +246,7 @@ test('a page shows in Pages’ frame, and a hostile plug-in finds every way out 
   for (const [check, result] of Object.entries(out)) {
     expect(`${check}: ${result}`).toBe(`${check}: blocked`);
   }
-  // WebRTC is refused past a proxy in every page of the app, plug-ins' frames among them.
+  // WebRTC is refused past a proxy in every page of the app, plugins' frames among them.
   const policy = await app.evaluate(({ webContents }) =>
     webContents.getAllWebContents().map((each) => each.getWebRTCIPHandlingPolicy()),
   );
@@ -256,13 +256,13 @@ test('a page shows in Pages’ frame, and a hostile plug-in finds every way out 
   await holdForProof(page);
 });
 
-/** A notebook plug-in's block (PEN-296 T10): a PNG drawn from its text, linked to its source. */
+/** A notebook plugin's block (PEN-296 T10): a PNG drawn from its text, linked to its source. */
 const STAMPS_MANIFEST = JSON.stringify({
   id: 'com.example.stamps',
   name: 'Stamps',
   version: '1.0.0',
   api: 1,
-  description: 'A test plug-in with a block.',
+  description: 'A test plugin with a block.',
   author: 'Penmoss Tests',
   blocks: [
     {
@@ -295,7 +295,7 @@ p.on('block.finish', async () => {
 document.body.dataset.ready = 'yes';
 </script></body></html>`;
 
-test('a plug-in’s block opens its editor in the runner’s frame, and Done and Cancel act', async () => {
+test('a plugin’s block opens its editor in the runner’s frame, and Done and Cancel act', async () => {
   test.setTimeout(240_000);
   const launched = await launch({ macWindow: true });
   opened.push(launched);

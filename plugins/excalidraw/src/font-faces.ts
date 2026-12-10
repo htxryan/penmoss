@@ -2,10 +2,10 @@
  * Excalidraw's fonts, kept to the app's own files (PEN-28).
  *
  * Excalidraw makes a `FontFace` for each of its font files with two sources: the file under
- * `EXCALIDRAW_ASSET_PATH` (the plug-in's own folder) and, always, the same file on a CDN (esm.sh).
+ * `EXCALIDRAW_ASSET_PATH` (the plugin's own folder) and, always, the same file on a CDN (esm.sh).
  * The frame's CSP refuses the CDN, but Chrome still tries it and reports a violation for every
  * face. So before Excalidraw loads, `keepFontFacesLocal` makes each new `FontFace` keep only the
- * sources the frame may load (the plug-in's folder, `data:`), and records each face's file and
+ * sources the frame may load (the plugin's folder, `data:`), and records each face's file and
  * Unicode range.
  *
  * A drawing's SVG carries the fonts its text uses (so GitHub and any viewer show it hand-drawn),
@@ -16,7 +16,7 @@
 
 export interface RecordedFace {
   readonly family: string;
-  /** The font file, in the plug-in's folder. */
+  /** The font file, in the plugin's folder. */
   readonly url: string;
   /** The CSS `unicode-range` it covers, as Excalidraw declared it. */
   readonly unicodeRange: string;
@@ -27,7 +27,7 @@ const recorded = new Map<string, RecordedFace>();
 /** `url(…) format(…)` entries of a `FontFace` source string, with the URL unquoted. */
 const SOURCE = /url\(\s*(["']?)([^"')]+)\1\s*\)(?:\s*format\([^)]*\))?/g;
 
-/** The `src` entries of `source` the frame may load: the plug-in's folder's and `data:`. */
+/** The `src` entries of `source` the frame may load: the plugin's folder's and `data:`. */
 function localSources(source: string, base: string): { kept: string; urls: string[] } {
   const kept: string[] = [];
   const urls: string[] = [];

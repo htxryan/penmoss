@@ -61,7 +61,7 @@ function securityHeaders(type: string, pathname: string): Record<string, string>
     'Referrer-Policy': 'no-referrer',
     'Cache-Control': 'no-cache',
   };
-  // A shipped plug-in's files load by URL into its frames (P11), whose origin is opaque: they
+  // A shipped plugin's files load by URL into its frames (P11), whose origin is opaque: they
   // are the app's own public files, readable from any origin, and nothing else is.
   if (pathname.startsWith('/plugins/')) headers['Access-Control-Allow-Origin'] = '*';
   if (type.startsWith('text/html')) {

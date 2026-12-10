@@ -1,22 +1,22 @@
 /**
- * Which plug-ins are turned on, and what each was allowed, on this device for one notebook (P4):
+ * Which plugins are turned on, and what each was allowed, on this device for one notebook (P4):
  * never synced, so a notebook someone shares can't arrive with code switched on or the network
  * allowed. Kept by each client (the web app's `localStorage`, Android's preferences) as this JSON.
  */
 import type { Manifest, Permission } from './manifest';
 
-/** What a person allowed when turning a plug-in on. */
+/** What a person allowed when turning a plugin on. */
 export interface PluginGrant {
   readonly on: boolean;
   readonly permissions: readonly Permission[];
   readonly network: readonly string[];
 }
 
-/** One notebook's plug-ins on this device, by plug-in id. */
+/** One notebook's plugins on this device, by plugin id. */
 export type PluginStates = Readonly<Record<string, PluginGrant>>;
 
 /**
- * What a plug-in is here: on; off; or paused, turned on but now asking for more than it was
+ * What a plugin is here: on; off; or paused, turned on but now asking for more than it was
  * allowed (an update, an edit), until allowed again.
  */
 export type PluginStatus = 'on' | 'off' | 'paused';
@@ -33,7 +33,7 @@ export function missingGrants(
 }
 
 /**
- * A plug-in's status: one shipped with the app is on until turned off, with what it asks; one
+ * A plugin's status: one shipped with the app is on until turned off, with what it asks; one
  * from the notebook is off until turned on, and paused when it asks for more than it was given.
  */
 export function pluginStatus(
@@ -50,7 +50,7 @@ export function pluginStatus(
 }
 
 /**
- * What a plug-in's frames may reach here (PEN-296 T3): what it was given, or, for one shipped
+ * What a plugin's frames may reach here (PEN-296 T3): what it was given, or, for one shipped
  * with the app and never turned off, what it asks. Null unless it is on.
  */
 export function frameGrant(
@@ -69,7 +69,7 @@ export function frameGrant(
   };
 }
 
-/** The states with a plug-in turned on and given everything its manifest asks. */
+/** The states with a plugin turned on and given everything its manifest asks. */
 export function turnOn(
   states: PluginStates,
   manifest: Pick<Manifest, 'id' | 'permissions' | 'network'>,
@@ -84,12 +84,12 @@ export function turnOn(
   };
 }
 
-/** The states with a plug-in turned off (what it was given is forgotten). */
+/** The states with a plugin turned off (what it was given is forgotten). */
 export function turnOff(states: PluginStates, id: string): PluginStates {
   return { ...states, [id]: { on: false, permissions: [], network: [] } };
 }
 
-/** The states without a plug-in (removed from the notebook). */
+/** The states without a plugin (removed from the notebook). */
 export function forget(states: PluginStates, id: string): PluginStates {
   const next = { ...states };
   delete next[id];

@@ -90,7 +90,7 @@ export class RelayNotebook extends DurableObject<Env> implements RelayStore {
             blobs: this.blobs,
             scheduleSync: (at) => this.ctx.storage.setAlarm(at),
             log: (text) => console.log(text),
-            // Penmoss's own plug-ins' files, from the app's assets, and Browser Rendering for the
+            // Penmoss's own plugins' files, from the app's assets, and Browser Rendering for the
             // blocks agents make (PEN-296 T5).
             ...(this.env.ASSETS ? { shippedFile: shippedFileOf(this.env.ASSETS) } : {}),
             ...(this.env.BROWSER ? { launchBrowser: blockBrowser(this.env.BROWSER) } : {}),
@@ -327,7 +327,7 @@ export class RelayNotebook extends DurableObject<Env> implements RelayStore {
     return 'problem' in relay ? null : relay.ownPlugins(key);
   }
 
-  /** Turns a notebook's own plug-ins on or off for Claude (PEN-296 T5). */
+  /** Turns a notebook's own plugins on or off for Claude (PEN-296 T5). */
   setPlugins(key: string, on: boolean): Promise<Answer<{ name: string }>> {
     const list = readNotebookList(this.blobs);
     const notebook = list.find((each) => placeKey(each) === key);
@@ -409,7 +409,7 @@ export default {
   },
 } satisfies ExportedHandler<Env>;
 
-/** A file of one of Penmoss's own plug-ins, from the app's assets (`/app/plugins/`). */
+/** A file of one of Penmoss's own plugins, from the app's assets (`/app/plugins/`). */
 function shippedFileOf(assets: Fetcher) {
   return async (folder: string, path: string): Promise<Uint8Array | null> => {
     if (path.split('/').some((part) => part === '..' || part === '')) return null;

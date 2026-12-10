@@ -1,5 +1,5 @@
 /**
- * The words Settings → Plug-Ins and Turn On… say about a plug-in (PEN-296), one source for the
+ * The words Settings → Plugins and Turn On… say about a plugin (PEN-296), one source for the
  * Mac and Android (Android's screens read `describeRegistry` from the engine page).
  */
 import { networkWords, permissionWords } from './state';
@@ -7,7 +7,7 @@ import { blockTypes, DRAWING_ITEM } from './blocks';
 import { originVersion, type PluginOrigin } from './origin';
 import type { PluginRegistry, RegisteredPlugin } from './registry';
 
-/** What a plug-in adds, in a few words: “Page items, 1 command”. */
+/** What a plugin adds, in a few words: “Page items, 1 command”. */
 export function pluginAdds(plugin: RegisteredPlugin): string {
   const m = plugin.manifest;
   const parts: string[] = [];
@@ -20,7 +20,7 @@ export function pluginAdds(plugin: RegisteredPlugin): string {
   return parts.join(', ');
 }
 
-/** Each thing a plug-in may reach, as Turn On… lists it. */
+/** Each thing a plugin may reach, as Turn On… lists it. */
 export function pluginAsks(plugin: RegisteredPlugin): string[] {
   return [
     ...plugin.manifest.permissions.map(permissionWords),
@@ -28,7 +28,7 @@ export function pluginAsks(plugin: RegisteredPlugin): string[] {
   ];
 }
 
-/** One plug-in as a client's screens show it. */
+/** One plugin as a client's screens show it. */
 interface PluginSummary {
   readonly id: string;
   readonly name: string;

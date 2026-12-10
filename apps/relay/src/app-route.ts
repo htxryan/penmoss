@@ -45,7 +45,7 @@ export const isInstallFile = (pathname: string): boolean =>
   /^\/app\/icons\/[a-z0-9-]+\.png$/.test(pathname);
 
 /**
- * A shipped plug-in's file (PEN-296 P11): its frames, whose origin is opaque and which send no
+ * A shipped plugin's file (PEN-296 P11): its frames, whose origin is opaque and which send no
  * cookie, load them by URL. They are the app's own public files, holding nothing of the owner's,
  * so they are served signed out too, readable from any origin.
  */
@@ -185,7 +185,7 @@ async function gitCall(
  * Keychain. `{ notebook, browser?, call }`: a kept browser names itself; a shared computer is its
  * session.
  */
-/** `POST /app/frame-grant`: a plug-in frame's grant, signed for the owner's page (PEN-296 T3). */
+/** `POST /app/frame-grant`: a plugin frame's grant, signed for the owner's page (PEN-296 T3). */
 async function frameGrantRoute(
   request: Request,
   url: URL,

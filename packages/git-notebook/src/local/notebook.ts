@@ -1030,7 +1030,7 @@ export class LocalNotebook {
   }
 
   /**
-   * A plug-in's item (PEN-296): `kind` (`app.penmoss.pages/page`), the extension it renders with
+   * A plugin's item (PEN-296): `kind` (`app.penmoss.pages/page`), the extension it renders with
    * and its first text files, in `folderId` (null: the top level). Returns its id.
    */
   createItem(input: {
@@ -1053,7 +1053,7 @@ export class LocalNotebook {
       throw new LocalError(422, 'folder_not_found', 'No such folder');
     }
     if (!isPluginKind(input.kind)) {
-      throw new LocalError(400, 'invalid_request', `“${input.kind}” is no plug-in kind`);
+      throw new LocalError(400, 'invalid_request', `“${input.kind}” is no plugin kind`);
     }
     if (!validItemExt(input.ext)) {
       throw new LocalError(
@@ -1096,7 +1096,7 @@ export class LocalNotebook {
   }
 
   /**
-   * A plug-in's item of `kind` (PEN-296 T5): `not_found`, `wrong_kind` when the id names a note,
+   * A plugin's item of `kind` (PEN-296 T5): `not_found`, `wrong_kind` when the id names a note,
    * a base or another kind's item, and `in_trash` when it must be written and is in Trash.
    */
   private itemOf(id: string, kind: string, write: boolean) {
@@ -1117,7 +1117,7 @@ export class LocalNotebook {
     return found;
   }
 
-  /** A plug-in item's title, folder and files (PEN-296 T5): text files with their text. */
+  /** A plugin item's title, folder and files (PEN-296 T5): text files with their text. */
   readItem(id: string, kind: string) {
     const { doc, info } = this.itemOf(id, kind, false);
     return {
@@ -1198,10 +1198,10 @@ export class LocalNotebook {
     itemWrite(() => renameItemFile(doc, from, to));
   }
 
-  /** Renames a plug-in's item (PEN-296): a note's title is its editor's, an item's is this. */
+  /** Renames a plugin's item (PEN-296): a note's title is its editor's, an item's is this. */
   renameItem(id: string, title: string): void {
     const doc = this.notes.op(() => this.ops.requireNote(id));
-    if (!isItem(doc)) throw new LocalError(422, 'not_item', 'That is no plug-in item');
+    if (!isItem(doc)) throw new LocalError(422, 'not_item', 'That is no plugin item');
     const clean = title.replace(/[\r\n]+/g, ' ').trim();
     if (!clean) throw new LocalError(400, 'invalid_request', 'A name needs at least one character');
     setTitle(doc, clean);
@@ -1292,7 +1292,7 @@ export class LocalNotebook {
     return this.files.attach(input);
   }
 
-  // --- Plug-in blocks in notes (PEN-296 T5) ---
+  // --- Plugin blocks in notes (PEN-296 T5) ---
 
   /** A note's blocks whose source has extension `ext`. */
   blocksIn(id: string, ext: string): NoteBlock[] {

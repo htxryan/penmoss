@@ -1,4 +1,4 @@
-/** The part of `window.penmoss` (the plug-in API, v1) the drawing editor uses. */
+/** The part of `window.penmoss` (the plugin API, v1) the drawing editor uses. */
 export interface Penmoss {
   call(method: string, params?: unknown): Promise<unknown>;
   on(event: string, listener: (data: unknown) => void): () => void;

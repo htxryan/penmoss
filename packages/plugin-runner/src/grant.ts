@@ -11,7 +11,7 @@
  */
 import { validNetworkHost } from './hosts';
 
-/** What a frame is: a plug-in's own UI, or a page's content (each with its own grants). */
+/** What a frame is: a plugin's own UI, or a page's content (each with its own grants). */
 export type FrameKind = 'plugin' | 'page';
 
 export interface FrameGrant {
@@ -22,7 +22,7 @@ export interface FrameGrant {
   /** It may show a page frame of its own (the contentFrames permission). */
   readonly frames: boolean;
   /**
-   * A shipped plug-in's files on the app's own origin (P11), a folder URL ending in `/`: the
+   * A shipped plugin's files on the app's own origin (P11), a folder URL ending in `/`: the
    * frame loads its files from there and may reach nothing else of the app's.
    */
   readonly assets?: string;
@@ -39,7 +39,7 @@ export const GRANT_TTL_MS = 24 * 60 * 60 * 1000;
 export { validNetworkHost };
 
 /**
- * A shipped plug-in's folder on the app's own origin (P11): absolute, the app's `plugins/<folder>/`,
+ * A shipped plugin's folder on the app's own origin (P11): absolute, the app's `plugins/<folder>/`,
  * no query. Each platform's signer also checks it is its own app's origin.
  */
 const ASSETS =
@@ -166,7 +166,7 @@ export async function signRequest(
   const network = request.network as unknown[];
   if (network.length > 50) return null;
   if (!network.every((host) => typeof host === 'string' && validNetworkHost(host))) return null;
-  // Only a plug-in's own UI loads from the app's files; a page runs only its item's (P11).
+  // Only a plugin's own UI loads from the app's files; a page runs only its item's (P11).
   if (request.assets !== undefined && (request.kind !== 'plugin' || !validAssets(request.assets)))
     return null;
   return signGrant(key, {

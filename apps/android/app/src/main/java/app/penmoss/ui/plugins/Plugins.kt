@@ -32,19 +32,18 @@ import kotlinx.serialization.json.jsonObject
 /** Pages' kind (PEN-297): its New Page… is tracked by its own name. */
 internal const val PAGES_KIND = "app.penmoss.pages/page"
 
-/** New <Kind> Here…: a folder's wording of a kind's New command, as the Mac's folder menu. */
-internal fun newItemHere(kind: app.penmoss.engine.api.PluginKindSummary): String =
-    (kind.newTitle ?: "New ${kind.name}…").removeSuffix("…") + " Here…"
+/** <Kind>…: a kind in a folder's New (PEN-341), as the Mac's folder menu. */
+internal fun newItemHere(kind: app.penmoss.engine.api.PluginKindSummary): String = "${kind.name}…"
 
 /**
- * A notebook's plug-ins on this phone (PEN-296, A1810): read from its engine page, which applies
- * the web's rules (`@penmoss/plugins`) to the shipped plug-ins, the notebook's `.penmoss/plugins`
+ * A notebook's plugins on this phone (PEN-296, A1810): read from its engine page, which applies
+ * the web's rules (`@penmoss/plugins`) to the shipped plugins, the notebook's `.penmoss/plugins`
  * folders and this phone's state, kept in the notebook's own database and never sent.
  */
 internal class PluginsModel(private val graph: NotebookGraph) {
     private val settings get() = graph.store.settings
 
-    /** The plug-ins as they are now; their kinds are learned for the lists' icons. */
+    /** The plugins as they are now; their kinds are learned for the lists' icons. */
     suspend fun summary(): PluginsSummary =
         graph.api.plugins(settings.pluginStatesNow()).also(PluginKinds::learn)
 
@@ -80,7 +79,7 @@ internal class PluginsModel(private val graph: NotebookGraph) {
 }
 
 /**
- * The notebook's plug-ins, read again whenever this phone's state for them changes, or [again]
+ * The notebook's plugins, read again whenever this phone's state for them changes, or [again]
  * is bumped (after a Remove, or a sync). Null until read; [problem] when the page couldn't answer.
  */
 internal class PluginsState(val model: PluginsModel) {
@@ -105,7 +104,7 @@ internal fun rememberPlugins(graph: NotebookGraph): PluginsState {
     return state
 }
 
-/** Turn On… (PEN-296): what a plug-in adds and may reach, before it runs here; the web's words. */
+/** Turn On… (PEN-296): what a plugin adds and may reach, before it runs here; the web's words. */
 @Composable
 internal fun TurnOnDialog(plugin: PluginSummary, onTurnOn: () -> Unit, onDismiss: () -> Unit) {
     val tracked = rememberTrackedDialog("pluginTurnOn")
@@ -136,17 +135,11 @@ internal fun TurnOnDialog(plugin: PluginSummary, onTurnOn: () -> Unit, onDismiss
                 Text("It may:", Modifier.padding(top = 8.dp))
                 for (ask in plugin.asks) Text("• $ask", Modifier.padding(start = 8.dp, top = 2.dp).testTag("pluginAsk"))
             }
-            Text(
-                "It runs sealed off from the rest of Penmoss, and is turned on only on this phone.",
-                Modifier.padding(top = 8.dp),
-                style = MaterialTheme.roles.meta,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
     }
 }
 
-/** Remove… (PEN-296): a notebook plug-in's folder out of the notebook, on every device. */
+/** Remove… (PEN-296): a notebook plugin's folder out of the notebook, on every device. */
 @Composable
 internal fun RemovePluginDialog(name: String, folder: String, onRemove: () -> Unit, onDismiss: () -> Unit) {
     val tracked = rememberTrackedDialog("pluginRemove")

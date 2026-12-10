@@ -1,16 +1,16 @@
 /**
- * A plug-in's manifest, `penmoss-plugin.json` (PEN-296 T2, P1): what the plug-in adds (kinds of
+ * A plugin's manifest, `penmoss-plugin.json` (PEN-296 T2, P1): what the plugin adds (kinds of
  * items, commands, side-panel tabs, agent tools, blocks) and what it may reach. `parseManifest`
  * checks one and names the field of each problem, so an author (or an agent) can fix it.
  *
- * Everything a person reads (names, titles) is Title Case, as the app's own words are. A plug-in
+ * Everything a person reads (names, titles) is Title Case, as the app's own words are. A plugin
  * can't restyle the app (D14): a kind's icon is one of the app's icons, by name.
  */
 import { titleCaseProblem } from '@penmoss/core/title-case';
 import { KIND_ID, PLUGIN_ID, validItemExt, validItemPath } from '@penmoss/model/item';
 import { validNetworkHost } from '@penmoss/plugin-runner/hosts';
 
-/** The manifest's file name, at the top of a plug-in's folder. */
+/** The manifest's file name, at the top of a plugin's folder. */
 export const MANIFEST_FILE = 'penmoss-plugin.json';
 
 /** The message API version this build speaks; a manifest asking for a newer one isn't loaded. */
@@ -36,7 +36,7 @@ export const KIND_ICONS = [
 export type KindIcon = (typeof KIND_ICONS)[number];
 
 /**
- * What a plug-in may ask for (the plan's Permissions): data a person allows when turning it on.
+ * What a plugin may ask for (the plan's Permissions): data a person allows when turning it on.
  * `comments` and `contentFrames` are for viewers that show comments and frame content of their own.
  */
 const PERMISSIONS = ['bases', 'notes', 'tags', 'notes:write', 'comments', 'contentFrames'] as const;
@@ -53,15 +53,15 @@ export interface KindManifest {
   readonly storage: 'files';
   /** The extension its directory renders with: `page` → `Title.page/`. */
   readonly extension: string;
-  /** The plug-in's file that shows an item of this kind. */
+  /** The plugin's file that shows an item of this kind. */
   readonly viewer: string;
   readonly new?: {
     /** The New command's title, `New Page…`. */
     readonly title: string;
-    /** A folder of the plug-in holding one folder per template. */
+    /** A folder of the plugin holding one folder per template. */
     readonly templates?: string;
   };
-  /** A Markdown file of the plug-in that tells agents how to make this kind well. */
+  /** A Markdown file of the plugin that tells agents how to make this kind well. */
   readonly agentGuide?: string;
   /**
    * Ways to show an item, which the app offers in its bar and tells the viewer (`item.view`):
@@ -94,7 +94,7 @@ export interface PanelManifest {
 }
 
 /**
- * One argument a plug-in's tool takes (PEN-296 T5): the JSON Schema subset Penmoss's own tools
+ * One argument a plugin's tool takes (PEN-296 T5): the JSON Schema subset Penmoss's own tools
  * declare, which the server checks before the tool runs.
  */
 type ToolArgument =
@@ -129,11 +129,11 @@ export interface ToolInput {
 export interface ToolManifest {
   readonly name: string;
   readonly description: string;
-  /** The plug-in's JavaScript module the tool runs, in QuickJS (P7). */
+  /** The plugin's JavaScript module the tool runs, in QuickJS (P7). */
   readonly module: string;
   /**
    * What it works on: `kind:<kind id>`, an item of that kind, or `block:<block id>`, a block of
-   * that type in a note. Left out: the plug-in's first kind, else its first block type.
+   * that type in a note. Left out: the plugin's first kind, else its first block type.
    */
   readonly for: string;
   /** Its arguments (none when left out). */
@@ -148,10 +148,10 @@ export interface BlockManifest {
   /** The source attachment's extension (`excalidraw`): a picture linked to one is this block. */
   readonly source: string;
   readonly picture: BlockPicture;
-  /** The plug-in's file that edits a block, full window. */
+  /** The plugin's file that edits a block, full window. */
   readonly editor: string;
   readonly insert: { readonly title: string; readonly keywords?: readonly string[] };
-  /** A Markdown file of the plug-in that tells agents how to make this block's source well. */
+  /** A Markdown file of the plugin that tells agents how to make this block's source well. */
   readonly agentGuide?: string;
   /**
    * One self-contained HTML file that shows a block in an agent's chat (an MCP App view): it
@@ -174,7 +174,7 @@ export interface Manifest {
   readonly tools: readonly ToolManifest[];
   readonly blocks: readonly BlockManifest[];
   readonly permissions: readonly Permission[];
-  /** Hosts the plug-in's own frames may reach (`api.example.com`), each allowed when turned on. */
+  /** Hosts the plugin's own frames may reach (`api.example.com`), each allowed when turned on. */
   readonly network: readonly string[];
 }
 
@@ -400,7 +400,7 @@ class Checker {
     const name = `${field}.${key}`;
     if (value === undefined && optional) return undefined;
     if (!validItemPath(value)) {
-      this.fail(name, 'must be a relative path inside the plug-in, such as viewer.html');
+      this.fail(name, 'must be a relative path inside the plugin, such as viewer.html');
       return undefined;
     }
     return value;
@@ -447,11 +447,11 @@ function checkWhen(
 ): string | undefined {
   if (when === undefined) return undefined;
   if (typeof when !== 'string' || !/^kind:[a-z0-9-]+$/.test(when)) {
-    check.fail(field, 'must be kind:<a kind id of this plug-in>');
+    check.fail(field, 'must be kind:<a kind id of this plugin>');
     return undefined;
   }
   if (!kinds.has(when.slice(5))) {
-    check.fail(field, `names no kind of this plug-in (${when.slice(5)})`);
+    check.fail(field, `names no kind of this plugin (${when.slice(5)})`);
     return undefined;
   }
   return when;
@@ -476,9 +476,9 @@ export function parseManifest(json: unknown): ManifestResult {
   });
   const api = root['api'];
   if (typeof api !== 'number' || !Number.isInteger(api) || api < 1) {
-    check.fail('api', 'must be the plug-in API version, 1');
+    check.fail('api', 'must be the plugin API version, 1');
   } else if (api > API_VERSION) {
-    check.fail('api', `needs plug-in API ${api}; this Penmoss has ${API_VERSION}: update Penmoss`);
+    check.fail('api', `needs plugin API ${api}; this Penmoss has ${API_VERSION}: update Penmoss`);
   }
   const description = check.string(root, 'description', '', { max: 300 });
   const author = check.string(root, 'author', '', { max: 80 });
@@ -720,20 +720,20 @@ export function parseManifest(json: unknown): ManifestResult {
     }
   });
 
-  // What each tool is for (PEN-296 T5): a kind of item or a block type of this plug-in.
+  // What each tool is for (PEN-296 T5): a kind of item or a block type of this plugin.
   const toolFor = tools.map((tool, i) => {
     const field = `tools[${i}].for`;
     if (tool.for === '') {
       const first = kinds[0] ? `kind:${kinds[0].id}` : blocks[0] ? `block:${blocks[0].id}` : '';
       if (!first)
-        check.fail(field, 'a tool works on an item of a kind, or a block: add one to the plug-in');
+        check.fail(field, 'a tool works on an item of a kind, or a block: add one to the plugin');
       return { ...tool, for: first };
     }
     const [what, id] = tool.for.split(':') as [string, string];
     const found =
       what === 'kind' ? kinds.some((k) => k.id === id) : blocks.some((b) => b.id === id);
     if (!found)
-      check.fail(field, `names no ${what === 'kind' ? 'kind' : 'block'} “${id}” of this plug-in`);
+      check.fail(field, `names no ${what === 'kind' ? 'kind' : 'block'} “${id}” of this plugin`);
     return tool;
   });
   tools.splice(0, tools.length, ...toolFor);

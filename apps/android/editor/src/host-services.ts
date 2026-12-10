@@ -99,7 +99,7 @@ export abstract class HostServices extends HostBase {
   }
 
   /**
-   * Plug-in blocks (PEN-296 T10), drawings among them (PEN-189): each in its plug-in's editor over
+   * Plugin blocks (PEN-296 T10), drawings among them (PEN-189): each in its plugin's editor over
    * the open note, under the note screen's drawing bar; the source comes from the app and both
    * files go back to it as any file does.
    */
@@ -157,7 +157,7 @@ export abstract class HostServices extends HostBase {
   protected override handlePlugin(message: ToPlugin): void {
     if (message.type === 'frameReady') this.frames.ready(message.id);
     else if (message.type === 'blockPlugins' && this.pluginBlocks.setPlugins(message.plugins)) {
-      // The open note's pictures are drawn again: a block's picture is its plug-in's block
+      // The open note's pictures are drawn again: a block's picture is its plugin's block
       // while that is on, a plain picture otherwise.
       const view = this.current?.collab?.editor.view;
       if (view && !view.isDestroyed) {

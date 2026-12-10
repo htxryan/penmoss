@@ -118,7 +118,7 @@ export async function readTar(
   keep: (entry: TarEntry) => boolean,
   options: {
     readonly strip?: number;
-    /** Stops reading (and inflating) as soon as it says so: a plug-in over its limit. */
+    /** Stops reading (and inflating) as soon as it says so: a plugin over its limit. */
     readonly stop?: () => boolean;
   } = {},
 ): Promise<Map<string, Uint8Array>> {

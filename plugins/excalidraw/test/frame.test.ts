@@ -8,7 +8,7 @@ import type { Penmoss } from '../src/penmoss';
 const BASE = 'app://penmoss/plugins/excalidraw/';
 
 describe('the frame’s fonts (A1850)', () => {
-  it('keeps each face to the plug-in’s own files, never the CDN, and records it', () => {
+  it('keeps each face to the plugin’s own files, never the CDN, and records it', () => {
     const made: Array<{ family: string; source: unknown }> = [];
     class NativeFace {
       constructor(family: string, source: unknown) {

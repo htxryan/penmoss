@@ -494,7 +494,7 @@ internal fun SearchRoute(
     /** Opened by Ctrl+K (FD6): every action listed before anything is typed, and all that match after. */
     actionsFirst: Boolean = false,
     onAction: (SearchAction) -> Unit = {},
-    /** The note Search opened over, whose plug-in blocks it offers to insert (PEN-296 T5). */
+    /** The note Search opened over, whose plugin blocks it offers to insert (PEN-296 T5). */
     overNote: String? = null,
     /** Opens a note of another notebook, by its local id, in that notebook (PEN-218). */
     onOpenElsewhere: (localId: String, noteId: String) -> Unit = { _, id -> onOpen(id) },
@@ -593,7 +593,7 @@ internal fun searchActionsFor(
 }
 
 /**
- * `Insert: …` for each plug-in block on here (PEN-296 T5), while Search is open over a note
+ * `Insert: …` for each plugin block on here (PEN-296 T5), while Search is open over a note
  * ([noteId]), as the Mac's palette offers them while a note is edited; none over anything else.
  */
 @Composable

@@ -194,7 +194,7 @@ export function locateThreads(doc: Y.Doc, threads: readonly ThreadData[]): Threa
     if (isNoteThread(thread)) {
       return { found: 'note', text: '', matches: true, headings: [], block: null };
     }
-    // On a plug-in item's file (PEN-297 T8): its text there now, found by its anchor or quote.
+    // On a plugin item's file (PEN-297 T8): its text there now, found by its anchor or quote.
     if (thread.place) {
       const item = resolveItemPlace(doc, thread);
       if (!item || item.lost) {

@@ -1,7 +1,7 @@
 /**
  * Pages' files for agents (PEN-296 T5): its guide (the kind's `agentGuide`, `app/guide.md`) and
  * its code tool `check_page` (`app/tools/check.js`), kept here so every host bundles them; the
- * plug-ins test writes and checks the files beside the manifest from these.
+ * plugins test writes and checks the files beside the manifest from these.
  */
 
 /** How to make a good page: what agents read in the page tools' words. */

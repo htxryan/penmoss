@@ -58,13 +58,13 @@ export function renderNoteFile(
   }).markdown;
 }
 
-/** One file of a plug-in item's directory (PEN-296): its text, or the attachment it copies. */
+/** One file of a plugin item's directory (PEN-296): its text, or the attachment it copies. */
 export type ItemRenderFile =
   | { readonly rel: string; readonly text: string }
   | { readonly rel: string; readonly attachment: string };
 
 /**
- * A plug-in item's files as its directory holds them (PEN-296, P2), or null when the document is
+ * A plugin item's files as its directory holds them (PEN-296, P2), or null when the document is
  * no item with a directory of its own. Deterministic: sorted by path.
  */
 export function renderItemFiles(doc: Y.Doc): ItemRenderFile[] | null {

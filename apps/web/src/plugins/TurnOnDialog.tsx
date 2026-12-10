@@ -1,10 +1,9 @@
 /**
- * Turn On… (PEN-296 T2): names what a plug-in adds and what it may reach before it runs here, as
- * one dialog the item placeholder and Settings → Plug-ins share. Cancel and Turn On are equal.
+ * Turn On… (PEN-296 T2): names what a plugin adds and what it may reach before it runs here, as
+ * one dialog the item placeholder and Settings → Plugins share. Cancel and Turn On are equal.
  */
 import { pluginAdds, pluginAsks, type RegisteredPlugin } from '@penmoss/plugins';
 import { ConfirmDialog } from '../shell/ConfirmDialog';
-import { thisDevice } from '../theme/device-only';
 import { plugins } from './service';
 
 export function TurnOnDialog({
@@ -52,9 +51,6 @@ export function TurnOnDialog({
       ) : (
         <p>It asks for nothing beyond its own items.</p>
       )}
-      <p className="t-meta">
-        It runs sealed off from the rest of Penmoss, and is turned on only on {thisDevice()}.
-      </p>
       <div className="confirm-actions">
         <button
           type="button"

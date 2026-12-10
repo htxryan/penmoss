@@ -1,6 +1,6 @@
 /**
- * Plug-in blocks (PEN-296 T10, P10), first made for drawings (PEN-28): a block a plug-in adds is a
- * picture linked to its source file, made and edited in the plug-in's own full-window editor.
+ * Plugin blocks (PEN-296 T10, P10), first made for drawings (PEN-28): a block a plugin adds is a
+ * picture linked to its source file, made and edited in the plugin's own full-window editor.
  *
  * A block is not a node of its own: it is core's `image` of a rendered picture, linked to the
  * source it was made from, alone in its paragraph. An Excalidraw drawing is one:
@@ -11,11 +11,11 @@
  * any age keeps it as a linked picture: no schema change and no new notebook format. Both files
  * are content-addressed attachments; an edit writes a new pair and points the picture at it.
  *
- * The editor shows such a picture as a block when a plug-in that is on here declares its pair of
+ * The editor shows such a picture as a block when a plugin that is on here declares its pair of
  * extensions (`BlockType`): the picture as wide as a picture. A click selects it, as it does a
  * picture; Edit and Delete buttons in its top-right corner (on hover, or while it is selected)
- * open it in the plug-in's editor, through `DrawingServices`, or remove it, as Enter and Backspace
- * do on the selected block. Without the services, in a read-only note, or with its plug-in off,
+ * open it in the plugin's editor, through `DrawingServices`, or remove it, as Enter and Backspace
+ * do on the selected block. Without the services, in a read-only note, or with its plugin off,
  * a block is a picture you can look at, with no buttons.
  */
 import { parseAttachmentPath } from '@penmoss/core/attachments';
@@ -27,7 +27,7 @@ import type { EditorView, NodeView } from '@tiptap/pm/view';
 import type { ImageServices } from './image';
 import { ICON_PATHS, lineIcon } from '../icons';
 
-/** A kind of block a plug-in adds (its manifest's `blocks`), as the editor needs it. */
+/** A kind of block a plugin adds (its manifest's `blocks`), as the editor needs it. */
 export interface BlockType {
   /** `<plugin id>/<block id>`. */
   readonly id: string;
@@ -56,9 +56,9 @@ export interface DrawingFiles {
   readonly alt?: string;
 }
 
-/** The plug-in blocks on here and their editors, from the app; without them, blocks are pictures. */
+/** The plugin blocks on here and their editors, from the app; without them, blocks are pictures. */
 export interface DrawingServices {
-  /** The block types whose plug-ins are on here, read each time a block is shown or offered. */
+  /** The block types whose plugins are on here, read each time a block is shown or offered. */
   types(): readonly BlockType[];
   /**
    * Opens `type`'s editor on the source at `source` (an attachment path), or on nothing for a
@@ -68,7 +68,7 @@ export interface DrawingServices {
   edit(type: BlockType, source: string | null): Promise<DrawingFiles | null>;
   /**
    * Draws a block an agent made or changed (PEN-296 T5), whose picture is the placeholder, with
-   * its plug-in's editor in a frame no one sees: the new picture's path, or null when it couldn't.
+   * its plugin's editor in a frame no one sees: the new picture's path, or null when it couldn't.
    */
   render?(type: BlockType, source: string): Promise<string | null>;
 }
@@ -94,7 +94,7 @@ function sourceLink(marks: readonly Mark[]): Mark | null {
 }
 
 /**
- * Whether `node` is a block of some plug-in, on here or not: a picture attachment linked to a
+ * Whether `node` is a block of some plugin, on here or not: a picture attachment linked to a
  * source attachment (usage analytics counts it as a drawing).
  */
 export function isBlockPicture(node: PMNode): boolean {
@@ -548,7 +548,7 @@ export const DrawingExtension = Extension.create<DrawingOptions, DrawingStorage>
 
 /**
  * Draws each block an agent made or changed (PEN-296 T5) once the note shows it: a block whose
- * picture is the placeholder, of a type on here, in an editable note. Its plug-in draws it in a
+ * picture is the placeholder, of a type on here, in an editable note. Its plugin draws it in a
  * hidden frame and the picture replaces the placeholder (not an edit Undo takes back); a source
  * that couldn't be drawn isn't tried again in this editor.
  */

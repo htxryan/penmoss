@@ -1,9 +1,9 @@
 /**
- * Plug-ins and their items on the Mac and the web (PEN-296, PEN-297 T1–T2): a Pages page in the
+ * Plugins and their items on the Mac and the web (PEN-296, PEN-297 T1–T2): a Pages page in the
  * sidebar with its kind's icon, found by search, opened to its own screen with its actions;
- * Settings → Plug-Ins with Pages on, a notebook plug-in off until Turn On… and a folder that
+ * Settings → Plugins with Pages on, a notebook plugin off until Turn On… and a folder that
  * can't load; Pages turned off and on again from the page itself; New Page… from the folder's
- * and the notebook's menus; and Remove… taking a plug-in's folder out of the notebook.
+ * and the notebook's menus; and Remove… taking a plugin's folder out of the notebook.
  */
 import { expect, macContext, type Page, PREVIEW, seeded, test } from './fixtures';
 import { collectErrors } from './support/app';
@@ -122,7 +122,7 @@ test('a page shows in the sidebar with its icon, is found by search, and opens w
   expect(errors).toEqual([]);
 });
 
-test('Settings → Plug-Ins lists Pages, a notebook plug-in off until turned on, and one that can’t load', async ({
+test('Settings → Plugins lists Pages, a notebook plugin off until turned on, and one that can’t load', async ({
   page,
 }) => {
   const errors = collectErrors(page);
@@ -132,7 +132,10 @@ test('Settings → Plug-Ins lists Pages, a notebook plug-in off until turned on,
   const pages = settings.getByTestId('plugin-row-app.penmoss.pages');
   const timeline = settings.getByTestId('plugin-row-com.example.timeline');
   await expect(pages.getByTestId('plugin-switch')).toBeChecked();
-  await expect(pages).toContainText('Comes with Penmoss.');
+  // A built-in plugin says only what it is (PEN-340).
+  await expect(pages).toContainText('Small web apps in your notebook, made with your agents.');
+  await expect(pages).not.toContainText('Comes with Penmoss');
+  await expect(pages).not.toContainText('Adds');
   await expect(pages.getByTestId('plugin-remove')).toHaveCount(0);
   await expect(timeline.getByTestId('plugin-switch')).not.toBeChecked();
   await expect(timeline).toContainText('From Example, 0.1.0.');
@@ -164,11 +167,14 @@ test('Settings → Plug-Ins lists Pages, a notebook plug-in off until turned on,
   expect(errors).toEqual([]);
 });
 
-test('New Page Here… and the notebook’s New Page… make a page that opens', async ({ page }) => {
+test('A folder’s New → Page… and the notebook’s New Page… make a page that opens', async ({
+  page,
+}) => {
   const errors = collectErrors(page);
   await open(page);
   await row(page, 'Projects').click({ button: 'right' });
-  await page.getByRole('menuitem', { name: 'New Page Here…' }).click();
+  await page.getByRole('menuitem', { name: 'New', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Page…' }).click();
   // New Page asks a name and, open-ended, what it should be; it says where the page goes.
   const dialog = page.getByRole('dialog', { name: 'New Page' });
   await expect(dialog.getByRole('textbox', { name: 'Describe It' })).toBeVisible();
@@ -194,7 +200,7 @@ test('New Page Here… and the notebook’s New Page… make a page that opens',
   expect(errors).toEqual([]);
 });
 
-test('Remove… asks first, then takes the plug-in’s folder out of the notebook', async ({
+test('Remove… asks first, then takes the plugin’s folder out of the notebook', async ({
   page,
   host,
   notebook,

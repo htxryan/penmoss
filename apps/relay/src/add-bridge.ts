@@ -524,7 +524,7 @@ export class AddBridge {
   }
 
   /**
-   * A token for a plug-in's repository (PEN-296 T9): the account's, else the App's when it is
+   * A token for a plugin's repository (PEN-296 T9): the account's, else the App's when it is
    * installed there; null for none, which reaches a public repository.
    */
   private async pluginToken(
@@ -546,7 +546,7 @@ export class AddBridge {
     return { name, token: token ?? null };
   }
 
-  /** What a repository offers as a plug-in now, for Check for Updates (PEN-296 T9). */
+  /** What a repository offers as a plugin now, for Check for Updates (PEN-296 T9). */
   async pluginLatest(repo: unknown, account?: unknown): Promise<BrowseResult<PluginOrigin>> {
     const access = await this.pluginToken(repo, account);
     if ('ok' in access) return access;
@@ -554,7 +554,7 @@ export class AddBridge {
     return offer.ok ? { ok: true, value: offer.value.origin } : offer;
   }
 
-  /** A repository's plug-in for Install from GitHub (PEN-296 T9), its files in base64. */
+  /** A repository's plugin for Install from GitHub (PEN-296 T9), its files in base64. */
   async plugin(repo: unknown, account?: unknown): Promise<BrowseResult<WirePlugin>> {
     const access = await this.pluginToken(repo, account);
     if ('ok' in access) return access;

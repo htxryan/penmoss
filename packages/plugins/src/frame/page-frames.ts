@@ -20,7 +20,7 @@ import {
   type PageGrant,
 } from '../page-access';
 import { pageDataHandlers, type PageData } from '../page-data';
-import { storageHandlers } from './item-api';
+import { storageHandlers, uiHandlers, type UiActions } from './item-api';
 
 /**
  * What a page may reach on this device (PEN-297 T7): its grant here, the prompt for what it asks
@@ -66,7 +66,7 @@ export type FrameSigner = (request: {
   readonly kind: 'plugin' | 'page';
   readonly network: readonly string[];
   readonly frames: boolean;
-  /** A shipped plug-in's folder on the app's origin, its files loaded by URL (P11). */
+  /** A shipped plugin's folder on the app's origin, its files loaded by URL (P11). */
   readonly assets?: string;
 }) => Promise<{ readonly url: string; readonly token: string } | null>;
 
@@ -124,6 +124,8 @@ export function pageFrames(options: {
   readonly allowed: boolean;
   readonly viewer: () => StartedFrame | null;
   readonly access?: PageAccess | undefined;
+  /** Where a link clicked in the page goes: Open Link? first (A1820). */
+  readonly ui?: UiActions | undefined;
 }): { readonly handlers: Record<string, Handler>; readonly dispose: () => void } {
   // The newest few: a viewer that reloads its page makes a new frame each time.
   const made: (() => void)[] = [];
@@ -204,6 +206,8 @@ export function pageFrames(options: {
         },
         handlers: {
           ...storageHandlers(options.doc),
+          // A link clicked in the page: the runner sends it here, as from a viewer (PEN-332).
+          ...(options.ui ? { 'ui.openLink': uiHandlers(options.ui)['ui.openLink']! } : {}),
           ...data.handlers,
           'page.picked': (params) => {
             if (page !== current) return null;

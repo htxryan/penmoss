@@ -1,5 +1,5 @@
 /**
- * The plug-ins shipped with the app (P11): their manifests, checked at build time by the tests.
+ * The plugins shipped with the app (P11): their manifests, checked at build time by the tests.
  * Their files are served from the app's own (the Mac's resources, the APK's assets, the relay's
  * static files).
  */
@@ -11,11 +11,11 @@ import { parseManifest, describeProblems, type Manifest } from './manifest';
 function shipped(json: unknown): Manifest {
   const result = parseManifest(json);
   if (!result.ok)
-    throw new Error(`A shipped plug-in's manifest is wrong:\n${describeProblems(result.problems)}`);
+    throw new Error(`A shipped plugin's manifest is wrong:\n${describeProblems(result.problems)}`);
   return result.manifest;
 }
 
-/** Every shipped plug-in, in the order Settings lists them. */
+/** Every shipped plugin, in the order Settings lists them. */
 export const SHIPPED: readonly Manifest[] = [shipped(pages), shipped(excalidraw)];
 
 /** Pages' id (PEN-297). */
@@ -24,7 +24,7 @@ export const PAGES_ID = 'app.penmoss.pages';
 /** Excalidraw's id (PEN-296 T11): drawings, a block type. */
 export const EXCALIDRAW_ID = 'app.penmoss.excalidraw';
 
-/** Each shipped plug-in's folder in the app's `plugins/` (and in the repository's). */
+/** Each shipped plugin's folder in the app's `plugins/` (and in the repository's). */
 export const SHIPPED_FOLDERS: Readonly<Record<string, string>> = {
   [PAGES_ID]: 'pages',
   [EXCALIDRAW_ID]: 'excalidraw',

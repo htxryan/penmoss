@@ -70,9 +70,9 @@ private enum class ItemSheet { Actions, Rename, Move, History }
 private const val WIDE_DP = 900
 
 /**
- * A plug-in's item (PEN-296): its title in the bar with its actions (Rename, Comments, its
- * plug-in's panels, Quick Access, Copy Agent Reference, Move to Folder…, History, Move to Trash),
- * around its plug-in's viewer, which runs in a page of its own (T4, P6). While its plug-in is off
+ * A plugin's item (PEN-296): its title in the bar with its actions (Rename, Comments, its
+ * plugin's panels, Quick Access, Copy Agent Reference, Move to Folder…, History, Move to Trash),
+ * around its plugin's viewer, which runs in a page of its own (T4, P6). While its plugin is off
  * here, or isn't in the notebook, it says so and offers Turn On…, as the Mac does. It opens from
  * the note route, so links, Recent and the back stack treat it as a note.
  */
@@ -98,7 +98,7 @@ fun PluginItemRoute(
     var sheet by remember { mutableStateOf<ItemSheet?>(null) }
     var asking by remember { mutableStateOf(false) }
     val on = plugin != null && plugin.status == "on"
-    // Its viewer's page and the controller that syncs it with Room, while its plug-in is on here.
+    // Its viewer's page and the controller that syncs it with Room, while its plugin is on here.
     val page = remember(id) { PluginItemPage(graph, id) }
     val controller = remember(id, on) {
         if (!on) {
@@ -200,7 +200,7 @@ fun PluginItemRoute(
                         ) { Text("Turn On ${plugin.name}…") }
                     } else {
                         Text(
-                            "That plug-in isn’t in this notebook, so it can’t open here.",
+                            "That plugin isn’t in this notebook, so it can’t open here.",
                             textAlign = TextAlign.Center,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -287,9 +287,9 @@ private fun ActionsSheet(
     say: (Said) -> Unit,
     /** The item's open threads, beside Comments; null until its page says. */
     openComments: Int?,
-    /** Comments; none offered until its plug-in shows it. */
+    /** Comments; none offered until its plugin shows it. */
     onComments: (() -> Unit)?,
-    /** Its plug-in's panels for its kind, each shown under the viewer or hidden again. */
+    /** Its plugin's panels for its kind, each shown under the viewer or hidden again. */
     panels: List<app.penmoss.engine.bridge.PluginPanel>,
     panel: String?,
     onPanel: (String?) -> Unit,

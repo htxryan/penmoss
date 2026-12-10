@@ -645,7 +645,7 @@ export class Build {
       ? renderSet({ named, linksOf, changed: changedNotes, headPath })
       : new Set<string>();
     const wanted = new Set<string>();
-    // A plug-in item's files at head, by its directory (PEN-296).
+    // A plugin item's files at head, by its directory (PEN-296).
     const itemFilesAt = new Map<string, string[]>();
     for (const [path, dir] of foreign.itemDirs) {
       itemFilesAt.set(dir, [...(itemFilesAt.get(dir) ?? []), path]);
@@ -773,7 +773,7 @@ export class Build {
   }
 
   /**
-   * An attachment's bytes (`attachments/<sha256>.<ext>`, relative to the notebook), for a plug-in
+   * An attachment's bytes (`attachments/<sha256>.<ext>`, relative to the notebook), for a plugin
    * item's copy of it (PEN-296): this device's store first, then the branch at head.
    */
   private async attachmentBytes(attachment: string): Promise<Uint8Array | null> {

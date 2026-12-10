@@ -23,7 +23,7 @@ data class NoteItem(
     val updatedAt: Long = 0,
     /** A base (PEN-27): its own icon, and it opens to its table. */
     val base: Boolean = false,
-    /** A plug-in's item (PEN-296): its kind, `app.penmoss.pages/page`, whose icon it shows. */
+    /** A plugin's item (PEN-296): its kind, `app.penmoss.pages/page`, whose icon it shows. */
     val kind: String? = null,
 )
 

@@ -24,7 +24,7 @@ function fileValue(file: ItemFile | undefined): string | null {
 }
 
 /**
- * Undoes what a change did to a plug-in item's files (PEN-297 T6): a file it added goes, one it
+ * Undoes what a change did to a plugin item's files (PEN-297 T6): a file it added goes, one it
  * deleted comes back, and one it edited is merged by line, as a note's body is, with every
  * later edit kept. A file changed again since in a way that can't merge is kept and reported.
  */

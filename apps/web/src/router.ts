@@ -50,7 +50,7 @@ export const SETTINGS_SECTIONS = [
   'ai-descriptions',
   // Notebooks: the Mac app's git notebooks (T50, A856), each with a page of its own (A1098).
   'git-notebooks',
-  // Plug-ins (PEN-296): each notebook's, on this device.
+  // Plugins (PEN-296): each notebook's, on this device.
   'plugins',
   // Agents: the agents that reach them (A1098), and what they changed.
   'agents',

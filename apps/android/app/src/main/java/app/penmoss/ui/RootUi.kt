@@ -403,7 +403,7 @@ internal class RootUi(
     }
 
     /**
-     * The kinds New <Kind>… makes here (PEN-296): those of the plug-ins on in this notebook on
+     * The kinds New <Kind>… makes here (PEN-296): those of the plugins on in this notebook on
      * this phone (Pages' page unless it is turned off), read again as their state changes.
      */
     var creatable by mutableStateOf<List<app.penmoss.engine.api.PluginKindSummary>>(emptyList())
@@ -538,7 +538,7 @@ internal fun rememberRootUi(graph: NotebookGraph, nav: NavHostController): RootU
     val selection = LocalNoteSelection.current ?: remember { NoteSelection() }
     val screenScope = rememberCoroutineScope()
     val root = remember(graph, nav, context, selection) { RootUi(graph, nav, context, selection, context.feedbackActivity()?.window, screenScope) }
-    // The plug-ins on here (PEN-296), for New <Kind>…: again whenever their state changes.
+    // The plugins on here (PEN-296), for New <Kind>…: again whenever their state changes.
     LaunchedEffect(root) { graph.store.settings.observePluginStates().collect { root.refreshPlugins() } }
     return root
 }

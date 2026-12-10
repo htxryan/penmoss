@@ -2,6 +2,9 @@ import { Icon, type IconName } from '@penmoss/ui/icons';
 import {
   useEffect,
   useId,
+  useLayoutEffect,
+  useRef,
+  useState,
   type ButtonHTMLAttributes,
   type KeyboardEvent,
   type MouseEvent,
@@ -184,5 +187,111 @@ export function MenuItem({
       <span className="menu-label">{children}</span>
       {hint}
     </button>
+  );
+}
+
+/**
+ * An item that opens a flyout of its own items (PEN-341: the folder menu's New): beside the menu
+ * on hover, a click, → or Enter; ← or Escape closes it and gives focus back to the item. On a
+ * phone's sheet its items show under it instead (shell/narrow.css).
+ */
+export function SubMenu({
+  icon,
+  label,
+  children,
+  'data-testid': testId,
+  'data-event': event,
+}: {
+  readonly icon: IconName;
+  readonly label: string;
+  readonly children: ReactNode;
+  readonly 'data-testid'?: string;
+  /** Its own tracked id (PEN-137), as an item's. */
+  readonly 'data-event': string;
+}) {
+  const [open, setOpen] = useState(false);
+  const [flip, setFlip] = useState(false);
+  const item = useRef<HTMLButtonElement>(null);
+  const flyout = useRef<HTMLDivElement>(null);
+  const id = useId();
+  const show = (focus: boolean) => {
+    setOpen(true);
+    if (focus) {
+      requestAnimationFrame(() =>
+        flyout.current?.querySelector<HTMLElement>(MENU_ITEMS)?.focus(),
+      );
+    }
+  };
+  const hide = () => {
+    setOpen(false);
+    item.current?.focus();
+  };
+  // Kept in the window: it opens to the left when the right has no room.
+  useLayoutEffect(() => {
+    if (!open || !flyout.current) return;
+    const box = flyout.current.getBoundingClientRect();
+    if (box.right > window.innerWidth - 4 && !flip) setFlip(true);
+  }, [open, flip]);
+  useEffect(() => {
+    if (!open) setFlip(false);
+  }, [open]);
+  return (
+    <div
+      className="menu-sub"
+      onMouseEnter={() => show(false)}
+      onMouseLeave={() => setOpen(false)}
+    >
+      <button
+        ref={item}
+        type="button"
+        role="menuitem"
+        tabIndex={-1}
+        className="menu-item"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={open ? id : undefined}
+        data-ui="item"
+        data-event={event}
+        data-testid={testId}
+        onClick={(click) => {
+          // Opens its flyout; the menu stays.
+          click.stopPropagation();
+          show(true);
+        }}
+        onKeyDown={(key) => {
+          if (key.key === 'ArrowRight' || key.key === 'Enter' || key.key === ' ') {
+            key.preventDefault();
+            key.stopPropagation();
+            show(true);
+          }
+        }}
+      >
+        <Icon name={icon} />
+        <span className="menu-label">{label}</span>
+        <Icon name="chevR" size={12} className="menu-sub-chev" />
+      </button>
+      {open ? (
+        <div
+          ref={flyout}
+          id={id}
+          className="menu menu-flyout"
+          role="menu"
+          aria-label={label}
+          data-flip={flip ? '' : undefined}
+          data-testid={testId ? `${testId}-flyout` : undefined}
+          onKeyDown={(key) => {
+            key.stopPropagation();
+            if (key.key === 'ArrowLeft' || key.key === 'Escape') {
+              key.preventDefault();
+              hide();
+              return;
+            }
+            menuKeyDown(flyout.current, key, hide);
+          }}
+        >
+          {children}
+        </div>
+      ) : null}
+    </div>
   );
 }

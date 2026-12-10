@@ -176,7 +176,7 @@ internal fun CommentsSheet(
     embedded: Boolean = false,
     /** Add Note Comment (T52 item 5): a thread on the note as a whole, with no passage. */
     onNewNoteComment: () -> Unit = {},
-    /** What the comments are on: a note, or a plug-in item's kind (“page”). */
+    /** What the comments are on: a note, or a plugin item's kind (“page”). */
     noun: String = "note",
 ) {
     val nounTitle = noun.replaceFirstChar { it.uppercase() }
@@ -333,7 +333,7 @@ internal const val NOTE_AS_A_WHOLE = "The note as a whole"
 
 /**
  * A thread's quote, marked at its left as the web's panel shows it; a [note] thread has none
- * (T52 item 5). One on lines or an element of a plug-in item's file says its [place] first, and
+ * (T52 item 5). One on lines or an element of a plugin item's file says its [place] first, and
  * a quote of lines as code (PEN-297 T8).
  */
 @Composable

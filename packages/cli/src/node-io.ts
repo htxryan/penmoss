@@ -22,7 +22,7 @@ export function nodeIo(
     readonly meaning?: MeaningIo;
     /** Usage analytics (PEN-137): the Mac app gives its version and channel. */
     readonly analytics?: Pick<NodeAnalyticsOptions, 'version' | 'channel'>;
-    /** The Mac app's folder of its own plug-ins (PEN-296 T5): their views in agents' chats. */
+    /** The Mac app's folder of its own plugins (PEN-296 T5): their views in agents' chats. */
     readonly shippedPlugins?: string;
   } = {},
 ): Io {

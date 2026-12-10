@@ -4,8 +4,8 @@ import { remoteFiles, remoteMarkdown } from './support/remote';
 import { pushedUntil, remoteBytes } from './support/sync';
 import { ULID, body, collectErrors, holdForProof } from './support/app';
 
-// PEN-28: drawings, Excalidraw's plug-in blocks since PEN-296 T11. The slash menu's Diagram:
-// Excalidraw opens the plug-in's editor (its frame, under the app's bar) over the window; Done
+// PEN-28: drawings, Excalidraw's plugin blocks since PEN-296 T11. The slash menu's Diagram:
+// Excalidraw opens the plugin's editor (its frame, under the app's bar) over the window; Done
 // stores the scene as `attachments/<sha256>.excalidraw` and its picture as
 // `attachments/<sha256>.svg`, and the note shows the SVG, linked to the scene:
 // `[![Excalidraw Diagram](….svg)](….excalidraw)`. A click selects it; its Edit button (or Enter)
@@ -17,7 +17,7 @@ const DRAWING =
   /\[!\[Excalidraw Diagram\]\(attachments\/([0-9a-f]{64})\.svg\)\]\(attachments\/([0-9a-f]{64})\.excalidraw\)/;
 
 const editor = (page: Page) => page.getByTestId('drawing-editor');
-/** Excalidraw, in the plug-in's frame. */
+/** Excalidraw, in the plugin's frame. */
 const canvasFrame = (page: Page) => page.frameLocator('[data-testid="drawing-editor-frame"]');
 /** The frame's page, which counts the scene's shapes (`data-shapes`). */
 const drawn = (page: Page) => canvasFrame(page).locator('body');
@@ -321,7 +321,7 @@ test('PEN-28: the production build draws offline under the app CSP, its fonts bu
   try {
     const page = await context.newPage();
     const errors = collectErrors(page, /WebSocket|net::/);
-    // Nothing the drawing editor needs comes from anywhere but the app: its plug-in's files and
+    // Nothing the drawing editor needs comes from anywhere but the app: its plugin's files and
     // fonts are the app's own (P11), never a CDN's. A violation in the frame is a console error.
     const elsewhere: string[] = [];
     page.on('request', (request) => {

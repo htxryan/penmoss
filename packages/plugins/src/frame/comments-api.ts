@@ -1,5 +1,5 @@
 /**
- * Comments for a plug-in's frames (PEN-296 T3), with the comments permission: the item's threads
+ * Comments for a plugin's frames (PEN-296 T3), with the comments permission: the item's threads
  * (`comments.list`, and a `comments` event when they change), and the app's Comments tab opened
  * to write one (`comments.compose`) or to show one (`comments.reveal`). The frame never writes a
  * comment itself: a person does, in the app's own panel.

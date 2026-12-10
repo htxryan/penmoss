@@ -1,5 +1,5 @@
 /**
- * Plug-in frames on the Mac (PEN-296 T3): main signs a frame's grant with its own key and
+ * Plugin frames on the Mac (PEN-296 T3): main signs a frame's grant with its own key and
  * serves the runner under the grant's CSP at `penmoss-frame://runner/frame`; a frame inside an
  * app page may show only that, a blob: or a blank document.
  */

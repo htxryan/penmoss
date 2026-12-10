@@ -33,7 +33,7 @@ import org.junit.runner.RunWith
 import java.util.concurrent.CopyOnWriteArrayList
 
 /**
- * PEN-296 T4 on the phone: a plug-in's item in its own WebView (P6), with the real plug-in page,
+ * PEN-296 T4 on the phone: a plugin's item in its own WebView (P6), with the real plugin page,
  * runner frames served by the app, bridge and Room. A hostile viewer tries every way out of its
  * frame (the app's page and bridge, the APK's assets, the network, storage, windows, navigation,
  * calls it wasn't given) and finds each shut; a viewer allowed page frames edits its item through

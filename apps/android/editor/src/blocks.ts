@@ -1,7 +1,7 @@
 /**
- * Plug-in blocks on Android (PEN-296 T10, P12; drawings, PEN-189): the editor's `DrawingServices`
- * for the note's page, as apps/web/src/blocks is the Mac's. The block types are the plug-ins'
- * that are on here, which the app sends (`blockPlugins`); opening one shows its plug-in's editor,
+ * Plugin blocks on Android (PEN-296 T10, P12; drawings, PEN-189): the editor's `DrawingServices`
+ * for the note's page, as apps/web/src/blocks is the Mac's. The block types are the plugins'
+ * that are on here, which the app sends (`blockPlugins`); opening one shows its plugin's editor,
  * a runner frame sandboxed to scripts, over the note, under the note screen's drawing bar (its
  * title, Cancel and Done), whose Done or Cancel comes back as `finish`. Done stores the source and
  * its picture through the app, as any file, and the note points at the new pair. The frame never
@@ -31,7 +31,7 @@ export interface BlockHooks {
   store(bytes: Uint8Array<ArrayBuffer>, name: string): Promise<string>;
   shown(state: DrawingShown): void;
   notice(message: string): void;
-  /** A link the editor of plug-in `pluginId` asked to open, which the app asks about first (A1820). */
+  /** A link the editor of plugin `pluginId` asked to open, which the app asks about first (A1820). */
   openLink(url: string, pluginId: string): void;
   readonly platform: FramePlatform;
   readonly document: Document;
@@ -54,17 +54,17 @@ export interface AndroidBlocks {
    * none is. The note waits for it before it closes, so nothing drawn is lost.
    */
   saved(): Promise<void> | null;
-  /** The plug-ins with blocks that are on here, as the app says; true when the types changed. */
+  /** The plugins with blocks that are on here, as the app says; true when the types changed. */
   setPlugins(entries: readonly BlockPluginEntry[]): boolean;
 }
 
 interface Known {
   readonly types: readonly PluginBlockType[];
-  /** A notebook plug-in's files, by its id. */
+  /** A notebook plugin's files, by its id. */
   readonly files: ReadonlyMap<string, ReadonlyMap<string, Uint8Array>>;
 }
 
-/** The block types of the plug-ins the app says are on, through the web's own rules. */
+/** The block types of the plugins the app says are on, through the web's own rules. */
 function known(entries: readonly BlockPluginEntry[]): Known {
   const ids = new Set(entries.map((entry) => entry.pluginId));
   const shipped = SHIPPED.filter((manifest) => ids.has(manifest.id));
@@ -106,7 +106,7 @@ export function androidBlocks(hooks: BlockHooks): AndroidBlocks {
   /** A Done being saved, until the note has its block. */
   let saving: Promise<void> | null = null;
 
-  /** A block type's plug-in's files: Penmoss's own from the app, a notebook's from the app. */
+  /** A block type's plugin's files: Penmoss's own from the app, a notebook's from the app. */
   const filesOf = (
     type: PluginBlockType,
   ): { assets: string } | { files: ReadonlyMap<string, Uint8Array> } | null => {
@@ -117,7 +117,7 @@ export function androidBlocks(hooks: BlockHooks): AndroidBlocks {
 
   const services: DrawingServices = {
     types: () => plugins.types,
-    // A block an agent made or changed (PEN-296 T5): drawn by its plug-in where no one sees it.
+    // A block an agent made or changed (PEN-296 T5): drawn by its plugin where no one sees it.
     async render(asked, path): Promise<string | null> {
       const type = plugins.types.find((each) => each.id === asked.id);
       const files = type ? filesOf(type) : null;

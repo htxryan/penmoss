@@ -1,8 +1,8 @@
 /**
- * Plug-in blocks on the Mac and the web (PEN-296 T10, T11): a notebook plug-in adds a block type
+ * Plugin blocks on the Mac and the web (PEN-296 T10, T11): a notebook plugin adds a block type
  * (a PNG linked to its `.stamp` source); the slash menu and the palette offer it, its editor
- * opens in the plug-in's frame under the app's bar, and Done and Cancel act as drawings' do.
- * Turned off, a plug-in's blocks are plain pictures and nothing offers a new one: Excalidraw's
+ * opens in the plugin's frame under the app's bar, and Done and Cancel act as drawings' do.
+ * Turned off, a plugin's blocks are plain pictures and nothing offers a new one: Excalidraw's
  * drawings too.
  */
 import { expect, test, type Page } from './fixtures';
@@ -44,7 +44,7 @@ test.use({
           name: 'Stamps',
           version: '1.0.0',
           api: 1,
-          description: 'A test plug-in with a block.',
+          description: 'A test plugin with a block.',
           author: 'Penmoss Tests',
           blocks: [
             {
@@ -94,7 +94,7 @@ async function typeInBlock(page: Page, text: string) {
   await inner(page).locator('#text').fill(text);
 }
 
-test('a plug-in’s block: insert from the slash menu and the palette, edit, Cancel and Done', async ({
+test('a plugin’s block: insert from the slash menu and the palette, edit, Cancel and Done', async ({
   page,
 }) => {
   test.setTimeout(120_000);
@@ -166,7 +166,7 @@ test('a plug-in’s block: insert from the slash menu and the palette, edit, Can
   expect(errors).toEqual([]);
 });
 
-test('turned off, a plug-in’s blocks are pictures, and nothing offers a new one', async ({
+test('turned off, a plugin’s blocks are pictures, and nothing offers a new one', async ({
   page,
 }) => {
   test.setTimeout(120_000);
@@ -196,7 +196,7 @@ test('turned off, a plug-in’s blocks are pictures, and nothing offers a new on
   await expect(slash.getByRole('option', { name: /Diagram: Excalidraw/ })).toHaveCount(0);
   await page.keyboard.press('Escape');
 
-  // On again, it is the plug-in's block once more.
+  // On again, it is the plugin's block once more.
   await setPlugin(page, 'com.example.stamps', true);
   await page.goto(note);
   await expect(body(page).getByTestId('drawing')).toHaveCount(1);

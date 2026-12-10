@@ -1,10 +1,10 @@
 /**
- * The host's side of the plug-in API (PEN-296 T3, P1, P5): it starts each runner frame that says
+ * The host's side of the plugin API (PEN-296 T3, P1, P5): it starts each runner frame that says
  * hello with a token it issued, answers the frame's calls with the handlers it was given, and
  * pushes events to it. Platform-free: the web app uses it, and so does Android's host page (T4).
  *
  * A frame is known only by its token, never by where its hello came from: the token is in the
- * runner's page, which only the frame itself holds, so a plug-in can't start the page frame it
+ * runner's page, which only the frame itself holds, so a plugin can't start the page frame it
  * made, or answer for it.
  */
 import {

@@ -1,5 +1,5 @@
 /**
- * The runner (PEN-296 T3, P3): the one document every plug-in UI and every page runs in, on
+ * The runner (PEN-296 T3, P3): the one document every plugin UI and every page runs in, on
  * every platform. It is served under its frame's CSP, in an iframe sandboxed to scripts only
  * (an opaque origin: no cookies, storage or DOM of the app's). It says hello to the app's
  * window with its token, takes the port and files the host answers with, turns the files into
@@ -135,7 +135,7 @@ function keepScroll(port: MessagePort, at: Start['scroll']): void {
 }
 
 /**
- * A shipped plug-in (P11): its pages load by URL from its folder on the app's origin, which the
+ * A shipped plugin (P11): its pages load by URL from its folder on the app's origin, which the
  * frame's CSP allows and nothing else of the app's; relative references resolve there through the
  * document's base, so a page loads only the files it uses.
  */

@@ -102,7 +102,7 @@ export interface AnchorContext {
 export type ThreadScope = 'note' | 'item';
 
 /**
- * Where a thread on a plug-in item's file is (PEN-297 T8, `scope: 'item'`): the file, and for a
+ * Where a thread on a plugin item's file is (PEN-297 T8, `scope: 'item'`): the file, and for a
  * thread on an element of the page it renders, the element's CSS selector and its text when
  * picked (P8). Its `anchor` is in the file's text: the lines it is on, or the element's tag.
  */

@@ -38,7 +38,7 @@ function page(title = 'Dashboard'): Y.Doc {
   return doc;
 }
 
-describe('plug-in kinds', () => {
+describe('plugin kinds', () => {
   it('reads `<plugin>/<kind>` and nothing looser', () => {
     expect(isPluginKind('app.penmoss.pages/page')).toBe(true);
     expect(isPluginKind('excalidraw/drawing')).toBe(true);

@@ -37,8 +37,8 @@ const timeline = JSON.stringify({
   ],
 });
 
-describe('the plug-in service', () => {
-  it('keeps each notebook’s plug-ins on or off on this device alone', () => {
+describe('the plugin service', () => {
+  it('keeps each notebook’s plugins on or off on this device alone', () => {
     const storage = memory();
     const service = new PluginService({ storage: () => storage });
     let changes = 0;

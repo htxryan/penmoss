@@ -145,7 +145,7 @@ class DrawingInstrumentedTest {
                 onRendererGone = {},
                 onBytes = controller::onPageBytes,
                 picture = ::serve,
-                // Excalidraw's editor is its plug-in's frame over the note (PEN-296 T11, P12).
+                // Excalidraw's editor is its plugin's frame over the note (PEN-296 T11, P12).
                 blockFrames = true,
             )
             activity.setContentView(webView)
@@ -153,7 +153,7 @@ class DrawingInstrumentedTest {
         waitUntil("the note open", 30_000) {
             controller.state.value.phase == EditorUiState.Phase.READY && js("!!window.penmossEditor?.editor") == "true"
         }
-        // Excalidraw is on, as the note screen says of the plug-ins on here.
+        // Excalidraw is on, as the note screen says of the plugins on here.
         channel.send(PluginProtocol.encode(ToPlugin.BlockPlugins(listOf(BlockPlugin(EXCALIDRAW, null)))))
     }
 
@@ -245,7 +245,7 @@ class DrawingInstrumentedTest {
         js("penmossEditor.editor.editor.chain().focus().insertContent('Garden plan').run(), true")
         // Diagram: Excalidraw, as the slash menu and the + sheet insert it.
         channel.send(BridgeProtocol.encode(ParityToEditor.Insert(NOTE, "drawing")))
-        // Excalidraw says what it shows once it is ready, in its plug-in's sandboxed frame.
+        // Excalidraw says what it shows once it is ready, in its plugin's sandboxed frame.
         waitUntil("the drawing editor open", 30_000) { status().startsWith("Selection tool, 0 shapes") }
         assertEquals("\"allow-scripts\"", js("document.querySelector('[data-testid=\"drawing-editor-frame\"]').getAttribute('sandbox')"))
         waitUntil("the drawing bar told", 5_000) { shown.lastOrNull() == "New Excalidraw Diagram" }
@@ -317,7 +317,7 @@ class DrawingInstrumentedTest {
 
     @Test
     fun aNotebookPluginsBlockIsMadeEditedAndCancelledOnThePhone() {
-        // PEN-296 T10: a notebook plug-in's block, its editor a frame of the plug-in's own files.
+        // PEN-296 T10: a notebook plugin's block, its editor a frame of the plugin's own files.
         val files = kotlinx.serialization.json.buildJsonArray {
             for ((path, text) in listOf("penmoss-plugin.json" to STAMPS_MANIFEST, "editor.html" to STAMP_EDITOR)) {
                 add(kotlinx.serialization.json.buildJsonArray {
@@ -508,11 +508,11 @@ class DrawingInstrumentedTest {
 
         const val EXCALIDRAW = "app.penmoss.excalidraw"
 
-        /** A notebook plug-in with a block (PEN-296 T10): a PNG stamp of its source's words. */
+        /** A notebook plugin with a block (PEN-296 T10): a PNG stamp of its source's words. */
         const val STAMPS = "com.example.stamps"
         const val STAMP_ITEM = "plugin-com-example-stamps-stamp"
         val STAMPS_MANIFEST = """
-            {"id":"com.example.stamps","name":"Stamps","version":"1.0.0","api":1,"description":"A test plug-in.",
+            {"id":"com.example.stamps","name":"Stamps","version":"1.0.0","api":1,"description":"A test plugin.",
              "author":"Penmoss Tests","blocks":[{"id":"stamp","name":"Stamp","source":"stamp","picture":"png",
              "editor":"editor.html","insert":{"title":"Stamp"}}]}
         """.trimIndent()

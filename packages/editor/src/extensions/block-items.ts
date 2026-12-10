@@ -485,7 +485,7 @@ export function canTurnInto(editor: Editor): boolean {
 }
 
 /**
- * A plug-in block's item (PEN-296 T10): a new block, in its plug-in's editor at once; it goes in
+ * A plugin block's item (PEN-296 T10): a new block, in its plugin's editor at once; it goes in
  * the note on Done. Excalidraw's is "Diagram: Excalidraw", beside Mermaid's (A1444).
  */
 export function blockItem(type: BlockType): BlockItem {
@@ -504,7 +504,7 @@ export function blockItem(type: BlockType): BlockItem {
   };
 }
 
-/** Every item, with the plug-in blocks on here after the Mermaid diagram. */
+/** Every item, with the plugin blocks on here after the Mermaid diagram. */
 function itemsWithBlocks(editor: Editor): readonly BlockItem[] {
   const blocks = blockTypesOf(editor).map(blockItem);
   if (blocks.length === 0) return BLOCK_ITEMS;

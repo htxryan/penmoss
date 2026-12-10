@@ -1,6 +1,6 @@
 /**
  * `penmoss page` and `penmoss plugin` (PEN-296 T5): Pages' items from the command line, and the
- * notebook's plug-ins on this computer's CLI, a device of its own.
+ * notebook's plugins on this computer's CLI, a device of its own.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { zipOf } from '../../git-notebook/test/support/archives';
@@ -103,7 +103,7 @@ describe('penmoss page', () => {
 });
 
 describe('penmoss plugin', () => {
-  it('lists the notebook’s plug-ins, turns its own on and off here only, and says what it allows', async () => {
+  it('lists the notebook’s plugins, turns its own on and off here only, and says what it allows', async () => {
     const url = hosts.url('plugins');
     const cli = machine('m');
     await cli(['notebook', 'add', url, '--name', 'nb']);
@@ -139,7 +139,7 @@ describe('penmoss plugin', () => {
     );
     const missing = await cli(['plugin', 'on', 'com.example.none']);
     expect(missing.code).toBe(4);
-    expect(missing.stderr).toContain('The notebook has no plug-in com.example.none.');
+    expect(missing.stderr).toContain('The notebook has no plugin com.example.none.');
   });
 });
 
@@ -223,7 +223,7 @@ describe('penmoss plugin install and remove (PEN-296 T9)', () => {
       /com\.example\.timeline .*0\.2\.0 {2}paused/,
     );
 
-    // Another repository's plug-in with the same id is refused, never put over it (A1877).
+    // Another repository's plugin with the same id is refused, never put over it (A1877).
     github.repos.push({
       owner: 'someone',
       name: 'impostor',
@@ -275,7 +275,7 @@ describe('penmoss plugin install and remove (PEN-296 T9)', () => {
     const own = await cli(['plugin', 'remove', 'app.penmoss.pages']);
     expect(own.stderr).toContain('Pages comes with Penmoss, so it can’t be removed.');
     expect((await cli(['plugin', 'remove', 'com.example.none'])).stderr).toContain(
-      'The notebook has no plug-in com.example.none.',
+      'The notebook has no plugin com.example.none.',
     );
   });
 });

@@ -29,7 +29,7 @@ const iso = (ms: number | null | undefined) =>
 function agentPlace(thread: ThreadView, full: boolean): Record<string, unknown> {
   const { place, context } = thread;
   if (place.found === 'note') return {};
-  // On a plug-in item's file (PEN-297 T8): the file, its lines now, its element.
+  // On a plugin item's file (PEN-297 T8): the file, its lines now, its element.
   if (thread.item) {
     return {
       on: {

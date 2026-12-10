@@ -82,7 +82,7 @@ const analytics = {
   channel: channelOf(app.getVersion(), app.isPackaged),
 };
 
-// Penmoss's own plug-ins' files, beside the web bundle in app.asar: their views in agents' chats.
+// Penmoss's own plugins' files, beside the web bundle in app.asar: their views in agents' chats.
 const shippedPlugins = join(__dirname, 'web', 'plugins');
 
 void run(process.argv.slice(at + 1), nodeIo({ self, meaning, analytics, shippedPlugins })).then(

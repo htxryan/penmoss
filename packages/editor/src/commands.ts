@@ -382,9 +382,9 @@ const INSERTS: readonly EditorCommand[] = BLOCK_ITEMS.map((item) => ({
 }));
 
 /**
- * Insert: Diagram: Excalidraw (A1444), the drawing plug-in's block (PEN-296 T11): a command of
+ * Insert: Diagram: Excalidraw (A1444), the drawing plugin's block (PEN-296 T11): a command of
  * its own, under the name analytics and the shortcut settings have always had; it does nothing
- * while that plug-in is off here. Other plug-ins' blocks are in the palette as their commands.
+ * while that plugin is off here. Other plugins' blocks are in the palette as their commands.
  */
 const INSERT_DRAWING: EditorCommand = {
   id: 'editor.insert.drawing',
@@ -400,7 +400,7 @@ const INSERT_DRAWING: EditorCommand = {
 };
 
 /**
- * The palette's Insert: … for another plug-in's block (PEN-296 T10): the block types on in
+ * The palette's Insert: … for another plugin's block (PEN-296 T10): the block types on in
  * `editor`, but Excalidraw's, which is a command of its own (`editor.insert.drawing`).
  */
 export function paletteBlockTypes(editor: Editor): readonly BlockType[] {

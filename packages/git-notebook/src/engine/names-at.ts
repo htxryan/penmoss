@@ -38,7 +38,7 @@ export function foreignAt(
   const known = new Set([...replica.noteIds(), ...purged, ...registered]);
   // A base's file has no frontmatter: it is Penmoss's where Penmoss last put it (B3), a base
   // deleted for good included, so the render that lands the purge removes it (#346).
-  // A plug-in item's directory (PEN-296) is known the same way: every file under it is its.
+  // A plugin item's directory (PEN-296) is known the same way: every file under it is its.
   const bases = new Map<string, string>();
   const items = new Map<string, string>();
   const place = (id: string, at: string | null | undefined) => {

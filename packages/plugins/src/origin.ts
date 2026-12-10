@@ -1,11 +1,11 @@
 /**
- * Where a plug-in in the notebook came from (PEN-296 T9): Install from GitHub writes
+ * Where a plugin in the notebook came from (PEN-296 T9): Install from GitHub writes
  * `penmoss-origin.json` beside its manifest, naming the repository and the release (or the branch
- * and commit) it took, so Check for Updates can compare it with what GitHub has now. A plug-in an
+ * and commit) it took, so Check for Updates can compare it with what GitHub has now. A plugin an
  * agent or git put there has none, and is never checked.
  */
 
-/** The file in a plug-in's folder that says where it came from. */
+/** The file in a plugin's folder that says where it came from. */
 export const ORIGIN_FILE = 'penmoss-origin.json';
 
 export interface PluginOrigin {
@@ -70,7 +70,7 @@ export function isNewer(installed: PluginOrigin, latest: PluginOrigin): boolean 
   return installed.release !== null || latest.commit !== installed.commit;
 }
 
-/** What a plug-in already in the notebook is, as far as installing over it goes. */
+/** What a plugin already in the notebook is, as far as installing over it goes. */
 interface Installed {
   readonly shipped: boolean;
   readonly manifest: { readonly name: string };
@@ -78,9 +78,9 @@ interface Installed {
 }
 
 /**
- * Why `origin`'s plug-in can't go over `there`, the one the notebook has with the same id, or
+ * Why `origin`'s plugin can't go over `there`, the one the notebook has with the same id, or
  * null when it may: it is an update only from the same repository. Another repository's, or one
- * over a plug-in put there by hand or an agent, would replace its code on every device that has
+ * over a plugin put there by hand or an agent, would replace its code on every device that has
  * it on, so it is refused until that one is removed.
  */
 export function installClash(there: Installed | undefined, origin: PluginOrigin): string | null {

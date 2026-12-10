@@ -42,7 +42,7 @@ data class NewItemChoice(val title: String, val describe: String, val target: Co
 private const val MAX_DESCRIBE = 4000
 
 /**
- * New Page… (PEN-297 T6), and New <Kind>… for any plug-in's kind, as the Mac's dialog: a name,
+ * New Page… (PEN-297 T6), and New <Kind>… for any plugin's kind, as the Mac's dialog: a name,
  * and for a kind agents can build, what it should be in your own words and the agent session to
  * send it to (A1874). The page is made blank; what you described goes on it as a comment sent
  * to that session, which builds it.

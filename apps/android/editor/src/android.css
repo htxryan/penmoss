@@ -151,7 +151,7 @@ body {
 }
 
 /*
- * A block's editor (PEN-189; PEN-296 T10): its plug-in's frame fills the note's page, with no bar
+ * A block's editor (PEN-189; PEN-296 T10): its plugin's frame fills the note's page, with no bar
  * of its own; the note screen's drawing bar (the title, Cancel and Done) is the app's, above it.
  */
 .android-drawing-editor {

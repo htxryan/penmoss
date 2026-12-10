@@ -1,5 +1,5 @@
 /**
- * New Page… (PEN-297 T6), and New <Kind>… for any plug-in's kind: a name, and for a kind agents
+ * New Page… (PEN-297 T6), and New <Kind>… for any plugin's kind: a name, and for a kind agents
  * can build (one with a guide for agents, as Pages has), what it should be, in your own words.
  * Create makes it in the folder New was chosen in and opens it; what you described goes on it
  * as a comment sent to the agent session you pick, which builds it while you watch (A1874), as a

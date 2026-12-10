@@ -365,7 +365,7 @@ export const EVERY_FEATURE: readonly {
           { title: 'Formulas', href: '/docs/bases/#formulas' },
         ],
       },
-      { title: 'Pages and Plug-Ins', href: '/docs/plugins/' },
+      { title: 'Pages and Plugins', href: '/docs/plugins/' },
     ],
   },
   {

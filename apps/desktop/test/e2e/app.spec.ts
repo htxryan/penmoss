@@ -79,7 +79,7 @@ test('edits a note in a git notebook, opens it again with the network blocked, a
       'clip',
       'clipboard',
       'feedback',
-      // Plug-in frames (PEN-296): main signs each frame's grant and serves its runner.
+      // Plugin frames (PEN-296): main signs each frame's grant and serves its runner.
       'frames',
       'git',
       'githubToken',

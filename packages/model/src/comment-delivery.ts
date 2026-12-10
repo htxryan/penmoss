@@ -69,7 +69,7 @@ export interface ThreadView {
   /** Where it is now: its text, headings and block, found again by its text if lost. */
   readonly place: ThreadPlace;
   /**
-   * On lines or an element of a plug-in item's file (PEN-297 T8): the file, its lines now (null
+   * On lines or an element of a plugin item's file (PEN-297 T8): the file, its lines now (null
    * once they were deleted), the element, and the panel's words for it.
    */
   readonly item: {
@@ -522,7 +522,7 @@ export function deliveryPayload(
   title: string,
   thread: ThreadData,
   comment: CommentData,
-  /** The note's document: a thread on a plug-in item's file says where it is now (PEN-297 T8). */
+  /** The note's document: a thread on a plugin item's file says where it is now (PEN-297 T8). */
   doc?: Y.Doc,
 ): DeliveryPayload {
   const item = doc !== undefined && isItem(doc);

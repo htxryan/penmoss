@@ -164,25 +164,22 @@ fun SelectionBar(
                 var more by remember { mutableStateOf(false) }
                 IconButton(onClick = trackedClick("selection.more") { more = true }, modifier = Modifier.testTag("selectionMore")) { Icon(Icons.Default.MoreVert, contentDescription = "More Actions") }
                 DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
-                    if (one && onNewNoteHere != null) {
-                        DropdownMenuItem(
-                            text = { Text("New Note Here") },
-                            onClick = trackedClick("selection.more.new-note") {
-                                more = false
-                                onNewNoteHere()
-                            },
-                            modifier = Modifier.testTag("selectionNewNote"),
-                        )
-                    }
-                    if (one && onNewFolderHere != null) {
-                        DropdownMenuItem(
-                            text = { Text("New Folder Here") },
-                            onClick = trackedClick("selection.more.new-folder") {
-                                more = false
-                                onNewFolderHere()
-                            },
-                            modifier = Modifier.testTag("selectionNewFolder"),
-                        )
+                    // New's Note and Folder, beside the note, as the Mac's (PEN-341).
+                    if (one && (onNewNoteHere != null || onNewFolderHere != null)) {
+                        DropdownSubmenu("New", "selectionNew", event = "selection.more.new") {
+                            onNewNoteHere?.let { new ->
+                                DropdownIconItem(app.penmoss.ui.settings.SettingsIcons.Note, "Note", "selectionNewNote", event = "selection.more.new-note") {
+                                    more = false
+                                    new()
+                                }
+                            }
+                            onNewFolderHere?.let { new ->
+                                DropdownIconItem(app.penmoss.ui.settings.SettingsIcons.FolderPlus, "Folder", "selectionNewFolder", event = "selection.more.new-folder") {
+                                    more = false
+                                    new()
+                                }
+                            }
+                        }
                     }
                     if (one && (onNewNoteHere != null || onNewFolderHere != null)) HorizontalDivider()
                     if (one) {

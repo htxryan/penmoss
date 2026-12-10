@@ -60,7 +60,7 @@ export function NoteRoute(props: ComponentProps<typeof NoteView>) {
   }
   // A base opens as a base (PEN-27), in the same tab, window and notebook a note would.
   if (kind === 'base') return <BaseRoute id={id} />;
-  // A plug-in's item opens in its plug-in's viewer, or says its plug-in is off (PEN-296).
+  // A plugin's item opens in its plugin's viewer, or says its plugin is off (PEN-296).
   if (kind && isPluginKind(kind)) return <PluginItemRoute id={id} kind={kind} />;
   return <NoteView {...props} />;
 }

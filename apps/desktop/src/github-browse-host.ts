@@ -212,7 +212,7 @@ export class GitHubBrowseHost {
   }
 
   /**
-   * Runs a plug-in call (PEN-296 T9) with a sign-in when there is one, else without: a public
+   * Runs a plugin call (PEN-296 T9) with a sign-in when there is one, else without: a public
    * repository needs none.
    */
   private async signedInOrNot<T>(
@@ -230,7 +230,7 @@ export class GitHubBrowseHost {
       : answer;
   }
 
-  /** What a repository offers as a plug-in now, for Check for Updates (PEN-296 T9). */
+  /** What a repository offers as a plugin now, for Check for Updates (PEN-296 T9). */
   pluginLatest(repo: unknown, account?: unknown): Promise<BrowseResult<PluginOrigin>> {
     if (!isString(repo, 300)) return Promise.resolve({ ok: false, error: NO_REPO });
     return this.signedInOrNot(async (token) => {
@@ -240,7 +240,7 @@ export class GitHubBrowseHost {
   }
 
   /**
-   * A repository's plug-in, downloaded for Install from GitHub (PEN-296 T9): its files go to the
+   * A repository's plugin, downloaded for Install from GitHub (PEN-296 T9): its files go to the
    * page, which shows what it adds and asks before putting them in the notebook; the token stays.
    */
   plugin(repo: unknown, account?: unknown): Promise<BrowseResult<FetchedPlugin>> {

@@ -147,7 +147,7 @@ export class NotebookOps {
     /** A base's definition (kind `base`); without one, a base with one Table (PEN-27). */
     readonly base?: BaseDefinition;
     /**
-     * A plug-in item's directory extension and first files (PEN-296), for a plug-in kind: text
+     * A plugin item's directory extension and first files (PEN-296), for a plugin kind: text
      * by path, or `{ attachment }` for a binary file already stored.
      */
     readonly item?: {
@@ -158,7 +158,7 @@ export class NotebookOps {
     if (isPluginKind(input.kind) !== !!input.item) {
       throw new NotebookOpError(
         'invalid_request',
-        input.item ? 'Only a plug-in kind has files' : 'A plug-in item needs its extension',
+        input.item ? 'Only a plugin kind has files' : 'A plugin item needs its extension',
         400,
       );
     }

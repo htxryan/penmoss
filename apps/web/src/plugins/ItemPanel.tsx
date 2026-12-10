@@ -1,7 +1,7 @@
 /**
- * A plug-in item's columns (PEN-296 T3): its viewer, and the note's side panel beside it with the
- * same tabs a note has (Metadata, Comments, History, Local Graph) and then its plug-in's panels,
- * each a frame of the plug-in's. The panel opens, closes and remembers itself as a note's does.
+ * A plugin item's columns (PEN-296 T3): its viewer, and the note's side panel beside it with the
+ * same tabs a note has (Metadata, Comments, History, Local Graph) and then its plugin's panels,
+ * each a frame of the plugin's. The panel opens, closes and remembers itself as a note's does.
  */
 import type { RegisteredPlugin } from '@penmoss/plugins';
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
@@ -66,8 +66,8 @@ export function ItemColumns({
   const folder = useNoteFolders(id);
   const showPanel = panelMode === 'open';
   useLayoutPart('panel', panelMode);
-  // Only the item's own plug-in's panels, for its kind: a panel's frame gets this item, so no
-  // other plug-in's may (PEN-296 T3).
+  // Only the item's own plugin's panels, for its kind: a panel's frame gets this item, so no
+  // other plugin's may (PEN-296 T3).
   const panels: ExtraPanelTab[] =
     plugin?.status === 'on'
       ? plugin.manifest.panels

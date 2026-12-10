@@ -1,7 +1,7 @@
 /**
- * The plug-in frames open in this window, by plug-in (PEN-296 T3): a plug-in's commands show in
+ * The plugin frames open in this window, by plugin (PEN-296 T3): a plugin's commands show in
  * the palette while one of its frames is open on an item they apply to (`when`), and running one
- * tells those frames (`command` event). A plug-in has no code running anywhere else.
+ * tells those frames (`command` event). A plugin has no code running anywhere else.
  */
 import type { StartedFrame } from '@penmoss/plugin-runner/host';
 
@@ -37,11 +37,11 @@ export const openFrames = {
     return () => listeners.delete(listener);
   },
   version: () => version,
-  /** The kinds a plug-in's frames are open on now. */
+  /** The kinds a plugin's frames are open on now. */
   kinds(pluginId: string): ReadonlySet<string> {
     return new Set([...open].filter((each) => each.pluginId === pluginId).map((each) => each.kind));
   },
-  /** Tells a plug-in's frames on `kinds` to run one of its commands. */
+  /** Tells a plugin's frames on `kinds` to run one of its commands. */
   run(pluginId: string, commandId: string, kinds: ReadonlySet<string> | null): boolean {
     let told = false;
     for (const each of open) {

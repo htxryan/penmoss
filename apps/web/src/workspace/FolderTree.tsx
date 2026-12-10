@@ -32,7 +32,7 @@ import { ConfirmDialog } from '../shell/ConfirmDialog';
 import { DescribeAllDialog } from '../notes/DescribeAllDialog';
 import { ContextMenu } from '../shell/ContextMenu';
 import { OpenNoteItems } from '../shell/OpenNoteItems';
-import { MenuItem } from '../shell/Menu';
+import { MenuItem, SubMenu } from '../shell/Menu';
 import { trashAll, trashedNote } from '../trash/trashed';
 import { counted } from '@penmoss/core/words';
 import { changeTagInDoc, setFrontmatterTag } from '@penmoss/model/tags';
@@ -396,7 +396,7 @@ export function FolderTree({
     newBases.start(source, notes, workspace, id);
   };
 
-  /** An item of a plug-in's kind in `id` (PEN-296: New Page Here…). */
+  /** An item of a plugin's kind in `id` (PEN-296: New Page Here…). */
   const newItemIn = (id: string, pluginId: string, kind: KindManifest) => {
     setMenu(null);
     onCurrentFolderChange(id);
@@ -1169,28 +1169,30 @@ function NoteMenuItems({
     <>
       {only ? (
         <>
-          {/* The open group leads, then New Note Here and New Folder Here (Ryan, A1571). */}
+          {/* The open group leads, then New's Note and Folder (Ryan, A1571; PEN-341). */}
           <OpenNoteItems
             testIdPrefix="note"
             onTab={onTab ? () => onTab(only) : null}
             onWindow={() => onWindow(only)}
           />
-          <MenuItem
-            icon="plus"
-            data-testid="note-new-note"
-            data-event="tree.note-menu.new-note"
-            onClick={() => onNewNote(only)}
-          >
-            New Note Here
-          </MenuItem>
-          <MenuItem
-            icon="folderPlus"
-            data-testid="note-new-folder"
-            data-event="tree.note-menu.new-folder"
-            onClick={() => onNewFolder(only)}
-          >
-            New Folder Here
-          </MenuItem>
+          <SubMenu icon="plus" label="New" data-testid="note-new" data-event="tree.note-menu.new">
+            <MenuItem
+              icon="file"
+              data-testid="note-new-note"
+              data-event="tree.note-menu.new-note"
+              onClick={() => onNewNote(only)}
+            >
+              Note
+            </MenuItem>
+            <MenuItem
+              icon="folderPlus"
+              data-testid="note-new-folder"
+              data-event="tree.note-menu.new-folder"
+              onClick={() => onNewFolder(only)}
+            >
+              Folder
+            </MenuItem>
+          </SubMenu>
           <div className="menu-sep" role="separator" />
           <MenuItem
             icon="agentRef"
@@ -1293,7 +1295,7 @@ function FolderMenuItems({
   onNewNote: (id: string) => void;
   /** A base filtered to the folder (PEN-27, B2). */
   onNewBase: (id: string) => void;
-  /** An item of a plug-in's kind in the folder (PEN-296). */
+  /** An item of a plugin's kind in the folder (PEN-296). */
   onNewItem: (id: string, pluginId: string, kind: KindManifest) => void;
   /** New Base opens Guided New Base's steps (PEN-274): its item ends in …. */
   guidedNewBase: boolean;
@@ -1308,35 +1310,38 @@ function FolderMenuItems({
 }) {
   return (
     <>
-      <MenuItem
-        icon="plus"
-        data-testid="folder-new-note"
-        data-event="tree.folder-menu.new-note"
-        onClick={() => onNewNote(id)}
-      >
-        New Note Here
-      </MenuItem>
-      <MenuItem
-        icon="base"
-        data-testid="folder-new-base"
-        data-event="tree.folder-menu.new-base"
-        onClick={() => onNewBase(id)}
-      >
-        {guidedNewBase ? 'New Base Here…' : 'New Base Here'}
-      </MenuItem>
-      <NewItemMenuItems
-        here
-        testId="folder-new"
-        onNew={(pluginId, kind) => onNewItem(id, pluginId, kind)}
-      />
-      <MenuItem
-        icon="folderPlus"
-        data-testid="folder-new-folder"
-        data-event="tree.folder-menu.new-folder"
-        onClick={() => onNewFolder(id)}
-      >
-        New Folder Here
-      </MenuItem>
+      {/* One New, its flyout every kind of thing the folder can hold (PEN-341). */}
+      <SubMenu icon="plus" label="New" data-testid="folder-new" data-event="tree.folder-menu.new">
+        <MenuItem
+          icon="file"
+          data-testid="folder-new-note"
+          data-event="tree.folder-menu.new-note"
+          onClick={() => onNewNote(id)}
+        >
+          Note
+        </MenuItem>
+        <MenuItem
+          icon="base"
+          data-testid="folder-new-base"
+          data-event="tree.folder-menu.new-base"
+          onClick={() => onNewBase(id)}
+        >
+          {guidedNewBase ? 'Base…' : 'Base'}
+        </MenuItem>
+        <NewItemMenuItems
+          here
+          testId="folder-new"
+          onNew={(pluginId, kind) => onNewItem(id, pluginId, kind)}
+        />
+        <MenuItem
+          icon="folderPlus"
+          data-testid="folder-new-folder"
+          data-event="tree.folder-menu.new-folder"
+          onClick={() => onNewFolder(id)}
+        >
+          Folder
+        </MenuItem>
+      </SubMenu>
       {onTransfer ? (
         <>
           <div className="menu-sep" role="separator" />

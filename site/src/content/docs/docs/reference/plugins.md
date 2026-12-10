@@ -1,9 +1,9 @@
 ---
-title: Build a Plug-In
-description: A plug-in's manifest, the files it runs from, the calls and events its frames have, and how to publish it.
+title: Build a Plugin
+description: A plugin's manifest, the files it runs from, the calls and events its frames have, and how to publish it.
 ---
 
-A plug-in is a folder: a `penmoss-plugin.json` and the web files it shows.
+A plugin is a folder: a `penmoss-plugin.json` and the web files it shows.
 
 ## The manifest
 
@@ -50,7 +50,7 @@ A plug-in is a folder: a `penmoss-plugin.json` and the web files it shows.
 
 ## Its frames
 
-Each viewer and panel runs in a frame sealed off from Penmoss: no cookies, storage or pages of the app's, and no network beyond `network`. Relative paths in HTML, CSS, module imports, `fetch`, `XMLHttpRequest` and workers reach the plug-in's own files. A path a script builds and sets on an element (`img.src = name + '.png'`) doesn't: use `fetch` and a blob URL.
+Each viewer and panel runs in a frame sealed off from Penmoss: no cookies, storage or pages of the app's, and no network beyond `network`. Relative paths in HTML, CSS, module imports, `fetch`, `XMLHttpRequest` and workers reach the plugin's own files. A path a script builds and sets on an element (`img.src = name + '.png'`) doesn't: use `fetch` and a blob URL.
 
 ## `window.penmoss`
 
@@ -86,7 +86,7 @@ A refused call rejects with an error whose `code` is `not_allowed` and whose mes
 
 ## Blocks
 
-A block is a picture in a note, linked to its source file; choosing it opens the plug-in's editor.
+A block is a picture in a note, linked to its source file; choosing it opens the plugin's editor.
 
 ```json
 "blocks": [
@@ -149,4 +149,4 @@ Any other answer is given to the agent as text or JSON.
 
 [htxryan/penmoss-sample-plugin](https://github.com/htxryan/penmoss-sample-plugin) is a small one to start from.
 
-**Install from GitHub…** takes the latest release's `penmoss-plugin.zip`, or else the repository's default branch, up to 20 MB, with `penmoss-plugin.json` at the top or in its one top folder. An update installs only from the repository the plug-in came from. To try one without GitHub, put its folder in the notebook's [`.penmoss/plugins/`](/docs/reference/notebook-format/#the-penmoss-folder).
+**Install from GitHub…** takes the latest release's `penmoss-plugin.zip`, or else the repository's default branch, up to 20 MB, with `penmoss-plugin.json` at the top or in its one top folder. An update installs only from the repository the plugin came from. To try one without GitHub, put its folder in the notebook's [`.penmoss/plugins/`](/docs/reference/notebook-format/#the-penmoss-folder).

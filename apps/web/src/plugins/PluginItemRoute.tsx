@@ -1,7 +1,7 @@
 /**
- * A plug-in item's page (PEN-296): its title in the app bar and the actions a base has (Rename,
+ * A plugin item's page (PEN-296): its title in the app bar and the actions a base has (Rename,
  * Copy Agent Reference, Quick Access, New Window, Move to Folder…, Move to Trash), around the
- * plug-in's viewer. While its plug-in is off here, or isn't in this notebook, it says so and
+ * plugin's viewer. While its plugin is off here, or isn't in this notebook, it says so and
  * offers to turn it on (T1).
  */
 import { MAX_QUICK_ACCESS } from '@penmoss/core/quick-access';
@@ -178,7 +178,7 @@ export function PluginItemRoute({ id, kind }: { readonly id: string; readonly ki
   );
 }
 
-/** The plug-in's viewer for the item, in its sandboxed frame (T3). */
+/** The plugin's viewer for the item, in its sandboxed frame (T3). */
 function ItemViewer({
   id,
   info,
@@ -244,7 +244,7 @@ function PluginOff({ info, title }: { readonly info: KindInfo; readonly title: s
           </button>
         </>
       ) : (
-        <p>That plug-in isn’t in this notebook, so it can’t open here.</p>
+        <p>That plugin isn’t in this notebook, so it can’t open here.</p>
       )}
       {asking && plugin && notebookId ? (
         <TurnOnDialog notebookId={notebookId} plugin={plugin} onClose={() => setAsking(false)} />

@@ -119,14 +119,14 @@ export interface NotebookStatus extends NotebookEntry {
 }
 
 /** One command's use of a notebook: its notes API (A843), under the clone's lock. */
-/** A notebook's plug-ins on this machine (PEN-296 T5): `~/.penmoss/plugins.json`'s states. */
+/** A notebook's plugins on this machine (PEN-296 T5): `~/.penmoss/plugins.json`'s states. */
 export interface NotebookPlugins {
   registry(): Promise<PluginRegistry>;
-  /** The kinds of the plug-ins on here, with their guides and code tools. */
+  /** The kinds of the plugins on here, with their guides and code tools. */
   kinds(): Promise<readonly AgentKind[]>;
   /** Changes which are on here, and what they were allowed. */
   change(change: (states: PluginStates) => PluginStates): Promise<void>;
-  /** Writes a plug-in's folder in `.penmoss/plugins/` (Install from GitHub, T9), or removes it (null). */
+  /** Writes a plugin's folder in `.penmoss/plugins/` (Install from GitHub, T9), or removes it (null). */
   setFolder(folder: string, files: ReadonlyMap<string, Uint8Array> | null): Promise<void>;
   /** A token for GitHub's API: the notebook's own when its remote is on github.com, else none. */
   githubToken(): Promise<string | null>;
@@ -134,7 +134,7 @@ export interface NotebookPlugins {
 
 export interface NotebookSession {
   readonly notebook: LocalNotebook;
-  /** Its plug-ins here (PEN-296 T5); absent in a host without them. */
+  /** Its plugins here (PEN-296 T5); absent in a host without them. */
   readonly plugins?: NotebookPlugins;
   /**
    * Saves the clone's state: after every change, refused or not, before its reply (B1 of #165),

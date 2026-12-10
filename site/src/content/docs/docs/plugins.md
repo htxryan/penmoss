@@ -1,6 +1,6 @@
 ---
-title: Pages and Plug-Ins
-description: Pages, small web apps kept in your notebook, and plug-ins that add new kinds of items or blocks, each turned on on each device.
+title: Pages and Plugins
+description: Pages, small web apps kept in your notebook, and plugins that add new kinds of items or blocks, each turned on on each device.
 ---
 
 ## Pages
@@ -35,11 +35,11 @@ A page reads what it was allowed with:
 
 A call for something not allowed fails with a `NotAllowed` error.
 
-## Add a plug-in to a notebook
+## Add a plugin to a notebook
 
-1. In **Settings → Plug-Ins**, choose **Install from GitHub…** and pick or paste a repository.
+1. In **Settings → Plugins**, choose **Install from GitHub…** and pick or paste a repository.
 2. On each device, turn it on.
 
-## What a plug-in can reach
+## What a plugin can reach
 
-A plug-in runs sealed off from the rest of Penmoss. It reaches your other notes, their comments or the internet only if **Turn On…** listed it, and only on a device where you turned it on. An update runs at once wherever the plug-in is on, unless it asks to reach more: then it pauses until you turn it on again.
+A plugin runs sealed off from the rest of Penmoss. It reaches your other notes, their comments or the internet only if **Turn On…** listed it, and only on a device where you turned it on. An update runs at once wherever the plugin is on, unless it asks to reach more: then it pauses until you turn it on again.

@@ -1,7 +1,7 @@
 /**
- * Settings → Plug-Ins (PEN-296 T2, A1810): each notebook's plug-ins on this device. Pages ships
- * with the app and is on until turned off; a plug-in in the notebook's `.penmoss/plugins/` is off
- * until turned on, which names what it adds and may reach first. Remove… takes a notebook plug-in's
+ * Settings → Plugins (PEN-296 T2, A1810): each notebook's plugins on this device. Pages ships
+ * with the app and is on until turned off; a plugin in the notebook's `.penmoss/plugins/` is off
+ * until turned on, which names what it adds and may reach first. Remove… takes a notebook plugin's
  * folder out of the notebook, on every device. `/settings/plugins/<notebook id>` shows that
  * notebook alone.
  */
@@ -40,7 +40,7 @@ export function PluginsSettings({ item }: { readonly item?: string | undefined }
       aria-labelledby={`${id}-h`}
       data-testid="plugins-settings"
     >
-      <SettingsHeader id={`${id}-h`} title="Plug-Ins" />
+      <SettingsHeader id={`${id}-h`} title="Plugins" />
       {sources.length === 0 ? (
         <p className="muted">{item ? 'That notebook isn’t here.' : 'No notebooks here yet.'}</p>
       ) : (
@@ -68,7 +68,7 @@ function NotebookPlugins({
     null,
   );
   const [installing, setInstalling] = useState<InstallStart | null>(null);
-  /** Check for Updates' answer: each plug-in from GitHub with a newer release, by id. */
+  /** Check for Updates' answer: each plugin from GitHub with a newer release, by id. */
   const [updates, setUpdates] = useState<ReadonlyMap<string, PluginOrigin> | null>(null);
   const [checking, setChecking] = useState(false);
   const github = desktop()?.git?.github;
@@ -90,7 +90,7 @@ function NotebookPlugins({
         failed.length > 0
           ? `Couldn’t check ${failed.join(', ')}: GitHub didn’t answer.`
           : found.size === 0
-            ? 'Every plug-in from GitHub is up to date.'
+            ? 'Every plugin from GitHub is up to date.'
             : `${found.size === 1 ? 'An update is' : `${found.size} updates are`} ready.`,
       tone: failed.length > 0 ? 'error' : 'done',
       testId: 'plugin-updates-checked',
@@ -138,13 +138,13 @@ function NotebookPlugins({
       </div>
       {github?.plugin ? (
         <>
-          <GroupHead id={addId}>Add a Plug-In</GroupHead>
+          <GroupHead id={addId}>Add a Plugin</GroupHead>
           <div className="settings-group" role="group" aria-labelledby={addId}>
             <SettingRow
               setting={settingId('From GitHub')}
               testId="plugin-install-row"
               label="From GitHub"
-              help="Copies a plug-in’s latest release into this notebook, so your other devices get it too."
+              help="Copies a plugin’s latest release into this notebook, so your other devices get it too."
             >
               <button
                 type="button"
@@ -160,10 +160,10 @@ function NotebookPlugins({
             </SettingRow>
             {fromGitHub.length > 0 ? (
               <SettingRow
-                setting={settingId('Plug-In Updates')}
+                setting={settingId('Plugin Updates')}
                 testId="plugin-updates-row"
-                label="Plug-In Updates"
-                help="Compares each plug-in installed from GitHub with its latest release."
+                label="Plugin Updates"
+                help="Compares each plugin installed from GitHub with its latest release."
               >
                 <button
                   type="button"
@@ -182,7 +182,7 @@ function NotebookPlugins({
         </>
       ) : null}
       <p className="muted plugins-note">
-        Plug-ins in the notebook’s .penmoss/plugins folder show here on every device, each off until
+        Plugins in the notebook’s .penmoss/plugins folder show here on every device, each off until
         turned on.
       </p>
       {installing ? (
@@ -191,6 +191,7 @@ function NotebookPlugins({
           registry={registry}
           start={installing}
           onClose={() => setInstalling(null)}
+          onInstalled={setAsking}
         />
       ) : null}
       {asking ? (
@@ -261,11 +262,11 @@ function PluginRow({
       labelId={labelId}
       help={
         <>
-          <span data-user-text="">{m.description}</span>{' '}
-          {plugin.shipped ? (
-            'Comes with Penmoss.'
-          ) : (
+          <span data-user-text="">{m.description}</span>
+          {/* A built-in plugin says only what it is (PEN-340): where it's from and what it adds are noise. */}
+          {plugin.shipped ? null : (
             <>
+              {' '}
               From <span data-user-text="">{m.author}</span>,{' '}
               {plugin.origin ? (
                 <span data-user-text="" data-testid="plugin-origin">
@@ -274,10 +275,9 @@ function PluginRow({
               ) : (
                 m.version
               )}
-              .
+              . Adds <span data-user-text="">{pluginAdds(plugin)}</span>.
             </>
-          )}{' '}
-          Adds <span data-user-text="">{pluginAdds(plugin)}</span>.
+          )}
         </>
       }
       extra={

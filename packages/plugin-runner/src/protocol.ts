@@ -1,5 +1,5 @@
 /**
- * The plug-in message API, version 1 (PEN-296 T3, P1): what a runner frame and the host say to
+ * The plugin message API, version 1 (PEN-296 T3, P1): what a runner frame and the host say to
  * each other. A frame says hello to the app's window with its token; the host answers with a
  * MessagePort and the frame's files; from then on every call and event goes over that port.
  */
@@ -25,17 +25,17 @@ export interface Start {
   readonly penmoss: 'start';
   readonly api: number;
   readonly kind: FrameKind;
-  /** The file to open first (`index.html`, a plug-in's `viewer.html`). */
+  /** The file to open first (`index.html`, a plugin's `viewer.html`). */
   readonly entry: string;
-  /** The frame's files by path: a plug-in's bundle, or a page's own files. */
+  /** The frame's files by path: a plugin's bundle, or a page's own files. */
   readonly files: readonly (readonly [string, Uint8Array])[];
   /**
-   * A shipped plug-in's folder on the app's own origin (P11): its files load from there by URL,
+   * A shipped plugin's folder on the app's own origin (P11): its files load from there by URL,
    * so a big one (Excalidraw's fonts) loads only what it uses. `files` is then empty.
    */
   readonly assets?: string;
   readonly theme: FrameTheme;
-  /** What it was opened for: the item and the plug-in, when there are. */
+  /** What it was opened for: the item and the plugin, when there are. */
   readonly context: FrameContext;
   /** Where a page opens scrolled to: where its last frame was (PEN-297). */
   readonly scroll?: { readonly x: number; readonly y: number };

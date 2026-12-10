@@ -1,11 +1,11 @@
 /**
  * The app's theme as a frame sees it (PEN-296 T3): its colour tokens and type as CSS variables,
  * read from the host page's root, and whether it is dark. Each platform's host page has the
- * app's theme on its root (the web app's, Android's plug-in page as the app sends it).
+ * app's theme on its root (the web app's, Android's plugin page as the app sends it).
  */
 import type { FrameTheme } from '@penmoss/plugin-runner/protocol';
 
-/** The fonts and the type roles' sizes, so a plug-in can set text as the app does. */
+/** The fonts and the type roles' sizes, so a plugin can set text as the app does. */
 const TYPE_VARS = [
   '--pm-font',
   '--pm-font-body',

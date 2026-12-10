@@ -21,12 +21,15 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -88,7 +91,7 @@ val BaseIcon: ImageVector by lazy {
     }.build()
 }
 
-/** A plug-in kind's icon, named for TalkBack by its kind (Page), following what the phone knows. */
+/** A plugin kind's icon, named for TalkBack by its kind (Page), following what the phone knows. */
 @Composable
 fun KindIcon(kind: String, modifier: Modifier = Modifier) {
     val looks by PluginKinds.looks.collectAsState()
@@ -156,7 +159,7 @@ fun NoteRowView(
             // A base's row (PEN-27): its icon says it opens to a table, not a page; TalkBack says "Base".
             Icon(BaseIcon, contentDescription = "Base", Modifier.padding(end = 12.dp).size(20.dp), tint = MaterialTheme.colorScheme.primary)
         } else if (item.kind != null) {
-            // A plug-in's item (PEN-296): its kind's icon; TalkBack says its kind, "Page".
+            // A plugin's item (PEN-296): its kind's icon; TalkBack says its kind, "Page".
             KindIcon(item.kind, Modifier.padding(end = 12.dp).size(20.dp))
         }
         Column(Modifier.weight(1f)) {
@@ -345,6 +348,74 @@ fun SheetAction(text: String, tag: String, event: String, onClick: () -> Unit, c
             if (checked) Icon(Icons.Default.Check, contentDescription = null, Modifier.size(20.dp))
         }
         Text(text, style = MaterialTheme.roles.rowLabel)
+    }
+}
+
+/**
+ * New in a phone's sheet (PEN-341): the Mac's flyout, as a row that opens its items under it,
+ * each with its icon ([SheetIconAction]).
+ */
+@Composable
+fun SheetSubmenu(text: String, tag: String, event: String, content: @Composable () -> Unit) {
+    var open by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .combinedClickable(role = Role.Button, onClick = trackedClick(event) { open = !open })
+            .padding(horizontal = 24.dp, vertical = 16.dp)
+            .testTag(tag),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(text, Modifier.weight(1f), style = MaterialTheme.roles.rowLabel)
+        Icon(
+            if (open) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+            contentDescription = null,
+            Modifier.size(20.dp),
+        )
+    }
+    if (open) Column(Modifier.padding(start = 16.dp)) { content() }
+}
+
+/**
+ * New in a ⋮ menu (PEN-341): an item that opens its items under it, indented, as the Mac's
+ * flyout; each is a [DropdownIconItem].
+ */
+@Composable
+fun DropdownSubmenu(text: String, tag: String, event: String, content: @Composable () -> Unit) {
+    var open by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    androidx.compose.material3.DropdownMenuItem(
+        text = { Text(text) },
+        trailingIcon = { Icon(if (open) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown, contentDescription = null) },
+        onClick = trackedClick(event) { open = !open },
+        modifier = Modifier.testTag(tag),
+    )
+    if (open) Column(Modifier.padding(start = 12.dp)) { content() }
+}
+
+/** One of New's items in a ⋮ menu (PEN-341): its icon, then its name. */
+@Composable
+fun DropdownIconItem(icon: ImageVector, text: String, tag: String, event: String, onClick: () -> Unit) {
+    androidx.compose.material3.DropdownMenuItem(
+        text = { Text(text) },
+        leadingIcon = { Icon(icon, contentDescription = null, Modifier.size(20.dp)) },
+        onClick = trackedClick(event, onClick),
+        modifier = Modifier.testTag(tag),
+    )
+}
+
+/** One of New's items in a sheet (PEN-341): its icon, then its name. */
+@Composable
+fun SheetIconAction(icon: ImageVector, text: String, tag: String, event: String, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .combinedClickable(role = Role.Button, onClick = trackedClick(event, onClick))
+            .padding(horizontal = 24.dp, vertical = 14.dp)
+            .testTag(tag),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, contentDescription = null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(text, Modifier.padding(start = 16.dp), style = MaterialTheme.roles.rowLabel)
     }
 }
 

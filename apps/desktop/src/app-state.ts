@@ -22,7 +22,7 @@ protocol.registerSchemesAsPrivileged([
   {
     scheme: APP_SCHEME,
     // A standard, secure origin: IndexedDB, localStorage, fetch and the clipboard work as on https.
-    // corsEnabled: a plug-in frame loads its shipped plug-in's files from here by URL (P11).
+    // corsEnabled: a plugin frame loads its shipped plugin's files from here by URL (P11).
     privileges: {
       standard: true,
       secure: true,
@@ -32,7 +32,7 @@ protocol.registerSchemesAsPrivileged([
     },
   },
   {
-    // Plug-in frames' runner (PEN-296 T3): standard and secure, so a frame of it is a secure
+    // Plugin frames' runner (PEN-296 T3): standard and secure, so a frame of it is a secure
     // context; each frame is sandboxed to scripts, so its origin is opaque all the same.
     scheme: FRAME_SCHEME,
     privileges: { standard: true, secure: true },

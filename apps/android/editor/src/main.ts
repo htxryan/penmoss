@@ -41,7 +41,7 @@ const postBytes = (bytes: Uint8Array<ArrayBuffer>) =>
       ? bytes.buffer
       : bytes.slice().buffer,
   );
-// A block editor's frames and links (PEN-296 T10): the plug-in page's messages, on the same port.
+// A block editor's frames and links (PEN-296 T10): the plugin page's messages, on the same port.
 const postPlugin = (message: FromPlugin) => port?.postMessage(encodePlugin(message));
 const host = new EditorHost(elements, post, { postBytes, postPlugin });
 if (port) {

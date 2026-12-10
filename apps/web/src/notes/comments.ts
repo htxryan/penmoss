@@ -157,7 +157,7 @@ export function startThread(
   return id;
 }
 
-/** Starts a thread on lines or an element of a plug-in item's file (PEN-297 T8); its id. */
+/** Starts a thread on lines or an element of a plugin item's file (PEN-297 T8); its id. */
 export function startItemThread(
   replica: Yjs14Replica,
   draft: ItemDraft,

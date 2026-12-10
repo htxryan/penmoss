@@ -20,7 +20,7 @@ export function registerGitHubIpc(ipc: IpcHandlers): void {
     githubBrowse.create(owner, name, account),
   );
   ipc.handle('gitGithubGitLogin', () => githubBrowse.gitLogin());
-  // Install from GitHub and Check for Updates (PEN-296 T9): the plug-in's files, never the token.
+  // Install from GitHub and Check for Updates (PEN-296 T9): the plugin's files, never the token.
   ipc.handle('gitGithubPluginLatest', (_call, repo, account) =>
     githubBrowse.pluginLatest(repo, account),
   );

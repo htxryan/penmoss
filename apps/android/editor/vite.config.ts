@@ -9,7 +9,7 @@ import { shippedPlugins } from '@penmoss/plugins/vite';
  * Gradle build fails with a clear message when it is missing.
  */
 export default defineConfig({
-  // The plug-ins shipped with the app as files of the APK beside the pages (PEN-296 P11): their
+  // The plugins shipped with the app as files of the APK beside the pages (PEN-296 P11): their
   // frames load them by URL, Excalidraw's fonts too (PEN-189).
   plugins: [shippedPlugins()],
   // Relative URLs: the asset loader serves the page under /assets/editor/.
@@ -26,7 +26,7 @@ export default defineConfig({
         graph: fileURLToPath(new URL('graph.html', import.meta.url)),
         // The git engine page (T50 G7, A872): headless, beside the editor and the graph.
         git: fileURLToPath(new URL('git.html', import.meta.url)),
-        // A plug-in's item (PEN-296 T4, P6): its own WebView, apart from the editor's page.
+        // A plugin's item (PEN-296 T4, P6): its own WebView, apart from the editor's page.
         plugin: fileURLToPath(new URL('plugin.html', import.meta.url)),
       },
       output: {

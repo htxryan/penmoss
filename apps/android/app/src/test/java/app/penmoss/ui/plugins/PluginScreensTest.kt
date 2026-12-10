@@ -61,9 +61,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Plug-ins on the phone (PEN-296): Settings → Plug-Ins, a plug-in's item and the kind icon in
+ * Plugins on the phone (PEN-296): Settings → Plugins, a plugin's item and the kind icon in
  * lists, drawn from what the engine page answers (`apps/android/contract/plugins-v1.json`, written
- * by the page's own test): Pages, which comes with Penmoss; Timeline, a notebook plug-in allowed
+ * by the page's own test): Pages, which comes with Penmoss; Timeline, a notebook plugin allowed
  * less than it now asks, so paused; and a folder whose manifest can't load.
  */
 @RunWith(AndroidJUnit4::class)
@@ -104,7 +104,7 @@ class PluginScreensTest {
     private fun installedOrigin() = installs.lastOrNull()?.let { Json.parseToJsonElement(it).jsonObject["release"]?.jsonPrimitive?.content }
 
     private val api = object : NotebookApi by HttpPenmossApi("http://127.0.0.1:9/", OkHttpClient()) {
-        /** The contract's answer, with each plug-in as this phone's states say (the web's rules). */
+        /** The contract's answer, with each plugin as this phone's states say (the web's rules). */
         override suspend fun plugins(states: String): PluginsSummary {
             asked += states
             val state = Json.parseToJsonElement(states).jsonObject
@@ -167,7 +167,7 @@ class PluginScreensTest {
         }
     }
 
-    /** Its plug-in pages, stood in for (no WebView runs here): each item's channel, as the page sees it. */
+    /** Its plugin pages, stood in for (no WebView runs here): each item's channel, as the page sees it. */
     private val pages = mutableListOf<app.penmoss.editor.EditorWebView.Channel>()
     private val fromPage = mutableListOf<(String) -> Unit>()
     private val device = DeviceGraph(
@@ -204,7 +204,7 @@ class PluginScreensTest {
         assertEquals("New Page…", contract.plugins[0].kinds.single().newTitle)
         // Every kind's icon is one the phone draws, never the fallback by accident.
         for (kind in contract.plugins.flatMap { it.kinds }) assertTrue(kind.icon, kind.icon in app.penmoss.ui.common.KIND_ICON_SHAPES)
-        assertEquals("New Page Here…", newItemHere(contract.plugins[0].kinds.single()))
+        assertEquals("Page…", newItemHere(contract.plugins[0].kinds.single()))
         assertEquals("an outline", aKind("Outline"))
         assertEquals("a page", aKind("Page"))
     }
@@ -240,8 +240,9 @@ class PluginScreensTest {
         showSettings()
         compose.onNodeWithText("In This Notebook").assertExists()
         compose.onNodeWithTag("pluginRow-app.penmoss.pages").assertIsOn()
-        // Pages and Excalidraw both come with Penmoss.
-        assertEquals(2, compose.onAllNodesWithText("Comes with Penmoss.", substring = true).fetchSemanticsNodes().size)
+        // Pages and Excalidraw come with Penmoss, and say only what they are (PEN-340).
+        assertEquals(0, compose.onAllNodesWithText("Comes with Penmoss", substring = true).fetchSemanticsNodes().size)
+        compose.onNodeWithText("Small web apps in your notebook, made with your agents.").assertExists()
         compose.waitUntil(5_000) { runCatching { compose.onNodeWithTag("pluginRow-app.penmoss.excalidraw").assertIsOn() }.isSuccess }
         // Pages comes with Penmoss: it can be turned off, never removed.
         compose.onAllNodesWithTag("pluginRemove-app.penmoss.pages").fetchSemanticsNodes().let { assertTrue(it.isEmpty()) }
@@ -503,6 +504,10 @@ class PluginScreensTest {
         compose.waitUntil(5_000) { installs.size == 1 }
         assertEquals("""{"repo":"jo/timeline","release":"v0.1.0","branch":null,"commit":null}""", installs.single())
         compose.waitUntil(5_000) { compose.onAllNodesWithText("From Example, v0.1.0, github.com/jo/timeline.", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        // Once it's in, Turn On asks at once (PEN-339).
+        await("pluginTurnOn")
+        compose.onNodeWithText("Turn On Timeline?").assertExists()
+        compose.onNodeWithText("Cancel").performClick()
 
         // A newer release, which asks for more.
         releases += "v0.2.0"

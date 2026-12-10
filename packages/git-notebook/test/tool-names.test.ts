@@ -17,7 +17,7 @@ const GENERATED = fileURLToPath(
 
 function generated(): string {
   const own = localTools(true);
-  // Penmoss's own plug-ins' tools by name (PEN-296 T5); any other plug-in's as plugin.tool.
+  // Penmoss's own plugins' tools by name (PEN-296 T5); any other plugin's as plugin.tool.
   const plugins = SHIPPED.map((manifest) => ({
     manifest,
     shipped: true,

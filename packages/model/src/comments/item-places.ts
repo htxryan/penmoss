@@ -1,5 +1,5 @@
 /**
- * Threads on a plug-in item's files (PEN-297 T8): on lines of one of its text files, or on an
+ * Threads on a plugin item's files (PEN-297 T8): on lines of one of its text files, or on an
  * element of the page it renders. A thread keeps its place as relative positions in the file's
  * text (`anchor`), so it follows edits there; an element also keeps its CSS selector and its text
  * (P8), which the viewer finds it by in the rendered page, and the quote finds it again by in the

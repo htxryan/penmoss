@@ -119,9 +119,11 @@ test('Install from GitHub… follows GitHub’s redirects in main, and Update…
   );
   await holdForProof(page);
   await dialog.getByRole('button', { name: 'Install' }).click();
-  await expect(page.getByTestId('plugin-installed')).toContainText(
-    'Installed Timeline. Turn it on to use it.',
-  );
+  // The dialog stays, with a spinner, until it's in; then Turn On asks (PEN-339).
+  const turnOn = page.getByRole('dialog', { name: 'Turn On Timeline?' });
+  await expect(turnOn).toBeVisible({ timeout: 30_000 });
+  await holdForProof(page);
+  await turnOn.getByRole('button', { name: 'Cancel' }).click();
   await expect
     .poll(() => repositoryFiles(remote).filter((p) => p.startsWith('.penmoss/plugins/')), {
       timeout: 30_000,
@@ -135,9 +137,13 @@ test('Install from GitHub… follows GitHub’s redirects in main, and Update…
     timeout: 30_000,
   });
   await board.getByRole('button', { name: 'Install' }).click();
+  await page
+    .getByRole('dialog', { name: 'Turn On Board?' })
+    .getByRole('button', { name: 'Cancel' })
+    .click({ timeout: 30_000 });
   await expect(page.getByTestId('plugin-row-com.example.board')).toBeVisible({ timeout: 30_000 });
 
-  // Another repository's plug-in with Timeline's id is refused, never installed over it.
+  // Another repository's plugin with Timeline's id is refused, never installed over it.
   await install('someone/impostor');
   await expect(page.getByTestId('plugin-install-problem')).toContainText(
     'The notebook has Timeline from github.com/jo/timeline with the same id.',

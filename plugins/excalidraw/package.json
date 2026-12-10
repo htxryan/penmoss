@@ -4,7 +4,7 @@
   "private": true,
   "license": "MIT",
   "type": "module",
-  "description": "Drawings (PEN-28) as Penmoss's second shipped plug-in (PEN-296 T11): Excalidraw in a block editor's frame",
+  "description": "Drawings (PEN-28) as Penmoss's second shipped plugin (PEN-296 T11): Excalidraw in a block editor's frame",
   "exports": {
     "./manifest": "./penmoss-plugin.json",
     "./agent": "./src/agent.ts"

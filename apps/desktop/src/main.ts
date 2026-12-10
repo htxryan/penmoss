@@ -200,7 +200,7 @@ if (!app.requestSingleInstanceLock()) {
 
   void app.whenReady().then(() => {
     protocol.handle(APP_SCHEME, (request) => serveAsset(config.webRoot, request));
-    // Plug-in frames' runner (PEN-296 T3), under the CSP of each frame's signed grant.
+    // Plugin frames' runner (PEN-296 T3), under the CSP of each frame's signed grant.
     protocol.handle(FRAME_SCHEME, (request) => serveFrame(request));
     const allowed = (permission: string) => ALLOWED_PERMISSIONS.has(permission);
     session.defaultSession.setPermissionRequestHandler((_contents, permission, callback) =>

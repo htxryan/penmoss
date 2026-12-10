@@ -123,7 +123,7 @@ class GitHubPlugins(http: OkHttpClient, api: String = GitHubBrowse.GITHUB_API) {
         Answer.Failed("Can’t reach GitHub. Check the connection.")
     }
 
-    /** What [input] (`owner/name` or a github.com address) offers as a plug-in now. */
+    /** What [input] (`owner/name` or a github.com address) offers as a plugin now. */
     suspend fun offer(token: String?, input: String): Answer<Offer> {
         val first = offerWith(token, input)
         // A sign-in GitHub refuses: a public repository is read without one, as on the Mac.
@@ -183,7 +183,7 @@ class GitHubPlugins(http: OkHttpClient, api: String = GitHubBrowse.GITHUB_API) {
     companion object {
         const val ASSET = "penmoss-plugin.zip"
         const val MAX_BYTES = 20L * 1024 * 1024
-        const val TOO_BIG = "It’s bigger than 20 MB, the most a plug-in may be."
+        const val TOO_BIG = "It’s bigger than 20 MB, the most a plugin may be."
         private const val UNAUTHORIZED = "GitHub refused the sign-in Penmoss has for it."
         private val REPO = Regex("^[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9._-]{1,100}$")
 

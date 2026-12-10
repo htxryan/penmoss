@@ -73,7 +73,7 @@ export function restoreContent(doc: Y.Doc, version: Y.Doc, origin: unknown = nul
       replaceProperties(doc, readProperties(version));
       // A base's definition: its filters, formulas, properties and views (PEN-311 item 11).
       if (isBase(doc) && isBase(version)) writeBase(doc, readBase(version));
-      // A plug-in's item: its files (PEN-297 T6).
+      // A plugin's item: its files (PEN-297 T6).
       if (isItem(doc) && isItem(version)) restoreItemFiles(doc, version, origin);
     }, origin);
   } finally {

@@ -141,11 +141,11 @@ object EditorWebView {
     /** One of the APK's pages by file name, with `?debug` on a debug build. */
     fun urlOf(page: String): String = "$ORIGIN$ASSET_PATH$page" + if (BuildConfig.DEBUG) "?debug" else ""
 
-    /** Where the APK keeps the plug-ins shipped with the app (PEN-296 P11), beside the pages. */
+    /** Where the APK keeps the plugins shipped with the app (PEN-296 P11), beside the pages. */
     const val SHIPPED_PLUGINS_PATH = "${ASSET_PATH}plugins/"
 
     /**
-     * An editor asset as answered: a shipped plug-in's file is readable from any origin (P11),
+     * An editor asset as answered: a shipped plugin's file is readable from any origin (P11),
      * since its frames, whose origin is opaque, load it by URL; nothing else of the APK's is.
      */
     fun servedAsset(url: Uri, response: WebResourceResponse?): WebResourceResponse? {
@@ -340,7 +340,7 @@ object EditorWebView {
         dispatchesKeys: Boolean = false,
         /** Where the page's reply proxy goes as it speaks: [channel], or the note it serves now (PEN-294). */
         onReply: (JavaScriptReplyProxy) -> Unit = channel::attach,
-        /** The note's page may show a plug-in block's editor (PEN-296 P12): its frames, registered here. */
+        /** The note's page may show a plugin block's editor (PEN-296 P12): its frames, registered here. */
         blockFrames: Boolean = false,
     ): WebView {
         val frames = if (blockFrames) PluginPage.PluginFrames() else null
@@ -395,7 +395,7 @@ object EditorWebView {
     /** A web link from a note: the browser, never the editor's WebView. */
     /**
      * WebRTC's globals, taken out of every frame of [view] before its page's code runs (PEN-296 T5):
-     * a plug-in's frame could otherwise reach a host its network grant doesn't name, since no
+     * a plugin's frame could otherwise reach a host its network grant doesn't name, since no
      * CSP governs WebRTC. The runner takes them out too (seal.ts); this holds for any frame.
      */
     const val NO_WEBRTC =

@@ -15,7 +15,7 @@ export interface StoredNotebook extends Place {
    */
   readonly id?: string;
   readonly name?: string;
-  /** Its own plug-ins are on for the relay (PEN-296 T5). */
+  /** Its own plugins are on for the relay (PEN-296 T5). */
   readonly plugins?: true;
 }
 

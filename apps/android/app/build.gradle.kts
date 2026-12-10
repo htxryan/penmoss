@@ -228,7 +228,7 @@ androidComponents {
 val editorBundle = layout.projectDirectory.file("src/main/assets/editor/editor.js")
 val graphBundle = layout.projectDirectory.file("src/main/assets/editor/graph.js")
 val gitBundle = layout.projectDirectory.file("src/main/assets/editor/git.js")
-// A plug-in's item's own page (PEN-296 T4, P6).
+// A plugin's item's own page (PEN-296 T4, P6).
 val pluginBundle = layout.projectDirectory.file("src/main/assets/editor/plugin.js")
 // The badges' Lucide icons (A1579), written beside it by scripts/lucide-android.mjs.
 val lucideIcons = layout.projectDirectory.file("src/main/assets/lucide/icons.txt")

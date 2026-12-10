@@ -273,7 +273,7 @@ export function useNoteEditor({
           release: (src) => notes.attachments.release(src),
           onError: (message) => created?.host?.notice(message),
         };
-        // Plug-in blocks (PEN-296 T10), drawings among them (PEN-28): each in its plug-in's
+        // Plugin blocks (PEN-296 T10), drawings among them (PEN-28): each in its plugin's
         // editor; their files are attachments like the rest.
         const drawings = source
           ? blockServices(source, notes.attachments, {

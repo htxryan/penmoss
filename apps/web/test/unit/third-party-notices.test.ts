@@ -30,7 +30,7 @@ describe('third-party-notices.txt', () => {
     expect(data).toContain('UNICODE LICENSE V3');
   });
 
-  it('holds Excalidraw’s MIT licence, at the version its plug-in ships (PEN-296 T11)', () => {
+  it('holds Excalidraw’s MIT licence, at the version its plugin ships (PEN-296 T11)', () => {
     const plugin = JSON.parse(
       readFileSync(at('../../../../plugins/excalidraw/package.json'), 'utf8'),
     ) as { dependencies: Record<string, string> };

@@ -26,7 +26,7 @@ import type { ImageServices } from '../src/extensions/image';
 import { noteBody } from '@penmoss/model/markdown';
 import { openEditor, press, type } from './support/editor';
 
-/** Excalidraw's block, as its plug-in declares it (PEN-296 T11). */
+/** Excalidraw's block, as its plugin declares it (PEN-296 T11). */
 const EXCALIDRAW: BlockType = {
   id: 'app.penmoss.excalidraw/excalidraw',
   name: 'Excalidraw Diagram',
@@ -39,7 +39,7 @@ const EXCALIDRAW: BlockType = {
   item: 'drawing',
 };
 const TYPES = [EXCALIDRAW];
-/** The drawing's files when a node is one, as before blocks were a plug-in's. */
+/** The drawing's files when a node is one, as before blocks were a plugin's. */
 const drawingOf = (node: Parameters<typeof blockOf>[0]) => blockOf(node, TYPES)?.files ?? null;
 
 const pair = (svg: string, scene: string): DrawingFiles => ({
@@ -149,7 +149,7 @@ describe('a new drawing from the slash menu', () => {
     expect(items.find((block) => block.id === 'mermaid')!.label).toBe('Diagram: Mermaid');
     const ids = items.map((block) => block.id);
     expect(ids.indexOf('drawing')).toBe(ids.indexOf('mermaid') + 1);
-    // Without the plug-in, the static list holds no drawing.
+    // Without the plugin, the static list holds no drawing.
     expect(BLOCK_ITEMS.map((block) => block.id)).not.toContain('drawing');
     const found = (query: string) => filterBlockItems(items, query).map((block) => block.id);
     expect(found('dia')).toEqual(['mermaid', 'drawing']);
@@ -338,7 +338,7 @@ describe('a drawing in a note', () => {
     expect(replicaMarkdown(collab)).toBe(markdownOf(collab));
   });
 
-  it('without its plug-in, shows as a plain linked picture, kept whole', async () => {
+  it('without its plugin, shows as a plain linked picture, kept whole', async () => {
     const collab = withDrawing();
     const { view } = collab.editor;
     // Not a block here (T10): the picture, as any client that doesn't know the block shows it.
@@ -346,7 +346,7 @@ describe('a drawing in a note', () => {
     const shown = view.dom.querySelector<HTMLElement>('[data-testid="image"]')!;
     await flush();
     expect(shown.querySelector('img')!.getAttribute('src')).toMatch(/^data:image\/svg\+xml;/);
-    // No Edit or Delete buttons: this editor was made without the plug-in's editor.
+    // No Edit or Delete buttons: this editor was made without the plugin's editor.
     expect(shown.querySelector('.pm-drawing-tools')).toBeNull();
     // Edited around: the drawing stays as it is.
     view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 5)));

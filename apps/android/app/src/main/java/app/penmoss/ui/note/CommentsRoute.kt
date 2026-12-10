@@ -25,9 +25,9 @@ internal fun NoteCommentsSheet(
     onDismiss: () -> Unit,
     /** The note panel's Comments tab (T51, A936). */
     embedded: Boolean = false,
-    /** What the comments are on: a note, or a plug-in item's kind (“page”). */
+    /** What the comments are on: a note, or a plugin item's kind (“page”). */
     noun: String = "note",
-    /** A thread on part of a plug-in's item was chosen: the sheet steps aside to show it (PEN-297 T8). */
+    /** A thread on part of a plugin's item was chosen: the sheet steps aside to show it (PEN-297 T8). */
     onShowPart: (() -> Unit)? = null,
 ) {
     val state by comments.state.collectAsStateWithLifecycle()
