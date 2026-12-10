@@ -78,6 +78,7 @@ export function ItemColumns({
           tab: 'panel:chat',
           label: 'Chat',
           icon: 'comment',
+          event: 'page.chat.open',
           render: () => <PageChat id={id} open={open} threads={threads} />,
         },
       ]

@@ -37,10 +37,12 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -458,15 +460,18 @@ class GitNotebookHub(
     /**
      * While Same Plugins is on, the [primary]'s plugins go to every other notebook: once when it is
      * turned on or a notebook is added, then a moment after each change of the primary's plugin
-     * states (Turn On, Turn Off) or its folders ([pluginsChanged]). A copy that fails is left for
-     * the next.
+     * states (Turn On, Turn Off) or its folders ([pluginsChanged]), and after each pass of its
+     * sync, which may bring another device's. A copy that fails is left for the next.
      */
     @OptIn(kotlinx.coroutines.FlowPreview::class)
     suspend fun keepPluginsSame(primary: NotebookGraph) {
         val others = list.map { views -> views.map { it.localId }.filter { it != primary.localId } }
         samePluginsChoice.collectLatest { on ->
             if (!on) return@collectLatest
-            combine(primary.store.settings.observePluginStates(), others, pluginChanges) { _, ids, _ -> ids }
+            // A pass that brings the primary another device's plugin folders copies them too.
+            val synced = primary.sync.status.filter { it is app.penmoss.sync.SyncStatus.Synced }
+                .onStart { emit(app.penmoss.sync.SyncStatus.Idle) }
+            combine(primary.store.settings.observePluginStates(), others, pluginChanges, synced) { _, ids, _, _ -> ids }
                 .debounce(SettingsCopy.IN_STEP_DELAY_MS)
                 .collectLatest { ids ->
                     for (id in ids) {

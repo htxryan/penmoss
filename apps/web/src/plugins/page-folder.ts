@@ -54,7 +54,7 @@ async function filesOut(
 }
 
 /** A file from the folder as the page holds it: text when it is UTF-8 with no NUL. */
-export function asText(bytes: Uint8Array): string | null {
+function asText(bytes: Uint8Array): string | null {
   if (bytes.includes(0)) return null;
   try {
     return decoder.decode(bytes);
@@ -181,11 +181,6 @@ export function openPageFolder(
   })();
   held.set(key, { path, close });
   return path;
-}
-
-/** Whether the page's folder is open in this window. */
-export function pageFolderOpen(source: GitSource, id: string): boolean {
-  return held.has(`${source.id}/${id}`);
 }
 
 if (typeof window !== 'undefined') {

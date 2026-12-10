@@ -81,7 +81,7 @@ export function codeBlockInListItem(
  * Enter on an empty line just after a code block in a list item (PEN-336): the next item, so a
  * list goes on after a step's code, where ProseMirror would end the list.
  */
-export const nextItemAfterCode: Command = (state, dispatch) => {
+const nextItemAfterCode: Command = (state, dispatch) => {
   const { $from, empty } = state.selection;
   if (!empty || $from.parent.type.name !== 'paragraph' || $from.parent.content.size > 0) {
     return false;

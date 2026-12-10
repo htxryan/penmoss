@@ -145,6 +145,11 @@ test('Settings → Plugins lists Pages, a notebook plugin off until turned on, a
   await timeline.getByTestId('plugin-switch').click();
   const dialog = page.getByRole('dialog', { name: 'Turn On Timeline?' });
   await expect(dialog.getByTestId('plugin-asks').getByRole('listitem')).toHaveCount(2);
+  // Ryan's option C (PEN-331): each row says where it shows, and who made it sits by the buttons.
+  await expect(dialog.getByTestId('plugin-adds').getByRole('listitem').first()).toContainText(
+    'Timeline ItemsNew → Timeline… in a folder’s menu',
+  );
+  await expect(dialog.getByTestId('plugin-by')).toHaveText('Example · 0.1.0');
   await dialog.getByRole('button', { name: 'Turn On' }).click();
   await expect(timeline.getByTestId('plugin-switch')).toBeChecked();
 
@@ -250,7 +255,7 @@ test('Same Plugins in Every Notebook gives every notebook the primary’s plugin
   const same = settings.getByTestId('plugins-same');
   await expect(same).not.toBeChecked();
   await expect(settings.getByTestId('plugins-same-row')).toContainText(
-    'Every notebook uses Notes’s plugins',
+    'Every notebook uses Notes’s plugins.',
   );
 
   // On: one group, every notebook's; Timeline turned on there is on in Work too.
@@ -272,6 +277,18 @@ test('Same Plugins in Every Notebook gives every notebook the primary’s plugin
   await expect
     .poll(() => remoteFiles(host, work.remote), { timeout: 40_000 })
     .toContain('.penmoss/plugins/timeline/penmoss-plugin.json');
+  // Work's own link shows the plugins it uses, the primary's; Remove… says Work keeps its copy.
+  await page.goto(`/settings/plugins/${work.info.notebookId}`);
+  await expect(settings.getByRole('heading', { name: 'Every Notebook' })).toBeVisible();
+  await settings
+    .getByTestId('plugin-row-com.example.timeline')
+    .getByTestId('plugin-remove')
+    .click();
+  await expect(page.getByTestId('plugin-remove-primary')).toContainText(
+    'leaves Notes on every device. Your other notebooks keep their copies.',
+  );
+  await page.getByTestId('plugin-remove-dialog').getByRole('button', { name: 'Cancel' }).click();
+  await page.goto('/settings/plugins');
   await same.click();
   await expect(groups).toHaveCount(2);
   const inWork = groups.nth(1).getByTestId('plugin-row-com.example.timeline');

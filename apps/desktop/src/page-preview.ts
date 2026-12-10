@@ -53,7 +53,7 @@ const typeOf = (path: string) =>
   TYPES[path.slice(path.lastIndexOf('.') + 1).toLowerCase()] ?? 'application/octet-stream';
 
 /** The page's entry: page.json's `entry`, else index.html (as Pages opens it). */
-export function previewEntry(files: Readonly<Record<string, string>>): string {
+function previewEntry(files: Readonly<Record<string, string>>): string {
   try {
     const entry = (JSON.parse(files['page.json'] ?? '{}') as { entry?: unknown }).entry;
     if (typeof entry === 'string' && entry.trim() !== '') return entry.trim();
@@ -64,7 +64,7 @@ export function previewEntry(files: Readonly<Record<string, string>>): string {
 }
 
 /** Whether a request stays inside the page (its files, data: and blob: URLs). */
-export const insidePage = (url: string): boolean =>
+const insidePage = (url: string): boolean =>
   url.startsWith(ORIGIN) ||
   url.startsWith('data:') ||
   url.startsWith('blob:') ||

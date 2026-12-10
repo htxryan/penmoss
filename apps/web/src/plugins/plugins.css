@@ -75,6 +75,49 @@
   margin: 0 0 8px;
   padding-left: 20px;
 }
+/* Turn On… and Install's rows (PEN-331, option C): an icon, a name, where it shows. */
+.plugin-rows-heading {
+  margin: 4px 0 0;
+  color: var(--pm-muted);
+  font-weight: var(--pm-weight-semibold);
+}
+.plugin-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--pm-border);
+  background: var(--pm-raised);
+}
+.plugin-row {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 10px 12px;
+}
+.plugin-row + .plugin-row {
+  border-top: 1px solid var(--pm-border);
+}
+.plugin-row > svg {
+  flex: none;
+  margin-top: 1px;
+}
+.plugin-row-words {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.plugin-row-name {
+  font-weight: var(--pm-weight-semibold);
+  overflow-wrap: anywhere;
+}
+.plugin-row-detail {
+  color: var(--pm-muted);
+}
+.plugin-by {
+  margin-right: auto;
+  color: var(--pm-muted);
+}
 .plugin-name {
   display: inline-flex;
   align-items: center;

@@ -10,7 +10,6 @@
 import { fuzzyMatch } from '@penmoss/core/fuzzy';
 import {
   originVersion,
-  pluginAdds,
   pluginAsks,
   type PluginRegistry,
   type RegisteredPlugin,
@@ -20,6 +19,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useTrackedDialog } from '../analytics/dialog';
 import { desktop, type FetchedPlugin, type GitHubRepo } from '../desktop/bridge';
 import { ConfirmDialog } from '../shell/ConfirmDialog';
+import { PluginRows } from './PluginRows';
 import { DialogClose } from '../shell/DialogClose';
 import { ModalOverlay } from '../shell/ModalOverlay';
 import { PickerField, PickerListbox } from '../shell/picker';
@@ -259,21 +259,7 @@ function InstallConfirm({
         {megabytes(plugin.bytes)}
       </p>
       <p data-user-text="">{m.description}</p>
-      <p>
-        It adds <span data-user-text="">{pluginAdds(asRegistered(plugin))}</span>.
-      </p>
-      {asks.length > 0 ? (
-        <>
-          <p>Once turned on, it may:</p>
-          <ul className="plugin-asks" data-testid="plugin-asks">
-            {asks.map((ask) => (
-              <li key={ask}>{ask}</li>
-            ))}
-          </ul>
-        </>
-      ) : (
-        <p>It asks for nothing beyond its own items.</p>
-      )}
+      <PluginRows plugin={asRegistered(plugin)} />
       {more.length > 0 ? (
         <p data-testid="plugin-install-asks-more">
           This version asks for more than before ({more.join(', ')}), so each device that has it on

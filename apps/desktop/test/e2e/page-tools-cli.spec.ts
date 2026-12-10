@@ -15,7 +15,7 @@ const ELECTRON = createRequire(import.meta.url)('electron') as unknown as string
 
 test.afterAll(() => removeDataDirs());
 
-/** A PNG's size, and its top-left pixel (RGBA): the first row's first pixel is stored as is. */
+/** A PNG's size, colour type and top-left pixel: the first row's first pixel is stored as is. */
 function png(base64: string) {
   const bytes = Buffer.from(base64, 'base64');
   expect(bytes.subarray(1, 4).toString('latin1')).toBe('PNG');
@@ -33,7 +33,7 @@ function png(base64: string) {
   return { width, height, colour, first: [...raw.subarray(1, 5)] };
 }
 
-test('check_page runs in the bundle, and preview_page shows a page with its errors (PEN-335)', async () => {
+test('check_page runs in the bundle, and preview_page shows a page with its errors (PEN-335)', () => {
   test.setTimeout(240_000);
   const root = dataDir();
   const gitconfig = join(root, 'gitconfig');
@@ -147,6 +147,7 @@ test('check_page runs in the bundle, and preview_page shows a page with its erro
   // Its size in device pixels (a Retina screen doubles it), and the page's red background.
   expect(shown.width / shown.height).toBeCloseTo(640 / 480, 1);
   expect(shown.width).toBeGreaterThanOrEqual(640);
-  expect(shown.colour).toBe(6);
+  // RGB or RGBA: either way its first pixel's first three bytes are its colour.
+  expect([2, 6]).toContain(shown.colour);
   expect(shown.first.slice(0, 3)).toEqual([255, 0, 0]);
 });

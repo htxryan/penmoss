@@ -78,7 +78,7 @@ internal fun PageChatSheet(graph: NotebookGraph, pageId: String, comments: NoteC
     }
     val shownTarget = chat?.target ?: target
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    SheetOrPanel(false, onDismiss, sheet, "pageChatSheet") {
+    SheetOrPanel(false, onDismiss, sheet, "pageChatSheet", dialog = "pageChat") {
         SheetTitle("Chat")
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp),

@@ -37,6 +37,18 @@ test.use({
         },
       },
       {
+        title: 'Seed Links',
+        folder: 'Garden',
+        kind: 'app.penmoss.pages/page',
+        item: {
+          ext: 'page',
+          files: {
+            'index.html':
+              '<h1>Seeds</h1><p><a href="https://example.com/seeds">Seed catalogue</a></p>',
+          },
+        },
+      },
+      {
         title: 'Wide Board',
         folder: 'Garden',
         kind: 'app.penmoss.pages/page',
@@ -109,6 +121,16 @@ test('a script’s error shows in the strip under the page', async ({ page }) =>
   await openPage(page, 'Broken Counter');
   await expect(preview(page).getByRole('heading', { name: 'Counter' })).toBeVisible();
   await expect(viewer(page).getByTestId('page-problem')).toContainText('notDefined');
+});
+
+test('a link in a page asks Open Link? (PEN-332)', async ({ page }) => {
+  await openPage(page, 'Seed Links');
+  await preview(page).getByRole('link', { name: 'Seed catalogue' }).click();
+  const ask = page.getByTestId('plugin-link-dialog');
+  await expect(ask.getByRole('heading', { name: 'Open Link?' })).toBeVisible();
+  await expect(ask.getByTestId('plugin-link')).toHaveText('https://example.com/seeds');
+  await ask.getByRole('button', { name: 'Cancel' }).click();
+  await expect(ask).toBeHidden();
 });
 
 test('a desktop-wide page is drawn 1280 px wide and scaled to fit', async ({ page }) => {

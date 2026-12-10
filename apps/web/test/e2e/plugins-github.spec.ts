@@ -103,7 +103,7 @@ test('Install from GitHub… picks a repository, says what it adds, and Check fo
   await expect(dialog.getByTestId('plugin-install-from')).toContainText(
     'Jo Example · v0.1.0 · github.com/jo/timeline',
   );
-  await expect(dialog).toContainText('It adds Timeline items.');
+  await expect(dialog.getByTestId('plugin-adds')).toContainText('Timeline Items');
   await expect(dialog.getByTestId('plugin-asks').getByRole('listitem')).toHaveCount(1);
   await shoot(page, 'install-confirm', dir);
   await dialog.getByRole('button', { name: 'Install' }).click();

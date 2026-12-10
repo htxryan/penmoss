@@ -38,7 +38,12 @@ export function PluginsSettings({ item }: { readonly item?: string | undefined }
   const several = all.length > 1;
   // Same Plugins (PEN-338): the primary's plugins are every notebook's, so they alone show.
   const shown = same && several && journal ? [journal] : all;
-  const sources = item ? shown.filter((source) => source.id === item) : shown;
+  const asked = item ? shown.filter((source) => source.id === item) : shown;
+  // Another notebook's link, with Same Plugins on, shows the plugins it uses: the primary's.
+  const sources =
+    item && asked.length === 0 && shown !== all && all.some((source) => source.id === item)
+      ? shown
+      : asked;
   return (
     <section
       className="settings-section"
@@ -76,7 +81,7 @@ function SamePluginsRow({ primary, on }: { readonly primary: GitSource; readonly
         setting={settingId('Same Plugins in Every Notebook')}
         label="Same Plugins in Every Notebook"
         labelFor={`${id}-same`}
-        help={`Every notebook uses ${name}’s plugins`}
+        help={`Every notebook uses ${name}’s plugins.`}
         testId="plugins-same-row"
         scope
       >
@@ -250,6 +255,7 @@ function NotebookPlugins({
         <RemoveDialog
           name={removing.name}
           folder={removing.folder}
+          primary={every ? info.name : null}
           onCancel={() => setRemoving(null)}
           onRemove={() => {
             const { folder, id } = removing;
@@ -433,11 +439,14 @@ function BrokenRow({
 function RemoveDialog({
   name,
   folder,
+  primary,
   onCancel,
   onRemove,
 }: {
   readonly name: string;
   readonly folder: string;
+  /** Same Plugins is on: the primary notebook it leaves; the others keep their copies (A1879). */
+  readonly primary: string | null;
   readonly onCancel: () => void;
   readonly onRemove: () => void;
 }) {
@@ -453,11 +462,19 @@ function RemoveDialog({
       onCancel={onCancel}
       onSubmit={onRemove}
     >
-      <p>
-        Its folder, <span data-user-text="">.penmoss/plugins/{folder}</span>, leaves the notebook on
-        every device. Anything made with it stays in your notebook, and opens again if you add it
-        back.
-      </p>
+      {primary === null ? (
+        <p>
+          Its folder, <span data-user-text="">.penmoss/plugins/{folder}</span>, leaves the notebook
+          on every device. Anything made with it stays in your notebook, and opens again if you add
+          it back.
+        </p>
+      ) : (
+        <p data-testid="plugin-remove-primary">
+          Its folder, <span data-user-text="">.penmoss/plugins/{folder}</span>, leaves{' '}
+          <span data-user-text="">{primary}</span> on every device. Your other notebooks keep their
+          copies. Anything made with it stays, and opens again if you add it back.
+        </p>
+      )}
       <div className="confirm-actions">
         <button
           type="button"

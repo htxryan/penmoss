@@ -5,7 +5,7 @@
  * changes against the number it has seen, one batch at a time, and maps everything it hasn't
  * sent yet over each change it hears, so nobody's typing is lost or doubled.
  */
-import { ChangeSet, Text } from '@codemirror/state';
+import { ChangeSet } from '@codemirror/state';
 
 /** The part of `window.penmoss` a live file uses. */
 export interface Bridge {
@@ -143,9 +143,4 @@ export class LiveFile {
         },
       );
   }
-}
-
-/** A file's text as CodeMirror keeps it. */
-export function textOf(text: string): Text {
-  return Text.of(text.split(/\r\n?|\n/));
 }

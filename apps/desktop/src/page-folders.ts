@@ -9,7 +9,7 @@
 import { app, shell, type WebContents } from 'electron';
 import { createHash } from 'node:crypto';
 import { existsSync, watch, type FSWatcher } from 'node:fs';
-import { chmod, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join, relative, sep } from 'node:path';
 import { boundedExec } from './bounded-exec';
@@ -51,11 +51,14 @@ const mirrors = new Map<string, Mirror>();
 
 const hash = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
 
+/** The file in a page's folder that names its page, so a renamed page finds its folder. */
+const PAGE_KEY_FILE = '.penmoss-page';
+
 /** A page's key (`<notebook>/<id>`) as it may sit in a folder's name. */
 const KEY = /^[A-Za-z0-9_-]{1,64}\/[A-Za-z0-9_-]{1,64}$/;
 
 /** A path in a page: relative, no dot segments, no backslashes. */
-export function safePagePath(path: string): boolean {
+function safePagePath(path: string): boolean {
   return (
     path.length > 0 &&
     path.length <= 255 &&
@@ -65,13 +68,19 @@ export function safePagePath(path: string): boolean {
   );
 }
 
-/** Only in the folder: a file or folder whose name starts with a dot. */
-const folderOnly = (path: string) => path.split('/').some((part) => part.startsWith('.'));
+/**
+ * Only in the folder: a file or folder whose name starts with a dot, and `node_modules`, which an
+ * agent's `npm install` fills with thousands of files that are not the page's.
+ */
+const folderOnly = (path: string) =>
+  path.split('/').some((part) => part.startsWith('.') || part === 'node_modules');
 
 /** The folder's name: the page's title, made safe, then its id so two pages never share one. */
-export function pageFolderName(title: string, key: string): string {
-  const name = title
-    .replace(/[/\\:*?"<>|\u0000-\u001f]/g, ' ')
+function pageFolderName(title: string, key: string): string {
+  const name = [...title]
+    .map((char) => (char.charCodeAt(0) < 0x20 ? ' ' : char))
+    .join('')
+    .replace(/[/\\:*?"<>|]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 60);
@@ -89,7 +98,7 @@ async function listFiles(dir: string): Promise<string[]> {
     for (const entry of await readdir(at, { withFileTypes: true }).catch(() => [])) {
       if (out.length >= MAX_FILES) return;
       const full = join(at, entry.name);
-      if (entry.name.startsWith('.')) continue;
+      if (folderOnly(entry.name)) continue;
       if (entry.isDirectory()) await walk(full);
       else if (entry.isFile()) out.push(relative(dir, full).split(sep).join('/'));
     }
@@ -123,7 +132,8 @@ async function writeFiles(mirror: Mirror, changes: readonly PageFolderChange[]):
 /** Reads the folder after an edit there; sends what changed to the window that opened it. */
 async function readBack(mirror: Mirror): Promise<void> {
   mirror.timer = null;
-  const paths = await listFiles(mirror.dir);
+  // The page's own files are read by name too, so a folder past MAX_FILES still sends their edits.
+  const paths = [...new Set([...mirror.known.keys(), ...(await listFiles(mirror.dir))])];
   const changes: PageFolderChange[] = [];
   for (const path of paths) {
     const bytes = await readFile(join(mirror.dir, path)).catch(() => null);
@@ -133,15 +143,20 @@ async function readBack(mirror: Mirror): Promise<void> {
     mirror.known.set(path, sum);
     changes.push([path, new Uint8Array(bytes)]);
   }
-  const there = new Set(paths);
   for (const path of [...mirror.known.keys()]) {
-    if (there.has(path)) continue;
+    if (existsSync(join(mirror.dir, path))) continue;
     mirror.known.delete(path);
     changes.push([path, null]);
   }
   if (changes.length === 0 || mirror.owner.isDestroyed()) return;
   await keepRecord(mirror);
   mirror.owner.send(EVENT.pageFolderChanged, { key: mirror.key, changes });
+}
+
+/** Reads a page's folder now, as its watcher does after an edit there (and tests, which can't wait on FSEvents). */
+export async function rereadPageFolder(key: string): Promise<void> {
+  const mirror = mirrors.get(key);
+  if (mirror) await readBack(mirror);
 }
 
 function stop(mirror: Mirror): void {
@@ -190,23 +205,30 @@ export async function openPageFolder(
   if (old) stop(old);
   const dir = join(root(), pageFolderName(title, key));
   await mkdir(root(), { recursive: true });
-  // The page was renamed: its folder under the old title moves, with what was saved in it.
+  // The page was renamed: its folder under the old title moves, with what was saved in it. A
+  // folder is this page's only if its key file says so; one already under the new title stays
+  // as it is, and so does the old, so nothing saved in either is lost.
   const suffix = ` (${key.split('/')[1]!.slice(-6)})`;
   for (const name of await readdir(root()).catch(() => [])) {
     const was = join(root(), name);
-    if (!name.endsWith(suffix) || was === dir) continue;
-    if (existsSync(dir)) await rm(was, { recursive: true, force: true });
-    else await rename(was, dir);
+    if (!name.endsWith(suffix) || was === dir || existsSync(dir)) continue;
+    const owner = await readFile(join(was, PAGE_KEY_FILE), 'utf8').catch(() => null);
+    if (owner?.trim() === key) await rename(was, dir);
   }
   await mkdir(dir, { recursive: true });
+  await writeFile(join(dir, PAGE_KEY_FILE), `${key}\n`);
   const mirror: Mirror = { key, dir, owner, known: new Map(), watcher: null, timer: null };
   const page = new Map(files.flatMap(([path, bytes]) => (bytes ? [[path, hash(bytes)]] : [])));
   const folder = new Map<string, string>();
-  for (const path of await listFiles(dir)) {
+  const record = await readRecord(dir);
+  // The page's own files and the record's are read by name, so a folder past MAX_FILES never
+  // reads as having lost them.
+  for (const path of new Set([...(await listFiles(dir)), ...page.keys(), ...record.keys()])) {
+    if (!safePagePath(path) || folderOnly(path)) continue;
     const bytes = await readFile(join(dir, path)).catch(() => null);
     if (bytes) folder.set(path, hash(bytes));
   }
-  const plan = reconcile(page, folder, await readRecord(dir));
+  const plan = reconcile(page, folder, record);
   const now = new Date();
   for (const path of plan.keepAside) {
     await rename(join(dir, path), join(dir, asideName(path, now))).catch(() => undefined);
@@ -334,11 +356,4 @@ export async function launchClaudeCode(
     alacritty: ['--working-directory', mirror.dir, '-e', ...shellArgs],
   };
   return openWith(['-na', known.name, '--args', ...args[terminal]]);
-}
-
-/** The folder, if open (tests and the agent reference). */
-export async function pageFolderPath(key: string): Promise<string | null> {
-  const mirror = mirrors.get(key);
-  if (!mirror) return null;
-  return (await stat(mirror.dir).catch(() => null)) ? mirror.dir : null;
 }

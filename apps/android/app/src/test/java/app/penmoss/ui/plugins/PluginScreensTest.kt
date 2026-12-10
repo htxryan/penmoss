@@ -226,6 +226,32 @@ class PluginScreensTest {
         assertEquals("file", PluginKinds.look("com.gone.thing/mind-map").icon)
     }
 
+    @Test
+    fun aPagesChatShowsItsThreadAsAConversationWithItsSession() {
+        val comments = app.penmoss.editor.NoteComments(page, {}, showing = { true }, notify = {})
+        val ryan = app.penmoss.engine.bridge.CommentAuthor(agent = false, label = "Ryan")
+        val claude = app.penmoss.engine.bridge.CommentAuthor(agent = true, label = "Claude Code · garden")
+        val session = app.penmoss.engine.bridge.CommentTarget(writer = "w", session = "s", label = "Claude Code · garden")
+        val thread = app.penmoss.engine.bridge.CommentThread(
+            "T1", app.penmoss.engine.bridge.ThreadStatus.OPEN, quote = "", orphaned = false, range = false, created = 1, author = ryan,
+            comments = listOf(
+                app.penmoss.engine.bridge.CommentEntry("c1", ryan, "Make the header green", 1),
+                app.penmoss.engine.bridge.CommentEntry("c2", claude, "Done: the header is green now.", 2),
+            ),
+            target = session, note = true,
+        )
+        comments.onMessage(app.penmoss.engine.bridge.CommentFromEditor.Threads(page, 1, null, listOf(thread)))
+        compose.setContent { PenmossTheme { PageChatSheet(graph, page, comments, onDismiss = {}) } }
+        await("pageChatSheet")
+        compose.onNodeWithText("Chat").assertExists()
+        assertEquals(2, compose.onAllNodesWithTag("pageChatMessage", useUnmergedTree = true).fetchSemanticsNodes().size)
+        compose.onNodeWithText("Make the header green").assertExists()
+        compose.onNodeWithText("Done: the header is green now.").assertExists()
+        compose.onNodeWithTag("pageChatSendTo").assertExists()
+        compose.onNodeWithTag("pageChatNew").assertExists()
+        compose.onNodeWithTag("pageChatBody").assertExists()
+    }
+
     private fun showSettings() {
         compose.setContent {
             PenmossTheme {
@@ -263,7 +289,12 @@ class PluginScreensTest {
         compose.onNodeWithTag("pluginRow-app.penmoss.pages").performClick()
         await("pluginTurnOn")
         compose.onNodeWithText("Turn On Pages?").assertExists()
-        assertEquals(contract.plugins[0].asks.size, compose.onAllNodesWithTag("pluginAsk").fetchSemanticsNodes().size)
+        assertEquals(contract.plugins[0].askRows.size, compose.onAllNodesWithTag("pluginAsk").fetchSemanticsNodes().size)
+        // Ryan's option C (PEN-331): each row says where it shows; who made it is under them.
+        assertEquals(contract.plugins[0].addRows.size, compose.onAllNodesWithTag("pluginAdd").fetchSemanticsNodes().size)
+        compose.onNodeWithText("New → Page… in a folder’s menu").assertExists()
+        compose.onNodeWithText("On its own pages").assertExists()
+        compose.onNodeWithTag("pluginBy").assertTextEquals("Penmoss · ${contract.plugins[0].version}")
         compose.onNodeWithTag("pluginTurnOnConfirm").performClick()
         compose.waitUntil(5_000) { states()["app.penmoss.pages"]?.jsonObject?.get("on")?.jsonPrimitive?.boolean == true }
         val granted = states().getValue("app.penmoss.pages").jsonObject

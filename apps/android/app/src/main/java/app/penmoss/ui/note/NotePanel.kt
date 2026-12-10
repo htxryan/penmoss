@@ -321,14 +321,14 @@ internal fun SheetOrPanel(
     onDismiss: () -> Unit,
     sheet: SheetState,
     tag: String,
+    /** The sheet's name as usage records it: Comments and Info by default, or a page's Chat. */
+    dialog: String = if (tag == "commentsSheet") "comments" else "noteInfo",
     content: @Composable ColumnScope.() -> Unit,
 ) {
     if (embedded) {
         Column(Modifier.fillMaxSize().testTag(tag), content = content)
     } else {
-        // Its two sheets, Comments and Info, by name.
-        val comments = tag == "commentsSheet"
-        rememberTrackedDialog(if (comments) "comments" else "noteInfo")
+        rememberTrackedDialog(dialog)
         ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, modifier = Modifier.testTag(tag), content = content)
     }
 }

@@ -91,4 +91,25 @@ internal val KIND_ICON_SHAPES: Map<String, List<KindShape>> = linkedMapOf(
     "plugin" to listOf(
         KindShape("M5 8h3.25a2 2 0 1 1 3.5 0H15v3.25a2 2 0 1 1 0 3.5V19.5H5V15a2 2 0 1 0 0-3.5z", filled = false),
     ),
+    "command" to listOf(
+        KindShape("M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3", filled = false),
+    ),
+    "panelR" to listOf(
+        KindShape("M5.5 4.5h13a2 2 0 0 1 2 2v11a2 2 0 0 1 -2 2h-13a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2z", filled = false),
+        KindShape("M14.5 4.5v15", filled = false),
+    ),
+    "sparkle" to listOf(
+        KindShape("M12 3.5l1.9 5 5 1.9-5 1.9-1.9 5-1.9-5-5-1.9 5-1.9z", filled = false),
+        KindShape("M18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z", filled = false),
+    ),
+    "base" to listOf(
+        KindShape("M5.5 4.5h13a2 2 0 0 1 2 2v11a2 2 0 0 1 -2 2h-13a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2z", filled = false),
+        KindShape("M3.5 9.5h17M3.5 14.5h17M9.5 9.5v10", filled = false),
+    ),
+    "hash" to listOf(
+        KindShape("M9.5 4 7.5 20M16.5 4l-2 16M4.5 9h15M4 15h15", filled = false),
+    ),
+    "comment" to listOf(
+        KindShape("M5.5 5h13A1.5 1.5 0 0 1 20 6.5v8.5a1.5 1.5 0 0 1-1.5 1.5H11l-4.5 3.5v-3.5h-1A1.5 1.5 0 0 1 4 15V6.5A1.5 1.5 0 0 1 5.5 5z", filled = false),
+    ),
 )

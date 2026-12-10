@@ -1,5 +1,17 @@
 package app.penmoss.ui.plugins
 
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.ui.text.font.FontWeight
+import app.penmoss.engine.api.TurnOnRow
+import app.penmoss.ui.common.KindIcons
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -125,15 +137,59 @@ internal fun TurnOnDialog(plugin: PluginSummary, onTurnOn: () -> Unit, onDismiss
             )
         },
     ) {
-        Column {
-            Text("${plugin.author} · ${plugin.version}", style = MaterialTheme.roles.meta, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(plugin.description, Modifier.padding(top = 8.dp))
-            Text("It adds ${plugin.adds}.", Modifier.padding(top = 8.dp))
-            if (plugin.asks.isEmpty()) {
-                Text("It asks for nothing beyond its own items.", Modifier.padding(top = 8.dp))
+        // Ryan's option C (PEN-331): rows that say where each thing shows or what it reaches.
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            Text(plugin.description)
+            if (plugin.addRows.isNotEmpty()) {
+                RowsHeading("Adds")
+                TurnOnRows(plugin.addRows, "pluginAdd")
+            }
+            if (plugin.askRows.isEmpty()) {
+                Text(
+                    "It asks for nothing beyond its own items.",
+                    Modifier.padding(top = 12.dp),
+                    style = MaterialTheme.roles.meta,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             } else {
-                Text("It may:", Modifier.padding(top = 8.dp))
-                for (ask in plugin.asks) Text("• $ask", Modifier.padding(start = 8.dp, top = 2.dp).testTag("pluginAsk"))
+                RowsHeading("May")
+                TurnOnRows(plugin.askRows, "pluginAsk")
+            }
+            Text(
+                "${plugin.author} · ${plugin.version}",
+                Modifier.padding(top = 12.dp).testTag("pluginBy"),
+                style = MaterialTheme.roles.meta,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun RowsHeading(text: String) {
+    Text(
+        text,
+        Modifier.padding(top = 12.dp, bottom = 4.dp),
+        style = MaterialTheme.roles.meta.copy(fontWeight = FontWeight.SemiBold),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+/** Turn On…'s rows, boxed as one list: an icon, a name, and a line under it. */
+@Composable
+private fun TurnOnRows(rows: List<TurnOnRow>, tag: String) {
+    Column(Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+        rows.forEachIndexed { i, row ->
+            if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp).testTag(tag),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Icon(KindIcons.of(row.icon), contentDescription = null, Modifier.padding(top = 1.dp).size(16.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(row.name, style = MaterialTheme.roles.body.copy(fontWeight = FontWeight.SemiBold))
+                    Text(row.detail, style = MaterialTheme.roles.meta, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
     }
@@ -141,7 +197,14 @@ internal fun TurnOnDialog(plugin: PluginSummary, onTurnOn: () -> Unit, onDismiss
 
 /** Remove… (PEN-296): a notebook plugin's folder out of the notebook, on every device. */
 @Composable
-internal fun RemovePluginDialog(name: String, folder: String, onRemove: () -> Unit, onDismiss: () -> Unit) {
+internal fun RemovePluginDialog(
+    name: String,
+    folder: String,
+    onRemove: () -> Unit,
+    onDismiss: () -> Unit,
+    /** Same Plugins is on: the primary notebook it leaves; the others keep their copies (A1879). */
+    primary: String? = null,
+) {
     val tracked = rememberTrackedDialog("pluginRemove")
     PenmossDialog(
         title = "Remove $name?",
@@ -162,7 +225,11 @@ internal fun RemovePluginDialog(name: String, folder: String, onRemove: () -> Un
         },
     ) {
         Text(
-            "Its folder, .penmoss/plugins/$folder, leaves the notebook on every device. Anything made with it stays in your notebook, and opens again if you add it back.",
+            if (primary == null) {
+                "Its folder, .penmoss/plugins/$folder, leaves the notebook on every device. Anything made with it stays in your notebook, and opens again if you add it back."
+            } else {
+                "Its folder, .penmoss/plugins/$folder, leaves $primary on every device. Your other notebooks keep their copies. Anything made with it stays, and opens again if you add it back."
+            },
         )
     }
 }

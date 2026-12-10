@@ -42,6 +42,8 @@ A call for something not allowed fails with a `NotAllowed` error.
 1. In **Settings → Plugins**, choose **Install from GitHub…** and pick or paste a repository.
 2. On each device, turn it on.
 
+With several notebooks, **Same Plugins in Every Notebook** copies your primary notebook's plugins into the others, on the device where you turn it on. Removing one from the primary leaves the others' copies.
+
 ## What a plugin can reach
 
 A plugin runs sealed off from the rest of Penmoss. It reaches your other notes, their comments or the internet only if **Turn On…** listed it, and only on a device where you turned it on. An update runs at once wherever the plugin is on, unless it asks to reach more: then it pauses until you turn it on again.

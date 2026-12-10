@@ -15,7 +15,7 @@ import { pluginFiles } from './frame/bundle';
 import { openPageFolder, pageEntry } from './page-folder';
 
 /** What the terminal's Claude Code is told about the folder, then the kind's guide. */
-export function claudeContext(title: string, guide: string | null): string {
+function claudeContext(title: string, guide: string | null): string {
   return [
     `This folder holds the files of “${title}”, a Penmoss page: a small web app kept in a notebook.`,
     'Penmoss keeps the folder and the page in step: each file you save here goes into the page, which shows it at once, and a change made in Penmoss comes back here.',

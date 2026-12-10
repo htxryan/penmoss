@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { generated, kotlinFile, kotlinString } from '@penmoss/core/node/kotlin-source';
-import { KIND_ICONS, SHIPPED } from '@penmoss/plugins';
+import { KIND_ICONS, SHIPPED, TURN_ON_ROW_ICONS } from '@penmoss/plugins';
 import { Icon } from '@penmoss/ui/icons';
 import { describe, expect, it } from 'vitest';
 
@@ -63,8 +63,10 @@ const round = (d: string) =>
   d.replace(/-?\d+\.\d{4,}/g, (n) => String(Math.round(Number(n) * 1000) / 1000));
 
 function kotlin(): string {
-  // Settings → Plugins' own icon too (`plugin`), which the phone's Settings draws.
-  const entries = [...KIND_ICONS, 'plugin' as const].map((name) => {
+  // Settings → Plugins' own icon too (`plugin`), which the phone's Settings draws, and Turn On…'s
+  // rows' icons (PEN-331).
+  const names = [...new Set([...KIND_ICONS, 'plugin' as const, ...TURN_ON_ROW_ICONS])];
+  const entries = names.map((name) => {
     const drawn = shapes(renderToStaticMarkup(createElement(Icon, { name })));
     const parts = drawn.map(
       (shape) => `KindShape(${kotlinString(round(shape.d))}, filled = ${shape.filled})`,

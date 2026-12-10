@@ -221,6 +221,19 @@
   left: auto;
   right: calc(100% + 0.25rem);
 }
+/* The gap between an item and its flyout still counts as inside them, so crossing it keeps it. */
+.menu.menu-flyout::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 100%;
+  width: calc(0.25rem + 2px);
+}
+.menu.menu-flyout[data-flip]::before {
+  right: auto;
+  left: 100%;
+}
 
 .menu-item:hover,
 .menu-item:focus {

@@ -72,7 +72,7 @@ internal fun PluginsSettingsRoute(host: SettingsHost, onBack: () -> Unit) {
             if (several && hub != null && primary != null) {
                 app.penmoss.ui.common.Toggle(
                     "Same Plugins in Every Notebook",
-                    "Every notebook uses ${primary.name}’s plugins",
+                    "Every notebook uses ${primary.name}’s plugins.",
                     same,
                     enabled = true,
                     "pluginsSame",
@@ -259,6 +259,7 @@ private fun NotebookPlugins(graph: NotebookGraph, device: app.penmoss.DeviceGrap
                 }
             },
             onDismiss = { removing = null },
+            primary = if (every) graph.name else null,
         )
     }
 }

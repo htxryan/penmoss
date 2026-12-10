@@ -50,7 +50,7 @@ const copying = new Set<string>();
  * Makes `to` hold `from`'s plugins: its states here, then each folder it lacks or holds otherwise,
  * written by the window that runs `to`'s engine. Answers the folders it copied.
  */
-export async function copyPlugins(from: Source, to: Source): Promise<string[]> {
+async function copyPlugins(from: Source, to: Source): Promise<string[]> {
   plugins.copyStates(from.id, to.id);
   if (!to.hostsEngine) return [];
   const copied: string[] = [];

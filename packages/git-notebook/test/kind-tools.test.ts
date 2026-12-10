@@ -528,7 +528,7 @@ describe('a plugin kind’s tools over several notebooks (PEN-296 T5)', () => {
   });
 
   it('previews a page where the host can run one: its errors and a screenshot (PEN-335)', async () => {
-    const seen: { entryText?: string; width?: number } = {};
+    const seen: { entryText?: string | undefined; width?: number } = {};
     const { tool, rpc } = await server(() => [
       pages({
         preview: (input) => {

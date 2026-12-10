@@ -3,6 +3,7 @@
  * Mac and Android (Android's screens read `describeRegistry` from the engine page).
  */
 import { networkWords, permissionWords } from './state';
+import type { Permission } from './manifest';
 import { blockTypes, DRAWING_ITEM } from './blocks';
 import { originVersion, type PluginOrigin } from './origin';
 import type { PluginRegistry, RegisteredPlugin } from './registry';
@@ -28,6 +29,132 @@ export function pluginAsks(plugin: RegisteredPlugin): string[] {
   ];
 }
 
+/**
+ * One row of Turn On… (PEN-331, Ryan's option C, "Rows That Explain"): an icon (the app's icon
+ * name), what it is, and where it shows or what it reaches.
+ */
+export interface TurnOnRow {
+  readonly icon: string;
+  readonly name: string;
+  readonly detail: string;
+}
+
+/** The icons Turn On…'s rows use beside the kinds' own (Android draws each, from the web's). */
+export const TURN_ON_ROW_ICONS = [
+  'picture',
+  'command',
+  'panelR',
+  'sparkle',
+  'base',
+  'file',
+  'hash',
+  'pencil',
+  'comment',
+  'page',
+  'globe',
+] as const;
+
+const article = (word: string) => (/^[aeiou]/i.test(word) ? 'an' : 'a');
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** Its kinds' names in a sentence ("pages"), or "items" with none. */
+function itemWords(plugin: RegisteredPlugin): string {
+  const names = plugin.manifest.kinds.map((kind) => `${kind.name.toLowerCase()}s`);
+  return names.length > 0 ? names.join(' and ') : 'items';
+}
+
+/** The kind a command or panel is for (`kind:<id>`), by name, or null. */
+function kindFor(plugin: RegisteredPlugin, when: string | undefined): string | null {
+  const id = when?.startsWith('kind:') ? when.slice(5) : null;
+  return plugin.manifest.kinds.find((kind) => kind.id === id)?.name.toLowerCase() ?? null;
+}
+
+/** A tool's description as "what it does", its first clause. */
+function toolDoes(description: string): string {
+  const clause = description.split(/[:.]/)[0]!.trim();
+  return clause
+    ? `An agent tool that ${clause.charAt(0).toLowerCase()}${clause.slice(1)}`
+    : 'An agent tool';
+}
+
+/** What Turn On… lists under Adds: each kind, block type, command, panel and agent tool. */
+export function pluginAddRows(plugin: RegisteredPlugin): TurnOnRow[] {
+  const m = plugin.manifest;
+  return [
+    ...m.kinds.map((kind) => ({
+      icon: kind.icon,
+      name: `${kind.name} Items`,
+      detail: `New → ${kind.name}… in a folder’s menu`,
+    })),
+    ...m.blocks.map((block) => ({
+      icon: 'picture',
+      name: `${block.name} Blocks`,
+      detail: `${block.insert.title} in a note’s / menu`,
+    })),
+    ...m.commands.map((command) => {
+      const kind = kindFor(plugin, command.when);
+      return {
+        icon: 'command',
+        name: command.title,
+        detail: kind
+          ? `In the command palette while ${article(kind)} ${kind} is open`
+          : 'In the command palette',
+      };
+    }),
+    ...m.panels.map((panel) => {
+      const kind = kindFor(plugin, panel.when);
+      return {
+        icon: 'panelR',
+        name: panel.title,
+        detail: kind ? `In the side panel of each ${kind}` : 'In the side panel',
+      };
+    }),
+    ...m.tools.map((tool) => ({
+      icon: 'sparkle',
+      name: tool.name,
+      detail: toolDoes(tool.description),
+    })),
+  ];
+}
+
+const ASK_ROWS: Readonly<
+  Record<
+    Permission,
+    { readonly icon: string; readonly detail: (plugin: RegisteredPlugin) => string }
+  >
+> = {
+  bases: { icon: 'base', detail: () => 'Every base in this notebook' },
+  notes: { icon: 'file', detail: () => 'Every note in this notebook' },
+  tags: { icon: 'hash', detail: () => 'Every tag in this notebook' },
+  'notes:write': { icon: 'pencil', detail: () => 'Any note in this notebook' },
+  comments: { icon: 'comment', detail: (plugin) => `On its own ${itemWords(plugin)}` },
+  contentFrames: {
+    icon: 'page',
+    detail: (plugin) => {
+      const kind = plugin.manifest.kinds[0]?.name.toLowerCase();
+      return kind
+        ? `${capital(article(kind))} ${kind}’s own files, in a frame of their own`
+        : 'Its own files, in a frame of their own';
+    },
+  },
+};
+
+/** What Turn On… lists under May: each permission and site, with what it reaches. */
+export function pluginAskRows(plugin: RegisteredPlugin): TurnOnRow[] {
+  return [
+    ...plugin.manifest.permissions.map((permission) => ({
+      icon: ASK_ROWS[permission].icon,
+      name: permissionWords(permission),
+      detail: ASK_ROWS[permission].detail(plugin),
+    })),
+    ...plugin.manifest.network.map((host) => ({
+      icon: 'globe',
+      name: networkWords(host),
+      detail: 'Over the internet, from this device',
+    })),
+  ];
+}
+
 /** One plugin as a client's screens show it. */
 interface PluginSummary {
   readonly id: string;
@@ -42,6 +169,9 @@ interface PluginSummary {
   readonly status: 'on' | 'off' | 'paused';
   readonly adds: string;
   readonly asks: readonly string[];
+  /** Turn On…'s rows (PEN-331): what it adds, and what it may reach. */
+  readonly addRows: readonly TurnOnRow[];
+  readonly askRows: readonly TurnOnRow[];
   readonly permissions: readonly string[];
   readonly network: readonly string[];
   readonly kinds: readonly {
@@ -92,6 +222,8 @@ export function describeRegistry(registry: PluginRegistry): RegistrySummary {
       status: plugin.status,
       adds: pluginAdds(plugin),
       asks: pluginAsks(plugin),
+      addRows: pluginAddRows(plugin),
+      askRows: pluginAskRows(plugin),
       permissions: plugin.manifest.permissions,
       network: plugin.manifest.network,
       kinds: plugin.manifest.kinds.map((kind) => ({

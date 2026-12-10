@@ -14,7 +14,7 @@ import type { OpenNote } from '../notes/open-note';
 import { shortWhen } from '@penmoss/core/words';
 
 /** The chat now: the newest open thread on the page as a whole that is sent to a session. */
-export function chatThread(threads: readonly PlacedThread[]): PlacedThread | null {
+function chatThread(threads: readonly PlacedThread[]): PlacedThread | null {
   const chats = threads.filter(
     ({ thread }) => thread.status === 'open' && thread.target && isNoteThread(thread),
   );

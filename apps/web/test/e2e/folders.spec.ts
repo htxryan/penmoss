@@ -533,6 +533,23 @@ test('New Note on a notebook and a folder; New’s Note and Folder beside a note
   await page.keyboard.press('ArrowLeft');
   await expect(flyout).toHaveCount(0);
   await expect(folderMenu.getByTestId('folder-new')).toBeFocused();
+  // With the mouse: hovering New opens it, and a slow move across the gap to Page… keeps it.
+  const newItem = (await folderMenu.getByTestId('folder-new').boundingBox())!;
+  await page.mouse.move(newItem.x + newItem.width / 2, newItem.y + newItem.height / 2);
+  await expect(flyout).toBeVisible();
+  const pageItem = (await flyout.getByRole('menuitem', { name: 'Page…' }).boundingBox())!;
+  // A slow, slanted move: across the menu's own items, towards Page….
+  const from = { x: newItem.x + newItem.width / 2, y: newItem.y + newItem.height / 2 };
+  const to = { x: pageItem.x + 8, y: pageItem.y + pageItem.height / 2 };
+  for (let i = 1; i <= 20; i++) {
+    await page.mouse.move(from.x + ((to.x - from.x) * i) / 20, from.y + ((to.y - from.y) * i) / 20);
+    await page.waitForTimeout(30);
+  }
+  await expect(flyout).toBeVisible();
+  await expect(flyout.getByRole('menuitem', { name: 'Page…' })).toBeVisible();
+  // Turning away, down the menu, closes it.
+  await page.mouse.move(newItem.x + 20, newItem.y + newItem.height * 3.5, { steps: 4 });
+  await expect(flyout).toHaveCount(0);
   await page.keyboard.press('Escape');
 
   // A note's menu has New's Note and Folder, under its open group (A1571), beside it in its

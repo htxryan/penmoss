@@ -327,6 +327,7 @@ export const DIALOG_NAMES: readonly string[] = [
   'blockPicker',
   'colourPicker',
   'comments',
+  'pageChat',
   'copySettings',
   'folderMenu',
   'folderName',

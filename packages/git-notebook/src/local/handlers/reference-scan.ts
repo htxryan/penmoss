@@ -29,7 +29,7 @@ function resolve(from: string, ref: string): string {
 }
 
 /** Each missing file, with the files that name it. */
-export function missingReferences(
+function missingReferences(
   files: Readonly<Record<string, string>>,
   attachments: readonly string[],
 ): ReadonlyMap<string, readonly string[]> {

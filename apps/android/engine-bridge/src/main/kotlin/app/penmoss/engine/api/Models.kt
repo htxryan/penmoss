@@ -403,7 +403,14 @@ data class PluginSummary(
     val blocks: List<String> = emptyList(),
     /** Its block types as Search's actions offer them in a note (PEN-296 T5), but Excalidraw's. */
     val inserts: List<PluginBlockInsert> = emptyList(),
+    /** Turn On…'s rows (PEN-331): what it adds, and what it may reach. */
+    val addRows: List<TurnOnRow> = emptyList(),
+    val askRows: List<TurnOnRow> = emptyList(),
 )
+
+/** One row of Turn On… (PEN-331): an icon's name, what it is, and where it shows or what it reaches. */
+@Serializable
+data class TurnOnRow(val icon: String, val name: String, val detail: String)
 
 /**
  * Where Install from GitHub took a plugin from (PEN-296 T9): its repository, and the release (or
