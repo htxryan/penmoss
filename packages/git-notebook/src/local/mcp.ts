@@ -35,6 +35,7 @@ import {
   showsAppViews,
   type BlockTool,
   type BlockToolSpec,
+  type KindTool,
   type PluginSpecs,
   type PluginTool,
   type ToolDefinition,
@@ -533,6 +534,35 @@ export class LocalMcpServer {
     return [...this.pluginTools.values()];
   }
 
+  /**
+   * A plugin kind's read, for read_note on one of its items (PEN-335): its answer, with a notice
+   * naming the tools that change it. Null for a note, or a kind whose plugin isn't on.
+   */
+  private kindRead(kind: string | null): Handler | null {
+    if (kind === null) return null;
+    const tools = [...this.pluginTools.values()].filter(
+      (each) => 'kindSpec' in each && (each as KindTool).kindSpec.kind === kind,
+    ) as KindTool[];
+    const read = tools.find((each) => each.action === 'read');
+    const handler = read ? this.pluginHandlers.get(read.name) : undefined;
+    if (!read || !handler) return null;
+    const changers = tools
+      .filter((each) => ['write', 'writeFiles', 'edit'].includes(each.action))
+      .map((each) => each.name);
+    const thing = read.kindSpec.name.toLowerCase();
+    return async (notebook, args) => {
+      const outcome = await handler(notebook, args);
+      if ('error' in outcome) return outcome;
+      return {
+        ...outcome,
+        data: {
+          ...outcome.data,
+          notice: `This is a ${thing}, not a note: it was read with ${read.name}. Change it with ${changers.join(', ')}, passing its baseVersion.`,
+        },
+      };
+    };
+  }
+
   /** The instructions, with what plugins add. */
   private withPlugins(instructions: string, tools: readonly PluginTool[]): string {
     if (!this.presentation.plugins) return instructions;
@@ -622,15 +652,23 @@ export class LocalMcpServer {
     args: Record<string, unknown>,
     session: AgentSession | null,
   ): Promise<LocalToolOutcome> {
-    const handler = HANDLERS[tool.name] ?? this.pluginHandlers.get(tool.name)!;
     const ref = args['id'];
+    const handlerOf = (notebook: LocalNotebook): Handler => {
+      if (tool.name === 'read_note' && typeof ref === 'string') {
+        // A copied reference names read_note, but the id may be a page's (PEN-335): its kind's
+        // read answers, saying which tools change it.
+        const read = this.kindRead(notebook.itemKind(notebook.noteIdOf(ref)));
+        if (read) return read;
+      }
+      return HANDLERS[tool.name] ?? this.pluginHandlers.get(tool.name)!;
+    };
     try {
       // get_daily_note may make the day's note, read_comment_thread mark a thread seen: they
       // save and sync like a write.
       const writes = tool.write || WRITES_TOO.has(tool.name);
       return await use(writes, (notebook) => {
         const edit = () =>
-          handler(
+          handlerOf(notebook)(
             notebook,
             // A note named by its short reference (PEN-69) is named by its id from here on.
             typeof ref === 'string' && 'id' in tool.inputSchema.properties

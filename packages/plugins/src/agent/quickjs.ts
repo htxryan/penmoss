@@ -28,7 +28,9 @@ const CODE_LIMITS: CodeLimits = { timeMs: 2_000, memoryBytes: 64 * 1024 * 1024 }
 
 /** What a run gives the agent, or why it stopped. */
 export type CodeAnswer =
-  { readonly text: string; readonly value: unknown } | { readonly error: string };
+  | { readonly text: string; readonly value: unknown }
+  /** `engine`: QuickJS itself couldn't load here, so the tool never ran (PEN-335). */
+  | { readonly error: string; readonly engine?: true };
 
 let engine: Promise<QuickJSWASMModule> | null = null;
 let compiled: WebAssembly.Module | null = null;
@@ -136,7 +138,18 @@ export async function runCodeTool(options: {
   const limits = options.limits ?? CODE_LIMITS;
   const source = options.files.get(options.path);
   if (source === undefined) return { error: `the plugin has no file ${options.path}` };
-  const runtime = (await quickjs()).newRuntime();
+  let module: QuickJSWASMModule;
+  try {
+    module = await quickjs();
+  } catch (error) {
+    // Its WebAssembly missing from a bundle (PEN-335): load it again next time, not this failure.
+    engine = null;
+    return {
+      error: `the plugin engine couldn’t load here: ${error instanceof Error ? error.message : String(error)}`,
+      engine: true,
+    };
+  }
+  const runtime = module.newRuntime();
   const deadline = Date.now() + limits.timeMs;
   runtime.setMemoryLimit(limits.memoryBytes);
   runtime.setMaxStackSize(1024 * 1024);

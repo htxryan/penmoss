@@ -13,7 +13,7 @@ import { ulid } from '@penmoss/core/ids';
 import { MeaningIndex } from '@penmoss/core/search';
 import { NotebookOps, pendingCount } from '@penmoss/git-notebook';
 import { isTokenText, isTokenUser } from '@penmoss/git-notebook/identity';
-import { LocalNotebook } from '@penmoss/git-notebook/local';
+import { LocalNotebook, type ItemPreviewer } from '@penmoss/git-notebook/local';
 import {
   FileStorage,
   gitRunner,
@@ -80,6 +80,8 @@ export interface NodeNotebooksOptions {
   readonly transport?: NonNullable<ClonesOptions['transport']>;
   /** The Mac app's folder of its own plugins, for their views in agents' chats (PEN-296 T5). */
   readonly shippedPlugins?: string;
+  /** The Mac app's binary runs a page out of sight for `preview_page` (PEN-335). */
+  readonly previewPage?: ItemPreviewer;
 }
 
 /** How long a command waits for its stopped sync to end once its time is up (A852). */

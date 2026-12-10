@@ -447,6 +447,16 @@ export class LocalNotebook {
     };
   }
 
+  /** A plugin's kind when the id names one of its items (PEN-335), else null. */
+  itemKind(id: string): string | null {
+    try {
+      const { doc, info } = this.notes.require(id);
+      return isPluginKind(info.kind) && isItem(doc) ? info.kind : null;
+    } catch {
+      return null;
+    }
+  }
+
   /** Whether this notebook holds the note (in Trash or not): how one server finds its notebook. */
   holdsNote(id: string): boolean {
     return this.notes.heldIds().includes(id);
@@ -1117,7 +1127,10 @@ export class LocalNotebook {
     return found;
   }
 
-  /** A plugin item's title, folder and files (PEN-296 T5): text files with their text. */
+  /**
+   * A plugin item's title, folder and files (PEN-296 T5): text files with their text, and its
+   * baseVersion, which a write may pass to go ahead only while its files are as read (PEN-335).
+   */
   readItem(id: string, kind: string) {
     const { doc, info } = this.itemOf(id, kind, false);
     return {
@@ -1129,7 +1142,54 @@ export class LocalNotebook {
       inTrash: info.deleted,
       updatedAt: info.updatedAt,
       files: readItemFiles(doc),
+      baseVersion: this.notes.remember(id, doc),
     };
+  }
+
+  /** The item's version now, kept as a base a later write may name (PEN-335). */
+  itemVersion(id: string, kind: string): number {
+    return this.notes.remember(id, this.itemOf(id, kind, false).doc);
+  }
+
+  /**
+   * A write checked against `baseVersion` (PEN-335, as a note's edit is, A121): it goes ahead
+   * while each file it changes is as it was in that version, and otherwise is refused with
+   * `conflict`, naming the files that changed, so the agent reads them again.
+   */
+  private checkItemBase(
+    id: string,
+    doc: Y.Doc,
+    paths: readonly string[],
+    baseVersion: number | null,
+  ) {
+    if (baseVersion === null || baseVersion === this.engine.replica.rev(id)) return;
+    const kept = this.notes.base(id, baseVersion);
+    if (!kept) {
+      throw new LocalError(
+        409,
+        'base_unknown',
+        `Version ${baseVersion} is not in this item's history; read it again`,
+      );
+    }
+    const base = new Y.Doc();
+    try {
+      Y.applyUpdate(base, kept);
+      const state = (of: Y.Doc) =>
+        new Map(readItemFiles(of).map((file) => [file.path, JSON.stringify(file)]));
+      const then = state(base);
+      const now = state(doc);
+      const changed = paths.filter((path) => then.get(path) !== now.get(path));
+      if (changed.length > 0) {
+        throw new LocalError(
+          409,
+          'conflict',
+          `${changed.join(', ')} changed since version ${baseVersion}: read ${changed.length === 1 ? 'it' : 'them'} again and redo the change`,
+          { changed },
+        );
+      }
+    } finally {
+      base.destroy();
+    }
   }
 
   /** One text file of an item, or `file_not_found`. */
@@ -1146,18 +1206,62 @@ export class LocalNotebook {
     kind: string,
     path: string,
     text: string,
+    baseVersion: number | null = null,
   ): 'created' | 'changed' | 'same' {
     const { doc } = this.itemOf(id, kind, true);
     const before = readItemText(doc, path);
-    if (!validItemPath(path)) {
-      throw new LocalError(
-        400,
-        'bad_path',
-        `“${String(path)}” can't name a file here: use a relative path such as js/app.js, with no part starting with a dot`,
-      );
-    }
+    checkPath(path);
+    this.checkItemBase(id, doc, [path], baseVersion);
     itemWrite(() => writeItemText(doc, path, text));
     return before === null ? 'created' : before === text ? 'same' : 'changed';
+  }
+
+  /**
+   * Writes several files of an item at once (PEN-335), text or null to remove one: all of them
+   * or, when any path or the version check refuses, none.
+   */
+  writeItemFiles(
+    id: string,
+    kind: string,
+    files: Readonly<Record<string, string | null>>,
+    baseVersion: number | null = null,
+  ): { created: string[]; changed: string[]; removed: string[]; same: string[] } {
+    const { doc } = this.itemOf(id, kind, true);
+    const paths = Object.keys(files);
+    if (paths.length === 0) throw new LocalError(400, 'invalid_request', 'files names no file');
+    for (const path of paths) checkPath(path);
+    const have = new Set(readItemFiles(doc).map((file) => file.path));
+    const gone = paths.filter((path) => files[path] === null && !have.has(path));
+    if (gone.length > 0) {
+      throw new LocalError(
+        404,
+        'file_not_found',
+        `The item has no file ${gone.join(', ')} to remove`,
+      );
+    }
+    this.checkItemBase(id, doc, paths, baseVersion);
+    const out = {
+      created: [] as string[],
+      changed: [] as string[],
+      removed: [] as string[],
+      same: [] as string[],
+    };
+    itemWrite(() =>
+      doc.transact(() => {
+        for (const path of paths) {
+          const text = files[path]!;
+          if (text === null) {
+            deleteItemFile(doc, path);
+            out.removed.push(path);
+            continue;
+          }
+          const before = readItemText(doc, path);
+          writeItemText(doc, path, text);
+          (before === null ? out.created : before === text ? out.same : out.changed).push(path);
+        }
+      }),
+    );
+    return out;
   }
 
   /** Replaces `find`, which must occur once (or every occurrence with `all`), in a text file. */
@@ -1166,11 +1270,13 @@ export class LocalNotebook {
     kind: string,
     path: string,
     edit: { find: string; replace: string; all?: boolean },
+    baseVersion: number | null = null,
   ): number {
     const { doc } = this.itemOf(id, kind, true);
     const text = readItemText(doc, path);
     if (text === null)
       throw new LocalError(404, 'file_not_found', `The item has no text file “${path}”`);
+    this.checkItemBase(id, doc, [path], baseVersion);
     if (!edit.find) throw new LocalError(400, 'invalid_request', 'find must not be empty');
     const count = text.split(edit.find).length - 1;
     if (count === 0) throw new LocalError(422, 'text_not_found', `“${path}” has no such text`);
@@ -1185,16 +1291,24 @@ export class LocalNotebook {
   }
 
   /** Removes an item's file, or `file_not_found`. */
-  deleteItemFile(id: string, kind: string, path: string): void {
+  deleteItemFile(id: string, kind: string, path: string, baseVersion: number | null = null): void {
     const { doc } = this.itemOf(id, kind, true);
+    this.checkItemBase(id, doc, [path], baseVersion);
     if (!deleteItemFile(doc, path)) {
       throw new LocalError(404, 'file_not_found', `The item has no file “${path}”`);
     }
   }
 
   /** Moves an item's file to another path. */
-  renameItemFile(id: string, kind: string, from: string, to: string): void {
+  renameItemFile(
+    id: string,
+    kind: string,
+    from: string,
+    to: string,
+    baseVersion: number | null = null,
+  ): void {
     const { doc } = this.itemOf(id, kind, true);
+    this.checkItemBase(id, doc, [from, to], baseVersion);
     itemWrite(() => renameItemFile(doc, from, to));
   }
 
@@ -1501,6 +1615,17 @@ function readRenames(
 }
 
 /** An item's change, its refusals as the tools give them (PEN-296 T5). */
+/** A path an item's file may have, or `bad_path`. */
+function checkPath(path: string): void {
+  if (!validItemPath(path)) {
+    throw new LocalError(
+      400,
+      'bad_path',
+      `“${String(path)}” can't name a file here: use a relative path such as js/app.js, with no part starting with a dot`,
+    );
+  }
+}
+
 function itemWrite(change: () => void): void {
   try {
     change();

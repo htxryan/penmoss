@@ -33,11 +33,21 @@ object AgentReference {
         notebookId: String? = null,
         noteIds: Collection<String> = emptyList(),
         updatedAt: Long? = null,
+        kind: String? = null,
     ): String {
         val cleanId = oneLine(id)
         val ref = if (notebookId.isNullOrBlank()) cleanId else NoteRef.shortRef(notebookId, cleanId, noteIds)
         val asOf = if (updatedAt != null && updatedAt > 0) ",\"asOf\":\"${asOf(updatedAt)}\"" else ""
-        return "Reference note via Penmoss MCP tool read_note {\"id\":\"$ref\"$asOf}"
+        // A plugin's item names its kind's read tool (PEN-335): `read_page`.
+        val word = kind?.let(::kindWord)
+        return if (word == null) "Reference note via Penmoss MCP tool read_note {\"id\":\"$ref\"$asOf}"
+        else "Reference ${word.replace('_', ' ')} via Penmoss MCP tool read_$word {\"id\":\"$ref\"$asOf}"
+    }
+
+    /** A plugin kind's word, as its tools name it: `page`, `garden_plan`; null for a note's kind. */
+    private fun kindWord(kind: String): String? {
+        val slash = kind.indexOf('/')
+        return if (slash > 0) kind.substring(slash + 1).replace('-', '_') else null
     }
 
     /** `asOf`'s text, as core's `referenceAsOf`: UTC to the second, rounded down. */
@@ -66,7 +76,7 @@ internal suspend fun agentReferenceOf(
     val others = if (notebookId == null) emptyList() else store.editor.idsEndingWith(note.id.takeLast(NoteRef.NOTE_LENGTH))
     // A git notebook's note names when it last changed (PEN-279), as the web and the Mac do.
     val updatedAt = note.updatedAt.takeIf { notebookId != null }
-    return AgentReference.text(note.id, notebookId, others, updatedAt)
+    return AgentReference.text(note.id, notebookId, others, updatedAt, note.kind)
 }
 
 /** [noteId]'s reference in [graph] (its git notebook's, when it is one). */

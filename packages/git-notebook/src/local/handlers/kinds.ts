@@ -1,6 +1,8 @@
 /** What a plugin kind's tools do (PEN-296 T5): an item's files, read and changed. */
 import { LocalError } from '../notebook';
 import type { KindTool } from '../tools/kinds';
+import { toBase64 } from '../../base64';
+import { referenceScanText } from './reference-scan';
 import { iso, type Handler } from './shared';
 
 /** How much text read_<kind> gives whole before it lists the files and asks for one. */
@@ -16,6 +18,31 @@ function firstFiles(value: unknown): Record<string, string> {
   for (const [path, text] of Object.entries(value as Record<string, unknown>)) {
     if (typeof text !== 'string') {
       throw new LocalError(400, 'invalid_request', `files["${path}"] must be the file's text`);
+    }
+    out[path] = text;
+  }
+  return out;
+}
+
+/** A write's baseVersion (PEN-335), or null when it gave none. */
+function baseOf(args: Record<string, unknown>): number | null {
+  const base = args['baseVersion'];
+  return typeof base === 'number' && Number.isInteger(base) ? base : null;
+}
+
+/** write_<kind>_files' files, checked: text or null by path. */
+function changedFiles(value: unknown): Record<string, string | null> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    throw new LocalError(400, 'invalid_request', 'files is an object of paths to text or null');
+  }
+  const out: Record<string, string | null> = {};
+  for (const [path, text] of Object.entries(value as Record<string, unknown>)) {
+    if (text !== null && typeof text !== 'string') {
+      throw new LocalError(
+        400,
+        'invalid_request',
+        `files["${path}"] must be text, or null to delete it`,
+      );
     }
     out[path] = text;
   }
@@ -52,7 +79,17 @@ export function kindHandler(tool: KindTool): Handler {
         const id = args['id'] as string;
         const path = args['path'] as string | undefined;
         if (path !== undefined) {
-          return { data: { id, path, text: notebook.readItemFile(id, kind, path) } };
+          const text = notebook.readItemFile(id, kind, path);
+          const item = notebook.readItem(id, kind);
+          return {
+            data: {
+              id,
+              path,
+              text,
+              updatedAt: iso(item.updatedAt),
+              baseVersion: item.baseVersion,
+            },
+          };
         }
         const item = notebook.readItem(id, kind);
         const textBytes = item.files.reduce(
@@ -69,6 +106,7 @@ export function kindHandler(tool: KindTool): Handler {
             folderId: item.folderId,
             ...(item.inTrash ? { inTrash: true } : {}),
             updatedAt: iso(item.updatedAt),
+            baseVersion: item.baseVersion,
             files: item.files.map((file) =>
               file.kind === 'text'
                 ? {
@@ -91,32 +129,95 @@ export function kindHandler(tool: KindTool): Handler {
       return (notebook, args) => {
         const id = args['id'] as string;
         const path = args['path'] as string;
-        const done = notebook.writeItemFile(id, kind, path, args['text'] as string);
-        return { data: { id, path, [done]: true } };
+        const done = notebook.writeItemFile(id, kind, path, args['text'] as string, baseOf(args));
+        return { data: { id, path, [done]: true, baseVersion: notebook.itemVersion(id, kind) } };
+      };
+    case 'writeFiles':
+      return (notebook, args) => {
+        const id = args['id'] as string;
+        const done = notebook.writeItemFiles(id, kind, changedFiles(args['files']), baseOf(args));
+        const said = Object.fromEntries(
+          Object.entries(done).filter(([, paths]) => paths.length > 0),
+        );
+        return { data: { id, ...said, baseVersion: notebook.itemVersion(id, kind) } };
       };
     case 'edit':
       return (notebook, args) => {
         const id = args['id'] as string;
         const path = args['path'] as string;
-        const replaced = notebook.editItemFile(id, kind, path, {
-          find: args['find'] as string,
-          replace: args['replace'] as string,
-          all: args['all'] === true,
-        });
-        return { data: { id, path, replaced } };
+        const replaced = notebook.editItemFile(
+          id,
+          kind,
+          path,
+          {
+            find: args['find'] as string,
+            replace: args['replace'] as string,
+            all: args['all'] === true,
+          },
+          baseOf(args),
+        );
+        return { data: { id, path, replaced, baseVersion: notebook.itemVersion(id, kind) } };
       };
     case 'delete':
       return (notebook, args) => {
         const id = args['id'] as string;
         const path = args['path'] as string;
-        notebook.deleteItemFile(id, kind, path);
-        return { data: { id, deleted: path } };
+        notebook.deleteItemFile(id, kind, path, baseOf(args));
+        return { data: { id, deleted: path, baseVersion: notebook.itemVersion(id, kind) } };
       };
     case 'rename':
       return (notebook, args) => {
         const id = args['id'] as string;
-        notebook.renameItemFile(id, kind, args['from'] as string, args['to'] as string);
-        return { data: { id, from: args['from'], to: args['to'] } };
+        notebook.renameItemFile(
+          id,
+          kind,
+          args['from'] as string,
+          args['to'] as string,
+          baseOf(args),
+        );
+        return {
+          data: {
+            id,
+            from: args['from'],
+            to: args['to'],
+            baseVersion: notebook.itemVersion(id, kind),
+          },
+        };
+      };
+    case 'preview':
+      return async (notebook, args) => {
+        const preview = tool.kindSpec.preview!;
+        const item = notebook.readItem(args['id'] as string, kind);
+        const files: Record<string, string> = {};
+        const attachments = new Map<string, string>();
+        for (const file of item.files) {
+          if (file.kind === 'text') files[file.path] = file.text;
+          else attachments.set(file.path, file.attachment);
+        }
+        const answer = await preview({
+          files,
+          attachment: async (path) => {
+            const ref = attachments.get(path);
+            return ref ? notebook.attachmentAt(ref) : null;
+          },
+          width: typeof args['width'] === 'number' ? args['width'] : 1280,
+          height: typeof args['height'] === 'number' ? args['height'] : 800,
+          waitMs: typeof args['waitMs'] === 'number' ? args['waitMs'] : 1000,
+        });
+        if ('error' in answer) {
+          return { error: `${tool.name} couldn’t run it: ${answer.error}`, result: 'failed' };
+        }
+        return {
+          data: {
+            id: item.id,
+            errors: answer.errors,
+            blocked: answer.blocked,
+            ...(answer.png ? {} : { notice: 'It showed nothing to picture.' }),
+          },
+          ...(answer.png
+            ? { images: [{ data: toBase64(answer.png), mimeType: 'image/png' }] }
+            : {}),
+        };
       };
     case 'code':
       return async (notebook, args) => {
@@ -131,6 +232,11 @@ export function kindHandler(tool: KindTool): Handler {
         const rest = { ...args };
         delete rest['id'];
         const answer = await code.run({ files, attachments, args: rest });
+        if ('error' in answer && answer.engine && !code.writes) {
+          // The sandbox couldn't load here (PEN-335): a plain scan of what the files name.
+          const text = `${code.name} couldn’t run here (${answer.error}), so this is a simpler scan of the files its HTML, CSS and JavaScript name:\n${referenceScanText(files, attachments)}`;
+          return { data: { id: item.id, result: text, fallback: true }, text: [text] };
+        }
         if ('error' in answer)
           return { error: `${code.name} stopped: ${answer.error}`, result: 'failed' };
         // A tool that writes changes only its item's files, through the same checks (PEN-296 T5).

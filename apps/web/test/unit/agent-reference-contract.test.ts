@@ -70,11 +70,32 @@ const CASES: ReadonlyArray<{ readonly name: string; readonly input: ContractInpu
     name: 'without a notebook id: the whole id',
     input: { id: ID },
   },
+  {
+    name: 'a plugin’s item: its kind’s read tool (PEN-335)',
+    input: {
+      id: NOTE,
+      notebookId: '01JQ7M1WQ3R4ZK3V8N2C5D6E7F',
+      updatedAt: Date.parse('2026-12-03T13:58:40.987Z'),
+      kind: 'app.penmoss.pages/page',
+    },
+  },
+  {
+    name: 'a kind with a hyphen: underscores in its tool, spaces in its word',
+    input: {
+      id: NOTE,
+      notebookId: '01JQ7M1WQ3R4ZK3V8N2C5D6E7F',
+      kind: 'com.example.garden/garden-plan',
+    },
+  },
+  {
+    name: 'a daily note is a note',
+    input: { id: NOTE, notebookId: '01JQ7M1WQ3R4ZK3V8N2C5D6E7F', kind: 'daily' },
+  },
 ];
 
 interface Contract {
   readonly $comment: string;
-  readonly version: 4;
+  readonly version: 5;
   readonly cases: ReadonlyArray<{
     readonly name: string;
     readonly input: ContractInput;
@@ -83,11 +104,11 @@ interface Contract {
 }
 
 const COMMENT =
-  'Copy Agent Reference (T52 item 4, PEN-69; version 3, PEN-155: no server or notebook named, since one penmoss mcp serves every notebook; version 4, PEN-279: asOf): each case is the input (id: the note’s ULID; notebookId: its notebook.json id, which gives the note its short id; noteIds: the notebook’s other notes, an older one ending as this one does making the short id the whole ULID; updatedAt: when the note last changed, in ms, which gives asOf, UTC to the second rounded down) and the exact one line every client copies. Written from core’s agentReference by apps/web/test/unit/agent-reference-contract.test.ts; read by the Android app’s contract test.';
+  'Copy Agent Reference (T52 item 4, PEN-69; version 3, PEN-155: no server or notebook named, since one penmoss mcp serves every notebook; version 4, PEN-279: asOf; version 5, PEN-335: a plugin’s item named with its kind’s read tool): each case is the input (id: the note’s ULID; notebookId: its notebook.json id, which gives the note its short id; noteIds: the notebook’s other notes, an older one ending as this one does making the short id the whole ULID; updatedAt: when the note last changed, in ms, which gives asOf, UTC to the second rounded down; kind: its kind, a plugin’s (with a slash) naming read_<word> of its id after the slash, hyphens as underscores) and the exact one line every client copies. Written from core’s agentReference by apps/web/test/unit/agent-reference-contract.test.ts; read by the Android app’s contract test.';
 
 const contract = (): Contract => ({
   $comment: COMMENT,
-  version: 4,
+  version: 5,
   cases: CASES.map((each) => ({ ...each, expected: agentReference(each.input) })),
 });
 
@@ -95,7 +116,7 @@ const text = (value: Contract) => `${JSON.stringify(value, null, 2)}\n`;
 
 if (process.env['PENMOSS_WRITE_CONTRACTS'] === '1') writeFileSync(FILE, text(contract()));
 
-describe('apps/android/contract/agent-reference-v1.json (T52 item 4, PEN-69, PEN-155, PEN-279)', () => {
+describe('apps/android/contract/agent-reference-v1.json (T52 item 4, PEN-69, PEN-155, PEN-279, PEN-335)', () => {
   it('holds every case with the text agentReference makes', () => {
     const stored = JSON.parse(readFileSync(FILE, 'utf8')) as Contract;
     expect(stored).toEqual(contract());

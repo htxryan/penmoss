@@ -71,6 +71,21 @@ describe('freshened (PEN-279)', () => {
     expect(c.pulls()).toBe(1);
   });
 
+  it('pulls until a page is as new as its reference’s asOf, as read_page (PEN-335)', async () => {
+    const c = copy(1, (pulls) =>
+      pulls >= 1 ? '2026-12-03T13:58:40.000Z' : '2026-12-02T04:05:00.000Z',
+    );
+    const out = await freshened(
+      'read_page',
+      { id: 'n', asOf: '2026-12-03T13:58:40.000Z' },
+      c.once,
+      c.fresh,
+      c.options,
+    );
+    expect('data' in out && out.data['updatedAt']).toBe('2026-12-03T13:58:40.000Z');
+    expect(c.pulls()).toBe(1);
+  });
+
   it('answers what it has, and says so, when the copy never catches up', async () => {
     const c = copy(0, () => '2026-12-02T04:05:00.000Z');
     const out = await freshened(

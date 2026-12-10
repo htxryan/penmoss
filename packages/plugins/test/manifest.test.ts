@@ -86,10 +86,11 @@ describe('penmoss-plugin.json', () => {
     ];
     const result = parseManifest({ ...minimal, kinds: [{ ...kind, views }] });
     expect(result.ok && result.manifest.kinds[0]!.views).toEqual(views);
+    // Pages has none (PEN-334): a page is only ever the page.
     expect(
       parseManifest(pages).ok &&
-        (parseManifest(pages) as { manifest: Manifest }).manifest.kinds[0]!.views?.map((v) => v.id),
-    ).toEqual(['preview', 'both', 'source']);
+        (parseManifest(pages) as { manifest: Manifest }).manifest.kinds[0]!.views,
+    ).toBeUndefined();
     expect(problems({ ...minimal, kinds: [{ ...kind, views: views.slice(0, 1) }] })).toEqual([
       'kinds[0].views: must hold 2 to 4 views',
     ]);

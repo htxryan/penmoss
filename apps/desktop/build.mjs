@@ -56,6 +56,18 @@ for (const file of ['ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.wasm']
   cpSync(join(ort, file), new URL(`dist/ort/${file}`, import.meta.url));
 }
 
+// Plugins' code tools (check_page) run in QuickJS (PEN-296 T5), whose bundled loader reads
+// emscripten-module.wasm beside the bundle (`__dirname`): without it they crashed (PEN-335).
+const quickjs = dirname(
+  createRequire(new URL('../../packages/plugins/package.json', import.meta.url)).resolve(
+    '@jitl/quickjs-wasmfile-release-sync',
+  ),
+);
+cpSync(
+  join(quickjs, 'emscripten-module.wasm'),
+  new URL('dist/emscripten-module.wasm', import.meta.url),
+);
+
 // The menu bar icon's template image, 1x and 2x (T51, A945), beside boot.cjs: main loads
 // dist/tray/trayTemplate.png and macOS picks the @2x file itself.
 cpSync(new URL('resources/tray', import.meta.url), new URL('dist/tray', import.meta.url), {

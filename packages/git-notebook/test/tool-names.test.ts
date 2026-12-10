@@ -24,7 +24,15 @@ function generated(): string {
     files: SHIPPED_AGENT_FILES[manifest.id] ?? new Map<string, string>(),
   }));
   const kinds = pluginTools(
-    { kinds: agentKinds(plugins), blocks: agentBlocks(plugins) },
+    {
+      // The Mac app previews pages (PEN-335): preview_page is one of the tools.
+      kinds: agentKinds(plugins).map((kind) =>
+        kind.kind === 'app.penmoss.pages/page'
+          ? { ...kind, preview: () => Promise.resolve({ error: 'not here' }) }
+          : kind,
+      ),
+      blocks: agentBlocks(plugins),
+    },
     new Set(own.map((tool) => tool.name)),
   );
   const names = new Set([...own, LIST_PLUGINS, ...kinds].map((tool) => tool.name));

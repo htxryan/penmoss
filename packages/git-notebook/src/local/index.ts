@@ -11,5 +11,10 @@ export * from './slot-queue';
 export * from './comment-tools';
 export * from './channel';
 export * from './session';
-export { COMMENT_TOOL_NAMES } from './tools';
+export {
+  COMMENT_TOOL_NAMES,
+  type ItemPreviewAnswer,
+  type ItemPreviewer,
+  type ItemPreviewInput,
+} from './tools';
 export * from './transfer';

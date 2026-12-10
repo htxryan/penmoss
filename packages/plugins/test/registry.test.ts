@@ -163,11 +163,8 @@ describe('describeRegistry', () => {
       icon: 'page',
       extension: 'page',
       newTitle: 'New Page…',
-      views: [
-        { id: 'preview', title: 'Preview', wide: false },
-        { id: 'both', title: 'Side by Side', wide: true },
-        { id: 'source', title: 'Source', wide: false },
-      ],
+      // A page is only ever the page (PEN-334): no views to switch between.
+      views: [],
       describable: true,
     });
     expect(summary.broken).toEqual([

@@ -39,7 +39,8 @@ interface BlockInput {
 
 /** What a code tool answered: its text, and what it changes (only a tool that `writes`). */
 type CodeResult<Change> =
-  { readonly text: string; readonly change?: Change } | { readonly error: string };
+  | { readonly text: string; readonly change?: Change }
+  | { readonly error: string; readonly engine?: true };
 
 /** An item's files a tool writes (text) or removes (null), by path. */
 type ItemChange = Readonly<Record<string, string | null>>;

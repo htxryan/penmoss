@@ -13,6 +13,9 @@
  * Reference note via Penmoss MCP tool read_note {"id":"K7QD-9HTF2CXA","asOf":"2026-12-03T13:58:40Z"}
  * ```
  *
+ * A plugin's item names its kind's read tool instead: `Reference page via Penmoss MCP tool
+ * read_page {…}` (PEN-335).
+ *
  * `asOf` (PEN-279) is when the note last changed as the client saw it, to the second: the server
  * pulls until its copy is at least that new, so the agent never reads an older note.
  */
@@ -30,6 +33,17 @@ export interface AgentReferenceInput {
   readonly noteIds?: Iterable<string>;
   /** When the note last changed (ms), as this client has it: the reference's `asOf` (PEN-279). */
   readonly updatedAt?: number | null;
+  /**
+   * Its kind: a plugin's item (`app.penmoss.pages/page`) is named with its own read tool,
+   * `read_page` (PEN-335), which read_note on a page also answers.
+   */
+  readonly kind?: string | null;
+}
+
+/** A plugin kind's word, as its tools name it (git-notebook's `kindWord`): `page`, `garden_plan`. */
+function kindWord(kind: string): string | null {
+  const slash = kind.indexOf('/');
+  return slash > 0 ? kind.slice(slash + 1).replace(/-/g, '_') : null;
 }
 
 /** `asOf`'s text: UTC to the second, rounded down, so a copy that has the note is never behind. */
@@ -52,5 +66,8 @@ export function agentReference(input: AgentReferenceInput): string {
     typeof input.updatedAt === 'number' && input.updatedAt > 0
       ? `,"asOf":"${referenceAsOf(input.updatedAt)}"`
       : '';
-  return `Reference note via Penmoss MCP tool read_note {"id":"${ref}"${asOf}}`;
+  const word = input.kind ? kindWord(input.kind) : null;
+  return word === null
+    ? `Reference note via Penmoss MCP tool read_note {"id":"${ref}"${asOf}}`
+    : `Reference ${word.replace(/_/g, ' ')} via Penmoss MCP tool read_${word} {"id":"${ref}"${asOf}}`;
 }

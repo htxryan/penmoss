@@ -2,7 +2,9 @@
 // dist/penmoss.js, the package's bin, a few lines any Node can parse that check
 // the version first and only then load the bundle, so an older Node prints which
 // version it needs instead of a syntax error. `node build.js <dir>` builds elsewhere.
-import { chmod, mkdir, writeFile } from 'node:fs/promises';
+import { chmod, copyFile, mkdir, writeFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { dirname } from 'node:path';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
@@ -23,6 +25,14 @@ await build({
     js: "import { createRequire as __penmossRequire } from 'node:module'; const require = __penmossRequire(import.meta.url);",
   },
 });
+// Plugins' code tools run in QuickJS, whose loader reads its WebAssembly beside the bundle
+// (PEN-335): copied there.
+const quickjs = dirname(
+  createRequire(new URL('../plugins/package.json', import.meta.url)).resolve(
+    '@jitl/quickjs-wasmfile-release-sync',
+  ),
+);
+await copyFile(join(quickjs, 'emscripten-module.wasm'), join(outdir, 'emscripten-module.wasm'));
 const shim = `#!/usr/bin/env node
 // penmoss: checks the Node version, then loads the CLI (penmoss-cli.js), which older Node cannot parse.
 var version = process.versions.node;

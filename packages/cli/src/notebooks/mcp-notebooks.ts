@@ -58,6 +58,9 @@ import {
 } from '@penmoss/plugins/agent';
 import { notebookPlugins, PluginStatesFile, type NotebookAgentSpecs } from '../plugins';
 
+/** Pages' kind (Penmoss's own plugin), whose items the Mac app can preview (PEN-335). */
+const PAGES_KIND = 'app.penmoss.pages/page';
+
 // read_attachment scales pictures down with Photon (A1784), loaded on the first picture.
 usePictures(() => import('@cf-wasm/photon'));
 
@@ -534,11 +537,17 @@ export class McpNotebooks {
           kinds.set(slot.name, specs.kinds);
           blocks.set(slot.name, specs.blocks);
         }
+        // Pages, when the host can run one out of sight (PEN-335): preview_page.
+        const preview = this.options.previewPage;
+        const previewed = (list: readonly AgentKind[]) =>
+          preview
+            ? list.map((each) => (each.kind === PAGES_KIND ? { ...each, preview } : each))
+            : list;
         if (this.only) {
           const name = slots[0]!.name;
-          return { kinds: kinds.get(name) ?? [], blocks: blocks.get(name) ?? [] };
+          return { kinds: previewed(kinds.get(name) ?? []), blocks: blocks.get(name) ?? [] };
         }
-        return { kinds: mergeAgentKinds(kinds), blocks: mergeAgentBlocks(blocks) };
+        return { kinds: previewed(mergeAgentKinds(kinds)), blocks: mergeAgentBlocks(blocks) };
       },
       meaning: meaningOn,
       ...(io.onToolCall ? { onToolCall: (call) => io.onToolCall?.(call) } : {}),
