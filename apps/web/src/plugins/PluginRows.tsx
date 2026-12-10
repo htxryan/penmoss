@@ -42,13 +42,13 @@ export function PluginRows({ plugin }: { readonly plugin: RegisteredPlugin }) {
     <>
       {adds.length > 0 ? (
         <>
-          <h3 className="plugin-rows-heading t-meta">Adds</h3>
+          <p className="plugin-rows-heading t-meta">Adds</p>
           <Rows rows={adds} testId="plugin-adds" />
         </>
       ) : null}
       {asks.length > 0 ? (
         <>
-          <h3 className="plugin-rows-heading t-meta">May</h3>
+          <p className="plugin-rows-heading t-meta">May</p>
           <Rows rows={asks} testId="plugin-asks" />
         </>
       ) : (

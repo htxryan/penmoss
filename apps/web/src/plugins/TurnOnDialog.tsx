@@ -26,6 +26,7 @@ export function TurnOnDialog({
           Turn On <span data-user-text>{m.name}</span>?
         </>
       }
+      className="confirm plugin-turn-on-dialog"
       testId="plugin-turn-on"
       dialog="pluginTurnOn"
       onCancel={() => onClose(false)}

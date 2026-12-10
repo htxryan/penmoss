@@ -76,13 +76,18 @@
   padding-left: 20px;
 }
 /* Turn On… and Install's rows (PEN-331, option C): an icon, a name, where it shows. */
-.plugin-rows-heading {
-  margin: 4px 0 0;
+.plugin-turn-on-dialog {
+  width: min(30rem, calc(100vw - 32px));
+}
+.confirm .plugin-rows-heading {
+  margin: 12px 0 4px;
   color: var(--pm-muted);
+  font-size: var(--pm-text-meta);
   font-weight: var(--pm-weight-semibold);
+  line-height: var(--pm-leading-meta);
 }
 .plugin-rows {
-  margin: 0;
+  margin: 0 0 12px;
   padding: 0;
   list-style: none;
   border: 1px solid var(--pm-border);
@@ -115,6 +120,7 @@
   color: var(--pm-muted);
 }
 .plugin-by {
+  align-self: center;
   margin-right: auto;
   color: var(--pm-muted);
 }

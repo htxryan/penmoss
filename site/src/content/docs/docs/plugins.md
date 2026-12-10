@@ -42,7 +42,7 @@ A call for something not allowed fails with a `NotAllowed` error.
 1. In **Settings → Plugins**, choose **Install from GitHub…** and pick or paste a repository.
 2. On each device, turn it on.
 
-With several notebooks, **Same Plugins in Every Notebook** copies your primary notebook's plugins into the others, on the device where you turn it on. Removing one from the primary leaves the others' copies.
+With several notebooks, **Same Plugins in Every Notebook** copies your primary notebook's plugins into the others, on the device where you turn it on.
 
 ## What a plugin can reach
 

@@ -249,6 +249,7 @@ function InstallConfirm({
           {verb} <span data-user-text="">{m.name}</span>?
         </>
       }
+      className="confirm plugin-turn-on-dialog"
       testId="plugin-install"
       dialog="pluginInstallConfirm"
       onCancel={installing ? () => undefined : onClose}
