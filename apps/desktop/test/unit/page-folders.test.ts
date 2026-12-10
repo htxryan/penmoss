@@ -15,6 +15,14 @@ vi.mock('electron', () => ({
   shell: { openPath: () => Promise.resolve('') },
 }));
 
+// Terminal.app is on every Mac but not on CI's Linux runners: the apps there are stood in for.
+vi.mock('node:fs', async (real) => {
+  const fs = await real<typeof import('node:fs')>();
+  const existsSync = (path: Parameters<typeof fs.existsSync>[0]) =>
+    String(path).endsWith('.app') || fs.existsSync(path);
+  return { ...fs, existsSync, default: { ...fs, existsSync } };
+});
+
 const ran: { command: string; args: readonly string[] }[] = [];
 vi.mock('../../src/bounded-exec', () => ({
   boundedExec: (run: { command: string; args: readonly string[] }) => {
