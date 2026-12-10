@@ -121,7 +121,14 @@ const config = {
   // Everything is bundled into dist/ (build.mjs and the web build): no node_modules.
   // dist/*.cjs: every bundle build.mjs makes (boot, preload and the workers), so a new one ships.
   // dist/ort: Semantic Search's WASM (T75, A1152). dist/tray: the menu bar icon (T51, A945).
-  files: ['package.json', 'dist/*.cjs', 'dist/*.wasm', 'dist/ort/*', 'dist/tray/*.png', 'dist/web/**/*'],
+  files: [
+    'package.json',
+    'dist/*.cjs',
+    'dist/*.wasm',
+    'dist/ort/*',
+    'dist/tray/*.png',
+    'dist/web/**/*',
+  ],
   asar: true,
   npmRebuild: false,
   nodeGypRebuild: false,

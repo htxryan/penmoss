@@ -35,8 +35,5 @@
       "module": "tools/check.js"
     }
   ],
-  "permissions": [
-    "comments",
-    "contentFrames"
-  ]
+  "permissions": ["comments", "contentFrames"]
 }

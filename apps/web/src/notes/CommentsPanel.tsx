@@ -22,7 +22,6 @@ import { isNoteThread, itemPlaceLabel } from '@penmoss/model/comments';
 import { Select } from '@penmoss/ui/controls/Select';
 import { Icon } from '@penmoss/ui/icons';
 import {
-  useCallback,
   useEffect,
   useId,
   useRef,
@@ -32,6 +31,7 @@ import {
 } from 'react';
 import { useCommands } from '../commands/hooks';
 import { useSource } from '../sources/hooks';
+import { useAgentSent } from './use-agent-sent';
 import { ConfirmBlock } from '../shell/ConfirmBlock';
 import { shortWhen } from '@penmoss/core/words';
 import {
@@ -93,18 +93,6 @@ function useOfferedSessions(): Offered | null {
   const source = useSource();
   const read = () => (source ? readOffered(source.workspace.doc) : null);
   return useSyncExternalStore(source?.workspace.subscribe ?? NO_SUBSCRIPTION, read, read);
-}
-
-/**
- * After a Send to, or Ryan's comment in a thread sent to a session (A1061, A1072): the notebook
- * syncs at once and watches the thread for its reply.
- */
-export function useAgentSent(noteId: string): (threadId: string) => void {
-  const source = useSource();
-  return useCallback(
-    (threadId: string) => void source?.agentSent(noteId, threadId).catch(() => undefined),
-    [source, noteId],
-  );
 }
 
 /** How a session reads in the picker: its label, and its name when another shares the label. */

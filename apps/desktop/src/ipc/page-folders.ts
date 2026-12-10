@@ -11,7 +11,6 @@ import {
   TERMINALS,
   writePageFolder,
   type PageFolderChange,
-  type TerminalId,
 } from '../page-folders';
 import type { IpcHandlers } from '../ipc';
 
@@ -55,8 +54,6 @@ export function registerPageFolderIpc(ipc: IpcHandlers): void {
   );
   ipc.handle('pageFolderLaunch', (call, key, terminal, context) => {
     const known = TERMINALS.find((each) => each.id === terminal)?.id;
-    return known
-      ? launchClaudeCode(call.event.sender, text(key), known as TerminalId, text(context))
-      : false;
+    return known ? launchClaudeCode(call.event.sender, text(key), known, text(context)) : false;
   });
 }

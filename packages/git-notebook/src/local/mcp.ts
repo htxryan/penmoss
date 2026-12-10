@@ -541,7 +541,7 @@ export class LocalMcpServer {
   private kindRead(kind: string | null): Handler | null {
     if (kind === null) return null;
     const tools = [...this.pluginTools.values()].filter(
-      (each) => 'kindSpec' in each && (each as KindTool).kindSpec.kind === kind,
+      (each) => 'kindSpec' in each && each.kindSpec.kind === kind,
     ) as KindTool[];
     const read = tools.find((each) => each.action === 'read');
     const handler = read ? this.pluginHandlers.get(read.name) : undefined;

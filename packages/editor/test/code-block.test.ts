@@ -319,7 +319,7 @@ describe('the Code Block command in a list item (PEN-336)', () => {
     const { editor } = collab;
     type(editor.view, '- Build');
     const command = EDITOR_COMMANDS.find((each) => each.id === 'editor.codeBlock')!;
-    command.run({ editor } as never);
+    command.run({ editor });
     type(editor.view, 'task build');
     expect(markdownOf(collab)).toBe('- Build\n  ```\n  task build\n  ```\n');
   });

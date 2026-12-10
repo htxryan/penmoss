@@ -9,7 +9,8 @@ import { isNoteThread, type CommentTarget, type PlacedThread } from '@penmoss/mo
 import { useState } from 'react';
 import { deviceAuthor } from '../notes/comment-author';
 import { deliveryText, reply, resolve, sendTo, startNoteThread } from '../notes/comments';
-import { Composer, SendTo, useAgentSent } from '../notes/CommentsPanel';
+import { Composer, SendTo } from '../notes/CommentsPanel';
+import { useAgentSent } from '../notes/use-agent-sent';
 import type { OpenNote } from '../notes/open-note';
 import { shortWhen } from '@penmoss/core/words';
 
