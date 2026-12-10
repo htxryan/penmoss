@@ -34,6 +34,8 @@ export interface BacklinksProps {
   readonly unlinked: readonly MentionNote[];
   /** True while the lists are loading for the first time. */
   readonly loading?: boolean;
+  /** True while only the unlinked mentions are still being looked for (PEN-337). */
+  readonly unlinkedLoading?: boolean;
   /** Shown under the heading, e.g. that the lists come from this device only. */
   readonly note?: string | null;
   /** A note's current title (null when unknown), for links in the context. */
@@ -70,6 +72,7 @@ function Context({
 
 export function Backlinks(props: BacklinksProps) {
   const { noteId, linked, unlinked, loading, note, titleOf, hrefOf, onOpen, headless } = props;
+  const lookingForMentions = loading === true || props.unlinkedLoading === true;
   const count = linked.length;
   return (
     <section
@@ -114,10 +117,15 @@ export function Backlinks(props: BacklinksProps) {
         </ul>
       )}
       <h3 className="bl-group">
-        Unlinked Mentions <span className="bl-count">{unlinked.length}</span>
+        Unlinked Mentions{' '}
+        <span className="bl-count">
+          {lookingForMentions && unlinked.length === 0 ? '…' : unlinked.length}
+        </span>
       </h3>
       {unlinked.length === 0 ? (
-        <p className="bl-empty">{loading ? '' : 'No other notes mention this title.'}</p>
+        <p className="bl-empty">
+          {lookingForMentions ? 'Looking for mentions…' : 'No other notes mention this title.'}
+        </p>
       ) : (
         <ul className="bl-list" data-testid="unlinked-mentions">
           {unlinked.map((entry) => (

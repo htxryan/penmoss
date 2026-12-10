@@ -18,6 +18,9 @@ import { previewPage, registerPreviewScheme } from './page-preview';
 app.dock?.hide();
 // preview_page's pages (PEN-335), served from memory: the scheme is set up before ready.
 registerPreviewScheme();
+// Its offscreen window is the CLI's only one: closing it must not quit the CLI (Electron's
+// default when the last window closes), which would drop preview_page's answer.
+app.on('window-all-closed', () => undefined);
 // Chromium's own log lines (a helper process starting as the CLI exits) are not the CLI's output.
 app.commandLine.appendSwitch('log-level', '3');
 app.commandLine.appendSwitch('disable-gpu');

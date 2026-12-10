@@ -325,6 +325,34 @@ class NoteInfoTest {
     }
 
     @Test
+    fun showsTheLastAnswerAtOnceWhileItReadsAgain() {
+        // PEN-337: read once, then opened again with the read slow: the last lists show at once.
+        val api = FakeApi()
+        api.backlinksReply = { _, _ ->
+            BacklinksReply("Garden", linked = listOf(BacklinksReply.LinkedRow("review", "Review", 20)), unlinked = emptyList())
+        }
+        val first = BacklinksModel(noteId, store, api, scope)
+        first.load("Garden")
+        waitFor { first.ui.value.view?.source == BacklinksSource.SERVER && !first.ui.value.loading }
+        val gate = java.util.concurrent.CountDownLatch(1)
+        api.backlinksReply = { _, _ ->
+            gate.await()
+            BacklinksReply("Garden", linked = listOf(BacklinksReply.LinkedRow("plans", "Plans", 40)), unlinked = emptyList())
+        }
+        val again = BacklinksModel(noteId, store, api, scope)
+        again.load("Garden")
+        try {
+            waitFor { again.ui.value.view != null }
+            assertTrue(again.ui.value.loading)
+            assertEquals(listOf("review"), again.ui.value.view!!.linked.map { it.id })
+            assertNull(backlinksNote(again.ui.value.view))
+        } finally {
+            gate.countDown()
+        }
+        waitFor { again.ui.value.view!!.linked.map { it.id } == listOf("plans") && !again.ui.value.loading }
+    }
+
+    @Test
     fun theInfoButtonSaysHowManyNotesLinkHere() {
         val count = androidx.compose.runtime.mutableIntStateOf(0)
         compose.setContent { PenmossTheme { InfoButton(linked = count.intValue, onClick = {}) } }

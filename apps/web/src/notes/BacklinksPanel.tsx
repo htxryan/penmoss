@@ -1,5 +1,5 @@
 import { Backlinks } from '@penmoss/ui/panels/Backlinks';
-import { useEffect, useMemo, useState, type MouseEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import {
   hasTabs,
   isPlainLeftClick,
@@ -9,31 +9,47 @@ import {
   openPath,
 } from '../router';
 import { openNoteWindow } from '../window/open';
-import { loadBacklinks, othersKey, type Backlinks as BacklinksData } from './backlinks';
+import {
+  cachedBacklinks,
+  listKey,
+  loadBacklinks,
+  localLinked,
+  othersKey,
+  type Backlinks as BacklinksData,
+} from './backlinks';
 import { noteHref } from './directory';
 import { useNoteList, useNotes } from './hooks';
 import { useDirectory } from './directory-hooks';
 import { displayTitle } from './list';
 
-/** How long the list must be quiet before the panel asks again. */
+/** How long the list must be quiet before the panel asks again (never before its first look). */
 const RELOAD_DELAY_MS = 800;
 
 /**
  * The open note's backlinks (T16), from this device's index, reloaded when other notes change
  * (not while typing in this one) and when the window shows again (A861: no polling). Other
- * Macs' edits reach the list when their notebook's sync pulls them in.
+ * Macs' edits reach the list when their notebook's sync pulls them in. They show at once
+ * (PEN-337): the linked mentions come from the link index in memory, and what was shown for the
+ * note last time stands while the unlinked mentions are looked for again.
  */
 export function BacklinksPanel({ noteId }: { noteId: string }) {
   const notes = useNotes();
   const directory = useDirectory();
   const list = useNoteList();
-  const [data, setData] = useState<BacklinksData | null>(null);
+  const [loaded, setLoaded] = useState<{ id: string; data: BacklinksData } | null>(null);
   const [tick, setTick] = useState(0);
 
   const own = list.find((entry) => entry.id === noteId);
   const title = own ? displayTitle(own.title) : '';
   // Other notes' titles and edit times (this note's typing changes neither).
   const others = useMemo(() => othersKey(list, noteId), [list, noteId]);
+  // Linked mentions need no read of the store: at once, and as other notes change.
+  const linked = useMemo(
+    () => localLinked(notes.localLinks(), noteId),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `others` is when the links change.
+    [notes, noteId, others],
+  );
+  const data = loaded?.id === noteId ? loaded.data : cachedBacklinks(noteId);
 
   useEffect(() => {
     const again = () => {
@@ -43,20 +59,26 @@ export function BacklinksPanel({ noteId }: { noteId: string }) {
     return () => document.removeEventListener('visibilitychange', again);
   }, []);
 
+  // The first look is at once; a look after other notes change waits for them to settle.
+  const looked = useRef<string | null>(null);
   useEffect(() => {
     let current = true;
-    const timer = setTimeout(() => {
-      loadBacklinks(notes, noteId, title).then(
-        (loaded) => {
-          if (current) setData(loaded);
+    const first = looked.current !== noteId;
+    looked.current = noteId;
+    const look = () =>
+      loadBacklinks(notes, noteId, title, listKey(list)).then(
+        (found) => {
+          if (current) setLoaded({ id: noteId, data: found });
         },
         (error: unknown) => console.warn('[backlinks] could not load', error),
       );
-    }, RELOAD_DELAY_MS);
+    const timer = first ? null : setTimeout(() => void look(), RELOAD_DELAY_MS);
+    if (first) void look();
     return () => {
       current = false;
-      clearTimeout(timer);
+      if (timer) clearTimeout(timer);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `others` stands for the list.
   }, [notes, noteId, title, others, tick]);
 
   const onOpen = (id: string, event: MouseEvent<HTMLAnchorElement>) => {
@@ -81,9 +103,9 @@ export function BacklinksPanel({ noteId }: { noteId: string }) {
   return (
     <Backlinks
       noteId={noteId}
-      linked={data?.linked ?? []}
+      linked={linked}
       unlinked={data?.unlinked ?? []}
-      loading={data === null}
+      unlinkedLoading={data === null}
       titleOf={(id) => directory.title(id)}
       hrefOf={(id) => noteHref(id)}
       onOpen={onOpen}

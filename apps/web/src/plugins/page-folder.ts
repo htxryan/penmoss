@@ -91,10 +91,12 @@ export function openPageFolder(
   let timer: ReturnType<typeof setTimeout> | null = null;
   let offDoc: (() => void) | null = null;
   let offFolder: (() => void) | null = null;
+  let offStored: (() => void) | null = null;
   const close = () => {
     if (timer) clearTimeout(timer);
     offDoc?.();
     offFolder?.();
+    offStored?.();
     note.close();
     held.delete(key);
     void host.close(key);
@@ -135,8 +137,17 @@ export function openPageFolder(
         }
       }
     };
+    /**
+     * Each open copy of a note in a window keeps its own document, in step through the store: the
+     * page on screen takes the folder's files once this copy has stored them.
+     */
+    const relay = async () => {
+      await note.saveNow();
+      await source.notes.pullStored([id]);
+    };
     // What was saved there while Penmoss was closed.
     await take(opened.changes);
+    if (opened.changes.length > 0) await relay();
     // The page changed here, by an agent or on another device: the folder follows.
     const push = async () => {
       timer = null;
@@ -158,7 +169,13 @@ export function openPageFolder(
     doc.on('update', onUpdate);
     offDoc = () => doc.off('update', onUpdate);
     offFolder = host.onChanged((event) => {
-      if (event.key === key) void take(event.changes);
+      if (event.key !== key) return;
+      void take(event.changes).then(relay);
+    });
+    // The page changed in another copy here (its frame, the editor of its comments): this one
+    // reads what that one stored, and the folder follows.
+    offStored = source.notes.onStored((ids) => {
+      if (ids.includes(id)) void note.keeper.pullStored().catch(() => false);
     });
     return opened.path;
   })();
