@@ -168,14 +168,20 @@ test('a page shows in Pages’ frame, and a hostile plugin finds every way out s
   await expect(shown.getByRole('heading', { name: 'Beans' })).toBeVisible({ timeout: 15_000 });
   await holdForProof(page);
 
-  // Launch Claude Code (PEN-333) offers this Mac's terminals, Terminal first.
+  // Launch Claude Code (PEN-333) offers this Mac's terminals, Terminal first; where there is no
+  // terminal it knows (CI's Linux runners), it isn't offered.
   await page.getByTestId('plugin-item-menu').click();
-  await page.getByTestId('page-launch-claude').click();
-  await expect(
-    page.getByTestId('page-launch-claude-flyout').getByRole('menuitem').first(),
-  ).toHaveText('Terminal');
-  await holdForProof(page);
-  await page.keyboard.press('Escape');
+  if (process.platform === 'darwin') {
+    await page.getByTestId('page-launch-claude').click();
+    await expect(
+      page.getByTestId('page-launch-claude-flyout').getByRole('menuitem').first(),
+    ).toHaveText('Terminal');
+    await holdForProof(page);
+    await page.keyboard.press('Escape');
+  } else {
+    await expect(page.getByTestId('page-open-in')).toBeVisible();
+    await expect(page.getByTestId('page-launch-claude')).toHaveCount(0);
+  }
   await page.keyboard.press('Escape');
 
   // Its page.json asks to reach a site (PEN-297 T7), saved in the folder: the Mac asks first;
