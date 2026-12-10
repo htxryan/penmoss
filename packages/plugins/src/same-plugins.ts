@@ -1,3 +1,4 @@
+import { parseManifest } from './manifest';
 import type { NotebookPluginSource } from './registry';
 
 /**
@@ -8,7 +9,20 @@ import type { NotebookPluginSource } from './registry';
  * states don't turn it on.
  */
 
-/** The folders to copy from `from` (the primary) into `to`: each it lacks or holds otherwise. */
+/** Whether a folder's manifest reads as a plugin: one that can't load isn't copied. */
+function loads(manifest: string | null): boolean {
+  if (manifest === null) return false;
+  try {
+    return parseManifest(JSON.parse(manifest)).ok;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The folders to copy from `from` (the primary) into `to`: each that loads, and that `to` lacks
+ * or holds otherwise.
+ */
 export function foldersToCopy(
   from: readonly NotebookPluginSource[],
   to: readonly NotebookPluginSource[],
@@ -16,7 +30,7 @@ export function foldersToCopy(
   const there = new Map(to.map((source) => [source.folder, source]));
   return from
     .filter((source) => {
-      if (source.manifest === null) return false;
+      if (!loads(source.manifest)) return false;
       const held = there.get(source.folder);
       return (
         !held ||

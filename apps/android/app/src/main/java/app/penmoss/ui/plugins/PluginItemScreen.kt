@@ -97,6 +97,8 @@ fun PluginItemRoute(
     val scope = rememberCoroutineScope()
     var sheet by remember { mutableStateOf<ItemSheet?>(null) }
     var asking by remember { mutableStateOf(false) }
+    /** A page's Chat is open (PEN-333). */
+    var chatting by remember { mutableStateOf(false) }
     val on = plugin != null && plugin.status == "on"
     // Its viewer's page and the controller that syncs it with Room, while its plugin is on here.
     val page = remember(id) { PluginItemPage(graph, id) }
@@ -233,6 +235,8 @@ fun PluginItemRoute(
             onPanel = page::showPanel,
             // A page's Page Permissions… (PEN-297 T7), once Pages shows it.
             onPermissions = if (kind == PAGES_KIND && page.shown == true) page::askPermissions else null,
+            // A page's Chat with a Claude Code session (PEN-333), the Mac's Chat tab.
+            onChat = if (kind == PAGES_KIND && controller != null) ({ chatting = true }) else null,
         )
         ItemSheet.Rename -> ItemRenameDialog("Rename ${look.name}", title, onDismiss = { sheet = null }) { name ->
             scope.launch {
@@ -253,6 +257,9 @@ fun PluginItemRoute(
         )
         ItemSheet.History -> HistorySheet(graph, id) { sheet = null }
         null -> Unit
+    }
+    if (chatting && controller != null) {
+        PageChatSheet(graph, id, controller.comments, onDismiss = { chatting = false })
     }
     if (page.comments && controller != null) {
         NoteCommentsSheet(
@@ -294,6 +301,7 @@ private fun ActionsSheet(
     panel: String?,
     onPanel: (String?) -> Unit,
     onPermissions: (() -> Unit)?,
+    onChat: (() -> Unit)? = null,
 ) {
     val settings by graph.device.settings.collectAsStateWithLifecycle()
     val pinned = id in settings.settings.quickAccess
@@ -313,6 +321,12 @@ private fun ActionsSheet(
                         onComments()
                     },
                 )
+            }
+            if (onChat != null) {
+                SheetAction("Chat", "pluginItemChat", "page.chat.open", {
+                    then(null)
+                    onChat()
+                })
             }
             for (each in panels) {
                 val showing = panel == each.id

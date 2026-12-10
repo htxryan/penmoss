@@ -208,7 +208,14 @@ test('a pasted address needs no sign-in; a repository with no plugin says so', a
     /· main @[0-9a-f]{7} · github.com\/someone\/board/,
   );
   await dialog.getByRole('button', { name: 'Install' }).click();
-  await expect(view.getByTestId('plugin-row-com.example.board')).toBeVisible({ timeout: 30_000 });
+  // Turn On asks once it's in (PEN-339); Cancel leaves it off.
+  const turnOn = page.getByRole('dialog', { name: 'Turn On Board?' });
+  await expect(turnOn).toBeVisible({ timeout: 30_000 });
+  await turnOn.getByRole('button', { name: 'Cancel' }).click();
+  await expect(view.getByTestId('plugin-row-com.example.board')).toBeVisible();
+  await expect(
+    view.getByTestId('plugin-row-com.example.board').getByTestId('plugin-switch'),
+  ).not.toBeChecked();
 
   // Another repository's plugin with Board's id is refused, never put over it (A1877).
   host.githubRepos.repos.push({

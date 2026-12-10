@@ -66,8 +66,7 @@ export function asText(bytes: Uint8Array): string | null {
 /** The page's entry: page.json's `entry`, else index.html. */
 export function pageEntry(doc: Y.Doc): string {
   try {
-    const entry = (JSON.parse(readItemText(doc, 'page.json') ?? '{}') as { entry?: unknown })
-      .entry;
+    const entry = (JSON.parse(readItemText(doc, 'page.json') ?? '{}') as { entry?: unknown }).entry;
     return typeof entry === 'string' && entry ? entry : 'index.html';
   } catch {
     return 'index.html';
@@ -78,7 +77,11 @@ export function pageEntry(doc: Y.Doc): string {
  * Opens the page's folder, kept in step until the window closes; answers its path (null where
  * there is no Mac, or the folder couldn't be made). Opening it again writes it afresh.
  */
-export function openPageFolder(source: GitSource, id: string, title: string): Promise<string | null> {
+export function openPageFolder(
+  source: GitSource,
+  id: string,
+  title: string,
+): Promise<string | null> {
   const host = desktop()?.pageFolder;
   if (!host) return Promise.resolve(null);
   const key = `${source.id}/${id}`;

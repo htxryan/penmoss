@@ -564,7 +564,10 @@ export interface PenmossDesktop {
     openIn(key: string, using: PageFolderApp, entry: string): Promise<boolean>;
     launch(key: string, terminal: string, context: string): Promise<boolean>;
     onChanged(
-      listener: (event: { readonly key: string; readonly changes: readonly PageFolderChange[] }) => void,
+      listener: (event: {
+        readonly key: string;
+        readonly changes: readonly PageFolderChange[];
+      }) => void,
     ): () => void;
   };
   readonly capture: {

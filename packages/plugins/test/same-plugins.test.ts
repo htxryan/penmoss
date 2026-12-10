@@ -1,10 +1,29 @@
 import { describe, expect, it } from 'vitest';
 import { foldersToCopy } from '../src/same-plugins';
 
-const board = { folder: 'board', manifest: '{"id":"a.board","version":"1"}', origin: null };
+const manifest = (id: string, version: string) =>
+  JSON.stringify({
+    id,
+    name: 'Example',
+    version,
+    api: 1,
+    description: 'An example.',
+    author: 'Example',
+    kinds: [
+      {
+        id: 'thing',
+        name: 'Thing',
+        icon: 'file',
+        storage: 'files',
+        extension: 'thing',
+        viewer: 'v.html',
+      },
+    ],
+  });
+const board = { folder: 'board', manifest: manifest('com.example.board', '1.0.0'), origin: null };
 const tally = {
   folder: 'tally',
-  manifest: '{"id":"a.tally","version":"2"}',
+  manifest: manifest('com.example.tally', '2.0.0'),
   origin: '{"repo":"x/tally"}',
 };
 
@@ -17,7 +36,7 @@ describe('Same Plugins in Every Notebook (PEN-338)', () => {
     expect(
       foldersToCopy(
         [board, tally],
-        [{ ...board, manifest: '{"id":"a.board","version":"0"}' }, tally],
+        [{ ...board, manifest: manifest('com.example.board', '0.9.0') }, tally],
       ),
     ).toEqual(['board']);
     expect(foldersToCopy([tally], [{ ...tally, origin: null }])).toEqual(['tally']);
@@ -26,6 +45,7 @@ describe('Same Plugins in Every Notebook (PEN-338)', () => {
   it('copies nothing when they match, and never a folder that can’t be read', () => {
     expect(foldersToCopy([board, tally], [tally, board])).toEqual([]);
     expect(foldersToCopy([{ folder: 'broken', manifest: null }], [])).toEqual([]);
+    expect(foldersToCopy([{ folder: 'odd', manifest: '{"id": 3}' }], [])).toEqual([]);
   });
 
   it('leaves a plugin only the other notebook holds', () => {

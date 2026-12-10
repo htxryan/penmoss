@@ -375,6 +375,47 @@ test('New Page… describes a page to an agent, which builds it while the page s
     .frameLocator('[data-testid="plugin-frame"]')
     .frameLocator('[data-testid="page-frame"] >> nth=-1');
   await expect(shown.getByRole('heading', { name: 'Austin' })).toBeVisible({ timeout: 30_000 });
+
+  // The page's Chat (PEN-333) is that thread: the description, then the agent's answer.
+  await page.getByTestId('note-tab-panel:chat').click();
+  const chat = page.getByTestId('page-chat');
+  await expect(chat.getByTestId('page-chat-send-to')).toHaveValue(key);
+  await expect(chat.getByTestId('page-chat-message')).toHaveText([
+    /A five-day weather forecast for Austin\./,
+  ]);
+  addComment(agent.ops.note(id)!, theirs.id, {
+    id: `chat-${RUN}`,
+    author: agent.author,
+    body: 'Built it: five days, from Open-Meteo.',
+    at: Date.now(),
+  });
+  setThreadDelivery(agent.ops.note(id)!, theirs.id, {
+    ...theirs.delivery!,
+    state: 'replied',
+    at: Date.now(),
+  });
+  await agent.engine.sync();
+  const messages = chat.getByTestId('page-chat-message');
+  await expect(messages).toHaveCount(2, { timeout: 30_000 });
+  await expect(messages.nth(1)).toHaveAttribute('data-author', 'agent');
+  await expect(messages.nth(1)).toContainText('✦ Claude Code');
+  await expect(messages.nth(1)).toContainText('Built it: five days, from Open-Meteo.');
+  // A message from the chat reaches the session as a reply, waiting for it.
+  await chat.getByTestId('page-chat-composer').fill('Make it seven days.');
+  await chat.getByTestId('page-chat-composer').press('ControlOrMeta+Enter');
+  await expect(messages).toHaveCount(3);
+  await expect(chat.getByTestId('page-chat-delivery')).toHaveText(`Waiting for ${label}`);
+  await expect
+    .poll(async () => (await agent.thread(id, theirs.id))?.comments.at(-1)?.body ?? null, {
+      timeout: 30_000,
+      intervals: [500],
+    })
+    .toBe('Make it seven days.');
+  if (EVIDENCE_DIR) await page.screenshot({ path: join(EVIDENCE_DIR, 'page-chat.png') });
+  // New Chat starts again: the old thread is resolved, still in Comments.
+  await chat.getByTestId('page-chat-new').click();
+  await expect(chat.getByTestId('page-chat-empty')).toBeVisible();
+  await expect(chat.getByTestId('page-chat-send-to')).toHaveValue('');
   expect(errors).toEqual([]);
   agent.close();
 });

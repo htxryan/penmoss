@@ -447,6 +447,7 @@ function ItemPage({
           plugin={registry.get(info.pluginId) ?? null}
           noun={info.name.toLowerCase()}
           controlRef={panelRef}
+          chat={isPage && info.on}
         >
           {children}
         </ItemColumns>

@@ -313,3 +313,56 @@ button.comment-quote:hover {
   text-align: center;
   pointer-events: none;
 }
+
+/* A page's Chat (PEN-333): its thread with a Claude Code session, as a conversation. */
+.page-chat {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  min-height: 100%;
+}
+.page-chat-head {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.4rem;
+}
+.page-chat-head .comment-send {
+  flex: 1;
+  margin: 0;
+}
+.page-chat-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.page-chat-message {
+  max-width: 88%;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--pm-border);
+  border-radius: var(--pm-radius);
+  background: var(--pm-raised);
+}
+.page-chat-message[data-author='device'] {
+  align-self: flex-end;
+  background: var(--pm-hover);
+}
+.page-chat-meta,
+.page-chat-delivery {
+  margin: 0;
+  color: var(--pm-muted);
+  font-size: var(--pm-text-meta);
+}
+.page-chat-body {
+  margin: 0.15rem 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.page-chat-empty {
+  margin: 0;
+}
+.page-chat .comment-composer {
+  margin-top: auto;
+}

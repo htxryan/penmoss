@@ -1275,6 +1275,10 @@ export const CLICK_NAMES: readonly string[] = [
   'page.open-in.textedit',
   'page.launch-claude',
   'page.launch-claude.terminal',
+  // A page's Chat with a Claude Code session (PEN-333).
+  'page.chat.new',
+  'page.chat.open',
+  'page.chat.send',
   'page.permissions.toggle',
   'page.permissions.cancel',
   'page.permissions.save',

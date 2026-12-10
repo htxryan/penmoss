@@ -9,7 +9,7 @@ description: Pages, small web apps kept in your notebook, and plugins that add n
 2. In **Describe It**, say what the page should be, for example "a five-day weather forecast for Austin".
 3. In **Send To…**, pick an [agent session](/docs/agents/), then **Create Page**.
 
-To ask the agent for changes, comment on the page or on an element.
+To ask the agent for changes, write in the page's **Chat**, or comment on the page or on an element.
 
 On the Mac, **Open In** in a page's ⋯ menu puts its files in a folder and opens it in Finder, VS Code or TextEdit. What you save there goes into the page, even while Penmoss is closed; if the page changed too, your copy is kept beside it as a hidden `.<name>.mine-…` file. **Launch Claude Code** opens a terminal in that folder running `claude`, which needs [Claude Code](https://claude.com/claude-code) installed.
 

@@ -99,7 +99,7 @@ function useOfferedSessions(): Offered | null {
  * After a Send to, or Ryan's comment in a thread sent to a session (A1061, A1072): the notebook
  * syncs at once and watches the thread for its reply.
  */
-function useAgentSent(noteId: string): (threadId: string) => void {
+export function useAgentSent(noteId: string): (threadId: string) => void {
   const source = useSource();
   return useCallback(
     (threadId: string) => void source?.agentSent(noteId, threadId).catch(() => undefined),
@@ -190,7 +190,7 @@ export function SendTo({
   );
 }
 
-function Composer({
+export function Composer({
   label,
   placeholder,
   onSend,
