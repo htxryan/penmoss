@@ -30,6 +30,7 @@ import { openSymbolPicker, readDOMSelection, toggleSymbolIn } from './extensions
 import { comboFromKeymapName, formatCombo } from './keys';
 import type { LineSymbol } from '@penmoss/core/line-symbols';
 import { isApplePlatform } from './keys';
+import { codeBlockInListItem, inListItemLine } from './extensions/code-block';
 
 export interface EditorCommandContext {
   readonly editor: Editor;
@@ -194,7 +195,15 @@ const FORMATTING: readonly EditorCommand[] = [
     title: 'Code Block',
     keys: [comboFromKeymapName(codeBlockKey())],
     area: 'Editor',
-    run: ({ editor }) => chain(editor).toggleCodeBlock().run(),
+    // On a list item's line, the code block goes in the item, after its text (PEN-336).
+    run: ({ editor }) =>
+      inListItemLine(editor.state)
+        ? chain(editor)
+            .command(({ tr }) =>
+              codeBlockInListItem(tr, editor.schema.nodes['codeBlock']!, { language: null }),
+            )
+            .run()
+        : chain(editor).toggleCodeBlock().run(),
   },
   {
     id: 'editor.undo',

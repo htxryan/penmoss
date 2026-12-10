@@ -4,10 +4,10 @@
  * The model is core's `codeBlock` (`language`, `meta`); `noteExtensions()`
  * aligns it with core (A9).
  */
-import { Extension, textblockTypeInputRule } from '@tiptap/core';
+import { Extension, InputRule, textblockTypeInputRule } from '@tiptap/core';
 import { CodeBlock } from '@tiptap/extension-code-block';
-import type { Node as PMNode } from '@tiptap/pm/model';
-import { TextSelection, type Command, type EditorState } from '@tiptap/pm/state';
+import type { Node as PMNode, NodeType } from '@tiptap/pm/model';
+import { TextSelection, type Command, type EditorState, type Transaction } from '@tiptap/pm/state';
 import type { EditorView, NodeView, ViewMutationRecord } from '@tiptap/pm/view';
 import { codeBlockKey } from '../block-keys';
 import { copyText } from '../clipboard/copy';
@@ -22,6 +22,98 @@ const CODE_INDENT = '  ';
 /** ``` or ~~~, an optional language (`c++`, `objective-c`, `c#` included), then space or Enter. */
 const BACKTICK_FENCE = /^```([\w+#.-]*)[\s\n]$/;
 const TILDE_FENCE = /^~~~([\w+#.-]*)[\s\n]$/;
+
+/** The list items a code block can go inside: a bullet or numbered list's, and a task's. */
+const ITEMS = new Set(['listItem', 'taskItem']);
+
+/**
+ * Whether the caret is in a list item's own line (its first paragraph), which a code block can't
+ * replace: a list item starts with text (PEN-336).
+ */
+export function inListItemLine(state: EditorState): boolean {
+  const { $from } = state.selection;
+  return (
+    $from.parent.type.name === 'paragraph' &&
+    $from.depth >= 2 &&
+    ITEMS.has($from.node(-1).type.name) &&
+    $from.index(-1) === 0
+  );
+}
+
+/**
+ * A code block in a list item (PEN-336): after the item's line, inside the item. An empty item
+ * after another (Enter, then ```) gives its place up: the code block goes in the item above, so
+ * the list goes on after it. The caret goes inside the code block. False outside a list item's
+ * line.
+ */
+export function codeBlockInListItem(
+  tr: Transaction,
+  type: NodeType,
+  attrs: Record<string, unknown>,
+): boolean {
+  const { $from } = tr.selection;
+  if (
+    $from.parent.type.name !== 'paragraph' ||
+    $from.depth < 2 ||
+    !ITEMS.has($from.node(-1).type.name) ||
+    $from.index(-1) !== 0
+  ) {
+    return false;
+  }
+  const code = type.create(attrs);
+  const item = $from.node(-1);
+  if ($from.parent.content.size === 0 && item.childCount === 1 && $from.index(-2) > 0) {
+    const itemStart = $from.before(-1);
+    tr.delete(itemStart, $from.after(-1));
+    // The item above ends where this one started: the code block is its last child.
+    tr.insert(itemStart - 1, code);
+    tr.setSelection(TextSelection.create(tr.doc, itemStart));
+  } else {
+    const at = $from.after();
+    tr.insert(at, code);
+    tr.setSelection(TextSelection.create(tr.doc, at + 1));
+  }
+  tr.scrollIntoView();
+  return true;
+}
+
+/**
+ * Enter on an empty line just after a code block in a list item (PEN-336): the next item, so a
+ * list goes on after a step's code, where ProseMirror would end the list.
+ */
+export const nextItemAfterCode: Command = (state, dispatch) => {
+  const { $from, empty } = state.selection;
+  if (!empty || $from.parent.type.name !== 'paragraph' || $from.parent.content.size > 0) {
+    return false;
+  }
+  if ($from.depth < 2 || !ITEMS.has($from.node(-1).type.name)) return false;
+  const item = $from.node(-1);
+  const index = $from.index(-1);
+  if (index === 0 || index !== item.childCount - 1) return false;
+  if (item.child(index - 1).type.name !== 'codeBlock') return false;
+  if (!dispatch) return true;
+  const next = item.type.createAndFill();
+  if (!next) return false;
+  const tr = state.tr.delete($from.before(), $from.after());
+  const at = tr.mapping.map($from.after(-1));
+  tr.insert(at, next);
+  tr.setSelection(TextSelection.create(tr.doc, at + 2));
+  dispatch(tr.scrollIntoView());
+  return true;
+};
+
+/** ``` or ~~~ typed on a list item's line (PEN-336): its code block goes in the item. */
+function listItemFence(find: RegExp, type: NodeType): InputRule {
+  return new InputRule({
+    find,
+    handler: ({ state, range, match }) => {
+      if (!inListItemLine(state)) return null;
+      const tr = state.tr.delete(range.from, range.to);
+      codeBlockInListItem(tr, type, { language: match[1] || null });
+      return undefined;
+    },
+  });
+}
 
 /** Line start offsets (within the block's text) of the lines a selection touches. */
 function touchedLineStarts(text: string, from: number, to: number): number[] {
@@ -245,7 +337,21 @@ export const PenmossCodeBlock = CodeBlock.extend({
     const { 'Mod-Alt-c': toggle, ...inherited } = this.parent?.() ?? {};
     return {
       ...inherited,
-      ...(toggle ? { [codeBlockKey()]: toggle } : {}),
+      ...(toggle
+        ? {
+            // On a list item's line, the code block goes in the item (PEN-336).
+            [codeBlockKey()]: (props) =>
+              inListItemLine(this.editor.state)
+                ? this.editor
+                    .chain()
+                    .command(({ tr }) => codeBlockInListItem(tr, this.type, { language: null }))
+                    .run()
+                : toggle(props),
+          }
+        : {}),
+      Enter: (props) =>
+        nextItemAfterCode(this.editor.state, this.editor.view.dispatch) ||
+        (inherited['Enter']?.(props) ?? false),
       Tab: () => indentCode('in')(this.editor.state, this.editor.view.dispatch),
       'Shift-Tab': () => indentCode('out')(this.editor.state, this.editor.view.dispatch),
     };
@@ -256,6 +362,9 @@ export const PenmossCodeBlock = CodeBlock.extend({
     return [
       textblockTypeInputRule({ find: BACKTICK_FENCE, type: this.type, getAttributes: language }),
       textblockTypeInputRule({ find: TILDE_FENCE, type: this.type, getAttributes: language }),
+      // A list item's line can't be a code block: there, one goes in the item (PEN-336).
+      listItemFence(BACKTICK_FENCE, this.type),
+      listItemFence(TILDE_FENCE, this.type),
     ];
   },
 
