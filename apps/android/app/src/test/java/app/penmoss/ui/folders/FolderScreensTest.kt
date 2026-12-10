@@ -455,7 +455,9 @@ class FolderScreensTest {
         compose.onNodeWithTag("folderSort").performClick()
         compose.onNodeWithTag("sort-modified").performClick()
         compose.onNodeWithTag("folderMore").performClick()
-        compose.onNodeWithText("New Folder").performClick()
+        // New opens its items under it (PEN-341): Folder is one of them.
+        compose.onNodeWithTag("folderNewMenu").performClick()
+        compose.onNodeWithTag("folderNew").assertTextEquals("Folder").performClick()
         compose.onNodeWithTag("folderMore").performClick()
         compose.onNodeWithText("Rename Folder").performClick()
         compose.onNodeWithTag("folderMore").performClick()
