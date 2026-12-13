@@ -226,7 +226,7 @@ describe('the usage record at 2,000,000 events (AC35)', () => {
     clearInterval(tick);
     expect(removed).toBeGreaterThanOrEqual(EVENTS - 5000);
     expect(took).toBeLessThan(30_000 * SLACK);
-    // Percentiles of every tick, never the slowest one (A1638, A1651): a shared runner can pause
+    // Percentiles of every tick, never the slowest one (A1638): a shared runner can pause
     // any single tick.
     const sorted = [...gaps].sort((a, b) => a - b);
     const p99 = sorted[Math.max(0, Math.ceil(sorted.length * 0.99) - 1)]!;

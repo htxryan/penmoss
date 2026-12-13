@@ -124,7 +124,7 @@ describe('the built CLI', () => {
     );
     expect(git(remote, ['ls-tree', '-r', '--name-only', 'main'])).toContain('Piped.md');
     // The detached sync has gone before its folder is removed (#172): it may still be writing.
-    // By its pid from the log, since a sandbox (the factory's) can't list processes for pgrep.
+    // By its pid from the log, since a sandbox can't list processes for pgrep.
     const pid = Number(/^--- pid (\d+)$/m.exec(readFileSync(log, 'utf8'))?.[1]);
     expect(pid).toBeGreaterThan(0);
     await vi.waitFor(() => expect(alive(pid)).toBe(false), { timeout: 30_000, interval: 200 });

@@ -54,7 +54,7 @@ import newBaseContract from '../../contract/new-base-v1.json';
 import pluginsContract from '../../contract/plugins-v1.json';
 
 // The engine's real git work (hashing, packing, two engines over one remote) takes about 0.2 s a
-// test alone and several seconds when the gate's other suites share the CPUs, past vitest's 5 s
+// test alone and several seconds when other suites share the CPUs, past vitest's 5 s
 // default: the file gets the 60 s that the engine's own suite (packages/git-notebook) has (A1378).
 vi.setConfig({ testTimeout: 60_000 });
 

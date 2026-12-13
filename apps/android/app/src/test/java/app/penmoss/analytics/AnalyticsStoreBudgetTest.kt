@@ -18,7 +18,7 @@ import org.junit.runner.RunWith
  * cursor moves). Counts by state come from the kept counts, the viewer's pages and the sender's
  * batch from the indexes, the "will be removed" count from one indexed COUNT, and pruning to
  * 5,000 goes 5,000 rows at a time. Budgets are ceilings with 2× slack (core's `store.perf`), each
- * query timed over several runs and held to its median, never its slowest run (A1638, A1651);
+ * query timed over several runs and held to its median, never its slowest run (A1638);
  * run alone with `PENMOSS_BUDGETS=1` (`task android:budgets`, A1244, A1539). AnalyticsStoreTest
  * keeps every correctness check.
  */

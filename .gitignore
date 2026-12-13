@@ -40,10 +40,6 @@ site/src/data/release-notes.json
 
 # Worktrees Claude Code sessions make inside the checkout.
 .claude/worktrees/
-.sandcastle/
-
-# The factory's working files in a run's worktree: result.json, mockups, validation (A1248).
-/.factory/
 site/.mac-shots/
 
 # The Excalidraw plug-in's build (PEN-296 T11): `pnpm --filter @penmoss/plugin-excalidraw build`.

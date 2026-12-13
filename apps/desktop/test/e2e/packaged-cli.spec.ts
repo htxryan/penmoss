@@ -267,7 +267,7 @@ async function connect(debugPort: number): Promise<{ browser: Browser; page: Pag
   return { browser, page: find()! };
 }
 
-// --- recording (proof mode, the software factory's F7) ---
+// --- recording (proof mode) ---
 
 const proof = process.env['PENMOSS_PROOF'] === '1';
 

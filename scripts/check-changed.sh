@@ -107,7 +107,7 @@ fi
 # Typecheck and tests: the changed packages and their dependents. pnpm compares against the ref
 # itself; untracked files count through the package they sit in, found here.
 filters="--filter=...[$base]"
-for pkg in $(echo "$changed" | grep -oE '^(apps|packages|tools)/[^/]+' | sort -u); do
+for pkg in $(echo "$changed" | grep -oE '^(apps|packages)/[^/]+' | sort -u); do
   if [ -f "$pkg/package.json" ]; then
     filters="$filters --filter=...{./$pkg}"
   fi

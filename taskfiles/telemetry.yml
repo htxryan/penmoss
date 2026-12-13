@@ -16,13 +16,13 @@ tasks:
       - node scripts/query.mjs --sql {{.CLI_ARGS}}
 
   telemetry:deploy:
-    desc: "Usage analytics' ingest Worker on t.penmoss.app (PEN-137): apply D1's migrations, then wrangler deploy (refused inside a factory run, FD24). Deploy it before an app that records new names: the catalogue only grows"
+    desc: "Usage analytics' ingest Worker on t.penmoss.app (PEN-137): apply D1's migrations, then wrangler deploy. Deploy it before an app that records new names: the catalogue only grows"
     dir: apps/telemetry
     cmds:
       - pnpm run deploy
 
   dashboard:deploy:
-    desc: "Usage analytics' dashboard on stats.penmoss.app (PEN-137): build the page, then wrangler deploy (refused inside a factory run, FD24). Behind Cloudflare Access: set ACCESS_TEAM and ACCESS_AUD in apps/telemetry-dashboard/wrangler.jsonc first"
+    desc: "Usage analytics' dashboard on stats.penmoss.app (PEN-137): build the page, then wrangler deploy. Behind Cloudflare Access: set ACCESS_TEAM and ACCESS_AUD in apps/telemetry-dashboard/wrangler.jsonc first"
     dir: apps/telemetry-dashboard
     cmds:
       - pnpm run deploy

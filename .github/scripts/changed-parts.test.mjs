@@ -72,15 +72,14 @@ describe('what ships', () => {
     assert.equal(p.web, true);
   });
 
-  it('docs, the site, the factory, the relay and scripts ship nothing', () => {
+  it('docs, the site, the relay and scripts ship nothing', () => {
     for (const file of [
       'docs/architecture.md',
       'site/src/pages/index.astro',
-      'tools/factory/src/run.ts',
       'apps/relay/src/index.ts',
       'scripts/vm/desktop-test.sh',
       'apps/android/play/upload.mjs',
-      '.claude/skills/factory-foreman/SKILL.md',
+      '.claude/skills/penmoss-review/SKILL.md',
     ]) {
       assert.equal(parts([file]).ships, false, file);
     }
@@ -145,7 +144,6 @@ describe('what ships', () => {
       android: true,
       desktop: true,
       site: true,
-      factory: true,
       browser: true,
       ships: true,
     });
@@ -163,7 +161,6 @@ describe('what ships', () => {
       android: true,
       desktop: false,
       site: false,
-      factory: false,
       browser: false,
       ships: true,
     });
@@ -173,7 +170,6 @@ describe('what ships', () => {
       android: false,
       desktop: false,
       site: true,
-      factory: false,
       browser: false,
       ships: false,
     });
@@ -184,7 +180,6 @@ describe('what ships', () => {
       android: true,
       desktop: true,
       site: false,
-      factory: false,
       browser: true,
       ships: true,
     });
@@ -194,40 +189,22 @@ describe('what ships', () => {
       android: false,
       desktop: true,
       site: false,
-      factory: false,
       browser: false,
       ships: true,
     });
-    // The factory: Check and the Factory UI's page check, and nothing ships (A1519).
-    assert.deepEqual(parts(['tools/factory/src/ui/page.ts']), {
-      check: true,
-      web: false,
-      android: false,
-      desktop: false,
-      site: false,
-      factory: true,
-      browser: false,
-      ships: false,
-    });
-    // What every job builds from runs the Factory UI too; an app's source doesn't.
-    for (const file of ['pnpm-lock.yaml', '.github/workflows/ci.yml', 'scripts/ports.mjs'])
-      assert.equal(parts([file]).factory, true, file);
-    for (const file of ['apps/web/src/App.tsx', 'packages/core/src/ids.ts', 'Taskfile.yml'])
-      assert.equal(parts([file]).factory, false, file);
-
     // The browser app end to end (A1718): the web app's part, the relay, and the UI audit.
     for (const file of [
       'apps/web/src/App.tsx',
       'packages/core/src/ids.ts',
       'apps/relay/src/index.ts',
       'apps/relay/test/e2e/browser-app.spec.ts',
-      'tools/factory/sandbox/ui-audit.cjs',
+      'scripts/ui-audit.cjs',
       'taskfiles/relay.yml',
     ])
       assert.equal(parts([file]).browser, true, file);
     for (const file of [
       'apps/android/app/src/main/java/A.kt',
-      'tools/factory/src/run.ts',
+      'scripts/heavy.sh',
       'site/src/pages/index.astro',
     ])
       assert.equal(parts([file]).browser, false, file);
@@ -242,7 +219,7 @@ describe('path filters (A1727)', () => {
       .map(([k]) => k)
       .sort()
       .join(' ');
-  const ALL = 'android browser check desktop factory site web';
+  const ALL = 'android browser check desktop site web';
 
   it('runs only the jobs a shared file is used by', () => {
     for (const [file, jobs] of [
@@ -253,7 +230,6 @@ describe('path filters (A1727)', () => {
       ['taskfiles/android.yml', 'android check'],
       ['taskfiles/site.yml', 'check site'],
       ['taskfiles/relay.yml', 'browser check'],
-      ['taskfiles/factory.yml', 'check'],
       ['taskfiles/telemetry.yml', 'check'],
       ['taskfiles/brand.yml', 'check'],
       ['.github/workflows/ci.yml', ALL],
@@ -265,14 +241,14 @@ describe('path filters (A1727)', () => {
       ['.github/scripts/runner-policy.mjs', 'check'],
       ['.github/scripts/required-checks.mjs', 'check'],
       ['.github/actions/release-setup/action.yml', 'check'],
-      ['.github/actions/browser-suite/action.yml', 'browser check factory site web'],
+      ['.github/actions/browser-suite/action.yml', 'browser check site web'],
       ['.github/actions/android-toolchain/action.yml', 'android check'],
       ['.github/scripts/android-emulator.sh', 'android check'],
       ['eslint.config.js', 'check'],
       ['stylelint.config.js', 'check'],
       ['.prettierrc.json', 'check'],
       ['scripts/docs-style.mjs', 'check'],
-      ['scripts/ports.mjs', 'browser check desktop factory site web'],
+      ['scripts/ports.mjs', 'browser check desktop site web'],
       ['scripts/lucide-android.mjs', 'android check'],
     ])
       assert.equal(on(file), jobs, file);
@@ -311,7 +287,6 @@ describe('path filters (A1727)', () => {
       'android.yml',
       'brand.yml',
       'desktop.yml',
-      'factory.yml',
       'relay.yml',
       'site.yml',
       'telemetry.yml',
@@ -334,15 +309,6 @@ describe('ci.yml', () => {
     assert.match(pick, /bash \.github\/scripts\/changed-parts\.sh/);
     assert.match(pick, /ships: \$\{\{ steps\.changes\.outputs\.ships \}\}/);
     assert.match(pick, /sparse-checkout: \.github\/scripts/);
-  });
-
-  it('runs the Factory UI page check, headless on a hosted runner, when the factory changed (A1519)', () => {
-    assert.match(job('pick'), /factory: \$\{\{ steps\.changes\.outputs\.factory \}\}/);
-    const ui = job('factory-ui');
-    assert.match(ui, /\n {4}if: needs\.pick\.outputs\.factory == 'true'\n/);
-    assert.match(ui, /\n {4}runs-on: ubuntu-latest\n/);
-    assert.match(ui, /package: '@penmoss\/factory'/);
-    assert.match(ui, /run: pnpm --filter @penmoss\/factory e2e\n/);
   });
 
   it('runs the browser app end to end, headless on a hosted runner, when it changed (A1718)', () => {

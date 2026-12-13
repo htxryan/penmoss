@@ -7,7 +7,7 @@ refuseOnMacHost('The Mac app’s Playwright suite');
 import { desktopFakeGitHubPort } from '../../scripts/checkout-ports.mjs';
 
 const isCI = Boolean(process.env.CI);
-/** Proof mode (`task proof:mac`, the software factory's F7): a JSON report the factory reads. */
+/** Proof mode (`task proof:mac`): a JSON report. */
 const proof = process.env.PENMOSS_PROOF === '1';
 // Reusing a server already on the port is opt-in: several worktrees share it (see apps/web).
 const reuse = process.env.PW_REUSE_SERVERS === '1';

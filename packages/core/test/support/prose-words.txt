@@ -2584,7 +2584,6 @@ F7
 F8
 F9
 FA
-FACTORY
 FAILURE
 FAKE
 FBFAF6
@@ -2617,8 +2616,6 @@ FTS4
 FTS5
 FULL
 Face
-Factory
-FactoryWalkInstrumentedTest
 Fail
 Failed
 Failing
@@ -3090,7 +3087,6 @@ Limit
 Limits
 Line
 LineSymbols
-Linear
 Lines
 Link
 Linked
@@ -8155,7 +8151,6 @@ opaque
 open
 openAtHead
 openExternal
-openFactory
 openFile
 openInBrowser
 openInMain

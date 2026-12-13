@@ -1,4 +1,4 @@
-// Types for release-note.mjs, so TypeScript callers (the factory, PEN-105) can import it.
+// Types for release-note.mjs, so TypeScript callers (PEN-105) can import it.
 export type Kind = 'new' | 'improved' | 'fixed';
 export type Platform = 'mac' | 'android';
 export interface Note {

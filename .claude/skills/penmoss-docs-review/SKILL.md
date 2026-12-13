@@ -23,7 +23,7 @@ Sentences Ryan called "pure valueless cruft", all true and all cut:
 
 ## What you're reviewing
 
-- **The change:** `git diff origin/main...HEAD -- site/src/content/docs/docs/` (or `gh pr diff <n>`), and what it was for: the Linear issue, or the app change it documents.
+- **The change:** `git diff origin/main...HEAD -- site/src/content/docs/docs/` (or `gh pr diff <n>`), and what it was for: the issue (`PEN-<n>`), or the app change it documents.
 - **The whole page**, not only the changed lines: a new paragraph may now repeat one above it, or belong on another page.
 - **A whole-docs sweep**, when asked to clean up the docs: every page, in the sidebar's order.
 

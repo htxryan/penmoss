@@ -38,7 +38,7 @@ refuseWindowsOnMacHost();
 
 const port = ports().dashboard;
 const isCI = Boolean(process.env['CI']);
-/** Proof mode (the software factory's F5): video and a final screenshot, a JSON report. */
+/** Proof mode: video and a final screenshot, a JSON report. */
 const proof = process.env['PENMOSS_PROOF'] === '1';
 
 export default defineConfig({

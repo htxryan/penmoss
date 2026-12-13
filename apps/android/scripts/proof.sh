@@ -1,19 +1,17 @@
 #!/bin/sh
-# Android proof for the software factory (F8, FD25), inside a slot's sandbox: build, then boot
-# the slot's own headless emulator, run the named instrumented tests with screenrecord running,
-# keep the screenshot each test took with ProofShot.take() (or take one after it), and shut the
-# emulator down. Writes apps/android/build/proof/report.json.
+# Android proof: build, then boot a headless emulator of its own, run the named instrumented
+# tests with screenrecord running, keep the screenshot each test took with ProofShot.take() (or
+# take one after it), and shut the emulator down. Writes apps/android/build/proof/report.json.
 #
 #   task proof:android -- app.penmoss.editor.TypingInstrumentedTest[#method] …
 #
-# The sandbox sets the slot's PENMOSS_AVD, PENMOSS_EMULATOR_PORT, ANDROID_SERIAL,
-# ANDROID_ADB_SERVER_PORT, ANDROID_AVD_HOME and ANDROID_HOME. Settings from F0.4: software
-# rendering through ANGLE (-gpu swiftshader_indirect -feature -Vulkan), the emulator's temp
-# files in the sandbox's own temp folder, and the build before the boot, since a Gradle build
-# beside a software-rendered emulator stops System UI responding.
+# The caller sets PENMOSS_AVD, PENMOSS_EMULATOR_PORT, ANDROID_SERIAL, ANDROID_ADB_SERVER_PORT,
+# ANDROID_AVD_HOME and ANDROID_HOME. Software rendering through ANGLE (-gpu swiftshader_indirect
+# -feature -Vulkan), the emulator's temp files in its own temp folder, and the build before the
+# boot, since a Gradle build beside a software-rendered emulator stops System UI responding.
 set -eu
-: "${PENMOSS_AVD:?the AVD of this slot, set by the factory sandbox}"
-: "${PENMOSS_EMULATOR_PORT:?the emulator port of this slot}"
+: "${PENMOSS_AVD:?the AVD to use, set by the caller}"
+: "${PENMOSS_EMULATOR_PORT:?the emulator port, set by the caller}"
 : "${ANDROID_HOME:?the Android SDK}"
 export ANDROID_SERIAL="emulator-$PENMOSS_EMULATOR_PORT"
 export ANDROID_TMP="${TMPDIR:-/tmp}"

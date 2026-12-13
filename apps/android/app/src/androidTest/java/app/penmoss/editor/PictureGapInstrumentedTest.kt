@@ -44,7 +44,7 @@ import kotlin.math.abs
  * through the app and shown from it. Each block ends at its picture's bottom edge, and the next
  * block starts the normal gap below it, as below a line of text, ±1 px.
  *
- * The factory's Android proof runs it on a headless emulator: `task proof:android --
+ * The Android proof runs it on a headless emulator: `task proof:android --
  * app.penmoss.editor.PictureGapInstrumentedTest`.
  */
 @RunWith(AndroidJUnit4::class)

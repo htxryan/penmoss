@@ -882,7 +882,7 @@ describe('Sync now pressed while a sync runs (#174 delta review)', () => {
       await vi.waitFor(() => expect(host.status.phase).toBe('synced'), { timeout: 3000 });
       const fetches = () => git.calls.filter((call) => call === 'fetch').length;
       // Counted before the first press: on a loaded Mac its sync may not have reached its fetch
-      // 50 ms later, which counted that fetch as the second's (a factory run's 3 for 2).
+      // 50 ms later, which counted that fetch as the second's (3 for 2).
       const before = fetches();
       // The first sync's fetch lasts until the second press is in.
       const end = git.gate('fetch');

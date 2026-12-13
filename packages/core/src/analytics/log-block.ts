@@ -2,8 +2,8 @@
  * The logs a bug report attaches (PEN-137, Logs in Send Feedback): the newest lines from the last
  * `report.hours` (no more than the logs keep), at most `report.lines` lines and `report.kb` KB,
  * after scrub #2; written into the issue as a collapsed "Anonymised Logs" block in a fence no
- * line can close, and cut from the oldest line so the body stays inside the Linear intake's
- * 60,000 characters.
+ * line can close, and cut from the oldest line so the body stays inside
+ * 60,000 characters, inside GitHub's 65,536 limit on an issue's body.
  */
 import { formatBytes } from '../words';
 import { LIMIT_KB, reportHours, type Limits } from './limits';
@@ -79,7 +79,7 @@ export function logBlock(lines: readonly string[]): string {
   ].join('\n');
 }
 
-/** The Linear intake's body limit (`.github/scripts/linear-intake.mjs`). */
+/** The most characters a bug report's body takes, inside GitHub's 65,536 limit. */
 export const INTAKE_BODY_LIMIT = 60_000;
 
 /**

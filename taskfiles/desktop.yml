@@ -50,7 +50,7 @@ tasks:
       - '{{if and (eq OS "darwin") (ne .IN_VM "1")}}sh scripts/vm/desktop-test.sh {{.CLI_ARGS}}{{else}}task desktop:test:here -- {{.CLI_ARGS}}{{end}}'
 
   proof:mac:
-    desc: 'Mac app proof for the software factory (F7): the named specs in the test VM with every window recorded; the report lands in test-results/vm/test-results/proof'
+    desc: 'Mac app proof: the named specs in the test VM with every window recorded; the report lands in test-results/vm/test-results/proof'
     cmds:
       - PENMOSS_PROOF=1 sh scripts/vm/desktop-test.sh {{.CLI_ARGS}}
 

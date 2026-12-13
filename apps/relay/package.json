@@ -12,7 +12,7 @@
     "typecheck": "pnpm run types:check && tsc --noEmit -p . && tsc --noEmit -p test/e2e",
     "css": "node scripts/app-css.mjs",
     "test": "vitest run && vitest run --config vitest.workers.config.ts",
-    "deploy": "sh ../../scripts/no-factory-deploy.sh && node scripts/build.mjs deploy",
+    "deploy": "node scripts/build.mjs deploy",
     "template": "node scripts/build.mjs template",
     "template:check": "node scripts/build.mjs check",
     "e2e": "playwright test --config test/e2e/playwright.config.ts"

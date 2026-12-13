@@ -30,11 +30,6 @@ export default defineConfig(
     'docs/',
     // Worktrees Claude Code sessions make inside the checkout (EnterWorktree).
     '.claude/worktrees/',
-    // Skills' operator scripts, run by hand against the live factory (factory-foreman).
-    '.claude/skills/*/scripts/',
-    '.sandcastle/',
-    // A factory run's own files in its worktree (result.json, validation's scratch), never the change's.
-    '.factory/',
     // The web bundle copied in for deploys (task web:bundle).
     // The Android app's Gradle output and the editor bundle built into its assets (T32).
     'apps/android/**/build/',
@@ -90,11 +85,6 @@ export default defineConfig(
   {
     files: ['apps/web/src/sw/*.js'],
     languageOptions: { globals: globals.serviceworker },
-  },
-  {
-    // The Factory UI's page script, which the browser runs as it is (A1750).
-    files: ['tools/factory/src/ui/page.js'],
-    languageOptions: { globals: globals.browser },
   },
   {
     // Shipped plug-ins' frame files (PEN-296 T3), which a plug-in frame runs as they are.

@@ -1,7 +1,7 @@
 // scripts/vm/desktop-test.sh against a fake `tart`: a VM this script didn't start is waited for,
 // never stopped; one its own interrupted run left behind is stopped (F0.2, A1174). `--check` says
-// whether a run could start now, and every "the VM can't take a run now" exits 75, which the
-// software factory waits on instead of failing (F10).
+// whether a run could start now, and every "the VM can't take a run now" exits 75, which a caller
+// can wait on instead of failing.
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import {
@@ -104,7 +104,7 @@ test('waits for a VM started outside the script, then runs, and never stops it',
 test('gives up on a VM that stays up, without stopping it', () => {
   const { run, calls } = setUp(1000);
   const r = run({ PENMOSS_VM_WAIT_MINUTES: '0' });
-  assert.equal(r.status, 75, 'the factory waits on 75 and asks again later');
+  assert.equal(r.status, 75, 'a caller can wait on 75 and ask again later');
   assert.match(r.stderr, /still running after 0 minutes; stop it \(tart stop /);
   assert.deepEqual(
     calls().filter((c) => /^(stop|run) /.test(c)),
@@ -112,8 +112,8 @@ test('gives up on a VM that stays up, without stopping it', () => {
   );
 });
 
-// The script asks ps whether the pid file's process is still its `tart run`, and the software
-// factory's sandbox refuses ps (A1231): there this test can't run, and the host and CI run it.
+// The script asks ps whether the pid file's process is still its `tart run`, and a sandbox
+// can refuse ps (A1231): there this test can't run, and the host and CI run it.
 // Whether ps lists this very process (it prints its pid), not only whether it exits 0: an agent's
 // shell inside the sandbox fails ps differently from the plain sandbox.
 const psWorks =
@@ -141,8 +141,8 @@ test(
   },
 );
 
-test('PENMOSS_VM_ROOT names the checkout to test, not the script’s own (the factory, A1230)', () => {
-  // The factory runs its own copy of the script and names a run's worktree here.
+test('PENMOSS_VM_ROOT names the checkout to test, not the script’s own (A1230)', () => {
+  // A caller can run its own copy of the script and name a run's worktree here.
   const { root, fake, run } = setUp(0);
   const worktree = mkdtempSync(join(tmpdir(), 'penmoss-vm-root-'));
   cleanups.push(() => rmSync(worktree, { recursive: true, force: true }));

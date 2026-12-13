@@ -173,7 +173,7 @@ export async function launch(
   const logDir = options.env?.['PENMOSS_LOG_DIR'] ?? join(userData, 'logs');
   answerAnalytics(home, options.analytics ?? 'no');
   if (options.aiQuestion !== 'ask') answerAiQuestion(userData);
-  // Proof mode (the software factory's F7, `task proof:mac`): the main window is recorded.
+  // Proof mode (`task proof:mac`): the main window is recorded.
   const proof = process.env['PENMOSS_PROOF'] === '1' && options.record !== false;
   const app = await _electron.launch({
     args: [DESKTOP, ...(options.offline ? OFFLINE_ARGS : []), ...(options.args ?? [])],
@@ -204,9 +204,9 @@ export async function launch(
 
 /**
  * Proof mode: records the main window through Chromium's screencast, frames as JPEGs, and when
- * the app closes or quits attaches a last screenshot and the frames, under the names the factory
+ * the app closes or quits attaches a last screenshot and the frames, under the names the proof
  * reads from Playwright's report (it makes the frames into the video). Not `recordVideo`: in the
- * test VM that keeps the window from ever loading (F7).
+ * test VM that keeps the window from ever loading.
  */
 async function recordWindow(app: ElectronApplication, page: Page): Promise<void> {
   const info = test.info();

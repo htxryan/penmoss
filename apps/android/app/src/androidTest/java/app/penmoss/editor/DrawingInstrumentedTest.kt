@@ -59,7 +59,7 @@ import org.junit.runner.RunWith
  * image/svg+xml under a sandbox policy). The note screen's drawing bar is stood in for by the
  * bridge messages it sends.
  *
- * The factory's Android proof runs it on a headless emulator: `task proof:android --
+ * The Android proof runs it on a headless emulator: `task proof:android --
  * app.penmoss.editor.DrawingInstrumentedTest`.
  */
 @RunWith(AndroidJUnit4::class)

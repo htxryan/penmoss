@@ -50,7 +50,7 @@ const baseURL = `http://localhost:${port}`;
 const previewPort = webPreviewPort();
 const isCI = Boolean(process.env['CI']);
 /**
- * Proof mode (`task proof:web`, the software factory's F5): every test is recorded on video
+ * Proof mode (`task proof:web`): every test is recorded on video
  * with a final screenshot, one at a time, and a JSON report maps each test to its files.
  */
 const proof = process.env['PENMOSS_PROOF'] === '1';
