@@ -138,7 +138,7 @@ test('needs no fork guard on a hosted job, an off job, or a workflow without pul
 });
 
 test('the command line runs the check from a checkout whose path has a space', () => {
-  // The factory's worktrees are under "~/Library/Application Support" (A1231).
+  // A worktree can sit under "~/Library/Application Support" (A1231).
   const dir = mkdtempSync(join(tmpdir(), 'runner policy '));
   try {
     for (const f of ['runner-policy.mjs', 'workflow-yaml.mjs'])

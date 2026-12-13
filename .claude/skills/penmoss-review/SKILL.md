@@ -1,6 +1,6 @@
 ---
 name: penmoss-review
-description: Review a Penmoss change (a branch, a pull request, a plan and its mockups, or the factory's evidence) for whether it follows the app's conventions and patterns, the way Ryan reviews: Title Case and wording, Mac and Android parity, visual consistency, the real components reused rather than new ones, usage analytics wired in, confirmations before destroying, live and consistent data, proof that shows each criterion, and the decisions and docs that go with it. Use when asked to review a PR, a diff, a plan or a design, before marking work done, or as the factory's reviewer.
+description: Review a Penmoss change (a branch, a pull request, a plan and its mockups, or a change's evidence) for whether it follows the app's conventions and patterns, the way Ryan reviews: Title Case and wording, Mac and Android parity, visual consistency, the real components reused rather than new ones, usage analytics wired in, confirmations before destroying, live and consistent data, proof that shows each criterion, and the decisions and docs that go with it. Use when asked to review a PR, a diff, a plan or a design, or before marking work done.
 ---
 
 # Reviewing a Penmoss change
@@ -17,9 +17,9 @@ Review like Ryan, who will review it next: everything he would send back should 
 
 Work out the change and what it was meant to do:
 
-- **A branch or PR:** `git diff origin/main...HEAD` (or `gh pr diff <n>`), and the Linear issue it names (`PEN-<n>`, through the Linear MCP, with its comments). In the factory's sandbox, main is `origin/main`.
+- **A branch or PR:** `git diff origin/main...HEAD` (or `gh pr diff <n>`), and the issue it names (the note `PEN-<n>: …` in Ryan's Penmoss notebook, with its Comments section; the `penmoss-roadmap` skill says where).
 - **The plan and design:** the acceptance criteria and mockups, when there are any. The plan's words win over its mockup.
-- **Evidence:** screenshots, the factory's captures and audits (`.factory/validation/`), proof recordings and their stills.
+- **Evidence:** screenshots, the UI audit's reports, proof recordings and their stills.
 
 Which platforms it reaches: `packages/` and `apps/web/` reach web, Mac and Android; `apps/desktop/` the Mac; `apps/android/` Android. A feature on one client that the others have, or should have, needs its twin.
 
@@ -27,7 +27,7 @@ Which platforms it reaches: `packages/` and `apps/web/` reach web, Mac and Andro
 
 Go through every check for every screen and criterion the change touches. Each one names the convention section it applies.
 
-1. **Words** (Words). Every title, button, tab, menu item, legend, field label, column heading, confirmation question, state name, chip and filter value in Title Case; people's names, never raw ids; British spelling; `…` on an action that opens more. On a web page or the Mac app, `tools/factory/sandbox/ui-audit.cjs` finds misses for you (below). In code, read every new string literal shown to a person, in TSX and in Kotlin (`stringResource`, literals in composables, core's `copy.ts`).
+1. **Words** (Words). Every title, button, tab, menu item, legend, field label, column heading, confirmation question, state name, chip and filter value in Title Case; people's names, never raw ids; British spelling; `…` on an action that opens more. On a web page or the Mac app, `scripts/ui-audit.cjs` finds misses for you (below). In code, read every new string literal shown to a person, in TSX and in Kotlin (`stringResource`, literals in composables, core's `copy.ts`).
 2. **Parity** (Every platform the same). Put the Mac's (web) and Android's version of each screen side by side, in code and on screen: the same rows in the same order, the same control kinds, the same words except "this Mac" / "this phone", the same destructive and secondary styles. A feature built on one client only, when the other has the surface, is a finding unless the plan says why. Shared words come from one source (core's copy and Android's contracts), never typed twice.
 3. **Visual consistency** (Bars and their controls, Type, Layout). Type from roles only (`--pm-text-*`, `.t-*`, `TextRoles.kt`), colours and spacing from tokens, controls filling their bars, nothing overflowing or clipped, equal answers equal. Compare a new screen with its neighbours in the app (the Settings page beside it, the dialog it resembles): spacing, alignment, icon size and stroke, the destructive style. A difference from the neighbours that the design doesn't ask for is a finding. A mockup or design that picks its own colours, type, radii or components instead of the design system's (the app's `pm-*`, the site's `site-*`) is a finding too.
 4. **Reuse** (Reuse). Before accepting a new component, hook or helper, search for one that already does the job: `apps/web/src/shell/` (ConfirmDialog, ConfirmBlock, DialogClose, Menu, pickers, focus trap, SettingsHeader), `packages/ui/src/` (controls, icons, panels, theme), `apps/android/app/src/main/java/app/penmoss/ui/common/` (PenmossDialog, DialogButton, ConfirmDialog) and the settings screens' shared pieces, and core for logic both clients need. A second copy of logic that core could hold for both clients, a hand-drawn imitation of an app component, or a new flow beside one that does the same job (one flow per job) is a finding. Name the existing piece to use.
@@ -41,11 +41,10 @@ Go through every check for every screen and criterion the change touches. Each o
 ## Tools that check for you
 
 - `task check:changed -- origin/main`: lint (including `penmoss/type-tokens` and `penmoss/tracked-control`), typecheck and the changed packages' tests.
-- The UI audit, on any page you can open in headless Playwright (never headed on this Mac): `const { auditTo } = createRequire(import.meta.url)('<repo>/tools/factory/sandbox/ui-audit.cjs')`, then `await auditTo(page, '<file>.json')` on each screen. It reports Title Case misses, overflow, a page wider than its window and unequal answers. In the factory, the validator runs it and `<id>-audit.json` sits beside each capture.
-- The factory's design check (`tools/factory/src/design-check.ts`) for a plan's mockups.
+- The UI audit, on any page you can open in headless Playwright (never headed on this Mac): `const { auditTo } = createRequire(import.meta.url)('<repo>/scripts/ui-audit.cjs')`, then `await auditTo(page, '<file>.json')` on each screen. It reports Title Case misses, overflow, a page wider than its window and unequal answers.
 
 ## Reporting
 
 List findings, most serious first. For each: the check it fails (by number and name), where (`file:line`, or the screen and platform), what is wrong, and what to do instead, naming the existing component, token, convention section or decision. Say "none" for a check that passes, so the reader knows it was looked at. Don't soften a finding because the mockup or the plan missed it too: say so, and that the plan needs the fix as well.
 
-In the factory, the reviewer's prompt says where the findings go (`review.json`'s `code` list); outside it, give them in the review or the PR comment.
+Give the findings in the review or the PR comment.

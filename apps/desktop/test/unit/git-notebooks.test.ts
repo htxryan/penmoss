@@ -1231,7 +1231,7 @@ describe('no git outlives the app (A853)', () => {
     expect(Math.abs(live[0]!.at - Date.now())).toBeLessThan(5_000);
   });
 
-  // probeProcess reads ps, which the software factory's sandbox refuses (A1231): there the
+  // probeProcess reads ps, which a sandbox can refuse (A1231): there the
   // test can't run, and the host and CI run it. Whether ps lists this process (prints its pid),
   // not its exit code: an agent's shell inside the sandbox fails ps another way.
   it.skipIf(

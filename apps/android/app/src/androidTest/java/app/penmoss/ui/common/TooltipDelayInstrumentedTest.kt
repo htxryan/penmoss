@@ -23,7 +23,7 @@ import org.junit.runner.RunWith
  * PEN-70's Android proof (A1247): the web and Mac apps' synced "Show Tooltips After"
  * (`tooltip.delay`) has no row on the phone, and a synced value, Never included, changes
  * nothing on Settings → Display. Phones have no hover, and Android times a long press itself
- * (A657). Run in the factory's proof with
+ * (A657). Run in the Android proof with
  * `task proof:android -- app.penmoss.ui.common.TooltipDelayInstrumentedTest`.
  *
  * Reads the screen through Compose's semantics tree, not the Compose test rule: the rule's

@@ -1,6 +1,6 @@
 # shellcheck shell=sh
 # Settling an emulator before instrumented tests, and answering "isn't responding" dialogs while
-# they run (PEN-90, PEN-96; PEN-97 for CI). Sourced by the factory's proof (proof.sh) and CI's
+# they run (PEN-90, PEN-96; PEN-97 for CI). Sourced by the Android proof (proof.sh) and CI's
 # emulator job (.github/scripts/android-emulator.sh), with ADB and ANDROID_SERIAL set. SETTLE_TAG
 # is the log's prefix. Every pipeline here ends in `|| true`, so a caller's `set -e -o pipefail`
 # never stops on adb failing for a moment.

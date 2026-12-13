@@ -5,7 +5,7 @@
  * run). The ports come from a hash of the checkout's path, in 20000–59999, so the same checkout
  * always gets the same ones.
  *
- * `PENMOSS_PORT_BLOCK=n` (the factory's slots, ports.mjs) uses that block's ports instead of the
+ * `PENMOSS_PORT_BLOCK=n` (ports.mjs) uses that block's ports instead of the
  * hash. An environment variable still wins:
  * `PENMOSS_E2E_PORT`, `PENMOSS_E2E_PREVIEW_PORT`, `PENMOSS_DESKTOP_FAKE_GITHUB_PORT`,
  * `PENMOSS_SITE_PORT`. Each is set here when missing, so specs and fixtures read the same number

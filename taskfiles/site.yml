@@ -49,10 +49,8 @@ tasks:
       - node scripts/social-image.mjs
 
   site:deploy:
-    desc: 'penmoss.app: build it, then wrangler deploy of site/dist (refused inside a factory run, FD24)'
+    desc: 'penmoss.app: build it, then wrangler deploy of site/dist'
     dir: site
     cmds:
-      # First, before the build: deps would run ahead of it.
-      - sh ../scripts/no-factory-deploy.sh
       - task: site:build
       - pnpm exec wrangler deploy {{.CLI_ARGS}}

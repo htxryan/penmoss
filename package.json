@@ -32,8 +32,7 @@
     "ignore": [
       "**/worker-configuration.d.ts",
       "types/workers-runtime.d.ts",
-      "tools/factory/test/tmp-root.ts",
-      "tools/factory/sandbox/*.cjs",
+      "scripts/*.cjs",
       ".claude/worktrees/**"
     ],
     "vitest": {
@@ -52,8 +51,7 @@
       ".": {
         "entry": [
           "scripts/**/*.{mjs,ts}",
-          ".github/scripts/**/*.mjs",
-          ".claude/skills/*/scripts/*.{ts,mjs}"
+          ".github/scripts/**/*.mjs"
         ]
       },
       "apps/desktop": {

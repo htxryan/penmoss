@@ -162,9 +162,6 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
-patchedDependencies:
-  '@ai-hero/sandcastle@0.14.0': bb4279880ea3cc6e326ae5d513831bdc04a0b645db0e4d00c90a1e2059f34c94
-
 importers:
 
   .:
@@ -950,47 +947,7 @@ importers:
         specifier: 4.151.3
         version: 4.151.3(@cloudflare/workers-types@5.20261021.1)(@types/node@24.19.2)
 
-  tools/factory:
-    dependencies:
-      '@ai-hero/sandcastle':
-        specifier: 0.14.0
-        version: 0.14.0(patch_hash=bb4279880ea3cc6e326ae5d513831bdc04a0b645db0e4d00c90a1e2059f34c94)
-      prettier:
-        specifier: 3.9.10
-        version: 3.9.10
-    devDependencies:
-      '@playwright/test':
-        specifier: 1.64.1
-        version: 1.64.1
-      '@types/node':
-        specifier: 24.19.2
-        version: 24.19.2
-      vitest:
-        specifier: 5.0.5
-        version: 5.0.5(@types/node@24.19.2)(happy-dom@21.0.4)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
-
 packages:
-
-  '@ai-hero/sandcastle@0.14.0':
-    resolution: {integrity: sha512-s9B/23nPWL6y2sZkVxksqTge0MqGWr2HtjneGDf/V1npReiqDRlUJUvQ4+7K0oWORLqgHU5wLK0pfukg+UqTqQ==}
-    hasBin: true
-    peerDependencies:
-      '@daytona/sdk': '>=0.164.0 <1.0.0'
-      '@fly/sprites': '>=0.2.4 <1.0.0'
-      '@vercel/sandbox': '>=1.0.0'
-      e2b: '>=2.62.0 <3.0.0'
-      modal: '>=0.11.0 <1.0.0'
-    peerDependenciesMeta:
-      '@daytona/sdk':
-        optional: true
-      '@fly/sprites':
-        optional: true
-      '@vercel/sandbox':
-        optional: true
-      e2b:
-        optional: true
-      modal:
-        optional: true
 
   '@antfu/install-pkg@2.1.0':
     resolution: {integrity: sha512-sdg9NxU3zR4Mnawfbc/x6GB5Wf17WYud5qOuEuxXjaKpYpMkISSJEjItGebXJ2bQ4DIcly4NYH23mtkGJjvKUw==}
@@ -6702,10 +6659,6 @@ packages:
     resolution: {integrity: sha512-bXE4cR/kVZhKZX/RjPEflHaKVhUVl85noU3v6b8apfQEc1x4A+zBxjZ4lN8LqGd6WZ3dl98pY4o717VFmoPp+A==}
 
 snapshots:
-
-  '@ai-hero/sandcastle@0.14.0(patch_hash=bb4279880ea3cc6e326ae5d513831bdc04a0b645db0e4d00c90a1e2059f34c94)':
-    dependencies:
-      '@clack/prompts': 1.8.1
 
   '@antfu/install-pkg@2.1.0':
     dependencies:

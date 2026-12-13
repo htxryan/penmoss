@@ -64,7 +64,6 @@ jobs:
       android-app: ${{ steps.changes.outputs.android }}
       desktop: ${{ steps.changes.outputs.desktop }}
       site: ${{ steps.changes.outputs.site }}
-      factory: ${{ steps.changes.outputs.factory }}
       browser: ${{ steps.changes.outputs.browser }}
       ships: ${{ steps.changes.outputs.ships }}
     steps:
@@ -123,12 +122,11 @@ jobs:
             echo "android=$android"
             echo "desktop=$desktop"
             echo "site=$site"
-            echo "factory=$factory"
             echo "browser=$browser"
             echo "ships=$ships"
           } >> "$GITHUB_OUTPUT"
           {
-            echo "Changed parts (A1095): check=$check web=$web android=$android desktop=$desktop site=$site factory=$factory browser=$browser ships=$ships (all=$all)"
+            echo "Changed parts (A1095): check=$check web=$web android=$android desktop=$desktop site=$site browser=$browser ships=$ships (all=$all)"
             [ -s "$files" ] && { echo; echo '```'; head -50 "$files"; echo '```'; }
           } >> "$GITHUB_STEP_SUMMARY" || true
 
@@ -233,32 +231,6 @@ jobs:
         with:
           package: '@penmoss/site'
           run: task site:test
-
-  factory-ui:
-    name: Factory UI (headless Chromium)
-    if: needs.pick.outputs.factory == 'true'
-    # A1519 (amends A1234): the Factory UI's page check, tools/factory/e2e, against a fake state
-    # folder on the UI's own server and a free port. No daemon, no Linear. Its own job, so Check
-    # installs no browser. Required on main (A1723).
-    needs: pick
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: The Factory UI's page check
-        uses: ./.github/actions/browser-suite
-        with:
-          package: '@penmoss/factory'
-          run: pnpm --filter @penmoss/factory e2e
-          install-minutes: '10'
-          run-minutes: '5'
-          report-name: factory-ui-test-results
-          report-path: tools/factory/test-results/e2e/
 
   browser-app:
     name: Browser app (the relay's /app, headless Chromium)
@@ -588,7 +560,7 @@ jobs:
     # emulator, which the android job only compiles. Every instrumented test but NoteListJankTest,
     # a frame-rate measurement for the Pixel (A285). Required on main (A1723). A1235: on a
     # hosted runner with KVM, so the
-    # x86_64 image of A1227's API 37 Google APIs image (the factory slots' is arm64-v8a, which an
+    # x86_64 image of A1227's API 37 Google APIs image (a Mac's is arm64-v8a, which an
     # x86_64 machine can't run natively). .github/scripts/android-emulator.sh still uses
     # emulator-5580 and adb's server on 5050. A sixth of the tests on each of six runners at once
     # (A1742): on one they took 8.5 of the job's 15 minutes on 1 Dec 2026, and in four shards the

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# CI's Android emulator (F9, A1227, A1235): the `android-emulator` job runs the app's instrumented
+# CI's Android emulator (A1227, A1235): the `android-emulator` job runs the app's instrumented
 # tests (apps/android/app/src/androidTest) on a headless API 37 emulator, on a GitHub-hosted Ubuntu
-# runner with KVM (the x86_64 image). On a Mac (arm64) it uses the arm64-v8a image, the factory
-# slots' own.
+# runner with KVM (the x86_64 image). On a Mac (arm64) it uses the arm64-v8a image, as
+# proof.sh does.
 #
 #   bash .github/scripts/android-emulator.sh avd    make this runner's AVD, once, in its tool cache
 #   bash .github/scripts/android-emulator.sh test   boot it on emulator-5580, run the tests, kill it
@@ -11,16 +11,15 @@
 # PENMOSS_EMULATOR_SHARD=<i>/<n> (1-based, as Playwright's --shard) runs the i-th of n slices of
 # the tests (AndroidJUnitRunner's numShards and shardIndex): CI runs them on n runners at once.
 # PENMOSS_EMULATOR_CLASS=<class[#method],…> runs only those, as AndroidJUnitRunner's `class`
-# (one test on this Mac, headless, without a factory slot).
+# (one test on this Mac, headless, beside proof.sh's emulators).
 #
-# Always console port 5580 (emulator-5580) and adb server port 5050: never the factory's slots
-# (emulators 5560 and 5562, adb servers 5040 and 5041, docs/android.md) or the default 5037 that
-# Ryan's own adb uses. The ports are fixed, so runners sharing a machine take turns: `test` waits
-# for a lock (PENMOSS_EMULATOR_LOCK_SECONDS, 1500) before it starts anything (a hosted runner gets
-# it at once). Every adb and
-# Gradle call names emulator-5580 (ANDROID_SERIAL), so a slot's emulator, which this adb server
-# can also see, is never touched. Settings from F0.4, as the factory's proof (proof.sh): software
-# rendering through ANGLE, and the build before the boot, since a Gradle build beside a
+# Always console port 5580 (emulator-5580) and adb server port 5050: never the ports proof.sh's
+# emulators use (5560 and 5562, adb servers 5040 and 5041, docs/android.md) or the default 5037
+# that Ryan's own adb uses. The ports are fixed, so runners sharing a machine take turns: `test`
+# waits for a lock (PENMOSS_EMULATOR_LOCK_SECONDS, 1500) before it starts anything (a hosted
+# runner gets it at once). Every adb and Gradle call names emulator-5580 (ANDROID_SERIAL), so
+# another emulator, which this adb server can also see, is never touched. As proof.sh does:
+# software rendering through ANGLE, and the build before the boot, since a Gradle build beside a
 # software-rendered emulator stops System UI responding. On a hosted Linux runner with KVM,
 # PENMOSS_EMULATOR_BUILD=1 builds the APKs while the emulator boots instead (A1748): the boot and
 # the build each took over a minute one after the other, and the settling after the build answers
@@ -90,7 +89,7 @@ avd() {
   # "no" to its custom hardware profile question. A here-string, not `echo no |`: under pipefail
   # the pipe's echo died of SIGPIPE (141) whenever avdmanager exited before reading it (PEN-118).
   "$avdmanager" create avd --name "$AVD" --package "$IMAGE" --device pixel_7 --force <<< no
-  # The phone the factory's slots use (tools/factory/src/avd.ts): Pixel-sized, enough RAM for
+  # The phone proof.sh's emulators use: Pixel-sized, enough RAM for
   # software rendering.
   printf '%s\n' hw.lcd.width=1080 hw.lcd.height=2400 hw.lcd.density=420 hw.ramSize=3072 \
     hw.keyboard=yes disk.dataPartition.size=6G hw.audioInput=no hw.gps=no \
@@ -152,7 +151,7 @@ boot_emulator() {
   until registered; do
     if [ "$waited" -ge "$REGISTER_SECONDS" ]; then
       # This emulator or adb doesn't announce itself: fall back to a server that scans, which
-      # also sees any slot's emulator; ANDROID_SERIAL still keeps every call on this one.
+      # also sees a proof's emulator; ANDROID_SERIAL still keeps every call on this one.
       echo "::warning::$SERIAL didn't announce itself to adb in ${REGISTER_SECONDS}s; restarting adb's server with emulator scanning"
       "$ADB" kill-server > /dev/null 2>&1 || true
       "$ADB" start-server
@@ -182,7 +181,7 @@ boot_emulator() {
   "$ADB" -s "$SERIAL" shell settings put global hide_error_dialogs 1 || true
   "$ADB" -s "$SERIAL" shell wm dismiss-keyguard || true
   # Booted isn't idle: wait for the launcher to hold the focus with no "isn't responding" dialog
-  # in front, as the factory's proof does (PEN-97: a test timed out waiting for window focus).
+  # in front, as proof.sh does (PEN-97: a test timed out waiting for window focus).
   settle_device
 }
 
@@ -201,7 +200,7 @@ run_tests() {
   # Whatever holds the adb port now is a CI leftover: this job holds the lock for both ports.
   "$ADB" kill-server > /dev/null 2>&1 || true
   # ADB_EMU=0: this server doesn't scan 5555-5585 for emulators, so it never connects to a
-  # slot's. The emulator tells it about itself as it starts (ANDROID_ADB_SERVER_PORT).
+  # proof's. The emulator tells it about itself as it starts (ANDROID_ADB_SERVER_PORT).
   ADB_EMU=0 "$ADB" start-server
 
   boot_emulator 1

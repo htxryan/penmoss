@@ -8,7 +8,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 
 // PEN-174's ac15 on screen: the built site's Usage Data help page and both privacy pages say the
 // window's size and layout are recorded; PEN-175's AC11: they list scrolling too; PEN-177's AC24 and AC25: session detail. apps/web's Playwright config runs it as its `site`
-// project, so the software factory's web proof (`task proof:web`) can record it; it builds the
+// project, so the web proof (`task proof:web`) can record it; it builds the
 // site and serves site/dist itself, on a port the system picks. site.spec.ts checks the same
 // words under wrangler dev (`task site:test`), whose config leaves this folder out.
 

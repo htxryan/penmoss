@@ -13,7 +13,7 @@
     "typecheck": "pnpm run types:check && tsc --noEmit -p . && tsc --noEmit -p src/client && tsc --noEmit -p test/client && tsc --noEmit -p test/e2e && tsc --noEmit -p test/fixtures",
     "test": "node build.mjs && vitest run && vitest run --config vitest.workers.config.ts",
     "e2e": "playwright test --config test/e2e/playwright.config.ts",
-    "deploy": "sh ../../scripts/no-factory-deploy.sh && node build.mjs && wrangler deploy"
+    "deploy": "node build.mjs && wrangler deploy"
   },
   "dependencies": {
     "@penmoss/core": "workspace:*",

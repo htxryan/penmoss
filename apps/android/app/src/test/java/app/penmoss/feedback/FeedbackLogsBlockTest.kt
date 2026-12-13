@@ -6,8 +6,9 @@ import org.junit.Test
 
 /**
  * A bug report's logs block is core's `log-block.ts` byte for byte (PEN-137, AC7): its summary
- * and fence, the sizes the form shows, and the body cut from the oldest line to stay inside the
- * Linear intake's 60,000 characters. `FeedbackMarkdownTest` checks a whole body against core's.
+ * and fence, the sizes the form shows, and the body cut from the oldest line to stay inside
+ * 60,000 characters, inside GitHub's 65,536 limit on an issue's body. `FeedbackMarkdownTest`
+ * checks a whole body against core's.
  */
 class FeedbackLogsBlockTest {
     @Test

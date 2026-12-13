@@ -2,7 +2,8 @@
  * The adjustable limits (PEN-137, O7, N8, AC27) and the logs a bug report attaches (AC3, AC28):
  * every reader falls back to the default, typed values are checked against the range, and the
  * report takes the newest lines within the hours, lines and size, in a fence no line closes,
- * cut from the oldest so the issue stays inside the Linear intake's 60,000 characters.
+ * cut from the oldest so the issue stays inside 60,000 characters, inside GitHub's
+ * 65,536 limit on an issue's body.
  */
 import { describe, expect, it } from 'vitest';
 import {

@@ -202,7 +202,7 @@ export function problems(text) {
 }
 
 // Run as a script, not imported. As URLs, so a checkout whose path has a space or a symlink in
-// it still runs the check (the factory's worktrees are under "Application Support").
+// it still runs the check (a worktree can sit under "Application Support").
 if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   const dir = '.github/workflows';
   const files =

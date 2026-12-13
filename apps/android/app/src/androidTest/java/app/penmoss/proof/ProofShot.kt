@@ -6,8 +6,8 @@ import android.util.Log
 import androidx.test.platform.app.InstrumentationRegistry
 
 /**
- * The software factory's Android proof screenshot (A1255), taken from inside the test while the
- * change is on screen. `scripts/proof.sh` used to take it after the instrumentation ended, when
+ * The Android proof screenshot (A1255), taken from inside the test while the change is on
+ * screen. `scripts/proof.sh` used to take it after the instrumentation ended, when
  * the app had closed, so PEN-70's proof showed the launcher. A proof spec calls [take] at its
  * last assertion; proof.sh pulls the file and uses it as the PR's screenshot, falling back to a
  * screenshot after the test (and saying so) when a spec took none. Outside a proof it only

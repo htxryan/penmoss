@@ -28,7 +28,7 @@ tasks:
       - PENMOSS_RELEASE_SIGNING=sideload ./gradlew --console=plain :app:assembleRelease {{.CLI_ARGS}}
 
   proof:android:
-    desc: "Android proof for the software factory (F8): in a slot's sandbox, the named instrumented tests on the slot's own headless emulator, recorded; apps/android/build/proof"
+    desc: 'Android proof: the named instrumented tests on a headless emulator of their own (PENMOSS_AVD and its ports), recorded; apps/android/build/proof'
     deps: [android:editor]
     dir: apps/android
     env: *android-env

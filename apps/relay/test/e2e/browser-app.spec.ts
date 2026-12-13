@@ -6,14 +6,12 @@ import { ALL_TAGS, BOOKS, TITLES } from './seed';
 /**
  * The browser app end to end (PEN-20): the relay serves the Mac app's own screens at `/app`, and
  * a browser signs in, opens the notebook another device pushed, and uses it, at a phone's size
- * and a laptop's (the `phone` and `laptop` projects). Each screen passes the factory's UI audit
- * (tools/factory/sandbox/ui-audit.cjs): Title Case, nothing sticking out, no sideways scrolling,
+ * and a laptop's (the `phone` and `laptop` projects). Each screen passes the UI audit
+ * (scripts/ui-audit.cjs): Title Case, nothing sticking out, no sideways scrolling,
  * equal answers, and no list squeezed to a sliver (A1717). Nothing here is the browser's own:
  * every screen and flow is the Mac app's, as a browser gets it from a relay.
  */
-const { audit } = createRequire(import.meta.url)(
-  '../../../../tools/factory/sandbox/ui-audit.cjs',
-) as {
+const { audit } = createRequire(import.meta.url)('../../../../scripts/ui-audit.cjs') as {
   audit: (
     page: Page,
   ) => Promise<{ findings: Array<{ kind: string; where: string; detail: string }> }>;

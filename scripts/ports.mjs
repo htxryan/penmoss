@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// Port blocks (#260, F2): two checkouts can run their dev servers and test suites side by side.
+// Port blocks (#260): two checkouts can run their dev servers and test suites side by side.
 // PENMOSS_PORT_BLOCK=n puts every fixed port at 20000 + 100·n + its offset below; block 0,
-// the default, keeps today's ports, which CI and Ryan's own `task dev` use. The
-// factory's slots use blocks 1 and 2 (tools/factory/factory.config.json).
+// the default, keeps today's ports, which CI and Ryan's own `task dev` use. Other checkouts on
+// this Mac use blocks 1 and 2.
 //
 //   node scripts/ports.mjs           every port for this block, as NAME=port lines
 //   node scripts/ports.mjs vite      one port
@@ -23,7 +23,7 @@ export const BASE_PORTS = Object.freeze({
   inspector: 9229,
   /** The usage dashboard Worker (apps/telemetry-dashboard): `pnpm dev` and its Playwright spec. */
   dashboard: 8789,
-  /** penmoss.app under `wrangler dev` (`task site:preview`; the site's suite in a factory slot). */
+  /** penmoss.app under `wrangler dev` (`task site:preview`; the site's suite). */
   site: 8788,
   /** `wrangler dev` for the usage ingest Worker (apps/telemetry), beside the relay's. */
   telemetry: 8790,
@@ -90,7 +90,7 @@ export function ports(env = process.env) {
 }
 
 // Run as a script, not imported. As URLs, so a checkout whose path has a space or a symlink in
-// it still matches (the factory's worktrees are under "Application Support").
+// it still matches (a worktree can sit under "Application Support").
 if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   const all = ports();
   const [name] = process.argv.slice(2);

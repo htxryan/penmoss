@@ -41,7 +41,7 @@ import java.util.concurrent.CopyOnWriteArrayList
  * sealed from the viewer and from the app. Each frame reports what it found through `ui.toast`,
  * the one way out it is given.
  *
- * The factory's Android proof runs it on a headless emulator: `task proof:android --
+ * The Android proof runs it on a headless emulator: `task proof:android --
  * app.penmoss.editor.PluginFrameInstrumentedTest`.
  */
 @RunWith(AndroidJUnit4::class)

@@ -27,7 +27,7 @@ import org.junit.runner.RunWith
 /**
  * PEN-208 T3's Android proof: the Metadata sheet's Properties on a phone, each type with its
  * control in the note's order, as the Mac's section shows them, and a property set from its field
- * showing at once. Run in the factory's proof with
+ * showing at once. Run in the Android proof with
  * `task proof:android -- app.penmoss.ui.note.PropertiesInstrumentedTest`.
  *
  * Reads the screen through Compose's semantics tree, not the Compose test rule: the rule's

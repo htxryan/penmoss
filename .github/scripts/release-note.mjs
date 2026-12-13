@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // The pull request's Release note (PEN-104, A1294): the one source of Penmoss's release notes,
-// read here, by the factory and by the release jobs. A section `## Release note` in the PR body
+// read here and by the release jobs. A section `## Release note` in the PR body
 // holds one line per user-facing change, `New|Improved|Fixed[ (Mac|Android)]: A sentence.`, or
 // `none` for a change nobody using Penmoss would notice.
 //
@@ -148,7 +148,7 @@ export function summary(result) {
     'Fixed (Android): The keyboard no longer hides the last line.',
     '```',
     '',
-    'Each line is New, Improved or Fixed, then (Mac) or (Android) if the change is only there, a colon and one sentence ending in a full stop. Write `none` for a change nobody using Penmoss would notice (CI, tests, contributor docs, the factory). Edit the description and this check runs again.',
+    'Each line is New, Improved or Fixed, then (Mac) or (Android) if the change is only there, a colon and one sentence ending in a full stop. Write `none` for a change nobody using Penmoss would notice (CI, tests, contributor docs). Edit the description and this check runs again.',
     '',
   ].join('\n');
 }

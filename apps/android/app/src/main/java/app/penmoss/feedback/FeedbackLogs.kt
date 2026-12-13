@@ -5,13 +5,13 @@ import app.penmoss.ui.common.formatBytes
 /**
  * The logs a bug report attaches (PEN-137, Logs in Send Feedback), as core's `log-block.ts` writes
  * them: a collapsed "Anonymised Logs" block in a fence no line can close, cut from the oldest line
- * so the issue's body stays inside the Linear intake's 60,000 characters. Byte for byte what
- * core writes (`FeedbackMarkdownTest` and `FeedbackLogsBlockTest`).
+ * so the issue's body stays inside 60,000 characters, inside GitHub's 65,536 limit on an issue's
+ * body. Byte for byte what core writes (`FeedbackMarkdownTest` and `FeedbackLogsBlockTest`).
  */
 object FeedbackLogs {
     const val BLOCK_TITLE = "Anonymised Logs"
 
-    /** The Linear intake's body limit (`.github/scripts/linear-intake.mjs`). */
+    /** The most characters a bug report's body takes, inside GitHub's 65,536 limit. */
     const val INTAKE_BODY_LIMIT = 60_000
 
     /** The most lines and bytes a payload may carry (the largest limits: 2,000 lines, 40 KB, with room for scrubbing). */

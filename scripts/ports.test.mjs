@@ -79,7 +79,7 @@ test('the command line prints one port or all of them', () => {
 });
 
 test('the command line works from a checkout whose path has a space', () => {
-  // The factory's worktrees are under "~/Library/Application Support" (A1231).
+  // A worktree can sit under "~/Library/Application Support" (A1231).
   const dir = mkdtempSync(join(tmpdir(), 'penmoss ports '));
   try {
     const copy = join(dir, 'ports.mjs');

@@ -232,7 +232,7 @@ export function alive(pid: number): boolean {
 
 /**
  * Puts a tool on a test's PATH as a script that runs it by its own path. A symlink isn't enough:
- * the Command Line Tools' git (first on PATH in the tests on a Mac, A1513, and in the factory's
+ * the Command Line Tools' git (first on PATH in the tests on a Mac, A1513, and in a
  * sandbox) finds `git-upload-pack` and its templates relative to the path it was started from,
  * so behind a symlink it can't clone.
  */

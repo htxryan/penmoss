@@ -3,8 +3,8 @@
 **How to send feedback, and what a report holds, is in the user docs: [Send feedback](https://penmoss.app/docs/help/feedback/).** This page keeps how the pipeline works.
 
 **Send feedback**, in every client, files a bug report or a feature request as an issue in
-`htxryan/penmoss`, labelled `in-app feedback`, and the `Linear intake` workflow copies it into
-the Penmoss team's **Triage** in Linear (D41, D66). The form attaches
+`htxryan/penmoss`, labelled `in-app feedback`, and `task backlog:intake` copies it into the
+backlog's **Triage** (D41, D66). The form attaches
 where you are in the app and the metadata of what's on screen, never a note's content. Decisions
 A790–A804 in [`decisions.md`](decisions.md) hold the details.
 
@@ -108,7 +108,7 @@ other notes; a test note with a marker string in its body proves it on every cli
   inside `<details><summary>Captured Context</summary>…</details>` (a table per group, then a
   fenced JSON copy for agents), then a bug report's logs in a collapsed
   `<summary>Anonymised Logs (n lines)</summary>` block in a fence no line can close (PEN-137; its
-  oldest lines cut so the body stays inside the Linear intake's 60,000 characters), then
+  oldest lines cut so the body stays inside 60,000 characters, under GitHub's 65,536), then
   `Sent from Penmoss <client> <version> · submission <id>`. `redactSecrets` runs over the whole
   body before it is posted.
 
@@ -120,14 +120,12 @@ assets are private: only people with access to the repository see them.
 
 ## Triage (A795, D66)
 
-Penmoss never calls the tracker. It files a GitHub issue and stops there. The repository's
-`Linear intake` workflow (`.github/workflows/linear-intake.yml`, `.github/scripts/linear-intake.mjs`)
-runs on every new issue and creates one in the Penmoss team's Triage through Linear's API: the
-title, the body under a link back to GitHub, `in-app feedback`, `bug` or `feature request` as
-Linear labels, and `P1`–`P4` as Linear's priority. It is one way only; replies stay on GitHub.
-Without the `LINEAR_API_KEY` secret it warns and files nothing. Until 8 Nov 2026 the Project 8 board's own workflows did this
-(**Auto-add to project** on `label:"in-app feedback"`, then **Status: Triage**), because a
-fine-grained token cannot reach a user's project.
+Penmoss never calls the tracker. It files a GitHub issue and stops there. `task backlog:intake`
+(`scripts/backlog-intake.mjs`), run on Ryan's Mac, copies each open issue the backlog doesn't
+have into its Triage, as a note in his Penmoss notebook: the title, the body under a link back
+to GitHub, `bug` or `feature request` as its Kind, `in-app feedback` as a label, `P1`–`P4` as
+its Priority, and the issue's address as its Source, which is how a second run knows it. It is
+one way only; replies stay on GitHub.
 
 ## Offline (A796)
 

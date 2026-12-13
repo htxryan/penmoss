@@ -2,13 +2,11 @@ import { createRequire } from 'node:module';
 import { expect, seeded, test, type Page } from './fixtures';
 
 // PEN-204: every screen at a phone's size (375 × 812) and a laptop's (1280 × 800), light and dark,
-// through the factory's UI audit (tools/factory/sandbox/ui-audit.cjs): no Title Case misses,
+// through the UI audit (scripts/ui-audit.cjs): no Title Case misses,
 // nothing sticking out of its box, no sideways scrolling, and equal answers equal. The screens
 // are the app's own, as a browser at a relay's /app shows them too.
 
-const { audit } = createRequire(import.meta.url)(
-  '../../../../tools/factory/sandbox/ui-audit.cjs',
-) as {
+const { audit } = createRequire(import.meta.url)('../../../../scripts/ui-audit.cjs') as {
   audit: (
     page: Page,
   ) => Promise<{ findings: Array<{ kind: string; where: string; detail: string }> }>;

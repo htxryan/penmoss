@@ -141,7 +141,7 @@ const logLines = (count: number, from = 0) =>
 
 /**
  * The body a filed bug report with many log lines has: `.github/scripts/feedback-logs.test.mjs`
- * passes it through the Linear intake. Written again with `PENMOSS_WRITE_CONTRACTS=1`.
+ * passes it through the same limit. Written again with `PENMOSS_WRITE_CONTRACTS=1`.
  */
 const INTAKE_FIXTURE = fileURLToPath(
   new URL('../../../.github/scripts/fixtures/feedback-logs-body.txt', import.meta.url),

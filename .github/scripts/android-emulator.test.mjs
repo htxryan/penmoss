@@ -263,7 +263,7 @@ describe(
       );
 
       // adb's own server on 5050, started without scanning before the emulator, so it never
-      // connects to a slot's emulator; every other adb call names emulator-5580.
+      // connects to a proof's emulator; every other adb call names emulator-5580.
       const adb = r.calls.filter((c) => c.startsWith('adb '));
       const start = r.calls.indexOf('adb start-server');
       assert.ok(start >= 0 && start < r.calls.indexOf(boot));
@@ -385,21 +385,21 @@ describe(
       assert.match(r.stdout, /\[emulator\] settled in \d+s/);
     });
 
-    it("uses 5580 and adb's 5050 even when a slot's settings are in the environment", async () => {
+    it("uses 5580 and adb's 5050 even when a proof's settings are in the environment", async () => {
       const f = fixture();
       await f.makeAvd();
       const r = await f.run(['test'], {
         PENMOSS_EMULATOR_PORT: '5560',
         ANDROID_SERIAL: 'emulator-5560',
         ANDROID_ADB_SERVER_PORT: '5040',
-        PENMOSS_AVD: 'penmoss37-slot1',
+        PENMOSS_AVD: 'penmoss37-proof1',
       });
       assert.equal(r.status, 0, r.stdout);
       assert.ok(
         r.calls.find((c) => c.startsWith('emulator '))?.includes('-avd penmoss37-ci -port 5580 '),
       );
       const calls = r.calls.map((c) => c.replaceAll(f.dir, '<fixture>'));
-      assert.equal(calls.filter((c) => /5560|5040|slot1/.test(c)).length, 0, calls.join('\n'));
+      assert.equal(calls.filter((c) => /5560|5040|proof1/.test(c)).length, 0, calls.join('\n'));
     });
 
     it('fails when a test fails, and still kills the emulator', async () => {

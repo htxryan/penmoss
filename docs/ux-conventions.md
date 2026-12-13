@@ -14,7 +14,7 @@ A design for Penmoss (a plan's mockups, a prototype, a deck, a page of the site)
 
 ## Words
 
-- **Title Case** for every title, heading, button, menu item, tab and dialog name, and every field label, legend, column heading, confirmation question, status or state name, chip, and filter or funnel value (A1645). Articles, conjunctions and short prepositions stay lower case unless first or last ("Move to Folder", "Keep at Most", "Sign In with GitHub"); a verb's particle is capitalised ("Sign In Again"); "ID", never "Id". Sentences, hints and help text stay in sentence case. The factory checks labels with `tools/factory/sandbox/title-case.cjs`.
+- **Title Case** for every title, heading, button, menu item, tab and dialog name, and every field label, legend, column heading, confirmation question, status or state name, chip, and filter or funnel value (A1645). Articles, conjunctions and short prepositions stay lower case unless first or last ("Move to Folder", "Keep at Most", "Sign In with GitHub"); a verb's particle is capitalised ("Sign In Again"); "ID", never "Id". Sentences, hints and help text stay in sentence case. The UI audit checks labels with `scripts/title-case.cjs`.
 - **People's names for things**, never raw ids, enum values or keys ("Claude Code", not `claude-code`).
 - **British spelling** in the interface: colour, licence, organise.
 - Short action names on buttons, such as **Restore**, **Revert** and **Copy**. The full name goes in the tooltip and the accessible name.

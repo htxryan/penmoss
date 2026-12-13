@@ -28,10 +28,6 @@ includes:
     taskfile: taskfiles/relay.yml
     flatten: true
     dir: .
-  factory:
-    taskfile: taskfiles/factory.yml
-    flatten: true
-    dir: .
   telemetry:
     taskfile: taskfiles/telemetry.yml
     flatten: true
@@ -60,7 +56,7 @@ tasks:
     cmds:
       - sh scripts/heavy.sh check {{.TASK_EXE}} check:all
 
-  # The one list of what `task check` runs (the factory's doctor reads these `- task:` lines too).
+  # The one list of what `task check` runs.
   # CI's Check runs it in parts on separate runners at once (A1742): `lint`, `check:rest`, and
   # the unit tests in two halves (`test:shard`).
   check:all:
@@ -98,9 +94,9 @@ tasks:
       - sh scripts/check-changed.sh {{.CLI_ARGS}}
 
   ports:test:
-    desc: 'Port blocks (#260): scripts/ports.mjs, which PENMOSS_PORT_BLOCK=n moves every dev and test port with'
+    desc: "Port blocks (#260): scripts/ports.mjs, which PENMOSS_PORT_BLOCK=n moves every dev and test port with; `task decision:next`'s numbers (A1253); and the UI audit's Title Case rule (scripts/title-case.cjs)"
     cmds:
-      - node --test scripts/ports.test.mjs
+      - node --test scripts/ports.test.mjs scripts/decision-next.test.mjs scripts/title-case.test.mjs
 
   budgets:test:
     desc: 'Wall-clock budgets stay out of the unit run (A1244): only a *.budget.test.ts file times itself, and each package with one runs it in `budgets`; and the shared vitest config they start from (A1513)'
@@ -153,9 +149,9 @@ tasks:
       - node .github/scripts/release-tag.mjs {{.CLI_ARGS}}
 
   workflows:test:
-    desc: "Which parts a change touches and whether it ships (A1095, PEN-128); GitHub intake into Linear (D66) against a fake Linear API; CI's Android emulator (A1227) against a stub adb and emulator; Chromium's system libraries; and the pull request's Release note (A1294). The fork guard is `task ci:lint`'s (A1481)"
+    desc: "Which parts a change touches and whether it ships (A1095, PEN-128); GitHub issues copied into the backlog (D66); CI's Android emulator (A1227) against a stub adb and emulator; Chromium's system libraries; and the pull request's Release note (A1294). The fork guard is `task ci:lint`'s (A1481)"
     cmds:
-      - node --test .github/scripts/changed-parts.test.mjs .github/scripts/linear-intake.test.mjs .github/scripts/feedback-logs.test.mjs .github/scripts/android-emulator.test.mjs .github/scripts/system-deps.test.mjs .github/scripts/release-note.test.mjs
+      - node --test .github/scripts/changed-parts.test.mjs scripts/backlog-intake.test.mjs .github/scripts/feedback-logs.test.mjs .github/scripts/android-emulator.test.mjs .github/scripts/system-deps.test.mjs .github/scripts/release-note.test.mjs
 
   audit:secrets:
     desc: 'gitleaks over the tree, or every commit with `-- --history` (T80.1, A1185; docs/qa/public-release-audit.md)'
@@ -165,8 +161,8 @@ tasks:
           scripts/pinned-tool.sh gitleaks git --no-banner --redact --config .github/gitleaks.toml --log-opts=--all .
         else
           # The files git tracks or would add, not node_modules or build output.
-          # In $TMPDIR, which macOS's mktemp ignores without a template: the factory's sandbox
-          # can write only its own (A1231).
+          # In $TMPDIR, which macOS's mktemp ignores without a template: a sandbox can write
+          # only its own (A1231).
           tmp="$(mktemp -d "${TMPDIR:-/tmp}/penmoss-audit.XXXXXX")"; trap 'rm -rf "$tmp"' EXIT
           git ls-files -z --cached --others --exclude-standard |
             perl -0 -ne 'print if -e substr($_, 0, -1)' |
@@ -223,14 +219,19 @@ tasks:
     desc: "Half the unit tests, for CI's two Check runners (A1742): `task test:shard -- 1` the packages TEST_SHARD_1 names, `-- 2` every other one, so a new package always runs"
     vars:
       # Picked by time on a hosted runner, about 1.8 minutes each (1 Dec 2026).
-      TEST_SHARD_1: git-notebook desktop cli factory model embed ui telemetry-dashboard
+      TEST_SHARD_1: git-notebook desktop cli model embed ui telemetry-dashboard
     cmds:
       - '{{if eq .CLI_ARGS "1"}}pnpm -r --workspace-concurrency=1{{range (splitList " " .TEST_SHARD_1)}} --filter "@penmoss/{{.}}"{{end}} test{{else if eq .CLI_ARGS "2"}}pnpm -r --workspace-concurrency=1{{range (splitList " " .TEST_SHARD_1)}} --filter "!@penmoss/{{.}}"{{end}} test{{else}}echo "task test:shard -- 1|2" >&2; exit 2{{end}}'
 
-  decision:next:
-    desc: 'The next decision number for a row you add to docs/decisions.md by hand, reserved from the factory counter so an open run never takes it too (A1253): `task decision:next` (`-- --count 2` for two)'
+  backlog:intake:
+    desc: "Copy each open GitHub issue the backlog doesn't have yet into Triage, in Ryan's Penmoss notebook (D66): `task backlog:intake` (`-- --dry-run` only lists them). Needs gh and Penmoss on this Mac"
     cmds:
-      - node tools/factory/src/cli.ts decision-number {{.CLI_ARGS}}
+      - node scripts/backlog-intake.mjs {{.CLI_ARGS}}
+
+  decision:next:
+    desc: 'The next decision number for a row you add to docs/decisions.md, reserved on this machine so another session never takes it too (A1253): `task decision:next` (`-- --count 2` for two)'
+    cmds:
+      - node scripts/decision-next.mjs {{.CLI_ARGS}}
 
   android:publish:test:
     desc: 'Unit tests of the Play upload script: arguments, refusals, the API calls in order (a fake client; no network)'

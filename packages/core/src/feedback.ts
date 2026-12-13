@@ -213,7 +213,7 @@ export interface FeedbackIssueInput {
   /**
    * A bug report's anonymised log lines (PEN-137), oldest first, as the form previewed them:
    * a collapsed "Anonymised Logs" block before the footer, its oldest lines cut so the body
-   * stays inside the Linear intake's 60,000 characters.
+   * stays inside 60,000 characters, inside GitHub's 65,536 limit on an issue's body.
    */
   readonly logs?: readonly string[] | undefined;
 }

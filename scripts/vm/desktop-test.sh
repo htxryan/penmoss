@@ -11,11 +11,11 @@
 # no build output), installs, runs the tests, copies the log and Playwright's report back to
 # `test-results/vm/`, and stops the VM. Nothing in the VM can write to this checkout.
 #
-#   sh scripts/vm/desktop-test.sh --check     # can a run start now? (the software factory, F10)
+#   sh scripts/vm/desktop-test.sh --check     # can a run start now?
 #
 # Exit 75 (EX_TEMPFAIL) means the VM can't take a run now: tart is missing, the VM isn't made,
 # another run has it (`--check` only; a run waits its turn), a VM started some other way stays
-# up, or the VM didn't boot. The factory waits on 75 and asks again later; any other non-zero
+# up, or the VM didn't boot. A caller can wait on 75 and ask again later; any other non-zero
 # exit is the tests'.
 set -eu
 TEMPFAIL=75
@@ -29,9 +29,9 @@ MEMORY_MB="${PENMOSS_VM_MEMORY_MB:-16384}"
 DISPLAY_SIZE="${PENMOSS_VM_DISPLAY:-1920x1200}"
 SCREEN_W="${DISPLAY_SIZE%%x*}"
 SCREEN_H="${DISPLAY_SIZE#*x}"
-# The checkout to test: this script's own, or PENMOSS_VM_ROOT's. The software factory runs its
-# own copy of this script on the host, never a run's (an agent can edit that one), and names the
-# run's worktree here (A1230).
+# The checkout to test: this script's own, or PENMOSS_VM_ROOT's. A caller can run its own copy of
+# this script on the host, never a run's (an agent can edit that one), and name the run's worktree
+# here (A1230).
 ROOT="${PENMOSS_VM_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"
 # Only ever 1 or empty: it goes into the VM's shell command below.
 PROOF=''
@@ -53,9 +53,9 @@ command -v tart >/dev/null || {
   exit "$TEMPFAIL"
 }
 
-# The lock and pid files are in /tmp, which every checkout, agent and the factory on this Mac
+# The lock and pid files are in /tmp, which every checkout and agent on this Mac
 # share. PENMOSS_VM_LOCK_DIR moves them for `task vm:test`, which also runs where /tmp isn't
-# writable (the factory's sandbox, A1231).
+# writable (a sandbox, A1231).
 LOCK_DIR="${PENMOSS_VM_LOCK_DIR:-/tmp}"
 LOCK="$LOCK_DIR/penmoss-vm-$VM.lock"
 # The `tart run` this script started, while it runs: a VM still running from it after an
@@ -72,7 +72,7 @@ ours_left_running() {
   ps -p "$pid" -o comm= 2>/dev/null | grep -q 'tart$'
 }
 
-# Whether a run could start now, without starting one or making the VM: what the factory asks
+# Whether a run could start now, without starting one or making the VM: what a caller asks
 # before a Mac proof, so it waits (and says why) instead of failing.
 if [ "${1:-}" = --check ]; then
   if ! tart list --quiet 2>/dev/null | grep -qx "$VM"; then
@@ -143,7 +143,7 @@ cleanup() {
   wait "$RUN_PID" 2>/dev/null || true
   rm -f "$PIDFILE"
 }
-# A stopped run (the factory's proof timeout sends SIGTERM to the whole group) still stops the
+# A stopped run (a proof timeout sends SIGTERM to the whole group) still stops the
 # VM before it ends, so the next run finds it stopped.
 trap cleanup EXIT
 trap 'exit 143' INT TERM
@@ -190,7 +190,7 @@ tart exec "$VM" /bin/zsh -lc "
   # builds make their own.
   security delete-generic-password -s 'Penmoss Safe Storage' >/dev/null 2>&1 || true
   export CI=1 PENMOSS_PORT_BLOCK=$PORT_BLOCK
-  # Proof mode (the software factory's F7): every window recorded, and a JSON report.
+  # Proof mode: every window recorded, and a JSON report.
   export PENMOSS_PROOF='$PROOF'
   pnpm install --frozen-lockfile >'$SHARED/out/install.log' 2>&1
   code=0
