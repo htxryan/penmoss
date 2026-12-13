@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const parents = ['apps', 'packages', 'tools'];
+const parents = ['apps', 'packages'];
 const workspaces = [
   ...parents.flatMap((parent) =>
     readdirSync(join(root, parent), { withFileTypes: true })

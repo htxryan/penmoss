@@ -38,31 +38,31 @@ const plan = (dir, ...args) =>
   }).trim();
 
 test('checks only what is about to be committed', () => {
-  const dir = repo([['tools/a/one.ts', 'tools/a/two.ts']]);
-  write(dir, 'tools/a/one.ts');
+  const dir = repo([['packages/a/one.ts', 'packages/a/two.ts']]);
+  write(dir, 'packages/a/one.ts');
   assert.equal(plan(dir), '[check:changed] plan: files 1');
 });
 
 test('a shared config change earlier on the branch no longer makes every commit a full check', () => {
-  const dir = repo([['Taskfile.yml'], ['tools/a/one.ts']]);
+  const dir = repo([['Taskfile.yml'], ['packages/a/one.ts']]);
   assert.equal(plan(dir), '[check:changed] plan: files 1');
-  write(dir, 'tools/a/two.ts');
+  write(dir, 'packages/a/two.ts');
   assert.equal(plan(dir), '[check:changed] plan: files 1');
 });
 
 test('shared config in the change itself runs the whole check', () => {
-  const dir = repo([['tools/a/one.ts']]);
+  const dir = repo([['packages/a/one.ts']]);
   write(dir, 'eslint.config.js');
   assert.equal(plan(dir), '[check:changed] plan: full');
   const committed = repo([['Taskfile.yml']]);
   assert.equal(plan(committed), '[check:changed] plan: full');
   // The Workers' runtime types sit in no package, and every Worker's typecheck reads them.
-  const runtime = repo([['tools/a/one.ts']]);
+  const runtime = repo([['packages/a/one.ts']]);
   write(runtime, 'types/workers-runtime.d.ts');
   assert.equal(plan(runtime), '[check:changed] plan: full');
 });
 
 test('a ref still checks everything since its merge base', () => {
-  const dir = repo([['Taskfile.yml'], ['tools/a/one.ts']]);
+  const dir = repo([['Taskfile.yml'], ['packages/a/one.ts']]);
   assert.equal(plan(dir, 'HEAD~2'), '[check:changed] plan: full');
 });
