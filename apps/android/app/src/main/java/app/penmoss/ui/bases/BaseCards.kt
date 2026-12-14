@@ -151,7 +151,7 @@ private fun Card(graph: NotebookGraph, reply: BaseScreenReply, view: BaseViewSpe
         Column {
             if (pictures) CardPicture(graph, reply.pictures[row.id], title, pictureShapeOf(view), view.setting("imageFit") == "contain")
             Column(Modifier.padding(10.dp)) {
-                val keyText = if ("file.key" !in fields) displayText(row.values["file.key"]) else ""
+                val keyText = if ("file.key" !in fields) row.key?.takeIf { it.isNotEmpty() } ?: displayText(row.values["file.key"]) else ""
                 if (keyText.isNotEmpty()) {
                     KeyChip(keyText, Modifier.padding(bottom = 4.dp))
                 }

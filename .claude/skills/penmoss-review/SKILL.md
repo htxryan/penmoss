@@ -17,7 +17,7 @@ Review like Ryan, who will review it next: everything he would send back should 
 
 Work out the change and what it was meant to do:
 
-- **A branch or PR:** `git diff origin/main...HEAD` (or `gh pr diff <n>`), and the issue it names (the note `PEN-<n>: …` in Ryan's Penmoss notebook, with its Comments section; the `penmoss-roadmap` skill says where).
+- **A branch or PR:** `git diff origin/main...HEAD` (or `gh pr diff <n>`), and the issue it names (the note keyed `PEN-<n>` in Ryan's Penmoss notebook, with its Comments section; the `penmoss-roadmap` skill says where).
 - **The plan and design:** the acceptance criteria and mockups, when there are any. The plan's words win over its mockup.
 - **Evidence:** screenshots, the UI audit's reports, proof recordings and their stills.
 

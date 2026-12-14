@@ -825,6 +825,7 @@ data class BaseQueryColumn(val id: String, val label: String)
 data class BaseQueryRow(
     val id: String,
     val path: String,
+    val key: String? = null,
     val values: Map<String, JsonElement> = emptyMap(),
     val types: Map<String, String> = emptyMap(),
     val errors: Map<String, String> = emptyMap(),
