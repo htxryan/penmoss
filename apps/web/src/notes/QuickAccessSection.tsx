@@ -9,7 +9,7 @@ import { MenuItem } from '../shell/Menu';
 import { useSidebarLayout } from '../shell/sidebar-layout-state';
 import { openNoteWindow } from '../window/open';
 import { displayTitle } from './list';
-import { NOTE_DRAG_TYPE } from './note-drag';
+import { draggedNoteIds, NOTE_DRAG_TYPE, NOTES_DRAG_TYPE } from './note-drag';
 import { useQuickAccess, useQuickAccessNotes } from './quick-access';
 import { SectionHead } from '../shell/SectionHead';
 import { addressOf } from '../address';
@@ -61,26 +61,62 @@ export function QuickAccessSection({
     const rect = event.currentTarget.getBoundingClientRect();
     return { id: target, after: event.clientY > rect.top + rect.height / 2 };
   };
-  /** A pin being moved, or a note from Notebooks or Recent Notes to pin. */
+  /** A pin being moved, or one or more notes from Notebooks or Recent Notes to pin. */
   const accepts = (event: DragEvent<HTMLElement>) =>
     quickAccess.canChange &&
-    (dragging !== null || event.dataTransfer.types.includes(NOTE_DRAG_TYPE));
-  /** Pins the dropped note, before or after `target` (or last); one already pinned moves there. */
+    (dragging !== null ||
+      event.dataTransfer.types.includes(NOTE_DRAG_TYPE) ||
+      event.dataTransfer.types.includes(NOTES_DRAG_TYPE));
+  /** Pins the dropped note(s) in order, before or after `target` (or last); already-pinned ones move there. */
   const pinDropped = (
     event: DragEvent<HTMLElement>,
     target: { id: string; after: boolean } | null,
   ) => {
-    const note = event.dataTransfer.getData(NOTE_DRAG_TYPE);
-    if (!note) return;
-    if (!quickAccess.pinned(note) && !quickAccess.toggle(note)) {
-      setNotice(
-        `Quick Access is full: it holds ${MAX_QUICK_ACCESS} notes. Unpin one to pin this note.`,
-      );
-      return;
+    const noteIds = draggedNoteIds(event.dataTransfer);
+    if (noteIds.length === 0) return;
+    const current = [...quickAccess.ids];
+    let full = false;
+    const pinnedNow: string[] = [];
+    for (const note of noteIds) {
+      if (current.includes(note)) {
+        pinnedNow.push(note);
+      } else if (quickAccess.toggle(note)) {
+        current.push(note);
+        pinnedNow.push(note);
+      } else {
+        full = true;
+      }
     }
-    setNotice(null);
-    if (target) moveNear(note, target.id, target.after);
-    else quickAccess.move(note, quickAccess.ids.length);
+    if (full) {
+      setNotice(
+        `Quick Access is full: it holds ${MAX_QUICK_ACCESS} notes. Unpin one to pin ${noteIds.length > 1 ? 'all of these notes' : 'this note'}.`,
+      );
+    } else {
+      setNotice(null);
+    }
+    if (pinnedNow.length === 0) return;
+    if (target) {
+      const ordered = target.after ? [...pinnedNow].reverse() : pinnedNow;
+      for (const note of ordered) {
+        if (note === target.id) continue;
+        const without = current.filter((each) => each !== note);
+        const at = without.indexOf(target.id);
+        if (at < 0) continue;
+        const dest = at + (target.after ? 1 : 0);
+        quickAccess.move(note, dest);
+        without.splice(dest, 0, note);
+        current.length = 0;
+        current.push(...without);
+      }
+    } else {
+      for (const note of pinnedNow) {
+        const without = current.filter((each) => each !== note);
+        quickAccess.move(note, without.length);
+        without.push(note);
+        current.length = 0;
+        current.push(...without);
+      }
+    }
   };
   const endDrop = () => {
     setHint(null);

@@ -1296,6 +1296,7 @@ export const CLICK_NAMES: readonly string[] = [
   'base.column.add-condition',
   'base.column.clear',
   'base.column.filter',
+  'base.column.hide',
   'base.column.resize',
   'base.column.sort',
   'base.filter.add-condition',

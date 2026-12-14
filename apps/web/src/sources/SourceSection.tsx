@@ -1,9 +1,10 @@
 import { Icon } from '@penmoss/ui/icons';
-import { useId, useRef, useState, type MouseEvent } from 'react';
+import { useEffect, useId, useRef, useState, type DragEvent, type MouseEvent } from 'react';
 import { gitNotebookPath, linkHandler, navigate, useLocation } from '../router';
 import { ContextMenu } from '../shell/ContextMenu';
 import { MenuItem } from '../shell/Menu';
 import { devicePref, useDevicePref } from '../shell/device-pref';
+import { getDragSession } from '../workspace/drag-session';
 import { FolderTree } from '../workspace/FolderTree';
 import { TreeActions } from '../workspace/TreeActions';
 import type { GitSyncStatus } from './engine-host';
@@ -125,6 +126,32 @@ export function SourceSection({
   // Its row's menu (Ryan's review of PR #192): Rename Notebook, in place, and its settings.
   const head = useRef<HTMLElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
+  const springExpand = useRef<number | null>(null);
+  const clearSpringExpand = () => {
+    if (springExpand.current !== null) {
+      window.clearTimeout(springExpand.current);
+      springExpand.current = null;
+    }
+  };
+  useEffect(() => clearSpringExpand, []);
+  const onHeadDragOver = (event: DragEvent<HTMLElement>) => {
+    if (!collapsed) return;
+    const session = getDragSession();
+    if (!session || session.sourceId === source.id) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'move';
+    if (springExpand.current === null) {
+      springExpand.current = window.setTimeout(() => {
+        springExpand.current = null;
+        const next = new Set(collapsedSections.read());
+        next.delete(source.id);
+        setCollapsedIds(next);
+      }, 500);
+    }
+  };
+  const onHeadDragLeave = (event: DragEvent<HTMLElement>) => {
+    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) clearSpringExpand();
+  };
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const [renaming, setRenaming] = useState(false);
   const { rename, clash, message, cancel } = useNotebookRename(source);
@@ -166,6 +193,9 @@ export function SourceSection({
         className="sb-section-head"
         data-sync={status.phase}
         onContextMenu={openMenu}
+        onDragOver={onHeadDragOver}
+        onDragLeave={onHeadDragLeave}
+        onDrop={clearSpringExpand}
       >
         {renaming ? (
           <div className="sb-section-rename">

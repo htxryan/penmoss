@@ -52,7 +52,8 @@ export function ContextMenu({
     const menu = ref.current;
     (
       menu?.querySelector<HTMLElement>('[aria-checked="true"]:not([disabled])') ??
-      menu?.querySelector<HTMLElement>(MENU_ITEMS)
+      menu?.querySelector<HTMLElement>(MENU_ITEMS) ??
+      menu
     )?.focus();
   }, [place]);
 
@@ -78,6 +79,7 @@ export function ContextMenu({
       ref={ref}
       className="menu context-menu"
       role="menu"
+      tabIndex={-1}
       aria-label={label}
       data-testid="context-menu"
       style={anchoredStyle(place)}

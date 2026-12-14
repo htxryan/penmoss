@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page, test } from './fixtures';
 import { NEW_FOLDER } from './keys';
 import { noteAction } from './note-menu';
-import { notebookAction } from './notebook-actions';
+import { notebookAction, notebookMenuItem } from './notebook-actions';
 import { body, collectErrors, ULID, holdForProof } from './support/app';
 
 // PEN-63: every toast shows in one stack at the bottom centre of the window, drawn on the
@@ -42,15 +42,6 @@ async function newNote(page: Page, title: string) {
   await page.keyboard.press('Enter');
   await expect(item(page, title)).toBeVisible();
   await expect(page.getByTestId('note-view')).toHaveAttribute('data-ready', 'true');
-}
-
-/** Both rows fully in the sidebar's view before a drag (as folders.spec.ts does). */
-async function inView(source: Locator, target: Locator) {
-  for (const row of [target, source, target]) {
-    await row.evaluate((element) => element.scrollIntoView({ block: 'center' }));
-    await expect(row).toBeInViewport({ ratio: 1 });
-  }
-  await expect(source).toBeInViewport({ ratio: 1 });
 }
 
 /** A theme token as the browser computes it, in the form a toast's own style reads. */
@@ -172,11 +163,16 @@ test('toasts sit at the bottom centre of the window, in the theme’s colours, s
   await page.emulateMedia({ colorScheme: 'light' });
   await expect(page.locator('html')).toHaveAttribute('data-mode', 'light');
 
-  // AC8: a refused drag (a folder into its own subfolder) leads with the warning in danger.
-  await inView(outer, inner);
-  await outer.dragTo(inner);
+  // AC8: a refused reorder (Alt+ArrowUp in an A–Z sorted folder) leads with the warning in danger.
+  await outer.click();
+  await (await notebookMenuItem(page, 'Sort Order…')).click();
+  const sortMenu = page.getByRole('menu', { name: `Sort Order for Outer ${RUN}`, exact: true });
+  await expect(sortMenu).toBeVisible();
+  await sortMenu.getByRole('menuitemradio', { name: 'A–Z', exact: true }).click();
+  await inner.focus();
+  await page.keyboard.press('Alt+ArrowUp');
   const refused = page.getByTestId('tree-message');
-  await expect(refused).toHaveText('A folder cannot move into itself or one of its subfolders.');
+  await expect(refused).toHaveText(`“Outer ${RUN}” is sorted A–Z. Switch it to Manual to reorder.`);
   await expectThemed(page, refused, '--pm-danger');
   // AC9: a toast with no controls lets the pointer through to what is under it.
   const box = (await refused.boundingBox())!;

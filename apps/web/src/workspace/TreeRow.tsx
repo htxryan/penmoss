@@ -38,10 +38,14 @@ function sameRow<
   );
 }
 
-/** What every row has: where a drag would drop on it, and the tree's roving tab stop. */
+/** What every row has: where a drag would drop on it, drag dimming, active guide, and tab stop. */
 export interface RowPlace {
   /** The drop hint on this row, if a drag is over it. */
   readonly drop: DropZone | undefined;
+  /** True while this row is currently being dragged. */
+  readonly dragging: boolean;
+  /** 0-based ancestor depth whose vertical indent guide is active, if any. */
+  readonly activeGuideDepth: number | undefined;
   /** The tree's one tab stop is this row. */
   readonly tabStop: boolean;
   /** False while a name is typed in the tree. */
@@ -52,6 +56,7 @@ function rowAttributes(row: Row, place: RowPlace) {
   return {
     'data-key': row.key,
     'data-drop': place.drop,
+    'data-dragging': place.dragging ? 'true' : undefined,
     role: 'treeitem',
     'aria-level': row.level,
     'aria-setsize': row.setSize,
@@ -60,6 +65,34 @@ function rowAttributes(row: Row, place: RowPlace) {
     draggable: place.draggable,
     style: depth(row.level),
   };
+}
+
+/** Vertical indent guide lines aligned under each ancestor folder's twisty chevron. */
+function TreeGuides({
+  level,
+  activeGuideDepth,
+}: {
+  readonly level: number;
+  readonly activeGuideDepth?: number | undefined;
+}) {
+  const count = level - 1;
+  if (count <= 0) return null;
+  const guides = [];
+  for (let d = 0; d < count; d += 1) {
+    guides.push(
+      <span
+        key={d}
+        className="tree-guide"
+        data-active={d === activeGuideDepth ? 'true' : undefined}
+        style={{ '--guide': d } as CSSProperties}
+      />,
+    );
+  }
+  return (
+    <span className="tree-guides" aria-hidden="true">
+      {guides}
+    </span>
+  );
 }
 
 export const FolderTreeRow = memo(function FolderTreeRow({
@@ -98,6 +131,7 @@ export const FolderTreeRow = memo(function FolderTreeRow({
       aria-selected={chosen}
       aria-keyshortcuts={keyShortcuts || undefined}
     >
+      <TreeGuides level={row.level} activeGuideDepth={place.activeGuideDepth} />
       <span className="twisty" data-open={row.expanded} aria-hidden="true">
         <ChevronIcon />
       </span>
@@ -167,7 +201,7 @@ export const NoteTreeRow = memo(function NoteTreeRow({
       // No tooltip (A1119): the tree shows where the note is, and the time it was last edited
       // covered the rows below.
     >
-      <span className="twisty" data-empty="" aria-hidden="true" />
+      <TreeGuides level={row.level} activeGuideDepth={place.activeGuideDepth} />
       {renaming ? (
         <span className="tree-link">
           <RowIcon row={row} />
@@ -200,10 +234,12 @@ export const NoteTreeRow = memo(function NoteTreeRow({
 /** The new folder's row, its name typed in place, at `level`. */
 export function NewFolderRow({
   level,
+  activeGuideDepth,
   onCommit,
   onCancel,
 }: {
   level: number;
+  activeGuideDepth?: number | undefined;
   onCommit: (name: string) => void;
   onCancel: () => void;
 }) {
@@ -216,7 +252,7 @@ export function NewFolderRow({
       data-untracked="a draft row, its name field is what you use"
       style={depth(level)}
     >
-      <span className="twisty" data-empty="" aria-hidden="true" />
+      <TreeGuides level={level} activeGuideDepth={activeGuideDepth} />
       <FolderIcon />
       <NameInput label="New folder name" initial="" onCommit={onCommit} onCancel={onCancel} />
     </div>
@@ -224,15 +260,24 @@ export function NewFolderRow({
 }
 
 /** An open folder with nothing in it says so (#231), where its first row would be. */
-export function EmptyFolderRow({ level }: { level: number }) {
+export function EmptyFolderRow({
+  folderId,
+  level,
+  activeGuideDepth,
+}: {
+  folderId: string;
+  level: number;
+  activeGuideDepth?: number | undefined;
+}) {
   return (
     <div
       className="tree-row tree-empty-row"
       style={depth(level)}
       aria-hidden="true"
+      data-empty-folder={folderId}
       data-testid="tree-empty-folder"
     >
-      <span className="twisty" data-empty="" />
+      <TreeGuides level={level} activeGuideDepth={activeGuideDepth} />
       <span className="tree-label">Empty</span>
     </div>
   );
@@ -283,11 +328,13 @@ function NameInput({
   );
 }
 
-const FolderIcon = () => <Icon name="folder" className="tree-icon" />;
+const FolderIcon = () => <Icon name="folder" size={14} className="tree-icon" />;
 /** A note's, a base's or a plugin kind's icon (PEN-296). */
 function RowIcon({ row }: { readonly row: NoteRow }) {
   const registry = usePluginRegistry();
-  return <Icon name={kindIcon(row.base ? 'base' : row.item, registry)} className="tree-icon" />;
+  return (
+    <Icon name={kindIcon(row.base ? 'base' : row.item, registry)} size={14} className="tree-icon" />
+  );
 }
 
 /** A plugin kind's name for a label, “page”, whatever is turned on. */
