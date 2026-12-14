@@ -19,7 +19,6 @@ export const BACKLOG = {
   view: 'All',
   folder: 'Penmoss/Plan/Issues',
   tag: 'penmoss/issue',
-  key: 'PEN',
 };
 
 /** Send feedback's P1–P4 (docs/feedback.md) as the backlog's Priority. */
@@ -48,11 +47,11 @@ const MAX_BODY = 60_000;
 
 /**
  * The backlog note for a GitHub issue. Pure, so it is tested without `gh` or a notebook.
+ * The folder's auto-incrementing `PEN` key counter assigns `file.key` on creation.
  * @param {GitHubIssue} issue
- * @param {number} number the note's PEN number
  * @param {string} [repo] `owner/name`
  */
-export function noteFor(issue, number, repo = BACKLOG.repo) {
+export function noteFor(issue, repo = BACKLOG.repo) {
   const names = (issue.labels ?? [])
     .map((l) => (typeof l === 'string' ? l : (l.name ?? '')).trim().toLowerCase())
     .filter(Boolean);
@@ -64,14 +63,14 @@ export function noteFor(issue, number, repo = BACKLOG.repo) {
   const by = issue.author?.login ? ` by \`${issue.author.login}\`` : '';
   const header = `From GitHub: [${repo}#${issue.number}](${issue.url})${by}. Reply there; this copy doesn't sync.`;
   /** @type {Record<string, string | number>} */
-  const properties = { Number: number, State: 'Triage', Source: issue.url };
+  const properties = { State: 'Triage', Source: issue.url };
   if (kind) properties.Kind = kind;
   const [first] = priorities;
   if (first) properties.Priority = /** @type {string} */ (PRIORITY[first]);
   if (names.includes('in-app feedback')) properties.Labels = 'in-app feedback';
   if (issue.createdAt) properties.Opened = issue.createdAt.slice(0, 10);
   return {
-    title: `${BACKLOG.key}-${number}: ${title.length > MAX_TITLE ? `${title.slice(0, MAX_TITLE - 1)}…` : title}`,
+    title: title.length > MAX_TITLE ? `${title.slice(0, MAX_TITLE - 1)}…` : title,
     markdown: body ? `${header}\n\n---\n\n${body}` : header,
     properties,
   };
@@ -79,7 +78,6 @@ export function noteFor(issue, number, repo = BACKLOG.repo) {
 
 /** How each property is written: `penmoss prop <note> <name> <value> --type <type>`. */
 const TYPES = /** @type {Record<string, string>} */ ({
-  Number: 'number',
   State: 'select',
   Kind: 'select',
   Priority: 'select',
@@ -118,9 +116,8 @@ export function intake({ run, dryRun = false, log = () => {} }) {
       'number,title,body,url,createdAt,author,labels',
     ]),
   );
-  // Every note of the base: the addresses already copied, and the highest number taken.
+  // Every note of the base: the GitHub issue addresses already copied.
   const known = new Set();
-  let highest = 0;
   for (let offset = 0, first = true; ; first = false) {
     const page = JSON.parse(
       penmoss([
@@ -138,19 +135,19 @@ export function intake({ run, dryRun = false, log = () => {} }) {
     );
     for (const row of page.rows) {
       if (typeof row.values.Source === 'string') known.add(row.values.Source);
-      if (typeof row.values.Number === 'number') highest = Math.max(highest, row.values.Number);
     }
     if (!page.next || page.rows.length === 0) break;
     offset = page.next;
   }
-  if (highest === 0) throw new Error("the backlog's All view gave no numbered issue");
   const copied = [];
   for (const issue of [...issues].sort((a, b) => a.number - b.number)) {
     if (known.has(issue.url)) continue;
-    const note = noteFor(issue, ++highest);
-    copied.push(note.title);
-    log(`${dryRun ? 'Would copy' : 'Copying'} ${BACKLOG.repo}#${issue.number} as ${note.title}`);
-    if (dryRun) continue;
+    const note = noteFor(issue);
+    if (dryRun) {
+      copied.push(note.title);
+      log(`Would copy ${BACKLOG.repo}#${issue.number} as ${note.title}`);
+      continue;
+    }
     const made = JSON.parse(
       penmoss(
         [
@@ -169,6 +166,10 @@ export function intake({ run, dryRun = false, log = () => {} }) {
     );
     for (const [name, value] of Object.entries(note.properties))
       penmoss(['prop', made.id, name, String(value), '--type', TYPES[name] ?? 'text', '--no-sync']);
+    const label =
+      typeof made.key === 'string' && made.key ? `${made.key}: ${note.title}` : note.title;
+    copied.push(label);
+    log(`Copied ${BACKLOG.repo}#${issue.number} as ${label}`);
   }
   if (copied.length && !dryRun) run(bin, [...prefix, 'notebook', 'sync', BACKLOG.notebook]);
   return copied;

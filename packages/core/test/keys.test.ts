@@ -16,7 +16,7 @@ import {
 } from '../src/keys';
 import { extractKeyRefs } from '../src/links';
 import { createFrontmatter, readNoteMeta, serializeFrontmatter } from '../src/frontmatter';
-import { baseFilesOf, queryBase } from '../src/bases';
+import { baseFilesOf, queryBase, queryJson } from '../src/bases';
 
 describe('note keys', () => {
   it('validates and normalises prefixes and keys', () => {
@@ -194,5 +194,27 @@ describe('note keys', () => {
       files,
     });
     expect(res?.rows.map((r) => r.values['file.key'])).toEqual(['PEN-2', 'PEN-10']);
+
+    // Board/cards views that omit file.key from `order` still emit `key` on QueryJson rows so
+    // Android, CLI and MCP render inline key chips identically to the web client.
+    const board = queryBase({
+      base: {
+        properties: {},
+        formulas: {},
+        summaries: {},
+        views: [
+          {
+            id: 'v2',
+            type: 'kanban',
+            name: 'Board',
+            order: ['file.name'],
+            sort: [{ property: 'file.key', direction: 'ASC' }],
+            summaries: {},
+          },
+        ],
+      },
+      files,
+    });
+    expect(queryJson(board!).rows.map((r) => r.key)).toEqual(['PEN-2', 'PEN-10']);
   });
 });

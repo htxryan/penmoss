@@ -3,9 +3,11 @@ package app.penmoss.ui.bases
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -77,11 +79,20 @@ internal fun choiceOptions(reply: BaseScreenReply, id: String): List<PropertyOpt
 @Composable
 internal fun CellValue(reply: BaseScreenReply, row: BaseQueryRow, id: String, modifier: Modifier = Modifier, maxLines: Int = 1) {
     if (isNameColumn(id)) {
-        Text(rowTitle(reply, row), modifier, style = MaterialTheme.roles.rowLabel, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
+        val inlineKey = row.key?.takeIf { it.isNotEmpty() }
+            ?.takeIf { reply.columns.none { col -> col.id == "file.key" } }
+        if (inlineKey != null) {
+            Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                KeyChip(inlineKey)
+                Text(rowTitle(reply, row), style = MaterialTheme.roles.rowLabel, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
+            }
+        } else {
+            Text(rowTitle(reply, row), modifier, style = MaterialTheme.roles.rowLabel, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
+        }
         return
     }
     if (id == "file.key") {
-        val text = displayText(row.values[id])
+        val text = row.key?.takeIf { it.isNotEmpty() } ?: displayText(row.values[id])
         if (text.isNotEmpty()) KeyChip(text, modifier)
         return
     }

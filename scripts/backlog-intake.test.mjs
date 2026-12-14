@@ -19,15 +19,13 @@ describe('the note for a GitHub issue', () => {
   it('links back, and carries the kind, priority and label Send feedback gave it', () => {
     const note = noteFor(
       issue(412, { labels: [{ name: 'in-app feedback' }, { name: 'Bug' }, 'P4', { name: 'P2' }] }),
-      342,
     );
-    assert.equal(note.title, 'PEN-342: Issue 412');
+    assert.equal(note.title, 'Issue 412');
     assert.equal(
       note.markdown,
       "From GitHub: [htxryan/penmoss#412](https://github.com/htxryan/penmoss/issues/412) by `someone`. Reply there; this copy doesn't sync.\n\n---\n\nIt broke.",
     );
     assert.deepEqual(note.properties, {
-      Number: 342,
       State: 'Triage',
       Source: 'https://github.com/htxryan/penmoss/issues/412',
       Kind: 'Bug',
@@ -39,12 +37,12 @@ describe('the note for a GitHub issue', () => {
   });
 
   it('copes with no body, no labels, no title and a very long one', () => {
-    const bare = noteFor(issue(7, { body: null, title: '  ', author: null }), 5);
-    assert.equal(bare.title, 'PEN-5: GitHub issue #7');
+    const bare = noteFor(issue(7, { body: null, title: '  ', author: null }));
+    assert.equal(bare.title, 'GitHub issue #7');
     assert.match(bare.markdown, /^From GitHub: \[htxryan\/penmoss#7\]\([^)]+\)\. Reply there/);
-    assert.deepEqual(Object.keys(bare.properties), ['Number', 'State', 'Source', 'Opened']);
-    const long = noteFor(issue(8, { title: 'x'.repeat(400), body: 'y'.repeat(70_000) }), 6);
-    assert.equal(long.title.length, 'PEN-6: '.length + 250);
+    assert.deepEqual(Object.keys(bare.properties), ['State', 'Source', 'Opened']);
+    const long = noteFor(issue(8, { title: 'x'.repeat(400), body: 'y'.repeat(70_000) }));
+    assert.equal(long.title.length, 250);
     assert.match(long.markdown, /…\(cut; the rest is on GitHub\)$/);
   });
 });
@@ -61,23 +59,28 @@ describe('copying the open issues', () => {
       const command = args.slice(BACKLOG.cli.length - 1);
       if (command[0] === 'base') return JSON.stringify({ rows, next: null });
       writes.push(input === undefined ? command : [...command, input]);
-      return command[0] === 'new' ? JSON.stringify({ id: `note-${++made}` }) : '{}';
+      return command[0] === 'new'
+        ? JSON.stringify({ id: `note-${++made}`, key: `PEN-${341 + made}` })
+        : '{}';
     };
     return { run, writes };
   };
   const rows = [
-    { values: { Number: 340, Source: 'https://github.com/htxryan/penmoss/issues/58' } },
-    { values: { Number: 341, Source: null } },
+    {
+      key: 'PEN-340',
+      values: { 'file.key': 'PEN-340', Source: 'https://github.com/htxryan/penmoss/issues/58' },
+    },
+    { key: 'PEN-341', values: { 'file.key': 'PEN-341', Source: null } },
   ];
 
-  it('copies what the backlog lacks, oldest first, numbered after its highest, then syncs once', () => {
+  it('copies what the backlog lacks, oldest first, using the folder key counter, then syncs once', () => {
     const { run, writes } = fake([issue(90, { labels: ['bug'] }), issue(58), issue(77)], rows);
     assert.deepEqual(intake({ run }), ['PEN-342: Issue 77', 'PEN-343: Issue 90']);
     assert.deepEqual(
       writes.filter((w) => w[0] === 'new').map((w) => w.slice(0, 2)),
       [
-        ['new', 'PEN-342: Issue 77'],
-        ['new', 'PEN-343: Issue 90'],
+        ['new', 'Issue 77'],
+        ['new', 'Issue 90'],
       ],
     );
     assert.deepEqual(writes[0]?.slice(2, 9), [
@@ -100,7 +103,7 @@ describe('copying the open issues', () => {
     assert.deepEqual(intake({ run: again.run }), []);
     assert.deepEqual(again.writes, []);
     const dry = fake([issue(77)], rows);
-    assert.deepEqual(intake({ run: dry.run, dryRun: true }), ['PEN-342: Issue 77']);
+    assert.deepEqual(intake({ run: dry.run, dryRun: true }), ['Issue 77']);
     assert.deepEqual(dry.writes, []);
   });
 });

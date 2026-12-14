@@ -458,6 +458,8 @@ const RICH_TYPES = new Set<TypeName>([
 interface QueryJsonRow {
   readonly id: string;
   readonly path: string;
+  /** Sequential note key (e.g. `PEN-342`), always present on keyed rows even when `file.key` is not a visible column. */
+  readonly key?: string;
   readonly values: Readonly<Record<string, PropertyValue>>;
   /** The type of each cell whose JSON is text standing for more (a date, a link …). */
   readonly types?: Readonly<Record<string, TypeName>>;
@@ -533,6 +535,7 @@ export function queryJson(
       return {
         id: row.id,
         path: row.file.path,
+        ...(row.file.key ? { key: row.file.key } : {}),
         values,
         ...(types ? { types } : {}),
         ...(row.errors ? { errors: row.errors } : {}),

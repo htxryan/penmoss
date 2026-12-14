@@ -274,7 +274,7 @@ private fun BoardCard(
                     .clickable(role = Role.Button, onClick = trackedClick("base.board.open", onOpen))
                     .padding(start = 12.dp, top = 10.dp, bottom = 10.dp),
             ) {
-                val keyText = if ("file.key" !in fields) displayText(row.values["file.key"]) else ""
+                val keyText = if ("file.key" !in fields) row.key?.takeIf { it.isNotEmpty() } ?: displayText(row.values["file.key"]) else ""
                 if (keyText.isNotEmpty()) {
                     KeyChip(keyText, Modifier.padding(bottom = 4.dp))
                 }
