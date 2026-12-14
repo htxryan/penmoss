@@ -122,6 +122,20 @@ test('Quick Access shows with no pins; a note dragged in from Notebooks or Recen
   await unpinAll();
   await expect(section).toBeVisible();
   await expect(section.getByTestId('quick-access-empty')).toBeVisible();
+
+  // Dragging multiple selected notes from Notebooks pins all of them in tree order.
+  const c = await newNote(page, `Drag Pin C ${RUN}`, 'C.');
+  const rowA = page.locator(`[role="treeitem"][data-key="note:${a}"]`);
+  const rowC = page.locator(`[role="treeitem"][data-key="note:${c}"]`);
+  await rowA.scrollIntoViewIfNeeded();
+  await rowA.click();
+  await rowC.click({ modifiers: ['Shift'] });
+  await rowA.dragTo(section.locator('.sb-section-head'));
+  await expect.poll(() => last(3)).toEqual([a, b, c]);
+
+  await unpinAll();
+  await expect(section).toBeVisible();
+  await expect(section.getByTestId('quick-access-empty')).toBeVisible();
   await expect
     .poll(async () => ((await storedSetting(page, 'quickAccess.notes')) ?? []) as string[], {
       timeout: 15_000,

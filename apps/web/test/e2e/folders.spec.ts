@@ -161,27 +161,18 @@ test('nested folders: create, reorder, sort, refuse a loop, and sync to a second
   await page.keyboard.press('ArrowRight');
   await expect(work).toHaveAttribute('aria-expanded', 'true');
 
-  // A folder cannot move into its own subfolder: refused with a message, nothing changes.
+  // A folder cannot move into its own subfolder: blocked in real time during dragover with no
+  // fake drop highlight, and nothing moves.
   await inView(projects, work);
-  await projects.dragTo(work);
-  await expect(page.getByTestId('tree-message')).toHaveText(
-    'A folder cannot move into itself or one of its subfolders.',
-  );
-  await expect(page.getByTestId('tree-message')).toBeInViewport();
-  // The whole notice shows, never squeezed by the tree's rows (B7).
-  const squeezed = await page
-    .getByTestId('tree-message')
-    .evaluate((element) => element.scrollHeight > element.clientHeight + 1);
-  expect(squeezed, 'the refusal is cut off').toBe(false);
+  const pBox = (await projects.boundingBox())!;
+  const wBox = (await work.boundingBox())!;
+  await page.mouse.move(pBox.x + pBox.width / 2, pBox.y + pBox.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(wBox.x + wBox.width / 2, wBox.y + wBox.height / 2, { steps: 10 });
+  await expect(work).not.toHaveAttribute('data-drop');
+  await page.mouse.up();
+  await expect(projects).toHaveAttribute('aria-level', '1');
   await expect(work).toHaveAttribute('aria-level', '2');
-  // It stays 6 s over the sidebar's last rows, and never takes a pointer meant for them (A558).
-  const message = await page.getByTestId('tree-message').boundingBox();
-  if (!message) throw new Error('The refusal is not visible');
-  const hit = await page.evaluate(
-    ({ x, y }) => document.elementFromPoint(x, y)?.closest('[data-testid="tree-message"]') !== null,
-    { x: message.x + message.width / 2, y: message.y + message.height / 2 },
-  );
-  expect(hit, 'the refusal takes the pointer').toBe(false);
 
   const other = await anotherMac(browser, { remote: seeded(notebook).remote });
   try {
@@ -227,6 +218,20 @@ test('nested folders: create, reorder, sort, refuse a loop, and sync to a second
     await item(page, name('Charlie')).focus();
     await page.keyboard.press('Alt+ArrowUp');
     await expect(page.getByTestId('tree-message')).toContainText('Switch it to Manual to reorder');
+    await expect(page.getByTestId('tree-message')).toBeInViewport();
+    // The whole notice shows, never squeezed by the tree's rows (B7), and lets pointer events through (A558).
+    const squeezed = await page
+      .getByTestId('tree-message')
+      .evaluate((element) => element.scrollHeight > element.clientHeight + 1);
+    expect(squeezed, 'the refusal is cut off').toBe(false);
+    const message = await page.getByTestId('tree-message').boundingBox();
+    if (!message) throw new Error('The refusal is not visible');
+    const hit = await page.evaluate(
+      ({ x, y }) =>
+        document.elementFromPoint(x, y)?.closest('[data-testid="tree-message"]') !== null,
+      { x: message.x + message.width / 2, y: message.y + message.height / 2 },
+    );
+    expect(hit, 'the refusal takes the pointer').toBe(false);
 
     // Modified: the note edited last comes first.
     await chooseSort(page, sort, 'modified');
@@ -724,25 +729,198 @@ test.describe('in Personal, with nested folders', () => {
     await expect(row(page, 'In Deep')).toBeHidden();
     await deep.locator('.twisty').click();
 
-    // Each level is indented 12 px (A1796): a folder's rows, chevrons and icons alike, one step
-    // in from it, and a note's icon one step in from its folder's.
+    // Compact 24 px desktop row height, 12 px indent step per level, VS Code alignment (file icon
+    // sits in the same column as a sibling folder's chevron, right beside its parent's guide line),
+    // and visible vertical indent guide lines aligned under each ancestor's twisty chevron.
+    expect((await penmoss.boundingBox())!.height).toBeCloseTo(24, 0);
+    expect((await row(page, 'In Deep').boundingBox())!.height).toBeCloseTo(24, 0);
+
     const centre = async (locator: ReturnType<typeof row>, part: string) => {
       const found = (await locator.locator(part).first().boundingBox())!;
       return found.x + found.width / 2;
     };
-    const step =
-      (await centre(row(page, 'In Deep'), '.tree-icon')) - (await centre(deep, '.tree-icon'));
+    const leftEdge = async (locator: ReturnType<typeof row>, part: string) =>
+      (await locator.locator(part).first().boundingBox())!.x;
+    const step = (await centre(work, '.twisty')) - (await centre(penmoss, '.twisty'));
     expect(step).toBeCloseTo(12, 0);
-    expect(await centre(work, '.twisty')).toBeCloseTo((await centre(penmoss, '.twisty')) + step, 0);
     expect(await centre(deep, '.tree-icon')).toBeCloseTo(
       (await centre(work, '.tree-icon')) + step,
       0,
     );
-    expect(await centre(row(page, 'Penmoss Feedback'), '.tree-icon')).toBeCloseTo(
-      (await centre(penmoss, '.tree-icon')) + step,
+    // VS Code alignment: child note's icon aligns directly with sibling folder's chevron, and notes
+    // step 12 px per depth level (depth 3 vs depth 1 = 24 px).
+    expect(await leftEdge(row(page, 'Penmoss Feedback'), '.tree-icon')).toBeCloseTo(
+      await leftEdge(work, '.twisty'),
       0,
     );
+    expect(await leftEdge(row(page, 'In Deep'), '.tree-icon')).toBeCloseTo(
+      (await leftEdge(row(page, 'Penmoss Feedback'), '.tree-icon')) + step * 2,
+      0,
+    );
+    // Vertical indent guides: 0 at depth 0, 1 at depth 1, 3 at depth 3, centred under ancestor twisties.
+    await expect(penmoss.locator('.tree-guide')).toHaveCount(0);
+    await expect(work.locator('.tree-guide')).toHaveCount(1);
+    await expect(row(page, 'Penmoss Feedback').locator('.tree-guide')).toHaveCount(1);
+    await expect(row(page, 'In Deep').locator('.tree-guide')).toHaveCount(3);
+    const firstGuide = (await row(page, 'In Deep').locator('.tree-guide').nth(0).boundingBox())!;
+    expect(firstGuide.x).toBeCloseTo(await centre(penmoss, '.twisty'), 1);
+    // Opening a note inside Deep activates Deep's vertical indent guide (depth index 2).
+    await row(page, 'In Deep').click();
+    await expect(row(page, 'In Deep').locator('.tree-guide').nth(2)).toHaveAttribute(
+      'data-active',
+      'true',
+    );
     if (SHOTS) await page.locator('.sidebar').screenshot({ path: `${SHOTS}/nested-folders.png` });
+    expect(errors).toEqual([]);
+  });
+
+  test('drag over Empty folder row drops inside it; spring-loaded hover expands collapsed folders', async ({
+    page,
+  }) => {
+    const errors = collectErrors(page);
+    await page.setViewportSize({ width: 1280, height: 860 });
+    await page.goto('/');
+    await expect(tree(page)).toBeVisible();
+
+    const penmoss = row(page, 'Penmoss');
+    await penmoss.locator('.twisty').click();
+    const archive = row(page, 'Feedback Archive');
+    await archive.locator('.twisty').click();
+    const emptyRow = tree(page).getByTestId('tree-empty-folder');
+    await expect(emptyRow).toBeVisible();
+
+    // Dragging "Links" onto the "Empty" row highlights Feedback Archive and files Links inside it.
+    const links = row(page, 'Links');
+    await links.dragTo(emptyRow);
+    await expect(row(page, 'Links')).toHaveAttribute('aria-level', '3');
+    await expect(emptyRow).toHaveCount(0);
+
+    // Collapse Work and hover Links over it for ~600 ms: Work spring-loads open automatically.
+    const work = row(page, 'Work');
+    await expect(work).toHaveAttribute('aria-expanded', 'false');
+    const fromBox = (await row(page, 'Links').boundingBox())!;
+    const workBox = (await work.boundingBox())!;
+    await page.mouse.move(fromBox.x + fromBox.width / 2, fromBox.y + fromBox.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(workBox.x + workBox.width / 2, workBox.y + workBox.height / 2, {
+      steps: 8,
+    });
+    await expect(work).toHaveAttribute('data-drop', 'inside');
+    await expect(work).toHaveAttribute('aria-expanded', 'true', { timeout: 2_000 });
+    await page.mouse.up();
+    expect(errors).toEqual([]);
+  });
+
+  test('non-Manual folder highlights parent instead of note edges, and cross-notebook drag moves items', async ({
+    page,
+    host,
+  }) => {
+    test.setTimeout(90_000);
+    const errors = collectErrors(page);
+    await host.seed({ name: 'Work', folders: ['Inbox'] });
+    await page.setViewportSize({ width: 1280, height: 860 });
+    await page.goto('/');
+    const personalTree = notebookTree(page, 'Personal');
+    const workTree = notebookTree(page, 'Work');
+    await expect(personalTree.getByRole('treeitem', { name: 'Penmoss', exact: true })).toBeVisible({
+      timeout: 30_000,
+    });
+    await expect(workTree.getByRole('treeitem', { name: 'Inbox', exact: true })).toBeVisible({
+      timeout: 30_000,
+    });
+
+    // Open Penmoss and sort it A–Z.
+    const penmoss = personalTree.getByRole('treeitem', { name: 'Penmoss', exact: true });
+    await penmoss.click();
+    await expect(penmoss).toHaveAttribute('aria-expanded', 'true');
+    const personalSection = section(page, 'Personal');
+    await personalSection.locator('.sb-section-head').hover();
+    await personalSection.getByTestId('notebook-more').click();
+    await page.getByRole('menuitem', { name: 'Sort Order…' }).click();
+    await page.getByRole('menuitemradio', { name: 'A–Z', exact: true }).click();
+
+    // Dragging "Links" (from root) over "Penmoss Feedback" (inside A–Z folder Penmoss) highlights
+    // Penmoss (inside) — never a before/after bar on Penmoss Feedback.
+    const links = personalTree.getByRole('treeitem', { name: 'Links', exact: true });
+    const feedback = personalTree.getByRole('treeitem', { name: 'Penmoss Feedback', exact: true });
+    const lBox = (await links.boundingBox())!;
+    const fBox = (await feedback.boundingBox())!;
+    await page.mouse.move(lBox.x + lBox.width / 2, lBox.y + lBox.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(fBox.x + fBox.width / 2, fBox.y + 3, { steps: 8 });
+    await expect(feedback).not.toHaveAttribute('data-drop');
+    await expect(penmoss).toHaveAttribute('data-drop', 'inside');
+    await page.mouse.up();
+    await expect(links).toHaveAttribute('aria-level', '2');
+
+    // Cross-notebook drag: drag "Links" from Personal into Work's "Inbox" folder.
+    const linksNow = (await links.boundingBox())!;
+    await page.mouse.move(linksNow.x + linksNow.width / 2, linksNow.y + linksNow.height / 2);
+    await page.mouse.down();
+    // Cross the drag threshold so dragstart fires and data-tree-dragging layout settles first.
+    await page.mouse.move(
+      linksNow.x + linksNow.width / 2 + 12,
+      linksNow.y + linksNow.height / 2 + 12,
+      { steps: 6 },
+    );
+    await expect(personalTree).toHaveAttribute('data-tree-dragging', 'true');
+    await expect(links).toHaveAttribute('data-dragging', 'true');
+    const inbox = workTree.getByRole('treeitem', { name: 'Inbox', exact: true });
+    const iBox = (await inbox.boundingBox())!;
+    await page.mouse.move(iBox.x + iBox.width / 2, iBox.y + iBox.height / 2, { steps: 10 });
+    await page.mouse.move(iBox.x + iBox.width / 2 + 1, iBox.y + iBox.height / 2);
+    await expect(inbox).toHaveAttribute('data-drop', 'inside');
+    await page.mouse.up();
+    await expect(workTree.getByRole('treeitem', { name: 'Links', exact: true })).toHaveAttribute(
+      'aria-level',
+      '2',
+      { timeout: 15_000 },
+    );
+    await expect(personalTree.getByRole('treeitem', { name: 'Links', exact: true })).toHaveCount(0);
+
+    // Multi-select folders + Escape clears pickedFolders, and dragging mixed folder + note moves both.
+    const feedbackArchive = personalTree.getByRole('treeitem', {
+      name: 'Feedback Archive',
+      exact: true,
+    });
+    const workFolder = personalTree.getByRole('treeitem', { name: 'Work', exact: true });
+    const toggleMod = process.platform === 'darwin' ? 'Meta' : 'Control';
+    await feedbackArchive.click({ modifiers: [toggleMod] });
+    await workFolder.click({ modifiers: [toggleMod] });
+    await expect(feedbackArchive).toHaveAttribute('data-picked', '');
+    await expect(workFolder).toHaveAttribute('data-picked', '');
+    await workFolder.focus();
+    await page.keyboard.press('Escape');
+    await expect(feedbackArchive).not.toHaveAttribute('data-picked');
+    await expect(workFolder).not.toHaveAttribute('data-picked');
+
+    // Pick both folders AND a sibling note inside Penmoss, then drag them together to top level.
+    const feedbackNote = personalTree.getByRole('treeitem', {
+      name: 'Penmoss Feedback',
+      exact: true,
+    });
+    await feedbackArchive.click({ modifiers: [toggleMod] });
+    await workFolder.click({ modifiers: [toggleMod] });
+    await feedbackNote.click({ modifiers: [toggleMod] });
+    await expect(feedbackNote).toHaveAttribute('aria-selected', 'true');
+    const wNow = (await workFolder.boundingBox())!;
+    await page.mouse.move(wNow.x + wNow.width / 2, wNow.y + wNow.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(wNow.x + wNow.width / 2 + 12, wNow.y + wNow.height / 2 + 12, {
+      steps: 6,
+    });
+    await expect(feedbackArchive).toHaveAttribute('data-dragging', 'true');
+    await expect(workFolder).toHaveAttribute('data-dragging', 'true');
+    await expect(feedbackNote).toHaveAttribute('data-dragging', 'true');
+    const rootDrop = personalTree.getByTestId('tree-root-drop');
+    const rBox = (await rootDrop.boundingBox())!;
+    await page.mouse.move(rBox.x + rBox.width / 2, rBox.y + rBox.height / 2, { steps: 8 });
+    await page.mouse.move(rBox.x + rBox.width / 2 + 1, rBox.y + rBox.height / 2);
+    await expect(personalTree).toHaveAttribute('data-drop', 'inside');
+    await page.mouse.up();
+    await expect(feedbackArchive).toHaveAttribute('aria-level', '1');
+    await expect(workFolder).toHaveAttribute('aria-level', '1');
+    await expect(feedbackNote).toHaveAttribute('aria-level', '1');
     expect(errors).toEqual([]);
   });
 });

@@ -87,6 +87,14 @@ class EditorStore(
     /** The title the editor shows, so the lists follow typing before the server re-indexes. */
     suspend fun setLocalTitle(noteId: String, title: String) = notes.updateTitle(noteId, title)
 
+    /**
+     * A base or plugin item opened while Room still holds `note`: writes its real kind so the
+     * route switches straight to its screen instead of leaving a blank Markdown editor.
+     */
+    suspend fun repairKindFromNote(noteId: String, kind: String) {
+        if (kind == BASE_KIND || isPluginKind(kind)) notes.repairKindFromNote(noteId, kind)
+    }
+
     suspend fun note(noteId: String): NoteEntity? = notes.note(noteId)
 
     /** The held notes' ids that end with [end] (PEN-69: two notes a short reference could name). */

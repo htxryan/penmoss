@@ -13,6 +13,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -89,9 +90,31 @@ class BaseStoreTest {
     }
 
     @Test
+    fun theTreeNamesPluginItemsAndRepairsLegacyNoteRows() = runTest {
+        db.settings().put(SettingEntity("treeHash", "h-legacy"))
+        db.notes().insertIgnore(NoteEntity("plan", title = "Plan", clock = 5))
+        // A build upgrading from one whose saveTree dropped plugin kinds re-reads the tree once.
+        assertNull(store.treeHash())
+        store.saveTree(
+            SyncTree(
+                hash = "h-legacy",
+                folders = listOf(TreeFolder("plans", "Plans", position = "a0")),
+                notes = listOf(
+                    TreeNote("plan", "plans", "a0", kind = "app.penmoss.pages/page"),
+                    TreeNote("fresh", "plans", "a1", kind = "app.penmoss.pages/page"),
+                ),
+            ),
+        )
+        assertEquals("app.penmoss.pages/page", db.notes().note("plan")?.kind)
+        assertEquals("app.penmoss.pages/page", db.notes().note("fresh")?.kind)
+        assertEquals("h-legacy", store.treeHash())
+    }
+
+    @Test
     fun onlyKnownKindsLand() {
         assertEquals("base", noteKind("base"))
         assertEquals("daily", noteKind("daily"))
+        assertEquals("app.penmoss.pages/page", noteKind("app.penmoss.pages/page"))
         assertEquals("note", noteKind("canvas"))
         assertEquals("note", noteKind(null))
     }

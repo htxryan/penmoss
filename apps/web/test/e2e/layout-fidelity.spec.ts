@@ -38,20 +38,22 @@ test('every section title on the same columns and height, its tools never moving
     expect(new Set(before.map((each) => each[key][0])).size, key).toBe(1);
   }
   expect(new Set(before.map((each) => each.head[3])).size).toBe(1);
-  // The rows under them start where the names do: Recent's icons, the tree's, Tags' #, the month.
+  // The rows under them start where the names do: Recent's icons, Tags' #, the month.
+  // The compact tree aligns its top-level folder chevrons directly on the section chevron column.
   const nameX = before[0]!.name[0]!;
+  const chevronX = before[0]!.chevron[0]!;
   const starts = await page.evaluate(() =>
-    [
-      '.sb-recent .sb-item svg',
-      '.sb-notebooks-body .tree-row .tree-icon',
-      '.tag-row .tag-hash',
-      '.calendar-month',
-    ].flatMap((selector) => {
+    ['.sb-recent .sb-item svg', '.tag-row .tag-hash', '.calendar-month'].flatMap((selector) => {
       const found = document.querySelector(selector);
       return found ? [found.getBoundingClientRect().x] : [];
     }),
   );
   for (const x of starts) expect(Math.abs(x - nameX)).toBeLessThan(1);
+  const treeChevronX = await page.evaluate(() => {
+    const found = document.querySelector('.sb-notebooks-body .tree-row .twisty svg');
+    return found ? found.getBoundingClientRect().x : null;
+  });
+  if (treeChevronX !== null) expect(Math.abs(treeChevronX - chevronX)).toBeLessThan(1);
   // Hovering a title shows its tools at the row's end, and nothing moves.
   for (const { section } of before) {
     await page.mouse.move(800, 500);

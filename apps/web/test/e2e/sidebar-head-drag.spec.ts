@@ -90,7 +90,9 @@ test('the sidebar head drags the window with the tree scrolled under it', async 
   );
 });
 
-test('one level of the tree is 12 px', async ({ page }) => {
+test('one level of the tree is 12 px, rows are compact 24 px, and indent guides show', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/');
   const tree = page.getByRole('tree', { name: 'Folders and notes' });
@@ -100,9 +102,37 @@ test('one level of the tree is 12 px', async ({ page }) => {
   const systems = tree.getByRole('treeitem', { name: 'Systems', exact: true });
   await systems.locator('.twisty').click();
   const foraging = tree.getByRole('treeitem', { name: 'Foraging' });
+  const topNote = tree.getByRole('treeitem', { name: 'Row 000' });
   await expect(foraging).toBeVisible();
-  const iconX = async (row: typeof plan) =>
-    (await row.locator('.tree-icon').first().boundingBox())!.x;
-  expect(await iconX(systems)).toBeCloseTo((await iconX(plan)) + 12, 0);
-  expect(await iconX(foraging)).toBeCloseTo((await iconX(systems)) + 12, 0);
+
+  // Desktop tree rows are compact 24 px.
+  expect((await plan.boundingBox())!.height).toBeCloseTo(24, 0);
+  expect((await foraging.boundingBox())!.height).toBeCloseTo(24, 0);
+
+  const centreX = async (row: typeof plan, part: string) => {
+    const found = (await row.locator(part).first().boundingBox())!;
+    return found.x + found.width / 2;
+  };
+  // Folders indent 12 px per level; notes align with a sibling folder's twisty (VS Code style,
+  // measured by centre so the twisty's 120 ms rotation transition never skews its left edge)
+  // and also step 12 px per level.
+  expect(await centreX(systems, '.tree-icon')).toBeCloseTo(
+    (await centreX(plan, '.tree-icon')) + 12,
+    0,
+  );
+  expect(await centreX(systems, '.twisty')).toBeCloseTo((await centreX(plan, '.twisty')) + 12, 0);
+  expect(await centreX(foraging, '.tree-icon')).toBeCloseTo(
+    (await centreX(systems, '.twisty')) + 12,
+    0,
+  );
+  expect(await centreX(foraging, '.tree-icon')).toBeCloseTo(
+    (await centreX(topNote, '.tree-icon')) + 24,
+    0,
+  );
+
+  // Vertical indent guides show at each ancestor level (0 on top level, 1 on depth 1, 2 on depth 2).
+  await expect(plan.locator('.tree-guide')).toHaveCount(0);
+  await expect(systems.locator('.tree-guide')).toHaveCount(1);
+  await expect(foraging.locator('.tree-guide')).toHaveCount(2);
+  await expect(foraging.locator('.tree-guide').first()).toBeVisible();
 });

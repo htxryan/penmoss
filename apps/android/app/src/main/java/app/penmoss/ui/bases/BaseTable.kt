@@ -3,6 +3,7 @@ package app.penmoss.ui.bases
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -24,6 +25,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -31,9 +34,15 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -42,6 +51,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.penmoss.analytics.trackedClick
+import app.penmoss.engine.api.BaseChanges
 import app.penmoss.engine.api.BaseQueryRow
 import app.penmoss.engine.api.BaseScreenReply
 import app.penmoss.engine.api.BaseViewSpec
@@ -66,6 +76,14 @@ internal fun hasColumnFilter(reply: BaseScreenReply, id: String): Boolean {
     val tree = reply.filters.view
     val bare = noteProperty(id) ?: id
     return tree.mode == "all" && tree.items.orEmpty().any { it.kind == "condition" && (noteProperty(it.property.orEmpty()) ?: it.property) == bare }
+}
+
+/** The view's column order with [id] hidden (A1892), never leaving no columns. */
+internal fun hideColumnOrder(reply: BaseScreenReply, view: BaseViewSpec, id: String): List<String> {
+    val current = view.order.ifEmpty { reply.columns.map { it.id } }
+    val target = noteProperty(id)
+    val next = current.filter { each -> each != id && (target == null || noteProperty(each) != target) }
+    return next.ifEmpty { listOf("file.name") }
 }
 
 /**
@@ -134,7 +152,7 @@ private fun TableRow(reply: BaseScreenReply, across: ScrollState, header: Boolea
     }
 }
 
-/** A header: the column's name sorting by it (an arrow, and its place among several sorts), and its filter button. */
+/** A header: tapping its name sorts, long-pressing offers Hide Column (A1892), and the filter button opens its filter. */
 @Composable
 private fun HeaderCell(state: BaseScreenState, reply: BaseScreenReply, view: BaseViewSpec, id: String, onSheet: (BaseSheet) -> Unit) {
     val label = reply.columns.firstOrNull { it.id == id }?.label ?: id
@@ -143,22 +161,48 @@ private fun HeaderCell(state: BaseScreenState, reply: BaseScreenReply, view: Bas
     val property = reply.property(id)
     val words = property?.directions ?: listOf("A to Z", "Z to A")
     val said = sort?.let { if (it.direction == "ASC") words[0] else words[1] }
+    var menu by remember { mutableStateOf(false) }
+    val haptics = LocalHapticFeedback.current
+    val canHide = !isNameColumn(id) && reply.columns.size > 1
     Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-        Row(
-            Modifier
-                .weight(1f)
-                .heightIn(min = 44.dp)
-                .clickable(role = Role.Button, onClick = trackedClick("base.column.sort") { state.change(app.penmoss.engine.api.BaseChanges.sortColumn(view.id, id)) })
-                .semantics { contentDescription = "Sort by $label" + (said?.let { ", sorted $it" } ?: "") }
-                .padding(start = 12.dp)
-                .testTag("baseSort-$id"),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (property?.source == "formula") Text("ƒx ", style = MaterialTheme.roles.meta, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(label, style = MaterialTheme.roles.listHead, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-            if (sort != null) {
-                Icon(if (sort.direction == "ASC") Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown, contentDescription = null, Modifier.padding(start = 2.dp).size(14.dp))
-                if (view.sort.size > 1) Text("${at + 1}", style = MaterialTheme.roles.meta)
+        Box(Modifier.weight(1f)) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 44.dp)
+                    .combinedClickable(
+                        role = Role.Button,
+                        onClickLabel = "Sort",
+                        onLongClickLabel = "Column Options",
+                        onClick = trackedClick("base.column.sort") { state.change(BaseChanges.sortColumn(view.id, id)) },
+                        onLongClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            menu = true
+                        },
+                    )
+                    .semantics { contentDescription = "Sort by $label" + (said?.let { ", sorted $it" } ?: "") }
+                    .padding(start = 12.dp)
+                    .testTag("baseSort-$id"),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (property?.source == "formula") Text("ƒx ", style = MaterialTheme.roles.meta, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(label, style = MaterialTheme.roles.listHead, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                if (sort != null) {
+                    Icon(if (sort.direction == "ASC") Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown, contentDescription = null, Modifier.padding(start = 2.dp).size(14.dp))
+                    if (view.sort.size > 1) Text("${at + 1}", style = MaterialTheme.roles.meta)
+                }
+            }
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                DropdownMenuItem(
+                    text = { Text("Hide Column") },
+                    leadingIcon = { Icon(EyeOffIcon, contentDescription = null, Modifier.size(18.dp)) },
+                    enabled = canHide,
+                    onClick = trackedClick("base.column.hide") {
+                        menu = false
+                        state.change(BaseChanges.setView(view.id, "order", BaseChanges.strings(hideColumnOrder(reply, view, id))))
+                    },
+                    modifier = Modifier.testTag("baseColumnHide-$id"),
+                )
             }
         }
         val lit = hasColumnFilter(reply, id)

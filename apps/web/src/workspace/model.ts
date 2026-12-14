@@ -241,7 +241,7 @@ export function revealFolders(
 }
 
 /** The folder an item shows in (null: top level, or unknown). */
-function parentOf(tree: WorkspaceTree, item: ItemRef): string | null {
+export function parentOf(tree: WorkspaceTree, item: ItemRef): string | null {
   if (item.kind === 'folder') return tree.byId.get(item.id)?.effectiveParentId ?? null;
   const inRoot = tree.notes.some((note) => note.id === item.id);
   if (inRoot) return null;
@@ -398,15 +398,55 @@ export function nameClash(tree: WorkspaceTree, plan: MovePlan): FolderNode | nul
   );
 }
 
-/** `ids` in the order the tree shows them, folder by folder; ids not in it are left out. */
+/** Whether `folderId` is `targetParentId` or an ancestor of it. */
+export function isFolderDescendant(
+  tree: WorkspaceTree,
+  targetParentId: string | null,
+  folderId: string,
+): boolean {
+  return isWithin([...tree.byId.values()], targetParentId, folderId);
+}
+
+/** `ids` in the order the tree shows them (respecting `together`), depth first; ids not in it are left out. */
 export function notesInTreeOrder(tree: WorkspaceTree, ids: readonly string[]): string[] {
   const wanted = new Set(ids);
   const found: string[] = [];
-  const walk = (folder: Pick<FolderNode, 'folders' | 'notes'>) => {
-    for (const child of folder.folders) walk(child);
-    for (const note of folder.notes) if (wanted.has(note.id)) found.push(note.id);
+  const walk = (folderId: string | null) => {
+    for (const child of childrenOf(tree, folderId)) {
+      if (child.kind === 'folder') walk(child.id);
+      else if (wanted.has(child.id)) found.push(child.id);
+    }
   };
-  walk(tree);
+  walk(null);
+  return found;
+}
+
+/**
+ * `items` in the order the tree shows them (respecting `together`), depth first, with redundant
+ * descendants removed: if a folder is selected, any selected subfolder or note inside it moves
+ * with the folder and is not listed separately.
+ */
+export function itemsInTreeOrder(tree: WorkspaceTree, items: readonly ItemRef[]): ItemRef[] {
+  const wantedFolders = new Set(
+    items.filter((item) => item.kind === 'folder').map((item) => item.id),
+  );
+  const wantedNotes = new Set(items.filter((item) => item.kind === 'note').map((item) => item.id));
+  const found: ItemRef[] = [];
+  const walk = (folderId: string | null) => {
+    for (const child of childrenOf(tree, folderId)) {
+      if (child.kind === 'folder') {
+        if (wantedFolders.has(child.id)) {
+          found.push({ kind: 'folder', id: child.id });
+          // Descendants move with this folder; do not also emit them separately.
+          continue;
+        }
+        walk(child.id);
+      } else if (wantedNotes.has(child.id)) {
+        found.push({ kind: 'note', id: child.id });
+      }
+    }
+  };
+  walk(null);
   return found;
 }
 

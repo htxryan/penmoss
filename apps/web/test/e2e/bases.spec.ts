@@ -810,3 +810,200 @@ test('a base has the note panel’s Metadata, Comments and History (PEN-311 item
   await expect(rows(page)).toHaveCount(5);
   expect(errors).toEqual([]);
 });
+
+test('Table view has flush left/right edges, Board view matches 12 px outer margins to column gap', async ({
+  page,
+  notebook,
+}) => {
+  test.setTimeout(120_000);
+  const errors = collectErrors(page);
+  await openBase(page, seeded(notebook).noteIds[0]!);
+
+  // Table view: zero left and right outer padding, grid flush with the table body's edges.
+  const tableBody = page.getByTestId('base-table-body');
+  await expect(tableBody).toHaveCSS('padding-left', '0px');
+  await expect(tableBody).toHaveCSS('padding-right', '0px');
+  const bodyBox = (await tableBody.boundingBox())!;
+  const gridBox = (await table(page).boundingBox())!;
+  expect(Math.round(gridBox.x)).toBe(Math.round(bodyBox.x));
+  expect(Math.round(gridBox.x + gridBox.width)).toBeGreaterThanOrEqual(
+    Math.round(bodyBox.x + bodyBox.width) - 1,
+  );
+
+  // Board view: left/right outer margins match the 12 px inter-column gap.
+  await addView(page, 'Board Margins', 'Board');
+  const board = page.getByTestId('base-board');
+  await expect(board).toHaveCSS('padding-left', '0px');
+  await expect(board).toHaveCSS('padding-right', '0px');
+  const lanes = board.locator('.bx-lanes');
+  await expect(lanes).toHaveCSS('padding-left', '12px');
+  await expect(lanes).toHaveCSS('padding-right', '12px');
+  await expect(lanes).toHaveCSS('column-gap', '12px');
+  const boardBox = (await board.boundingBox())!;
+  const firstLane = (await page.getByTestId('base-lane').nth(0).boundingBox())!;
+  const secondLane = (await page.getByTestId('base-lane').nth(1).boundingBox())!;
+  expect(Math.round(firstLane.x - boardBox.x)).toBe(12);
+  expect(Math.round(secondLane.x - (firstLane.x + firstLane.width))).toBe(12);
+  expect(errors).toEqual([]);
+});
+
+test('Table column header context menu hides non-name columns, persists, and disables Name', async ({
+  page,
+  notebook,
+}) => {
+  test.setTimeout(120_000);
+  const errors = collectErrors(page);
+  await openBase(page, seeded(notebook).noteIds[0]!);
+
+  // Right-click a non-name column header → Hide Column removes it and persists across reload.
+  await expect(column(page, 'author')).toHaveCount(1);
+  await column(page, 'author').click({ button: 'right' });
+  const menu = page.getByRole('menu', { name: 'Column Options' });
+  await expect(menu).toBeVisible();
+  const hide = menu.getByRole('menuitem', { name: 'Hide Column' });
+  await expect(hide).toBeEnabled();
+  await hide.click();
+  await expect(menu).toBeHidden();
+  await expect(column(page, 'author')).toHaveCount(0);
+
+  // Reloading keeps the column hidden and Properties… reflects it.
+  await page.reload();
+  await expect(page.getByTestId('base-page')).toBeVisible({ timeout: 30_000 });
+  await expect(rows(page)).toHaveCount(5, { timeout: 30_000 });
+  await expect(column(page, 'author')).toHaveCount(0);
+  await openTool(page, 'Properties');
+  await expect(
+    page.getByTestId('base-properties').locator('[data-property="author"]').getByRole('checkbox'),
+  ).not.toBeChecked();
+  await page.keyboard.press('Escape');
+
+  // Right-clicking the primary Name column shows Hide Column disabled; Escape still closes it.
+  await column(page, 'file.name').click({ button: 'right' });
+  await expect(menu).toBeVisible();
+  await expect(hide).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  await expect(column(page, 'file.name').locator('.bx-hsort')).toBeFocused();
+
+  // Keyboard Shift+F10 opens the column context menu and Escape restores focus to the header.
+  const ratingSort = column(page, 'rating').locator('.bx-hsort');
+  await ratingSort.focus();
+  await page.keyboard.press('Shift+F10');
+  await expect(menu).toBeVisible();
+  await expect(hide).toBeEnabled();
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  await expect(ratingSort).toBeFocused();
+  expect(errors).toEqual([]);
+});
+
+test.describe('tall Board column', () => {
+  test.use({
+    seed: {
+      folders: ['Tasks'],
+      schema: {
+        status: {
+          type: 'select',
+          options: [
+            { value: 'Doing', colour: 'ochre' },
+            { value: 'Done', colour: 'moss' },
+          ],
+        },
+      },
+      notes: [
+        {
+          title: 'Sprint Board',
+          folder: 'Tasks',
+          kind: 'base',
+          base: {
+            filters: { and: ['file.inFolder("Tasks")'] },
+            formulas: {},
+            properties: {},
+            summaries: {},
+            views: [
+              {
+                id: 'board',
+                type: 'kanban',
+                name: 'Board',
+                order: ['file.name', 'status'],
+                groupBy: { property: 'status', direction: 'ASC' as const },
+              },
+            ],
+          },
+        },
+        ...Array.from({ length: 20 }, (_, index) => ({
+          title: `Task ${String(index + 1).padStart(2, '0')}`,
+          folder: 'Tasks',
+          properties: { status: 'Doing' },
+        })),
+        {
+          title: 'Shipped Item',
+          folder: 'Tasks',
+          properties: { status: 'Done' },
+        },
+      ],
+    },
+  });
+
+  test('Board headers stay pinned while scrolling a tall lane, card menu stays unclipped, and narrow viewports work', async ({
+    page,
+    notebook,
+  }) => {
+    test.setTimeout(120_000);
+    const errors = collectErrors(page);
+    const { noteIds } = seeded(notebook);
+    await page.setViewportSize({ width: 1440, height: 620 });
+    await page.goto(`/notes/${noteIds[0]!}`);
+    await expect(page.getByTestId('base-board')).toBeVisible({ timeout: 30_000 });
+
+    const doing = lane(page, 'Doing');
+    const head = doing.locator('.bx-lanehead');
+    const scroller = doing.locator('.bx-lanecards');
+    const newBtn = doing.getByRole('button', { name: 'New Note in Doing' });
+    await expect(doing.getByTestId('base-card')).toHaveCount(20, { timeout: 30_000 });
+
+    // The tall lane scrolls its cards internally while header and New Note stay pinned.
+    const metrics = await scroller.evaluate((el) => ({
+      scrollHeight: el.scrollHeight,
+      clientHeight: el.clientHeight,
+    }));
+    expect(metrics.scrollHeight).toBeGreaterThan(metrics.clientHeight + 100);
+    const headBefore = (await head.boundingBox())!;
+    await scroller.evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+    });
+    const headAfter = (await head.boundingBox())!;
+    expect(Math.round(headAfter.y)).toBe(Math.round(headBefore.y));
+    const newBox = (await newBtn.boundingBox())!;
+    expect(newBox.y + newBox.height).toBeLessThanOrEqual(620);
+
+    // Card menu on the last scrolled card renders in the window layer, unclipped, and moves the card.
+    const lastCard = doing.getByTestId('base-card').filter({ hasText: 'Task 20' });
+    await expect(lastCard).toBeVisible();
+    await lastCard.getByTestId('base-card-menu').click();
+    const cardMenu = page.getByRole('menu', { name: 'Task 20 Actions' });
+    await expect(cardMenu).toBeVisible();
+    const menuBox = (await cardMenu.boundingBox())!;
+    expect(menuBox.y).toBeGreaterThanOrEqual(0);
+    expect(menuBox.y + menuBox.height).toBeLessThanOrEqual(620);
+    await cardMenu.getByRole('menuitem', { name: 'Done' }).click();
+    await expect(laneCards(page, 'Done')).toContainText(['Task 20']);
+    await expect(doing.getByTestId('base-card')).toHaveCount(19);
+
+    // Narrow viewport (390×844): lane height stays constrained and header stays pinned on scroll.
+    await page.setViewportSize({ width: 390, height: 844 });
+    const narrowLaneBox = (await doing.boundingBox())!;
+    expect(narrowLaneBox.height).toBeGreaterThan(200);
+    expect(narrowLaneBox.height).toBeLessThanOrEqual(844);
+    const narrowHeadBefore = (await head.boundingBox())!;
+    await scroller.evaluate((el) => {
+      el.scrollTop = 0;
+    });
+    await scroller.evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+    });
+    const narrowHeadAfter = (await head.boundingBox())!;
+    expect(Math.round(narrowHeadAfter.y)).toBe(Math.round(narrowHeadBefore.y));
+    expect(errors).toEqual([]);
+  });
+});

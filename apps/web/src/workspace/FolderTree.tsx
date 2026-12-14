@@ -53,6 +53,7 @@ import { useWorkspace, useWorkspaceState } from './hooks';
 import { folderTreeOf, useFolderTree } from './tree';
 import { useNoteList } from '../notes/hooks';
 import { useTreeCommands } from './tree-commands';
+import { type DragSession } from './drag-session';
 import { useTreeDrop } from './tree-drop';
 import { onTreeKeyDown } from './tree-keys';
 import { useTreeSelection } from './tree-selection';
@@ -517,6 +518,51 @@ export function FolderTree({
     setTransferring({ items, mode, rowKey: key });
   };
 
+  /** Shared execution for Move/Copy to Notebook… and cross-notebook drag-and-drop. */
+  const executeTransfer = (options: {
+    readonly from: { readonly notes: typeof notes; readonly workspace: typeof workspace };
+    readonly to: { readonly notes: typeof notes; readonly workspace: typeof workspace };
+    readonly sourceTree: typeof tree;
+    readonly items: readonly ItemRef[];
+    readonly folderId: string | null;
+    readonly mode: 'move' | 'copy';
+    readonly tags: boolean;
+    readonly targetName: string;
+    readonly onDone?: (result: TransferResult) => void;
+  }) => {
+    const moving = options.mode === 'move';
+    const leaving = moving && activeId !== null;
+    void transfer({
+      from: options.from,
+      to: options.to,
+      tree: options.sourceTree,
+      items: options.items,
+      folderId: options.folderId,
+      mode: options.mode,
+      tags: options.tags,
+    }).then(
+      (result: TransferResult) => {
+        options.onDone?.(result);
+        const what = itemsCount(result.notes, result.folders);
+        const skipped =
+          result.skipped > 0
+            ? ` ${result.skipped === 1 ? 'One note has' : `${result.skipped} notes have`} not loaded on this Mac yet and stayed.`
+            : '';
+        const files =
+          result.missingFiles > 0
+            ? ` ${result.missingFiles === 1 ? 'One file' : `${result.missingFiles} files`} could not be copied.`
+            : '';
+        say(`${moving ? 'Moved' : 'Copied'} ${what} to “${options.targetName}”.${skipped}${files}`);
+        // The open note moved: its copy opens, in the other notebook.
+        const copy = leaving ? result.copies.get(activeId) : undefined;
+        if (copy) navigate(notePath(copy));
+      },
+      (error: unknown) => {
+        say(error instanceof Error ? `${error.message}.` : 'Could not finish that.', 'error');
+      },
+    );
+  };
+
   /**
    * Moves or copies to the chosen notebook and folder; says what happened (T68, #230). A copy
    * takes the tags or not, as the picker's Copy Tags says (A1353).
@@ -529,40 +575,22 @@ export function FolderTree({
   ) => {
     setTransferring(null);
     focusRow(job.rowKey);
-    const moving = job.mode === 'move';
-    const leaving = moving && activeId !== null && job.items.some((item) => item.id === activeId);
-    void transfer({
+    executeTransfer({
       from: { notes, workspace },
       to: { notes: target.notes, workspace: target.workspace },
-      tree,
+      sourceTree: tree,
       items: job.items,
       folderId,
       mode: job.mode,
       tags,
-    }).then(
-      (result: TransferResult) => {
-        if (moving) {
+      targetName: target.name,
+      onDone: () => {
+        if (job.mode === 'move') {
           setSelection([]);
           setPicked([]);
         }
-        const what = itemsCount(result.notes, result.folders);
-        const skipped =
-          result.skipped > 0
-            ? ` ${result.skipped === 1 ? 'One note has' : `${result.skipped} notes have`} not loaded on this Mac yet and stayed.`
-            : '';
-        const files =
-          result.missingFiles > 0
-            ? ` ${result.missingFiles === 1 ? 'One file' : `${result.missingFiles} files`} could not be copied.`
-            : '';
-        say(`${moving ? 'Moved' : 'Copied'} ${what} to “${target.name}”.${skipped}${files}`);
-        // The open note moved: its copy opens, in the other notebook.
-        const copy = leaving && activeId !== null ? result.copies.get(activeId) : undefined;
-        if (copy) navigate(notePath(copy));
       },
-      (error: unknown) => {
-        say(error instanceof Error ? `${error.message}.` : 'Could not finish that.', 'error');
-      },
-    );
+    });
   };
 
   /** Click or Enter: choose a folder (opening it); on the chosen folder, open or close it. */
@@ -706,16 +734,49 @@ export function FolderTree({
     readonly plan: Extract<MovePlan, { type: 'move' }>;
     readonly existing: FolderNode;
   } | null>(null);
+  const handleCrossNotebookDrop = (session: DragSession, folderId: string | null) => {
+    if (!session.source || !source) return;
+    executeTransfer({
+      from: { notes: session.source.notes, workspace: session.source.workspace },
+      to: { notes, workspace },
+      sourceTree: session.tree,
+      items: session.items,
+      folderId,
+      mode: 'move',
+      tags: true,
+      targetName: source.name,
+      onDone: () => {
+        session.clearSelection();
+        if (folderId !== null) {
+          setExpanded(
+            [...ancestors(freshTree(), { kind: 'folder', id: folderId }), folderId],
+            true,
+          );
+        }
+      },
+    });
+  };
   const drop = useTreeDrop({
     tree,
+    treeRef,
+    source,
+    expanded,
+    onExpandFolder: (folderId) => {
+      cause.current = 'click';
+      setExpanded([folderId], true);
+    },
     rowOf,
     selected,
     setSelection,
+    pickedFolders,
+    setPicked,
     run,
     freshTree,
     onClash: (plan, existing) => {
       if (plan.type === 'move') setClash({ plan, existing });
     },
+    onCrossNotebookDrop: handleCrossNotebookDrop,
+    onMessage: say,
     focusRow,
   });
   /** Moves every note and folder of `sourceId` into `targetId`, merging same-named folders. */
@@ -777,18 +838,29 @@ export function FolderTree({
   const tabStop = rows.some((row) => row.key === focusKey) ? focusKey : (rows[0]?.key ?? null);
   const folderKeys = ariaKeyShortcuts([...renameKeys, ...deleteKeys]);
   const deletingNode = deleting === null ? undefined : tree.byId.get(deleting);
-  const place = (row: Row): RowPlace => ({
+  const place = (row: Row, activeGuideDepth: number | undefined): RowPlace => ({
     drop:
       dropHint !== null && dropHint !== 'root' && dropHint.key === row.key
         ? dropHint.zone
         : undefined,
+    dragging: drop.draggingKeys.has(row.key),
+    activeGuideDepth,
     tabStop: row.key === tabStop,
     draggable: draft === null && renamingNote === null,
   });
 
+  // The folder whose vertical indent guide highlights across its open subtree (VS Code style).
+  const activeSubtreeFolderId = current ?? (activeId !== null ? folderOfNote(activeId) : null);
+  let activeScopeLevel: number | null = null;
+  const activeGuideDepthNow = () => (activeScopeLevel !== null ? activeScopeLevel - 1 : undefined);
+
   // Every row as something to draw, so only those that show are (A1793, virtual-rows.ts).
   const items: Array<{ readonly key: string; readonly draw: () => ReactNode }> = [];
-  const draftRow = (parentId: string | null, level: number) => {
+  const draftRow = (
+    parentId: string | null,
+    level: number,
+    activeGuideDepth: number | undefined,
+  ) => {
     if (draft?.mode === 'create' && draft.parentId === parentId) {
       items.push({
         key: DRAFT_KEY,
@@ -796,6 +868,7 @@ export function FolderTree({
           <NewFolderRow
             key={DRAFT_KEY}
             level={level}
+            activeGuideDepth={activeGuideDepth}
             onCommit={commitDraft}
             onCancel={cancelDraft}
           />
@@ -803,16 +876,21 @@ export function FolderTree({
       });
     }
   };
-  draftRow(null, 1);
+  draftRow(null, 1, undefined);
   for (const row of rows) {
+    if (activeScopeLevel !== null && row.level <= activeScopeLevel) {
+      activeScopeLevel = null;
+    }
+    const rowGuideDepth = activeGuideDepthNow();
     if (row.kind === 'folder') {
+      const rowPlace = place(row, rowGuideDepth);
       items.push({
         key: row.key,
         draw: () => (
           <FolderTreeRow
             key={row.key}
             row={row}
-            place={place(row)}
+            place={rowPlace}
             picked={pickedFolders.includes(row.id)}
             chosen={row.id === current}
             keyShortcuts={folderKeys}
@@ -823,7 +901,11 @@ export function FolderTree({
           />
         ),
       });
-      draftRow(row.id, row.level + 1);
+      if (row.id === activeSubtreeFolderId) {
+        activeScopeLevel = row.level;
+      }
+      const childGuideDepth = activeGuideDepthNow();
+      draftRow(row.id, row.level + 1, childGuideDepth);
       // An open folder with nothing in it says so (#231), where its first row would be.
       if (
         row.expanded &&
@@ -831,16 +913,27 @@ export function FolderTree({
         !(draft?.mode === 'create' && draft.parentId === row.id)
       ) {
         const key = `${row.key}:empty`;
-        items.push({ key, draw: () => <EmptyFolderRow key={key} level={row.level + 1} /> });
+        items.push({
+          key,
+          draw: () => (
+            <EmptyFolderRow
+              key={key}
+              folderId={row.id}
+              level={row.level + 1}
+              activeGuideDepth={childGuideDepth}
+            />
+          ),
+        });
       }
     } else {
+      const rowPlace = place(row, rowGuideDepth);
       items.push({
         key: row.key,
         draw: () => (
           <NoteTreeRow
             key={row.key}
             row={row}
-            place={place(row)}
+            place={rowPlace}
             selected={selected.includes(row.id)}
             open={row.id === activeId}
             renaming={renamingNote === row.id}
@@ -852,7 +945,7 @@ export function FolderTree({
     }
   }
   // Drawn wherever they are: focus and the keys go on from the tab stop, the open note's row is
-  // scrolled to, and a row renamed or dragged must not go while it is.
+  // scrolled to, and any row renamed or dragged must not go while it is.
   const pinnedKeys = new Set(
     [
       tabStop,
@@ -860,7 +953,7 @@ export function FolderTree({
       renamingNote === null ? null : rowKey({ kind: 'note', id: renamingNote }),
       draft?.mode === 'rename' ? rowKey({ kind: 'folder', id: draft.id }) : null,
       draft?.mode === 'create' ? DRAFT_KEY : null,
-      drop.dragging,
+      ...drop.draggingKeys,
     ].filter((key): key is string => key !== null),
   );
   const pinned: number[] = [];
@@ -908,6 +1001,7 @@ export function FolderTree({
           aria-multiselectable="true"
           data-testid="note-list"
           data-drop={dropHint === 'root' ? 'inside' : undefined}
+          data-tree-dragging={drop.isTreeDragging ? 'true' : undefined}
           onKeyDown={onKeyDown}
           onFocus={onFocus}
           onClick={onClick}
@@ -925,7 +1019,9 @@ export function FolderTree({
           onDrop={drop.onDrop}
         >
           {empty ? <p className="list-empty">No notes yet.</p> : content}
-          <div className="tree-end" data-testid="tree-root-drop" aria-hidden="true" />
+          <div className="tree-end" data-testid="tree-root-drop" aria-hidden="true">
+            {drop.isTreeDragging ? <span className="tree-end-hint">Move to Top Level</span> : null}
+          </div>
         </div>
       )}
       {menu ? (

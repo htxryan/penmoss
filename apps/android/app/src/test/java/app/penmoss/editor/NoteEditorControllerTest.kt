@@ -2,6 +2,7 @@ package app.penmoss.editor
 
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.penmoss.data.NoteEntity
 import app.penmoss.data.NoteStore
 import app.penmoss.data.PictureRefused
 import app.penmoss.data.PictureStore
@@ -1126,5 +1127,17 @@ class NoteEditorControllerTest {
         // A reloaded page gets them again.
         page(controller, FromEditor.Ready)
         assertEquals(3, sent.filterIsInstance<ToEditor.Keys>().size)
+    }
+
+    @Test
+    fun noteInfoRepairsAPluginItemsKindWhenRoomStillHoldsNote() {
+        runBlocking { db.notes().insertIgnore(NoteEntity("p", title = "Plan")) }
+        val controller = controller(id = "p")
+        page(
+            controller,
+            FromEditor.NoteInfo("p", "2026-12-14T00:00:00Z", "app.penmoss.pages/page", null, emptyList(), emptyList()),
+        )
+        waitFor { runBlocking { db.notes().note("p")?.kind } == "app.penmoss.pages/page" }
+        assertEquals("app.penmoss.pages/page", runBlocking { db.notes().note("p")?.kind })
     }
 }

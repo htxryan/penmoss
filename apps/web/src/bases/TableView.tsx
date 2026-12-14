@@ -14,6 +14,7 @@ import {
   type Value,
   addColumnCondition,
   BUILT_IN_SUMMARIES,
+  canonicalProperty,
   cleanView,
   columnSizeKey,
   columnWidth,
@@ -53,6 +54,7 @@ import {
 } from 'react';
 import { optionHex } from '../notes/options';
 import { linkHandler, notePath } from '../router';
+import { ContextMenu } from '../shell/ContextMenu';
 import { Menu, MenuItem } from '../shell/Menu';
 import { ConditionRow } from './FilterBuilder';
 import { PropertyCell, TextCell } from './cells';
@@ -94,6 +96,12 @@ export function TableView({
   const scroller = useRef<HTMLDivElement>(null);
   const [scroll, setScroll] = useState({ top: 0, height: 800 });
   const [filtering, setFiltering] = useState<string | null>(null);
+  const [columnMenu, setColumnMenu] = useState<{
+    readonly id: string;
+    readonly x: number;
+    readonly y: number;
+    readonly opener: HTMLElement | null;
+  } | null>(null);
   const [active, setActive] = useState<{ r: number; c: number }>({ r: 0, c: 0 });
   const [widths, setWidths] = useState<Record<string, number>>({});
   const filterButton = useRef<HTMLButtonElement | null>(null);
@@ -216,10 +224,36 @@ export function TableView({
     }
   };
 
-  // Sorting from a header.
+  // Sorting and hiding from a header.
   const sorts = view.sort ?? [];
   const sortBy = (id: string, add: boolean) =>
     saveView(doc, cleanView({ ...view, sort: sortByColumn(view, id, add) }));
+  const closeColumnMenu = () => {
+    const opener = columnMenu?.opener ?? null;
+    setColumnMenu(null);
+    if (opener?.isConnected) opener.focus();
+  };
+  const hideColumn = (id: string) => {
+    const current = view.order?.length ? view.order : columns.map((column) => column.id);
+    const target = canonicalProperty(id);
+    const idx = columns.findIndex((column) => column.id === id);
+    const next = current.filter((each) => each !== id && canonicalProperty(each) !== target);
+    const remaining = columns.filter((column) => column.id !== id);
+    const fallbackId = remaining[Math.max(0, Math.min(idx, remaining.length - 1))]?.id ?? null;
+    saveView(doc, cleanView({ ...view, order: next.length ? next : ['file.name'] }));
+    setColumnMenu(null);
+    if (fallbackId) {
+      requestAnimationFrame(() => {
+        const escaped =
+          typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+            ? CSS.escape(fallbackId)
+            : fallbackId.replace(/["\\]/g, '\\$&');
+        scroller.current
+          ?.querySelector<HTMLElement>(`[role="columnheader"][data-column="${escaped}"] .bx-hsort`)
+          ?.focus();
+      });
+    }
+  };
 
   // Column widths: dragged at the header's right edge, kept in the file when let go.
   const startResize = (id: string, event: PointerEvent<HTMLSpanElement>) => {
@@ -346,7 +380,7 @@ export function TableView({
   return (
     <div
       ref={scroller}
-      className="bx-body"
+      className="bx-body bx-tablebody"
       data-testid="base-table-body"
       onScroll={(event) =>
         setScroll({ top: event.currentTarget.scrollTop, height: event.currentTarget.clientHeight })
@@ -381,6 +415,35 @@ export function TableView({
                 data-sorted={sort ? 'true' : undefined}
                 data-testid="base-column"
                 data-column={column.id}
+                onContextMenu={(event) => {
+                  if ((event.target as HTMLElement).closest('.bx-pop')) return;
+                  event.preventDefault();
+                  const opener =
+                    (event.target as HTMLElement).closest<HTMLElement>('button') ??
+                    event.currentTarget.querySelector<HTMLElement>('.bx-hsort');
+                  setColumnMenu({
+                    id: column.id,
+                    x: event.clientX,
+                    y: event.clientY,
+                    opener,
+                  });
+                }}
+                onKeyDown={(event) => {
+                  if ((event.target as HTMLElement).closest('.bx-pop')) return;
+                  if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
+                    event.preventDefault();
+                    const rect = event.currentTarget.getBoundingClientRect();
+                    const opener =
+                      (event.target as HTMLElement).closest<HTMLElement>('button, [tabindex]') ??
+                      event.currentTarget.querySelector<HTMLElement>('.bx-hsort');
+                    setColumnMenu({
+                      id: column.id,
+                      x: rect.left + 8,
+                      y: rect.bottom,
+                      opener,
+                    });
+                  }
+                }}
               >
                 <button
                   data-ui="item"
@@ -560,6 +623,27 @@ export function TableView({
           </div>
         ) : null}
       </div>
+      {columnMenu ? (
+        <ContextMenu
+          label="Column Options"
+          x={columnMenu.x}
+          y={columnMenu.y}
+          onClose={closeColumnMenu}
+        >
+          <MenuItem
+            icon="eyeOff"
+            data-event="base.column.hide"
+            disabled={
+              columnMenu.id === 'file.name' ||
+              columnMenu.id === 'file.basename' ||
+              columns.length <= 1
+            }
+            onClick={() => hideColumn(columnMenu.id)}
+          >
+            Hide Column
+          </MenuItem>
+        </ContextMenu>
+      ) : null}
     </div>
   );
 }

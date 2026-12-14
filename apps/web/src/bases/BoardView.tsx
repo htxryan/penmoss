@@ -26,6 +26,7 @@ import { useState, type CSSProperties, type DragEvent, type ReactNode } from 're
 import { OptionChip } from '../notes/OptionPicker';
 import { linkHandler, notePath } from '../router';
 import { Menu, MenuItem } from '../shell/Menu';
+import { useWindowMenu } from './model';
 
 type QueryRow = QueryResult['rows'][number];
 
@@ -107,7 +108,7 @@ export function BoardView({
   };
 
   return (
-    <div className="bx-body" data-testid="base-board">
+    <div className="bx-body bx-boardbody" data-testid="base-board">
       <div
         className="bx-lanes"
         style={{ '--bx-lane': `${width}px` } as CSSProperties}
@@ -143,32 +144,34 @@ export function BoardView({
               )}
               <span className="t-meta">{lane.rows.length}</span>
             </header>
-            {lane.rows.map((row) => (
-              <BoardCard
-                key={row.file.id}
-                row={row}
-                title={titleOf(row.file.id)}
-                fields={fields}
-                properties={properties}
-                schema={schema}
-                base={base}
-                dragging={dragging === row.file.id}
-                targets={kind === 'fixed' ? [] : lanes.filter((each) => each !== lane)}
-                laneTitle={laneTitle}
-                onDragStart={(event) => {
-                  if (kind === 'fixed') return;
-                  event.dataTransfer.setData(CARD, row.file.id);
-                  event.dataTransfer.effectAllowed = 'move';
-                  setDragging(row.file.id);
-                }}
-                onDragEnd={() => {
-                  setDragging(null);
-                  setOver(null);
-                }}
-                onMove={(target) => onMove(row.file.id, target)}
-                onOpenInTab={() => onOpenInTab(row.file.id)}
-              />
-            ))}
+            <div className="bx-lanecards">
+              {lane.rows.map((row) => (
+                <BoardCard
+                  key={row.file.id}
+                  row={row}
+                  title={titleOf(row.file.id)}
+                  fields={fields}
+                  properties={properties}
+                  schema={schema}
+                  base={base}
+                  dragging={dragging === row.file.id}
+                  targets={kind === 'fixed' ? [] : lanes.filter((each) => each !== lane)}
+                  laneTitle={laneTitle}
+                  onDragStart={(event) => {
+                    if (kind === 'fixed') return;
+                    event.dataTransfer.setData(CARD, row.file.id);
+                    event.dataTransfer.effectAllowed = 'move';
+                    setDragging(row.file.id);
+                  }}
+                  onDragEnd={() => {
+                    setDragging(null);
+                    setOver(null);
+                  }}
+                  onMove={(target) => onMove(row.file.id, target)}
+                  onOpenInTab={() => onOpenInTab(row.file.id)}
+                />
+              ))}
+            </div>
             {kind === 'fixed' ? null : (
               <button
                 type="button"
@@ -218,6 +221,7 @@ function BoardCard({
   readonly onMove: (lane: Lane) => void;
   readonly onOpenInTab: () => void;
 }) {
+  const { anchor, style, onOpenChange } = useWindowMenu(192);
   return (
     <article
       className={dragging ? 'bx-card bx-dragging' : 'bx-card'}
@@ -237,7 +241,7 @@ function BoardCard({
         <span data-user-text="">{title}</span>
       </a>
       <CardFields row={row} fields={fields} properties={properties} schema={schema} base={base} />
-      <div className="bx-cardmenu">
+      <div ref={anchor} className="bx-cardmenu bx-winmenu" style={style}>
         <Menu
           label={`${title} Actions`}
           icon="moreV"
@@ -245,6 +249,7 @@ function BoardCard({
           className="icon-btn bx-cardmore"
           data-event="base.board.card-menu"
           testId="base-card-menu"
+          onOpenChange={onOpenChange}
         >
           {targets.length ? (
             <>

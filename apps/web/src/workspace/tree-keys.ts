@@ -25,7 +25,7 @@ export interface TreeKeysContext {
 /** Handles a key pressed on one of the tree's rows (not in a name field). */
 export function onTreeKeyDown(event: KeyboardEvent<HTMLDivElement>, context: TreeKeysContext) {
   const { rows, rowOf, selection, focusRow, setExpanded, openNote, activateFolder } = context;
-  const { anchor, selected, setAnchor, setSelection } = selection;
+  const { anchor, selected, pickedFolders, setAnchor, setSelection, setPicked } = selection;
   if ((event.target as HTMLElement).closest('input')) return;
   const row = rowOf(rowElement(event));
   if (!row) return;
@@ -67,9 +67,10 @@ export function onTreeKeyDown(event: KeyboardEvent<HTMLDivElement>, context: Tre
       return;
     }
     case 'Escape':
-      if (selected.length < 2) return;
+      if (selected.length < 2 && pickedFolders.length === 0) return;
       handled();
       setSelection(row.kind === 'note' ? [row.id] : []);
+      setPicked([]);
       return;
     case 'Home':
     case 'End': {

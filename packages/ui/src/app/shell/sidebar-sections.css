@@ -97,27 +97,17 @@
   --sb-chevron-inset: calc((var(--sb-icon-inset) - 12px) / 2);
   --sb-name-gap: calc(var(--sb-icon-inset) - var(--sb-chevron-inset) - 12px);
   /*
-   * One level of the notebooks' tree (#231, A1143; A1796): 12 px, half what it was, so a deep
-   * tree keeps room for its names; what is inside a folder still reads at a glance.
+   * Compact VS Code-style tree alignment: top-level folder chevrons align with section chevrons
+   * (--sb-chevron-inset minus the 1 px half-difference of a 14 px twisty box) and nest by 12 px
+   * per depth level (#231, A1143; A1796), so nested files sit right beside their parent's guide.
    */
+  --sb-tree-pad: calc(var(--sb-chevron-inset) - 1px);
   --tree-indent: 12px;
 }
 
-/* The twisty (16 px, its chevron centred) starts 2 px before the chevron. */
 .sidebar .tree-row {
-  padding-inline: calc(var(--sb-chevron-inset) - 2px + var(--depth, 0) * var(--tree-indent))
-    calc(var(--sb-gutter) + 0.3rem);
-}
-
-/* The line a drop shows, from where the row's twisty starts. */
-.sidebar .tree-row[data-drop='before']::before,
-.sidebar .tree-row[data-drop='after']::after {
-  left: calc(var(--sb-chevron-inset) - 2px + var(--depth, 0) * var(--tree-indent));
-}
-
-/* And the icon after it stays on the rows' icon column. */
-.sidebar .tree-row > .twisty {
-  margin-inline-end: calc(var(--sb-icon-inset) - var(--sb-chevron-inset) + 2px - 1rem - 0.3rem);
+  --drop-inset: calc(var(--sb-tree-pad) + var(--depth, 0) * var(--tree-indent));
+  padding-inline: var(--drop-inset) calc(var(--sb-gutter) + 0.3rem);
 }
 
 .sidebar .tag-row {

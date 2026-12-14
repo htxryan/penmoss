@@ -99,6 +99,13 @@ const PATHS = {
       <circle cx="12" cy="12" r="2.8" />
     </>
   ),
+  // Bases Table (Hide Column): an eye, struck through.
+  eyeOff: (
+    <>
+      <path d="M9.8 6.1A9.8 9.8 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a16.8 16.8 0 0 1-3.3 4.1M6.3 7.6A16.8 16.8 0 0 0 2.5 12s3.5 6.5 9.5 6.5c1.6 0 3.1-.4 4.3-1" />
+      <path d="M10.1 10.1a2.8 2.8 0 0 0 3.8 3.8M3.5 3.5l17 17" />
+    </>
+  ),
   // History's View: Wrap Lines (Lucide's wrap-text).
   wrap: <path d="M3 5h18M3 19h6M3 12h14.5a3.5 3.5 0 0 1 0 7H13m3-3-3 3 3 3" />,
   file: (
