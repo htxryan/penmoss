@@ -27,7 +27,8 @@ class RoomSyncStore(
 
     override suspend fun changesClock(): Long = settings.get(CHANGES_CLOCK)?.toLongOrNull() ?: 0
 
-    override suspend fun treeHash(): String? = settings.get(TREE_HASH)
+    override suspend fun treeHash(): String? =
+        if (settings.get(TREE_PLUGIN_KINDS) == null) null else settings.get(TREE_HASH)
 
     override suspend fun saveTree(tree: SyncTree) = db.withTransaction {
         // A note reordered here keeps its optimistic key until the server files the reorder
@@ -44,10 +45,11 @@ class RoomSyncStore(
             // Filed before it was ever indexed: listed (untitled) until /sync/changes names it.
             notes.insertIgnore(NoteEntity(placement.id))
             notes.place(placement.id, placement.folderId, placement.position)
-            // A daily or weekly note's identity from the tree (T40 P5), or a base's (PEN-27): a
-            // tree lists every note, so the calendar's marks are complete; older servers send neither.
+            // A daily or weekly note's identity from the tree (T40 P5), a base's (PEN-27) or a
+            // plugin item's (PEN-296): a tree lists every note, so the calendar's marks and every
+            // item's kind are complete; older servers send none of them.
             val kind = noteKind(placement.kind)
-            if (kind == BASE_KIND || kind != "note" && placement.period != null) {
+            if (kind == BASE_KIND || isPluginKind(kind) || kind != "note" && placement.period != null) {
                 notes.updateKindPeriod(placement.id, kind, placement.period)
             }
         }
@@ -83,6 +85,7 @@ class RoomSyncStore(
         // map (A410, A411, A336, A1014): [SettingsStore.saveTreeSettings].
         syncedSettings.saveTreeSettings(tree)
         settings.put(SettingEntity(TREE_HASH, tree.hash))
+        settings.put(SettingEntity(TREE_PLUGIN_KINDS, "1"))
     }
 
     override suspend fun saveChanges(page: ChangesPage) = db.withTransaction {
@@ -227,6 +230,8 @@ class RoomSyncStore(
     private companion object {
         const val CHANGES_CLOCK = "changesClock"
         const val TREE_HASH = "treeHash"
+        /** Set once a build whose [saveTree] keeps plugin item kinds has saved the tree. */
+        const val TREE_PLUGIN_KINDS = "treePluginKinds"
     }
 }
 

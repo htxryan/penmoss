@@ -1,11 +1,14 @@
 package app.penmoss.editor
 
 import androidx.annotation.VisibleForTesting
+import app.penmoss.data.BASE_KIND
 import app.penmoss.data.FoldStore
 import app.penmoss.data.NoteStore
 import app.penmoss.data.PictureRefused
 import app.penmoss.data.PictureStore
 import app.penmoss.data.UpdateEntity
+import app.penmoss.data.isPluginKind
+import app.penmoss.data.noteKind
 import app.penmoss.engine.bridge.BridgeProtocol
 import app.penmoss.engine.bridge.CommentFromEditor
 import app.penmoss.engine.bridge.DrawingFromEditor
@@ -460,8 +463,13 @@ class NoteEditorController(
             }
             is FromEditor.NoteInfo -> if (message.noteId == noteId) {
                 _info.value = message
-                // The phone's own links show in backlinks before the server indexes them (A473).
-                scope.launch { store.index.setOwnLinks(noteId, message.links) }
+                val kind = noteKind(message.kind)
+                scope.launch {
+                    // The phone's own links show in backlinks before the server indexes them (A473).
+                    store.index.setOwnLinks(noteId, message.links)
+                    // A base or plugin item opened while Room still holds `note` switches to its own screen.
+                    if (kind == BASE_KIND || isPluginKind(kind)) store.editor.repairKindFromNote(noteId, kind)
+                }
             }
             is FromEditor.PeriodicNav -> if (message.noteId == noteId) {
                 _periodicNav.value = message.nav

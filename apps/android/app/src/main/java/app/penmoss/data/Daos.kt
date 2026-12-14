@@ -40,6 +40,10 @@ interface NoteDao {
     @Query("UPDATE notes SET kind = :kind, period = :period WHERE id = :id")
     suspend fun updateKindPeriod(id: String, kind: String, period: String?)
 
+    /** Repairs a base's or plugin item's kind when opened while Room still holds `note`. */
+    @Query("UPDATE notes SET kind = :kind WHERE id = :id AND kind = 'note'")
+    suspend fun repairKindFromNote(id: String, kind: String)
+
     /** Every daily or weekly note's kind and period, for the Journal calendar's marks (T40 P5). */
     @Query("SELECT kind, period FROM notes WHERE kind != 'note' AND period IS NOT NULL AND deleted = 0 AND gone = 0")
     fun observeJournalMarks(): Flow<List<JournalMark>>
