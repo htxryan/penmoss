@@ -10,6 +10,8 @@ import type { BaseFile } from './expr';
 export interface BaseNote {
   readonly id: string;
   readonly title: string;
+  /** Sequential note key (e.g. `PEN-342`), exposed as `file.key`. */
+  readonly key?: string | null | undefined;
   /** `note`, `daily`, `base` …: bases are left out. */
   readonly kind?: string;
   /** Its folder's names from the top, joined with `/`; `''` at the top level. */
@@ -73,6 +75,7 @@ export function baseFilesOf(notes: Iterable<BaseNote>): BaseFile[] {
     for (const link of note.links ?? []) (link.embed ? embeds : links).push(target(link));
     return {
       id: note.id,
+      ...(note.key ? { key: note.key } : {}),
       name,
       path,
       folder: slash === -1 ? '' : path.slice(0, slash),

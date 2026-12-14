@@ -58,7 +58,7 @@ interface SearchDao {
      * than LIKE: `_` is a letter in a tag and a wildcard in LIKE.
      */
     @Query(
-        "SELECT id, title, excerpt, updatedAt, folderId, position, kind FROM notes WHERE deleted = 0 AND gone = 0 AND kind != 'base' AND id IN " +
+        "SELECT id, title, excerpt, updatedAt, folderId, position, kind, noteKey FROM notes WHERE deleted = 0 AND gone = 0 AND kind != 'base' AND id IN " +
             "(SELECT noteId FROM note_tags WHERE tag = :tag OR substr(tag, 1, length(:tag) + 1) = :tag || '/') " +
             "ORDER BY updatedAt DESC, id",
     )

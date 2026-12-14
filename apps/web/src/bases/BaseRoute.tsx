@@ -209,7 +209,7 @@ function BasePage({
       ? { folderId: folder.id, name: folder.name, automatic: false }
       : newNotePlace(snapshot, base, view, id);
     const properties = newNoteProperties(base, view, extra);
-    const noteId = notes.create(new Date());
+    const noteId = notes.create(new Date(), { folderId: place.folderId });
     workspace.registerNote(noteId, place.folderId);
     if (Object.keys(properties).length) {
       void notes.editNote(noteId, (noteDoc) => fillNewNote(noteDoc, properties));

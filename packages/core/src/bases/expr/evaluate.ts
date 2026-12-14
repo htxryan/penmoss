@@ -67,6 +67,7 @@ const CONTEXT_NAMES = new Set(['note', 'file', 'formula', 'this']);
 const FILE_FIELDS = new Set([
   'name',
   'basename',
+  'key',
   'path',
   'folder',
   'ext',
@@ -103,6 +104,8 @@ function fileField(file: BaseFile, name: string): Value | undefined {
       return file.name;
     case 'basename':
       return file.name.replace(/\.[^.]+$/, '');
+    case 'key':
+      return file.key ?? null;
     case 'path':
       return file.path;
     case 'folder':

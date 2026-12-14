@@ -24,7 +24,7 @@ notes/                       the notebook's folder (or the top of the repository
 
 ## Notes are markdown
 
-Each note is a `.md` file named after its title, in the folder it is filed in. A note with no title is `Untitled.md`. Two notes whose titles would give the same file name get the end of their id added, such as `Meeting (7KQ2MXH).md`.
+Each note is a `.md` file named after its title (prefixed with its [key](/docs/organise/#note-keys), such as `PEN-12 Garden plan.md`, or `PEN-12.md` when untitled), in the folder it is filed in. A note with no title or key is `Untitled.md`. Two notes whose names would collide get the end of their id added, such as `Meeting (7KQ2MXH).md`.
 
 The file starts with frontmatter that Penmoss writes:
 
@@ -39,6 +39,7 @@ tags: [garden, home/outside]
 ---
 ```
 
+- `key` sits right after `id` when the note has a key.
 - `tags` lists the tags set on the note; tags written in the text, such as `#ideas`, stay in the text.
 - `description` is there when the note has one ([AI Descriptions](/docs/ai-descriptions/)).
 - Daily and weekly notes also have `type: daily` or `type: weekly`.

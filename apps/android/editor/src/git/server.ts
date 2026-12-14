@@ -61,9 +61,12 @@ import { isTimeZone, todayIn } from '@penmoss/core/periodic';
 import {
   isDeleted,
   isoWithOffset,
+  readIdentity,
+  readKey,
   readTitle,
   readTrashInfo,
   setDeleted,
+  setKey,
 } from '@penmoss/model/note';
 import { NOTE_ROOT } from '@penmoss/model/replica';
 import { SAMPLE_DRAWING_SCENE, SAMPLE_DRAWING_SVG, sampleNotes } from '@penmoss/model/sample-notes';
@@ -79,6 +82,7 @@ import {
   registerNote,
   mergedSettings,
   addPropertyOptions,
+  raiseFolderKeyFloor,
   readPropertySchema,
   readTagDescriptions,
   setFolderAiDescription,
@@ -406,6 +410,59 @@ export class LocalServer {
         return done({ folders: this.folderTrash() });
       case 'createFolder':
         return this.createFolder(args);
+      case 'setNoteKey': {
+        const id = args['id'];
+        if (typeof id !== 'string' || !NOTE_ID.test(id)) {
+          return refusal(400, 'invalid_request', 'id must be a note id');
+        }
+        const reassign = args['reassign'] === true;
+        const key = args['key'];
+        if (!reassign && key !== null && typeof key !== 'string') {
+          return refusal(400, 'invalid_request', 'pass key (string or null) or reassign: true');
+        }
+        return done(
+          await this.write(() =>
+            this.notebook.setNoteKey(id, {
+              ...(reassign ? { reassign: true } : { key: key as string | null }),
+            }),
+          ),
+        );
+      }
+      case 'setFolderKeys': {
+        const id = args['id'];
+        if (typeof id !== 'string' || !FOLDER_ID.test(id)) {
+          return refusal(400, 'invalid_request', 'id must be a folder id');
+        }
+        const prefix = args['prefix'] === undefined ? null : args['prefix'];
+        if (prefix !== null && typeof prefix !== 'string') {
+          return refusal(400, 'invalid_request', 'prefix must be a string or null');
+        }
+        const floor = typeof args['floor'] === 'number' ? args['floor'] : undefined;
+        const inherit = typeof args['inherit'] === 'boolean' ? args['inherit'] : undefined;
+        return done(
+          await this.write(() =>
+            this.notebook.setFolderKeys(id, {
+              prefix,
+              ...(floor !== undefined ? { floor } : {}),
+              ...(inherit !== undefined ? { inherit } : {}),
+            }),
+          ),
+        );
+      }
+      case 'migrateFolderKeys': {
+        const id = args['id'];
+        if (typeof id !== 'string' || !FOLDER_ID.test(id)) {
+          return refusal(400, 'invalid_request', 'id must be a folder id');
+        }
+        const prefix = typeof args['prefix'] === 'string' ? args['prefix'] : undefined;
+        const apply = args['apply'] === true;
+        const run = () =>
+          this.notebook.migrateFolderKeys(id, {
+            ...(prefix !== undefined ? { prefix } : {}),
+            apply,
+          });
+        return done(apply ? await this.write(run) : run());
+      }
       // New Base (PEN-27): a base with one Table, filtered to its folder, as the Mac makes it;
       // with `choice` and `title`, the base Guided New Base's steps chose (PEN-274).
       case 'createBase': {
@@ -1134,19 +1191,23 @@ export class LocalServer {
     }
     // Each note's kind from its summary (A1792), so a tree never decodes a note: describing all
     // 10,000 of a big notebook took 5 s on a Mac, on each app start's first pass.
-    const kinds = new Map<string, { kind: string; period?: string }>();
+    const kinds = new Map<string, { kind?: string; period?: string; key?: string }>();
     for (const note of workspace.notes) {
       if (isPurged(this.workspace, note.id)) continue;
       const info = replica.summary(note.id);
+      const entry: { kind?: string; period?: string; key?: string } = {};
       if (info && (info.kind === 'daily' || info.kind === 'weekly') && info.period) {
-        kinds.set(note.id, { kind: info.kind, period: info.period });
+        entry.kind = info.kind;
+        entry.period = info.period;
       } else if (info?.kind === 'base') {
         // A base (PEN-27): its own row and icon, left out of the note lists.
-        kinds.set(note.id, { kind: 'base' });
+        entry.kind = 'base';
       } else if (info && isPluginKind(info.kind)) {
         // A plugin's item (PEN-296): its kind's icon, and its plugin's screen.
-        kinds.set(note.id, { kind: info.kind });
+        entry.kind = info.kind;
       }
+      if (info?.key) entry.key = info.key;
+      if (Object.keys(entry).length > 0) kinds.set(note.id, entry);
     }
     const tree = {
       rootSortMode: workspace.rootSortMode,
@@ -1168,6 +1229,9 @@ export class LocalServer {
           parentId: parents.get(folder.id) ?? null,
           position: folder.position,
           sortMode: folder.sortMode,
+          ...(folder.keyPrefix ? { keyPrefix: folder.keyPrefix } : {}),
+          ...(folder.keyFloor ? { keyFloor: folder.keyFloor } : {}),
+          ...(folder.keyInherit === false ? { keyInherit: false } : {}),
         }))
         .sort(byId),
       notes: workspace.notes
@@ -1264,17 +1328,22 @@ export class LocalServer {
           tags: [],
         };
       }
+      const keyTargets = info.keyRefs
+        .flatMap((ref) => this.notebook.notesByKey(ref.key).map((target) => target.id))
+        .filter((target) => target !== id);
       const links = [
-        ...new Set(
-          info.links
+        ...new Set([
+          ...info.links
             .map((link) => link.noteId)
             .filter((target): target is string => !!target && target !== id),
-        ),
+          ...keyTargets,
+        ]),
       ].sort();
       return {
         id,
         clock,
         seq: clock,
+        ...(info.key ? { key: info.key } : {}),
         title: info.title,
         excerpt: noteExcerpt(info.text),
         updatedAt: info.updatedAt,
@@ -1453,6 +1522,17 @@ export class LocalServer {
       folderId = 'folderId' in place ? place.folderId : null;
     }
     registerNote(this.workspace, { id, folderId });
+    // Auto-assign a sequential key when a newly uploaded regular note lands in a keyed folder.
+    const doc = this.ops.note(id);
+    if (doc && !readKey(doc) && (readIdentity(doc).kind ?? 'note') === 'note') {
+      const allocated = this.ops.allocateKeyForFolder(folderId);
+      if (allocated) {
+        doc.transact(() => setKey(doc, allocated.key));
+        if (allocated.counterFolderId !== null) {
+          raiseFolderKeyFloor(this.workspace, allocated.counterFolderId, allocated.number);
+        }
+      }
+    }
     return { folderId };
   }
 

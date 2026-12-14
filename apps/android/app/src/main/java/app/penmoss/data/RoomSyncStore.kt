@@ -38,13 +38,25 @@ class RoomSyncStore(
             .associate { it.id to it.position }
         db.folders().clear()
         db.folders().insertAll(
-            tree.folders.map { FolderEntity(it.id, it.name, it.parentId, it.position, it.sortMode) },
+            tree.folders.map {
+                FolderEntity(
+                    it.id,
+                    it.name,
+                    it.parentId,
+                    it.position,
+                    it.sortMode,
+                    it.keyPrefix,
+                    it.keyFloor,
+                    it.keyInherit,
+                )
+            },
         )
         notes.clearPlacements()
         for (placement in tree.notes) {
             // Filed before it was ever indexed: listed (untitled) until /sync/changes names it.
             notes.insertIgnore(NoteEntity(placement.id))
             notes.place(placement.id, placement.folderId, placement.position)
+            notes.updateNoteKey(placement.id, placement.key)
             // A daily or weekly note's identity from the tree (T40 P5), a base's (PEN-27) or a
             // plugin item's (PEN-296): a tree lists every note, so the calendar's marks and every
             // item's kind are complete; older servers send none of them.
@@ -117,7 +129,7 @@ class RoomSyncStore(
             val ownTitle = if (pending) before?.title else null
             notes.updateMetadata(
                 changed.id, ownTitle ?: changed.title, changed.excerpt, changed.updatedAt, changed.clock,
-                changed.deleted, changed.seq, kind, period,
+                changed.deleted, changed.seq, kind, period, changed.key,
             )
             // Its tags (T40 P6): only from the row that landed, never an older one, and never over
             // the page's own while this phone has edits the server lacks (review S5).

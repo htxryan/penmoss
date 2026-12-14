@@ -5,7 +5,7 @@ description: The tools Penmoss's local MCP server gives an agent, with their arg
 
 `penmoss mcp` is a stdio MCP server for every notebook on your Mac with an agent copy; `penmoss mcp --notebook <name>` serves one. To connect an agent, see [Connect an agent](/docs/agents/connect/). Your [relay](/docs/agents/claude-ai/) offers the same tools to Claude on the web.
 
-- **48 tools**, and more for each [plugin](#plugins) that's on. No prompts. Required arguments are marked \*.
+- **52 tools**, and more for each [plugin](#plugins) that's on. No prompts. Required arguments are marked \*.
 - **MCP versions** 2024-11-05 to 2025-11-25.
 
 ## More than one notebook
@@ -13,7 +13,7 @@ description: The tools Penmoss's local MCP server gives an agent, with their arg
 Without `--notebook`, the server reaches every notebook at once, and each tool also takes `notebook`: the notebook's name as Penmoss shows it, or the 4 characters its short ids start with.
 
 - **A note or folder id finds its notebook.** Tools that take an `id` or a folder id need no `notebook`. A `notebook` that doesn't match the id is refused.
-- **Searches and lists cover every notebook.** `search_notes`, `list_recent`, `list_folder`, `list_tags`, `describe_tags`, `list_bases`, `list_comment_threads` and `get_settings` give results from every notebook, and each result names its `notebook`. Pass `notebook` to look in one. A notebook that stays busy syncing for 5 seconds is left out and listed under `skipped`.
+- **Searches and lists cover every notebook.** `search_notes`, `list_recent`, `list_folder`, `list_tags`, `describe_tags`, `list_bases`, `list_key_conflicts`, `list_comment_threads` and `get_settings` give results from every notebook, and each result names its `notebook`. Pass `notebook` to look in one. A notebook that stays busy syncing for 5 seconds is left out and listed under `skipped`.
 - **A new note, folder or daily note needs `notebook`** when there's more than one: `create_note`, `create_folder` and `create_base` without a `folderId`, `get_daily_note`, `set_settings`, `rename_tag`, `delete_tag`, and `set_folder_sort` for the top level. Without it, the server says which notebooks there are.
 - **Moving or copying into another notebook.** `move_note`, `copy_note`, `move_folder` and `copy_folder` also take `toNotebook`, or a folder id of the other notebook. There it's a new note or folder with new ids, its pictures and files copied, and a move puts the original in Trash.
 - **Semantic search covers every notebook** when it's on in Settings → Semantic Search; `coverage` says how far each notebook's index has got.
@@ -34,22 +34,23 @@ Meaning needs the model on this Mac, and **Settings → Semantic Search** on whe
 
 ### Note ids
 
-- A tool's `id` is a note's 26-character id or its short id, such as `K7QD-9HTF2CXA`, in any case ([Point an agent at a note](/docs/agents/#point-an-agent-at-a-note)).
+- A tool's `id` is a note's 26-character id, its short id (such as `K7QD-9HTF2CXA`), or its [key](/docs/organise/#note-keys) (such as `PEN-12`), in any case ([Point an agent at a note](/docs/agents/#point-an-agent-at-a-note)). A duplicate key returns `ambiguous_key` with the matching ids.
 - `search_notes`, `list_recent` and `list_folder` give each note's `shortId` beside its `id`.
 - Without `--notebook`, a short id finds its notebook. With it, a short id from another notebook is refused.
 
 ### Reading
 
-| Tool              | What it does                                                                                                                                                           | Arguments                                                                                    |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `read_note`       | The note's title, tags, properties, headings, body, `baseVersion` and `updatedAt`, in parts of about 60 KB                                                             | `id`\*, `heading`, `offset`, `asOf`                                                          |
-| `read_attachment` | A picture the note links to, as an image (PNG, JPEG, GIF or WebP), scaled down past 2576 pixels or 3.75 megapixels; a text file's text; any other file's type and size | `id`\*, `path`\* (as the note's markdown has it), `region` (a part at full size, in percent) |
-| `list_folder`     | A folder's folders and notes, in the app's order                                                                                                                       | `folderId` or `path`                                                                         |
-| `list_tags`       | Every tag with its count and description, or the notes with one tag                                                                                                    | `tag`                                                                                        |
-| `describe_tags`   | What tags mean: each tag's description, count and its parents' descriptions                                                                                            | `tags` (a parent includes its nested tags)                                                   |
-| `get_backlinks`   | The notes that link to this one, and those that mention it                                                                                                             | `id`\*                                                                                       |
-| `list_recent`     | Notes, newest first, with daily and weekly notes marked                                                                                                                | `limit` (1 to 100, 20 by default)                                                            |
-| `get_daily_note`  | Today's note (or a date's, or the week's), made from the template if needed                                                                                            | `date`, `period` (`daily` or `weekly`)                                                       |
+| Tool                 | What it does                                                                                                                                                           | Arguments                                                                                    |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `read_note`          | The note's title, tags, properties, headings, body, `baseVersion` and `updatedAt`, in parts of about 60 KB                                                             | `id`\*, `heading`, `offset`, `asOf`                                                          |
+| `read_attachment`    | A picture the note links to, as an image (PNG, JPEG, GIF or WebP), scaled down past 2576 pixels or 3.75 megapixels; a text file's text; any other file's type and size | `id`\*, `path`\* (as the note's markdown has it), `region` (a part at full size, in percent) |
+| `list_folder`        | A folder's folders and notes, in the app's order                                                                                                                       | `folderId` or `path`                                                                         |
+| `list_tags`          | Every tag with its count and description, or the notes with one tag                                                                                                    | `tag`                                                                                        |
+| `describe_tags`      | What tags mean: each tag's description, count and its parents' descriptions                                                                                            | `tags` (a parent includes its nested tags)                                                   |
+| `get_backlinks`      | The notes that link to this one, and those that mention it                                                                                                             | `id`\*                                                                                       |
+| `list_recent`        | Notes, newest first, with daily and weekly notes marked                                                                                                                | `limit` (1 to 100, 20 by default)                                                            |
+| `list_key_conflicts` | Duplicate note keys across live notes, with each colliding note's id and title                                                                                         |                                                                                              |
+| `get_daily_note`     | Today's note (or a date's, or the week's), made from the template if needed                                                                                            | `date`, `period` (`daily` or `weekly`)                                                       |
 
 ### Note descriptions
 
@@ -69,11 +70,12 @@ Meaning needs the model on this Mac, and **Settings → Semantic Search** on whe
 
 | Tool             | What it does                                                                                                                                    | Arguments                                                                                     |
 | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `create_note`    | Makes a note. The same call within 10 minutes returns the same note                                                                             | `title`, `markdown`, `tags`, `properties`, `folderId`, `idempotencyKey`                       |
+| `create_note`    | Makes a note. The same call within 10 minutes returns the same note                                                                             | `title`, `markdown`, `tags`, `properties`, `folderId`, `key`, `idempotencyKey`                |
 | `append_to_note` | Adds markdown at the end, or at the end of a section                                                                                            | `id`\*, `markdown`\*, `heading`, `baseVersion`                                                |
 | `update_section` | Replaces, or adds to, the section under a heading                                                                                               | `id`\*, `heading`\*, `markdown`\*, `baseVersion`\*, `mode` (`replace`, `prepend` or `append`) |
 | `replace_text`   | Finds and replaces text; with no `scope`, markdown such as `[[links]]` in `find` matches too                                                    | `id`\*, `find`\*, `replace`\*, `baseVersion`, `all`, `scope` (`text` or `markdown`)           |
 | `set_properties` | Changes the title, the tags, the description or the note's properties (`null` removes one); a Select value that isn't an option yet becomes one | `id`\*, `title`, `tags`, `description`, `properties`, `baseVersion`                           |
+| `set_note_key`   | Sets, clears (`null`), or reassigns (`reassign: true`) a note's key                                                                             | `id`\*, `key`, `reassign`                                                                     |
 | `tag_note`       | Adds and removes tags                                                                                                                           | `id`\*, `add`, `remove`, `baseVersion`                                                        |
 | `rename_tag`     | Renames a tag in every note, or merges it into another                                                                                          | `from`\*, `to`\*, `merge`                                                                     |
 | `delete_tag`     | Deletes a tag, and the tags inside it, from every note                                                                                          | `tag`\*                                                                                       |
@@ -94,14 +96,16 @@ Meaning needs the model on this Mac, and **Settings → Semantic Search** on whe
 
 `folderId` is a place: the folder a note or folder is in or goes to, or the one `list_folder` and `set_folder_sort` look at (`null` for the top level). A tool that changes a folder itself names it `id`, as the note tools do.
 
-| Tool              | What it does                                             | Arguments                                                    |
-| ----------------- | -------------------------------------------------------- | ------------------------------------------------------------ |
-| `create_folder`   | Makes a folder                                           | `name`\*, `folderId`, `folderPath`                           |
-| `rename_folder`   | Renames a folder                                         | `id`\*, `name`\*, `expectedName`                             |
-| `move_folder`     | Moves a folder, or reorders it                           | `id`\*, `folderId`, `expectedFolderId`, `before`, `after`    |
-| `copy_folder`     | Copies a folder and everything in it                     | `id`\*, `folderId`, `tags`                                   |
-| `set_folder_sort` | Sets a folder's sort order                               | `folderId`\*, `sortMode`\* (`manual`, `alpha` or `modified`) |
-| `delete_folder`   | Moves a folder to Trash; its notes move up to its parent | `id`\*                                                       |
+| Tool                  | What it does                                              | Arguments                                                    |
+| --------------------- | --------------------------------------------------------- | ------------------------------------------------------------ |
+| `create_folder`       | Makes a folder                                            | `name`\*, `folderId`, `folderPath`                           |
+| `rename_folder`       | Renames a folder                                          | `id`\*, `name`\*, `expectedName`                             |
+| `move_folder`         | Moves a folder, or reorders it                            | `id`\*, `folderId`, `expectedFolderId`, `before`, `after`    |
+| `copy_folder`         | Copies a folder and everything in it                      | `id`\*, `folderId`, `tags`                                   |
+| `set_folder_sort`     | Sets a folder's sort order                                | `folderId`\*, `sortMode`\* (`manual`, `alpha` or `modified`) |
+| `set_folder_keys`     | Configures a folder's key counter                         | `folderId`\*, `prefix`\*, `floor`, `inherit`                 |
+| `migrate_folder_keys` | Previews or extracts `<PREFIX>-<number>` keys from titles | `folderId`\*, `prefix`, `apply`                              |
+| `delete_folder`       | Moves a folder to Trash; its notes move up to its parent  | `id`\*                                                       |
 
 ## History
 

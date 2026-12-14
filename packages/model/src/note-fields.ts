@@ -25,6 +25,7 @@ export function noteFields(noteId: string, replica: Yjs14Replica): NoteFields {
   const ai = readAiSetting(replica.doc);
   return {
     id: noteId,
+    ...(identity.key ? { key: identity.key } : {}),
     ...(title ? { title } : {}),
     ...(identity.created ? { created: identity.created } : {}),
     ...(tags.length > 0 ? { tags } : {}),

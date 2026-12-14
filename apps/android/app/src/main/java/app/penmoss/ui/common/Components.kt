@@ -1,6 +1,9 @@
 package app.penmoss.ui.common
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Checkbox
@@ -49,6 +52,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -91,6 +95,36 @@ val BaseIcon: ImageVector by lazy {
     }.build()
 }
 
+/** A sequential key badge (e.g. `PEN-342`), styled from Material theme tokens. */
+@Composable
+fun KeyChip(
+    key: String,
+    modifier: Modifier = Modifier,
+    conflict: Boolean = false,
+    event: String? = null,
+    onClick: (() -> Unit)? = null,
+) {
+    val bg = if (conflict) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceVariant
+    val fg = if (conflict) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurfaceVariant
+    val stroke = if (conflict) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outlineVariant
+    val clickMod = if (onClick != null && event != null) {
+        Modifier.clickable(role = Role.Button, onClick = trackedClick(event, onClick))
+    } else {
+        Modifier
+    }
+    Text(
+        key,
+        modifier
+            .then(clickMod)
+            .background(bg)
+            .border(BorderStroke(1.dp, stroke))
+            .padding(horizontal = 6.dp, vertical = 2.dp),
+        style = MaterialTheme.roles.meta.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Medium),
+        color = fg,
+        maxLines = 1,
+    )
+}
+
 /** A plugin kind's icon, named for TalkBack by its kind (Page), following what the phone knows. */
 @Composable
 fun KindIcon(kind: String, modifier: Modifier = Modifier) {
@@ -98,6 +132,9 @@ fun KindIcon(kind: String, modifier: Modifier = Modifier) {
     val look = PluginKinds.look(kind, looks)
     Icon(KindIcons.of(look.icon), contentDescription = look.name, modifier.testTag("kindIcon"), tint = MaterialTheme.colorScheme.primary)
 }
+
+/** Conflicting sequential note keys across the open notebook, observed from Room. */
+val LocalKeyConflicts = androidx.compose.runtime.staticCompositionLocalOf<Set<String>> { emptySet() }
 
 /**
  * One note in a list: title, first line, date. Plain Text, no per-row state. A long press
@@ -164,6 +201,10 @@ fun NoteRowView(
         }
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                if (item.key != null) {
+                    val isConflict = item.key in LocalKeyConflicts.current
+                    KeyChip(item.key, Modifier.padding(end = 8.dp).testTag("noteKey:${item.id}"), conflict = isConflict)
+                }
                 Text(
                     item.title,
                     Modifier.weight(1f),
@@ -236,7 +277,10 @@ fun FolderRowView(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Icon(FolderIcon, contentDescription = null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
-        Text(item.name, style = MaterialTheme.roles.rowLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(item.name, Modifier.weight(1f), style = MaterialTheme.roles.rowLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (item.keyPrefix != null) {
+            KeyChip(item.keyPrefix, Modifier.testTag("folderKey:${item.id}"))
+        }
     }
 }
 

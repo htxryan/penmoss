@@ -14,11 +14,14 @@
  * keystroke); a record keeps it beside the document.
  */
 import { parseAiSetting, type AiSetting } from '@penmoss/core/ai-description';
+import { parseNoteKey } from '@penmoss/core/keys';
 import * as Y from '@y/y';
 import { isPluginKind, type PluginKind } from './plugin-kind';
 
 const NOTE_TITLE = 'title';
 export const NOTE_META = 'meta';
+/** Sequential note key (e.g. `PEN-342`) stored in `meta`, kept out of `title`. */
+const META_KEY = 'key';
 /** A note's description in `meta` (PEN-161; see `./description`). */
 export const META_DESCRIPTION = 'description';
 /** A note's or a folder's own AI Descriptions value, `on` or `off` (absent is Inherit). */
@@ -38,10 +41,33 @@ export function isNoteKind(kind: NoteKind | undefined): boolean {
 
 export interface NoteIdentity {
   readonly id: string;
+  /** Sequential note key (e.g. `PEN-342`), when assigned. */
+  readonly key?: string | undefined;
   /** ISO 8601 with offset. */
   readonly created: string;
   readonly kind: NoteKind;
   readonly period?: string | undefined;
+}
+
+/** The note's sequential key (e.g. `PEN-342`), or null when none. */
+export function readKey(doc: Y.Doc): string | null {
+  const value: unknown = doc.get(NOTE_META).getAttr(META_KEY);
+  return typeof value === 'string' ? (parseNoteKey(value)?.key ?? null) : null;
+}
+
+/** Sets or clears the note's sequential key in one transaction. */
+export function setKey(doc: Y.Doc, key: string | null, origin: unknown = null): void {
+  const meta = doc.get(NOTE_META);
+  const current = readKey(doc);
+  if (key === null || key.trim() === '') {
+    if (current === null && meta.getAttr(META_KEY) === undefined) return;
+    doc.transact(() => meta.deleteAttr(META_KEY), origin);
+    return;
+  }
+  const parsed = parseNoteKey(key);
+  if (!parsed) throw new RangeError(`Invalid note key: ${key}`);
+  if (current === parsed.key) return;
+  doc.transact(() => meta.setAttr(META_KEY, parsed.key), origin);
 }
 
 /** The description, or null when the note has none. */
@@ -87,11 +113,13 @@ export function setTitle(doc: Y.Doc, next: string, origin: unknown = null): void
 export function readIdentity(doc: Y.Doc): Partial<NoteIdentity> {
   const meta = doc.get(NOTE_META);
   const id: unknown = meta.getAttr('id');
+  const key = readKey(doc);
   const created: unknown = meta.getAttr('created');
   const kind: unknown = meta.getAttr('kind');
   const period: unknown = meta.getAttr('period');
   return {
     ...(typeof id === 'string' ? { id } : {}),
+    ...(key !== null ? { key } : {}),
     ...(typeof created === 'string' ? { created } : {}),
     ...(kind === 'note' || kind === 'daily' || kind === 'weekly' || kind === 'base'
       ? { kind }
@@ -112,6 +140,8 @@ export function initNote(
   doc.transact(() => {
     const meta = doc.get(NOTE_META);
     meta.setAttr('id', identity.id);
+    const parsedKey = identity.key ? parseNoteKey(identity.key)?.key : null;
+    if (parsedKey) meta.setAttr(META_KEY, parsedKey);
     meta.setAttr('created', identity.created);
     meta.setAttr('kind', identity.kind);
     if (identity.period) meta.setAttr('period', identity.period);

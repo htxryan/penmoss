@@ -10,7 +10,7 @@
  * write) is the provider's, unchanged, since it is what kept edits safe across windows (T45,
  * A626, A711).
  */
-import type { NoteLink } from '@penmoss/core/links';
+import type { KeyRef, NoteLink } from '@penmoss/core/links';
 import type { NoteKind } from '@penmoss/model/note';
 import {
   linksField,
@@ -37,6 +37,8 @@ export interface ReplicaKeeperOptions {
   readonly store?: ReplicaStore;
   /** Reads the note's title for the stored record (`readTitle` from `./note`). */
   readonly title?: () => string;
+  /** Reads the note's sequential key (`readKey` from `./note`). */
+  readonly key?: () => string | null;
   /** Reads the note's soft-delete flag for the stored record (`isDeleted` from `./note`). */
   readonly deleted?: () => boolean;
   /** When and from which folder a deleted note was deleted (`readTrashInfo` from `./note`, T21). */
@@ -137,6 +139,7 @@ export class ReplicaKeeper {
     deletedAt?: number;
     deletedFrom?: string | null;
     links?: readonly NoteLink[] | undefined;
+    keyRefs?: readonly KeyRef[] | undefined;
     picture?: string | undefined;
     at: number;
   } | null = null;
@@ -345,6 +348,7 @@ export class ReplicaKeeper {
       noteId,
       replica,
       title,
+      key,
       tags,
       propertyTypes,
       values,
@@ -369,6 +373,7 @@ export class ReplicaKeeper {
         ...(tags ? { tags: tags() } : {}),
         deleted: deleted?.() ?? false,
         links: replica.links?.(),
+        keyRefs: replica.keyRefs?.(),
         picture: replica.picture?.(),
         at: now,
       };
@@ -380,6 +385,7 @@ export class ReplicaKeeper {
     } else {
       this.describeStale = true;
     }
+    const noteKey = key?.() ?? null;
     return {
       noteId,
       engine: replica.engine,
@@ -391,9 +397,13 @@ export class ReplicaKeeper {
       ...(title ? { title: title() } : {}),
       ...(described.tags !== undefined ? { tags: described.tags } : {}),
       ...(Object.keys(types).length > 0 ? { propertyTypes: types } : {}),
-      ...(read ? valuesField(read.properties, read.kind, read.createdAt) : {}),
+      ...(read
+        ? valuesField(read.properties, read.kind, read.createdAt, noteKey)
+        : noteKey
+          ? { key: noteKey }
+          : {}),
       ...(described.deleted ? { deleted: true } : {}),
-      ...linksField(described.links, described.picture),
+      ...linksField(described.links, described.picture, described.keyRefs),
       ...(described.deletedAt !== undefined ? { deletedAt: described.deletedAt } : {}),
       ...(described.deletedFrom !== undefined ? { deletedFrom: described.deletedFrom } : {}),
       updatedAt: caughtUp ? now : (this.contentAt ?? now),

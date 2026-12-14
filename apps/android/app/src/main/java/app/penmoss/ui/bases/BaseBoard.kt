@@ -62,6 +62,7 @@ import app.penmoss.engine.api.BaseLane
 import app.penmoss.engine.api.BaseQueryRow
 import app.penmoss.engine.api.BaseScreenReply
 import app.penmoss.engine.api.BaseViewSpec
+import app.penmoss.ui.common.KeyChip
 import app.penmoss.ui.common.OutlinedButton
 import app.penmoss.ui.common.TipIconButton
 import app.penmoss.ui.common.roles
@@ -273,6 +274,10 @@ private fun BoardCard(
                     .clickable(role = Role.Button, onClick = trackedClick("base.board.open", onOpen))
                     .padding(start = 12.dp, top = 10.dp, bottom = 10.dp),
             ) {
+                val keyText = if ("file.key" !in fields) displayText(row.values["file.key"]) else ""
+                if (keyText.isNotEmpty()) {
+                    KeyChip(keyText, Modifier.padding(bottom = 4.dp))
+                }
                 Text(rowTitle(reply, row), style = MaterialTheme.roles.rowLabel, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 CardFields(reply, row, fields)
             }

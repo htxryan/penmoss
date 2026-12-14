@@ -1,7 +1,7 @@
 /**
  * The note list: a source's local records (IndexedDB), with the live changes of open notes.
  */
-import type { NoteLink } from '@penmoss/core/links';
+import type { KeyRef, NoteLink } from '@penmoss/core/links';
 import type { NoteKind } from '@penmoss/model/note';
 import type { NoteMeta, PropertyTypes, PropertyValues } from '@penmoss/model/record';
 import { WORKSPACE_RECORD_KEY } from '@penmoss/model/workspace';
@@ -9,6 +9,8 @@ import { displayTitle } from '@penmoss/core/titles';
 
 export interface NoteListEntry {
   readonly id: string;
+  /** Sequential key (e.g. `PEN-342`); absent when unkeyed. */
+  readonly key?: string;
   /** Empty when the note has no title (shown as "Untitled"). */
   readonly title: string;
   readonly excerpt: string;
@@ -28,6 +30,8 @@ export interface NoteListEntry {
 /** Live changes from an open note, newer than either list. */
 export interface LiveNote {
   readonly title: string;
+  /** Current sequential key (`null` when cleared, `undefined` when not read yet). */
+  readonly key?: string | null;
   readonly updatedAt: number;
   /** Read a moment after typing pauses (a document walk); absent until then. */
   readonly tags?: readonly string[];
@@ -36,6 +40,8 @@ export interface LiveNote {
    * text interval, so the open note's Local Graph would miss a link just made (T51, A936).
    */
   readonly links?: readonly NoteLink[];
+  /** Bare key mentions in prose, refreshed alongside links. */
+  readonly keyRefs?: readonly KeyRef[];
   /** A note made here this session is a base (PEN-27), before its stored record is read. */
   readonly kind?: NoteKind;
 }
@@ -69,6 +75,7 @@ export function mergeNotes(
     }
     byId.set(meta.noteId, {
       id: meta.noteId,
+      ...(meta.key ? { key: meta.key } : {}),
       title: meta.title,
       excerpt: meta.excerpt,
       updatedAt: meta.updatedAt,
@@ -82,8 +89,10 @@ export function mergeNotes(
   for (const [id, change] of live) {
     if (deleted.has(id)) continue;
     const entry = byId.get(id);
+    const key = change.key !== undefined ? change.key : (entry?.key ?? null);
     byId.set(id, {
       id,
+      ...(key ? { key } : {}),
       excerpt: entry?.excerpt ?? '',
       unsynced: entry?.unsynced ?? false,
       title: change.title,
@@ -114,12 +123,15 @@ export function applyLive(
   const index = entries.findIndex((entry) => entry.id === id);
   const entry = entries[index];
   if (!entry) return null;
+  const nextKey = change.key !== undefined ? change.key : (entry.key ?? null);
   const updated: NoteListEntry = {
     ...entry,
     title: change.title,
     updatedAt: Math.max(change.updatedAt, entry.updatedAt),
     tags: change.tags ?? entry.tags,
   };
+  if (nextKey) (updated as { key?: string }).key = nextKey;
+  else delete (updated as { key?: string }).key;
   const rest = entries.filter((_, i) => i !== index);
   let at = rest.findIndex((other) => newestFirst(updated, other) < 0);
   if (at === -1) at = rest.length;
@@ -131,6 +143,7 @@ export function applyLive(
 export function sameListing(a: NoteMeta, b: NoteMeta): boolean {
   return (
     a.title === b.title &&
+    a.key === b.key &&
     a.deleted === b.deleted &&
     a.deletedAt === b.deletedAt &&
     a.deletedFrom === b.deletedFrom &&
@@ -143,6 +156,7 @@ export function sameListing(a: NoteMeta, b: NoteMeta): boolean {
     a.createdAt === b.createdAt &&
     a.picture === b.picture &&
     JSON.stringify(a.properties ?? null) === JSON.stringify(b.properties ?? null) &&
-    JSON.stringify(a.links ?? null) === JSON.stringify(b.links ?? null)
+    JSON.stringify(a.links ?? null) === JSON.stringify(b.links ?? null) &&
+    JSON.stringify(a.keyRefs ?? null) === JSON.stringify(b.keyRefs ?? null)
   );
 }

@@ -43,6 +43,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import kotlinx.coroutines.launch
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
@@ -127,6 +128,9 @@ fun FolderSheet(
     onTransfer: ((move: Boolean) -> Unit)? = null,
     /** Add Tag… or Remove Tag… on its notes at any depth (PEN-311 item 1); none offered when null. */
     onTag: ((add: Boolean) -> Unit)? = null,
+    /** Configure key counter or migrate legacy title keys on this folder. */
+    onKeyCounter: (() -> Unit)? = null,
+    onMigrateKeys: (() -> Unit)? = null,
 ) {
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val tracked = rememberTrackedDialog("folderMenu")
@@ -160,6 +164,8 @@ fun FolderSheet(
                     SheetAction("Add Tag…", "folderAction-addTag", event = "tree.folder-menu.add-tag", tracked.done { tag(true) })
                     SheetAction("Remove Tag…", "folderAction-removeTag", event = "tree.folder-menu.remove-tag", tracked.done { tag(false) })
                 }
+                onKeyCounter?.let { SheetAction("Key Counter…", "folderAction-keys", event = "tree.folder-menu.keys", tracked.done(it)) }
+                onMigrateKeys?.let { SheetAction("Migrate Keys from Titles…", "folderAction-migrateKeys", event = "tree.folder-menu.migrate-keys", tracked.done(it)) }
                 // The web's names, with "…" for what asks first (T39 pass 3, A891).
                 SheetAction("Move to Trash…", "folderAction-delete", event = "tree.folder-menu.delete", tracked.done(onDelete))
                 ai?.let { FolderAiSection(it, tracked.done(it.onDescribeAll)) }
@@ -605,11 +611,18 @@ internal fun NavGraphBuilder.folderRoutes(root: RootUi) {
                     sortMode = folder?.sortMode ?: "manual",
                     subtitle = Items.pathText(above.map { it.name }).takeIf { above.isNotEmpty() },
                     depth = above.size,
+                    keyPrefix = folder?.keyPrefix,
+                    keyFloor = folder?.keyFloor ?: 0,
+                    keyInherit = folder?.keyInherit ?: true,
                 )
             }.distinctUntilChanged().flowOn(Dispatchers.Default)
         }.collectAsStateWithLifecycle(FolderView("", emptyList(), emptyList(), "manual", null, 0))
         // Left however it is (its Back, the system Back or a predictive back): `tree collapse`.
         val leaving = folderId?.let { rememberFolderLeaving(nav, entry, it, contents.depth) }
+        var showKeyCounter by remember { mutableStateOf(false) }
+        var showMigrateKeys by remember { mutableStateOf(false) }
+        var keyBusy by remember { mutableStateOf(false) }
+        val scope = androidx.compose.runtime.rememberCoroutineScope()
         FolderScreen(
             title = contents.name,
             folders = contents.folders,
@@ -642,12 +655,59 @@ internal fun NavGraphBuilder.folderRoutes(root: RootUi) {
             onRenameFolder = { if (folderId != null) root.folderNaming = FolderNaming.Rename(folderId, contents.name) },
             onMoveFolderTo = { if (folderId != null) root.choosing = Choosing.MoveFolder(folderId, contents.name) },
             onDeleteFolder = { if (folderId != null) root.askDeleteFolder(folderId) },
+            onKeyCounter = folderId?.let { { showKeyCounter = true } },
+            onMigrateKeys = folderId?.let { { showMigrateKeys = true } },
             onFolderLongPress = { root.folderActing = it },
             reordering = root.folderReordering == folderId,
             onReorder = { root.folderReordering = if (it) folderId else null },
             onMoveFolder = root::reorderFolder,
             onMoveNote = root::reorderNote,
         )
+        if (showKeyCounter && folderId != null) {
+            FolderKeysDialog(
+                folderName = contents.name,
+                currentPrefix = contents.keyPrefix,
+                currentFloor = contents.keyFloor,
+                currentInherit = contents.keyInherit,
+                busy = keyBusy,
+                onSave = { prefix, floor, inherit ->
+                    keyBusy = true
+                    scope.launch {
+                        runCatching {
+                            graph.api.setFolderKeys(folderId, prefix, floor, inherit)
+                            graph.sync.syncNow()
+                        }.onFailure { err ->
+                            root.snackbar.showSnackbar(err.message ?: "Could not update key counter.")
+                        }
+                        keyBusy = false
+                        showKeyCounter = false
+                    }
+                },
+                onDismiss = { showKeyCounter = false },
+            )
+        }
+        if (showMigrateKeys && folderId != null) {
+            MigrateKeysDialog(
+                folderName = contents.name,
+                defaultPrefix = contents.keyPrefix,
+                preview = { prefix -> graph.api.migrateFolderKeys(folderId, prefix, apply = false) },
+                busy = keyBusy,
+                onApply = { prefix ->
+                    keyBusy = true
+                    scope.launch {
+                        runCatching {
+                            graph.api.migrateFolderKeys(folderId, prefix, apply = true)
+                            graph.sync.syncNow()
+                        }.onFailure { err ->
+                            root.snackbar.showSnackbar(err.message ?: "Could not migrate keys.")
+                        }
+                        keyBusy = false
+                        showMigrateKeys = false
+                    }
+                },
+                onDismiss = { showMigrateKeys = false },
+            )
+        }
     }
 }
 
@@ -696,5 +756,8 @@ private data class FolderView(
     val subtitle: String?,
     /** How deep the folder is: 0 at the notebook's top level (PEN-177). */
     val depth: Int,
+    val keyPrefix: String? = null,
+    val keyFloor: Int = 0,
+    val keyInherit: Boolean = true,
 )
 

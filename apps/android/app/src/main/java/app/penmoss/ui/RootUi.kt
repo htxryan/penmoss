@@ -73,6 +73,7 @@ import app.penmoss.ui.trash.moveToTrashWithUndo
 import app.penmoss.ui.trash.trashRefusedMessage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -109,6 +110,8 @@ internal class RootUi(
 
     /** A long press on a folder (T40 P4, NT3–NT5): rename it, make a subfolder, move or delete it. */
     var folderActing by mutableStateOf<FolderItem?>(null)
+    var folderKeyCounter by mutableStateOf<FolderItem?>(null)
+    var folderMigratingKeys by mutableStateOf<FolderItem?>(null)
 
     /** Add Tag… or Remove Tag… open (PEN-311 item 1), and on which notes. */
     var tagging by mutableStateOf<app.penmoss.ui.tags.TagNotesTarget?>(null)
@@ -762,6 +765,14 @@ internal fun RootDialogs(root: RootUi) {
                 root.folderActing = null
                 root.tagFolder(folder, add)
             },
+            onKeyCounter = {
+                root.folderActing = null
+                root.folderKeyCounter = folder
+            },
+            onMigrateKeys = {
+                root.folderActing = null
+                root.folderMigratingKeys = folder
+            },
             onDelete = {
                 root.folderDeleting = folder
                 root.folderActing = null
@@ -865,6 +876,60 @@ internal fun RootDialogs(root: RootUi) {
 
     root.folderDeleting?.let { folder ->
         FolderDeleteHost(root, folder) { root.folderDeleting = null }
+    }
+
+    root.folderKeyCounter?.let { folder ->
+        val folderEntity by remember(folder.id) {
+            graph.store.folders.observeFolders().map { list -> list.firstOrNull { it.id == folder.id } }
+        }.collectAsStateWithLifecycle(null)
+        var busy by remember(folder.id) { mutableStateOf(false) }
+        val scope = rememberCoroutineScope()
+        app.penmoss.ui.folders.FolderKeysDialog(
+            folderName = folder.name,
+            currentPrefix = folderEntity?.keyPrefix ?: folder.keyPrefix,
+            currentFloor = folderEntity?.keyFloor ?: 0,
+            currentInherit = folderEntity?.keyInherit ?: true,
+            busy = busy,
+            onSave = { prefix, floor, inherit ->
+                busy = true
+                scope.launch {
+                    runCatching {
+                        graph.api.setFolderKeys(folder.id, prefix, floor, inherit)
+                        graph.sync.syncNow()
+                    }.onFailure { err ->
+                        root.snackbar.showSnackbar(err.message ?: "Could not update key counter.")
+                    }
+                    busy = false
+                    root.folderKeyCounter = null
+                }
+            },
+            onDismiss = { root.folderKeyCounter = null },
+        )
+    }
+
+    root.folderMigratingKeys?.let { folder ->
+        var busy by remember(folder.id) { mutableStateOf(false) }
+        val scope = rememberCoroutineScope()
+        app.penmoss.ui.folders.MigrateKeysDialog(
+            folderName = folder.name,
+            defaultPrefix = folder.keyPrefix,
+            preview = { prefix -> graph.api.migrateFolderKeys(folder.id, prefix, apply = false) },
+            busy = busy,
+            onApply = { prefix ->
+                busy = true
+                scope.launch {
+                    runCatching {
+                        graph.api.migrateFolderKeys(folder.id, prefix, apply = true)
+                        graph.sync.syncNow()
+                    }.onFailure { err ->
+                        root.snackbar.showSnackbar(err.message ?: "Could not migrate keys.")
+                    }
+                    busy = false
+                    root.folderMigratingKeys = null
+                }
+            },
+            onDismiss = { root.folderMigratingKeys = null },
+        )
     }
 
     when (val choice = root.choosing) {

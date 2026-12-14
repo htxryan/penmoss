@@ -128,6 +128,7 @@ export function renderNote(
   const frontmatter = createFrontmatter(
     {
       id: noteId,
+      ...(identity.key ? { key: identity.key } : {}),
       ...(title ? { title } : {}),
       ...(identity.created ? { created: identity.created } : {}),
       ...(updated ? { updated } : {}),

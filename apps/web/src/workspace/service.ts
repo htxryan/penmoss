@@ -8,6 +8,7 @@
 import { ulid } from '@penmoss/core/ids';
 import type { PeriodKind } from '@penmoss/core/periodic';
 import { isLocalSetting } from '@penmoss/core/settings';
+import { effectiveFolderKeyConfig, type FolderKeyConfig } from '@penmoss/core/keys';
 import { type SortMode } from '@penmoss/core/workspace';
 import type { ReplicaStore } from '@penmoss/model/record';
 import { ReplicaKeeper } from '../store/keeper';
@@ -28,7 +29,9 @@ import {
   registerNote,
   removeEmptyFolder,
   renameFolder,
+  raiseFolderKeyFloor,
   restoreFolder,
+  setFolderKeys,
   setSortMode,
   setFolderAiDescription,
   setPropertySchemaEntry,
@@ -266,6 +269,28 @@ export class Workspace {
   /** A folder's AI Descriptions value (PEN-161): Inherit, On or Off. Synced. */
   setFolderAiDescription(folderId: string, value: 'inherit' | 'on' | 'off'): void {
     setFolderAiDescription(this.doc, folderId, value);
+  }
+
+  /** Configures or clears a folder's auto-incrementing key counter. */
+  setFolderKeys(
+    folderId: string,
+    config: { readonly prefix: string | null; readonly floor?: number; readonly inherit?: boolean },
+  ): void {
+    setFolderKeys(this.doc, folderId, config);
+  }
+
+  /** Monotonically raises a folder's key counter floor when a higher key is issued. */
+  raiseFolderKeyFloor(folderId: string, floor: number): void {
+    raiseFolderKeyFloor(this.doc, folderId, floor);
+  }
+
+  /** Effective auto-incrementing key counter for `folderId` (walking inherited ancestors). */
+  effectiveKeyConfig(
+    folderId: string | null,
+  ): { readonly folderId: string; readonly config: FolderKeyConfig } | null {
+    if (folderId === null) return null;
+    const byId = new Map(this.state.snapshot.folders.map((folder) => [folder.id, folder]));
+    return effectiveFolderKeyConfig(folderId, byId);
   }
 
   setSortMode(folderId: string | null, mode: SortMode): void {

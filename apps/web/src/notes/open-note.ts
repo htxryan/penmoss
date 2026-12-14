@@ -1,7 +1,7 @@
 /** One note open in this window (service.ts opens it): its replica, its keeper and its live list updates. */
 import { type ReplicaStore } from '@penmoss/model/record';
 import { ReplicaKeeper, type ReplicaSnapshot } from '../store/keeper';
-import { isDeleted, readTrashInfo, readTitle } from '@penmoss/model/note';
+import { isDeleted, readKey, readTrashInfo, readTitle } from '@penmoss/model/note';
 import { createdOf, kindOf, mergeRecords } from '@penmoss/model/records';
 import { noteTags } from '@penmoss/model/tags';
 import { propertyTypesOf, propertyValuesOf } from '@penmoss/model/properties';
@@ -34,6 +34,7 @@ export class OpenNote {
       replica: this.replica,
       store: lazyStore(store),
       title: () => readTitle(this.replica.doc),
+      key: () => readKey(this.replica.doc),
       tags: () => noteTags(this.replica.doc),
       propertyTypes: () => propertyTypesOf(this.replica.doc),
       values: () => ({
@@ -63,7 +64,7 @@ export class OpenNote {
         tagTimer = null;
         if (this.closed) return;
         notes.noteTagsChanged(id, noteTags(this.replica.doc));
-        notes.noteLinksChanged(id, this.replica.links());
+        notes.noteLinksChanged(id, this.replica.links(), this.replica.keyRefs());
       };
       // Not now: opening a long note shows it first (T31); its tags follow a moment later.
       tagTimer = setTimeout(readTags, TAGS_DELAY_MS);
@@ -73,7 +74,7 @@ export class OpenNote {
       const offChanges = this.replica.onUpdate((_update, _origin, info) => {
         // A comment is not an edit (T48, A770): it leaves the note where it is in Recent.
         if (info?.commentsOnly) return;
-        notes.noteChanged(id, readTitle(this.replica.doc));
+        notes.noteChanged(id, readTitle(this.replica.doc), readKey(this.replica.doc));
         tagTimer ??= setTimeout(readTags, TAGS_DELAY_MS);
       });
       this.offUpdate = () => {

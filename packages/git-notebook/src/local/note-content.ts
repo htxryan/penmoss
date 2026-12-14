@@ -12,6 +12,7 @@ import { LocalError, type NoteCatalog, type NoteInfo } from './catalog';
 /** A note as `GET /api/notes/:id/content` gives it (A121). */
 export interface LocalNoteContent {
   readonly id: string;
+  readonly key?: string;
   readonly title: string;
   readonly tags: string[];
   /** The note's description, or null (A1656). */
@@ -73,6 +74,7 @@ export class LocalNoteReader {
     const links = this.notes.resolver(doc);
     return {
       id,
+      ...(info.key ? { key: info.key } : {}),
       title: state.title,
       tags: info.tags,
       description: info.description,
@@ -167,6 +169,7 @@ export class LocalNoteReader {
     const part = readPart(text, offset, options.maxBytes ?? READ_PART_BYTES);
     return {
       id,
+      ...(info.key ? { key: info.key } : {}),
       title: state.title,
       tags: info.tags,
       // Not one AI Descriptions wrote of text the note no longer has (PEN-281).

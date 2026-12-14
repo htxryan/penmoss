@@ -19,7 +19,12 @@ export {
   type BlockItem,
 } from './extensions/block-items';
 export { pastePlainText, setNativeClipboard, type NativeClipboardPayload } from './clipboard';
-export { type OpenWhere, type LinkServices, type NoteCandidate } from './extensions/wikilink';
+export {
+  type KeyMatch,
+  type OpenWhere,
+  type LinkServices,
+  type NoteCandidate,
+} from './extensions/wikilink';
 export { type FileServices } from './extensions/attachment';
 export { renderBlocks } from './extensions/embed';
 export { EDITOR_COMMANDS } from './commands';

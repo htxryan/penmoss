@@ -136,7 +136,7 @@ views:
   });
 
   it('a client from before bases renders nothing once a newer one has written the notebook', async () => {
-    expect(RENDER_VERSION).toBe(6);
+    expect(RENDER_VERSION).toBeGreaterThanOrEqual(6);
     const nb = testNotebook();
     const a = await nb.open('A', { create: true });
     a.ops.createNote({ title: 'Reading', kind: 'base' });

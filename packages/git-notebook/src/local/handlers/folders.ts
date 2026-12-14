@@ -117,4 +117,31 @@ export const FOLDERS_HANDLERS: Readonly<Record<string, Handler>> = {
     return { data: { folderId, ...reply } };
   },
   delete_folder: (notebook, args) => ({ data: notebook.deleteFolder(args['id'] as string) }),
+  set_folder_keys: (notebook, args) => {
+    let folderId = args['folderId'] as string | undefined;
+    if (!folderId && typeof args['path'] === 'string') {
+      folderId = notebook.listFolder({ path: args['path'] }, 0).folder?.id;
+    }
+    if (!folderId) return { error: 'Pass folderId or path naming a folder.' };
+    return {
+      data: notebook.setFolderKeys(folderId, {
+        prefix: (args['prefix'] as string | null | undefined) ?? null,
+        ...(typeof args['floor'] === 'number' ? { floor: args['floor'] } : {}),
+        ...(typeof args['inherit'] === 'boolean' ? { inherit: args['inherit'] } : {}),
+      }),
+    };
+  },
+  migrate_folder_keys: (notebook, args) => {
+    let folderId = args['folderId'] as string | undefined;
+    if (!folderId && typeof args['path'] === 'string') {
+      folderId = notebook.listFolder({ path: args['path'] }, 0).folder?.id;
+    }
+    if (!folderId) return { error: 'Pass folderId or path naming a folder.' };
+    return {
+      data: notebook.migrateFolderKeys(folderId, {
+        ...(typeof args['prefix'] === 'string' ? { prefix: args['prefix'] } : {}),
+        apply: args['apply'] === true,
+      }),
+    };
+  },
 };

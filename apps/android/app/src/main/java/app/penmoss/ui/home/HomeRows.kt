@@ -30,6 +30,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.penmoss.analytics.trackedClick
 import app.penmoss.ui.common.Button
+import app.penmoss.ui.common.KeyChip
 import app.penmoss.ui.common.LucideAssets
 import app.penmoss.ui.common.NoteItem
 import app.penmoss.ui.common.TextButton
@@ -90,7 +91,13 @@ internal fun QuickAccessRow(
                 )
                 .padding(horizontal = 16.dp, vertical = 10.dp),
         ) {
-            Text(note.title, style = MaterialTheme.roles.rowLabel, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                if (note.key != null) {
+                    val isConflict = note.key in app.penmoss.ui.common.LocalKeyConflicts.current
+                    KeyChip(note.key, Modifier.padding(end = 8.dp), conflict = isConflict)
+                }
+                Text(note.title, style = MaterialTheme.roles.rowLabel, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
             if (notebook != null) {
                 Text(
                     notebook,

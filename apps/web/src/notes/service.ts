@@ -13,7 +13,13 @@
  * Images (T10) live in the same store: `attachments` adds them and shows them from local bytes.
  */
 import { ulid } from '@penmoss/core/ids';
-import type { DocJson, NoteLink } from '@penmoss/core/links';
+import {
+  findKeyConflicts,
+  nextKeyForPrefix,
+  parseNoteKey,
+  parseTitleKeyPrefix,
+} from '@penmoss/core/keys';
+import type { DocJson, KeyRef, NoteLink } from '@penmoss/core/links';
 import { type NoteText } from '../store/idb';
 import { type NoteMeta, type NoteRecord, valuesField } from '@penmoss/model/record';
 import { createdOf, toMeta } from '@penmoss/model/records';
@@ -22,7 +28,16 @@ import { ReplicaKeeper, type ReplicaSnapshot } from '../store/keeper';
 import type { BaseDefinition, BaseNote } from '@penmoss/core/bases';
 import { writeBase } from '@penmoss/model/base';
 import { itemSearchText, setItemExt, writeItemText, type PluginKind } from '@penmoss/model/item';
-import { initNote, isNoteKind, isoWithOffset, type NoteKind } from '@penmoss/model/note';
+import {
+  initNote,
+  isNoteKind,
+  isoWithOffset,
+  readKey,
+  readTitle,
+  setKey,
+  setTitle,
+  type NoteKind,
+} from '@penmoss/model/note';
 import { periodicNoteId, periodicSalt, type PeriodKind } from '@penmoss/core/periodic';
 import {
   fillRecord,
@@ -434,6 +449,10 @@ export class Notes {
     options: {
       readonly title?: string;
       readonly focus?: boolean;
+      /** Folder this note is being filed in (used to auto-assign sequential keys). */
+      readonly folderId?: string | null;
+      /** Explicit sequential key, overriding folder counter (`null` suppresses auto-key). */
+      readonly key?: string | null;
       /** Makes a base with this definition instead of a note (PEN-27). */
       readonly base?: BaseDefinition;
       /** Makes a plugin's item instead (PEN-296): its kind, extension and first text files. */
@@ -444,7 +463,30 @@ export class Notes {
     const title = options.title?.replace(/[\r\n]+/g, ' ').trim() ?? '';
     const replica = createYjs14Replica();
     const kind: NoteKind = options.item ? options.item.kind : options.base ? 'base' : 'note';
-    initNote(replica.doc, { id, created: isoWithOffset(now), kind }, title);
+    let assignedKey: string | null = null;
+    if (typeof options.key === 'string') {
+      const parsed = parseNoteKey(options.key);
+      if (parsed) {
+        assignedKey = parsed.key;
+        const counter =
+          options.folderId !== undefined ? this.registry?.keyCounterFor?.(options.folderId) : null;
+        if (counter && counter.prefix === parsed.prefix) {
+          this.registry?.raiseKeyFloor?.(counter.folderId, parsed.number);
+        }
+      }
+    } else if (options.key === undefined && kind === 'note' && options.folderId !== undefined) {
+      const counter = this.registry?.keyCounterFor?.(options.folderId);
+      if (counter) {
+        const next = this.nextKeyFor(counter.prefix, counter.floor);
+        assignedKey = next.key;
+        this.registry?.raiseKeyFloor?.(counter.folderId, next.number);
+      }
+    }
+    initNote(
+      replica.doc,
+      { id, ...(assignedKey ? { key: assignedKey } : {}), created: isoWithOffset(now), kind },
+      title,
+    );
     if (options.base) writeBase(replica.doc, options.base);
     if (options.item) {
       setItemExt(replica.doc, options.item.ext);
@@ -460,7 +502,7 @@ export class Notes {
       text: options.item ? itemSearchText(replica.doc) : '',
       title,
       ...linksField([]),
-      ...valuesField({}, kind, createdOf(replica.doc)),
+      ...valuesField({}, kind, createdOf(replica.doc), assignedKey),
       updatedAt: now.getTime(),
       unsynced: true,
       rev: newRev(),
@@ -470,6 +512,7 @@ export class Notes {
     if (options.focus !== false) this.focusTitleOf = id;
     this.live.set(id, {
       title,
+      ...(assignedKey ? { key: assignedKey } : {}),
       updatedAt: record.updatedAt,
       ...(kind !== 'note' ? { kind } : {}),
     });
@@ -549,23 +592,260 @@ export class Notes {
     return note;
   }
 
+  /** All known sequential keys across live and trashed notes (monotonic allocation). */
+  private allKnownKeys(): Array<string | null> {
+    const seen = new Map<string, string | null>();
+    for (const meta of this.local.values()) {
+      if (isReserved(meta.noteId)) continue;
+      seen.set(meta.noteId, meta.key ?? null);
+    }
+    for (const [id, live] of this.live) {
+      if (live.key !== undefined) seen.set(id, live.key);
+    }
+    return [...seen.values()];
+  }
+
+  /** Computes the next unused key for `prefix` given a counter `floor`. */
+  nextKeyFor(prefix: string, floor: number): { readonly key: string; readonly number: number } {
+    return nextKeyForPrefix(prefix, this.allKnownKeys(), floor);
+  }
+
+  /** Live duplicate key conflicts (`key -> conflicting live notes`). */
+  keyConflicts(): ReadonlyMap<string, readonly NoteListEntry[]> {
+    const byId = new Map(this.entries.map((entry) => [entry.id, entry]));
+    const raw = findKeyConflicts(this.entries);
+    const out = new Map<string, readonly NoteListEntry[]>();
+    for (const [key, ids] of raw) {
+      const notes = ids
+        .map((id) => byId.get(id))
+        .filter((entry): entry is NoteListEntry => entry !== undefined);
+      if (notes.length > 1) out.set(key, notes);
+    }
+    return out;
+  }
+
+  /** Sets or clears a note's sequential key (open replica if loaded, else stored record). */
+  async setNoteKey(id: string, key: string | null): Promise<string | null> {
+    const canonical = key === null ? null : (parseNoteKey(key)?.key ?? null);
+    if (key !== null && !canonical) throw new Error(`Invalid note key: ${key}`);
+    const open = [...this.open].find((note) => note.id === id && !note.isClosed && note.isLoaded);
+    if (open) {
+      open.replica.doc.transact(() => setKey(open.replica.doc, canonical));
+      await open.saveNow();
+    } else {
+      const store = await this.localStore();
+      await store.update(id, (current) => {
+        if (!current) return null;
+        const replica = createYjs14Replica();
+        try {
+          replica.applyUpdate(current.update);
+          replica.doc.transact(() => setKey(replica.doc, canonical));
+          return fillRecord({
+            ...current,
+            update: replica.encodeStateAsUpdate(),
+            stateVector: replica.encodeStateVector(),
+            updatedAt: Date.now(),
+            unsynced: true,
+            rev: newRev(),
+          });
+        } finally {
+          replica.destroy();
+        }
+      });
+      await this.refreshLocal();
+    }
+    if (canonical) {
+      const parsed = parseNoteKey(canonical)!;
+      const folderId = this.registry?.folderOf?.(id) ?? null;
+      const counter = this.registry?.keyCounterFor?.(folderId);
+      if (counter && counter.prefix === parsed.prefix) {
+        this.registry?.raiseKeyFloor?.(counter.folderId, parsed.number);
+      }
+    }
+    return canonical;
+  }
+
+  /** Reassigns a note to the next unused key from its folder's (or current key's) counter. */
+  async reassignNoteKey(id: string): Promise<string> {
+    const folderId = this.registry?.folderOf?.(id) ?? null;
+    const counter = this.registry?.keyCounterFor?.(folderId);
+    const currentKey = this.live.get(id)?.key ?? this.local.get(id)?.key ?? null;
+    const currentParsed = currentKey ? parseNoteKey(currentKey) : null;
+    const prefix = counter?.prefix ?? currentParsed?.prefix ?? null;
+    if (!prefix) throw new Error('No key counter is configured for this note’s folder.');
+    const floor = counter && counter.prefix === prefix ? counter.floor : 0;
+    const next = this.nextKeyFor(prefix, floor);
+    await this.setNoteKey(id, next.key);
+    if (counter && counter.prefix === prefix) {
+      this.registry?.raiseKeyFloor?.(counter.folderId, next.number);
+    }
+    return next.key;
+  }
+
+  /** Preview or apply opt-in legacy `<PREFIX>-<n>: <title>` extraction for notes in a folder subtree. */
+  async migrateFolderKeys(
+    noteIds: readonly string[],
+    prefix: string | null,
+    apply: boolean,
+  ): Promise<{
+    readonly prefix: string | null;
+    readonly floor: number;
+    readonly items: ReadonlyArray<{
+      readonly id: string;
+      readonly key: string;
+      readonly oldTitle: string;
+      readonly newTitle: string;
+    }>;
+  }> {
+    const candidates: Array<{
+      readonly id: string;
+      readonly key: string;
+      readonly prefix: string;
+      readonly number: number;
+      readonly oldTitle: string;
+      readonly newTitle: string;
+    }> = [];
+    for (const id of noteIds) {
+      const entry = this.entries.find((e) => e.id === id);
+      if (!entry || entry.key || !isNoteKind(entry.kind)) continue;
+      const parsed = parseTitleKeyPrefix(entry.title, prefix);
+      if (!parsed) continue;
+      candidates.push({
+        id,
+        key: parsed.key,
+        prefix: parsed.prefix,
+        number: parsed.number,
+        oldTitle: entry.title,
+        newTitle: parsed.trimmedTitle,
+      });
+    }
+    const counts = new Map<string, number>();
+    for (const c of candidates) counts.set(c.prefix, (counts.get(c.prefix) ?? 0) + 1);
+    let chosen = prefix;
+    if (!chosen && counts.size > 0) {
+      chosen = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]![0];
+    }
+    const filtered = chosen
+      ? candidates
+          .filter((c) => c.prefix === chosen)
+          .sort((a, b) => a.number - b.number || a.id.localeCompare(b.id))
+      : [];
+    let maxNum = filtered.reduce((m, item) => Math.max(m, item.number), 0);
+    if (chosen) {
+      for (const entry of this.entries) {
+        if (!entry.key) continue;
+        const parsed = parseNoteKey(entry.key);
+        if (parsed && parsed.prefix === chosen) maxNum = Math.max(maxNum, parsed.number);
+      }
+      const firstId = noteIds[0];
+      const counter =
+        firstId !== undefined && this.registry?.folderOf
+          ? this.registry.keyCounterFor?.(this.registry.folderOf(firstId))
+          : null;
+      if (counter && counter.prefix === chosen) {
+        maxNum = Math.max(maxNum, counter.floor);
+      }
+    }
+    if (apply && filtered.length > 0) {
+      for (const item of filtered) {
+        const open = [...this.open].find(
+          (note) => note.id === item.id && !note.isClosed && note.isLoaded,
+        );
+        if (open) {
+          open.replica.doc.transact(() => {
+            if (!readKey(open.replica.doc)) setKey(open.replica.doc, item.key);
+            if (readTitle(open.replica.doc) === item.oldTitle) {
+              setTitle(open.replica.doc, item.newTitle);
+            }
+          });
+          await open.saveNow();
+        } else {
+          const store = await this.localStore();
+          await store.update(item.id, (current) => {
+            if (!current) return null;
+            const replica = createYjs14Replica();
+            try {
+              replica.applyUpdate(current.update);
+              replica.doc.transact(() => {
+                if (!readKey(replica.doc)) setKey(replica.doc, item.key);
+                if (readTitle(replica.doc) === item.oldTitle) {
+                  setTitle(replica.doc, item.newTitle);
+                }
+              });
+              return fillRecord({
+                ...current,
+                update: replica.encodeStateAsUpdate(),
+                stateVector: replica.encodeStateVector(),
+                updatedAt: Date.now(),
+                unsynced: true,
+                rev: newRev(),
+              });
+            } finally {
+              replica.destroy();
+            }
+          });
+        }
+      }
+      await this.refreshLocal();
+    }
+    return {
+      prefix: chosen,
+      floor: maxNum,
+      items: filtered.map(({ id, key, oldTitle, newTitle }) => ({ id, key, oldTitle, newTitle })),
+    };
+  }
+
   /**
    * Each listed note's outgoing links, from this device's replica (T16): the Backlinks panel and
-   * the graph. Deleted notes link nowhere.
+   * the graph. Deleted notes link nowhere. Bare key mentions (`PEN-342`) resolve dynamically to
+   * live notes holding that key.
    */
   localLinks(): LocalLinks[] {
+    const keyOwners = new Map<string, string[]>();
+    for (const meta of this.local.values()) {
+      if (meta.deleted || meta.kind === 'base') continue;
+      if (this.deleted.has(meta.noteId) || isReserved(meta.noteId)) continue;
+      const live = this.live.get(meta.noteId);
+      const noteKey = live?.key !== undefined ? live.key : (meta.key ?? null);
+      if (noteKey) {
+        const list = keyOwners.get(noteKey);
+        if (list) list.push(meta.noteId);
+        else keyOwners.set(noteKey, [meta.noteId]);
+      }
+    }
     const out: LocalLinks[] = [];
     for (const meta of this.local.values()) {
       // A base links nowhere and is linked from nowhere: it is no note (PEN-27).
       if (meta.deleted || meta.kind === 'base') continue;
       if (this.deleted.has(meta.noteId) || isReserved(meta.noteId)) continue;
+      const live = this.live.get(meta.noteId);
+      const explicit = live?.links ?? meta.links ?? [];
+      const keyRefs = live?.keyRefs ?? meta.keyRefs ?? [];
+      const dynamic: NoteLink[] = [];
+      if (keyOwners.size > 0 && keyRefs.length > 0) {
+        for (const ref of keyRefs) {
+          const targets = keyOwners.get(ref.key);
+          if (!targets) continue;
+          for (const targetId of targets) {
+            if (targetId === meta.noteId) continue;
+            dynamic.push({
+              noteId: targetId,
+              target: ref.key,
+              heading: null,
+              alias: null,
+              embed: false,
+              context: ref.context,
+            });
+          }
+        }
+      }
       out.push({
         id: meta.noteId,
-        title: this.live.get(meta.noteId)?.title ?? meta.title,
+        title: live?.title ?? meta.title,
         updatedAt: meta.updatedAt,
         unsynced: meta.unsynced,
         // An open note's own, read as it changes, before its stored record catches up.
-        links: this.live.get(meta.noteId)?.links ?? meta.links ?? [],
+        links: dynamic.length > 0 ? [...explicit, ...dynamic] : explicit,
       });
     }
     return out;
@@ -583,8 +863,10 @@ export class Notes {
       if (meta.deleted || !isNoteKind(meta.kind)) continue;
       if (this.deleted.has(meta.noteId) || isReserved(meta.noteId)) continue;
       const live = this.live.get(meta.noteId);
+      const noteKey = live?.key !== undefined ? live.key : (meta.key ?? null);
       out.push({
         id: meta.noteId,
+        ...(noteKey ? { key: noteKey } : {}),
         title: live?.title ?? meta.title,
         ...(meta.kind !== undefined ? { kind: meta.kind } : {}),
         ...place(meta.noteId),
@@ -753,15 +1035,21 @@ export class Notes {
    * @internal Called by OpenNote on every change. A new title shows at once; a change that only
    * moves the note's edit time (typing in its body) reaches the list at most once a second, so a keystroke never re-renders every list and panel that reads it (PEN-205).
    */
-  noteChanged(id: string, title: string): void {
+  noteChanged(id: string, title: string, key?: string | null): void {
     const previous = this.live.get(id);
-    if (previous && previous.title === title) {
+    const sameKey = key === undefined || (previous?.key ?? this.local.get(id)?.key ?? null) === key;
+    if (previous && previous.title === title && sameKey) {
       this.editedAt.set(id, Date.now());
       this.editedTimer ??= setTimeout(() => this.flushEdited(), EDITED_DELAY_MS);
       return;
     }
     this.editedAt.delete(id);
-    this.setLive(id, { ...previous, title, updatedAt: Date.now() });
+    this.setLive(id, {
+      ...previous,
+      title,
+      ...(key !== undefined ? { key } : {}),
+      updatedAt: Date.now(),
+    });
   }
 
   /** The edit times that `noteChanged` held back, into the list. */
@@ -791,17 +1079,22 @@ export class Notes {
     });
   }
 
-  /** @internal Called by OpenNote with its tags, with the note's links (T51, A936). */
-  noteLinksChanged(id: string, links: readonly NoteLink[]): void {
+  /** @internal Called by OpenNote with its tags, with the note's links and bare key mentions (T51, A936). */
+  noteLinksChanged(id: string, links: readonly NoteLink[], keyRefs?: readonly KeyRef[]): void {
     const previous = this.live.get(id);
     const known = previous?.links ?? this.local.get(id)?.links ?? [];
-    if (JSON.stringify(known) === JSON.stringify(links)) return;
+    const knownKeys = previous?.keyRefs ?? this.local.get(id)?.keyRefs ?? [];
+    const sameLinks = JSON.stringify(known) === JSON.stringify(links);
+    const sameKeyRefs =
+      keyRefs === undefined || JSON.stringify(knownKeys) === JSON.stringify(keyRefs);
+    if (sameLinks && sameKeyRefs) return;
     const entry = this.entries.find((candidate) => candidate.id === id);
     this.setLive(id, {
       ...previous,
       title: previous?.title ?? entry?.title ?? '',
       updatedAt: previous?.updatedAt ?? 0,
       links,
+      ...(keyRefs !== undefined ? { keyRefs } : {}),
     });
   }
 

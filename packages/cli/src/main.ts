@@ -29,6 +29,7 @@ import { importCommand } from './commands/import';
 import { models } from './commands/models';
 import { analytics } from './commands/analytics';
 import { base } from './commands/base';
+import { keys } from './commands/keys';
 import { page } from './commands/page';
 import { plugin } from './commands/plugin';
 import { recordRun, type RunSeen } from './analytics';
@@ -53,6 +54,7 @@ export const COMMANDS: readonly Command[] = [
   prop,
   propType,
   base,
+  keys,
   page,
   plugin,
   retag,

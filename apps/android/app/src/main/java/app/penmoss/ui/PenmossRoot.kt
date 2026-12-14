@@ -72,8 +72,10 @@ fun PenmossRoot(graph: NotebookGraph, deepLinks: DeepLinkInbox = DeepLinkInbox()
     app.penmoss.analytics.TrackLayout(graph) {
         // New Base's menu items end in "…" while Guided New Base asks first (PEN-274).
         val settings by graph.device.settings.collectAsStateWithLifecycle()
+        val conflictingKeys by remember(graph) { graph.database.notes().observeConflictingKeys() }.collectAsStateWithLifecycle(emptyList())
         CompositionLocalProvider(
             LocalNoteSelection provides selection,
+            app.penmoss.ui.common.LocalKeyConflicts provides conflictingKeys.toSet(),
             app.penmoss.ui.bases.LocalGuidedNewBase provides settings.settings.guidedNewBase,
         ) { Screens(graph, deepLinks) }
     }

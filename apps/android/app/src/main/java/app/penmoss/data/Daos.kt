@@ -29,12 +29,49 @@ interface NoteDao {
      */
     @Query(
         "UPDATE notes SET title = :title, excerpt = :excerpt, updatedAt = :updatedAt, clock = :clock, " +
-            "kind = :kind, period = :period, " +
+            "kind = :kind, period = :period, noteKey = :noteKey, " +
             "seq = CASE WHEN :seq > seq THEN :seq ELSE seq END, " +
             "deleted = CASE WHEN trashChange IN (1, 2, 5) THEN 1 WHEN trashChange IN (3, 4, 6) THEN 0 ELSE :deleted END " +
             "WHERE id = :id AND clock <= :clock",
     )
-    suspend fun updateMetadata(id: String, title: String, excerpt: String, updatedAt: Long, clock: Long, deleted: Boolean, seq: Long, kind: String, period: String?)
+    suspend fun updateMetadata(
+        id: String,
+        title: String,
+        excerpt: String,
+        updatedAt: Long,
+        clock: Long,
+        deleted: Boolean,
+        seq: Long,
+        kind: String,
+        period: String?,
+        noteKey: String? = null,
+    )
+
+    @Query("UPDATE notes SET noteKey = :noteKey WHERE id = :id")
+    suspend fun updateNoteKey(id: String, noteKey: String?)
+
+    /** Sequential keys shared by two or more live notes (offline conflict detection). */
+    @Query(
+        "SELECT noteKey FROM notes WHERE noteKey IS NOT NULL AND deleted = 0 AND gone = 0 " +
+            "GROUP BY noteKey HAVING COUNT(*) > 1",
+    )
+    fun observeConflictingKeys(): Flow<List<String>>
+
+    /** Live notes currently holding [noteKey] (for conflict banners and resolution). */
+    @Query(
+        "SELECT id, title, excerpt, updatedAt, folderId, position, kind, noteKey FROM notes " +
+            "WHERE noteKey = :noteKey AND deleted = 0 AND gone = 0 ORDER BY id",
+    )
+    fun observeNotesWithKey(noteKey: String): Flow<List<NoteListRow>>
+
+    /** All live notes sharing a duplicate sequential key (Home conflict banner). */
+    @Query(
+        "SELECT id, title, excerpt, updatedAt, folderId, position, kind, noteKey FROM notes " +
+            "WHERE deleted = 0 AND gone = 0 AND noteKey IN (" +
+            "SELECT noteKey FROM notes WHERE deleted = 0 AND gone = 0 AND noteKey IS NOT NULL " +
+            "GROUP BY noteKey HAVING COUNT(*) > 1) ORDER BY noteKey, title, id",
+    )
+    fun observeConflictingNotes(): Flow<List<NoteListRow>>
 
     /** A daily or weekly note's identity, from `/sync/tree` (T40 P5): the calendar marks on it. */
     @Query("UPDATE notes SET kind = :kind, period = :period WHERE id = :id")
@@ -71,7 +108,7 @@ interface NoteDao {
 
     /** Live notes, newest first: the note lists ([EditorStore.observeList] reads it again as the table changes). */
     @Query(
-        "SELECT id, title, excerpt, updatedAt, folderId, position, kind FROM notes " +
+        "SELECT id, title, excerpt, updatedAt, folderId, position, kind, noteKey FROM notes " +
             "WHERE deleted = 0 AND gone = 0 ORDER BY updatedAt DESC, id",
     )
     suspend fun list(): List<NoteListRow>
@@ -86,7 +123,7 @@ interface NoteDao {
 
     /** The live notes of [ids] (T51, A946: Quick Access), in no order; trashed and unknown ones left out. */
     @Query(
-        "SELECT id, title, excerpt, updatedAt, folderId, position, kind FROM notes " +
+        "SELECT id, title, excerpt, updatedAt, folderId, position, kind, noteKey FROM notes " +
             "WHERE deleted = 0 AND gone = 0 AND id IN (:ids)",
     )
     fun observeListOf(ids: List<String>): Flow<List<NoteListRow>>
@@ -120,7 +157,7 @@ interface NoteDao {
 
     /** Live notes most recently used first: opened here or edited anywhere, whichever is later (FD7). */
     @Query(
-        "SELECT id, title, excerpt, updatedAt, folderId, position, kind FROM notes " +
+        "SELECT id, title, excerpt, updatedAt, folderId, position, kind, noteKey FROM notes " +
             "WHERE deleted = 0 AND gone = 0 ORDER BY MAX(openedAt, updatedAt) DESC, id DESC LIMIT :limit",
     )
     suspend fun recent(limit: Int): List<NoteListRow>
@@ -341,7 +378,7 @@ interface NoteDao {
     fun observeTrash(): Flow<List<TrashRow>>
 
     /** The phone's notes for wikilinks (A303), newest first; bases are no link's target (PEN-27). */
-    @Query("SELECT id, title, folderId FROM notes WHERE deleted = 0 AND gone = 0 AND kind != 'base' ORDER BY updatedAt DESC, id")
+    @Query("SELECT id, title, folderId, noteKey FROM notes WHERE deleted = 0 AND gone = 0 AND kind != 'base' ORDER BY updatedAt DESC, id")
     fun observeDirectory(): Flow<List<DirectoryRow>>
 }
 

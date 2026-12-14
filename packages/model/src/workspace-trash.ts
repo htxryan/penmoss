@@ -18,6 +18,10 @@ import {
   aiOf,
   child,
   endPosition,
+  KEY_FLOOR_ATTR,
+  KEY_INHERIT_ATTR,
+  KEY_PREFIX_ATTR,
+  keyAttrsOf,
   readWorkspace,
   type RegistryEntry,
   sortMode,
@@ -55,6 +59,9 @@ interface TrashedFolderRecord {
   /** Its subfolders and notes shared one Manual order (T62 item 6). */
   readonly together?: true;
   readonly aiDescription?: 'on' | 'off';
+  readonly keyPrefix?: string;
+  readonly keyFloor?: number;
+  readonly keyInherit?: boolean;
 }
 
 interface TrashedNoteRecord {
@@ -81,6 +88,7 @@ function trashedFolders(value: unknown): TrashedFolderRecord[] {
         sortMode: sortMode(item['sortMode']),
         ...(item['together'] === true ? { together: true as const } : {}),
         ...aiOf(item[AI_DESCRIPTION_ATTR]),
+        ...keyAttrsOf(item[KEY_PREFIX_ATTR], item[KEY_FLOOR_ATTR], item[KEY_INHERIT_ATTR]),
       },
     ];
   });
@@ -263,6 +271,9 @@ export function deleteFolder(
     record.setAttr('sortMode', target.sortMode);
     if (target.together) record.setAttr('together', true);
     if (target.aiDescription) record.setAttr(AI_DESCRIPTION_ATTR, target.aiDescription);
+    if (target.keyPrefix) record.setAttr(KEY_PREFIX_ATTR, target.keyPrefix);
+    if (target.keyFloor) record.setAttr(KEY_FLOOR_ATTR, target.keyFloor);
+    if (target.keyInherit === false) record.setAttr(KEY_INHERIT_ATTR, false);
     record.setAttr('deletedAt', now);
     record.setAttr('deletedBy', options.by?.label ?? null);
     record.setAttr('deletedByKind', options.by?.kind ?? null);
@@ -278,6 +289,9 @@ export function deleteFolder(
           sortMode: folder.sortMode,
           ...(folder.together ? { together: true } : {}),
           ...(folder.aiDescription ? { aiDescription: folder.aiDescription } : {}),
+          ...(folder.keyPrefix ? { [KEY_PREFIX_ATTR]: folder.keyPrefix } : {}),
+          ...(folder.keyFloor ? { [KEY_FLOOR_ATTR]: folder.keyFloor } : {}),
+          ...(folder.keyInherit === false ? { [KEY_INHERIT_ATTR]: false } : {}),
         })),
     );
     record.setAttr('notes', notes);
@@ -387,6 +401,11 @@ export function restoreFolder(
     sortMode: sortMode(record.getAttr('sortMode')),
     ...(record.getAttr('together') === true ? { together: true as const } : {}),
     ...aiOf(record.getAttr(AI_DESCRIPTION_ATTR)),
+    ...keyAttrsOf(
+      record.getAttr(KEY_PREFIX_ATTR),
+      record.getAttr(KEY_FLOOR_ATTR),
+      record.getAttr(KEY_INHERIT_ATTR),
+    ),
   };
   const subfolders = trashedFoldersOf(record).filter((folder) => !exists.has(folder.id));
   // Folders the server's repair moved up out of this one: back in it, unless moved since.
@@ -415,6 +434,9 @@ export function restoreFolder(
       node.setAttr('sortMode', folder.sortMode);
       if (folder.together) node.setAttr('together', true);
       if (folder.aiDescription) node.setAttr(AI_DESCRIPTION_ATTR, folder.aiDescription);
+      if (folder.keyPrefix) node.setAttr(KEY_PREFIX_ATTR, folder.keyPrefix);
+      if (folder.keyFloor) node.setAttr(KEY_FLOOR_ATTR, folder.keyFloor);
+      if (folder.keyInherit === false) node.setAttr(KEY_INHERIT_ATTR, false);
     }
     for (const note of notes) {
       if (options.keepOut?.(note.id)) {

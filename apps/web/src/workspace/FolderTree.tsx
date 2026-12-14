@@ -35,9 +35,12 @@ import { OpenNoteItems } from '../shell/OpenNoteItems';
 import { MenuItem, SubMenu } from '../shell/Menu';
 import { trashAll, trashedNote } from '../trash/trashed';
 import { counted } from '@penmoss/core/words';
+import { findKeyConflicts } from '@penmoss/core/keys';
 import { changeTagInDoc, setFrontmatterTag } from '@penmoss/model/tags';
 import { TagNotesDialog, type TagNotesTarget } from '../tags/TagNotesDialog';
 import { FolderClashDialog, type ClashChoice } from './FolderClashDialog';
+import { FolderKeysDialog } from './FolderKeysDialog';
+import { MigrateKeysDialog } from './MigrateKeysDialog';
 import { moveRequest } from './move-request';
 import { isToggleClick, notesLabel, notesNamed, toggled, treeNoteClick } from './selection';
 import { duplicateNote, itemsCount, transfer, type TransferResult } from './transfer';
@@ -126,6 +129,7 @@ export function FolderTree({
   active = true,
 }: FolderTreeProps) {
   const notes = useNotes();
+  const noteList = useNoteList();
   const workspace = useWorkspace();
   const renameKeys = useKeys('folder.rename');
   const deleteKeys = useKeys('folder.delete');
@@ -134,7 +138,20 @@ export function FolderTree({
   const { tree } = useFolderTree(true);
   /** Why the open folders change next (PEN-177): a click, a key, or the app revealing a note. */
   const cause = useRef<TreeSource>('click');
-  const rows = useMemo(() => visibleRows(tree, expanded), [tree, expanded]);
+  const keyConflicts = useMemo(() => {
+    const idsByKey = findKeyConflicts(noteList);
+    const byId = new Map(noteList.map((entry) => [entry.id, entry] as const));
+    const map = new Map<string, typeof noteList>();
+    for (const [key, ids] of idsByKey) {
+      map.set(key, ids.map((id) => byId.get(id)!).filter(Boolean));
+    }
+    return map;
+  }, [noteList]);
+  const conflictKeys = useMemo(() => new Set(keyConflicts.keys()), [keyConflicts]);
+  const rows = useMemo(
+    () => visibleRows(tree, expanded, conflictKeys),
+    [tree, expanded, conflictKeys],
+  );
   const current = currentFolder !== null && tree.byId.has(currentFolder) ? currentFolder : null;
 
   const [focusKey, setFocusKey] = useState<string | null>(null);
@@ -145,6 +162,10 @@ export function FolderTree({
   const [transferring, setTransferring] = useState<Transferring | null>(null);
   /** Describe Notes Now for a folder (PEN-161). */
   const [describing, setDescribing] = useState<FolderNode | null>(null);
+  /** Folder whose Key Counter dialog is open. */
+  const [configuringKeys, setConfiguringKeys] = useState<FolderNode | null>(null);
+  /** Folder whose Migrate Keys from Titles dialog is open. */
+  const [migratingKeys, setMigratingKeys] = useState<FolderNode | null>(null);
   // The other open notebooks, which a note or folder can move or be copied to (T68, #230).
   const source = useSource();
   const newBases = useStartNewBase();
@@ -376,7 +397,7 @@ export function FolderTree({
     setMenu(null);
     onCurrentFolderChange(id);
     if (id !== null) setExpanded([id], true);
-    const noteId = notes.create(new Date());
+    const noteId = notes.create(new Date(), { folderId: id });
     workspace.registerNote(noteId, id);
     navigate(notePath(noteId));
   };
@@ -727,7 +748,6 @@ export function FolderTree({
 
   // --- drag and drop (tree-drop.ts) ---
 
-  const noteList = useNoteList();
   const freshTree = () => folderTreeOf(workspace.getState().snapshot, noteList).tree;
   /** A folder dropped where one of its name is: asked before it moves (PEN-311 item 10). */
   const [clash, setClash] = useState<{
@@ -987,6 +1007,29 @@ export function FolderTree({
 
   return (
     <div className="folders">
+      {keyConflicts.size > 0 ? (
+        <div className="tree-key-conflicts-bar" role="status" data-testid="tree-key-conflicts">
+          <div className="tree-key-conflicts-head">
+            <Icon name="warning" size={13} />
+            <span>{counted(keyConflicts.size, 'Key Conflict')}</span>
+          </div>
+          {[...keyConflicts.entries()].map(([dupKey, conflicting]) =>
+            conflicting.map((entry) => (
+              <button
+                key={entry.id}
+                type="button"
+                className="tree-key-conflicts-item"
+                data-ui="item"
+                data-event="tree.key-conflict.open"
+                onClick={() => navigate(notePath(entry.id))}
+              >
+                <span className="pm-key-chip pm-key-chip-conflict">{dupKey}</span>
+                <span className="tree-label">{displayTitle(entry.title)}</span>
+              </button>
+            )),
+          )}
+        </div>
+      ) : null}
       {loading ? (
         <p className="list-empty loading" role="status">
           <span className="spinner" aria-hidden="true" />
@@ -1119,6 +1162,14 @@ export function FolderTree({
                 setMenu(null);
                 setDescribing(tree.byId.get(id) ?? null);
               }}
+              onKeys={(id) => {
+                setMenu(null);
+                setConfiguringKeys(tree.byId.get(id) ?? null);
+              }}
+              onMigrateKeys={(id) => {
+                setMenu(null);
+                setMigratingKeys(tree.byId.get(id) ?? null);
+              }}
               onNewNote={newNoteIn}
               onNewBase={newBaseIn}
               onNewItem={newItemIn}
@@ -1148,6 +1199,54 @@ export function FolderTree({
           name={describing.name}
           noteIds={notesIn(describing)}
           onClose={() => setDescribing(null)}
+        />
+      ) : null}
+      {configuringKeys ? (
+        <FolderKeysDialog
+          folderName={configuringKeys.name}
+          currentPrefix={configuringKeys.keyPrefix ?? null}
+          currentFloor={configuringKeys.keyFloor ?? 0}
+          currentInherit={configuringKeys.keyInherit !== false}
+          inheritedFrom={(() => {
+            const parent = configuringKeys.parentId
+              ? workspace.effectiveKeyConfig(configuringKeys.parentId)
+              : null;
+            if (!parent) return null;
+            return {
+              folderName: tree.byId.get(parent.folderId)?.name ?? 'Parent Folder',
+              prefix: parent.config.prefix,
+            };
+          })()}
+          nextPreview={(prefix, floor) => notes.nextKeyFor(prefix, floor).key}
+          onSave={(config) => {
+            workspace.setFolderKeys(configuringKeys.id, config);
+            setConfiguringKeys(null);
+          }}
+          onCancel={() => setConfiguringKeys(null)}
+        />
+      ) : null}
+      {migratingKeys ? (
+        <MigrateKeysDialog
+          folderName={migratingKeys.name}
+          defaultPrefix={workspace.effectiveKeyConfig(migratingKeys.id)?.config.prefix ?? null}
+          preview={(prefix) => notes.migrateFolderKeys(notesIn(migratingKeys), prefix, false)}
+          onApply={async (prefix) => {
+            const result = await notes.migrateFolderKeys(notesIn(migratingKeys), prefix, true);
+            if (result.prefix && result.items.length > 0) {
+              const existing = workspace.effectiveKeyConfig(migratingKeys.id);
+              if (existing && existing.config.prefix === result.prefix) {
+                workspace.raiseFolderKeyFloor(existing.folderId, result.floor);
+              } else {
+                workspace.setFolderKeys(migratingKeys.id, {
+                  prefix: result.prefix,
+                  floor: result.floor,
+                  inherit: true,
+                });
+              }
+            }
+            setMigratingKeys(null);
+          }}
+          onCancel={() => setMigratingKeys(null)}
         />
       ) : null}
       {transferring ? (
@@ -1373,6 +1472,8 @@ function FolderMenuItems({
   ai,
   onAi,
   onDescribeAll,
+  onKeys,
+  onMigrateKeys,
   onNewNote,
   onNewBase,
   onNewItem,
@@ -1388,6 +1489,8 @@ function FolderMenuItems({
   ai: 'inherit' | 'on' | 'off';
   onAi: (id: string, value: 'inherit' | 'on' | 'off') => void;
   onDescribeAll: (id: string) => void;
+  onKeys: (id: string) => void;
+  onMigrateKeys: (id: string) => void;
   onNewNote: (id: string) => void;
   /** A base filtered to the folder (PEN-27, B2). */
   onNewBase: (id: string) => void;
@@ -1475,6 +1578,23 @@ function FolderMenuItems({
         onClick={() => onDescribeAll(id)}
       >
         Describe Notes Now…
+      </MenuItem>
+      <div className="menu-sep" role="separator" />
+      <MenuItem
+        icon="hash"
+        data-testid="folder-menu-keys"
+        data-event="tree.folder-menu.keys"
+        onClick={() => onKeys(id)}
+      >
+        Key Counter…
+      </MenuItem>
+      <MenuItem
+        icon="hash"
+        data-testid="folder-menu-migrate-keys"
+        data-event="tree.folder-menu.migrate-keys"
+        onClick={() => onMigrateKeys(id)}
+      >
+        Migrate Keys from Titles…
       </MenuItem>
       <div className="menu-sep" role="separator" />
       {/* The menu's own icon size, on its items' column; the row's 14px one sat 2px short (A988). */}

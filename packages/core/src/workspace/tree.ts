@@ -26,6 +26,12 @@ export interface FolderRecord {
   readonly together?: true;
   /** Its AI Descriptions value (PEN-161): `on` or `off`; absent is Inherit. */
   readonly aiDescription?: 'on' | 'off';
+  /** Auto-incrementing key prefix for notes in this folder (e.g. `PEN`). */
+  readonly keyPrefix?: string;
+  /** Monotonic counter floor: next allocated key is at least `keyFloor + 1`. */
+  readonly keyFloor?: number;
+  /** Whether subfolders inherit this folder's key counter (default true when absent). */
+  readonly keyInherit?: boolean;
 }
 
 export interface NoteEntry {
@@ -33,6 +39,8 @@ export interface NoteEntry {
   readonly folderId: string | null;
   readonly position: string;
   readonly title: string;
+  /** Sequential note key (e.g. `PEN-342`), shown ahead of title. */
+  readonly key?: string;
   /** Epoch ms; for 'modified' sorting. */
   readonly updatedAt: number;
   /** A base (PEN-27), not a note: the tree draws it with its own icon and opens it as a base. */

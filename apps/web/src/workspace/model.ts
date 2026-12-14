@@ -50,6 +50,7 @@ export function mergeRegistry(
     if (!registered) unregistered.push(note.id);
     entries.push({
       id: note.id,
+      ...(note.key ? { key: note.key } : {}),
       folderId: registered?.folderId ?? null,
       position: registered?.position ?? UNREGISTERED_POSITION,
       title: note.title,
@@ -87,12 +88,18 @@ export interface FolderRow extends RowBase {
   readonly expanded: boolean;
   readonly hasChildren: boolean;
   readonly sortMode: SortMode;
+  /** Configured sequential key prefix (e.g. `PEN`), when set directly on this folder. */
+  readonly keyPrefix?: string;
 }
 
 export interface NoteRow extends RowBase {
   readonly kind: 'note';
   readonly title: string;
   readonly untitled: boolean;
+  /** Sequential key (e.g. `PEN-342`), when present. */
+  readonly noteKey?: string;
+  /** True when another live note shares the same sequential key. */
+  readonly keyConflict?: boolean;
   /** A base (PEN-27): its own icon, and Rename says base. */
   readonly base?: true;
   /** A plugin's item (PEN-296): its kind's icon, and Rename says its kind. */
@@ -157,7 +164,11 @@ export function childrenOf(tree: WorkspaceTree, folderId: string | null): Child[
 }
 
 /** The rows a reader sees, depth first: in each folder, its subfolders, then its notes (or the two in one Manual order, T62 item 6). */
-export function visibleRows(tree: WorkspaceTree, expanded: ReadonlySet<string>): Row[] {
+export function visibleRows(
+  tree: WorkspaceTree,
+  expanded: ReadonlySet<string>,
+  conflictKeys?: ReadonlySet<string>,
+): Row[] {
   const rows: Row[] = [];
   const walk = (
     folders: readonly FolderNode[],
@@ -180,6 +191,8 @@ export function visibleRows(tree: WorkspaceTree, expanded: ReadonlySet<string>):
           posInSet: ++posInSet,
           title: displayTitle(note.title),
           untitled: !note.title.trim(),
+          ...(note.key ? { noteKey: note.key } : {}),
+          ...(note.key && conflictKeys?.has(note.key) ? { keyConflict: true } : {}),
           ...(note.base ? { base: true as const } : {}),
           ...(note.item ? { item: note.item } : {}),
         });
@@ -199,6 +212,7 @@ export function visibleRows(tree: WorkspaceTree, expanded: ReadonlySet<string>):
         expanded: isOpen,
         hasChildren: folder.folders.length + folder.notes.length > 0,
         sortMode: folder.sortMode,
+        ...(folder.keyPrefix ? { keyPrefix: folder.keyPrefix } : {}),
       });
       if (isOpen) walk(folder.folders, folder.notes, folder.id, level + 1);
     }

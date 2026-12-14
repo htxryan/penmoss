@@ -20,9 +20,27 @@ import {
   todayIn,
   type PeriodKind,
 } from '@penmoss/core/periodic';
+import {
+  effectiveFolderKeyConfig,
+  keyPrefixProblem,
+  nextKeyForPrefix,
+  normaliseKeyPrefix,
+  noteKeyProblem,
+  parseNoteKey,
+  parseTitleKeyPrefix,
+} from '@penmoss/core/keys';
 import { keyBetween } from '@penmoss/core/workspace';
 import { periodicNote } from '@penmoss/model/periodic';
-import { initNote, isDeleted, setDeleted, type NoteKind } from '@penmoss/model/note';
+import {
+  initNote,
+  isDeleted,
+  readKey,
+  readTitle,
+  setDeleted,
+  setKey,
+  setTitle,
+  type NoteKind,
+} from '@penmoss/model/note';
 import { setItemExt, validItemExt, writeItemAttachment, writeItemText } from '@penmoss/model/item';
 import { isPluginKind } from '@penmoss/model/plugin-kind';
 import { NOTE_ROOT } from '@penmoss/model/replica';
@@ -33,12 +51,14 @@ import {
   moveFolder,
   moveNote,
   NOTEBOOK_MAP,
+  raiseFolderKeyFloor,
   readSettings,
   readWorkspace,
   registerNote,
   removeEmptyFolder,
   renameFolder,
   restoreFolder,
+  setFolderKeys as setWorkspaceFolderKeys,
   setSetting,
 } from '@penmoss/model/workspace';
 import { docToDelta } from '@y/prosemirror';
@@ -140,6 +160,8 @@ export class NotebookOps {
   createNote(input: {
     readonly id?: string;
     readonly title: string;
+    /** Explicit note key (`PEN-342`), `null` to skip auto-assignment, or omit to auto-assign in keyed folders. */
+    readonly key?: string | null;
     readonly folderId?: string | null;
     readonly body?: Parameters<typeof docToDelta>[0] | null;
     readonly markdown?: string;
@@ -176,11 +198,41 @@ export class NotebookOps {
     if (isPurged(this.workspace, id)) {
       throw new NotebookOpError('gone', 'That note was deleted for good', 409);
     }
+    let assignedKey: string | undefined;
+    let floorRaise: { readonly folderId: string; readonly floor: number } | null = null;
+    if (typeof input.key === 'string') {
+      const parsed = parseNoteKey(input.key);
+      if (!parsed) {
+        throw new NotebookOpError(
+          'invalid_request',
+          noteKeyProblem(input.key) ?? 'Invalid note key',
+          400,
+        );
+      }
+      assignedKey = parsed.key;
+      const counter = this.folderKeyCounter(folderId);
+      if (counter && counter.config.prefix === parsed.prefix) {
+        floorRaise = { folderId: counter.folderId, floor: parsed.number };
+      }
+    } else if (input.key === undefined && (input.kind === undefined || input.kind === 'note')) {
+      const allocated = this.allocateKeyForFolder(folderId);
+      if (allocated) {
+        assignedKey = allocated.key;
+        if (allocated.counterFolderId !== null) {
+          floorRaise = { folderId: allocated.counterFolderId, floor: allocated.number };
+        }
+      }
+    }
     const doc = this.engine.replica.ensureNote(id);
     doc.transact(() => {
       initNote(
         doc,
-        { id, created: isoInZone(this.clock(), this.timeZone()), kind: input.kind ?? 'note' },
+        {
+          id,
+          ...(assignedKey ? { key: assignedKey } : {}),
+          created: isoInZone(this.clock(), this.timeZone()),
+          kind: input.kind ?? 'note',
+        },
         input.title,
       );
       // No body given: none written (an empty note).
@@ -197,7 +249,198 @@ export class NotebookOps {
       }
     });
     registerNote(this.workspace, { id, folderId });
+    if (floorRaise) raiseFolderKeyFloor(this.workspace, floorRaise.folderId, floorRaise.floor);
     return id;
+  }
+
+  /** Effective key counter for `folderId` (walking up ancestors). */
+  folderKeyCounter(folderId: string | null) {
+    const folders = new Map(
+      readWorkspace(this.workspace).folders.map((folder) => [folder.id, folder]),
+    );
+    return effectiveFolderKeyConfig(folderId, folders);
+  }
+
+  /** Computes the next sequential key for `folderId`, or null when unkeyed. */
+  allocateKeyForFolder(
+    folderId: string | null,
+    explicitPrefix?: string,
+  ): {
+    readonly key: string;
+    readonly number: number;
+    readonly counterFolderId: string | null;
+  } | null {
+    const counter = this.folderKeyCounter(folderId);
+    const prefix = explicitPrefix
+      ? normaliseKeyPrefix(explicitPrefix)
+      : (counter?.config.prefix ?? null);
+    if (!prefix) return null;
+    const floor = counter && counter.config.prefix === prefix ? counter.config.floor : 0;
+    const existing: string[] = [];
+    for (const noteId of this.engine.replica.noteIds()) {
+      if (isPurged(this.workspace, noteId)) continue;
+      const summary = this.engine.replica.summary(noteId);
+      if (summary?.key) existing.push(summary.key);
+    }
+    const next = nextKeyForPrefix(prefix, existing, floor);
+    return {
+      key: next.key,
+      number: next.number,
+      counterFolderId: counter && counter.config.prefix === prefix ? counter.folderId : null,
+    };
+  }
+
+  /** Sets, clears, or reassigns a note's sequential key, keeping matching folder floors monotonic. */
+  setNoteKey(id: string, key: string | null): string | null {
+    const doc = this.requireNote(id);
+    if (key === null || key.trim() === '') {
+      setKey(doc, null);
+      return null;
+    }
+    const parsed = parseNoteKey(key);
+    if (!parsed) {
+      throw new NotebookOpError('invalid_request', noteKeyProblem(key) ?? 'Invalid note key', 400);
+    }
+    setKey(doc, parsed.key);
+    for (const folder of readWorkspace(this.workspace).folders) {
+      if (folder.keyPrefix === parsed.prefix) {
+        raiseFolderKeyFloor(this.workspace, folder.id, parsed.number);
+      }
+    }
+    return parsed.key;
+  }
+
+  /** Configures or clears a folder's auto-incrementing key counter. */
+  setFolderKeys(
+    id: string,
+    config: { readonly prefix: string | null; readonly floor?: number; readonly inherit?: boolean },
+  ): void {
+    this.requireFolder(id);
+    if (config.prefix !== null && config.prefix.trim() !== '') {
+      const problem = keyPrefixProblem(config.prefix);
+      if (problem) throw new NotebookOpError('invalid_request', problem, 400);
+    }
+    setWorkspaceFolderKeys(this.workspace, id, config);
+  }
+
+  /**
+   * Scans `folderId` and its subfolders for unkeyed notes whose titles begin with `<PREFIX>-<n>: …`
+   * or `<PREFIX>-<n> …`. Returns the preview list; when `apply` is true, sets `meta.key`, trims
+   * each note's title, and configures the folder's key prefix & floor.
+   */
+  migrateFolderKeys(
+    folderId: string,
+    options: { readonly prefix?: string | null; readonly apply?: boolean } = {},
+  ): {
+    readonly folderId: string;
+    readonly prefix: string | null;
+    readonly floor: number;
+    readonly nextNumber: number;
+    readonly applied: boolean;
+    readonly items: ReadonlyArray<{
+      readonly id: string;
+      readonly key: string;
+      readonly oldTitle: string;
+      readonly newTitle: string;
+    }>;
+  } {
+    this.requireFolder(folderId);
+    const wantedPrefix = options.prefix ? normaliseKeyPrefix(options.prefix) : null;
+    if (options.prefix && !wantedPrefix) {
+      throw new NotebookOpError(
+        'invalid_request',
+        keyPrefixProblem(options.prefix) ?? 'Invalid prefix',
+        400,
+      );
+    }
+    const snapshot = readWorkspace(this.workspace);
+    const inSubtree = new Set<string>([folderId]);
+    let added = true;
+    while (added) {
+      added = false;
+      for (const folder of snapshot.folders) {
+        if (
+          folder.parentId !== null &&
+          inSubtree.has(folder.parentId) &&
+          !inSubtree.has(folder.id)
+        ) {
+          inSubtree.add(folder.id);
+          added = true;
+        }
+      }
+    }
+    const items: Array<{
+      readonly id: string;
+      readonly key: string;
+      readonly prefix: string;
+      readonly number: number;
+      readonly oldTitle: string;
+      readonly newTitle: string;
+    }> = [];
+    for (const entry of snapshot.notes) {
+      if (!entry.folderId || !inSubtree.has(entry.folderId)) continue;
+      if (isPurged(this.workspace, entry.id)) continue;
+      const doc = this.note(entry.id);
+      if (!doc || isDeleted(doc) || readKey(doc) !== null) continue;
+      const oldTitle = readTitle(doc);
+      const parsed = parseTitleKeyPrefix(oldTitle, wantedPrefix);
+      if (!parsed) continue;
+      items.push({
+        id: entry.id,
+        key: parsed.key,
+        prefix: parsed.prefix,
+        number: parsed.number,
+        oldTitle,
+        newTitle: parsed.trimmedTitle,
+      });
+    }
+    items.sort((a, b) =>
+      a.prefix === b.prefix ? a.number - b.number : a.prefix < b.prefix ? -1 : 1,
+    );
+    // Choose the target prefix (explicit, or the folder's existing prefix, or the dominant migrated prefix).
+    const folder = snapshot.folders.find((f) => f.id === folderId);
+    const prefixCounts = new Map<string, number>();
+    for (const item of items)
+      prefixCounts.set(item.prefix, (prefixCounts.get(item.prefix) ?? 0) + 1);
+    const inferredPrefix = [...prefixCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+    const prefix = wantedPrefix ?? folder?.keyPrefix ?? inferredPrefix;
+    const filtered = prefix ? items.filter((item) => item.prefix === prefix) : items;
+    let maxNum = folder?.keyPrefix === prefix ? (folder?.keyFloor ?? 0) : 0;
+    for (const noteId of this.engine.replica.noteIds()) {
+      if (isPurged(this.workspace, noteId)) continue;
+      const existing = parseNoteKey(this.engine.replica.summary(noteId)?.key);
+      if (existing && existing.prefix === prefix && existing.number > maxNum)
+        maxNum = existing.number;
+    }
+    for (const item of filtered) {
+      if (item.number > maxNum) maxNum = item.number;
+    }
+    const applied = options.apply === true;
+    if (applied) {
+      for (const item of filtered) {
+        const doc = this.note(item.id);
+        if (!doc) continue;
+        doc.transact(() => {
+          setKey(doc, item.key);
+          setTitle(doc, item.newTitle);
+        });
+      }
+      if (prefix) {
+        setWorkspaceFolderKeys(this.workspace, folderId, {
+          prefix,
+          floor: maxNum,
+          inherit: folder?.keyInherit !== false,
+        });
+      }
+    }
+    return {
+      folderId,
+      prefix,
+      floor: maxNum,
+      nextNumber: maxNum + 1,
+      applied,
+      items: filtered.map(({ id, key, oldTitle, newTitle }) => ({ id, key, oldTitle, newTitle })),
+    };
   }
 
   /**

@@ -15,6 +15,8 @@ data class NoteEntity(
     @PrimaryKey val id: String,
     val title: String = "",
     val excerpt: String = "",
+    /** Sequential key (e.g. `PEN-342`), when present. */
+    val noteKey: String? = null,
     /** Epoch ms of the last change the server indexed. */
     val updatedAt: Long = 0,
     /** The workspace clock of that change (`/sync/changes`). */
@@ -146,6 +148,9 @@ data class FolderEntity(
     val parentId: String?,
     val position: String,
     val sortMode: String,
+    val keyPrefix: String? = null,
+    @ColumnInfo(defaultValue = "0") val keyFloor: Int = 0,
+    @ColumnInfo(defaultValue = "1") val keyInherit: Boolean = true,
 )
 
 /**
@@ -401,6 +406,8 @@ data class NoteListRow(
     val position: String,
     /** `base` for a base (PEN-27): its own icon, and it opens to its table. Else a note's kind. */
     val kind: String = "note",
+    /** Sequential key (e.g. `PEN-342`), when present. */
+    val noteKey: String? = null,
 )
 
 /** A daily or weekly note's kind and period (T40 P5): what the Journal calendar marks. */
@@ -422,8 +429,8 @@ data class HistoryCacheEntity(
     val fetchedAt: Long = 0,
 )
 
-/** A note as wikilinks see it (A303). */
-data class DirectoryRow(val id: String, val title: String, val folderId: String?)
+/** A note as wikilinks and bare-key auto-links see it (A303). */
+data class DirectoryRow(val id: String, val title: String, val folderId: String?, val noteKey: String? = null)
 
 /**
  * One note linking to or embedding another (T40 P7, LK5, A473): the phone's offline backlinks

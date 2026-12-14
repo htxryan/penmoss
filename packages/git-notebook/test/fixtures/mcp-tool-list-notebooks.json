@@ -2,7 +2,7 @@
   {
     "name": "search_notes",
     "title": "Search notes",
-    "description": "Search the notes of every notebook here (pass notebook for one) by their words: \"full-text\" matches words exactly (\"a phrase\", prefix*, -excluded, title:word); \"hybrid\" (the default) is the same here, since a git notebook has no meaning search, and \"semantic\" is refused. Filter by folderId (with its subfolders), tag (with nested tags) and updated time. A query that is a note id or short id (3K4S-YQ8NGC5M, or its last 8 characters) finds that note first. Results give each note id, title, a snippet with matches in **bold**, tags, its description when it has one, when it was last updated and its baseVersion; call read_note for the full text.",
+    "description": "Search the notes of every notebook here (pass notebook for one) by their words: \"full-text\" matches words exactly (\"a phrase\", prefix*, -excluded, title:word); \"hybrid\" (the default) is the same here, since a git notebook has no meaning search, and \"semantic\" is refused. Filter by folderId (with its subfolders), tag (with nested tags) and updated time. A query that is a note id, short id (3K4S-YQ8NGC5M, or its last 8 characters), or sequential key (PEN-342) finds that note first. Results give each note id, title, a snippet with matches in **bold**, tags, its description when it has one, when it was last updated and its baseVersion; call read_note for the full text.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -68,7 +68,7 @@
         "id": {
           "type": "string",
           "maxLength": 80,
-          "description": "The note id (26 characters) or its short id (e.g. K7QD-9HTF2CXA), from search_notes, list_recent or list_folder."
+          "description": "The note id (26 characters), its short id (e.g. K7QD-9HTF2CXA), or its sequential key (e.g. PEN-342), from search_notes, list_recent or list_folder."
         },
         "heading": {
           "type": "string",
@@ -113,7 +113,7 @@
         "id": {
           "type": "string",
           "maxLength": 80,
-          "description": "The note id (26 characters) or its short id (e.g. K7QD-9HTF2CXA), from search_notes, list_recent or list_folder."
+          "description": "The note id (26 characters), its short id (e.g. K7QD-9HTF2CXA), or its sequential key (e.g. PEN-342), from search_notes, list_recent or list_folder."
         },
         "path": {
           "type": "string",
@@ -254,7 +254,7 @@
         "id": {
           "type": "string",
           "maxLength": 80,
-          "description": "The note id (26 characters) or its short id (e.g. K7QD-9HTF2CXA), from search_notes, list_recent or list_folder."
+          "description": "The note id (26 characters), its short id (e.g. K7QD-9HTF2CXA), or its sequential key (e.g. PEN-342), from search_notes, list_recent or list_folder."
         },
         "pull": {
           "type": "boolean",
@@ -305,6 +305,30 @@
     }
   },
   {
+    "name": "list_key_conflicts",
+    "title": "List key conflicts",
+    "description": "List every duplicate sequential key shared by two or more live notes (from offline or concurrent edits), with the conflicting notes’ ids, titles and folders. Resolve a conflict with set_note_key (reassign: true or an explicit key).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "pull": {
+          "type": "boolean",
+          "description": "true: pull from the remote first, for changes made on other devices. Pass it on your first call of a turn, not on every call."
+        },
+        "notebook": {
+          "type": "string",
+          "description": "The notebook, by its name as Penmoss shows it or by the 4 characters its short ids start with. Leave it out when you name a note or folder by its id: the id finds its notebook. Searches and lists cover every notebook without it. A new note, folder or daily note needs it when more than one notebook is served."
+        }
+      },
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false,
+      "title": "List key conflicts"
+    }
+  },
+  {
     "name": "get_history",
     "title": "Get note history",
     "description": "A note’s saved versions, newest first: when, by whom (devices and agents by name) and what changed. With versionId: that version’s markdown and the lines it added (+) and removed (−). The user can restore or revert versions in the app.",
@@ -314,7 +338,7 @@
         "id": {
           "type": "string",
           "maxLength": 80,
-          "description": "The note id (26 characters) or its short id (e.g. K7QD-9HTF2CXA), from search_notes, list_recent or list_folder."
+          "description": "The note id (26 characters), its short id (e.g. K7QD-9HTF2CXA), or its sequential key (e.g. PEN-342), from search_notes, list_recent or list_folder."
         },
         "versionId": {
           "type": "integer",
@@ -411,6 +435,11 @@
           "maxLength": 80,
           "description": "A folder id from list_folder."
         },
+        "key": {
+          "type": "string",
+          "maxLength": 32,
+          "description": "Explicit sequential key (e.g. PEN-342), overriding the folder counter; omit to auto-assign when the folder or an ancestor has a key counter."
+        },
         "idempotencyKey": {
           "type": "string",
           "maxLength": 200,
@@ -440,7 +469,7 @@
         "id": {
           "type": "string",
           "maxLength": 80,
-          "description": "The note id (26 characters) or its short id (e.g. K7QD-9HTF2CXA), from search_notes, list_recent or list_folder."
+          "description": "The note id (26 characters), its short id (e.g. K7QD-9HTF2CXA), or its sequential key (e.g. PEN-342), from search_notes, list_recent or list_folder."
         },
         "markdown": {
           "type": "string",
@@ -481,7 +510,7 @@
         "id": {
           "type": "string",
           "maxLength": 80,
-          "description": "The note id (26 characters) or its short id (e.g. K7QD-9HTF2CXA), from search_notes, list_recent or list_folder."
+          "description": "The note id (26 characters), its short id (e.g. K7QD-9HTF2CXA), or its sequential key (e.g. PEN-342), from search_notes, list_recent or list_folder."
         },
         "heading": {
           "type": "string",
@@ -527,7 +556,7 @@
         "id": {
           "type": "string",
           "maxLength": 80,
-          "description": "The note id (26 characters) or its short id (e.g. K7QD-9HTF2CXA), from search_notes, list_recent or list_folder."
+          "description": "The note id (26 characters), its short id (e.g. K7QD-9HTF2CXA), or its sequential key (e.g. PEN-342), from search_notes, list_recent or list_folder."
         },
         "find": {
           "type": "string",
@@ -576,7 +605,7 @@
         "id": {
           "type": "string",
           "maxLength": 80,
-          "description": "The note id (26 characters) or its short id (e.g. K7QD-9HTF2CXA), from search_notes, list_recent or list_folder."
+          "description": "The note id (26 characters), its short id (e.g. K7QD-9HTF2CXA), or its sequential key (e.g. PEN-342), from search_notes, list_recent or list_folder."
         },
         "title": {
           "type": "string",
@@ -599,7 +628,7 @@
         },
         "properties": {
           "type": "object",
-          "description": "Custom properties to set, each name to its value: text, a number, true or false, a date as YYYY-MM-DD, or a list of text. A select is one option as text, a multiselect a list of options (get_property_schema); a value that isn’t an option yet becomes one. null removes one; properties not named are left as they are. Names are up to 64 characters, without / or a line break, and can’t be id, title, description, created, updated, tags, type or ai-description."
+          "description": "Custom properties to set, each name to its value: text, a number, true or false, a date as YYYY-MM-DD, or a list of text. A select is one option as text, a multiselect a list of options (get_property_schema); a value that isn’t an option yet becomes one. null removes one; properties not named are left as they are. Names are up to 64 characters, without / or a line break, and can’t be id, key, title, description, created, updated, tags, type or ai-description."
         },
         "baseVersion": {
           "type": "integer",
@@ -622,6 +651,42 @@
     }
   },
   {
+    "name": "set_note_key",
+    "title": "Set a note’s key",
+    "description": "Set, clear or reassign a note’s sequential key (e.g. PEN-342). Pass key to set an explicit key (or null to clear it), or reassign: true to allocate the next unused key from the note’s folder counter (or the key’s prefix counter). Use this to resolve duplicate keys reported by list_key_conflicts.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "The note id (26 characters), its short id (e.g. K7QD-9HTF2CXA), or its sequential key (e.g. PEN-342), from search_notes, list_recent or list_folder."
+        },
+        "key": {
+          "type": ["string", "null"],
+          "description": "The new key (e.g. PEN-342), or null to clear the note’s key."
+        },
+        "reassign": {
+          "type": "boolean",
+          "description": "true: assign the next unused key for the folder/prefix counter."
+        },
+        "notebook": {
+          "type": "string",
+          "description": "The notebook, by its name as Penmoss shows it or by the 4 characters its short ids start with. Leave it out when you name a note or folder by its id: the id finds its notebook. Searches and lists cover every notebook without it. A new note, folder or daily note needs it when more than one notebook is served."
+        }
+      },
+      "required": ["id"],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false,
+      "idempotentHint": true,
+      "title": "Set a note’s key"
+    }
+  },
+  {
     "name": "move_note",
     "title": "Move a note",
     "description": "Move a note into a folder (folderId from list_folder), or to the top level with folderId null. The note keeps its id and links. A folder of another notebook, or toNotebook, moves it there: it becomes a new note with a new id (returned, with movedFrom), its pictures and files go too, and the original goes to Trash.",
@@ -631,7 +696,7 @@
         "id": {
           "type": "string",
           "maxLength": 80,
-          "description": "The note id (26 characters) or its short id (e.g. K7QD-9HTF2CXA), from search_notes, list_recent or list_folder."
+          "description": "The note id (26 characters), its short id (e.g. K7QD-9HTF2CXA), or its sequential key (e.g. PEN-342), from search_notes, list_recent or list_folder."
         },
         "folderId": {
           "type": ["string", "null"],
@@ -667,7 +732,7 @@
         "id": {
           "type": "string",
           "maxLength": 80,
-          "description": "The note id (26 characters) or its short id (e.g. K7QD-9HTF2CXA), from search_notes, list_recent or list_folder."
+          "description": "The note id (26 characters), its short id (e.g. K7QD-9HTF2CXA), or its sequential key (e.g. PEN-342), from search_notes, list_recent or list_folder."
         },
         "notebook": {
           "type": "string",
@@ -694,7 +759,7 @@
         "id": {
           "type": "string",
           "maxLength": 80,
-          "description": "The note id (26 characters) or its short id (e.g. K7QD-9HTF2CXA), from search_notes, list_recent or list_folder."
+          "description": "The note id (26 characters), its short id (e.g. K7QD-9HTF2CXA), or its sequential key (e.g. PEN-342), from search_notes, list_recent or list_folder."
         },
         "folderId": {
           "type": ["string", "null"],
@@ -733,7 +798,7 @@
         "id": {
           "type": "string",
           "maxLength": 80,
-          "description": "The note id (26 characters) or its short id (e.g. K7QD-9HTF2CXA), from search_notes, list_recent or list_folder."
+          "description": "The note id (26 characters), its short id (e.g. K7QD-9HTF2CXA), or its sequential key (e.g. PEN-342), from search_notes, list_recent or list_folder."
         },
         "notebook": {
           "type": "string",
@@ -761,7 +826,7 @@
         "id": {
           "type": "string",
           "maxLength": 80,
-          "description": "The note id (26 characters) or its short id (e.g. K7QD-9HTF2CXA), from search_notes, list_recent or list_folder."
+          "description": "The note id (26 characters), its short id (e.g. K7QD-9HTF2CXA), or its sequential key (e.g. PEN-342), from search_notes, list_recent or list_folder."
         },
         "notebook": {
           "type": "string",
@@ -977,6 +1042,83 @@
     }
   },
   {
+    "name": "set_folder_keys",
+    "title": "Configure a folder’s key counter",
+    "description": "Turn on, update or turn off auto-incrementing sequential keys (e.g. PEN-1, PEN-2, …) for notes created in a folder and its subfolders. Pass prefix (1–10 uppercase letters/digits starting with a letter) to enable, or null to disable. floor sets a minimum next-1 counter floor; inherit controls whether subfolders inherit the counter (default true).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "folderId": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "The folder’s id, from list_folder."
+        },
+        "prefix": {
+          "type": ["string", "null"],
+          "description": "The key prefix (e.g. \"PEN\"), or null to turn off auto-keys on this folder."
+        },
+        "floor": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Minimum highest-issued number floor; next key starts above max(existing, floor)."
+        },
+        "inherit": {
+          "type": "boolean",
+          "description": "Whether subfolders inherit this counter (default true)."
+        },
+        "notebook": {
+          "type": "string",
+          "description": "The notebook, by its name as Penmoss shows it or by the 4 characters its short ids start with. Leave it out when you name a note or folder by its id: the id finds its notebook. Searches and lists cover every notebook without it. A new note, folder or daily note needs it when more than one notebook is served."
+        }
+      },
+      "required": ["folderId", "prefix"],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false,
+      "idempotentHint": true,
+      "title": "Configure a folder’s key counter"
+    }
+  },
+  {
+    "name": "migrate_folder_keys",
+    "title": "Migrate legacy title keys in a folder",
+    "description": "Scan a folder (and its subfolders) for notes whose titles start with \"<PREFIX>-<n>: <title>\" or \"<PREFIX>-<n> <title>\" (e.g. \"PEN-342: Fix login\"). By default (apply: false) previews the changes without writing; with apply: true, sets each note’s key field, trims the prefix from its title, and configures the folder’s key counter.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "folderId": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "The folder’s id, from list_folder."
+        },
+        "prefix": {
+          "type": "string",
+          "maxLength": 10,
+          "description": "Key prefix to extract (e.g. \"PEN\"). If omitted, uses the folder’s configured prefix or infers the single prefix found in titles."
+        },
+        "apply": {
+          "type": "boolean",
+          "description": "false (default): dry-run preview; true: apply the migration."
+        },
+        "notebook": {
+          "type": "string",
+          "description": "The notebook, by its name as Penmoss shows it or by the 4 characters its short ids start with. Leave it out when you name a note or folder by its id: the id finds its notebook. Searches and lists cover every notebook without it. A new note, folder or daily note needs it when more than one notebook is served."
+        }
+      },
+      "required": ["folderId"],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false,
+      "title": "Migrate legacy title keys in a folder"
+    }
+  },
+  {
     "name": "delete_folder",
     "title": "Delete a folder",
     "description": "Delete a folder (id) and its subfolders. No note is deleted: their notes move up to the folder’s parent. The folder goes to Trash, where the user can restore it with its subfolders and notes. Deleting a folder that is already gone changes nothing (deleted: false).",
@@ -1014,7 +1156,7 @@
         "id": {
           "type": "string",
           "maxLength": 80,
-          "description": "The note id (26 characters) or its short id (e.g. K7QD-9HTF2CXA), from search_notes, list_recent or list_folder."
+          "description": "The note id (26 characters), its short id (e.g. K7QD-9HTF2CXA), or its sequential key (e.g. PEN-342), from search_notes, list_recent or list_folder."
         },
         "notebook": {
           "type": "string",
@@ -1042,7 +1184,7 @@
         "id": {
           "type": "string",
           "maxLength": 80,
-          "description": "The note id (26 characters) or its short id (e.g. K7QD-9HTF2CXA), from search_notes, list_recent or list_folder."
+          "description": "The note id (26 characters), its short id (e.g. K7QD-9HTF2CXA), or its sequential key (e.g. PEN-342), from search_notes, list_recent or list_folder."
         },
         "versionId": {
           "type": "integer",
@@ -1075,7 +1217,7 @@
         "id": {
           "type": "string",
           "maxLength": 80,
-          "description": "The note id (26 characters) or its short id (e.g. K7QD-9HTF2CXA), from search_notes, list_recent or list_folder."
+          "description": "The note id (26 characters), its short id (e.g. K7QD-9HTF2CXA), or its sequential key (e.g. PEN-342), from search_notes, list_recent or list_folder."
         },
         "versionId": {
           "type": "integer",
@@ -1108,7 +1250,7 @@
         "id": {
           "type": "string",
           "maxLength": 80,
-          "description": "The note id (26 characters) or its short id (e.g. K7QD-9HTF2CXA), from search_notes, list_recent or list_folder."
+          "description": "The note id (26 characters), its short id (e.g. K7QD-9HTF2CXA), or its sequential key (e.g. PEN-342), from search_notes, list_recent or list_folder."
         },
         "name": {
           "type": "string",
@@ -1532,7 +1674,7 @@
         "id": {
           "type": "string",
           "maxLength": 80,
-          "description": "The note id (26 characters) or its short id (e.g. K7QD-9HTF2CXA), from search_notes, list_recent or list_folder."
+          "description": "The note id (26 characters), its short id (e.g. K7QD-9HTF2CXA), or its sequential key (e.g. PEN-342), from search_notes, list_recent or list_folder."
         },
         "add": {
           "type": "array",

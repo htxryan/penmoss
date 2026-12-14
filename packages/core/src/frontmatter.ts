@@ -25,6 +25,7 @@ export interface Frontmatter {
 /** The frontmatter keys Penmoss reads and writes, in canonical order. */
 export const KNOWN_FRONTMATTER_KEYS = [
   'id',
+  'key',
   'title',
   'description',
   'created',
@@ -37,6 +38,8 @@ export const KNOWN_FRONTMATTER_KEYS = [
 
 export interface NoteMeta {
   id?: string;
+  /** Sequential note key (e.g. `PEN-342`), stored out of `title`. */
+  key?: string;
   title?: string;
   created?: string;
   updated?: string;
@@ -162,7 +165,7 @@ export function readNoteMeta(frontmatter: Frontmatter): NoteMeta {
   const contents = frontmatter.document.contents;
   if (frontmatter.errors.length > 0 || !isMap(contents)) return meta;
 
-  for (const key of ['id', 'title', 'created', 'updated', 'type', 'description'] as const) {
+  for (const key of ['id', 'key', 'title', 'created', 'updated', 'type', 'description'] as const) {
     const value = scalarString(contents.get(key, true));
     if (value !== undefined) meta[key] = value;
   }

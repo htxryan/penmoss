@@ -45,6 +45,7 @@ import {
   type PropertySchemaEntry,
 } from '@penmoss/core/properties';
 import { parseAiSetting } from '@penmoss/core/ai-description';
+import { MAX_KEY_NUMBER, normaliseKeyPrefix } from '@penmoss/core/keys';
 import { AI_DESCRIPTION_ATTR } from './note';
 import * as Y from '@y/y';
 import { stringOrNull } from '@penmoss/core/guards';
@@ -90,10 +91,36 @@ export class WorkspaceError extends Error {
 export const sortMode = (value: unknown): SortMode =>
   SORT_MODES.includes(value as SortMode) ? (value as SortMode) : 'manual';
 
+export const KEY_PREFIX_ATTR = 'keyPrefix';
+export const KEY_FLOOR_ATTR = 'keyFloor';
+export const KEY_INHERIT_ATTR = 'keyInherit';
+
 /** A folder's AI Descriptions value (PEN-161), as a record spreads it: absent for Inherit. */
 export const aiOf = (value: unknown): { aiDescription?: 'on' | 'off' } => {
   const ai = parseAiSetting(value);
   return ai === 'inherit' ? {} : { aiDescription: ai };
+};
+
+/** A folder's key counter attrs, as a record spreads them: absent when no prefix is set. */
+export const keyAttrsOf = (
+  prefixRaw: unknown,
+  floorRaw: unknown,
+  inheritRaw: unknown,
+): { keyPrefix?: string; keyFloor?: number; keyInherit?: boolean } => {
+  const prefix = typeof prefixRaw === 'string' ? normaliseKeyPrefix(prefixRaw) : null;
+  if (!prefix) return {};
+  const floor =
+    typeof floorRaw === 'number' &&
+    Number.isSafeInteger(floorRaw) &&
+    floorRaw >= 0 &&
+    floorRaw <= MAX_KEY_NUMBER
+      ? floorRaw
+      : 0;
+  return {
+    keyPrefix: prefix,
+    ...(floor > 0 ? { keyFloor: floor } : {}),
+    ...(inheritRaw === false ? { keyInherit: false } : {}),
+  };
 };
 
 export function child(doc: Y.Doc, root: string, id: string): Y.Node | null {
@@ -119,6 +146,11 @@ export function readWorkspace(doc: Y.Doc): WorkspaceSnapshot {
       // Only once a note is placed among its folders (T62 item 6): until then, folders first.
       ...(value.getAttr('together') === true ? { together: true as const } : {}),
       ...aiOf(value.getAttr(AI_DESCRIPTION_ATTR)),
+      ...keyAttrsOf(
+        value.getAttr(KEY_PREFIX_ATTR),
+        value.getAttr(KEY_FLOOR_ATTR),
+        value.getAttr(KEY_INHERIT_ATTR),
+      ),
     });
   }
   const notes: RegistryEntry[] = [];
@@ -336,6 +368,69 @@ export function setFolderAiDescription(
     if (value === 'inherit') node.deleteAttr(AI_DESCRIPTION_ATTR);
     else node.setAttr(AI_DESCRIPTION_ATTR, value);
   }, origin);
+}
+
+/**
+ * Sets or clears a folder's auto-incrementing key counter (`prefix`, monotonic `floor`, `inherit`).
+ * Passing `prefix: null` removes the counter attributes from the folder.
+ */
+export function setFolderKeys(
+  doc: Y.Doc,
+  folderId: string,
+  config: {
+    readonly prefix: string | null;
+    readonly floor?: number;
+    readonly inherit?: boolean;
+  },
+  origin: unknown = null,
+): void {
+  const node = requireFolder(doc, folderId);
+  if (config.prefix === null || config.prefix.trim() === '') {
+    doc.transact(() => {
+      node.deleteAttr(KEY_PREFIX_ATTR);
+      node.deleteAttr(KEY_FLOOR_ATTR);
+      node.deleteAttr(KEY_INHERIT_ATTR);
+    }, origin);
+    return;
+  }
+  const prefix = normaliseKeyPrefix(config.prefix);
+  if (!prefix) throw new WorkspaceError(`Invalid key prefix: ${config.prefix}`);
+  const currentFloorRaw: unknown = node.getAttr(KEY_FLOOR_ATTR);
+  const currentFloor =
+    typeof currentFloorRaw === 'number' &&
+    Number.isSafeInteger(currentFloorRaw) &&
+    currentFloorRaw >= 0
+      ? currentFloorRaw
+      : 0;
+  const requestedFloor =
+    config.floor !== undefined
+      ? Math.max(0, Math.min(MAX_KEY_NUMBER, Math.floor(config.floor)))
+      : currentFloor;
+  const inherit = config.inherit !== false;
+  doc.transact(() => {
+    node.setAttr(KEY_PREFIX_ATTR, prefix);
+    if (requestedFloor > 0) node.setAttr(KEY_FLOOR_ATTR, requestedFloor);
+    else node.deleteAttr(KEY_FLOOR_ATTR);
+    if (!inherit) node.setAttr(KEY_INHERIT_ATTR, false);
+    else node.deleteAttr(KEY_INHERIT_ATTR);
+  }, origin);
+}
+
+/** Monotonically raises a folder's key counter floor so allocated numbers are never reused. */
+export function raiseFolderKeyFloor(
+  doc: Y.Doc,
+  folderId: string,
+  floor: number,
+  origin: unknown = null,
+): void {
+  const node = child(doc, WORKSPACE_FOLDERS, folderId);
+  if (!node) return;
+  const clamped = Math.max(0, Math.min(MAX_KEY_NUMBER, Math.floor(floor)));
+  const current: unknown = node.getAttr(KEY_FLOOR_ATTR);
+  const currentNum =
+    typeof current === 'number' && Number.isSafeInteger(current) && current >= 0 ? current : 0;
+  if (clamped <= currentNum) return;
+  doc.transact(() => node.setAttr(KEY_FLOOR_ATTR, clamped), origin);
 }
 
 /**

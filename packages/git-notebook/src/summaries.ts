@@ -9,16 +9,17 @@
  * match the doc's stored bytes (an older Penmoss wrote the doc and not the summary, a crash between
  * the two, a summary of another version) is never used, and the doc is decoded instead.
  */
+import { parseNoteKey } from '@penmoss/core/keys';
 import { isBase } from '@penmoss/model/base';
 import { itemExt, validItemExt } from '@penmoss/model/item';
 import { isPluginKind } from '@penmoss/model/plugin-kind';
-import { isDeleted, readIdentity, readTitle, type NoteKind } from '@penmoss/model/note';
+import { isDeleted, readIdentity, readKey, readTitle, type NoteKind } from '@penmoss/model/note';
 import { NOTE_ROOT } from '@penmoss/model/replica';
 import * as Y from '@y/y';
 import { hasPendingStructs } from './yjs';
 
 /** Raised whenever what a summary holds, or how it is read, changes: older ones are not used. */
-export const SUMMARY_VERSION = 3;
+export const SUMMARY_VERSION = 4;
 
 /** What a sync reads of a note without its doc. */
 const KINDS: readonly unknown[] = ['note', 'daily', 'weekly', 'base'] satisfies NoteKind[];
@@ -26,6 +27,8 @@ const isKind = (kind: unknown): kind is NoteKind => KINDS.includes(kind) || isPl
 
 export interface NoteSummary {
   readonly title: string;
+  /** Sequential note key (e.g. `PEN-342`), or null when none. */
+  readonly key: string | null;
   /** In Trash. */
   readonly deleted: boolean;
   /** A base (B3): its file is `.base` YAML. */
@@ -83,6 +86,7 @@ export function summarise(doc: Y.Doc): NoteSummary {
   const identity = readIdentity(doc);
   return {
     title: readTitle(doc),
+    key: readKey(doc),
     deleted: isDeleted(doc),
     base: isBase(doc),
     kind: identity.kind ?? 'note',
@@ -107,6 +111,7 @@ function bytesHash(bytes: Uint8Array): number {
 export function storedSummary(summary: NoteSummary, stored: Uint8Array): StoredSummary {
   return {
     title: summary.title,
+    key: summary.key,
     deleted: summary.deleted,
     base: summary.base,
     kind: summary.kind,
@@ -139,6 +144,8 @@ export function matchingSummary(value: unknown, stored: Uint8Array): StoredSumma
     s['size'] !== stored.length ||
     typeof s['hash'] !== 'number' ||
     typeof s['title'] !== 'string' ||
+    (s['key'] !== null &&
+      (typeof s['key'] !== 'string' || parseNoteKey(s['key'])?.key !== s['key'])) ||
     typeof s['deleted'] !== 'boolean' ||
     typeof s['base'] !== 'boolean' ||
     !isKind(s['kind']) ||
@@ -153,6 +160,7 @@ export function matchingSummary(value: unknown, stored: Uint8Array): StoredSumma
   }
   return {
     title: s['title'],
+    key: s['key'],
     deleted: s['deleted'],
     base: s['base'],
     kind: s['kind'],

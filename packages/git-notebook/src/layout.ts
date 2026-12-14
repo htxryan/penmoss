@@ -39,7 +39,8 @@ export const FORMAT = 2;
 // instead of writing a base as an empty note.
 // 6: plugin items (PEN-296) render as a directory, `Name.page/`. Raised so a client from before
 // renders nothing, instead of leaving their directories behind as foreign files.
-export const RENDER_VERSION = 6;
+// 7: keyed notes write `key:` in frontmatter and prefix rendered filenames (`PEN-342 Title.md`).
+export const RENDER_VERSION = 7;
 /** Penmoss's own folder inside `<dir>`. */
 export const PENMOSS_DIR = '.penmoss';
 /** Attachments, as the mirror keeps them (A205). */

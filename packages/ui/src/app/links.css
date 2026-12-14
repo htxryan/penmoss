@@ -48,6 +48,201 @@
   background: var(--pm-link-soft);
 }
 
+/* Sequential note keys (chips, editor auto-links, conflict banners, dialogs). */
+.pm-key-chip {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  font-family: var(--pm-mono);
+  font-size: var(--pm-text-meta);
+  font-weight: var(--pm-weight-medium);
+  line-height: var(--pm-leading-tight);
+  letter-spacing: 0.01em;
+  color: var(--pm-muted);
+  background: var(--pm-hover);
+  border: 1px solid var(--pm-border-soft);
+  padding: 0.05rem 0.35rem;
+  white-space: nowrap;
+}
+
+button.pm-key-chip {
+  cursor: pointer;
+}
+
+button.pm-key-chip:hover {
+  color: var(--pm-fg);
+  border-color: var(--pm-border-strong);
+}
+
+button.pm-key-chip:focus-visible {
+  outline: 2px solid var(--pm-focus);
+  outline-offset: 1px;
+}
+
+.pm-key-chip-conflict {
+  color: var(--pm-danger);
+  background: var(--pm-danger-soft);
+  border-color: color-mix(in oklab, var(--pm-danger) 45%, transparent);
+}
+
+.note-body .pm-key-link {
+  color: var(--pm-link);
+  font-family: var(--pm-mono);
+  font-size: var(--pm-note-code-size);
+  font-weight: var(--pm-weight-medium);
+  border-bottom: 1px solid var(--pm-link-line);
+  cursor: pointer;
+}
+
+.note-body .pm-key-link:hover {
+  border-bottom-color: currentcolor;
+}
+
+.note-body .pm-key-link-conflict {
+  color: var(--pm-danger);
+  border-bottom-style: dashed;
+  border-bottom-color: var(--pm-danger);
+}
+
+.doc-key-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.35rem;
+}
+
+.pm-key-conflict-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.75rem;
+  padding: 0.55rem 0.75rem;
+  margin: 0.35rem 0 0.75rem;
+  background: var(--pm-danger-soft);
+  border: 1px solid color-mix(in oklab, var(--pm-danger) 35%, transparent);
+  font-size: var(--pm-text-item);
+}
+
+.pm-key-conflict-text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--pm-fg);
+}
+
+.pm-key-conflict-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.pm-key-conflict-link {
+  color: var(--pm-link);
+  text-decoration: underline;
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  cursor: pointer;
+}
+
+.info-key-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.info-key-input {
+  width: 8.5rem;
+  font-family: var(--pm-mono);
+  text-transform: uppercase;
+}
+
+.folder-keys-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.folder-keys-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.folder-keys-field label {
+  font-size: var(--pm-text-row-label);
+  font-weight: var(--pm-weight-row-label);
+}
+
+.folder-keys-check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: var(--pm-text-item);
+}
+
+.migrate-keys-list {
+  max-height: 16rem;
+  overflow: auto;
+  border: 1px solid var(--pm-border-soft);
+  margin-top: 0.5rem;
+}
+
+.migrate-keys-row {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0.35rem 0.5rem;
+  border-bottom: 1px solid var(--pm-border-soft);
+  font-size: var(--pm-text-item);
+}
+
+.migrate-keys-row:last-child {
+  border-bottom: 0;
+}
+
+.tree-key-conflicts-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.45rem 0.65rem;
+  margin: 0.25rem 0.5rem 0.4rem;
+  background: var(--pm-danger-soft);
+  border: 1px solid color-mix(in oklab, var(--pm-danger) 35%, transparent);
+  font-size: var(--pm-text-meta);
+}
+
+.tree-key-conflicts-head {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-weight: var(--pm-weight-semibold);
+  color: var(--pm-danger);
+}
+
+.tree-key-conflicts-item {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: 0;
+  padding: 0.15rem 0;
+  color: var(--pm-fg);
+  font: inherit;
+  cursor: pointer;
+}
+
+.tree-key-conflicts-item:hover {
+  text-decoration: underline;
+}
+
 .pm-link-menu .pm-link-detail {
   max-width: 10rem;
   overflow: hidden;

@@ -48,6 +48,7 @@ import app.penmoss.engine.api.BaseQueryRow
 import app.penmoss.engine.api.BaseScreenReply
 import app.penmoss.engine.api.BaseViewSpec
 import app.penmoss.ui.common.EmptyMessage
+import app.penmoss.ui.common.KeyChip
 import app.penmoss.ui.common.roles
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -150,6 +151,10 @@ private fun Card(graph: NotebookGraph, reply: BaseScreenReply, view: BaseViewSpe
         Column {
             if (pictures) CardPicture(graph, reply.pictures[row.id], title, pictureShapeOf(view), view.setting("imageFit") == "contain")
             Column(Modifier.padding(10.dp)) {
+                val keyText = if ("file.key" !in fields) displayText(row.values["file.key"]) else ""
+                if (keyText.isNotEmpty()) {
+                    KeyChip(keyText, Modifier.padding(bottom = 4.dp))
+                }
                 Text(title, style = MaterialTheme.roles.rowLabel, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 CardFields(reply, row, fields)
             }

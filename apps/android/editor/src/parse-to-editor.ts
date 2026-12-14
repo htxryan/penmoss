@@ -133,10 +133,16 @@ function directory(value: unknown): DirectoryEntry[] | null {
   const out: DirectoryEntry[] = [];
   for (const entry of value as unknown[]) {
     if (!isRecord(entry)) return null;
-    const { id, title, folder } = entry;
+    const { id, title, key, folder } = entry;
     if (!isString(id) || !NOTE_ID.test(id) || !isString(title)) return null;
+    if (key !== undefined && (!isString(key) || key.length > 32)) return null;
     if (folder !== undefined && !isString(folder)) return null;
-    out.push(folder === undefined ? { id, title } : { id, title, folder });
+    out.push({
+      id,
+      title,
+      ...(key ? { key } : {}),
+      ...(folder !== undefined ? { folder } : {}),
+    });
   }
   return out;
 }

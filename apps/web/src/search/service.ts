@@ -71,6 +71,7 @@ export function browsable(filters: SearchFilters): boolean {
 
 export interface SearchHit {
   readonly id: string;
+  readonly key?: string;
   readonly title: string;
   /** Matched words between U+0002 and U+0003. */
   readonly titleHighlighted: string;
@@ -262,11 +263,16 @@ export class SearchService {
     }
     const limit = request.limit ?? DEFAULT_LIMIT;
     const index = this.index!;
+    const keyById = new Map(
+      (this.deps.list?.() ?? []).flatMap((entry) => (entry.key ? [[entry.id, entry.key]] : [])),
+    );
     const byMeaning = (hit: (typeof answer.hits)[number]): SearchHit | null => {
       const doc = index.get(hit.id);
       if (!doc) return null;
+      const key = keyById.get(doc.id);
       return {
         id: doc.id,
+        ...(key ? { key } : {}),
         title: doc.title,
         titleHighlighted: doc.title,
         snippet: hit.preview,
@@ -296,15 +302,52 @@ export class SearchService {
     await this.refresh();
     const index = this.index!;
     const filter = this.filterOf(request.filters);
+    const limit = request.limit ?? DEFAULT_LIMIT;
+    const listed = this.deps.list?.() ?? [];
+    const keyById = new Map(listed.flatMap((entry) => (entry.key ? [[entry.id, entry.key]] : [])));
+    const qUpper = request.input.trim().toUpperCase();
+    const keyHits: SearchHit[] = [];
+    if (qUpper && /^[A-Z][A-Z0-9-]*$/.test(qUpper)) {
+      for (const note of listed) {
+        if (!note.key || note.kind === 'base') continue;
+        if (note.key !== qUpper && !note.key.startsWith(qUpper)) continue;
+        if (filter && !filter(note)) continue;
+        keyHits.push({
+          id: note.id,
+          key: note.key,
+          title: note.title,
+          titleHighlighted: note.title,
+          snippet: note.excerpt ?? '',
+          heading: null,
+          tags: note.tags,
+          updatedAt: note.updatedAt,
+          sources: ['full-text'],
+        });
+      }
+      keyHits.sort((a, b) =>
+        a.key === qUpper ? -1 : b.key === qUpper ? 1 : b.updatedAt - a.updatedAt,
+      );
+    }
+    const seen = new Set(keyHits.map((hit) => hit.id));
     const query = parseQuery(request.input, { prefixLast: true });
-    return index
+    const textHits: SearchHit[] = index
       .search(query, {
-        limit: request.limit ?? DEFAULT_LIMIT,
+        limit,
         // "moss" finds "Penmoss" too (Quanta feedback 3, item 3; A1126).
         infix: true,
         ...(filter ? { filter } : {}),
       })
-      .map((hit) => ({ ...hit, heading: null, sources: ['full-text'] }));
+      .filter((hit) => !seen.has(hit.id))
+      .map((hit) => {
+        const key = keyById.get(hit.id);
+        return {
+          ...hit,
+          ...(key ? { key } : {}),
+          heading: null,
+          sources: ['full-text'] as const,
+        };
+      });
+    return [...keyHits, ...textHits].slice(0, limit);
   }
 
   /**
@@ -325,8 +368,10 @@ export class SearchService {
     const hits: SearchHit[] = [];
     for (const note of notes) {
       if (filter && !filter(note)) continue;
+      const key = 'key' in note && typeof note.key === 'string' ? note.key : undefined;
       hits.push({
         id: note.id,
+        ...(key ? { key } : {}),
         title: note.title,
         titleHighlighted: note.title,
         snippet: note.excerpt ?? '',

@@ -90,6 +90,11 @@ internal fun NavGraphBuilder.homeRoutes(root: RootUi, sync: SyncLine) {
         // setting shows it, as the Mac deals one each time its empty window shows (A1598).
         val context = androidx.compose.ui.platform.LocalContext.current
         val joke = remember { JokeDeck(HomeJokes.store(context)).draw(DadJokes.ALL) }
+        val keyConflictNotes by remember {
+            graph.database.notes().observeConflictingNotes().map { rows ->
+                Items.notes(rows, System.currentTimeMillis())
+            }.distinctUntilChanged().flowOn(Dispatchers.Default)
+        }.collectAsStateWithLifecycle(emptyList())
         // The page shown (A1608): a notebook opens on its notes list; the drawer picks the others.
         var page by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(HomePage.NOTES) }
         HomeScreen(
@@ -120,6 +125,7 @@ internal fun NavGraphBuilder.homeRoutes(root: RootUi, sync: SyncLine) {
                 shortcuts = HomeShortcuts.of(settingsNow.settings),
                 stopped = sync.stopped,
                 joke = joke.takeIf { DadJokes.on(settingsNow.settings) && it.isNotEmpty() },
+                keyConflictNotes = keyConflictNotes,
             ),
             HomeActions(
                 onQuickAccessRemove = { id ->

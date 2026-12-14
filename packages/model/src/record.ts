@@ -1,5 +1,5 @@
 /** What a client keeps per note (A7). DOM-free so non-browser code can share it. */
-import type { NoteLink } from '@penmoss/core/links';
+import type { KeyRef, NoteLink } from '@penmoss/core/links';
 import type { PropertyType, PropertyValue } from '@penmoss/core/properties';
 import type { NoteKind } from './note';
 
@@ -18,9 +18,9 @@ export type PropertyValues = Readonly<Record<string, PropertyValue>>;
 /**
  * Bumped when records gain fields read from the document that a base needs (B5): records below it
  * are filled in once, in the background, as `needsLinks` records are. 3: plugin kinds (P2), which
- * an older build stored as notes.
+ * an older build stored as notes. 4: sequential note key (`meta.key`).
  */
-export const VALUES_VERSION = 3;
+export const VALUES_VERSION = 4;
 
 export interface NoteRecord {
   readonly noteId: string;
@@ -53,6 +53,8 @@ export interface NoteRecord {
   readonly properties?: PropertyValues;
   /** What it is (`meta.kind`): absent in records written before B5, which read as a note. */
   readonly kind?: NoteKind;
+  /** Sequential note key (`meta.key`, e.g. `PEN-342`); absent when none. */
+  readonly key?: string;
   /** When it was made (`meta.created`, epoch ms), a base's `file.ctime`; absent when unknown. */
   readonly createdAt?: number;
   /** `VALUES_VERSION` when `properties`, `kind` and `createdAt` were read; absent before B5. */
@@ -67,6 +69,8 @@ export interface NoteRecord {
   readonly deleted?: boolean;
   /** Its wikilinks and embeds (T16); absent when it has none, or they were never computed. */
   readonly links?: readonly NoteLink[];
+  /** Bare note key mentions (e.g. `PEN-342`) in prose, resolved dynamically at query time. */
+  readonly keyRefs?: readonly KeyRef[];
   /** `LINKS_VERSION` when `links` was computed; absent in records written before T16. */
   readonly linksVersion?: number;
   /** Its first picture's `src`, found with its links (PEN-270); absent when it has none. */
@@ -97,6 +101,8 @@ export interface NoteMeta {
   readonly properties?: PropertyValues;
   /** What it is; absent reads as a note (a record from before B5, or a plain note's meta). */
   readonly kind?: NoteKind;
+  /** Sequential note key (e.g. `PEN-342`); absent when none. */
+  readonly key?: string;
   /** As in the record: when it was made; absent when unknown. */
   readonly createdAt?: number;
   /** As in the record: absent when its values were never read. */
@@ -110,6 +116,8 @@ export interface NoteMeta {
   readonly bytes: number;
   /** The note's wikilinks and embeds (T16): the local backlinks and graph index. Absent: none. */
   readonly links?: readonly NoteLink[];
+  /** Bare note key mentions in prose, resolved dynamically at query time. Absent: none. */
+  readonly keyRefs?: readonly KeyRef[];
   /** As in the record: absent when its links were never computed. */
   readonly linksVersion?: number;
   /** As in the record: its first picture, for a base's Cards. */
@@ -169,24 +177,27 @@ export interface ReplicaStore {
  * `linksVersion`: their links were never computed, which is not the same as
  * having none. Raise it when link extraction changes, to compute them again.
  */
-export const LINKS_VERSION = 2;
+export const LINKS_VERSION = 3;
 
 /**
  * The record's `links` fields for links just computed (`links` left out when
- * there are none), with the first picture found in the same read (version 2);
- * nothing when they were not computed (`undefined`).
+ * there are none), with the first picture found in the same read (version 2)
+ * and bare key mentions (version 3); nothing when they were not computed (`undefined`).
  */
 export function linksField(
   links: readonly NoteLink[] | undefined,
   picture?: string,
+  keyRefs?: readonly KeyRef[],
 ): {
   links?: readonly NoteLink[];
+  keyRefs?: readonly KeyRef[];
   linksVersion?: number;
   picture?: string;
 } {
   if (links === undefined) return {};
   return {
     ...(links.length ? { links } : {}),
+    ...(keyRefs?.length ? { keyRefs } : {}),
     linksVersion: LINKS_VERSION,
     ...(picture !== undefined ? { picture } : {}),
   };
@@ -207,10 +218,18 @@ export function valuesField(
   properties: PropertyValues,
   kind: NoteKind,
   createdAt?: number,
-): { properties?: PropertyValues; kind: NoteKind; createdAt?: number; valuesVersion: number } {
+  key?: string | null,
+): {
+  properties?: PropertyValues;
+  kind: NoteKind;
+  key?: string;
+  createdAt?: number;
+  valuesVersion: number;
+} {
   return {
     ...(Object.keys(properties).length > 0 ? { properties } : {}),
     kind,
+    ...(key ? { key } : {}),
     ...(createdAt !== undefined && Number.isFinite(createdAt) ? { createdAt } : {}),
     valuesVersion: VALUES_VERSION,
   };
@@ -220,6 +239,7 @@ export function valuesField(
 export function withoutLinks(record: NoteRecord): NoteRecord {
   const copy: { -readonly [K in keyof NoteRecord]: NoteRecord[K] } = { ...record };
   delete copy.links;
+  delete copy.keyRefs;
   delete copy.linksVersion;
   delete copy.picture;
   return copy;

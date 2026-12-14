@@ -182,6 +182,6 @@ describe('a plugin item in a git notebook (P2)', () => {
   });
 
   it('raises the render version, so a client from before items renders nothing', () => {
-    expect(RENDER_VERSION).toBe(6);
+    expect(RENDER_VERSION).toBeGreaterThanOrEqual(6);
   });
 });

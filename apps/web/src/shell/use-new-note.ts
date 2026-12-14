@@ -43,7 +43,7 @@ export function useNewNote(source: Source, folder: string | null) {
         commands.run('note.focusTitle');
         return;
       }
-      const id = source.notes.create(new Date());
+      const id = source.notes.create(new Date(), { folderId: folder });
       lastCreated.current = { id, at: Date.now() };
       source.workspace.registerNote(id, folder);
       if (newTab) openPath(notePath(id), newTab);

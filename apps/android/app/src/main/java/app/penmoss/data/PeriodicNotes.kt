@@ -24,7 +24,7 @@ class PeriodicNotes(
     fun observeDirectory(): Flow<List<DirectoryEntry>> =
         combine(notes.observeDirectory(), db.folders().observeAll()) { rows, folders ->
             val names = folders.associate { it.id to it.name }
-            rows.map { DirectoryEntry(it.id, it.title, it.folderId?.let(names::get)) }
+            rows.map { DirectoryEntry(it.id, it.title, it.folderId?.let(names::get), it.noteKey) }
         }
 
     /**

@@ -1,10 +1,16 @@
 package app.penmoss.ui.note
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.view.View
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,15 +26,28 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.penmoss.NotebookGraph
 import app.penmoss.analytics.rememberTrackedDialog
+import app.penmoss.analytics.trackedClick
+import app.penmoss.ui.common.FilledTonalButton
+import app.penmoss.ui.common.KeyChip
+import app.penmoss.ui.common.TextButton
+import app.penmoss.ui.common.roles
+import app.penmoss.ui.folders.EditNoteKeyDialog
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import app.penmoss.editor.EditorUiState
 import app.penmoss.editor.EditorWebView
 import app.penmoss.editor.NewNoteRequest
@@ -76,7 +95,7 @@ import kotlinx.coroutines.flow.map
  * with [create], the screen opens on a new note the editor makes, offline too.
  * What it shows and does is [NoteScreenState]'s (A6); this draws it.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun NoteRoute(
     graph: NotebookGraph,
@@ -249,9 +268,117 @@ fun NoteRoute(
         snackbarHost = { SnackbarHost(note.snackbar) { PenmossSnackbar(it) } },
     ) { padding ->
         // The keyboard pushes the bar up and shrinks the editor above it (the T2 spike's layout).
+        val context = LocalContext.current
+        val scope = rememberCoroutineScope()
+        val noteRow by remember(noteId) { graph.database.notes().observe(noteId) }.collectAsStateWithLifecycle(null)
+        val noteKey = noteRow?.noteKey
+        val colliding by remember(noteKey, noteId) {
+            if (noteKey != null) graph.database.notes().observeNotesWithKey(noteKey).map { rows -> rows.filter { it.id != noteId } }
+            else flowOf(emptyList())
+        }.collectAsStateWithLifecycle(emptyList())
+        var editingKey by remember(noteId) { mutableStateOf(false) }
+        var keyBusy by remember(noteId) { mutableStateOf(false) }
+
         Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
             note.ownCopy?.takeIf { note.drawing == null }?.let { copy ->
                 CopyNotice(copy.title, onOpen = { onOpenNote(copy.id) }, onDismiss = { note.ownCopy = null })
+            }
+            if (!note.makingPeriodic && noteKey != null && !note.lightbox && note.drawing == null) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    KeyChip(
+                        key = noteKey,
+                        conflict = colliding.isNotEmpty(),
+                        event = "note.key.copy",
+                        modifier = Modifier.testTag("noteKeyChip"),
+                        onClick = {
+                            val clipboard = context.getSystemService(ClipboardManager::class.java)
+                            clipboard?.setPrimaryClip(ClipData.newPlainText("Note Key", noteKey))
+                            scope.launch { note.snackbar.showSnackbar("Copied $noteKey") }
+                        },
+                    )
+                }
+            }
+            if (!note.makingPeriodic && noteKey != null && colliding.isNotEmpty() && !note.lightbox && note.drawing == null) {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.errorContainer)
+                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                        .testTag("noteKeyConflictBanner"),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        "Duplicate key $noteKey — also used by ${colliding.joinToString(", ") { Items.noteTitle(it.title) }}",
+                        style = MaterialTheme.roles.item,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        FilledTonalButton(
+                            enabled = !keyBusy,
+                            onClick = trackedClick("note.key.conflict-reassign") {
+                                keyBusy = true
+                                scope.launch {
+                                    runCatching {
+                                        val reply = graph.api.setNoteKey(noteId, reassign = true)
+                                        graph.database.notes().updateNoteKey(noteId, reply.key)
+                                        graph.sync.syncNow()
+                                        reply.key
+                                    }.onSuccess { nextKey ->
+                                        if (nextKey != null) note.snackbar.showSnackbar("Reassigned to $nextKey")
+                                    }.onFailure { err ->
+                                        note.snackbar.showSnackbar(err.message ?: "Could not reassign key.")
+                                    }
+                                    keyBusy = false
+                                }
+                            },
+                            modifier = Modifier.testTag("noteKeyConflictReassign"),
+                        ) {
+                            Text("Reassign to Next")
+                        }
+                        TextButton(
+                            enabled = !keyBusy,
+                            onClick = trackedClick("note.key.conflict-edit") { editingKey = true },
+                            modifier = Modifier.testTag("noteKeyConflictEdit"),
+                        ) {
+                            Text("Edit Key…")
+                        }
+                        colliding.firstOrNull()?.let { other ->
+                            TextButton(
+                                onClick = trackedClick("note.key.conflict-open") { onOpenNote(other.id) },
+                            ) {
+                                Text("Open Duplicate")
+                            }
+                        }
+                    }
+                }
+            }
+            if (editingKey) {
+                EditNoteKeyDialog(
+                    currentKey = noteKey,
+                    busy = keyBusy,
+                    onSave = { next ->
+                        keyBusy = true
+                        scope.launch {
+                            runCatching {
+                                val reply = graph.api.setNoteKey(noteId, key = next)
+                                graph.database.notes().updateNoteKey(noteId, reply.key)
+                                graph.sync.syncNow()
+                            }.onFailure { err ->
+                                note.snackbar.showSnackbar(err.message ?: "Could not update key.")
+                            }
+                            keyBusy = false
+                            editingKey = false
+                        }
+                    },
+                    onDismiss = { editingKey = false },
+                )
             }
             // On a periodic note, the row under the top bar: the previous and next, the period's
             // name, and the week (or the week's days), as the web shows them (T40 P5, JR4).
