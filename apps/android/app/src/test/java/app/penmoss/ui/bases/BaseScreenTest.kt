@@ -1,14 +1,18 @@
 package app.penmoss.ui.bases
 
 import android.content.Context
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.penmoss.DeviceGraph
@@ -171,5 +175,17 @@ class BaseScreenTest {
         compose.onNodeWithTag("baseRowHeight-tall").performClick()
         compose.waitUntil(5_000) { changes.size == 2 }
         assertEquals("""{"op":"setSetting","view":"view-table","key":"rowHeight","value":"tall"}""", changes.last().toString())
+    }
+
+    @Test
+    fun longPressingAColumnHeaderHidesItAndDisablesHideOnName() {
+        show()
+        compose.onNodeWithTag("baseSort-status").performTouchInput { longClick() }
+        compose.onNodeWithTag("baseColumnHide-status").assertIsEnabled().performClick()
+        compose.waitUntil(5_000) { changes.isNotEmpty() }
+        assertEquals("""{"op":"setView","view":"view-table","key":"order","value":["file.name","rating"]}""", changes.single().toString())
+
+        compose.onNodeWithTag("baseSort-file.name").performTouchInput { longClick() }
+        compose.onNodeWithTag("baseColumnHide-file.name").assertIsNotEnabled()
     }
 }

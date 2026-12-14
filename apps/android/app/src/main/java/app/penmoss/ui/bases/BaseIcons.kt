@@ -42,6 +42,14 @@ internal val CardsIcon: ImageVector by lazy {
 }
 
 internal val FilterIcon: ImageVector by lazy { lineIcon("Filter", "M4 5.5h16l-6 7.5v5l-4 1.5v-6.5z") }
+internal val EyeOffIcon: ImageVector by lazy {
+    lineIcon(
+        "Hide Column",
+        "M9.8 6.1A9.8 9.8 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a16.8 16.8 0 0 1-3.3 4.1" +
+            "M6.3 7.6A16.8 16.8 0 0 0 2.5 12s3.5 6.5 9.5 6.5c1.6 0 3.1-.4 4.3-1" +
+            "M10.1 10.1a2.8 2.8 0 0 0 3.8 3.8M3.5 3.5l17 17",
+    )
+}
 internal val SortIcon: ImageVector by lazy { lineIcon("Sort", "M7.5 4.5v15m0 0-3-3m3 3 3-3M16.5 19.5v-15m0 0-3 3m3-3 3 3") }
 internal val GroupIcon: ImageVector by lazy { lineIcon("Group", rect(3.5f, 4.5f, 17f, 6f, 1.5f) + rect(3.5f, 13.5f, 17f, 6f, 1.5f)) }
 
