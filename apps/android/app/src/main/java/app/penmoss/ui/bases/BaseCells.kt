@@ -13,6 +13,7 @@ import app.penmoss.engine.api.BaseQueryRow
 import app.penmoss.engine.api.BaseScreenReply
 import app.penmoss.engine.api.PropertyOption
 import app.penmoss.ui.common.Items
+import app.penmoss.ui.common.KeyChip
 import app.penmoss.ui.common.roles
 import app.penmoss.ui.note.OptionChip
 import kotlinx.serialization.json.JsonArray
@@ -77,6 +78,11 @@ internal fun choiceOptions(reply: BaseScreenReply, id: String): List<PropertyOpt
 internal fun CellValue(reply: BaseScreenReply, row: BaseQueryRow, id: String, modifier: Modifier = Modifier, maxLines: Int = 1) {
     if (isNameColumn(id)) {
         Text(rowTitle(reply, row), modifier, style = MaterialTheme.roles.rowLabel, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
+        return
+    }
+    if (id == "file.key") {
+        val text = displayText(row.values[id])
+        if (text.isNotEmpty()) KeyChip(text, modifier)
         return
     }
     val value = row.values[id]

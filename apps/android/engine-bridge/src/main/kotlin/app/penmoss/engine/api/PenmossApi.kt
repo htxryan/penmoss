@@ -110,6 +110,25 @@ interface PenmossApi {
     /** Renames a plugin's item (PEN-296). */
     suspend fun renameItem(id: String, title: String): Unit = throw UnsupportedOperationException("renameItem")
 
+    /** Sets, clears, or reassigns a note's sequential key. */
+    suspend fun setNoteKey(id: String, key: String? = null, reassign: Boolean = false): SetNoteKeyReply =
+        throw UnsupportedOperationException("setNoteKey")
+
+    /** Configures or turns off a folder's auto-incrementing sequential key counter. */
+    suspend fun setFolderKeys(
+        folderId: String,
+        prefix: String?,
+        floor: Int? = null,
+        inherit: Boolean? = null,
+    ): SetFolderKeysReply = throw UnsupportedOperationException("setFolderKeys")
+
+    /** Dry-run preview or opt-in migration of legacy `<PREFIX>-<n>: <title>` notes in a folder subtree. */
+    suspend fun migrateFolderKeys(
+        folderId: String,
+        prefix: String? = null,
+        apply: Boolean = false,
+    ): MigrateFolderKeysReply = throw UnsupportedOperationException("migrateFolderKeys")
+
     /** Remove… (PEN-296): a plugin's [folder] out of the notebook, pushed at once. */
     suspend fun removePlugin(folder: String): Unit = throw UnsupportedOperationException("removePlugin")
 

@@ -67,6 +67,8 @@ import app.penmoss.engine.notes.LinkedNote
 import app.penmoss.engine.notes.UnlinkedNote
 import app.penmoss.ui.common.IconButton
 import app.penmoss.ui.common.Items
+import app.penmoss.ui.common.KeyChip
+import app.penmoss.ui.common.TextButton
 import app.penmoss.ui.common.noteCount
 import app.penmoss.ui.common.roles
 import app.penmoss.ui.common.shortWhen
@@ -342,6 +344,10 @@ internal fun InfoSheet(
     properties: PropertiesUi? = null,
     /** A base's Metadata (PEN-311 item 11): its details alone, with no tags or frontmatter. */
     base: Boolean = false,
+    /** Sequential note key and edit callback (when not a base). */
+    noteKey: String? = null,
+    keyConflict: Boolean = false,
+    onEditKey: (() -> Unit)? = null,
 ) {
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = false)
     SheetOrPanel(embedded, onDismiss, sheet, "infoSheet") {
@@ -366,6 +372,42 @@ internal fun InfoSheet(
                             style = MaterialTheme.roles.item,
                         )
                         kind.period?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.roles.help) }
+                    }
+                }
+            }
+            if (!base && onEditKey != null) {
+                item {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 24.dp, vertical = 4.dp)
+                            .testTag("infoRow-Key"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            "Key",
+                            Modifier.weight(LABEL_SHARE),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.roles.body,
+                        )
+                        Row(
+                            Modifier.weight(1f - LABEL_SHARE),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            if (noteKey != null) {
+                                KeyChip(noteKey, conflict = keyConflict)
+                            } else {
+                                Text("None", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.roles.body)
+                            }
+                            TextButton(
+                                onClick = trackedClick("note.info.key-edit", onEditKey),
+                                modifier = Modifier.testTag("infoEditKey"),
+                            ) {
+                                Text(if (noteKey != null) "Edit" else "Set Key")
+                            }
+                        }
                     }
                 }
             }

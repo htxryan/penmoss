@@ -309,6 +309,11 @@ export function TableView({
   const cellOf = (row: QueryResult['rows'][number], column: (typeof columns)[number]) => {
     const value: Value = row.values[column.id] ?? null;
     const error = row.errors?.[column.id];
+    const hasKeyColumn = columns.some((each) => each.id === 'file.key');
+    if (column.id === 'file.key') {
+      const text = displayText(value);
+      return text ? <span className="pm-key-chip">{text}</span> : null;
+    }
     if (column.id === 'file.name' || column.id === 'file.basename') {
       return (
         <a
@@ -320,6 +325,9 @@ export function TableView({
           onClick={linkHandler(notePath(row.file.id))}
         >
           <Icon name="file" size={14} />
+          {row.file.key && !hasKeyColumn ? (
+            <span className="pm-key-chip">{row.file.key}</span>
+          ) : null}
           <span data-user-text="">{titleOf(row.file.id)}</span>
         </a>
       );

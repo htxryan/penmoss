@@ -44,7 +44,7 @@ const ID: Schema = {
   type: 'string',
   maxLength: 80,
   description:
-    'The note id (26 characters) or its short id (e.g. K7QD-9HTF2CXA), from search_notes, list_recent or list_folder.',
+    'The note id (26 characters), its short id (e.g. K7QD-9HTF2CXA), or its sequential key (e.g. PEN-342), from search_notes, list_recent or list_folder.',
 };
 const FOLDER_ID: Schema = {
   type: 'string',
@@ -188,6 +188,14 @@ const ADVICE: Readonly<Record<string, string>> = {
   not_your_comment: 'Reply in the thread instead.',
   // Only without meaning (A1156): hybrid is then words alone.
   semantic_unavailable: 'Search with mode "full-text" (or "hybrid", which is the same here).',
+  ambiguous_key:
+    'More than one live note shares this key: call list_key_conflicts to see them, pass a note’s 26-character id or short id, or reassign one with set_note_key.',
+  no_key_counter:
+    'Neither this note’s folder nor any ancestor has a key counter: configure one with set_folder_keys first, or pass an explicit key.',
+  invalid_key:
+    'A note key is PREFIX-NUMBER, where PREFIX is 1–12 uppercase letters or digits starting with a letter and NUMBER is a positive integer (e.g. PEN-342).',
+  invalid_prefix:
+    'A key prefix is 1–12 uppercase letters or digits starting with a letter (e.g. PEN, ADR, DOC).',
 };
 
 /** The advice for one refusal code, when there is some. */
@@ -265,7 +273,7 @@ const MEANING_SEARCH_TAIL =
   'by their words and their meaning: "hybrid" (the default) finds notes that use your words and notes about what you mean in other words, ' +
   '"semantic" by meaning alone, and "full-text" by words exactly ("a phrase", prefix*, -excluded, title:word). ' +
   'Filter by folderId (with its subfolders), tag (with nested tags) and updated time. ' +
-  'A query that is a note id or short id (3K4S-YQ8NGC5M, or its last 8 characters) finds that note first. ' +
+  'A query that is a note id, short id (3K4S-YQ8NGC5M, or its last 8 characters), or sequential key (PEN-342) finds that note first. ' +
   'Results give each note id, title, a snippet with matches in **bold**, the heading of the passage that matched, tags, its description when it has one, when it was last updated, its baseVersion and foundBy; ' +
   'while the notebook is still being indexed a notice says how many notes meaning covers so far. Call read_note for the full text.';
 
@@ -274,7 +282,7 @@ const WORD_SEARCH_TAIL =
   'by their words: "full-text" matches words exactly ("a phrase", prefix*, -excluded, title:word); ' +
   '"hybrid" (the default) is the same here, since a git notebook has no meaning search, and "semantic" is refused. ' +
   'Filter by folderId (with its subfolders), tag (with nested tags) and updated time. ' +
-  'A query that is a note id or short id (3K4S-YQ8NGC5M, or its last 8 characters) finds that note first. ' +
+  'A query that is a note id, short id (3K4S-YQ8NGC5M, or its last 8 characters), or sequential key (PEN-342) finds that note first. ' +
   'Results give each note id, title, a snippet with matches in **bold**, tags, its description when it has one, when it was last updated and its baseVersion; call read_note for the full text.';
 
 /** The tools, with search_notes in its words for a notebook with meaning or without. */
@@ -454,6 +462,15 @@ export function toolDefinitions(meaning = false): readonly ToolDefinition[] {
       annotations: { ...READ, title: 'List recent notes' },
     },
     {
+      name: 'list_key_conflicts',
+      title: 'List key conflicts',
+      description:
+        'List every duplicate sequential key shared by two or more live notes (from offline or concurrent edits), with the conflicting notes’ ids, titles and folders. Resolve a conflict with set_note_key (reassign: true or an explicit key).',
+      inputSchema: object({}),
+      write: false,
+      annotations: { ...READ, title: 'List key conflicts' },
+    },
+    {
       name: 'get_history',
       title: 'Get note history',
       description:
@@ -515,6 +532,12 @@ export function toolDefinitions(meaning = false): readonly ToolDefinition[] {
             'Custom properties, each name to its value (text, a number, true or false, a date as YYYY-MM-DD, or a list of text), as frontmatter fields such as status or rating.',
         },
         folderId: { type: 'string', maxLength: 80, description: 'A folder id from list_folder.' },
+        key: {
+          type: 'string',
+          maxLength: 32,
+          description:
+            'Explicit sequential key (e.g. PEN-342), overriding the folder counter; omit to auto-assign when the folder or an ancestor has a key counter.',
+        },
         idempotencyKey: {
           type: 'string',
           maxLength: 200,
@@ -621,7 +644,7 @@ export function toolDefinitions(meaning = false): readonly ToolDefinition[] {
           properties: {
             type: 'object',
             description:
-              'Custom properties to set, each name to its value: text, a number, true or false, a date as YYYY-MM-DD, or a list of text. A select is one option as text, a multiselect a list of options (get_property_schema); a value that isn’t an option yet becomes one. null removes one; properties not named are left as they are. Names are up to 64 characters, without / or a line break, and can’t be id, title, description, created, updated, tags, type or ai-description.',
+              'Custom properties to set, each name to its value: text, a number, true or false, a date as YYYY-MM-DD, or a list of text. A select is one option as text, a multiselect a list of options (get_property_schema); a value that isn’t an option yet becomes one. null removes one; properties not named are left as they are. Names are up to 64 characters, without / or a line break, and can’t be id, key, title, description, created, updated, tags, type or ai-description.',
           },
           baseVersion: BASE_VERSION,
         },
@@ -629,6 +652,28 @@ export function toolDefinitions(meaning = false): readonly ToolDefinition[] {
       ),
       write: true,
       annotations: { ...WRITE, destructiveHint: true, title: 'Set properties' },
+    },
+    {
+      name: 'set_note_key',
+      title: 'Set a note’s key',
+      description:
+        'Set, clear or reassign a note’s sequential key (e.g. PEN-342). Pass key to set an explicit key (or null to clear it), or reassign: true to allocate the next unused key from the note’s folder counter (or the key’s prefix counter). Use this to resolve duplicate keys reported by list_key_conflicts.',
+      inputSchema: object(
+        {
+          id: ID,
+          key: {
+            type: ['string', 'null'],
+            description: 'The new key (e.g. PEN-342), or null to clear the note’s key.',
+          },
+          reassign: {
+            type: 'boolean',
+            description: 'true: assign the next unused key for the folder/prefix counter.',
+          },
+        },
+        ['id'],
+      ),
+      write: true,
+      annotations: { ...WRITE, idempotentHint: true, title: 'Set a note’s key' },
     },
     {
       name: 'move_note',
@@ -819,6 +864,59 @@ export function toolDefinitions(meaning = false): readonly ToolDefinition[] {
       ),
       write: true,
       annotations: { ...WRITE, idempotentHint: true, title: 'Set a folder’s sort order' },
+    },
+    {
+      name: 'set_folder_keys',
+      title: 'Configure a folder’s key counter',
+      description:
+        'Turn on, update or turn off auto-incrementing sequential keys (e.g. PEN-1, PEN-2, …) for notes created in a folder and its subfolders. Pass prefix (1–10 uppercase letters/digits starting with a letter) to enable, or null to disable. floor sets a minimum next-1 counter floor; inherit controls whether subfolders inherit the counter (default true).',
+      inputSchema: object(
+        {
+          folderId: FOLDER_ID,
+          prefix: {
+            type: ['string', 'null'],
+            description:
+              'The key prefix (e.g. "PEN"), or null to turn off auto-keys on this folder.',
+          },
+          floor: {
+            type: 'integer',
+            minimum: 0,
+            description:
+              'Minimum highest-issued number floor; next key starts above max(existing, floor).',
+          },
+          inherit: {
+            type: 'boolean',
+            description: 'Whether subfolders inherit this counter (default true).',
+          },
+        },
+        ['folderId', 'prefix'],
+      ),
+      write: true,
+      annotations: { ...WRITE, idempotentHint: true, title: 'Configure a folder’s key counter' },
+    },
+    {
+      name: 'migrate_folder_keys',
+      title: 'Migrate legacy title keys in a folder',
+      description:
+        'Scan a folder (and its subfolders) for notes whose titles start with "<PREFIX>-<n>: <title>" or "<PREFIX>-<n> <title>" (e.g. "PEN-342: Fix login"). By default (apply: false) previews the changes without writing; with apply: true, sets each note’s key field, trims the prefix from its title, and configures the folder’s key counter.',
+      inputSchema: object(
+        {
+          folderId: FOLDER_ID,
+          prefix: {
+            type: 'string',
+            maxLength: 10,
+            description:
+              'Key prefix to extract (e.g. "PEN"). If omitted, uses the folder’s configured prefix or infers the single prefix found in titles.',
+          },
+          apply: {
+            type: 'boolean',
+            description: 'false (default): dry-run preview; true: apply the migration.',
+          },
+        },
+        ['folderId'],
+      ),
+      write: true,
+      annotations: { ...WRITE, title: 'Migrate legacy title keys in a folder' },
     },
     {
       name: 'delete_folder',

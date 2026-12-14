@@ -26,7 +26,13 @@ const MAX_NOTES = 8;
 const LEAF = String.fromCharCode(0xfffc);
 
 export type LinkOption =
-  | { readonly kind: 'note'; readonly id: string; readonly title: string; readonly detail?: string }
+  | {
+      readonly kind: 'note';
+      readonly id: string;
+      readonly title: string;
+      readonly key?: string;
+      readonly detail?: string;
+    }
   | { readonly kind: 'create'; readonly title: string }
   | {
       readonly kind: 'heading';
@@ -108,6 +114,7 @@ function linkOptions(
     kind: 'note',
     id: note.id,
     title: note.title,
+    ...(note.key ? { key: note.key } : {}),
     ...(note.detail ? { detail: note.detail } : {}),
   }));
   const exact = options.some(
@@ -274,6 +281,12 @@ export class LinkMenu {
         switch (option.kind) {
           case 'note':
             icon.textContent = query.embed ? '⧉' : '↗';
+            if (option.key) {
+              const chip = doc.createElement('span');
+              chip.className = 'pm-key-chip';
+              chip.textContent = option.key;
+              element.insertBefore(chip, label);
+            }
             label.textContent = option.title;
             if (option.detail) element.append(hint(doc, option.detail));
             break;

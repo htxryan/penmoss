@@ -15,7 +15,8 @@
  * `baseVersion` is the note's local change counter, and a base this process never read is
  * `base_unknown`; agent limits and folder scopes do not exist here.
  */
-import { setTitle } from '@penmoss/model/note';
+import { readKey, setTitle } from '@penmoss/model/note';
+import { findKeyConflicts, parseNoteKey } from '@penmoss/core/keys';
 import {
   deleteItemFile,
   isItem,
@@ -147,6 +148,7 @@ export type { ServedTo } from './versions';
 /** Every edit's reply (A123): no server versions here, so `version` is null. */
 export interface LocalEditReply {
   readonly id: string;
+  readonly key?: string;
   readonly changed: boolean;
   readonly baseVersion: number;
   readonly summary?: string;
@@ -387,15 +389,53 @@ export class LocalNotebook {
     return this.engine.info?.id ?? null;
   }
 
+  /** Looks up held notes matching sequential key `key` (live notes first, else trashed). */
+  private notesWithKey(key: string): string[] {
+    const target = parseNoteKey(key)?.key;
+    if (!target) return [];
+    const live: string[] = [];
+    const trashed: string[] = [];
+    for (const id of this.notes.heldIds()) {
+      const summary = this.ops.engine.replica.summary(id);
+      if (summary?.key !== target) continue;
+      if (summary.deleted) trashed.push(id);
+      else live.push(id);
+    }
+    return live.length > 0 ? live.sort() : trashed.sort();
+  }
+
+  /** Live notes whose sequential key matches `key` (exact canonical form). */
+  notesByKey(key: string): ReadonlyArray<{ id: string; title: string; updatedAt: number }> {
+    return this.notes
+      .live()
+      .filter((note) => note.key === key)
+      .map((note) => ({ id: note.id, title: note.title, updatedAt: note.updatedAt }));
+  }
+
   /**
-   * The note a reference names (PEN-69): a note id as it is, or a short reference
-   * (`K7QD-9HTF2CXA`) resolved among this notebook's notes. A short reference of another notebook
-   * is refused (`other_notebook`, its 4 characters in `details.notebook`); one naming no note
-   * here is `not_found`.
+   * The note a reference names (PEN-69): a note id as it is, a sequential key (`PEN-342`),
+   * or a short reference (`K7QD-9HTF2CXA`) resolved among this notebook's notes. A short
+   * reference of another notebook is refused (`other_notebook`, its 4 characters in
+   * `details.notebook`); one naming no note here is `not_found`.
    */
   noteIdOf(ref: string): string {
     const parsed = parseNoteRef(ref);
-    if (parsed.kind === 'id') return parsed.id;
+    if (parsed.kind === 'id') {
+      const key = parseNoteKey(ref);
+      if (key) {
+        const matches = this.notesWithKey(key.key);
+        if (matches.length === 1) return matches[0]!;
+        if (matches.length > 1) {
+          throw new LocalError(
+            409,
+            'ambiguous_key',
+            `Multiple notes share key ${key.key}: ${matches.join(', ')}. Use a note id or resolve the key conflict first.`,
+            { key: key.key, ids: matches },
+          );
+        }
+      }
+      return parsed.id;
+    }
     const own = this.notebookId;
     if (own === null || notebookTag(own) !== parsed.notebook) {
       throw new LocalError(
@@ -416,11 +456,17 @@ export class LocalNotebook {
   }
 
   /**
-   * The note a search query names by its reference (PEN-284): its id, its short reference
-   * (`3K4S-YQ8NGC5M`), or the short reference's last 8 characters. Null when it names none here.
+   * The note a search query names by its reference (PEN-284): its id, its sequential key
+   * (`PEN-342`), its short reference (`3K4S-YQ8NGC5M`), or the short reference's last 8
+   * characters. Null when it names none here.
    */
   noteNamedBy(query: string): string | null {
     const ref = query.trim();
+    const key = parseNoteKey(ref);
+    if (key) {
+      const matches = this.notesWithKey(key.key);
+      if (matches.length === 1) return matches[0]!;
+    }
     if (!/^[0-9A-Za-z-]{8,40}$/.test(ref)) return null;
     const held = this.notes.heldIds();
     const parsed = parseNoteRef(ref);
@@ -439,6 +485,7 @@ export class LocalNotebook {
     if (!note) return null;
     return {
       id: note.id,
+      ...(note.key ? { key: note.key } : {}),
       title: note.title,
       tags: note.tags,
       description: note.agentDescription,
@@ -457,9 +504,11 @@ export class LocalNotebook {
     }
   }
 
-  /** Whether this notebook holds the note (in Trash or not): how one server finds its notebook. */
+  /** Whether this notebook holds the note (by id or sequential key): how one server finds its notebook. */
   holdsNote(id: string): boolean {
-    return this.notes.heldIds().includes(id);
+    if (this.notes.heldIds().includes(id)) return true;
+    const key = parseNoteKey(id);
+    return key ? this.notesWithKey(key.key).length > 0 : false;
   }
 
   /** Whether this notebook has the folder. */
@@ -487,6 +536,7 @@ export class LocalNotebook {
     return {
       notes: notes.slice(0, limit).map((note) => ({
         id: note.id,
+        ...(note.key ? { key: note.key } : {}),
         title: note.title,
         kind: note.kind,
         period: note.period,
@@ -520,6 +570,7 @@ export class LocalNotebook {
   create(
     input: {
       readonly title?: string | undefined;
+      readonly key?: string | null | undefined;
       readonly markdown?: string | undefined;
       readonly tags?: readonly string[] | undefined;
       readonly folderId?: string | null | undefined;
@@ -535,10 +586,12 @@ export class LocalNotebook {
       if (earlier && (earlier.ttl === null || now - earlier.at <= earlier.ttl)) {
         const doc = this.ops.note(earlier.id);
         if (doc) {
+          const existingKey = readKey(doc);
           return {
             status: 200,
             reply: {
               id: earlier.id,
+              ...(existingKey ? { key: existingKey } : {}),
               changed: false,
               baseVersion: this.notes.remember(earlier.id, doc),
               version: null,
@@ -560,24 +613,108 @@ export class LocalNotebook {
       this.notes.resolver(null),
     );
     if (!plan.ok) return fail(plan);
-    const id = this.notes.op(() => this.ops.createNote({ title: plan.title, folderId }));
+    const id = this.notes.op(() =>
+      this.ops.createNote({
+        title: plan.title,
+        folderId,
+        ...(input.key !== undefined ? { key: input.key } : {}),
+      }),
+    );
     const doc = this.ops.note(id)!;
     doc.transact(() => {
       if (plan.body) setBody(doc, bodyDelta(plan.body));
       for (const tag of plan.tags) setFrontmatterTag(doc, tag, true);
       if (plan.properties.length > 0) replaceProperties(doc, plan.properties);
     });
+    const assignedKey = readKey(doc);
     if (key) this.creates.set(key, { id, at: now, ttl: ttlMs });
     return {
       status: 201,
       reply: {
         id,
+        ...(assignedKey ? { key: assignedKey } : {}),
         changed: true,
         baseVersion: this.notes.remember(id, doc),
         summary: `Created · ${summarise('', versionMarkdown(doc))}`,
         version: null,
       },
     };
+  }
+
+  /** Sets, clears, or reassigns a note's sequential key to the next available number. */
+  setNoteKey(
+    id: string,
+    input: { readonly key?: string | null; readonly reassign?: boolean },
+  ): { readonly id: string; readonly key: string | null; readonly baseVersion: number } {
+    const { doc, info } = this.notes.writableNote(id);
+    let targetKey: string | null = input.key ?? null;
+    if (input.reassign) {
+      const currentPrefix = parseNoteKey(info.key)?.prefix;
+      const allocated = this.ops.allocateKeyForFolder(info.folderId, currentPrefix);
+      if (!allocated) {
+        throw new LocalError(
+          422,
+          'no_key_counter',
+          'This note has no key prefix and is not in a folder with a key counter',
+        );
+      }
+      targetKey = allocated.key;
+    }
+    const next = this.notes.op(() => this.ops.setNoteKey(id, targetKey));
+    return { id, key: next, baseVersion: this.notes.remember(id, doc) };
+  }
+
+  /** Lists all live key conflicts (two or more live notes sharing the same key). */
+  keyConflicts(): ReadonlyArray<{
+    readonly key: string;
+    readonly notes: ReadonlyArray<{
+      readonly id: string;
+      readonly title: string;
+      readonly folderId: string | null;
+      readonly updatedAt: number;
+    }>;
+  }> {
+    const live = this.notes.live();
+    const byId = new Map(live.map((note) => [note.id, note]));
+    const conflicts = findKeyConflicts(live);
+    return [...conflicts.entries()]
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+      .map(([key, ids]) => ({
+        key,
+        notes: ids
+          .map((id) => byId.get(id))
+          .filter((note): note is NonNullable<typeof note> => note !== undefined)
+          .map((note) => ({
+            id: note.id,
+            title: note.title,
+            folderId: note.folderId,
+            updatedAt: note.updatedAt,
+          })),
+      }));
+  }
+
+  /** Configures or clears a folder's auto-incrementing key counter. */
+  setFolderKeys(
+    folderId: string,
+    config: { readonly prefix: string | null; readonly floor?: number; readonly inherit?: boolean },
+  ) {
+    this.notes.op(() => this.ops.setFolderKeys(folderId, config));
+    const folder = this.notes.folder(folderId)!;
+    return {
+      id: folder.id,
+      name: folder.name,
+      ...(folder.keyPrefix ? { keyPrefix: folder.keyPrefix } : {}),
+      ...(folder.keyFloor ? { keyFloor: folder.keyFloor } : {}),
+      ...(folder.keyInherit === false ? { keyInherit: false } : {}),
+    };
+  }
+
+  /** Preview or apply legacy `<PREFIX>-<n>: …` title-prefix extraction on a folder subtree. */
+  migrateFolderKeys(
+    folderId: string,
+    options: { readonly prefix?: string | null; readonly apply?: boolean } = {},
+  ) {
+    return this.notes.op(() => this.ops.migrateFolderKeys(folderId, options));
   }
 
   /**

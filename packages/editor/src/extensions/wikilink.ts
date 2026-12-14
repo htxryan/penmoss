@@ -23,8 +23,18 @@ import { linkMenuPlugin } from './link-menu';
 export interface NoteCandidate {
   readonly id: string;
   readonly title: string;
+  /** Sequential key (e.g. PEN-342), when the note has one. */
+  readonly key?: string;
   /** Shown after the title, such as the note's folder. */
   readonly detail?: string;
+}
+
+/** A note resolved from a bare sequential key (e.g. `PEN-342`) in prose. */
+export interface KeyMatch {
+  readonly id: string;
+  readonly title: string;
+  /** True when more than one live note shares this key (offline conflict). */
+  readonly conflict?: boolean;
 }
 
 /** What links need from the app: the note registry, offline included. */
@@ -35,6 +45,10 @@ export interface LinkServices {
   search(query: string, limit: number): readonly NoteCandidate[];
   /** The note titled `title` (ignoring case), or null. */
   resolve(title: string): string | null;
+  /** Resolves a bare sequential key (e.g. `PEN-342`) to a live note, or null. */
+  resolveKey?(key: string): KeyMatch | null;
+  /** Whether the notebook holds any keyed notes (fast-path skip when false). */
+  hasKeys?(): boolean;
   /** Creates a note titled `title` and returns its id, or null when it cannot. */
   create(title: string): string | null;
   /**

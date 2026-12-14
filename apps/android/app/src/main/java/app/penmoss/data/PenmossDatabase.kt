@@ -12,7 +12,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 /** The device's cache (T32): note metadata, the folder tree, and each note's opaque updates. */
 @Database(
     entities = [NoteEntity::class, FolderEntity::class, FolderOpEntity::class, UpdateEntity::class, SettingEntity::class, AttachmentEntity::class, CaptureEntity::class, PendingSettingEntity::class, HistoryCacheEntity::class, FoldsEntity::class, NoteLinkEntity::class, BacklinksCacheEntity::class, NoteTextEntity::class, NoteTextFts::class, NoteTagEntity::class, NotePropertyEntity::class, NoteWordFts::class, app.penmoss.feedback.FeedbackOutboxEntity::class],
-    version = 22,
+    version = 23,
     exportSchema = true,
     // 2: each pending edit's epoch (A291). 3: pictures (A304) and notes made on the phone to file (A303).
     // 4: quick captures waiting to be sent (A337). 5: where a note moved here was moved from (A359).
@@ -58,6 +58,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         AutoMigration(from = 19, to = 20, spec = PenmossDatabase.DropUnusedColumns::class),
         AutoMigration(from = 20, to = 21),
         AutoMigration(from = 21, to = 22, spec = PenmossDatabase.ReadChangesAgain::class),
+        AutoMigration(from = 22, to = 23, spec = PenmossDatabase.ReadTreeAndChangesAgain::class),
     ],
 )
 abstract class PenmossDatabase : RoomDatabase() {
@@ -86,6 +87,17 @@ abstract class PenmossDatabase : RoomDatabase() {
         override fun onPostMigrate(db: SupportSQLiteDatabase) {
             // RoomSyncStore's TREE_HASH: the `since` the next `/sync/tree` read sends.
             db.execSQL("DELETE FROM settings WHERE `key` = 'treeHash'")
+        }
+    }
+
+    /**
+     * Schema 23 adds each note's sequential key (`noteKey`) and each folder's key counter
+     * (`keyPrefix`, `keyFloor`, `keyInherit`), so the next sync pass reads both `/sync/tree` and
+     * `/sync/changes` again from the start.
+     */
+    class ReadTreeAndChangesAgain : AutoMigrationSpec {
+        override fun onPostMigrate(db: SupportSQLiteDatabase) {
+            db.execSQL("DELETE FROM settings WHERE `key` IN ('changesClock', 'treeHash')")
         }
     }
 

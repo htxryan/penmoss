@@ -43,6 +43,9 @@ import app.penmoss.engine.api.FolderPatch
 import app.penmoss.engine.api.FolderRef
 import app.penmoss.engine.api.FolderTrashList
 import app.penmoss.engine.api.InFolder
+import app.penmoss.engine.api.MigrateFolderKeysReply
+import app.penmoss.engine.api.SetFolderKeysReply
+import app.penmoss.engine.api.SetNoteKeyReply
 import app.penmoss.engine.api.NoteHistory
 import app.penmoss.engine.api.NotePlace
 import app.penmoss.engine.api.NotebookApi
@@ -222,6 +225,37 @@ class GitNotebookApi(
             put("title", title)
         }
     }
+
+    override suspend fun setNoteKey(id: String, key: String?, reassign: Boolean): SetNoteKeyReply =
+        read("setNoteKey", SetNoteKeyReply.serializer()) {
+            put("id", id)
+            if (reassign) put("reassign", true)
+            else put("key", key?.let(::JsonPrimitive) ?: JsonNull)
+        }
+
+    override suspend fun setFolderKeys(
+        folderId: String,
+        prefix: String?,
+        floor: Int?,
+        inherit: Boolean?,
+    ): SetFolderKeysReply =
+        read("setFolderKeys", SetFolderKeysReply.serializer()) {
+            put("id", folderId)
+            put("prefix", prefix?.let(::JsonPrimitive) ?: JsonNull)
+            floor?.let { put("floor", it) }
+            inherit?.let { put("inherit", it) }
+        }
+
+    override suspend fun migrateFolderKeys(
+        folderId: String,
+        prefix: String?,
+        apply: Boolean,
+    ): MigrateFolderKeysReply =
+        read("migrateFolderKeys", MigrateFolderKeysReply.serializer()) {
+            put("id", folderId)
+            prefix?.let { put("prefix", it) }
+            put("apply", apply)
+        }
 
     override suspend fun removePlugin(folder: String) {
         call("removePlugin") { put("folder", folder) }

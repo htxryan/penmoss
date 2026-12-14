@@ -85,6 +85,10 @@ fun FolderScreen(
     onRenameFolder: () -> Unit = {},
     onMoveFolderTo: () -> Unit = {},
     onDeleteFolder: () -> Unit = {},
+    /** Configures the folder's auto-incrementing sequential key counter. */
+    onKeyCounter: (() -> Unit)? = null,
+    /** Opt-in migration of legacy `<PREFIX>-<n>: <title>` titles in this folder. */
+    onMigrateKeys: (() -> Unit)? = null,
     /** A long press on a subfolder (T40 P4, NT3–NT5). */
     onFolderLongPress: ((FolderItem) -> Unit)? = null,
     /** Manual order (T40 P4, NT7): the list becomes handles to drag. */
@@ -193,6 +197,26 @@ fun FolderScreen(
                                             onReorder(true)
                                         },
                                         modifier = Modifier.testTag("folderReorder"),
+                                    )
+                                }
+                                if (onKeyCounter != null) {
+                                    DropdownMenuItem(
+                                        text = { Text("Key Counter…") },
+                                        onClick = trackedClick("tree.folder-menu.keys") {
+                                            menu = false
+                                            onKeyCounter()
+                                        },
+                                        modifier = Modifier.testTag("folderKeyCounter"),
+                                    )
+                                }
+                                if (onMigrateKeys != null) {
+                                    DropdownMenuItem(
+                                        text = { Text("Migrate Keys from Titles…") },
+                                        onClick = trackedClick("tree.folder-menu.migrate-keys") {
+                                            menu = false
+                                            onMigrateKeys()
+                                        },
+                                        modifier = Modifier.testTag("folderMigrateKeys"),
                                     )
                                 }
                                 DropdownMenuItem(

@@ -125,6 +125,7 @@ const NOTE_TOOLS: ReadonlySet<string> = new Set([
   'update_section',
   'replace_text',
   'set_properties',
+  'set_note_key',
   'tag_note',
   'move_note',
   'duplicate_note',
@@ -156,6 +157,8 @@ const FOLDER_TOOLS: Readonly<Record<string, string>> = {
   move_folder: 'id',
   copy_folder: 'id',
   set_folder_sort: 'folderId',
+  set_folder_keys: 'folderId',
+  migrate_folder_keys: 'folderId',
   delete_folder: 'id',
   list_bases: 'folderId',
   create_base: 'folderId',
@@ -177,6 +180,7 @@ const SPANS: ReadonlySet<string> = new Set([
   'get_property_schema',
   'list_folder',
   'list_bases',
+  'list_key_conflicts',
 ]);
 
 /** What `notebook` is, in each tool's schema. */
@@ -822,6 +826,7 @@ export function agentInstructions(parts: InstructionParts): string {
       ? "- For today's journal call get_daily_note with the notebook (it creates the day's note from that notebook's template, in its time zone), then append_to_note, optionally under one of its headings."
       : "- For today's journal call get_daily_note (it creates the day's note from the notebook's template, in its time zone), then append_to_note, optionally under one of its headings.",
     `- ${parts.commits}`,
+    '- A folder can have an auto-incrementing key counter (e.g. PEN-1, PEN-2; configured with set_folder_keys): new notes created in it or its subfolders automatically get the next key, bare key mentions like PEN-342 link automatically across the notebook, and notes can be looked up by their key in any tool that takes id. Duplicate keys from offline edits are never silently renumbered: check list_key_conflicts and resolve with set_note_key. Legacy title-prefixed notes can be extracted with migrate_folder_keys.',
     '- trash_note moves a note to Trash; nothing deletes a note for good.',
     "- A base is a saved view over notes and their properties (a filter, formulas, and views: a table, a board or cards), kept as an Obsidian .base file. list_bases finds them, read_base gives one as YAML, query_base gives a view's rows with their values, create_base and update_base make and change them; the note tools don't read or edit them.",
     parts.comments ? `- ${parts.comments}` : COMMENTS,

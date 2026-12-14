@@ -55,6 +55,7 @@ import { wikilinkExtension, type LinkServices } from './extensions/wikilink';
 import { attachmentExtension, type FileServices } from './extensions/attachment';
 import { embedExtension } from './extensions/embed';
 import { TagHighlight } from './extensions/tag-highlight';
+import { keyLinkExtension } from './extensions/key-link';
 import { AgentHighlight } from './extensions/agent-highlight';
 import { Comments } from './extensions/comments';
 import { RawInline, RawMarkdown } from './extensions/raw-markdown';
@@ -379,6 +380,7 @@ export function noteExtensions(options: NoteExtensionsOptions = {}): AnyExtensio
     HiddenContent,
     Clipboard.configure({ images: options.images, ...options.clipboard }),
     TagHighlight,
+    keyLinkExtension(options.links),
     AgentHighlight,
     Comments.configure({ enabled: options.comments === true }),
     LineSymbols.configure({

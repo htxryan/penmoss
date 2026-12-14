@@ -12,6 +12,8 @@ import type { PropertyType, PropertyValue } from '../../properties';
  */
 export interface BaseFile {
   readonly id: string;
+  /** Sequential note key (e.g. `PEN-342`), when assigned. */
+  readonly key?: string;
   /** Its file name with the extension: `Dune.md`. */
   readonly name: string;
   /** From the notebook's root: `Reading/Dune.md`. */

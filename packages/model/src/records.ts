@@ -4,7 +4,7 @@
  * (multi-window safety), by the git engine (A860) and for conflict copies (A1735).
  */
 import { ulid } from '@penmoss/core/ids';
-import { extractLinks, firstPicture, type DocJson } from '@penmoss/core/links';
+import { extractKeyRefs, extractLinks, firstPicture, type DocJson } from '@penmoss/core/links';
 import { parseAttachmentPath } from '@penmoss/core/attachments';
 import { noteHeadings } from '@penmoss/core/search';
 import * as Y from '@y/y';
@@ -13,6 +13,7 @@ import {
   isDeleted,
   isoWithOffset,
   readIdentity,
+  readKey,
   readTitle,
   readTrashInfo,
   setDeleted,
@@ -81,9 +82,11 @@ export function fillRecord(record: NoteRecord): NoteRecord {
   const doc = docOf([record.update]);
   try {
     const body = needsLinks(record) ? bodyJson(doc) : null;
-    const links = body ? linksField(extractLinks(body), firstPicture(body)) : {};
+    const links = body
+      ? linksField(extractLinks(body), firstPicture(body), extractKeyRefs(body))
+      : {};
     const values = needsValues(record)
-      ? valuesField(propertyValuesOf(doc), kindOf(doc), createdOf(doc))
+      ? valuesField(propertyValuesOf(doc), kindOf(doc), createdOf(doc), readKey(doc))
       : {};
     // An item stored by a build that read it as a note (VALUES_VERSION 3) gets its files' text.
     const text = needsValues(record) && isItem(doc) ? { text: itemSearchText(doc) } : {};
@@ -126,11 +129,11 @@ export function recordFromDoc(noteId: string, doc: Y.Doc, fields: RecordFields):
     stateVector: replica.encodeStateVector(),
     text: isItem(doc) ? itemSearchText(doc) : replica.plainText(),
     title: readTitle(doc),
-    ...linksField(extractLinks(body), firstPicture(body)),
+    ...linksField(extractLinks(body), firstPicture(body), extractKeyRefs(body)),
     tags: noteTags(doc),
     headings: noteHeadings(body),
     ...propertyTypesField(propertyTypesOf(doc)),
-    ...valuesField(propertyValuesOf(doc), kindOf(doc), createdOf(doc)),
+    ...valuesField(propertyValuesOf(doc), kindOf(doc), createdOf(doc), readKey(doc)),
     ...(deleted ? { deleted: true } : {}),
     ...(trash.at !== undefined ? { deletedAt: trash.at } : {}),
     ...(trash.folderId !== undefined ? { deletedFrom: trash.folderId } : {}),
@@ -357,6 +360,7 @@ export function toMeta(record: NoteRecord): NoteMeta {
     ...propertyTypesField(record.propertyTypes ?? {}),
     ...propertiesField(record.properties ?? {}),
     ...(record.kind !== undefined ? { kind: record.kind } : {}),
+    ...(record.key !== undefined ? { key: record.key } : {}),
     ...(record.createdAt !== undefined ? { createdAt: record.createdAt } : {}),
     ...(record.valuesVersion !== undefined ? { valuesVersion: record.valuesVersion } : {}),
     ...(record.picture !== undefined ? { picture: record.picture } : {}),
@@ -367,6 +371,7 @@ export function toMeta(record: NoteRecord): NoteMeta {
     ...(record.deletedFrom !== undefined ? { deletedFrom: record.deletedFrom } : {}),
     bytes: record.update.byteLength,
     ...(record.links?.length ? { links: record.links } : {}),
+    ...(record.keyRefs?.length ? { keyRefs: record.keyRefs } : {}),
     ...(record.linksVersion !== undefined ? { linksVersion: record.linksVersion } : {}),
   };
 }

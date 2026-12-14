@@ -15,15 +15,19 @@
  * panel re-render for it, never the note view (the T31 typing budget).
  */
 import { readIdentity } from '@penmoss/model/note';
+import { noteKeyProblem, parseNoteKey } from '@penmoss/core/keys';
+import { copyText } from '@penmoss/editor';
 import type { Yjs14Replica } from '@penmoss/model/yjs14';
 import type { MetadataField } from '@penmoss/core/note-metadata';
 import { Icon } from '@penmoss/ui/icons';
 import { useEffect, useId, useRef, useState } from 'react';
 import { shortWhen } from '@penmoss/core/words';
+import { useTypedLength } from '../analytics/typed';
 import { NoteTags } from '../tags/NoteTags';
 import { useAllSources, useSource } from '../sources/hooks';
 import { useNoteMetadataSettings } from './metadata-state';
-import { useNoteList } from './hooks';
+import { useNoteList, useNotes } from './hooks';
+import { showToast } from '../toasts/toasts';
 import { useNoteCounts, useSaveStatus, type NoteStats } from './note-stats';
 import { noteFields } from '@penmoss/model/note-fields';
 import type { SaveStatus } from './save-status';
@@ -321,7 +325,29 @@ export function InfoPanel({
   onAddingTag: (adding: boolean) => void;
 }) {
   const id = useId();
-  const entry = useNoteList().find((item) => item.id === noteId);
+  const notes = useNotes();
+  const noteList = useNoteList();
+  const entry = noteList.find((item) => item.id === noteId);
+  const currentKey = entry?.key ?? null;
+  const [keyEdit, setKeyEdit] = useState<{
+    readonly noteId: string;
+    readonly draft: string;
+    readonly error: string | null;
+  } | null>(null);
+  const editingKey = keyEdit?.noteId === noteId;
+  const draftKey = editingKey ? keyEdit.draft : '';
+  const keyError = editingKey ? keyEdit.error : null;
+  const editKeyButtonRef = useRef<HTMLButtonElement>(null);
+  const typedKey = useTypedLength('noteKey', 'name', draftKey);
+  useEffect(() => {
+    const onRequestEdit = (event: Event) => {
+      const targetId = (event as CustomEvent<string>).detail;
+      if (targetId !== noteId) return;
+      setKeyEdit({ noteId, draft: currentKey ?? '', error: null });
+    };
+    window.addEventListener('penmoss:edit-note-key', onRequestEdit);
+    return () => window.removeEventListener('penmoss:edit-note-key', onRequestEdit);
+  }, [noteId, currentKey]);
   const notebookName = useNoteNotebookName();
   const gitNotebooks = useAllSources().all.length;
   const details = useNoteDetails(noteId, replica);
@@ -371,6 +397,167 @@ export function InfoPanel({
             <dd data-testid="info-notebook">{notebookName}</dd>
           </>
         ) : null}
+        {shown === 'base' ? null : (
+          <>
+            <dt>Key</dt>
+            <dd data-testid="info-key">
+              {editingKey ? (
+                <form
+                  className="info-key-row"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    const trimmed = draftKey.trim();
+                    if (!trimmed) {
+                      void notes
+                        .setNoteKey(noteId, null)
+                        .then(() => {
+                          setKeyEdit(null);
+                        })
+                        .catch((err) => {
+                          setKeyEdit({
+                            noteId,
+                            draft: draftKey,
+                            error: err instanceof Error ? err.message : 'Could not update key.',
+                          });
+                        });
+                      return;
+                    }
+                    const problem = noteKeyProblem(trimmed);
+                    if (problem) {
+                      setKeyEdit({ noteId, draft: draftKey, error: problem });
+                      return;
+                    }
+                    const canonical = parseNoteKey(trimmed)!.key;
+                    void notes
+                      .setNoteKey(noteId, canonical)
+                      .then(() => {
+                        setKeyEdit(null);
+                      })
+                      .catch((err) => {
+                        setKeyEdit({
+                          noteId,
+                          draft: draftKey,
+                          error: err instanceof Error ? err.message : 'Could not update key.',
+                        });
+                      });
+                  }}
+                >
+                  <input
+                    className="input info-key-input"
+                    aria-label="Note Key"
+                    value={draftKey}
+                    placeholder="PEN-1"
+                    autoFocus
+                    data-testid="info-key-input"
+                    {...typedKey}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Escape') {
+                        event.preventDefault();
+                        setKeyEdit(null);
+                        requestAnimationFrame(() => editKeyButtonRef.current?.focus());
+                      }
+                    }}
+                    onChange={(event) => {
+                      setKeyEdit({
+                        noteId,
+                        draft: event.target.value.toUpperCase(),
+                        error: null,
+                      });
+                    }}
+                  />
+                  <button
+                    type="submit"
+                    className="btn primary"
+                    data-ui="submit"
+                    data-event="note.info.key-save"
+                    data-testid="info-key-save"
+                  >
+                    Save
+                  </button>
+                  {currentKey ? (
+                    <button
+                      type="button"
+                      className="btn"
+                      data-ui="submit"
+                      data-event="note.info.key-clear"
+                      data-testid="info-key-clear"
+                      onClick={() => {
+                        void notes
+                          .setNoteKey(noteId, null)
+                          .then(() => {
+                            setKeyEdit(null);
+                          })
+                          .catch((err) => {
+                            setKeyEdit({
+                              noteId,
+                              draft: draftKey,
+                              error: err instanceof Error ? err.message : 'Could not clear key.',
+                            });
+                          });
+                      }}
+                    >
+                      Clear
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    className="btn"
+                    data-ui="dismiss"
+                    data-event="note.info.key-cancel"
+                    onClick={() => {
+                      setKeyEdit(null);
+                      requestAnimationFrame(() => editKeyButtonRef.current?.focus());
+                    }}
+                  >
+                    Cancel
+                  </button>
+                  {keyError ? (
+                    <span className="error" role="alert">
+                      {keyError}
+                    </span>
+                  ) : null}
+                </form>
+              ) : (
+                <div className="info-key-row">
+                  {currentKey ? (
+                    <button
+                      type="button"
+                      className="pm-key-chip"
+                      data-ui="item"
+                      data-event="note.info.key-copy"
+                      title="Copy Key"
+                      onClick={() => {
+                        void copyText(document, currentKey);
+                        showToast({
+                          text: `Copied ${currentKey}`,
+                          tone: 'done',
+                          testId: 'copy-key-toast',
+                        });
+                      }}
+                    >
+                      {currentKey}
+                    </button>
+                  ) : (
+                    <span className="muted">None</span>
+                  )}
+                  <button
+                    ref={editKeyButtonRef}
+                    type="button"
+                    className="info-key-action"
+                    data-ui="option"
+                    data-event="note.info.key-edit"
+                    data-testid="info-key-edit"
+                    onClick={() => {
+                      setKeyEdit({ noteId, draft: currentKey ?? '', error: null });
+                    }}
+                  >
+                    {currentKey ? 'Edit' : 'Set Key'}
+                  </button>
+                </div>
+              )}
+            </dd>
+          </>
+        )}
         <dt>Folder</dt>
         <dd data-testid="info-folder">{folder.length > 0 ? folder.join(' / ') : 'Top level'}</dd>
         {shown === 'base' ? null : (

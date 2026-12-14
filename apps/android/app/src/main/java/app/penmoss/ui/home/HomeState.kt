@@ -78,6 +78,8 @@ data class HomeUi(
      * each time Home shows; null with Settings → Appearance → Dad Jokes off, Home as it was.
      */
     val joke: String? = null,
+    /** Notes sharing a duplicate sequential key (Always Manual Resolution). */
+    val keyConflictNotes: List<NoteItem> = emptyList(),
 )
 
 /** What Home's taps, presses and pulls do (A6). */

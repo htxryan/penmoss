@@ -46,9 +46,9 @@ export const create: Command = {
   name: 'new',
   onNotebook: 'change',
   summary: 'Create a note',
-  usage: ['new [<title>] [-] [--text <markdown>] [--tag <tag>]… [--folder <folder>]'],
+  usage: ['new [<title>] [-] [--text <markdown>] [--tag <tag>]… [--folder <folder>] [--key <key>]'],
   description: [
-    'Creates a note with a title, a markdown body (- reads it from stdin, or --text), tags and a folder (its path from the top, such as Projects/Garden, or its id). Prints the new note’s id.',
+    'Creates a note with a title, a markdown body (- reads it from stdin, or --text), tags and a folder (its path from the top, such as Projects/Garden, or its id). Notes in a folder with a key counter automatically get the next key unless --key is passed. Prints the new note’s id.',
   ],
   flags: [
     TEXT,
@@ -58,6 +58,12 @@ export const create: Command = {
       type: 'string',
       value: 'folder',
       description: 'The folder: path or id (default: the top level)',
+    },
+    {
+      name: 'key',
+      type: 'string',
+      value: 'key',
+      description: 'Explicit sequential key (e.g. PEN-342), overriding the folder counter',
     },
   ],
   examples: [
@@ -77,6 +83,7 @@ export const create: Command = {
         : '';
     const folderRef = context.string('folder');
     const folderId = folderRef === undefined ? null : await resolveFolder(context, folderRef);
+    const key = context.string('key');
     const reply = await context.write(
       (notebook) =>
         notebook.create({
@@ -84,11 +91,19 @@ export const create: Command = {
           markdown,
           tags: context.list('tag').map(tagName).filter(Boolean),
           folderId,
+          ...(key !== undefined ? { key } : {}),
         }).reply,
     );
     context.emit(
-      { id: reply.id, title: title ?? null, created: true, ...editJson(reply) },
-      () => `Created ${named(title, reply.id)}${editTail(reply)}`,
+      {
+        id: reply.id,
+        ...(reply.key ? { key: reply.key } : {}),
+        title: title ?? null,
+        created: true,
+        ...editJson(reply),
+      },
+      () =>
+        `Created ${reply.key ? `${reply.key} ` : ''}${named(title, reply.id)}${editTail(reply)}`,
     );
   },
 };

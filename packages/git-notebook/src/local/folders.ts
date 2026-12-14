@@ -23,6 +23,9 @@ export type LocalFolder = {
   readonly name: string;
   readonly parentId: string | null;
   readonly sortMode: SortMode;
+  readonly keyPrefix?: string;
+  readonly keyFloor?: number;
+  readonly keyInherit?: boolean;
 };
 
 /** A change to a folder (`PATCH /api/folders/:id`), with its `expected…` preconditions. */
@@ -42,6 +45,9 @@ const folderReply = (folder: FolderRecord): LocalFolder => ({
   name: folder.name,
   parentId: folder.parentId,
   sortMode: folder.sortMode,
+  ...(folder.keyPrefix ? { keyPrefix: folder.keyPrefix } : {}),
+  ...(folder.keyFloor ? { keyFloor: folder.keyFloor } : {}),
+  ...(folder.keyInherit === false ? { keyInherit: false } : {}),
 });
 
 /** A name one folder can have: not blank, and without `/`. */
@@ -104,16 +110,27 @@ export class LocalFolders {
     const shown = limit > 0 ? notes.slice(0, limit) : [];
     return {
       folder: folder
-        ? { id: folder.id, name: folder.name, path: folderPath(folders, folder.id) ?? folder.name }
+        ? {
+            id: folder.id,
+            name: folder.name,
+            path: folderPath(folders, folder.id) ?? folder.name,
+            ...(folder.keyPrefix ? { keyPrefix: folder.keyPrefix } : {}),
+            ...(folder.keyFloor ? { keyFloor: folder.keyFloor } : {}),
+            ...(folder.keyInherit === false ? { keyInherit: false } : {}),
+          }
         : null,
       folders: children.map((each) => ({
         id: each.id,
         name: each.name,
         path: folderPath(folders, each.id) ?? each.name,
+        ...(each.keyPrefix ? { keyPrefix: each.keyPrefix } : {}),
+        ...(each.keyFloor ? { keyFloor: each.keyFloor } : {}),
+        ...(each.keyInherit === false ? { keyInherit: false } : {}),
       })),
       notes: shown.map((note) => ({
         id: note.id,
         title: note.title,
+        ...(note.key ? { key: note.key } : {}),
         ...(note.agentDescription ? { description: note.agentDescription } : {}),
         ...(note.kind === 'base' || isPluginKind(note.kind) ? { kind: note.kind } : {}),
         updatedAt: note.updatedAt,

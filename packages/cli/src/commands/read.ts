@@ -109,6 +109,7 @@ export const search: Command = {
         mode: found.mode,
         results: found.results.map((hit) => ({
           id: hit.id,
+          ...(hit.key ? { key: hit.key } : {}),
           title: hit.title,
           snippet: markdownMarks(hit.snippet),
           ...(hit.heading ? { heading: hit.heading } : {}),
@@ -124,8 +125,9 @@ export const search: Command = {
         const { color } = context;
         return found.results.flatMap((hit) => {
           const tags = hit.tags.length > 0 ? `  ${hit.tags.map((tag) => `#${tag}`).join(' ')}` : '';
+          const keyPart = hit.key ? `${hit.key}  ` : '';
           const lines = [
-            `${hit.id}  ${highlight(hit.titleHighlighted || hit.title, color)}  ${dim(when(hit.updatedAt), color)}${tags}`,
+            `${hit.id}  ${keyPart}${highlight(hit.titleHighlighted || hit.title, color)}  ${dim(when(hit.updatedAt), color)}${tags}`,
           ];
           const snippet = highlight(hit.snippet, color).replace(/\s+/g, ' ').trim();
           if (hit.description) lines.push(`    ${dim(hit.description, color)}`);
@@ -143,6 +145,7 @@ export const search: Command = {
 /** A note as `cat --json` and `daily --json` give it. */
 export const noteJson = (note: LocalNoteContent, extra: Record<string, unknown> = {}) => ({
   id: note.id,
+  ...(note.key ? { key: note.key } : {}),
   title: note.title,
   tags: note.tags,
   ...(note.description ? { description: note.description } : {}),
@@ -198,8 +201,9 @@ const NOTE_ROW = (
   updatedAt: number | null,
   color: boolean,
   description?: string | null,
+  key?: string | null,
 ) =>
-  `${id.padEnd(26)}  ${title ?? '(untitled)'}  ${dim(when(updatedAt), color)}` +
+  `${id.padEnd(26)}  ${key ? `${key}  ` : ''}${title ?? '(untitled)'}  ${dim(when(updatedAt), color)}` +
   (description ? `\n${' '.repeat(28)}${dim(description, color)}` : '');
 
 export const ls: Command = {
@@ -246,6 +250,7 @@ export const ls: Command = {
         {
           notes: notes.map((note) => ({
             id: note.id,
+            ...(note.key ? { key: note.key } : {}),
             title: note.title,
             kind: note.kind,
             tags: note.tags,
@@ -256,7 +261,7 @@ export const ls: Command = {
         },
         () =>
           notes.map((note) =>
-            NOTE_ROW(note.id, note.title, note.updatedAt, color, note.description),
+            NOTE_ROW(note.id, note.title, note.updatedAt, color, note.description, note.key),
           ),
       );
       return;
@@ -304,7 +309,7 @@ export const ls: Command = {
         const lines = [
           ...listing.folders.map((folder) => `${folder.id.padEnd(26)}  ${folder.name}/`),
           ...listing.notes.map((note) =>
-            NOTE_ROW(note.id, note.title, note.updatedAt, color, note.description),
+            NOTE_ROW(note.id, note.title, note.updatedAt, color, note.description, note.key),
           ),
         ];
         if (listing.truncated) lines.push('… (more notes not shown)');

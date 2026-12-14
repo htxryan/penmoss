@@ -49,6 +49,7 @@ export const READING_HANDLERS: Readonly<Record<string, Handler>> = {
           {
             id: summary.id,
             shortId: named(summary.id),
+            ...(summary.key ? { key: summary.key } : {}),
             title: summary.title,
             snippet: summary.excerpt,
             tags: summary.tags,
@@ -69,6 +70,7 @@ export const READING_HANDLERS: Readonly<Record<string, Handler>> = {
             .map((hit) => ({
               id: hit.id,
               shortId: named(hit.id),
+              ...(hit.key ? { key: hit.key } : {}),
               title: hit.title,
               snippet: markdownMarks(hit.snippet),
               ...(hit.heading ? { heading: hit.heading } : {}),
@@ -167,6 +169,7 @@ export const READING_HANDLERS: Readonly<Record<string, Handler>> = {
         notes: notes.map((note) => ({
           id: note.id,
           shortId: named(note.id),
+          ...(note.key ? { key: note.key } : {}),
           title: note.title,
           kind: note.kind,
           ...(note.period ? { period: note.period } : {}),
@@ -175,6 +178,23 @@ export const READING_HANDLERS: Readonly<Record<string, Handler>> = {
           excerpt: note.excerpt,
           updatedAt: iso(note.updatedAt),
           baseVersion: notebook.versionOf(note.id),
+        })),
+      },
+    };
+  },
+  list_key_conflicts: (notebook) => {
+    const named = notebook.refNamer();
+    return {
+      data: {
+        conflicts: notebook.keyConflicts().map((conflict) => ({
+          key: conflict.key,
+          notes: conflict.notes.map((note) => ({
+            id: note.id,
+            shortId: named(note.id),
+            title: note.title,
+            folderId: note.folderId,
+            updatedAt: iso(note.updatedAt),
+          })),
         })),
       },
     };

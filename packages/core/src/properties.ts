@@ -79,6 +79,7 @@ export const PROPERTY_LIMITS = { name: 64, value: 4096, count: 100 } as const;
  */
 export const RESERVED_PROPERTY_NAMES: readonly string[] = [
   'id',
+  'key',
   'title',
   'description',
   'created',

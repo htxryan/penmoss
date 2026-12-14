@@ -7,6 +7,7 @@
  * ignoring case) or its id.
  */
 import { isUlid } from '@penmoss/core/ids';
+import { parseNoteKey } from '@penmoss/core/keys';
 import { isShortNoteRef } from '@penmoss/core/note-ref';
 import { LocalError, type LocalNotebook } from '@penmoss/git-notebook/local';
 import type { Context } from './command';
@@ -37,6 +38,31 @@ export async function resolveNote(context: Context, ref: string): Promise<NoteRe
       if (!found) throw new LocalError(404, 'not_found', 'No such note');
       return { id, title: found.title };
     });
+  }
+  // A sequential key (e.g. `PEN-342`): look up live notes by key first.
+  const parsedKey = parseNoteKey(name);
+  if (parsedKey) {
+    const byKey = await context.read((notebook) => notebook.notesByKey(parsedKey.key));
+    if (byKey.length === 1) return { id: byKey[0]!.id, title: byKey[0]!.title };
+    if (byKey.length > 1) {
+      throw new CliError(
+        EXIT.AMBIGUOUS,
+        `${parsedKey.key} matches ${byKey.length} notes (key conflict); name one by its id:`,
+        'ambiguous_key',
+        {
+          key: parsedKey.key,
+          matches: byKey.map((note) => ({
+            id: note.id,
+            title: note.title,
+            updatedAt: note.updatedAt,
+          })),
+        },
+        [
+          ...byKey.map((note) => `  ${note.id}  ${note.title}  (updated ${when(note.updatedAt)})`),
+          'Resolve conflicts with: penmoss keys conflicts',
+        ],
+      );
+    }
   }
   const { notes: found } = await context.read((notebook) =>
     notebook.listNotes({ title: name, limit: MAX_LISTED + 1 }),

@@ -30,6 +30,7 @@ export function noteOutcome(
   const partial = note.offset > 0 || note.nextOffset !== null;
   const meta = {
     id: note.id,
+    ...(note.key ? { key: note.key } : {}),
     title: note.title,
     tags: note.tags,
     ...(note.description ? { description: note.description } : {}),
@@ -52,6 +53,7 @@ export function noteOutcome(
 
 export function edited(reply: {
   id: string;
+  key?: string;
   changed: boolean;
   baseVersion: number;
   summary?: string;
@@ -59,6 +61,7 @@ export function edited(reply: {
   return {
     data: {
       id: reply.id,
+      ...(reply.key ? { key: reply.key } : {}),
       changed: reply.changed,
       baseVersion: reply.baseVersion,
       ...(reply.summary ? { summary: reply.summary } : {}),

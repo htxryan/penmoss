@@ -146,6 +146,11 @@ export const FolderTreeRow = memo(function FolderTreeRow({
       ) : (
         <span className="tree-label">{row.name}</span>
       )}
+      {row.keyPrefix && !renaming ? (
+        <span className="pm-key-chip" data-testid="folder-key-prefix">
+          {row.keyPrefix}
+        </span>
+      ) : null}
       {row.sortMode !== 'manual' && !renaming ? (
         <span className="sort-badge">{SORT_LABELS[row.sortMode]}</span>
       ) : null}
@@ -205,6 +210,14 @@ export const NoteTreeRow = memo(function NoteTreeRow({
       {renaming ? (
         <span className="tree-link">
           <RowIcon row={row} />
+          {row.noteKey ? (
+            <span
+              className={row.keyConflict ? 'pm-key-chip pm-key-chip-conflict' : 'pm-key-chip'}
+              data-testid="tree-note-key"
+            >
+              {row.noteKey}
+            </span>
+          ) : null}
           <NameInput
             label={`Rename ${row.base ? 'base' : row.item ? kindNoun(row.item) : 'note'} ${row.title}`}
             initial={row.untitled ? '' : row.title}
@@ -224,6 +237,15 @@ export const NoteTreeRow = memo(function NoteTreeRow({
           data-untitled={row.untitled ? '' : undefined}
         >
           <RowIcon row={row} />
+          {row.noteKey ? (
+            <span
+              className={row.keyConflict ? 'pm-key-chip pm-key-chip-conflict' : 'pm-key-chip'}
+              data-testid="tree-note-key"
+              title={row.keyConflict ? `${row.noteKey} — Duplicate key` : row.noteKey}
+            >
+              {row.noteKey}
+            </span>
+          ) : null}
           <span className="tree-label">{row.title}</span>
         </a>
       )}

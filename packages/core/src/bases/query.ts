@@ -114,6 +114,7 @@ export function canonicalProperty(id: string): string {
 const FILE_LABELS: Readonly<Record<string, string>> = {
   'file.name': 'Name',
   'file.basename': 'Name',
+  'file.key': 'Key',
   'file.path': 'Path',
   'file.folder': 'Folder',
   'file.ext': 'Extension',
@@ -155,9 +156,13 @@ function findView(base: BaseDefinition, view?: string): BaseView | null {
 function fileResolver(files: readonly BaseFile[]): (target: string) => BaseFile | null {
   const byPath = new Map<string, BaseFile>();
   const byName = new Map<string, BaseFile>();
+  const byKey = new Map<string, BaseFile>();
   for (const file of files) {
     byPath.set(file.path.toLowerCase(), file);
     byPath.set(file.path.replace(/\.md$/i, '').toLowerCase(), file);
+    if (file.key && !byKey.has(file.key.toLowerCase())) {
+      byKey.set(file.key.toLowerCase(), file);
+    }
     const name = file.name.replace(/\.md$/i, '').toLowerCase();
     // The shortest path wins a name two notes share, as Obsidian resolves it.
     const known = byName.get(name);
@@ -166,7 +171,7 @@ function fileResolver(files: readonly BaseFile[]): (target: string) => BaseFile 
   return (target) => {
     const key = target.split('#')[0]!.split('|')[0]!.trim().toLowerCase();
     if (key === '') return null;
-    return byPath.get(key) ?? byName.get(key.replace(/\.md$/i, '')) ?? null;
+    return byPath.get(key) ?? byKey.get(key) ?? byName.get(key.replace(/\.md$/i, '')) ?? null;
   };
 }
 

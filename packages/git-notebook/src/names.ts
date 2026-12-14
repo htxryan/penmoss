@@ -27,6 +27,7 @@ import {
   type MirrorFolder,
 } from '@penmoss/core/mirror';
 import { readWorkspace, WORKSPACE_FOLDERS, WORKSPACE_NOTES } from '@penmoss/model/workspace';
+import { prefixedTitle } from '@penmoss/core/keys';
 import { isPluginKind } from '@penmoss/model/plugin-kind';
 import * as Y from '@y/y';
 import { ATTACHMENTS_DIR, PENMOSS_DIR } from './layout';
@@ -306,8 +307,9 @@ export function assignNames(input: {
   const names = new Map<string, NoteName & { title: string }>();
   const later: Array<[string, string, string]> = [];
   for (const entry of live) {
-    const title = summaries.get(entry.id)!.title;
-    const base = noteName(title);
+    const held = summaries.get(entry.id)!;
+    const title = held.title;
+    const base = noteName(prefixedTitle(held.key, title));
     const kept = (committed.get(entry.id) ?? []).find((file) =>
       couldBeUniqueName(file, base, entry.id),
     );

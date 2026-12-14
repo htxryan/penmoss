@@ -35,6 +35,7 @@ export interface BaseProperty {
 /** The file facts a view can show, in the order Properties lists them. */
 const FILE_FACTS: readonly { id: string; type?: PropertyType }[] = [
   { id: 'file.name' },
+  { id: 'file.key' },
   { id: 'file.folder' },
   { id: 'file.tags', type: 'list' },
   { id: 'file.ctime', type: 'datetime' },
@@ -266,6 +267,7 @@ export function columnWidth(
     if (typeof known === 'number' && known >= 60) return Math.min(known, 800);
   }
   if (id === 'file.name') return 260;
+  if (id === 'file.key') return 110;
   if (property?.type === 'number' || property?.type === 'checkbox') return 110;
   if (property?.type === 'date') return 130;
   return 170;

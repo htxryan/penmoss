@@ -4,7 +4,14 @@
  * against (A121); how a link resolves; and the refusal every part throws.
  */
 import { type LinkResolver } from '@penmoss/core';
-import { extractLinks, firstPicture, type DocJson, type NoteLink } from '@penmoss/core/links';
+import {
+  extractKeyRefs,
+  extractLinks,
+  firstPicture,
+  type DocJson,
+  type KeyRef,
+  type NoteLink,
+} from '@penmoss/core/links';
 import { type NoteSection } from '@penmoss/core/search';
 import { type FolderRecord } from '@penmoss/core/workspace';
 import { type EditFailure } from '@penmoss/model/edit-engine';
@@ -54,6 +61,8 @@ export interface NoteInfo {
   readonly id: string;
   readonly rev: number;
   readonly title: string;
+  /** Sequential note key (e.g. `PEN-342`), or null when none. */
+  readonly key: string | null;
   readonly kind: string;
   readonly period: string | null;
   readonly folderId: string | null;
@@ -73,6 +82,8 @@ export interface NoteInfo {
   readonly sections: readonly NoteSection[];
   readonly deleted: boolean;
   readonly links: NoteLink[];
+  /** Bare key mentions in prose, resolved live against the notebook's keys. */
+  readonly keyRefs: KeyRef[];
   /** Its properties' names and types (PEN-208), for the names other notes use. */
   readonly propertyTypes: Readonly<Record<string, PropertyType>>;
   /** Its properties' values by name, in order (B5): what bases query. */
@@ -120,6 +131,7 @@ export class NoteCatalog {
       id,
       rev,
       title: state.title,
+      key: identity.key ?? null,
       kind: identity.kind ?? 'note',
       period: identity.period ?? null,
       folderId,
@@ -138,6 +150,7 @@ export class NoteCatalog {
       sections: search.sections,
       deleted: isDeleted(doc),
       links: extractLinks(body),
+      keyRefs: extractKeyRefs(body),
       propertyTypes: propertyTypesOf(doc),
       properties: propertyValuesOf(doc),
       ...(picture ? { picture } : {}),

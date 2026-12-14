@@ -100,6 +100,7 @@ internal fun BridgeProtocol.encodeToEditor(message: ToEditor): String = buildJso
                         put("id", entry.id)
                         put("title", entry.title)
                         entry.folder?.let { put("folder", it) }
+                        entry.key?.let { put("key", it) }
                     }
                 }
             }
@@ -247,10 +248,12 @@ internal fun BridgeProtocol.decodeToEditorMessage(raw: String): ToEditor? {
             val notes = (value["notes"] as? JsonArray)?.map { entry ->
                 val item = entry as? JsonObject ?: return null
                 val folder = item["folder"]
+                val key = item["key"]
                 DirectoryEntry(
                     item.string("id")?.takeIf(NOTE_ID::matches) ?: return null,
                     item.string("title") ?: return null,
                     if (folder == null) null else item.string("folder") ?: return null,
+                    if (key == null) null else item.string("key")?.takeIf { it.length <= 32 } ?: return null,
                 )
             } ?: return null
             return ToEditor.Directory(notes)

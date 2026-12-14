@@ -2,6 +2,9 @@ package app.penmoss.ui.home
 
 import app.penmoss.ui.plugins.PAGES_KIND
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -300,6 +303,43 @@ fun HomeScreen(ui: HomeUi, actions: HomeActions) {
                             item(key = "joke", contentType = "joke") { HomeJoke(joke) }
                         }
                         item(key = "actions", contentType = "actions") {
+                            if (ui.keyConflictNotes.isNotEmpty()) {
+                                val distinctKeys = ui.keyConflictNotes.mapNotNull { it.key }.distinct().size
+                                Column(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp, vertical = 6.dp)
+                                        .background(MaterialTheme.colorScheme.errorContainer)
+                                        .padding(12.dp)
+                                        .testTag("homeKeyConflicts"),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Text(
+                                        "$distinctKeys Key Conflict${if (distinctKeys == 1) "" else "s"}",
+                                        style = MaterialTheme.roles.rowLabel,
+                                        color = MaterialTheme.colorScheme.onErrorContainer,
+                                    )
+                                    for (conflictNote in ui.keyConflictNotes) {
+                                        Row(
+                                            Modifier
+                                                .fillMaxWidth()
+                                                .clickable(onClick = trackedClick("tree.key-conflict.open") { actions.onOpen(conflictNote.id) })
+                                                .padding(vertical = 4.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            conflictNote.key?.let { app.penmoss.ui.common.KeyChip(it, conflict = true) }
+                                            Text(
+                                                conflictNote.title,
+                                                style = MaterialTheme.roles.item,
+                                                color = MaterialTheme.colorScheme.onErrorContainer,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                             if (ui.keptApart > 0) KeptApartNotice(ui.keptApart)
                             if (ui.capturesWaiting > 0 || ui.capturesRefused > 0) {
                                 CapturesNotice(ui.capturesWaiting, ui.capturesRefused, ui.capturesWaitingWhy, actions.onRefusedCaptures)

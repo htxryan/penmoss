@@ -167,10 +167,38 @@ internal fun NoteInfoTab(note: NoteScreenState, onOpenNote: (String) -> Unit) {
     LaunchedEffect(noteId, info?.ai, info?.description) {
         aiEffective = runCatching { graph.api.aiNote(noteId) }.getOrNull()
     }
+    val noteRow by remember(noteId) { graph.database.notes().observe(noteId) }.collectAsStateWithLifecycle(null)
+    val noteKey = noteRow?.noteKey
+    val conflictingKeys by remember { graph.database.notes().observeConflictingKeys() }.collectAsStateWithLifecycle(emptyList())
+    var editingKey by remember(noteId) { mutableStateOf(false) }
+    var keyBusy by remember(noteId) { mutableStateOf(false) }
+    val keyScope = rememberCoroutineScope()
+    if (editingKey) {
+        app.penmoss.ui.folders.EditNoteKeyDialog(
+            currentKey = noteKey,
+            busy = keyBusy,
+            onSave = { next ->
+                keyBusy = true
+                keyScope.launch {
+                    runCatching {
+                        val reply = graph.api.setNoteKey(noteId, key = next)
+                        graph.database.notes().updateNoteKey(noteId, reply.key)
+                        graph.sync.syncNow()
+                    }
+                    keyBusy = false
+                    editingKey = false
+                }
+            },
+            onDismiss = { editingKey = false },
+        )
+    }
     InfoSheet(
         noteId = noteId,
         rows = infoRows(note.crumbs.map { it.name }, info, note.placed?.updatedAt, saved = note.noteSync, counts = note.counts),
         kind = infoKind(info),
+        noteKey = noteKey,
+        keyConflict = noteKey != null && noteKey in conflictingKeys,
+        onEditKey = if (note.ready && !note.editor.readOnly) ({ editingKey = true }) else null,
         tags = tags,
         inline = remember(allTags, tags) { inlineTags(allTags, tags) },
         canTag = note.ready,

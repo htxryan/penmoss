@@ -21,6 +21,12 @@ Your **Primary Notebook** holds your daily and weekly notes, captures and app se
 
 Right-click a folder or note (⋮ on Android) to make, move, rename or delete folders. **Sort Order…**, in the notebook's ⋯ menu, sorts a folder **Manual**, **A–Z** or **Modified**.
 
+### Note Keys
+
+Choose **Key Counter…** on a folder to assign sequential keys (`PEN-1`, `PEN-2`, …) to new notes in that folder and its subfolders. Moving a note keeps its key; copying or duplicating omits it; Trash never lowers the counter.
+
+- **Migrate Keys from Titles…** moves leading `<PREFIX>-<number>` prefixes from titles into each note's key.
+
 ## Tags
 
 A tag is a word after `#`, such as `#ideas`. Tags nest with `/`: `#work/plans` is inside `#work`. They ignore case, and need a letter: `#2026` isn't a tag.

@@ -15,6 +15,7 @@ import {
   sniffImageType,
 } from '@penmoss/core/attachments';
 import { ulid } from '@penmoss/core/ids';
+import { parseNoteKey } from '@penmoss/core/keys';
 import {
   createCollabEditor,
   noteExtensions,
@@ -433,22 +434,48 @@ export abstract class HostServices extends HostBase {
         const entry = this.notesById.get(id);
         return entry ? displayTitle(entry.title) : null;
       },
-      search: (query, limit): readonly NoteCandidate[] =>
-        this.matcher
-          .filter(
-            this.notes.filter((entry) => entry.id !== noteId),
-            query,
-            (entry) => displayTitle(entry.title),
-            limit,
-          )
-          .map((entry) => ({
-            id: entry.id,
-            title: displayTitle(entry.title),
-            ...(entry.folder ? { detail: entry.folder } : {}),
-          })),
+      search: (query, limit): readonly NoteCandidate[] => {
+        const others = this.notes.filter((entry) => entry.id !== noteId);
+        const qUpper = query.trim().toUpperCase();
+        const keyMatches = qUpper
+          ? others.filter((entry) => entry.key && entry.key.startsWith(qUpper)).slice(0, limit)
+          : [];
+        const seen = new Set(keyMatches.map((entry) => entry.id));
+        const titleMatches = this.matcher.filter(
+          others.filter((entry) => !seen.has(entry.id)),
+          query,
+          (entry) =>
+            entry.key ? `${entry.key} ${displayTitle(entry.title)}` : displayTitle(entry.title),
+          Math.max(0, limit - keyMatches.length),
+        );
+        return [...keyMatches, ...titleMatches].map((entry) => ({
+          id: entry.id,
+          title: displayTitle(entry.title),
+          ...(entry.key ? { key: entry.key } : {}),
+          ...(entry.folder ? { detail: entry.folder } : {}),
+        }));
+      },
+      hasKeys: () => this.notes.some((entry) => !!entry.key),
+      resolveKey: (rawKey) => {
+        const parsed = parseNoteKey(rawKey);
+        if (!parsed) return null;
+        const matches = this.notes.filter((entry) => entry.key === parsed.key);
+        if (matches.length === 0) return null;
+        const first = matches[0]!;
+        return {
+          id: first.id,
+          title: displayTitle(first.title),
+          ...(matches.length > 1 ? { conflict: true } : {}),
+        };
+      },
       resolve: (title) => {
         const wanted = title.trim().toLowerCase();
         if (!wanted) return null;
+        const parsedKey = parseNoteKey(title);
+        if (parsedKey) {
+          const byKey = this.notes.find((entry) => entry.key === parsedKey.key);
+          if (byKey) return byKey.id;
+        }
         return this.notes.find((entry) => entry.title.trim().toLowerCase() === wanted)?.id ?? null;
       },
       create: (title) => this.createNote(noteId, title),

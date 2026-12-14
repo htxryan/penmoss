@@ -450,6 +450,7 @@ export function SearchOverlay({
             onClick={(event) => choose(hit, tabIntentOf(event))}
           >
             <span className="search-hit-title">
+              {hit.key ? <span className="pm-key-chip">{hit.key}</span> : null}
               {hit.titleHighlighted ? (
                 <Marked text={hit.titleHighlighted} />
               ) : (

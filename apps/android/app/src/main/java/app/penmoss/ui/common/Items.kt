@@ -21,6 +21,8 @@ data class NoteItem(
     val excerpt: String,
     val date: String,
     val updatedAt: Long = 0,
+    /** Sequential key (e.g. `PEN-342`), when present. */
+    val key: String? = null,
     /** A base (PEN-27): its own icon, and it opens to its table. */
     val base: Boolean = false,
     /** A plugin's item (PEN-296): its kind, `app.penmoss.pages/page`, whose icon it shows. */
@@ -29,7 +31,7 @@ data class NoteItem(
 
 /** A folder as the lists show it. */
 @Immutable
-data class FolderItem(val id: String, val name: String)
+data class FolderItem(val id: String, val name: String, val keyPrefix: String? = null)
 
 /**
  * A row of the folder picker (T38): the top level (null id), or a folder at its depth in the tree,
@@ -67,6 +69,7 @@ object Items {
         excerpt = row.excerpt.replace(WHITESPACE, " ").trim().take(EXCERPT_CHARS),
         date = if (row.updatedAt > 0) dates.label(row.updatedAt) else "",
         updatedAt = row.updatedAt,
+        key = row.noteKey,
         base = row.kind == BASE_KIND,
         kind = row.kind.takeIf(::isPluginKind),
     )
@@ -100,7 +103,7 @@ object Items {
         if (names.isEmpty()) TOP_LEVEL else names.joinToString(" › ") { "\u2068${it.ifBlank { "Untitled folder" }}\u2069" }
 
     /** A folder's row. */
-    fun item(folder: FolderEntity): FolderItem = FolderItem(folder.id, folderName(folder.name))
+    fun item(folder: FolderEntity): FolderItem = FolderItem(folder.id, folderName(folder.name), folder.keyPrefix)
 
     /** Home's top-level folders, in the top level's order. */
     fun home(rootSortMode: String, folders: List<FolderEntity>, now: Long): List<FolderItem> =

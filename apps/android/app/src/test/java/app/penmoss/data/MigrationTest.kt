@@ -696,4 +696,42 @@ class MigrationTest {
             db.close()
         }
     }
+
+    /**
+     * A schema 22 database opens at 23: notes gain `noteKey` (null), folders gain `keyPrefix`
+     * (null), `keyFloor` (0), and `keyInherit` (true), and both `changesClock` and `treeHash` are
+     * reset so the next sync brings keys and folder counters from the notebook.
+     */
+    @Test
+    fun aSchema22OpensAt23WithKeysAndFolderCountersReadAgain() = runTest {
+        createVersion(22) { db ->
+            db.execSQL(
+                "INSERT INTO notes (id, title, excerpt, updatedAt, clock, deleted, position, contentClock, gone, kind) " +
+                    "VALUES ('n1', 'Issue one', '', 10, 4, 0, 'a0', 4, 0, 'note')",
+            )
+            db.execSQL("INSERT INTO folders (id, name, parentId, position, sortMode) VALUES ('f1', 'Issues', NULL, 'a0', 'manual')")
+            db.execSQL("INSERT INTO settings (`key`, value) VALUES ('changesClock', '9')")
+            db.execSQL("INSERT INTO settings (`key`, value) VALUES ('treeHash', 'abc')")
+        }
+        val db = Room.databaseBuilder(context, PenmossDatabase::class.java, name).build()
+        try {
+            val store = NoteStore(db)
+            assertNull(store.editor.note("n1")!!.noteKey)
+            val folder = db.folders().all().single()
+            assertNull(folder.keyPrefix)
+            assertEquals(0, folder.keyFloor)
+            assertTrue(folder.keyInherit)
+            assertEquals(0L, store.changesClock())
+            assertNull(store.treeHash())
+            store.saveChanges(
+                ChangesPage(
+                    10,
+                    notes = listOf(ChangedNote("n1", 10, "Issue one", "", 10, key = "PEN-1")),
+                ),
+            )
+            assertEquals("PEN-1", store.editor.note("n1")!!.noteKey)
+        } finally {
+            db.close()
+        }
+    }
 }

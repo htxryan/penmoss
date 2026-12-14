@@ -3,6 +3,7 @@ import {
   BACKSPACE_INTO_TITLE,
   COMMENT_ADD_EVENT,
   COMMENT_OPEN_EVENT,
+  copyText,
   revealThread,
   selectionAnchor,
   showCommentThreads,
@@ -26,7 +27,7 @@ import {
 } from 'react';
 import { useCommand, useKeys } from '../commands/hooks';
 import { Kbd } from '../commands/Kbd';
-import { navigate } from '../router';
+import { navigate, notePath } from '../router';
 import { PinnedMetadata, StatusBar } from './NoteInfo';
 import { useNoteMetadataSettings } from './metadata-state';
 import { CommentPopover, type FloatingComment } from './CommentPopover';
@@ -178,7 +179,15 @@ export function NoteView({
   const stats = useMemo(() => new NoteStats(), []);
   const phone = useNarrowWindow();
   // The app bar's title on a phone: the note's title as the list has it.
-  const title = useNoteList().find((entry) => entry.id === id)?.title ?? '';
+  const noteList = useNoteList();
+  const entry = noteList.find((item) => item.id === id);
+  const title = entry?.title ?? '';
+  const noteKey = entry?.key ?? null;
+  const collidingNotes = useMemo(
+    () => (noteKey ? noteList.filter((other) => other.id !== id && other.key === noteKey) : []),
+    [noteKey, noteList, id],
+  );
+  const [reassigningKey, setReassigningKey] = useState(false);
   const trail = useNoteFolders(id);
   // A note at the top level: the phone's app bar names its notebook (T52).
   const noteSource = useSource();
@@ -227,11 +236,11 @@ export function NoteView({
   // Window menu can tell notes apart.
   useEffect(() => {
     if (preview) return;
-    document.title = `${displayTitle(title)} – Penmoss`;
+    document.title = `${noteKey ? `${noteKey} ` : ''}${displayTitle(title)} – Penmoss`;
     return () => {
       document.title = 'Penmoss';
     };
-  }, [title, preview]);
+  }, [title, noteKey, preview]);
 
   /** Opens the panel on a tab; set below, after the commands. */
   const openTabRef = useRef<(tab: NotePanelTab) => void>(() => undefined);
@@ -697,6 +706,30 @@ export function NoteView({
           ) : null}
           <div className="doc" hidden={showSource}>
             <PeriodNav replica={replica} />
+            {noteKey ? (
+              <div className="doc-key-row">
+                <button
+                  type="button"
+                  className={
+                    collidingNotes.length > 0 ? 'pm-key-chip pm-key-chip-conflict' : 'pm-key-chip'
+                  }
+                  data-testid="note-key-chip"
+                  data-ui="item"
+                  data-event="note.key.copy"
+                  title="Copy Key"
+                  onClick={() => {
+                    void copyText(document, noteKey);
+                    showToast({
+                      text: `Copied ${noteKey}`,
+                      tone: 'done',
+                      testId: 'copy-key-toast',
+                    });
+                  }}
+                >
+                  {noteKey}
+                </button>
+              </div>
+            ) : null}
             <textarea
               ref={titleRef}
               className="doc-title"
@@ -712,6 +745,88 @@ export function NoteView({
               onInput={(event) => fitHeight(event.currentTarget)}
               data-testid="note-title"
             />
+            {noteKey && collidingNotes.length > 0 ? (
+              <div className="pm-key-conflict-banner" role="alert" data-testid="note-key-conflict">
+                <div className="pm-key-conflict-text">
+                  <strong>Duplicate key {noteKey}</strong>
+                  <span>— also used by</span>
+                  {collidingNotes.map((other, idx) => (
+                    <span key={other.id}>
+                      {idx > 0 ? ', ' : ''}
+                      <button
+                        type="button"
+                        className="pm-key-conflict-link"
+                        data-ui="item"
+                        data-event="note.key.conflict-open"
+                        onClick={() => navigate(notePath(other.id))}
+                      >
+                        {displayTitle(other.title)}
+                      </button>
+                    </span>
+                  ))}
+                </div>
+                <div className="pm-key-conflict-actions">
+                  <button
+                    type="button"
+                    className="btn primary"
+                    disabled={reassigningKey}
+                    data-ui="submit"
+                    data-event="note.key.conflict-reassign"
+                    data-testid="note-key-conflict-reassign"
+                    onClick={() => {
+                      setReassigningKey(true);
+                      void notes
+                        .reassignNoteKey(id)
+                        .then((nextKey) => {
+                          showToast({
+                            text: `Reassigned to ${nextKey}`,
+                            tone: 'done',
+                            testId: 'key-reassigned-toast',
+                          });
+                        })
+                        .catch((err) => {
+                          showToast({
+                            text: err instanceof Error ? err.message : 'Could not reassign key.',
+                            tone: 'error',
+                          });
+                        })
+                        .finally(() => setReassigningKey(false));
+                    }}
+                  >
+                    Reassign to Next
+                  </button>
+                  <button
+                    type="button"
+                    className="btn"
+                    data-ui="option"
+                    data-event="note.key.conflict-edit"
+                    data-testid="note-key-conflict-edit"
+                    onClick={() => {
+                      openTab('info');
+                      requestAnimationFrame(() => {
+                        window.dispatchEvent(
+                          new CustomEvent('penmoss:edit-note-key', { detail: id }),
+                        );
+                      });
+                    }}
+                  >
+                    Edit Key…
+                  </button>
+                  {collidingNotes[0] ? (
+                    <button
+                      type="button"
+                      className="btn"
+                      data-ui="item"
+                      data-event="note.key.conflict-open"
+                      data-testid="note-key-conflict-open"
+                      onClick={() => navigate(notePath(collidingNotes[0]!.id))}
+                    >
+                      Open Duplicate
+                    </button>
+                  ) : null}
+                </div>
+              </div>
+            ) : null}
             {/* The fields pinned under the title in Settings → Note (T62 item 4). */}
             <PinnedMetadata
               noteId={id}

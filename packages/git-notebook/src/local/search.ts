@@ -33,6 +33,7 @@ export interface LocalMeaning {
 /** One search result, as `GET /api/search` gives it. */
 interface LocalSearchResult {
   readonly id: string;
+  readonly key?: string;
   readonly title: string;
   readonly titleHighlighted: string;
   readonly snippet: string;
@@ -69,6 +70,7 @@ export interface LocalSearchInput {
 /** One note linking to another, by heading and embed, as `backlinks` lists it. */
 interface LocalBacklink {
   id: string;
+  key?: string;
   title: string;
   description?: string;
   updatedAt: number;
@@ -107,7 +109,7 @@ export class LocalSearch {
       const doc: LocalSearchDocument = {
         id: note.id,
         title: note.title,
-        body: note.text,
+        body: note.key ? `${note.key}\n${note.text}` : note.text,
         tags: note.tags,
         headings: note.headings,
         updatedAt: note.updatedAt,
@@ -172,18 +174,22 @@ export class LocalSearch {
             limit: depth,
             filter: (doc) => accepts(doc.id, doc.tags, doc.updatedAt),
           });
-    const wordResult = (hit: ReturnType<typeof words>[number]): LocalSearchResult => ({
-      id: hit.id,
-      title: hit.title,
-      titleHighlighted: hit.titleHighlighted,
-      snippet: hit.snippet,
-      heading: null,
-      tags: [...hit.tags],
-      ...described(this.notes.cached(hit.id)?.agentDescription),
-      kind: this.notes.cached(hit.id)?.kind ?? 'note',
-      updatedAt: hit.updatedAt,
-      sources: ['full-text'],
-    });
+    const wordResult = (hit: ReturnType<typeof words>[number]): LocalSearchResult => {
+      const cached = this.notes.cached(hit.id);
+      return {
+        id: hit.id,
+        ...(cached?.key ? { key: cached.key } : {}),
+        title: hit.title,
+        titleHighlighted: hit.titleHighlighted,
+        snippet: hit.snippet,
+        heading: null,
+        tags: [...hit.tags],
+        ...described(cached?.agentDescription),
+        kind: cached?.kind ?? 'note',
+        updatedAt: hit.updatedAt,
+        sources: ['full-text'],
+      };
+    };
     if (mode === 'full-text' || !meaning) {
       return {
         mode: 'full-text',
@@ -211,6 +217,7 @@ export class LocalSearch {
       if (!note) return null;
       return {
         id: note.id,
+        ...(note.key ? { key: note.key } : {}),
         title: note.title,
         titleHighlighted: note.title,
         snippet: hit.preview,
@@ -265,6 +272,7 @@ export class LocalSearch {
         else
           linked.set(key, {
             id: note.id,
+            ...(note.key ? { key: note.key } : {}),
             title: note.title,
             ...described(note.agentDescription),
             updatedAt: note.updatedAt,
@@ -272,6 +280,25 @@ export class LocalSearch {
             embed: link.embed,
             count: 1,
           });
+      }
+      if (target.key) {
+        for (const ref of note.keyRefs) {
+          if (ref.key !== target.key) continue;
+          const key = `${note.id}\u0000\u0000false`;
+          const row = linked.get(key);
+          if (row) row.count++;
+          else
+            linked.set(key, {
+              id: note.id,
+              ...(note.key ? { key: note.key } : {}),
+              title: note.title,
+              ...described(note.agentDescription),
+              updatedAt: note.updatedAt,
+              heading: null,
+              embed: false,
+              count: 1,
+            });
+        }
       }
     }
     const linkers = new Set([...linked.values()].map((row) => row.id));

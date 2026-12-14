@@ -152,7 +152,12 @@ export function useTabFaces(state: TabsState | null, look: BadgeLook): TabFace[]
   const list = useEveryOpenNoteList();
   return useMemo(() => {
     if (!state || isBareHome(state)) return [];
-    const titles = new Map(list.map((entry) => [entry.id, entry.title]));
+    const titles = new Map(
+      list.map((entry) => [
+        entry.id,
+        entry.key ? `${entry.key} ${displayTitle(entry.title)}` : entry.title,
+      ]),
+    );
     return describeTabs(state, {
       sourceOf: (id) => registry.sourceOfNote(id),
       titleOf: (id) => titles.get(id),

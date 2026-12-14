@@ -15,6 +15,7 @@ async function createKey(args: Args): Promise<{ key: string; ttlMs: number | nul
     args['folderId'] ?? null,
     // Only when given, so a key made before properties (PEN-208) stays the same.
     ...(args['properties'] !== undefined ? [args['properties']] : []),
+    ...(args['key'] !== undefined ? [{ key: args['key'] }] : []),
   ]);
   const hex = (await sha256HexText(canonical)).slice(0, 32);
   return { key: `mcp-auto:${hex}`, ttlMs: CREATE_RETRY_WINDOW_MS };
@@ -26,6 +27,7 @@ export const WRITING_HANDLERS: Readonly<Record<string, Handler>> = {
     const made = notebook.create(
       {
         title: args['title'] as string | undefined,
+        ...(args['key'] !== undefined ? { key: args['key'] as string | null } : {}),
         markdown: (args['markdown'] as string | undefined) ?? '',
         tags: (args['tags'] as string[] | undefined) ?? [],
         folderId: (args['folderId'] as string | undefined) ?? null,
@@ -36,6 +38,12 @@ export const WRITING_HANDLERS: Readonly<Record<string, Handler>> = {
     );
     return { data: { ...edited(made.reply).data, created: made.status === 201 } };
   },
+  set_note_key: (notebook, args) => ({
+    data: notebook.setNoteKey(args['id'] as string, {
+      ...(args['key'] !== undefined ? { key: args['key'] as string | null } : {}),
+      ...(args['reassign'] === true ? { reassign: true } : {}),
+    }),
+  }),
   append_to_note: edit((args) => ({
     op: 'append',
     markdown: args['markdown'] as string,

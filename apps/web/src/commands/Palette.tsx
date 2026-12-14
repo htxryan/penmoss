@@ -195,7 +195,12 @@ export function Palette({ mode, notes, onRunCommand, onOpenNote, onClose }: Pale
       }
     }
     for (const note of notes) {
-      const match = fuzzyMatch(q, displayTitle(note.title), { scattered: false });
+      const titleMatch = fuzzyMatch(q, displayTitle(note.title), { scattered: false });
+      const keyMatch = note.key ? fuzzyMatch(q, note.key, { scattered: false }) : null;
+      const match =
+        keyMatch && (!titleMatch || keyMatch.score >= titleMatch.score)
+          ? { score: keyMatch.score + 50, indices: titleMatch?.indices ?? [] }
+          : titleMatch;
       if (match) found.push({ kind: 'note', key: `note:${note.id}`, note, match, group: 'Notes' });
     }
     return found.sort((a, b) => b.match.score - a.match.score).slice(0, MAX_RESULTS);
@@ -315,6 +320,9 @@ export function Palette({ mode, notes, onRunCommand, onOpenNote, onClose }: Pale
                   />
                 </span>
                 <span className="ot">
+                  {item.kind === 'note' && item.note.key ? (
+                    <span className="pm-key-chip">{item.note.key}</span>
+                  ) : null}
                   {highlightRuns(title, item.match.indices).map((run, i) =>
                     run.match ? <b key={i}>{run.text}</b> : <span key={i}>{run.text}</span>,
                   )}

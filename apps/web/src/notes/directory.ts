@@ -6,9 +6,10 @@
  * device yet) has no title, and its links show as broken until it returns.
  */
 import { FuzzyMatcher } from '@penmoss/core/fuzzy';
+import { parseNoteKey } from '@penmoss/core/keys';
 import { headingsOf, type DocJson } from '@penmoss/core/links';
 import type { LinkResolver } from '@penmoss/core';
-import type { LinkServices, NoteCandidate, OpenWhere } from '@penmoss/editor';
+import type { KeyMatch, LinkServices, NoteCandidate, OpenWhere } from '@penmoss/editor';
 import { displayTitle, type NoteListEntry } from './list';
 import type { Notes } from './service';
 
@@ -37,6 +38,7 @@ export function noteHref(noteId: string, heading: string | null = null): string 
 export class NoteDirectory implements LinkServices {
   private entries: readonly NoteListEntry[] = [];
   private byId = new Map<string, NoteListEntry>();
+  private byKey = new Map<string, NoteListEntry[]>();
 
   /**
    * @param source the note the editor shows: new notes made from its links
@@ -80,23 +82,59 @@ export class NoteDirectory implements LinkServices {
     const others = this.entries.filter(
       (entry) => entry.id !== this.source && entry.kind !== 'base',
     );
-    return this.matcher
-      .filter(others, query, (entry) => displayTitle(entry.title), limit)
-      .map((entry) => {
-        const folder = this.options.folderOf(entry.id);
-        const name = folder ? this.options.folderName(folder) : null;
-        return {
-          id: entry.id,
-          title: displayTitle(entry.title),
-          ...(name ? { detail: name } : {}),
-        };
-      });
+    const trimmed = query.trim().toUpperCase();
+    const toCandidate = (entry: NoteListEntry): NoteCandidate => {
+      const folder = this.options.folderOf(entry.id);
+      const name = folder ? this.options.folderName(folder) : null;
+      return {
+        id: entry.id,
+        title: displayTitle(entry.title),
+        ...(entry.key ? { key: entry.key } : {}),
+        ...(name ? { detail: name } : {}),
+      };
+    };
+    const keyMatches = trimmed
+      ? others.filter((entry) => entry.key && entry.key.startsWith(trimmed)).slice(0, limit)
+      : [];
+    const seen = new Set(keyMatches.map((entry) => entry.id));
+    const titleMatches = this.matcher.filter(
+      others.filter((entry) => !seen.has(entry.id)),
+      query,
+      (entry) =>
+        entry.key ? `${entry.key} ${displayTitle(entry.title)}` : displayTitle(entry.title),
+      Math.max(0, limit - keyMatches.length),
+    );
+    return [...keyMatches, ...titleMatches].map(toCandidate);
+  }
+
+  hasKeys(): boolean {
+    this.list();
+    return this.byKey.size > 0;
+  }
+
+  resolveKey(key: string): KeyMatch | null {
+    const parsed = parseNoteKey(key);
+    if (!parsed) return null;
+    this.list();
+    const matches = this.byKey.get(parsed.key);
+    if (!matches || matches.length === 0) return null;
+    const first = matches[0]!;
+    return {
+      id: first.id,
+      title: displayTitle(first.title),
+      ...(matches.length > 1 ? { conflict: true } : {}),
+    };
   }
 
   resolve(title: string): string | null {
     const wanted = title.trim().toLowerCase();
     if (!wanted) return null;
     this.list();
+    const parsedKey = parseNoteKey(title);
+    if (parsedKey) {
+      const byKey = this.byKey.get(parsedKey.key);
+      if (byKey && byKey.length > 0) return byKey[0]!.id;
+    }
     // Newest first, as the list is: an ambiguous title links the most recently edited note.
     return (
       this.entries.find(
@@ -109,7 +147,7 @@ export class NoteDirectory implements LinkServices {
     const clean = title.trim();
     if (!clean) return null;
     const folderId = this.source ? this.options.folderOf(this.source) : null;
-    const id = this.options.notes.create(new Date(), { title: clean, focus: false });
+    const id = this.options.notes.create(new Date(), { title: clean, focus: false, folderId });
     this.options.register(id, folderId);
     return id;
   }
@@ -173,6 +211,14 @@ export class NoteDirectory implements LinkServices {
     if (current !== this.entries) {
       this.entries = current;
       this.byId = new Map(current.map((entry) => [entry.id, entry]));
+      const keys = new Map<string, NoteListEntry[]>();
+      for (const entry of current) {
+        if (!entry.key || entry.kind === 'base') continue;
+        const list = keys.get(entry.key);
+        if (list) list.push(entry);
+        else keys.set(entry.key, [entry]);
+      }
+      this.byKey = keys;
     }
     return this.byId;
   }

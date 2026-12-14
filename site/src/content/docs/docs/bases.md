@@ -29,15 +29,15 @@ Agents list, read, query, make and change bases with the [base tools](/docs/refe
 
 A formula, in **Edit as Formula** or **Properties… → Add Formula…**, is written as in Obsidian:
 
-| Write                                             | For                                                 |
-| ------------------------------------------------- | --------------------------------------------------- |
-| `status == "Reading"`                             | A property; `note["my field"]` for one with a space |
-| `file.name`, `file.folder`, `file.mtime`          | The note's file                                     |
-| `file.hasTag("book")`, `file.inFolder("Reading")` | Tags and folders                                    |
-| `rating * 2`, `pages / 100`                       | Arithmetic                                          |
-| `due.date() < today()`, `now() - "7d"`            | Dates and durations                                 |
-| `status.lower()`, `genres.contains("Fiction")`    | Functions on text and lists                         |
-| `if(rating >= 4, "Good", "")`                     | A choice                                            |
-| `formula.score`                                   | Another formula                                     |
+| Write                                                | For                                                 |
+| ---------------------------------------------------- | --------------------------------------------------- |
+| `status == "Reading"`                                | A property; `note["my field"]` for one with a space |
+| `file.name`, `file.key`, `file.folder`, `file.mtime` | The note's file                                     |
+| `file.hasTag("book")`, `file.inFolder("Reading")`    | Tags and folders                                    |
+| `rating * 2`, `pages / 100`                          | Arithmetic                                          |
+| `due.date() < today()`, `now() - "7d"`               | Dates and durations                                 |
+| `status.lower()`, `genres.contains("Fiction")`       | Functions on text and lists                         |
+| `if(rating >= 4, "Good", "")`                        | A choice                                            |
+| `formula.score`                                      | Another formula                                     |
 
 Obsidian's [functions reference](https://help.obsidian.md/bases/functions) lists every function.

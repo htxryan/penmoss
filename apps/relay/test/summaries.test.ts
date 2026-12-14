@@ -10,6 +10,7 @@ const ID = '01M62F9N00NQ2Y89SH74ZEJVPT';
 const OTHER = '01M62F9N00NQ2Y89SH74ZEJVPV';
 const summary: StoredSummary = {
   title: 'Plan',
+  key: null,
   deleted: false,
   base: false,
   kind: 'note',

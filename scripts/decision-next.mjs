@@ -53,7 +53,7 @@ function main() {
   }
   const repo = join(dirname(fileURLToPath(import.meta.url)), '..');
   const git = (/** @type {string[]} */ ...args) =>
-    execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8' });
+    execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
   git('fetch', '--quiet', '--no-tags', 'origin', 'main');
   const own = join(repo, DECISIONS);
   const known = `${git('show', `origin/main:${DECISIONS}`)}\n${existsSync(own) ? readFileSync(own, 'utf8') : ''}`;

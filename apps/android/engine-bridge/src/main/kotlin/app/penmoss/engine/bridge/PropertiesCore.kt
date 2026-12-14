@@ -21,6 +21,7 @@ object PropertiesCore {
     /** Penmoss’s own frontmatter keys, never properties (compared lower case). */
     val RESERVED: List<String> = listOf(
         "id",
+        "key",
         "title",
         "description",
         "created",

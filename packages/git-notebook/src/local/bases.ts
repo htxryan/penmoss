@@ -206,6 +206,7 @@ export class LocalBases {
     const encoder = new TextEncoder();
     const asNote = (note: NoteInfo, path?: string | null): BaseNote => ({
       id: note.id,
+      ...(note.key ? { key: note.key } : {}),
       title: note.title,
       kind: note.kind,
       folderPath: (note.folderId && folderPath(folders, note.folderId)) || '',

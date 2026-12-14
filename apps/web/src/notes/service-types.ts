@@ -73,6 +73,12 @@ export interface NoteRegistry {
     noteId: string,
     folderId: string | null,
   ): { readonly folderId: string | null } | { readonly refused: true };
+  /** Effective auto-incrementing key counter for `folderId` (walking inherited ancestors). */
+  keyCounterFor?(
+    folderId: string | null,
+  ): { readonly folderId: string; readonly prefix: string; readonly floor: number } | null;
+  /** Monotonically raises a folder counter's floor when a key is issued. */
+  raiseKeyFloor?(folderId: string, floor: number): void;
 }
 
 /**

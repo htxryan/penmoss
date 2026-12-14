@@ -419,6 +419,13 @@ export class GitSource {
         restorePlace: (id, folderId): RestorePlace => this.workspace.restorePlace(id, folderId),
         folderOf: (id): string | null => this.workspace.folderOfNote(id),
         restore: (id, folderId): void => this.workspace.restoreNote(id, folderId),
+        keyCounterFor: (folderId) => {
+          const cfg = this.workspace.effectiveKeyConfig(folderId);
+          return cfg
+            ? { folderId: cfg.folderId, prefix: cfg.config.prefix, floor: cfg.config.floor }
+            : null;
+        },
+        raiseKeyFloor: (folderId, floor) => this.workspace.raiseFolderKeyFloor(folderId, floor),
       },
       backend,
       // The notebook's own salt, when it has one (`''`: the imported workspace's ids, A1021).

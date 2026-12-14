@@ -68,6 +68,8 @@ export interface NewNote {
 export interface DirectoryEntry {
   readonly id: string;
   readonly title: string;
+  /** Sequential key (e.g. `PEN-342`), when the note has one. */
+  readonly key?: string;
   /** The name of the folder it is filed in, shown beside it in completion. */
   readonly folder?: string;
 }

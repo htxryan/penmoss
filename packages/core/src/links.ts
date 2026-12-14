@@ -11,6 +11,7 @@
 
 import { findHeading } from './line-symbols';
 import { stringOrNull } from './guards';
+import { keyMentionRanges } from './keys';
 
 /** The part of ProseMirror's JSON form that link extraction reads. */
 export interface DocJson {
@@ -39,6 +40,12 @@ export interface NoteLink extends LinkRef {
   /** `![[…]]`: the note (or section) is embedded, not linked. */
   readonly embed: boolean;
   /** The text of the block holding the link, trimmed around it. */
+  readonly context: readonly ContextPart[];
+}
+
+/** A bare note key mention (e.g. `PEN-342`) in plain prose, resolved live against the notebook's keys. */
+export interface KeyRef {
+  readonly key: string;
   readonly context: readonly ContextPart[];
 }
 
@@ -80,6 +87,76 @@ export function extractLinks(doc: DocJson): NoteLink[] {
   };
   visit(doc);
   return links;
+}
+
+/**
+ * Every bare note key mention (e.g. `PEN-342`) in prose textblocks, skipping code blocks,
+ * raw Markdown, inline code marks, link marks, and atom nodes. Resolved dynamically at query time.
+ */
+export function extractKeyRefs(doc: DocJson): KeyRef[] {
+  const refs: KeyRef[] = [];
+  const visit = (node: DocJson) => {
+    if (node.type === 'codeBlock' || node.type === 'rawMarkdown' || node.type === 'embed') return;
+    const children = node.content ?? [];
+    if (children.some((child) => child.type === 'text' || child.type === 'wikilink')) {
+      textblockKeyRefs(children, refs);
+      return;
+    }
+    for (const child of children) visit(child);
+  };
+  visit(doc);
+  return refs;
+}
+
+function hasSkippedKeyMark(marks: DocJson['marks']): boolean {
+  if (!marks) return false;
+  return marks.some((mark) => mark.type === 'code' || mark.type === 'link');
+}
+
+function textblockKeyRefs(children: readonly DocJson[], out: KeyRef[]): void {
+  const parts: ContextPart[] = [];
+  const hits: Array<{ readonly key: string; readonly partIndex: number }> = [];
+  for (const child of children) {
+    if (child.type === 'wikilink') {
+      parts.push(linkRefOf(child.attrs));
+    } else if (typeof child.text === 'string') {
+      if (hasSkippedKeyMark(child.marks)) {
+        const last = parts.at(-1);
+        if (typeof last === 'string') parts[parts.length - 1] = last + child.text;
+        else parts.push(child.text);
+        continue;
+      }
+      const mentions = keyMentionRanges(child.text);
+      if (mentions.length === 0) {
+        const last = parts.at(-1);
+        if (typeof last === 'string') parts[parts.length - 1] = last + child.text;
+        else parts.push(child.text);
+        continue;
+      }
+      let cursor = 0;
+      for (const m of mentions) {
+        if (m.index > cursor) {
+          const before = child.text.slice(cursor, m.index);
+          const last = parts.at(-1);
+          if (typeof last === 'string') parts[parts.length - 1] = last + before;
+          else parts.push(before);
+        }
+        hits.push({ key: m.key, partIndex: parts.length });
+        parts.push(m.key);
+        cursor = m.index + m.length;
+      }
+      if (cursor < child.text.length) {
+        parts.push(child.text.slice(cursor));
+      }
+    } else if (child.type === 'hardBreak') {
+      const last = parts.at(-1);
+      if (typeof last === 'string') parts[parts.length - 1] = `${last} `;
+      else parts.push(' ');
+    }
+  }
+  for (const hit of hits) {
+    out.push({ key: hit.key, context: trimContext(parts, hit.partIndex) });
+  }
 }
 
 /** The first picture in a note's body, as its `src` (Cards' "The Note's First Picture", PEN-270). */

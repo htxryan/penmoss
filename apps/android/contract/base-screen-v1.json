@@ -119,6 +119,14 @@
         "directions": ["Options’ Order", "Reverse Order"]
       },
       {
+        "id": "file.key",
+        "label": "Key",
+        "source": "file",
+        "kind": "text",
+        "sourceName": "File Fact",
+        "directions": ["A to Z", "Z to A"]
+      },
+      {
         "id": "file.folder",
         "label": "Folder",
         "source": "file",
@@ -588,6 +596,14 @@
         "kind": "select",
         "sourceName": "Select",
         "directions": ["Options’ Order", "Reverse Order"]
+      },
+      {
+        "id": "file.key",
+        "label": "Key",
+        "source": "file",
+        "kind": "text",
+        "sourceName": "File Fact",
+        "directions": ["A to Z", "Z to A"]
       },
       {
         "id": "file.folder",
@@ -1085,6 +1101,14 @@
         "kind": "select",
         "sourceName": "Select",
         "directions": ["Options’ Order", "Reverse Order"]
+      },
+      {
+        "id": "file.key",
+        "label": "Key",
+        "source": "file",
+        "kind": "text",
+        "sourceName": "File Fact",
+        "directions": ["A to Z", "Z to A"]
       },
       {
         "id": "file.folder",

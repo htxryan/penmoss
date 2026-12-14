@@ -48,6 +48,8 @@ data class ChangedNote(
     val tags: List<String> = emptyList(),
     /** Its properties' values by name, in the note's order (B5); none for a note in Trash. */
     val properties: JsonObject = JsonObject(emptyMap()),
+    /** Reserved auto-incrementing note key (e.g. `PEN-342`), when set. */
+    val key: String? = null,
 )
 
 @Serializable
@@ -236,6 +238,9 @@ data class TreeFolder(
     val parentId: String? = null,
     val position: String = "",
     val sortMode: String = "manual",
+    val keyPrefix: String? = null,
+    val keyFloor: Int = 0,
+    val keyInherit: Boolean = true,
 )
 
 @Serializable
@@ -246,6 +251,36 @@ data class TreeNote(
     /** A daily or weekly note's kind and period (T40 P5): regular notes carry neither. */
     val kind: String? = null,
     val period: String? = null,
+    /** Reserved auto-incrementing note key (e.g. `PEN-342`), when set. */
+    val key: String? = null,
+)
+
+@Serializable
+data class SetNoteKeyReply(val id: String, val key: String? = null)
+
+@Serializable
+data class SetFolderKeysReply(
+    val id: String,
+    val name: String,
+    val keyPrefix: String? = null,
+    val keyFloor: Int = 0,
+    val keyInherit: Boolean = true,
+)
+
+@Serializable
+data class MigrateFolderKeysItem(
+    val id: String,
+    val key: String,
+    val oldTitle: String,
+    val newTitle: String,
+)
+
+@Serializable
+data class MigrateFolderKeysReply(
+    val prefix: String? = null,
+    val floor: Int = 0,
+    val applied: Boolean = false,
+    val items: List<MigrateFolderKeysItem> = emptyList(),
 )
 
 /** The filters of a search on the phone (T40 P6, FD3); null: no filter. */
