@@ -543,7 +543,7 @@ export function InfoPanel({
                   <button
                     ref={editKeyButtonRef}
                     type="button"
-                    className="btn"
+                    className="info-key-action"
                     data-ui="option"
                     data-event="note.info.key-edit"
                     data-testid="info-key-edit"
