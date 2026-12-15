@@ -38,13 +38,15 @@ test.describe('auto-incrementing keys and cross-note auto-links', () => {
 
     // 2. Create two notes inside Issues -> PEN-1 and PEN-2.
     await issues.hover();
-    await issues.getByTestId('folder-row-new-note').click();
+    await issues.getByTestId('folder-row-new').click();
+    await page.getByTestId('folder-new-note').click();
     await expect(page).toHaveURL(ULID);
     await expect(page.getByTestId('note-key-chip')).toHaveText('PEN-1');
     await page.getByTestId('note-title').fill('Login flow');
 
     await issues.hover();
-    await issues.getByTestId('folder-row-new-note').click();
+    await issues.getByTestId('folder-row-new').click();
+    await page.getByTestId('folder-new-note').click();
     await expect(page).toHaveURL(ULID);
     await expect(page.getByTestId('note-key-chip')).toHaveText('PEN-2');
     await page.getByTestId('note-title').fill('Follow-up');
@@ -79,7 +81,8 @@ test.describe('auto-incrementing keys and cross-note auto-links', () => {
 
     // 5. Opt-in migration of legacy titled note in an unkeyed folder.
     await adr.hover();
-    await adr.getByTestId('folder-row-new-note').click();
+    await adr.getByTestId('folder-row-new').click();
+    await page.getByTestId('folder-new-note').click();
     await expect(page).toHaveURL(ULID);
     await page.getByTestId('note-title').fill('ADR-7: Adopt key field');
 

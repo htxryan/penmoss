@@ -100,11 +100,12 @@ export const FolderTreeRow = memo(function FolderTreeRow({
   place,
   picked,
   chosen,
+  menuOpen,
   keyShortcuts,
   renaming,
   onRename,
   onCancelRename,
-  onNewNote,
+  onNewMenu,
 }: {
   row: FolderRow;
   place: RowPlace;
@@ -112,13 +113,15 @@ export const FolderTreeRow = memo(function FolderTreeRow({
   picked: boolean;
   /** The folder new notes and folders go into. */
   chosen: boolean;
+  /** This folder's + New menu is open. */
+  menuOpen: boolean;
   keyShortcuts: string;
   /** Its name is being edited in place. */
   renaming: boolean;
   onRename: (name: string) => void;
   onCancelRename: () => void;
-  /** New Note Here, with this folder's id: one function for every row (A1788). */
-  onNewNote: (folderId: string) => void;
+  /** Opens the New menu for this folder, anchored to its + button: one function for every row (A1788). */
+  onNewMenu: (folderId: string, button: HTMLButtonElement) => void;
 }) {
   return (
     <div
@@ -126,6 +129,7 @@ export const FolderTreeRow = memo(function FolderTreeRow({
       className="tree-row folder-row"
       data-event="tree.toggle"
       data-picked={picked ? '' : undefined}
+      data-menu-open={menuOpen ? '' : undefined}
       aria-label={row.name}
       aria-expanded={row.expanded}
       aria-selected={chosen}
@@ -135,7 +139,6 @@ export const FolderTreeRow = memo(function FolderTreeRow({
       <span className="twisty" data-open={row.expanded} aria-hidden="true">
         <ChevronIcon />
       </span>
-      <FolderIcon />
       {renaming ? (
         <NameInput
           label={`Rename folder ${row.name}`}
@@ -156,18 +159,20 @@ export const FolderTreeRow = memo(function FolderTreeRow({
       ) : null}
       {renaming ? null : (
         <span className="row-actions row-end">
-          {/* A new note in it (T53 item 5), as its menu's New Note Here. Rename and Delete are
-              in its menu only (Quanta feedback 2, A1120). */}
+          {/* Opens the dynamic New menu for this folder (Note, Base, plugin kinds, Folder).
+              Rename and Delete stay in its right-click menu (Quanta feedback 2, A1120). */}
           <button
             type="button"
             tabIndex={-1}
             className="icon-btn"
-            data-ui="item"
-            data-event="tree.folder-row.new-note"
-            aria-label={`New Note in ${row.name}`}
-            data-tip="New Note Here"
-            data-testid="folder-row-new-note"
-            onClick={() => onNewNote(row.id)}
+            data-ui="menu"
+            data-event="tree.folder-row.new"
+            aria-haspopup="menu"
+            aria-expanded={menuOpen}
+            aria-label={`New in ${row.name}`}
+            data-tip="New Here"
+            data-testid="folder-row-new"
+            onClick={(event) => onNewMenu(row.id, event.currentTarget)}
           >
             <PlusIcon />
           </button>
@@ -275,7 +280,9 @@ export function NewFolderRow({
       style={depth(level)}
     >
       <TreeGuides level={level} activeGuideDepth={activeGuideDepth} />
-      <FolderIcon />
+      <span className="twisty" data-open={false} aria-hidden="true">
+        <ChevronIcon />
+      </span>
       <NameInput label="New folder name" initial="" onCommit={onCommit} onCancel={onCancel} />
     </div>
   );
@@ -350,7 +357,6 @@ function NameInput({
   );
 }
 
-const FolderIcon = () => <Icon name="folder" size={14} className="tree-icon" />;
 /** A note's, a base's or a plugin kind's icon (PEN-296). */
 function RowIcon({ row }: { readonly row: NoteRow }) {
   const registry = usePluginRegistry();

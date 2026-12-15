@@ -54,6 +54,7 @@ export function fitSymbols(element: HTMLElement, cap: number): void {
       const copy = doc.createElement('span');
       copy.className = 'pm-symbols-popover-glyph';
       copy.style.color = glyph.style.color;
+      if (glyph.dataset['box']) copy.dataset['box'] = glyph.dataset['box'];
       copy.textContent = glyph.textContent;
       return copy;
     }),

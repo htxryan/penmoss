@@ -113,13 +113,11 @@ test('one level of the tree is 12 px, rows are compact 24 px, and indent guides 
     const found = (await row.locator(part).first().boundingBox())!;
     return found.x + found.width / 2;
   };
-  // Folders indent 12 px per level; notes align with a sibling folder's twisty (VS Code style,
-  // measured by centre so the twisty's 120 ms rotation transition never skews its left edge)
-  // and also step 12 px per level.
-  expect(await centreX(systems, '.tree-icon')).toBeCloseTo(
-    (await centreX(plan, '.tree-icon')) + 12,
-    0,
-  );
+  // Folders indent 12 px per level (chevron stands in for folder icon); notes align with a
+  // sibling folder's twisty (VS Code style, measured by centre so the twisty's 120 ms rotation
+  // transition never skews its left edge) and also step 12 px per level.
+  await expect(plan.locator('.tree-icon')).toHaveCount(0);
+  await expect(systems.locator('.tree-icon')).toHaveCount(0);
   expect(await centreX(systems, '.twisty')).toBeCloseTo((await centreX(plan, '.twisty')) + 12, 0);
   expect(await centreX(foraging, '.tree-icon')).toBeCloseTo(
     (await centreX(systems, '.twisty')) + 12,

@@ -231,7 +231,7 @@ test.describe('with a notebook', () => {
   /** The notebook's row in the sidebar (its section's head). */
   const notebookRow = (page: Page) => page.locator('.sb-source > .sb-section-head').first();
 
-  test('19: a notebook’s row is New Note, New Folder and ⋯ at any width; ⋯ is the right-click menu with Rename…, New Base, New Page, Sort Order… and Trash', async ({
+  test('19: a notebook’s row is New, New Folder and ⋯ at any width; ⋯ is the right-click menu with Rename…, New Base, New Page, Sort Order… and Trash', async ({
     page,
   }) => {
     const errors = collectErrors(page);
@@ -251,7 +251,7 @@ test.describe('with a notebook', () => {
         .locator(':scope > :is(button, a)')
         .evaluateAll((all) => all.map((each) => each.getAttribute('aria-label')));
     };
-    const ROW = ['New Note in This Notebook', 'New Folder', 'More Notebook Actions'];
+    const ROW = ['New in This Notebook', 'New Folder', 'More Notebook Actions'];
     expect(await buttons()).toEqual(ROW);
     await expect(row.getByTestId('section-sync')).toBeVisible();
 
@@ -378,7 +378,7 @@ test.describe('with a notebook', () => {
         await page.keyboard.press('Home');
       }
       await folder.hover();
-      const plus = folder.getByTestId('folder-row-new-note');
+      const plus = folder.getByTestId('folder-row-new');
       await expect(plus).toBeVisible();
       const row = (await folder.boundingBox())!;
       const at = (await plus.boundingBox())!;
@@ -393,9 +393,9 @@ test.describe('with a notebook', () => {
       const head = notebookRow(page);
       await head.hover();
       const headBox = (await head.boundingBox())!;
-      const newNote = (await head.getByTestId('notebook-new-note').boundingBox())!;
-      expect(newNote.height, width).toBeCloseTo(headBox.height, 0);
-      expect(newNote.width, width).toBeCloseTo(newNote.height, 0);
+      const newBtn = (await head.getByTestId('notebook-new').boundingBox())!;
+      expect(newBtn.height, width).toBeCloseTo(headBox.height, 0);
+      expect(newBtn.width, width).toBeCloseTo(newBtn.height, 0);
       // The section title rows' tools too (one shared class, `.row-end`).
       const section = page.getByTestId('sidebar-section-quickAccess');
       const title = section.locator('.sb-section-head').first();
@@ -419,8 +419,9 @@ test.describe('with a notebook', () => {
     }
     await folder.hover();
     if (SHOTS) await folder.screenshot({ path: `${SHOTS}/window-20-folder-plus.png` });
-    // Still New Note in that folder.
-    await folder.getByTestId('folder-row-new-note').click();
+    // + opens the New menu, whose Note creates a note in that folder.
+    await folder.getByTestId('folder-row-new').click();
+    await page.getByTestId('folder-new-note').click();
     await expect(page).toHaveURL(/\/notes\/[0-9A-HJKMNP-TV-Z]{26}$/);
     expect(errors).toEqual([]);
   });

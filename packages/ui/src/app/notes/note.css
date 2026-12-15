@@ -281,22 +281,25 @@
 
 .note-body ul[data-type='taskList'] li > label {
   display: flex;
-  margin-top: 0.3em;
+  align-items: center;
+  height: 1lh;
+  margin-top: 0.15em;
 }
 
 /*
- * The checkbox is drawn here, in theme colours, so that it can look 16 px yet take clicks
- * across 24 px (WCAG 2.5.8): a transparent border widens the box, negative margins keep the
- * layout, and the inset shadow and fill paint only inside the border.
+ * The checkbox is drawn here, in theme colours, so that it matches the symbol-run checkbox
+ * (--pm-note-checkbox-size) yet takes clicks across ~24 px (WCAG 2.5.8): a transparent border
+ * widens the box, negative margins keep the layout, and the inset shadow and fill paint only
+ * inside the border.
  */
 .note-body ul[data-type='taskList'] li > label > input[type='checkbox'] {
   display: grid;
   place-content: center;
   box-sizing: border-box;
-  width: 1.5rem;
-  height: 1.5rem;
-  margin: -0.25rem;
-  border: 0.25rem solid transparent;
+  width: calc(var(--pm-note-checkbox-size) + 10px);
+  height: calc(var(--pm-note-checkbox-size) + 10px);
+  margin: -5px;
+  border: 5px solid transparent;
   border-radius: 0;
   background: var(--pm-bg) padding-box;
   box-shadow: inset 0 0 0 1.5px var(--pm-muted);
@@ -305,8 +308,8 @@
 }
 
 .note-body ul[data-type='taskList'] li > label > input[type='checkbox']::before {
-  width: 0.6rem;
-  height: 0.6rem;
+  width: calc(var(--pm-note-checkbox-size) * 0.62);
+  height: calc(var(--pm-note-checkbox-size) * 0.62);
   box-shadow: inset 1rem 1rem var(--pm-on-accent);
   clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%);
   content: '';

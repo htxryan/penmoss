@@ -59,9 +59,7 @@ test.describe('in Quanta, with a folder and a long note', () => {
   });
 
   // T65, items 2 and 3.
-  test('a folder’s row shows New Note alone on hover; a note’s row has no tooltip', async ({
-    page,
-  }) => {
+  test('a folder’s row shows New alone on hover; a note’s row has no tooltip', async ({ page }) => {
     const errors = collectErrors(page);
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('/');
@@ -71,7 +69,7 @@ test.describe('in Quanta, with a folder and a long note', () => {
     const actions = folder.locator('.row-actions');
     await expect(actions).toBeVisible();
     await expect(actions.getByRole('button')).toHaveCount(1);
-    await expect(actions.getByRole('button', { name: 'New Note in Miscellaneous' })).toBeVisible();
+    await expect(actions.getByRole('button', { name: 'New in Miscellaneous' })).toBeVisible();
     if (SHOTS) await folder.screenshot({ path: `${SHOTS}/folder-row.png` });
     // Rename and Delete stay in its menu.
     await folder.click({ button: 'right' });
@@ -91,6 +89,35 @@ test.describe('in Quanta, with a folder and a long note', () => {
       const rows = await tree(page).boundingBox();
       if (rows) await page.screenshot({ path: `${SHOTS}/note-row-hover.png`, clip: rows });
     }
+    expect(errors).toEqual([]);
+  });
+
+  test('New Tab tooltip never sticks on the empty home screen after leaving + or pressing Escape', async ({
+    page,
+  }) => {
+    const errors = collectErrors(page);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/');
+    await expect(page.getByTestId('empty-state')).toBeVisible({ timeout: 30_000 });
+    const tabNew = page.getByTestId('tab-new');
+    const tooltip = page.getByTestId('tooltip');
+
+    // Leaving + into a drag region (relatedTarget null on Mac) cancels any pending tooltip.
+    await tabNew.dispatchEvent('pointerover', { pointerType: 'mouse', bubbles: true });
+    await tabNew.dispatchEvent('pointerout', {
+      pointerType: 'mouse',
+      bubbles: true,
+      relatedTarget: null,
+    });
+    await page.waitForTimeout(1300);
+    await expect(tooltip).toBeHidden();
+
+    // Clicking + and pressing Escape returns focus to + without flashing a stray tooltip.
+    await tabNew.click();
+    await expect(page.getByRole('dialog', { name: 'New Tab' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog', { name: 'New Tab' })).toBeHidden();
+    await expect(tooltip).toBeHidden();
     expect(errors).toEqual([]);
   });
 });

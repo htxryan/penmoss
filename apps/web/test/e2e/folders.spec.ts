@@ -515,14 +515,40 @@ test('New Note on a notebook and a folder; New’s Note and Folder beside a note
   await expect(row(page, box)).toBeVisible();
   const boxLevel = Number(await row(page, box).getAttribute('aria-level'));
 
-  // A folder's hover actions start with New Note: a note in it, opened.
+  // A folder's hover + opens the dynamic New menu (Note, Base, Page…, Folder).
   await row(page, box).hover();
-  await row(page, box).getByTestId('folder-row-new-note').click();
+  await row(page, box).getByTestId('folder-row-new').click();
+  const rowNewMenu = page.getByRole('menu', { name: `New in ${box}` });
+  await expect(rowNewMenu.getByRole('menuitem')).toHaveText([
+    /^Note$/,
+    /^Base/,
+    /^Page…$/,
+    /^Folder$/,
+  ]);
+  await rowNewMenu.getByTestId('folder-new-note').click();
   await expect(page).toHaveURL(ULID);
   await expect(page.getByTestId('note-title')).toBeFocused();
   const inside = `Inside ${RUN}`;
   await page.keyboard.type(inside);
   await expect(row(page, inside)).toHaveAttribute('aria-level', String(boxLevel + 1));
+
+  // Notebook-level + also opens the dynamic New menu and creates a top-level folder.
+  const notebookHead = page.locator('.sb-source > .sb-section-head').first();
+  await notebookHead.hover();
+  await notebookHead.getByTestId('notebook-new').click();
+  const nbNewMenu = page.getByRole('menu', { name: 'New in This Notebook' });
+  await expect(nbNewMenu.getByRole('menuitem')).toHaveText([
+    /^Note$/,
+    /^Base/,
+    /^Page…$/,
+    /^Folder$/,
+  ]);
+  await nbNewMenu.getByTestId('notebook-new-folder').click();
+  const topBox = `Top Folder ${RUN}`;
+  const topInput = page.getByRole('textbox', { name: 'New folder name' });
+  await topInput.fill(topBox);
+  await topInput.press('Enter');
+  await expect(row(page, topBox)).toHaveAttribute('aria-level', '1');
 
   // The folder's menu starts with New (PEN-341): its flyout holds Note, Base (PEN-27), Page…
   // (PEN-297) and Folder, each with its icon; → opens it from the keyboard, ← closes it.
@@ -574,8 +600,9 @@ test('New Note on a notebook and a folder; New’s Note and Folder beside a note
   await page.keyboard.type(next);
   await expect(row(page, next)).toHaveAttribute('aria-level', String(boxLevel + 1));
 
-  // The notebook's New Note: a note at its top level.
-  await (await notebookAction(page, 'New Note in This Notebook')).click();
+  // The notebook's + → Note: a note at its top level.
+  await (await notebookAction(page, 'New in This Notebook')).click();
+  await page.getByTestId('notebook-new-note').click();
   await expect(page.getByTestId('note-title')).toBeFocused();
   const top = `Top ${RUN}`;
   await page.keyboard.type(top);
@@ -619,9 +646,10 @@ test("4–5, follow-up (A990): a folder's hover actions lie over its row, so hov
   const colour = await actions.evaluate((element) => getComputedStyle(element).backgroundImage);
   expect(colour).not.toBe('none');
 
-  // Still a working control: New Note (its only button since A1120) makes a note in the folder.
+  // Still a working control: + (its only button since A1120) opens New and makes a note in the folder.
   await expect(actions.getByRole('button')).toHaveCount(1);
-  await folder.getByRole('button', { name: `New Note in ${name}` }).click();
+  await folder.getByRole('button', { name: `New in ${name}` }).click();
+  await page.getByTestId('folder-new-note').click();
   await expect(page).toHaveURL(/\/notes\/[0-9A-HJKMNP-TV-Z]{26}$/);
   await expect(page.getByTestId('note-title')).toBeFocused();
   expect(errors).toEqual([]);
@@ -743,14 +771,19 @@ test.describe('in Personal, with nested folders', () => {
       (await locator.locator(part).first().boundingBox())!.x;
     const step = (await centre(work, '.twisty')) - (await centre(penmoss, '.twisty'));
     expect(step).toBeCloseTo(12, 0);
-    expect(await centre(deep, '.tree-icon')).toBeCloseTo(
-      (await centre(work, '.tree-icon')) + step,
-      0,
-    );
-    // VS Code alignment: child note's icon aligns directly with sibling folder's chevron, and notes
-    // step 12 px per depth level (depth 3 vs depth 1 = 24 px).
+    // Folder rows show only their expand/collapse chevron (no folder icon), so a sibling folder's
+    // label aligns with a sibling note's label.
+    await expect(work.locator('.tree-icon')).toHaveCount(0);
+    await expect(deep.locator('.tree-icon')).toHaveCount(0);
+    expect(await centre(deep, '.twisty')).toBeCloseTo((await centre(work, '.twisty')) + step, 0);
+    // VS Code alignment: child note's icon aligns directly with sibling folder's chevron, and its
+    // label aligns with the sibling folder's label; notes step 12 px per depth level.
     expect(await leftEdge(row(page, 'Penmoss Feedback'), '.tree-icon')).toBeCloseTo(
       await leftEdge(work, '.twisty'),
+      0,
+    );
+    expect(await leftEdge(row(page, 'Penmoss Feedback'), '.tree-label')).toBeCloseTo(
+      await leftEdge(work, '.tree-label'),
       0,
     );
     expect(await leftEdge(row(page, 'In Deep'), '.tree-icon')).toBeCloseTo(

@@ -9,15 +9,19 @@ import type { KindManifest } from '@penmoss/plugins';
 
 export function NewItemMenuItems({
   here,
+  scope = here ? 'folder' : 'notebook',
   testId,
   onNew,
 }: {
-  /** In the folder menu's New flyout (PEN-341): the kind's name alone, Page…. */
+  /** Short label under a New menu or flyout (PEN-341): the kind's name alone, Page…. */
   readonly here?: boolean;
+  /** Where the menu lives: a folder or a notebook's top level. */
+  readonly scope?: 'folder' | 'notebook';
   readonly testId: string;
   readonly onNew: (pluginId: string, kind: KindManifest) => void;
 }) {
   const registry = usePluginRegistry();
+  const folder = scope === 'folder';
   return (
     <>
       {registry.creatable().map(({ plugin, kind, key }) => {
@@ -27,7 +31,7 @@ export function NewItemMenuItems({
         const testIdOf = `${testId}-${kind.id}`;
         const choose = () => onNew(plugin.id, kind);
         // Pages' New Page… is its command (counted by its run); the rest are tracked here.
-        if (own && !here) {
+        if (own && !folder) {
           return (
             <MenuItem
               key={key}
@@ -46,7 +50,7 @@ export function NewItemMenuItems({
             icon={kind.icon}
             data-testid={testIdOf}
             data-event={
-              here
+              folder
                 ? own
                   ? 'tree.folder-menu.new-item.page'
                   : 'tree.folder-menu.new-item'
