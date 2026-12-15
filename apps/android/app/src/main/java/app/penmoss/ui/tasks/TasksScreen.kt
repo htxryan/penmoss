@@ -177,9 +177,7 @@ internal fun TasksRoute(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                if (!first.noteKey.isNullOrEmpty()) {
-                                    KeyChip(first.noteKey)
-                                }
+                                first.noteKey?.takeIf { it.isNotEmpty() }?.let { KeyChip(it) }
                                 Text(
                                     noteTitle,
                                     style = MaterialTheme.roles.listHead,
@@ -229,9 +227,9 @@ internal fun TasksRoute(
                                         maxLines = 2,
                                         overflow = TextOverflow.Ellipsis,
                                     )
-                                    if (!task.heading.isNullOrEmpty()) {
+                                    task.heading?.takeIf { it.isNotEmpty() }?.let { heading ->
                                         Text(
-                                            task.heading,
+                                            heading,
                                             style = MaterialTheme.roles.meta,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             maxLines = 1,
