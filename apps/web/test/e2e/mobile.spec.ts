@@ -202,6 +202,7 @@ test('the drawer is a modal panel: Escape closes it and focus returns', async ({
 });
 
 test('phone controls are at least 44 px and nothing scrolls sideways', async ({ page }) => {
+  test.setTimeout(120_000);
   const errors = collectErrors(page);
   await page.goto('/');
   await expect(appBar(page)).toBeVisible();

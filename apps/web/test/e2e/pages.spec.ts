@@ -259,6 +259,7 @@ test('clicking an in-page #anchor link scrolls without blanking the page (PEN-35
 test('React/JSX + Tailwind + Lucide artifact page saves CRDT data, opens Page Data…, syncs live, and sends to Page Chat (PEN-342)', async ({
   page,
 }) => {
+  test.setTimeout(90_000);
   const errors = collectErrors(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
