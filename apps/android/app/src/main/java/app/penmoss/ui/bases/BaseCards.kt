@@ -4,7 +4,7 @@ import android.graphics.BitmapFactory
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -34,7 +34,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -86,7 +88,15 @@ internal fun pictureSourceOf(view: BaseViewSpec): String = when {
  * in its shape, the view's fields, and sections when the view groups.
  */
 @Composable
-internal fun BaseCards(graph: NotebookGraph, state: BaseScreenState, reply: BaseScreenReply, view: BaseViewSpec, onOpenNote: (String) -> Unit) {
+internal fun BaseCards(
+    graph: NotebookGraph,
+    state: BaseScreenState,
+    reply: BaseScreenReply,
+    view: BaseViewSpec,
+    selected: Set<String> = emptySet(),
+    onToggleSelect: (String) -> Unit = {},
+    onOpenNote: (String) -> Unit,
+) {
     if (reply.rows.isEmpty()) {
         EmptyMessage("No notes match this view’s filter.")
         return
@@ -100,6 +110,7 @@ internal fun BaseCards(graph: NotebookGraph, state: BaseScreenState, reply: Base
     val pictures = pictureSourceOf(view) != "none"
     val grid = rememberLazyGridState()
     val rowsById = reply.rows.associateBy { it.id }
+    val selecting = selected.isNotEmpty()
     LaunchedEffect(grid, reply.next) {
         snapshotFlow { grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }
             .collect { last -> if (reply.next != null && last >= grid.layoutInfo.totalItemsCount - 12) state.more() }
@@ -116,7 +127,18 @@ internal fun BaseCards(graph: NotebookGraph, state: BaseScreenState, reply: Base
         ) {
             val card: LazyGridScope.(List<BaseQueryRow>, String) -> Unit = { rows, key ->
                 items(rows, key = { "$key-${it.id}" }) { row ->
-                    Card(graph, reply, view, row, fields, pictures) { onOpenNote(row.id) }
+                    Card(
+                        graph = graph,
+                        reply = reply,
+                        view = view,
+                        row = row,
+                        fields = fields,
+                        pictures = pictures,
+                        selected = row.id in selected,
+                        selecting = selecting,
+                        onOpen = { onOpenNote(row.id) },
+                        onToggleSelect = { onToggleSelect(row.id) },
+                    )
                 }
             }
             val groups = reply.groups
@@ -138,14 +160,37 @@ internal fun BaseCards(graph: NotebookGraph, state: BaseScreenState, reply: Base
 }
 
 @Composable
-private fun Card(graph: NotebookGraph, reply: BaseScreenReply, view: BaseViewSpec, row: BaseQueryRow, fields: List<String>, pictures: Boolean, onOpen: () -> Unit) {
+private fun Card(
+    graph: NotebookGraph,
+    reply: BaseScreenReply,
+    view: BaseViewSpec,
+    row: BaseQueryRow,
+    fields: List<String>,
+    pictures: Boolean,
+    selected: Boolean,
+    selecting: Boolean,
+    onOpen: () -> Unit,
+    onToggleSelect: () -> Unit,
+) {
     val title = rowTitle(reply, row)
+    val haptics = LocalHapticFeedback.current
+    val selectClick = trackedClick("base.bulk.select", onToggleSelect)
     Surface(
         shape = RectangleShape,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        color = if (selected) MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.25f) else MaterialTheme.colorScheme.surface,
+        border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(role = Role.Button, onClick = trackedClick("base.cards.open", onOpen))
+            // untracked: both branches invoke trackedClick
+            .combinedClickable(
+                role = Role.Button,
+                onLongClickLabel = if (selected) "Deselect" else "Select",
+                onClick = if (selecting) selectClick else trackedClick("base.cards.open", onOpen),
+                onLongClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    selectClick()
+                },
+            )
             .testTag("baseGridCard-${row.id}"),
     ) {
         Column {

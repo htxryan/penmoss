@@ -1023,12 +1023,107 @@
   color: var(--pm-muted);
 }
 .bx-gcard {
+  position: relative;
   display: flex;
   flex-direction: column;
   background: var(--pm-raised);
   border: 1px solid var(--pm-border);
   box-shadow: var(--pm-shadow-1);
   font-size: var(--pm-text-item);
+}
+
+/* Multi-select checkboxes, highlights and floating bulk bar (PEN-352). */
+.bx-sel-th,
+.bx-sel-td {
+  justify-content: center;
+  padding: 0;
+}
+.bx-selcheck {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--pm-accent);
+  cursor: pointer;
+}
+.bx-row[data-selected='true'] {
+  background: var(--pm-accent-softer);
+}
+.bx-card[data-selected='true'],
+.bx-gcard[data-selected='true'] {
+  border-color: var(--pm-accent);
+  background: var(--pm-accent-softer);
+}
+.bx-card-sel {
+  position: absolute;
+  top: 7px;
+  left: 7px;
+  z-index: 2;
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--pm-accent);
+  cursor: pointer;
+  opacity: 0;
+}
+.bx-card:hover .bx-card-sel,
+.bx-gcard:hover .bx-card-sel,
+.bx-card-sel:focus-visible,
+.bx-card[data-selecting='true'] .bx-card-sel,
+.bx-gcard[data-selecting='true'] .bx-card-sel,
+.bx-card[data-selected='true'] .bx-card-sel,
+.bx-gcard[data-selected='true'] .bx-card-sel {
+  opacity: 1;
+}
+.bx-card:hover .bx-cardtitle,
+.bx-card[data-selecting='true'] .bx-cardtitle,
+.bx-card[data-selected='true'] .bx-cardtitle {
+  padding-left: 22px;
+}
+.bx-bulkbar {
+  position: fixed;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 50;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100vw - 2rem);
+  padding: 8px 12px;
+  border: 1px solid var(--pm-border);
+  background: var(--pm-raised);
+  box-shadow: var(--pm-shadow);
+}
+.bx-bulkcount {
+  padding: 0 4px;
+  white-space: nowrap;
+}
+.bx-bulksep {
+  width: 1px;
+  height: 18px;
+  background: var(--pm-border-soft);
+}
+.bx-bulkprop {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.bx-bulkfield {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.bx-bulkcheck {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+.bx-bulkchoices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 .bx-picture {
   aspect-ratio: var(--bx-shape, 0.667);

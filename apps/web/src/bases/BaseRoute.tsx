@@ -65,7 +65,9 @@ import { useWorkspace, useWorkspaceState } from '../workspace/hooks';
 import { folderTreeOf, useFolderTree } from '../workspace/tree';
 import { BaseColumns } from './BasePanel';
 import { BoardView } from './BoardView';
+import { BulkBar } from './BulkBar';
 import { CardsView } from './CardsView';
+import { useBaseSelection } from './selection';
 import { type BuilderContext, useOpenBase } from './model';
 import { fillNewNote } from './new-note';
 import { BasePopover, PopRow } from './Popover';
@@ -186,6 +188,12 @@ function BasePage({
   );
   const titles = useMemo(() => new Map(list.map((entry) => [entry.id, entry.title])), [list]);
   const titleOf = (noteId: string) => displayTitle(titles.get(noteId) ?? '');
+  const orderedIds = useMemo(() => {
+    if (!result) return [];
+    if (result.groups) return result.groups.flatMap((group) => group.rows.map((r) => r.file.id));
+    return result.rows.map((r) => r.file.id);
+  }, [result]);
+  const selection = useBaseSelection(orderedIds, `${id}:${view?.name ?? ''}`);
 
   const saveCell = (noteId: string, name: string, value: PropertyValue, type: PropertyType) => {
     if (isChoiceType(type)) workspace.addPropertyOptions(name, optionValuesOf(value));
@@ -260,6 +268,10 @@ function BasePage({
       return;
     }
     saveCell(fileId, name, value, schema[name]?.type ?? 'other');
+  };
+
+  const moveCards = (fileIds: readonly string[], lane: Lane) => {
+    for (const fileId of fileIds) moveCard(fileId, lane);
   };
 
   // New Note in a Board's lane: with the lane's value, or in the lane's folder.
@@ -566,6 +578,7 @@ function BasePage({
             onSave={saveCell}
             onCreateOption={(name, value) => workspace.addPropertyOptions(name, [value])}
             onEditOptions={setEditingOptions}
+            selection={selection}
           />
         ) : result && view.type === 'kanban' ? (
           <BoardView
@@ -576,12 +589,14 @@ function BasePage({
             schema={schema}
             titleOf={titleOf}
             onMove={moveCard}
+            onMoveMany={moveCards}
             onNewNote={newNoteIn}
             onOpenInTab={(fileId) => {
               if (tabs) tabs.open(notePath(fileId), false);
               else navigate(notePath(fileId));
             }}
             onChooseLanes={() => setTool('view')}
+            selection={selection}
           />
         ) : result && view.type === 'cards' ? (
           <CardsView
@@ -591,8 +606,16 @@ function BasePage({
             properties={properties}
             schema={schema}
             titleOf={titleOf}
+            selection={selection}
           />
         ) : null}
+        <BulkBar
+          selectedIds={selection.ids}
+          properties={properties}
+          schema={schema}
+          titleOf={titleOf}
+          onClear={selection.clear}
+        />
       </section>
       {editingOptions && isChoiceType(schema[editingOptions]?.type) ? (
         <EditOptions

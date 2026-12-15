@@ -123,6 +123,23 @@ internal class BaseScreenState(
         }
     }
 
+    /** Several rows' property values updated at once (PEN-352). */
+    fun setCells(noteIds: List<String>, name: String, values: Map<String, JsonElement>, done: String) {
+        scope.launch {
+            try {
+                for (noteId in noteIds) {
+                    val value = values[noteId] ?: continue
+                    graph.api.setBaseCell(noteId, name, value)
+                }
+                load()
+                graph.sync.requestSync()
+                say(Said(done, SnackbarTone.Done))
+            } catch (error: Exception) {
+                say(Said("Couldn’t change $name: ${failed(error).removeSuffix(".")}.", SnackbarTone.Error))
+            }
+        }
+    }
+
     /** A Board's card moved to the lane whose key is [lane]. */
     fun moveCard(noteId: String, lane: JsonElement) {
         scope.launch {
@@ -130,6 +147,22 @@ internal class BaseScreenState(
                 graph.api.moveBaseCard(baseId, shown, noteId, lane)
                 load()
                 graph.sync.requestSync()
+            } catch (error: Exception) {
+                say(Said(failed(error), SnackbarTone.Error))
+            }
+        }
+    }
+
+    /** Several Board cards moved to the lane whose key is [lane] (PEN-352). */
+    fun moveCards(noteIds: List<String>, lane: JsonElement, done: String? = null) {
+        scope.launch {
+            try {
+                for (noteId in noteIds) {
+                    graph.api.moveBaseCard(baseId, shown, noteId, lane)
+                }
+                load()
+                graph.sync.requestSync()
+                done?.let { say(Said(it, SnackbarTone.Done)) }
             } catch (error: Exception) {
                 say(Said(failed(error), SnackbarTone.Error))
             }
