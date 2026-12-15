@@ -90,7 +90,11 @@ export function ExtensionOptions() {
           <SettingRow
             setting="extension-backend"
             label="Connection"
-            help={backend.label}
+            help={
+              backend.kind === 'mac' && backend.macVersion
+                ? `${backend.label} · Penmoss ${backend.macVersion}`
+                : backend.label
+            }
             testId="extension-connection-row"
           />
           {relaySignedIn ? (

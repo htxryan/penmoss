@@ -7,6 +7,7 @@ import { basename, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import type { Io, MeaningIo, StdioIo } from './io';
 import { nodeAnalytics, type NodeAnalyticsOptions } from './node-analytics';
+import { nodeNativeHostHandler, stdinByteChunks, writeStdoutBytes } from './node-native-host';
 import { nodeNotebooks } from './node-notebooks';
 import { childEnv } from './token-store';
 import { penmossHome } from '@penmoss/core/node/home';
@@ -31,6 +32,8 @@ export function nodeIo(
 ): Io {
   selfCommand = options.self ?? null;
   const env = process.env;
+  const analytics = nodeAnalytics({ ...options.analytics, env });
+  const home = penmossHome(env);
   return {
     env,
     stdin: { isTTY: process.stdin.isTTY === true, read: readStdin },
@@ -44,18 +47,30 @@ export function nodeIo(
     fileSize: async (path) => (await stat(path)).size,
     readFolder,
     stdio: nodeStdio(),
-    analytics: nodeAnalytics({ ...options.analytics, env }),
+    analytics,
     ...(options.meaning ? { meaning: options.meaning } : {}),
     notebooks: nodeNotebooks({
       ...(options.meaning ? { meaning: options.meaning } : {}),
       ...(options.shippedPlugins ? { shippedPlugins: options.shippedPlugins } : {}),
       ...(options.previewPage ? { previewPage: options.previewPage } : {}),
       terminal: terminalAvailable,
-      home: penmossHome(env),
+      home,
       env,
       platform: process.platform,
       ...(process.getuid ? { uid: process.getuid() } : {}),
     }),
+    nativeHost: {
+      input: stdinByteChunks,
+      write: writeStdoutBytes,
+      handler: nodeNativeHostHandler({
+        home,
+        env,
+        platform: process.platform,
+        ...(process.getuid ? { uid: process.getuid() } : {}),
+        openUrl,
+        analytics,
+      }),
+    },
   };
 }
 

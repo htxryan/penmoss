@@ -5,6 +5,7 @@ import { ShortcutsSettings } from '../commands/ShortcutsSettings';
 import { desktop, onRelay } from '../desktop/bridge';
 import { availableSections } from './settings-sections';
 import { ThisBrowserSettings } from '../relay/ThisBrowserSettings';
+import { BrowserExtensionSettings } from '../extension/BrowserExtensionSettings';
 import { addressOf, appPath } from '../address';
 import { JournalSettings } from '../journal/JournalSettings';
 import { QuickCaptureSettings } from '../journal/QuickCaptureSettings';
@@ -255,5 +256,7 @@ function SectionContent({
       return item === 'data' ? <AnalyticsData /> : <PrivacySettings />;
     case 'this-browser':
       return <ThisBrowserSettings />;
+    case 'browser-extension':
+      return <BrowserExtensionSettings />;
   }
 }
