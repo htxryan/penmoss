@@ -52,9 +52,11 @@ export const isInstallFile = (pathname: string): boolean =>
 const isShippedPluginFile = (pathname: string): boolean =>
   /^\/app\/plugins\/[a-z0-9-]+\/[A-Za-z0-9_./-]+$/.test(pathname) && !pathname.includes('..');
 
-/** Whether `next`, from a sign-in, is a place in the app to come back to. */
+/** Whether `next`, from a sign-in, is a place in the app to come back to (preserving query and #fragment, PEN-351). */
 export const isAppPath = (next: unknown): next is string =>
-  typeof next === 'string' && /^\/app\/[A-Za-z0-9/_.-]*$/.test(next) && !next.includes('..');
+  typeof next === 'string' &&
+  /^\/app\/[A-Za-z0-9/_.-]*(?:\?[A-Za-z0-9_=&.%+-]*)?(?:#[A-Za-z0-9_.\-~%+-]*)?$/.test(next) &&
+  !next.includes('..');
 
 const HEADERS = {
   'x-content-type-options': 'nosniff',
@@ -381,8 +383,9 @@ export async function appRoute(
   if (!owner) {
     if (!(await storeOf(env).summary())) return notSetUp();
     // A file the page asks for, signed out: nothing to come back to.
-    const back = isAppPath(url.pathname) && !url.pathname.startsWith('/app/assets/');
-    const location = `/sign-in?next=${encodeURIComponent(back ? url.pathname : APP_HOME)}`;
+    const backTarget = url.pathname + url.search;
+    const back = isAppPath(backTarget) && !url.pathname.startsWith('/app/assets/');
+    const location = `/sign-in?next=${encodeURIComponent(back ? backTarget : APP_HOME)}`;
     return new Response(null, {
       status: 302,
       headers: { location, 'cache-control': 'no-store' },

@@ -25,6 +25,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { credentialsOf, keepApp, readApp, summaryOf, type AppSummary, type StoredApp } from './app';
 import { placeKey, readBasics, readConfig, sameLogin, type RelaySettings } from './config';
 import { iconResponse } from './icon';
+import { wellKnownResponse } from './well-known';
 import { AppTokens, type OwnerToken } from './github-auth';
 import { branchesOf, type Answer, type GitHubCall } from './github-api';
 import { namedIn, placesOf, readNotebookList, writeNotebookList } from './notebook-list';
@@ -403,7 +404,12 @@ function oauth(env: Env, request: Request): OAuthProvider<Env> {
 
 export default {
   fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
-    const icon = request.method === 'GET' ? iconResponse(new URL(request.url).pathname) : null;
+    const pathname = new URL(request.url).pathname;
+    if (request.method === 'GET' || request.method === 'HEAD') {
+      const wellKnown = wellKnownResponse(pathname, env);
+      if (wellKnown) return Promise.resolve(wellKnown);
+    }
+    const icon = request.method === 'GET' ? iconResponse(pathname) : null;
     if (icon) return Promise.resolve(icon);
     return oauth(env, request).fetch(request, env, ctx);
   },

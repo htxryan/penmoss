@@ -178,6 +178,19 @@ class GitNotebookHub(
         graph(localId).changeSetting(key, value)
     }
 
+    /** The notebook's configured Relay URL origin (`relay.url`), or null (PEN-354). */
+    fun relayUrl(localId: String): String? =
+        graph(localId).settings.value.settings.relayUrl
+
+    /** Sets or clears a notebook's Relay URL (`relay.url`, PEN-354). */
+    fun setRelayUrl(localId: String, value: String?) {
+        val normalized = value?.let(app.penmoss.engine.notes.DeepLinks::normalizeRelayUrl)
+        graph(localId).changeSetting(
+            app.penmoss.engine.settings.SettingKeys.RELAY_URL,
+            normalized?.let { kotlinx.serialization.json.JsonPrimitive(it) },
+        )
+    }
+
     private val sources = ConcurrentHashMap<String, GitSource>()
 
     internal val statusMap = MutableStateFlow<Map<String, GitEngineStatus>>(emptyMap())

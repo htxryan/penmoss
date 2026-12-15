@@ -318,6 +318,15 @@
       }
     },
     {
+      "id": "note.openInBrowser",
+      "title": "Open in Browser",
+      "area": "Note",
+      "scope": "global",
+      "android": {
+        "elsewhere": "A note's, base's or page's ⋮ menu: Open in Browser when the notebook has a Relay URL configured (PEN-354)"
+      }
+    },
+    {
       "id": "note.pinQuickAccess",
       "title": "Pin or Unpin from Quick Access",
       "area": "Note",

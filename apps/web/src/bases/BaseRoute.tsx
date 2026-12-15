@@ -45,6 +45,8 @@ import { createPortal } from 'react-dom';
 import { useCommand, useCommands } from '../commands/hooks';
 import { EditOptionsDialog } from '../notes/EditOptions';
 import { COPIED_AGENT_REFERENCE, useCopyAgentReference } from '../notes/agent-reference';
+import { useOpenInBrowser } from '../notes/open-in-browser';
+import { OpenInAppButton } from '../relay/OpenInAppButton';
 import { useNoteList, useNotes } from '../notes/hooks';
 import { useQuickAccess } from '../notes/quick-access';
 import { navigate, notePath } from '../router';
@@ -306,6 +308,7 @@ function BasePage({
     () => quickAccess.canChange,
   );
   useCommand('note.openInNewWindow', () => openNoteWindow(id));
+  const canOpenInBrowser = useOpenInBrowser(id);
 
   const commands = useCommands();
   const runCommand = (command: string) => commands.run(command);
@@ -314,6 +317,7 @@ function BasePage({
   const pinned = quickAccess.ids.includes(id);
   const actions = (
     <div className="note-actions" data-testid="base-actions">
+      <OpenInAppButton id={id} />
       <Menu
         label="Base Actions"
         icon="more"
@@ -376,6 +380,15 @@ function BasePage({
         >
           Open in New Window
         </MenuItem>
+        {canOpenInBrowser ? (
+          <MenuItem
+            icon="globe"
+            data-command="note.openInBrowser"
+            onClick={() => runCommand('note.openInBrowser')}
+          >
+            Open in Browser
+          </MenuItem>
+        ) : null}
         <MenuItem icon="folder" data-command="note.move" onClick={() => runCommand('note.move')}>
           Move to Folder…
         </MenuItem>

@@ -67,6 +67,7 @@
     "./clip": "./src/clip.ts",
     "./clip-guard": "./src/clip-guard.ts",
     "./public-address": "./src/public-address.ts",
+    "./penmoss-links": "./src/penmoss-links.ts",
     "./block-picture": "./src/block-picture.ts"
   },
   "scripts": {

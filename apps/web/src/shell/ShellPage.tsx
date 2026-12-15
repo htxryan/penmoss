@@ -1,6 +1,6 @@
 import { lazy, Suspense } from 'react';
 import { NoteRoute } from '../notes/NoteRoute';
-import { linkHandler, type Route } from '../router';
+import { linkHandler, useLocation, type Route } from '../router';
 import { tagSearch } from '../search/show-tag';
 import { SourceScopeOr } from '../sources/context';
 import { useSourcesRegistry, useSourcesState } from '../sources/hooks';
@@ -40,12 +40,14 @@ export function ShellPage({
 }) {
   const sourcesRegistry = useSourcesRegistry();
   const sourcesState = useSourcesState();
+  const location = useLocation();
+  const fragment = location.hash ? location.hash.slice(1) : null;
   const graphNote = route.name === 'graph' ? params.get('note') : null;
   if (route.name === 'note') {
     return (
       <NoteSourceScope key={`${pageKey}:${route.id}`} id={route.id}>
         <TitleBarLead.Provider value={titleNav ? <TitleNav /> : null}>
-          <NoteRoute id={route.id} heading={params.get('heading')} />
+          <NoteRoute id={route.id} heading={params.get('heading')} fragment={fragment} />
         </TitleBarLead.Provider>
       </NoteSourceScope>
     );

@@ -54,6 +54,8 @@ internal fun NoteMenu(
     openComments: Int? = null,
     /** Copy Agent Reference (T52 item 4), in the copies; none offered when null (no note yet). */
     onCopyAgentReference: (() -> Unit)? = null,
+    /** Open in Browser via Relay (PEN-354); hidden when null (no Relay URL configured). */
+    onOpenInBrowser: (() -> Unit)? = null,
 ) {
     Box {
         TipIconButton(Icons.Default.MoreVert, "Note Actions", onClick = trackedClick("note.actions.open") { onOpen(true) }, modifier = Modifier.testTag("noteMore"))
@@ -104,6 +106,9 @@ internal fun NoteMenu(
                     event = if (pinned) "note.menu.quick-access.unpin" else "note.menu.quick-access.pin",
                     action = onPin,
                 )
+            }
+            if (onOpenInBrowser != null) {
+                NoteMenuItem("Open in Browser", "noteOpenInBrowser", true, close, event = "note.menu.open-in-browser", action = onOpenInBrowser)
             }
             NoteMenuItem("Move to Folder…", "noteMove", canMove, close, event = "note.menu.move", action = onMove)
             NoteMenuItem("Move to Trash", "noteTrash", ready, close, event = "note.menu.trash", action = onTrash)

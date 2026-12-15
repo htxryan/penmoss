@@ -7,6 +7,7 @@
  * Every platform's host runs this same code; only what a `ui.*` call does is the platform's
  * ([UiActions]).
  */
+import { parseDeepLinkUrl } from '@penmoss/core/penmoss-links';
 import { FrameError, type Handler, type StartedFrame } from '@penmoss/plugin-runner/host';
 import {
   deleteItemFile,
@@ -127,7 +128,9 @@ export function uiHandlers(ui: UiActions): Record<string, Handler> {
       } catch {
         throw new FrameError('bad_request', 'Only web links open');
       }
-      if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:')
+      const isPenmossNote =
+        parsed.protocol === 'penmoss:' && parseDeepLinkUrl(url)?.kind === 'note';
+      if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:' && !isPenmossNote)
         throw new FrameError('bad_request', 'Only web links open');
       if (url.length > MAX_LINK) throw new FrameError('bad_request', 'That link is too long');
       ui.openLink(url);

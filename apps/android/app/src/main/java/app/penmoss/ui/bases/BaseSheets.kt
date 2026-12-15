@@ -218,6 +218,9 @@ private fun ActionsSheet(
     say: (Said) -> Unit,
 ) {
     val settings by graph.device.settings.collectAsStateWithLifecycle()
+    val notebookSettings by graph.settings.collectAsStateWithLifecycle()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val relayUrl = notebookSettings.settings.relayUrl
     val pinned = state.baseId in settings.settings.quickAccess
     val tracked = rememberTrackedDialog("baseActions")
     val then = { next: BaseSheet? -> tracked.done { onSheet(next) }() }
@@ -239,6 +242,16 @@ private fun ActionsSheet(
                 then(null)
                 onCopyAgentReference()
             })
+            if (relayUrl != null) {
+                SheetAction("Open in Browser", "baseActionOpenInBrowser", "note.menu.open-in-browser", {
+                    then(null)
+                    app.penmoss.editor.EditorWebView.openExternally(
+                        context,
+                        android.net.Uri.parse(app.penmoss.engine.notes.DeepLinks.relayNoteUrl(relayUrl, state.baseId)),
+                        forceBrowser = true,
+                    )
+                })
+            }
             SheetAction("Move to Folder…", "baseActionMove", "note.menu.move", { then(BaseSheet.MoveBase) })
             SheetAction("View Metadata", "baseActionInfo", "note.menu.metadata", { then(BaseSheet.Info) })
             SheetAction("Comments", "baseActionComments", "note.menu.comments", { then(BaseSheet.Comments) })

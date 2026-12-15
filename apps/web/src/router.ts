@@ -88,6 +88,7 @@ export const settingsPath = (section: SettingsSection) => `/settings/${section}`
 export interface RouteLocation {
   readonly pathname: string;
   readonly search: string;
+  readonly hash?: string;
 }
 
 const NOTE_PATH = /^\/notes\/([^/]+)\/?$/;
@@ -166,17 +167,23 @@ export const isNoteWindowPath = (pathname: string): boolean =>
  * window path with the same query; null for anything else, which the main window shows.
  */
 export function inWindowPath(path: string): string | null {
-  const [pathname = '', query] = splitPath(path);
+  const [pathname = '', query, hash] = splitPath(path);
   const route = parseRoute(pathname);
   if (route.name === 'window') return path;
   if (route.name !== 'note') return null;
   const base = noteWindowPath(route.id);
-  return query === undefined ? base : `${base}?${query}`;
+  const withQuery = query === undefined ? base : `${base}?${query}`;
+  return hash === undefined ? withQuery : `${withQuery}#${hash}`;
 }
 
-function splitPath(path: string): [string, string | undefined] {
-  const at = path.indexOf('?');
-  return at === -1 ? [path, undefined] : [path.slice(0, at), path.slice(at + 1)];
+function splitPath(path: string): [string, string | undefined, string | undefined] {
+  const hashAt = path.indexOf('#');
+  const beforeHash = hashAt === -1 ? path : path.slice(0, hashAt);
+  const hash = hashAt === -1 ? undefined : path.slice(hashAt + 1);
+  const queryAt = beforeHash.indexOf('?');
+  return queryAt === -1
+    ? [beforeHash, undefined, hash]
+    : [beforeHash.slice(0, queryAt), beforeHash.slice(queryAt + 1), hash];
 }
 
 /**
@@ -360,20 +367,24 @@ export function useHistoryPlace(): HistoryPlace {
 
 function subscribe(onChange: () => void): () => void {
   window.addEventListener('popstate', onChange);
+  window.addEventListener('hashchange', onChange);
   navigated.add(onChange);
   return () => {
     window.removeEventListener('popstate', onChange);
+    window.removeEventListener('hashchange', onChange);
     navigated.delete(onChange);
   };
 }
 
-const ROOT: RouteLocation = { pathname: '/', search: '' };
+const ROOT: RouteLocation = { pathname: '/', search: '', hash: '' };
 let cached: RouteLocation = ROOT;
 
 function snapshot(): RouteLocation {
-  const { search } = window.location;
+  const { search, hash } = window.location;
   const pathname = appPath();
-  if (cached.pathname !== pathname || cached.search !== search) cached = { pathname, search };
+  if (cached.pathname !== pathname || cached.search !== search || cached.hash !== hash) {
+    cached = { pathname, search, hash };
+  }
   return cached;
 }
 

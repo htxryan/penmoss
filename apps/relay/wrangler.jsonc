@@ -54,7 +54,10 @@
     "penmoss": {
       "name": "penmoss-relay",
       "workers_dev": false,
-      "routes": [{ "pattern": "mcp.penmoss.app", "custom_domain": true }],
+      "routes": [
+        { "pattern": "mcp.penmoss.app", "custom_domain": true },
+        { "pattern": "app.penmoss.app", "custom_domain": true },
+      ],
       "durable_objects": {
         "bindings": [{ "name": "NOTEBOOK", "class_name": "RelayNotebook" }],
       },

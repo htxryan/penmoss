@@ -34,6 +34,8 @@ data class NoteActions(
     val pinQuickAccess: (() -> Unit)? = null,
     /** Copy Agent Reference (T52 item 4); null until the note is held (a new note not made yet). */
     val copyAgentReference: (() -> Unit)? = null,
+    /** Open in Browser via Relay (PEN-354); null when the notebook has no Relay URL set. */
+    val openInBrowser: (() -> Unit)? = null,
     /** Add Note Comment (T52 item 5): the Comments tab, with a thread on the note as a whole. */
     val addNoteComment: () -> Unit = {},
 )
@@ -117,6 +119,9 @@ internal fun NoteCommandSet(
     RegisterCommand("note.addNoteComment", enabled = { canEdit }) { actions.addNoteComment() }
     RegisterCommand("note.copyAgentReference", enabled = { actions.copyAgentReference != null }) {
         actions.copyAgentReference?.invoke()
+    }
+    RegisterCommand("note.openInBrowser", enabled = { actions.openInBrowser != null }) {
+        actions.openInBrowser?.invoke()
     }
     RegisterCommand("journal.previous", enabled = { period != null }) {
         period?.let { actions.openPeriodic(it.kind, it.prev.date) }

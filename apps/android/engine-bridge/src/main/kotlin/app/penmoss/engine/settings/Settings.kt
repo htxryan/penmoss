@@ -53,6 +53,9 @@ object SettingKeys {
     /** Whether New Base opens the guided steps (PEN-274): on unless `false`. */
     const val GUIDED_NEW_BASE = "bases.guided"
 
+    /** A notebook's configured Relay URL origin (`https://app.penmoss.app`, PEN-354). */
+    const val RELAY_URL = "relay.url"
+
     /** A custom theme, validated by the server, is sent under this prefix and its id. */
     const val CUSTOM_THEME_PREFIX = "theme.custom."
 
@@ -217,6 +220,10 @@ data class Settings(val values: JsonObject = JsonObject(emptyMap())) {
     /** Whether New Base opens the guided steps (PEN-274): on unless `false`, as core's `guidedNewBaseOf`. */
     val guidedNewBase: Boolean
         get() = (values[SettingKeys.GUIDED_NEW_BASE] as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull != false
+
+    /** The notebook's configured Relay URL origin (`https://app.penmoss.app`), or null (PEN-354). */
+    val relayUrl: String?
+        get() = app.penmoss.engine.notes.DeepLinks.normalizeRelayUrl(values[SettingKeys.RELAY_URL]?.stringOrNull)
 
     /** Whether the Display shortcut [key] shows (A576): only `false` hides one, as core's `sidebarShows`. */
     fun shows(key: String): Boolean {

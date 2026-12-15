@@ -87,6 +87,8 @@ object AndroidCommands {
         "app.tags" to Coverage.Native(ANYWHERE),
         // T45 (D37, A710): note windows are the Mac app's and the web's; a phone has one screen.
         "note.openInNewWindow" to Coverage.NotHere("A phone shows one screen at a time (PL7): Android's split screen and Recents already put Penmoss beside another app, and a note opened from a link opens on its own screen with Back (T45, D37)."),
+        // PEN-354: open the current note, base or page in the notebook's configured Relay browser app.
+        "note.openInBrowser" to Coverage.Native(NOTE),
         "window.back" to Coverage.NotHere("A note window's (T45): the phone's own Back goes back from a note to the one before it."),
         "window.forward" to Coverage.NotHere("A note window's (T45): a phone's screens have no Forward; Switch to a recent note (Ctrl+E) returns to a note left behind."),
         // T46 (D38, A720): pinning a window above other apps is the Mac app's.

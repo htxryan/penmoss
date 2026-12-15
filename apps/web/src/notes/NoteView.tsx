@@ -27,7 +27,9 @@ import {
 } from 'react';
 import { useCommand, useKeys } from '../commands/hooks';
 import { Kbd } from '../commands/Kbd';
-import { navigate, notePath } from '../router';
+import { navigate, notePath, openIntent, openPath } from '../router';
+import { resolveInAppLink } from './in-app-link';
+import { useOpenInBrowser } from './open-in-browser';
 import { PinnedMetadata, StatusBar } from './NoteInfo';
 import { useNoteMetadataSettings } from './metadata-state';
 import { CommentPopover, type FloatingComment } from './CommentPopover';
@@ -603,6 +605,7 @@ export function NoteView({
   );
   // T45 (A710): always a new window, so several can show this note.
   useCommand('note.openInNewWindow', () => openNoteWindow(id));
+  const canOpenInBrowser = useOpenInBrowser(id);
 
   const onTitleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.nativeEvent.isComposing) return;
@@ -649,9 +652,15 @@ export function NoteView({
       >
         {/* Below 700 px the top bar hides: the app bar carries its actions (a note window's pin). */}
         {actions}
-        <NoteActions source={showSource} tab={shownTab} pinned={pinned} />
+        <NoteActions
+          source={showSource}
+          tab={shownTab}
+          pinned={pinned}
+          canOpenInBrowser={canOpenInBrowser}
+        />
       </AppBar>
       <NoteTopBar
+        id={id}
         lead={lead}
         nav={nav}
         sourceCrumb={sourceCrumb}
@@ -662,6 +671,7 @@ export function NoteView({
         shownTab={shownTab}
         pinned={pinned}
         fullWidth={fullWidth}
+        canOpenInBrowser={canOpenInBrowser}
       />
       {error ? (
         <p className="error" role="alert">
@@ -845,6 +855,18 @@ export function NoteView({
               className="note-body"
               data-testid="note-body"
               onClick={(event) => {
+                const anchor = (event.target as Element | null)?.closest?.('a[href]');
+                const href = anchor?.getAttribute('href');
+                if (href) {
+                  const target = resolveInAppLink(href, openSources.all);
+                  if (target) {
+                    const intent = openIntent(event) ?? 'current';
+                    event.preventDefault();
+                    event.stopPropagation();
+                    openPath(target, intent);
+                    return;
+                  }
+                }
                 // ⌘-click (Ctrl-click) on an inline #tag shows the notes with it in Search (T18;
                 // finding 9 of Ryan's review of #192).
                 if (!(event.metaKey || event.ctrlKey)) return;

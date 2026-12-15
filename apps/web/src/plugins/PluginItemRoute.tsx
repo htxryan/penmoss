@@ -30,6 +30,8 @@ import {
 import { createPortal } from 'react-dom';
 import { useCommand, useCommands } from '../commands/hooks';
 import { COPIED_AGENT_REFERENCE, useCopyAgentReference } from '../notes/agent-reference';
+import { useOpenInBrowser } from '../notes/open-in-browser';
+import { OpenInAppButton } from '../relay/OpenInAppButton';
 import { useNotes } from '../notes/hooks';
 import type { OpenNote } from '../notes/open-note';
 import { useQuickAccess } from '../notes/quick-access';
@@ -140,7 +142,15 @@ function aKind(name: string): string {
   return /^[aeiou]/.test(lower) ? `an ${lower}` : `a ${lower}`;
 }
 
-export function PluginItemRoute({ id, kind }: { readonly id: string; readonly kind: string }) {
+export function PluginItemRoute({
+  id,
+  kind,
+  fragment = null,
+}: {
+  readonly id: string;
+  readonly kind: string;
+  readonly fragment?: string | null;
+}) {
   const registry = usePluginRegistry();
   const info = registry.kind(kind);
   const open = useOpenItem(id);
@@ -171,7 +181,15 @@ export function PluginItemRoute({ id, kind }: { readonly id: string; readonly ki
       onView={setView}
     >
       {info.on ? (
-        <ItemViewer id={id} info={info} open={open} title={title} panelRef={panelRef} view={view} />
+        <ItemViewer
+          id={id}
+          info={info}
+          open={open}
+          title={title}
+          panelRef={panelRef}
+          view={view}
+          fragment={fragment}
+        />
       ) : (
         <PluginOff info={info} title={title} />
       )}
@@ -187,6 +205,7 @@ function ItemViewer({
   title,
   panelRef,
   view,
+  fragment,
 }: {
   readonly id: string;
   readonly info: KindInfo;
@@ -194,6 +213,7 @@ function ItemViewer({
   readonly title: string;
   readonly panelRef: { current: ItemPanelControl | null };
   readonly view: string | undefined;
+  readonly fragment: string | null;
 }) {
   const registry = usePluginRegistry();
   const plugin = registry.get(info.pluginId);
@@ -207,6 +227,7 @@ function ItemViewer({
         title={displayTitle(title)}
         panel={panelRef}
         {...(view ? { view } : {})}
+        {...(fragment ? { fragment } : {})}
       />
     </div>
   );
@@ -316,12 +337,14 @@ function ItemPage({
     () => quickAccess.canChange,
   );
   useCommand('note.openInNewWindow', () => openNoteWindow(id));
+  const canOpenInBrowser = useOpenInBrowser(id);
   const commands = useCommands();
   const run = (command: string) => commands.run(command);
   const stripEnd = useStripEnd();
   const pinned = quickAccess.ids.includes(id);
   const actions = (
     <div className="note-actions" data-testid="plugin-item-actions">
+      <OpenInAppButton id={id} />
       <Menu
         label={`${info.name} Actions`}
         icon="more"
@@ -376,6 +399,15 @@ function ItemPage({
         >
           Open in New Window
         </MenuItem>
+        {canOpenInBrowser ? (
+          <MenuItem
+            icon="globe"
+            data-command="note.openInBrowser"
+            onClick={() => run('note.openInBrowser')}
+          >
+            Open in Browser
+          </MenuItem>
+        ) : null}
         <MenuItem icon="folder" data-command="note.move" onClick={() => run('note.move')}>
           Move to Folder…
         </MenuItem>

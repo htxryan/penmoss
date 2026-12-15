@@ -149,6 +149,8 @@ const APP_COMMANDS: readonly CommandDefinition[] = [
   global('note.openInNewWindow', 'Open in New Window', 'Note', [
     applePlatformOr('Mod+Alt+O', 'Alt+O'),
   ]),
+  // PEN-354: open the current note, base or page in the notebook's configured Relay browser app.
+  global('note.openInBrowser', 'Open in Browser', 'Note'),
   // T51 (A946): the open note in Quick Access (the menu bar icon, the sidebar, Android's Home),
   // or out of it. No default keys.
   global('note.pinQuickAccess', 'Pin or Unpin from Quick Access', 'Note'),

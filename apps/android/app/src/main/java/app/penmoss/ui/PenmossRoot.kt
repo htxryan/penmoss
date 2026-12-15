@@ -95,8 +95,13 @@ private fun Screens(graph: NotebookGraph, deepLinks: DeepLinkInbox) {
     val linked by deepLinks.note.collectAsStateWithLifecycle()
     LaunchedEffect(linked) {
         val id = linked ?: return@LaunchedEffect
+        val fragment = deepLinks.fragmentOf(id)
         val front = nav.currentBackStackEntry
-        if (!(front?.destination?.route == NOTE_ROUTE && front.arguments?.getString("id") == id)) nav.navigate("note/$id")
+        if (fragment != null) {
+            root.openNoteAt(id, fragment)
+        } else if (!(front?.destination?.route == NOTE_ROUTE && front.arguments?.getString("id") == id)) {
+            nav.navigate("note/$id")
+        }
         deepLinks.opened(id)
     }
     RootNotices(root)

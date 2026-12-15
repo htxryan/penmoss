@@ -262,6 +262,9 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
     ],
   }),
   // Plugins (PEN-296): Pages' row, in every notebook.
+  at('git-notebooks')('Relay URL', {
+    aliases: ['relay', 'open in browser', 'browser', 'app.penmoss.app', 'mcp.penmoss.app'],
+  }),
   at('plugins')('Pages', {
     help: 'Small web apps in your notebook, made with your agents',
     aliases: ['plugins', 'plug-ins', 'extensions', 'web app', 'artifact', 'page', 'turn off'],

@@ -11,7 +11,8 @@ import {
 } from '@penmoss/plugins';
 import { useEffect, useRef, useState } from 'react';
 import type * as Y from '@y/y';
-import { useSource } from '../../sources/hooks';
+import { useAllSources, useSource } from '../../sources/hooks';
+import { resolveInAppLink } from '../../notes/in-app-link';
 import { PageAccessPrompt } from '../PageAccessDialog';
 import { webPageData } from '../page-data';
 import { plugins } from '../service';
@@ -38,6 +39,7 @@ export function PluginFrame({
   title,
   panel,
   view,
+  fragment,
   testId = 'plugin-frame',
 }: {
   readonly plugin: RegisteredPlugin;
@@ -55,9 +57,16 @@ export function PluginFrame({
   readonly panel?: { readonly current: ItemPanelControl | null };
   /** How the viewer shows the item, of its kind's views (Pages' Preview, Source). */
   readonly view?: string;
+  /** Optional `#anchor` fragment to scroll to inside the item (PEN-351, PEN-353). */
+  readonly fragment?: string;
   readonly testId?: string;
 }) {
   const source = useSource();
+  const { all: allSources } = useAllSources();
+  const allSourcesRef = useRef(allSources);
+  useEffect(() => {
+    allSourcesRef.current = allSources;
+  }, [allSources]);
   const grant = source ? plugins.grantOf(source.id, plugin.id) : null;
   const grantKey = JSON.stringify(grant);
   // The frame starts again only for another item, entry, plugin or grant.
@@ -73,11 +82,16 @@ export function PluginFrame({
   } | null>(null);
   const asking = useRef(false);
   const viewRef = useRef(view);
+  const fragmentRef = useRef(fragment);
   const shownFrame = useRef<StartedFrame | null>(null);
   useEffect(() => {
     viewRef.current = view;
     if (view) shownFrame.current?.emit('item.view', { view });
   }, [view]);
+  useEffect(() => {
+    fragmentRef.current = fragment;
+    if (fragment) shownFrame.current?.emit('item.fragment', { fragment });
+  }, [fragment]);
   useEffect(() => {
     if (!source || !grant) return;
     let live = true;
@@ -136,6 +150,11 @@ export function PluginFrame({
             toast: (text, tone) => showToast({ text, tone }),
             openNote: (id) => navigate(notePath(id)),
             openLink: (url) => {
+              const target = resolveInAppLink(url, allSourcesRef.current);
+              if (target) {
+                navigate(target);
+                return;
+              }
               if (asking.current) return;
               asking.current = true;
               setLink(url);
@@ -156,6 +175,7 @@ export function PluginFrame({
           onStarted: (frame) => {
             shownFrame.current = frame;
             if (viewRef.current) frame.emit('item.view', { view: viewRef.current });
+            if (fragmentRef.current) frame.emit('item.fragment', { fragment: fragmentRef.current });
             // A frame that reloads starts again: the palette knows only its newest start.
             closeOpen?.();
             closeOpen = frameOpened(plugin.id, item.kind, frame);

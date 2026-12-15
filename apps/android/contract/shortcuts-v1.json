@@ -250,6 +250,13 @@
       "keys": ["Alt+O"]
     },
     {
+      "id": "note.openInBrowser",
+      "title": "Open in Browser",
+      "area": "Note",
+      "scope": "global",
+      "keys": []
+    },
+    {
       "id": "note.pinQuickAccess",
       "title": "Pin or Unpin from Quick Access",
       "area": "Note",

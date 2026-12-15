@@ -241,6 +241,7 @@ describe('A notebook’s page (PEN-146)', () => {
       'notebook-notes',
       // AI Descriptions for the whole notebook (PEN-161).
       'notebook-ai-descriptions',
+      'relay-url',
       'notebook-copy-settings',
       'remove-from-this-mac',
     ]);
