@@ -1,0 +1,24 @@
+/* Options page layout for the browser extension (PEN-254 T1). Tokens only. */
+.ext-options {
+  min-height: 100vh;
+  background: var(--pm-bg);
+  color: var(--pm-fg);
+  padding: 2rem 1.5rem 4rem;
+}
+
+.ext-options .settings-section {
+  max-width: 44rem;
+  margin: 0 auto;
+}
+
+.ext-kbd {
+  font-family: var(--pm-mono);
+  font-size: var(--pm-text-badge);
+  font-weight: var(--pm-weight-badge);
+  line-height: var(--pm-leading-badge);
+  color: var(--pm-muted);
+  background: var(--pm-sidebar);
+  border: 1px solid var(--pm-border);
+  border-radius: 4px;
+  padding: 0.15rem 0.45rem;
+}

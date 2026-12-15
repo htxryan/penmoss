@@ -283,6 +283,11 @@ export const SCREEN_NAMES: readonly string[] = [
   'feedback',
   'notebook',
   'welcome',
+  // PEN-254: browser extension surfaces.
+  'extension-panel',
+  'extension-popup',
+  'extension-options',
+  'extension-newtab',
   'settings',
   ...SETTINGS_SCREENS.map((section) => `settings.${section}`),
   ...FIRSTRUN_STEPS.map((step) => `firstrun.${step}`),

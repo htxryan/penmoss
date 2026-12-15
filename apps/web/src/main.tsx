@@ -2,7 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { CaptureWindow } from './capture/CaptureWindow';
-import { desktop, onRelay } from './desktop/bridge';
+import { desktop, onExtension, onRelay } from './desktop/bridge';
 import { startTitleBar } from './desktop/mac-window';
 import { NoteDirectory } from './notes/directory';
 import type { Notes } from './notes/service';
@@ -32,6 +32,7 @@ import { hasTabs, isNoteWindowPath, navigate, openPath, startHistory } from './r
 import { openNoteWindow, setStoreBeforeNoteWindow } from './window/open';
 import { StorePuller, storeSync } from './window/store-sync';
 import { browserThemeEnvironment, ThemeController } from './theme/controller';
+import { ThemeContext } from './theme/hooks';
 import { ThemeProvider } from './theme/ThemeProvider';
 import type { Workspace } from './workspace/service';
 import { aiBridge } from './notes/ai-bridge';
@@ -47,6 +48,8 @@ const BLOCK_SAVE_BEFORE_CLOSE_MS = 2_000;
 // the relay's bridge, before anything opens a store or reads the bridge.
 if (import.meta.env['VITE_PENMOSS_HOST'] === 'relay') {
   await (await import('./relay/app-start')).startOnRelay();
+} else if (import.meta.env['VITE_PENMOSS_HOST'] === 'extension') {
+  await (await import('./extension/start')).startInExtension();
 }
 
 // Before anything renders: the theme this device last showed (T28); the notebook's choice
@@ -164,24 +167,25 @@ if (bridge) {
 // Send feedback (T49): its outbox sends what waits, here and when back online. Its sync facts
 // are the Journal notebook's (the app's own, A827).
 const rootNotes = () => sources.getState().journal?.notes ?? null;
-// Not in a browser (PEN-20): no Send Feedback there in v1, so none of its buttons show.
-const feedback = onRelay(bridge)
-  ? null
-  : new FeedbackService({
-      syncState: () => rootNotes()?.syncState() ?? { phase: 'syncing', pending: 0, detail: null },
-      subscribeSync: (listener) => {
-        let offNotes = rootNotes()?.subscribeSync(listener) ?? null;
-        const offSources = sources.subscribe(() => {
-          offNotes?.();
-          offNotes = rootNotes()?.subscribeSync(listener) ?? null;
-          listener();
-        });
-        return () => {
-          offSources();
-          offNotes?.();
-        };
-      },
-    });
+// Not in a browser or extension (PEN-20, PEN-254): no Send Feedback there, so no buttons show.
+const feedback =
+  onRelay(bridge) || onExtension(bridge)
+    ? null
+    : new FeedbackService({
+        syncState: () => rootNotes()?.syncState() ?? { phase: 'syncing', pending: 0, detail: null },
+        subscribeSync: (listener) => {
+          let offNotes = rootNotes()?.subscribeSync(listener) ?? null;
+          const offSources = sources.subscribe(() => {
+            offNotes?.();
+            offNotes = rootNotes()?.subscribeSync(listener) ?? null;
+            listener();
+          });
+          return () => {
+            offSources();
+            offNotes?.();
+          };
+        },
+      });
 if (bridge?.window !== 'capture') feedback?.start(window);
 
 const capture = bridge?.window === 'capture';
@@ -209,17 +213,31 @@ const tabs =
       });
 // The kept editors favour the notes in tabs (A1500).
 if (tabs) setTabNotes(() => shownNotes(tabs.getState()));
+const extensionPage = onExtension(bridge)
+  ? (await import('./extension/start')).extensionPageKind()
+  : null;
+const ExtensionOptionsPage =
+  extensionPage === 'options'
+    ? (await import('./extension/ExtensionOptions')).ExtensionOptions
+    : null;
+
 createRoot(container).render(
   <StrictMode>
     <SourcesProvider sources={sources}>
       <FeedbackContext.Provider value={feedback}>
-        <FirstRunGate capture={capture}>
-          <JournalScope>
-            <ThemeProvider controller={theme}>
-              {capture ? <CaptureWindow /> : <App />}
-            </ThemeProvider>
-          </JournalScope>
-        </FirstRunGate>
+        {ExtensionOptionsPage ? (
+          <ThemeContext.Provider value={theme}>
+            <ExtensionOptionsPage />
+          </ThemeContext.Provider>
+        ) : (
+          <FirstRunGate capture={capture}>
+            <JournalScope>
+              <ThemeProvider controller={theme}>
+                {capture ? <CaptureWindow /> : <App />}
+              </ThemeProvider>
+            </JournalScope>
+          </FirstRunGate>
+        )}
       </FeedbackContext.Provider>
     </SourcesProvider>
   </StrictMode>,

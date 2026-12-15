@@ -127,6 +127,17 @@
           "src/runner.ts",
           "scripts/*.mjs"
         ]
+      },
+      "apps/extension": {
+        "entry": [
+          "src/background.ts",
+          "scripts/*.mjs"
+        ],
+        "playwright": {
+          "config": [
+            "test/e2e/playwright.config.ts"
+          ]
+        }
       }
     }
   }

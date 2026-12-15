@@ -145,6 +145,7 @@ describe('what ships', () => {
       desktop: true,
       site: true,
       browser: true,
+      extension: true,
       ships: true,
     });
   });
@@ -162,6 +163,7 @@ describe('what ships', () => {
       desktop: false,
       site: false,
       browser: false,
+      extension: false,
       ships: true,
     });
     assert.deepEqual(parts(['site/src/pages/index.astro']), {
@@ -171,9 +173,10 @@ describe('what ships', () => {
       desktop: false,
       site: true,
       browser: false,
+      extension: false,
       ships: false,
     });
-    // The model (A1537), like core, is in the web app, Android's page and the Mac app.
+    // The model (A1537), like core, is in the web app, Android's page, the Mac app and the extension.
     assert.deepEqual(parts(['packages/model/src/note.ts']), {
       check: true,
       web: true,
@@ -181,6 +184,7 @@ describe('what ships', () => {
       desktop: true,
       site: false,
       browser: true,
+      extension: true,
       ships: true,
     });
     assert.deepEqual(parts(['packages/cli/src/cli.ts']), {
@@ -190,6 +194,7 @@ describe('what ships', () => {
       desktop: true,
       site: false,
       browser: false,
+      extension: false,
       ships: true,
     });
     // The browser app end to end (A1718): the web app's part, the relay, and the UI audit.
@@ -219,7 +224,7 @@ describe('path filters (A1727)', () => {
       .map(([k]) => k)
       .sort()
       .join(' ');
-  const ALL = 'android browser check desktop site web';
+  const ALL = 'android browser check desktop extension site web';
 
   it('runs only the jobs a shared file is used by', () => {
     for (const [file, jobs] of [
@@ -230,6 +235,7 @@ describe('path filters (A1727)', () => {
       ['taskfiles/android.yml', 'android check'],
       ['taskfiles/site.yml', 'check site'],
       ['taskfiles/relay.yml', 'browser check'],
+      ['taskfiles/extension.yml', 'check extension'],
       ['taskfiles/telemetry.yml', 'check'],
       ['taskfiles/brand.yml', 'check'],
       ['.github/workflows/ci.yml', ALL],
@@ -241,7 +247,7 @@ describe('path filters (A1727)', () => {
       ['.github/scripts/runner-policy.mjs', 'check'],
       ['.github/scripts/required-checks.mjs', 'check'],
       ['.github/actions/release-setup/action.yml', 'check'],
-      ['.github/actions/browser-suite/action.yml', 'browser check site web'],
+      ['.github/actions/browser-suite/action.yml', 'browser check extension site web'],
       ['.github/actions/android-toolchain/action.yml', 'android check'],
       ['.github/scripts/android-emulator.sh', 'android check'],
       ['eslint.config.js', 'check'],
@@ -270,12 +276,21 @@ describe('path filters (A1727)', () => {
     const output = { 'android-app': 'android' };
     let checked = 0;
     for (const block of ci.split(/\n(?= {2}[a-z][\w-]*:\n)/)) {
-      const gate = /\n {4}if: .*?needs\.pick\.outputs\.([\w-]+) == 'true'/.exec(block)?.[1];
-      if (!gate) continue;
+      const ifLine = /\n {4}if:([^\n]+)/.exec(block)?.[1];
+      if (!ifLine) continue;
+      const gates = [...ifLine.matchAll(/needs\.pick\.outputs\.([\w-]+) == 'true'/g)].map(
+        (m) => m[1],
+      );
+      if (gates.length === 0) continue;
       for (const [, task] of block.matchAll(/\btask ([a-z][\w:-]*)/g)) {
         const file = definedIn.get(task);
         if (!file) continue;
-        assert.equal(parts([file])[output[gate] ?? gate], true, `${task} (${file}) for ${gate}`);
+        const p = parts([file]);
+        assert.equal(
+          gates.some((gate) => p[output[gate] ?? gate]),
+          true,
+          `${task} (${file}) for ${gates.join(' | ')}`,
+        );
         checked++;
       }
     }
@@ -287,6 +302,7 @@ describe('path filters (A1727)', () => {
       'android.yml',
       'brand.yml',
       'desktop.yml',
+      'extension.yml',
       'relay.yml',
       'site.yml',
       'telemetry.yml',
@@ -311,13 +327,19 @@ describe('ci.yml', () => {
     assert.match(pick, /sparse-checkout: \.github\/scripts/);
   });
 
-  it('runs the browser app end to end, headless on a hosted runner, when it changed (A1718)', () => {
+  it('runs the browser app and extension end to end, headless on a hosted runner, when changed (A1718, A1900)', () => {
     assert.match(job('pick'), /browser: \$\{\{ steps\.changes\.outputs\.browser \}\}/);
+    assert.match(job('pick'), /extension: \$\{\{ steps\.changes\.outputs\.extension \}\}/);
     const app = job('browser-app');
-    assert.match(app, /\n {4}if: needs\.pick\.outputs\.browser == 'true'\n/);
+    assert.match(
+      app,
+      /\n {4}if: needs\.pick\.outputs\.browser == 'true' \|\| needs\.pick\.outputs\.extension == 'true'\n/,
+    );
     assert.match(app, /\n {4}runs-on: ubuntu-latest\n/);
-    assert.match(app, /package: '@penmoss\/relay'/);
-    assert.match(app, /run: task relay:e2e:run\n/);
+    assert.match(app, /task relay:e2e:run/);
+    assert.match(app, /task extension:e2e:run/);
+    assert.match(app, /penmoss-extension-chrome\.zip/);
+    assert.match(app, /penmoss-extension-firefox\.zip/);
   });
 
   it('main publishes a build only when it ships', () => {

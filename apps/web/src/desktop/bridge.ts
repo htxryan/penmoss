@@ -855,9 +855,13 @@ export function desktop(): PenmossDesktop | null {
 export const onRelay = (bridge: PenmossDesktop | null = desktop()): boolean =>
   bridge?.platform === 'relay';
 
-/** The Mac app: a bridge, and not a relay's. Mac-only words and rows ask this, never `desktop()`. */
+/** The browser extension host (PEN-254, A1899). */
+export const onExtension = (bridge: PenmossDesktop | null = desktop()): boolean =>
+  bridge?.platform === 'extension';
+
+/** The Mac app: a bridge, and neither a relay's nor an extension's. Mac-only rows ask this. */
 export const onMac = (bridge: PenmossDesktop | null = desktop()): boolean =>
-  bridge !== null && bridge.platform !== 'relay';
+  bridge !== null && bridge.platform !== 'relay' && bridge.platform !== 'extension';
 
 /**
  * The note and folder a session detail event names (PEN-177), by their real ids: main swaps them

@@ -1,8 +1,8 @@
-import { onMac, onRelay } from '../desktop/bridge';
+import { onExtension, onMac, onRelay } from '../desktop/bridge';
 
 /** The device a setting kept here alone is kept on, as a sentence says it. */
 export const thisDevice = (): string =>
-  onMac() ? 'this Mac' : onRelay() ? 'this browser' : 'this device';
+  onMac() ? 'this Mac' : onRelay() || onExtension() ? 'this browser' : 'this device';
 
 /** What the laptop mark says, on hover, on focus and to a screen reader (A1559). */
 export function deviceOnlyTip(many = false): string {

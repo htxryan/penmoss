@@ -18,9 +18,9 @@ set -euo pipefail
 all=false
 [ "${1:-}" = --all ] && all=true
 
-check=false web=false android=false desktop=false site=false browser=false ships=false
+check=false web=false android=false desktop=false site=false browser=false extension=false ships=false
 if [ "$all" = true ]; then
-  check=true web=true android=true desktop=true site=true browser=true ships=true
+  check=true web=true android=true desktop=true site=true browser=true extension=true ships=true
 else
   while IFS= read -r f; do
     [ -n "$f" ] || continue
@@ -38,10 +38,10 @@ else
     case "$f" in
       # Shared: everything builds from these. Only the lockfile changes what ships.
       pnpm-lock.yaml)
-        check=true web=true android=true desktop=true site=true ships=true ;;
+        check=true web=true android=true desktop=true site=true extension=true ships=true ;;
       .github/workflows/ci.yml | .github/actions/setup/* | package.json | pnpm-workspace.yaml | \
         tsconfig.base.json | .node-version | .npmrc)
-        check=true web=true android=true desktop=true site=true ;;
+        check=true web=true android=true desktop=true site=true extension=true ;;
       # The Taskfile, by area (A1727): each job runs only the tasks in its own file, and Check
       # reads them all (`task check`), so a broken one fails there. The root file is the checks.
       taskfiles/web.yml) check=true web=true ;;
@@ -49,19 +49,20 @@ else
       taskfiles/android.yml) check=true android=true ;;
       taskfiles/site.yml) check=true site=true ;;
       taskfiles/relay.yml) check=true browser=true ;;
-      # The Playwright setup the web, site and browser app jobs share.
-      .github/actions/browser-suite/*) check=true web=true site=true browser=true ;;
+      taskfiles/extension.yml) check=true extension=true ;;
+      # The Playwright setup the web, site, browser app and extension jobs share.
+      .github/actions/browser-suite/*) check=true web=true site=true browser=true extension=true ;;
       # The Android SDK and toolchain, and the emulator's script: the Android jobs.
       .github/actions/android-* | .github/scripts/android-emulator.*) check=true android=true ;;
       # The test ports every Playwright suite takes (scripts/ports.mjs, A1129).
       scripts/ports.* | scripts/checkout-ports.*) check=true web=true desktop=true site=true ;;
       # The Android app's Lucide icons, written by android:editor.
       scripts/lucide-android.mjs) check=true android=true ;;
-      # Packages the web app, the Android editor and the Mac app all bundle.
+      # Packages the web app, the Android editor, the Mac app and the browser extension all bundle.
       packages/core/* | packages/editor/* | packages/git-notebook/* | packages/model/* | packages/ui/*)
-        check=true web=true android=true desktop=true ;;
-      # The web app's source is also the Android editor's and the Mac app's.
-      apps/web/*) check=true web=true android=true desktop=true ;;
+        check=true web=true android=true desktop=true extension=true ;;
+      # The web app's source is also the Android editor's, the Mac app's and the extension's.
+      apps/web/*) check=true web=true android=true desktop=true extension=true ;;
       # Plug-ins (PEN-296): the shipped ones (Pages, Excalidraw), the plug-in system and its
       # frames' runner. The web app, the Android editor and the Mac app all bundle them.
       plugins/* | packages/plugins/* | packages/plugin-runner/*)
@@ -77,6 +78,8 @@ else
       scripts/ui-audit.cjs | scripts/title-case.cjs) check=true web=true browser=true ;;
       # The relay: Check, and the browser app it serves (A1718).
       apps/relay/*) check=true browser=true ;;
+      # The browser extension (PEN-254): Check, and the extension build + headless Chromium suite.
+      apps/extension/*) check=true extension=true ;;
       # The other workflows, CI's scripts and the release actions, the root Taskfile, lint and
       # format configuration, the repository's scripts and anything else: Check alone.
       *) check=true ;;
@@ -102,4 +105,5 @@ echo "site=$site"
 # Whatever the web app's part runs, the browser app's suite runs too.
 if [ "$web" = true ]; then browser=true; fi
 echo "browser=$browser"
+echo "extension=$extension"
 echo "ships=$ships"
