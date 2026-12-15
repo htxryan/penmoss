@@ -29,10 +29,15 @@ export function PageChat({
   id,
   open,
   threads,
+  draftMessage,
+  onDraftUsed,
 }: {
   readonly id: string;
   readonly open: OpenNote;
   readonly threads: readonly PlacedThread[];
+  /** Optional pre-filled message from `penmoss.chat.send()` when no session was connected yet. */
+  readonly draftMessage?: string | null;
+  readonly onDraftUsed?: () => void;
 }) {
   const chat = chatThread(threads)?.thread ?? null;
   const [target, setTarget] = useState<CommentTarget | null>(null);
@@ -40,6 +45,7 @@ export function PageChat({
   const replica = open.replica;
   const shownTarget = chat?.target ?? target;
   const send = (body: string) => {
+    onDraftUsed?.();
     if (chat) {
       if (reply(replica, chat.id, body, deviceAuthor())) sent(chat.id);
       return;
@@ -106,12 +112,18 @@ export function PageChat({
       ) : null}
       {shownTarget ? (
         <Composer
+          key={draftMessage ?? ''}
           label="Send"
           placeholder="Message"
+          initial={draftMessage ?? ''}
           testId="page-chat-composer"
           data-event="page.chat.send"
           onSend={send}
         />
+      ) : draftMessage ? (
+        <p className="page-chat-empty muted" data-testid="page-chat-draft-hint">
+          Pick a session above in Send To… to send your message.
+        </p>
       ) : null}
     </section>
   );

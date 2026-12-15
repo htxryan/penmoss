@@ -21,7 +21,16 @@ function element(id: string): HTMLElement {
   return found;
 }
 
-const OWN = new Set(['frame', 'ui', 'shown']);
+const OWN = new Set([
+  'frame',
+  'ui',
+  'shown',
+  'askAccess',
+  'pagePermissions',
+  'savePageGrant',
+  'data',
+  'pageData',
+]);
 
 const host = new PluginHost(
   { viewer: element('viewer'), panel: element('panel'), problem: element('problem') },

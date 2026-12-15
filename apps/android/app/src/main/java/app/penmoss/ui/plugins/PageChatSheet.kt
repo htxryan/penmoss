@@ -60,7 +60,13 @@ internal fun chatThread(threads: List<CommentThread>): CommentThread? =
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun PageChatSheet(graph: NotebookGraph, pageId: String, comments: NoteComments, onDismiss: () -> Unit) {
+internal fun PageChatSheet(
+    graph: NotebookGraph,
+    pageId: String,
+    comments: NoteComments,
+    initialDraft: String? = null,
+    onDismiss: () -> Unit,
+) {
     val state by comments.state.collectAsStateWithLifecycle()
     val draft by comments.draft.collectAsStateWithLifecycle()
     val chat = chatThread(state.threads)
@@ -69,7 +75,7 @@ internal fun PageChatSheet(graph: NotebookGraph, pageId: String, comments: NoteC
     val sendToUi by sendTo.ui.collectAsStateWithLifecycle()
     var target by remember { mutableStateOf<CommentTarget?>(null) }
     var picking by remember { mutableStateOf(false) }
-    var body by rememberSaveable { mutableStateOf("") }
+    var body by rememberSaveable(initialDraft) { mutableStateOf(initialDraft.orEmpty()) }
     /** The first message of a new chat, while the page makes its thread on the page as a whole. */
     var pending by remember { mutableStateOf<Pair<String, CommentTarget>?>(null) }
     LaunchedEffect(draft, pending) {
@@ -173,6 +179,13 @@ internal fun PageChatSheet(graph: NotebookGraph, pageId: String, comments: NoteC
                     ) { Text("Send") }
                 }
             }
+        } else if (!initialDraft.isNullOrBlank()) {
+            Text(
+                "Pick a session above in Send To… to send your message.",
+                Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 24.dp, vertical = 12.dp).testTag("pageChatDraftHint"),
+                style = MaterialTheme.roles.meta,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
     if (picking) {

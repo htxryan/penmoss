@@ -126,9 +126,38 @@ describe('a frame’s grant', () => {
     expect(csp).toContain(`script-src 'unsafe-inline' 'unsafe-eval' blob: ${assets};`);
     expect(csp).toContain(`font-src blob: data: ${assets};`);
     expect(csp).toContain(`base-uri penmoss-frame://runner ${assets};`);
-    // A page never loads from the app's files, and the folder must be a plain folder URL.
+    // A page never loads from another plugin's folder, only the offline Artifact Runtime (PEN-342 T3).
     expect(
       await signRequest(k, { kind: 'page', network: [], frames: false, assets }, NOW),
+    ).toBeNull();
+    expect(
+      await signRequest(
+        k,
+        { kind: 'page', network: [], frames: false, assets: 'app://penmoss/plugins/pages/' },
+        NOW,
+      ),
+    ).toBeNull();
+    const runtimeAssets = 'app://penmoss/plugins/pages/runtime/';
+    const pageSigned = await signRequest(
+      k,
+      { kind: 'page', network: [], frames: false, assets: runtimeAssets },
+      NOW,
+    );
+    expect(pageSigned).not.toBeNull();
+    expect((await verifyGrant(k, new URLSearchParams(pageSigned!.query), NOW))?.assets).toBe(
+      runtimeAssets,
+    );
+    expect(
+      await signRequest(
+        k,
+        {
+          kind: 'page',
+          network: [],
+          frames: false,
+          assets: 'app://penmoss/plugins/pages/runtime/../',
+        },
+        NOW,
+      ),
     ).toBeNull();
     for (const bad of [
       'app://penmoss/plugins/x',

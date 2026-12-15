@@ -15,7 +15,7 @@ import { CliError, EXIT } from '../errors';
 import { resolveFolder } from '../refs';
 
 const KIND = `${PAGES_ID}/page`;
-const SUBCOMMANDS = ['new', 'show', 'write', 'edit', 'rm', 'mv', 'check'] as const;
+const SUBCOMMANDS = ['new', 'show', 'write', 'edit', 'rm', 'mv', 'check', 'data'] as const;
 type Subcommand = (typeof SUBCOMMANDS)[number];
 
 /** Pages' kind here, with its code tools, or why there is none. */
@@ -197,6 +197,116 @@ async function check(context: Context, ref: string): Promise<void> {
   context.emit({ id: page.id, result: answer.text }, () => answer.text);
 }
 
+async function dataCmd(
+  context: Context,
+  ref: string,
+  op: string | undefined,
+  a: string | undefined,
+  b: string | undefined,
+): Promise<void> {
+  const page = await resolvePage(context, ref);
+  if (op === undefined) {
+    const out = await context.read((notebook) => notebook.readItemData(page.id, KIND));
+    const totalKeys = out.stats.keyCount + out.stats.sharedKeyCount;
+    context.emit({ id: page.id, title: page.title, stats: out.stats, ...out.snapshot }, () => [
+      `${page.title} (${page.id}): ${totalKeys} keys, ${out.stats.collectionCount} collections (${out.stats.recordCount} records), ${out.stats.bytes} B`,
+      ...(out.stats.bytes > 0 ? [JSON.stringify(out.snapshot, null, 2)] : []),
+    ]);
+    return;
+  }
+  switch (op) {
+    case 'get': {
+      if (!a) throw new UsageError('give a key: penmoss page data <page> get <key>');
+      const out = await context.read((notebook) => notebook.readItemData(page.id, KIND));
+      const shared = context.bool('shared');
+      const bag = shared ? out.snapshot.shared : out.snapshot.kv;
+      const exists = Boolean(bag && Object.prototype.hasOwnProperty.call(bag, a));
+      const value = exists ? bag![a] : null;
+      context.emit({ id: page.id, key: a, shared, exists, value }, () =>
+        exists ? JSON.stringify(value, null, 2) : '(not set)',
+      );
+      return;
+    }
+    case 'set': {
+      if (!a || b === undefined) {
+        throw new UsageError('give key and JSON value: penmoss page data <page> set <key> <json>');
+      }
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(b);
+      } catch {
+        parsed = b;
+      }
+      const shared = context.bool('shared');
+      const res = await context.write((notebook) =>
+        notebook.writeItemData(
+          page.id,
+          KIND,
+          shared ? { sharedSet: { [a]: parsed } } : { set: { [a]: parsed } },
+        ),
+      );
+      context.emit({ id: page.id, key: a, value: parsed, stats: res.stats }, () => `Set ${a}.`);
+      return;
+    }
+    case 'rm': {
+      if (!a) throw new UsageError('give a key: penmoss page data <page> rm <key>');
+      const shared = context.bool('shared');
+      const res = await context.write((notebook) =>
+        notebook.writeItemData(page.id, KIND, shared ? { sharedDelete: [a] } : { delete: [a] }),
+      );
+      context.emit({ id: page.id, deleted: a, stats: res.stats }, () => `Removed ${a}.`);
+      return;
+    }
+    case 'list': {
+      if (a && context.bool('csv')) {
+        const csv = await context.read((notebook) =>
+          notebook.exportItemCollectionCsv(page.id, KIND, a),
+        );
+        context.emit({ id: page.id, collection: a, csv }, () => csv.trimEnd());
+        return;
+      }
+      const out = await context.read((notebook) => notebook.readItemData(page.id, KIND));
+      if (a) {
+        const records = out.snapshot.collections[a] ?? [];
+        context.emit({ id: page.id, collection: a, records }, () =>
+          records.length === 0
+            ? `No records in “${a}”.`
+            : records.map((r) => `${r.id}  ${JSON.stringify(r)}`),
+        );
+        return;
+      }
+      const onlyShared = context.bool('shared');
+      const keys = onlyShared ? [] : Object.keys(out.snapshot.kv);
+      const sharedKeys = Object.keys(out.snapshot.shared ?? {});
+      const cols = onlyShared ? [] : Object.keys(out.snapshot.collections);
+      context.emit(
+        {
+          id: page.id,
+          keys: onlyShared ? sharedKeys : keys,
+          ...(onlyShared ? { shared: true } : sharedKeys.length > 0 ? { sharedKeys } : {}),
+          ...(!onlyShared ? { collections: out.stats.collectionCounts } : {}),
+        },
+        () => [
+          ...keys.map((k) => `key  ${k}`),
+          ...sharedKeys.map((k) => `shared  ${k}`),
+          ...cols.map((c) => `collection  ${c} (${out.stats.collectionCounts[c] ?? 0})`),
+        ],
+      );
+      return;
+    }
+    case 'clear': {
+      if (!context.bool('yes')) {
+        throw new UsageError('pass --yes to clear all saved page data');
+      }
+      await context.write((notebook) => notebook.writeItemData(page.id, KIND, { clear: true }));
+      context.emit({ id: page.id, cleared: true }, () => `Cleared saved data for ${page.title}.`);
+      return;
+    }
+    default:
+      throw new UsageError(`unknown page data command “${op}” (get, set, rm, list, clear)`);
+  }
+}
+
 export const page: Command = {
   name: 'page',
   onNotebook: 'change',
@@ -209,6 +319,7 @@ export const page: Command = {
     'page rm <page> <file>',
     'page mv <page> <file> <new path>',
     'page check <page>',
+    'page data <page> [get <key>|set <key> <json>|rm <key>|list [<collection>] [--csv]|clear --yes]',
   ],
   description: [
     'A page is a small web app kept in the notebook as one item: its HTML, CSS and JavaScript files, shown in Penmoss in a sealed-off frame. Name one by its id, its short id or its title.',
@@ -228,6 +339,9 @@ export const page: Command = {
     { name: 'find', type: 'string', value: 'text', description: 'The text to replace' },
     { name: 'replace', type: 'string', value: 'text', description: 'What replaces it' },
     { name: 'all', type: 'boolean', description: 'Replace every occurrence' },
+    { name: 'csv', type: 'boolean', description: 'Export collection records as CSV' },
+    { name: 'shared', type: 'boolean', description: 'Target the shared KV namespace' },
+    { name: 'yes', type: 'boolean', description: 'Confirm clearing all saved page data' },
   ],
   examples: [
     'penmoss page new "Garden Dashboard" --folder Garden',
@@ -236,7 +350,7 @@ export const page: Command = {
     'penmoss page check "Garden Dashboard"',
   ],
   async run(context) {
-    const [action, ref, a, b, extra] = context.positionals;
+    const [action, ref, a, b, c, extra] = context.positionals;
     if (action === undefined) throw new UsageError(`missing what to do: ${SUBCOMMANDS.join(', ')}`);
     if (!(SUBCOMMANDS as readonly string[]).includes(action)) {
       throw new UsageError(`unknown page command “${action}” (${SUBCOMMANDS.join(', ')})`);
@@ -249,8 +363,9 @@ export const page: Command = {
       rm: 2,
       mv: 3,
       check: 1,
+      data: 4,
     };
-    const given = [ref, a, b, extra].filter((each) => each !== undefined).length;
+    const given = [ref, a, b, c, extra].filter((each) => each !== undefined).length;
     if (given > allowed[action as Subcommand]) {
       throw new UsageError(`too many arguments for page ${action} (quote a title with spaces)`);
     }
@@ -273,6 +388,8 @@ export const page: Command = {
         return move(context, need(ref, 'page'), need(a, 'file'), need(b, 'new path'));
       case 'check':
         return check(context, need(ref, 'page'));
+      case 'data':
+        return dataCmd(context, need(ref, 'page'), a, b, c);
     }
   },
 };

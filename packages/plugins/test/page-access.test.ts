@@ -80,6 +80,16 @@ describe('what a page asks (PEN-297 T7)', () => {
     });
     expect(parsePageGrants('nope')).toEqual({});
   });
+
+  it('recognises the "chat" permission and shows Send Messages to Page Chat (PEN-342 T4)', () => {
+    const asks = pageAsksOf(JSON.stringify({ permissions: ['chat', 'bases'] }));
+    expect(asks).toEqual({ permissions: ['bases', 'chat'], network: [] });
+    const granted = answer(undefined, asks, true);
+    expect(pageAccessItems(asks, granted).map((i) => [i.id, i.label, i.on])).toEqual([
+      ['bases', 'Read Your Bases', true],
+      ['chat', 'Send Messages to Page Chat', true],
+    ]);
+  });
 });
 
 function fakeData(): PageData & { changed: () => void; queries: number } {

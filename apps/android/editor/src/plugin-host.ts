@@ -26,7 +26,6 @@ import {
   MANIFEST_FILE,
   pageAccessItems,
   pageAsks,
-  pageBaseOf,
   parseManifest,
   parsePageGrants,
   SHIPPED,
@@ -43,6 +42,15 @@ import {
   type FramePlatform,
   type PageAccess,
 } from '@penmoss/plugins/frame';
+import { ulid } from '@penmoss/core/ids';
+import { addComment, isNoteThread, markWaiting, readThreads } from '@penmoss/model/comments';
+import {
+  clearPageData,
+  deletePageKv,
+  deletePageRecord,
+  pageDataStats,
+  serializePageData,
+} from '@penmoss/model/page-data';
 import { readTitle } from '@penmoss/model/note';
 import { createYjs14Replica, type Yjs14Replica } from '@penmoss/model/yjs14';
 import { applyThemeTo, builtInTheme, COLOUR_TOKENS, parseTheme } from '@penmoss/ui/theme';
@@ -126,6 +134,8 @@ export class PluginHost {
   >();
   private nextCall = 1;
   private readonly changeListeners = new Set<() => void>();
+  private watchingPageData: string | null = null;
+  private pageDataUnsub: (() => void) | null = null;
   private readonly frames: AndroidFrames;
   private readonly host: FrameHost;
   private readonly platform: FramePlatform;
@@ -242,7 +252,47 @@ export class PluginHost {
       case 'dataChanged':
         for (const listener of [...this.changeListeners]) listener();
         return;
+      case 'pageData': {
+        this.pageDataUnsub?.();
+        this.pageDataUnsub = null;
+        this.watchingPageData = message.watch ? message.noteId : null;
+        const open = this.current;
+        if (!message.watch || open?.noteId !== message.noteId) return;
+        this.sendPageData(open);
+        const onUpdate = () => {
+          if (this.watchingPageData === open.noteId && this.current === open) {
+            this.sendPageData(open);
+          }
+        };
+        open.replica.doc.on('update', onUpdate);
+        this.pageDataUnsub = () => open.replica.doc.off('update', onUpdate);
+        return;
+      }
+      case 'deletePageDataKey': {
+        const open = this.current;
+        if (open?.noteId !== message.noteId) return;
+        deletePageKv(open.replica.doc, message.key, { shared: message.shared });
+        return;
+      }
+      case 'deletePageDataRecord': {
+        const open = this.current;
+        if (open?.noteId !== message.noteId) return;
+        deletePageRecord(open.replica.doc, message.collection, message.id);
+        return;
+      }
+      case 'clearPageData': {
+        const open = this.current;
+        if (open?.noteId !== message.noteId) return;
+        clearPageData(open.replica.doc);
+        return;
+      }
     }
+  }
+
+  private sendPageData(open: OpenItem): void {
+    const snapshot = serializePageData(open.replica.doc) ?? '';
+    const stats = pageDataStats(open.replica.doc);
+    this.post({ v: 1, type: 'pageData', noteId: open.noteId, snapshot, bytes: stats.bytes });
   }
 
   private grantOf(noteId: string): PageGrant | undefined {
@@ -279,12 +329,10 @@ export class PluginHost {
       });
     const data: PageData = {
       queryBase: async (base, view) =>
-        pageBaseOf(
-          (await call('bases.query', {
-            base,
-            ...(view !== undefined ? { view } : {}),
-          })) as Parameters<typeof pageBaseOf>[0],
-        ),
+        (await call('bases.query', {
+          base,
+          ...(view !== undefined ? { view } : {}),
+        })) as Awaited<ReturnType<PageData['queryBase']>>,
       searchNotes: async (query, limit) =>
         (await call('notes.search', { query, limit })) as Awaited<
           ReturnType<PageData['searchNotes']>
@@ -321,6 +369,41 @@ export class PluginHost {
           });
         }),
       data,
+      chat: {
+        status: () => {
+          const active = readThreads(open.replica.doc)
+            .filter((t) => t.status === 'open' && t.target && isNoteThread(t))
+            .reduce<ReturnType<typeof readThreads>[number] | null>(
+              (newest, each) => (!newest || each.created > newest.created ? each : newest),
+              null,
+            );
+          return active?.target
+            ? { connected: true, targetLabel: active.target.label }
+            : { connected: false };
+        },
+        send: (message) => {
+          const active = readThreads(open.replica.doc)
+            .filter((t) => t.status === 'open' && t.target && isNoteThread(t))
+            .reduce<ReturnType<typeof readThreads>[number] | null>(
+              (newest, each) => (!newest || each.created > newest.created ? each : newest),
+              null,
+            );
+          if (active) {
+            const at = Date.now();
+            addComment(open.replica.doc, active.id, {
+              id: ulid(),
+              author: PHONE_AUTHOR,
+              body: message,
+              at,
+            });
+            if (active.target) markWaiting(open.replica.doc, active.id, active.target.session, at);
+            this.ui(noteId, { action: 'chatSent', thread: active.id });
+            return Promise.resolve({ sent: true });
+          }
+          this.ui(noteId, { action: 'openChat', draft: message });
+          return Promise.resolve({ sent: false });
+        },
+      },
     };
   }
 

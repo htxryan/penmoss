@@ -16,6 +16,7 @@ import {
   type KindView,
 } from '@penmoss/plugins';
 import { PagePermissionsDialog } from './PageAccessDialog';
+import { PageDataDialog } from './PageDataDialog';
 import { plugins } from './service';
 import { Icon } from '@penmoss/ui/icons';
 import {
@@ -284,6 +285,7 @@ function ItemPage({
   const copyAgentReference = useCopyAgentReference();
   const [renaming, setRenaming] = useState(false);
   const [permissions, setPermissions] = useState(false);
+  const [pageDataOpen, setPageDataOpen] = useState(false);
   const source = useSource();
   const notebook = source?.id;
   const pagesPlugin = registry.get(info.pluginId);
@@ -343,13 +345,22 @@ function ItemPage({
           Copy Agent Reference
         </MenuItem>
         {isPage ? (
-          <MenuItem
-            icon="sliders"
-            data-event="page.permissions.open"
-            onClick={() => setPermissions(true)}
-          >
-            Page Permissions…
-          </MenuItem>
+          <>
+            <MenuItem
+              icon="sliders"
+              data-event="page.permissions.open"
+              onClick={() => setPermissions(true)}
+            >
+              Page Permissions…
+            </MenuItem>
+            <MenuItem
+              icon="database"
+              data-event="page.data.open"
+              onClick={() => setPageDataOpen(true)}
+            >
+              Page Data…
+            </MenuItem>
+          </>
         ) : null}
         {isPage && source && pagesPlugin && info.manifest ? (
           <PageFolderMenu
@@ -396,6 +407,13 @@ function ItemPage({
             plugins.setPageGrant(notebook, id, grantOfItems(pageAsks(open.replica.doc), on))
           }
           onClose={() => setPermissions(false)}
+        />
+      ) : null}
+      {pageDataOpen && isPage ? (
+        <PageDataDialog
+          title={displayTitle(title)}
+          doc={open.replica.doc}
+          onClose={() => setPageDataOpen(false)}
         />
       ) : null}
       <section

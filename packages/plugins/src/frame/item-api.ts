@@ -18,11 +18,29 @@ import {
   writeItemAttachment,
   writeItemText,
 } from '@penmoss/model/item';
+import {
+  addPageRecord,
+  clearPageData,
+  deletePageKv,
+  deletePageRecord,
+  diffPageData,
+  getPageKv,
+  getPageRecord,
+  hasPageKv,
+  LEGACY_DEFAULT_KEY,
+  listPageCollections,
+  listPageKvKeys,
+  listPageRecords,
+  PageDataError,
+  readPageData,
+  setPageKv,
+  updatePageRecord,
+  type PageCollectionQuery,
+  type PageDataChangeSummary,
+} from '@penmoss/model/page-data';
 import { liveFiles } from './live-files';
 import { readTitle } from '@penmoss/model/note';
 import type * as Y from '@y/y';
-
-const STORAGE = 'penmoss-data.json';
 
 /** The biggest file a frame may add. */
 const MAX_UPLOAD = 20 * 1024 * 1024;
@@ -69,27 +87,130 @@ function fileCall<T>(run: () => T): T {
   }
 }
 
-/** A frame's own data, kept in the item as `penmoss-data.json` (a page's `penmoss.storage`). */
+function dataCall<T>(run: () => T): T {
+  try {
+    return run();
+  } catch (error) {
+    if (error instanceof PageDataError) {
+      throw new FrameError(error.code === 'not_found' ? 'not_found' : 'bad_request', error.message);
+    }
+    throw error;
+  }
+}
+
+/**
+ * A frame's own structured CRDT data (PEN-342 T2): Key-Value entries and field-level Collection
+ * records in `page-data:*` roots, rendered deterministically as `penmoss-data.json`.
+ * Keeps 0-arg `storage.get` and 1-arg `storage.set({ value })` backwards compatible.
+ */
 export function storageHandlers(doc: Y.Doc, origin: object = {}): Record<string, Handler> {
+  const rec = (params: unknown) =>
+    (params && typeof params === 'object' ? params : {}) as Record<string, unknown>;
   return {
-    'storage.get': () => {
-      const text = readItemText(doc, STORAGE);
-      if (text === null) return null;
-      try {
-        return JSON.parse(text) as unknown;
-      } catch {
-        return null;
+    'storage.get': (params) => {
+      const p = rec(params);
+      if (p['key'] === undefined) {
+        return dataCall(() => getPageKv(doc, LEGACY_DEFAULT_KEY, false));
       }
+      const key = stringParam(p, 'key');
+      const shared = p['shared'] === true;
+      return dataCall(() => ({
+        exists: hasPageKv(doc, key, shared),
+        value: getPageKv(doc, key, shared),
+      }));
     },
     'storage.set': (params) => {
-      const value = (params as { value?: unknown } | null)?.value;
-      const text = JSON.stringify(value ?? null, null, 2);
-      if (text.length > 1_000_000)
-        throw new FrameError('bad_request', 'Storage holds at most 1 MB');
-      fileCall(() => writeItemText(doc, STORAGE, text, origin));
+      const p = rec(params);
+      if (p['key'] === undefined) {
+        dataCall(() => setPageKv(doc, LEGACY_DEFAULT_KEY, p['value'] ?? null, { origin }));
+        return null;
+      }
+      const key = stringParam(p, 'key');
+      const shared = p['shared'] === true;
+      dataCall(() => setPageKv(doc, key, p['value'] ?? null, { shared, origin }));
       return null;
     },
+    'storage.delete': (params) => {
+      const p = rec(params);
+      const key = stringParam(p, 'key');
+      const shared = p['shared'] === true;
+      return dataCall(() => deletePageKv(doc, key, { shared, origin }));
+    },
+    'storage.list': (params) => {
+      const p = rec(params);
+      const prefix = typeof p['prefix'] === 'string' ? p['prefix'] : '';
+      const shared = p['shared'] === true;
+      return dataCall(() => listPageKvKeys(doc, prefix, shared));
+    },
+    'storage.clear': () => {
+      dataCall(() => clearPageData(doc, origin));
+      return null;
+    },
+    'storage.collections': () => dataCall(() => listPageCollections(doc)),
+    'storage.snapshot': () => dataCall(() => readPageData(doc)),
+    'storage.collection.add': (params) => {
+      const p = rec(params);
+      const collection = stringParam(p, 'collection');
+      const fields = p['fields'];
+      if (!fields || typeof fields !== 'object' || Array.isArray(fields)) {
+        throw new FrameError('bad_request', 'fields must be an object');
+      }
+      return dataCall(() =>
+        addPageRecord(doc, collection, fields as Record<string, unknown>, { origin }),
+      );
+    },
+    'storage.collection.get': (params) => {
+      const p = rec(params);
+      return dataCall(() => getPageRecord(doc, stringParam(p, 'collection'), stringParam(p, 'id')));
+    },
+    'storage.collection.update': (params) => {
+      const p = rec(params);
+      const collection = stringParam(p, 'collection');
+      const id = stringParam(p, 'id');
+      const patch = p['patch'];
+      if (!patch || typeof patch !== 'object' || Array.isArray(patch)) {
+        throw new FrameError('bad_request', 'patch must be an object');
+      }
+      return dataCall(() =>
+        updatePageRecord(doc, collection, id, patch as Record<string, unknown>, { origin }),
+      );
+    },
+    'storage.collection.delete': (params) => {
+      const p = rec(params);
+      return dataCall(() =>
+        deletePageRecord(doc, stringParam(p, 'collection'), stringParam(p, 'id'), { origin }),
+      );
+    },
+    'storage.collection.list': (params) => {
+      const p = rec(params);
+      const collection = stringParam(p, 'collection');
+      const query =
+        p['query'] && typeof p['query'] === 'object'
+          ? (p['query'] as PageCollectionQuery)
+          : undefined;
+      return dataCall(() => listPageRecords(doc, collection, query));
+    },
   };
+}
+
+/**
+ * Watches CRDT page-data updates on `doc` and calls `emit` whenever keys or collections change.
+ * Marks `local: true` when the update originated from `localOrigin` so frames can react cleanly.
+ */
+export function watchPageData(
+  doc: Y.Doc,
+  localOrigin: object,
+  emit: (event: PageDataChangeSummary & { readonly local: boolean }) => void,
+): () => void {
+  let prev = readPageData(doc);
+  const onUpdate = (_update: Uint8Array, by: unknown) => {
+    const next = readPageData(doc);
+    const diff = diffPageData(prev, next);
+    prev = next;
+    if (diff) emit({ ...diff, local: by === localOrigin });
+  };
+  doc.on('update', onUpdate);
+  return () => doc.off('update', onUpdate);
 }
 
 /**

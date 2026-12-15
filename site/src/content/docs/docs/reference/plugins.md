@@ -66,7 +66,9 @@ Each viewer and panel runs in a frame sealed off from Penmoss: no cookies, stora
 | `item.files.change` `{ path, version, changes }`                       | Edits it: each change `[from, to, text]`. Answers `{ version }`, or `{ stale: true }` if someone edited it first: apply their changes, then send yours again. |
 | `item.files.close` `{ path }`                                          | Stops following it.                                                                                                                                           |
 | `item.files.upload` `{ path, bytes }`                                  | Adds a file of up to 20 MB.                                                                                                                                   |
-| `storage.get`, `storage.set` `{ value }`                               | Its own data, kept in the item as `penmoss-data.json`.                                                                                                        |
+| `storage.get`, `storage.set`, `storage.delete`, `storage.list`         | Key-value data kept in the item (legacy `storage.get`/`set` without a key reads or writes the whole JSON object).                                             |
+| `storage.collection.*` (`add`, `get`, `update`, `delete`, `list`)      | Structured records in a named collection, merged field by field.                                                                                              |
+| `chat.send` `{ message }`, `chat.status`                               | Sends a message to the page's Chat thread, or reports whether one is connected. Needs `"chat"` in `page.json`.                                                |
 | `comments.list`                                                        | The item's comment threads. Needs `comments`.                                                                                                                 |
 | `comments.compose`, `comments.reveal`                                  | Opens Comments to write one, or to show `{ thread }`.                                                                                                         |
 | `frames.page`                                                          | A frame URL showing the item's own files. Needs `contentFrames`.                                                                                              |
@@ -80,6 +82,7 @@ Each viewer and panel runs in a frame sealed off from Penmoss: no cookies, stora
 | `item.meta`         | The item was renamed: `{ title }`.                                                                |
 | `comments`          | Its threads changed.                                                                              |
 | `command`           | One of its commands ran: `{ id }`.                                                                |
+| `storage.changed`   | The item's saved data changed: `{ keys, sharedKeys, collections, local }`.                        |
 | `theme`             | The app's theme changed.                                                                          |
 
 A refused call rejects with an error whose `code` is `not_allowed` and whose message names the permission it needs.

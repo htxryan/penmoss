@@ -12,8 +12,8 @@ import { validNetworkHost } from '@penmoss/plugin-runner/hosts';
 import { readItemText } from '@penmoss/model/item';
 import type * as Y from '@y/y';
 
-/** The notebook data a page can ask for. */
-const PAGE_PERMISSIONS = ['bases', 'notes', 'tags'] as const;
+/** The notebook data and actions a page can ask for. */
+const PAGE_PERMISSIONS = ['bases', 'notes', 'tags', 'chat'] as const;
 export type PagePermission = (typeof PAGE_PERMISSIONS)[number];
 
 /** Each permission as the prompt and Page Permissions… say it. */
@@ -21,6 +21,7 @@ export const PAGE_PERMISSION_LABELS: Readonly<Record<PagePermission, string>> = 
   bases: 'Read Your Bases',
   notes: 'Search and Read Your Notes',
   tags: 'See Your Tags',
+  chat: 'Send Messages to Page Chat',
 };
 
 /** At most this many sites in one page's page.json. */

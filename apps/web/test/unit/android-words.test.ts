@@ -179,6 +179,18 @@ const WORDS: Readonly<Record<string, readonly string[]>> = {
     'Line ⇄ numbered item',
   ],
   Dialogs: ['Close Send Feedback'],
+  'Page Data': [
+    'Page Data',
+    'Page Data…',
+    'Clear Saved Data?',
+    'Clear Data…',
+    'Clear Data',
+    'Export JSON',
+    'Export CSV',
+    'This page hasn’t saved any data yet.',
+    'Sent to Chat',
+    'Pick a session above in Send To… to send your message.',
+  ],
   'What’s New': ['Nothing that people using Penmoss would notice.', 'Earlier Versions'],
   'Settings search': [
     'Up to nine: a symbol, Checkbox, Bulleted or Numbered List Item',

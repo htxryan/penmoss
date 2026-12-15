@@ -215,6 +215,8 @@ describe('the relay over MCP', () => {
       'edit_page_file',
       'delete_page_file',
       'rename_page_file',
+      'read_page_data',
+      'write_page_data',
       'check_page',
       'read_excalidraw',
       'create_excalidraw',

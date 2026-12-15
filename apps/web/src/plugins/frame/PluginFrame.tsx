@@ -123,6 +123,11 @@ export function PluginFrame({
               });
             }),
           data: webPageData(source),
+          chat: {
+            status: () => panel?.current?.chatStatus() ?? { connected: false },
+            send: (message) =>
+              panel?.current?.sendToChat(message) ?? Promise.resolve({ sent: false }),
+          },
         };
         const started = await startPluginFrame({
           platform,

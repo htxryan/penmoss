@@ -162,3 +162,108 @@
   gap: 8px;
   color: var(--pm-muted);
 }
+
+/* Page Data… dialog (PEN-342 T5). */
+.page-data-dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(38rem, calc(100vw - 32px));
+  max-height: min(40rem, calc(100vh - 48px));
+  padding: 0;
+  overflow: hidden;
+}
+.page-data-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--pm-border);
+  background: var(--pm-sidebar);
+}
+.page-data-head-words {
+  min-width: 0;
+}
+.page-data-head-words h2 {
+  margin: 0;
+}
+.page-data-summary {
+  margin: 2px 0 0;
+  color: var(--pm-muted);
+}
+.page-data-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 14px 16px;
+}
+.page-data-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.page-data-empty {
+  margin: 8px 0;
+  color: var(--pm-muted);
+}
+.page-data-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--pm-border);
+  background: var(--pm-raised);
+}
+.page-data-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+}
+.page-data-row + .page-data-row {
+  border-top: 1px solid var(--pm-border);
+}
+.page-data-row-words {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.page-data-key {
+  font-family: var(--pm-mono);
+  overflow-wrap: anywhere;
+}
+.page-data-val {
+  font-family: var(--pm-mono);
+  color: var(--pm-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.page-data-json {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--pm-border);
+  background: var(--pm-sidebar);
+  font-family: var(--pm-mono);
+  overflow: auto;
+  max-height: 20rem;
+}
+.page-data-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--pm-border);
+  background: var(--pm-sidebar);
+}
+.page-data-exports {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
