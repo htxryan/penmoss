@@ -84,6 +84,78 @@ test.use({
           },
         },
       },
+      {
+        title: 'Anchor Nav',
+        folder: 'Garden',
+        kind: 'app.penmoss.pages/page',
+        item: {
+          ext: 'page',
+          files: {
+            'index.html':
+              '<nav><a href="#bottom-section">Jump to Bottom</a></nav><div style="height:2400px"></div><h2 id="bottom-section">Bottom Section</h2>',
+          },
+        },
+      },
+      {
+        title: 'Artifact Survey',
+        folder: 'Garden',
+        kind: 'app.penmoss.pages/page',
+        item: {
+          ext: 'page',
+          files: {
+            'page.json': JSON.stringify({ entry: 'App.jsx', permissions: ['chat'] }),
+            'App.jsx': [
+              'import React, { useEffect, useState } from "react";',
+              'import { Send } from "lucide-react";',
+              'export default function App() {',
+              '  const [name, setName] = useState("");',
+              '  const [rows, setRows] = useState([]);',
+              '  const [changes, setChanges] = useState(0);',
+              '  const [chatMsg, setChatMsg] = useState("");',
+              '  const load = async () => {',
+              '    const saved = await window.storage.get("draft_name");',
+              '    setName(saved ? saved.value : "");',
+              '    const list = await window.penmoss.storage.collection("responses").list();',
+              '    setRows(list);',
+              '  };',
+              '  useEffect(() => {',
+              '    load();',
+              '    return window.penmoss.storage.onChange(() => {',
+              '      setChanges((n) => n + 1);',
+              '      load();',
+              '    });',
+              '  }, []);',
+              '  const submit = async (e) => {',
+              '    e.preventDefault();',
+              '    await window.storage.set("draft_name", name);',
+              '    await window.penmoss.storage.collection("responses").add({ name, status: "submitted" });',
+              '    await load();',
+              '  };',
+              '  const notify = async () => {',
+              '    try {',
+              '      const res = await window.penmoss.chat.send("Survey from " + (name || "Guest"));',
+              '      setChatMsg("sent:" + res.sent);',
+              '    } catch (err) {',
+              '      setChatMsg("err:" + (err.code || err.message));',
+              '    }',
+              '  };',
+              '  return (',
+              '    <div className="p-4 flex flex-col gap-3">',
+              '      <h1 className="text-xl font-bold">Artifact Survey</h1>',
+              '      <form onSubmit={submit} className="flex gap-2">',
+              '        <input aria-label="Your Name" value={name} onChange={(e) => setName(e.target.value)} />',
+              '        <button type="submit">Save Answer</button>',
+              '      </form>',
+              '      <button type="button" onClick={notify}><Send size={14} /> Notify Agent</button>',
+              '      <p data-testid="artifact-status">rows:{rows.length} changes:{changes} {chatMsg}</p>',
+              '      <ul>{rows.map((r) => <li key={r.id}>{r.name}</li>)}</ul>',
+              '    </div>',
+              '  );',
+              '}',
+            ].join('\n'),
+          },
+        },
+      },
     ],
   },
 });
@@ -185,5 +257,88 @@ test('clicking an in-page #anchor link scrolls instead of blanking the page', as
     )
     .toBe(true);
   await expect(shown.getByRole('heading', { name: 'Harvest' })).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+
+test('clicking an in-page #anchor link scrolls without blanking the page (PEN-357)', async ({
+  page,
+}) => {
+  const errors = collectErrors(page);
+  await openPage(page, 'Anchor Nav');
+  const shown = preview(page);
+  await expect(shown.getByRole('link', { name: 'Jump to Bottom' })).toBeVisible();
+  await shown.getByRole('link', { name: 'Jump to Bottom' }).click();
+  // The page stays rendered (never blanked by <base href>) and scrolls to #bottom-section.
+  await expect(shown.getByRole('heading', { name: 'Bottom Section' })).toBeVisible();
+  await expect
+    .poll(() => shown.locator('body').evaluate(() => window.scrollY))
+    .toBeGreaterThan(100);
+  expect(errors).toEqual([]);
+});
+
+test('React/JSX + Tailwind + Lucide artifact page saves CRDT data, opens Page Data…, syncs live, and sends to Page Chat (PEN-342)', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  const errors = collectErrors(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  await expect(row(page, 'Garden')).toBeVisible({ timeout: 30_000 });
+  if ((await row(page, 'Artifact Survey').count()) === 0) await row(page, 'Garden').click();
+  await row(page, 'Artifact Survey').click();
+
+  // Grant "Send Messages to Page Chat" permission when prompted.
+  const prompt = page.getByRole('dialog');
+  await expect(prompt.getByText('Send Messages to Page Chat')).toBeVisible({ timeout: 10_000 });
+  await prompt.getByRole('button', { name: 'Allow', exact: true }).click();
+  await expect(viewer(page).locator('body[data-ready="yes"]')).toHaveCount(1, { timeout: 15_000 });
+
+  const shown = preview(page);
+  await expect(shown.getByRole('heading', { name: 'Artifact Survey' })).toBeVisible({
+    timeout: 15_000,
+  });
+  await expect(viewer(page).getByTestId('page-problems')).toHaveText('Sealed · No Problems');
+
+  // Save KV + Collection record from React JSX.
+  await shown.getByRole('textbox', { name: 'Your Name' }).fill('Ryan');
+  await shown.getByRole('button', { name: 'Save Answer' }).click();
+  await expect(shown.getByTestId('artifact-status')).toContainText('rows:1');
+  await expect(shown.getByRole('listitem')).toContainText('Ryan');
+
+  // Click Notify Agent -> opens Page Chat pre-filled (no connected thread yet).
+  await shown.getByRole('button', { name: 'Notify Agent' }).click();
+  await expect(shown.getByTestId('artifact-status')).toContainText('sent:false');
+  await expect(page.getByTestId('page-chat')).toBeVisible();
+  await expect(page.getByTestId('page-chat-draft-hint')).toBeVisible();
+
+  // Open Page Data… from the page's ⋯ menu and verify live KV, Collections, JSON, and Clear Data….
+  await page.getByRole('button', { name: 'Page Actions' }).click();
+  await page.getByRole('menuitem', { name: 'Page Data…' }).click();
+  const dialog = page.getByTestId('page-data-dialog');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByTestId('page-data-summary')).toContainText(
+    '1 Key · 1 Collection (1 Record)',
+  );
+  await expect(dialog.getByTestId('page-data-key-row')).toContainText('draft_name');
+
+  // Switch to Collections tab and verify the record.
+  await dialog.getByRole('radio', { name: /Collections/ }).click();
+  await expect(dialog.getByTestId('page-data-record-row')).toContainText('Ryan');
+  await expect(dialog.getByTestId('page-data-export-csv')).toBeVisible();
+
+  // Switch to JSON tab.
+  await dialog.getByRole('radio', { name: 'JSON' }).click();
+  await expect(dialog.getByTestId('page-data-json')).toContainText('"draft_name": "Ryan"');
+
+  // Clear Data… with ConfirmDialog -> empties data AND updates open page live via storage.changed!
+  await dialog.getByTestId('page-data-clear').click();
+  const confirm = page.getByTestId('page-data-clear-confirm');
+  await expect(confirm).toBeVisible();
+  await confirm.getByTestId('page-data-clear-confirm-btn').click();
+  await expect(dialog.getByTestId('page-data-empty')).toBeVisible();
+  await dialog.getByTestId('page-data-close').click();
+
+  await expect(shown.getByTestId('artifact-status')).toContainText('rows:0');
+  await expect(shown.getByTestId('artifact-status')).toContainText('changes:3');
   expect(errors).toEqual([]);
 });

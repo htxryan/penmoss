@@ -76,6 +76,7 @@ export async function startPluginFrame(options: PluginFrameOptions): Promise<{
     viewer: () => viewer,
     access: options.access,
     ui: options.ui,
+    ...('assets' in options ? { runtimeAssets: `${options.assets}runtime/` } : {}),
   });
   let undo: (() => void) | null = null;
   const dispose = () => {

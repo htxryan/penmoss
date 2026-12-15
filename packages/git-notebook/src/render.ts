@@ -8,6 +8,7 @@ import { assetPrefix } from '@penmoss/core/mirror';
 import { baseYaml } from '@penmoss/core/bases';
 import { isBase, readBase } from '@penmoss/model/base';
 import { itemExt, readItemFiles } from '@penmoss/model/item';
+import { PAGE_DATA_FILE, serializePageData } from '@penmoss/model/page-data';
 import { mirrorMarkdown, readNoteState } from '@penmoss/model/markdown';
 import { NOTE_META } from '@penmoss/model/note';
 import type * as Y from '@y/y';
@@ -69,11 +70,19 @@ export type ItemRenderFile =
  */
 export function renderItemFiles(doc: Y.Doc): ItemRenderFile[] | null {
   if (itemExt(doc) === null) return null;
-  return readItemFiles(doc).map((file) =>
-    file.kind === 'text'
-      ? { rel: file.path, text: file.text }
-      : { rel: file.path, attachment: file.attachment },
-  );
+  const serializedData = serializePageData(doc);
+  const out: ItemRenderFile[] = readItemFiles(doc)
+    .filter((file) => !(serializedData !== null && file.path === PAGE_DATA_FILE))
+    .map((file) =>
+      file.kind === 'text'
+        ? { rel: file.path, text: file.text }
+        : { rel: file.path, attachment: file.attachment },
+    );
+  if (serializedData !== null) {
+    out.push({ rel: PAGE_DATA_FILE, text: serializedData });
+    out.sort((a, b) => (a.rel < b.rel ? -1 : a.rel > b.rel ? 1 : 0));
+  }
+  return out;
 }
 
 /**

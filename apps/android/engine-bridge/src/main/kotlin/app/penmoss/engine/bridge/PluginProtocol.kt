@@ -64,6 +64,18 @@ sealed interface ToPlugin {
 
     /** The notebook's notes changed: a base a page watches is queried again. */
     data object DataChanged : ToPlugin
+
+    /** Page Data… opened or closed (PEN-342 T5). */
+    data class PageData(val noteId: String, val watch: Boolean) : ToPlugin
+
+    /** Page Data… deleted one KV key. */
+    data class DeletePageDataKey(val noteId: String, val key: String, val shared: Boolean) : ToPlugin
+
+    /** Page Data… deleted one collection record. */
+    data class DeletePageDataRecord(val noteId: String, val collection: String, val id: String) : ToPlugin
+
+    /** Page Data… confirmed Clear Data. */
+    data class ClearPageData(val noteId: String) : ToPlugin
 }
 
 /** One thing a page asks (PEN-297 T7): a permission, or `host:<name>` for a site; on or off here. */
@@ -96,6 +108,12 @@ sealed interface FromPlugin {
 
     data class Reveal(override val noteId: String, val thread: String) : Ui
 
+    /** Page posted to active Page Chat thread (PEN-342 T4). */
+    data class ChatSent(override val noteId: String, val thread: String) : Ui
+
+    /** Page asked to send to Page Chat with no connected session: open Chat pre-filled. */
+    data class OpenChat(override val noteId: String, val draft: String) : Ui
+
     /** The viewer shows, or couldn't; the kind's panels. */
     data class Shown(val noteId: String, val shown: Boolean, val why: String?, val panels: List<PluginPanel>) : FromPlugin
 
@@ -110,6 +128,9 @@ sealed interface FromPlugin {
 
     /** A page's data call it was allowed, for the engine page's `pageData`; params as JSON. */
     data class Data(val id: Long, val method: String, val params: String) : FromPlugin
+
+    /** Live Page Data snapshot for Page Data… on Android (PEN-342 T5). */
+    data class PageData(val noteId: String, val snapshot: String, val bytes: Int) : FromPlugin
 }
 
 object PluginProtocol {
@@ -180,6 +201,27 @@ object PluginProtocol {
                 put("error", message.error?.let(::JsonPrimitive) ?: JsonNull)
             }
             ToPlugin.DataChanged -> put("type", "dataChanged")
+            is ToPlugin.PageData -> {
+                put("type", "pageData")
+                put("noteId", message.noteId)
+                put("watch", message.watch)
+            }
+            is ToPlugin.DeletePageDataKey -> {
+                put("type", "deletePageDataKey")
+                put("noteId", message.noteId)
+                put("key", message.key)
+                put("shared", message.shared)
+            }
+            is ToPlugin.DeletePageDataRecord -> {
+                put("type", "deletePageDataRecord")
+                put("noteId", message.noteId)
+                put("collection", message.collection)
+                put("id", message.id)
+            }
+            is ToPlugin.ClearPageData -> {
+                put("type", "clearPageData")
+                put("noteId", message.noteId)
+            }
             is ToPlugin.BlockPlugins -> {
                 put("type", "blockPlugins")
                 putJsonArray("plugins") {
@@ -230,6 +272,14 @@ object PluginProtocol {
                         put("action", "reveal")
                         put("thread", message.thread)
                     }
+                    is FromPlugin.ChatSent -> {
+                        put("action", "chatSent")
+                        put("thread", message.thread)
+                    }
+                    is FromPlugin.OpenChat -> {
+                        put("action", "openChat")
+                        put("draft", message.draft)
+                    }
                 }
             }
             is FromPlugin.AskAccess -> {
@@ -253,6 +303,12 @@ object PluginProtocol {
                 put("id", message.id)
                 put("method", message.method)
                 put("params", message.params)
+            }
+            is FromPlugin.PageData -> {
+                put("type", "pageData")
+                put("noteId", message.noteId)
+                put("snapshot", message.snapshot)
+                put("bytes", message.bytes)
             }
             is FromPlugin.Shown -> {
                 put("type", "shown")
@@ -314,6 +370,8 @@ object PluginProtocol {
                         },
                     )
                     "reveal" -> FromPlugin.Reveal(noteId, value.string("thread")?.takeIf { it.length <= 80 } ?: return null)
+                    "chatSent" -> FromPlugin.ChatSent(noteId, value.string("thread")?.takeIf { it.length <= 80 } ?: return null)
+                    "openChat" -> FromPlugin.OpenChat(noteId, value.string("draft")?.takeIf { it.length <= 4000 } ?: return null)
                     else -> null
                 }
             }
@@ -355,6 +413,11 @@ object PluginProtocol {
                 value.id() ?: return null,
                 value.string("method")?.takeIf(DATA_METHOD::matches) ?: return null,
                 value.string("params")?.takeIf { it.length <= 2000 } ?: return null,
+            )
+            "pageData" -> FromPlugin.PageData(
+                value.string("noteId")?.takeIf(NOTE_ID::matches) ?: return null,
+                value.string("snapshot") ?: return null,
+                (value["bytes"] as? JsonPrimitive)?.takeIf { !it.isString }?.intOrNull?.takeIf { it >= 0 } ?: return null,
             )
             else -> null
         }
@@ -434,6 +497,21 @@ object PluginProtocol {
                 },
             )
             "dataChanged" -> ToPlugin.DataChanged
+            "pageData" -> ToPlugin.PageData(
+                value.string("noteId")?.takeIf(NOTE_ID::matches) ?: return null,
+                (value["watch"] as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull ?: return null,
+            )
+            "deletePageDataKey" -> ToPlugin.DeletePageDataKey(
+                value.string("noteId")?.takeIf(NOTE_ID::matches) ?: return null,
+                value.string("key")?.takeIf { it.isNotEmpty() && it.length <= 200 } ?: return null,
+                (value["shared"] as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull ?: return null,
+            )
+            "deletePageDataRecord" -> ToPlugin.DeletePageDataRecord(
+                value.string("noteId")?.takeIf(NOTE_ID::matches) ?: return null,
+                value.string("collection")?.takeIf { it.isNotEmpty() && it.length <= 64 } ?: return null,
+                value.string("id")?.takeIf { it.isNotEmpty() && it.length <= 64 } ?: return null,
+            )
+            "clearPageData" -> ToPlugin.ClearPageData(value.string("noteId")?.takeIf(NOTE_ID::matches) ?: return null)
             else -> null
         }
     }

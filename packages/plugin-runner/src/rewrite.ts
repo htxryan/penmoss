@@ -84,7 +84,10 @@ const ATTRIBUTES: readonly { selector: string; attr: string; use: (el: Element) 
   {
     selector: 'script[src]',
     attr: 'src',
-    use: (el) => (el.getAttribute('type') === 'module' ? 'module' : 'script'),
+    use: (el) => {
+      const t = el.getAttribute('type');
+      return t === 'module' || t === 'text/babel' ? 'module' : 'script';
+    },
   },
   { selector: 'link[href]', attr: 'href', use: linkUse },
   {

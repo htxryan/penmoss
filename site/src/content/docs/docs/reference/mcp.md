@@ -153,7 +153,9 @@ With `--channel`, the server is also a Claude Code channel: a thread you send to
 
 ## Plugins
 
-Each [plugin](/docs/plugins/) that's on adds tools for what it adds, named after it: a kind of item gets `create_page`, `read_page`, `write_page_file`, `write_page_files` (several files, all or none), `edit_page_file`, `delete_page_file` and `rename_page_file`; a kind of block gets `create_…`, `read_…` and `update_…`, such as `create_excalidraw`. A plugin may add tools of its own, such as `check_page`. On a Mac, `preview_page` runs a page out of sight and returns a screenshot with its script errors; it fetches nothing from outside the page.
+Each [plugin](/docs/plugins/) that's on adds tools for what it adds, named after it: a kind of item gets `create_page`, `read_page`, `write_page_file`, `write_page_files` (several files, all or none), `edit_page_file`, `delete_page_file`, `rename_page_file`, `read_page_data` and `write_page_data`; a kind of block gets `create_…`, `read_…` and `update_…`, such as `create_excalidraw`.
+
+A plugin may add tools of its own, such as `check_page`. On a Mac, `preview_page` runs a page out of sight (including React/JSX and saved data, in `light` or `dark` theme) and returns a screenshot with its script errors; it fetches nothing from outside the page.
 
 - `list_plugins` says what plugins add, with each one's tools and its guide to making one well.
 - A block an agent makes or changes shows a placeholder picture until Penmoss on your Mac or phone opens the note and redraws it.

@@ -20,8 +20,8 @@ async function send(res: ServerResponse, response: Response): Promise<void> {
 
 async function body(req: IncomingMessage): Promise<unknown> {
   const chunks: Buffer[] = [];
-  for await (const chunk of req) chunks.push(chunk as Buffer);
   try {
+    for await (const chunk of req) chunks.push(chunk as Buffer);
     return JSON.parse(Buffer.concat(chunks).toString('utf8')) as unknown;
   } catch {
     return null;
@@ -69,10 +69,18 @@ export function frameDevServer(): Plugin {
   return {
     name: 'penmoss-frames',
     configureServer(server) {
-      server.middlewares.use((req, res, next) => void handle(req, res, next));
+      server.middlewares.use((req, res, next) => {
+        void handle(req, res, next).catch(() => {
+          if (!res.writableEnded) res.end();
+        });
+      });
     },
     configurePreviewServer(server) {
-      server.middlewares.use((req, res, next) => void handle(req, res, next));
+      server.middlewares.use((req, res, next) => {
+        void handle(req, res, next).catch(() => {
+          if (!res.writableEnded) res.end();
+        });
+      });
     },
   };
 }

@@ -13,7 +13,11 @@
         },
         "mode": {
           "type": "string",
-          "enum": ["full-text", "semantic", "hybrid"],
+          "enum": [
+            "full-text",
+            "semantic",
+            "hybrid"
+          ],
           "description": "hybrid (default), full-text or semantic."
         },
         "folderId": {
@@ -49,7 +53,9 @@
           "description": "The notebook, by its name as Penmoss shows it or by the 4 characters its short ids start with. Leave it out when you name a note or folder by its id: the id finds its notebook. Searches and lists cover every notebook without it. A new note, folder or daily note needs it when more than one notebook is served."
         }
       },
-      "required": ["query"],
+      "required": [
+        "query"
+      ],
       "additionalProperties": false
     },
     "annotations": {
@@ -94,7 +100,9 @@
           "description": "The notebook, by its name as Penmoss shows it or by the 4 characters its short ids start with. Leave it out when you name a note or folder by its id: the id finds its notebook. Searches and lists cover every notebook without it. A new note, folder or daily note needs it when more than one notebook is served."
         }
       },
-      "required": ["id"],
+      "required": [
+        "id"
+      ],
       "additionalProperties": false
     },
     "annotations": {
@@ -139,7 +147,10 @@
           "description": "The notebook, by its name as Penmoss shows it or by the 4 characters its short ids start with. Leave it out when you name a note or folder by its id: the id finds its notebook. Searches and lists cover every notebook without it. A new note, folder or daily note needs it when more than one notebook is served."
         }
       },
-      "required": ["id", "path"],
+      "required": [
+        "id",
+        "path"
+      ],
       "additionalProperties": false
     },
     "annotations": {
@@ -265,7 +276,9 @@
           "description": "The notebook, by its name as Penmoss shows it or by the 4 characters its short ids start with. Leave it out when you name a note or folder by its id: the id finds its notebook. Searches and lists cover every notebook without it. A new note, folder or daily note needs it when more than one notebook is served."
         }
       },
-      "required": ["id"],
+      "required": [
+        "id"
+      ],
       "additionalProperties": false
     },
     "annotations": {
@@ -360,7 +373,9 @@
           "description": "The notebook, by its name as Penmoss shows it or by the 4 characters its short ids start with. Leave it out when you name a note or folder by its id: the id finds its notebook. Searches and lists cover every notebook without it. A new note, folder or daily note needs it when more than one notebook is served."
         }
       },
-      "required": ["id"],
+      "required": [
+        "id"
+      ],
       "additionalProperties": false
     },
     "annotations": {
@@ -383,7 +398,10 @@
         },
         "period": {
           "type": "string",
-          "enum": ["daily", "weekly"],
+          "enum": [
+            "daily",
+            "weekly"
+          ],
           "description": "daily (default) or weekly."
         },
         "notebook": {
@@ -490,7 +508,10 @@
           "description": "The notebook, by its name as Penmoss shows it or by the 4 characters its short ids start with. Leave it out when you name a note or folder by its id: the id finds its notebook. Searches and lists cover every notebook without it. A new note, folder or daily note needs it when more than one notebook is served."
         }
       },
-      "required": ["id", "markdown"],
+      "required": [
+        "id",
+        "markdown"
+      ],
       "additionalProperties": false
     },
     "annotations": {
@@ -523,7 +544,11 @@
         },
         "mode": {
           "type": "string",
-          "enum": ["replace", "prepend", "append"],
+          "enum": [
+            "replace",
+            "prepend",
+            "append"
+          ],
           "description": "replace (default), prepend or append."
         },
         "baseVersion": {
@@ -536,7 +561,12 @@
           "description": "The notebook, by its name as Penmoss shows it or by the 4 characters its short ids start with. Leave it out when you name a note or folder by its id: the id finds its notebook. Searches and lists cover every notebook without it. A new note, folder or daily note needs it when more than one notebook is served."
         }
       },
-      "required": ["id", "heading", "markdown", "baseVersion"],
+      "required": [
+        "id",
+        "heading",
+        "markdown",
+        "baseVersion"
+      ],
       "additionalProperties": false
     },
     "annotations": {
@@ -572,7 +602,10 @@
         },
         "scope": {
           "type": "string",
-          "enum": ["text", "markdown"],
+          "enum": [
+            "text",
+            "markdown"
+          ],
           "description": "text (prose only) or markdown. Default: prose, else the markdown."
         },
         "baseVersion": {
@@ -585,7 +618,11 @@
           "description": "The notebook, by its name as Penmoss shows it or by the 4 characters its short ids start with. Leave it out when you name a note or folder by its id: the id finds its notebook. Searches and lists cover every notebook without it. A new note, folder or daily note needs it when more than one notebook is served."
         }
       },
-      "required": ["id", "find", "replace"],
+      "required": [
+        "id",
+        "find",
+        "replace"
+      ],
       "additionalProperties": false
     },
     "annotations": {
@@ -640,7 +677,9 @@
           "description": "The notebook, by its name as Penmoss shows it or by the 4 characters its short ids start with. Leave it out when you name a note or folder by its id: the id finds its notebook. Searches and lists cover every notebook without it. A new note, folder or daily note needs it when more than one notebook is served."
         }
       },
-      "required": ["id"],
+      "required": [
+        "id"
+      ],
       "additionalProperties": false
     },
     "annotations": {
@@ -663,7 +702,10 @@
           "description": "The note id (26 characters), its short id (e.g. K7QD-9HTF2CXA), or its sequential key (e.g. PEN-342), from search_notes, list_recent or list_folder."
         },
         "key": {
-          "type": ["string", "null"],
+          "type": [
+            "string",
+            "null"
+          ],
           "description": "The new key (e.g. PEN-342), or null to clear the note’s key."
         },
         "reassign": {
@@ -675,7 +717,9 @@
           "description": "The notebook, by its name as Penmoss shows it or by the 4 characters its short ids start with. Leave it out when you name a note or folder by its id: the id finds its notebook. Searches and lists cover every notebook without it. A new note, folder or daily note needs it when more than one notebook is served."
         }
       },
-      "required": ["id"],
+      "required": [
+        "id"
+      ],
       "additionalProperties": false
     },
     "annotations": {
@@ -699,7 +743,10 @@
           "description": "The note id (26 characters), its short id (e.g. K7QD-9HTF2CXA), or its sequential key (e.g. PEN-342), from search_notes, list_recent or list_folder."
         },
         "folderId": {
-          "type": ["string", "null"],
+          "type": [
+            "string",
+            "null"
+          ],
           "description": "The folder to move it to; null for the top level."
         },
         "notebook": {
@@ -711,7 +758,10 @@
           "description": "Another notebook to put it in, by its name or the 4 characters its short ids start with: its top level, or the folder you name there. A folder id of another notebook finds it too. In another notebook it becomes a new note or folder with new ids."
         }
       },
-      "required": ["id", "folderId"],
+      "required": [
+        "id",
+        "folderId"
+      ],
       "additionalProperties": false
     },
     "annotations": {
@@ -739,7 +789,9 @@
           "description": "The notebook, by its name as Penmoss shows it or by the 4 characters its short ids start with. Leave it out when you name a note or folder by its id: the id finds its notebook. Searches and lists cover every notebook without it. A new note, folder or daily note needs it when more than one notebook is served."
         }
       },
-      "required": ["id"],
+      "required": [
+        "id"
+      ],
       "additionalProperties": false
     },
     "annotations": {
@@ -762,7 +814,10 @@
           "description": "The note id (26 characters), its short id (e.g. K7QD-9HTF2CXA), or its sequential key (e.g. PEN-342), from search_notes, list_recent or list_folder."
         },
         "folderId": {
-          "type": ["string", "null"],
+          "type": [
+            "string",
+            "null"
+          ],
           "description": "The folder to copy it into; null or left out for the top level."
         },
         "tags": {
@@ -778,7 +833,9 @@
           "description": "Another notebook to put it in, by its name or the 4 characters its short ids start with: its top level, or the folder you name there. A folder id of another notebook finds it too. In another notebook it becomes a new note or folder with new ids."
         }
       },
-      "required": ["id"],
+      "required": [
+        "id"
+      ],
       "additionalProperties": false
     },
     "annotations": {
@@ -805,7 +862,9 @@
           "description": "The notebook, by its name as Penmoss shows it or by the 4 characters its short ids start with. Leave it out when you name a note or folder by its id: the id finds its notebook. Searches and lists cover every notebook without it. A new note, folder or daily note needs it when more than one notebook is served."
         }
       },
-      "required": ["id"],
+      "required": [
+        "id"
+      ],
       "additionalProperties": false
     },
     "annotations": {
@@ -833,7 +892,9 @@
           "description": "The notebook, by its name as Penmoss shows it or by the 4 characters its short ids start with. Leave it out when you name a note or folder by its id: the id finds its notebook. Searches and lists cover every notebook without it. A new note, folder or daily note needs it when more than one notebook is served."
         }
       },
-      "required": ["id"],
+      "required": [
+        "id"
+      ],
       "additionalProperties": false
     },
     "annotations": {
@@ -871,7 +932,9 @@
           "description": "The notebook, by its name as Penmoss shows it or by the 4 characters its short ids start with. Leave it out when you name a note or folder by its id: the id finds its notebook. Searches and lists cover every notebook without it. A new note, folder or daily note needs it when more than one notebook is served."
         }
       },
-      "required": ["name"],
+      "required": [
+        "name"
+      ],
       "additionalProperties": false
     },
     "annotations": {
@@ -909,7 +972,10 @@
           "description": "The notebook, by its name as Penmoss shows it or by the 4 characters its short ids start with. Leave it out when you name a note or folder by its id: the id finds its notebook. Searches and lists cover every notebook without it. A new note, folder or daily note needs it when more than one notebook is served."
         }
       },
-      "required": ["id", "name"],
+      "required": [
+        "id",
+        "name"
+      ],
       "additionalProperties": false
     },
     "annotations": {
@@ -933,11 +999,17 @@
           "description": "The folder’s id, from list_folder."
         },
         "folderId": {
-          "type": ["string", "null"],
+          "type": [
+            "string",
+            "null"
+          ],
           "description": "The folder to move it into; null for the top level."
         },
         "expectedFolderId": {
-          "type": ["string", "null"],
+          "type": [
+            "string",
+            "null"
+          ],
           "description": "The folder you saw it in; null for the top level."
         },
         "before": {
@@ -959,7 +1031,9 @@
           "description": "Another notebook to put it in, by its name or the 4 characters its short ids start with: its top level, or the folder you name there. A folder id of another notebook finds it too. In another notebook it becomes a new note or folder with new ids."
         }
       },
-      "required": ["id"],
+      "required": [
+        "id"
+      ],
       "additionalProperties": false
     },
     "annotations": {
@@ -983,7 +1057,10 @@
           "description": "The folder’s id, from list_folder."
         },
         "folderId": {
-          "type": ["string", "null"],
+          "type": [
+            "string",
+            "null"
+          ],
           "description": "The folder to copy it into (or left out); null for the top level."
         },
         "tags": {
@@ -999,7 +1076,9 @@
           "description": "Another notebook to put it in, by its name or the 4 characters its short ids start with: its top level, or the folder you name there. A folder id of another notebook finds it too. In another notebook it becomes a new note or folder with new ids."
         }
       },
-      "required": ["id"],
+      "required": [
+        "id"
+      ],
       "additionalProperties": false
     },
     "annotations": {
@@ -1017,12 +1096,19 @@
       "type": "object",
       "properties": {
         "folderId": {
-          "type": ["string", "null"],
+          "type": [
+            "string",
+            "null"
+          ],
           "description": "The folder; null for the top level."
         },
         "sortMode": {
           "type": "string",
-          "enum": ["manual", "alpha", "modified"],
+          "enum": [
+            "manual",
+            "alpha",
+            "modified"
+          ],
           "description": "The order."
         },
         "notebook": {
@@ -1030,7 +1116,10 @@
           "description": "The notebook, by its name as Penmoss shows it or by the 4 characters its short ids start with. Leave it out when you name a note or folder by its id: the id finds its notebook. Searches and lists cover every notebook without it. A new note, folder or daily note needs it when more than one notebook is served."
         }
       },
-      "required": ["folderId", "sortMode"],
+      "required": [
+        "folderId",
+        "sortMode"
+      ],
       "additionalProperties": false
     },
     "annotations": {
@@ -1054,7 +1143,10 @@
           "description": "The folder’s id, from list_folder."
         },
         "prefix": {
-          "type": ["string", "null"],
+          "type": [
+            "string",
+            "null"
+          ],
           "description": "The key prefix (e.g. \"PEN\"), or null to turn off auto-keys on this folder."
         },
         "floor": {
@@ -1071,7 +1163,10 @@
           "description": "The notebook, by its name as Penmoss shows it or by the 4 characters its short ids start with. Leave it out when you name a note or folder by its id: the id finds its notebook. Searches and lists cover every notebook without it. A new note, folder or daily note needs it when more than one notebook is served."
         }
       },
-      "required": ["folderId", "prefix"],
+      "required": [
+        "folderId",
+        "prefix"
+      ],
       "additionalProperties": false
     },
     "annotations": {
@@ -1108,7 +1203,9 @@
           "description": "The notebook, by its name as Penmoss shows it or by the 4 characters its short ids start with. Leave it out when you name a note or folder by its id: the id finds its notebook. Searches and lists cover every notebook without it. A new note, folder or daily note needs it when more than one notebook is served."
         }
       },
-      "required": ["folderId"],
+      "required": [
+        "folderId"
+      ],
       "additionalProperties": false
     },
     "annotations": {
@@ -1135,7 +1232,9 @@
           "description": "The notebook, by its name as Penmoss shows it or by the 4 characters its short ids start with. Leave it out when you name a note or folder by its id: the id finds its notebook. Searches and lists cover every notebook without it. A new note, folder or daily note needs it when more than one notebook is served."
         }
       },
-      "required": ["id"],
+      "required": [
+        "id"
+      ],
       "additionalProperties": false
     },
     "annotations": {
@@ -1163,7 +1262,9 @@
           "description": "The notebook, by its name as Penmoss shows it or by the 4 characters its short ids start with. Leave it out when you name a note or folder by its id: the id finds its notebook. Searches and lists cover every notebook without it. A new note, folder or daily note needs it when more than one notebook is served."
         }
       },
-      "required": ["id"],
+      "required": [
+        "id"
+      ],
       "additionalProperties": false
     },
     "annotations": {
@@ -1196,7 +1297,10 @@
           "description": "The notebook, by its name as Penmoss shows it or by the 4 characters its short ids start with. Leave it out when you name a note or folder by its id: the id finds its notebook. Searches and lists cover every notebook without it. A new note, folder or daily note needs it when more than one notebook is served."
         }
       },
-      "required": ["id", "versionId"],
+      "required": [
+        "id",
+        "versionId"
+      ],
       "additionalProperties": false
     },
     "annotations": {
@@ -1229,7 +1333,10 @@
           "description": "The notebook, by its name as Penmoss shows it or by the 4 characters its short ids start with. Leave it out when you name a note or folder by its id: the id finds its notebook. Searches and lists cover every notebook without it. A new note, folder or daily note needs it when more than one notebook is served."
         }
       },
-      "required": ["id", "versionId"],
+      "required": [
+        "id",
+        "versionId"
+      ],
       "additionalProperties": false
     },
     "annotations": {
@@ -1276,7 +1383,11 @@
           "description": "The notebook, by its name as Penmoss shows it or by the 4 characters its short ids start with. Leave it out when you name a note or folder by its id: the id finds its notebook. Searches and lists cover every notebook without it. A new note, folder or daily note needs it when more than one notebook is served."
         }
       },
-      "required": ["id", "name", "data"],
+      "required": [
+        "id",
+        "name",
+        "data"
+      ],
       "additionalProperties": false
     },
     "annotations": {
@@ -1331,7 +1442,9 @@
           "description": "The notebook, by its name as Penmoss shows it or by the 4 characters its short ids start with. Leave it out when you name a note or folder by its id: the id finds its notebook. Searches and lists cover every notebook without it. A new note, folder or daily note needs it when more than one notebook is served."
         }
       },
-      "required": ["set"],
+      "required": [
+        "set"
+      ],
       "additionalProperties": false
     },
     "annotations": {
@@ -1379,7 +1492,10 @@
           "description": "The property’s name, e.g. status."
         },
         "type": {
-          "type": ["string", "null"],
+          "type": [
+            "string",
+            "null"
+          ],
           "description": "Its type for every note: text, number, checkbox, date, datetime, list, select, multiselect; or null for none."
         },
         "options": {
@@ -1400,7 +1516,10 @@
           "description": "The notebook, by its name as Penmoss shows it or by the 4 characters its short ids start with. Leave it out when you name a note or folder by its id: the id finds its notebook. Searches and lists cover every notebook without it. A new note, folder or daily note needs it when more than one notebook is served."
         }
       },
-      "required": ["name", "type"],
+      "required": [
+        "name",
+        "type"
+      ],
       "additionalProperties": false
     },
     "annotations": {
@@ -1418,7 +1537,10 @@
       "type": "object",
       "properties": {
         "folderId": {
-          "type": ["string", "null"],
+          "type": [
+            "string",
+            "null"
+          ],
           "description": "The folder whose bases to list; null for the top level."
         },
         "pull": {
@@ -1452,7 +1574,10 @@
         },
         "format": {
           "type": "string",
-          "enum": ["yaml", "json"],
+          "enum": [
+            "yaml",
+            "json"
+          ],
           "description": "yaml (default) or json."
         },
         "pull": {
@@ -1464,7 +1589,9 @@
           "description": "The notebook, by its name as Penmoss shows it or by the 4 characters its short ids start with. Leave it out when you name a note or folder by its id: the id finds its notebook. Searches and lists cover every notebook without it. A new note, folder or daily note needs it when more than one notebook is served."
         }
       },
-      "required": ["id"],
+      "required": [
+        "id"
+      ],
       "additionalProperties": false
     },
     "annotations": {
@@ -1510,7 +1637,9 @@
           "description": "The notebook, by its name as Penmoss shows it or by the 4 characters its short ids start with. Leave it out when you name a note or folder by its id: the id finds its notebook. Searches and lists cover every notebook without it. A new note, folder or daily note needs it when more than one notebook is served."
         }
       },
-      "required": ["id"],
+      "required": [
+        "id"
+      ],
       "additionalProperties": false
     },
     "annotations": {
@@ -1527,7 +1656,10 @@
       "type": "object",
       "properties": {
         "folderId": {
-          "type": ["string", "null"],
+          "type": [
+            "string",
+            "null"
+          ],
           "description": "The folder to make the base in; null for the top level."
         },
         "title": {
@@ -1590,7 +1722,9 @@
           "description": "The notebook, by its name as Penmoss shows it or by the 4 characters its short ids start with. Leave it out when you name a note or folder by its id: the id finds its notebook. Searches and lists cover every notebook without it. A new note, folder or daily note needs it when more than one notebook is served."
         }
       },
-      "required": ["id"],
+      "required": [
+        "id"
+      ],
       "additionalProperties": false
     },
     "annotations": {
@@ -1626,7 +1760,10 @@
           "description": "The notebook, by its name as Penmoss shows it or by the 4 characters its short ids start with. Leave it out when you name a note or folder by its id: the id finds its notebook. Searches and lists cover every notebook without it. A new note, folder or daily note needs it when more than one notebook is served."
         }
       },
-      "required": ["from", "to"],
+      "required": [
+        "from",
+        "to"
+      ],
       "additionalProperties": false
     },
     "annotations": {
@@ -1653,7 +1790,9 @@
           "description": "The notebook, by its name as Penmoss shows it or by the 4 characters its short ids start with. Leave it out when you name a note or folder by its id: the id finds its notebook. Searches and lists cover every notebook without it. A new note, folder or daily note needs it when more than one notebook is served."
         }
       },
-      "required": ["tag"],
+      "required": [
+        "tag"
+      ],
       "additionalProperties": false
     },
     "annotations": {
@@ -1704,7 +1843,9 @@
           "description": "The notebook, by its name as Penmoss shows it or by the 4 characters its short ids start with. Leave it out when you name a note or folder by its id: the id finds its notebook. Searches and lists cover every notebook without it. A new note, folder or daily note needs it when more than one notebook is served."
         }
       },
-      "required": ["id"],
+      "required": [
+        "id"
+      ],
       "additionalProperties": false
     },
     "annotations": {
@@ -1723,12 +1864,19 @@
       "type": "object",
       "properties": {
         "folderId": {
-          "type": ["string", "null"],
+          "type": [
+            "string",
+            "null"
+          ],
           "description": "The folder whose tasks to list (including subfolders); null for the top level."
         },
         "status": {
           "type": "string",
-          "enum": ["open", "completed", "all"],
+          "enum": [
+            "open",
+            "completed",
+            "all"
+          ],
           "description": "open (default), completed, or all."
         },
         "query": {
@@ -1790,7 +1938,10 @@
           "description": "The notebook, by its name as Penmoss shows it or by the 4 characters its short ids start with. Leave it out when you name a note or folder by its id: the id finds its notebook. Searches and lists cover every notebook without it. A new note, folder or daily note needs it when more than one notebook is served."
         }
       },
-      "required": ["id", "index"],
+      "required": [
+        "id",
+        "index"
+      ],
       "additionalProperties": false
     },
     "annotations": {
@@ -1815,7 +1966,11 @@
         },
         "status": {
           "type": "string",
-          "enum": ["open", "resolved", "all"],
+          "enum": [
+            "open",
+            "resolved",
+            "all"
+          ],
           "description": "open (default), resolved, or all. Resolved threads are kept for good."
         },
         "sentToMe": {
@@ -1865,7 +2020,10 @@
           "description": "The notebook, by its name as Penmoss shows it or by the 4 characters its short ids start with. Leave it out when you name a note or folder by its id: the id finds its notebook. Searches and lists cover every notebook without it. A new note, folder or daily note needs it when more than one notebook is served."
         }
       },
-      "required": ["id", "threadId"],
+      "required": [
+        "id",
+        "threadId"
+      ],
       "additionalProperties": false
     },
     "annotations": {
@@ -1906,7 +2064,10 @@
           "description": "The notebook, by its name as Penmoss shows it or by the 4 characters its short ids start with. Leave it out when you name a note or folder by its id: the id finds its notebook. Searches and lists cover every notebook without it. A new note, folder or daily note needs it when more than one notebook is served."
         }
       },
-      "required": ["id", "body"],
+      "required": [
+        "id",
+        "body"
+      ],
       "additionalProperties": false
     },
     "annotations": {
@@ -1943,7 +2104,11 @@
           "description": "The notebook, by its name as Penmoss shows it or by the 4 characters its short ids start with. Leave it out when you name a note or folder by its id: the id finds its notebook. Searches and lists cover every notebook without it. A new note, folder or daily note needs it when more than one notebook is served."
         }
       },
-      "required": ["id", "threadId", "body"],
+      "required": [
+        "id",
+        "threadId",
+        "body"
+      ],
       "additionalProperties": false
     },
     "annotations": {
@@ -1975,7 +2140,10 @@
           "description": "The notebook, by its name as Penmoss shows it or by the 4 characters its short ids start with. Leave it out when you name a note or folder by its id: the id finds its notebook. Searches and lists cover every notebook without it. A new note, folder or daily note needs it when more than one notebook is served."
         }
       },
-      "required": ["id", "threadId"],
+      "required": [
+        "id",
+        "threadId"
+      ],
       "additionalProperties": false
     },
     "annotations": {

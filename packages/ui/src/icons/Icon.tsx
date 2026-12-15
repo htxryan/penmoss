@@ -61,6 +61,13 @@ const PATHS = {
   navForward: <path d="m10 6.5 4.5 5.5-4.5 5.5" />,
   close: <path d="M6.5 6.5l11 11M17.5 6.5l-11 11" />,
   code: <path d="m8.5 8-4 4 4 4M15.5 8l4 4-4 4M13.5 5.5l-3 13" />,
+  // Page Chat (PEN-342 T4): two overlapping conversation bubbles, distinct from Comments' single bubble.
+  chat: (
+    <>
+      <path d="M5 4.5h9a1.5 1.5 0 0 1 1.5 1.5v5.5A1.5 1.5 0 0 1 14 13H8.5L5.5 15.5V13H5a1.5 1.5 0 0 1-1.5-1.5V6A1.5 1.5 0 0 1 5 4.5z" />
+      <path d="M15.5 9.5H19A1.5 1.5 0 0 1 20.5 11v5a1.5 1.5 0 0 1-1.5 1.5h-.5V20l-3-2.5H10A1.5 1.5 0 0 1 8.5 16v-1.5" />
+    </>
+  ),
   comment: (
     <path d="M5.5 5h13A1.5 1.5 0 0 1 20 6.5v8.5a1.5 1.5 0 0 1-1.5 1.5H11l-4.5 3.5v-3.5h-1A1.5 1.5 0 0 1 4 15V6.5A1.5 1.5 0 0 1 5.5 5z" />
   ),
@@ -79,6 +86,14 @@ const PATHS = {
     <>
       <rect x="8.5" y="8.5" width="11" height="11" rx="2" />
       <path d="M15.5 8.5V6a1.5 1.5 0 0 0-1.5-1.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5" />
+    </>
+  ),
+  // Page Data… (PEN-342 T5): a storage cylinder.
+  database: (
+    <>
+      <ellipse cx="12" cy="5.5" rx="7.5" ry="2.5" />
+      <path d="M4.5 5.5v13c0 1.4 3.4 2.5 7.5 2.5s7.5-1.1 7.5-2.5v-13" />
+      <path d="M4.5 12c0 1.4 3.4 2.5 7.5 2.5s7.5-1.1 7.5-2.5" />
     </>
   ),
   devices: (

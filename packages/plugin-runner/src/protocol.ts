@@ -41,6 +41,10 @@ export interface Start {
   readonly scroll?: { readonly x: number; readonly y: number };
   /** An in-page #anchor to scroll to once loaded (PEN-351, PEN-353). */
   readonly fragment?: string;
+  /** Offline Artifact Runtime folder URL (`.../plugins/pages/runtime/`) for React/JSX/Tailwind pages (PEN-342 T3). */
+  readonly runtime?: string;
+  /** Whether Tailwind browser JIT is injected (default true for .jsx/.tsx entries). */
+  readonly tailwind?: boolean;
 }
 
 interface FrameContext {

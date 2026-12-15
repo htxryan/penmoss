@@ -15,6 +15,7 @@
 import * as Y from '@y/y';
 import { NOTE_META, readIdentity } from './note';
 import { isPluginKind, type PluginKind } from './plugin-kind';
+import { copyPageData, PAGE_DATA_FILE, restorePageData, serializePageData } from './page-data';
 
 export { isPluginKind, KIND_ID, PLUGIN_ID, type PluginKind } from './plugin-kind';
 
@@ -287,6 +288,7 @@ export function copyItemFiles(from: Y.Doc, to: Y.Doc, origin: unknown = null): v
       }
     }
   }, origin);
+  copyPageData(from, to, origin);
 }
 
 /**
@@ -296,7 +298,15 @@ export function copyItemFiles(from: Y.Doc, to: Y.Doc, origin: unknown = null): v
  */
 export function itemVersionMarkdown(doc: Y.Doc, title: string): string {
   const parts = [`---\ntitle: ${JSON.stringify(title)}\n---\n`];
-  for (const file of readItemFiles(doc)) {
+  const serializedData = serializePageData(doc);
+  const files: ItemFile[] = readItemFiles(doc).filter(
+    (file) => !(serializedData !== null && file.path === PAGE_DATA_FILE),
+  );
+  if (serializedData !== null) {
+    files.push({ path: PAGE_DATA_FILE, kind: 'text', text: serializedData });
+    files.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+  }
+  for (const file of files) {
     if (file.kind === 'attachment') {
       parts.push(`## ${file.path}\n\nA file: ${file.attachment}\n`);
       continue;
@@ -322,4 +332,5 @@ export function restoreItemFiles(doc: Y.Doc, version: Y.Doc, origin: unknown = n
       else writeItemAttachment(doc, file.path, file.attachment, origin);
     }
   }, origin);
+  restorePageData(doc, version, origin);
 }

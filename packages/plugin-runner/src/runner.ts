@@ -16,7 +16,7 @@ import {
   type Hello,
   type Start,
 } from './protocol';
-import { ready, rewriteDocument } from './rewrite';
+import { ready, rewriteDocument, rewriteModule } from './rewrite';
 import { UrlMap } from './url-map';
 import { seal } from './seal';
 
@@ -49,27 +49,218 @@ if (me && host && host !== window) {
   host.postMessage(hello, '*');
 }
 
+const JSX_TS_FILE = /\.(?:jsx|tsx|ts)$/i;
+const JSX_ENTRY = /\.(?:jsx|tsx)$/i;
+
+type SucraseTransform = (
+  code: string,
+  options: {
+    transforms: readonly ('jsx' | 'typescript')[];
+    jsxRuntime?: 'automatic' | 'classic' | 'preserve';
+    production?: boolean;
+    filePath?: string;
+  },
+) => { code: string };
+
 async function start(data: Start, port: MessagePort): Promise<void> {
   if (data.assets) return startFromAssets(data, data.assets, port);
   await ready;
   const files = new Map(data.files.map(([path, bytes]) => [path, bytes] as const));
-  const urls = new UrlMap(files);
+  const runtime = data.runtime;
+  const bareImports = runtime
+    ? new Map<string, string>([
+        ['react', `${runtime}react.js`],
+        ['react-dom', `${runtime}react-dom.js`],
+        ['react-dom/client', `${runtime}react-dom-client.js`],
+        ['react/jsx-runtime', `${runtime}react-jsx-runtime.js`],
+        ['lucide-react', `${runtime}lucide-react.js`],
+        ['recharts', `${runtime}recharts.js`],
+      ])
+    : undefined;
+
+  let sucraseTransform: SucraseTransform | null = null;
+  const hasJsxOrTs = [...files.keys()].some((p) => JSX_TS_FILE.test(p));
+  const entryBytes = files.get(data.entry);
+  const hasBabelScript =
+    Boolean(entryBytes && /\.html?$/i.test(data.entry)) &&
+    /<script\b[^>]*\btype\s*=\s*["']text\/babel["']/i.test(new TextDecoder().decode(entryBytes));
+  if (runtime && (hasJsxOrTs || hasBabelScript)) {
+    try {
+      const mod = (await import(/* @vite-ignore */ `${runtime}sucrase.js`)) as {
+        transform: SucraseTransform;
+      };
+      sucraseTransform = mod.transform;
+    } catch (err) {
+      port.postMessage({
+        id: 0,
+        method: 'frame.problem',
+        params: { kind: 'error', message: `Failed to load JSX runtime: ${String(err)}` },
+      });
+    }
+  }
+
+  const transformModule = sucraseTransform
+    ? (path: string, source: string): string => {
+        if (!JSX_TS_FILE.test(path)) return source;
+        const isTs = /\.tsx?$/i.test(path);
+        const isJsx = /\.(?:jsx|tsx)$/i.test(path);
+        const transforms: ('jsx' | 'typescript')[] = [];
+        if (isTs) transforms.push('typescript');
+        if (isJsx) transforms.push('jsx');
+        try {
+          return sucraseTransform(source, {
+            transforms,
+            jsxRuntime: 'automatic',
+            production: true,
+            filePath: path,
+          }).code;
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          port.postMessage({
+            id: 0,
+            method: 'frame.problem',
+            params: { kind: 'error', message: `${path}: ${msg}` },
+          });
+          return `throw new SyntaxError(${JSON.stringify(`${path}: ${msg}`)});`;
+        }
+      }
+    : undefined;
+
+  const urls = new UrlMap(files, {
+    ...(transformModule ? { transformModule } : {}),
+    ...(bareImports ? { bareImports } : {}),
+  });
   const root = new URL('./', location.href);
   const bridge = makeBridge(port, data);
   // A page's Comment on an Element (PEN-297 T8): the runner picks, never the page's own code.
   if (data.kind === 'page') installPicker(bridge);
   patchRuntime(urls, root);
   Object.defineProperty(window, 'penmoss', { value: bridge, configurable: false, writable: false });
+  if (data.kind === 'page') {
+    Object.defineProperty(window, 'storage', {
+      value: makeClaudeStorage(bridge.call),
+      configurable: false,
+      writable: false,
+    });
+  }
   open(data.entry);
 
   /** Writes `entry` into this document, its references mapped, with the bridge in place. */
   function open(entry: string, hash?: string): void {
-    const bytes = files.get(entry);
-    const html = bytes
-      ? new TextDecoder().decode(bytes)
-      : `<!doctype html><p>${escapeHtml(entry)} isn’t one of this frame’s files.</p>`;
+    const isJsxEntry = Boolean(runtime && JSX_ENTRY.test(entry) && files.has(entry));
+    let html: string;
+    if (isJsxEntry) {
+      const entryUrl = urls.url(entry, 'module');
+      const importMap = JSON.stringify({
+        imports: Object.fromEntries(bareImports ?? []),
+      });
+      const tw =
+        data.tailwind !== false
+          ? `<script src="${escapeAttr(runtime!)}tailwind.js"></script><style type="text/tailwindcss">@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));</style>`
+          : '';
+      const boot = [
+        `import React from ${JSON.stringify(`${runtime}react.js`)};`,
+        `import { createRoot } from ${JSON.stringify(`${runtime}react-dom-client.js`)};`,
+        `import * as Mod from ${JSON.stringify(entryUrl ?? '')};`,
+        `const App = Mod.default ?? Mod.App;`,
+        `class PenmossErrorBoundary extends React.Component {`,
+        `  constructor(p) { super(p); this.state = { error: null }; }`,
+        `  static getDerivedStateFromError(error) { return { error }; }`,
+        `  componentDidCatch(error) {`,
+        `    const msg = error instanceof Error ? error.message : String(error);`,
+        `    void window.penmoss?.call('frame.problem', { kind: 'error', message: msg }).catch(() => {});`,
+        `  }`,
+        `  render() {`,
+        `    if (this.state.error) {`,
+        `      return React.createElement('div', { style: { padding: '16px', fontFamily: 'ui-monospace, monospace', color: 'var(--pm-danger, #b3261e)', background: 'var(--pm-raised, #fff)', border: '1px solid var(--pm-border, #dedbd2)', borderRadius: '8px', margin: '16px' } },`,
+        `        React.createElement('strong', null, 'Render Error'),`,
+        `        React.createElement('pre', { style: { whiteSpace: 'pre-wrap', marginTop: '8px', fontSize: '12px' } }, String(this.state.error?.stack || this.state.error))`,
+        `      );`,
+        `    }`,
+        `    return this.props.children;`,
+        `  }`,
+        `}`,
+        `const el = document.getElementById('root');`,
+        `if (typeof App === 'function') {`,
+        `  createRoot(el).render(React.createElement(PenmossErrorBoundary, null, React.createElement(App)));`,
+        `} else {`,
+        `  throw new Error(${JSON.stringify(`${entry} must export a default React component.`)});`,
+        `}`,
+      ].join('\n');
+      const bootUrl = URL.createObjectURL(new Blob([boot], { type: 'text/javascript' }));
+      html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><script type="importmap">${importMap}</script>${tw}<style>html,body{margin:0;padding:0;background:var(--pm-bg,#fbfaf7);color:var(--pm-fg,#1f2421);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif;}</style></head><body><div id="root"></div><script type="module" src="${escapeAttr(bootUrl)}"></script></body></html>`;
+    } else {
+      const bytes = files.get(entry);
+      html = bytes
+        ? new TextDecoder().decode(bytes)
+        : `<!doctype html><p>${escapeHtml(entry)} isn’t one of this frame’s files.</p>`;
+    }
     const doc = new DOMParser().parseFromString(html, 'text/html');
-    rewriteDocument(doc, (ref, use) => urls.resolve(entry, ref, use));
+    if (!isJsxEntry) {
+      // Transpile any `<script type="text/babel">` (inline or external) with Sucrase before rewriting.
+      for (const s of Array.from(doc.querySelectorAll('script[type="text/babel"]'))) {
+        if (sucraseTransform) {
+          const srcAttr = s.getAttribute('src');
+          let rawCode: string | null = null;
+          let scriptPath = entry;
+          if (srcAttr) {
+            const resolved = resolveRef(entry, srcAttr);
+            const target = resolved ? files.get(resolved.path) : undefined;
+            if (target) {
+              rawCode = new TextDecoder().decode(target);
+              scriptPath = resolved!.path;
+            }
+          } else {
+            rawCode = s.textContent ?? '';
+          }
+          if (rawCode !== null) {
+            try {
+              const compiled = sucraseTransform(rawCode, {
+                transforms: ['jsx', 'typescript'],
+                jsxRuntime: 'automatic',
+                production: true,
+                filePath: scriptPath,
+              }).code;
+              const rewritten = rewriteModule(compiled, (ref) =>
+                urls.resolve(scriptPath, ref, 'module'),
+              );
+              const blobUrl = URL.createObjectURL(
+                new Blob([rewritten], { type: 'text/javascript' }),
+              );
+              s.setAttribute('type', 'module');
+              s.setAttribute('src', blobUrl);
+              s.textContent = '';
+              continue;
+            } catch (err) {
+              const msg = err instanceof Error ? err.message : String(err);
+              port.postMessage({
+                id: 0,
+                method: 'frame.problem',
+                params: { kind: 'error', message: `${scriptPath}: ${msg}` },
+              });
+            }
+          }
+        }
+        s.setAttribute('type', 'module');
+      }
+      rewriteDocument(doc, (ref, use) => urls.resolve(entry, ref, use));
+      if (runtime && bareImports) {
+        const im = doc.createElement('script');
+        im.type = 'importmap';
+        im.textContent = JSON.stringify({ imports: Object.fromEntries(bareImports) });
+        doc.head.prepend(im);
+      }
+      if (runtime && data.tailwind === true) {
+        const twStyle = doc.createElement('style');
+        twStyle.setAttribute('type', 'text/tailwindcss');
+        twStyle.textContent =
+          '@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));';
+        doc.head.append(twStyle);
+        const twScript = doc.createElement('script');
+        twScript.src = `${runtime}tailwind.js`;
+        doc.head.append(twScript);
+      }
+    }
     // Paths a script builds at run time resolve from the entry's folder, as they would on a server.
     const base = doc.createElement('base');
     base.href = new URL(dirOf(entry), root).href;
@@ -262,10 +453,86 @@ function makeBridge(port: MessagePort, data: Start) {
     },
     call,
     on,
-    /** The frame's own data, kept with its item (`penmoss-data.json`). */
+    /**
+     * The frame's own structured CRDT data (PEN-342 T2): Key-Value entries and field-level
+     * Collection records, plus backwards-compatible 0-arg `get()` and 1-arg `set(value)`.
+     */
     storage: Object.freeze({
-      get: () => call('storage.get'),
-      set: (value: unknown) => call('storage.set', { value }),
+      get: async (key?: string, options?: { shared?: boolean }) => {
+        if (key === undefined) return call('storage.get');
+        const res = (await call('storage.get', {
+          key,
+          ...(options?.shared ? { shared: true } : {}),
+        })) as { exists: boolean; value: unknown };
+        return res.exists ? res.value : null;
+      },
+      set: (...args: unknown[]) => {
+        if (args.length <= 1) {
+          return call('storage.set', { value: args[0] });
+        }
+        const [key, value, options] = args as [string, unknown, { shared?: boolean } | undefined];
+        return call('storage.set', {
+          key,
+          value,
+          ...(options?.shared ? { shared: true } : {}),
+        });
+      },
+      delete: (key: string, options?: { shared?: boolean }) =>
+        call('storage.delete', { key, ...(options?.shared ? { shared: true } : {}) }),
+      list: (prefix?: string, options?: { shared?: boolean }) =>
+        call('storage.list', {
+          ...(prefix !== undefined ? { prefix } : {}),
+          ...(options?.shared ? { shared: true } : {}),
+        }),
+      clear: () => call('storage.clear'),
+      collections: () => call('storage.collections'),
+      snapshot: () => call('storage.snapshot'),
+      onChange: (
+        listener: (event: {
+          readonly keys: readonly string[];
+          readonly sharedKeys: readonly string[];
+          readonly collections: readonly string[];
+          readonly local: boolean;
+        }) => void,
+      ) => on('storage.changed', listener as (data: unknown) => void),
+      collection: (name: string) =>
+        Object.freeze({
+          add: (fields: Record<string, unknown>) =>
+            call('storage.collection.add', { collection: name, fields }),
+          get: (id: string) => call('storage.collection.get', { collection: name, id }),
+          update: (id: string, patch: Record<string, unknown>) =>
+            call('storage.collection.update', { collection: name, id, patch }),
+          delete: (id: string) => call('storage.collection.delete', { collection: name, id }),
+          list: (query?: Record<string, unknown>) =>
+            call('storage.collection.list', { collection: name, ...(query ? { query } : {}) }),
+          watch: async (
+            listener: (rows: unknown[]) => void,
+            query?: Record<string, unknown>,
+          ): Promise<() => void> => {
+            let active = true;
+            const load = async () => {
+              const rows = (await call('storage.collection.list', {
+                collection: name,
+                ...(query ? { query } : {}),
+              })) as unknown[];
+              if (active) listener(rows);
+            };
+            const off = on('storage.changed', (payload) => {
+              const cols = (payload as { collections?: readonly string[] } | null)?.collections;
+              if (Array.isArray(cols) && cols.includes(name)) void load().catch(() => undefined);
+            });
+            await load();
+            return () => {
+              active = false;
+              off();
+            };
+          },
+        }),
+    }),
+    /** Page Chat bridge (PEN-342 T4): requires `"chat"` in page.json and user approval. */
+    chat: Object.freeze({
+      status: () => call('chat.status'),
+      send: (message: string) => call('chat.send', { message }),
     }),
     /**
      * The notebook's data a page asked for in page.json and was allowed (PEN-297 T7). `watch`
@@ -393,6 +660,10 @@ function escapeHtml(text: string): string {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 }
 
+function escapeAttr(text: string): string {
+  return text.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+}
+
 /**
  * Scrolls to an in-page `#anchor` without letting `<base href>` navigate the runner frame away
  * from its signed URL (PEN-357, PEN-351).
@@ -411,7 +682,7 @@ function scrollToFragment(raw: string): void {
   }
   const byId = document.getElementById(id);
   if (byId) {
-    byId.scrollIntoView();
+    byId.scrollIntoView({ block: 'start' });
     return;
   }
   const escaped =
@@ -419,11 +690,54 @@ function scrollToFragment(raw: string): void {
       ? CSS.escape(id)
       : id.replace(/["\\]/g, '\\$&');
   const byName = document.querySelector(`[name="${escaped}"]`);
-  if (byName) byName.scrollIntoView();
+  if (byName) byName.scrollIntoView({ block: 'start' });
 }
 
 function scrollToFragmentWhenReady(raw: string): void {
   const go = () => scrollToFragment(raw);
   if (document.readyState === 'complete') go();
   else window.addEventListener('load', go, { once: true });
+}
+
+/**
+ * Claude Artifacts compatible `window.storage` API (PEN-342 T2): backed by the same CRDT KV
+ * store as `penmoss.storage`, returning `{ key, value, shared }` / `{ key, deleted, shared }` /
+ * `{ keys, prefix?, shared }` shapes so Claude Artifacts run unmodified.
+ */
+function makeClaudeStorage(call: (method: string, params?: unknown) => Promise<unknown>) {
+  return Object.freeze({
+    get: async (key: string, shared = false) => {
+      const flag = Boolean(shared);
+      const res = (await call('storage.get', { key, shared: flag })) as {
+        exists: boolean;
+        value: unknown;
+      };
+      if (!res.exists) return null;
+      const value = typeof res.value === 'string' ? res.value : JSON.stringify(res.value);
+      return { key, value, shared: flag };
+    },
+    set: async (key: string, value: unknown, shared = false) => {
+      const flag = Boolean(shared);
+      const str = typeof value === 'string' ? value : JSON.stringify(value ?? null);
+      await call('storage.set', { key, value: str, shared: flag });
+      return { key, value: str, shared: flag };
+    },
+    delete: async (key: string, shared = false) => {
+      const flag = Boolean(shared);
+      const deleted = Boolean(await call('storage.delete', { key, shared: flag }));
+      return { key, deleted, shared: flag };
+    },
+    list: async (prefix?: string, shared = false) => {
+      const flag = Boolean(shared);
+      const keys = (await call('storage.list', {
+        ...(prefix !== undefined ? { prefix } : {}),
+        shared: flag,
+      })) as string[];
+      return {
+        keys,
+        ...(prefix !== undefined && prefix !== '' ? { prefix } : {}),
+        shared: flag,
+      };
+    },
+  });
 }

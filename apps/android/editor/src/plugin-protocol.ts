@@ -48,7 +48,11 @@ export type FrameUiAction =
   | { readonly action: 'openLink'; readonly url: string; readonly pluginId?: string }
   /** Opens Comments to write a thread; `placed`: on the lines or element it has taken already. */
   | { readonly action: 'compose'; readonly placed?: true }
-  | { readonly action: 'reveal'; readonly thread: string };
+  | { readonly action: 'reveal'; readonly thread: string }
+  /** Page posted to the active Page Chat thread (PEN-342 T4). */
+  | { readonly action: 'chatSent'; readonly thread: string }
+  /** Page wants to send to Page Chat, but no session is connected yet: open Chat pre-filled. */
+  | { readonly action: 'openChat'; readonly draft: string };
 
 export interface BlockPluginEntry {
   readonly pluginId: string;
@@ -149,7 +153,27 @@ export type ToPlugin =
       readonly error: string | null;
     }
   /** The notebook's notes changed: a base a page watches is queried again. */
-  | { readonly v: 1; readonly type: 'dataChanged' };
+  | { readonly v: 1; readonly type: 'dataChanged' }
+  /** Page Data… opened or closed (PEN-342 T5). */
+  | { readonly v: 1; readonly type: 'pageData'; readonly noteId: string; readonly watch: boolean }
+  /** Page Data… deleted one KV key. */
+  | {
+      readonly v: 1;
+      readonly type: 'deletePageDataKey';
+      readonly noteId: string;
+      readonly key: string;
+      readonly shared: boolean;
+    }
+  /** Page Data… deleted one collection record. */
+  | {
+      readonly v: 1;
+      readonly type: 'deletePageDataRecord';
+      readonly noteId: string;
+      readonly collection: string;
+      readonly id: string;
+    }
+  /** Page Data… confirmed Clear Data. */
+  | { readonly v: 1; readonly type: 'clearPageData'; readonly noteId: string };
 
 export type FromPlugin =
   /** A frame's runner page and CSP, for the app to serve at `RUNNER_ORIGIN/frame?n=<id>`. */
@@ -202,6 +226,14 @@ export type FromPlugin =
       readonly id: number;
       readonly method: string;
       readonly params: string;
+    }
+  /** Live Page Data snapshot for Page Data… on Android (PEN-342 T5). */
+  | {
+      readonly v: 1;
+      readonly type: 'pageData';
+      readonly noteId: string;
+      readonly snapshot: string;
+      readonly bytes: number;
     };
 
 const isNoteId = (value: unknown): value is string => isString(value) && NOTE_ID.test(value);
@@ -320,6 +352,44 @@ export function parseToPlugin(raw: string): ToPlugin | null {
     }
     case 'dataChanged':
       return { v: 1, type: 'dataChanged' };
+    case 'pageData':
+      return isNoteId(value['noteId']) && typeof value['watch'] === 'boolean'
+        ? { v: 1, type: 'pageData', noteId: value['noteId'], watch: value['watch'] }
+        : null;
+    case 'deletePageDataKey':
+      return isNoteId(value['noteId']) &&
+        isString(value['key']) &&
+        value['key'].length > 0 &&
+        value['key'].length <= 200 &&
+        typeof value['shared'] === 'boolean'
+        ? {
+            v: 1,
+            type: 'deletePageDataKey',
+            noteId: value['noteId'],
+            key: value['key'],
+            shared: value['shared'],
+          }
+        : null;
+    case 'deletePageDataRecord':
+      return isNoteId(value['noteId']) &&
+        isString(value['collection']) &&
+        value['collection'].length > 0 &&
+        value['collection'].length <= 64 &&
+        isString(value['id']) &&
+        value['id'].length > 0 &&
+        value['id'].length <= 64
+        ? {
+            v: 1,
+            type: 'deletePageDataRecord',
+            noteId: value['noteId'],
+            collection: value['collection'],
+            id: value['id'],
+          }
+        : null;
+    case 'clearPageData':
+      return isNoteId(value['noteId'])
+        ? { v: 1, type: 'clearPageData', noteId: value['noteId'] }
+        : null;
     default:
       return null;
   }
@@ -380,6 +450,14 @@ export function parseFromPlugin(raw: string): FromPlugin | null {
           return isString(value['thread']) && value['thread'].length <= 80
             ? { v: 1, type: 'ui', noteId, action, thread: value['thread'] }
             : null;
+        case 'chatSent':
+          return isString(value['thread']) && value['thread'].length <= 80
+            ? { v: 1, type: 'ui', noteId, action, thread: value['thread'] }
+            : null;
+        case 'openChat':
+          return isString(value['draft']) && value['draft'].length <= 4000
+            ? { v: 1, type: 'ui', noteId, action, draft: value['draft'] }
+            : null;
         default:
           return null;
       }
@@ -423,6 +501,16 @@ export function parseFromPlugin(raw: string): FromPlugin | null {
         isString(params) &&
         params.length <= 2000
         ? { v: 1, type: 'data', id, method, params }
+        : null;
+    }
+    case 'pageData': {
+      const { noteId, snapshot, bytes } = value;
+      return isNoteId(noteId) &&
+        isString(snapshot) &&
+        typeof bytes === 'number' &&
+        Number.isSafeInteger(bytes) &&
+        bytes >= 0
+        ? { v: 1, type: 'pageData', noteId, snapshot, bytes }
         : null;
     }
     default:

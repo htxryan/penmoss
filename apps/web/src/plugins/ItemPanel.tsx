@@ -8,7 +8,13 @@ import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode }
 import { useCommand } from '../commands/hooks';
 import { useLayoutPart } from '../analytics/layout';
 import type { OpenNote } from '../notes/open-note';
-import { useThreads } from '../notes/comments';
+import { isNoteThread } from '@penmoss/model/comments';
+import type { PageChatStatus } from '@penmoss/plugins/frame';
+import { reply, useThreads } from '../notes/comments';
+import { deviceAuthor } from '../notes/comment-author';
+import { useAgentSent } from '../notes/use-agent-sent';
+import { showToast } from '../toasts/toasts';
+import { record } from '../analytics/record';
 import { NoteStats } from '../notes/note-stats';
 import type { SidePanelTab } from '../notes/NoteActions';
 import { NoteSidePanel, type ExtraPanelTab } from '../notes/NoteSidePanel';
@@ -28,6 +34,10 @@ export interface ItemPanelControl {
   readonly revealThread: (thread: string) => void;
   /** Calls back when a thread is picked in Comments to be shown (its lines, its element). */
   readonly onShowThread: (listener: (thread: string) => void) => () => void;
+  /** Page Chat session status for `penmoss.chat.status()` (PEN-342 T4). */
+  readonly chatStatus: () => PageChatStatus;
+  /** Appends to active connected Page Chat, or opens Chat pre-filled if none (PEN-342 T4). */
+  readonly sendToChat: (message: string) => Promise<{ readonly sent: boolean }>;
 }
 
 export function ItemColumns({
@@ -67,6 +77,12 @@ export function ItemColumns({
   const [addingTag, setAddingTag] = useState(false);
   const [stats] = useState(() => new NoteStats());
   const threads = useThreads(open.replica);
+  const [chatDraft, setChatDraft] = useState<string | null>(null);
+  const agentSent = useAgentSent(id);
+  const threadsRef = useRef(threads);
+  useLayoutEffect(() => {
+    threadsRef.current = threads;
+  });
   const folder = useNoteFolders(id);
   const showPanel = panelMode === 'open';
   useLayoutPart('panel', panelMode);
@@ -77,9 +93,17 @@ export function ItemColumns({
         {
           tab: 'panel:chat',
           label: 'Chat',
-          icon: 'comment',
+          icon: 'chat',
           event: 'page.chat.open',
-          render: () => <PageChat id={id} open={open} threads={threads} />,
+          render: () => (
+            <PageChat
+              id={id}
+              open={open}
+              threads={threads}
+              draftMessage={chatDraft}
+              onDraftUsed={() => setChatDraft(null)}
+            />
+          ),
         },
       ]
     : [];
@@ -154,11 +178,43 @@ export function ItemColumns({
         showers.add(listener);
         return () => showers.delete(listener);
       },
+      chatStatus: () => {
+        const active = threadsRef.current
+          .filter(({ thread }) => thread.status === 'open' && thread.target && isNoteThread(thread))
+          .reduce<(typeof threadsRef.current)[number] | null>(
+            (newest, each) =>
+              !newest || each.thread.created > newest.thread.created ? each : newest,
+            null,
+          );
+        return active?.thread.target
+          ? { connected: true, targetLabel: active.thread.target.label }
+          : { connected: false };
+      },
+      sendToChat: (message) => {
+        record('click', 'page.chat.page-send');
+        const active = threadsRef.current
+          .filter(({ thread }) => thread.status === 'open' && thread.target && isNoteThread(thread))
+          .reduce<(typeof threadsRef.current)[number] | null>(
+            (newest, each) =>
+              !newest || each.thread.created > newest.thread.created ? each : newest,
+            null,
+          );
+        if (active) {
+          if (reply(open.replica, active.thread.id, message, deviceAuthor())) {
+            agentSent(active.thread.id);
+          }
+          showToast({ text: 'Sent to Chat', tone: 'done' });
+          return Promise.resolve({ sent: true });
+        }
+        setChatDraft(message);
+        openRef.current('panel:chat');
+        return Promise.resolve({ sent: false });
+      },
     };
     return () => {
       controlRef.current = null;
     };
-  }, [controlRef, showers]);
+  }, [agentSent, controlRef, open.replica, showers]);
   const shownTab = showPanel ? tab : null;
   return (
     <div

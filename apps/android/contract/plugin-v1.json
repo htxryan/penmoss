@@ -110,6 +110,31 @@
     {
       "v": 1,
       "type": "dataChanged"
+    },
+    {
+      "v": 1,
+      "type": "pageData",
+      "noteId": "01JC0000000000000000000001",
+      "watch": true
+    },
+    {
+      "v": 1,
+      "type": "deletePageDataKey",
+      "noteId": "01JC0000000000000000000001",
+      "key": "draft:name",
+      "shared": false
+    },
+    {
+      "v": 1,
+      "type": "deletePageDataRecord",
+      "noteId": "01JC0000000000000000000001",
+      "collection": "responses",
+      "id": "01JC0000000000000000000009"
+    },
+    {
+      "v": 1,
+      "type": "clearPageData",
+      "noteId": "01JC0000000000000000000001"
     }
   ],
   "fromPlugin": [
@@ -243,6 +268,27 @@
       "id": 3,
       "method": "tags.list",
       "params": "{}"
+    },
+    {
+      "v": 1,
+      "type": "ui",
+      "noteId": "01JC0000000000000000000001",
+      "action": "chatSent",
+      "thread": "01JC0000000000000000000003"
+    },
+    {
+      "v": 1,
+      "type": "ui",
+      "noteId": "01JC0000000000000000000001",
+      "action": "openChat",
+      "draft": "Submitted onboarding form."
+    },
+    {
+      "v": 1,
+      "type": "pageData",
+      "noteId": "01JC0000000000000000000001",
+      "snapshot": "{\"$schema\":\"penmoss-page-data/v1\",\"kv\":{\"a\":1},\"collections\":{}}",
+      "bytes": 62
     }
   ],
   "invalidToPlugin": [

@@ -108,6 +108,7 @@ test('a page shows in the sidebar with its icon, is found by search, and opens w
     'Version History',
     'Copy Agent Reference',
     'Page Permissions…',
+    'Page Data…',
     'Pin to Quick Access',
     'Open in New Window',
     'Move to Folder…',

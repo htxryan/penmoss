@@ -18,6 +18,17 @@
 import { readKey, setTitle } from '@penmoss/model/note';
 import { findKeyConflicts, parseNoteKey } from '@penmoss/core/keys';
 import {
+  applyPageDataBatch,
+  collectionToCsv,
+  PAGE_DATA_FILE,
+  pageDataStats,
+  PageDataError,
+  readPageData,
+  serializePageData,
+  type PageDataSnapshot,
+  type PageDataStats,
+} from '@penmoss/model/page-data';
+import {
   deleteItemFile,
   isItem,
   isPluginKind,
@@ -1272,6 +1283,14 @@ export class LocalNotebook {
    */
   readItem(id: string, kind: string) {
     const { doc, info } = this.itemOf(id, kind, false);
+    const serializedData = serializePageData(doc);
+    const files = readItemFiles(doc).filter(
+      (file) => !(serializedData !== null && file.path === PAGE_DATA_FILE),
+    );
+    if (serializedData !== null) {
+      files.push({ path: PAGE_DATA_FILE, kind: 'text', text: serializedData });
+      files.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+    }
     return {
       id,
       title: info.title,
@@ -1280,7 +1299,7 @@ export class LocalNotebook {
       folderId: info.folderId,
       inTrash: info.deleted,
       updatedAt: info.updatedAt,
-      files: readItemFiles(doc),
+      files,
       baseVersion: this.notes.remember(id, doc),
     };
   }
@@ -1333,10 +1352,99 @@ export class LocalNotebook {
 
   /** One text file of an item, or `file_not_found`. */
   readItemFile(id: string, kind: string, path: string): string {
-    const text = readItemText(this.itemOf(id, kind, false).doc, path);
+    const { doc } = this.itemOf(id, kind, false);
+    if (path === PAGE_DATA_FILE) {
+      const serialized = serializePageData(doc);
+      if (serialized !== null) return serialized;
+    }
+    const text = readItemText(doc, path);
     if (text === null)
       throw new LocalError(404, 'file_not_found', `The item has no text file “${path}”`);
     return text;
+  }
+
+  /** Structured CRDT page-data snapshot and stats (PEN-342 T6). */
+  readItemData(
+    id: string,
+    kind: string,
+  ): {
+    readonly id: string;
+    readonly title: string;
+    readonly updatedAt: number;
+    readonly baseVersion: number;
+    readonly snapshot: PageDataSnapshot;
+    readonly stats: PageDataStats;
+  } {
+    const { doc, info } = this.itemOf(id, kind, false);
+    return {
+      id,
+      title: info.title,
+      updatedAt: info.updatedAt,
+      baseVersion: this.notes.remember(id, doc),
+      snapshot: readPageData(doc),
+      stats: pageDataStats(doc),
+    };
+  }
+
+  /** Atomic CRDT page-data mutation (PEN-342 T6). */
+  writeItemData(
+    id: string,
+    kind: string,
+    mutation: Parameters<typeof applyPageDataBatch>[1],
+    baseVersion: number | null = null,
+  ): {
+    readonly addedIds: readonly string[];
+    readonly stats: PageDataStats;
+    readonly baseVersion: number;
+  } {
+    const { doc } = this.itemOf(id, kind, true);
+    if (baseVersion !== null && baseVersion !== this.engine.replica.rev(id)) {
+      const kept = this.notes.base(id, baseVersion);
+      if (!kept) {
+        throw new LocalError(
+          409,
+          'base_unknown',
+          `Version ${baseVersion} is not in this item's history; read it again`,
+        );
+      }
+      const base = new Y.Doc();
+      try {
+        Y.applyUpdate(base, kept);
+        if (serializePageData(base) !== serializePageData(doc)) {
+          throw new LocalError(
+            409,
+            'conflict',
+            `Page data changed since version ${baseVersion}: read it again and redo the change`,
+            { changed: [PAGE_DATA_FILE] },
+          );
+        }
+      } finally {
+        base.destroy();
+      }
+    }
+    try {
+      const result = applyPageDataBatch(doc, mutation);
+      return {
+        addedIds: result.addedIds,
+        stats: pageDataStats(doc),
+        baseVersion: this.notes.remember(id, doc),
+      };
+    } catch (error) {
+      if (error instanceof PageDataError) {
+        throw new LocalError(
+          error.code === 'not_found' ? 404 : 400,
+          error.code === 'not_found' ? 'not_found' : 'invalid_request',
+          error.message,
+        );
+      }
+      throw error;
+    }
+  }
+
+  /** CSV export of one CRDT collection (for CLI `--csv`). */
+  exportItemCollectionCsv(id: string, kind: string, collection: string): string {
+    const { snapshot } = this.readItemData(id, kind);
+    return collectionToCsv(snapshot.collections[collection] ?? []);
   }
 
   /** Makes an item's file hold `text` (creating it), with the smallest edit. */

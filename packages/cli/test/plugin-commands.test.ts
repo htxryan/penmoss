@@ -278,4 +278,60 @@ describe('penmoss plugin install and remove (PEN-296 T9)', () => {
       'The notebook has no plugin com.example.none.',
     );
   });
+
+  it('reads, sets, lists, exports CSV, and clears a page’s saved data (PEN-342 T6)', async () => {
+    const cli = machine('m');
+    await cli(['notebook', 'add', hosts.url('page-data'), '--name', 'nb']);
+    const made = await cli(['page', 'new', 'Survey', '--json']);
+    expect(made.code, made.stderr).toBe(0);
+    const id = (made.json() as { id: string }).id;
+
+    expect((await cli(['page', 'data', id, 'set', 'mode', '"compact"'])).code).toBe(0);
+    expect((await cli(['page', 'data', id, 'set', 'banner', '"Hi"', '--shared'])).code).toBe(0);
+
+    const got = await cli(['page', 'data', id, 'get', 'mode', '--json']);
+    expect(got.code, got.stderr).toBe(0);
+    expect(got.json()).toMatchObject({
+      id,
+      key: 'mode',
+      exists: true,
+      value: 'compact',
+      shared: false,
+    });
+
+    const shared = await cli(['page', 'data', id, 'get', 'banner', '--shared', '--json']);
+    expect(shared.code, shared.stderr).toBe(0);
+    expect(shared.json()).toMatchObject({
+      id,
+      key: 'banner',
+      exists: true,
+      value: 'Hi',
+      shared: true,
+    });
+
+    const all = await cli(['page', 'data', id, '--json']);
+    expect(all.code, all.stderr).toBe(0);
+    expect(all.json()).toMatchObject({
+      kv: { mode: 'compact' },
+      shared: { banner: 'Hi' },
+      collections: {},
+    });
+
+    expect((await cli(['page', 'data', id, 'rm', 'mode'])).code).toBe(0);
+    expect((await cli(['page', 'data', id, 'get', 'mode', '--json'])).json()).toMatchObject({
+      id,
+      key: 'mode',
+      exists: false,
+      value: null,
+      shared: false,
+    });
+
+    // Clear refuses without --yes
+    expect((await cli(['page', 'data', id, 'clear'])).code).toBe(2);
+    expect((await cli(['page', 'data', id, 'clear', '--yes'])).code).toBe(0);
+    expect((await cli(['page', 'data', id, '--json'])).json()).toMatchObject({
+      kv: {},
+      collections: {},
+    });
+  });
 });

@@ -165,7 +165,7 @@ fun PluginItemRoute(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                PluginItemView(graph, page, plugin, kind, controller, onOpenNote, say)
+                PluginItemView(graph, page, title, plugin, kind, controller, onOpenNote, say)
             }
             return@Scaffold
         }
@@ -235,6 +235,8 @@ fun PluginItemRoute(
             onPanel = page::showPanel,
             // A page's Page Permissions… (PEN-297 T7), once Pages shows it.
             onPermissions = if (kind == PAGES_KIND && page.shown == true) page::askPermissions else null,
+            // A page's Page Data… (PEN-342 T5), once Pages shows it.
+            onPageData = if (kind == PAGES_KIND && page.shown == true) page::openPageData else null,
             // A page's Chat with a Claude Code session (PEN-333), the Mac's Chat tab.
             onChat = if (kind == PAGES_KIND && controller != null) ({ chatting = true }) else null,
         )
@@ -258,8 +260,17 @@ fun PluginItemRoute(
         ItemSheet.History -> HistorySheet(graph, id) { sheet = null }
         null -> Unit
     }
-    if (chatting && controller != null) {
-        PageChatSheet(graph, id, controller.comments, onDismiss = { chatting = false })
+    if ((chatting || page.chatDraft != null) && controller != null) {
+        PageChatSheet(
+            graph,
+            id,
+            controller.comments,
+            initialDraft = page.chatDraft,
+            onDismiss = {
+                chatting = false
+                page.chatDraft = null
+            },
+        )
     }
     if (page.comments && controller != null) {
         NoteCommentsSheet(
@@ -301,6 +312,7 @@ private fun ActionsSheet(
     panel: String?,
     onPanel: (String?) -> Unit,
     onPermissions: (() -> Unit)?,
+    onPageData: (() -> Unit)? = null,
     onChat: (() -> Unit)? = null,
 ) {
     val settings by graph.device.settings.collectAsStateWithLifecycle()
@@ -371,6 +383,12 @@ private fun ActionsSheet(
                 SheetAction("Page Permissions…", "pluginItemPagePermissions", "page.permissions.open", {
                     then(null)
                     onPermissions()
+                })
+            }
+            if (onPageData != null) {
+                SheetAction("Page Data…", "pluginItemPageData", "page.data.open", {
+                    then(null)
+                    onPageData()
                 })
             }
             SheetAction("Move to Folder…", "pluginItemMove", "note.menu.move", { then(ItemSheet.Move) })

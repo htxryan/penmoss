@@ -14,13 +14,26 @@ import type * as Y from '@y/y';
 import {
   allowedOf,
   NO_ASKS,
+  PAGE_PERMISSION_LABELS,
   pageAsks,
   unanswered,
   type PageAsks,
   type PageGrant,
 } from '../page-access';
 import { pageDataHandlers, type PageData } from '../page-data';
-import { storageHandlers, uiHandlers, type UiActions } from './item-api';
+import { storageHandlers, uiHandlers, watchPageData, type UiActions } from './item-api';
+
+/** Whether the page's Chat tab has a connected agent session (PEN-342 T4). */
+export interface PageChatStatus {
+  readonly connected: boolean;
+  readonly targetLabel?: string;
+}
+
+/** Page Chat actions exposed when the page has the `"chat"` permission (PEN-342 T4). */
+interface PageChatActions {
+  readonly status: () => PageChatStatus;
+  readonly send: (message: string) => Promise<{ readonly sent: boolean }>;
+}
 
 /**
  * What a page may reach on this device (PEN-297 T7): its grant here, the prompt for what it asks
@@ -31,25 +44,63 @@ export interface PageAccess {
   readonly grant: () => PageGrant | undefined;
   readonly ask: (asks: PageAsks) => Promise<void>;
   readonly data: PageData | null;
+  readonly chat?: PageChatActions | undefined;
 }
+
+const MAX_CHAT_MESSAGE = 4000;
+const CHAT_RATE_MS = 3000;
 
 /** A page's entry when its page.json names none. */
 const DEFAULT_ENTRY = 'index.html';
 /** The page frames one viewer keeps; an older one's port closes. */
 const MAX_PAGE_FRAMES = 4;
 
-/** The entry page.json names, if it names a file the page has. */
-function entryOf(doc: Y.Doc): string {
+interface PageSettings {
+  readonly entry?: unknown;
+  readonly runtime?: unknown;
+  readonly tailwind?: unknown;
+}
+
+function pageSettings(doc: Y.Doc): PageSettings {
   const text = readItemText(doc, 'page.json');
-  if (text) {
-    try {
-      const entry = (JSON.parse(text) as { entry?: unknown }).entry;
-      if (typeof entry === 'string' && readItemText(doc, entry) !== null) return entry;
-    } catch {
-      // A page.json that doesn't parse names nothing: the default entry.
-    }
+  if (!text) return {};
+  try {
+    const parsed: unknown = JSON.parse(text);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
   }
+}
+
+/** The entry page.json names, else index.html, else App.tsx / App.jsx (PEN-342 T3). */
+function entryOf(doc: Y.Doc): string {
+  const settings = pageSettings(doc);
+  if (typeof settings.entry === 'string' && readItemText(doc, settings.entry) !== null) {
+    return settings.entry;
+  }
+  if (readItemText(doc, DEFAULT_ENTRY) !== null) return DEFAULT_ENTRY;
+  if (readItemText(doc, 'App.tsx') !== null) return 'App.tsx';
+  if (readItemText(doc, 'App.jsx') !== null) return 'App.jsx';
   return DEFAULT_ENTRY;
+}
+
+/** Whether a page needs the offline React/JSX/Tailwind Artifact Runtime (PEN-342 T3). */
+function pageRuntimeConfig(
+  doc: Y.Doc,
+  entry: string,
+): { readonly needsRuntime: boolean; readonly tailwind: boolean } {
+  const settings = pageSettings(doc);
+  const isJsxEntry = /\.(?:jsx|tsx)$/i.test(entry);
+  const hasJsxFile = readItemFiles(doc).some(
+    (f) => f.kind === 'text' && /\.(?:jsx|tsx|ts)$/i.test(f.path),
+  );
+  const entryHtml = /\.html?$/i.test(entry) ? (readItemText(doc, entry) ?? '') : '';
+  const hasBabelScript = /<script\b[^>]*\btype\s*=\s*["']text\/babel["']/i.test(entryHtml);
+  const wantsReact = isJsxEntry || settings.runtime === 'react' || hasJsxFile || hasBabelScript;
+  const wantsTailwind =
+    settings.tailwind === true ||
+    (settings.tailwind !== false && (isJsxEntry || settings.runtime === 'react' || hasBabelScript));
+  return { needsRuntime: wantsReact || wantsTailwind, tailwind: wantsTailwind };
 }
 
 /** Where a page was scrolled, to open its next frame there (a reload keeps its place). */
@@ -126,6 +177,8 @@ export function pageFrames(options: {
   readonly access?: PageAccess | undefined;
   /** Where a link clicked in the page goes: Open Link? first (A1820). */
   readonly ui?: UiActions | undefined;
+  /** Offline Artifact Runtime URL (`.../plugins/pages/runtime/`) for React/JSX/Tailwind pages. */
+  readonly runtimeAssets?: string | undefined;
 }): { readonly handlers: Record<string, Handler>; readonly dispose: () => void } {
   // The newest few: a viewer that reloads its page makes a new frame each time.
   const made: (() => void)[] = [];
@@ -187,22 +240,46 @@ export function pageFrames(options: {
         }
       }
       const network = allowedNow().network;
-      const signed = await platform.sign({ kind: 'page', network, frames: false });
+      const entry = entryOf(options.doc);
+      const rt = pageRuntimeConfig(options.doc, entry);
+      const runtime = rt.needsRuntime ? options.runtimeAssets : undefined;
+      const signed = await platform.sign({
+        kind: 'page',
+        network,
+        frames: false,
+        ...(runtime ? { assets: runtime } : {}),
+      });
       if (!signed) throw new FrameError('failed', 'Pages can’t open here.');
       let page: StartedFrame | null = null;
+      const pageOrigin = {};
       const data = pageDataHandlers({
         data: access?.data ?? null,
         // What it may reach now, network aside (its CSP is fixed when it starts).
         allowed: allowedNow,
         emit: (event, payload) => page?.emit(event, payload),
       });
+      const stopStorageWatch = watchPageData(options.doc, pageOrigin, (change) => {
+        page?.emit('storage.changed', change);
+      });
+      let lastChatAt = 0;
+      const needChat = (): PageChatActions => {
+        if (!allowedNow().permissions.includes('chat')) {
+          throw new FrameError(
+            'not_allowed',
+            `This page needs ${PAGE_PERMISSION_LABELS.chat}: add "chat" to page.json's permissions, then Allow it.`,
+          );
+        }
+        if (!access?.chat) throw new FrameError('failed', 'Page Chat isn’t available here.');
+        return access.chat;
+      };
       const forget = platform.host().expect(signed.token, {
         start: {
           kind: 'page',
-          entry: entryOf(options.doc),
+          entry,
           files: await pageFiles(platform, options.doc),
           theme: platform.theme(),
           context: { item: options.item },
+          ...(runtime ? { runtime, tailwind: rt.tailwind } : {}),
           ...scrollOf(params),
           ...(typeof (params as { fragment?: unknown } | null)?.fragment === 'string'
             ? { fragment: (params as { fragment: string }).fragment }
@@ -216,10 +293,34 @@ export function pageFrames(options: {
           picking = null;
         },
         handlers: {
-          ...storageHandlers(options.doc),
+          ...storageHandlers(options.doc, pageOrigin),
           // A link clicked in the page: the runner sends it here, as from a viewer (PEN-332).
           ...(options.ui ? { 'ui.openLink': uiHandlers(options.ui)['ui.openLink']! } : {}),
           ...data.handlers,
+          'chat.status': () => needChat().status(),
+          'chat.send': (chatParams) => {
+            const chat = needChat();
+            const raw = (chatParams as { message?: unknown } | null)?.message;
+            if (typeof raw !== 'string') {
+              throw new FrameError('bad_request', 'message must be text');
+            }
+            const message = raw.trim();
+            if (message.length === 0 || message.length > MAX_CHAT_MESSAGE) {
+              throw new FrameError(
+                'bad_request',
+                `message must be 1–${MAX_CHAT_MESSAGE} characters`,
+              );
+            }
+            const now = Date.now();
+            if (now - lastChatAt < CHAT_RATE_MS) {
+              throw new FrameError(
+                'bad_request',
+                'Please wait a moment before sending another message.',
+              );
+            }
+            lastChatAt = now;
+            return chat.send(message);
+          },
           'page.picked': (params) => {
             if (page !== current) return null;
             const answer = picking;
@@ -239,6 +340,7 @@ export function pageFrames(options: {
         },
       });
       made.push(() => {
+        stopStorageWatch();
         data.dispose();
         forget();
       });
