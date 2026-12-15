@@ -158,7 +158,7 @@ internal fun TasksRoute(
                     when {
                         query.isNotBlank() -> "No tasks match “${query.trim()}”."
                         status == "open" -> "Every task here is complete."
-                        status == "completed" -> "No completed tasks yet."
+                        status == "completed" -> "Completed tasks appear here once ticked."
                         else -> "Checklist items and checkbox symbols in your notes show up here."
                     },
                 )

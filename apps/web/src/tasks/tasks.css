@@ -13,7 +13,8 @@
 }
 
 .tasks-status {
-  display: inline-flex;
+  display: inline-grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   border: 1px solid var(--pm-border);
   border-radius: var(--pm-radius-sm);
   overflow: hidden;
@@ -29,6 +30,8 @@
   font: inherit;
   font-size: var(--pm-text-xs);
   padding: 0.25rem 0.625rem;
+  text-align: center;
+  white-space: nowrap;
   cursor: pointer;
 }
 

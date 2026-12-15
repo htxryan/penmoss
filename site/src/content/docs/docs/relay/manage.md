@@ -20,6 +20,8 @@ Cloudflare deploys it in a minute or two, with the matching Penmoss app for `/ap
 | `AGENT_LABEL`            | The name Claude's edits carry in History; `claude.ai`             | `vars` in `wrangler.jsonc`, in your copy on GitHub                         |
 | `ALLOWED_REDIRECT_HOSTS` | The sites a sign-in may return to; `claude.ai,claude.com`         | `vars` in `wrangler.jsonc`, in your copy on GitHub                         |
 | `RELAY_ORIGIN`           | Optional: the address the relay calls itself, if not the one used | `vars` in `wrangler.jsonc`, in your copy on GitHub                         |
+| `APPLE_TEAM_ID`          | Optional: Apple Team ID to open relay links in the Mac app        | `vars` in `wrangler.jsonc`, in your copy on GitHub                         |
+| `ANDROID_CERT_SHA256`    | Optional: signing SHA-256 fingerprint(s) for Android App Links    | `vars` in `wrangler.jsonc`, in your copy on GitHub                         |
 
 - A change to `wrangler.jsonc` deploys itself. A variable changed only in the dashboard is replaced at the next deploy.
 - **Fix the owner before setup.** The GitHub App is made on the owner's account, so after setup a different owner needs a new relay.
