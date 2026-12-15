@@ -276,6 +276,11 @@ test('signs into a local relay, opens a notebook over Bearer auth, and signs out
     panelPage.on('pageerror', (err) => errors.push(err.message));
     await panelPage.goto(`chrome-extension://${extensionId}/panel.html`);
 
+    await expect(panelPage.getByTestId('extension-panel-status')).toContainText(
+      'Through Your Relay',
+      { timeout: 20_000 },
+    );
+    await panelPage.getByTestId('extension-choose-note').click();
     await expect(panelPage.getByText('Relay Synced Note').first()).toBeVisible({ timeout: 20_000 });
     await panelPage.getByText('Relay Synced Note').first().click();
     await expect(

@@ -451,13 +451,29 @@ async function handleMessage(
     case 'penmoss:test:history': {
       const localId = msg['localId'];
       if (typeof localId !== 'string') return [];
-      const entry = fakeNotebooks.get(localId);
+      const entry = fakeNotebooks.get(localId) ?? simulatedNative?.notebooks.get(localId);
       if (!entry) return [];
       return entry.remote.history(entry.branch).map((c) => ({
         id: c.id,
         message: c.message,
         files: [...c.tree.keys()],
       }));
+    }
+    case 'penmoss:test:files': {
+      const localId = msg['localId'];
+      if (typeof localId !== 'string') return {};
+      const entry = fakeNotebooks.get(localId) ?? simulatedNative?.notebooks.get(localId);
+      if (!entry) return {};
+      const commits = entry.remote.history(entry.branch);
+      const latest = commits[commits.length - 1];
+      if (!latest) return {};
+      const decoder = new TextDecoder();
+      const out: Record<string, string> = {};
+      for (const [path, oid] of latest.tree.entries()) {
+        const blob = entry.remote.blobs.get(oid);
+        if (blob) out[path] = decoder.decode(blob);
+      }
+      return out;
     }
     case 'penmoss:test:reset': {
       fakeNotebooks.clear();
@@ -764,6 +780,20 @@ async function handleMessage(
       const answer = await relayClipPicture(relayAuth, url);
       if (!answer.ok) return answer;
       return { ok: true, base64: bytesToBase64(answer.bytes) };
+    }
+    case 'penmoss:openPanel': {
+      if (api?.sidebarAction) {
+        await api.sidebarAction.open().catch(() => null);
+        return { ok: true };
+      }
+      if (api?.sidePanel && api.windows) {
+        const win = await api.windows.getCurrent().catch(() => null);
+        if (win?.id !== undefined) {
+          await api.sidePanel.open({ windowId: win.id }).catch(() => null);
+          return { ok: true };
+        }
+      }
+      return { ok: false };
     }
     case 'penmoss:open': {
       const target = typeof msg['target'] === 'string' ? msg['target'] : '';

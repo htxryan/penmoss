@@ -24,3 +24,23 @@ Penmoss connects every installed Chromium and Firefox browser on your Mac.
 2. Enter your [relay](/docs/relay/) address and choose **Sign In to Your Relay…**.
 
 The extension uses your Mac when it answers and switches to your relay when your Mac is unavailable. To sign out an extension remotely, open `/app` on your relay, go to **Settings → This Browser**, and choose **Sign Out…** beside it.
+
+## Keyboard shortcuts
+
+| Shortcut              | Action              |
+| --------------------- | ------------------- |
+| `⌥⇧P` (`Alt+Shift+P`) | Open the side panel |
+| `⌥⇧N` (`Alt+Shift+N`) | Open Quick Capture  |
+| `⌥⇧S` (`Alt+Shift+S`) | Clip this page      |
+
+Change shortcuts in your browser's extension settings (`chrome://extensions/shortcuts` or `about:addons`).
+
+## Open Notes In
+
+Choose where **Open in Penmoss** opens a note from the extension's **Options** page:
+
+| Option                 | Opens in                                                               |
+| ---------------------- | ---------------------------------------------------------------------- |
+| **Mac App If Running** | Penmoss for Mac when running, otherwise your relay or an extension tab |
+| **Browser App**        | Your relay's `/app` in a browser tab                                   |
+| **Extension Page**     | A full browser tab inside the extension                                |

@@ -99,7 +99,20 @@ const makeDirectory = (notes: Notes, workspace: Workspace) =>
     pathOf: (id) =>
       workspace.getState().snapshot.notes.find((entry) => entry.id === id)?.path ?? null,
     register: (id, folderId) => workspace.registerNote(id, folderId),
-    navigate,
+    navigate: (path) => {
+      if (onExtension(bridge)) {
+        const match = /^\/notes\/([^/?#]+)/.exec(path);
+        if (match?.[1]) {
+          window.dispatchEvent(
+            new CustomEvent('penmoss:extension-open-note', {
+              detail: decodeURIComponent(match[1]),
+            }),
+          );
+          return;
+        }
+      }
+      navigate(path);
+    },
     // ⌘-click on a wikilink: a tab behind this one in the main window (PEN-140), else the
     // browser's own new tab.
     openTab: (path) => {
@@ -220,6 +233,26 @@ const ExtensionOptionsPage =
   extensionPage === 'options'
     ? (await import('./extension/ExtensionOptions')).ExtensionOptions
     : null;
+const ExtensionGate =
+  extensionPage && extensionPage !== 'options'
+    ? (await import('./extension/ExtensionGate')).ExtensionGate
+    : null;
+const ExtensionPanelPage =
+  extensionPage === 'panel' ? (await import('./extension/ExtensionPanel')).ExtensionPanel : null;
+const ExtensionPopupPage =
+  extensionPage === 'popup' ? (await import('./extension/ExtensionPopup')).ExtensionPopup : null;
+const ExtensionNoteViewPage =
+  extensionPage === 'note'
+    ? (await import('./extension/ExtensionNotePage')).ExtensionNotePage
+    : null;
+
+const extensionSurface = ExtensionPanelPage ? (
+  <ExtensionPanelPage />
+) : ExtensionPopupPage ? (
+  <ExtensionPopupPage />
+) : ExtensionNoteViewPage ? (
+  <ExtensionNoteViewPage />
+) : null;
 
 createRoot(container).render(
   <StrictMode>
@@ -229,6 +262,8 @@ createRoot(container).render(
           <ThemeContext.Provider value={theme}>
             <ExtensionOptionsPage />
           </ThemeContext.Provider>
+        ) : ExtensionGate && extensionSurface ? (
+          <ExtensionGate theme={theme}>{extensionSurface}</ExtensionGate>
         ) : (
           <FirstRunGate capture={capture}>
             <JournalScope>
