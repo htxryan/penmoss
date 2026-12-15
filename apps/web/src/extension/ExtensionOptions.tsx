@@ -8,9 +8,9 @@
 import { Select } from '@penmoss/ui/controls/Select';
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import { record } from '../analytics/record';
-import { GroupHead, SettingRow } from '../pages/settings-rows';
+import { GroupHead, SettingRow, Switch } from '../pages/settings-rows';
 import { ConfirmDialog } from '../shell/ConfirmDialog';
-import { OPEN_NOTES_IN_OPTIONS, useOpenNotesIn, type OpenNotesIn } from './prefs';
+import { OPEN_NOTES_IN_OPTIONS, useJournalNewTab, useOpenNotesIn, type OpenNotesIn } from './prefs';
 import { currentExtensionBackend } from './start';
 import './extension-options.css';
 
@@ -26,8 +26,10 @@ export function ExtensionOptions() {
   const headingId = useId();
   const relayInputId = useId();
   const openInId = useId();
+  const newTabId = useId();
   const backend = currentExtensionBackend();
   const [openNotesIn, setOpenNotesIn] = useOpenNotesIn();
+  const [journalNewTab, setJournalNewTab] = useJournalNewTab();
   const [, setTick] = useState(0);
   const [relayInput, setRelayInput] = useState(backend.relayUrl ?? '');
   const [busy, setBusy] = useState(false);
@@ -190,7 +192,20 @@ export function ExtensionOptions() {
           New Tab
         </GroupHead>
         <div className="settings-group" aria-labelledby={`${headingId}-newtab`}>
-          <SettingRow setting="extension-new-tab" label="Journal as New Tab" />
+          <SettingRow
+            setting="extension-new-tab"
+            label="Journal as New Tab"
+            labelFor={newTabId}
+            help="Show Today’s Note and Quick Access in each new browser tab. Off by default."
+          >
+            <Switch
+              id={newTabId}
+              checked={journalNewTab}
+              data-event="extension.options.new-tab"
+              data-testid="extension-journal-new-tab"
+              onChange={(event) => setJournalNewTab(event.target.checked)}
+            />
+          </SettingRow>
         </div>
 
         <GroupHead id={`${headingId}-shortcuts`} scope>

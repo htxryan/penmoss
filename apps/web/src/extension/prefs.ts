@@ -34,6 +34,7 @@ export interface ExtensionPanelPrefs {
 const KEY_OPEN_NOTES_IN = 'penmoss.ext.openNotesIn';
 const KEY_PANEL_TAB = 'penmoss.ext.panelTab';
 const KEY_DESIGNATED_NOTE = 'penmoss.ext.designatedNote';
+const KEY_JOURNAL_NEW_TAB = 'penmoss.ext.journalNewTab';
 
 interface StorageAreaLike {
   get(keys: string | readonly string[]): Promise<Record<string, unknown>>;
@@ -141,6 +142,16 @@ export async function savePanelTab(tab: PanelTabKind): Promise<void> {
 
 export async function saveDesignatedNote(note: DesignatedNote | null): Promise<void> {
   await writeKey(KEY_DESIGNATED_NOTE, note);
+}
+
+/** Whether `Journal as New Tab` is enabled (off by default, PEN-261 T6). */
+export async function readJournalNewTab(): Promise<boolean> {
+  const raw = await readKey(KEY_JOURNAL_NEW_TAB);
+  return raw === true;
+}
+
+export async function saveJournalNewTab(enabled: boolean): Promise<void> {
+  await writeKey(KEY_JOURNAL_NEW_TAB, enabled);
 }
 
 /** Resolves an extension page URL (`options.html`, `note.html`, etc.). */
@@ -279,4 +290,40 @@ export function useExtensionPanelPrefs() {
   }, []);
 
   return { prefs, loaded, selectTab, pickDesignated } as const;
+}
+
+/** React hook keeping the `Journal as New Tab` option synced across extension pages. */
+export function useJournalNewTab(): readonly [boolean, (next: boolean) => void] {
+  const [enabled, setEnabled] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    const refresh = () => {
+      void readJournalNewTab().then((loaded) => {
+        if (alive) setEnabled(loaded);
+      });
+    };
+    refresh();
+    let channel: BroadcastChannel | null = null;
+    try {
+      channel = new BroadcastChannel('penmoss-extension');
+      channel.addEventListener('message', (event: MessageEvent<unknown>) => {
+        const data = event.data as { kind?: unknown } | null;
+        if (data?.kind === 'prefs') refresh();
+      });
+    } catch {
+      // Ignore if BroadcastChannel is unavailable.
+    }
+    return () => {
+      alive = false;
+      channel?.close();
+    };
+  }, []);
+
+  const update = useCallback((next: boolean) => {
+    setEnabled(next);
+    void saveJournalNewTab(next);
+  }, []);
+
+  return [enabled, update] as const;
 }

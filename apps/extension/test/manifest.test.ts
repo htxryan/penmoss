@@ -31,6 +31,7 @@ describe('extension manifest (PEN-254 T1)', () => {
     ]);
     expect(manifest['optional_permissions']).toEqual(['debugger']);
     expect(manifest['options_ui']).toEqual({ page: 'options.html', open_in_tab: true });
+    expect(manifest['chrome_url_overrides']).toEqual({ newtab: 'newtab.html' });
     expect(manifest['sidebar_action']).toBeUndefined();
     expect(manifest['browser_specific_settings']).toBeUndefined();
     const csp = (manifest['content_security_policy'] as { extension_pages: string })
@@ -57,6 +58,7 @@ describe('extension manifest (PEN-254 T1)', () => {
       'scripting',
       'contextMenus',
     ]);
+    expect(manifest['chrome_url_overrides']).toEqual({ newtab: 'newtab.html' });
     expect(manifest['browser_specific_settings']).toEqual({
       gecko: { id: FIREFOX_EXTENSION_ID, strict_min_version: '128.0' },
     });

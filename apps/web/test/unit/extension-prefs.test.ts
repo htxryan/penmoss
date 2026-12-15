@@ -3,9 +3,11 @@ import { describe, expect, it, vi } from 'vitest';
 import { emptyExtensionBackend, type ExtensionBackend } from '../../src/extension/backend';
 import {
   openNoteInPreferredHost,
+  readJournalNewTab,
   readOpenNotesIn,
   readPanelPrefs,
   saveDesignatedNote,
+  saveJournalNewTab,
   saveOpenNotesIn,
   savePanelTab,
 } from '../../src/extension/prefs';
@@ -36,6 +38,12 @@ describe('extension preferences and Open Notes In routing (PEN-257 T4)', () => {
       tab: 'note',
       designated: { noteId: 'NOTE-1', sourceId: 'nb-1' },
     });
+
+    expect(await readJournalNewTab()).toBe(false);
+    await saveJournalNewTab(true);
+    expect(await readJournalNewTab()).toBe(true);
+    await saveJournalNewTab(false);
+    expect(await readJournalNewTab()).toBe(false);
   });
 
   it('routes Open in Penmoss to Mac App when mac-if-running and Mac app is running', async () => {
