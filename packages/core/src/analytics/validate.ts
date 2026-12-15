@@ -229,10 +229,11 @@ export const PROP_SPECS: Readonly<Record<EventKind, Readonly<Record<string, Prop
  * `maximised` only from the Mac; `tabs` only where there are tabs (the Mac).
  */
 export const NAME_PROP_SPECS: Readonly<Record<string, Readonly<Record<string, PropSpec>>>> = {
-  // A web clip (PEN-213): what was asked for, what came of it and why, never the address.
+  // A web clip (PEN-213, PEN-258): what was asked for, what came of it, backend and why, never the address.
   'app.clip': {
     result: enumOf(['saved', 'link-only', 'failed']),
     reason: enumOf(Object.keys(CLIP_REASONS)),
+    backend: enumOf(['mac', 'relay']),
     text: BOOL,
     screenshot: BOOL,
     pictures: COUNT,

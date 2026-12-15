@@ -464,6 +464,7 @@ export const NAME_PROP_WORDS: Readonly<Record<string, Readonly<Record<string, Pr
         busy: 'Hourly Limit',
       },
     },
+    backend: { label: 'Backend', values: { mac: 'Mac', relay: 'Relay' } },
     text: { label: 'Page Text', values: YES_NO },
     screenshot: { label: 'Screenshot', values: YES_NO },
     pictures: { label: 'Pictures' },

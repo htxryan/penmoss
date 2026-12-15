@@ -327,23 +327,106 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem;
-  padding: 0.5rem 0.75rem;
+  gap: 0.35rem;
+  padding: 0.4rem 0.6rem;
   border-bottom: 1px solid var(--pm-border);
   background: var(--pm-sidebar);
 }
 
-.ext-popup-title {
-  margin: 0;
-  font-size: var(--pm-text-control);
-  font-weight: var(--pm-weight-heading);
-  line-height: var(--pm-leading-control);
+.ext-popup-modes {
+  display: flex;
+  align-items: stretch;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.ext-popup-modes .ext-panel-tab {
+  flex: 0 0 auto;
 }
 
 .ext-popup-head-actions {
   display: flex;
   align-items: center;
+  gap: 0.25rem;
+  flex-shrink: 0;
+}
+
+.ext-clip {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.ext-clip-target {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--pm-border);
+  border-radius: 6px;
+  background: var(--pm-sidebar);
+}
+
+.ext-clip-title {
+  font-size: var(--pm-text-control);
+  font-weight: var(--pm-weight-heading);
+  line-height: var(--pm-leading-control);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ext-clip-url {
+  font-size: var(--pm-text-help);
+  line-height: var(--pm-leading-help);
+  color: var(--pm-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ext-clip-note {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+}
+
+.ext-clip-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.ext-clip-label {
+  font-size: var(--pm-text-control);
+  font-weight: var(--pm-weight-control);
+  line-height: var(--pm-leading-control);
+}
+
+.ext-clip-options {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
   gap: 0.35rem;
+}
+
+.ext-clip-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: var(--pm-text-control);
+  font-weight: var(--pm-weight-control);
+  line-height: var(--pm-leading-control);
+  cursor: pointer;
+}
+
+.ext-clip-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
 }
 
 .ext-popup-body {

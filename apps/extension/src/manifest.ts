@@ -68,7 +68,16 @@ export function buildManifest(
     return {
       ...base,
       ...(options.includeKey !== false ? { key: CHROME_EXTENSION_PUBLIC_KEY } : {}),
-      permissions: ['storage', 'identity', 'nativeMessaging', 'sidePanel'],
+      permissions: [
+        'storage',
+        'identity',
+        'nativeMessaging',
+        'sidePanel',
+        'activeTab',
+        'scripting',
+        'contextMenus',
+      ],
+      optional_permissions: ['debugger'],
       side_panel: {
         default_path: 'panel.html',
       },
@@ -81,7 +90,14 @@ export function buildManifest(
 
   return {
     ...base,
-    permissions: ['storage', 'identity', 'nativeMessaging'],
+    permissions: [
+      'storage',
+      'identity',
+      'nativeMessaging',
+      'activeTab',
+      'scripting',
+      'contextMenus',
+    ],
     sidebar_action: {
       default_panel: 'panel.html',
       default_title: 'Penmoss',

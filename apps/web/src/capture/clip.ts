@@ -21,6 +21,8 @@ export interface ClipAsk {
   readonly url: string;
   readonly pageText: boolean;
   readonly screenshot: boolean;
+  /** Extension backend used for the clip, when clipped from the browser extension (PEN-258). */
+  readonly backend?: 'mac' | 'relay';
 }
 
 /** Clips `ask.url` into a new Inbox note; resolves once it is stored on this device. */
@@ -32,7 +34,11 @@ export async function clipCapture(
   now: Date = new Date(),
 ): Promise<SavedCapture> {
   const started = Date.now();
-  const asked = { text: ask.pageText, screenshot: ask.screenshot };
+  const asked = {
+    text: ask.pageText,
+    screenshot: ask.screenshot,
+    ...(ask.backend ? { backend: ask.backend } : {}),
+  };
   try {
     const result = await clip(host, notes, ask);
     const noteId = await saveClip(notes, workspace, result.note, now);
@@ -56,8 +62,13 @@ export async function clipCapture(
 }
 
 /** Records a capture saved as its link alone, after a clip failed (Save Link Only). */
-export function recordLinkOnly(ask: Pick<ClipAsk, 'pageText' | 'screenshot'>): void {
-  record('app', 'clip', { result: 'link-only', text: ask.pageText, screenshot: ask.screenshot });
+export function recordLinkOnly(ask: Pick<ClipAsk, 'pageText' | 'screenshot' | 'backend'>): void {
+  record('app', 'clip', {
+    result: 'link-only',
+    text: ask.pageText,
+    screenshot: ask.screenshot,
+    ...(ask.backend ? { backend: ask.backend } : {}),
+  });
 }
 
 async function clip(

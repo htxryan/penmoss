@@ -19,6 +19,15 @@ import {
   type WriterRecord,
 } from '@penmoss/git-notebook';
 import {
+  captureFullPageScreenshot,
+  CONTEXT_MENU_ITEMS,
+  isHttpUrl,
+  readTabSnapshot,
+  type ClipBrowserApi,
+  type ContextMenuActionId,
+  type PendingClipAction,
+} from './clip-capture';
+import {
   detectMacWriterLabel,
   NativeBackendClient,
   type NativeHelloResult,
@@ -47,11 +56,21 @@ interface ExtensionGlobal {
   readonly browser?: BrowserApi;
 }
 
-interface BrowserApi {
+interface ContextMenuClickInfo {
+  readonly menuItemId: string | number;
+  readonly selectionText?: string;
+  readonly linkUrl?: string;
+  readonly srcUrl?: string;
+  readonly pageUrl?: string;
+}
+
+interface BrowserApi extends ClipBrowserApi {
   readonly runtime?: {
     readonly id?: string;
     getManifest(): { readonly version?: string };
+    getURL?(path: string): string;
     connectNative?(hostName: string): NativePort;
+    onInstalled?: { addListener(listener: () => void): void };
     onMessage: {
       addListener(
         listener: (
@@ -66,6 +85,28 @@ interface BrowserApi {
     readonly local: ExtensionStorageArea;
   };
   readonly identity?: ExtensionIdentityApi;
+  readonly action?: {
+    openPopup?(): Promise<void>;
+  };
+  readonly contextMenus?: {
+    removeAll(callback?: () => void): Promise<void> | void;
+    create(props: {
+      readonly id: string;
+      readonly title: string;
+      readonly contexts: readonly string[];
+    }): void;
+    onClicked: {
+      addListener(
+        listener: (
+          info: ContextMenuClickInfo,
+          tab?: { readonly id?: number; readonly url?: string; readonly title?: string },
+        ) => void,
+      ): void;
+    };
+  };
+  readonly tabs?: ClipBrowserApi['tabs'] & {
+    create?(createProperties: { readonly url: string }): Promise<{ readonly id?: number }>;
+  };
   readonly commands?: {
     onCommand: { addListener(listener: (command: string) => void): void };
   };
@@ -107,6 +148,8 @@ interface SimulatedNativeHost {
 let simulatedNative: SimulatedNativeHost | null = null;
 let lastMacHello: NativeHelloResult | null = null;
 let lastProbeAt = 0;
+let pendingClipAction: PendingClipAction | null = null;
+let testScreenshotBase64: string | null = null;
 
 function bytesToBase64(bytes: Uint8Array): string {
   let binary = '';
@@ -368,6 +411,147 @@ async function probeMacHost(
   return lastMacHello;
 }
 
+async function findTargetHttpTab(
+  api: BrowserApi | undefined,
+  preferredTabId?: number,
+): Promise<{ readonly id: number; readonly url: string; readonly title: string } | null> {
+  if (!api?.tabs?.query) return null;
+  const activeTabs = await api.tabs
+    .query({ active: true, lastFocusedWindow: true })
+    .catch(() => []);
+  const pickHttp = (
+    list: readonly { readonly id?: number; readonly url?: string; readonly title?: string }[],
+  ) => {
+    for (const tab of list) {
+      if (tab.id !== undefined && tab.url && isHttpUrl(tab.url)) {
+        return { id: tab.id, url: tab.url, title: tab.title ?? '' };
+      }
+    }
+    return null;
+  };
+  if (preferredTabId !== undefined) {
+    const all = await api.tabs.query({}).catch(() => []);
+    const byId = all.find((t) => t.id === preferredTabId);
+    if (byId?.id !== undefined) {
+      return { id: byId.id, url: byId.url ?? '', title: byId.title ?? '' };
+    }
+  }
+  const active = pickHttp(activeTabs);
+  if (active) return active;
+  const all = await api.tabs.query({}).catch(() => []);
+  const fallback = pickHttp(all);
+  if (fallback) return fallback;
+  const firstActive = activeTabs[0];
+  if (firstActive?.id !== undefined) {
+    return { id: firstActive.id, url: firstActive.url ?? '', title: firstActive.title ?? '' };
+  }
+  return null;
+}
+
+async function openClipPopup(api: BrowserApi | undefined): Promise<void> {
+  if (api?.action?.openPopup) {
+    try {
+      await api.action.openPopup();
+      return;
+    } catch {
+      // Fall through to opening popup.html?clip=1 in a tab if popup cannot be opened programmatically.
+    }
+  }
+  if (api?.tabs?.create && api.runtime?.getURL) {
+    await api.tabs.create({ url: api.runtime.getURL('popup.html?clip=1') }).catch(() => null);
+  }
+}
+
+async function buildContextMenuPending(
+  api: BrowserApi | undefined,
+  info: ContextMenuClickInfo,
+  tab?: { readonly id?: number; readonly url?: string; readonly title?: string },
+): Promise<PendingClipAction | null> {
+  const id = String(info.menuItemId) as ContextMenuActionId;
+  const valid = CONTEXT_MENU_ITEMS.some((item) => item.id === id);
+  if (!valid) return null;
+  const pageUrl = info.pageUrl ?? tab?.url ?? '';
+  const title = tab?.title ?? '';
+
+  if (id === 'penmoss.save-selection' || id === 'penmoss.add-selection-today') {
+    return {
+      kind: id,
+      ...(tab?.id !== undefined ? { tabId: tab.id } : {}),
+      url: pageUrl,
+      title,
+      selection: info.selectionText?.trim() ?? '',
+      autoSave: true,
+    };
+  }
+  if (id === 'penmoss.save-link') {
+    return {
+      kind: id,
+      ...(tab?.id !== undefined ? { tabId: tab.id } : {}),
+      url: info.linkUrl ?? pageUrl,
+      linkUrl: info.linkUrl ?? pageUrl,
+      title: title || (info.linkUrl ?? pageUrl),
+      autoSave: true,
+    };
+  }
+  if (id === 'penmoss.clip-linked-page') {
+    return {
+      kind: id,
+      ...(tab?.id !== undefined ? { tabId: tab.id } : {}),
+      url: info.linkUrl ?? pageUrl,
+      linkUrl: info.linkUrl ?? pageUrl,
+      title: info.linkUrl ?? title,
+      autoSave: false,
+    };
+  }
+  if (id === 'penmoss.save-picture') {
+    return {
+      kind: id,
+      ...(tab?.id !== undefined ? { tabId: tab.id } : {}),
+      url: pageUrl || (info.srcUrl ?? ''),
+      ...(info.srcUrl ? { srcUrl: info.srcUrl } : {}),
+      title,
+      autoSave: true,
+    };
+  }
+  // `penmoss.clip-page`: capture the rendered active tab DOM immediately under the user gesture.
+  if (tab?.id !== undefined && api) {
+    const read = await readTabSnapshot(api, tab.id, pageUrl);
+    if (read.ok) {
+      return {
+        kind: 'penmoss.clip-page',
+        tabId: read.snapshot.tabId,
+        url: read.snapshot.url,
+        title: read.snapshot.title,
+        html: read.snapshot.html,
+        selection: read.snapshot.selection,
+        width: read.snapshot.width,
+        height: read.snapshot.height,
+        cut: read.snapshot.cut,
+        autoSave: false,
+      };
+    }
+  }
+  return {
+    kind: 'penmoss.clip-page',
+    ...(tab?.id !== undefined ? { tabId: tab.id } : {}),
+    url: pageUrl,
+    title,
+    autoSave: false,
+  };
+}
+
+function isLocalhostUrl(raw: string): boolean {
+  try {
+    const parsed = new URL(raw);
+    return (
+      (parsed.protocol === 'http:' || parsed.protocol === 'https:') &&
+      (parsed.hostname === '127.0.0.1' || parsed.hostname === 'localhost')
+    );
+  } catch {
+    return false;
+  }
+}
+
 async function seedEntry(
   notebook: Record<string, unknown> & { readonly localId: string },
   files: Readonly<Record<string, string>>,
@@ -479,12 +663,51 @@ async function handleMessage(
       fakeNotebooks.clear();
       fakeLabel = null;
       simulatedNative = null;
+      pendingClipAction = null;
+      testScreenshotBase64 = null;
       nativeClient?.disconnect();
       nativeClient = null;
       lastMacHello = null;
       lastProbeAt = 0;
       await clearRelayAuth(storage);
       return { ok: true };
+    }
+    case 'penmoss:test:clipScreenshot': {
+      testScreenshotBase64 = typeof msg['base64'] === 'string' ? msg['base64'] : null;
+      return { ok: true };
+    }
+    case 'penmoss:test:contextMenu': {
+      const info = msg['info'] as ContextMenuClickInfo | undefined;
+      const tab = msg['tab'] as
+        { readonly id?: number; readonly url?: string; readonly title?: string } | undefined;
+      const snapshot = msg['snapshot'] as
+        | {
+            readonly url: string;
+            readonly title: string;
+            readonly html: string;
+            readonly selection: string;
+            readonly width: number;
+            readonly height: number;
+            readonly cut: boolean;
+          }
+        | undefined;
+      if (!info) return { ok: false };
+      const resolvedTab = tab ?? (await findTargetHttpTab(api)) ?? undefined;
+      let built = await buildContextMenuPending(api, info, resolvedTab);
+      if (built && snapshot && built.kind === 'penmoss.clip-page' && !built.html) {
+        built = {
+          ...built,
+          url: snapshot.url,
+          title: snapshot.title,
+          html: snapshot.html,
+          selection: snapshot.selection,
+          width: snapshot.width,
+          height: snapshot.height,
+          cut: snapshot.cut,
+        };
+      }
+      pendingClipAction = built;
+      return { ok: Boolean(pendingClipAction), pending: pendingClipAction };
     }
     case 'penmoss:relay:setAuth': {
       const auth = msg['auth'] as StoredRelayAuth | undefined;
@@ -764,9 +987,97 @@ async function handleMessage(
       await relayWriterCall(relayAuth, localId, { action: 'keep', record });
       return { ok: true };
     }
+    case 'penmoss:clip:takePending': {
+      const next = pendingClipAction;
+      pendingClipAction = null;
+      return next;
+    }
+    case 'penmoss:clip:readActiveTab': {
+      const preferredTabId = typeof msg['tabId'] === 'number' ? msg['tabId'] : undefined;
+      const tab = await findTargetHttpTab(api, preferredTabId);
+      if (!tab) return { ok: false, reason: 'scheme' };
+      if (!api) return { ok: false, reason: 'network' };
+      return readTabSnapshot(api, tab.id, tab.url);
+    }
+    case 'penmoss:clip:hasScreenshotPermission': {
+      if (testScreenshotBase64) return { granted: true };
+      if (!api?.permissions) return { granted: true };
+      const granted = await api.permissions
+        .contains({ permissions: ['debugger'] })
+        .catch(() => false);
+      return { granted };
+    }
+    case 'penmoss:clip:screenshot': {
+      if (testScreenshotBase64) {
+        return { ok: true, base64: testScreenshotBase64, cut: false };
+      }
+      const tabId = typeof msg['tabId'] === 'number' ? msg['tabId'] : undefined;
+      const resolvedTab = tabId !== undefined ? { id: tabId } : await findTargetHttpTab(api);
+      if (!resolvedTab || !api) return { ok: false, reason: 'screenshot' };
+      return captureFullPageScreenshot(api, {
+        tabId: resolvedTab.id,
+        ...(typeof msg['width'] === 'number' ? { width: msg['width'] } : {}),
+        ...(typeof msg['height'] === 'number' ? { height: msg['height'] } : {}),
+        ...(typeof msg['cut'] === 'boolean' ? { cut: msg['cut'] } : {}),
+      });
+    }
+    case 'penmoss:clipLinkedPage': {
+      const url = typeof msg['url'] === 'string' ? msg['url'] : '';
+      if (!url || !isHttpUrl(url)) return { ok: false, reason: 'scheme' };
+      // In test mode (fake/simulated backend), allow fetching local fixture HTTP pages directly.
+      if ((fakeNotebooks.size > 0 || simulatedNative) && isLocalhostUrl(url)) {
+        try {
+          const response = await fetch(url);
+          if (!response.ok) return { ok: false, reason: 'status', status: response.status };
+          const bytes = new Uint8Array(await response.arrayBuffer());
+          return {
+            ok: true,
+            url: response.url || url,
+            contentType: response.headers.get('content-type'),
+            base64: bytesToBase64(bytes),
+          };
+        } catch {
+          return { ok: false, reason: 'network' };
+        }
+      }
+      const relayAuth = await readRelayAuth(storage);
+      if (relayAuth) {
+        try {
+          const response = await fetch(`${relayAuth.relayUrl}/app/clip/page`, {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${relayAuth.token}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ url }),
+          });
+          if (!response.ok) return { ok: false, reason: 'status', status: response.status };
+          const bytes = new Uint8Array(await response.arrayBuffer());
+          return {
+            ok: true,
+            url: response.headers.get('x-penmoss-clip-url') ?? url,
+            contentType: response.headers.get('content-type'),
+            base64: bytesToBase64(bytes),
+          };
+        } catch {
+          return { ok: false, reason: 'network' };
+        }
+      }
+      return { ok: false, reason: 'network' };
+    }
     case 'penmoss:clipPicture': {
       const url = typeof msg['url'] === 'string' ? msg['url'] : '';
       if (!url) return { ok: false, reason: 'scheme' };
+      if ((fakeNotebooks.size > 0 || simulatedNative) && isLocalhostUrl(url)) {
+        try {
+          const response = await fetch(url);
+          if (!response.ok) return { ok: false, reason: 'status', status: response.status };
+          const bytes = new Uint8Array(await response.arrayBuffer());
+          return { ok: true, base64: bytesToBase64(bytes) };
+        } catch {
+          return { ok: false, reason: 'network' };
+        }
+      }
       if (lastMacHello) {
         try {
           return await getNativeClient(api).clipPicture(url);
@@ -826,6 +1137,26 @@ async function handleMessage(
 const g = globalThis as ExtensionGlobal;
 const api = g.browser ?? g.chrome;
 
+function registerContextMenus(browserApi: BrowserApi | undefined): void {
+  if (!browserApi?.contextMenus) return;
+  let ran = false;
+  const createAll = () => {
+    if (ran) return;
+    ran = true;
+    for (const item of CONTEXT_MENU_ITEMS) {
+      browserApi.contextMenus!.create({
+        id: item.id,
+        title: item.title,
+        contexts: [...item.contexts],
+      });
+    }
+  };
+  const maybePromise = browserApi.contextMenus.removeAll(createAll);
+  if (maybePromise && typeof maybePromise.then === 'function') {
+    void maybePromise.then(createAll).catch(() => undefined);
+  }
+}
+
 if (api?.runtime) {
   const version = api.runtime.getManifest().version ?? '0.0.0';
   void probeMacHost(api, true);
@@ -836,17 +1167,55 @@ if (api?.runtime) {
     void handleMessage(message, version, api).then(sendResponse);
     return true;
   });
+  api.runtime.onInstalled?.addListener(() => {
+    registerContextMenus(api);
+  });
+  registerContextMenus(api);
+}
+
+if (api?.contextMenus) {
+  api.contextMenus.onClicked.addListener((info, tab) => {
+    void buildContextMenuPending(api, info, tab).then(async (action) => {
+      if (!action) return;
+      pendingClipAction = action;
+      await openClipPopup(api);
+    });
+  });
 }
 
 if (api?.commands) {
   api.commands.onCommand.addListener((command) => {
-    if (command !== 'open-panel') return;
-    if (api.sidebarAction) {
-      void api.sidebarAction.open();
-    } else if (api.sidePanel && api.windows) {
-      void api.windows.getCurrent().then((win) => {
-        if (win.id !== undefined) return api.sidePanel!.open({ windowId: win.id });
-        return undefined;
+    if (command === 'open-panel') {
+      if (api.sidebarAction) {
+        void api.sidebarAction.open();
+      } else if (api.sidePanel && api.windows) {
+        void api.windows.getCurrent().then((win) => {
+          if (win.id !== undefined) return api.sidePanel!.open({ windowId: win.id });
+          return undefined;
+        });
+      }
+      return;
+    }
+    if (command === 'clip-page') {
+      void findTargetHttpTab(api).then(async (tab) => {
+        if (tab) {
+          const read = await readTabSnapshot(api, tab.id, tab.url);
+          pendingClipAction = read.ok
+            ? {
+                kind: 'penmoss.clip-page',
+                tabId: read.snapshot.tabId,
+                url: read.snapshot.url,
+                title: read.snapshot.title,
+                html: read.snapshot.html,
+                selection: read.snapshot.selection,
+                width: read.snapshot.width,
+                height: read.snapshot.height,
+                cut: read.snapshot.cut,
+                autoSave: false,
+              }
+            : { kind: 'penmoss.clip-page', tabId: tab.id, url: tab.url, title: tab.title };
+        }
+        await openClipPopup(api);
       });
     }
   });

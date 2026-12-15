@@ -183,10 +183,11 @@ class AnalyticsCatalogue(
 
         /** Core's NAME_PROP_SPECS: `app window` and `app layout` take only their own props. */
         private val NAME_PROPS: Map<String, Map<String, (JsonElement) -> Boolean>> = mapOf(
-            // A web clip from Quick Capture (PEN-213): how it went, never the address.
+            // A web clip from Quick Capture or the extension (PEN-213, PEN-258): how it went, never the address.
             "app.clip" to mapOf(
                 "result" to oneOf(listOf("saved", "link-only", "failed")),
                 "reason" to oneOf(CLIP_REASONS),
+                "backend" to oneOf(listOf("mac", "relay")),
                 "text" to BOOL,
                 "screenshot" to BOOL,
                 "pictures" to COUNT,

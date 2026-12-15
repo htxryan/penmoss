@@ -25,7 +25,11 @@ describe('extension manifest (PEN-254 T1)', () => {
       'identity',
       'nativeMessaging',
       'sidePanel',
+      'activeTab',
+      'scripting',
+      'contextMenus',
     ]);
+    expect(manifest['optional_permissions']).toEqual(['debugger']);
     expect(manifest['options_ui']).toEqual({ page: 'options.html', open_in_tab: true });
     expect(manifest['sidebar_action']).toBeUndefined();
     expect(manifest['browser_specific_settings']).toBeUndefined();
@@ -45,7 +49,14 @@ describe('extension manifest (PEN-254 T1)', () => {
       default_title: 'Penmoss',
     });
     expect(manifest['background']).toEqual({ scripts: ['background.js'], type: 'module' });
-    expect(manifest['permissions']).toEqual(['storage', 'identity', 'nativeMessaging']);
+    expect(manifest['permissions']).toEqual([
+      'storage',
+      'identity',
+      'nativeMessaging',
+      'activeTab',
+      'scripting',
+      'contextMenus',
+    ]);
     expect(manifest['browser_specific_settings']).toEqual({
       gecko: { id: FIREFOX_EXTENSION_ID, strict_min_version: '128.0' },
     });
