@@ -786,3 +786,81 @@ test('A1678, A1679: a numbered item takes a box and a star, and a line is struck
   expect(Math.abs((await textLeft(page, 'Cancelled meeting')) - plainLeft)).toBeLessThan(0.5);
   expect(errors).toEqual([]);
 });
+
+const SHOTS = process.env['PENMOSS_EVIDENCE'];
+
+test('checkbox symbol matches bare checklist checkbox size and sits tightly beside the line', async ({
+  page,
+}) => {
+  const errors = collectErrors(page);
+  await page.goto('/');
+  await newNote(page, `Symbol visuals ${RUN}`);
+  await page.keyboard.type('1. First numbered item');
+  await page.keyboard.press(SYMBOL(1));
+  await page.keyboard.press(SYMBOL(2));
+  await page.keyboard.press(SYMBOL(3));
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Second numbered item');
+  await page.keyboard.press(SYMBOL(1));
+  await page.keyboard.press(SYMBOL(1));
+  await page.keyboard.press(SYMBOL(2));
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Third plain item');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Bare checklist unchecked');
+  await page.keyboard.press(SYMBOL(1));
+  await page.keyboard.press(SYMBOL(2));
+  await page.keyboard.press(SYMBOL(3));
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Bare checklist checked');
+  await page.keyboard.press(SYMBOL(1));
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Plain paragraph with symbols');
+  await page.keyboard.press(SYMBOL(2));
+  await page.keyboard.press(SYMBOL(3));
+
+  const stackedBox = body(page).locator('ol > li .pm-symbol[data-box]').first();
+  const bareBox = body(page).locator('ul[data-type="taskList"] input[type="checkbox"]').first();
+  await expect(stackedBox).toBeVisible();
+  await expect(bareBox).toBeVisible();
+
+  const metrics = await body(page).evaluate((root) => {
+    const symBox = root.querySelector<HTMLElement>('ol > li .pm-symbol[data-box]')!;
+    const symStyle = getComputedStyle(symBox, '::before');
+    const bareInput = root.querySelector<HTMLElement>(
+      'ul[data-type="taskList"] input[type="checkbox"]',
+    )!;
+    const bareStyle = getComputedStyle(bareInput);
+    const bareVisibleW =
+      Number.parseFloat(bareStyle.width) -
+      Number.parseFloat(bareStyle.borderLeftWidth) -
+      Number.parseFloat(bareStyle.borderRightWidth);
+    const bareVisibleH =
+      Number.parseFloat(bareStyle.height) -
+      Number.parseFloat(bareStyle.borderTopWidth) -
+      Number.parseFloat(bareStyle.borderBottomWidth);
+    const symbols = root.querySelector<HTMLElement>('ol > li .pm-symbols')!;
+    const colRect = root.getBoundingClientRect();
+    const symRect = symbols.getBoundingClientRect();
+    return {
+      symW: Number.parseFloat(symStyle.width),
+      symH: Number.parseFloat(symStyle.height),
+      bareW: bareVisibleW,
+      bareH: bareVisibleH,
+      gapToColumn: colRect.left - symRect.right,
+    };
+  });
+  expect(metrics.symW).toBeCloseTo(metrics.bareW, 1);
+  expect(metrics.symH).toBeCloseTo(metrics.bareH, 1);
+  expect(metrics.symW).toBeGreaterThanOrEqual(13);
+  expect(metrics.gapToColumn).toBeLessThanOrEqual(3);
+
+  if (SHOTS) {
+    await body(page)
+      .locator('..')
+      .screenshot({ path: `${SHOTS}/symbols-visuals.png` });
+  }
+  expect(errors).toEqual([]);
+});

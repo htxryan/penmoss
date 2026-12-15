@@ -174,6 +174,57 @@ describe('the tooltip layer (PEN-70)', () => {
       expect(tooltip()?.textContent).toBe('Search');
     });
   }
+
+  it('clears a pending or shown hover tooltip on pointerout to a drag region or outside the window', () => {
+    renderLayer();
+    // Leave before the delay fires (e.g. moving from + into a -webkit-app-region: drag area,
+    // which fires pointerout with relatedTarget null and no pointerover).
+    hover(first);
+    wait(500);
+    act(() => {
+      first.dispatchEvent(
+        new PointerEvent('pointerout', {
+          bubbles: true,
+          pointerType: 'mouse',
+          relatedTarget: null,
+        }),
+      );
+    });
+    wait(1500);
+    expect(tooltip()).toBeNull();
+
+    // Leave after the tooltip is already visible.
+    hover(first);
+    wait(1000);
+    expect(tooltip()?.textContent).toBe('Search');
+    act(() => {
+      first.dispatchEvent(
+        new PointerEvent('pointerout', {
+          bubbles: true,
+          pointerType: 'mouse',
+          relatedTarget: null,
+        }),
+      );
+    });
+    expect(tooltip()).toBeNull();
+  });
+
+  it('does not flash a focus tooltip when Escape or pointerdown restores focus synchronously', () => {
+    renderLayer();
+    vi.spyOn(first, 'matches').mockImplementation((selector) => selector === ':focus-visible');
+    act(() => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      first.focus();
+    });
+    expect(tooltip()).toBeNull();
+
+    act(() => first.blur());
+    act(() => {
+      document.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      first.focus();
+    });
+    expect(tooltip()).toBeNull();
+  });
 });
 
 describe('Settings → Appearance → Show Tooltips After (PEN-70, PEN-146)', () => {

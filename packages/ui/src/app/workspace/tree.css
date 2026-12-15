@@ -151,7 +151,7 @@
   font-weight: var(--pm-weight-semibold);
 }
 
-.folder-row[aria-selected='true'] .tree-icon {
+.folder-row[aria-selected='true'] .twisty {
   color: var(--pm-accent);
 }
 
@@ -243,7 +243,8 @@
 }
 
 .folder-row:hover .row-actions,
-.folder-row:focus-visible .row-actions {
+.folder-row:focus-visible .row-actions,
+.folder-row[data-menu-open] .row-actions {
   display: flex;
 }
 
@@ -276,7 +277,8 @@
   }
 
   .folder-row:hover .row-actions,
-  .folder-row:focus-visible .row-actions {
+  .folder-row:focus-visible .row-actions,
+  .folder-row[data-menu-open] .row-actions {
     visibility: visible;
   }
 

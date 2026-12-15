@@ -242,8 +242,8 @@ function gutter(
       glyph.dataset['event'] = 'editor.symbol.tick';
       glyph.title = token.checked ? 'Click to Untick' : 'Click to Tick';
     }
-    // An emoji keeps its own colours (A1588).
-    const ink = symbolInk(symbol);
+    // An emoji keeps its own colours (A1588); Checkbox is drawn by CSS to match taskList.
+    const ink = symbol.kind === 'checkbox' ? null : symbolInk(symbol);
     if (ink) glyph.style.color = ink;
     glyph.textContent = tokenGlyph(token, symbols);
     element.append(glyph);

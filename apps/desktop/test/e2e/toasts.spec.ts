@@ -33,7 +33,8 @@ async function action(section: Locator, name: string): Promise<Locator> {
 }
 
 async function newNote(page: Page, notebook: string, title: string): Promise<void> {
-  await (await action(notebookSection(page, notebook), 'New Note in This Notebook')).click();
+  await (await action(notebookSection(page, notebook), 'New in This Notebook')).click();
+  await page.getByTestId('notebook-new-note').click();
   await expect(page).toHaveURL(ULID);
   await expect(page.getByTestId('note-title')).toBeFocused();
   await page.keyboard.type(title);

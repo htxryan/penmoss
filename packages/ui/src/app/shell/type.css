@@ -133,10 +133,12 @@
   --pm-note-symbol-leading: 1lh;
   --pm-note-symbol-more-size: 0.7em;
   --pm-note-symbol-badge-size: 0.6em;
+  /* Checkbox box size: matches ★ and ? visually, shared by bare checklists and symbol runs. */
+  --pm-note-checkbox-size: calc(var(--pm-note-size, 16px) * 0.9);
   /* A gutter slot in em of the note's text: a glyph's 1.1em and its gap, an emoji's width. */
   --pm-note-symbol-slot: 1.125em;
-  /* The widget's padding and the gap it keeps from the text. */
-  --pm-note-symbol-gutter-gap: calc(0.2em + 0.3rem);
+  /* The gap the widget keeps from the text column (matches the gap between symbols). */
+  --pm-note-symbol-gutter-gap: 0.15em;
   /* An agent's name on its edit. */
   --pm-note-agent-label-size: 0.7em;
   /* Appearance's preview of a note, a little under the note's own sizes. */

@@ -84,14 +84,14 @@ const openSortMenu = () => {
 };
 
 describe('the notebook’s actions (T52, T53)', () => {
-  it('has icons only: New Note, New Folder and ⋯, no Top Level label (R2-21)', () => {
+  it('has icons only: New, New Folder and ⋯, no Top Level label (R2-21)', () => {
     expect(bar().textContent).toBe('');
     expect(host.textContent).not.toContain('Top Level');
     expect(
       [...bar().querySelectorAll<HTMLElement>('button, a')].map((item) =>
         item.getAttribute('aria-label'),
       ),
-    ).toEqual(['New Note in This Notebook', 'New Folder', 'More Notebook Actions']);
+    ).toEqual(['New in This Notebook', 'New Folder', 'More Notebook Actions']);
     // No native picker under the sort order any more.
     expect(host.querySelector('select')).toBeNull();
   });
@@ -181,8 +181,16 @@ describe('the notebook’s actions (T52, T53)', () => {
     expect(document.querySelector('[role="menu"]')).toBeNull();
   });
 
-  it('makes a note at the notebook’s top level with +, opened (T53 item 4)', () => {
-    act(() => bar().querySelector<HTMLElement>('[data-testid="notebook-new-note"]')!.click());
+  it('opens the dynamic New menu from +, and Note makes a note at the notebook’s top level (T53 item 4)', () => {
+    const plus = bar().querySelector<HTMLElement>('[data-testid="notebook-new"]')!;
+    expect(plus.getAttribute('aria-haspopup')).toBe('menu');
+    act(() => plus.click());
+    expect(plus.getAttribute('aria-expanded')).toBe('true');
+    const menu = document.querySelector<HTMLElement>('[role="menu"]')!;
+    expect(menu.getAttribute('aria-label')).toBe('New in This Notebook');
+    expect(menuItems()).toEqual(['Note', 'Base…', 'Page…', 'Folder']);
+    act(() => document.querySelector<HTMLElement>('[data-testid="notebook-new-note"]')!.click());
+    expect(document.querySelector('[role="menu"]')).toBeNull();
     const id = /^\/notes\/(.+)$/.exec(location.pathname)![1]!;
     expect(workspace.folderOfNote(id)).toBeNull();
     expect(notes.list().some((entry) => entry.id === id)).toBe(true);
@@ -196,12 +204,23 @@ describe('the notebook’s actions (T52, T53)', () => {
 });
 
 describe('a folder’s New → Note (T52, PEN-341)', () => {
-  it('is a + on the folder’s row too, its only button: Rename and Delete are in its menu (T53 item 5, A1120)', () => {
-    const actions = row('Garden').querySelector<HTMLElement>('.row-actions')!;
+  it('is a + on the folder’s row too, opening the dynamic New menu; no folder icon beside its chevron (T53 item 5, A1120)', () => {
+    const gardenRow = row('Garden');
+    expect(gardenRow.querySelector('.twisty')).not.toBeNull();
+    expect(gardenRow.querySelector('.tree-icon')).toBeNull();
+    const actions = gardenRow.querySelector<HTMLElement>('.row-actions')!;
     expect(
       [...actions.querySelectorAll('button')].map((item) => item.getAttribute('aria-label')),
-    ).toEqual(['New Note in Garden']);
-    act(() => actions.querySelector<HTMLElement>('[data-testid="folder-row-new-note"]')!.click());
+    ).toEqual(['New in Garden']);
+    const plus = actions.querySelector<HTMLElement>('[data-testid="folder-row-new"]')!;
+    expect(plus.getAttribute('aria-haspopup')).toBe('menu');
+    act(() => plus.click());
+    expect(plus.getAttribute('aria-expanded')).toBe('true');
+    const menu = document.querySelector<HTMLElement>('[role="menu"]')!;
+    expect(menu.getAttribute('aria-label')).toBe('New in Garden');
+    expect(menuItems()).toEqual(['Note', 'Base…', 'Page…', 'Folder']);
+    act(() => document.querySelector<HTMLElement>('[data-testid="folder-new-note"]')!.click());
+    expect(document.querySelector('[role="menu"]')).toBeNull();
     const id = /^\/notes\/(.+)$/.exec(location.pathname)![1]!;
     expect(workspace.folderOfNote(id)).toBe(garden);
     expect(chosen).toContain(garden);

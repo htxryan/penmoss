@@ -154,7 +154,17 @@ export function SourceSection({
   };
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const [renaming, setRenaming] = useState(false);
+  const [newTopFolderToken, setNewTopFolderToken] = useState(0);
   const { rename, clash, message, cancel } = useNotebookRename(source);
+  const startNewTopFolder = () => {
+    onCurrentFolderChange(null);
+    if (collapsed) {
+      const next = new Set(collapsedSections.read());
+      next.delete(source.id);
+      setCollapsedIds(next);
+    }
+    setNewTopFolderToken((count) => count + 1);
+  };
   const status = useGitStatus(source);
   const openMenu = (event: MouseEvent) => {
     if (renaming) return;
@@ -238,6 +248,7 @@ export function SourceSection({
           trash={{ href: trash, testId: 'section-trash', current: trashOpen }}
           // Its ⋯ menu renames too, as its right-click does (R2-21).
           onRename={renaming ? undefined : () => setRenaming(true)}
+          onNewFolder={startNewTopFolder}
         />
         <GitSectionStatus source={source} status={status} />
       </header>
@@ -295,6 +306,7 @@ export function SourceSection({
             onCurrentFolderChange={onCurrentFolderChange}
             shown={shown}
             active={active}
+            newTopFolderToken={newTopFolderToken}
           />
         </div>
       )}

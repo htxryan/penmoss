@@ -1,6 +1,6 @@
 import { Icon } from '@penmoss/ui/icons';
 import type { KindManifest } from '@penmoss/plugins';
-import { NewItemMenuItems } from '../plugins/NewItemMenuItems';
+import { NewMenuItems } from './NewMenuItems';
 import { newItemRequest } from '../plugins/new-item-request';
 import { useStartNewBase } from '../bases/start-new-base';
 import type { FolderNode } from '@penmoss/core/workspace';
@@ -106,6 +106,8 @@ export interface FolderTreeProps {
    * the one in use does (default true); the others yield to it.
    */
   readonly active?: boolean;
+  /** Incremented by the notebook's + → Folder menu to create a top-level folder here. */
+  readonly newTopFolderToken?: number | undefined;
 }
 
 /**
@@ -127,6 +129,7 @@ export function FolderTree({
   onCurrentFolderChange,
   shown = true,
   active = true,
+  newTopFolderToken,
 }: FolderTreeProps) {
   const notes = useNotes();
   const noteList = useNoteList();
@@ -166,6 +169,13 @@ export function FolderTree({
   const [configuringKeys, setConfiguringKeys] = useState<FolderNode | null>(null);
   /** Folder whose Migrate Keys from Titles dialog is open. */
   const [migratingKeys, setMigratingKeys] = useState<FolderNode | null>(null);
+  /** Folder whose row + New menu is open. */
+  const [newMenu, setNewMenu] = useState<{
+    readonly folderId: string;
+    readonly x: number;
+    readonly y: number;
+  } | null>(null);
+  const newMenuAnchor = useRef<HTMLButtonElement | null>(null);
   // The other open notebooks, which a note or folder can move or be copied to (T68, #230).
   const source = useSource();
   const newBases = useStartNewBase();
@@ -296,6 +306,14 @@ export function FolderTree({
     setDraft({ mode: 'create', parentId: current });
   }, [current, setExpanded]);
 
+  const handledTopFolder = useRef(0);
+  useEffect(() => {
+    if (!newTopFolderToken || newTopFolderToken === handledTopFolder.current) return;
+    handledTopFolder.current = newTopFolderToken;
+    revealNotebooks();
+    setDraft({ mode: 'create', parentId: null });
+  }, [newTopFolderToken]);
+
   /** Asks to delete a folder (ConfirmDelete). */
   const askDelete = useCallback((id: string) => setDeleting(id), []);
 
@@ -389,12 +407,22 @@ export function FolderTree({
     moveRequest.set(ids);
   };
 
+  /** Closes the folder row's + New menu, returning focus to its row. */
+  const closeNewMenu = () => {
+    const id = newMenu?.folderId;
+    setNewMenu(null);
+    newMenuAnchor.current = null;
+    if (id) focusRow(rowKey({ kind: 'folder', id }));
+  };
+
   /**
    * A new note in folder `id` (T52, the folder's New Note Here; null, the top level: a top-level
    * note's, T53 item 12), opened; new notes go there next.
    */
   const newNoteIn = (id: string | null) => {
     setMenu(null);
+    setNewMenu(null);
+    newMenuAnchor.current = null;
     onCurrentFolderChange(id);
     if (id !== null) setExpanded([id], true);
     const noteId = notes.create(new Date(), { folderId: id });
@@ -402,17 +430,35 @@ export function FolderTree({
     navigate(notePath(noteId));
   };
 
-  // One New Note Here for every folder row, so a row that did not change never draws again
-  // (A1788); it calls the newest newNoteIn.
-  const latestNewNoteIn = useRef(newNoteIn);
+  // One handler for every folder row's + button, so a row that did not change never draws again
+  // (A1788).
+  const toggleRowNewMenu = (folderId: string, button: HTMLButtonElement) => {
+    setMenu(null);
+    setNewMenu((open) => {
+      if (open?.folderId === folderId) {
+        newMenuAnchor.current = null;
+        return null;
+      }
+      newMenuAnchor.current = button;
+      const rect = button.getBoundingClientRect();
+      return { folderId, x: rect.left, y: rect.bottom + 4 };
+    });
+  };
+  const latestToggleRowNewMenu = useRef(toggleRowNewMenu);
   useLayoutEffect(() => {
-    latestNewNoteIn.current = newNoteIn;
+    latestToggleRowNewMenu.current = toggleRowNewMenu;
   });
-  const rowNewNote = useCallback((folderId: string) => latestNewNoteIn.current(folderId), []);
+  const rowNewMenu = useCallback(
+    (folderId: string, button: HTMLButtonElement) =>
+      latestToggleRowNewMenu.current(folderId, button),
+    [],
+  );
 
   /** A new base in `id`, filtered to it (PEN-27: New Base Here). */
   const newBaseIn = (id: string) => {
     setMenu(null);
+    setNewMenu(null);
+    newMenuAnchor.current = null;
     onCurrentFolderChange(id);
     setExpanded([id], true);
     newBases.start(source, notes, workspace, id);
@@ -421,6 +467,8 @@ export function FolderTree({
   /** An item of a plugin's kind in `id` (PEN-296: New Page Here…). */
   const newItemIn = (id: string, pluginId: string, kind: KindManifest) => {
     setMenu(null);
+    setNewMenu(null);
+    newMenuAnchor.current = null;
     onCurrentFolderChange(id);
     setExpanded([id], true);
     newItemRequest.set({ source, folderId: id, pluginId, kind });
@@ -429,6 +477,8 @@ export function FolderTree({
   /** A new folder in `id` (null, the top level), named in place (T53 item 12: New Folder Here). */
   const newFolderIn = (id: string | null) => {
     setMenu(null);
+    setNewMenu(null);
+    newMenuAnchor.current = null;
     onCurrentFolderChange(id);
     if (id !== null) setExpanded([id], true);
     setDraft({ mode: 'create', parentId: id });
@@ -913,11 +963,12 @@ export function FolderTree({
             place={rowPlace}
             picked={pickedFolders.includes(row.id)}
             chosen={row.id === current}
+            menuOpen={newMenu?.folderId === row.id}
             keyShortcuts={folderKeys}
             renaming={draft?.mode === 'rename' && draft.id === row.id}
             onRename={commitDraft}
             onCancelRename={cancelDraft}
-            onNewNote={rowNewNote}
+            onNewMenu={rowNewMenu}
           />
         ),
       });
@@ -1192,6 +1243,25 @@ export function FolderTree({
               }}
             />
           )}
+        </ContextMenu>
+      ) : null}
+      {newMenu ? (
+        <ContextMenu
+          label={`New in ${tree.byId.get(newMenu.folderId)?.name ?? 'Folder'}`}
+          x={newMenu.x}
+          y={newMenu.y}
+          anchor={newMenuAnchor}
+          onClose={closeNewMenu}
+        >
+          <NewMenuItems
+            scope="folder"
+            testId="folder-new"
+            guidedNewBase={newBases.guided}
+            onNewNote={() => newNoteIn(newMenu.folderId)}
+            onNewBase={() => newBaseIn(newMenu.folderId)}
+            onNewItem={(pluginId, kind) => newItemIn(newMenu.folderId, pluginId, kind)}
+            onNewFolder={() => newFolderIn(newMenu.folderId)}
+          />
         </ContextMenu>
       ) : null}
       {describing ? (
@@ -1511,35 +1581,15 @@ function FolderMenuItems({
     <>
       {/* One New, its flyout every kind of thing the folder can hold (PEN-341). */}
       <SubMenu icon="plus" label="New" data-testid="folder-new" data-event="tree.folder-menu.new">
-        <MenuItem
-          icon="file"
-          data-testid="folder-new-note"
-          data-event="tree.folder-menu.new-note"
-          onClick={() => onNewNote(id)}
-        >
-          Note
-        </MenuItem>
-        <MenuItem
-          icon="base"
-          data-testid="folder-new-base"
-          data-event="tree.folder-menu.new-base"
-          onClick={() => onNewBase(id)}
-        >
-          {guidedNewBase ? 'Base…' : 'Base'}
-        </MenuItem>
-        <NewItemMenuItems
-          here
+        <NewMenuItems
+          scope="folder"
           testId="folder-new"
-          onNew={(pluginId, kind) => onNewItem(id, pluginId, kind)}
+          guidedNewBase={guidedNewBase}
+          onNewNote={() => onNewNote(id)}
+          onNewBase={() => onNewBase(id)}
+          onNewItem={(pluginId, kind) => onNewItem(id, pluginId, kind)}
+          onNewFolder={() => onNewFolder(id)}
         />
-        <MenuItem
-          icon="folderPlus"
-          data-testid="folder-new-folder"
-          data-event="tree.folder-menu.new-folder"
-          onClick={() => onNewFolder(id)}
-        >
-          Folder
-        </MenuItem>
       </SubMenu>
       {onTransfer ? (
         <>

@@ -32,10 +32,21 @@ export function TooltipLayer() {
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | null = null;
     let current: HTMLElement | null = null;
+    let source: 'hover' | 'focus' | null = null;
+    // Focus restored synchronously by closing a dialog with Escape or a scrim press must not flash
+    // a tooltip on the opener (such as + on the empty home screen).
+    let suppressFocus = false;
+    const suppressFocusTick = () => {
+      suppressFocus = true;
+      queueMicrotask(() => {
+        suppressFocus = false;
+      });
+    };
     const hide = () => {
       if (timer !== null) clearTimeout(timer);
       timer = null;
       current = null;
+      source = null;
       setShown(null);
     };
     const show = (element: HTMLElement) => {
@@ -53,31 +64,61 @@ export function TooltipLayer() {
     const onPointerOver = (event: PointerEvent) => {
       if (event.pointerType !== 'mouse') return;
       const element = tipOf(event.target);
-      if (element === current) return;
+      if (element === current && source === 'hover') return;
       hide();
       if (!element) return;
       current = element;
+      source = 'hover';
       const wait = delayNow();
       // Never: no tooltip on hover (keyboard focus still shows one).
       if (wait === null) return;
-      timer = setTimeout(() => show(element), wait);
+      timer = setTimeout(() => {
+        if (current !== element || !element.isConnected) {
+          hide();
+          return;
+        }
+        show(element);
+      }, wait);
+    };
+    // Moving off a tipped control into a -webkit-app-region: drag surface (the empty tab strip or
+    // Home on Mac) or outside the window fires pointerout with relatedTarget null and no
+    // pointerover, so hover timers and shown tooltips must clear here too.
+    const onPointerOut = (event: PointerEvent) => {
+      if (event.pointerType !== 'mouse' || source !== 'hover' || !current) return;
+      if (tipOf(event.target) !== current) return;
+      if (tipOf(event.relatedTarget) === current) return;
+      hide();
+    };
+    const onPointerLeave = () => {
+      if (source === 'hover') hide();
+    };
+    const onPointerDown = () => {
+      suppressFocusTick();
+      hide();
     };
     const onFocusIn = (event: FocusEvent) => {
       const element = tipOf(event.target);
       if (element !== event.target) return;
       hide();
+      if (suppressFocus) return;
       // A row's extra facts (A573) show on hover only: arrowing through a list would show one
       // per row.
       if (element && element.matches(':focus-visible') && element.dataset['tipOn'] !== 'hover') {
         current = element;
+        source = 'focus';
         show(element);
       }
     };
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') hide();
+      if (event.key === 'Escape') {
+        suppressFocusTick();
+        hide();
+      }
     };
     document.addEventListener('pointerover', onPointerOver);
-    document.addEventListener('pointerdown', hide, true);
+    document.addEventListener('pointerout', onPointerOut);
+    document.documentElement.addEventListener('pointerleave', onPointerLeave);
+    document.addEventListener('pointerdown', onPointerDown, true);
     document.addEventListener('focusin', onFocusIn);
     document.addEventListener('focusout', hide);
     document.addEventListener('keydown', onKeyDown, true);
@@ -86,7 +127,9 @@ export function TooltipLayer() {
     return () => {
       hide();
       document.removeEventListener('pointerover', onPointerOver);
-      document.removeEventListener('pointerdown', hide, true);
+      document.removeEventListener('pointerout', onPointerOut);
+      document.documentElement.removeEventListener('pointerleave', onPointerLeave);
+      document.removeEventListener('pointerdown', onPointerDown, true);
       document.removeEventListener('focusin', onFocusIn);
       document.removeEventListener('focusout', hide);
       document.removeEventListener('keydown', onKeyDown, true);
