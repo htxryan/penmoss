@@ -19,6 +19,14 @@ import { MAX_CALL_BYTES } from './browser-git';
 import { clipRoute } from './clip';
 import { isBrowserId, writerCall, type Borrower } from './browser-writers';
 import { sameLogin, type RelayBasics } from './config';
+import {
+  listExtensionTokens,
+  preflightExtensionCors,
+  readExtensionAuth,
+  revokeExtensionTokenByHash,
+  revokeExtensionTokenById,
+  type ExtensionTokenRecord,
+} from './extension-auth';
 import { escape, linkButton, notSetUp, page, para } from './pages';
 import {
   callIsOwn,
@@ -135,10 +143,15 @@ function sessionAnswer(
 }
 
 /** A body for the app's git calls: the refusal in the wire's shape, so the page reads it alike. */
-const gitRefusal = (status: number, code: string, message: string) =>
+const gitRefusal = (
+  status: number,
+  code: string,
+  message: string,
+  extraHeaders: Record<string, string> = {},
+) =>
   new Response(encodeWire(refusal(code, message)), {
     status,
-    headers: GIT_HEADERS,
+    headers: { ...GIT_HEADERS, ...extraHeaders },
   });
 
 const GIT_HEADERS = {
@@ -147,9 +160,87 @@ const GIT_HEADERS = {
   'x-content-type-options': 'nosniff',
 };
 
+type AppCaller =
+  | { readonly kind: 'cookie'; readonly session: Session; readonly headers: Record<string, string> }
+  | {
+      readonly kind: 'extension';
+      readonly record: ExtensionTokenRecord;
+      readonly tokenHash: string;
+      readonly headers: Record<string, string>;
+    };
+
+type AppAuth =
+  | { readonly ok: true; readonly caller: AppCaller }
+  | {
+      readonly ok: false;
+      readonly status: 401 | 403;
+      readonly code: string;
+      readonly message: string;
+      readonly headers: Record<string, string>;
+    };
+
+/** Authenticates an `/app/*` API call via either an extension bearer token or the owner's cookie. */
+async function authenticateAppCall(
+  request: Request,
+  env: LoginEnv,
+  basics: RelayBasics,
+  requireOwnForCookie = true,
+): Promise<AppAuth> {
+  const ext = await readExtensionAuth(env.OAUTH_KV, request, basics);
+  if (ext.kind === 'invalid') {
+    return {
+      ok: false,
+      status: ext.status,
+      code: ext.code,
+      message: ext.message,
+      headers: ext.corsHeaders,
+    };
+  }
+  if (ext.kind === 'extension') {
+    return {
+      ok: true,
+      caller: {
+        kind: 'extension',
+        record: ext.record,
+        tokenHash: ext.tokenHash,
+        headers: ext.corsHeaders,
+      },
+    };
+  }
+  const session = await readSession(env.OAUTH_KV, request);
+  if (!session || !sameLogin(session.login, basics.owner)) {
+    return {
+      ok: false,
+      status: 401,
+      code: 'signed_out',
+      message: 'Sign in to this relay again.',
+      headers: {},
+    };
+  }
+  if (requireOwnForCookie && !callIsOwn(request, session)) {
+    return {
+      ok: false,
+      status: 403,
+      code: 'not_own',
+      message: 'This call isn’t from this relay’s page.',
+      headers: {},
+    };
+  }
+  return { ok: true, caller: { kind: 'cookie', session, headers: {} } };
+}
+
+const isExtensionCorsPath = (pathname: string): boolean =>
+  pathname === '/app/session' ||
+  pathname === '/app/notebooks' ||
+  pathname === '/app/writer' ||
+  pathname === '/app/analytics' ||
+  pathname === '/app/sign-out' ||
+  pathname.startsWith('/app/git/') ||
+  pathname.startsWith('/app/clip/');
+
 /**
- * `/app/git/<notebook>`: one transport call from the app in a browser (PEN-198), only for the
- * owner, signed in, from the relay's own page (the session's call token).
+ * `/app/git/<notebook>`: one transport call from the app in a browser (PEN-198) or the browser
+ * extension (PEN-255), only for the owner.
  */
 async function gitCall(
   request: Request,
@@ -157,27 +248,28 @@ async function gitCall(
   env: LoginEnv,
   basics: RelayBasics,
 ): Promise<Response> {
-  const session = await readSession(env.OAUTH_KV, request);
-  if (!session || !sameLogin(session.login, basics.owner)) {
-    return gitRefusal(401, 'signed_out', 'Sign in to this relay again.');
-  }
-  if (!callIsOwn(request, session)) {
-    return gitRefusal(403, 'not_own', 'This call isn’t from this relay’s page.');
-  }
+  const auth = await authenticateAppCall(request, env, basics);
+  if (!auth.ok) return gitRefusal(auth.status, auth.code, auth.message, auth.headers);
+  const cors = auth.caller.headers;
   const length = Number(request.headers.get('content-length') ?? '0');
-  if (length > MAX_CALL_BYTES) return gitRefusal(413, 'too_large', 'That change is too big.');
+  if (length > MAX_CALL_BYTES) {
+    return gitRefusal(413, 'too_large', 'That change is too big.', cors);
+  }
   let key: string;
   try {
     key = decodeURIComponent(url.pathname.slice('/app/git/'.length));
   } catch {
-    return gitRefusal(404, 'not_found', 'This relay doesn’t serve that notebook.');
+    return gitRefusal(404, 'not_found', 'This relay doesn’t serve that notebook.', cors);
   }
   const body = new Uint8Array(await request.arrayBuffer());
   if (body.byteLength > MAX_CALL_BYTES) {
-    return gitRefusal(413, 'too_large', 'That change is too big.');
+    return gitRefusal(413, 'too_large', 'That change is too big.', cors);
   }
   const answer = await storeOf(env).gitCall(key, body);
-  return new Response(answer.body, { status: answer.status, headers: GIT_HEADERS });
+  return new Response(answer.body, {
+    status: answer.status,
+    headers: { ...GIT_HEADERS, ...cors },
+  });
 }
 
 /**
@@ -207,13 +299,9 @@ async function writerRoute(
   env: LoginEnv,
   basics: RelayBasics,
 ): Promise<Response> {
-  const session = await readSession(env.OAUTH_KV, request);
-  if (!session || !sameLogin(session.login, basics.owner)) {
-    return appRefusal(401, 'signed_out', 'Sign in to this relay again.');
-  }
-  if (!callIsOwn(request, session)) {
-    return appRefusal(403, 'not_own', 'This call isn’t from this relay’s page.');
-  }
+  const auth = await authenticateAppCall(request, env, basics);
+  if (!auth.ok) return appRefusal(auth.status, auth.code, auth.message, auth.headers);
+  const cors = auth.caller.headers;
   const body = (await request.json().catch(() => null)) as {
     notebook?: unknown;
     browser?: unknown;
@@ -226,20 +314,90 @@ async function writerRoute(
     typeof body?.notebook !== 'string' ||
     (browser !== undefined && browser !== null && !isBrowserId(browser))
   ) {
-    return appRefusal(400, 'invalid_request', 'Not a writer call.');
+    return appRefusal(400, 'invalid_request', 'Not a writer call.', cors);
   }
-  const who: Borrower = isBrowserId(browser)
-    ? { kind: 'kept', browser }
-    : { kind: 'shared', session: session.id };
+  const who: Borrower =
+    auth.caller.kind === 'extension'
+      ? {
+          kind: 'kept',
+          browser: isBrowserId(browser)
+            ? browser
+            : (auth.caller.record.browser ?? auth.caller.record.id),
+        }
+      : isBrowserId(browser)
+        ? { kind: 'kept', browser }
+        : { kind: 'shared', session: auth.caller.session.id };
   const answer = await storeOf(env).writerCall(body.notebook, who, call);
-  return appJson(answer.ok ? 200 : 404, answer);
+  return appJson(answer.ok ? 200 : 404, answer, cors);
 }
 
 /**
- * `/app/analytics`: a kept browser's usage record (PEN-203, A1713), `{ browser, os, call }`. A
- * shared computer records nothing, so it has none to ask.
+ * `/app/analytics`: a kept browser's or extension's usage record (PEN-203, A1713),
+ * `{ browser, os, call }`. A shared computer records nothing, so it has none to ask.
  */
 async function analyticsRoute(
+  request: Request,
+  env: LoginEnv,
+  basics: RelayBasics,
+): Promise<Response> {
+  const auth = await authenticateAppCall(request, env, basics);
+  if (!auth.ok) return appRefusal(auth.status, auth.code, auth.message, auth.headers);
+  const cors = auth.caller.headers;
+  if (auth.caller.kind === 'cookie' && auth.caller.session.mode !== 'kept') {
+    return appRefusal(403, 'shared', 'A shared computer keeps no usage record.');
+  }
+  const body = (await request.json().catch(() => null)) as {
+    browser?: unknown;
+    os?: unknown;
+    call?: unknown;
+  } | null;
+  const call = analyticsCall(body?.call);
+  const browser = isBrowserId(body?.browser)
+    ? body.browser
+    : auth.caller.kind === 'extension'
+      ? auth.caller.record.browser
+      : null;
+  if (!call || !browser) {
+    return appRefusal(400, 'invalid_request', 'Not a call.', cors);
+  }
+  // Global Privacy Control or Do Not Track keeps the record here, as DO_NOT_TRACK on a Mac.
+  const optedOut = request.headers.get('sec-gpc') === '1' || request.headers.get('dnt') === '1';
+  const value = await recordOf(env, browser).analyticsCall(call, {
+    os: osNamed(body?.os),
+    optedOut,
+    client: auth.caller.kind === 'extension' ? 'extension' : 'browser',
+  });
+  return appJson(200, { ok: true, value }, cors);
+}
+
+/** `GET /app/notebooks`: lists the notebooks this relay serves, for the browser extension. */
+async function notebooksListRoute(
+  request: Request,
+  env: LoginEnv,
+  basics: RelayBasics,
+): Promise<Response> {
+  const auth = await authenticateAppCall(request, env, basics, false);
+  if (!auth.ok) return appRefusal(auth.status, auth.code, auth.message, auth.headers);
+  const answer = await storeOf(env).addCall('list', []);
+  return appJson(200, { ok: true, value: answer ?? [] }, auth.caller.headers);
+}
+
+/** `GET /app/extensions`: lists signed-in browser extensions for Settings → This Browser. */
+async function extensionsListRoute(
+  request: Request,
+  env: LoginEnv,
+  basics: RelayBasics,
+): Promise<Response> {
+  const session = await readSession(env.OAUTH_KV, request);
+  if (!session || !sameLogin(session.login, basics.owner)) {
+    return appRefusal(401, 'signed_out', 'Sign in again.');
+  }
+  const extensions = await listExtensionTokens(env.OAUTH_KV);
+  return appJson(200, { ok: true, value: extensions });
+}
+
+/** `POST /app/extensions/revoke`: revokes one signed-in browser extension from Settings → This Browser. */
+async function revokeExtensionRoute(
   request: Request,
   env: LoginEnv,
   basics: RelayBasics,
@@ -251,25 +409,15 @@ async function analyticsRoute(
   if (!callIsOwn(request, session)) {
     return appRefusal(403, 'not_own', 'Not from this page.');
   }
-  if (session.mode !== 'kept') {
-    return appRefusal(403, 'shared', 'A shared computer keeps no usage record.');
+  const body = (await request.json().catch(() => null)) as { id?: unknown } | null;
+  const id = typeof body?.id === 'string' ? body.id.trim() : '';
+  if (!id) return appRefusal(400, 'invalid_request', 'No extension id.');
+  const revoked = await revokeExtensionTokenById(env.OAUTH_KV, id);
+  if (revoked?.browser) {
+    await storeOf(env).signedOut(revoked.id, revoked.browser);
+    await recordOf(env, revoked.browser).forgetAnalytics();
   }
-  const body = (await request.json().catch(() => null)) as {
-    browser?: unknown;
-    os?: unknown;
-    call?: unknown;
-  } | null;
-  const call = analyticsCall(body?.call);
-  if (!call || !isBrowserId(body?.browser)) {
-    return appRefusal(400, 'invalid_request', 'Not a call.');
-  }
-  // Global Privacy Control or Do Not Track keeps the record here, as DO_NOT_TRACK on a Mac.
-  const optedOut = request.headers.get('sec-gpc') === '1' || request.headers.get('dnt') === '1';
-  const value = await recordOf(env, body.browser).analyticsCall(call, {
-    os: osNamed(body.os),
-    optedOut,
-  });
-  return appJson(200, { ok: true, value });
+  return appJson(200, { ok: true });
 }
 
 const APP_SESSION_CALLS = new Set(['/app/session', '/app/session/away', '/app/sign-out']);
@@ -288,6 +436,18 @@ async function appSessionCall(
   env: LoginEnv,
   basics: RelayBasics,
 ): Promise<Response> {
+  if (url.pathname === '/app/sign-out' && request.headers.has('authorization')) {
+    const auth = await authenticateAppCall(request, env, basics);
+    if (!auth.ok) return appRefusal(auth.status, auth.code, auth.message, auth.headers);
+    if (auth.caller.kind === 'extension') {
+      const body = (await request.json().catch(() => null)) as { browser?: unknown } | null;
+      const browser = isBrowserId(body?.browser) ? body.browser : auth.caller.record.browser;
+      await revokeExtensionTokenByHash(env.OAUTH_KV, auth.caller.tokenHash);
+      await storeOf(env).signedOut(auth.caller.record.id, browser);
+      if (browser) await recordOf(env, browser).forgetAnalytics();
+      return appJson(200, { ok: true }, auth.caller.headers);
+    }
+  }
   const json = (status: number, body: unknown, cookie?: string) =>
     appJson(status, body, cookie ? { 'set-cookie': cookie } : {});
   const session = await readSession(env.OAUTH_KV, request);
@@ -339,6 +499,9 @@ export async function appRoute(
   env: LoginEnv,
   basics: RelayBasics,
 ): Promise<Response | null> {
+  if (request.method === 'OPTIONS' && isExtensionCorsPath(url.pathname)) {
+    return preflightExtensionCors(request, basics);
+  }
   if (url.pathname === FRAME_PATH) {
     return request.method === 'GET' || request.method === 'HEAD'
       ? frameRoute(request, env.OAUTH_KV)
@@ -346,6 +509,15 @@ export async function appRoute(
   }
   if (url.pathname === GRANT_PATH) {
     return request.method === 'POST' ? frameGrantRoute(request, url, env, basics) : null;
+  }
+  if (url.pathname === '/app/notebooks') {
+    return request.method === 'GET' ? notebooksListRoute(request, env, basics) : null;
+  }
+  if (url.pathname === '/app/extensions') {
+    return request.method === 'GET' ? extensionsListRoute(request, env, basics) : null;
+  }
+  if (url.pathname === '/app/extensions/revoke') {
+    return request.method === 'POST' ? revokeExtensionRoute(request, env, basics) : null;
   }
   if (url.pathname.startsWith('/app/git/')) {
     return request.method === 'POST' ? gitCall(request, url, env, basics) : null;
@@ -365,6 +537,30 @@ export async function appRoute(
   if (request.method !== 'GET' && request.method !== 'HEAD') return null;
   if (url.pathname === '/app') {
     return new Response(null, { status: 301, headers: { location: APP_HOME + url.search } });
+  }
+  if (url.pathname === '/app/session' && request.headers.has('authorization')) {
+    const auth = await authenticateAppCall(request, env, basics, false);
+    if (!auth.ok) return appRefusal(auth.status, auth.code, auth.message, auth.headers);
+    if (auth.caller.kind === 'extension') {
+      return Response.json(
+        {
+          login: auth.caller.record.login,
+          mode: 'kept',
+          relay: url.origin,
+          version: relayVersion,
+          app: appBuild,
+          screenshots: Boolean(env.BROWSER),
+          extensionId: auth.caller.record.extensionId,
+        },
+        {
+          headers: {
+            'cache-control': 'no-store',
+            ...HEADERS,
+            ...auth.caller.headers,
+          },
+        },
+      );
+    }
   }
   const session = await readSession(env.OAUTH_KV, request);
   const owner = session && sameLogin(session.login, basics.owner) ? session : null;

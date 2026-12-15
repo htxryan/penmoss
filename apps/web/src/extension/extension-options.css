@@ -1,4 +1,4 @@
-/* Options page layout for the browser extension (PEN-254 T1). Tokens only. */
+/* Options page layout for the browser extension (PEN-254 T1, PEN-255 T2). Tokens only. */
 .ext-options {
   min-height: 100vh;
   background: var(--pm-bg);
@@ -9,6 +9,26 @@
 .ext-options .settings-section {
   max-width: 44rem;
   margin: 0 auto;
+}
+
+.ext-relay-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.ext-relay-input {
+  min-width: 14rem;
+}
+
+.ext-error {
+  display: block;
+  margin-top: 0.35rem;
+  font-size: var(--pm-text-help);
+  line-height: var(--pm-leading-help);
+  color: var(--pm-danger);
 }
 
 .ext-kbd {

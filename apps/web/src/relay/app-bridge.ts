@@ -392,7 +392,7 @@ interface AnalyticsPort {
  * relay to send what waits) when the tab is hidden, as a Mac sends when the app goes to the
  * background. There is no log file to show or attach.
  */
-function browserAnalytics(port: AnalyticsPort): DesktopAnalytics {
+export function browserAnalytics(port: AnalyticsPort): DesktopAnalytics {
   let queue: PageEvent[] = [];
   let timer: ReturnType<typeof setTimeout> | null = null;
   const flush = (background = false) => {

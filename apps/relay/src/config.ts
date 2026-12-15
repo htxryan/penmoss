@@ -5,6 +5,7 @@
  * GitHub App setup made, and the notebooks it serves, each a repository, branch and directory
  * reached through the App or a fine-grained token of its own.
  */
+import { DEFAULT_ALLOWED_EXTENSION_IDS } from '@penmoss/core/extension';
 import { GITHUB_API } from '@penmoss/core/github-rest';
 import type { Place } from '@penmoss/git-notebook';
 
@@ -14,6 +15,8 @@ export interface RelaySettings {
   readonly OWNER_GITHUB_LOGIN?: string;
   readonly AGENT_LABEL?: string;
   readonly ALLOWED_REDIRECT_HOSTS?: string;
+  /** Comma-separated browser extension IDs allowed to sign in and call `/app/*` (A1901). */
+  readonly ALLOWED_EXTENSION_IDS?: string;
   /** Tests only: a fake GitHub API and web origin. */
   readonly GITHUB_API?: string;
   readonly GITHUB_WEB?: string;
@@ -48,6 +51,7 @@ export interface RelayBasics {
   readonly owner: string;
   readonly agentLabel: string;
   readonly redirectHosts: readonly string[];
+  readonly allowedExtensionIds: readonly string[];
   readonly api: string;
   readonly web: string;
 }
@@ -99,10 +103,15 @@ export function readBasics(env: RelaySettings): RelayBasics | { readonly problem
     .split(',')
     .map((host) => host.trim().toLowerCase())
     .filter(Boolean);
+  const allowedExtensionIds = (env.ALLOWED_EXTENSION_IDS ?? DEFAULT_ALLOWED_EXTENSION_IDS.join(','))
+    .split(',')
+    .map((id) => id.trim().toLowerCase())
+    .filter(Boolean);
   return {
     owner,
     agentLabel: env.AGENT_LABEL?.trim() || 'claude.ai',
     redirectHosts,
+    allowedExtensionIds,
     api: (env.GITHUB_API?.trim() || GITHUB_API).replace(/\/+$/, ''),
     web: (env.GITHUB_WEB?.trim() || 'https://github.com').replace(/\/+$/, ''),
   };

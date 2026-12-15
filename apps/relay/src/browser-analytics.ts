@@ -46,10 +46,11 @@ export type AnalyticsCall =
   | { readonly op: 'preview'; readonly changes: unknown }
   | { readonly op: 'setLimits'; readonly changes: unknown };
 
-/** What the browser says of itself: its system, and whether it asks not to be tracked. */
+/** What the browser says of itself: its system, whether it asks not to be tracked, and client kind. */
 export interface BrowserContext {
   readonly os: AnalyticsOs;
   readonly optedOut: boolean;
+  readonly client?: 'browser' | 'extension';
 }
 
 /** A call from the page, checked; null for anything else. */
@@ -223,7 +224,7 @@ export class BrowserAnalytics {
       env: context.optedOut ? { DO_NOT_TRACK: '1' } : {},
       base: analyticsBase(this.options.env),
       fields: {
-        client: 'browser',
+        client: context.client ?? 'browser',
         actor: 'person',
         // The app in a browser is the relay's build of main: the Mac build's version that goes
         // with it, and its channel by the Mac's rule (an Alpha build's version is `alpha`).

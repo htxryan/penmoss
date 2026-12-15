@@ -67,7 +67,8 @@
     "./clip": "./src/clip.ts",
     "./clip-guard": "./src/clip-guard.ts",
     "./public-address": "./src/public-address.ts",
-    "./block-picture": "./src/block-picture.ts"
+    "./block-picture": "./src/block-picture.ts",
+    "./extension": "./src/extension.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p .",
