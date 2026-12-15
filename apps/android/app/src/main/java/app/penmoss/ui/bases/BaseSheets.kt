@@ -746,7 +746,6 @@ private fun BulkPropertySheet(
     selectedIds: List<String>,
     onDismiss: () -> Unit,
 ) {
-    val tracked = rememberTrackedDialog("baseBulkProperty")
     val editable = remember(reply.properties, reply.schema) {
         reply.properties.filter { noteProperty(it.id) != null }
     }
@@ -810,10 +809,11 @@ private fun BulkPropertySheet(
         } else {
             "Updated $propName on ${noteCount(selectedIds.size)}."
         }
-        tracked.done(onDismiss)()
+        onDismiss()
         state.setCells(selectedIds, propName, values, done = label)
     }
 
+    val tracked = rememberTrackedDialog("baseBulkProperty")
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         SheetBody("baseBulkPropertySheet") {
             SheetTitle("Set Property on ${counted(selectedIds.size, "Note")}")
@@ -884,7 +884,7 @@ private fun BulkPropertySheet(
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = trackedClick("base.bulk.property-cancel", onDismiss)) { Text("Cancel") }
                 TextButton(
-                    onClick = trackedClick("base.bulk.property-apply", apply),
+                    onClick = tracked.done(trackedClick("base.bulk.property-apply", apply)),
                     enabled = canApply,
                     modifier = Modifier.testTag("baseBulkPropertyApply"),
                 ) { Text("Apply") }

@@ -40,6 +40,7 @@ import androidx.navigation.compose.composable
 import app.penmoss.NotebookGraph
 import app.penmoss.analytics.TrackedScreen
 import app.penmoss.analytics.trackedClick
+import app.penmoss.analytics.trackedToggle
 import app.penmoss.engine.api.TaskItem
 import app.penmoss.ui.RootUi
 import app.penmoss.ui.common.BackButton
@@ -203,19 +204,17 @@ internal fun TasksRoute(
                             ) {
                                 Checkbox(
                                     checked = task.checked,
-                                    onCheckedChange = { checked ->
-                                        trackedClick("tasks.toggle") {
-                                            scope.launch {
-                                                runCatching {
-                                                    graph.api.toggleTask(task.noteId, task.index, checked, task.text)
-                                                }.onSuccess {
-                                                    graph.sync.requestSync()
-                                                    reload()
-                                                }.onFailure { error ->
-                                                    say(Said(error.message ?: "Couldn’t update task.", SnackbarTone.Error))
-                                                }
+                                    onCheckedChange = trackedToggle("tasks.toggle") { checked ->
+                                        scope.launch {
+                                            runCatching {
+                                                graph.api.toggleTask(task.noteId, task.index, checked, task.text)
+                                            }.onSuccess {
+                                                graph.sync.requestSync()
+                                                reload()
+                                            }.onFailure { error ->
+                                                say(Said(error.message ?: "Couldn’t update task.", SnackbarTone.Error))
                                             }
-                                        }()
+                                        }
                                     },
                                     modifier = Modifier.testTag("taskCheck-${task.noteId}-${task.index}"),
                                 )
