@@ -10,7 +10,11 @@
 import { appendFileSync, readFileSync, realpathSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 // Core's one schema (PEN-227), loaded with Node's type stripping.
-import { NOTE_KINDS, NOTE_PLATFORMS } from '../../packages/core/src/release-notes.ts';
+import {
+  NOTE_KINDS,
+  NOTE_PLATFORM_LABELS,
+  NOTE_PLATFORMS,
+} from '../../packages/core/src/release-notes.ts';
 
 /** @typedef {import('../../packages/core/src/release-notes.ts').NoteKind} Kind */
 /** @typedef {import('../../packages/core/src/release-notes.ts').NotePlatform} Platform */
@@ -96,7 +100,7 @@ function parseLine(line) {
   }
   const platform = match[2]?.trim().toLowerCase() || null;
   if (match[2] !== undefined && !PLATFORMS.includes(/** @type {Platform} */ (platform))) {
-    return 'a platform is (Mac) or (Android); leave it out when the change is everywhere.';
+    return 'a platform is (Mac), (Android) or (Extension); leave it out when the change is everywhere.';
   }
   const sentence = match[3]?.trim() ?? '';
   if (!/[\p{L}\p{N}]/u.test(sentence)) return 'write a sentence after the colon.';
@@ -124,7 +128,7 @@ const fail = (errors) => ({ ok: false, none: false, notes: [], errors });
 
 /** A note as people write it: `Fixed (Mac): The window keeps its size.` @param {Note} note */
 export const formatNote = (note) =>
-  `${label(note.kind)}${note.platform ? ` (${note.platform === 'mac' ? 'Mac' : 'Android'})` : ''}: ${note.text}`;
+  `${label(note.kind)}${note.platform ? ` (${NOTE_PLATFORM_LABELS[note.platform]})` : ''}: ${note.text}`;
 
 /** The job summary for a parsed section, in Markdown. @param {ReleaseNote} result */
 export function summary(result) {
@@ -148,7 +152,7 @@ export function summary(result) {
     'Fixed (Android): The keyboard no longer hides the last line.',
     '```',
     '',
-    'Each line is New, Improved or Fixed, then (Mac) or (Android) if the change is only there, a colon and one sentence ending in a full stop. Write `none` for a change nobody using Penmoss would notice (CI, tests, contributor docs). Edit the description and this check runs again.',
+    'Each line is New, Improved or Fixed, then (Mac), (Android) or (Extension) if the change is only there, a colon and one sentence ending in a full stop. Write `none` for a change nobody using Penmoss would notice (CI, tests, contributor docs). Edit the description and this check runs again.',
     '',
   ].join('\n');
 }
