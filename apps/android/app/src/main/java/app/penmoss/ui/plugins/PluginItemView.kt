@@ -21,6 +21,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.penmoss.NotebookGraph
+import app.penmoss.analytics.Analytics
 import app.penmoss.editor.EditorWebView
 import app.penmoss.editor.NoteEditorController
 import app.penmoss.editor.PluginPage
@@ -78,9 +79,25 @@ internal class PluginItemPage(val graph: NotebookGraph, val id: String) {
     var ask by mutableStateOf<FromPlugin.AskAccess?>(null)
     var permissions by mutableStateOf<List<PageAccessEntry>?>(null)
 
+    /** Live Page Data… state while the dialog is open (PEN-342 T5). */
+    var pageData by mutableStateOf<FromPlugin.PageData?>(null)
+
+    /** Pre-filled Page Chat draft from `penmoss.chat.send()` when no session was connected (PEN-342 T4). */
+    var chatDraft by mutableStateOf<String?>(null)
+
     /** Page Permissions…: the page answers with what it asks, each on or off here. */
     fun askPermissions() {
         channel.send(PluginProtocol.encode(ToPlugin.PagePermissions(id)))
+    }
+
+    /** Page Data…: requests live CRDT data snapshots while open. */
+    fun openPageData() {
+        channel.send(PluginProtocol.encode(ToPlugin.PageData(id, watch = true)))
+    }
+
+    fun closePageData() {
+        pageData = null
+        channel.send(PluginProtocol.encode(ToPlugin.PageData(id, watch = false)))
     }
 
     fun showPanel(next: String?) {
@@ -93,6 +110,7 @@ internal class PluginItemPage(val graph: NotebookGraph, val id: String) {
 internal fun PluginItemView(
     graph: NotebookGraph,
     page: PluginItemPage,
+    title: String,
     plugin: PluginSummary,
     kind: String,
     controller: NoteEditorController,
@@ -172,10 +190,20 @@ internal fun PluginItemView(
                             page.comments = true
                             controller.comments.setActive(own.thread)
                         }
+                        is FromPlugin.ChatSent -> {
+                            Analytics.record("click", "page.chat.page-send")
+                            graph.sync.requestSync()
+                            say(Said("Sent to Chat", SnackbarTone.Done))
+                        }
+                        is FromPlugin.OpenChat -> {
+                            Analytics.record("click", "page.chat.page-send")
+                            page.chatDraft = own.draft
+                        }
                         // Taken by the page's listener as it registers each frame.
                         is FromPlugin.Frame -> Unit
                         is FromPlugin.AskAccess -> page.ask = own
                         is FromPlugin.PagePermissions -> page.permissions = own.items
+                        is FromPlugin.PageData -> page.pageData = own
                         is FromPlugin.SavePageGrant -> scope.launch { graph.store.settings.keepPageGrant(own.noteId, own.grant) }
                         // A data call the page was allowed: the engine page answers it.
                         is FromPlugin.Data -> scope.launch {
@@ -215,6 +243,23 @@ internal fun PluginItemView(
             items,
             onSave = { on -> page.channel.send(PluginProtocol.encode(ToPlugin.SetPagePermissions(page.id, on))) },
             onDismiss = { page.permissions = null },
+        )
+    }
+    page.pageData?.let { data ->
+        PageDataDialog(
+            title = title,
+            snapshot = data.snapshot,
+            bytes = data.bytes,
+            onDeleteKey = { key, shared ->
+                page.channel.send(PluginProtocol.encode(ToPlugin.DeletePageDataKey(page.id, key, shared)))
+            },
+            onDeleteRecord = { collection, recordId ->
+                page.channel.send(PluginProtocol.encode(ToPlugin.DeletePageDataRecord(page.id, collection, recordId)))
+            },
+            onClear = {
+                page.channel.send(PluginProtocol.encode(ToPlugin.ClearPageData(page.id)))
+            },
+            onDismiss = { page.closePageData() },
         )
     }
     page.link?.let { url ->

@@ -6,6 +6,7 @@
  * plugin's own code tools (`check_page`) run its module in a sandbox the host gives (QuickJS).
  * No plugin code runs here: these tools only change the item's files, as its frames do.
  */
+import type { PageDataSnapshot } from '@penmoss/model/page-data';
 import type { ObjectSchema, Schema } from './schema';
 import type { ToolDefinition } from './definitions';
 
@@ -54,6 +55,10 @@ export interface ItemPreviewInput {
   readonly width: number;
   readonly height: number;
   readonly waitMs: number;
+  /** Preview theme: 'light' or 'dark' (default 'light', PEN-342 T6). */
+  readonly theme?: 'light' | 'dark';
+  /** Current CRDT page-data snapshot to seed `window.penmoss.storage` & `window.storage`. */
+  readonly pageData?: PageDataSnapshot;
 }
 
 /** What a preview saw: its script errors, what it couldn't fetch, and a picture of it. */
@@ -99,7 +104,17 @@ export interface KindTool extends ToolDefinition {
 }
 
 type KindAction =
-  'create' | 'read' | 'write' | 'writeFiles' | 'edit' | 'delete' | 'rename' | 'preview' | 'code';
+  | 'create'
+  | 'read'
+  | 'write'
+  | 'writeFiles'
+  | 'edit'
+  | 'delete'
+  | 'rename'
+  | 'readData'
+  | 'writeData'
+  | 'preview'
+  | 'code';
 
 /** The part of a kind's tool names its id gives: `page`, `garden_plan`. */
 function kindWord(kind: string): string {
@@ -290,13 +305,88 @@ function kindToolDefinitions(spec: KindToolSpec): readonly KindTool[] {
       WRITE,
       true,
     ),
+    tool(
+      'readData',
+      `read_${word}_data`,
+      `Read ${thing} saved data`,
+      `Reads the structured CRDT data saved by a ${thing} (keys, shared keys, and collections/records written via window.storage or penmoss.storage). Pass key for a single key, prefix to filter keys, or collection (with optional limit/offset) for records.`,
+      object(
+        {
+          id: ID(thing),
+          key: { type: 'string', maxLength: 200, description: 'Read one key from KV storage.' },
+          shared: {
+            type: 'boolean',
+            description: 'Read from the shared KV namespace (default false).',
+          },
+          prefix: {
+            type: 'string',
+            maxLength: 200,
+            description: 'Filter KV keys starting with this prefix.',
+          },
+          collection: {
+            type: 'string',
+            maxLength: 64,
+            description: 'Read records from one named collection.',
+          },
+          limit: {
+            type: 'integer',
+            minimum: 1,
+            maximum: 500,
+            description: 'Max collection records to return.',
+          },
+          offset: {
+            type: 'integer',
+            minimum: 0,
+            description: 'Collection record offset for pagination.',
+          },
+          asOf: AS_OF,
+          pull: PULL,
+        },
+        ['id'],
+      ),
+      READ,
+      false,
+    ),
+    tool(
+      'writeData',
+      `write_${word}_data`,
+      `Write ${thing} saved data`,
+      `Atomically updates a ${thing}'s structured CRDT data (set/delete KV keys, add/update/delete collection records, or clear all data). Merges per-key and per-field with concurrent edits from Mac, Android, and Web.`,
+      object(
+        {
+          id: ID(thing),
+          set: { type: 'object', description: 'KV entries to set (key → JSON value).' },
+          delete: {
+            type: 'array',
+            items: { type: 'string' },
+            description: 'KV keys to delete.',
+          },
+          sharedSet: { type: 'object', description: 'Shared KV entries to set.' },
+          sharedDelete: {
+            type: 'array',
+            items: { type: 'string' },
+            description: 'Shared KV keys to delete.',
+          },
+          collection: {
+            type: 'object',
+            description:
+              'Collection mutation: { name, add?: object[], update?: { id, patch }[], delete?: string[] }.',
+          },
+          clear: { type: 'boolean', description: 'Clear all saved data before applying updates.' },
+          baseVersion: BASE_VERSION(thing),
+        },
+        ['id'],
+      ),
+      WRITE,
+      true,
+    ),
     ...(spec.preview
       ? [
           tool(
             'preview',
             `preview_${word}`,
             `Preview a ${thing}`,
-            `Runs a ${thing} out of sight, as it is saved now, and returns a screenshot of it with its script errors (uncaught errors and console.error) and the addresses outside it that it asked for, which a preview never fetches. Call it after changing a ${thing}, to see that it works.`,
+            `Runs a ${thing} out of sight, as it is saved now, with window.penmoss, window.storage, Penmoss theme tokens, and the offline React/JSX/Tailwind runtime, and returns a screenshot with its script errors and blocked external addresses. Call it after changing a ${thing}, to see that it works.`,
             object(
               {
                 id: ID(thing),
@@ -318,6 +408,11 @@ function kindToolDefinitions(spec: KindToolSpec): readonly KindTool[] {
                   maximum: 10_000,
                   description:
                     'How long it runs after loading before the screenshot (default 1000 ms).',
+                },
+                theme: {
+                  type: 'string',
+                  enum: ['light', 'dark'],
+                  description: 'Preview colour theme: light (default) or dark.',
                 },
               },
               ['id'],

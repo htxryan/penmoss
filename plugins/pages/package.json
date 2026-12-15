@@ -11,11 +11,18 @@
     "./agent": "./src/agent.ts"
   },
   "scripts": {
-    "build": "vite build",
+    "build": "vite build && node scripts/build-runtime.mjs",
     "typecheck": "tsc --noEmit -p ."
   },
   "devDependencies": {
+    "@tailwindcss/browser": "4.3.5",
     "@types/node": "24.19.2",
+    "esbuild": "0.28.2",
+    "lucide-react": "1.91.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "recharts": "3.11.3",
+    "sucrase": "3.35.1",
     "vite": "8.3.5"
   }
 }

@@ -393,6 +393,8 @@ export const DIALOG_NAMES: readonly string[] = [
   'newPage',
   'pageAccess',
   'pagePermissions',
+  'pageData',
+  'pageDataClear',
   'newItem',
   // A tag's description (A1677): its menu, the description, Generate All, no provider.
   'tagMenu',
@@ -1281,10 +1283,20 @@ export const CLICK_NAMES: readonly string[] = [
   'page.open-in.textedit',
   'page.launch-claude',
   'page.launch-claude.terminal',
-  // A page's Chat with a Claude Code session (PEN-333).
+  // A page's Chat with a Claude Code session (PEN-333, PEN-342 T4).
   'page.chat.new',
   'page.chat.open',
   'page.chat.send',
+  'page.chat.page-send',
+  // Page Data… inspector, export and clear UI (PEN-342 T5).
+  'page.data.open',
+  'page.data.tab',
+  'page.data.collection',
+  'page.data.delete-item',
+  'page.data.export',
+  'page.data.clear',
+  'page.data.clear-confirm',
+  'page.data.clear-cancel',
   'page.permissions.toggle',
   'page.permissions.cancel',
   'page.permissions.save',
@@ -1802,6 +1814,7 @@ export const CLI_FLAGS: readonly string[] = [
   'channel',
   'clear',
   'client',
+  'csv',
   'date',
   'dir',
   'file',
@@ -1842,6 +1855,7 @@ export const CLI_FLAGS: readonly string[] = [
   'save',
   'scope',
   'section',
+  'shared',
   'sign',
   'state',
   'tag',
@@ -1858,6 +1872,7 @@ export const CLI_FLAGS: readonly string[] = [
   'weekly',
   'with',
   'yaml',
+  'yes',
 ];
 
 /** The local MCP server's tools, generated from their definitions (T19 of PEN-219). */

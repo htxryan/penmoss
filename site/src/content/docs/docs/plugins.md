@@ -15,27 +15,32 @@ On the Mac, **Open In** in a page's ⋯ menu puts its files in a folder and open
 
 A page's `page.json` takes:
 
-| Field         | What it does                                                          |
-| ------------- | --------------------------------------------------------------------- |
-| `entry`       | The file the page opens with, instead of `index.html`.                |
-| `width`       | `"desktop"` lays the page out 1280 pixels wide, scaled to fit.        |
-| `permissions` | Your notebook's data it reads: any of `"bases"`, `"notes"`, `"tags"`. |
-| `network`     | The sites it reaches, such as `["api.open-meteo.com"]`.               |
+| Field         | What it does                                                                       |
+| ------------- | ---------------------------------------------------------------------------------- |
+| `entry`       | The file the page opens with (`.html`, `.jsx` or `.tsx`), instead of `index.html`. |
+| `width`       | `"desktop"` lays the page out 1280 pixels wide, scaled to fit.                     |
+| `permissions` | What the page can reach: any of `"bases"`, `"notes"`, `"tags"`, `"chat"`.          |
+| `network`     | The sites it reaches, such as `["api.open-meteo.com"]`.                            |
 
 Your answer to a page's request for `permissions` or `network` holds for that page on that device. To change it, choose **Page Permissions…** in the page's menu.
 
-A page reads what it was allowed with:
+A `.jsx` or `.tsx` entry (or `<script type="text/babel">`) runs React with Tailwind CSS, `lucide-react` icons and `recharts` charts offline, with no `network` entry.
 
-| Call                                   | Gives                                             |
-| -------------------------------------- | ------------------------------------------------- |
-| `penmoss.bases.query(baseId, view?)`   | A base view's columns and rows.                   |
-| `penmoss.bases.watch(baseId, onRows)`  | The same, again each time the rows change.        |
-| `penmoss.notes.search(text)`           | Matching notes' ids, titles and excerpts.         |
-| `penmoss.notes.read(noteId)`           | A note's title, tags and Markdown.                |
-| `penmoss.tags.list()`                  | Every tag with its note count.                    |
-| `penmoss.storage.set(value)`, `.get()` | The page's own data, kept in `penmoss-data.json`. |
+A page saves its own data across devices and reads what it was allowed with:
 
-A call for something not allowed fails with a `NotAllowed` error.
+| Call                                                        | Gives                                                                                                                                    |
+| ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `window.storage.get(key)`, `.set(key, val)`, `.delete(key)` | Saved key-value state (`list(prefix?)` lists keys; pass `true` for the shared bucket, or use `penmoss.storage` with `{ shared: true }`). |
+| `penmoss.storage.collection(name)`                          | Structured records (`add`, `get`, `update`, `delete`, `list`) that merge field by field.                                                 |
+| `penmoss.storage.onChange(fn)`                              | Runs whenever saved data changes, including sync from another device.                                                                    |
+| `penmoss.chat.send(message)`, `.status()`                   | Sends a message to the page's **Chat** thread. Needs `"chat"`.                                                                           |
+| `penmoss.bases.query(baseId, view?)`                        | A base view's columns and rows.                                                                                                          |
+| `penmoss.bases.watch(baseId, onRows)`                       | The same, again each time the rows change.                                                                                               |
+| `penmoss.notes.search(text)`                                | Matching notes' ids, titles and excerpts.                                                                                                |
+| `penmoss.notes.read(noteId)`                                | A note's title, tags and Markdown.                                                                                                       |
+| `penmoss.tags.list()`                                       | Every tag with its note count.                                                                                                           |
+
+Choose **Page Data…** in the page's menu to inspect, export (JSON or CSV) or clear saved data. A call for something not allowed fails with a `NotAllowed` error.
 
 ## Add a plugin to a notebook
 

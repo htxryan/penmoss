@@ -566,4 +566,84 @@ describe('a plugin kind’s tools over several notebooks (PEN-296 T5)', () => {
     const listed = (await rpc('tools/list')).result as { tools: { name: string }[] };
     expect(listed.tools.map((each) => each.name)).not.toContain('preview_page');
   });
+
+  it('reads and writes CRDT page data (KV, shared, collections, pagination, baseVersion) (PEN-342 T6)', async () => {
+    const { tool } = await server();
+    const id = (await tool('create_page', { title: 'Survey' })).structuredContent['id'] as string;
+
+    const empty = await tool('read_page_data', { id });
+    expect(empty.isError).toBeFalsy();
+    expect(empty.structuredContent).toMatchObject({
+      kv: {},
+      collections: {},
+    });
+
+    const w1 = await tool('write_page_data', {
+      id,
+      set: { status: 'open', count: 1 },
+      sharedSet: { banner: 'Welcome' },
+      collection: {
+        name: 'responses',
+        add: [
+          { name: 'Ryan', choice: 'CRDT' },
+          { name: 'Alex', choice: 'JSON' },
+        ],
+      },
+    });
+    expect(w1.isError).toBeFalsy();
+    const baseVersion = w1.structuredContent['baseVersion'] as number;
+
+    const r1 = await tool('read_page_data', { id });
+    expect(r1.structuredContent).toMatchObject({
+      kv: { status: 'open', count: 1 },
+      shared: { banner: 'Welcome' },
+    });
+    const records = (
+      r1.structuredContent['collections'] as Record<string, Array<{ id: string; name: string }>>
+    )['responses']!;
+    expect(records).toHaveLength(2);
+
+    // Collection pagination
+    const paged = await tool('read_page_data', {
+      id,
+      collection: 'responses',
+      limit: 1,
+      offset: 1,
+    });
+    expect(paged.structuredContent).toMatchObject({ total: 2, offset: 1 });
+    expect(paged.structuredContent['records'] as unknown[]).toHaveLength(1);
+
+    // Update + delete + stale baseVersion conflict
+    const stale = await tool('write_page_data', {
+      id,
+      baseVersion: baseVersion - 1,
+      set: { status: 'closed' },
+    });
+    expect(stale.isError).toBe(true);
+
+    const w2 = await tool('write_page_data', {
+      id,
+      baseVersion,
+      delete: ['count'],
+      collection: {
+        name: 'responses',
+        update: [{ id: records[0]!.id, patch: { choice: 'Yjs' } }],
+        delete: [records[1]!.id],
+      },
+    });
+    expect(w2.isError).toBeFalsy();
+    const r2 = await tool('read_page_data', { id });
+    expect(r2.structuredContent['kv']).toEqual({ status: 'open' });
+    const remaining = (
+      r2.structuredContent['collections'] as Record<string, Array<{ choice: string }>>
+    )['responses']!;
+    expect(remaining).toHaveLength(1);
+    expect(remaining[0]!.choice).toBe('Yjs');
+
+    // Clear wipes all saved data
+    const cleared = await tool('write_page_data', { id, clear: true });
+    expect(cleared.isError).toBeFalsy();
+    const r3 = await tool('read_page_data', { id });
+    expect(r3.structuredContent).toMatchObject({ kv: {}, collections: {} });
+  });
 });

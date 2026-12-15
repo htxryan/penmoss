@@ -45,8 +45,13 @@ export { validNetworkHost };
 const ASSETS =
   /^(?:https?|app):\/\/[a-z0-9.-]+(?::\d{1,5})?\/(?:[A-Za-z0-9._~-]+\/)*plugins\/[a-z0-9-]+\/$/;
 
-function validAssets(url: unknown): url is string {
-  return typeof url === 'string' && url.length <= 300 && ASSETS.test(url) && !url.includes('/../');
+/** A page's offline Artifact Runtime folder (PEN-342 T3): strictly `plugins/pages/runtime/`. */
+const PAGE_RUNTIME_ASSETS =
+  /^(?:https?|app):\/\/[a-z0-9.-]+(?::\d{1,5})?\/(?:[A-Za-z0-9._~-]+\/)*plugins\/pages\/runtime\/$/;
+
+function validAssets(url: unknown, kind: FrameKind = 'plugin'): url is string {
+  if (typeof url !== 'string' || url.length > 300 || url.includes('/../')) return false;
+  return kind === 'page' ? PAGE_RUNTIME_ASSETS.test(url) : ASSETS.test(url);
 }
 
 const encoder = new TextEncoder();
@@ -139,7 +144,7 @@ function isGrant(value: unknown): value is FrameGrant {
     Array.isArray(g['network']) &&
     g['network'].every((host) => typeof host === 'string' && validNetworkHost(host)) &&
     typeof g['frames'] === 'boolean' &&
-    (g['assets'] === undefined || validAssets(g['assets'])) &&
+    (g['assets'] === undefined || validAssets(g['assets'], g['kind'])) &&
     typeof g['exp'] === 'number' &&
     typeof g['nonce'] === 'string'
   );
@@ -166,9 +171,8 @@ export async function signRequest(
   const network = request.network as unknown[];
   if (network.length > 50) return null;
   if (!network.every((host) => typeof host === 'string' && validNetworkHost(host))) return null;
-  // Only a plugin's own UI loads from the app's files; a page runs only its item's (P11).
-  if (request.assets !== undefined && (request.kind !== 'plugin' || !validAssets(request.assets)))
-    return null;
+  // A plugin's own UI loads from its shipped plugin folder; a page may load only the offline Artifact Runtime (PEN-342 T3).
+  if (request.assets !== undefined && !validAssets(request.assets, request.kind)) return null;
   return signGrant(key, {
     v: 1,
     kind: request.kind,

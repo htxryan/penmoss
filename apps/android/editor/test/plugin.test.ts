@@ -452,9 +452,10 @@ describe('a page’s access on the phone (PEN-297 T7)', () => {
       type: 'dataReply',
       id: asked.id,
       result: JSON.stringify({
-        base: { id: '01JC0000000000000000000002', title: 'Books' },
+        id: '01JC0000000000000000000002',
+        name: 'Books',
         view: { id: 'v1', name: 'All Books', type: 'table' },
-        columns: [{ id: 'file.name', label: 'Name' }],
+        columns: [{ id: 'file.name', name: 'Name' }],
         rows: [{ id: 'r1', title: 'Dune', values: { 'file.name': 'Dune' } }],
         total: 1,
       }),

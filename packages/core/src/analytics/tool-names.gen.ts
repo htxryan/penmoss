@@ -62,6 +62,8 @@ export const TOOL_NAMES: readonly string[] = [
   'edit_page_file',
   'delete_page_file',
   'rename_page_file',
+  'read_page_data',
+  'write_page_data',
   'preview_page',
   'check_page',
   'read_excalidraw',

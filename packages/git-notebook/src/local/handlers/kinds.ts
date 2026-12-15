@@ -184,10 +184,131 @@ export function kindHandler(tool: KindTool): Handler {
           },
         };
       };
+    case 'readData':
+      return (notebook, args) => {
+        const id = args['id'] as string;
+        const { title, updatedAt, baseVersion, snapshot, stats } = notebook.readItemData(id, kind);
+        const key = typeof args['key'] === 'string' ? args['key'] : undefined;
+        const shared = args['shared'] === true;
+        if (key !== undefined) {
+          const bag = shared ? snapshot.shared : snapshot.kv;
+          const exists = Boolean(bag && Object.prototype.hasOwnProperty.call(bag, key));
+          return {
+            data: {
+              id,
+              title,
+              key,
+              shared,
+              exists,
+              value: exists ? bag![key] : null,
+              updatedAt: iso(updatedAt),
+              baseVersion,
+            },
+          };
+        }
+        const collection = typeof args['collection'] === 'string' ? args['collection'] : undefined;
+        if (collection !== undefined) {
+          const all = snapshot.collections[collection] ?? [];
+          const offset =
+            typeof args['offset'] === 'number' && args['offset'] > 0
+              ? Math.floor(args['offset'])
+              : 0;
+          const limit =
+            typeof args['limit'] === 'number' && args['limit'] > 0
+              ? Math.floor(args['limit'])
+              : 100;
+          const records = all.slice(offset, offset + limit);
+          return {
+            data: {
+              id,
+              title,
+              collection,
+              total: all.length,
+              offset,
+              records,
+              updatedAt: iso(updatedAt),
+              baseVersion,
+            },
+          };
+        }
+        const prefix = typeof args['prefix'] === 'string' ? args['prefix'] : undefined;
+        const filterObj = (obj: Readonly<Record<string, unknown>> | undefined) =>
+          prefix === undefined
+            ? obj
+            : Object.fromEntries(Object.entries(obj ?? {}).filter(([k]) => k.startsWith(prefix)));
+        return {
+          data: {
+            id,
+            title,
+            updatedAt: iso(updatedAt),
+            baseVersion,
+            stats,
+            kv: filterObj(snapshot.kv) ?? {},
+            ...(snapshot.shared ? { shared: filterObj(snapshot.shared) } : {}),
+            ...(prefix === undefined ? { collections: snapshot.collections } : {}),
+          },
+        };
+      };
+    case 'writeData':
+      return (notebook, args) => {
+        const id = args['id'] as string;
+        const colRaw = args['collection'] as
+          | {
+              name?: unknown;
+              add?: unknown;
+              update?: unknown;
+              delete?: unknown;
+            }
+          | undefined;
+        const mutation: Parameters<typeof notebook.writeItemData>[2] = {
+          ...(args['clear'] === true ? { clear: true } : {}),
+          ...(args['set'] && typeof args['set'] === 'object' && !Array.isArray(args['set'])
+            ? { set: args['set'] as Record<string, unknown> }
+            : {}),
+          ...(Array.isArray(args['delete']) ? { delete: args['delete'] as string[] } : {}),
+          ...(args['sharedSet'] &&
+          typeof args['sharedSet'] === 'object' &&
+          !Array.isArray(args['sharedSet'])
+            ? { sharedSet: args['sharedSet'] as Record<string, unknown> }
+            : {}),
+          ...(Array.isArray(args['sharedDelete'])
+            ? { sharedDelete: args['sharedDelete'] as string[] }
+            : {}),
+          ...(colRaw && typeof colRaw === 'object' && typeof colRaw.name === 'string'
+            ? {
+                collection: {
+                  name: colRaw.name,
+                  ...(Array.isArray(colRaw.add)
+                    ? { add: colRaw.add as Record<string, unknown>[] }
+                    : {}),
+                  ...(Array.isArray(colRaw.update)
+                    ? {
+                        update: colRaw.update as {
+                          id: string;
+                          patch: Record<string, unknown>;
+                        }[],
+                      }
+                    : {}),
+                  ...(Array.isArray(colRaw.delete) ? { delete: colRaw.delete as string[] } : {}),
+                },
+              }
+            : {}),
+        };
+        const result = notebook.writeItemData(id, kind, mutation, baseOf(args));
+        return {
+          data: {
+            id,
+            ...(result.addedIds.length > 0 ? { addedIds: result.addedIds } : {}),
+            stats: result.stats,
+            baseVersion: result.baseVersion,
+          },
+        };
+      };
     case 'preview':
       return async (notebook, args) => {
         const preview = tool.kindSpec.preview!;
         const item = notebook.readItem(args['id'] as string, kind);
+        const { snapshot: pageData } = notebook.readItemData(args['id'] as string, kind);
         const files: Record<string, string> = {};
         const attachments = new Map<string, string>();
         for (const file of item.files) {
@@ -203,6 +324,8 @@ export function kindHandler(tool: KindTool): Handler {
           width: typeof args['width'] === 'number' ? args['width'] : 1280,
           height: typeof args['height'] === 'number' ? args['height'] : 800,
           waitMs: typeof args['waitMs'] === 'number' ? args['waitMs'] : 1000,
+          theme: args['theme'] === 'dark' ? 'dark' : 'light',
+          pageData,
         });
         if ('error' in answer) {
           return { error: `${tool.name} couldn’t run it: ${answer.error}`, result: 'failed' };

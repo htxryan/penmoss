@@ -151,3 +151,119 @@ test('check_page runs in the bundle, and preview_page shows a page with its erro
   expect([2, 6]).toContain(shown.colour);
   expect(shown.first.slice(0, 3)).toEqual([255, 0, 0]);
 });
+
+test('read_page_data, write_page_data, and preview_page run a stateful React/JSX page in dark theme (PEN-342)', () => {
+  test.setTimeout(240_000);
+  const root = dataDir();
+  const gitconfig = join(root, 'gitconfig');
+  writeFileSync(
+    gitconfig,
+    '[user]\n  name = Ryan on the Mac\n  email = ryan@example.invalid\n[commit]\n  gpgSign = false\n',
+  );
+  const env: NodeJS.ProcessEnv = {
+    ...process.env,
+    PENMOSS_HOME: join(root, 'penmoss'),
+    GIT_CONFIG_GLOBAL: gitconfig,
+    GIT_CONFIG_NOSYSTEM: '1',
+    PENMOSS_ANALYTICS: 'off',
+  };
+  const cli = (args: readonly string[], input?: string) =>
+    spawnSync(ELECTRON, [DESKTOP, '--penmoss-cli', ...args], {
+      env,
+      encoding: 'utf8',
+      timeout: 120_000,
+      ...(input === undefined ? {} : { input }),
+    });
+  expect(cli(['notebook', 'add', `file://${bareRepository()}`, '--name', 'notes']).status).toBe(0);
+  const made = cli(['page', 'new', 'JSX Tracker']);
+  expect(made.status, made.stderr).toBe(0);
+  const id = /[0-9A-HJKMNP-TV-Z]{26}/.exec(made.stdout)?.[0];
+  expect(id, made.stdout).toBeTruthy();
+
+  const serve = (list: readonly object[]) => {
+    const served = cli(
+      ['mcp', '--notebook', 'notes'],
+      list.map((each) => `${JSON.stringify({ jsonrpc: '2.0', ...each })}\n`).join(''),
+    );
+    expect(served.status, served.stderr).toBe(0);
+    return new Map(
+      served.stdout
+        .trim()
+        .split('\n')
+        .map((line) => JSON.parse(line) as { id?: number; result?: Record<string, unknown> })
+        .filter((reply) => typeof reply.id === 'number')
+        .map((reply) => [reply.id!, reply.result!]),
+    );
+  };
+  const init = {
+    id: 1,
+    method: 'initialize',
+    params: {
+      protocolVersion: '2025-06-18',
+      capabilities: {},
+      clientInfo: { name: 'claude-code', version: '1' },
+    },
+  };
+  const first = serve([
+    init,
+    { id: 2, method: 'tools/call', params: { name: 'read_page', arguments: { id } } },
+  ]);
+  const base = (first.get(2)!['structuredContent'] as { baseVersion: number }).baseVersion;
+
+  const jsxFiles = {
+    'page.json': JSON.stringify({ entry: 'App.jsx' }),
+    'App.jsx': [
+      'import React, { useEffect, useState } from "react";',
+      'export default function App() {',
+      '  const [label, setLabel] = useState("loading");',
+      '  useEffect(() => {',
+      '    window.storage.get("greeting").then((r) => setLabel(r ? r.value : "none"));',
+      '  }, []);',
+      '  return <main style={{ minHeight: "100vh", background: "#001122", color: "#fff" }}><h1>{label}</h1></main>;',
+      '}',
+    ].join('\n'),
+  };
+
+  const replies = serve([
+    init,
+    {
+      id: 2,
+      method: 'tools/call',
+      params: { name: 'write_page_files', arguments: { id, files: jsxFiles, baseVersion: base } },
+    },
+    {
+      id: 3,
+      method: 'tools/call',
+      params: { name: 'write_page_data', arguments: { id, set: { greeting: 'Hello Artifact' } } },
+    },
+    {
+      id: 4,
+      method: 'tools/call',
+      params: { name: 'read_page_data', arguments: { id } },
+    },
+    {
+      id: 5,
+      method: 'tools/call',
+      params: {
+        name: 'preview_page',
+        arguments: { id, width: 640, height: 480, waitMs: 600, theme: 'dark' },
+      },
+    },
+  ]);
+
+  expect(replies.get(2)!['isError']).toBeFalsy();
+  expect(replies.get(3)!['isError']).toBeFalsy();
+  const readData = replies.get(4)!['structuredContent'] as { kv: Record<string, unknown> };
+  expect(readData.kv).toEqual({ greeting: 'Hello Artifact' });
+
+  const preview = replies.get(5)!;
+  expect(preview['isError'], JSON.stringify(preview).slice(0, 2000)).toBeFalsy();
+  const data = preview['structuredContent'] as { errors: string[]; blocked: string[] };
+  expect(data.errors).toEqual([]);
+  const image = (preview['content'] as { type: string; data?: string; mimeType?: string }[]).find(
+    (each) => each.type === 'image',
+  );
+  expect(image?.mimeType).toBe('image/png');
+  const shown = png(image!.data!);
+  expect(shown.first.slice(0, 3)).toEqual([0, 17, 34]);
+});

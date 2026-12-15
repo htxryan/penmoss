@@ -13,6 +13,12 @@ import {
   writeItemText,
   type ItemFile,
 } from '@penmoss/model/item';
+import {
+  clearPageData,
+  importPageDataJson,
+  PAGE_DATA_FILE,
+  serializePageData,
+} from '@penmoss/model/page-data';
 import type * as Y from '@y/y';
 import { desktop, type PageFolderChange } from '../desktop/bridge';
 import type { GitSource } from '../sources/git-source';
@@ -35,6 +41,19 @@ const held = new Map<string, Held>();
 
 const stampOf = (file: ItemFile) =>
   file.kind === 'text' ? `t:${file.text}` : `a:${file.attachment}`;
+
+/** The page's files plus its projected `penmoss-data.json` when CRDT data exists. */
+function folderViewFiles(doc: Y.Doc): ItemFile[] {
+  const serializedData = serializePageData(doc);
+  const files = readItemFiles(doc).filter(
+    (file) => !(serializedData !== null && file.path === PAGE_DATA_FILE),
+  );
+  if (serializedData !== null) {
+    files.push({ path: PAGE_DATA_FILE, kind: 'text', text: serializedData });
+    files.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+  }
+  return files;
+}
 
 /** The page's files as they go to the folder: text as UTF-8, attachments as their bytes. */
 async function filesOut(
@@ -104,7 +123,7 @@ export function openPageFolder(
   const path = (async () => {
     await note.ready;
     const doc = note.replica.doc;
-    const files = readItemFiles(doc);
+    const files = folderViewFiles(doc);
     stamps = new Map(files.map((file) => [file.path, stampOf(file)]));
     const opened = await host.open(key, title, await filesOut(source, files));
     if (!opened) {
@@ -115,15 +134,23 @@ export function openPageFolder(
     const take = async (changes: readonly PageFolderChange[]) => {
       for (const [at, bytes] of changes) {
         if (bytes === null) {
-          deleteItemFile(doc, at, FROM_FOLDER);
+          if (at === PAGE_DATA_FILE) clearPageData(doc, FROM_FOLDER);
+          else deleteItemFile(doc, at, FROM_FOLDER);
           stamps.delete(at);
           continue;
         }
         const text = asText(bytes);
         try {
           if (text !== null) {
-            if (readItemText(doc, at) !== text) writeItemText(doc, at, text, FROM_FOLDER);
-            stamps.set(at, `t:${text}`);
+            if (at === PAGE_DATA_FILE) {
+              if (serializePageData(doc) !== text && importPageDataJson(doc, text, FROM_FOLDER)) {
+                const canonical = serializePageData(doc);
+                if (canonical !== null) stamps.set(at, `t:${canonical}`);
+              }
+            } else {
+              if (readItemText(doc, at) !== text) writeItemText(doc, at, text, FROM_FOLDER);
+              stamps.set(at, `t:${text}`);
+            }
           } else {
             const ext = /\.([a-z0-9]{1,10})$/i.exec(at)?.[1]?.toLowerCase() ?? 'bin';
             const ref = (
@@ -151,7 +178,7 @@ export function openPageFolder(
     // The page changed here, by an agent or on another device: the folder follows.
     const push = async () => {
       timer = null;
-      const now = readItemFiles(doc);
+      const now = folderViewFiles(doc);
       const changed = now.filter((file) => stamps.get(file.path) !== stampOf(file));
       const gone = [...stamps.keys()].filter((at) => !now.some((file) => file.path === at));
       stamps = new Map(now.map((file) => [file.path, stampOf(file)]));
