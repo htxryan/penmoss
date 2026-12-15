@@ -7,6 +7,7 @@ import {
   type KeyRef,
   type NoteLink,
 } from '@penmoss/core/links';
+import { extractTasks, type ExtractedTask } from '@penmoss/core/tasks';
 import * as Y from '@y/y';
 import { touchesOnlyComments } from './comments';
 import { NOTE_ROOT, type Replica, type UpdateListener } from './replica';
@@ -18,6 +19,7 @@ export interface Yjs14Replica extends Replica {
   links(): NoteLink[];
   keyRefs(): KeyRef[];
   picture(): string | undefined;
+  tasks(): ExtractedTask[];
 }
 
 /**
@@ -65,6 +67,7 @@ export function createYjs14Replica(doc: Y.Doc = new Y.Doc()): Yjs14Replica {
     links: () => extractLinks(bodyJson(doc)),
     keyRefs: () => extractKeyRefs(bodyJson(doc)),
     picture: () => firstPicture(bodyJson(doc)),
+    tasks: () => extractTasks(bodyJson(doc)),
     plainText() {
       const lines: string[] = [];
       collectLines(root().toDeltaDeep().toJSON() as DeltaJson, lines);

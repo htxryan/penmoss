@@ -109,6 +109,7 @@ class HomeActions(
     val onGraph: () -> Unit = {},
     /** Opens Tags (T40 P6, TG1), from the top bar's overflow menu. */
     val onTags: () -> Unit = {},
+    val onTasks: () -> Unit = {},
     /** Makes a folder at the top level (T40 P4, NT2), from the overflow menu. */
     val onNewFolder: () -> Unit = {},
     /** Makes a base at the top level, over every note (PEN-27), from the overflow menu. */

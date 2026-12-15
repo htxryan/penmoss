@@ -21,5 +21,10 @@ export default defineConfig({
       },
     }),
   ],
-  test: sharedTest({ include: ['test/workers/**/*.test.ts'], env: false }),
+  test: {
+    ...sharedTest({ include: ['test/workers/**/*.test.ts'], env: false }),
+    // Vitest 5's fsModuleCache causes @cloudflare/vitest-plugin to inline the entire warmed
+    // module graph into one WebSocket frame (fetchWarmModules), exceeding workerd's 1 MiB limit.
+    fsModuleCache: false,
+  },
 });

@@ -57,6 +57,9 @@ object CommandRoutes {
 
     /** Tags (T40 P6; A1677): the notebook's tags and what each means. */
     const val TAGS = "tags"
+
+    /** Tasks across notes (PEN-214): open and completed checklist items. */
+    const val TASKS = "tasks"
 }
 
 /**
@@ -99,6 +102,7 @@ fun RootCommands(actions: RootActions, inbox: DeepLinkInbox) {
     RegisterCommand("note.fullWidth") { actions.toggleFullWidth() }
     RegisterCommand("app.graph") { actions.graph() }
     RegisterCommand("app.tags") { actions.open(CommandRoutes.TAGS) }
+    RegisterCommand("app.tasks") { actions.open(CommandRoutes.TASKS) }
 
     val launched by inbox.action.collectAsStateWithLifecycle()
     LaunchedEffect(launched) {

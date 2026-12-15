@@ -49,6 +49,7 @@ import app.penmoss.ui.search.searchRoutes
 import app.penmoss.ui.settings.feedbackRoutes
 import app.penmoss.ui.settings.settingsRoutes
 import app.penmoss.ui.tags.tagRoutes
+import app.penmoss.ui.tasks.taskRoutes
 import app.penmoss.ui.trash.trashRoutes
 
 /** The note in front, when a note's screen is: feedback's context describes it (T49). */
@@ -154,6 +155,7 @@ private fun Screens(graph: NotebookGraph, deepLinks: DeepLinkInbox) {
                 folderRoutes(root)
                 searchRoutes(root, targets)
                 tagRoutes(root)
+                taskRoutes(root)
                 trashRoutes(root)
                 noteRoutes(root)
                 graphRoutes(root)

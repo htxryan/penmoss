@@ -20,6 +20,7 @@ import {
   parseTitleKeyPrefix,
 } from '@penmoss/core/keys';
 import type { DocJson, KeyRef, NoteLink } from '@penmoss/core/links';
+import type { ExtractedTask } from '@penmoss/core/tasks';
 import { type NoteText } from '../store/idb';
 import { type NoteMeta, type NoteRecord, valuesField } from '@penmoss/model/record';
 import { createdOf, toMeta } from '@penmoss/model/records';
@@ -1079,15 +1080,22 @@ export class Notes {
     });
   }
 
-  /** @internal Called by OpenNote with its tags, with the note's links and bare key mentions (T51, A936). */
-  noteLinksChanged(id: string, links: readonly NoteLink[], keyRefs?: readonly KeyRef[]): void {
+  /** @internal Called by OpenNote with its tags, with the note's links, bare key mentions and tasks (T51, A936, PEN-214). */
+  noteLinksChanged(
+    id: string,
+    links: readonly NoteLink[],
+    keyRefs?: readonly KeyRef[],
+    tasks?: readonly ExtractedTask[],
+  ): void {
     const previous = this.live.get(id);
     const known = previous?.links ?? this.local.get(id)?.links ?? [];
     const knownKeys = previous?.keyRefs ?? this.local.get(id)?.keyRefs ?? [];
+    const knownTasks = previous?.tasks ?? this.local.get(id)?.tasks ?? [];
     const sameLinks = JSON.stringify(known) === JSON.stringify(links);
     const sameKeyRefs =
       keyRefs === undefined || JSON.stringify(knownKeys) === JSON.stringify(keyRefs);
-    if (sameLinks && sameKeyRefs) return;
+    const sameTasks = tasks === undefined || JSON.stringify(knownTasks) === JSON.stringify(tasks);
+    if (sameLinks && sameKeyRefs && sameTasks) return;
     const entry = this.entries.find((candidate) => candidate.id === id);
     this.setLive(id, {
       ...previous,
@@ -1095,6 +1103,7 @@ export class Notes {
       updatedAt: previous?.updatedAt ?? 0,
       links,
       ...(keyRefs !== undefined ? { keyRefs } : {}),
+      ...(tasks !== undefined ? { tasks } : {}),
     });
   }
 

@@ -49,6 +49,8 @@ export const TOOL_NAMES: readonly string[] = [
   'rename_tag',
   'delete_tag',
   'tag_note',
+  'list_tasks',
+  'toggle_task',
   'list_comment_threads',
   'read_comment_thread',
   'create_comment_thread',

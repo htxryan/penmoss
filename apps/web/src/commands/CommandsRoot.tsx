@@ -337,6 +337,10 @@ export function CommandOverlays({ currentNoteId }: { currentNoteId: string | nul
     if (overlay) close(false);
     navigate('/tags');
   });
+  useCommand('app.tasks', () => {
+    if (overlay) close(false);
+    navigate('/tasks');
+  });
   useGitNotebookCommands(currentNoteId, (text, ok) => setMoved({ text, ok }));
   useCommand('theme.switch', () => {
     if (overlay?.kind === 'themes') close();

@@ -32,6 +32,7 @@ import { base } from './commands/base';
 import { keys } from './commands/keys';
 import { page } from './commands/page';
 import { plugin } from './commands/plugin';
+import { tasks } from './commands/tasks';
 import { recordRun, type RunSeen } from './analytics';
 import { CliError, EXIT } from './errors';
 import type { Io, NotebookIo } from './io';
@@ -54,6 +55,7 @@ export const COMMANDS: readonly Command[] = [
   prop,
   propType,
   base,
+  tasks,
   keys,
   page,
   plugin,

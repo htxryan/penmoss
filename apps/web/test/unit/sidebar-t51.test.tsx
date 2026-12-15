@@ -54,8 +54,9 @@ describe('the sidebar (T51)', () => {
     expect(items.map((tag) => /aria-label="([^"]*)"/.exec(tag)?.[1])).toEqual([
       'New Note',
       'Search',
-      // The Tags page, after Search (R2-9); it has no keys by default (PEN-68).
+      // The Tags and Tasks pages, after Search (R2-9, PEN-214); neither has keys by default.
       'Tags',
+      'Tasks',
       'Today',
       'This Week',
       'Graph',
@@ -63,8 +64,9 @@ describe('the sidebar (T51)', () => {
     ]);
     for (const tag of items) {
       expect(tag).toContain('icon-btn');
-      // The keys are always in the tooltip now, not only on the rail; Tags has none by default.
+      // The keys are always in the tooltip now, not only on the rail; Tags and Tasks have none by default.
       if (tag.includes('data-command="app.tags"')) expect(tag).toContain('data-tip="Tags"');
+      else if (tag.includes('data-command="app.tasks"')) expect(tag).toContain('data-tip="Tasks"');
       else expect(tag).toMatch(/data-tip="[^"]+\([^)]+\)"/);
     }
     // Icons alone: no visible label or keys beside them.

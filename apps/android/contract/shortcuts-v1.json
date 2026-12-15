@@ -243,6 +243,13 @@
       "keys": []
     },
     {
+      "id": "app.tasks",
+      "title": "Tasks",
+      "area": "Navigation",
+      "scope": "global",
+      "keys": []
+    },
+    {
       "id": "note.openInNewWindow",
       "title": "Open in New Window",
       "area": "Note",

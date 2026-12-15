@@ -513,6 +513,21 @@ class GitNotebookApi(
             put("add", add)
         }.notes
 
+    override suspend fun listTasks(status: String, query: String?, limit: Int?): TaskListReply =
+        read("listTasks", TaskListReply.serializer()) {
+            put("status", status)
+            if (query != null) put("query", query)
+            if (limit != null) put("limit", limit)
+        }
+
+    override suspend fun toggleTask(noteId: String, index: Int, checked: Boolean?, expectedText: String?): ToggleTaskReply =
+        read("toggleTask", ToggleTaskReply.serializer()) {
+            put("id", noteId)
+            put("index", index)
+            if (checked != null) put("checked", checked)
+            if (expectedText != null) put("expectedText", expectedText)
+        }
+
     override suspend fun deleteFolder(id: String, trashNotes: List<String>): Boolean = read("deleteFolder", FolderDeleted.serializer()) {
         put("id", id)
         if (trashNotes.isNotEmpty()) put("trashNotes", kotlinx.serialization.json.JsonArray(trashNotes.map { kotlinx.serialization.json.JsonPrimitive(it) }))

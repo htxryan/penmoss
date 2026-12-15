@@ -4,6 +4,7 @@ import {
   COMMENT_ADD_EVENT,
   COMMENT_OPEN_EVENT,
   copyText,
+  highlightTargetNode,
   revealThread,
   selectionAnchor,
   showCommentThreads,
@@ -11,6 +12,7 @@ import {
   type BackspaceIntoTitleDetail,
 } from '@penmoss/editor';
 import { findHeading } from '@penmoss/core/line-symbols';
+import { findCheckboxSymbol } from '@penmoss/core/tasks';
 import {
   useCallback,
   useContext,
@@ -100,6 +102,7 @@ const ignorePanelMode = () => undefined;
 export function NoteView({
   id,
   heading = null,
+  task = null,
   nav,
   actions,
   onDeleted,
@@ -107,6 +110,8 @@ export function NoteView({
 }: {
   id: string;
   heading?: string | null;
+  /** 0-based task index from `/notes/<id>?task=<index>` (PEN-214): scroll to and highlight it. */
+  task?: number | null;
   /** In place of the breadcrumbs: a note window's Back and Forward (T45, A710). */
   nav?: ReactNode;
   /** Before the top bar's and the app bar's own actions: a note window's pin in the Mac app (T46, A720). */
@@ -323,8 +328,8 @@ export function NoteView({
     return stats.attach(collab.editor);
   }, [ready, stats, editorRef]);
 
-  // The tab's place in the note, unless a heading was asked for (PEN-140, A1500).
-  useTabScroll(tabPage, scrollRef, ready, heading !== null);
+  // The tab's place in the note, unless a heading or task was asked for (PEN-140, A1500, PEN-214).
+  useTabScroll(tabPage, scrollRef, ready, heading !== null || task !== null);
   // How far down the note is (PEN-175), as `scroll note`; a preview's is not the person's.
   useScrollArea(preview ? null : 'note', scrollRef, id);
   // The note's shape and typing, by block position and length (PEN-177); not a preview's.
@@ -346,12 +351,56 @@ export function NoteView({
     if (index < 0) return;
     const found = headings[index]!.offset;
     const dom = collab.editor.view.nodeDOM(found);
-    if (!(dom instanceof HTMLElement)) return;
-    dom.scrollIntoView({ block: 'start' });
-    dom.classList.add('pm-heading-target');
-    const timer = setTimeout(() => dom.classList.remove('pm-heading-target'), 2000);
-    return () => clearTimeout(timer);
+    if (dom instanceof HTMLElement) dom.scrollIntoView({ block: 'start' });
+    highlightTargetNode(collab.editor, found);
+    const timer = setTimeout(() => highlightTargetNode(collab.editor, null), 2000);
+    return () => {
+      clearTimeout(timer);
+      highlightTargetNode(collab.editor, null);
+    };
   }, [ready, heading, editorRef]);
+
+  // A jump from the Tasks page (`/notes/<id>?task=<index>`, PEN-214) scrolls to and flashes the task.
+  useEffect(() => {
+    const collab = editorRef.current;
+    if (!ready || task === null || !collab) return;
+    const offsets: number[] = [];
+    const textBlocks = new Set(['paragraph', 'heading']);
+    const visit = (node: typeof collab.editor.state.doc, pos: number, skipOwnSymbol: boolean) => {
+      const name = node.type.name;
+      if (name === 'codeBlock') return;
+      if (name === 'taskItem') {
+        offsets.push(pos);
+        let firstSkipped = false;
+        node.forEach((child, offset) => {
+          const isFirstBlock = !firstSkipped && textBlocks.has(child.type.name);
+          if (isFirstBlock) firstSkipped = true;
+          visit(child, pos + 1 + offset, isFirstBlock);
+        });
+        return;
+      }
+      if (textBlocks.has(name)) {
+        if (!skipOwnSymbol && findCheckboxSymbol(node.textContent)) {
+          offsets.push(pos);
+        }
+        return;
+      }
+      node.forEach((child, offset) => {
+        visit(child, pos + (name === 'doc' ? 0 : 1) + offset, false);
+      });
+    };
+    visit(collab.editor.state.doc, 0, false);
+    const targetPos = offsets[task];
+    if (targetPos === undefined) return;
+    const dom = collab.editor.view.nodeDOM(targetPos);
+    if (dom instanceof HTMLElement) dom.scrollIntoView({ block: 'center' });
+    highlightTargetNode(collab.editor, targetPos);
+    const timer = setTimeout(() => highlightTargetNode(collab.editor, null), 2000);
+    return () => {
+      clearTimeout(timer);
+      highlightTargetNode(collab.editor, null);
+    };
+  }, [ready, task, editorRef]);
 
   useEffect(() => {
     if (!notice) return;

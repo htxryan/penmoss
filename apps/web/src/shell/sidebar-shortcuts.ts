@@ -19,6 +19,8 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { item: null, command: 'app.search', label: 'Search', icon: 'search', testId: 'open-search' },
   // The Tags page (Ryan's review of #193, R2-9), its icon the page's own.
   { item: 'tags', command: 'app.tags', label: 'Tags', icon: 'hash', testId: 'open-tags' },
+  // Tasks across notes (PEN-214).
+  { item: 'tasks', command: 'app.tasks', label: 'Tasks', icon: 'checklist', testId: 'open-tasks' },
   { item: 'today', command: 'journal.today', label: 'Today', icon: 'today' },
   { item: 'thisWeek', command: 'journal.thisWeek', label: 'This Week', icon: 'week' },
   { item: 'graph', command: 'app.graph', label: 'Graph', icon: 'graph', testId: 'open-graph' },

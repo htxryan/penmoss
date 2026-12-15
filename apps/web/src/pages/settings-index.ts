@@ -144,6 +144,7 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   // Sidebar.
   shortcuts('Search', { help: 'Always shown' }),
   shortcuts('Tags'),
+  shortcuts('Tasks'),
   shortcuts('Today', { aliases: ['daily note', 'journal'] }),
   shortcuts('This Week', { aliases: ['weekly note'] }),
   shortcuts('Graph'),

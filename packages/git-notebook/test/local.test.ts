@@ -573,7 +573,8 @@ describe('the local MCP server', () => {
     // PEN-68: describe_tags. PEN-216: delete_tag. PEN-217: duplicate_note, copy_note, copy_folder.
     // PEN-267: get_property_schema, set_property_schema. PEN-280: read_attachment.
     // Keys: list_key_conflicts, set_note_key, set_folder_keys, migrate_folder_keys.
-    expect(localTools().length).toBe(51);
+    // PEN-214: list_tasks, toggle_task.
+    expect(localTools().length).toBe(53);
     expect((await rpc('nope/nope')).error!.code).toBe(-32601);
     for (const name of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) {
       const reply = await rpc('tools/call', { name, arguments: {} });

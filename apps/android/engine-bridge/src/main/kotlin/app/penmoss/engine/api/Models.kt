@@ -639,6 +639,39 @@ data class TagChanges(val changes: List<TagChange>)
 @Serializable
 data class TagChangeReply(val notes: List<String> = emptyList(), val descriptions: Map<String, String> = emptyMap(), val undo: String? = null)
 
+/** One checklist item or checkbox line symbol across notes (PEN-214). */
+@Serializable
+data class TaskItem(
+    val noteId: String,
+    val shortId: String = "",
+    val noteTitle: String = "",
+    val noteKey: String? = null,
+    val folderId: String? = null,
+    val updatedAt: Long = 0,
+    val index: Int = 0,
+    val kind: String = "taskItem",
+    val checked: Boolean = false,
+    val text: String = "",
+    val heading: String? = null,
+)
+
+@Serializable
+data class TaskListReply(
+    val tasks: List<TaskItem> = emptyList(),
+    val total: Int = 0,
+    val truncated: Boolean = false,
+)
+
+@Serializable
+data class ToggleTaskReply(
+    val id: String = "",
+    val shortId: String = "",
+    val toggled: Boolean = false,
+    val index: Int = 0,
+    val checked: Boolean = false,
+    val text: String = "",
+)
+
 /** What `POST /api/notes/:id/trash` answers (T40 P3a): the folder it was in (null: the top level) and when. */
 @Serializable
 data class TrashedNote(

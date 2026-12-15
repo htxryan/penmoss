@@ -6,6 +6,7 @@ import { SourceScopeOr } from '../sources/context';
 import { useSourcesRegistry, useSourcesState } from '../sources/hooks';
 import { NoteSourceScope } from '../sources/NoteSourceScope';
 import { TagsPage, type ShowTag } from '../tags/TagsPage';
+import { TasksPage } from '../tasks/TasksPage';
 import { TrashView } from '../trash/TrashView';
 import { AppBar } from './AppBar';
 import { CommandButton } from './CommandButton';
@@ -42,12 +43,19 @@ export function ShellPage({
   const sourcesState = useSourcesState();
   const location = useLocation();
   const fragment = location.hash ? location.hash.slice(1) : null;
+  const rawTask = params.get('task');
+  const parsedTask = rawTask !== null && /^\d+$/.test(rawTask) ? Number(rawTask) : null;
   const graphNote = route.name === 'graph' ? params.get('note') : null;
   if (route.name === 'note') {
     return (
       <NoteSourceScope key={`${pageKey}:${route.id}`} id={route.id}>
         <TitleBarLead.Provider value={titleNav ? <TitleNav /> : null}>
-          <NoteRoute id={route.id} heading={params.get('heading')} fragment={fragment} />
+          <NoteRoute
+            id={route.id}
+            heading={params.get('heading')}
+            task={parsedTask}
+            fragment={fragment}
+          />
         </TitleBarLead.Provider>
       </NoteSourceScope>
     );
@@ -93,6 +101,14 @@ export function ShellPage({
       <>
         <AppBar title="Tags" />
         <TagsPage onShowTag={showTag} />
+      </>
+    );
+  }
+  if (route.name === 'tasks') {
+    return (
+      <>
+        <AppBar title="Tasks" />
+        <TasksPage />
       </>
     );
   }

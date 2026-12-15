@@ -9,7 +9,7 @@
  */
 
 /** The sidebar shortcuts that may be hidden, in the sidebar's order. Search is not one. */
-export const SIDEBAR_ITEMS = ['tags', 'today', 'thisWeek', 'graph', 'commands'] as const;
+export const SIDEBAR_ITEMS = ['tags', 'tasks', 'today', 'thisWeek', 'graph', 'commands'] as const;
 export type SidebarItem = (typeof SIDEBAR_ITEMS)[number];
 
 /** The setting that holds whether `item` shows. */

@@ -51,6 +51,7 @@ describe('the app icon lists', () => {
     expect(SHORTCUTS.map((s) => [s.command, s.label, s.icon])).toEqual([
       ['app.search', 'Search', 'search'],
       ['app.tags', 'Tags', 'hash'],
+      ['app.tasks', 'Tasks', 'checklist'],
       ['journal.today', 'Today', 'today'],
       ['journal.thisWeek', 'This Week', 'week'],
       ['app.graph', 'Graph', 'graph'],

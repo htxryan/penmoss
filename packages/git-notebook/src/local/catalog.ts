@@ -13,6 +13,7 @@ import {
   type NoteLink,
 } from '@penmoss/core/links';
 import { type NoteSection } from '@penmoss/core/search';
+import { extractTasks, type ExtractedTask } from '@penmoss/core/tasks';
 import { type FolderRecord } from '@penmoss/core/workspace';
 import { type EditFailure } from '@penmoss/model/edit-engine';
 import { noteSearchParts, readNoteState } from '@penmoss/model/markdown';
@@ -90,6 +91,8 @@ export interface NoteInfo {
   readonly properties: Readonly<Record<string, PropertyValue>>;
   /** Its first picture's `src` (PEN-270): Cards' The Note's First Picture. */
   readonly picture?: string;
+  /** Its checklist items and checkbox line symbols (PEN-214). */
+  readonly tasks: readonly ExtractedTask[];
 }
 
 /** A note id as the notes API takes one. */
@@ -154,6 +157,7 @@ export class NoteCatalog {
       propertyTypes: propertyTypesOf(doc),
       properties: propertyValuesOf(doc),
       ...(picture ? { picture } : {}),
+      tasks: extractTasks(body),
     };
     this.cache.set(id, info);
     return info;

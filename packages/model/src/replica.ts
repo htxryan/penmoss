@@ -1,4 +1,5 @@
 import type { KeyRef, NoteLink } from '@penmoss/core/links';
+import type { ExtractedTask } from '@penmoss/core/tasks';
 import type { EngineName } from './record';
 
 /**
@@ -39,5 +40,7 @@ export interface Replica {
   keyRefs?(): KeyRef[];
   /** The first picture in the note's body, its `src` (PEN-270). */
   picture?(): string | undefined;
+  /** Checklist items and stacked checkbox line symbols in the note's body (PEN-214). */
+  tasks?(): ExtractedTask[];
   destroy(): void;
 }

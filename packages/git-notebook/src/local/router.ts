@@ -127,6 +127,7 @@ const NOTE_TOOLS: ReadonlySet<string> = new Set([
   'set_properties',
   'set_note_key',
   'tag_note',
+  'toggle_task',
   'move_note',
   'duplicate_note',
   'copy_note',
@@ -162,6 +163,7 @@ const FOLDER_TOOLS: Readonly<Record<string, string>> = {
   delete_folder: 'id',
   list_bases: 'folderId',
   create_base: 'folderId',
+  list_tasks: 'folderId',
 };
 
 /** Other folders a call names: they must be in the notebook it runs on (`cross_notebook`). */
@@ -180,6 +182,7 @@ const SPANS: ReadonlySet<string> = new Set([
   'get_property_schema',
   'list_folder',
   'list_bases',
+  'list_tasks',
   'list_key_conflicts',
 ]);
 
@@ -700,6 +703,23 @@ export class NotebookRouter {
           .slice(0, limit);
         return { data: { notes, ...pulled(ok) } };
       }
+      case 'list_tasks': {
+        const limit = (args['limit'] as number | undefined) ?? 200;
+        const all = ok
+          .flatMap((answer) => named(list(answer, 'tasks'), answer.notebook.name) as Args[])
+          .sort((a, b) => {
+            const byTime = Number(b['updatedAt'] ?? 0) - Number(a['updatedAt'] ?? 0);
+            if (byTime !== 0) return byTime;
+            const noteA = typeof a['noteId'] === 'string' ? a['noteId'] : '';
+            const noteB = typeof b['noteId'] === 'string' ? b['noteId'] : '';
+            const byNote = noteA.localeCompare(noteB);
+            if (byNote !== 0) return byNote;
+            return Number(a['index'] ?? 0) - Number(b['index'] ?? 0);
+          });
+        const total = ok.reduce((sum, answer) => sum + Number(data(answer)['total'] ?? 0), 0);
+        const tasks = all.slice(0, limit);
+        return { data: { tasks, total, truncated: total > tasks.length, ...pulled(ok) } };
+      }
       case 'list_tags': {
         if (args['tag'] !== undefined) break;
         const tags = new Map<
@@ -802,7 +822,7 @@ export function agentInstructions(parts: InstructionParts): string {
   const several = parts.several
     ? [
         "- A note's id or short id finds its notebook, so tools that take one need no notebook argument. A folder id finds its notebook too.",
-        '- search_notes, list_recent, list_folder, list_tags, describe_tags, list_bases, list_comment_threads and get_settings cover every notebook unless you pass notebook; each result names its notebook.',
+        '- search_notes, list_recent, list_folder, list_tags, describe_tags, list_bases, list_tasks, list_comment_threads and get_settings cover every notebook unless you pass notebook; each result names its notebook.',
         '- With more than one notebook, pass notebook (its name) to create_note, create_folder and create_base without a folderId, get_daily_note, set_settings, set_property_schema, rename_tag, delete_tag, and set_folder_sort for the top level.',
         '- move_note, move_folder, copy_note and copy_folder put a note or folder in another notebook when you pass toNotebook, or a folder of that notebook: there it is a new note or folder with new ids, its pictures and files copied, and a move puts the original in Trash where it was.',
       ]

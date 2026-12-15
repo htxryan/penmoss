@@ -120,6 +120,7 @@ export function NotesShell({ route, params }: { route: ShellRoute; params: URLSe
             openNote,
             graphOpen: route.name === 'graph',
             tagsOpen: route.name === 'tags',
+            tasksOpen: route.name === 'tasks',
           }}
           notebooks={notebooks}
           updateNotice={updateNotice}

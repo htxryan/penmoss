@@ -309,6 +309,15 @@
       }
     },
     {
+      "id": "app.tasks",
+      "title": "Tasks",
+      "area": "Navigation",
+      "scope": "global",
+      "android": {
+        "search": true
+      }
+    },
+    {
       "id": "note.openInNewWindow",
       "title": "Open in New Window",
       "area": "Note",

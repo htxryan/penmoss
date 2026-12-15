@@ -43,6 +43,7 @@ import { TitleArrowUp, TitleHandoff } from './extensions/title-handoff';
 import { blockTypeKey } from './block-keys';
 import { CodeHighlight, PenmossCodeBlock } from './extensions/code-block';
 import { HiddenContent } from './extensions/hidden-content';
+import { HighlightTarget } from './extensions/highlight-target';
 import { BlockMath, InlineMath } from './extensions/math';
 import { PenmossTable, PenmossTableRow, TableShortcuts } from './extensions/table';
 import { imageExtension, type ImageServices } from './extensions/image';
@@ -378,6 +379,7 @@ export function noteExtensions(options: NoteExtensionsOptions = {}): AnyExtensio
     FocusSelection,
     ListKeymap,
     HiddenContent,
+    HighlightTarget,
     Clipboard.configure({ images: options.images, ...options.clipboard }),
     TagHighlight,
     keyLinkExtension(options.links),

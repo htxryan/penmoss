@@ -12,6 +12,7 @@
     "./workspace": "./src/workspace.ts",
     "./records": "./src/records.ts",
     "./tags": "./src/tags.ts",
+    "./tasks": "./src/tasks.ts",
     "./properties": "./src/properties.ts",
     "./base": "./src/base.ts",
     "./item": "./src/item.ts",

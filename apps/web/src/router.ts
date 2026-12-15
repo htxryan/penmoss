@@ -23,6 +23,8 @@ export type Route =
   | { readonly name: 'trash' }
   /** Every tag, with what each means (PEN-68). */
   | { readonly name: 'tags' }
+  /** Tasks across notes (PEN-214). */
+  | { readonly name: 'tasks' }
   | {
       readonly name: 'settings';
       readonly section: SettingsSection;
@@ -113,6 +115,8 @@ export function parseRoute(pathname: string): Route {
       return { name: 'trash' };
     case '/tags':
       return { name: 'tags' };
+    case '/tasks':
+      return { name: 'tasks' };
     case '/settings':
     case '/settings/':
       return { name: 'settings', section: SETTINGS_SECTIONS[0] };

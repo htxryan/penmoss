@@ -5,6 +5,7 @@
  */
 import { ulid } from '@penmoss/core/ids';
 import { extractKeyRefs, extractLinks, firstPicture, type DocJson } from '@penmoss/core/links';
+import { extractTasks } from '@penmoss/core/tasks';
 import { parseAttachmentPath } from '@penmoss/core/attachments';
 import { noteHeadings } from '@penmoss/core/search';
 import * as Y from '@y/y';
@@ -54,7 +55,7 @@ export function withLinks(record: NoteRecord): NoteRecord {
     replica.applyUpdate(record.update);
     return {
       ...withoutLinks(record),
-      ...linksField(replica.links(), replica.picture()),
+      ...linksField(replica.links(), replica.picture(), replica.keyRefs(), replica.tasks()),
       rev: newRev(),
     };
   } finally {
@@ -83,7 +84,7 @@ export function fillRecord(record: NoteRecord): NoteRecord {
   try {
     const body = needsLinks(record) ? bodyJson(doc) : null;
     const links = body
-      ? linksField(extractLinks(body), firstPicture(body), extractKeyRefs(body))
+      ? linksField(extractLinks(body), firstPicture(body), extractKeyRefs(body), extractTasks(body))
       : {};
     const values = needsValues(record)
       ? valuesField(propertyValuesOf(doc), kindOf(doc), createdOf(doc), readKey(doc))
@@ -129,7 +130,7 @@ export function recordFromDoc(noteId: string, doc: Y.Doc, fields: RecordFields):
     stateVector: replica.encodeStateVector(),
     text: isItem(doc) ? itemSearchText(doc) : replica.plainText(),
     title: readTitle(doc),
-    ...linksField(extractLinks(body), firstPicture(body), extractKeyRefs(body)),
+    ...linksField(extractLinks(body), firstPicture(body), extractKeyRefs(body), extractTasks(body)),
     tags: noteTags(doc),
     headings: noteHeadings(body),
     ...propertyTypesField(propertyTypesOf(doc)),
@@ -372,6 +373,7 @@ export function toMeta(record: NoteRecord): NoteMeta {
     bytes: record.update.byteLength,
     ...(record.links?.length ? { links: record.links } : {}),
     ...(record.keyRefs?.length ? { keyRefs: record.keyRefs } : {}),
+    ...(record.tasks?.length ? { tasks: record.tasks } : {}),
     ...(record.linksVersion !== undefined ? { linksVersion: record.linksVersion } : {}),
   };
 }

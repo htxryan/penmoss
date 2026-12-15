@@ -170,6 +170,7 @@ class AndroidCommandsTest {
             "app.graph" to "graph",
             // Home's Tags, from anywhere (A1677).
             "app.tags" to "open:tags",
+            "app.tasks" to "open:tasks",
             "note.copyMarkdown" to "copy markdown",
             "note.copyRich" to "copy rich",
             "note.toggleSource" to "source",
