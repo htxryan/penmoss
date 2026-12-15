@@ -63,7 +63,7 @@ async function start(data: Start, port: MessagePort): Promise<void> {
   open(data.entry);
 
   /** Writes `entry` into this document, its references mapped, with the bridge in place. */
-  function open(entry: string): void {
+  function open(entry: string, hash?: string): void {
     const bytes = files.get(entry);
     const html = bytes
       ? new TextDecoder().decode(bytes)
@@ -90,11 +90,16 @@ async function start(data: Start, port: MessagePort): Promise<void> {
         const link = (event.target as Element | null)?.closest?.('a[href]');
         if (!link || event.defaultPrevented) return;
         const href = link.getAttribute('href')!;
-        if (href.startsWith('#')) return;
+        if (href.startsWith('#')) {
+          event.preventDefault();
+          scrollToFragment(href);
+          return;
+        }
         event.preventDefault();
         const found = resolveRef(entry, href);
         if (found && files.has(found.path) && typeOf(found.path) === 'text/html') {
-          open(found.path);
+          const hashAt = found.suffix.indexOf('#');
+          open(found.path, hashAt >= 0 ? found.suffix.slice(hashAt) : undefined);
           return;
         }
         void bridge.call('ui.openLink', { url: new URL(href, document.baseURI).href });
@@ -103,7 +108,13 @@ async function start(data: Start, port: MessagePort): Promise<void> {
     );
     document.write(text);
     document.close();
-    keepScroll(port, entry === data.entry ? data.scroll : undefined);
+    const targetHash = hash ?? (entry === data.entry ? data.fragment : undefined);
+    if (targetHash) {
+      scrollToFragmentWhenReady(targetHash);
+      keepScroll(port, undefined);
+    } else {
+      keepScroll(port, entry === data.entry ? data.scroll : undefined);
+    }
   }
 }
 
@@ -144,7 +155,7 @@ async function startFromAssets(data: Start, assets: string, port: MessagePort): 
   Object.defineProperty(window, 'penmoss', { value: bridge, configurable: false, writable: false });
   await open(data.entry);
 
-  async function open(entry: string): Promise<void> {
+  async function open(entry: string, hash?: string): Promise<void> {
     let html = `<!doctype html><p>${escapeHtml(entry)} isn’t one of this frame’s files.</p>`;
     try {
       const response = await fetch(new URL(entry, assets), { credentials: 'omit' });
@@ -170,11 +181,18 @@ async function startFromAssets(data: Start, assets: string, port: MessagePort): 
         const link = (event.target as Element | null)?.closest?.('a[href]');
         if (!link || event.defaultPrevented) return;
         const href = link.getAttribute('href')!;
-        if (href.startsWith('#')) return;
+        if (href.startsWith('#')) {
+          event.preventDefault();
+          scrollToFragment(href);
+          return;
+        }
         event.preventDefault();
         const url = new URL(href, document.baseURI);
         if (url.href.startsWith(assets) && typeOf(url.pathname) === 'text/html') {
-          void open(decodeURIComponent(url.pathname.slice(new URL(assets).pathname.length)));
+          void open(
+            decodeURIComponent(url.pathname.slice(new URL(assets).pathname.length)),
+            url.hash || undefined,
+          );
           return;
         }
         void bridge.call('ui.openLink', { url: url.href });
@@ -183,6 +201,8 @@ async function startFromAssets(data: Start, assets: string, port: MessagePort): 
     );
     document.write(text);
     document.close();
+    const targetHash = hash ?? (entry === data.entry ? data.fragment : undefined);
+    if (targetHash) scrollToFragmentWhenReady(targetHash);
   }
 }
 
@@ -216,6 +236,8 @@ function makeBridge(port: MessagePort, data: Start) {
       const style = document.getElementById('penmoss-tokens');
       if (style) style.textContent = themeCss(theme);
       document.documentElement.dataset['theme'] = theme.dark ? 'dark' : 'light';
+    } else if (message.event === 'fragment' && typeof message.data === 'string') {
+      scrollToFragment(message.data);
     }
     for (const listener of listeners.get(message.event) ?? []) listener(message.data);
   };
@@ -369,4 +391,39 @@ function themeCss(theme: FrameTheme): string {
 
 function escapeHtml(text: string): string {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+}
+
+/**
+ * Scrolls to an in-page `#anchor` without letting `<base href>` navigate the runner frame away
+ * from its signed URL (PEN-357, PEN-351).
+ */
+function scrollToFragment(raw: string): void {
+  const stripped = raw.startsWith('#') ? raw.slice(1) : raw;
+  if (!stripped) {
+    window.scrollTo({ top: 0 });
+    return;
+  }
+  let id = stripped;
+  try {
+    id = decodeURIComponent(stripped);
+  } catch {
+    // Keep raw fragment if percent-encoding is malformed.
+  }
+  const byId = document.getElementById(id);
+  if (byId) {
+    byId.scrollIntoView();
+    return;
+  }
+  const escaped =
+    typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+      ? CSS.escape(id)
+      : id.replace(/["\\]/g, '\\$&');
+  const byName = document.querySelector(`[name="${escaped}"]`);
+  if (byName) byName.scrollIntoView();
+}
+
+function scrollToFragmentWhenReady(raw: string): void {
+  const go = () => scrollToFragment(raw);
+  if (document.readyState === 'complete') go();
+  else window.addEventListener('load', go, { once: true });
 }

@@ -18,7 +18,7 @@ test.use({
           ext: 'page',
           files: {
             'index.html':
-              '<link rel="stylesheet" href="style.css"><h1>Harvest</h1><div style="height:3000px"></div><p id="end">The End</p><script src="app.js"></script>',
+              '<link rel="stylesheet" href="style.css"><h1>Harvest</h1><p><a href="#end">Jump to end</a></p><div style="height:3000px"></div><p id="end">The End</p><script src="app.js"></script>',
             'style.css': 'h1 { color: green; }',
             'app.js': 'document.title = "Garden";',
           },
@@ -165,5 +165,25 @@ test('a page keeps its own data in the page, across a reload', async ({ page }) 
   // Its data is a file of the page (penmoss-data.json): it is there after a reload.
   await page.reload();
   await expect(preview(page).getByText('Tomatoes sown')).toBeVisible({ timeout: 30_000 });
+  expect(errors).toEqual([]);
+});
+
+// PEN-357: clicking an in-page #anchor link scrolls inside the page instead of navigating away.
+test('clicking an in-page #anchor link scrolls instead of blanking the page', async ({ page }) => {
+  const errors = collectErrors(page);
+  await openPage(page, 'Garden Dashboard');
+  const shown = preview(page);
+  await expect(shown.getByRole('heading', { name: 'Harvest' })).toBeVisible();
+  await shown.getByRole('link', { name: 'Jump to end' }).click();
+  await expect(shown.locator('#end')).toBeVisible();
+  await expect
+    .poll(() =>
+      shown.locator('#end').evaluate((el) => {
+        const rect = el.getBoundingClientRect();
+        return rect.top >= -10 && rect.top < window.innerHeight;
+      }),
+    )
+    .toBe(true);
+  await expect(shown.getByRole('heading', { name: 'Harvest' })).toHaveCount(1);
   expect(errors).toEqual([]);
 });

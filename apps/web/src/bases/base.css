@@ -552,10 +552,10 @@
 .bx-th {
   position: relative;
   display: flex;
-  align-items: center;
-  gap: 2px;
+  align-items: stretch;
+  gap: 0;
   height: 34px;
-  padding: 0 8px 0 6px;
+  padding: 0;
   color: var(--pm-muted);
   font-size: var(--pm-text-meta);
   font-weight: var(--pm-weight-semibold);
@@ -573,9 +573,10 @@
   align-items: center;
   gap: 4px;
   min-width: 0;
-  height: 26px;
-  padding: 0 4px;
+  height: 100%;
+  padding: 0 8px 0 10px;
   border: 0;
+  border-radius: 0;
   background: none;
   color: inherit;
   font: inherit;
@@ -621,10 +622,11 @@
 }
 .bx-hfilter {
   flex: none;
-  width: 24px;
-  height: 24px;
+  width: 30px;
+  height: 100%;
   min-width: 0;
   min-height: 0;
+  border-radius: 0;
   color: var(--pm-muted);
   opacity: 0;
 }

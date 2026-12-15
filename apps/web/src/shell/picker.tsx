@@ -21,7 +21,7 @@ export function PickerField({
   readonly dialog: string;
 } & Omit<InputHTMLAttributes<HTMLInputElement>, 'role'>) {
   const input = useRef<HTMLInputElement>(null);
-  useLayoutEffect(() => input.current?.focus(), []);
+  useLayoutEffect(() => input.current?.focus({ preventScroll: true }), []);
   const typed = useTypedLength(dialog, 'query', String(props.value ?? ''));
   return (
     <input

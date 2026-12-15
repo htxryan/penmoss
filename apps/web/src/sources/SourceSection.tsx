@@ -51,8 +51,9 @@ function useGitStatus(source: GitSource): GitSyncStatus {
 
 /**
  * A git notebook's sync state on its section's header (T50; a dot since T51, A933): the words
- * and the detail are its tooltip and accessible name. It links to its page in Settings (A1098).
- * Sync stopped, it is the status bar's (!) on the row's red band (Ryan's review of #193, R2-5).
+ * and the detail are its tooltip and accessible name. Clicking the dot triggers an eager sync
+ * (Feedback 14 Dec 2026); when sync is stopped it stays a link to the notebook's Settings page
+ * so the user can see the error and recover (R2-5, A1098).
  */
 function GitSectionStatus({ source, status }: { source: GitSource; status: GitSyncStatus }) {
   const waiting = status.pending.filter((id) => id !== 'workspace').length;
@@ -61,26 +62,41 @@ function GitSectionStatus({ source, status }: { source: GitSource; status: GitSy
     ? 'Pushing…'
     : `${LABELS[status.phase]}${waiting > 0 ? ` · ${waiting} waiting` : ''}`;
   const tip = status.detail ? `${label}. ${status.detail}` : label;
+  if (status.phase === 'stopped') {
+    return (
+      <a
+        data-event="sidebar.notebook.sync-status"
+        className="sync-dot"
+        data-ui="item"
+        href={addressOf(gitNotebookPath(source.id))}
+        data-testid="section-sync"
+        data-state={status.phase}
+        data-pending={waiting}
+        data-label={label}
+        aria-label={`Sync status: ${tip}`}
+        data-tip={tip}
+        onClick={linkHandler(gitNotebookPath(source.id))}
+      >
+        <Icon name="warning" size={12} />
+      </a>
+    );
+  }
   return (
-    <a
+    <button
+      type="button"
       data-event="sidebar.notebook.sync-status"
       className="sync-dot"
       data-ui="item"
-      href={addressOf(gitNotebookPath(source.id))}
       data-testid="section-sync"
       data-state={status.phase}
       data-pending={waiting}
       data-label={label}
       aria-label={`Sync status: ${tip}`}
       data-tip={tip}
-      onClick={linkHandler(gitNotebookPath(source.id))}
+      onClick={() => source.syncNow()}
     >
-      {status.phase === 'stopped' ? (
-        <Icon name="warning" size={12} />
-      ) : (
-        <span className="dot" aria-hidden="true" />
-      )}
-    </a>
+      <span className="dot" aria-hidden="true" />
+    </button>
   );
 }
 

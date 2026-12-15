@@ -282,6 +282,12 @@
     visibility: visible;
   }
 
+  .folder-row:hover .pm-key-chip,
+  .folder-row:focus-visible .pm-key-chip,
+  .folder-row[data-menu-open] .pm-key-chip {
+    visibility: hidden;
+  }
+
   .folder-row:hover .row-actions {
     background: linear-gradient(var(--pm-hover), var(--pm-hover)), var(--pm-sidebar);
   }

@@ -39,6 +39,8 @@ export interface Start {
   readonly context: FrameContext;
   /** Where a page opens scrolled to: where its last frame was (PEN-297). */
   readonly scroll?: { readonly x: number; readonly y: number };
+  /** An in-page #anchor to scroll to once loaded (PEN-351, PEN-353). */
+  readonly fragment?: string;
 }
 
 interface FrameContext {

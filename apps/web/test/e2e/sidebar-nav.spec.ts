@@ -149,11 +149,11 @@ test('the sidebar: a row of shortcut icons, a sync dot, icons in the footer (A93
     await expect(tooltip).toHaveText('Synced', { timeout: 4_000 });
   }).toPass();
   await page.mouse.move(900, 600);
-  // It leads to the notebook's page in Settings → Notebooks, which says more (A860, A1098).
+  // Clicking the sync dot runs an eager sync instead of navigating to Settings (Feedback 14 Dec).
+  const urlBefore = page.url();
   await dot.click();
-  await expect(page).toHaveURL(/\/settings\/git-notebooks\/[0-9A-Z]{26}$/);
-  await expect(page.getByTestId('git-status')).toBeVisible();
-  await page.goBack();
+  await expect(page).toHaveURL(urlBefore);
+  await expect(dot).toHaveAttribute('data-state', 'synced', { timeout: 40_000 });
 
   // The footer: icons, each named, with its tooltip. Trash is in the notebook row's ⋯ (R2-21).
   const foot = sidebar.locator('.sb-foot');

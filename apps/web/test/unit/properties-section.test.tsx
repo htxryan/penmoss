@@ -160,14 +160,14 @@ describe('Select and Multi-select (PEN-267)', () => {
     const button = row(host, 'status').querySelector('[data-testid="option-picker"]')!;
     expect(button.querySelector('.opt-chip')!.textContent).toBe('To Read');
     click(button);
-    const options = [...host.querySelectorAll<HTMLElement>('[data-testid="option"]')];
+    const options = [...document.querySelectorAll<HTMLElement>('[data-testid="option"]')];
     expect(options.map((each) => each.dataset['option'])).toEqual(['To Read', 'Reading']);
     expect(options[0]!.getAttribute('aria-checked')).toBe('true');
     click(options[1]!);
     expect(readProperties(r.doc)).toEqual([{ name: 'status', value: 'Reading' }]);
     // A new one, typed in the field, becomes an option and the value.
     click(row(host, 'status').querySelector('[data-testid="option-picker"]'));
-    const find = host.querySelector<HTMLInputElement>('[data-testid="option-find"]')!;
+    const find = document.querySelector<HTMLInputElement>('[data-testid="option-find"]')!;
     act(() => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(
         find,
@@ -175,7 +175,7 @@ describe('Select and Multi-select (PEN-267)', () => {
       );
       find.dispatchEvent(new Event('input', { bubbles: true }));
     });
-    click(host.querySelector('[data-testid="option-create"]'));
+    click(document.querySelector('[data-testid="option-create"]'));
     expect(readProperties(r.doc)).toEqual([{ name: 'status', value: 'Finished' }]);
     expect(readPropertySchema(fake.workspace.doc)['status']!.options!.map((o) => o.value)).toEqual([
       'To Read',
@@ -196,12 +196,12 @@ describe('Select and Multi-select (PEN-267)', () => {
     setProperty(r.doc, 'genres', ['Fiction']);
     const host = show(r);
     click(row(host, 'genres').querySelector('[data-testid="option-picker"]'));
-    click(host.querySelector('[data-testid="option"][data-option="Climate"]'));
+    click(document.querySelector('[data-testid="option"][data-option="Climate"]'));
     expect(readProperties(r.doc)).toEqual([{ name: 'genres', value: ['Fiction', 'Climate'] }]);
     // It stays open: take Fiction out.
-    click(host.querySelector('[data-testid="option"][data-option="Fiction"]'));
+    click(document.querySelector('[data-testid="option"][data-option="Fiction"]'));
     expect(readProperties(r.doc)).toEqual([{ name: 'genres', value: ['Climate'] }]);
-    click(host.querySelector('[data-testid="option-clear"]'));
+    click(document.querySelector('[data-testid="option-clear"]'));
     expect(readProperties(r.doc)).toEqual([{ name: 'genres', value: [] }]);
   });
 
