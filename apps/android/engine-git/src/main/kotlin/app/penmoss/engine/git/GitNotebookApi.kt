@@ -65,6 +65,8 @@ import app.penmoss.engine.api.TagChanges
 import app.penmoss.engine.api.TagList
 import app.penmoss.engine.api.TagRenameReply
 import app.penmoss.engine.api.TagsToDescribe
+import app.penmoss.engine.api.TaskListReply
+import app.penmoss.engine.api.ToggleTaskReply
 import app.penmoss.engine.api.TakenBundle
 import app.penmoss.engine.api.TransferBundleReply
 import app.penmoss.engine.api.TrashedNote
