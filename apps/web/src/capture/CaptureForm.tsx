@@ -289,7 +289,7 @@ export function CaptureForm({
       ) : null}
       <div className="capture-foot">
         <fieldset className="capture-dest" disabled={resting} data-testid="capture-dest">
-          <legend className="sr-only">Save to</legend>
+          <legend className="sr-only">Save To</legend>
           <label>
             <input
               type="radio"

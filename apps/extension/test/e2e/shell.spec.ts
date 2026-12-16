@@ -145,13 +145,15 @@ test('loads unpacked extension with pinned ID, opens fixture notebook in panel, 
     });
   }, seed);
 
-  // Open the extension panel and verify the fixture notebook and note load from the fake backend.
+  // Open the extension panel and verify the fixture notebook and note load via Choose Note….
   const panelPage = await context.newPage();
   panelPage.on('pageerror', (err) => errors.push(err.message));
   await panelPage.goto(`chrome-extension://${extensionId}/panel.html`);
 
+  await expect(panelPage.getByTestId('extension-panel')).toBeVisible({ timeout: 20_000 });
+  await panelPage.getByTestId('extension-choose-note').click();
   await expect(panelPage.getByText('Extension Fixture Note').first()).toBeVisible({
-    timeout: 20_000,
+    timeout: 15_000,
   });
   await panelPage.getByText('Extension Fixture Note').first().click();
   await expect(

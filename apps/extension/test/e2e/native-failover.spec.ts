@@ -291,6 +291,10 @@ test('prefers Mac native host and automatically fails over to the relay on disco
 
     const macPanel = await context.newPage();
     await macPanel.goto(`chrome-extension://${extensionId}/panel.html`);
+    await expect(macPanel.getByTestId('extension-panel-status')).toContainText('Through This Mac', {
+      timeout: 20_000,
+    });
+    await macPanel.getByTestId('extension-choose-note').click();
     await expect(macPanel.getByText('Mac Native Note').first()).toBeVisible({ timeout: 20_000 });
     await macPanel.getByText('Mac Native Note').first().click();
     await expect(macPanel.getByText('Served directly through Penmoss on this Mac.')).toBeVisible({
@@ -314,6 +318,11 @@ test('prefers Mac native host and automatically fails over to the relay on disco
 
     const relayPanel = await context.newPage();
     await relayPanel.goto(`chrome-extension://${extensionId}/panel.html`);
+    await expect(relayPanel.getByTestId('extension-panel-status')).toContainText(
+      'Through Your Relay',
+      { timeout: 20_000 },
+    );
+    await relayPanel.getByTestId('extension-choose-note').click();
     await expect(relayPanel.getByText('Relay Fallback Note').first()).toBeVisible({
       timeout: 20_000,
     });

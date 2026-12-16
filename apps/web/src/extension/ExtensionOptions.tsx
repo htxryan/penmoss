@@ -5,10 +5,12 @@
  * groups for Backend (relay sign-in/sign-out in T2, Mac native host in T3), Notes (T4), New Tab
  * (T6) and Keyboard Shortcuts.
  */
+import { Select } from '@penmoss/ui/controls/Select';
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import { record } from '../analytics/record';
 import { GroupHead, SettingRow } from '../pages/settings-rows';
 import { ConfirmDialog } from '../shell/ConfirmDialog';
+import { OPEN_NOTES_IN_OPTIONS, useOpenNotesIn, type OpenNotesIn } from './prefs';
 import { currentExtensionBackend } from './start';
 import './extension-options.css';
 
@@ -23,7 +25,9 @@ function hostOf(url: string): string {
 export function ExtensionOptions() {
   const headingId = useId();
   const relayInputId = useId();
+  const openInId = useId();
   const backend = currentExtensionBackend();
+  const [openNotesIn, setOpenNotesIn] = useOpenNotesIn();
   const [, setTick] = useState(0);
   const [relayInput, setRelayInput] = useState(backend.relayUrl ?? '');
   const [busy, setBusy] = useState(false);
@@ -160,7 +164,26 @@ export function ExtensionOptions() {
           Notes
         </GroupHead>
         <div className="settings-group" aria-labelledby={`${headingId}-notes`}>
-          <SettingRow setting="extension-open-in" label="Open Notes In" />
+          <SettingRow
+            setting="extension-open-in"
+            label="Open Notes In"
+            labelFor={openInId}
+            help="Where Open in Penmoss opens a note from the side panel or popup."
+          >
+            <Select
+              id={openInId}
+              value={openNotesIn}
+              data-event="extension.options.open-in"
+              data-testid="extension-open-in"
+              onChange={(event) => setOpenNotesIn(event.target.value as OpenNotesIn)}
+            >
+              {OPEN_NOTES_IN_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </Select>
+          </SettingRow>
         </div>
 
         <GroupHead id={`${headingId}-newtab`} scope>
