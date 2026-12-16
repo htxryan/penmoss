@@ -18,14 +18,15 @@ export const NOTE_KIND_LABELS: Readonly<Record<NoteKind, string>> = {
   fixed: 'Fixed',
 };
 
-/** The platforms a note can be about alone; a note about both has none. */
-export const NOTE_PLATFORMS = ['mac', 'android'] as const;
+/** The platforms a note can be about alone; a note about all has none. */
+export const NOTE_PLATFORMS = ['mac', 'android', 'extension'] as const;
 export type NotePlatform = (typeof NOTE_PLATFORMS)[number];
 
 /** Each platform as people read it. */
 export const NOTE_PLATFORM_LABELS: Readonly<Record<NotePlatform, string>> = {
   mac: 'Mac',
   android: 'Android',
+  extension: 'Extension',
 };
 
 /** The file beside each release, and the schema this code writes and reads whole. */

@@ -53,12 +53,18 @@ function kotlin(): string {
 describe('release notes’ schema', () => {
   it('lists the kinds and platforms with their words', () => {
     expect(NOTE_KINDS.map((kind) => NOTE_KIND_LABELS[kind])).toEqual(['New', 'Improved', 'Fixed']);
-    expect(NOTE_PLATFORMS.map((p) => NOTE_PLATFORM_LABELS[p])).toEqual(['Mac', 'Android']);
+    expect(NOTE_PLATFORMS.map((p) => NOTE_PLATFORM_LABELS[p])).toEqual([
+      'Mac',
+      'Android',
+      'Extension',
+    ]);
   });
 
   it('reads a stored note, and refuses another kind or platform', () => {
     const note = { build: 12, pr: 3, kind: 'fixed', platform: 'android', text: 'X.' };
     expect(parseReleaseNoteEntry(note)).toEqual(note);
+    const extNote = { build: 12, pr: 4, kind: 'new', platform: 'extension', text: 'Clip.' };
+    expect(parseReleaseNoteEntry(extNote)).toEqual(extNote);
     expect(parseReleaseNoteEntry({ ...note, platform: undefined })).toEqual({
       ...note,
       platform: null,

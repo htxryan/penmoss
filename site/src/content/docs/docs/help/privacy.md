@@ -48,6 +48,7 @@ The apps, the CLI and the MCP server keep a record of what you do in Penmoss, by
 - **On Android**, tokens and the commit signing key are encrypted with a key in the Android Keystore, and stay out of Android's backups.
 - **The CLI** keeps tokens in the system keychain, or in `~/.penmoss/credentials.json` readable only by you.
 - **Your relay** keeps its GitHub App's key, your GitHub sign-in and notebook tokens in its storage, encrypted at rest, and never shows them.
+- **The browser extension** keeps its relay sign-in token in the browser's extension storage; sign it out remotely from **Settings → This Browser** in `/app`.
 
 Use a token that can reach only the notebook's repository, such as a fine-grained GitHub token for that one repository.
 

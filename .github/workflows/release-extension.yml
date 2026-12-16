@@ -1,0 +1,90 @@
+# Browser extension packaging, signing, and store upload (PEN-262 T7, A1914).
+# Builds Chrome/Chromium and Firefox MV3 zips on main (and on manual dispatch), signs Firefox via
+# `web-ext sign` when AMO credentials are configured, and uploads to the Chrome Web Store when CWS
+# credentials are configured. Store credentials live strictly in the `extension-release` environment.
+name: Extension Release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/extension/**'
+      - 'apps/web/src/extension/**'
+      - 'packages/core/src/extension.ts'
+      - 'taskfiles/extension.yml'
+      - '.github/workflows/release-extension.yml'
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Upload built packages to Chrome Web Store and Firefox Add-ons when secrets are configured'
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: extension-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build & Publish Browser Extension
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: extension-release
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup
+
+      - name: Run extension unit & packaging tests
+        run: pnpm --filter @penmoss/extension test
+
+      - name: Build Chrome and Firefox extension packages
+        run: task extension:build
+
+      - name: Upload built extension packages
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: penmoss-browser-extension
+          path: |
+            apps/extension/dist/penmoss-extension-chrome.zip
+            apps/extension/dist/penmoss-extension-firefox.zip
+          retention-days: 30
+
+      - name: Publish to Chrome Web Store
+        if: github.event_name == 'push' || inputs.publish == true
+        env:
+          CWS_CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
+          CWS_CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
+          CWS_REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
+          CWS_EXTENSION_ID: ${{ secrets.CWS_EXTENSION_ID }}
+        run: |
+          if [ -z "$CWS_CLIENT_ID" ] || [ -z "$CWS_CLIENT_SECRET" ] || [ -z "$CWS_REFRESH_TOKEN" ] || [ -z "$CWS_EXTENSION_ID" ]; then
+            echo "::warning::CWS_* secrets are not configured in extension-release; skipped Chrome Web Store upload."
+            exit 0
+          fi
+          node apps/extension/scripts/publish-cws.mjs apps/extension/dist/penmoss-extension-chrome.zip
+
+      - name: Sign & submit to Firefox Add-ons (AMO)
+        if: github.event_name == 'push' || inputs.publish == true
+        env:
+          AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
+          AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+        run: |
+          if [ -z "$AMO_JWT_ISSUER" ] || [ -z "$AMO_JWT_SECRET" ]; then
+            echo "::warning::AMO_JWT_* secrets are not configured in extension-release; skipped Firefox Add-ons signing."
+            exit 0
+          fi
+          npx --yes web-ext@8 sign \
+            --channel=listed \
+            --source-dir=apps/extension/dist/firefox \
+            --artifacts-dir=apps/extension/dist/firefox-signed \
+            --api-key="$AMO_JWT_ISSUER" \
+            --api-secret="$AMO_JWT_SECRET"

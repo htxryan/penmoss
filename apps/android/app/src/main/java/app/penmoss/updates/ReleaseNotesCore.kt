@@ -23,5 +23,6 @@ internal object ReleaseNotesCore {
     val PLATFORMS: List<String> = listOf(
         "mac",
         "android",
+        "extension",
     )
 }
