@@ -60,6 +60,8 @@ interface RuntimeStatus {
   readonly writerLabel?: string;
   readonly relayUrl?: string | null;
   readonly login?: string | null;
+  readonly macVersion?: string | null;
+  readonly macAppRunning?: boolean;
   readonly version?: string;
 }
 
@@ -73,6 +75,8 @@ function normalizeStatus(
     writerLabel: raw?.writerLabel ?? 'Browser Extension',
     relayUrl: typeof raw?.relayUrl === 'string' ? raw.relayUrl : null,
     login: typeof raw?.login === 'string' ? raw.login : null,
+    macVersion: typeof raw?.macVersion === 'string' ? raw.macVersion : null,
+    macAppRunning: raw?.macAppRunning === true,
     version: raw?.version ?? fallbackVersion,
   };
 }
@@ -157,6 +161,12 @@ async function runtimeBackend(runtime: ExtensionRuntime): Promise<ExtensionBacke
     get login() {
       return snapshot.login;
     },
+    get macVersion() {
+      return snapshot.macVersion;
+    },
+    get macAppRunning() {
+      return snapshot.macAppRunning;
+    },
     get version() {
       return snapshot.version;
     },
@@ -193,6 +203,12 @@ async function runtimeBackend(runtime: ExtensionRuntime): Promise<ExtensionBacke
       tabs.postMessage({ kind: 'backend' });
       tabs.postMessage({ kind: 'list' });
       notifyChanged();
+    },
+    openInMac: async (target) => {
+      const answer = (await runtime
+        .sendMessage({ type: 'penmoss:open', target })
+        .catch(() => null)) as { readonly opened?: boolean } | null;
+      return answer?.opened === true;
     },
     listNotebooks: async () => {
       const answer: unknown = await runtime.sendMessage({ type: 'penmoss:list' }).catch(() => null);

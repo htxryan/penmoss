@@ -25,6 +25,7 @@ import {
   trash,
 } from './commands/write';
 import { mcp, notebook } from './commands/notebook';
+import { nativeHost } from './commands/native-host';
 import { importCommand } from './commands/import';
 import { models } from './commands/models';
 import { analytics } from './commands/analytics';
@@ -69,6 +70,7 @@ export const COMMANDS: readonly Command[] = [
   settings,
   notebook,
   mcp,
+  nativeHost,
   models,
   analytics,
 ];

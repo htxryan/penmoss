@@ -16,6 +16,7 @@ import type { VaultEntry } from '@penmoss/core/obsidian';
 import type { PluginRegistry } from '@penmoss/plugins/registry';
 import type { PluginStates } from '@penmoss/plugins/state';
 import type { AgentKind } from '@penmoss/plugins/agent';
+import type { NativeHostHandler } from './native-host';
 
 /**
  * Where secrets are kept between runs: git notebooks' tokens and writer secrets (T50), in the OS
@@ -311,6 +312,13 @@ export interface AnalyticsIo {
   };
 }
 
+/** Native messaging host stdio + operations for `penmoss native-host` (PEN-256). */
+interface NativeHostIo {
+  input(): AsyncIterable<Uint8Array>;
+  write(frame: Uint8Array): Promise<void> | void;
+  readonly handler: NativeHostHandler;
+}
+
 export interface Io {
   readonly env: Readonly<Record<string, string | undefined>>;
   /** Search by meaning, in the app's binary (T75). */
@@ -342,4 +350,6 @@ export interface Io {
   readonly notebooks?: NotebookIo;
   /** Usage analytics (PEN-137); absent, nothing is recorded. */
   readonly analytics?: AnalyticsIo;
+  /** Native messaging host for browser extensions (PEN-256). */
+  readonly nativeHost?: NativeHostIo;
 }

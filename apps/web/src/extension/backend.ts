@@ -17,6 +17,8 @@ export interface ExtensionStatusSnapshot {
   readonly writerLabel: string;
   readonly relayUrl: string | null;
   readonly login: string | null;
+  readonly macVersion: string | null;
+  readonly macAppRunning: boolean;
   readonly version: string;
 }
 
@@ -24,12 +26,16 @@ export interface ExtensionBackend {
   readonly kind: ExtensionBackendKind;
   /** Live status label shown in the extension ("Through This Mac", "Through Your Relay", etc.). */
   readonly label: string;
-  /** Writer label written into commits ("Chrome on macOS", "Firefox on macOS", etc.). */
+  /** Writer label written into commits ("Chrome on this Mac", "Firefox on this Mac", etc.). */
   readonly writerLabel: string;
   /** Signed-in relay origin, if any. */
   readonly relayUrl: string | null;
   /** Signed-in GitHub login on the relay, if any. */
   readonly login: string | null;
+  /** Penmoss for Mac version reported by native host, if connected. */
+  readonly macVersion?: string | null;
+  /** Whether the Penmoss Mac app is currently running. */
+  readonly macAppRunning?: boolean;
   /** Extension build version. */
   readonly version: string;
   listNotebooks(): Promise<readonly GitNotebookInfo[]>;
@@ -52,6 +58,8 @@ export interface ExtensionBackend {
   >;
   /** Signs out of the relay and forgets its token (T2). */
   signOutRelay?(): Promise<void>;
+  /** Opens a `penmoss://` deep link in Penmoss for Mac when connected (T3). */
+  openInMac?(target: string): Promise<boolean>;
 }
 
 const OFFLINE: GitAnswer<never> = {

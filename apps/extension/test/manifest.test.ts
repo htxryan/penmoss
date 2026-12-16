@@ -20,7 +20,12 @@ describe('extension manifest (PEN-254 T1)', () => {
     expect(manifest['key']).toBe(CHROME_EXTENSION_PUBLIC_KEY);
     expect(manifest['side_panel']).toEqual({ default_path: 'panel.html' });
     expect(manifest['background']).toEqual({ service_worker: 'background.js', type: 'module' });
-    expect(manifest['permissions']).toEqual(['storage', 'identity', 'sidePanel']);
+    expect(manifest['permissions']).toEqual([
+      'storage',
+      'identity',
+      'nativeMessaging',
+      'sidePanel',
+    ]);
     expect(manifest['options_ui']).toEqual({ page: 'options.html', open_in_tab: true });
     expect(manifest['sidebar_action']).toBeUndefined();
     expect(manifest['browser_specific_settings']).toBeUndefined();
@@ -40,7 +45,7 @@ describe('extension manifest (PEN-254 T1)', () => {
       default_title: 'Penmoss',
     });
     expect(manifest['background']).toEqual({ scripts: ['background.js'], type: 'module' });
-    expect(manifest['permissions']).toEqual(['storage', 'identity']);
+    expect(manifest['permissions']).toEqual(['storage', 'identity', 'nativeMessaging']);
     expect(manifest['browser_specific_settings']).toEqual({
       gecko: { id: FIREFOX_EXTENSION_ID, strict_min_version: '128.0' },
     });

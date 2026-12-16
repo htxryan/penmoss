@@ -237,9 +237,21 @@ const appWindow = {
     notes: () => invoke('updatesNotes'),
     onNotes: (listener) => on('updatesNotesChanged', (file) => listener(file)),
   },
+  extensionHost: {
+    status: () => invoke('extensionHostStatus'),
+    connect: () => invoke('extensionHostConnect'),
+    disconnect: () => invoke('extensionHostDisconnect'),
+  },
 } satisfies Pick<
   PenmossDesktop,
-  'ai' | 'analytics' | 'feedback' | 'frames' | 'githubToken' | 'meaning' | 'updates'
+  | 'ai'
+  | 'analytics'
+  | 'extensionHost'
+  | 'feedback'
+  | 'frames'
+  | 'githubToken'
+  | 'meaning'
+  | 'updates'
 >;
 
 /** Keep on top and the compact title bar (T46, T47; A720–A725), for `titleBar`'s windows. */

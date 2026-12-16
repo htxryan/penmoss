@@ -35,6 +35,7 @@ import { DeviceSignIn } from './github-device-sign-in';
 import { chromiumInit } from './chromium-init';
 import { GitHubToken } from './github-token';
 import { cliCommand, keptLoginPath, LocalAgents, loginShellPath } from './local-agents';
+import { NativeHostInstaller } from './native-host-install';
 import { ReleaseNotes } from './release-notes';
 import { recordSetting } from './setting-events';
 import { encryptionUsable } from './sealing';
@@ -260,6 +261,12 @@ export const localAgents = new LocalAgents({
   all: () => gitNotebooks.forAgents(),
   ownerCheck: (words) => adminCheck.confirmOwn(words),
   log,
+});
+/** Browser extension native messaging host manifests on this Mac (PEN-256, A1910). */
+export const nativeHostInstaller = new NativeHostInstaller({
+  home: config.testHome ?? homedir(),
+  penmossHome,
+  cli: cli.cli,
 });
 /** Every git a git notebook runs, so a crashed run's leftovers die at the next launch (A853). */
 export const gitProcesses = new GitProcessFile(dataFile('git-processes.json'), { log });

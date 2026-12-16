@@ -15,6 +15,9 @@ export const DEFAULT_ALLOWED_EXTENSION_IDS: readonly string[] = [
   FIREFOX_EXTENSION_ID,
 ];
 
+/** Native messaging host identifier registered by the Mac app (A1910). */
+export const NATIVE_HOST_NAME = 'app.penmoss.mac';
+
 const CHROME_ID = /^[a-p]{32}$/;
 const FIREFOX_EMAIL_ID = /^[A-Za-z0-9._-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
 const FIREFOX_UUID_ID = /^\{[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\}$/i;
