@@ -491,10 +491,10 @@
     }
   },
   "kindClients": {
-    "scroll": ["mac", "android", "browser"],
-    "note": ["mac", "android", "browser"],
-    "input": ["mac", "android", "browser"],
-    "tree": ["mac", "android", "browser"]
+    "scroll": ["mac", "android", "browser", "extension"],
+    "note": ["mac", "android", "browser", "extension"],
+    "input": ["mac", "android", "browser", "extension"],
+    "tree": ["mac", "android", "browser", "extension"]
   },
   "catalogue": {
     "app": ["launch", "quit", "foreground", "background", "window", "layout", "clip"],
@@ -692,6 +692,10 @@
       "feedback",
       "notebook",
       "welcome",
+      "extension-panel",
+      "extension-popup",
+      "extension-options",
+      "extension-newtab",
       "settings",
       "settings.appearance",
       "settings.sidebar",

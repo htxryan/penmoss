@@ -83,6 +83,13 @@ export const RELAY_WORDS: HostWords = {
   windows: 'this browser’s tabs',
 };
 
+/** Browser extension host words (PEN-254, A1899). */
+export const EXTENSION_WORDS: HostWords = {
+  ...RELAY_WORDS,
+  here: 'this extension',
+  hereTitle: 'This Extension',
+};
+
 let words = MAC_WORDS;
 
 export const hostWords = (): HostWords => words;

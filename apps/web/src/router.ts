@@ -107,6 +107,11 @@ export function parseRoute(pathname: string): Route {
   switch (pathname) {
     case '/':
     case '':
+    case '/panel.html':
+    case '/popup.html':
+    case '/options.html':
+    case '/newtab.html':
+    case '/note.html':
       return { name: 'home' };
     case '/trash':
       return { name: 'trash' };

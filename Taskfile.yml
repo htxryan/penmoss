@@ -28,6 +28,10 @@ includes:
     taskfile: taskfiles/relay.yml
     flatten: true
     dir: .
+  extension:
+    taskfile: taskfiles/extension.yml
+    flatten: true
+    dir: .
   telemetry:
     taskfile: taskfiles/telemetry.yml
     flatten: true
