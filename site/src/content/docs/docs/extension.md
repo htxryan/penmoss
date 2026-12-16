@@ -44,3 +44,7 @@ Choose where **Open in Penmoss** opens a note from the extension's **Options** p
 | **Mac App If Running** | Penmoss for Mac when running, otherwise your relay or an extension tab |
 | **Browser App**        | Your relay's `/app` in a browser tab                                   |
 | **Extension Page**     | A full browser tab inside the extension                                |
+
+## Privacy when clipping
+
+The extension reads a web page only when you clip it from the popup, the side panel, `⌥⇧S` or the right-click menu. In Chrome, **Save Screenshot** asks for the optional debugger permission the first time you tick it and detaches as soon as the screenshot finishes.
