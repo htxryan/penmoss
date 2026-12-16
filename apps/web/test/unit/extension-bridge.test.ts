@@ -67,6 +67,8 @@ describe('extensionDesktop (PEN-254 T1)', () => {
       kind: 'fake',
       label: 'Test Backend',
       writerLabel: 'Chrome on this Mac',
+      relayUrl: null,
+      login: null,
       version: '1.2.3',
       listNotebooks: () => Promise.resolve([NOTEBOOK]),
       gitOp: vi.fn((localId: string, name: string, args: readonly unknown[]) =>

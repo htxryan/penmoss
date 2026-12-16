@@ -4,23 +4,71 @@
  * account with Sign Out…, and what needs the Mac app. Rows, switch, header and confirmations are
  * the app's own.
  */
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { SettingsHeader } from '../pages/SettingsHeader';
 import { ConfirmDialog } from '../shell/ConfirmDialog';
-import { SettingRow, Switch } from '../pages/settings-rows';
+import { GroupHead, SettingRow, Switch } from '../pages/settings-rows';
 import { browserLabel } from './browser-label';
 import { signOut, startKeeping, stopKeeping, thisBrowser } from './this-browser';
+
+interface SignedInExtension {
+  readonly id: string;
+  readonly extensionId: string;
+  readonly label: string;
+  readonly createdAt: number;
+  readonly lastUsedAt: number;
+}
+
+function lastActiveText(timestamp: number): string {
+  const date = new Date(timestamp);
+  return `Last active ${date.toLocaleDateString(undefined, {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  })}`;
+}
 
 export function ThisBrowserSettings() {
   const id = useId();
   const browser = thisBrowser();
   const [asking, setAsking] = useState<'stop-keeping' | 'sign-out' | null>(null);
+  const [revoking, setRevoking] = useState<SignedInExtension | null>(null);
+  const [extensions, setExtensions] = useState<readonly SignedInExtension[]>([]);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!browser) return;
+    let alive = true;
+    void fetch('/app/extensions', { credentials: 'same-origin' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { ok?: boolean; value?: readonly SignedInExtension[] } | null) => {
+        if (alive && data?.ok && Array.isArray(data.value)) setExtensions(data.value);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [browser]);
+
   if (!browser) return null;
   const kept = browser.mode === 'kept';
   const run = (act: () => Promise<void>) => {
     setBusy(true);
     void act().finally(() => setBusy(false));
+  };
+  const revokeExtension = async (entry: SignedInExtension) => {
+    const res = await fetch('/app/extensions/revoke', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: {
+        'content-type': 'application/json',
+        'x-penmoss-csrf': browser.session.csrf,
+      },
+      body: JSON.stringify({ id: entry.id }),
+    });
+    if (res.ok) {
+      setExtensions((prev) => prev.filter((item) => item.id !== entry.id));
+    }
   };
   return (
     <section
@@ -68,6 +116,41 @@ export function ThisBrowserSettings() {
             Sign Out…
           </button>
         </SettingRow>
+      </div>
+      <GroupHead id={`${id}-extensions`}>Browser Extensions</GroupHead>
+      <div
+        className="settings-group"
+        aria-labelledby={`${id}-extensions`}
+        data-testid="browser-extensions-list"
+      >
+        {extensions.length === 0 ? (
+          <SettingRow
+            setting="browser-extensions-empty"
+            label="No Browser Extensions"
+            help="Sign in from the Penmoss browser extension to reach your notebooks when your Mac isn’t around."
+          />
+        ) : (
+          extensions.map((entry) => (
+            <SettingRow
+              key={entry.id}
+              setting={`browser-extension-${entry.id}`}
+              label={entry.label}
+              help={lastActiveText(entry.lastUsedAt)}
+              testId={`browser-extension-${entry.id}`}
+            >
+              <button
+                type="button"
+                className="btn quiet"
+                data-ui="item"
+                data-event="settings.this-browser.extension.sign-out"
+                disabled={busy}
+                onClick={() => setRevoking(entry)}
+              >
+                Sign Out…
+              </button>
+            </SettingRow>
+          ))
+        )}
       </div>
       <div className="settings-group">
         <SettingRow
@@ -140,6 +223,42 @@ export function ThisBrowserSettings() {
               className="btn danger-fill"
               data-ui="submit"
               data-event="settings.this-browser.sign-out.confirm"
+            >
+              Sign Out
+            </button>
+          </div>
+        </ConfirmDialog>
+      ) : null}
+      {revoking ? (
+        <ConfirmDialog
+          title={`Sign Out ${revoking.label}?`}
+          testId="browser-extension-sign-out-confirm"
+          onCancel={() => setRevoking(null)}
+          onSubmit={() => {
+            const target = revoking;
+            setRevoking(null);
+            run(() => revokeExtension(target));
+          }}
+        >
+          <p>
+            This browser extension will no longer be able to reach your relay until you sign in
+            again.
+          </p>
+          <div className="confirm-actions">
+            <button
+              type="button"
+              className="btn"
+              data-ui="dismiss"
+              data-event="settings.this-browser.extension.sign-out.cancel"
+              onClick={() => setRevoking(null)}
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="btn danger-fill"
+              data-ui="submit"
+              data-event="settings.this-browser.extension.sign-out.confirm"
             >
               Sign Out
             </button>

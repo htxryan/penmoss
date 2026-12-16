@@ -48,6 +48,8 @@
     "AGENT_LABEL": "claude.ai",
     // Hosts a grant may be sent to: claude.ai's connectors.
     "ALLOWED_REDIRECT_HOSTS": "claude.ai,claude.com",
+    // Browser extensions allowed to sign in and reach /app/* (A1901).
+    "ALLOWED_EXTENSION_IDS": "nlambbpobghbnplpogbgcijdjpjdiieb,extension@penmoss.app",
   },
   "env": {
     // Ryan's relay at mcp.penmoss.app. Same Worker name, so the same Durable Object and its data.
@@ -67,6 +69,7 @@
         "OWNER_GITHUB_LOGIN": "htxryan",
         "AGENT_LABEL": "claude.ai",
         "ALLOWED_REDIRECT_HOSTS": "claude.ai,claude.com",
+        "ALLOWED_EXTENSION_IDS": "nlambbpobghbnplpogbgcijdjpjdiieb,extension@penmoss.app",
       },
       // The GitHub App (made at /setup) and the notebooks (added on /notebooks) are kept in the
       // Durable Object's storage (PEN-193, PEN-194).

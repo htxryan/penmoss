@@ -1,13 +1,20 @@
 /**
- * Extension host bootstrap (PEN-254, A1899): runs before React mounts when
- * `VITE_PENMOSS_HOST=extension`. Resolves the active backend (test/fake backend via
- * `chrome.runtime.sendMessage` or empty offline backend until T2/T3 plug in Relay and Mac
- * native messaging) and installs `window.penmossDesktop`.
+ * Extension host bootstrap (PEN-254, A1899; PEN-255, A1901): runs before React mounts when
+ * `VITE_PENMOSS_HOST=extension`. Resolves the active backend (test/fake backend or relay over
+ * `chrome.runtime.sendMessage`, with Mac native messaging added in T3) and installs
+ * `window.penmossDesktop`.
  */
+import { isClipReason, type ClipHost, type ClipPictureAnswer } from '@penmoss/core/clip';
 import { decodeWire, encodeWire, type WriterRecord } from '@penmoss/git-notebook';
-import type { GitAnswer, GitNotebookInfo } from '../desktop/bridge';
+import type { DesktopAnalyticsStatus, GitAnswer, GitNotebookInfo } from '../desktop/bridge';
+import { browserAnalytics } from '../relay/app-bridge';
 import { EXTENSION_WORDS, setHostWords } from '../sources/host-words';
-import { emptyExtensionBackend, type ExtensionBackend, type ExtensionBackendKind } from './backend';
+import {
+  emptyExtensionBackend,
+  type ExtensionBackend,
+  type ExtensionBackendKind,
+  type ExtensionStatusSnapshot,
+} from './backend';
 import { extensionDesktop } from './bridge';
 
 export type ExtensionPageKind = 'panel' | 'popup' | 'options' | 'newtab' | 'note';
@@ -51,23 +58,142 @@ interface RuntimeStatus {
   readonly kind?: ExtensionBackendKind;
   readonly label?: string;
   readonly writerLabel?: string;
+  readonly relayUrl?: string | null;
+  readonly login?: string | null;
   readonly version?: string;
+}
+
+function normalizeStatus(
+  raw: RuntimeStatus | null,
+  fallbackVersion: string,
+): ExtensionStatusSnapshot {
+  return {
+    kind: raw?.kind ?? 'none',
+    label: raw?.label ?? 'Not Connected',
+    writerLabel: raw?.writerLabel ?? 'Browser Extension',
+    relayUrl: typeof raw?.relayUrl === 'string' ? raw.relayUrl : null,
+    login: typeof raw?.login === 'string' ? raw.login : null,
+    version: raw?.version ?? fallbackVersion,
+  };
 }
 
 /** Backend talking to the extension's background worker over `runtime.sendMessage`. */
 async function runtimeBackend(runtime: ExtensionRuntime): Promise<ExtensionBackend> {
-  const version = runtime.getManifest?.().version ?? '0.0.0';
-  const status = (await runtime
-    .sendMessage({ type: 'penmoss:status' })
-    .catch(() => null)) as RuntimeStatus | null;
-  const kind: ExtensionBackendKind = status?.kind ?? 'none';
-  const label = status?.label ?? 'Not Connected';
-  const writerLabel = status?.writerLabel ?? 'Browser Extension';
+  const fallbackVersion = runtime.getManifest?.().version ?? '0.0.0';
+  const fetchStatus = async (): Promise<ExtensionStatusSnapshot> => {
+    const raw = (await runtime
+      .sendMessage({ type: 'penmoss:status' })
+      .catch(() => null)) as RuntimeStatus | null;
+    return normalizeStatus(raw, fallbackVersion);
+  };
+
+  let snapshot = await fetchStatus();
+  const listeners = new Set<() => void>();
+  const analyticsListeners = new Set<(status: DesktopAnalyticsStatus) => void>();
+  const tabs = new BroadcastChannel('penmoss-extension');
+
+  const notifyChanged = () => {
+    for (const listener of [...listeners]) listener();
+  };
+
+  tabs.addEventListener('message', (event: MessageEvent<unknown>) => {
+    const data = event.data as { kind?: unknown; status?: DesktopAnalyticsStatus } | null;
+    if (data?.kind === 'analytics' && data.status) {
+      for (const listener of [...analyticsListeners]) listener(data.status);
+    } else if (data?.kind === 'backend') {
+      void fetchStatus().then((next) => {
+        snapshot = next;
+        notifyChanged();
+      });
+    }
+  });
+
+  const clip: ClipHost = {
+    page: () => Promise.resolve({ ok: false, reason: 'network' }),
+    picture: async (url): Promise<ClipPictureAnswer> => {
+      const answer = (await runtime
+        .sendMessage({ type: 'penmoss:clipPicture', url })
+        .catch(() => null)) as
+        | { readonly ok: true; readonly base64: string }
+        | { readonly ok: false; readonly reason?: unknown; readonly status?: unknown }
+        | null;
+      if (answer?.ok === true) {
+        return { ok: true, bytes: base64ToBytes(answer.base64) };
+      }
+      const rawReason = answer ? answer.reason : undefined;
+      const rawStatus = answer ? answer.status : undefined;
+      const reason = isClipReason(rawReason) ? rawReason : 'network';
+      return typeof rawStatus === 'number'
+        ? { ok: false, reason, status: rawStatus }
+        : { ok: false, reason };
+    },
+  };
+
+  const analytics = browserAnalytics({
+    call: async <T>(request: Record<string, unknown>) => {
+      const value = await runtime.sendMessage({ type: 'penmoss:analytics', call: request });
+      if (value === null || value === undefined) {
+        throw new Error('Analytics unavailable.');
+      }
+      return value as T;
+    },
+    tabs,
+    listeners: analyticsListeners,
+  });
+
   return {
-    kind,
-    label,
-    writerLabel,
-    version: status?.version ?? version,
+    get kind() {
+      return snapshot.kind;
+    },
+    get label() {
+      return snapshot.label;
+    },
+    get writerLabel() {
+      return snapshot.writerLabel;
+    },
+    get relayUrl() {
+      return snapshot.relayUrl;
+    },
+    get login() {
+      return snapshot.login;
+    },
+    get version() {
+      return snapshot.version;
+    },
+    clip,
+    analytics,
+    onChange: (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    refreshStatus: async () => {
+      snapshot = await fetchStatus();
+      notifyChanged();
+      return snapshot;
+    },
+    signInRelay: async (relayUrl) => {
+      const answer = (await runtime
+        .sendMessage({ type: 'penmoss:relay:signIn', relayUrl })
+        .catch(() => null)) as
+        | { readonly ok: true; readonly status: RuntimeStatus }
+        | { readonly ok: false; readonly error?: string }
+        | null;
+      if (answer?.ok === true) {
+        snapshot = normalizeStatus(answer.status, fallbackVersion);
+        tabs.postMessage({ kind: 'backend' });
+        tabs.postMessage({ kind: 'list' });
+        notifyChanged();
+        return { ok: true, status: snapshot };
+      }
+      return { ok: false, error: answer?.error ?? 'Could not sign in to your relay.' };
+    },
+    signOutRelay: async () => {
+      await runtime.sendMessage({ type: 'penmoss:relay:signOut' }).catch(() => null);
+      snapshot = await fetchStatus();
+      tabs.postMessage({ kind: 'backend' });
+      tabs.postMessage({ kind: 'list' });
+      notifyChanged();
+    },
     listNotebooks: async () => {
       const answer: unknown = await runtime.sendMessage({ type: 'penmoss:list' }).catch(() => null);
       return Array.isArray(answer) ? (answer as readonly GitNotebookInfo[]) : [];

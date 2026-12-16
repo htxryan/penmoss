@@ -1,5 +1,5 @@
 /**
- * Pluggable backend for the browser extension host (PEN-254, A1899).
+ * Pluggable backend for the browser extension host (PEN-254, A1899; PEN-255, A1901).
  *
  * The extension's pages run the Penmoss engine locally in IndexedDB and reach git, writers,
  * clip pictures and usage analytics through whichever backend is active: the Mac app's native
@@ -11,12 +11,25 @@ import type { DesktopAnalytics, GitAnswer, GitNotebookInfo } from '../desktop/br
 
 export type ExtensionBackendKind = 'mac' | 'relay' | 'fake' | 'none';
 
+export interface ExtensionStatusSnapshot {
+  readonly kind: ExtensionBackendKind;
+  readonly label: string;
+  readonly writerLabel: string;
+  readonly relayUrl: string | null;
+  readonly login: string | null;
+  readonly version: string;
+}
+
 export interface ExtensionBackend {
   readonly kind: ExtensionBackendKind;
   /** Live status label shown in the extension ("Through This Mac", "Through Your Relay", etc.). */
   readonly label: string;
-  /** Writer label written into commits ("Chrome on this Mac", "Firefox on this Mac", etc.). */
+  /** Writer label written into commits ("Chrome on macOS", "Firefox on macOS", etc.). */
   readonly writerLabel: string;
+  /** Signed-in relay origin, if any. */
+  readonly relayUrl: string | null;
+  /** Signed-in GitHub login on the relay, if any. */
+  readonly login: string | null;
   /** Extension build version. */
   readonly version: string;
   listNotebooks(): Promise<readonly GitNotebookInfo[]>;
@@ -28,6 +41,17 @@ export interface ExtensionBackend {
   readonly clip?: ClipHost;
   readonly analytics?: DesktopAnalytics;
   onChange?(listener: () => void): () => void;
+  /** Refreshes the backend's status snapshot from the background worker. */
+  refreshStatus?(): Promise<ExtensionStatusSnapshot>;
+  /** Launches interactive sign-in to the user's relay (T2). */
+  signInRelay?(
+    relayUrl: string,
+  ): Promise<
+    | { readonly ok: true; readonly status: ExtensionStatusSnapshot }
+    | { readonly ok: false; readonly error: string }
+  >;
+  /** Signs out of the relay and forgets its token (T2). */
+  signOutRelay?(): Promise<void>;
 }
 
 const OFFLINE: GitAnswer<never> = {
@@ -44,6 +68,8 @@ export function emptyExtensionBackend(version = '0.0.0'): ExtensionBackend {
     kind: 'none',
     label: 'Not Connected',
     writerLabel: 'Browser Extension',
+    relayUrl: null,
+    login: null,
     version,
     listNotebooks: () => Promise.resolve([]),
     gitOp: () => Promise.resolve(OFFLINE),

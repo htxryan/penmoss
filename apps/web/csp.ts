@@ -51,7 +51,7 @@ export function extensionContentSecurityPolicy(): string {
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https:",
     "font-src 'self' data:",
-    "connect-src 'self' blob: https:",
+    "connect-src 'self' blob: https: http://127.0.0.1:* http://localhost:*",
     "worker-src 'self'",
     "frame-src 'self' blob:",
     "base-uri 'none'",
