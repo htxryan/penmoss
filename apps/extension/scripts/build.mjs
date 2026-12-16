@@ -38,9 +38,21 @@ function run(cmd, args, cwd, env = {}) {
 
 /** Rewrites Vite's built `index.html` into an extension page with `data-penmoss-page`. */
 function pageHtml(indexHtml, pageName) {
-  return indexHtml
+  let html = indexHtml
     .replace('<html lang="en">', `<html lang="en" data-penmoss-page="${pageName}">`)
     .replace(/\s*<link rel="manifest"[^>]*>\n?/g, '');
+  if (pageName === 'newtab') {
+    html = html
+      .replace(
+        '<script src="/theme-boot.js"></script>',
+        '<script src="/newtab-boot.js"></script>\n    <script src="/theme-boot.js"></script>',
+      )
+      .replace(
+        '<style>',
+        '<style>html[data-penmoss-page="newtab"]:not([data-newtab-ready]){visibility:hidden}',
+      );
+  }
+  return html;
 }
 
 function copyIcons(targetDir) {
@@ -95,12 +107,21 @@ for (const page of EXTENSION_PAGES) {
   writeFileSync(join(webOut, `${page}.html`), pageHtml(builtIndex, page));
 }
 
-// 3. Bundle the MV3 background script.
+// 3. Bundle the MV3 background script and synchronous new-tab boot script.
 await esbuild({
   entryPoints: [join(here, 'src/background.ts')],
   outfile: join(webOut, 'background.js'),
   bundle: true,
   format: 'esm',
+  platform: 'browser',
+  target: ['chrome120', 'firefox128'],
+  minify: true,
+});
+await esbuild({
+  entryPoints: [join(here, 'src/newtab-boot.ts')],
+  outfile: join(webOut, 'newtab-boot.js'),
+  bundle: true,
+  format: 'iife',
   platform: 'browser',
   target: ['chrome120', 'firefox128'],
   minify: true,

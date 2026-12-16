@@ -499,3 +499,91 @@
   flex: 1;
   min-height: 0;
 }
+
+/* Journal as New Tab (newtab.html, PEN-261 T6) */
+.ext-newtab {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 17rem;
+  height: 100vh;
+  width: 100%;
+  background: var(--pm-bg);
+  color: var(--pm-fg);
+  overflow: hidden;
+}
+
+.ext-newtab-main {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.ext-newtab-main .note-top,
+.ext-newtab-main .app-bar,
+.ext-newtab-main .note-strip,
+.ext-newtab-main .phone-format {
+  display: none;
+}
+
+.ext-newtab-main .note-view {
+  flex: 1;
+  min-height: 0;
+}
+
+.ext-newtab-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  border-left: 1px solid var(--pm-border);
+  background: var(--pm-sidebar);
+  overflow-y: auto;
+}
+
+.ext-newtab-rail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.ext-newtab-nav,
+.ext-newtab-qa-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.ext-newtab-rail .ext-picker-item[aria-current='page'] {
+  background: var(--pm-bg);
+  border: 1px solid var(--pm-border);
+}
+
+.ext-newtab-qa {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  flex: 1;
+  min-height: 0;
+}
+
+.ext-newtab-rail-foot {
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--pm-border);
+  display: flex;
+  justify-content: flex-start;
+}
+
+@media (width <= 46rem) {
+  .ext-newtab {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  .ext-newtab-rail {
+    border-left: 0;
+    border-top: 1px solid var(--pm-border);
+    max-height: 12rem;
+  }
+}

@@ -49,6 +49,13 @@ const BLOCK_SAVE_BEFORE_CLOSE_MS = 2_000;
 if (import.meta.env['VITE_PENMOSS_HOST'] === 'relay') {
   await (await import('./relay/app-start')).startOnRelay();
 } else if (import.meta.env['VITE_PENMOSS_HOST'] === 'extension') {
+  // When Journal as New Tab is off, `newtab-boot.js` redirects before first paint; skip booting.
+  if (
+    document.documentElement.dataset['penmossPage'] === 'newtab' &&
+    document.documentElement.dataset['newtabReady'] !== '1'
+  ) {
+    await new Promise<void>(() => undefined);
+  }
   await (await import('./extension/start')).startInExtension();
 }
 
@@ -245,6 +252,8 @@ const ExtensionNoteViewPage =
   extensionPage === 'note'
     ? (await import('./extension/ExtensionNotePage')).ExtensionNotePage
     : null;
+const ExtensionNewTabPage =
+  extensionPage === 'newtab' ? (await import('./extension/ExtensionNewTab')).ExtensionNewTab : null;
 
 const extensionSurface = ExtensionPanelPage ? (
   <ExtensionPanelPage />
@@ -252,6 +261,8 @@ const extensionSurface = ExtensionPanelPage ? (
   <ExtensionPopupPage />
 ) : ExtensionNoteViewPage ? (
   <ExtensionNoteViewPage />
+) : ExtensionNewTabPage ? (
+  <ExtensionNewTabPage />
 ) : null;
 
 createRoot(container).render(

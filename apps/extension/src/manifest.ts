@@ -45,6 +45,9 @@ export function buildManifest(
       page: 'options.html',
       open_in_tab: true,
     },
+    chrome_url_overrides: {
+      newtab: 'newtab.html',
+    },
     commands: {
       _execute_action: {
         suggested_key: { default: 'Alt+Shift+N' },

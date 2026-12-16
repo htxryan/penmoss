@@ -48,3 +48,7 @@ Choose where **Open in Penmoss** opens a note from the extension's **Options** p
 ## Privacy when clipping
 
 The extension reads a web page only when you clip it from the popup, the side panel, `⌥⇧S` or the right-click menu. In Chrome, **Save Screenshot** asks for the optional debugger permission the first time you tick it and detaches as soon as the screenshot finishes.
+
+## Journal as New Tab
+
+Turn on **Journal as New Tab** in the extension's **Options** page to open Today's Note and Quick Access in every new browser tab. It is off by default, handing new tabs back to your browser.
