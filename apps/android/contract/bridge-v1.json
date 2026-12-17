@@ -596,6 +596,18 @@
     },
     {
       "v": 1,
+      "type": "baseEmbed",
+      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
+      "request": 3,
+      "embed": { "kind": "missing", "target": "Books.base" }
+    },
+    {
+      "v": 1,
+      "type": "basesChanged",
+      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1"
+    },
+    {
+      "v": 1,
       "type": "showHeading",
       "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
       "heading": "Beds"
@@ -1250,6 +1262,21 @@
     },
     {
       "v": 1,
+      "type": "baseEmbed",
+      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
+      "request": 3,
+      "target": "Reading/Books.base",
+      "view": "Shelf"
+    },
+    {
+      "v": 1,
+      "type": "baseEmbed",
+      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
+      "request": 4,
+      "yaml": "views:\n  - type: table\n    name: Table\n"
+    },
+    {
+      "v": 1,
       "type": "watchNote",
       "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB2",
       "on": true
@@ -1793,6 +1820,7 @@
   ],
   "invalidToEditor": [
     "not json",
+    "{\"v\":1,\"type\":\"baseEmbed\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"request\":3,\"embed\":{\"kind\":\"nope\"}}",
     "{\"v\":2,\"type\":\"close\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\"}",
     "{\"v\":1,\"type\":\"open\",\"noteId\":\"../x\",\"synced\":[],\"pending\":[],\"editable\":true}",
     "{\"v\":1,\"type\":\"remote\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"update\":\"%%%\"}",

@@ -3,7 +3,7 @@
  * Mac and Android (Android's screens read `describeRegistry` from the engine page).
  */
 import { networkWords, permissionWords } from './state';
-import type { Permission, SettingManifest } from './manifest';
+import type { BaseViewManifest, Permission, SettingManifest } from './manifest';
 import { blockTypes, DRAWING_ITEM } from './blocks';
 import { originVersion, type PluginOrigin } from './origin';
 import type { PluginRegistry, RegisteredPlugin } from './registry';
@@ -14,6 +14,7 @@ export function pluginAdds(plugin: RegisteredPlugin): string {
   const parts: string[] = [];
   for (const kind of m.kinds) parts.push(`${kind.name} items`);
   for (const block of m.blocks) parts.push(`${block.name} blocks`);
+  for (const view of m.baseViews) parts.push(`${view.name} layout for bases`);
   const count = (n: number, one: string, many: string) => (n === 1 ? `1 ${one}` : `${n} ${many}`);
   if (m.commands.length) parts.push(count(m.commands.length, 'command', 'commands'));
   if (m.panels.length) parts.push(count(m.panels.length, 'panel', 'panels'));
@@ -98,6 +99,11 @@ export function pluginAddRows(plugin: RegisteredPlugin): TurnOnRow[] {
       icon: 'picture',
       name: `${block.name} Blocks`,
       detail: `${block.insert.title} in a note’s / menu`,
+    })),
+    ...m.baseViews.map((view) => ({
+      icon: view.icon,
+      name: `${view.name} Layout`,
+      detail: 'In a base’s New View',
     })),
     ...m.commands.map((command) => {
       const kind = kindFor(plugin, command.when);
@@ -248,6 +254,8 @@ interface PluginSummary {
    * `Insert: …` title and the slash item that inserts one. Excalidraw's has a command of its own.
    */
   readonly inserts: readonly { readonly title: string; readonly item: string }[];
+  /** Its layouts for bases (PEN-376): what New View offers, and View Settings' rows. */
+  readonly layouts: readonly BaseViewManifest[];
 }
 
 export interface RegistrySummary {
@@ -295,6 +303,7 @@ export function describeRegistry(registry: PluginRegistry): RegistrySummary {
       inserts: blockTypes(registry)
         .filter((type) => type.plugin.id === plugin.id && type.item !== DRAWING_ITEM)
         .map((type) => ({ title: `Insert: ${type.insert.title}`, item: type.item })),
+      layouts: plugin.manifest.baseViews,
     })),
     broken: registry.broken.map((broken) => ({
       folder: broken.folder,

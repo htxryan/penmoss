@@ -425,6 +425,7 @@ fun NoteRoute(
                                         if (!heldKey) controller.onPageMessage(raw)
                                         note.services.onPageMessage(raw)
                                         note.linked.onPageMessage(raw)
+                                        note.linkedBases.onPageMessage(raw)
                                     },
                                     onRendererGone = {
                                         note.rendererGone = true
@@ -433,6 +434,7 @@ fun NoteRoute(
                                         note.drawingSaving = false
                                         note.services.stop()
                                         note.linked.stop()
+                                        note.linkedBases.stop()
                                         controller.pageGone()
                                     },
                                     onBytes = controller::onPageBytes,

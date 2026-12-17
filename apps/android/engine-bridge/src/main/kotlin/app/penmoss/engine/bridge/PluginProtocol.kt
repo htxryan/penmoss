@@ -78,6 +78,15 @@ sealed interface ToPlugin {
 
     /** Page Data… confirmed Clear Data. */
     data class ClearPageData(val noteId: String) : ToPlugin
+
+    /**
+     * A plugin's layout of base [noteId]'s view (PEN-376): [state] is core's `LayoutState` as the
+     * engine page made it, passed on as it is; a notebook plugin's [files], null for a shipped one.
+     */
+    data class BaseView(val noteId: String, val pluginId: String, val layout: String, val files: JsonArray?, val state: JsonObject) : ToPlugin
+
+    /** The view's rows or settings changed. */
+    data class BaseViewState(val noteId: String, val state: JsonObject) : ToPlugin
 }
 
 /** One thing a page asks (PEN-297 T7): a permission, or `host:<name>` for a site; on or off here. */
@@ -136,6 +145,9 @@ sealed interface FromPlugin {
 
     /** Live Page Data snapshot for Page Data… on Android (PEN-342 T5). */
     data class PageData(val noteId: String, val snapshot: String, val bytes: Int) : FromPlugin
+
+    /** A base layout's frame writes its own options' keys of the view (PEN-376); null clears one. */
+    data class BaseViewSettings(val noteId: String, val settings: JsonObject) : FromPlugin
 }
 
 object PluginProtocol {
@@ -227,6 +239,19 @@ object PluginProtocol {
                 put("type", "clearPageData")
                 put("noteId", message.noteId)
             }
+            is ToPlugin.BaseView -> {
+                put("type", "baseView")
+                put("noteId", message.noteId)
+                put("pluginId", message.pluginId)
+                put("layout", message.layout)
+                put("files", message.files ?: JsonNull)
+                put("state", message.state)
+            }
+            is ToPlugin.BaseViewState -> {
+                put("type", "baseViewState")
+                put("noteId", message.noteId)
+                put("state", message.state)
+            }
             is ToPlugin.BlockPlugins -> {
                 put("type", "blockPlugins")
                 putJsonArray("plugins") {
@@ -316,6 +341,11 @@ object PluginProtocol {
                 put("noteId", message.noteId)
                 put("snapshot", message.snapshot)
                 put("bytes", message.bytes)
+            }
+            is FromPlugin.BaseViewSettings -> {
+                put("type", "baseViewSettings")
+                put("noteId", message.noteId)
+                put("settings", message.settings)
             }
             is FromPlugin.Shown -> {
                 put("type", "shown")
@@ -426,6 +456,10 @@ object PluginProtocol {
                 value.string("snapshot") ?: return null,
                 (value["bytes"] as? JsonPrimitive)?.takeIf { !it.isString }?.intOrNull?.takeIf { it >= 0 } ?: return null,
             )
+            "baseViewSettings" -> FromPlugin.BaseViewSettings(
+                value.string("noteId")?.takeIf(NOTE_ID::matches) ?: return null,
+                (value["settings"] as? JsonObject)?.takeIf { it.size <= 50 } ?: return null,
+            )
             else -> null
         }
     }
@@ -528,6 +562,21 @@ object PluginProtocol {
                 value.string("id")?.takeIf { it.isNotEmpty() && it.length <= 64 } ?: return null,
             )
             "clearPageData" -> ToPlugin.ClearPageData(value.string("noteId")?.takeIf(NOTE_ID::matches) ?: return null)
+            "baseView" -> ToPlugin.BaseView(
+                value.string("noteId")?.takeIf(NOTE_ID::matches) ?: return null,
+                value.string("pluginId")?.takeIf(PLUGIN_ID::matches) ?: return null,
+                value.string("layout")?.takeIf(LAYOUT::matches) ?: return null,
+                when (val raw = value["files"]) {
+                    is JsonNull -> null
+                    is JsonArray -> raw.takeIf { files(it) } ?: return null
+                    else -> return null
+                },
+                value.layoutState() ?: return null,
+            )
+            "baseViewState" -> ToPlugin.BaseViewState(
+                value.string("noteId")?.takeIf(NOTE_ID::matches) ?: return null,
+                value.layoutState() ?: return null,
+            )
             else -> null
         }
     }
@@ -566,6 +615,13 @@ object PluginProtocol {
     }
 
     private val VIEW = Regex("^[a-z][a-z0-9-]{0,19}$")
+
+    /** A base layout's type, as a manifest names it (`map`). */
+    private val LAYOUT = Regex("^[a-z][a-z0-9-]{0,39}$")
+
+    /** Core's `LayoutState`, as far as the page reads it: a view and its rows. */
+    private fun JsonObject.layoutState(): JsonObject? =
+        (this["state"] as? JsonObject)?.takeIf { it["view"] is JsonObject && it["rows"] is JsonArray }
 
     private fun JsonObject.id(): Long? =
         (this["id"] as? JsonPrimitive)?.takeIf { !it.isString }?.content?.toLongOrNull()

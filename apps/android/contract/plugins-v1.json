@@ -59,7 +59,8 @@
       "service": false,
       "settings": [],
       "icons": [],
-      "inserts": []
+      "inserts": [],
+      "layouts": []
     },
     {
       "id": "app.penmoss.excalidraw",
@@ -88,7 +89,91 @@
       "service": false,
       "settings": [],
       "icons": [],
-      "inserts": []
+      "inserts": [],
+      "layouts": []
+    },
+    {
+      "id": "app.penmoss.maps",
+      "name": "Maps",
+      "version": "1.0.0",
+      "author": "Penmoss",
+      "description": "A Map layout for bases: each note with coordinates as a pin, as Obsidian's Maps shows them.",
+      "shipped": true,
+      "folder": null,
+      "origin": null,
+      "status": "on",
+      "adds": "Map layout for bases",
+      "asks": ["Read Your Bases", "Reach tiles.openfreemap.org"],
+      "addRows": [
+        {
+          "icon": "globe",
+          "name": "Map Layout",
+          "detail": "In a base’s New View"
+        }
+      ],
+      "askRows": [
+        {
+          "icon": "base",
+          "name": "Read Your Bases",
+          "detail": "Every base in this notebook"
+        },
+        {
+          "icon": "globe",
+          "name": "Reach tiles.openfreemap.org",
+          "detail": "Over the internet, from this device"
+        }
+      ],
+      "permissions": ["bases"],
+      "network": ["tiles.openfreemap.org"],
+      "kinds": [],
+      "blocks": [],
+      "service": false,
+      "settings": [],
+      "icons": [],
+      "inserts": [],
+      "layouts": [
+        {
+          "type": "map",
+          "name": "Map",
+          "icon": "globe",
+          "entry": "map.html",
+          "options": [
+            {
+              "key": "coordinates",
+              "label": "Marker Coordinates",
+              "type": "property"
+            },
+            {
+              "key": "markerColor",
+              "label": "Marker Colour",
+              "type": "property"
+            },
+            {
+              "key": "center",
+              "label": "Centre",
+              "type": "text",
+              "placeholder": "51.5, -0.12"
+            },
+            {
+              "key": "defaultZoom",
+              "label": "Default Zoom",
+              "type": "number",
+              "min": 1,
+              "max": 18,
+              "step": 1
+            },
+            {
+              "key": "mapHeight",
+              "label": "Embedded Height",
+              "type": "number",
+              "min": 200,
+              "max": 800,
+              "step": 20,
+              "default": 400
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "app.penmoss.dates",
@@ -154,7 +239,8 @@
         }
       ],
       "icons": [],
-      "inserts": []
+      "inserts": [],
+      "layouts": []
     },
     {
       "id": "app.penmoss.icons",
@@ -183,7 +269,8 @@
       "service": false,
       "settings": [],
       "icons": ["note", "folder", "tag"],
-      "inserts": []
+      "inserts": [],
+      "layouts": []
     },
     {
       "id": "app.penmoss.tables",
@@ -222,7 +309,8 @@
       "service": true,
       "settings": [],
       "icons": [],
-      "inserts": []
+      "inserts": [],
+      "layouts": []
     },
     {
       "id": "app.penmoss.outliner",
@@ -266,7 +354,8 @@
       "service": true,
       "settings": [],
       "icons": [],
-      "inserts": []
+      "inserts": [],
+      "layouts": []
     },
     {
       "id": "com.example.timeline",
@@ -317,7 +406,8 @@
       "service": false,
       "settings": [],
       "icons": [],
-      "inserts": []
+      "inserts": [],
+      "layouts": []
     }
   ],
   "broken": [

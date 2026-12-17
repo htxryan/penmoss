@@ -209,9 +209,7 @@ describe('penmoss notebook', () => {
     expect(first.stdout).toContain(
       'Imported 6 notes and 1 base into “obsidian-vault”, with 2 pictures and files.',
     );
-    expect(first.stdout).toContain(
-      'Bases (1):\n  Seeds: Seeds, Seeds 2; Plot kept, not shown in Penmoss',
-    );
+    expect(first.stdout).toContain('Bases (1):\n  Seeds: Seeds, Seeds 2, Plot');
     expect(first.stdout).toContain('1 link points at notes that weren’t in the vault');
     expect(first.stdout).toContain('Left out (6):');
     expect(first.stdout).toContain('  Beds.canvas: a canvas');
@@ -446,6 +444,19 @@ describe('penmoss notebook', () => {
       2,
     );
     expect(await type('status', '--unset')).toBe('status has no type of its own now.\n');
+    // props lists every property; prop-rename and prop-delete change every note (PEN-377).
+    const run = async (...args: string[]) => {
+      const out = await cli([...args, '--notebook', 'nb']);
+      expect(out.code, out.stderr).toBe(0);
+      return out.stdout;
+    };
+    expect(await run('props')).toContain('rating  number  1 note');
+    expect(await run('prop-rename', 'rating', 'stars')).toBe(
+      'Renamed rating to stars in 1 note.\n',
+    );
+    expect(await run('prop', 'Overstory', 'stars')).toBe('4.5\n');
+    expect(await run('prop-delete', 'stars')).toBe('Deleted stars from 1 note.\n');
+    expect(await run('props')).not.toContain('stars');
   });
 
   it('changes a git note’s title with set-title, and edit --replace says the title is not its text (#170 F10)', async () => {
@@ -558,7 +569,7 @@ describe('penmoss mcp, every notebook (PEN-151)', () => {
     expect(instructions).toContain('served together: Personal');
     expect(instructions).toContain('Work');
     expect(instructions).not.toContain('Diary');
-    expect(list!.result.tools).toHaveLength(65);
+    expect(list!.result.tools).toHaveLength(68);
     // Penmoss's own plugins' tools (PEN-296 T5, PEN-342 T6): Pages' kind and Excalidraw's block.
     expect((list!.result.tools as { name: string }[]).map((tool) => tool.name)).toEqual(
       expect.arrayContaining([
@@ -751,7 +762,7 @@ describe('penmoss mcp --notebook', () => {
       .split('\n')
       .map((line) => JSON.parse(line) as McpReply);
     expect(replies.map((reply) => reply.id)).toEqual([1, 2, 3, 4, 5]);
-    expect(replies[1]!.result.tools).toHaveLength(65);
+    expect(replies[1]!.result.tools).toHaveLength(68);
     expect(replies[2]!.result.structuredContent).toMatchObject({ created: true, changed: true });
     expect(replies[3]!.result.structuredContent?.results?.[0]?.title).toBe('From the agent');
     expect(replies[4]!.result.isError).toBe(true);
@@ -975,7 +986,7 @@ describe('penmoss mcp --notebook', () => {
       },
     ]);
     const tools = messages.find((m) => m['id'] === 2) as unknown as McpReply;
-    expect(tools.result.tools).toHaveLength(65);
+    expect(tools.result.tools).toHaveLength(68);
 
     // Read by Claude in a new run: seen, pushed at once (no detach, nothing left).
     const read = await cli(['mcp', '--notebook', 'nb', '--channel', '--name', 'laptop:/garden'], {

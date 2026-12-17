@@ -5,7 +5,8 @@ export {
   type PageAccess,
   type PageChatStatus,
 } from './page-frames';
-export { startBlockFrame, startPluginFrame } from './start';
+export { startBaseViewFrame, startBlockFrame, startPluginFrame } from './start';
+export { type BaseViewState } from './base-view-api';
 export { followTheme, frameTheme } from './theme';
 export { renderBlockInPage } from './render-in-page';
 export { FRAME_ALLOW, FRAME_SANDBOX } from './attributes';

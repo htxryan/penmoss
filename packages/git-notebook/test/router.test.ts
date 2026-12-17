@@ -115,6 +115,8 @@ describe('one MCP server over several notebooks (PEN-150)', () => {
       'set_settings',
       'rename_tag',
       'delete_tag',
+      'rename_property',
+      'delete_property',
     ]) {
       const args: Record<string, Record<string, unknown>> = {
         get_daily_note: {},
@@ -122,6 +124,8 @@ describe('one MCP server over several notebooks (PEN-150)', () => {
         set_settings: { set: { timeZone: 'UTC' } },
         rename_tag: { from: 'a', to: 'b' },
         delete_tag: { tag: 'a' },
+        rename_property: { from: 'a', to: 'b' },
+        delete_property: { name: 'a' },
       };
       const answer = await tool(name, args[name]!);
       expect(answer.isError, name).toBe(true);

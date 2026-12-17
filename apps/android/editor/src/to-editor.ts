@@ -372,6 +372,19 @@ export type ToEditor =
     }
   /** A note the page watches (`watchNote`) changed on the phone: read it again (T40 P7, LK4, A471). */
   | { readonly v: 1; readonly type: 'noteChanged'; readonly noteId: string }
+  /**
+   * The answer to the page's `baseEmbed` (PEN-375): what the embed with that `request` shows,
+   * as core's `BaseEmbed` (opaque to the app, which passes on the engine's answer).
+   */
+  | {
+      readonly v: 1;
+      readonly type: 'baseEmbed';
+      readonly noteId: string;
+      readonly request: number;
+      readonly embed: Readonly<Record<string, unknown>>;
+    }
+  /** The phone's notes or bases changed (PEN-375): the open note's base embeds ask again. */
+  | { readonly v: 1; readonly type: 'basesChanged'; readonly noteId: string }
   /** Scroll the open note to a heading, as a link to `[[Note#Heading]]` does on the web (T40 P7, LK3). */
   | {
       readonly v: 1;

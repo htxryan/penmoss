@@ -48,6 +48,7 @@ A plugin is a folder: a `penmoss-plugin.json` and the web files it shows.
 | `blocks`      | Kinds of block in notes ([below](#blocks)).                                                                  |
 | `tools`       | Tools agents get over MCP ([below](#agent-tools)).                                                           |
 | `service`     | With `"api": 2`, a page run unseen that answers the editor ([below](#editor-suggestions-and-actions)).       |
+| `baseViews`   | Layouts for bases, such as a map ([below](#base-layouts)). Needs the `bases` permission.                     |
 
 ## Its frames
 
@@ -159,6 +160,36 @@ In the service page:
 | `table`     | `{ header, align, rows: [{ id, cells }], cursor: { row, column }, formula }` | `{ table }` with rows reordered or cells, `align` and `formula` (the `<!-- TBLFM: … -->` line) changed |
 | `list`      | `{ items: [{ id, depth, text, checked }], cursor }`                          | `{ list: { items } }` reordered or re-nested, and `focus`: an item's id to zoom to, or `null`          |
 | `selection` | `{ text }`, the words selected (empty at a bare cursor)                      | `{ selection: { text } }`, Markdown put in their place                                                 |
+
+## Base layouts
+
+A base layout draws, in its frame, each view of a [base](/docs/bases/) whose `type` is its own.
+
+```json
+"baseViews": [
+  {
+    "type": "timeline",
+    "name": "Timeline",
+    "icon": "calendar",
+    "entry": "timeline.html",
+    "options": [
+      { "key": "start", "label": "Start", "type": "property" },
+      { "key": "zoom", "label": "Zoom", "type": "number", "min": 1, "max": 10, "default": 3 }
+    ]
+  }
+]
+```
+
+Each option is a row of **View Settings**, kept in the view under its `key`: `property`, `number` (`min`, `max`, `step`, `default`), `text` (`placeholder`), `toggle` (`default`) or `choice` (`choices` of `value` and `label`, `default`).
+
+| Call or event          | What it does                                                                                                                                  |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `baseView.get`         | The view (`id`, `name`, `type`, `settings`), its `rows` (`id`, `title`, `values` by column), `groups`, `total`, and `embedded` and `readOnly` |
+| `baseView.changed`     | An event with the same, when the notes or the view change                                                                                     |
+| `baseView.openNote`    | Opens one of the view's notes: `{ id }`                                                                                                       |
+| `baseView.setSettings` | Writes its own options' keys: `{ settings }`, `null` clearing one; refused in a note, where `readOnly` is true                                |
+
+A `property` option's values are in each row's `values`, under the property's id, such as `note.place`.
 
 ## Agent tools
 

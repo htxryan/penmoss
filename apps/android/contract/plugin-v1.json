@@ -151,6 +151,85 @@
       "v": 1,
       "type": "clearPageData",
       "noteId": "01JC0000000000000000000001"
+    },
+    {
+      "v": 1,
+      "type": "baseView",
+      "noteId": "01JC0000000000000000000009",
+      "pluginId": "app.penmoss.maps",
+      "layout": "map",
+      "files": null,
+      "state": {
+        "base": {
+          "id": "01JC0000000000000000000009",
+          "title": "Places"
+        },
+        "view": {
+          "id": "view-1",
+          "name": "Map",
+          "type": "map",
+          "settings": {
+            "coordinates": "note.coordinates"
+          }
+        },
+        "columns": [
+          {
+            "id": "file.name",
+            "label": "Name"
+          }
+        ],
+        "rows": [
+          {
+            "id": "01JC0000000000000000000001",
+            "title": "Paris",
+            "values": {
+              "note.coordinates": "48.85, 2.35"
+            }
+          }
+        ],
+        "groups": null,
+        "total": 1,
+        "embedded": false,
+        "readOnly": false
+      }
+    },
+    {
+      "v": 1,
+      "type": "baseViewState",
+      "noteId": "01JC0000000000000000000009",
+      "state": {
+        "base": {
+          "id": "01JC0000000000000000000009",
+          "title": "Places"
+        },
+        "view": {
+          "id": "view-1",
+          "name": "Map",
+          "type": "map",
+          "settings": {
+            "coordinates": "note.coordinates"
+          }
+        },
+        "columns": [
+          {
+            "id": "file.name",
+            "label": "Name"
+          }
+        ],
+        "rows": [
+          {
+            "id": "01JC0000000000000000000001",
+            "title": "Paris",
+            "values": {
+              "note.coordinates": "48.85, 2.35"
+            }
+          }
+        ],
+        "groups": null,
+        "total": 1,
+        "embedded": false,
+        "readOnly": false
+      }
     }
   ],
   "fromPlugin": [
@@ -305,6 +384,15 @@
       "noteId": "01JC0000000000000000000001",
       "snapshot": "{\"$schema\":\"penmoss-page-data/v1\",\"kv\":{\"a\":1},\"collections\":{}}",
       "bytes": 62
+    },
+    {
+      "v": 1,
+      "type": "baseViewSettings",
+      "noteId": "01JC0000000000000000000009",
+      "settings": {
+        "defaultZoom": 7,
+        "center": null
+      }
     }
   ],
   "invalidToPlugin": [
@@ -322,7 +410,9 @@
     "{\"v\":1,\"type\":\"blockPlugins\",\"plugins\":[],\"timeZone\":5}",
     "{\"v\": 1, \"type\": \"accessAnswer\", \"noteId\": \"01JC0000000000000000000001\", \"allow\": \"yes\"}",
     "{\"v\": 1, \"type\": \"dataReply\", \"id\": 1.5, \"result\": null, \"error\": null}",
-    "{\"v\": 1, \"type\": \"pageGrant\", \"noteId\": \"01JC0000000000000000000001\", \"grant\": 7}"
+    "{\"v\": 1, \"type\": \"pageGrant\", \"noteId\": \"01JC0000000000000000000001\", \"grant\": 7}",
+    "{\"v\":1,\"type\":\"baseView\",\"noteId\":\"01JC0000000000000000000009\",\"pluginId\":\"app.penmoss.maps\",\"layout\":\"Map!\",\"files\":null,\"state\":{\"base\":{\"id\":\"01JC0000000000000000000009\",\"title\":\"Places\"},\"view\":{\"id\":\"view-1\",\"name\":\"Map\",\"type\":\"map\",\"settings\":{\"coordinates\":\"note.coordinates\"}},\"columns\":[{\"id\":\"file.name\",\"label\":\"Name\"}],\"rows\":[{\"id\":\"01JC0000000000000000000001\",\"title\":\"Paris\",\"values\":{\"note.coordinates\":\"48.85, 2.35\"}}],\"groups\":null,\"total\":1,\"embedded\":false,\"readOnly\":false}}",
+    "{\"v\":1,\"type\":\"baseViewState\",\"noteId\":\"01JC0000000000000000000009\",\"state\":{\"rows\":[]}}"
   ],
   "invalidFromPlugin": [
     "{\"v\":1,\"type\":\"frame\",\"id\":\"AbCdEfGhIjKlMnOpQrSt\",\"csp\":\"x\",\"html\":\"x\",\"network\":[\"not a host\"]}",
@@ -334,6 +424,7 @@
     "{\"v\":1,\"type\":\"ui\",\"noteId\":\"01JC0000000000000000000001\",\"action\":\"openLink\",\"url\":\"https://example.com/\",\"pluginId\":7}",
     "{\"v\": 1, \"type\": \"data\", \"id\": 1, \"method\": \"notes.write\", \"params\": \"{}\"}",
     "{\"v\": 1, \"type\": \"askAccess\", \"noteId\": \"01JC0000000000000000000001\", \"title\": \"A\", \"items\": [{\"id\": \"bases\"}]}",
-    "{\"v\":1,\"type\":\"ui\",\"noteId\":\"01JC0000000000000000000001\",\"action\":\"compose\",\"placed\":\"yes\"}"
+    "{\"v\":1,\"type\":\"ui\",\"noteId\":\"01JC0000000000000000000001\",\"action\":\"compose\",\"placed\":\"yes\"}",
+    "{\"v\":1,\"type\":\"baseViewSettings\",\"noteId\":\"01JC0000000000000000000009\",\"settings\":[1]}"
   ]
 }

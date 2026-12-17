@@ -1094,6 +1094,82 @@ describe('bases on the phone (PEN-27)', () => {
   });
 });
 
+describe('properties, embedded bases and plugin layouts on the phone (PEN-375–PEN-377)', () => {
+  it('lists, renames and deletes a property, embeds a base and gives a Map its rows', async () => {
+    const phone = fakeApp({ remote: new MemoryRemote() });
+    await phone.app.call('open', { notebookId: NOTEBOOK, name: 'Work', create: true });
+    await settle(phone.app);
+    const note = (id: string, title: string, properties: Record<string, string>) => {
+      const doc = new Y.Doc();
+      initNote(doc, { id, created: '2026-10-29T10:00:00-05:00', kind: 'note' }, title);
+      for (const [name, value] of Object.entries(properties)) setProperty(doc, name, value);
+      return { id, update: [toBase64(Y.encodeStateAsUpdate(doc))], folderId: null, text: true };
+    };
+    await phone.call('batch', {
+      notes: [
+        note(NOTE, 'Paris', { place: '48.85, 2.35', stage: 'Visited' }),
+        note(SECOND_NOTE, 'Lyon', { stage: 'Planned' }),
+      ],
+    });
+    const listed = (await phone.call('listProperties')).json as {
+      properties: { name: string; notes: number }[];
+    };
+    expect(listed.properties.map((row) => [row.name, row.notes])).toEqual([
+      ['place', 1],
+      ['stage', 2],
+    ]);
+    const notes = (await phone.call('propertyNotes', { name: 'stage' })).json as {
+      notes: { title: string }[];
+    };
+    expect(notes.notes.map((each) => each.title)).toEqual(['Lyon', 'Paris']);
+    const renamed = await phone.call('renameProperty', { from: 'stage', to: 'status' });
+    expect(renamed.status).toBe(200);
+    expect((renamed.json!['notes'] as string[]).sort()).toEqual([NOTE, SECOND_NOTE].sort());
+
+    const base = (await phone.call('createBase', { folderId: null, title: 'Places' })).json![
+      'id'
+    ] as string;
+    const map = await phone.call('changeBase', {
+      id: base,
+      change: { op: 'addView', name: 'Map', layout: 'map' },
+    });
+    const view = map.json!['view'] as string;
+    await phone.call('changeBase', {
+      id: base,
+      change: { op: 'setSetting', view, key: 'coordinates', value: 'note.place' },
+    });
+    const layout = (
+      await phone.call('baseLayout', {
+        id: base,
+        view,
+        options: [{ key: 'coordinates', type: 'property' }],
+      })
+    ).json as {
+      view: { type: string };
+      rows: { title: string; values: Record<string, unknown> }[];
+    };
+    expect(layout.view.type).toBe('map');
+    expect(layout.rows.find((row) => row.title === 'Paris')?.values['note.place']).toBe(
+      '48.85, 2.35',
+    );
+
+    const embed = (
+      await phone.call('baseEmbed', { target: 'Places.base', view: 'Map', thisId: NOTE })
+    ).json as { kind: string; view: { type: string } };
+    expect(embed).toMatchObject({ kind: 'ok', view: { type: 'map' } });
+    expect(
+      (
+        (await phone.call('baseEmbed', { target: 'Nope.base', thisId: NOTE })).json as {
+          kind: string;
+        }
+      ).kind,
+    ).toBe('missing');
+
+    const deleted = await phone.call('deleteProperty', { name: 'place' });
+    expect(deleted.json!['notes']).toEqual([NOTE]);
+  });
+});
+
 describe('plugins and their items (PEN-296)', () => {
   const timeline = {
     id: 'com.example.timeline',
@@ -1150,6 +1226,7 @@ describe('plugins and their items (PEN-296)', () => {
     expect(off.plugins.map((p) => [p.id, p.status])).toEqual([
       ['app.penmoss.pages', 'on'],
       ['app.penmoss.excalidraw', 'on'],
+      ['app.penmoss.maps', 'on'],
       ['app.penmoss.dates', 'on'],
       ['app.penmoss.icons', 'on'],
       ['app.penmoss.tables', 'on'],
@@ -1248,6 +1325,7 @@ describe('plugins and their items (PEN-296)', () => {
     expect(after.plugins.map((p) => p.id)).toEqual([
       'app.penmoss.pages',
       'app.penmoss.excalidraw',
+      'app.penmoss.maps',
       'app.penmoss.dates',
       'app.penmoss.icons',
       'app.penmoss.tables',
@@ -2690,10 +2768,16 @@ describe('a base’s screen and its changes on the engine page (PEN-271)', () =>
     const cards = (await phone.call('baseScreen', { id, view: 'Covers' })).json!;
     expect(cards['pictures']).toEqual({ [dune]: { kind: 'colour', colour: '#b8862b' } });
 
+    // A List (PEN-376), numbered, with its properties on the line.
+    await change({ op: 'addView', name: 'Reading List', layout: 'list' });
+    await change({ op: 'setSetting', view: 'Reading List', key: 'markers', value: 'number' });
+    const list = (await phone.call('baseScreen', { id, view: 'Reading List' })).json!;
+    expect(list['view']).toMatchObject({ name: 'Reading List', type: 'list' });
+
     // The screens as the phone decodes and draws them (BaseScreenTest): a contract, with the
     // base's and views' made-up ids named instead, so the Kotlin side reads what this page writes.
-    const views = (cards['definition'] as { views: { id: string; name: string }[] }).views;
-    let text = JSON.stringify({ table, board, cards });
+    const views = (list['definition'] as { views: { id: string; name: string }[] }).views;
+    let text = JSON.stringify({ table, board, cards, list });
     for (const [from, to] of [
       [id, 'BASE'],
       [String(made.json?.['id']), 'NEWNOTE'],
@@ -2729,7 +2813,7 @@ describe('a base’s screen and its changes on the engine page (PEN-271)', () =>
     const after = (await phone.call('baseScreen', { id })).json!;
     expect(after['base']).toMatchObject({ title: 'Reading' });
     expect((after['definition'] as { views: { name: string }[] }).views.map((v) => v.name)).toEqual(
-      ['Table', 'By Status', 'Shelf'],
+      ['Table', 'By Status', 'Shelf', 'Reading List'],
     );
     await phone.app.call('stop');
   });

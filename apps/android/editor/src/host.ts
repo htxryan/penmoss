@@ -281,6 +281,12 @@ export class EditorHost extends HostNoteActions {
       case 'noteChanged':
         this.linked.changed(message.noteId);
         return;
+      case 'baseEmbed':
+        this.bases.received(message);
+        return;
+      case 'basesChanged':
+        this.bases.changed();
+        return;
       case 'showHeading':
         this.showHeading(message.noteId, message.heading);
         return;

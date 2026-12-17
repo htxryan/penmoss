@@ -47,6 +47,8 @@ export interface BlockItem {
   readonly needsLinks?: boolean;
   /** Needs file storage (T13; the slash menu hides it without). */
   readonly needsFiles?: boolean;
+  /** Needs bases in notes (PEN-375; the slash menu hides it without). */
+  readonly needsBases?: boolean;
   /** Offered by the selection toolbar's "Turn into" menu. */
   readonly turnInto?: boolean;
   /** Whether the selection's block is already this kind (for "Turn into"). */
@@ -106,6 +108,13 @@ const codeBlock = (context: BlockContext, language: string | null): boolean => {
   }
   return start(context).setNode('codeBlock', { language }).run();
 };
+
+/** What a new base block holds: the notes linking to this one, in a table. */
+const BASE_STARTER = `filters: 'file.hasLink(this.file)'
+views:
+  - type: table
+    name: Linked Notes
+    order: [file.name, file.mtime]`;
 
 const heading = (level: 1 | 2 | 3, keywords: string[]): BlockItem => ({
   id: `heading${level}`,
@@ -331,6 +340,24 @@ export const BLOCK_ITEMS: readonly BlockItem[] = [
     insert: (context) => codeBlock(context, 'mermaid'),
   },
   {
+    id: 'base',
+    label: 'Base',
+    keywords: ['bases', 'query', 'database', 'view', 'table', 'backlinks'],
+    icon: '▦',
+    hint: '```base',
+    needsBases: true,
+    // A base in the note (PEN-375): a starter listing the notes that link here, shown as a table.
+    insert: (context) =>
+      codeBlock(context, 'base') &&
+      context.editor
+        .chain()
+        .command(({ tr }) => {
+          tr.insertText(BASE_STARTER);
+          return true;
+        })
+        .run(),
+  },
+  {
     id: 'blockMath',
     label: 'Math Block',
     keywords: ['equation', 'formula', 'latex', 'katex', 'display'],
@@ -536,9 +563,14 @@ export function availableBlockItems(
 ): readonly BlockItem[] {
   const cell = inlineOnly(editor);
   const embeds = links !== undefined && editor.schema.nodes['embed'] !== undefined;
+  const codeOptions = editor.extensionManager.extensions.find(
+    (extension) => extension.name === 'codeBlock',
+  )?.options as { readonly bases?: unknown } | undefined;
+  const bases = codeOptions?.bases !== undefined;
   return itemsWithBlocks(editor).filter(
     (item) =>
       (!item.needsImages || images !== undefined) &&
+      (!item.needsBases || bases) &&
       (!item.needsLinks || links !== undefined) &&
       (!item.needsFiles || files !== undefined) &&
       (item.id !== 'embed' || embeds) &&

@@ -57,6 +57,9 @@ object CommandRoutes {
 
     /** Tags (T40 P6; A1677): the notebook's tags and what each means. */
     const val TAGS = "tags"
+
+    /** Properties (PEN-377): every property, its type and notes; rename, retype or delete one. */
+    const val PROPERTIES = "properties"
 }
 
 /**
@@ -99,6 +102,7 @@ fun RootCommands(actions: RootActions, inbox: DeepLinkInbox) {
     RegisterCommand("note.fullWidth") { actions.toggleFullWidth() }
     RegisterCommand("app.graph") { actions.graph() }
     RegisterCommand("app.tags") { actions.open(CommandRoutes.TAGS) }
+    RegisterCommand("app.properties") { actions.open(CommandRoutes.PROPERTIES) }
 
     val launched by inbox.action.collectAsStateWithLifecycle()
     LaunchedEffect(launched) {

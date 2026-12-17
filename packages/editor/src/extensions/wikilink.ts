@@ -73,6 +73,18 @@ export interface LinkServices {
   body?(noteId: string): Promise<DocJson | null>;
   /** Follows a note's changes while an embed shows it (T13); returns the unsubscribe. */
   watch?(noteId: string, listener: () => void): () => void;
+  /**
+   * Bases matching a query, for `![[` (PEN-375): each with the target an embed names it by,
+   * `Books.base`, or its path where two bases share a name.
+   */
+  searchBases?(query: string, limit: number): readonly BaseCandidate[];
+}
+
+/** A base `![[` offers (PEN-375). */
+export interface BaseCandidate {
+  readonly target: string;
+  readonly title: string;
+  readonly detail?: string;
 }
 
 /** Where a followed link opens its note (T45): here, in a new tab, or in a new window. */

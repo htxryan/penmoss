@@ -198,7 +198,7 @@ class PluginScreensTest {
 
     @Test
     fun theEnginePagesAnswerDecodesAndEachKindHasAnIcon() {
-        val shipped = listOf("app.penmoss.pages", "app.penmoss.excalidraw", "app.penmoss.dates", "app.penmoss.icons", "app.penmoss.tables", "app.penmoss.outliner")
+        val shipped = listOf("app.penmoss.pages", "app.penmoss.excalidraw", "app.penmoss.maps", "app.penmoss.dates", "app.penmoss.icons", "app.penmoss.tables", "app.penmoss.outliner")
         assertEquals(shipped + "com.example.timeline", contract.plugins.map { it.id })
         assertEquals(shipped.map { "on" } + "paused", contract.plugins.map { it.status })
         assertEquals(listOf("odd"), contract.broken.map { it.folder })

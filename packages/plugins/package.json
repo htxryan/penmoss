@@ -34,6 +34,7 @@
     "@penmoss/plugin-dates": "workspace:*",
     "@penmoss/plugin-excalidraw": "workspace:*",
     "@penmoss/plugin-icons": "workspace:*",
+    "@penmoss/plugin-maps": "workspace:*",
     "@penmoss/plugin-outliner": "workspace:*",
     "@penmoss/plugin-pages": "workspace:*",
     "@penmoss/plugin-runner": "workspace:*",

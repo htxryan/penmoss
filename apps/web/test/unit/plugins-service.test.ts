@@ -79,6 +79,7 @@ describe('the plugin service', () => {
     expect(SHIPPED.map((m) => m.id)).toEqual([
       PAGES_ID,
       'app.penmoss.excalidraw',
+      'app.penmoss.maps',
       'app.penmoss.dates',
       'app.penmoss.icons',
       'app.penmoss.tables',

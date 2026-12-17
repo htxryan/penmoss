@@ -50,6 +50,7 @@ plugins/pages/app/
 plugins/dates/app/
 plugins/tables/app/
 plugins/outliner/app/
+plugins/maps/app/
 
 # QuickJS's engine, copied beside a bundle by its build (PEN-335); never kept in a package.
 /packages/*/emscripten-module.wasm

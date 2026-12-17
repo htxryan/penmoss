@@ -1,0 +1,41 @@
+{
+  "id": "app.penmoss.maps",
+  "name": "Maps",
+  "version": "1.0.0",
+  "api": 1,
+  "description": "A Map layout for bases: each note with coordinates as a pin, as Obsidian's Maps shows them.",
+  "author": "Penmoss",
+  "homepage": "https://penmoss.app/docs/bases/#maps",
+  "baseViews": [
+    {
+      "type": "map",
+      "name": "Map",
+      "icon": "globe",
+      "entry": "map.html",
+      "options": [
+        { "key": "coordinates", "label": "Marker Coordinates", "type": "property" },
+        { "key": "markerColor", "label": "Marker Colour", "type": "property" },
+        { "key": "center", "label": "Centre", "type": "text", "placeholder": "51.5, -0.12" },
+        {
+          "key": "defaultZoom",
+          "label": "Default Zoom",
+          "type": "number",
+          "min": 1,
+          "max": 18,
+          "step": 1
+        },
+        {
+          "key": "mapHeight",
+          "label": "Embedded Height",
+          "type": "number",
+          "min": 200,
+          "max": 800,
+          "step": 20,
+          "default": 400
+        }
+      ]
+    }
+  ],
+  "permissions": ["bases"],
+  "network": ["tiles.openfreemap.org"]
+}

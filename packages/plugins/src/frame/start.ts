@@ -12,6 +12,7 @@ import { commentsApi } from './comments-api';
 import { itemApi, type UiActions } from './item-api';
 import { pageFrames, type FramePlatform, type PageAccess } from './page-frames';
 import { blockApi } from './block-api';
+import { baseViewApi } from './base-view-api';
 
 /**
  * Where a frame's files come from: a notebook plugin's bundle by path, or a shipped plugin's
@@ -225,4 +226,52 @@ export async function renderBlockFrame(
   });
   if (!started.url) settle(null);
   return { url: started.url, picture, dispose: started.dispose };
+}
+
+/**
+ * A plugin's base layout, started (PEN-376): its `entry` drawing one view of a base, given the
+ * view's rows and following them (`changed`). It reaches the network only as its plugin was
+ * allowed, and nothing of the notebook but the view.
+ */
+export async function startBaseViewFrame(
+  options: {
+    readonly platform: FramePlatform;
+    readonly plugin: { readonly id: string; readonly name: string };
+    readonly grant: Pick<PluginGrant, 'permissions' | 'network'>;
+    readonly onStarted?: (frame: StartedFrame) => void;
+  } & PluginFiles &
+    Parameters<typeof baseViewApi>[0],
+): Promise<{
+  readonly url: string | null;
+  /** The rows or the view changed. */
+  readonly changed: () => void;
+  readonly dispose: () => void;
+}> {
+  const { platform, plugin } = options;
+  if (!options.grant.permissions.includes('bases')) {
+    throw new Error(`${plugin.name} wasn’t allowed to read bases on this device.`);
+  }
+  const api = baseViewApi(options);
+  const signed = await platform.sign({
+    kind: 'plugin',
+    network: options.grant.network,
+    frames: false,
+    ...('assets' in options ? { assets: options.assets } : {}),
+  });
+  if (!signed) return { url: null, changed: () => undefined, dispose: () => undefined };
+  const undo = platform.host().expect(signed.token, {
+    start: {
+      kind: 'plugin',
+      entry: options.manifest.entry,
+      ...startFiles(options),
+      theme: platform.theme(),
+      context: { plugin: { id: plugin.id, name: plugin.name } },
+    },
+    handlers: api.handlers,
+    onStarted: (frame) => {
+      api.started(frame);
+      options.onStarted?.(frame);
+    },
+  });
+  return { url: signed.url, changed: api.changed, dispose: undo };
 }

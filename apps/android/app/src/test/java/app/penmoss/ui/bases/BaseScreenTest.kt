@@ -56,9 +56,9 @@ class BaseScreenTest {
 
     /** The page's answers, decoded as strictly as can be: a key Kotlin doesn't know fails here. */
     private val strict = Json { ignoreUnknownKeys = false }
-    private val screens = listOf("table", "board", "cards").associateWith { strict.decodeFromJsonElement(BaseScreenReply.serializer(), contract.getValue(it)) }
-    /** Each view's answer with the base's definition as it ended (Covers was added last). */
-    private val byView = screens.values.map { it.copy(definition = screens.getValue("cards").definition) }.associateBy { it.view.id }
+    private val screens = listOf("table", "board", "cards", "list").associateWith { strict.decodeFromJsonElement(BaseScreenReply.serializer(), contract.getValue(it)) }
+    /** Each view's answer with the base's definition as it ended (Reading List was added last). */
+    private val byView = screens.values.map { it.copy(definition = screens.getValue("list").definition) }.associateBy { it.view.id }
     private val changes = CopyOnWriteArrayList<JsonObject>()
     private val asked = CopyOnWriteArrayList<String?>()
 
@@ -96,7 +96,7 @@ class BaseScreenTest {
     @Test
     fun theEnginePagesAnswersDecode() {
         val table = screens.getValue("table")
-        assertEquals(listOf("Table", "By Status", "Covers"), screens.getValue("cards").definition.views.map { it.name })
+        assertEquals(listOf("Table", "By Status", "Covers", "Reading List"), screens.getValue("list").definition.views.map { it.name })
         assertEquals(listOf("file.name", "status", "rating"), table.columns.map { it.id })
         assertEquals("rating", table.filters.view.items!!.single().property)
         assertEquals(listOf("To Read", "Reading", "Finished", ""), screens.getValue("board").lanes!!.map { it.label })
@@ -133,6 +133,24 @@ class BaseScreenTest {
         compose.onNodeWithText("Covers").performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("baseCards").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithContentDescription("Colour of Dune").assertExists()
+    }
+
+    @Test
+    fun aListNumbersItsNotesAndItsSettingsSaveMarkersAndIndenting() {
+        show()
+        compose.onNodeWithText("Reading List").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("baseList").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("baseListItem-01JBOOK0AAAAAAAAAAAAAAAAAA").assertExists()
+        compose.onNodeWithText("Dune").assertExists()
+        compose.onNodeWithText("1.").assertExists()
+        compose.onNodeWithText("3.").assertExists()
+
+        compose.onNodeWithTag("baseOptions").performClick()
+        compose.onNodeWithText("View Settings…").performClick()
+        compose.onNodeWithText("Markers").assertExists()
+        compose.onNodeWithTag("baseIndentProperties").performClick()
+        compose.waitUntil(5_000) { changes.isNotEmpty() }
+        assertEquals("""{"op":"setSetting","view":"view-reading-list","key":"indentProperties","value":true}""", changes.last().toString())
     }
 
     @Test

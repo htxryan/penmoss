@@ -172,6 +172,9 @@ export function newPropertyTypes(
   return Object.entries(plan.schema).filter(([name]) => !Object.hasOwn(schema, name));
 }
 
+/** Layouts a plugin Penmoss ships on draws (A1927): Maps' `map`. */
+const SHIPPED_LAYOUTS: readonly string[] = ['map'];
+
 /** A base's views in the summary: `Table, Board`, and those kept but not shown. */
 export function baseViewsText(base: PlannedBase): string {
   const shown = base.definition.views
@@ -760,7 +763,9 @@ export async function planObsidianImport(
       title: basename(entry.path).replace(/\.base$/i, ''),
       created: entry.created ?? null,
       definition: base,
-      notShown: base.views.filter((view) => !isShownLayout(view.type)).map((view) => view.name),
+      notShown: base.views
+        .filter((view) => !isShownLayout(view.type) && !SHIPPED_LAYOUTS.includes(view.type))
+        .map((view) => view.name),
     });
   }
 

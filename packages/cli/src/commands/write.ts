@@ -656,6 +656,72 @@ export const propType: Command = {
   },
 };
 
+// --- props, prop-rename, prop-delete (PEN-377) ---
+
+const notesWord = (n: number) => `${n} ${n === 1 ? 'note' : 'notes'}`;
+
+export const props: Command = {
+  name: 'props',
+  onNotebook: 'read',
+  summary: 'List every property in the notebook',
+  usage: ['props'],
+  description: [
+    'Every property the notebook’s notes have (Trash left out), as the app’s Properties page lists them: its name, its type and how many notes have it, with a select’s or multiselect’s options.',
+  ],
+  flags: [],
+  examples: ['penmoss props', 'penmoss props --json'],
+  async run(context) {
+    const { properties } = await context.read((notebook) => notebook.listProperties());
+    context.emit({ properties }, () =>
+      properties.length === 0
+        ? 'No note has a property.'
+        : properties.map(
+            (row) =>
+              `${schemaLine({ name: row.name, type: row.type, options: row.options })}  ${notesWord(row.notes)}`,
+          ),
+    );
+  },
+};
+
+export const propRename: Command = {
+  name: 'prop-rename',
+  onNotebook: 'change',
+  summary: 'Rename a property in every note and base',
+  usage: ['prop-rename <from> <to>'],
+  description: [
+    'Renames the property in every note that has it (Trash too), keeping each value, with its type and options, and in every base that names it: its columns, sorts, groups, filters and formulas. A note that already has a property called <to> keeps both, and is listed as skipped.',
+  ],
+  flags: [],
+  examples: ['penmoss prop-rename status stage'],
+  async run(context) {
+    const [from, to] = context.args(['from', 'to']);
+    const reply = await context.write((notebook) => notebook.renameProperty({ from, to }));
+    context.emit(reply, () => [
+      `Renamed ${reply.from} to ${reply.to} in ${notesWord(reply.notes.length)}${reply.bases.length > 0 ? ` and ${reply.bases.length} ${reply.bases.length === 1 ? 'base' : 'bases'}` : ''}.`,
+      ...(reply.skipped.length > 0
+        ? [`Skipped ${notesWord(reply.skipped.length)} that already have ${reply.to}.`]
+        : []),
+    ]);
+  },
+};
+
+export const propDelete: Command = {
+  name: 'prop-delete',
+  onNotebook: 'change',
+  summary: 'Delete a property from every note',
+  usage: ['prop-delete <name>'],
+  description: [
+    'Deletes the property, and its value, from every note that has it (Trash too, so a restore never brings it back), with its type and options. No note is deleted.',
+  ],
+  flags: [],
+  examples: ['penmoss prop-delete lent'],
+  async run(context) {
+    const [name] = context.args(['name']);
+    const reply = await context.write((notebook) => notebook.deleteProperty({ name }));
+    context.emit(reply, () => `Deleted ${reply.name} from ${notesWord(reply.notes.length)}.`);
+  },
+};
+
 // --- daily ---
 
 export const daily: Command = {

@@ -24,6 +24,7 @@ export {
   type OpenWhere,
   type LinkServices,
   type NoteCandidate,
+  type BaseCandidate,
 } from './extensions/wikilink';
 export { type FileServices } from './extensions/attachment';
 export { renderBlocks } from './extensions/embed';
@@ -60,3 +61,9 @@ export { attachNoteUsage, NoteUsage } from './usage';
 // Plugin API 2 (PEN-367, PEN-364, PEN-361): suggesters, editor actions and list zoom.
 export { type PluginEditorServices } from './extensions/plugin-suggest';
 export { actionApplies, runPluginAction } from './extensions/plugin-actions';
+export {
+  type BaseEmbedAsk,
+  type BaseEmbedServices,
+  type BaseLayoutMount,
+  type ShownBaseEmbed,
+} from './extensions/base-embed';
