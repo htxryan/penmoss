@@ -343,7 +343,13 @@ export function SearchOverlay({
           : '';
 
   return (
-    <ModalOverlay testId="search" className="palette search" label="Search" onClose={onClose}>
+    <ModalOverlay
+      testId="search"
+      className="palette search"
+      label="Search"
+      onClose={onClose}
+      onEscape={onClose}
+    >
       <div className="dlg-search">
         <span className="search-icon" aria-hidden="true">
           <Icon name="search" />

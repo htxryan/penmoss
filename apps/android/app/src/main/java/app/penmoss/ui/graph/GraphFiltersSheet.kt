@@ -21,6 +21,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -77,8 +78,9 @@ internal fun GraphFiltersSheet(
     swatches: List<Color>,
     onDismiss: () -> Unit,
 ) {
+    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val tracked = rememberTrackedDialog("graphFilters")
-    ModalBottomSheet(onDismissRequest = tracked.done(onDismiss)) {
+    ModalBottomSheet(onDismissRequest = tracked.done(onDismiss), sheetState = sheet) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
             SheetTitle("Graph Filters")
             OutlinedTextField(

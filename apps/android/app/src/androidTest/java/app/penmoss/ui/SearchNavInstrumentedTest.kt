@@ -99,7 +99,8 @@ class SearchNavInstrumentedTest {
 
             stage = 2
             waitFor("the graph's Filters sheet") { nodes(scenario).firstOrNull { "Graph Filters" in it.texts() } }
-            assertTrue(nodes(scenario).any { "New Colour Group" in it.texts() })
+            assertTrue(nodes(scenario).any { "Unresolved Links" in it.texts() })
+            waitFor("the sheet's colour groups") { nodes(scenario).firstOrNull { "New Colour Group" in it.texts() } }
             SystemClock.sleep(1_000)
             ProofShot.capture("pen-379-graph-filters-android")
             ProofShot.take()

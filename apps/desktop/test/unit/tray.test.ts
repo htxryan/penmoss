@@ -2,6 +2,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { MAX_QUICK_ACCESS } from '@penmoss/core/quick-access';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { loadPreferences, savePreferences } from '../../src/preferences';
 import {
@@ -123,10 +124,13 @@ describe('the pins a page sends', () => {
         { id: ID_A, title: 'B' },
       ]),
     ).toBeNull();
-    // At most twenty, as quickAccess.notes holds.
-    const many = Array.from({ length: 21 }, (_, i) => ({ id: `n${i}`, title: '' }));
+    // At most as many as quickAccess.notes holds.
+    const many = Array.from({ length: MAX_QUICK_ACCESS + 1 }, (_, i) => ({
+      id: `n${i}`,
+      title: '',
+    }));
     expect(parseQuickAccess(many)).toBeNull();
-    expect(parseQuickAccess(many.slice(0, 20))).toHaveLength(20);
+    expect(parseQuickAccess(many.slice(0, MAX_QUICK_ACCESS))).toHaveLength(MAX_QUICK_ACCESS);
   });
 
   it('keeps no more of a title than a label needs', () => {

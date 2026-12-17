@@ -55,7 +55,10 @@ test('the Mac searches with operators and Match Case, saves a search to Quick Ac
     'Saved to Quick Access.',
   );
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/mac-search-saved.png` });
+  // Escape closes Search from its buttons too, not only from the field.
+  await expect(overlay(page).getByTestId('search-save')).toBeFocused();
   await page.keyboard.press('Escape');
+  await expect(overlay(page)).toBeHidden();
   const saved = page.getByTestId('quick-access').locator('[data-kind="search"]');
   await expect(saved).toContainText(`file:Mars ${RUN}`);
   await saved.click();
