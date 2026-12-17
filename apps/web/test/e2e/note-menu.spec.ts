@@ -29,7 +29,8 @@ test('the note’s actions are in one ⋯ menu; Full width and Copy Agent Refere
   await page.keyboard.press('ArrowDown');
   const menu = page.getByRole('menu', { name: 'Note Actions' });
   await expect(menu).toBeVisible();
-  // Three groups (T51, A937): what the note shows, copying it, what happens to it. The panel's
+  // Four groups (T51, A937): what the note shows, copying it, finding and folding in it
+  // (PEN-360, PEN-361), what happens to it. The panel's
   // tabs are the strip's (A991). Full Width leads, as every bar button is in ⋯ (A1134).
   await expect(menu.getByRole('menuitemcheckbox', { name: 'Full Width' })).toBeFocused();
   const items = menu.locator('[role="menuitem"], [role="menuitemcheckbox"], [role="separator"]');
@@ -47,6 +48,11 @@ test('the note’s actions are in one ⋯ menu; Full width and Copy Agent Refere
     'Copy Note as Markdown',
     'Copy Note as Rich Text',
     'Copy Agent Reference',
+    '—',
+    'Find in Note',
+    'Find and Replace',
+    'Fold All',
+    'Unfold All',
     '—',
     'Pin to Quick Access',
     'Open in New Window',
