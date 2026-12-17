@@ -1,7 +1,7 @@
 /**
  * The Properties page on the Mac and the web (PEN-377): every property with its type, notes and
  * options; Show Notes lists them; Change Type sets one for every note; Rename… renames it in every
- * note and in the bases that name it; Delete… asks first, then removes it from every note.
+ * note and in the bases that name it, one written in a note too; Delete… asks first, then removes it from every note.
  */
 import { expect, type Page, seeded, test } from './fixtures';
 import { collectErrors } from './support/app';
@@ -36,6 +36,11 @@ test.use({
           summaries: {},
           views: [{ id: 'v1', type: 'table', name: 'Table', order: ['file.name', 'status'] }],
         },
+      },
+      {
+        title: 'Shelf',
+        markdown:
+          'Finished:\n\n```base\nfilters: \'status == "Finished"\'\nviews:\n  - type: table\n    name: Done\n    order: [file.name, status]\n```\n',
       },
     ],
   },
@@ -77,7 +82,7 @@ test('the Properties page lists, retypes, renames everywhere and deletes a prope
   await field.fill('stage');
   await field.press('Enter');
   await expect(page.getByTestId('properties-done')).toContainText(
-    'Renamed status to stage in 2 notes and 1 base.',
+    'Renamed status to stage in 2 notes and 2 bases.',
   );
   await expect(row(page, 'stage').getByTestId('property-notes')).toHaveText('2');
   await expect(row(page, 'status')).toHaveCount(0);
@@ -95,6 +100,9 @@ test('the Properties page lists, retypes, renames everywhere and deletes a prope
   await expect(page.locator('[data-testid="base-column"][data-column="stage"]')).toBeVisible({
     timeout: 30_000,
   });
+  // So does the base written in a note: its filter finds Piranesi by stage now.
+  await page.goto(`/notes/${noteIds[3]!}`);
+  await expect(page.getByTestId('base-embed-row')).toHaveText([/Piranesi/], { timeout: 30_000 });
   expect(errors).toEqual([]);
 });
 

@@ -1,14 +1,17 @@
 /**
  * Rename… and Delete… on the Properties page (PEN-377): a property renamed or removed in every
  * note of a notebook that has it, Trash included so a restore never brings it back, and a rename
- * in every base that names it (its columns, sorts, groups, filters and formulas). Open notes
+ * in every base that names it (its columns, sorts, groups, filters and formulas), a ```base block
+ * in a note included (PEN-375). Open notes
  * change in their editor's replica, the rest in the local store, as tag changes do. The engine
  * does the same for agents and Android (`rename_property`, `delete_property`).
  */
-import { renameInBase } from '@penmoss/core/bases';
+import { baseYaml, parseBaseYaml, renameInBase } from '@penmoss/core/bases';
 import type { PropertyValue } from '@penmoss/core/properties';
 import { readBase, writeBase } from '@penmoss/model/base';
+import { rewriteCodeBlocks } from '@penmoss/model/code-blocks';
 import { readProperty, removeProperty, renameProperty } from '@penmoss/model/properties';
+import type * as Y from '@y/y';
 import type { LocalNotes } from './service-types';
 import { editNoteDoc, type TagChangesHost } from './tag-changes';
 
@@ -77,8 +80,32 @@ export async function renamePropertyEverywhere(
     });
     if (did) bases.push(id);
   }
+  // A base written in a note: only notes whose text names the property are opened.
+  const named = new Set<string>();
+  const texts = await store.listTexts?.();
+  if (texts) {
+    for (const note of texts) if (note.text.includes(from)) named.add(note.noteId);
+  } else {
+    for (const meta of await store.listMeta()) named.add(meta.noteId);
+  }
+  for (const entry of host.listed()) if (host.openDoc(entry.id)) named.add(entry.id);
+  for (const id of named) {
+    if (found.bases.has(id) || host.isReserved(id)) continue;
+    const did = await editNoteDoc(host, store, id, (doc) => renameInBaseBlocks(doc, from, to) > 0);
+    if (did && !bases.includes(id)) bases.push(id);
+  }
   await host.refreshLocal();
   return { notes, bases, skipped };
+}
+
+/** Renames the property in each ```base block of a note; a block it can't read stays as it is. */
+function renameInBaseBlocks(doc: Y.Doc, from: string, to: string): number {
+  return rewriteCodeBlocks(doc, 'base', (yaml) => {
+    const parsed = parseBaseYaml(yaml, () => 'view');
+    if (parsed.problems.length) return null;
+    const next = renameInBase(parsed.definition, from, to);
+    return next ? baseYaml(next) : null;
+  });
 }
 
 /** Removes property `name` from every note that has it. Returns the notes changed. */

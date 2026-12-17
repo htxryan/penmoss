@@ -55,7 +55,9 @@ import {
   type QueryJson,
   emptyBase,
   folderFilter,
+  baseYaml,
   guidedBase,
+  parseBaseYaml,
   renameInBase,
 } from '@penmoss/core/bases';
 import { readBase, writeBase } from '@penmoss/model/base';
@@ -73,6 +75,7 @@ import {
 } from '@penmoss/model/edit-engine';
 import { bodyDelta, versionMarkdown } from '@penmoss/model/markdown';
 import type { CommentChange, StatusFilter } from '@penmoss/model/comment-delivery';
+import { rewriteCodeBlocks } from '@penmoss/model/code-blocks';
 import { setBody } from '@penmoss/model/history';
 import { setFrontmatterTag, type TagChange } from '@penmoss/model/tags';
 import {
@@ -1094,6 +1097,17 @@ export class LocalNotebook {
       if (!next) continue;
       writeBase(doc, next);
       bases.push(info.id);
+    }
+    // A base written in a note (a ```base block, PEN-375) is renamed too; one it can't read stays.
+    for (const note of this.notes.all({ items: true })) {
+      if (!note.text.includes(from)) continue;
+      const renamed = rewriteCodeBlocks(this.notes.require(note.id).doc, 'base', (yaml) => {
+        const parsed = parseBaseYaml(yaml, () => 'view');
+        if (parsed.problems.length) return null;
+        const next = renameInBase(parsed.definition, from, to);
+        return next ? baseYaml(next) : null;
+      });
+      if (renamed && !bases.includes(note.id)) bases.push(note.id);
     }
     return { from, to, notes, bases, skipped };
   }

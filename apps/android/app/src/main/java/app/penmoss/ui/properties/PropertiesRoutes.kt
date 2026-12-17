@@ -110,10 +110,13 @@ internal fun PropertiesRoute(graph: NotebookGraph, onBack: () -> Unit, onOpenNot
             onDismiss = { typing = null },
         )
     }
-    showing?.let { row ->
+    // Opened once its notes are in: a sheet measures its height as it opens, so one that grows later stays clipped.
+    val notesOf = showing
+    val notesShown = showingNotes
+    if (notesOf != null && notesShown != null) {
         PropertyNotesSheet(
-            row = row,
-            notes = showingNotes,
+            row = notesOf,
+            notes = notesShown,
             onOpen = { id -> showing = null; onOpenNote(id) },
             onDismiss = { showing = null },
         )

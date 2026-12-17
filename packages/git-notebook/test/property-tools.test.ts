@@ -53,6 +53,14 @@ describe('the property tools (PEN-377)', () => {
         yaml: 'filters: \'status != "Finished"\'\nviews:\n  - type: table\n    name: Table\n    order: [file.name, status]\n',
       }),
     )['id'] as string;
+    // A base written in a note (PEN-375) is renamed with the rest.
+    const shelf = data(
+      await tool('create_note', {
+        title: 'Shelf',
+        markdown:
+          'Mine:\n\n```base\nfilters: \'status == "Finished"\'\nviews:\n  - type: table\n    name: Done\n    order: [file.name, status]\n```\n',
+      }),
+    )['id'] as string;
 
     const listed = data(await tool('list_properties', {}))['properties'] as {
       name: string;
@@ -72,7 +80,15 @@ describe('the property tools (PEN-377)', () => {
     ]);
 
     const renamed = data(await tool('rename_property', { from: 'status', to: 'stage' }));
-    expect(renamed).toMatchObject({ notes: [dune, piranesi], bases: [base], skipped: [both] });
+    expect(renamed).toMatchObject({
+      notes: [dune, piranesi],
+      bases: [base, shelf],
+      skipped: [both],
+    });
+    const markdown = String(data(await tool('read_note', { id: shelf }))['body']);
+    expect(markdown).toContain('filters: stage == "Finished"');
+    expect(markdown).toContain('- stage');
+    expect(markdown).not.toContain('status');
     expect(data(await tool('read_note', { id: dune }))['properties']).toEqual({
       stage: 'Reading',
       rating: 5,
