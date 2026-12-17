@@ -1,0 +1,165 @@
+/**
+ * Templates and Note Composer in the editor (PEN-363, PEN-373): a template put in at the caret,
+ * what Extract takes and leaves behind, and Outgoing Links' Link for unlinked mentions. Each is
+ * one transaction, so one undo step.
+ */
+import { parseMarkdown, serializeMarkdown } from '@penmoss/core';
+import { TextSelection } from '@tiptap/pm/state';
+import { yUndoPluginKey } from '@y/prosemirror';
+import { describe, expect, it } from 'vitest';
+import {
+  countMentions,
+  CURSOR_MARK,
+  extractedBody,
+  extractTarget,
+  insertTemplate,
+  linkMentions,
+  replaceExtracted,
+} from '../src/composer';
+import { markdownOf as clipboardMarkdown } from './support/clipboard';
+import { openEditor } from './support/editor';
+
+const json = (markdown: string) =>
+  (parseMarkdown(markdown) as unknown as { doc: { toJSON(): { content: [] } } }).doc.toJSON();
+
+function open(markdown: string) {
+  const collab = openEditor(json(markdown).content);
+  // What was there is a step of its own: undo takes back only what the test does.
+  yUndoPluginKey.getState(collab.editor.state)?.undoManager.stopCapturing();
+  return collab;
+}
+
+type Collab = ReturnType<typeof open>;
+
+/** Puts the caret just after `text`'s first character, or selects `text` whole. */
+function at(collab: Collab, text: string, select = false) {
+  const { state } = collab.editor.view;
+  let found = -1;
+  state.doc.descendants((node, pos) => {
+    if (found === -1 && node.isText && node.text?.includes(text)) {
+      found = pos + node.text.indexOf(text);
+    }
+  });
+  if (found === -1) throw new Error(`no ${text}`);
+  const selection = select
+    ? TextSelection.create(state.doc, found, found + text.length)
+    : TextSelection.create(state.doc, found + 1);
+  collab.editor.view.dispatch(state.tr.setSelection(selection));
+}
+
+const markdownOf = (collab: Collab) => clipboardMarkdown(collab);
+const canon = (markdown: string) => serializeMarkdown(parseMarkdown(markdown));
+
+describe('Insert Template (PEN-363)', () => {
+  it('puts the template in at the caret, its first paragraph joining the line', async () => {
+    const collab = open('Before\n\nAfter');
+    at(collab, 'Before');
+    collab.editor.view.dispatch(
+      collab.editor.state.tr.setSelection(TextSelection.create(collab.editor.state.doc, 7)),
+    );
+    expect(insertTemplate(collab.editor, json('with template\n\n## Agenda'))).toBe(true);
+    expect(await markdownOf(collab)).toBe(canon('Beforewith template\n\n## Agenda\n\nAfter'));
+  });
+
+  it('puts the caret where {{cursor}} was and leaves no mark behind', async () => {
+    const collab = open('Start');
+    collab.editor.view.dispatch(
+      collab.editor.state.tr.setSelection(TextSelection.create(collab.editor.state.doc, 6)),
+    );
+    insertTemplate(collab.editor, json(`\n\n## Notes\n\n- ${CURSOR_MARK}\n- Second`));
+    expect(await markdownOf(collab)).not.toContain(CURSOR_MARK);
+    const { $from } = collab.editor.state.selection;
+    expect($from.parent.type.name).toBe('paragraph');
+    expect($from.node($from.depth - 1).type.name).toBe('listItem');
+    expect($from.parent.textContent).toBe('');
+  });
+
+  it('is one undo step', async () => {
+    const collab = open('Text');
+    insertTemplate(collab.editor, json('More'));
+    collab.undo();
+    expect(await markdownOf(collab)).toBe(canon('Text'));
+  });
+});
+
+describe('Extract to New Note (PEN-373)', () => {
+  it('takes the selection, titled by its first line', () => {
+    const collab = open('Keep\n\nMove this line\n\nAnd this\n\nKeep too');
+    const { state } = collab.editor;
+    let from = 0;
+    let to = 0;
+    state.doc.descendants((node, pos) => {
+      if (node.isText && node.text === 'Move this line') from = pos;
+      if (node.isText && node.text === 'And this') to = pos + node.nodeSize;
+    });
+    collab.editor.view.dispatch(state.tr.setSelection(TextSelection.create(state.doc, from, to)));
+    const target = extractTarget(collab.editor.state)!;
+    expect(target).toMatchObject({ kind: 'selection', title: 'Move this line' });
+    const body = extractedBody(collab.editor.state, target) as { content: { type: string }[] };
+    expect(body.content.map((node) => node.type)).toEqual(['paragraph', 'paragraph']);
+  });
+
+  it('takes the heading’s section with no selection, up to the next heading of its level', () => {
+    const collab = open('# Top\n\n## Retries\n\nBack off\n\n### Detail\n\nMore\n\n## Next\n\nLater');
+    at(collab, 'Back off');
+    const target = extractTarget(collab.editor.state)!;
+    expect(target).toMatchObject({ kind: 'section', title: 'Retries' });
+    expect(collab.editor.state.doc.textBetween(target.from, target.to, '|')).toBe(
+      'Retries|Back off|Detail|More',
+    );
+  });
+
+  it('has nothing to take above the first heading or in code', () => {
+    const collab = open('No heading here');
+    at(collab, 'heading');
+    expect(extractTarget(collab.editor.state)).toBeNull();
+    const code = open('```\ncode here\n```');
+    at(code, 'code', true);
+    expect(extractTarget(code.editor.state)).toBeNull();
+  });
+
+  it('leaves a link, an embed or nothing in its place, as one undo step', async () => {
+    const note = { id: '01NEW', title: 'Retries' };
+    const linked = open('Intro\n\n## Retries\n\nBack off\n\n## Next');
+    at(linked, 'Back off');
+    replaceExtracted(linked.editor, extractTarget(linked.editor.state)!, note, 'link');
+    expect(await markdownOf(linked)).toBe(canon('Intro\n\n[[Retries]]\n\n## Next'));
+    linked.undo();
+    expect(await markdownOf(linked)).toBe(canon('Intro\n\n## Retries\n\nBack off\n\n## Next'));
+
+    const embedded = open('Intro\n\n## Retries\n\nBack off');
+    at(embedded, 'Back off');
+    replaceExtracted(embedded.editor, extractTarget(embedded.editor.state)!, note, 'embed');
+    expect(await markdownOf(embedded)).toBe(canon('Intro\n\n![[Retries]]'));
+
+    const words = open('Say the long part here');
+    at(words, 'long part', true);
+    replaceExtracted(words.editor, extractTarget(words.editor.state)!, note, 'link');
+    expect(await markdownOf(words)).toBe(canon('Say the [[Retries]] here'));
+
+    const gone = open('Keep\n\nDrop me');
+    at(gone, 'Drop me', true);
+    replaceExtracted(gone.editor, extractTarget(gone.editor.state)!, note, 'nothing');
+    expect((await markdownOf(gone)).trim()).toBe('Keep');
+  });
+});
+
+describe('Outgoing Links: Link (PEN-373)', () => {
+  const sync = { id: '01SYNC', title: 'Sync Design', names: ['sync plan'] };
+
+  it('counts and links every whole-word mention, keeping other spellings as the alias', async () => {
+    const collab = open(
+      'Read sync design first. The Sync Design and the Sync Plan.\n\nNot syncdesign or `Sync Design`.',
+    );
+    expect(countMentions(collab.editor.state.doc, sync)).toBe(3);
+    expect(linkMentions(collab.editor, sync)).toBe(3);
+    expect(await markdownOf(collab)).toBe(
+      canon(
+        'Read [[Sync Design|sync design]] first. The [[Sync Design]] and the [[Sync Design|Sync Plan]].\n\nNot syncdesign or `Sync Design`.',
+      ),
+    );
+    expect(countMentions(collab.editor.state.doc, sync)).toBe(0);
+    collab.undo();
+    expect(countMentions(collab.editor.state.doc, sync)).toBe(3);
+  });
+});

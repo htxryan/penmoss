@@ -73,3 +73,17 @@ export {
   type BaseLayoutMount,
   type ShownBaseEmbed,
 } from './extensions/base-embed';
+// Templates and Note Composer (PEN-363, PEN-373): insert a template, extract, link mentions.
+export {
+  bodySlice,
+  countMentions,
+  CURSOR_MARK,
+  extractedBody,
+  extractTarget,
+  insertTemplate,
+  linkMentions,
+  replaceExtracted,
+  type ExtractTarget,
+  type LeaveBehind,
+  type MentionTarget,
+} from './composer';

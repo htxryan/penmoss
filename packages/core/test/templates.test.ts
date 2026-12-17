@@ -5,6 +5,8 @@ import {
   filterTemplates,
   fillNoteTemplate,
   findTemplate,
+  folderPathOf,
+  templatesIn,
   formatMoment,
   newNoteTitle,
   sortTemplates,
@@ -112,5 +114,34 @@ describe('clockIn', () => {
     expect(chicago.date.toString()).toBe('2026-12-17');
     expect([chicago.hour, chicago.minute, chicago.second]).toEqual([20, 30, 15]);
     expect(clockIn('Europe/London', at).date.toString()).toBe('2026-12-18');
+  });
+});
+
+describe('templatesIn', () => {
+  const folders = [
+    { id: 'T', name: 'Templates', parentId: null },
+    { id: 'W', name: 'Work', parentId: 'T' },
+    { id: 'M', name: 'Meetings', parentId: 'W' },
+    { id: 'O', name: 'Other', parentId: null },
+  ];
+  const notes = [
+    { id: 'n1', folderId: 'T' },
+    { id: 'n2', folderId: 'M' },
+    { id: 'n3', folderId: 'O' },
+    { id: 'n4', folderId: null },
+    { id: 'base', folderId: 'T' },
+  ];
+  const titles: Record<string, string> = { n1: 'Bug', n2: 'Stand-Up', n3: 'Not One', n4: 'Top' };
+
+  it('lists the folder’s notes and its subfolders’, by path, skipping what isn’t a note', () => {
+    expect(templatesIn('T', folders, notes, (id) => titles[id] ?? null)).toEqual([
+      { id: 'n1', title: 'Bug', folder: '' },
+      { id: 'n2', title: 'Stand-Up', folder: 'Work/Meetings' },
+    ]);
+  });
+
+  it('writes a folder’s path', () => {
+    expect(folderPathOf('M', folders)).toBe('Templates/Work/Meetings');
+    expect(folderPathOf('gone', folders)).toBeNull();
   });
 });

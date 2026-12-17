@@ -229,3 +229,68 @@ export function findTemplate<T extends TemplateEntry>(
   );
   return byTitle.length === 1 ? byTitle[0]! : null;
 }
+
+/** A folder as the workspace keeps it (`FolderRecord`'s parts a template list needs). */
+export interface TemplateFolder {
+  readonly id: string;
+  readonly name: string;
+  readonly parentId: string | null;
+}
+
+/** A note's place, as the workspace registry keeps it. */
+export interface TemplatePlace {
+  readonly id: string;
+  readonly folderId: string | null;
+}
+
+/** A folder's path from the top (`Work/Meetings`), or null when it isn't there. */
+export function folderPathOf(folderId: string, folders: readonly TemplateFolder[]): string | null {
+  const byId = new Map(folders.map((folder) => [folder.id, folder]));
+  const names: string[] = [];
+  const seen = new Set<string>();
+  for (let at = byId.get(folderId); at; at = at.parentId ? byId.get(at.parentId) : undefined) {
+    if (seen.has(at.id)) return null;
+    seen.add(at.id);
+    names.unshift(at.name);
+  }
+  return names.length > 0 ? names.join('/') : null;
+}
+
+/**
+ * Every template in the Templates folder and its subfolders, sorted: each note there that
+ * `titleOf` knows (a note, not a base or a plugin's item, and not in Trash).
+ */
+export function templatesIn(
+  folderId: string,
+  folders: readonly TemplateFolder[],
+  notes: readonly TemplatePlace[],
+  titleOf: (noteId: string) => string | null,
+): TemplateEntry[] {
+  const children = new Map<string, TemplateFolder[]>();
+  for (const folder of folders) {
+    if (!folder.parentId) continue;
+    const list = children.get(folder.parentId) ?? [];
+    list.push(folder);
+    children.set(folder.parentId, list);
+  }
+  // Each folder under the Templates folder, with its path below it.
+  const below = new Map<string, string>([[folderId, '']]);
+  const queue = [folderId];
+  while (queue.length > 0) {
+    const at = queue.shift()!;
+    for (const child of children.get(at) ?? []) {
+      if (below.has(child.id)) continue;
+      const parent = below.get(at)!;
+      below.set(child.id, parent ? `${parent}/${child.name}` : child.name);
+      queue.push(child.id);
+    }
+  }
+  const out: TemplateEntry[] = [];
+  for (const note of notes) {
+    if (note.folderId === null || !below.has(note.folderId)) continue;
+    const title = titleOf(note.id);
+    if (title === null) continue;
+    out.push({ id: note.id, title, folder: below.get(note.folderId)! });
+  }
+  return sortTemplates(out);
+}
