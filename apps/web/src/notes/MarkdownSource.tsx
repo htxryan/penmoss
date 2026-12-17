@@ -7,6 +7,7 @@
  */
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { splitFrontmatter } from '@penmoss/core/frontmatter-fence';
+import { sourceFindTarget, type FindTarget } from '@penmoss/editor';
 
 /** How long a pause in typing is before the body is applied to the note. */
 const APPLY_AFTER_MS = 400;
@@ -15,12 +16,15 @@ export function MarkdownSource({
   markdown,
   editable,
   onEdit,
+  onFindTarget,
 }: {
   markdown: string;
   /** False for a note that cannot be edited here: a version, or one in Trash. */
   editable: boolean;
   /** Applies an edited body to the note. */
   onEdit: (body: string) => void;
+  /** Given what Find and Replace searches here (PEN-360), and null when it goes. */
+  onFindTarget?: ((target: FindTarget | null) => void) | undefined;
 }) {
   // The frontmatter is read-only; the body is edited (Quanta feedback 3, item 4; A1133).
   const { frontmatter, body } = splitFrontmatter(markdown);
@@ -33,6 +37,19 @@ export function MarkdownSource({
   useLayoutEffect(() => {
     onEditRef.current = onEdit;
   });
+
+  // Find and Replace searches the body's text, and a replace applies as typing does.
+  useEffect(() => {
+    if (!onFindTarget) return;
+    onFindTarget(
+      sourceFindTarget(
+        () => bodyRef.current,
+        (text) => onEditRef.current(text),
+        editable,
+      ),
+    );
+    return () => onFindTarget(null);
+  }, [onFindTarget, editable]);
 
   // React does not own the body's text: it is set here, and not while the person types in it.
   useEffect(() => {

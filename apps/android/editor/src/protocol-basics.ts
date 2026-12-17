@@ -52,6 +52,9 @@ export const FORMAT_COMMANDS = [
   'previousCell',
   'addRow',
   'addColumn',
+  // PEN-361: the note's ⋮ menu's Fold All and Unfold All.
+  'foldAll',
+  'unfoldAll',
 ] as const;
 
 export type FormatCommand = (typeof FORMAT_COMMANDS)[number];

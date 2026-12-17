@@ -266,12 +266,140 @@
   outline-offset: -2px;
 }
 
+/* A toggle on (the column's alignment, PEN-364), and a move that can't go further. */
+.pm-table-toolbar button[aria-pressed='true'] {
+  background: var(--pm-hover);
+  color: var(--pm-accent);
+}
+
+.pm-table-toolbar button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
 .pm-table-separator {
   flex: none;
   width: 1px;
   height: 1rem;
   margin: 0 0.2rem;
   background: var(--pm-border);
+}
+
+/*
+ * Grips (PEN-364), while the selection is in the table: each body row's at its left, each
+ * column's in a strip above it, and each header cell's right edge to resize. They take no space
+ * in the flow; the toolbar sits above the column strip. Touch makes them 44 px targets.
+ */
+.note-body .pm-table {
+  --pm-table-grip: 0.75rem;
+  --pm-table-grip-hit: 0.75rem;
+}
+
+.pm-table-grips {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.pm-table-grip {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
+}
+
+.pm-table-grip::after {
+  position: absolute;
+  background: var(--pm-muted);
+  content: '';
+}
+
+.pm-table-grip:hover::after {
+  background: var(--pm-accent);
+}
+
+.pm-table-grip-row {
+  left: calc(-1 * var(--pm-table-grip-hit) - 0.15rem);
+  width: var(--pm-table-grip-hit);
+}
+
+.pm-table-grip-row::after {
+  top: 25%;
+  right: 0.2rem;
+  bottom: 25%;
+  width: 0.25rem;
+}
+
+.pm-table-grip-column {
+  height: var(--pm-table-grip-hit);
+  transform: translateY(calc(-100% - 0.15rem));
+}
+
+.pm-table-grip-column::after {
+  right: 25%;
+  bottom: 0.2rem;
+  left: 25%;
+  height: 0.25rem;
+}
+
+.pm-table-grip-resize {
+  width: 0.6rem;
+  transform: translate(-50%, calc(-1 * var(--pm-table-grip-hit) - 0.15rem));
+  padding-top: calc(var(--pm-table-grip-hit) + 0.15rem);
+  box-sizing: content-box;
+  cursor: col-resize;
+}
+
+.pm-table-grip-resize::after {
+  top: 0;
+  bottom: 0;
+  left: calc(50% - 1px);
+  width: 2px;
+  background: transparent;
+}
+
+.pm-table-grip-resize:hover::after {
+  background: var(--pm-accent);
+}
+
+.pm-table-drop {
+  position: absolute;
+  background: var(--pm-accent);
+  pointer-events: none;
+}
+
+.pm-table-drop[data-kind='row'] {
+  height: 2px;
+  transform: translateY(-1px);
+}
+
+.pm-table-drop[data-kind='column'] {
+  width: 2px;
+  transform: translateX(-1px);
+}
+
+/* The toolbar sits above the column grips' strip. */
+.note-body .pm-table.pm-table-active > .pm-table-toolbar {
+  bottom: calc(100% + var(--pm-table-grip-hit) + 0.4rem);
+}
+
+.note-body .ProseMirror > .pm-table.pm-table-active:first-child > .pm-table-toolbar {
+  bottom: auto;
+}
+
+@media (hover: none) {
+  .note-body .pm-table {
+    --pm-table-grip-hit: 2.75rem;
+  }
+
+  .pm-table-grip-resize {
+    width: 2.75rem;
+  }
 }
 
 /* The grid fills the column inside a rounded frame, after the prototype's table. */
@@ -1081,6 +1209,162 @@
 @media (hover: none) {
   .pm-drag-handle {
     display: none;
+  }
+}
+
+/*
+ * Folding (PEN-361): a chevron beside a heading or a list item with something to hide, shown on
+ * hover (always on touch) and while folded, an ellipsis after a folded line, and the hidden
+ * blocks. A heading's chevron, and a top-level item's, sit in the note's gutter, left of any
+ * symbols (A1680); a nested item's sits beside its marker. Sizes follow the symbols' (the
+ * chevron is a symbol-sized glyph), so they scale with Note Font Size.
+ */
+.pm-fold-toggle {
+  /* How far left of its line's text the chevron sits, in its own (symbol-sized) em. */
+  --pm-fold-shift: var(--pm-note-symbol-gutter-gap);
+
+  position: absolute;
+  z-index: 4;
+  display: inline-grid;
+  place-items: center;
+  width: var(--pm-note-symbol-slot);
+  height: 1lh;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--pm-muted);
+  font-size: var(--pm-note-symbol-size);
+  line-height: var(--pm-note-symbol-leading);
+  cursor: pointer;
+  opacity: 0;
+  transform: translateX(calc(-100% - var(--pm-fold-shift)));
+  transition: opacity var(--pm-fast) var(--pm-ease);
+  user-select: none;
+}
+
+.pm-fold-toggle::before {
+  content: '';
+  width: 0;
+  height: 0;
+  border-top: 0.3em solid transparent;
+  border-bottom: 0.3em solid transparent;
+  border-left: 0.42em solid currentColor;
+  transform: rotate(90deg);
+  transition: transform var(--pm-fast) var(--pm-ease);
+}
+
+.pm-fold-toggle[aria-expanded='false']::before {
+  transform: none;
+}
+
+.pm-fold-toggle:hover {
+  background: var(--pm-hover);
+  color: var(--pm-fg);
+}
+
+.pm-fold-toggle:focus-visible {
+  outline: 2px solid var(--pm-focus);
+  opacity: 1;
+}
+
+/* In the gutter: left of the widest symbol stack the note keeps room for. */
+.pm-fold-toggle[data-gutter] {
+  --pm-fold-shift: calc(
+    var(--pm-symbol-slots, 0) * var(--pm-note-symbol-slot) + var(--pm-note-symbol-gutter-gap)
+  );
+}
+
+/* A top-level item's text starts past its list's indent (`.note-body ul`: 1.5em of note text). */
+.pm-fold-toggle[data-gutter][data-list='bulletList'],
+.pm-fold-toggle[data-gutter][data-list='orderedList'] {
+  --pm-fold-shift: calc(
+    1.5em / 0.9 + var(--pm-symbol-slots, 0) * var(--pm-note-symbol-slot) +
+      var(--pm-note-symbol-gutter-gap)
+  );
+}
+
+.pm-fold-toggle[data-gutter][data-list='taskList'] {
+  --pm-fold-shift: calc(
+    1.65em / 0.9 + var(--pm-symbol-slots, 0) * var(--pm-note-symbol-slot) +
+      var(--pm-note-symbol-gutter-gap)
+  );
+}
+
+/* A nested item's chevron sits just left of its bullet, number or checkbox. */
+.pm-fold-toggle:not([data-gutter])[data-list='bulletList'] {
+  --pm-fold-shift: 1.25em;
+}
+
+.pm-fold-toggle:not([data-gutter])[data-list='orderedList'] {
+  --pm-fold-shift: 1.9em;
+}
+
+.pm-fold-toggle:not([data-gutter])[data-list='taskList'] {
+  --pm-fold-shift: 1.7em;
+}
+
+.note-body :is(h1, h2, h3, h4, h5, h6):hover > .pm-fold-toggle,
+.note-body li > :first-child:hover > .pm-fold-toggle,
+.note-body li > div > :first-child:hover > .pm-fold-toggle,
+.note-body .pm-fold-closed > .pm-fold-toggle,
+.note-body .pm-fold-closed > :first-child > .pm-fold-toggle,
+.note-body .pm-fold-closed > div > :first-child > .pm-fold-toggle {
+  opacity: 1;
+}
+
+.pm-fold-ellipsis {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.6em;
+  height: 1.15em;
+  margin-inline-start: 0.4em;
+  padding: 0 0.3em;
+  border: 0;
+  border-radius: 0;
+  background: var(--pm-active);
+  color: var(--pm-muted);
+  font-size: var(--pm-note-symbol-size);
+  font-weight: var(--pm-weight-regular);
+  line-height: var(--pm-leading-none);
+  vertical-align: middle;
+  cursor: pointer;
+  user-select: none;
+}
+
+.pm-fold-ellipsis:hover {
+  background: var(--pm-hover);
+  color: var(--pm-fg);
+}
+
+/*
+ * What a fold hides: a folded heading's section, a folded item's nested content. Above the note's
+ * own block rules (note.css's `flow-root` per top-level block), which name the blocks they style.
+ */
+.note-body .ProseMirror > .pm-fold-hidden.pm-fold-hidden,
+.note-body li.pm-fold-closed:not([data-checked]) > :not(:first-child),
+.note-body li.pm-fold-closed[data-checked] > div > :not(:first-child) {
+  display: none;
+}
+
+/* No hover on touch screens: the chevrons stay in sight, quieter, with a finger-sized target. */
+@media (hover: none) {
+  .pm-fold-toggle {
+    opacity: 0.55;
+  }
+
+  .pm-fold-toggle::after {
+    position: absolute;
+    /* About 44 px square (pm-hit) around the glyph. */
+    inset: -0.55em -0.95em;
+    content: '';
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pm-fold-toggle,
+  .pm-fold-toggle::before {
+    transition: none;
   }
 }
 

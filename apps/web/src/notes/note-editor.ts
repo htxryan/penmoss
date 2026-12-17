@@ -8,6 +8,7 @@
 import {
   createCollabEditor,
   noteExtensions,
+  storedTableWidths,
   UnsupportedContentError,
   type CollabEditor,
   type FileServices,
@@ -299,6 +300,8 @@ export function useNoteEditor({
               // A right-click with nothing selected opens the block menu there (Mac and web).
               blockContextMenu: true,
               foldState: localFoldState(id, deviceStorage()),
+              // Column widths (PEN-364): this device's, never the note's.
+              tableWidths: storedTableWidths(id, deviceStorage()),
               links,
               // Line symbols (T44): the synced list, Settings → Symbols, and each slot's keys.
               symbols,

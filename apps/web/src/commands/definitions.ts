@@ -112,6 +112,14 @@ const APP_COMMANDS: readonly CommandDefinition[] = [
   // PEN-208 T5 (A1759): a vault's notes into a folder named after it.
   global('app.importObsidian', 'Import Obsidian Vault…', 'Note'),
   global('note.toggleSource', 'Toggle Markdown Source', 'Note', ['Mod+Shift+M']),
+  // PEN-360: Find and Replace in the open note. ⌘F is a command's own default, so A90 lets it
+  // be one; outside a note nothing answers it and the browser's find runs. ⌘⌥F as in Obsidian,
+  // Ctrl+H elsewhere; ⌘G as every Mac app (F3 elsewhere). Find Previous is ⌘⌥G, since ⇧⌘G
+  // has long been Graph's (T17); Shift+F3 elsewhere. Shift+Enter in the bar steps back too.
+  global('note.find', 'Find in Note', 'Note', ['Mod+F']),
+  global('note.findReplace', 'Find and Replace', 'Note', [applePlatformOr('Mod+Alt+F', 'Mod+H')]),
+  global('note.findNext', 'Find Next', 'Note', [applePlatformOr('Mod+G', 'F3')]),
+  global('note.findPrevious', 'Find Previous', 'Note', [applePlatformOr('Mod+Alt+G', 'Shift+F3')]),
   global('note.delete', 'Move to Trash', 'Note'),
   // T39. A note into another folder without dragging it (keyboard, phone); no default key.
   global('note.move', 'Move to Folder…', 'Note'),

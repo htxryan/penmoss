@@ -232,6 +232,16 @@ class DragHandleView implements PluginView {
         if (clip) left = Math.max(left, clip.getBoundingClientRect().left - origin.left);
       }
     }
+    // A fold chevron in the gutter (PEN-361) keeps its place too: the handle goes left of it.
+    const fold = dom.querySelector<HTMLElement>('.pm-fold-toggle[data-gutter]');
+    if (fold) {
+      const box = fold.getBoundingClientRect();
+      if (box.width > 0 && box.top < rect.top + Math.max(line, 24)) {
+        left = Math.min(left, box.left - origin.left - 24);
+        const clip = clipOf(this.view.dom);
+        if (clip) left = Math.max(left, clip.getBoundingClientRect().left - origin.left);
+      }
+    }
     this.handle.style.left = `${left}px`;
     this.handle.dataset['block'] = dom.nodeName.toLowerCase();
   }

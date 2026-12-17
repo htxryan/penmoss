@@ -27,7 +27,7 @@ import app.penmoss.ui.open
 // The note's ⋮ menu.
 /**
  * The note's ⋮ menu (T51, A937), in the web's groups with the phone's own tools: the panel's
- * tabs and Markdown source; the copies (with Copy Agent Reference, T52 item 4); Find in Note and Word Count; then Pin to Quick Access,
+ * tabs and Markdown source; the copies (with Copy Agent Reference, T52 item 4); Find in Note, Find and Replace, Fold All, Unfold All and Word Count; then Pin to Quick Access,
  * Move to Folder… and Move to Trash, last as on the web (T39 pass 3, A890). Tags are in the
  * Metadata tab and Send Feedback in Home's ⋮ and Settings → About.
  */
@@ -43,6 +43,9 @@ internal fun NoteMenu(
     onSource: (Boolean) -> Unit = {},
     onCopy: (CopyFormat) -> Unit = {},
     onFind: () -> Unit = {},
+    onFindReplace: () -> Unit = {},
+    onFoldAll: () -> Unit = {},
+    onUnfoldAll: () -> Unit = {},
     onCount: () -> Unit = {},
     /** Whether the note is in Quick Access (T51, A946); none offered when null (a git notebook's note). */
     pinned: Boolean? = null,
@@ -93,6 +96,9 @@ internal fun NoteMenu(
             }
             HorizontalDivider()
             NoteMenuItem("Find in Note", "noteFind", ready, close, event = "note.menu.find", action = onFind)
+            NoteMenuItem("Find and Replace", "noteFindReplace", ready, close, event = "note.menu.find-replace", action = onFindReplace)
+            NoteMenuItem("Fold All", "noteFoldAll", ready, close, event = "note.menu.fold-all", action = onFoldAll)
+            NoteMenuItem("Unfold All", "noteUnfoldAll", ready, close, event = "note.menu.unfold-all", action = onUnfoldAll)
             NoteMenuItem("Word Count", "noteWordCount", ready, close, event = "note.menu.word-count", action = onCount)
             HorizontalDivider()
             if (pinned != null) {

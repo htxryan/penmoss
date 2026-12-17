@@ -4,11 +4,14 @@ import {
   COMMENT_ADD_EVENT,
   COMMENT_OPEN_EVENT,
   copyText,
+  editorFindTarget,
+  revealPosition,
   revealThread,
   selectionAnchor,
   showCommentThreads,
   showPendingComment,
   type BackspaceIntoTitleDetail,
+  type FindTarget,
 } from '@penmoss/editor';
 import { findHeading } from '@penmoss/core/line-symbols';
 import {
@@ -40,6 +43,7 @@ import { useNoteList, useNotes } from './hooks';
 import { useDirectory } from './directory-hooks';
 import { markdownDoc, noteMarkdown } from './markdown';
 import { MarkdownSource } from './MarkdownSource';
+import { FindBar, type FindBarRequest } from './FindBar';
 import { noteOpened } from './recent';
 import { pastedTitle } from '@penmoss/model/title';
 import { caretOnLastLine, fitHeight, isLineBreak } from './title-field';
@@ -343,6 +347,8 @@ export function NoteView({
     );
     if (index < 0) return;
     const found = headings[index]!.offset;
+    // A heading in a folded section shows first (PEN-361): its folds open.
+    revealPosition(collab.editor.view, found + 1);
     const dom = collab.editor.view.nodeDOM(found);
     if (!(dom instanceof HTMLElement)) return;
     dom.scrollIntoView({ block: 'start' });
@@ -518,6 +524,59 @@ export function NoteView({
     });
   };
 
+  // Find and Replace (PEN-360): the bar under the note's top bar, over the editor or the source.
+  const [findRequest, setFindRequest] = useState<FindBarRequest | null>(null);
+  const [sourceFindTarget, setSourceFindTarget] = useState<FindTarget | null>(null);
+  const editorTarget = useMemo(
+    () => (editor && ready ? editorFindTarget(editor.editor) : null),
+    [editor, ready],
+  );
+  const findTarget = showSource ? sourceFindTarget : editorTarget;
+  const findEditable = editor?.editor.isEditable !== false;
+  /** Opens the bar (or asks it again): the selection's text, when short, is the query. */
+  const openFind = (replace: boolean, step?: 1 | -1) => {
+    const collab = editorRef.current;
+    let query: string | undefined;
+    if (!step && collab && !showSource) {
+      const { from, to } = collab.editor.state.selection;
+      const text = collab.editor.state.doc.textBetween(from, to, '\n');
+      if (text.length > 0 && text.length <= 200 && !text.includes('\n')) query = text;
+    }
+    setFindRequest((was) => ({
+      replace,
+      query,
+      seq: (was?.seq ?? 0) + 1,
+      step,
+      focus: !step || !was,
+    }));
+  };
+  useCommand(
+    'note.find',
+    () => openFind(false),
+    () => findTarget !== null,
+  );
+  useCommand(
+    'note.findReplace',
+    () => openFind(true),
+    () => findTarget !== null && findEditable,
+  );
+  useCommand(
+    'note.findNext',
+    () => openFind(findRequest?.replace ?? false, 1),
+    () => findTarget !== null,
+  );
+  useCommand(
+    'note.findPrevious',
+    () => openFind(findRequest?.replace ?? false, -1),
+    () => findTarget !== null,
+  );
+  // Another note in this view: the bar closes.
+  const [findFor, setFindFor] = useState(id);
+  if (findFor !== id) {
+    setFindFor(id);
+    setFindRequest(null);
+  }
+
   // ⌘⇧M / Ctrl+Shift+M by default (as in the prototype), through the command registry (T20).
   useCommand('note.toggleSource', () => toggleSourceRef.current());
   useCommand('note.delete', onDelete);
@@ -663,6 +722,9 @@ export function NoteView({
         pinned={pinned}
         fullWidth={fullWidth}
       />
+      {findRequest && findTarget && !preview ? (
+        <FindBar target={findTarget} request={findRequest} onClose={() => setFindRequest(null)} />
+      ) : null}
       {error ? (
         <p className="error" role="alert">
           {error}
@@ -701,6 +763,7 @@ export function NoteView({
                 markdown={source ?? ''}
                 editable={editor?.editor.isEditable !== false}
                 onEdit={applySource}
+                onFindTarget={setSourceFindTarget}
               />
             </div>
           ) : null}

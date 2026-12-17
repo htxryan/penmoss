@@ -288,6 +288,20 @@ export type FromEditor =
       readonly query: string;
       readonly items: readonly BlockEntry[];
     }
+  /**
+   * What find has now (PEN-360, ED18), after each change: whether the query is empty, not a valid
+   * pattern or a pattern; how many matches (at most 1,000); the current one, from 0, or -1; and
+   * whether Replace can change what is searched (not the read-only source, nor a locked note).
+   */
+  | {
+      readonly v: 1;
+      readonly type: 'found';
+      readonly noteId: string;
+      readonly pattern: 'empty' | 'invalid' | 'pattern';
+      readonly count: number;
+      readonly current: number;
+      readonly editable: boolean;
+    }
   /** A toggle was opened or closed: every toggle the note remembers, to keep (T40 P8, ED8). */
   | {
       readonly v: 1;

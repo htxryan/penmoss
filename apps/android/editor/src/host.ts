@@ -242,6 +242,12 @@ export class EditorHost extends HostNoteActions {
       case 'blocks':
         this.blocks(message.noteId, message.purpose, message.query);
         return;
+      case 'find':
+      case 'findStep':
+      case 'findReplace':
+      case 'findClose':
+        this.finder.handle(message);
+        return;
       case 'insert':
         this.insertBlock(message.noteId, message.item);
         return;

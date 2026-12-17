@@ -38,6 +38,8 @@ import type { AttributeSpec, MarkSpec, NodeSpec } from '@tiptap/pm/model';
 import { BlockMove } from './extensions/drag-handle';
 import { Callout, memoryFoldState, type FoldState } from './extensions/callout';
 import { ChecklistShortcut } from './extensions/checklist';
+import { Folding } from './extensions/fold';
+import { Find } from './extensions/find';
 import { ListJoin } from './extensions/list-join';
 import { TitleArrowUp, TitleHandoff } from './extensions/title-handoff';
 import { blockTypeKey } from './block-keys';
@@ -45,6 +47,7 @@ import { CodeHighlight, PenmossCodeBlock } from './extensions/code-block';
 import { HiddenContent } from './extensions/hidden-content';
 import { BlockMath, InlineMath } from './extensions/math';
 import { PenmossTable, PenmossTableRow, TableShortcuts } from './extensions/table';
+import { memoryTableWidths, type TableWidths } from './extensions/table-widths';
 import { imageExtension, type ImageServices } from './extensions/image';
 import { DrawingExtension, type DrawingServices } from './extensions/drawing';
 import { LinkShortcut } from './extensions/link-shortcut';
@@ -193,8 +196,13 @@ export function alignMark<O, S>(extension: Mark<O, S>, name: MarkName): Mark<O, 
 export interface NoteExtensionsOptions {
   /** Storage and display for pasted and dropped images (T10). */
   readonly images?: ImageServices;
-  /** Where toggles remember being open or closed on this device (T11); in memory by default. */
+  /**
+   * Where toggles, folded headings and folded list items remember being open or closed on this
+   * device (T11, PEN-361); in memory by default.
+   */
   readonly foldState?: FoldState;
+  /** Where this device keeps the note's table column widths (PEN-364); in memory by default. */
+  readonly tableWidths?: TableWidths;
   /** The note's frontmatter for whole-note copies, and a hook for "Copied" notices (T15). */
   readonly clipboard?: Pick<ClipboardOptions, 'note' | 'onCopy'>;
   /** The note registry for wikilinks (T16): titles, completion, creating and opening notes. */
@@ -276,6 +284,8 @@ const codeMetaAttribute = {
  * Paragraph stays the first block (TipTap gives it a high priority).
  */
 export function noteExtensions(options: NoteExtensionsOptions = {}): AnyExtension[] {
+  // One device fold state for toggles, headings and list items (T11, PEN-361).
+  const foldState = options.foldState ?? memoryFoldState();
   return [
     alignMark(
       Link.configure({
@@ -345,8 +355,13 @@ export function noteExtensions(options: NoteExtensionsOptions = {}): AnyExtensio
     alignNode(attachmentExtension(options.files), 'attachment'),
     imageExtension(options.images, options.drawings),
     DrawingExtension.configure({ services: options.drawings }),
-    alignNode(Callout.configure({ foldState: options.foldState ?? memoryFoldState() }), 'callout'),
-    alignNode(PenmossTable, 'table'),
+    alignNode(Callout.configure({ foldState }), 'callout'),
+    Folding.configure({ foldState }),
+    // PEN-360: Find and Replace's matches.
+    Find,
+    alignNode(PenmossTable, 'table').configure({
+      widths: options.tableWidths ?? memoryTableWidths(),
+    }),
     alignNode(PenmossTableRow, 'tableRow'),
     alignNode(withAttributes(TableHeader, alignAttribute), 'tableHeader'),
     alignNode(withAttributes(TableCell, alignAttribute), 'tableCell'),

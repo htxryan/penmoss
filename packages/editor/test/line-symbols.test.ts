@@ -873,9 +873,11 @@ describe('symbols in table cells (T52 item 2)', () => {
     const start = lineStart(view, 0);
     select(view, start);
     expect(caret(view)).toBe(start + 4);
-    // Enter splits no cell (GFM cells are one line), so the caret is not moved into the run.
+    // Enter splits no cell: it goes to the cell below (PEN-364), and the run is untouched.
     press(view, 'Enter');
     expect(texts(view)[0]).toBe('★ ? Plan');
+    expect(view.state.selection.$head.parent.textContent).toBe('Other');
+    select(view, start);
     expect(caret(view)).toBe(start + 4);
     press(view, 'Backspace');
     expect(texts(view)[0]).toBe('★ Plan');

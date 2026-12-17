@@ -395,6 +395,18 @@
     },
     {
       "v": 1,
+      "type": "format",
+      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
+      "command": "foldAll"
+    },
+    {
+      "v": 1,
+      "type": "format",
+      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
+      "command": "unfoldAll"
+    },
+    {
+      "v": 1,
       "type": "copy",
       "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
       "format": "markdown",
@@ -424,6 +436,55 @@
       "type": "source",
       "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
       "on": false
+    },
+    {
+      "v": 1,
+      "type": "find",
+      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
+      "query": "tomato",
+      "matchCase": false,
+      "wholeWord": true,
+      "regex": false
+    },
+    {
+      "v": 1,
+      "type": "find",
+      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
+      "query": "to(m+)ato",
+      "matchCase": true,
+      "wholeWord": false,
+      "regex": true
+    },
+    {
+      "v": 1,
+      "type": "findStep",
+      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
+      "forward": true
+    },
+    {
+      "v": 1,
+      "type": "findStep",
+      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
+      "forward": false
+    },
+    {
+      "v": 1,
+      "type": "findReplace",
+      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
+      "replacement": "pepper",
+      "all": false
+    },
+    {
+      "v": 1,
+      "type": "findReplace",
+      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
+      "replacement": "pa$1er",
+      "all": true
+    },
+    {
+      "v": 1,
+      "type": "findClose",
+      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1"
     },
     {
       "v": 1,
@@ -1182,6 +1243,42 @@
     },
     {
       "v": 1,
+      "type": "found",
+      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
+      "pattern": "pattern",
+      "count": 12,
+      "current": 2,
+      "editable": true
+    },
+    {
+      "v": 1,
+      "type": "found",
+      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
+      "pattern": "pattern",
+      "count": 0,
+      "current": -1,
+      "editable": false
+    },
+    {
+      "v": 1,
+      "type": "found",
+      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
+      "pattern": "invalid",
+      "count": 0,
+      "current": -1,
+      "editable": true
+    },
+    {
+      "v": 1,
+      "type": "found",
+      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
+      "pattern": "empty",
+      "count": 0,
+      "current": -1,
+      "editable": true
+    },
+    {
+      "v": 1,
       "type": "blockDeleted",
       "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
       "label": "List"
@@ -1883,7 +1980,13 @@
     "{\"v\":1,\"type\":\"drawing\",\"action\":\"save\"}",
     "{\"v\":1,\"type\":\"drawing\"}",
     "{\"v\":1,\"type\":\"drawingScene\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"path\":\"notes/abababababababababababababababababababababababababababababababab.excalidraw\",\"data\":null}",
-    "{\"v\":1,\"type\":\"drawingScene\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"path\":\"attachments/abababababababababababababababababababababababababababababababab.excalidraw\",\"data\":3}"
+    "{\"v\":1,\"type\":\"drawingScene\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"path\":\"attachments/abababababababababababababababababababababababababababababababab.excalidraw\",\"data\":3}",
+    "{\"v\":1,\"type\":\"find\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"query\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"matchCase\":false,\"wholeWord\":false,\"regex\":false}",
+    "{\"v\":1,\"type\":\"find\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"query\":\"tomato\",\"matchCase\":\"no\",\"wholeWord\":false,\"regex\":false}",
+    "{\"v\":1,\"type\":\"find\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"query\":\"tomato\"}",
+    "{\"v\":1,\"type\":\"findStep\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\"}",
+    "{\"v\":1,\"type\":\"findReplace\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"replacement\":\"pepper\"}",
+    "{\"v\":1,\"type\":\"findReplace\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"replacement\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"all\":false}"
   ],
   "invalidFromEditor": [
     "{\"v\":1,\"type\":\"drawing\",\"title\":\"New Excalidraw Diagram\"}",
@@ -1961,6 +2064,12 @@
     "{\"v\":1,\"type\":\"drawing\",\"title\":\"\"}",
     "{\"v\":1,\"type\":\"drawing\",\"title\":true}",
     "{\"v\":1,\"type\":\"drawingScene\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"path\":\"attachments/abababababababababababababababababababababababababababababababab.Excalidraw\"}",
-    "{\"v\":1,\"type\":\"commentDraft\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"quote\":\"\",\"kind\":\"range\",\"place\":7}"
+    "{\"v\":1,\"type\":\"commentDraft\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"quote\":\"\",\"kind\":\"range\",\"place\":7}",
+    "{\"v\":1,\"type\":\"found\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"pattern\":\"glob\",\"count\":0,\"current\":-1,\"editable\":true}",
+    "{\"v\":1,\"type\":\"found\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"pattern\":\"pattern\",\"count\":-1,\"current\":-1,\"editable\":true}",
+    "{\"v\":1,\"type\":\"found\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"pattern\":\"pattern\",\"count\":3,\"current\":3,\"editable\":true}",
+    "{\"v\":1,\"type\":\"found\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"pattern\":\"pattern\",\"count\":3,\"current\":-2,\"editable\":true}",
+    "{\"v\":1,\"type\":\"found\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"pattern\":\"pattern\",\"count\":1001,\"current\":0,\"editable\":true}",
+    "{\"v\":1,\"type\":\"found\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"pattern\":\"pattern\",\"count\":3,\"current\":0}"
   ]
 }

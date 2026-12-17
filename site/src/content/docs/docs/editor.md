@@ -1,6 +1,6 @@
 ---
 title: The Editor
-description: Markdown shortcuts, callouts, pictures, embedded notes and line symbols.
+description: Markdown shortcuts, callouts, folding, tables, find and replace, pictures, embedded notes and line symbols.
 ---
 
 Type `/` for the slash menu of every block.
@@ -25,6 +25,18 @@ Type `/` for the slash menu of every block.
 
 - **Callouts:** `> [!note] Title`, with a type such as `tip`, `warning` or `danger`.
 - **Toggles:** a callout that folds: `> [!note]-` starts folded, `> [!note]+` open.
+- **Folding:** the chevron beside a heading, or a list item with items under it, folds it. **Fold All** and **Unfold All** are in the note's ⋯ menu. Folds are kept on this device.
+
+## Tables
+
+- Enter goes to the cell below, adding a row after the last; Shift+Enter starts a new line in the cell.
+- Drag a row's grip, at its left, or a column's, above it, to move it, or use the table's toolbar. The header row stays first.
+- **Align Left**, **Align Centre** and **Align Right** in the toolbar align a column.
+- Drag a header cell's right edge to widen its column, and double-click it to reset. Widths are kept on this device only.
+
+## Find and Replace
+
+**Find in Note** (⌘F) searches the open note, and **Find and Replace** (⌘⌥F) replaces what it finds. **Find Options** turns on Match Case, Whole Word or Regular Expression; with a regular expression, `$1` in the replacement is the first group.
 
 ## Pictures and files
 

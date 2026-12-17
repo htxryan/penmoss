@@ -49,7 +49,7 @@ class NoteMenuTest {
             listOf(
                 "View Metadata", "Comments3", "Version History", "Local Graph", "Markdown Source",
                 "Copy Note as Markdown", "Copy Note as Rich Text",
-                "Find in Note", "Word Count",
+                "Find in Note", "Find and Replace", "Fold All", "Unfold All", "Word Count",
                 "Pin to Quick Access", "Move to Folder…", "Move to Trash",
             ),
             items(),
@@ -103,6 +103,9 @@ class NoteMenuTest {
                     onSource = { events += "source:$it" },
                     onCopy = { copies += it },
                     onFind = { events += "find" },
+                    onFindReplace = { events += "replace" },
+                    onFoldAll = { events += "foldAll" },
+                    onUnfoldAll = { events += "unfoldAll" },
                     onCount = { events += "count" },
                     pinned = pinned,
                     onPin = { events += "pin" },
@@ -120,6 +123,9 @@ class NoteMenuTest {
         compose.onNodeWithText("Copy Note as Markdown").performScrollTo().performClick()
         compose.onNodeWithText("Copy Note as Rich Text").performScrollTo().performClick()
         compose.onNodeWithText("Find in Note").performScrollTo().performClick()
+        compose.onNodeWithText("Find and Replace").performScrollTo().performClick()
+        compose.onNodeWithText("Fold All").performScrollTo().performClick()
+        compose.onNodeWithText("Unfold All").performScrollTo().performClick()
         compose.onNodeWithText("Word Count").performScrollTo().performClick()
         compose.onNodeWithText("Pin to Quick Access").performScrollTo().performClick()
         pinned = true
@@ -127,8 +133,11 @@ class NoteMenuTest {
         compose.onNodeWithTag("noteMove").performScrollTo().performClick()
         compose.onNodeWithTag("noteTrash").performScrollTo().performClick()
         assertEquals(listOf(CopyFormat.MARKDOWN, CopyFormat.RICH), copies)
-        assertEquals(listOf("source:true", "source:false", "find", "count", "pin", "pin", "move", "trash"), events)
-        assertEquals(14, closes)
+        assertEquals(
+            listOf("source:true", "source:false", "find", "replace", "foldAll", "unfoldAll", "count", "pin", "pin", "move", "trash"),
+            events,
+        )
+        assertEquals(17, closes)
     }
 
     /** The editor's tools, Version History and Move to Trash wait for the note to open. */

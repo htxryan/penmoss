@@ -201,6 +201,42 @@
       }
     },
     {
+      "id": "note.find",
+      "title": "Find in Note",
+      "area": "Note",
+      "scope": "global",
+      "android": {
+        "elsewhere": "A note's ⋮ menu: Find in Note, or the command's keys on a hardware keyboard (ED18, PEN-360)"
+      }
+    },
+    {
+      "id": "note.findReplace",
+      "title": "Find and Replace",
+      "area": "Note",
+      "scope": "global",
+      "android": {
+        "elsewhere": "A note's ⋮ menu: Find and Replace, or the command's keys on a hardware keyboard (ED18, PEN-360)"
+      }
+    },
+    {
+      "id": "note.findNext",
+      "title": "Find Next",
+      "area": "Note",
+      "scope": "global",
+      "android": {
+        "elsewhere": "The find bar's Next Match, or the command's keys on a hardware keyboard (ED18, PEN-360)"
+      }
+    },
+    {
+      "id": "note.findPrevious",
+      "title": "Find Previous",
+      "area": "Note",
+      "scope": "global",
+      "android": {
+        "elsewhere": "The find bar's Previous Match, or the command's keys on a hardware keyboard (ED18, PEN-360)"
+      }
+    },
+    {
       "id": "note.delete",
       "title": "Move to Trash",
       "area": "Note",
@@ -1144,6 +1180,38 @@
       "android": {
         "elsewhere": "The note's formatting bar in a table: Add Column (A483)"
       }
+    },
+    {
+      "id": "editor.fold",
+      "title": "Fold",
+      "area": "Editor",
+      "scope": "editor",
+      "android": {
+        "elsewhere": "A heading's or list item's chevron, or the command's keys on a hardware keyboard (PEN-361)"
+      }
+    },
+    {
+      "id": "editor.unfold",
+      "title": "Unfold",
+      "area": "Editor",
+      "scope": "editor",
+      "android": {
+        "elsewhere": "A folded heading's or list item's chevron or …, or the command's keys on a hardware keyboard (PEN-361)"
+      }
+    },
+    {
+      "id": "editor.foldAll",
+      "title": "Fold All",
+      "area": "Editor",
+      "scope": "editor",
+      "android": { "elsewhere": "A note's ⋮ menu: Fold All (PEN-361)" }
+    },
+    {
+      "id": "editor.unfoldAll",
+      "title": "Unfold All",
+      "area": "Editor",
+      "scope": "editor",
+      "android": { "elsewhere": "A note's ⋮ menu: Unfold All (PEN-361)" }
     },
     {
       "id": "editor.symbol1",
