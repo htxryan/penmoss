@@ -1,18 +1,15 @@
-import { useEffect, useRef } from 'react';
 import { DesktopIntegration } from './desktop/DesktopIntegration';
 import { CommandOverlays, CommandsProvider } from './commands/CommandsRoot';
-import { lastOpenedNote, openedNotes } from './notes/recent';
 import { FullWidthCommand, useFullWidth } from './notes/width';
 import { SettingsPage } from './pages/SettingsPage';
 import { NotesShell } from './shell/NotesShell';
-import { navigate, notePath, parseRoute, useLocation, type RouteLocation } from './router';
+import { parseRoute, useLocation, type RouteLocation } from './router';
 import { HistoryCommands } from './shell/HistoryNav';
+import { HomepageCommands, OnLaunch } from './shell/OnLaunch';
 import { TooltipLayer } from './shell/Tooltip';
-import { useEveryOpenNoteList } from './sources/lists';
 import { NoteSourceScope, NoteSourceScopeOr } from './sources/NoteSourceScope';
 import { ToastStack } from './toasts/ToastStack';
 import { NoteWindow } from './window/NoteWindow';
-import { mainTabs } from './tabs/controller';
 import { useLayoutState, useTabsState } from './tabs/hooks';
 import { groupCount } from './tabs/layout';
 import { TabsCommands } from './tabs/TabsCommands';
@@ -56,7 +53,9 @@ export function App({ location }: { location?: RouteLocation | undefined }) {
       {route.name === 'window' ? null : <Workspaces />}
       <FullWidthCommand />
       <LayoutTracking noteWindow={route.name === 'window'} />
-      <ResumeLastNote home={route.name === 'home'} />
+      {/* What a launch opens (PEN-372): On Launch's choice; Last Session by default. */}
+      {route.name === 'window' ? null : <OnLaunch home={route.name === 'home'} />}
+      <HomepageCommands noteId={overlaysNote} main={route.name !== 'window'} />
       {page}
       {/* The palette, the switcher and Move work in the open note's source (A826). */}
       <NoteSourceScopeOr noteId={overlaysNote}>
@@ -85,30 +84,5 @@ function LayoutTracking({ noteWindow }: { noteWindow: boolean }) {
   const layout = useLayoutState();
   useLayoutPart('panes', layout && !noteWindow ? groupCount(layout) : undefined);
   useLayoutPart('stacked', layout && !noteWindow ? layout.stacked.length : undefined);
-  return null;
-}
-
-/**
- * The app opens where it was (it runs only in the Mac app, A1030): launched, or its window
- * reopened, on the home page, it goes to the note this device opened last, once the list has
- * loaded. Only at that start, so "Close the note" still reaches home. Every notebook's notes, as
- * the last one may be in any (T62 item 10). A component of its own, so a change to any note's
- * entry renders only this, never the app (A1788).
- */
-function ResumeLastNote({ home }: { readonly home: boolean }) {
-  const list = useEveryOpenNoteList();
-  // Tabs saved at the last launch open instead (PEN-140, A1496).
-  const resumed = useRef(!home || mainTabs()?.restored === true);
-  useEffect(() => {
-    if (resumed.current) return;
-    if (!home) {
-      resumed.current = true;
-      return;
-    }
-    if (list.length === 0) return;
-    resumed.current = true;
-    const last = lastOpenedNote(list, openedNotes.read());
-    if (last) navigate(notePath(last), { replace: true });
-  }, [list, home]);
   return null;
 }

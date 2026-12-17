@@ -449,6 +449,8 @@ const PATHS = {
       <path d="M3.5 12h17" />
     </>
   ),
+  // The Homepage (PEN-372).
+  home: <path d="M4 11 12 4.5 20 11M6.5 9v10.5h4v-5h3v5h4V9" />,
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof PATHS;

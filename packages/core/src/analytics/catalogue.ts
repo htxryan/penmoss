@@ -380,6 +380,8 @@ export const DIALOG_NAMES: readonly string[] = [
   'propertyOptions',
   // Workspaces… (PEN-374).
   'workspaces',
+  // Choose Homepage, Settings → Note → On Launch (PEN-372).
+  'homepage',
   // Bases (PEN-269): a view's tools, a column's filter, New View, the settings, Delete View….
   'baseFilter',
   'baseColumnFilter',
@@ -904,6 +906,10 @@ export const CLICK_NAMES: readonly string[] = [
   'workspaces.done',
   'workspaces.toast.undo',
   'workspaces.toast.dismiss',
+  // On Launch and the Homepage, Settings → Note (PEN-372).
+  'settings.note.on-launch',
+  'settings.note.homepage-choose',
+  'settings.note.homepage-clear',
   'tabs.sheet.close',
   'tabs.sheet.close-tab',
   'tabs.sheet.open',

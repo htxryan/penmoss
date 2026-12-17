@@ -95,6 +95,8 @@ const APP_COMMANDS: readonly CommandDefinition[] = [
   // T49 (D41, A797): a bug report or feature request to the Penmoss board. No default keys.
   global('app.sendFeedback', 'Send Feedback', 'General'),
   global('app.home', 'Close the Note', 'Navigation'),
+  // PEN-372: the Homepage, this device's chosen note (Settings → Note → On Launch). No keys.
+  global('app.homepage', 'Go to Homepage', 'Navigation'),
   // T41 (A508): the sidebar down to an icon rail. Mod+\\, as Notion's sidebar key.
   global('app.toggleSidebar', 'Collapse or Expand the Sidebar', 'Navigation', ['Mod+\\']),
   // T17. Around the open note when there is one.
@@ -152,6 +154,8 @@ const APP_COMMANDS: readonly CommandDefinition[] = [
   // T51 (A946): the open note in Quick Access (the menu bar icon, the sidebar, Android's Home),
   // or out of it. No default keys.
   global('note.pinQuickAccess', 'Pin or Unpin from Quick Access', 'Note'),
+  // PEN-372: the open note (a base, a page) as this device's Homepage. No default keys.
+  global('note.setHomepage', 'Set as Homepage', 'Note'),
   // T45. Back and Forward in a note window: ⌘[ and ⌘] in the Mac app; in a browser its own
   // keys (the same ones) go back and forward, and the commands leave the keys to it.
   global('window.back', 'Back', 'Navigation', [applePlatformOr('Mod+[', 'Alt+Left')]),

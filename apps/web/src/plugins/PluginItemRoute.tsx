@@ -381,6 +381,13 @@ function ItemPage({
           {pinned ? 'Unpin from Quick Access' : 'Pin to Quick Access'}
         </MenuItem>
         <MenuItem
+          icon="home"
+          data-command="note.setHomepage"
+          onClick={() => run('note.setHomepage')}
+        >
+          Set as Homepage
+        </MenuItem>
+        <MenuItem
           icon="windowNew"
           data-command="note.openInNewWindow"
           onClick={() => run('note.openInNewWindow')}

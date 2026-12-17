@@ -103,6 +103,7 @@ const sections = at('sidebar', 'Sections');
 const layout = at('note', 'Layout');
 const noteBar = at('note');
 const bases = at('note', 'Bases');
+const launch = at('note', 'Launch');
 const saves = at('quick-capture', 'Saves To');
 const captureMac = at('quick-capture', 'This Mac');
 const links = at('quick-capture', 'Links');
@@ -162,6 +163,14 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   layout('Note Panel', {
     help: 'Backlinks, outline and metadata beside the note',
     aliases: ['backlinks', 'outline', 'info panel'],
+  }),
+  launch('On Launch', {
+    help: 'Last Session, Today’s Note, Homepage or New Note',
+    aliases: ['startup', 'start', 'open at launch', 'restore', 'session', 'default note'],
+  }),
+  launch('Homepage', {
+    help: 'The note On Launch and Go to Homepage open',
+    aliases: ['home page', 'start page', 'default note', 'startup note'],
   }),
   noteBar('Title Bar Buttons', {
     aliases: ['markdown source', 'copy', 'pin', 'new window', 'move to trash'],
