@@ -169,6 +169,8 @@ describe('the relay’s web clips', () => {
 
   it('fetches a page’s pictures while it clips, and at most 60 pages an hour', async () => {
     const session = await signedIn();
+    // The hour is the clock's: held still, so a run that crosses one doesn't start a new count.
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now());
     sites = {
       'https://pictures.example/bed.png': () => new Response(new Uint8Array([137, 80, 78, 71])),
     };
