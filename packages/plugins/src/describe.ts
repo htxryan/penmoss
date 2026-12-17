@@ -18,6 +18,9 @@ export function pluginAdds(plugin: RegisteredPlugin): string {
   if (m.commands.length) parts.push(count(m.commands.length, 'command', 'commands'));
   if (m.panels.length) parts.push(count(m.panels.length, 'panel', 'panels'));
   if (m.tools.length) parts.push(count(m.tools.length, 'agent tool', 'agent tools'));
+  for (const suggester of m.suggesters) parts.push(`${suggester.title} suggestions`);
+  if (m.actions.length) parts.push(count(m.actions.length, 'editor action', 'editor actions'));
+  if (m.decorations) parts.push('icons');
   return parts.join(', ');
 }
 
@@ -52,6 +55,9 @@ export const TURN_ON_ROW_ICONS = [
   'comment',
   'page',
   'globe',
+  'columns',
+  'list',
+  'star',
 ] as const;
 
 const article = (word: string) => (/^[aeiou]/i.test(word) ? 'an' : 'a');
@@ -114,7 +120,39 @@ export function pluginAddRows(plugin: RegisteredPlugin): TurnOnRow[] {
       name: tool.name,
       detail: toolDoes(tool.description),
     })),
+    ...m.suggesters.map((suggester) => ({
+      icon: 'pencil',
+      name: `${suggester.title} Suggestions`,
+      detail: `In a note, as you type ${suggester.trigger}`,
+    })),
+    ...m.actions.map((action) => ({
+      icon: action.scope === 'table' ? 'columns' : action.scope === 'list' ? 'list' : 'command',
+      name: action.title,
+      detail: ACTION_WHERE[action.scope],
+    })),
+    ...(m.decorations
+      ? [
+          {
+            icon: 'star',
+            name: 'Icons',
+            detail: `Set Icon… on ${listWords(m.decorations.icons.on.map((t) => `${t}s`))}`,
+          },
+        ]
+      : []),
   ];
+}
+
+const ACTION_WHERE: Readonly<Record<'table' | 'list' | 'selection', string>> = {
+  table: 'In the command palette and a table’s menu, in a table',
+  list: 'In the command palette, in a list',
+  selection: 'In the command palette, with text selected',
+};
+
+/** `a, b and c`. */
+function listWords(words: readonly string[]): string {
+  return words.length <= 1
+    ? (words[0] ?? '')
+    : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]!}`;
 }
 
 const ASK_ROWS: Readonly<

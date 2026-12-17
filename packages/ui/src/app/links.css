@@ -709,3 +709,50 @@ button.pm-key-chip:focus-visible {
   border-radius: 0;
   background: var(--pm-raised);
 }
+
+/* A plugin's suggester query, `@next fri` (Plugin API 2, PEN-367). */
+.note-body .pm-plugin-query {
+  border-radius: 0;
+  background: var(--pm-link-soft);
+}
+
+/* Zoomed into a list item (the Outliner plugin, PEN-361): the rest of the note is hidden. */
+.note-body .pm-zoom-hidden {
+  display: none;
+}
+
+.note-body [data-zoomed] .pm-zoom-path,
+.note-body .ProseMirror[data-zoomed] ul.pm-zoom-path,
+.note-body .ProseMirror[data-zoomed] ol.pm-zoom-path {
+  margin-inline-start: 0;
+  padding-inline-start: 0;
+}
+
+.note-body .ProseMirror[data-zoomed] li.pm-zoom-path {
+  list-style: none;
+}
+
+.note-body .pm-zoom-crumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+  color: var(--pm-muted);
+  font-size: var(--pm-text-meta);
+  user-select: none;
+}
+
+.note-body .pm-zoom-all {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--pm-link);
+  font: inherit;
+  cursor: pointer;
+}
+
+.note-body .pm-zoom-all:focus-visible {
+  outline: 2px solid var(--pm-focus);
+  outline-offset: 2px;
+}

@@ -13,8 +13,25 @@ import { validNetworkHost } from '@penmoss/plugin-runner/hosts';
 /** The manifest's file name, at the top of a plugin's folder. */
 export const MANIFEST_FILE = 'penmoss-plugin.json';
 
-/** The message API version this build speaks; a manifest asking for a newer one isn't loaded. */
-export const API_VERSION = 1;
+/**
+ * The newest plugin API this build reads; a manifest asking for a newer one isn't loaded. API 2
+ * (PEN-367, PEN-371) adds a service frame and the editor and sidebar extension points:
+ * suggesters, actions, settings and decorations. A manifest that uses any of them says 2, so an
+ * older Penmoss refuses it whole rather than loading half of it.
+ */
+export const API_VERSION = 2;
+
+/** The characters a suggester may start on; `/`, `[` and `#` stay the app's own. */
+export const SUGGEST_TRIGGERS = ['@', '!', ';', '~', ':'] as const;
+export type SuggestTrigger = (typeof SUGGEST_TRIGGERS)[number];
+
+/** What an editor action works on: the table, the list or the selected text at the caret. */
+export const ACTION_SCOPES = ['table', 'list', 'selection'] as const;
+export type ActionScope = (typeof ACTION_SCOPES)[number];
+
+/** What a plugin may decorate with an icon of the app's set (PEN-371). */
+export const DECORATION_TARGETS = ['note', 'folder', 'tag'] as const;
+export type DecorationTarget = (typeof DECORATION_TARGETS)[number];
 
 /** The app's icons a kind may show (each is in `packages/ui`'s Icon and Android's `KindIcons`). */
 export const KIND_ICONS = [
@@ -160,6 +177,54 @@ export interface BlockManifest {
   readonly agentView?: string;
 }
 
+/** A suggester (API 2): typing its trigger in a note asks the plugin's service for options. */
+export interface SuggesterManifest {
+  readonly id: string;
+  /** The list's heading, `Dates`. */
+  readonly title: string;
+  readonly trigger: SuggestTrigger;
+}
+
+/**
+ * An editor action (API 2): a command offered while the caret is in its scope. The plugin's
+ * service gets that table, list or selection and answers with a new one, which the app checks
+ * and applies as one undo step.
+ */
+export interface ActionManifest {
+  readonly id: string;
+  readonly title: string;
+  readonly scope: ActionScope;
+  readonly keywords?: readonly string[];
+  /** Its default keys (`Mod-Shift-ArrowUp`), which a person can change in Shortcuts. */
+  readonly key?: string;
+}
+
+/** A plugin's setting (API 2), shown under it in Settings → Plug-Ins, kept per device. */
+export type SettingManifest =
+  | {
+      readonly id: string;
+      readonly title: string;
+      readonly help?: string;
+      readonly type: 'select';
+      readonly options: readonly { readonly id: string; readonly title: string }[];
+      readonly default: string;
+    }
+  | {
+      readonly id: string;
+      readonly title: string;
+      readonly help?: string;
+      readonly type: 'toggle';
+      readonly default: boolean;
+    };
+
+/**
+ * Decorations (API 2): the app offers Set Icon… and Remove Icon on these, keeps the choice in
+ * the notebook and draws the icon, from its own set, while the plugin is on (PEN-371).
+ */
+export interface DecorationsManifest {
+  readonly icons: { readonly on: readonly DecorationTarget[] };
+}
+
 export interface Manifest {
   readonly id: string;
   readonly name: string;
@@ -173,6 +238,12 @@ export interface Manifest {
   readonly panels: readonly PanelManifest[];
   readonly tools: readonly ToolManifest[];
   readonly blocks: readonly BlockManifest[];
+  /** The plugin's file that runs, unseen, for its suggesters and actions (API 2). */
+  readonly service?: string;
+  readonly suggesters: readonly SuggesterManifest[];
+  readonly actions: readonly ActionManifest[];
+  readonly settings: readonly SettingManifest[];
+  readonly decorations?: DecorationsManifest;
   readonly permissions: readonly Permission[];
   /** Hosts the plugin's own frames may reach (`api.example.com`), each allowed when turned on. */
   readonly network: readonly string[];
@@ -476,7 +547,7 @@ export function parseManifest(json: unknown): ManifestResult {
   });
   const api = root['api'];
   if (typeof api !== 'number' || !Number.isInteger(api) || api < 1) {
-    check.fail('api', 'must be the plugin API version, 1');
+    check.fail('api', `must be the plugin API version, 1 to ${API_VERSION}`);
   } else if (api > API_VERSION) {
     check.fail('api', `needs plugin API ${api}; this Penmoss has ${API_VERSION}: update Penmoss`);
   }
@@ -742,6 +813,11 @@ export function parseManifest(json: unknown): ManifestResult {
     'blocks',
   );
 
+  const extra = parseApi2(check, root);
+  if (extra.used.length > 0 && api === 1) {
+    for (const field of extra.used) check.fail(field, 'needs "api": 2');
+  }
+
   const permissions: Permission[] = [];
   check.array(root, 'permissions').forEach((value, i) => {
     if (!(PERMISSIONS as readonly unknown[]).includes(value)) {
@@ -761,10 +837,21 @@ export function parseManifest(json: unknown): ManifestResult {
   });
 
   if (
-    kinds.length + commands.length + panels.length + tools.length + blocks.length === 0 &&
+    kinds.length +
+      commands.length +
+      panels.length +
+      tools.length +
+      blocks.length +
+      extra.suggesters.length +
+      extra.actions.length +
+      (extra.decorations ? 1 : 0) ===
+      0 &&
     check.problems.length === 0
   ) {
-    check.fail('(manifest)', 'adds nothing: give it kinds, commands, panels, tools or blocks');
+    check.fail(
+      '(manifest)',
+      'adds nothing: give it kinds, commands, panels, tools, blocks, suggesters, actions or decorations',
+    );
   }
   if (check.problems.length > 0 || !id || !name || !version || !description || !author) {
     return { ok: false, problems: check.problems };
@@ -784,9 +871,182 @@ export function parseManifest(json: unknown): ManifestResult {
       panels,
       tools,
       blocks,
+      ...(extra.service ? { service: extra.service } : {}),
+      suggesters: extra.suggesters,
+      actions: extra.actions,
+      settings: extra.settings,
+      ...(extra.decorations ? { decorations: extra.decorations } : {}),
       permissions,
       network,
     },
+  };
+}
+
+/** A key as the app's shortcuts write it: modifiers, then one key (`Mod-Shift-ArrowUp`). */
+const KEY =
+  /^(?:(?:Mod|Ctrl|Alt|Shift|Meta)-){1,4}(?:[a-z0-9.,;/\\[\]'`=-]|Arrow(?:Up|Down|Left|Right)|Enter|Backspace|Delete|Home|End|PageUp|PageDown|F(?:[1-9]|1[0-2]))$/;
+
+/** API 2's fields (`used` names each one given, so an API 1 manifest can be told). */
+function parseApi2(
+  check: Checker,
+  root: Record<string, unknown>,
+): {
+  used: string[];
+  service?: string;
+  suggesters: SuggesterManifest[];
+  actions: ActionManifest[];
+  settings: SettingManifest[];
+  decorations?: DecorationsManifest;
+} {
+  const used = ['service', 'suggesters', 'actions', 'settings', 'decorations'].filter(
+    (key) => root[key] !== undefined,
+  );
+  const service =
+    root['service'] === undefined ? undefined : check.file(root, 'service', '(manifest)');
+  if (service && !/\.html?$/i.test(service)) check.fail('service', 'must be an .html file');
+
+  const suggesters: SuggesterManifest[] = [];
+  check.array(root, 'suggesters').forEach((value, i) => {
+    const field = `suggesters[${i}]`;
+    const record = check.object(value, field);
+    if (!record) return;
+    const id = check.string(record, 'id', field, {
+      max: 40,
+      pattern: ITEM_ID,
+      patternText: 'must be lower case, such as dates',
+    });
+    const title = check.title(record, 'title', field, 24);
+    const trigger = record['trigger'];
+    if (!(SUGGEST_TRIGGERS as readonly unknown[]).includes(trigger)) {
+      check.fail(`${field}.trigger`, `must be one of ${SUGGEST_TRIGGERS.join(' ')}`);
+    }
+    if (id && title && (SUGGEST_TRIGGERS as readonly unknown[]).includes(trigger))
+      suggesters.push({ id, title, trigger: trigger as SuggestTrigger });
+  });
+  check.unique(
+    suggesters.map((s) => s.id),
+    'suggesters',
+  );
+
+  const actions: ActionManifest[] = [];
+  check.array(root, 'actions').forEach((value, i) => {
+    const field = `actions[${i}]`;
+    const record = check.object(value, field);
+    if (!record) return;
+    const id = check.string(record, 'id', field, {
+      max: 40,
+      pattern: ITEM_ID,
+      patternText: 'must be lower case, such as sort-rows',
+    });
+    const title = check.title(record, 'title', field, 60);
+    const scope = record['scope'];
+    if (!(ACTION_SCOPES as readonly unknown[]).includes(scope)) {
+      check.fail(`${field}.scope`, `must be one of ${ACTION_SCOPES.join(', ')}`);
+    }
+    const keywords = check.strings(record['keywords'], `${field}.keywords`);
+    const key = check.string(record, 'key', field, {
+      optional: true,
+      max: 40,
+      pattern: KEY,
+      patternText: 'must be keys such as Mod-Shift-ArrowUp',
+    });
+    if (id && title && (ACTION_SCOPES as readonly unknown[]).includes(scope))
+      actions.push({
+        id,
+        title,
+        scope: scope as ActionScope,
+        ...(keywords ? { keywords } : {}),
+        ...(key ? { key } : {}),
+      });
+  });
+  check.unique(
+    actions.map((a) => a.id),
+    'actions',
+  );
+
+  const settings: SettingManifest[] = [];
+  check.array(root, 'settings').forEach((value, i) => {
+    const field = `settings[${i}]`;
+    const record = check.object(value, field);
+    if (!record) return;
+    const id = check.string(record, 'id', field, {
+      max: 40,
+      pattern: ITEM_ID,
+      patternText: 'must be lower case, such as date-format',
+    });
+    const title = check.title(record, 'title', field, 40);
+    const help = check.string(record, 'help', field, { optional: true, max: 200 });
+    const words = { ...(help ? { help } : {}) };
+    if (record['type'] === 'toggle') {
+      if (typeof record['default'] !== 'boolean')
+        check.fail(`${field}.default`, 'must be true or false');
+      else if (id && title)
+        settings.push({ id, title, ...words, type: 'toggle', default: record['default'] });
+      return;
+    }
+    if (record['type'] !== 'select') {
+      check.fail(`${field}.type`, 'must be select or toggle');
+      return;
+    }
+    const options: { id: string; title: string }[] = [];
+    const list = check.array(record, 'options');
+    if (list.length < 2 || list.length > 12) check.fail(`${field}.options`, 'must hold 2 to 12 options');
+    list.forEach((each, o) => {
+      const at = `${field}.options[${o}]`;
+      const option = check.object(each, at);
+      if (!option) return;
+      const optionId = check.string(option, 'id', at, {
+        max: 40,
+        pattern: ITEM_ID,
+        patternText: 'must be lower case, such as iso',
+      });
+      const optionTitle = check.title(option, 'title', at, 40);
+      if (optionId && optionTitle) options.push({ id: optionId, title: optionTitle });
+    });
+    check.unique(
+      options.map((o) => o.id),
+      `${field}.options`,
+    );
+    const fallback = record['default'];
+    if (typeof fallback !== 'string' || !options.some((o) => o.id === fallback)) {
+      check.fail(`${field}.default`, 'must be the id of one of its options');
+      return;
+    }
+    if (id && title && options.length >= 2)
+      settings.push({ id, title, ...words, type: 'select', options, default: fallback });
+  });
+  check.unique(
+    settings.map((s) => s.id),
+    'settings',
+  );
+
+  let decorations: DecorationsManifest | undefined;
+  if (root['decorations'] !== undefined) {
+    const record = check.object(root['decorations'], 'decorations');
+    const icons = record ? check.object(record['icons'], 'decorations.icons') : null;
+    const on = icons ? icons['on'] : undefined;
+    if (
+      icons &&
+      (!Array.isArray(on) ||
+        on.length === 0 ||
+        on.some((t) => !(DECORATION_TARGETS as readonly unknown[]).includes(t)))
+    ) {
+      check.fail('decorations.icons.on', `must list some of ${DECORATION_TARGETS.join(', ')}`);
+    } else if (icons) {
+      decorations = { icons: { on: [...new Set(on as DecorationTarget[])] } };
+    }
+  }
+
+  if ((suggesters.length > 0 || actions.length > 0) && !service) {
+    check.fail('service', 'is needed for suggesters and actions: the file that answers them');
+  }
+  return {
+    used,
+    ...(service ? { service } : {}),
+    suggesters,
+    actions,
+    settings,
+    ...(decorations ? { decorations } : {}),
   };
 }
 

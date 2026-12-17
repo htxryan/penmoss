@@ -57,3 +57,22 @@ export {
 } from './extensions/comments';
 // PEN-177: session detail, a note's shape and typing by block position and length.
 export { attachNoteUsage, NoteUsage } from './usage';
+// Plugin API 2 (PEN-367, PEN-364, PEN-361): suggesters, editor actions and list zoom.
+export {
+  insertMarkdown,
+  type EditorSuggester,
+  type EditorSuggestion,
+  type PluginEditorServices,
+} from './extensions/plugin-suggest';
+export {
+  actionApplies,
+  actionSnapshot,
+  applyActionAnswer,
+  listItemPos,
+  type ActionEffects,
+  type ActionScope,
+  type ActionSnapshot,
+  type ListSnapshot,
+  type TableSnapshot,
+} from './extensions/plugin-actions';
+export { caretItem, zoomedItem } from './extensions/list-zoom';

@@ -430,6 +430,35 @@ function makeBridge(port: MessagePort, data: Start) {
     set.add(listener);
     return () => set.delete(listener);
   };
+  // What the app asks a plugin's service (API 2, PEN-367): a suggester's options, an action's
+  // answer. The app sends `request` with an id; the handler's result (or error) goes back as
+  // `request.answer`, and a request no handler takes is answered as unknown.
+  const handlers = new Map<string, (data: unknown) => unknown>();
+  on('request', (raw) => {
+    const request = raw as { rid?: unknown; name?: unknown; data?: unknown } | null;
+    if (!request || typeof request.rid !== 'number' || typeof request.name !== 'string') return;
+    const { rid, name } = request;
+    const handler = handlers.get(name);
+    const answer = (reply: Record<string, unknown>) =>
+      void call('request.answer', { rid, ...reply }).catch(() => undefined);
+    if (!handler) {
+      answer({ error: `No handler for ${name}` });
+      return;
+    }
+    Promise.resolve()
+      .then(() => handler(request.data))
+      .then(
+        (result) => answer({ result: result ?? null }),
+        (error: unknown) =>
+          answer({ error: error instanceof Error ? error.message : String(error) }),
+      );
+  });
+  const handle = (name: string, handler: (data: unknown) => unknown): (() => void) => {
+    handlers.set(name, handler);
+    return () => {
+      if (handlers.get(name) === handler) handlers.delete(name);
+    };
+  };
   return Object.freeze({
     api: API_VERSION,
     kind: data.kind,
@@ -553,6 +582,18 @@ function makeBridge(port: MessagePort, data: Start) {
       read: (id: string) => call('notes.read', { id }),
     }),
     tags: Object.freeze({ list: () => call('tags.list') }),
+    /** Answers the app's requests by name (API 2): `suggest:<id>`, `action:<id>`. */
+    handle,
+    /**
+     * A plugin service's editor extension points (API 2): a suggester's options for what was
+     * typed after its trigger, and an action's new table, list or selection.
+     */
+    editor: Object.freeze({
+      onSuggest: (id: string, handler: (data: unknown) => unknown) => handle(`suggest:${id}`, handler),
+      onAction: (id: string, handler: (data: unknown) => unknown) => handle(`action:${id}`, handler),
+    }),
+    /** The plugin's settings on this device (API 2), each by id: its value or its default. */
+    settings: Object.freeze({ get: () => call('settings.get') }),
   });
 }
 

@@ -191,18 +191,20 @@ function apply(tr: Transaction, previous: CommentsState, state: EditorState): Co
     decorations = decorate(tr.doc, place(state, tr.doc, threads), active);
     return { threads, active, decorations, check };
   }
-  const move = tr.getMeta(BLOCK_MOVE_META) as BlockMoveMeta | undefined;
-  if (move) {
-    // The moved block's threads go where it went; the rest map as usual.
-    const inside = (pos: number) => pos >= move.from && pos <= move.end;
-    const shift = (pos: number) => pos - move.from + move.at;
-    const carried = placedOf(decorations)
-      .filter((each) => inside(each.from) && (each.to === null || inside(each.to)))
-      .map((each) => ({
-        id: each.id,
-        from: shift(each.from),
-        to: each.to === null ? null : shift(each.to),
-      }));
+  const moved = tr.getMeta(BLOCK_MOVE_META) as BlockMoveMeta | readonly BlockMoveMeta[] | undefined;
+  // One block moved (T48), or several, as a plugin's table or list action moves rows and items.
+  const moves: readonly BlockMoveMeta[] = moved ? (Array.isArray(moved) ? moved : [moved]) : [];
+  if (moves.length > 0) {
+    // The moved blocks' threads go where they went; the rest map as usual.
+    const carried: Placed[] = [];
+    for (const each of placedOf(decorations)) {
+      const move = moves.find(
+        (m) => each.from >= m.from && each.from <= m.end && (each.to === null || each.to <= m.end),
+      );
+      if (!move) continue;
+      const shift = (pos: number) => pos - move.from + move.at;
+      carried.push({ id: each.id, from: shift(each.from), to: each.to === null ? null : shift(each.to) });
+    }
     const ids = new Set(carried.map((each) => each.id));
     const rest = placedOf(decorations.map(tr.mapping, tr.doc)).filter((each) => !ids.has(each.id));
     decorations = decorate(tr.doc, [...rest, ...carried], active);

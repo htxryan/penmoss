@@ -61,6 +61,8 @@ import { Comments } from './extensions/comments';
 import { RawInline, RawMarkdown } from './extensions/raw-markdown';
 import { FocusSelection } from './extensions/focus-selection';
 import { fixedSymbols, LineSymbols, type SymbolSource } from './extensions/line-symbols';
+import { PluginSuggest, type PluginEditorServices } from './extensions/plugin-suggest';
+import { ListZoom } from './extensions/list-zoom';
 import type { LineSymbol } from '@penmoss/core/line-symbols';
 
 /** TipTap's task item, its checkbox carrying the click id Android's editor page records too. */
@@ -220,6 +222,8 @@ export interface NoteExtensionsOptions {
    * where a long-press selects.
    */
   readonly blockContextMenu?: boolean;
+  /** Plugins' suggesters (Plugin API 2, PEN-367): typed triggers such as `@`. None without. */
+  readonly plugins?: PluginEditorServices;
 }
 
 /**
@@ -390,5 +394,7 @@ export function noteExtensions(options: NoteExtensionsOptions = {}): AnyExtensio
       onEditSymbols: options.onEditSymbols,
       shortcutOf: options.symbolShortcut,
     }),
+    PluginSuggest.configure({ services: options.plugins, links: options.links }),
+    ListZoom,
   ];
 }
