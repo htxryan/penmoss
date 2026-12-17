@@ -31,6 +31,10 @@ test('PEN-360: find marks every match and steps through them, with Match Case an
   await expect(bar).toBeVisible();
   const field = page.getByTestId('find-query');
   await expect(field).toBeFocused();
+  // The bar sits above the note and its panel, never over them.
+  const barBox = (await bar.boundingBox())!;
+  const columns = (await page.locator('.note-columns').boundingBox())!;
+  expect(barBox.y + barBox.height).toBeLessThanOrEqual(columns.y + 1);
   await field.fill('tomato');
   await expect(page.getByTestId('find-count')).toHaveText(/^\d of 4$/);
   await expect(editor.locator('.pm-find-match')).toHaveCount(4);

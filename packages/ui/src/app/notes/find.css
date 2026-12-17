@@ -4,8 +4,8 @@
  * Bars); the fields take the room left.
  */
 .find-bar {
-  position: sticky;
-  top: 3rem;
+  /* In the note's column, between its top bar and the text; only the text scrolls. */
+  position: relative;
   z-index: 2;
   border-bottom: 1px solid var(--pm-border-soft);
   background: var(--pm-sidebar);
