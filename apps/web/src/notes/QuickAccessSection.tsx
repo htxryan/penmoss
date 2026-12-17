@@ -103,20 +103,8 @@ export function QuickAccessSection({
     return found ? { group: found.group, index: found.index } : null;
   };
   /** Moves `pin` to before or after `target` (or into the group `target`, last). */
-  const moveNear = (pin: string, target: string, after: boolean, into = false) => {
-    if (pin === target) return;
-    const at = placeOf(target);
-    const from = placeOf(pin);
-    if (!at || !from) return;
-    if (into) {
-      const group = bookmarks.list.find((each) => each.id === target);
-      if (group?.kind === 'group') bookmarks.move(pin, target, group.items.length);
-      return;
-    }
-    // Counted among the others there: one before it in the same list moves it up one.
-    const shift = from.group === at.group && from.index < at.index ? 1 : 0;
-    bookmarks.move(pin, at.group, at.index - shift + (after ? 1 : 0));
-  };
+  const moveNear = (pin: string, target: string, after: boolean, into = false) =>
+    bookmarks.moveNear(pin, target, after, into);
   const place = (event: DragEvent<HTMLElement>, target: BookmarkRow) => {
     const rect = event.currentTarget.getBoundingClientRect();
     const offset = event.clientY - rect.top;

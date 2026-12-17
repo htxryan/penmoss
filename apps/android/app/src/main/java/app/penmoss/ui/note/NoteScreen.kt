@@ -177,6 +177,7 @@ fun NoteRoute(
             localGraph = { note.togglePanel(PanelTab.GRAPH) },
             comments = { note.togglePanel(PanelTab.COMMENTS) },
             pinQuickAccess = note::pin,
+            bookmarkHeading = note::startHeadingBookmark,
             copyAgentReference = note.copyAgentReference,
             addNoteComment = {
                 note.openPanel(PanelTab.COMMENTS)

@@ -104,6 +104,11 @@ export interface Bookmarks {
   readonly remove: (id: string, withItems?: boolean) => void;
   /** Moves a bookmark to `index` of a group (null: the top level). */
   readonly move: (id: string, group: string | null, index: number) => void;
+  /**
+   * Moves a bookmark to before or after `target`, or last into the group `target` with `into`.
+   * It reads the list as it is now, so a note pinned a moment ago (not yet in `list`) moves too.
+   */
+  readonly moveNear: (id: string, target: string, after: boolean, into?: boolean) => void;
   /** Renames a group or a saved search. */
   readonly rename: (id: string, name: string) => void;
   readonly canChange: boolean;
@@ -133,11 +138,34 @@ export function useBookmarks(): Bookmarks {
       writeBookmarks(workspace, movedBookmark(current(), id, group, index)),
     [workspace, current],
   );
+  const moveNear = useCallback(
+    (id: string, target: string, after: boolean, into = false) => {
+      if (id === target) return;
+      const now = current();
+      const at = locateBookmark(now, target);
+      const from = locateBookmark(now, id);
+      if (!at || !from) return;
+      if (into) {
+        const group = now.find((each) => each.id === target);
+        if (group?.kind === 'group') {
+          writeBookmarks(workspace, movedBookmark(now, id, target, group.items.length));
+        }
+        return;
+      }
+      // Counted among the others there: one before it in the same list moves it up one.
+      const shift = from.group === at.group && from.index < at.index ? 1 : 0;
+      writeBookmarks(
+        workspace,
+        movedBookmark(now, id, at.group, at.index - shift + (after ? 1 : 0)),
+      );
+    },
+    [workspace, current],
+  );
   const rename = useCallback(
     (id: string, name: string) => writeBookmarks(workspace, renamedBookmark(current(), id, name)),
     [workspace, current],
   );
-  return { list, add, remove, move, rename, canChange: loaded };
+  return { list, add, remove, move, moveNear, rename, canChange: loaded };
 }
 
 /**

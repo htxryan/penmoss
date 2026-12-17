@@ -39,8 +39,8 @@ test('Quick Access removes from its menu, reorders, and names the notebook when 
     page.getByTestId('quick-access').locator(`[data-note-id="${a}"] .sb-item-notebook`),
   ).toHaveText('Notes');
 
-  // Right-click: the open group leads, as on the tree's notes (A1571), then Remove from Quick
-  // Access, for both.
+  // Right-click: the open group leads, as on the tree's notes (A1571), then Move to New Group
+  // (PEN-370), then Remove from Quick Access, for both.
   for (const id of [a, b]) {
     await page
       .getByTestId('quick-access')
@@ -49,6 +49,8 @@ test('Quick Access removes from its menu, reorders, and names the notebook when 
     expect(await menuLayout(page.getByRole('menu'))).toEqual([
       'quick-access-open-tab',
       'quick-access-open-window',
+      '—',
+      'quick-access-new-group',
       '—',
       'quick-access-remove',
     ]);
