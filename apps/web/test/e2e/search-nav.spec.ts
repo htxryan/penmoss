@@ -1,7 +1,7 @@
 // Search and navigation (PEN-378, PEN-370, PEN-365, PEN-379): search operators, Match Case and
 // saved searches; Quick Access's folders, headings, searches and groups; a note's aliases in
 // search, `[[` and quick open; and the graph's Filter, Unresolved Links, Attachments and colour
-// groups, kept on this device.
+// groups, kept by the notebook for every device.
 import { createHash } from 'node:crypto';
 import { expect, test, type Page } from './fixtures';
 import { collectErrors } from './support/app';
@@ -308,7 +308,16 @@ test('the graph filters by a search, shows unresolved links and attachments, and
   await expect(page.getByTestId('graph-legend')).toContainText('Mars');
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/graph-colour-groups.png` });
 
-  // Kept on this device, for this notebook.
+  // Kept by the notebook (`graph.view`), so every device shows its graph alike.
+  const keptView = async (): Promise<unknown> => {
+    const stored = await storedSetting(page, 'graph.view');
+    return typeof stored === 'string' ? (JSON.parse(stored) as unknown) : null;
+  };
+  await expect.poll(keptView).toMatchObject({
+    unresolved: true,
+    attachments: true,
+    colourGroups: [{ query: 'Mars', colour: 1 }],
+  });
   await page.reload();
   await expect(page.getByTestId('graph-unresolved')).toBeChecked();
   await expect(page.getByTestId('graph-attachments')).toBeChecked();

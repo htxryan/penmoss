@@ -39,9 +39,10 @@ export function GraphPage({ note, local }: GraphPageProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [notes, list, snapshot, cache],
   );
-  // Filters and colour groups, this device's for the notebook (PEN-379).
-  const sourceId = useSource()?.id ?? '';
-  const [settings, setSettings] = useGraphSettings(sourceId);
+  // Filters and colour groups, the notebook's own, as every device shows them (PEN-379).
+  const source = useSource();
+  const sourceId = source?.id ?? '';
+  const [settings, setSettings] = useGraphSettings(source);
   const matches = useGraphMatches(settings, sourceId, list);
   const known = note !== null && input.notes.some((entry) => entry.id === note);
   const title = known ? displayTitle(list.find((entry) => entry.id === note)?.title ?? '') : null;
