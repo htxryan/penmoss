@@ -38,7 +38,8 @@ test('the Mac searches with operators and Match Case, saves a search to Quick Ac
   await input(page).fill(`/\\d{4}-\\d{2}/ ${RUN}`);
   await expect.poll(() => resultIds(page), { timeout: 30_000 }).toEqual([budget]);
   await input(page).fill(`file:Mars ${RUN}`);
-  await expect.poll(() => resultIds(page)).toEqual([mars]);
+  // The first search that needs the second note: it may still be reaching the index.
+  await expect.poll(() => resultIds(page), { timeout: 30_000 }).toEqual([mars]);
 
   // Match Case: MARS is not Mars.
   await input(page).fill(`MARS ${RUN}`);

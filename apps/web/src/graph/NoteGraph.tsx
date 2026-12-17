@@ -55,8 +55,9 @@ export function NoteGraph({ noteId }: { readonly noteId: string }) {
     [notes, list, snapshot, cache],
   );
   // The notebook's colour groups colour its neighbourhood as they do the full graph (PEN-379).
-  const sourceId = useSource()?.id ?? '';
-  const [settings] = useGraphSettings(sourceId);
+  const source = useSource();
+  const sourceId = source?.id ?? '';
+  const [settings] = useGraphSettings(source);
   const matches = useGraphMatches(
     useMemo(() => ({ ...settings, query: '' }), [settings]),
     sourceId,

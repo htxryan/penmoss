@@ -331,6 +331,16 @@ describe('the notes API, locally', () => {
     expect(
       (await change({ 'badge.glyph': 'x'.repeat(65) }, { 'badge.glyph': 'icon:book' })).code,
     ).toBe('invalid_setting');
+    // The graph's view is its own too (PEN-379, "sync per notebook"), up to 20,000 characters.
+    const view = JSON.stringify({
+      query: 'path:Garden',
+      colourGroups: [{ query: 'q', colour: 1 }],
+    });
+    notebook.changeSettings({ set: { 'graph.view': view }, base: { 'graph.view': null } });
+    expect(notebook.settings().settings['graph.view']).toBe(view);
+    expect((await change({ 'graph.view': 'x'.repeat(20_001) }, { 'graph.view': view })).code).toBe(
+      'invalid_setting',
+    );
     expect(await change({ timeZone: 'Asia/Tokyo' }, { timeZone: null })).toMatchObject({
       status: 409,
       code: 'setting_changed',
