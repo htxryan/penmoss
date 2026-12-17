@@ -21,6 +21,33 @@ const TEXT_FILE = /\.(md|markdown|txt|csv|tsv|json|ya?ml|xml|html?|log)$/;
 const MAX_TEXT_FILE_BYTES = 200_000;
 
 export const READING_HANDLERS: Readonly<Record<string, Handler>> = {
+  // Templates and Open Random Note (PEN-363, PEN-373).
+  list_templates: (notebook) => {
+    const { folderId, templates } = notebook.templates();
+    const short = notebook.refNamer();
+    return {
+      data: {
+        folderId,
+        templates: templates.map((template) => ({
+          id: template.id,
+          shortId: short(template.id),
+          title: template.title,
+          ...(template.folder ? { folder: template.folder } : {}),
+        })),
+      },
+    };
+  },
+  random_note: (notebook, args) => {
+    const tag = args['tag'] === undefined ? null : normaliseTag(args['tag'] as string);
+    if (args['tag'] !== undefined && !tag) return { error: 'tag is not a tag.' };
+    const id = notebook.randomNote({
+      folderId: (args['folderId'] as string | undefined) ?? null,
+      tag,
+    });
+    if (!id) return { data: { note: null } };
+    const note = notebook.noteSummary(id)!;
+    return { data: { note: { ...note, shortId: notebook.refNamer()(id) } } };
+  },
   search_notes: async (notebook, args) => {
     const query = (args['query'] as string).trim();
     if (!query) return { error: 'query must not be empty.' };

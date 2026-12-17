@@ -198,6 +198,40 @@ describe('penmoss notebook', () => {
     expect((await cli(['ls', '--notebook', 'nope'])).code).toBe(4);
   });
 
+  it('lists templates, makes a note from one, merges notes and picks a random one (PEN-363, PEN-373)', async () => {
+    const cli = machine('t');
+    await cli(['notebook', 'add', remote('templates'), '--name', 'nb']);
+    const nb = ['--notebook', 'nb', '--no-sync'];
+    expect((await cli(['templates', ...nb])).stdout).toContain('No Templates folder yet');
+    const folder = (await cli(['mkdir', 'Templates', ...nb, '--json'])).json()['id'] as string;
+    expect((await cli(['settings', 'template.folder', folder, ...nb])).code).toBe(0);
+    const tmpl = await cli(['new', 'Meeting', '--text', '# {{title}}\n\nAgenda', '--folder', 'Templates', '--tag', 'meeting', ...nb]);
+    expect(tmpl.code, tmpl.stderr).toBe(0);
+    const listed = await cli(['templates', ...nb, '--json']);
+    expect(listed.json()).toMatchObject({ folderId: folder, templates: [{ title: 'Meeting' }] });
+
+    const made = await cli(['new', 'Standup', '--template', 'meeting', '--text', 'Notes.', ...nb, '--json']);
+    expect(made.code, made.stderr).toBe(0);
+    expect(made.json()).toMatchObject({ title: 'Standup', created: true });
+    const standup = await cli(['cat', 'Standup', '--body', ...nb]);
+    expect(standup.stdout).toBe('# Standup\n\nAgenda\n\nNotes.\n');
+    const missing = await cli(['new', '--template', 'Nope', ...nb]);
+    expect(missing.code).toBe(4);
+
+    expect((await cli(['new', 'Old', '--text', 'Older text.', '--tag', 'idea', ...nb])).code).toBe(0);
+    const merged = await cli(['merge', 'Old', 'Standup', '--start', ...nb]);
+    expect(merged.code, merged.stderr).toBe(0);
+    expect(merged.stdout).toContain('Merged');
+    expect((await cli(['cat', 'Standup', '--body', ...nb])).stdout).toBe(
+      'Older text.\n\n# Standup\n\nAgenda\n\nNotes.\n',
+    );
+    expect((await cli(['cat', 'Old', ...nb])).code).toBe(4);
+
+    const picked = await cli(['random', '--tag', 'idea', ...nb, '--json']);
+    expect(picked.json()).toMatchObject({ title: 'Standup' });
+    expect((await cli(['random', '--tag', 'none', ...nb])).stdout).toBe('No note matches.\n');
+  });
+
   it('imports an Obsidian vault and its bases, then only what is new (PEN-208, PEN-273)', async () => {
     const cli = machine('m');
     const url = remote('vault');

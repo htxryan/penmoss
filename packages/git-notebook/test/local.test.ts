@@ -1047,6 +1047,67 @@ describe('the local MCP server', () => {
     expect(JSON.stringify(top)).toContain('Home');
   });
 
+  it('lists templates, makes notes from them, merges notes and picks one at random (PEN-363, PEN-373)', async () => {
+    const { tool } = await server();
+    const call = async (name: string, args: Record<string, unknown>) => {
+      const result = await tool(name, args);
+      expect(result.isError, result.content[0]?.text).toBeUndefined();
+      return result.structuredContent;
+    };
+    // No Templates folder yet: none.
+    expect(await call('list_templates', {})).toEqual({ folderId: null, templates: [] });
+    const folder = (await call('create_folder', { name: 'Templates' }))['id'] as string;
+    const meetings = (await call('create_folder', { name: 'Work', parentId: folder }))['id'] as string;
+    await call('set_settings', { set: { 'template.folder': folder } });
+    const meeting = (
+      await call('create_note', {
+        title: 'Meeting {{date}}',
+        folderId: meetings,
+        markdown: '# {{title}}\n\nOn {{date:dddd D MMMM}} at {{time}}.\n\n{{cursor}}',
+        tags: ['meeting'],
+        properties: { status: 'open', 'Template Folder': 'Work' },
+      })
+    )['id'] as string;
+    expect(await call('list_templates', {})).toMatchObject({
+      folderId: folder,
+      templates: [{ id: meeting, title: 'Meeting {{date}}', folder: 'Work' }],
+    });
+
+    // From the template, by title: filled in the notebook's time zone, named by its title.
+    const made = await call('create_note', {
+      template: 'meeting {{date}}',
+      markdown: 'Notes go here.',
+      properties: { status: 'done' },
+    });
+    expect(made['templateId']).toBe(meeting);
+    const note = await call('read_note', { id: made['id'] });
+    expect(note).toMatchObject({ title: 'Meeting 2026-10-29', tags: ['meeting'] });
+    expect(note['body']).toBe('# Meeting 2026-10-29\n\nOn Thursday 29 October at 09:00.\n\nNotes go here.\n');
+    expect(note['properties']).toEqual({ status: 'done' });
+    const missing = await tool('create_note', { template: 'Nope' });
+    expect(missing.isError).toBe(true);
+    expect(missing.content[0]!.text).toContain('template_not_found');
+
+    // Merge: the text at the end, the links pointed at what it went into, and Trash.
+    const kitchen = (await call('create_note', { title: 'Kitchen', markdown: 'Tiles.', tags: ['reno'] }))['id'] as string;
+    const house = (await call('create_note', { title: 'House', markdown: 'Rooms.' }))['id'] as string;
+    const plan = (await call('create_note', { title: 'Plan', markdown: 'See [[Kitchen]].' }))['id'] as string;
+    const merged = await call('merge_notes', { id: kitchen, into: house });
+    expect(merged).toMatchObject({ id: house, mergedFromId: kitchen, relinked: 1 });
+    const into = await call('read_note', { id: house });
+    expect(into['body']).toBe('Rooms.\n\nTiles.\n');
+    expect(into['tags']).toEqual(['reno']);
+    expect((await call('read_note', { id: plan }))['body']).toBe('See [[House]].\n');
+    expect((await call('trash_note', { id: kitchen }))['alreadyInTrash']).toBe(true);
+    const self = await tool('merge_notes', { id: house, into: house });
+    expect(self.isError).toBe(true);
+
+    // Random: from a folder, a tag, or nothing that matches.
+    expect(((await call('random_note', { folderId: meetings }))['note'] as { id: string }).id).toBe(meeting);
+    expect(((await call('random_note', { tag: 'reno' }))['note'] as { id: string }).id).toBe(house);
+    expect(await call('random_note', { tag: 'none' })).toEqual({ note: null });
+  });
+
   it('duplicates and copies notes and folders, as the app does (PEN-217)', async () => {
     const { tool } = await server();
     const made = async (args: Record<string, unknown>) => {

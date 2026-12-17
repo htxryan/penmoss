@@ -395,6 +395,11 @@
           "maxLength": 80,
           "description": "A folder id from list_folder."
         },
+        "template": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Start from this template (an id or title from list_templates): its text filled in ({{title}}, {{date}}, {{time}} and the rest), tags and properties. markdown goes after its text; your title, tags and properties win. Without title, a template titled with placeholders names the note."
+        },
         "key": {
           "type": "string",
           "maxLength": 32,
@@ -413,6 +418,26 @@
       "destructiveHint": false,
       "openWorldHint": false,
       "title": "Create a note"
+    }
+  },
+  {
+    "name": "list_templates",
+    "title": "List templates",
+    "description": "The notebook’s templates: each note in its Templates folder (set in Settings → Templates) and the folders below it, with its id, title and subfolder. Pass one to create_note as template. folderId is null when no Templates folder is set.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "pull": {
+          "type": "boolean",
+          "description": "true: pull from the remote first, for changes made on other devices. Pass it on your first call of a turn, not on every call."
+        }
+      },
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false,
+      "title": "List templates"
     }
   },
   {
@@ -702,6 +727,70 @@
       "destructiveHint": false,
       "openWorldHint": false,
       "title": "Copy a note"
+    }
+  },
+  {
+    "name": "merge_notes",
+    "title": "Merge notes",
+    "description": "Merge a note into another, as Merge Into Note does in the app: its text goes at the end of into (or the start, with place: \"start\"), its tags and properties join (into’s own win), every link to it points at into, and it goes to Trash (restore_note brings it back, without undoing the merge). Both must be in the same notebook. Returns into’s id, its new baseVersion and how many notes were relinked.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "The note to merge, which goes to Trash."
+        },
+        "into": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "The note it goes into."
+        },
+        "place": {
+          "type": "string",
+          "enum": ["end", "start"],
+          "description": "Where its text goes in into: end (default) or start."
+        }
+      },
+      "required": ["id", "into"],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": false,
+      "title": "Merge notes"
+    }
+  },
+  {
+    "name": "random_note",
+    "title": "Pick a random note",
+    "description": "A note picked at random, as Open Random Note does in the app: from the whole notebook, or a folder and its subfolders (folderId), or the notes with a tag or one nested under it (tag). Returns its id, title and description (read it with read_note), or note: null when none matches.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "folderId": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "A folder id from list_folder."
+        },
+        "tag": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "A tag, without #."
+        },
+        "pull": {
+          "type": "boolean",
+          "description": "true: pull from the remote first, for changes made on other devices. Pass it on your first call of a turn, not on every call."
+        }
+      },
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false,
+      "idempotentHint": false,
+      "title": "Pick a random note"
     }
   },
   {
@@ -1142,7 +1231,7 @@
   {
     "name": "get_settings",
     "title": "Get settings",
-    "description": "This git notebook’s own settings: timeZone, template.daily and template.weekly (how its daily and weekly notes are made). A setting not listed has its default.",
+    "description": "This git notebook’s own settings: timeZone, template.daily and template.weekly (how its daily and weekly notes are made) and template.folder (its Templates folder’s id). A setting not listed has its default.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1162,7 +1251,7 @@
   {
     "name": "set_settings",
     "title": "Change settings",
-    "description": "Change this git notebook’s settings (timeZone, template.daily, template.weekly): set maps each key to its new value (null brings back the default). An icon on a note, folder or tag is icon.note.<id>, icon.folder.<id> or icon.tag.<name>: lucide:<name> (a Lucide icon) or one character; null removes it. Pass base, the values get_settings gave you (null for unset), to be refused with setting_changed if one changed since; without base, the current values are used.",
+    "description": "Change this git notebook’s settings (timeZone, template.daily, template.weekly, template.folder): set maps each key to its new value (null brings back the default). An icon on a note, folder or tag is icon.note.<id>, icon.folder.<id> or icon.tag.<name>: lucide:<name> (a Lucide icon) or one character; null removes it. Pass base, the values get_settings gave you (null for unset), to be refused with setting_changed if one changed since; without base, the current values are used.",
     "inputSchema": {
       "type": "object",
       "properties": {

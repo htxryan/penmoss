@@ -13,11 +13,16 @@ import {
   TEMPLATE_MAX_CHARS,
   templateSetting,
 } from '@penmoss/core/settings';
+import { TEMPLATE_FOLDER_SETTING } from '@penmoss/core/templates';
 import type { NotebookOps } from '../ops';
 import { LocalError } from './catalog';
 
-/** The templates a git notebook keeps (A827). */
-const TEMPLATE_KEYS: readonly string[] = [templateSetting('daily'), templateSetting('weekly')];
+/** The templates a git notebook keeps (A827), and its Templates folder (PEN-363). */
+const TEMPLATE_KEYS: readonly string[] = [
+  templateSetting('daily'),
+  templateSetting('weekly'),
+  TEMPLATE_FOLDER_SETTING,
+];
 
 /** The longest badge or AI Descriptions value: a colour, one glyph or an icon's name. */
 const SHORT_SETTING_MAX_CHARS = 64;
