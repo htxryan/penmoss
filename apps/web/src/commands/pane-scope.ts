@@ -53,8 +53,14 @@ export function paneScope(center: CommandCenter, focused: boolean): PaneScope {
       if (property === 'register') return register;
       if (property === 'setEditor') return setEditor;
       if (property === 'editor') return editor;
-      const value: unknown = Reflect.get(target, property, receiver === commands ? target : receiver);
-      return typeof value === 'function' ? (value as (...args: unknown[]) => unknown).bind(target) : value;
+      const value: unknown = Reflect.get(
+        target,
+        property,
+        receiver === commands ? target : receiver,
+      );
+      return typeof value === 'function'
+        ? (value as (...args: unknown[]) => unknown).bind(target)
+        : value;
     },
   });
 

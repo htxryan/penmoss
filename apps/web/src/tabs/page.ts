@@ -27,7 +27,8 @@ export function useTabPage(): TabPage | null {
   const [page] = useState<TabPage | null>(() => {
     if (!tabs) return null;
     const state = tabs.getState();
-    const tab = (own !== null ? state.tabs.find((item) => item.id === own) : null) ?? activeTab(state);
+    const tab =
+      (own !== null ? state.tabs.find((item) => item.id === own) : null) ?? activeTab(state);
     const entry = currentEntry(tab);
     return { tabId: tab.id, path: entry.path, entry };
   });

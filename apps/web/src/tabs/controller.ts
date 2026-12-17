@@ -80,6 +80,7 @@ import {
   switchToTab,
   updateEntry,
   HOME_PATH,
+  MAX_CLOSED,
   NEW_TAB_PATH,
   type ClosedTab,
   type Closing,
@@ -209,20 +210,25 @@ export class TabsController implements HistoryDriver, TabsApi {
     this.gone = gone;
   }
 
-  private skipIn = (tabs: TabsState) => (entry: Entry): boolean => {
-    // Home is no tab's page (A1594): only the empty window's, under Settings opened there. Beside
-    // other tabs it is passed over; so is a note in Trash (A1501).
-    if (isHomePath(entry.path)) return tabs.tabs.length > 1;
-    const note = noteIdOfPath(entry.path);
-    return note !== null && this.gone(note);
-  };
+  private skipIn =
+    (tabs: TabsState) =>
+    (entry: Entry): boolean => {
+      // Home is no tab's page (A1594): only the empty window's, under Settings opened there. Beside
+      // other tabs it is passed over; so is a note in Trash (A1501).
+      if (isHomePath(entry.path)) return tabs.tabs.length > 1;
+      const note = noteIdOfPath(entry.path);
+      return note !== null && this.gone(note);
+    };
 
   private skip = (entry: Entry): boolean => this.skipIn(this.state)(entry);
 
   /** Takes the focused pane's next tabs (see `commitLayout`). */
   private commit(proposed: TabsState, mode: 'push' | 'replace' = 'replace'): void {
     if (proposed === this.state) return;
-    this.commitLayout(withFocused(this.layout, () => proposed, this.ids), mode);
+    this.commitLayout(
+      withFocused(this.layout, () => proposed, this.ids),
+      mode,
+    );
   }
 
   /**
@@ -466,7 +472,12 @@ export class TabsController implements HistoryDriver, TabsApi {
   duplicate(id: string = this.state.active): void {
     const group = this.groupFor(id);
     this.commitLayout(
-      withGroup(focusGroup(this.layout, group), group, (tabs) => duplicateTab(tabs, id, this.ids), this.ids),
+      withGroup(
+        focusGroup(this.layout, group),
+        group,
+        (tabs) => duplicateTab(tabs, id, this.ids),
+        this.ids,
+      ),
     );
   }
 
@@ -544,7 +555,9 @@ export class TabsController implements HistoryDriver, TabsApi {
 
   /** Whether the focused pane can split now (not a bare Home, under the limit). */
   canSplit(): boolean {
-    return splitGroup(this.layout, this.layout.focused, 'row', { ids: () => 'probe' }) !== this.layout;
+    return (
+      splitGroup(this.layout, this.layout.focused, 'row', { ids: () => 'probe' }) !== this.layout
+    );
   }
 
   /** Close Pane: the pane's tabs to the closed list; the focused pane by default. */
@@ -601,16 +614,18 @@ export class TabsController implements HistoryDriver, TabsApi {
 
   /**
    * The window's whole layout replaced (a saved workspace opened, PEN-374, or its Undo): the
-   * address follows its focused pane. The closed tabs of now stay reopenable.
+   * address follows its focused pane. A note `known` doesn't know leaves its tab; every pane's
+   * closed tabs of now stay reopenable from the focused one.
    */
-  replaceLayout(next: LayoutState): void {
-    const closed = this.state.closed;
-    const settled = settleLayout(next, this.ids);
-    const focused = focusedTabs(settled);
-    const merged = withFocused(settled, () => ({
-      ...focused,
-      closed: [...focused.closed, ...closed].slice(-20),
-    }), this.ids);
+  replaceLayout(next: LayoutState, known?: (noteId: string) => boolean): void {
+    const closed = Object.values(this.layout.groups).flatMap((group) => group.closed);
+    const kept = known ? mapGroups(next, (tabs) => dropUnknown(tabs, known, this.ids)) : next;
+    const settled = settleLayout(kept, this.ids);
+    const merged = withFocused(
+      settled,
+      (focused) => ({ ...focused, closed: [...focused.closed, ...closed].slice(-MAX_CLOSED) }),
+      this.ids,
+    );
     this.commitLayout(merged, 'push');
   }
 }

@@ -745,3 +745,117 @@
     scroll-behavior: auto;
   }
 }
+
+/* Workspaces… (PEN-374): the saved layouts, each a row to open with Rename and Delete beside it,
+   and a name with Save under them. Built as Edit Options' rows are (options.css). */
+.confirm.ws-dialog {
+  width: min(30rem, calc(100vw - 2rem));
+  max-width: none;
+}
+
+.ws-rows {
+  display: flex;
+  flex-direction: column;
+  max-height: min(50vh, 24rem);
+  margin: 0 0 0.75rem;
+  padding: 0;
+  overflow-y: auto;
+  border-top: 1px solid var(--pm-border-soft);
+  list-style: none;
+}
+
+.ws-rows > li {
+  border-bottom: 1px solid var(--pm-border-soft);
+}
+
+.ws-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+}
+
+.ws-row > .input {
+  flex: 1 1 0;
+  min-width: 0;
+  height: var(--pm-control-sm);
+}
+
+.ws-open {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 0;
+  background: none;
+  color: var(--pm-fg);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.ws-open:hover {
+  background: var(--pm-hover);
+}
+
+.ws-name,
+.ws-meta {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ws-name {
+  font-size: var(--pm-text-item);
+  font-weight: var(--pm-weight-item);
+}
+
+.ws-meta {
+  color: var(--pm-muted);
+  font-size: var(--pm-text-meta);
+  font-variant-numeric: tabular-nums;
+}
+
+.confirm p.ws-empty {
+  margin: 0 0 0.75rem;
+  padding: 1rem 0;
+  border-top: 1px solid var(--pm-border-soft);
+  border-bottom: 1px solid var(--pm-border-soft);
+  text-align: center;
+}
+
+.ws-save {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 0.75rem;
+}
+
+.ws-save > .input {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.confirm p.ws-error {
+  margin: 0 0 6px;
+  color: var(--pm-danger);
+  font-size: var(--pm-text-help);
+}
+
+.ws-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 6px 0 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--pm-danger);
+  background: var(--pm-danger-soft);
+}
+
+.confirm .ws-confirm p {
+  margin: 0;
+  font-size: var(--pm-text-help);
+}

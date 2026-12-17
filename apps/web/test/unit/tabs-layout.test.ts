@@ -22,7 +22,13 @@ import {
   withFocused,
   type LayoutState,
 } from '../../src/tabs/layout';
-import { layoutValue, parseLayout, readLayoutValue, serialise, serialiseLayout } from '../../src/tabs/persist';
+import {
+  layoutValue,
+  parseLayout,
+  readLayoutValue,
+  serialise,
+  serialiseLayout,
+} from '../../src/tabs/persist';
 import {
   activeTab,
   closeTab,
@@ -69,6 +75,10 @@ describe('splitting (PEN-368)', () => {
     // A copy: its own id, its history kept.
     expect(layout.groups[right]!.tabs[0]!.id).not.toBe(layout.groups[left]!.tabs[0]!.id);
     expect(layout.tree).toMatchObject({ kind: 'split', direction: 'row', ratio: 0.5 });
+    // Each tab is found in its own pane.
+    expect(groupOfTab(layout, layout.groups[right]!.tabs[0]!.id)).toBe(right);
+    expect(groupOfTab(layout, layout.groups[left]!.tabs[1]!.id)).toBe(left);
+    expect(groupOfTab(layout, 'nowhere')).toBeNull();
   });
 
   it('Split Down nests under the pane it splits', () => {
@@ -99,7 +109,8 @@ describe('splitting (PEN-368)', () => {
     const home = initialLayout(ids);
     expect(splitGroup(home, home.focused, 'row', { ids })).toBe(home);
     let layout = initialLayout(ids, note(A));
-    for (let n = 1; n < MAX_GROUPS; n++) layout = splitGroup(layout, layout.focused, 'row', { ids });
+    for (let n = 1; n < MAX_GROUPS; n++)
+      layout = splitGroup(layout, layout.focused, 'row', { ids });
     expect(groupCount(layout)).toBe(MAX_GROUPS);
     expect(splitGroup(layout, layout.focused, 'row', { ids })).toBe(layout);
   });
@@ -180,7 +191,13 @@ describe('moving tabs between panes', () => {
   it('a pinned tab keeps among the pinned ones', () => {
     const ids = counter();
     const { layout, left, right } = twoPanes(ids);
-    const pinnedRight = { ...layout, groups: { ...layout.groups, [right]: setPinned(layout.groups[right]!, layout.groups[right]!.active, true) } };
+    const pinnedRight = {
+      ...layout,
+      groups: {
+        ...layout.groups,
+        [right]: setPinned(layout.groups[right]!, layout.groups[right]!.active, true),
+      },
+    };
     const beta = layout.groups[left]!.tabs[1]!.id;
     const next = moveTabToGroup(pinnedRight, beta, right, 0);
     expect(next.groups[right]!.tabs[0]!.pinned).toBe(true);

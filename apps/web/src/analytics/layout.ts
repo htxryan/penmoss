@@ -69,7 +69,9 @@ export function layoutProps(parts: LayoutParts): Props {
     fullWidth: parts.fullWidth,
     themeMode: parts.themeMode,
     ...(parts.tabs !== null ? { tabs: countBucket(parts.tabs) } : {}),
-    ...(parts.panes !== undefined && parts.panes !== null ? { panes: countBucket(parts.panes) } : {}),
+    ...(parts.panes !== undefined && parts.panes !== null
+      ? { panes: countBucket(parts.panes) }
+      : {}),
     ...(parts.stacked !== undefined && parts.stacked !== null
       ? { stacked: countBucket(parts.stacked) }
       : {}),

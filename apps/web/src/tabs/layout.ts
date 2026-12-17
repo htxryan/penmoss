@@ -49,8 +49,8 @@ export interface LayoutState {
 }
 
 /** A divider can't make either side smaller than this share. */
-export const MIN_RATIO = 0.15;
-export const MAX_RATIO = 0.85;
+const MIN_RATIO = 0.15;
+const MAX_RATIO = 0.85;
 /** How many panes a window holds at most: past that, a split does nothing. */
 export const MAX_GROUPS = 8;
 
@@ -70,7 +70,9 @@ export function initialLayout(ids: IdMaker = randomId, path?: string): LayoutSta
 
 /** The groups' ids in the order the panes read: left to right, top to bottom. */
 export function groupOrder(node: LayoutNode): string[] {
-  return node.kind === 'group' ? [node.id] : [...groupOrder(node.first), ...groupOrder(node.second)];
+  return node.kind === 'group'
+    ? [node.id]
+    : [...groupOrder(node.first), ...groupOrder(node.second)];
 }
 
 export const groupCount = (layout: LayoutState): number => groupOrder(layout.tree).length;
@@ -127,12 +129,16 @@ function neighbourOf(node: LayoutNode, id: string): string | null {
  * focus goes there if it was here. Its closed tabs join the group that takes the focus, so
  * Reopen Closed Tab still finds them. The last group stays.
  */
-export function removeGroup(layout: LayoutState, id: string, gone: readonly ClosedTab[] = []): LayoutState {
+function removeGroup(
+  layout: LayoutState,
+  id: string,
+  gone: readonly ClosedTab[] = [],
+): LayoutState {
   if (!layout.groups[id] || groupCount(layout) <= 1) return layout;
   const neighbour = neighbourOf(layout.tree, id)!;
   const tree = withoutGroup(layout.tree, id);
   const focused = layout.focused === id ? neighbour : layout.focused;
-  const removed = layout.groups[id]!;
+  const removed = layout.groups[id];
   const groups: Record<string, TabsState> = {};
   for (const [key, value] of Object.entries(layout.groups)) {
     if (key === id) continue;
@@ -251,12 +257,14 @@ function takeTab(
   if (rest.length === 0) {
     // Its only tab: the group goes (or, the last group, the window is left bare).
     const bare = closeTab(group, tabId);
-    const next = { ...layout, groups: { ...layout.groups, [from]: { ...bare, closed: group.closed } } };
+    const next = {
+      ...layout,
+      groups: { ...layout.groups, [from]: { ...bare, closed: group.closed } },
+    };
     return { layout: groupCount(next) > 1 ? removeGroup(next, from) : next, tab, from };
   }
   const at = group.tabs.indexOf(tab);
-  const active =
-    group.active === tabId ? (rest[at] ?? rest[at - 1] ?? rest[0]!).id : group.active;
+  const active = group.active === tabId ? (rest[at] ?? rest[at - 1] ?? rest[0]!).id : group.active;
   const groups = { ...layout.groups, [from]: { ...group, tabs: rest, active } };
   return { layout: { ...layout, groups }, tab, from };
 }
@@ -362,9 +370,7 @@ export function setRatio(layout: LayoutState, splitId: string, ratio: number): L
 /** Stack Tabs on (or off) for group `id`. */
 export function setStacked(layout: LayoutState, id: string, on: boolean): LayoutState {
   if (!layout.groups[id] || isStacked(layout, id) === on) return layout;
-  const stacked = on
-    ? [...layout.stacked, id]
-    : layout.stacked.filter((item) => item !== id);
+  const stacked = on ? [...layout.stacked, id] : layout.stacked.filter((item) => item !== id);
   return { ...layout, stacked };
 }
 

@@ -185,8 +185,9 @@ export function TabsCommands() {
       // The strip's All Tabs button (always there while a tab is, A1592); else the first tab takes focus.
       // The focused pane's (PEN-368).
       const all =
-        document.querySelector<HTMLButtonElement>('.note-pane[data-focused] [data-testid="tab-all"]') ??
-        document.querySelector<HTMLButtonElement>('[data-testid="tab-all"]');
+        document.querySelector<HTMLButtonElement>(
+          '.note-pane[data-focused] [data-testid="tab-all"]',
+        ) ?? document.querySelector<HTMLButtonElement>('[data-testid="tab-all"]');
       if (all) {
         all.click();
         return;

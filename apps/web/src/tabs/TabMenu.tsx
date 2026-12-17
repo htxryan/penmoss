@@ -206,7 +206,9 @@ export function TabMenu({
 function focusPaneTab(): void {
   requestAnimationFrame(() =>
     document
-      .querySelector<HTMLElement>('.note-pane[data-focused] .tab-strip [role="tab"][aria-selected="true"]')
+      .querySelector<HTMLElement>(
+        '.note-pane[data-focused] .tab-strip [role="tab"][aria-selected="true"]',
+      )
       ?.focus(),
   );
 }

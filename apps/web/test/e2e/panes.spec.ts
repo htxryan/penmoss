@@ -33,7 +33,8 @@ function collectErrors(page: Page): string[] {
 const panes = (page: Page) => page.getByTestId('note-pane');
 const focused = (page: Page) => page.locator('[data-testid="note-pane"][data-focused]');
 const pane = (page: Page, n: number) => panes(page).nth(n);
-const tabsOf = (where: Locator) => where.getByRole('tablist', { name: 'Open Tabs' }).getByRole('tab');
+const tabsOf = (where: Locator) =>
+  where.getByRole('tablist', { name: 'Open Tabs' }).getByRole('tab');
 const tree = (page: Page) => page.getByTestId('note-list');
 const row = (page: Page, title: string) =>
   tree(page).getByRole('link', { name: title, exact: true });

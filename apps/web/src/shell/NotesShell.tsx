@@ -145,10 +145,7 @@ export function NotesShell({ route, params }: { route: ShellRoute; params: URLSe
             // The panes (PEN-368), each with its strip; one pane is today's note pane.
             <PaneLayout phone={false} lead={navInTitleBar ? <TitleNav /> : null} />
           ) : (
-            <div
-              className="tab-panel"
-              id="tab-panel"
-            >
+            <div className="tab-panel" id="tab-panel">
               <TabStripEnd.Provider value={null}>
                 <ShellPage
                   route={route}

@@ -102,7 +102,9 @@ export const NO_MENU_COMMANDS: ReadonlySet<string> = new Set([
  * tab in the main window; ⌘W there still closes the window (A1503).
  */
 const isTabCommand = (id: string) =>
-  (id.startsWith('tab.') && id !== 'tab.new') || id.startsWith('pane.') || id.startsWith('workspace.');
+  (id.startsWith('tab.') && id !== 'tab.new') ||
+  id.startsWith('pane.') ||
+  id.startsWith('workspace.');
 
 /**
  * Items that sit right after another item of their menu rather than in their area's group

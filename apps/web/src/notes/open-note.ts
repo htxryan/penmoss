@@ -13,7 +13,7 @@ import { type LocalNotes } from './service-types';
  * The origin of a change one open copy of a note passes to another copy of it in this window
  * (PEN-368: a note in two panes): the copy that receives it passes it on to no one.
  */
-export const LINK_ORIGIN = Symbol('penmoss-open-link');
+const LINK_ORIGIN = Symbol('penmoss-open-link');
 
 /** How long after a change an open note's tags are read again (T18). */
 const TAGS_DELAY_MS = 400;

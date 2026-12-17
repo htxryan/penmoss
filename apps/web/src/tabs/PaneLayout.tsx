@@ -224,9 +224,7 @@ function Pane({
     >
       <TabsContext.Provider value={view}>
         <CommandsContext.Provider value={scope.commands}>
-          {phone ? null : (
-            <TabStrip lead={lead} onEnd={setStripEnd} panelId={panelId} />
-          )}
+          {phone ? null : <TabStrip lead={lead} onEnd={setStripEnd} panelId={panelId} />}
           <div
             ref={panel}
             className="tab-panel"
@@ -264,7 +262,12 @@ function Pane({
             }}
           >
             {stacked && !phone ? (
-              <StackedPages state={state.tabs} active={state.active} focused={focused} stripEnd={stripEnd} />
+              <StackedPages
+                state={state.tabs}
+                active={state.active}
+                focused={focused}
+                stripEnd={stripEnd}
+              />
             ) : (
               <TabStripEnd.Provider value={phone ? null : stripEnd}>
                 <ShellPage
@@ -404,7 +407,9 @@ function PaneDivider({ divider }: { readonly divider: DividerRect }) {
   const ratioAt = (event: PointerEvent<HTMLElement>): number | null => {
     const box = event.currentTarget.closest('.note-main')?.getBoundingClientRect();
     if (!box) return null;
-    const along = row ? (event.clientX - box.left) / box.width : (event.clientY - box.top) / box.height;
+    const along = row
+      ? (event.clientX - box.left) / box.width
+      : (event.clientY - box.top) / box.height;
     return (along - divider.origin) / divider.span;
   };
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {

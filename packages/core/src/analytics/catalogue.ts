@@ -378,6 +378,8 @@ export const DIALOG_NAMES: readonly string[] = [
   // Select and Multi-select (PEN-267): choosing a property's options, and Edit Options….
   'propertyChoose',
   'propertyOptions',
+  // Workspaces… (PEN-374).
+  'workspaces',
   // Bases (PEN-269): a view's tools, a column's filter, New View, the settings, Delete View….
   'baseFilter',
   'baseColumnFilter',
@@ -889,6 +891,19 @@ export const CLICK_NAMES: readonly string[] = [
   'panes.drop.top',
   'panes.drop.bottom',
   'panes.stack.spine',
+  // Workspaces (PEN-374): the dialog's rows and buttons, and the toast after one opens.
+  'workspaces.open',
+  'workspaces.rename',
+  'workspaces.rename-cancel',
+  'workspaces.rename-save',
+  'workspaces.delete',
+  'workspaces.delete-cancel',
+  'workspaces.delete-confirm',
+  'workspaces.save',
+  'workspaces.replace',
+  'workspaces.done',
+  'workspaces.toast.undo',
+  'workspaces.toast.dismiss',
   'tabs.sheet.close',
   'tabs.sheet.close-tab',
   'tabs.sheet.open',

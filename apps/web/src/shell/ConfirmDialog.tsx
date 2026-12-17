@@ -4,7 +4,9 @@ import { useTrackedDialog } from '../analytics/dialog';
 /**
  * A modal confirm (`dialog.confirm`), open while mounted: a native `<dialog>` shown with
  * `showModal`, whose form submits to `onSubmit`; Escape cancels. Its body and buttons are the
- * caller's (a `.confirm-actions` row, Cancel first, the action as the form's submit).
+ * caller's (a `.confirm-actions` row, Cancel first, the action as the form's submit). Opening
+ * focuses its first control, or the one marked `data-autofocus` (React's `autoFocus` comes before
+ * `showModal`, which moves the focus again).
  */
 export function ConfirmDialog({
   title,
@@ -30,7 +32,10 @@ export function ConfirmDialog({
   const tracked = useTrackedDialog(dialog);
   useEffect(() => {
     const dialog = ref.current;
-    if (dialog && !dialog.open) dialog.showModal();
+    if (dialog && !dialog.open) {
+      dialog.showModal();
+      dialog.querySelector<HTMLElement>('[data-autofocus]')?.focus();
+    }
   }, []);
   return (
     <dialog

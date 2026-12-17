@@ -17,6 +17,7 @@ import { useLayoutState, useTabsState } from './tabs/hooks';
 import { groupCount } from './tabs/layout';
 import { TabsCommands } from './tabs/TabsCommands';
 import { TabsWatcher } from './tabs/TabsWatcher';
+import { Workspaces } from './tabs/WorkspacesDialog';
 import { useScreenTracking } from './analytics/screen';
 import { useLayoutPart } from './analytics/layout';
 import { useThemeState } from './theme/hooks';
@@ -51,6 +52,8 @@ export function App({ location }: { location?: RouteLocation | undefined }) {
       {/* The main window's tabs (PEN-140): their commands, and in step with the notebooks. */}
       <TabsCommands />
       {route.name === 'window' ? null : <TabsWatcher />}
+      {/* Saved workspaces (PEN-374): the main window's panes and tabs under a name. */}
+      {route.name === 'window' ? null : <Workspaces />}
       <FullWidthCommand />
       <LayoutTracking noteWindow={route.name === 'window'} />
       <ResumeLastNote home={route.name === 'home'} />

@@ -144,8 +144,9 @@ export function parse(raw: string | null): TabsState | null {
 
 /** One pane's saved tabs (version 1's value, without its `v`). */
 function groupValue(state: TabsState): unknown {
-  const { v: _v, ...rest } = JSON.parse(serialise(state)) as Record<string, unknown>;
-  return rest;
+  const value = JSON.parse(serialise(state)) as Record<string, unknown>;
+  delete value['v'];
+  return value;
 }
 
 const LAYOUT_VERSION = 2;
@@ -169,11 +170,13 @@ function saveNode(node: LayoutNode): unknown {
 
 function readNode(value: unknown, depth = 0): LayoutNode | null {
   if (!isRecord(value) || depth > MAX_DEPTH) return null;
-  if (value['kind'] === 'group') return isId(value['id']) ? { kind: 'group', id: value['id'] } : null;
+  if (value['kind'] === 'group')
+    return isId(value['id']) ? { kind: 'group', id: value['id'] } : null;
   if (value['kind'] !== 'split' || !isId(value['id'])) return null;
   const direction = value['direction'];
   if (direction !== 'row' && direction !== 'column') return null;
-  const ratio = typeof value['ratio'] === 'number' && Number.isFinite(value['ratio']) ? value['ratio'] : 0.5;
+  const ratio =
+    typeof value['ratio'] === 'number' && Number.isFinite(value['ratio']) ? value['ratio'] : 0.5;
   const first = readNode(value['first'], depth + 1);
   const second = readNode(value['second'], depth + 1);
   // A broken half: the other half stands for the split.
@@ -235,7 +238,8 @@ export function readLayoutValue(value: unknown): LayoutState | null {
   }
   const present = Object.keys(groups);
   if (present.length === 0) return null;
-  const focused = isId(value['focused']) && groups[value['focused']] ? value['focused'] : present[0]!;
+  const focused =
+    isId(value['focused']) && groups[value['focused']] ? value['focused'] : present[0]!;
   const stacked = Array.isArray(value['stacked'])
     ? value['stacked'].filter((id): id is string => isId(id) && groups[id] !== undefined)
     : [];
