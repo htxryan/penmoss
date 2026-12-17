@@ -832,6 +832,45 @@ export class LocalServer {
           }),
         );
       }
+      // A base in a note (PEN-375): the editor page asks the app, which asks here, so the
+      // phone's embed shows what the Mac's does. `this` is the note the embed is in.
+      case 'baseEmbed': {
+        const view = args['view'];
+        const thisId = args['thisId'];
+        const layouts = args['layouts'];
+        return done(
+          this.notebook.baseEmbed({
+            ...(typeof args['target'] === 'string' ? { target: args['target'] } : {}),
+            ...(typeof args['yaml'] === 'string' ? { yaml: args['yaml'] } : {}),
+            view: typeof view === 'string' ? view : null,
+            thisId: typeof thisId === 'string' ? thisId : null,
+            ...(layouts && typeof layouts === 'object'
+              ? {
+                  layouts: layouts as Readonly<
+                    Record<string, readonly { readonly key: string; readonly type: string }[]>
+                  >,
+                }
+              : {}),
+          }),
+        );
+      }
+      // A plugin's layout of a view (PEN-376): the rows its frame on the phone draws.
+      case 'baseLayout': {
+        const view = textOf(args['view']);
+        const options = Array.isArray(args['options'])
+          ? (args['options'] as unknown[]).flatMap((each) =>
+              each &&
+              typeof each === 'object' &&
+              typeof (each as Body)['key'] === 'string' &&
+              typeof (each as Body)['type'] === 'string'
+                ? [{ key: (each as Body)['key'] as string, type: (each as Body)['type'] as string }]
+                : [],
+            )
+          : [];
+        return done(
+          this.notebook.baseLayout({ id: noteIdOf(args), ...(view ? { view } : {}), options }),
+        );
+      }
       case 'changeBase': {
         const change = args['change'];
         if (!change || typeof change !== 'object' || typeof (change as Body)['op'] !== 'string') {
@@ -1002,6 +1041,20 @@ export class LocalServer {
             }),
           ),
         );
+      // The Properties screen (PEN-377), as the Mac's Properties page: every property with its
+      // type, notes and options; Rename… in every note and base; Delete… from every note.
+      case 'listProperties':
+        return done(this.notebook.listProperties());
+      case 'propertyNotes':
+        return done(this.notebook.propertyNotes({ name: args['name'] }));
+      case 'renameProperty':
+        return done(
+          await this.write(() =>
+            this.notebook.renameProperty({ from: args['from'], to: args['to'] }),
+          ),
+        );
+      case 'deleteProperty':
+        return done(await this.write(() => this.notebook.deleteProperty({ name: args['name'] })));
       // A value set in the sheet that isn't an option yet becomes one.
       case 'addPropertyOptions': {
         const values = Array.isArray(args['values'])

@@ -36,9 +36,13 @@ import {
   type PanelManifest,
 } from '@penmoss/plugins';
 import {
+  FRAME_ALLOW,
+  FRAME_SANDBOX,
   followTheme,
   frameTheme,
+  startBaseViewFrame,
   startPluginFrame,
+  type BaseViewState,
   type FramePlatform,
   type PageAccess,
 } from '@penmoss/plugins/frame';
@@ -136,6 +140,13 @@ export class PluginHost {
   private readonly changeListeners = new Set<() => void>();
   private watchingPageData: string | null = null;
   private pageDataUnsub: (() => void) | null = null;
+  /** A plugin's layout of a base's view (PEN-376), when the page shows one instead of an item. */
+  private baseView: {
+    readonly noteId: string;
+    state: Readonly<Record<string, unknown>>;
+    changed: (() => void) | null;
+    dispose: () => void;
+  } | null = null;
   private readonly frames: AndroidFrames;
   private readonly host: FrameHost;
   private readonly platform: FramePlatform;
@@ -197,6 +208,15 @@ export class PluginHost {
         return;
       case 'frameReady':
         this.frames.ready(message.id);
+        return;
+      case 'baseView':
+        void this.showBaseView(message);
+        return;
+      case 'baseViewState':
+        if (this.baseView?.noteId === message.noteId) {
+          this.baseView.state = message.state;
+          this.baseView.changed?.();
+        }
         return;
       case 'panel':
         if (this.current?.noteId === message.noteId) void this.showPanel(message.panel);
@@ -613,6 +633,79 @@ export class PluginHost {
     }
   }
 
+  /**
+   * A plugin's layout of a base's view (PEN-376): its frame in the viewer, started with the
+   * shared code the Mac's base page runs, given the view's rows the app sends and again as they
+   * change. Opening a note and the frame's toasts and links go to the app as an item's do.
+   */
+  private async showBaseView(message: Extract<ToPlugin, { type: 'baseView' }>): Promise<void> {
+    this.baseView?.dispose();
+    const { noteId } = message;
+    const view: NonNullable<PluginHost['baseView']> = {
+      noteId,
+      state: message.state,
+      changed: null,
+      dispose: () => undefined,
+    };
+    this.baseView = view;
+    this.elements.problem.hidden = true;
+    try {
+      const shown = this.load({
+        v: 1,
+        type: 'plugin',
+        noteId,
+        kind: '',
+        pluginId: message.pluginId,
+        files: message.files,
+      });
+      const layout = shown.plugin.baseViews.find((each) => each.type === message.layout);
+      if (!layout) throw new Error('It doesn’t draw this layout.');
+      const started = await startBaseViewFrame({
+        platform: this.platform,
+        plugin: { id: shown.plugin.id, name: shown.plugin.name },
+        grant: { permissions: shown.plugin.permissions, network: shown.plugin.network },
+        ...shown.files,
+        manifest: layout,
+        // The app sends core's LayoutState as the engine page made it.
+        state: () => view.state as unknown as BaseViewState,
+        actions: {
+          openNote: (id) => this.ui(noteId, { action: 'openNote', id }),
+          setSettings: (settings) =>
+            this.post({ v: 1, type: 'baseViewSettings', noteId, settings }),
+        },
+        ui: {
+          toast: (text, tone) => this.ui(noteId, { action: 'toast', text, tone }),
+          openNote: (id) => this.ui(noteId, { action: 'openNote', id }),
+          openLink: (url) => this.ui(noteId, { action: 'openLink', url }),
+        },
+      });
+      if (this.baseView !== view) {
+        started.dispose();
+        return;
+      }
+      if (!started.url) throw new Error('Plugins can’t open here.');
+      view.changed = started.changed;
+      view.dispose = () => {
+        started.dispose();
+        this.elements.viewer.replaceChildren();
+      };
+      const element = this.window.document.createElement('iframe');
+      element.className = 'plugin-frame';
+      element.setAttribute('sandbox', 'allow-scripts allow-forms');
+      element.title = layout.name;
+      element.dataset['testid'] = 'base-layout-frame';
+      element.src = started.url;
+      this.elements.viewer.replaceChildren(element);
+      this.post({ v: 1, type: 'shown', noteId, state: 'shown', why: null, panels: [] });
+    } catch (error) {
+      if (this.baseView !== view) return;
+      const why = error instanceof Error ? error.message : String(error);
+      this.elements.problem.textContent = `The plugin couldn’t show this view: ${why}`;
+      this.elements.problem.hidden = false;
+      this.post({ v: 1, type: 'shown', noteId, state: 'failed', why, panels: [] });
+    }
+  }
+
   /** The plugin's manifest and files. */
   private load(plugin: Extract<ToPlugin, { type: 'plugin' }>): Shown {
     if (plugin.files === null) {
@@ -721,7 +814,10 @@ export class PluginHost {
     if (!started.url) throw new Error('Plugins can’t open here.');
     const element = this.window.document.createElement('iframe');
     element.className = 'plugin-frame';
-    element.setAttribute('sandbox', 'allow-scripts allow-forms');
+    element.setAttribute('sandbox', FRAME_SANDBOX);
+    // Fullscreen is delegated (PEN-359): a page's video or requestFullscreen() after a tap.
+    element.setAttribute('allow', FRAME_ALLOW);
+    element.setAttribute('allowfullscreen', '');
     element.title = title;
     element.dataset['testid'] = 'plugin-frame';
     element.src = started.url;

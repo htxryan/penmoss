@@ -56,6 +56,9 @@ const ATTACHMENT_PATH = /^attachments\/[0-9a-f]{64}\.(png|jpg|gif|webp|avif)$/;
  * with the shared rules. Checked against apps/android/contract/tags-v1.json.
  */
 export const MAX_TAG_CHARS = 1000;
+
+/** What a base embed can be (core's `BaseEmbed`). */
+const BASE_EMBED_KINDS: ReadonlySet<string> = new Set(['missing', 'invalid', 'no-view', 'ok']);
 /** The longest description the app may send (core's `DESCRIPTION_MAX_CHARS`). */
 const MAX_DESCRIPTION_CHARS = 600;
 
@@ -96,6 +99,9 @@ function fileEntries(value: unknown): FileEntry[] | null {
 }
 
 /** A request's tag (T40 P9): the app's own short id. */
+/** A plugin's id and an action's, as their manifest allows them (packages/plugins). */
+const PLUGIN_ID = /^[a-z0-9][a-z0-9.-]{0,99}$/;
+const ACTION_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const REQUEST_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 /** More commands than the registry will ever have: a `keys` message past it is refused. */
@@ -417,6 +423,12 @@ export function parseToEditor(raw: string): ToEditor | null {
       if (!BLOCK_ACTIONS.includes(action as BlockAction)) return null;
       return { v: 1, type: 'block', noteId, action: action as BlockAction };
     }
+    case 'pluginAction': {
+      const { plugin, action } = value;
+      if (!isString(plugin) || !PLUGIN_ID.test(plugin)) return null;
+      if (!isString(action) || !ACTION_ID.test(action)) return null;
+      return { v: 1, type: 'pluginAction', noteId, plugin, action };
+    }
     case 'folds': {
       const folds = foldsOf(value['folds']);
       return folds ? { v: 1, type: 'folds', noteId, folds } : null;
@@ -460,6 +472,14 @@ export function parseToEditor(raw: string): ToEditor | null {
     }
     case 'noteChanged':
       return { v: 1, type: 'noteChanged', noteId };
+    case 'baseEmbed': {
+      const { request, embed } = value;
+      if (typeof request !== 'number' || !Number.isSafeInteger(request) || request < 0) return null;
+      if (!isRecord(embed) || !BASE_EMBED_KINDS.has(String(embed['kind']))) return null;
+      return { v: 1, type: 'baseEmbed', noteId, request, embed };
+    }
+    case 'basesChanged':
+      return { v: 1, type: 'basesChanged', noteId };
     case 'showHeading': {
       const heading = value['heading'];
       if (!isString(heading) || !heading.trim() || heading.length > MAX_HEADING_CHARS) return null;

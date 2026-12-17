@@ -13,6 +13,7 @@
  */
 import { formatWikiReference, parseWikiReference } from '@penmoss/core/wikilinks';
 import { linkLabel, linkRefOf, type DocJson, type LinkRef } from '@penmoss/core/links';
+import { parsePlainDate } from '@penmoss/core/periodic';
 import { InputRule, Node, type Attributes } from '@tiptap/core';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { NodeSelection, Plugin, PluginKey } from '@tiptap/pm/state';
@@ -54,6 +55,12 @@ export interface LinkServices {
   /** Creates a note titled `title` and returns its id, or null when it cannot. */
   create(title: string): string | null;
   /**
+   * Opens the journal's daily note for a calendar day (`2026-12-18`), making it from the
+   * template when it doesn't exist (PEN-367): a link to a day no note has yet is followed there,
+   * rather than to a new note of that title. False when the app can't.
+   */
+  openDay?(date: string, where: OpenWhere): boolean;
+  /**
    * Opens a note, at a heading when given: here, in a new tab (a ⌘- or Ctrl-click, a middle
    * click) or in a new window (an ⌥- or Alt-click, T45).
    */
@@ -68,6 +75,18 @@ export interface LinkServices {
   body?(noteId: string): Promise<DocJson | null>;
   /** Follows a note's changes while an embed shows it (T13); returns the unsubscribe. */
   watch?(noteId: string, listener: () => void): () => void;
+  /**
+   * Bases matching a query, for `![[` (PEN-375): each with the target an embed names it by,
+   * `Books.base`, or its path where two bases share a name.
+   */
+  searchBases?(query: string, limit: number): readonly BaseCandidate[];
+}
+
+/** A base `![[` offers (PEN-375). */
+export interface BaseCandidate {
+  readonly target: string;
+  readonly title: string;
+  readonly detail?: string;
 }
 
 /** Where a followed link opens its note (T45): here, in a new tab, or in a new window. */
@@ -193,6 +212,9 @@ export function wikilinkExtension(services?: LinkServices) {
  * Opens the link at `pos`. An unresolved link creates its note first and
  * points the link at it (a user action, so it may write).
  */
+/** A calendar day as a link names it: `2026-12-18`. */
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
 function followLink(
   view: EditorView,
   pos: number,
@@ -204,7 +226,12 @@ function followLink(
   const ref = linkRefOf(node.attrs);
   let noteId = ref.noteId;
   if (!noteId) {
-    noteId = services.resolve(ref.target) ?? services.create(ref.target.trim());
+    const resolved = services.resolve(ref.target);
+    const day = ref.target.trim();
+    if (!resolved && services.openDay && DAY.test(day) && parsePlainDate(day)) {
+      if (services.openDay(day, where)) return true;
+    }
+    noteId = resolved ?? services.create(ref.target.trim());
     if (!noteId) return false;
     if (view.editable) {
       view.dispatch(view.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, noteId }));

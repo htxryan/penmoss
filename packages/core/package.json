@@ -13,6 +13,7 @@
     "./anchor-match": "./src/anchor-match.ts",
     "./attachments": "./src/attachments.ts",
     "./fuzzy": "./src/fuzzy.ts",
+    "./item-icons": "./src/item-icons.ts",
     "./github-rest": "./src/github-rest.ts",
     "./ids": "./src/ids.ts",
     "./keys": "./src/keys.ts",

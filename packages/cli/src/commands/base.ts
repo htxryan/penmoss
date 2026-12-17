@@ -191,7 +191,7 @@ export const base: Command = {
     'A base is a saved view over notes and their properties: a filter, formulas, and views (a table, a board or cards), kept as an Obsidian .base file. Name one by its id, its short id or its title.',
     'show prints its .base YAML (--json adds its definition as JSON). query runs a view, the first unless --view names one: a table of its notes, or with --json its rows, values, groups and summaries, --limit at a time from --offset.',
     'new makes one in --folder (the top level without it): one Table of the folder’s notes, or exactly the YAML --yaml gives. set changes one: --yaml replaces its whole definition (a view keeps its place in the apps while its name is kept), each --change is a JSON change applied in order, --title renames it. They are applied all or none.',
-    'A change is {"op":…}: addView {name, layout: table, kanban or cards}, renameView {view, name}, duplicateView {view}, deleteView {view}, setView {view, key: order, sort, groupBy, groupOrder, summaries or limit, value}, setSetting {view, key, value}, setFilter {scope: all or view, view, expression}, setFormula {name, expression}, setDisplayName {property, name}, setNewNotesIn {folderId}.',
+    'A change is {"op":…}: addView {name, layout: table, kanban, cards, list or a plugin’s layout such as map}, renameView {view, name}, duplicateView {view}, deleteView {view}, setView {view, key: order, sort, groupBy, groupOrder, summaries or limit, value}, setSetting {view, key, value}, setFilter {scope: all or view, view, expression}, setFormula {name, expression}, setDisplayName {property, name}, setNewNotesIn {folderId}.',
   ],
   flags: [
     { name: 'folder', type: 'string', value: 'folder', description: 'The folder (its path or id)' },

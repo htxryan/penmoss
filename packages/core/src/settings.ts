@@ -13,6 +13,7 @@
 import { AI_DESCRIPTION_NOTEBOOK_SETTING, AI_PROVIDER_SETTING } from './ai-description';
 import { DISPLAY_SETTING_KEYS, PHONE_SHORTCUT_SETTING_KEYS } from './display';
 import { FONT_SETTING_KEYS } from './fonts';
+import { ICON_SETTING_PREFIX } from './item-icons';
 import { STATUS_BAR_SETTING, UNDER_TITLE_SETTING } from './note-metadata';
 import {
   DEFAULT_DAILY_TEMPLATE,
@@ -54,15 +55,17 @@ export const GUIDED_NEW_BASE_SETTING = 'bases.guided';
 /**
  * A git notebook's own settings (A827): the same in every client of the notebook, kept in its
  * notebook map. Its badge (PEN-140, A1504: `badge.color`, `badge.glyph`) is one: it names the
- * notebook on every Mac. So is its AI Descriptions value (PEN-161, `ai.description`). Every other
- * key is a device's.
+ * notebook on every Mac. So is its AI Descriptions value (PEN-161, `ai.description`), and the
+ * icons on its notes, folders and tags (PEN-371, `icon.<target>.<id>`). Every other key is a
+ * device's.
  */
 export function isNotebookSetting(key: string): boolean {
   return (
     key === TIME_ZONE_SETTING ||
     key === AI_DESCRIPTION_NOTEBOOK_SETTING ||
     key.startsWith('template.') ||
-    key.startsWith('badge.')
+    key.startsWith('badge.') ||
+    key.startsWith(ICON_SETTING_PREFIX)
   );
 }
 

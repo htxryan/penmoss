@@ -69,6 +69,8 @@ sealed interface FromEditor {
         val symbols: List<Int> = emptyList(),
         /** A line in the selection may carry a symbol (not code, a table or a callout). */
         val canSymbol: Boolean = false,
+        /** The plugins' editor actions that apply at the caret, which the Block menu lists (PEN-367). */
+        val actions: List<PluginActionOffer> = emptyList(),
     ) : FromEditor
 
     /**
@@ -148,6 +150,18 @@ sealed interface FromEditor {
     data class WatchNote(val noteId: String, val on: Boolean) : FromEditor
 
     /**
+     * A base in the open note [noteId] (PEN-375): `![[Name.base#View]]` ([target], [view]) or a
+     * ```base block ([yaml]). The app asks the engine and answers [ToEditor.BaseEmbed] with [request].
+     */
+    data class BaseEmbed(
+        val noteId: String,
+        val request: Long,
+        val target: String? = null,
+        val yaml: String? = null,
+        val view: String? = null,
+    ) : FromEditor
+
+    /**
      * The open note's details for the Info sheet (T40 P7, NT23, A475), read by the page from its
      * own document, and the notes it links to or embeds ([links], distinct, sorted, A473).
      */
@@ -184,6 +198,9 @@ sealed interface FromEditor {
      * A highlighted `#tag` in the note was tapped while reading, or Ctrl-tapped (T40 P6, TG5): the
      * app opens its notes. [tag] is canonical, as the page's `data-tag`.
      */
+    /** A link to a calendar day no note has yet was followed (PEN-367): open that day's daily note. */
+    data class OpenDay(val noteId: String, val day: String) : FromEditor
+
     data class OpenTag(val noteId: String, val tag: String) : FromEditor
 
     /** A key the page's dispatcher took for one of the app's commands (T40 P9, PL9, A493). */
@@ -213,3 +230,6 @@ sealed interface FromEditor {
     /** [request] is the [ToEditor.CreatePeriodic] this error answers, when it answers one (T40 P9, N7). */
     data class Error(val noteId: String?, val message: String, val request: String? = null) : FromEditor
 }
+
+/** A plugin's editor action the Block menu offers (PEN-367): its plugin's id, its own id and its title. */
+data class PluginActionOffer(val plugin: String, val id: String, val title: String)

@@ -7,6 +7,7 @@ import { isPluginKind, pluginOfKind, type PluginKind } from '@penmoss/model/item
 import {
   MANIFEST_FILE,
   parseManifest,
+  type BaseViewManifest,
   type BlockManifest,
   type CommandManifest,
   type KindIcon,
@@ -214,6 +215,28 @@ export class PluginRegistry {
     for (const plugin of this.on()) {
       for (const block of plugin.manifest.blocks) {
         if (!out.has(block.source)) out.set(block.source, { plugin, block });
+      }
+    }
+    return out;
+  }
+
+  /**
+   * The base layouts of plugins (PEN-376), by the type a `.base` file names: the first plugin
+   * with a type wins, and `on` says whether it's on here (an off one's views say to turn it on).
+   */
+  baseViews(): ReadonlyMap<
+    string,
+    { readonly plugin: RegisteredPlugin; readonly view: BaseViewManifest; readonly on: boolean }
+  > {
+    const out = new Map<
+      string,
+      { plugin: RegisteredPlugin; view: BaseViewManifest; on: boolean }
+    >();
+    // Plugins that are on first, so one that's on wins a type over one that's off.
+    const ordered = [...this.on(), ...this.plugins.filter((p) => p.status !== 'on')];
+    for (const plugin of ordered) {
+      for (const view of plugin.manifest.baseViews) {
+        if (!out.has(view.type)) out.set(view.type, { plugin, view, on: plugin.status === 'on' });
       }
     }
     return out;

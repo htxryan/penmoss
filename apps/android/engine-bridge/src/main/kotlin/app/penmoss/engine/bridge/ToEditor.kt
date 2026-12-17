@@ -190,6 +190,12 @@ sealed interface ToEditor {
     /** A note the page watches changed on the phone: the page reads it again (T40 P7, A471). */
     data class NoteChanged(val noteId: String) : ToEditor
 
+    /** The answer to [FromEditor.BaseEmbed] (PEN-375): the engine's `baseEmbed` answer, passed on. */
+    data class BaseEmbed(val noteId: String, val request: Long, val embed: JsonObject) : ToEditor
+
+    /** The phone's notes or bases changed (PEN-375): the page's base embeds ask again. */
+    data class BasesChanged(val noteId: String) : ToEditor
+
     /** Scroll the open note to [heading], as a `[[Note#Heading]]` link does (T40 P7, LK3). */
     data class ShowHeading(val noteId: String, val heading: String) : ToEditor
 

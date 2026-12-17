@@ -770,6 +770,7 @@ internal fun RootDialogs(root: RootUi) {
     root.folderActing?.let { folder ->
         FolderSheet(
             name = folder.name,
+            folderId = folder.id,
             onRename = {
                 root.folderNaming = FolderNaming.Rename(folder.id, folder.name)
                 root.folderActing = null

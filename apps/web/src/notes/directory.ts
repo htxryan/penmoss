@@ -10,7 +10,13 @@ import { FuzzyMatcher } from '@penmoss/core/fuzzy';
 import { parseNoteKey } from '@penmoss/core/keys';
 import { headingsOf, type DocJson } from '@penmoss/core/links';
 import type { LinkResolver } from '@penmoss/core';
-import type { KeyMatch, LinkServices, NoteCandidate, OpenWhere } from '@penmoss/editor';
+import type {
+  BaseCandidate,
+  KeyMatch,
+  LinkServices,
+  NoteCandidate,
+  OpenWhere,
+} from '@penmoss/editor';
 import { displayTitle, type NoteListEntry } from './list';
 import type { Notes } from './service';
 
@@ -28,6 +34,8 @@ export interface DirectoryOptions {
   readonly navigate: (path: string) => void;
   readonly openTab?: (path: string) => void;
   readonly openWindow?: (noteId: string, heading: string | null) => void;
+  /** Opens a day's journal note, made from the template if need be (PEN-367). */
+  readonly openDay?: (date: string, where: OpenWhere) => void;
 }
 
 /** The app path of a note, at a heading when given. */
@@ -124,6 +132,30 @@ export class NoteDirectory implements LinkServices {
     ];
   }
 
+  /** Bases for `![[` (PEN-375): by name, or by path where two share one. */
+  searchBases(query: string, limit: number): readonly BaseCandidate[] {
+    this.list();
+    const bases = this.entries.filter((entry) => entry.kind === 'base');
+    const counts = new Map<string, number>();
+    for (const entry of bases) {
+      const name = displayTitle(entry.title).toLowerCase();
+      counts.set(name, (counts.get(name) ?? 0) + 1);
+    }
+    return this.matcher
+      .filter(bases, query, (entry) => displayTitle(entry.title), limit)
+      .map((entry) => {
+        const title = displayTitle(entry.title);
+        const folder = this.options.folderOf(entry.id);
+        const name = folder ? this.options.folderName(folder) : null;
+        const path = this.options.pathOf?.(entry.id) ?? null;
+        const target =
+          (counts.get(title.toLowerCase()) ?? 0) > 1 && path
+            ? path.replace(/\.base$/i, '') + '.base'
+            : `${title}.base`;
+        return { target, title, ...(name ? { detail: name } : {}) };
+      });
+  }
+
   hasKeys(): boolean {
     this.list();
     return this.byKey.size > 0;
@@ -167,6 +199,12 @@ export class NoteDirectory implements LinkServices {
     const id = this.options.notes.create(new Date(), { title: clean, focus: false, folderId });
     this.options.register(id, folderId);
     return id;
+  }
+
+  openDay(date: string, where: OpenWhere): boolean {
+    if (!this.options.openDay) return false;
+    this.options.openDay(date, where);
+    return true;
   }
 
   open(noteId: string, heading: string | null, where: OpenWhere = 'here'): void {

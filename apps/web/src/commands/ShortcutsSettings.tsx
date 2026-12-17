@@ -48,6 +48,7 @@ const AREAS: ReadonlyArray<readonly [CommandArea, string]> = [
   ['Tags', 'Tags'],
   ['Appearance', 'Appearance'],
   ['Sync', 'Sync'],
+  ['Plugins', 'Plugins'],
 ];
 
 const keysText = (combos: readonly string[]) =>

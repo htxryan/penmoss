@@ -383,6 +383,39 @@ data class SchemaProperty(val name: String, val type: String, val options: List<
 @Serializable
 data class PropertySchemaList(val properties: List<SchemaProperty> = emptyList())
 
+/** One row of the Properties screen (PEN-377): a property, its type, its notes and options. */
+@Serializable
+data class PropertyRow(
+    val name: String,
+    val type: String = "text",
+    val notes: Int = 0,
+    val options: List<PropertyOption> = emptyList(),
+)
+
+@Serializable
+data class PropertyRowList(val properties: List<PropertyRow> = emptyList())
+
+/** Rename…'s answer (PEN-377): the notes and bases changed, and the notes that had both names. */
+@Serializable
+data class PropertyRenamed(
+    val from: String,
+    val to: String,
+    val notes: List<String> = emptyList(),
+    val bases: List<String> = emptyList(),
+    val skipped: List<String> = emptyList(),
+)
+
+/** A note that has a property, on the Properties screen's Notes With list (PEN-377). */
+@Serializable
+data class PropertyNote(val id: String, val title: String = "")
+
+@Serializable
+data class PropertyNoteList(val notes: List<PropertyNote> = emptyList())
+
+/** Delete…'s answer (PEN-377): the notes it changed. */
+@Serializable
+data class PropertyDeleted(val name: String, val notes: List<String> = emptyList())
+
 /** The engine page's `setPropertySchema` answer: the type and options now, and the notes changed. */
 @Serializable
 data class PropertySchemaSet(
@@ -441,7 +474,46 @@ data class PluginSummary(
     /** Turn On…'s rows (PEN-331): what it adds, and what it may reach. */
     val addRows: List<TurnOnRow> = emptyList(),
     val askRows: List<TurnOnRow> = emptyList(),
+    /** Its suggesters and editor actions run in a frame of its own (API 2, PEN-367). */
+    val service: Boolean = false,
+    /** Its own settings (API 2), chosen on each device and never in the notebook (A1810). */
+    val settings: List<PluginSettingSummary> = emptyList(),
+    /** What it lets you give an icon (PEN-371): `note`, `folder` or `tag`. */
+    val icons: List<String> = emptyList(),
+    /** Its layouts for bases (PEN-376), such as Maps' Map: drawn by its frame on the base's screen. */
+    val layouts: List<PluginLayoutSummary> = emptyList(),
 )
+
+/**
+ * A plugin's layout for bases (PEN-376): the `type` a view names, its name and icon, and its
+ * options (View Settings' rows: `key`, `label`, `type` and each type's own fields), as its manifest
+ * gives them; the engine page reads the options' properties for its frame.
+ */
+@Serializable
+data class PluginLayoutSummary(
+    val type: String,
+    val name: String,
+    val icon: String = "",
+    val entry: String = "",
+    val options: List<JsonObject> = emptyList(),
+)
+
+/** One of a plugin's settings (API 2): a choice of options, or a toggle, with its default. */
+@Serializable
+data class PluginSettingSummary(
+    val id: String,
+    val title: String,
+    val help: String? = null,
+    /** `select` or `toggle`. */
+    val type: String,
+    val options: List<PluginSettingOption> = emptyList(),
+    /** An option's id for a select, true or false for a toggle. */
+    val default: JsonPrimitive,
+)
+
+/** One option of a plugin's select setting. */
+@Serializable
+data class PluginSettingOption(val id: String, val title: String)
 
 /** One row of Turn On… (PEN-331): an icon's name, what it is, and where it shows or what it reaches. */
 @Serializable

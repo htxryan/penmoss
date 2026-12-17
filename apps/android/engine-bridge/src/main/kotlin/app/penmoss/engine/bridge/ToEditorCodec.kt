@@ -171,6 +171,12 @@ internal fun BridgeProtocol.encodeToEditor(message: ToEditor): String = buildJso
             putJsonArray("updates") { stored(message.updates) }
         }
         is ToEditor.NoteChanged -> type("noteChanged", message.noteId)
+        is ToEditor.BaseEmbed -> {
+            type("baseEmbed", message.noteId)
+            put("request", message.request)
+            put("embed", message.embed)
+        }
+        is ToEditor.BasesChanged -> type("basesChanged", message.noteId)
         is ToEditor.ShowHeading -> {
             type("showHeading", message.noteId)
             put("heading", message.heading)
@@ -353,6 +359,13 @@ internal fun BridgeProtocol.decodeToEditorMessage(raw: String): ToEditor? {
             ToEditor.NoteContent(noteId, state, updates)
         }
         "noteChanged" -> ToEditor.NoteChanged(noteId)
+        "baseEmbed" -> {
+            val request = (value["request"] as? JsonPrimitive)?.takeIf { !it.isString }?.longOrNull?.takeIf { it >= 0 } ?: return null
+            val embed = value["embed"] as? JsonObject ?: return null
+            if (embed.string("kind") !in BASE_EMBED_KINDS) return null
+            ToEditor.BaseEmbed(noteId, request, embed)
+        }
+        "basesChanged" -> ToEditor.BasesChanged(noteId)
         "showHeading" -> ToEditor.ShowHeading(
             noteId,
             value.string("heading")?.takeIf { it.isNotBlank() && it.length <= MAX_HEADING_CHARS } ?: return null,
@@ -367,3 +380,6 @@ internal fun BridgeProtocol.decodeToEditorMessage(raw: String): ToEditor? {
             ?: DrawingBridge.decodeToEditor(value.string("type"), noteId, value)
     }
 }
+
+/** What a base embed can be (core's `BaseEmbed`, PEN-375). */
+private val BASE_EMBED_KINDS = setOf("missing", "invalid", "no-view", "ok")

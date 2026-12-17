@@ -38,6 +38,7 @@ import { showToast } from '../toasts/toasts';
 import { NoteStats } from './note-stats';
 import { useNoteList, useNotes } from './hooks';
 import { useDirectory } from './directory-hooks';
+import { WebBaseEmbeds } from '../bases/embeds';
 import { markdownDoc, noteMarkdown } from './markdown';
 import { MarkdownSource } from './MarkdownSource';
 import { noteOpened } from './recent';
@@ -129,6 +130,13 @@ export function NoteView({
   const lead = useContext(TitleBarLead);
   // Wikilinks (T16): titles and completion from the registry; new notes are filed beside this one.
   const links = useMemo(() => directory.forNote(id), [directory, id]);
+  // Bases in the note (PEN-375): `this` in them is this note.
+  const workspace = useWorkspace();
+  const embedSource = useSource();
+  const bases = useMemo(
+    () => new WebBaseEmbeds({ noteId: id, notes, workspace, links, source: embedSource }),
+    [id, notes, workspace, links, embedSource],
+  );
   // T53 item 9 (A985): the panel is open on one tab beside the note's strip of tab icons, or
   // closed, this note's own or the device's default; in a narrow pane it lies over the text, and
   // starts closed there unless this note was left open.
@@ -168,7 +176,6 @@ export function NoteView({
   const copyAgentReference = useCopyAgentReference();
   const showTag = useShowTag();
   // The person's line symbols (T44), one live source for every editor of this workspace.
-  const workspace = useWorkspace();
   const symbols = useMemo(() => symbolSource(workspace), [workspace]);
   /** Quick Access (T51, A946): whether this note is pinned, and the ⋯ menu's Pin or Unpin. */
   const quickAccess = useQuickAccess();
@@ -215,7 +222,7 @@ export function NoteView({
     unsupported,
     enterBody,
     dontKeep,
-  } = useNoteEditor({ id, links, symbols, onNotice: setNotice, onCopied: showCopied });
+  } = useNoteEditor({ id, links, bases, symbols, onNotice: setNotice, onCopied: showCopied });
   const threads = useThreads(replica);
   useGoneDeliveries(replica, noteSource?.workspace ?? null);
   /** The read-only markdown source view (T11): null while the editor shows. */

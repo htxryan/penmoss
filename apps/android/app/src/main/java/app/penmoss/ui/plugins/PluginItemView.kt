@@ -201,6 +201,8 @@ internal fun PluginItemView(
                         }
                         // Taken by the page's listener as it registers each frame.
                         is FromPlugin.Frame -> Unit
+                        // A base layout's (PEN-376): the base screen takes it, never an item's page.
+                        is FromPlugin.BaseViewSettings -> Unit
                         is FromPlugin.AskAccess -> page.ask = own
                         is FromPlugin.PagePermissions -> page.permissions = own.items
                         is FromPlugin.PageData -> page.pageData = own

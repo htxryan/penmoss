@@ -145,7 +145,7 @@ const ADVICE: Readonly<Record<string, string>> = {
   folder_cycle: 'Choose a parent outside the folder you are moving.',
   setting_changed: 'Call get_settings again, then retry with the values it gives as base.',
   invalid_setting:
-    'Call get_settings to see this notebook’s settings: timeZone, template.daily and template.weekly.',
+    'Call get_settings to see this notebook’s settings: timeZone, template.daily and template.weekly. An icon is lucide:<name> or one character.',
   version_not_found: NO_VERSION,
   not_in_note:
     'Pass a path the note links to, exactly as read_note shows it (attachments/<hash>.<ext>).',
@@ -155,7 +155,7 @@ const ADVICE: Readonly<Record<string, string>> = {
   tag_exists:
     'Check with list_tags that merging the two tags is what the user wants, then call rename_tag again with merge: true.',
   setting_not_allowed:
-    'A git notebook keeps only its time zone and its daily and weekly templates (timeZone, template.daily, template.weekly).',
+    'A git notebook keeps only its time zone, its daily and weekly templates, its badge, its AI Descriptions value and the icons on its notes, folders and tags (timeZone, template.daily, template.weekly, badge.*, ai.description, icon.note.<id>, icon.folder.<id>, icon.tag.<name>).',
   // The base tools' (PEN-272).
   is_base: 'That is a base: read it with read_base or query_base, change it with update_base.',
   is_item: "That is a plugin's item, such as a page: read and change it with its own tools.",
@@ -1026,9 +1026,11 @@ export function toolDefinitions(meaning = false): readonly ToolDefinition[] {
       title: 'Change settings',
       description:
         'Change this git notebook’s settings (timeZone, template.daily, template.weekly): set maps each key to its new value (null brings back the default). ' +
+        'An icon on a note, folder or tag is icon.note.<id>, icon.folder.<id> or icon.tag.<name>: lucide:<name> (a Lucide icon) or one character; null removes it. ' +
         'Pass base, the values get_settings gave you (null for unset), to be refused with setting_changed if one changed since; without base, the current values are used.',
       several:
         'Change the settings of the notebook you pass (timeZone, template.daily, template.weekly): set maps each key to its new value (null brings back the default). ' +
+        'An icon on a note, folder or tag is icon.note.<id>, icon.folder.<id> or icon.tag.<name>: lucide:<name> (a Lucide icon) or one character; null removes it. ' +
         'Pass base, the values get_settings gave you (null for unset), to be refused with setting_changed if one changed since; without base, the current values are used.',
       inputSchema: object(
         {
@@ -1108,7 +1110,7 @@ export function toolDefinitions(meaning = false): readonly ToolDefinition[] {
       title: 'Read a base',
       description:
         'A base’s whole definition, as its .base file’s YAML (format yaml, the default) or as JSON: its filters (and, or, not of expressions), formulas, property display names, summaries and views. ' +
-        'Each view has a name, unique in the base, a type (table, kanban for a Board, cards; list and map are kept, not shown), its own filters, order (the properties shown, e.g. file.name, status, formula.age), sort, groupBy, summaries, limit and settings.',
+        'Each view has a name, unique in the base, a type (table, kanban for a Board, cards, list, or a plugin’s layout such as map, drawn while its plugin is on), its own filters, order (the properties shown, e.g. file.name, status, formula.age), sort, groupBy, summaries, limit and settings.',
       inputSchema: object(
         {
           id: { ...ID, description: 'The base’s id or short id, from list_bases.' },
@@ -1185,7 +1187,7 @@ export function toolDefinitions(meaning = false): readonly ToolDefinition[] {
       description:
         'Change any part of a base. yaml replaces its whole definition with a .base file’s YAML (read_base first; a view keeps its place in the apps while its name is kept). ' +
         'changes are applied in order, each an object with op: ' +
-        'addView {name, layout: table, kanban or cards}; renameView {view, name}; duplicateView {view}; deleteView {view}; ' +
+        'addView {name, layout: table, kanban, cards, list or a plugin’s layout such as map}; renameView {view, name}; duplicateView {view}; deleteView {view}; ' +
         'setView {view, key: order, sort, groupBy, groupOrder, summaries or limit, value (null removes it)}; ' +
         'setSetting {view, key, value} for other view settings (e.g. image, cardSize, rowHeight); ' +
         'setFilter {scope: all (every view) or view, view, expression (e.g. status == "Reading"; empty or true clears it)}; ' +
@@ -1248,6 +1250,57 @@ export function toolDefinitions(meaning = false): readonly ToolDefinition[] {
       ),
       write: true,
       annotations: { ...WRITE, destructiveHint: true, idempotentHint: true, title: 'Delete a tag' },
+    },
+    {
+      name: 'list_properties',
+      title: 'List the properties',
+      description:
+        'Every custom property this notebook’s notes have (Trash left out), as the app’s Properties page lists them: its name, its type, how many notes have it, and a select’s or multiselect’s options.',
+      several:
+        'Every custom property the notes of each notebook have (pass notebook for one; Trash left out), as the app’s Properties page lists them: its name, its type, how many notes have it, and a select’s or multiselect’s options.',
+      inputSchema: object({}),
+      write: false,
+      annotations: { ...READ, title: 'List the properties' },
+    },
+    {
+      name: 'rename_property',
+      title: 'Rename a property',
+      description:
+        'Rename a custom property in every note of this notebook that has it (Trash too), keeping each value, with its type and options, and in every base that names it: columns, sorts, groups, filters and formulas. ' +
+        'A note that already has a property called to keeps both and is listed in skipped. Returns the notes and bases it changed.',
+      several:
+        'Rename a custom property in every note of the notebook you pass that has it (Trash too), keeping each value, with its type and options, and in every base that names it: columns, sorts, groups, filters and formulas. ' +
+        'A note that already has a property called to keeps both and is listed in skipped. Returns the notes and bases it changed.',
+      inputSchema: object(
+        {
+          from: { type: 'string', maxLength: 64, description: 'The property’s name now.' },
+          to: { type: 'string', maxLength: 64, description: 'Its new name.' },
+        },
+        ['from', 'to'],
+      ),
+      write: true,
+      annotations: { ...WRITE, destructiveHint: true, title: 'Rename a property' },
+    },
+    {
+      name: 'delete_property',
+      title: 'Delete a property',
+      description:
+        'Delete a custom property, and its value, from every note that has it (Trash too, so a restore never brings it back), with its type and options, as Delete on the app’s Properties page does. No note is deleted. ' +
+        'Ask the user first unless they asked for it. Returns the notes it changed.',
+      several:
+        'Delete a custom property, and its value, from every note of the notebook you pass that has it (Trash too, so a restore never brings it back), with its type and options, as Delete on the app’s Properties page does. No note is deleted. ' +
+        'Ask the user first unless they asked for it. Returns the notes it changed.',
+      inputSchema: object(
+        { name: { type: 'string', maxLength: 64, description: 'The property’s name.' } },
+        ['name'],
+      ),
+      write: true,
+      annotations: {
+        ...WRITE,
+        destructiveHint: true,
+        idempotentHint: true,
+        title: 'Delete a property',
+      },
     },
     {
       name: 'tag_note',

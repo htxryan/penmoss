@@ -16,6 +16,7 @@ import {
 } from 'react';
 import { REVEAL, hasTabs, linkAuxHandler, linkHandler, openPath } from '../router';
 import { useStoredCollapse, useStoredSet } from '../shell/collapsed';
+import { NoteIcon, NoteIconMenuItems } from '../plugins/ItemIcons';
 import { ContextMenu } from '../shell/ContextMenu';
 import { OpenNoteItems } from '../shell/OpenNoteItems';
 import { MenuItem } from '../shell/Menu';
@@ -275,9 +276,13 @@ export function QuickAccessSection({
       },
       onDragEnd: endDrop,
     };
-    const icon = (
-      <Icon name={isGroup ? (closed ? 'chevR' : 'chevD') : KIND_ICON[bookmark.kind]} size={16} />
-    );
+    // A note's own icon while the Icons plugin is on (PEN-371).
+    const icon =
+      bookmark.kind === 'note' ? (
+        <NoteIcon noteId={bookmark.id} size={16} fallback={KIND_ICON.note} />
+      ) : (
+        <Icon name={isGroup ? (closed ? 'chevR' : 'chevD') : KIND_ICON[bookmark.kind]} size={16} />
+      );
     const item =
       row.path !== null ? (
         <a
@@ -534,6 +539,13 @@ export function QuickAccessSection({
           >
             {menuBookmark.kind === 'group' ? 'Remove Group' : 'Remove from Quick Access'}
           </MenuItem>
+          {menuBookmark.kind === 'note' ? (
+            <NoteIconMenuItems
+              noteId={menuBookmark.id}
+              testIdPrefix="quick-access"
+              onDone={closeMenu}
+            />
+          ) : null}
         </ContextMenu>
       ) : null}
     </section>

@@ -134,6 +134,8 @@ fun FolderSheet(
     /** Whether the folder is in Quick Access (PEN-370), and adding or removing it; none offered when null. */
     bookmarked: Boolean? = null,
     onBookmark: () -> Unit = {},
+    /** The folder's id, for Set Icon… and Remove Icon while the Icons plugin is on (PEN-371). */
+    folderId: String? = null,
 ) {
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val tracked = rememberTrackedDialog("folderMenu")
@@ -164,6 +166,8 @@ fun FolderSheet(
                         event = if (bookmarked) "tree.folder-menu.quick-access.unpin" else "tree.folder-menu.quick-access.pin",
                         tracked.done(onBookmark),
                     )
+                folderId?.let { id ->
+                    app.penmoss.ui.common.ItemIconSheetActions("folder", id, name, "folderAction", done = { tracked.done(it) })
                 }
                 SheetAction("Move To…", "folderAction-move", event = "tree.folder-menu.move", tracked.done(onMove))
                 onTransfer?.let { transfer ->

@@ -178,6 +178,7 @@ const SPANS: ReadonlySet<string> = new Set([
   'list_comment_threads',
   'get_settings',
   'get_property_schema',
+  'list_properties',
   'list_folder',
   'list_bases',
   'list_key_conflicts',

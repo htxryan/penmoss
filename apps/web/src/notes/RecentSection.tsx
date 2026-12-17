@@ -1,4 +1,3 @@
-import { Icon } from '@penmoss/ui/icons';
 import { useId, useMemo, type ReactNode } from 'react';
 import { REVEAL, linkAuxHandler, linkHandler, notePath } from '../router';
 import { useStoredCollapse } from '../shell/collapsed';
@@ -9,6 +8,7 @@ import { useDevicePref } from '../shell/device-pref';
 import { openedNotes, recentNotes } from './recent';
 import { SectionHead } from '../shell/SectionHead';
 import { addressOf } from '../address';
+import { NoteIcon } from '../plugins/ItemIcons';
 import { kindIcon, usePluginRegistry } from '../plugins/use-plugins';
 
 /** Whether Recent Notes is collapsed on this device (T53 item 8). */
@@ -77,7 +77,7 @@ export function RecentSection({
                   event.dataTransfer.effectAllowed = 'copyLink';
                 }}
               >
-                <Icon name={kindIcon(note.kind, registry)} size={16} />
+                <NoteIcon noteId={note.id} size={16} fallback={kindIcon(note.kind, registry)} />
                 <span className="label">{displayTitle(note.title)}</span>
               </a>
             </li>

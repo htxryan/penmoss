@@ -14,6 +14,7 @@ import { type Theme } from '@penmoss/ui/theme';
 import { installClickListener } from '@penmoss/ui/analytics/clicks';
 import type { Editor } from '@tiptap/core';
 import { LinkedNotes } from './linked';
+import { LinkedBases } from './linked-bases';
 import { parseToPlugin, type FromPlugin, type ToPlugin } from './plugin-protocol';
 import {
   BRIDGE_VERSION,
@@ -69,6 +70,8 @@ export abstract class HostBase {
   protected webPictures: { noteId: string; mode: WebPictureMode } | null = null;
   /** Other notes' bodies for headings and embeds, over the bridge (T40 P7, A470, A471). */
   protected readonly linked: LinkedNotes;
+  /** Bases in the open note (PEN-375), worked out by the engine through the app. */
+  protected readonly bases: LinkedBases;
 
   /** The heading the open note was last scrolled to, and the mark's timer. */
   protected headingMark: { element: HTMLElement; timer: ReturnType<typeof setTimeout> } | null =
@@ -153,6 +156,7 @@ export abstract class HostBase {
       if (!open || open.noteId === PREVIEW_NOTE_ID) return;
       this.post({ v: BRIDGE_VERSION, type: 'scroll', noteId: open.noteId, position });
     }, options.scrollClock ?? realScrollClock);
+    this.bases = new LinkedBases(post);
     this.linked = new LinkedNotes(post, (noteId) => {
       const open = this.current;
       return open && open.noteId === noteId && open.noteId !== PREVIEW_NOTE_ID
