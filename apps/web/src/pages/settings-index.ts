@@ -277,6 +277,23 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
     help: 'Small web apps in your notebook, made with your agents',
     aliases: ['plugins', 'plug-ins', 'extensions', 'web app', 'artifact', 'page', 'turn off'],
   }),
+  // The plugins that come with Penmoss (PEN-367, PEN-371, PEN-364, PEN-361), with their settings.
+  at('plugins')('Natural Language Dates', {
+    help: 'Type @ and a day to put that date in a note',
+    aliases: ['dates', 'today', 'tomorrow', 'insert dates as', 'date format', 'iso date'],
+  }),
+  at('plugins')('Icons', {
+    help: 'An icon of their own for notes, folders and tags',
+    aliases: ['icon', 'emoji', 'set icon'],
+  }),
+  at('plugins')('Advanced Tables', {
+    help: 'Sort a table by a column, and fill cells from formulas',
+    aliases: ['tables', 'sort', 'formulas', 'tblfm'],
+  }),
+  at('plugins')('Outliner', {
+    help: 'Move a list item with its children, and zoom into one',
+    aliases: ['outline', 'list', 'move item', 'zoom', 'hoist'],
+  }),
   // Same Plugins in Every Notebook (PEN-338): this Mac's, shown with more than one notebook.
   at('plugins')('Same Plugins in Every Notebook', {
     help: 'Every notebook uses the primary notebook’s plugins',

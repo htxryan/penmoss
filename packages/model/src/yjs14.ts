@@ -1,7 +1,9 @@
 /** The Yjs 14 release-candidate stack (@y/y + @y/prosemirror 2). */
 import {
+  extractAttachments,
   extractKeyRefs,
   extractLinks,
+  extractTasks,
   firstPicture,
   type DocJson,
   type KeyRef,
@@ -18,6 +20,11 @@ export interface Yjs14Replica extends Replica {
   links(): NoteLink[];
   keyRefs(): KeyRef[];
   picture(): string | undefined;
+  /** Its tasks and attachments (LINKS_VERSION 4). */
+  extras(): {
+    tasks: ReturnType<typeof extractTasks>;
+    attachments: ReturnType<typeof extractAttachments>;
+  };
 }
 
 /**
@@ -65,6 +72,10 @@ export function createYjs14Replica(doc: Y.Doc = new Y.Doc()): Yjs14Replica {
     links: () => extractLinks(bodyJson(doc)),
     keyRefs: () => extractKeyRefs(bodyJson(doc)),
     picture: () => firstPicture(bodyJson(doc)),
+    extras: () => {
+      const body = bodyJson(doc);
+      return { tasks: extractTasks(body), attachments: extractAttachments(body) };
+    },
     plainText() {
       const lines: string[] = [];
       collectLines(root().toDeltaDeep().toJSON() as DeltaJson, lines);

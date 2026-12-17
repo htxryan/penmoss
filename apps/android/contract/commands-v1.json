@@ -318,6 +318,15 @@
       }
     },
     {
+      "id": "app.properties",
+      "title": "Properties",
+      "area": "Navigation",
+      "scope": "global",
+      "android": {
+        "search": true
+      }
+    },
+    {
       "id": "note.openInNewWindow",
       "title": "Open in New Window",
       "area": "Note",
@@ -333,6 +342,15 @@
       "scope": "global",
       "android": {
         "elsewhere": "A note's ⋮ menu: Pin to Quick Access or Unpin from Quick Access, its pins on Home (T51, A946, A950)"
+      }
+    },
+    {
+      "id": "note.bookmarkHeading",
+      "title": "Add Heading to Quick Access",
+      "area": "Note",
+      "scope": "global",
+      "android": {
+        "elsewhere": "A note's ⋮ menu: Add Heading to Quick Access, for the heading above the caret (PEN-370)"
       }
     },
     {
@@ -1611,6 +1629,15 @@
       "scope": "editor",
       "android": {
         "elsewhere": "A note's slash menu (ED3)"
+      }
+    },
+    {
+      "id": "editor.insert.base",
+      "title": "Insert: Base",
+      "area": "Insert",
+      "scope": "editor",
+      "android": {
+        "elsewhere": "A note's slash menu: Base; its embedded bases render on the phone too (A1926)"
       }
     },
     {

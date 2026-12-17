@@ -198,8 +198,9 @@ class PluginScreensTest {
 
     @Test
     fun theEnginePagesAnswerDecodesAndEachKindHasAnIcon() {
-        assertEquals(listOf("app.penmoss.pages", "app.penmoss.excalidraw", "com.example.timeline"), contract.plugins.map { it.id })
-        assertEquals(listOf("on", "on", "paused"), contract.plugins.map { it.status })
+        val shipped = listOf("app.penmoss.pages", "app.penmoss.excalidraw", "app.penmoss.maps", "app.penmoss.dates", "app.penmoss.icons", "app.penmoss.tables", "app.penmoss.outliner")
+        assertEquals(shipped + "com.example.timeline", contract.plugins.map { it.id })
+        assertEquals(shipped.map { "on" } + "paused", contract.plugins.map { it.status })
         assertEquals(listOf("odd"), contract.broken.map { it.folder })
         assertEquals("New Page…", contract.plugins[0].kinds.single().newTitle)
         // Every kind's icon is one the phone draws, never the fallback by accident.
@@ -279,6 +280,24 @@ class PluginScreensTest {
     }
 
     @Test
+    fun aPluginsOwnSettingShowsUnderItAndIsKeptOnThisPhone() {
+        context.getSharedPreferences("penmoss.ui", Context.MODE_PRIVATE).edit().clear().commit()
+        DevicePluginSettings.forget()
+        showSettings()
+        // Natural Language Dates' Insert Dates As (API 2), its default first.
+        val row = "pluginSetting-app.penmoss.dates-format"
+        compose.onNodeWithTag(row).performScrollTo()
+        compose.onNodeWithText("Insert Dates As").assertExists()
+        compose.onNodeWithText("Link to Journal").assertExists()
+        compose.onNodeWithTag(row).performClick()
+        await("$row-iso")
+        compose.onNodeWithTag("$row-iso").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("ISO Date").fetchSemanticsNodes().isNotEmpty() }
+        val kept = context.getSharedPreferences("penmoss.ui", Context.MODE_PRIVATE).getString("penmoss.pluginSettings", null)
+        assertEquals("""{"app.penmoss.dates":{"format":"iso"}}""", kept)
+    }
+
+    @Test
     fun turningPagesOffIsKeptOnThisPhoneAndTurnOnAsksFirst() {
         showSettings()
         compose.onNodeWithTag("pluginRow-app.penmoss.pages").performClick()
@@ -310,7 +329,8 @@ class PluginScreensTest {
         showSettings()
         await("pluginPaused")
         compose.onNodeWithTag("pluginRow-com.example.timeline").assertIsOff()
-        compose.onNodeWithTag("pluginRow-com.example.timeline").performClick()
+        // Below Penmoss's own plugins, so off the screen until scrolled to.
+        compose.onNodeWithTag("pluginRow-com.example.timeline").performScrollTo().performClick()
         await("pluginTurnOn")
         compose.onNodeWithText("Turn On Timeline?").assertExists()
         compose.onNodeWithTag("pluginTurnOnConfirm").performClick()

@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   buildGraph,
   DEFAULT_FILTERS,
+  DEFAULT_GRAPH_SETTINGS,
+  graphFiltersOf,
+  graphSettingsOf,
+  nextColour,
   syntheticGraph,
   tagsOf,
   type GraphNoteInput,
@@ -104,5 +108,84 @@ describe('tagsOf and syntheticGraph', () => {
     expect(syntheticGraph(2000, 5000, 7)).toEqual(first);
     const data = buildGraph(first, { kind: 'global' });
     expect(data.edges.length).toBeGreaterThan(4500);
+  });
+});
+
+describe('the graph’s search filter, colour groups and extra nodes (PEN-379)', () => {
+  it('keeps only the notes the Filter field’s search found, and the local centre', () => {
+    const filters = { ...DEFAULT_FILTERS, ids: new Set(['b', 'c']) };
+    expect(ids(buildGraph(vault, { kind: 'global' }, filters))).toEqual(['b', 'c']);
+    expect(ids(buildGraph(vault, { kind: 'local', id: 'a', depth: 2 }, filters))).toEqual([
+      'a',
+      'b',
+      'c',
+    ]);
+  });
+
+  it('colours each note by the first colour group that finds it, the rest ungrouped', () => {
+    const data = buildGraph(vault, { kind: 'global' }, DEFAULT_FILTERS, [
+      { ids: new Set(['a', 'b']), colour: 2 },
+      { ids: new Set(['b', 'c']), colour: 9 },
+    ]);
+    const colour = (id: string) => data.nodes.find((node) => node.id === id)!.colour;
+    expect([colour('a'), colour('b'), colour('c'), colour('d')]).toEqual([2, 2, 1, null]);
+    // No groups: coloured by folder, as before.
+    expect(buildGraph(vault, { kind: 'global' }).nodes[0]!.colour).toBeUndefined();
+  });
+
+  it('shows unresolved links and attachments as nodes, each once, when asked', () => {
+    const input = [
+      { ...note('a', ['b']), unresolved: ['Missing', 'missing'] },
+      {
+        ...note('b'),
+        unresolved: ['Missing'],
+        attachments: [{ path: 'attachments/x.png', name: 'x.png' }],
+      },
+      { ...note('c'), attachments: [{ path: 'attachments/x.png', name: 'x.png' }] },
+    ];
+    expect(ids(buildGraph(input, { kind: 'global' }))).toEqual(['a', 'b', 'c']);
+    const data = buildGraph(
+      input,
+      { kind: 'global' },
+      {
+        ...DEFAULT_FILTERS,
+        unresolved: true,
+        attachments: true,
+      },
+    );
+    const extra = data.nodes.filter((node) => node.kind !== 'note');
+    expect(extra.map((node) => [node.kind, node.label, node.degree])).toEqual([
+      ['unresolved', 'Missing', 2],
+      ['attachment', 'x.png', 2],
+    ]);
+    // Not counted as links between notes.
+    expect(data.edges.filter((edge) => !edge.tag)).toHaveLength(1);
+  });
+
+  it('reads kept settings back, anything unreadable taking its default', () => {
+    expect(graphSettingsOf(null)).toBe(DEFAULT_GRAPH_SETTINGS);
+    const read = graphSettingsOf({
+      query: 'tag:garden',
+      folder: null,
+      orphans: false,
+      colourGroups: [{ query: 'path:Work', colour: 10 }, { query: 3 }, 'x'],
+    });
+    expect(read).toMatchObject({
+      query: 'tag:garden',
+      folder: null,
+      orphans: false,
+      unresolved: false,
+      colourGroups: [{ query: 'path:Work', colour: 2 }],
+    });
+    expect(graphFiltersOf(read, new Set(['a'])).groups).toEqual(new Set([null]));
+    expect(graphFiltersOf(read, new Set(['a'])).ids).toEqual(new Set(['a']));
+    expect(graphFiltersOf({ ...read, query: ' ' }, new Set(['a'])).ids).toBeNull();
+    expect(graphFiltersOf(DEFAULT_GRAPH_SETTINGS, null).groups).toBeNull();
+    expect(
+      nextColour([
+        { query: '', colour: 0 },
+        { query: '', colour: 2 },
+      ]),
+    ).toBe(1);
   });
 });

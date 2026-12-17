@@ -14,6 +14,7 @@ import {
 import { useKeys } from '../commands/hooks';
 import { NOTE_DRAG_TYPE } from '../notes/note-drag';
 import { notePath } from '../router';
+import { ItemIcon } from '../plugins/ItemIcons';
 import { NotebookBadge } from '../sources/NotebookBadge';
 import { AllTabs } from './AllTabs';
 import { badgeLook, TAB_DRAG_TYPE } from './look';
@@ -45,6 +46,13 @@ export function TabMark({ face }: { readonly face: TabFace }) {
   return <Icon name={icon} size={16} />;
 }
 
+/** The icon set on a tab's note (PEN-371), before its title; nothing when it has none. */
+function TabNoteIcon({ face }: { readonly face: TabFace }) {
+  return face.noteId ? (
+    <ItemIcon target="note" id={face.noteId} source={face.source} size={14} className="tab-icon" />
+  ) : null;
+}
+
 /**
  * What a tab shows (PEN-140): its pin when pinned, its mark, its title, its notebook's name when
  * two tabs look alike, and × unless pinned. The strip's tabs draw it, and so does the notebook
@@ -66,6 +74,7 @@ export function TabFaceView({
       <span className="tab-mark" aria-hidden="true">
         <TabMark face={face} />
       </span>
+      {face.kind === 'note' && face.source ? <TabNoteIcon face={face} /> : null}
       {/* The title shortens first, so a look-alike's notebook name stays readable (AC8). */}
       <span className="tab-title">
         <bdi>{face.title}</bdi>

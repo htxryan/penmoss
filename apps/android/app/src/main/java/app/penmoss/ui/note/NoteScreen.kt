@@ -136,7 +136,7 @@ fun NoteRoute(
      */
     onLocalGraph: () -> Unit = {},
 ) {
-    val note = rememberNoteScreenState(graph, noteId, onOpenNote, onOpenTag, create, onMade, focusTitle, periodic, onPeriodicMade, heading, onOpenNoteAt)
+    val note = rememberNoteScreenState(graph, noteId, onOpenNote, onOpenTag, create, onMade, focusTitle, periodic, onPeriodicMade, heading, onOpenNoteAt, onOpenDay = { day -> onOpenPeriodic(PeriodKind.DAILY, day) })
     // Its panel open or closed, in the layout usage analytics records (PEN-174).
     app.penmoss.analytics.TrackNotePanel(note.panel != null)
     val controller = note.controller
@@ -177,6 +177,7 @@ fun NoteRoute(
             localGraph = { note.togglePanel(PanelTab.GRAPH) },
             comments = { note.togglePanel(PanelTab.COMMENTS) },
             pinQuickAccess = note::pin,
+            bookmarkHeading = note::startHeadingBookmark,
             copyAgentReference = note.copyAgentReference,
             setHomepage = note::setHomepage,
             addNoteComment = {
@@ -255,6 +256,7 @@ fun NoteRoute(
                             onCount = { note.counting = true },
                             pinned = note.pinned,
                             onPin = note::pin,
+                            onBookmarkHeading = note::startHeadingBookmark,
                             // A new note can be moved once it is made (until then it is nowhere).
                             canMove = state.phase != EditorUiState.Phase.GONE && (create == null || ready),
                             onMove = note::startMove,
@@ -427,6 +429,7 @@ fun NoteRoute(
                                         if (!heldKey) controller.onPageMessage(raw)
                                         note.services.onPageMessage(raw)
                                         note.linked.onPageMessage(raw)
+                                        note.linkedBases.onPageMessage(raw)
                                     },
                                     onRendererGone = {
                                         note.rendererGone = true
@@ -435,6 +438,7 @@ fun NoteRoute(
                                         note.drawingSaving = false
                                         note.services.stop()
                                         note.linked.stop()
+                                        note.linkedBases.stop()
                                         controller.pageGone()
                                     },
                                     onBytes = controller::onPageBytes,
@@ -468,6 +472,7 @@ fun NoteRoute(
                     onAttach = note.pickFiles,
                     onInsert = { note.sheet = BlockPurpose.INSERT },
                     onBlock = tools::block,
+                    onPluginAction = tools::pluginAction,
                     onTurnInto = { note.sheet = BlockPurpose.TURN_INTO },
                     symbols = note.symbols,
                     onSymbol = controller::toggleSymbol,
@@ -492,6 +497,9 @@ private fun NoteDialogs(note: NoteScreenState, onSyncStorage: () -> Unit) {
     val controller = note.controller
     val tools = note.tools
     if (note.counting) WordCountDialog(note.counts, onDismiss = { note.counting = false })
+    note.headingChoices?.let { headings ->
+        HeadingBookmarkSheet(headings, onPick = note::addHeadingBookmark, onDismiss = { note.headingChoices = null })
+    }
     note.sheet?.let { purpose ->
         BlockSheet(
             purpose,

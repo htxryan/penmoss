@@ -78,6 +78,8 @@ object AndroidCommands {
         "note.pinQuickAccess" to Coverage.Native(NOTE),
         // Set as Homepage (PEN-372): the note ⋮ menu's, and a base's and a page's.
         "note.setHomepage" to Coverage.Native(NOTE),
+        // PEN-370: the note ⋮ menu's Add Heading to Quick Access…, a picker of the note's headings.
+        "note.bookmarkHeading" to Coverage.Native(NOTE),
         // T48: the note's ⋮ menu's Comments, the Comments sheet; editor.comment is the page's (Comment).
         "note.comments" to Coverage.Native(NOTE),
         // T52 item 5: the Comments tab's Add Note Comment, a thread on the note as a whole.
@@ -88,6 +90,8 @@ object AndroidCommands {
         // PEN-68: the Mac's Tags page, where tags are described; the phone keeps the descriptions as it syncs.
         // Tags: each tag, its description, Generate AI Description and Generate All (A1677).
         "app.tags" to Coverage.Native(ANYWHERE),
+        // PEN-377: the Mac's Properties page, as a screen.
+        "app.properties" to Coverage.Native(ANYWHERE),
         // T45 (D37, A710): note windows are the Mac app's and the web's; a phone has one screen.
         "note.openInNewWindow" to Coverage.NotHere("A phone shows one screen at a time (PL7): Android's split screen and Recents already put Penmoss beside another app, and a note opened from a link opens on its own screen with Back (T45, D37)."),
         "window.back" to Coverage.NotHere("A note window's (T45): the phone's own Back goes back from a note to the one before it."),

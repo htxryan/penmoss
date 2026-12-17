@@ -464,7 +464,7 @@ export const EDITOR_COMMANDS: readonly EditorCommand[] = [
 /**
  * Keys the extensions bind that are text editing, like typing, not commands:
  * Enter and Tab variants, Backspace and Delete variants, select all, and the
- * arrows code blocks and tables handle. They are never rebound.
+ * arrows code blocks and tables handle, and Escape. They are never rebound.
  */
 export const EDITING_KEYS: ReadonlySet<string> = new Set([
   'Enter',
@@ -481,4 +481,6 @@ export const EDITING_KEYS: ReadonlySet<string> = new Set([
   'Up',
   'Down',
   'Right',
+  // Leaves a zoomed-in list item for the whole note (PEN-361), as Escape leaves any mode.
+  'Escape',
 ]);

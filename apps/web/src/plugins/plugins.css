@@ -129,6 +129,10 @@
   align-items: center;
   gap: 8px;
 }
+/* A plugin's own settings sit under it, in line with its name (past its 16px icon and gap). */
+.settings-row[data-plugin-setting] > .settings-row-text {
+  padding-left: 24px;
+}
 .plugin-problems {
   margin: 4px 0 0;
   padding-left: 18px;

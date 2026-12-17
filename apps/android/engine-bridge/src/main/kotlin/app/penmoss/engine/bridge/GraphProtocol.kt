@@ -4,11 +4,13 @@ import app.penmoss.engine.api.string
 import app.penmoss.engine.api.stringOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.addJsonObject
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
@@ -25,7 +27,31 @@ import kotlinx.serialization.json.putJsonObject
 const val GRAPH_VERSION = 1
 
 /** A note as the graph draws it: its title, its top-level folder (null: the top level), its links. */
-data class GraphNote(val id: String, val title: String, val group: String?, val links: List<String>)
+data class GraphNote(
+    val id: String,
+    val title: String,
+    val group: String?,
+    val links: List<String>,
+    /** Its links to notes that do not exist, by the name written (PEN-379). */
+    val unresolved: List<String> = emptyList(),
+    /** The notebook's pictures and files it shows (PEN-379). */
+    val attachments: List<GraphAttachment> = emptyList(),
+)
+
+/** A picture or file a note shows: `attachments/<hash>.<ext>`, and its name. */
+data class GraphAttachment(val path: String, val name: String)
+
+/** A colour group (PEN-379): the notes its search found, in one of the eight colours (0–7). */
+data class GraphColour(val colour: Int, val ids: List<String>)
+
+/** What the graph's filters show (PEN-379): the app runs the searches and sends their notes. */
+data class GraphViewFilters(
+    /** The notes the Filter's search found; null with no search. */
+    val ids: List<String>?,
+    val unresolved: Boolean,
+    val attachments: Boolean,
+    val colourGroups: List<GraphColour>,
+)
 
 /** A top-level folder in the lists' order; a null id is the top level itself. */
 data class GraphGroup(val id: String?, val name: String)
@@ -45,6 +71,9 @@ sealed interface ToGraph {
 
     /** A note picked in the search field: the page brings it to the middle with its chip. */
     data class Focus(val noteId: String) : ToGraph
+
+    /** The Filter, Unresolved Links, Attachments and colour groups (PEN-379). */
+    data class View(val view: GraphViewFilters) : ToGraph
 
     /** The theme to draw with (A305), as the editor page gets it. */
     data class Theme(val theme: JsonObject, val variant: String) : ToGraph
@@ -75,6 +104,13 @@ object GraphProtocol {
     /** Longer than any title or folder name the server keeps (300). */
     const val MAX_TEXT = 1000
 
+    /** The most unresolved links or attachments one note brings. */
+    const val MAX_NOTE_EXTRAS = 1000
+
+    /** The graph's colours (`--pm-graph-1` to `--pm-graph-8`) and the most colour groups, as the web's. */
+    const val COLOURS = 8
+    const val MAX_COLOUR_GROUPS = 16
+
     fun encode(message: ToGraph): String = buildJsonObject {
         put("v", GRAPH_VERSION)
         when (message) {
@@ -87,6 +123,21 @@ object GraphProtocol {
                             put("title", note.title.take(MAX_TEXT))
                             put("group", note.group?.let(::JsonPrimitive) ?: JsonNull)
                             putJsonArray("links") { note.links.take(MAX_NOTE_LINKS).forEach { add(it) } }
+                            if (note.unresolved.isNotEmpty()) {
+                                putJsonArray("unresolved") {
+                                    note.unresolved.take(MAX_NOTE_EXTRAS).forEach { add(it.take(MAX_TEXT)) }
+                                }
+                            }
+                            if (note.attachments.isNotEmpty()) {
+                                putJsonArray("attachments") {
+                                    for (file in note.attachments.take(MAX_NOTE_EXTRAS)) {
+                                        addJsonObject {
+                                            put("path", file.path)
+                                            put("name", file.name.take(MAX_TEXT))
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -115,6 +166,23 @@ object GraphProtocol {
             is ToGraph.Focus -> {
                 put("type", "focus")
                 put("noteId", message.noteId)
+            }
+            is ToGraph.View -> {
+                put("type", "view")
+                putJsonObject("view") {
+                    val view = message.view
+                    if (view.ids == null) put("ids", JsonNull) else putJsonArray("ids") { view.ids.forEach { add(it) } }
+                    put("unresolved", view.unresolved)
+                    put("attachments", view.attachments)
+                    putJsonArray("colourGroups") {
+                        for (group in view.colourGroups.take(MAX_COLOUR_GROUPS)) {
+                            addJsonObject {
+                                put("colour", group.colour)
+                                putJsonArray("ids") { group.ids.forEach { add(it) } }
+                            }
+                        }
+                    }
+                }
             }
             is ToGraph.Theme -> {
                 put("type", "theme")
@@ -166,6 +234,20 @@ object GraphProtocol {
                         item.string("title")?.takeIf { it.length <= MAX_TEXT } ?: return null,
                         (item.nullableId("group") ?: return null).value,
                         links,
+                        item["unresolved"]?.let { raw ->
+                            (raw as? JsonArray)?.takeIf { it.size <= MAX_NOTE_EXTRAS }?.map {
+                                (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content?.takeIf { t -> t.length <= MAX_TEXT } ?: return null
+                            } ?: return null
+                        }.orEmpty(),
+                        item["attachments"]?.let { raw ->
+                            (raw as? JsonArray)?.takeIf { it.size <= MAX_NOTE_EXTRAS }?.map { file ->
+                                val entry = file as? JsonObject ?: return null
+                                GraphAttachment(
+                                    entry.string("path")?.takeIf { it.startsWith("attachments/") && it.length <= MAX_TEXT } ?: return null,
+                                    entry.string("name")?.takeIf { it.length <= MAX_TEXT } ?: return null,
+                                )
+                            } ?: return null
+                        }.orEmpty(),
                     )
                 } ?: return null
                 val groups = (value["groups"] as? JsonArray)?.map { entry ->
@@ -191,6 +273,7 @@ object GraphProtocol {
                 }
             }
             "focus" -> ToGraph.Focus(value.string("noteId")?.takeIf(NOTE_ID::matches) ?: return null)
+            "view" -> ToGraph.View(viewOf(value["view"] as? JsonObject ?: return null) ?: return null)
             "theme" -> {
                 val theme = value["theme"] as? JsonObject ?: return null
                 val variant = value.string("variant")?.takeIf { it == "light" || it == "dark" } ?: return null
@@ -198,6 +281,26 @@ object GraphProtocol {
             }
             else -> null
         }
+    }
+
+    private fun ids(raw: JsonElement?): List<String>? = (raw as? JsonArray)?.takeIf { it.size <= MAX_NOTES }?.map {
+        (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content?.takeIf(NOTE_ID::matches) ?: return null
+    }
+
+    private fun viewOf(value: JsonObject): GraphViewFilters? {
+        val ids = when (val raw = value["ids"]) {
+            is JsonNull -> null
+            else -> ids(raw) ?: return null
+        }
+        val flag = { key: String -> (value[key] as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull }
+        val groups = (value["colourGroups"] as? JsonArray)?.takeIf { it.size <= MAX_COLOUR_GROUPS }?.map { entry ->
+            val group = entry as? JsonObject ?: return null
+            GraphColour(
+                group.count("colour")?.takeIf { it < COLOURS } ?: return null,
+                ids(group["ids"]) ?: return null,
+            )
+        } ?: return null
+        return GraphViewFilters(ids, flag("unresolved") ?: return null, flag("attachments") ?: return null, groups)
     }
 
     private fun parse(raw: String): JsonObject? {

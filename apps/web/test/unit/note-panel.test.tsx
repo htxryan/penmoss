@@ -250,6 +250,7 @@ describe('the note’s ⋯ menu (T51, A937)', () => {
       ['Copy Note as Markdown', 'Copy Note as Rich Text', 'Copy Agent Reference'],
       [
         'Pin to Quick Access',
+        'Add Heading to Quick Access',
         'Set as Homepage',
         'Open in New Window',
         'Move to Folder…',

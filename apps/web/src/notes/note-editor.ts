@@ -5,10 +5,12 @@
  * at it. Enter pressed in the title before the body opens waits for it. A note holding node types
  * a later version wrote shows read-only, as text (A158).
  */
+import { editorPluginServices } from '../plugins/plugin-services';
 import {
   createCollabEditor,
   noteExtensions,
   UnsupportedContentError,
+  type BaseEmbedServices,
   type CollabEditor,
   type FileServices,
   type SymbolSource,
@@ -90,6 +92,7 @@ export interface NoteEditorView {
 export function useNoteEditor({
   id,
   links,
+  bases,
   symbols,
   onNotice,
   onCopied,
@@ -97,6 +100,8 @@ export function useNoteEditor({
   id: string;
   /** Wikilinks (T16): titles and completion from the registry, for this note. */
   links: NoteDirectory;
+  /** Bases in the note (PEN-375): `![[Name.base]]` and ```base blocks. */
+  bases?: BaseEmbedServices;
   /** The person's line symbols (T44). */
   symbols: SymbolSource;
   /** Why a pasted or dropped file was not added. Never changes. */
@@ -144,7 +149,12 @@ export function useNoteEditor({
       shownRef.current = shown;
       editorRef.current = collab;
       // Editor commands (formatting, inserts) act on this note while it is open (T20).
-      const active = { editor: collab.editor, images: files, files };
+      const active = {
+        editor: collab.editor,
+        images: files,
+        files,
+        ...(source ? { notebookId: source.id } : {}),
+      };
       commands.setEditor(active);
       // The selection toolbar shows the user's bindings, not only the defaults.
       const toolbar = (
@@ -298,8 +308,11 @@ export function useNoteEditor({
               ...(drawings ? { drawings } : {}),
               // A right-click with nothing selected opens the block menu there (Mac and web).
               blockContextMenu: true,
+              // Plugins' suggesters, `@` dates among them (Plugin API 2, PEN-367).
+              ...(source ? { plugins: editorPluginServices(source) } : {}),
               foldState: localFoldState(id, deviceStorage()),
               links,
+              ...(bases ? { bases } : {}),
               // Line symbols (T44): the synced list, Settings → Symbols, and each slot's keys.
               symbols,
               // Comment threads (T48): their passages, and the selection toolbar's Comment.
@@ -384,7 +397,19 @@ export function useNoteEditor({
       }
       unmounted();
     };
-  }, [id, notes, source, commands, generation, links, directory, symbols, onNotice, onCopied]);
+  }, [
+    id,
+    notes,
+    source,
+    commands,
+    generation,
+    links,
+    bases,
+    directory,
+    symbols,
+    onNotice,
+    onCopied,
+  ]);
 
   /** Enter in the title goes to the start of the body. */
   const enterBody = useCallback(() => {

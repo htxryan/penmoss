@@ -137,7 +137,7 @@ test('notes open in the tab on screen or in new tabs, and the keys switch betwee
   await expect(openTab.getByTestId('menu-click-hint')).toHaveText(/^(⌘|Ctrl)-Click$/);
   await expect(openWindow.getByTestId('menu-click-hint')).toHaveText(/^(⌥|Alt)-Click$/);
   await expect(openWindow).toHaveAccessibleName('Open in New Window');
-  expect((await menuLayout(rowMenu)).slice(0, 11)).toEqual([
+  expect((await menuLayout(rowMenu)).slice(0, 12)).toEqual([
     'note-open-tab',
     'note-open-window',
     '—',
@@ -148,6 +148,8 @@ test('notes open in the tab on screen or in new tabs, and the keys switch betwee
     '—',
     'note-menu-rename',
     'note-menu-duplicate',
+    // Icons, on by default (PEN-371): Set Icon… beside Rename.
+    'note-menu-set-icon',
     'Move to Folder…',
   ]);
   await page.waitForTimeout(2_000);

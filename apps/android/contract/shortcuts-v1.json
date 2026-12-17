@@ -250,6 +250,13 @@
       "keys": []
     },
     {
+      "id": "app.properties",
+      "title": "Properties",
+      "area": "Navigation",
+      "scope": "global",
+      "keys": []
+    },
+    {
       "id": "note.openInNewWindow",
       "title": "Open in New Window",
       "area": "Note",
@@ -259,6 +266,13 @@
     {
       "id": "note.pinQuickAccess",
       "title": "Pin or Unpin from Quick Access",
+      "area": "Note",
+      "scope": "global",
+      "keys": []
+    },
+    {
+      "id": "note.bookmarkHeading",
+      "title": "Add Heading to Quick Access",
       "area": "Note",
       "scope": "global",
       "keys": []
@@ -1261,6 +1275,13 @@
     {
       "id": "editor.insert.drawing",
       "title": "Insert: Diagram: Excalidraw",
+      "area": "Insert",
+      "scope": "editor",
+      "keys": []
+    },
+    {
+      "id": "editor.insert.base",
+      "title": "Insert: Base",
       "area": "Insert",
       "scope": "editor",
       "keys": []

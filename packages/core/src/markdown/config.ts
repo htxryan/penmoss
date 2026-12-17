@@ -70,6 +70,14 @@ export const toMarkdownOptions: ToMarkdownOptions = {
   setext: false,
   resourceLink: false,
   quote: '"',
+  // Advanced Tables' formulas (PEN-364): its `<!-- TBLFM: … -->` line stays directly under its
+  // table, where Obsidian's Advanced Tables looks for it.
+  join: [
+    (left, right) =>
+      left.type === 'table' && right.type === 'html' && /^<!--\s*TBLFM:/.test(right.value)
+        ? 0
+        : undefined,
+  ],
   extensions: [
     gfmTableToMarkdown({ tablePipeAlign: false, tableCellPadding: true }),
     gfmStrikethroughToMarkdown(),

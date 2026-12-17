@@ -53,6 +53,9 @@ object SettingKeys {
     /** Whether New Base opens the guided steps (PEN-274): on unless `false`. */
     const val GUIDED_NEW_BASE = "bases.guided"
 
+    /** Quick Access's bookmarks (PEN-370): checked with [Bookmarks]. */
+    const val BOOKMARKS = app.penmoss.engine.search.SearchNavCore.BOOKMARKS_SETTING
+
     /** A custom theme, validated by the server, is sent under this prefix and its id. */
     const val CUSTOM_THEME_PREFIX = "theme.custom."
 
@@ -61,7 +64,7 @@ object SettingKeys {
         THEME, MODE, TIME_ZONE, DAILY_TEMPLATE, WEEKLY_TEMPLATE, CAPTURE, FULL_WIDTH, SYMBOLS,
         INTERFACE_FONT, NOTE_FONT, NOTE_FONT_SIZE, QUICK_ACCESS,
         SECTION_ORDER, HIDDEN_SECTIONS, RECENT_COUNT, QUICK_ACCESS_NOTEBOOK, QUICK_ACCESS_IN_DRAWER,
-        CAPTURE_PAGE_TEXT, CAPTURE_SCREENSHOT, GUIDED_NEW_BASE,
+        CAPTURE_PAGE_TEXT, CAPTURE_SCREENSHOT, GUIDED_NEW_BASE, BOOKMARKS,
     )
 }
 
@@ -118,6 +121,7 @@ object SettingDefaults {
         SettingKeys.CAPTURE_PAGE_TEXT to JsonPrimitive(true),
         SettingKeys.CAPTURE_SCREENSHOT to JsonPrimitive(false),
         SettingKeys.GUIDED_NEW_BASE to JsonPrimitive(true),
+        SettingKeys.BOOKMARKS to JsonArray(emptyList()),
     )
 }
 
@@ -188,6 +192,9 @@ data class Settings(val values: JsonObject = JsonObject(emptyMap())) {
 
     /** The notes pinned to Quick Access (T51, A946), in pin order; none while unset or unreadable. */
     val quickAccess: List<String> get() = QuickAccess.read(values[SettingKeys.QUICK_ACCESS])
+
+    /** Quick Access's bookmarks (PEN-370), in step with [quickAccess]'s pinned notes. */
+    val bookmarks: List<Bookmark> get() = Bookmarks.of(values[SettingKeys.BOOKMARKS], quickAccess)
 
     /** Every sidebar section in the order shown, hidden ones included (T53, A983). */
     val sectionOrder: List<String> get() = SidebarLayout.order(values[SettingKeys.SECTION_ORDER])

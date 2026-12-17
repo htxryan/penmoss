@@ -57,6 +57,8 @@ export type FrameUiAction =
 export interface BlockPluginEntry {
   readonly pluginId: string;
   readonly files: readonly (readonly [string, string])[] | null;
+  /** Its settings on this phone (API 2, A1810), each by id; none for a plugin without any. */
+  readonly settings?: Readonly<Record<string, string | boolean>>;
 }
 
 /** One thing a page asks (PEN-297 T7), as the prompt and Page Permissions… list it. */
@@ -96,13 +98,16 @@ export type ToPlugin =
   /** The app serves the frame now: its iframe may load. */
   | { readonly v: 1; readonly type: 'frameReady'; readonly id: string }
   /**
-   * The plugins with blocks that are on here (PEN-296 T10), for the note's editor page: a
-   * notebook plugin's files as the engine page read them, null for a shipped one's (the APK's).
+   * The plugins with blocks or a service frame that are on here (PEN-296 T10; API 2, PEN-367),
+   * for the note's editor page: a notebook plugin's files as the engine page read them, null for
+   * a shipped one's (the APK's), and each one's settings; and the notebook's time zone, in which
+   * a plugin is told today.
    */
   | {
       readonly v: 1;
       readonly type: 'blockPlugins';
       readonly plugins: readonly BlockPluginEntry[];
+      readonly timeZone?: string;
     }
   /** Show one of the kind's panels under the viewer, or none. */
   | {
@@ -173,7 +178,28 @@ export type ToPlugin =
       readonly id: string;
     }
   /** Page Data… confirmed Clear Data. */
-  | { readonly v: 1; readonly type: 'clearPageData'; readonly noteId: string };
+  | { readonly v: 1; readonly type: 'clearPageData'; readonly noteId: string }
+  /**
+   * A plugin's layout of a base's view (PEN-376): the base's screen shows it in this page, the
+   * plugin's frame given the view's rows (`state`, core's `LayoutState`); a notebook plugin's
+   * files, null for a shipped one's.
+   */
+  | {
+      readonly v: 1;
+      readonly type: 'baseView';
+      readonly noteId: string;
+      readonly pluginId: string;
+      readonly layout: string;
+      readonly files: readonly (readonly [string, string])[] | null;
+      readonly state: Readonly<Record<string, unknown>>;
+    }
+  /** The view's rows or settings changed: the frame is told. */
+  | {
+      readonly v: 1;
+      readonly type: 'baseViewState';
+      readonly noteId: string;
+      readonly state: Readonly<Record<string, unknown>>;
+    };
 
 export type FromPlugin =
   /** A frame's runner page and CSP, for the app to serve at `RUNNER_ORIGIN/frame?n=<id>`. */
@@ -234,13 +260,40 @@ export type FromPlugin =
       readonly noteId: string;
       readonly snapshot: string;
       readonly bytes: number;
+    }
+  /** A base layout's frame writes its own options' keys of the view (PEN-376); null clears one. */
+  | {
+      readonly v: 1;
+      readonly type: 'baseViewSettings';
+      readonly noteId: string;
+      readonly settings: Readonly<Record<string, unknown>>;
     };
 
 const isNoteId = (value: unknown): value is string => isString(value) && NOTE_ID.test(value);
+/** A base layout's type, as a manifest names it (`map`). */
+const LAYOUT = /^[a-z][a-z0-9-]{0,39}$/;
+/** Core's `LayoutState`, as far as this page reads it: a view and its rows. */
+const isLayoutState = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  isRecord(value) && isRecord(value['view']) && Array.isArray(value['rows']);
 const strings = (value: unknown, max: number, each: (text: string) => boolean): string[] | null =>
   Array.isArray(value) && value.length <= max && value.every((item) => isString(item) && each(item))
     ? (value as string[])
     : null;
+
+/** A plugin's settings as the app sends them: undefined for none, null when malformed. */
+function settingsOf(raw: unknown): Readonly<Record<string, string | boolean>> | undefined | null {
+  if (raw === undefined) return undefined;
+  if (!isRecord(raw)) return null;
+  const entries = Object.entries(raw);
+  if (entries.length > 50) return null;
+  const out: Record<string, string | boolean> = {};
+  for (const [key, value] of entries) {
+    if (key.length > 64 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(key)) return null;
+    if (typeof value === 'boolean' || (isString(value) && value.length <= 200)) out[key] = value;
+    else return null;
+  }
+  return out;
+}
 
 function filesOf(value: unknown): (readonly [string, string])[] | null {
   if (!Array.isArray(value) || value.length > MAX_FILES) return null;
@@ -301,9 +354,13 @@ export function parseToPlugin(raw: string): ToPlugin | null {
         if (files === null && entry['files'] !== null) return null;
         size += (files ?? []).reduce((sum, [, data]) => sum + data.length, 0);
         if (size > MAX_BUNDLE_CHARS) return null;
-        plugins.push({ pluginId, files });
+        const settings = settingsOf(entry['settings']);
+        if (settings === null) return null;
+        plugins.push({ pluginId, files, ...(settings ? { settings } : {}) });
       }
-      return { v: 1, type: 'blockPlugins', plugins };
+      const timeZone = value['timeZone'];
+      if (timeZone !== undefined && (!isString(timeZone) || timeZone.length > 64)) return null;
+      return { v: 1, type: 'blockPlugins', plugins, ...(timeZone ? { timeZone } : {}) };
     }
     case 'frameReady':
       return isString(value['id']) && FRAME_ID.test(value['id'])
@@ -321,6 +378,20 @@ export function parseToPlugin(raw: string): ToPlugin | null {
       if (!isNoteId(noteId) || !(isString(view) && /^[a-z][a-z0-9-]{0,19}$/.test(view)))
         return null;
       return { v: 1, type: 'view', noteId, view };
+    }
+    case 'baseView': {
+      const { noteId, pluginId, layout, state } = value;
+      if (!isNoteId(noteId) || !isString(pluginId) || !PLUGIN_ID.test(pluginId)) return null;
+      if (!isString(layout) || !LAYOUT.test(layout) || !isLayoutState(state)) return null;
+      const files = value['files'] === null ? null : filesOf(value['files']);
+      if (files === null && value['files'] !== null) return null;
+      return { v: 1, type: 'baseView', noteId, pluginId, layout, files, state };
+    }
+    case 'baseViewState': {
+      const { noteId, state } = value;
+      return isNoteId(noteId) && isLayoutState(state)
+        ? { v: 1, type: 'baseViewState', noteId, state }
+        : null;
     }
     case 'pageGrant': {
       const { noteId, grant } = value;
@@ -501,6 +572,12 @@ export function parseFromPlugin(raw: string): FromPlugin | null {
         isString(params) &&
         params.length <= 2000
         ? { v: 1, type: 'data', id, method, params }
+        : null;
+    }
+    case 'baseViewSettings': {
+      const { noteId, settings } = value;
+      return isNoteId(noteId) && isRecord(settings) && Object.keys(settings).length <= 50
+        ? { v: 1, type: 'baseViewSettings', noteId, settings }
         : null;
     }
     case 'pageData': {

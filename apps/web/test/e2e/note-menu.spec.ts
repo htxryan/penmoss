@@ -49,6 +49,7 @@ test('the note’s actions are in one ⋯ menu; Full width and Copy Agent Refere
     'Copy Agent Reference',
     '—',
     'Pin to Quick Access',
+    'Add Heading to Quick Access',
     'Set as Homepage',
     'Open in New Window',
     'Move to Folder…',

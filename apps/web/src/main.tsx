@@ -5,6 +5,7 @@ import { CaptureWindow } from './capture/CaptureWindow';
 import { desktop, onExtension, onRelay } from './desktop/bridge';
 import { startTitleBar } from './desktop/mac-window';
 import { NoteDirectory } from './notes/directory';
+import { openPeriodic } from './journal/journal';
 import type { Notes } from './notes/service';
 import { FirstRunGate } from './sources/FirstRun';
 import { JournalScope } from './sources/JournalScope';
@@ -128,6 +129,15 @@ const makeDirectory = (notes: Notes, workspace: Workspace) =>
     },
     // ⌥-click (T45, A710).
     openWindow: (id, heading) => openNoteWindow(id, heading),
+    // A link to a day no note has yet opens the journal's daily note (PEN-367).
+    openDay: (date, where) =>
+      void openPeriodic(
+        notes,
+        workspace,
+        'daily',
+        date,
+        where === 'tab' ? { newTab: 'background' } : {},
+      ),
   });
 
 // Each git notebook on this Mac, side by side (T50, A862); the only kind (D48, A1030). The

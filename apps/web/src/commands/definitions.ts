@@ -23,7 +23,9 @@ export type CommandArea =
   | 'Appearance'
   | 'Sync'
   // PEN-140: the main window's note tabs.
-  | 'Tabs';
+  | 'Tabs'
+  // Plugin API 2 (PEN-364, PEN-361): plugins' editor actions.
+  | 'Plugins';
 
 /**
  * Where a command's keys act. `editor`: only while the note body has focus.
@@ -146,6 +148,8 @@ const APP_COMMANDS: readonly CommandDefinition[] = [
   global('app.trash', 'Trash', 'Navigation'),
   // PEN-68: every tag, with what each means. No default keys.
   global('app.tags', 'Tags', 'Navigation'),
+  // PEN-377: every property, with its type, notes and options. No default keys.
+  global('app.properties', 'Properties', 'Navigation'),
   // T45 (A710): the open note in a window of its own (a popup on the web). ⌘⌥O (Alt+O elsewhere,
   // A90): free in the app, the browsers and macOS.
   global('note.openInNewWindow', 'Open in New Window', 'Note', [
@@ -154,6 +158,8 @@ const APP_COMMANDS: readonly CommandDefinition[] = [
   // T51 (A946): the open note in Quick Access (the menu bar icon, the sidebar, Android's Home),
   // or out of it. No default keys.
   global('note.pinQuickAccess', 'Pin or Unpin from Quick Access', 'Note'),
+  // PEN-370: the heading the caret is under, as a Quick Access bookmark.
+  global('note.bookmarkHeading', 'Add Heading to Quick Access', 'Note'),
   // PEN-372: the open note (a base, a page) as this device's Homepage. No default keys.
   global('note.setHomepage', 'Set as Homepage', 'Note'),
   // T45. Back and Forward in a note window: ⌘[ and ⌘] in the Mac app; in a browser its own

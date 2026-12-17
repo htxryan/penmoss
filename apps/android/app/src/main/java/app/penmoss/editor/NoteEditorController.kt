@@ -16,6 +16,7 @@ import app.penmoss.engine.bridge.FormatCommand
 import app.penmoss.engine.bridge.FromEditor
 import app.penmoss.engine.bridge.ParityFromEditor
 import app.penmoss.engine.bridge.PeriodKind
+import app.penmoss.engine.bridge.PluginActionOffer
 import app.penmoss.engine.bridge.ToEditor
 import app.penmoss.engine.settings.SettingKeys
 import app.penmoss.engine.sync.ExchangeResult
@@ -73,6 +74,8 @@ data class FormatState(
     val symbols: Set<Int> = emptySet(),
     /** A selected line may carry a symbol: the bar's Symbol button works. */
     val canSymbol: Boolean = false,
+    /** The plugins' editor actions that apply at the caret, listed in the Block menu (PEN-367). */
+    val actions: List<PluginActionOffer> = emptyList(),
 )
 
 /** A note to make on this phone as it opens (T38): New note, filed in [folderId] (null: the top level). */
@@ -133,6 +136,8 @@ class NoteEditorController(
      * or null for the note's top. Without it, links open by [onOpenNote].
      */
     private val onOpenAt: ((noteId: String, heading: String?) -> Unit)? = null,
+    /** A link to a day no note has yet was followed (PEN-367): the journal's daily note opens. */
+    private val onOpenDay: (day: String) -> Unit = {},
     /** The heading this screen opens the note at (T40 P7, LK3): scrolled to once it shows. */
     private val heading: String? = null,
     /** A `#tag` in the note was tapped while reading, or Ctrl-tapped (T40 P6, TG5): its notes. */
@@ -511,6 +516,7 @@ class NoteEditorController(
                 else -> onOpenAt?.invoke(message.noteId, message.heading) ?: onOpenNote(message.noteId)
             }
             is FromEditor.OpenTag -> if (message.noteId == noteId) onOpenTag(message.tag)
+            is FromEditor.OpenDay -> if (message.noteId == noteId) onOpenDay(message.day)
             is FromEditor.Closed -> if (message.noteId == noteId) closing?.complete(Unit)
             is FromEditor.State -> if (message.noteId == noteId) {
                 _format.value = FormatState(
@@ -529,6 +535,7 @@ class NoteEditorController(
                     message.inTitle,
                     message.symbols.toSet(),
                     message.canSymbol,
+                    message.actions,
                 )
             }
             is FromEditor.Attachment -> if (message.noteId == noteId) {
@@ -571,7 +578,7 @@ class NoteEditorController(
             // The note screen keeps the drawing bar's state itself (PEN-189); a scene is a file's.
             is DrawingFromEditor.Shown -> Unit
             is DrawingFromEditor.SceneWanted -> files.scene(message)
-            is FromEditor.NoteContent, is FromEditor.WatchNote -> Unit
+            is FromEditor.NoteContent, is FromEditor.WatchNote, is FromEditor.BaseEmbed -> Unit
             is FromEditor.Error -> {
                 app.penmoss.log.PenmossLog.warn(TAG, "Editor page: ${message.message}")
                 onPageError(message.message)

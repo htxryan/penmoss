@@ -26,11 +26,24 @@ import { REVEAL, hasTabs, navigate, notePath, openPath } from '../router';
 import { closeTabsOfTrashed } from '../tabs/trash';
 import { openNoteWindow } from '../window/open';
 import { COPIED_AGENT_REFERENCE, useCopyAgentReference } from '../notes/agent-reference';
-import { useQuickAccess } from '../notes/quick-access';
-import { MAX_QUICK_ACCESS } from '@penmoss/core/quick-access';
+import { useBookmarks, useQuickAccess } from '../notes/quick-access';
+import {
+  MAX_BOOKMARKS,
+  findBookmark,
+  newBookmarkId,
+  type Bookmark,
+} from '@penmoss/core/quick-access';
+
+/** A folder as a Quick Access bookmark (PEN-370). */
+const folderBookmark = (folderId: string): Bookmark => ({
+  kind: 'folder',
+  id: newBookmarkId('folder'),
+  folderId,
+});
 import { ConfirmDialog } from '../shell/ConfirmDialog';
 import { DescribeAllDialog } from '../notes/DescribeAllDialog';
 import { ContextMenu } from '../shell/ContextMenu';
+import { IconMenuItems } from '../plugins/ItemIcons';
 import { OpenNoteItems } from '../shell/OpenNoteItems';
 import { MenuItem, SubMenu } from '../shell/Menu';
 import { trashAll, trashedNote } from '../trash/trashed';
@@ -45,6 +58,7 @@ import { moveRequest } from './move-request';
 import { isToggleClick, notesLabel, notesNamed, toggled, treeNoteClick } from './selection';
 import { duplicateNote, itemsCount, transfer, type TransferResult } from './transfer';
 import { useExpanded } from './expanded';
+import { revealedFolder, subscribeRevealFolder, tookFolder } from './reveal-folder';
 import { recordTreeOpen, useTreeUsage, type TreeSource } from './tree-usage';
 import {
   TransferMenuItems,
@@ -270,12 +284,33 @@ export function FolderTree({
   );
   const copyAgentReference = useCopyAgentReference();
   const quickAccess = useQuickAccess();
+  const bookmarks = useBookmarks();
 
   const focusRow = (key: string) => {
     setFocusKey(key);
     pendingFocus.current = key;
     findRow(treeRef.current, key)?.focus();
   };
+
+  // A folder bookmark chosen in Quick Access (PEN-370): this tree shows it when it holds it.
+  useEffect(() => {
+    const take = () => {
+      const asked = revealedFolder();
+      if (!asked || !tree.byId.has(asked.folderId)) return;
+      tookFolder(asked.folderId);
+      const around = ancestors(tree, { kind: 'folder', id: asked.folderId });
+      if (around.some((id) => !expanded.has(id))) setExpanded(around, true);
+      onCurrentFolderChange(asked.folderId);
+      const key = rowKey({ kind: 'folder', id: asked.folderId });
+      focusRow(key);
+      requestAnimationFrame(() =>
+        findRow(treeRef.current, key)?.scrollIntoView?.({ block: 'nearest' }),
+      );
+    };
+    take();
+    return subscribeRevealFolder(take);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tree, expanded, setExpanded]);
 
   const rowOf = (element: HTMLElement | null): Row | undefined =>
     element ? rows.find((row) => row.key === element.dataset.key) : undefined;
@@ -1189,7 +1224,7 @@ export function FolderTree({
                 closeMenu();
                 if (!quickAccess.toggle(id))
                   say(
-                    `Quick Access is full: it holds ${MAX_QUICK_ACCESS} notes. Unpin one to pin this note.`,
+                    `Quick Access is full: it holds ${MAX_BOOKMARKS} bookmarks. Remove one to pin this note.`,
                     'error',
                   );
               }}
@@ -1200,10 +1235,26 @@ export function FolderTree({
               onMove={moveSelected}
               onTag={(mode, ids) => tagNotes(mode, ids, null)}
               onTrash={trashNotes}
+              onClose={closeMenu}
             />
           ) : (
             <FolderMenuItems
               id={menu.target.id}
+              bookmarked={
+                bookmarks.canChange
+                  ? findBookmark(bookmarks.list, folderBookmark(menu.target.id)) !== null
+                  : null
+              }
+              onBookmark={(id) => {
+                setMenu(null);
+                const found = findBookmark(bookmarks.list, folderBookmark(id));
+                if (found) bookmarks.remove(found.id);
+                else if (!bookmarks.add(folderBookmark(id)))
+                  say(
+                    `Quick Access is full: it holds ${MAX_BOOKMARKS} bookmarks. Remove one to add this folder.`,
+                    'error',
+                  );
+              }}
               ai={tree.byId.get(menu.target.id)?.aiDescription ?? 'inherit'}
               onAi={(id, value) => {
                 setMenu(null);
@@ -1241,6 +1292,7 @@ export function FolderTree({
                 setMenu(null);
                 askDelete(id);
               }}
+              onClose={closeMenu}
             />
           )}
         </ContextMenu>
@@ -1402,6 +1454,7 @@ function NoteMenuItems({
   onMove,
   onTag,
   onTrash,
+  onClose,
 }: {
   ids: readonly string[];
   /** A copy of one note just after it (T68, #227). */
@@ -1427,6 +1480,8 @@ function NoteMenuItems({
   /** Add Tag… or Remove Tag… on them (PEN-311 item 1). */
   onTag: (mode: 'add' | 'remove', ids: readonly string[]) => void;
   onTrash: (ids: readonly string[]) => void;
+  /** Closes the menu (Set Icon… opens the icon picker after it, PEN-371). */
+  onClose: () => void;
 }) {
   const several = ids.length > 1;
   const only = several ? null : (ids[0] ?? null);
@@ -1497,6 +1552,13 @@ function NoteMenuItems({
           >
             Duplicate
           </MenuItem>
+          <IconMenuItems
+            target="note"
+            id={only}
+            testIdPrefix="note-menu"
+            separated={false}
+            onDone={onClose}
+          />
         </>
       ) : null}
       <MenuItem icon="folder" data-event="tree.note-menu.move" onClick={() => onMove(ids)}>
@@ -1539,6 +1601,8 @@ function NoteMenuItems({
  */
 function FolderMenuItems({
   id,
+  bookmarked,
+  onBookmark,
   ai,
   onAi,
   onDescribeAll,
@@ -1553,6 +1617,7 @@ function FolderMenuItems({
   onRename,
   onTag,
   onDelete,
+  onClose,
 }: {
   id: string;
   /** Its AI Descriptions value (PEN-161). */
@@ -1576,6 +1641,12 @@ function FolderMenuItems({
   /** Add Tag… or Remove Tag… on its notes, at any depth (PEN-311 item 1). */
   onTag: (mode: 'add' | 'remove', id: string) => void;
   onDelete: (id: string) => void;
+  /** Whether the folder is in Quick Access (PEN-370); null until the list can change. */
+  bookmarked: boolean | null;
+  /** The folder added to Quick Access, or removed from it. */
+  onBookmark: (id: string) => void;
+  /** Closes the menu (Set Icon… opens the icon picker after it, PEN-371). */
+  onClose: () => void;
 }) {
   return (
     <>
@@ -1597,6 +1668,18 @@ function FolderMenuItems({
           <TransferButtons noun={null} onTransfer={(mode) => onTransfer(id, mode)} />
         </>
       ) : null}
+      <div className="menu-sep" role="separator" />
+      <MenuItem
+        icon="pin"
+        data-testid="folder-menu-quick-access"
+        data-event={
+          bookmarked ? 'tree.folder-menu.quick-access.unpin' : 'tree.folder-menu.quick-access.pin'
+        }
+        disabled={bookmarked === null}
+        onClick={() => onBookmark(id)}
+      >
+        {bookmarked ? 'Remove from Quick Access' : 'Add to Quick Access'}
+      </MenuItem>
       <div className="menu-sep" role="separator" />
       {/* AI Descriptions for the folder and the folders in it (PEN-161), and Describe Notes Now. */}
       <p className="menu-caption" aria-hidden="true">
@@ -1651,6 +1734,13 @@ function FolderMenuItems({
       <MenuItem icon="pencil" data-event="tree.folder-menu.rename" onClick={() => onRename(id)}>
         Rename
       </MenuItem>
+      <IconMenuItems
+        target="folder"
+        id={id}
+        testIdPrefix="folder-menu"
+        separated={false}
+        onDone={onClose}
+      />
       <div className="menu-sep" role="separator" />
       <MenuItem
         icon="hash"

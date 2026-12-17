@@ -42,6 +42,17 @@ A page saves its own data across devices and reads what it was allowed with:
 
 Choose **Page Data…** in the page's menu to inspect, export (JSON or CSV) or clear saved data. A call for something not allowed fails with a `NotAllowed` error.
 
+## Plugins that come with Penmoss
+
+Each is on until you turn it off in **Settings → Plugins**, where its settings are too. On the Mac their actions are in the command palette; on Android, in the format bar's **Block Actions** menu.
+
+| Plugin                     | What it adds                                                                                                                                                                                                                 |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Natural Language Dates** | Type `@` and a day, like `@tomorrow` or `@next fri`, and pick the date. Also **Convert Selection to Date**, **Insert Today’s Date** and **Insert Current Time**. **Insert Dates As** picks a journal link, ISO or long date. |
+| **Icons**                  | **Set Icon…** in a note's, folder's or tag's menu. The notebook keeps the icon, so your other devices show it too.                                                                                                           |
+| **Advanced Tables**        | With the cursor in a table: **Sort Column Ascending**, **Sort Column Descending** and **Evaluate Formulas**, which fills cells from a `<!-- TBLFM: … -->` line under the table, as Obsidian's Advanced Tables writes.        |
+| **Outliner**               | In a list: **Move Item Up** and **Move Item Down** (⌘⇧↑ and ⌘⇧↓) take the items under it along. **Zoom In to Item** (⌘.) shows one item alone; **Zoom Out to Whole Note** (⌘⇧.) shows the rest again.                        |
+
 ## Add a plugin to a notebook
 
 1. In **Settings → Plugins**, choose **Install from GitHub…** and pick or paste a repository.

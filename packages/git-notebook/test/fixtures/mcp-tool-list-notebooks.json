@@ -2,7 +2,7 @@
   {
     "name": "search_notes",
     "title": "Search notes",
-    "description": "Search the notes of every notebook here (pass notebook for one) by their words: \"full-text\" matches words exactly (\"a phrase\", prefix*, -excluded, title:word); \"hybrid\" (the default) is the same here, since a git notebook has no meaning search, and \"semantic\" is refused. Filter by folderId (with its subfolders), tag (with nested tags) and updated time. A query that is a note id, short id (3K4S-YQ8NGC5M, or its last 8 characters), or sequential key (PEN-342) finds that note first. Results give each note id, title, a snippet with matches in **bold**, tags, its description when it has one, when it was last updated and its baseVersion; call read_note for the full text.",
+    "description": "Search the notes of every notebook here (pass notebook for one) by their words: \"full-text\" matches words exactly (\"a phrase\", prefix*, -excluded, title:word); \"hybrid\" (the default) is the same here, since a git notebook has no meaning search, and \"semantic\" is refused. Operators narrow it (PEN-378): path:, file:, tag:, line:(…), block:(…), section:(…), task:, task-todo:, task-done:, [property] or [property:value], /regex/, -operator to exclude; a query of operators alone lists the notes they pass. matchCase: true matches words and operator terms as cased. Filter by folderId (with its subfolders), tag (with nested tags) and updated time. A query that is a note id, short id (3K4S-YQ8NGC5M, or its last 8 characters), or sequential key (PEN-342) finds that note first. Results give each note id, title, a snippet with matches in **bold**, tags, its description when it has one, when it was last updated and its baseVersion; call read_note for the full text.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -25,6 +25,10 @@
           "type": "string",
           "maxLength": 200,
           "description": "Only notes with this tag."
+        },
+        "matchCase": {
+          "type": "boolean",
+          "description": "Match words and operator terms as cased (false)."
         },
         "updatedAfter": {
           "type": "string",
@@ -1314,7 +1318,7 @@
   {
     "name": "set_settings",
     "title": "Change settings",
-    "description": "Change the settings of the notebook you pass (timeZone, template.daily, template.weekly): set maps each key to its new value (null brings back the default). Pass base, the values get_settings gave you (null for unset), to be refused with setting_changed if one changed since; without base, the current values are used.",
+    "description": "Change the settings of the notebook you pass (timeZone, template.daily, template.weekly): set maps each key to its new value (null brings back the default). An icon on a note, folder or tag is icon.note.<id>, icon.folder.<id> or icon.tag.<name>: lucide:<name> (a Lucide icon) or one character; null removes it. Pass base, the values get_settings gave you (null for unset), to be refused with setting_changed if one changed since; without base, the current values are used.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1441,7 +1445,7 @@
   {
     "name": "read_base",
     "title": "Read a base",
-    "description": "A base’s whole definition, as its .base file’s YAML (format yaml, the default) or as JSON: its filters (and, or, not of expressions), formulas, property display names, summaries and views. Each view has a name, unique in the base, a type (table, kanban for a Board, cards; list and map are kept, not shown), its own filters, order (the properties shown, e.g. file.name, status, formula.age), sort, groupBy, summaries, limit and settings.",
+    "description": "A base’s whole definition, as its .base file’s YAML (format yaml, the default) or as JSON: its filters (and, or, not of expressions), formulas, property display names, summaries and views. Each view has a name, unique in the base, a type (table, kanban for a Board, cards, list, or a plugin’s layout such as map, drawn while its plugin is on), its own filters, order (the properties shown, e.g. file.name, status, formula.age), sort, groupBy, summaries, limit and settings.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1557,7 +1561,7 @@
   {
     "name": "update_base",
     "title": "Change a base",
-    "description": "Change any part of a base. yaml replaces its whole definition with a .base file’s YAML (read_base first; a view keeps its place in the apps while its name is kept). changes are applied in order, each an object with op: addView {name, layout: table, kanban or cards}; renameView {view, name}; duplicateView {view}; deleteView {view}; setView {view, key: order, sort, groupBy, groupOrder, summaries or limit, value (null removes it)}; setSetting {view, key, value} for other view settings (e.g. image, cardSize, rowHeight); setFilter {scope: all (every view) or view, view, expression (e.g. status == \"Reading\"; empty or true clears it)}; setFormula {name, expression (null removes it)}; setDisplayName {property, name}; setNewNotesIn {folderId, or \"/\" for the top level, or null}. Views go by name, unique in the base. title renames the base.",
+    "description": "Change any part of a base. yaml replaces its whole definition with a .base file’s YAML (read_base first; a view keeps its place in the apps while its name is kept). changes are applied in order, each an object with op: addView {name, layout: table, kanban, cards, list or a plugin’s layout such as map}; renameView {view, name}; duplicateView {view}; deleteView {view}; setView {view, key: order, sort, groupBy, groupOrder, summaries or limit, value (null removes it)}; setSetting {view, key, value} for other view settings (e.g. image, cardSize, rowHeight); setFilter {scope: all (every view) or view, view, expression (e.g. status == \"Reading\"; empty or true clears it)}; setFormula {name, expression (null removes it)}; setDisplayName {property, name}; setNewNotesIn {folderId, or \"/\" for the top level, or null}. Views go by name, unique in the base. title renames the base.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1662,6 +1666,90 @@
       "openWorldHint": false,
       "idempotentHint": true,
       "title": "Delete a tag"
+    }
+  },
+  {
+    "name": "list_properties",
+    "title": "List the properties",
+    "description": "Every custom property the notes of each notebook have (pass notebook for one; Trash left out), as the app’s Properties page lists them: its name, its type, how many notes have it, and a select’s or multiselect’s options.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "pull": {
+          "type": "boolean",
+          "description": "true: pull from the remote first, for changes made on other devices. Pass it on your first call of a turn, not on every call."
+        },
+        "notebook": {
+          "type": "string",
+          "description": "The notebook, by its name as Penmoss shows it or by the 4 characters its short ids start with. Leave it out when you name a note or folder by its id: the id finds its notebook. Searches and lists cover every notebook without it. A new note, folder or daily note needs it when more than one notebook is served."
+        }
+      },
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false,
+      "title": "List the properties"
+    }
+  },
+  {
+    "name": "rename_property",
+    "title": "Rename a property",
+    "description": "Rename a custom property in every note of the notebook you pass that has it (Trash too), keeping each value, with its type and options, and in every base that names it: columns, sorts, groups, filters and formulas. A note that already has a property called to keeps both and is listed in skipped. Returns the notes and bases it changed.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "from": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "The property’s name now."
+        },
+        "to": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Its new name."
+        },
+        "notebook": {
+          "type": "string",
+          "description": "The notebook, by its name as Penmoss shows it or by the 4 characters its short ids start with. Leave it out when you name a note or folder by its id: the id finds its notebook. Searches and lists cover every notebook without it. A new note, folder or daily note needs it when more than one notebook is served."
+        }
+      },
+      "required": ["from", "to"],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": false,
+      "title": "Rename a property"
+    }
+  },
+  {
+    "name": "delete_property",
+    "title": "Delete a property",
+    "description": "Delete a custom property, and its value, from every note of the notebook you pass that has it (Trash too, so a restore never brings it back), with its type and options, as Delete on the app’s Properties page does. No note is deleted. Ask the user first unless they asked for it. Returns the notes it changed.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "The property’s name."
+        },
+        "notebook": {
+          "type": "string",
+          "description": "The notebook, by its name as Penmoss shows it or by the 4 characters its short ids start with. Leave it out when you name a note or folder by its id: the id finds its notebook. Searches and lists cover every notebook without it. A new note, folder or daily note needs it when more than one notebook is served."
+        }
+      },
+      "required": ["name"],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": false,
+      "idempotentHint": true,
+      "title": "Delete a property"
     }
   },
   {

@@ -317,6 +317,7 @@ function PreviewTab({ source }: { readonly source: GitSource }) {
   const face: TabFace = {
     id: 'badge-preview',
     kind: 'note',
+    noteId: null,
     title: displayTitle(first?.title ?? ''),
     source,
     folders: [],

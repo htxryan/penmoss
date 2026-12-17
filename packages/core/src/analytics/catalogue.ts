@@ -68,6 +68,7 @@ export const COMMAND_NAMES: readonly string[] = [
   'note.localGraph',
   'app.trash',
   'app.tags',
+  'app.properties',
   // The Time Machine's, removed (PEN-190); kept, as the catalogue only grows.
   'app.timeMachine',
   'note.openInNewWindow',
@@ -220,11 +221,14 @@ export const COMMAND_NAMES: readonly string[] = [
   'editor.insert.inlineMath',
   'editor.insert.wikilink',
   'editor.insert.embed',
+  'editor.insert.base',
   'editor.insert.image',
   'editor.insert.file',
   'editor.insert.symbol',
   // PEN-137: Settings → Privacy.
   'app.privacy',
+  // Add Heading to Quick Access (PEN-370).
+  'note.bookmarkHeading',
 ];
 
 /**
@@ -305,6 +309,8 @@ export const SCREEN_NAMES: readonly string[] = [
   'settings',
   ...SETTINGS_SCREENS.map((section) => `settings.${section}`),
   ...FIRSTRUN_STEPS.map((step) => `firstrun.${step}`),
+  // The Properties page (PEN-377).
+  'properties',
 ];
 
 /** Dialogs and overlays. */
@@ -422,9 +428,20 @@ export const DIALOG_NAMES: readonly string[] = [
   // A tag's description (A1677): its menu, the description, Generate All, no provider.
   'tagMenu',
   'tagDescription',
+  // The phone's Properties screen (PEN-377): a property's menu, its type, its notes, Rename and Delete.
+  'propertiesMenu',
+  'propertiesType',
+  'propertiesNotes',
+  'propertiesRename',
+  'propertiesDelete',
   'tagsGenerate',
   'aiProvider',
   'wordCount',
+  // Android's Add Heading to Quick Access… (PEN-370).
+  'headingBookmark',
+  'quickAccessRename',
+  // Android's graph Filters sheet (PEN-379).
+  'graphFilters',
 ];
 
 /** The Mac's native menu roles, and the tray's and the menu bar's own items. */
@@ -921,6 +938,19 @@ export const CLICK_NAMES: readonly string[] = [
   'tabs.tab.unpin',
   'tabs.trashed-toast.dismiss',
   'tabs.trashed-toast.restore',
+  'properties.menu',
+  'properties.change-type',
+  'properties.type',
+  'properties.notes',
+  'properties.notes.open',
+  'properties.notes.close',
+  'properties.edit-options',
+  'properties.rename',
+  'properties.rename.save',
+  'properties.rename.cancel',
+  'properties.delete',
+  'properties.delete.cancel',
+  'properties.delete.confirm',
   'tags.delete.cancel',
   'tags.delete.confirm',
   'tags.description.edit',
@@ -1216,6 +1246,10 @@ export const CLICK_NAMES: readonly string[] = [
   'settings.plugins.install-from-github',
   'settings.plugins.check-for-updates',
   'settings.plugins.update',
+  // A plugin's own settings (PEN-367), and Set Icon… and Remove Icon on any menu (PEN-371).
+  'settings.plugins.setting',
+  'item-icon.set',
+  'item-icon.remove',
   'settings.appearance.font.cancel',
   'settings.appearance.font.custom',
   'settings.appearance.font.preset',
@@ -1484,6 +1518,10 @@ export const CLICK_NAMES: readonly string[] = [
   'base.view.fit',
   'base.view.shape',
   'base.view.card-size',
+  'base.view.markers',
+  'base.view.indent',
+  'base.view.separator',
+  'base.view.layout-option',
   'base.board.choose-lanes',
   'base.board.new-note',
   'base.board.open',
@@ -1508,6 +1546,7 @@ export const CLICK_NAMES: readonly string[] = [
   'base.board.move-to',
   'base.board.open-tab',
   'base.cards.open',
+  'base.list.open',
   // Bases on Android (PEN-271): a cell's sheet, a rename's dialog, and a sheet's Done.
   'base.cell.save',
   'base.cell.clear',
@@ -1592,6 +1631,11 @@ export const CLICK_NAMES: readonly string[] = [
   'editor.lightbox.reset',
   'editor.lightbox.full-screen',
   'editor.lightbox.close',
+  // A plugin's @ suggestion picked (PEN-367), and the zoomed item's Whole Note crumb (PEN-361).
+  'editor.plugin-suggest.pick',
+  // A plugin's action from Android's Block menu (PEN-364, PEN-361).
+  'editor.block.plugin-action',
+  'editor.zoom.out',
   'editor.lightbox.previous',
   'editor.lightbox.next',
   'editor.math.edit',
@@ -1616,6 +1660,10 @@ export const CLICK_NAMES: readonly string[] = [
   'editor.link.open',
   'editor.wikilink.open',
   'editor.embed.open',
+  'editor.base-embed.open',
+  'editor.base-embed.view',
+  'editor.base-embed.row',
+  'editor.base-block.toggle',
   'editor.attachment.preview',
   'editor.attachment.open',
   'editor.attachment.download',
@@ -1762,6 +1810,38 @@ export const CLICK_NAMES: readonly string[] = [
   'note.info.key-clear',
   'note.info.key-cancel',
   // (end of Android's PEN-175 ids)
+  // Search's Match Case, Save Search and saved searches (PEN-378), on the Mac and Android.
+  'search.match-case',
+  'search.save',
+  'search.saved',
+  // Quick Access's bookmarks (PEN-370): each kind, groups, and a folder's Add to Quick Access.
+  'sidebar.quick-access.heading',
+  'sidebar.quick-access.folder',
+  'sidebar.quick-access.search',
+  'sidebar.quick-access.group.toggle',
+  'sidebar.quick-access.rename',
+  'sidebar.quick-access.move-to-group',
+  'sidebar.quick-access.move-out',
+  'sidebar.quick-access.new-group',
+  'sidebar.quick-access.remove-group',
+  'tree.folder-menu.quick-access.pin',
+  'tree.folder-menu.quick-access.unpin',
+  // The graph's Filter field, its extra nodes and colour groups (PEN-379).
+  'graph.filter',
+  'graph.unresolved',
+  'graph.attachments',
+  'graph.colour-groups',
+  'graph.colour-group.new',
+  'graph.colour-group.query',
+  'graph.colour-group.colour',
+  'graph.colour-group.up',
+  'graph.colour-group.down',
+  'graph.colour-group.remove',
+  // Android's Add Heading to Quick Access… in a note's ⋮, and its heading picked (PEN-370).
+  'note.menu.quick-access.heading',
+  'note.menu.quick-access.heading.pick',
+  'sidebar.quick-access.rename.save',
+  'sidebar.quick-access.rename.cancel',
 ];
 
 /** What app lifecycle events are called. */
@@ -1867,6 +1947,9 @@ export const CLI_NAMES: readonly string[] = [
   'set-title',
   'prop',
   'prop-type',
+  'props',
+  'prop-rename',
+  'prop-delete',
   'base',
   'keys',
   'page',
@@ -1931,6 +2014,7 @@ export const CLI_FLAGS: readonly string[] = [
   'json',
   'key',
   'limit',
+  'match-case',
   'merge',
   'mode',
   'name',

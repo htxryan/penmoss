@@ -11,7 +11,14 @@
  */
 import { type Layout, type LayoutNode } from '@penmoss/ui/graph/layout';
 import { openLayout } from '@penmoss/ui/graph/worker-layout';
-import { buildGraph, type GraphData, type GraphScope } from '@penmoss/ui/graph/model';
+import {
+  buildGraph,
+  DEFAULT_FILTERS,
+  type ColourGroup,
+  type GraphData,
+  type GraphFilters,
+  type GraphScope,
+} from '@penmoss/ui/graph/model';
 import {
   drawGraph,
   fitTransform,
@@ -30,6 +37,7 @@ import {
   type GraphGroupEntry,
   type GraphNote,
   type GraphScopeMessage,
+  type GraphViewMessage,
 } from './graph-protocol';
 
 export interface GraphElements {
@@ -67,6 +75,7 @@ export class GraphHost {
   private colourOrder: (string | null)[] = [];
   private groupNames = new Map<string | null, string>();
   private scope: GraphScopeMessage | null = null;
+  private view: GraphViewMessage | null = null;
   private received = false;
   private data: GraphData = { nodes: [], edges: [] };
   private layout: Layout | null = null;
@@ -143,6 +152,10 @@ export class GraphHost {
       case 'focus':
         this.focus(message.noteId);
         break;
+      case 'view':
+        this.view = message.view;
+        this.rebuild();
+        break;
       case 'theme': {
         const theme = builtInTheme(message.theme['id']) ?? parseTheme(message.theme)?.theme ?? null;
         if (!theme) return;
@@ -179,6 +192,11 @@ export class GraphHost {
     return this.selected?.node.id ?? null;
   }
 
+  /** A shown note's colour group's colour (PEN-379); null when none finds it, undefined without groups. */
+  colourOf(id: string): number | null | undefined {
+    return this.data.nodes.find((node) => node.id === id)?.colour;
+  }
+
   /** The ids shown now, in layout order. */
   get shownIds(): string[] {
     return this.data.nodes.map((node) => node.id);
@@ -201,9 +219,24 @@ export class GraphHost {
     if (!this.received || !this.scope) return;
     const scope = this.graphScope();
     const centre = scope.kind === 'local' ? scope.id : null;
+    const view = this.view;
+    const filters: GraphFilters = view
+      ? {
+          ...DEFAULT_FILTERS,
+          ids: view.ids ? new Set(view.ids) : null,
+          unresolved: view.unresolved,
+          attachments: view.attachments,
+        }
+      : DEFAULT_FILTERS;
+    const colourGroups: ColourGroup[] = (view?.colourGroups ?? []).map((group) => ({
+      colour: group.colour,
+      ids: new Set(group.ids),
+    }));
     this.data = buildGraph(
       this.notes.map((note) => ({ ...note, tags: [] })),
       scope,
+      filters,
+      colourGroups,
     );
     const previous = new Map(
       (this.layout?.nodes ?? []).map((node) => [node.node.id, { x: node.x, y: node.y }]),

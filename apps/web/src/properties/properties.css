@@ -1,0 +1,56 @@
+/* The Properties page (PEN-377): the Tags page's table, with Type and Options columns. */
+.props-row {
+  grid-template-columns:
+    minmax(8rem, 13rem) minmax(7rem, 9rem) 3.5rem minmax(0, 1fr)
+    calc(var(--pm-control-sm) * 2 + 0.25rem);
+}
+
+.props-name,
+.props-options {
+  gap: 0.4rem;
+  overflow-wrap: anywhere;
+}
+
+.props-options {
+  flex-wrap: wrap;
+}
+
+.props-actions {
+  justify-content: flex-end;
+  gap: 0.25rem;
+}
+
+.props-rename {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+  width: 100%;
+}
+
+.props-rename .input {
+  flex: 1 1 6rem;
+  min-width: 0;
+}
+
+.props-problem {
+  flex-basis: 100%;
+  font-size: var(--pm-text-help);
+}
+
+.props-notes {
+  max-height: 50vh;
+  margin: 0;
+  padding-left: 1.1rem;
+  overflow-y: auto;
+}
+
+@media (width <= 640px) {
+  .props-row {
+    grid-template-columns: minmax(0, 1fr) 6.5rem 2.5rem calc(var(--pm-control-sm) * 2 + 0.25rem);
+  }
+
+  .props-row > :nth-child(4) {
+    display: none;
+  }
+}

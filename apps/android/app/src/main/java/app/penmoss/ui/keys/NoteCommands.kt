@@ -32,6 +32,8 @@ data class NoteActions(
     val comments: () -> Unit = {},
     /** Pin to (or Unpin from) Quick Access (T51, A946); null where it is not offered (a git note). */
     val pinQuickAccess: (() -> Unit)? = null,
+    /** Add Heading to Quick Access… (PEN-370): the note's headings, one to pick. */
+    val bookmarkHeading: () -> Unit = {},
     /** Copy Agent Reference (T52 item 4); null until the note is held (a new note not made yet). */
     val copyAgentReference: (() -> Unit)? = null,
     /** Set as Homepage (PEN-372); null where it is not offered. */
@@ -116,6 +118,7 @@ internal fun NoteCommandSet(
     RegisterCommand("note.pinQuickAccess", enabled = { isReady && actions.pinQuickAccess != null }) {
         actions.pinQuickAccess?.invoke()
     }
+    RegisterCommand("note.bookmarkHeading", enabled = { isReady }) { actions.bookmarkHeading() }
     RegisterCommand("note.addNoteComment", enabled = { canEdit }) { actions.addNoteComment() }
     RegisterCommand("note.setHomepage", enabled = { actions.setHomepage != null }) { actions.setHomepage?.invoke() }
     RegisterCommand("note.copyAgentReference", enabled = { actions.copyAgentReference != null }) {

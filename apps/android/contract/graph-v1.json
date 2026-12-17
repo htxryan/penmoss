@@ -1,5 +1,5 @@
 {
-  "$comment": "Every message of the Android graph page's bridge, version 1 (T40 P7, LK7, LK8; A478). The page is apps/android/editor/graph.html on the same penmossNative listener as the editor page. Checked by apps/android/editor/test/graph.test.ts and the Kotlin GraphProtocolTest; invalidToGraph holds messages the page refuses, invalidFromGraph messages the app refuses. The graph carries titles, top-level folders and links only: no note content.",
+  "$comment": "Every message of the Android graph page's bridge, version 1 (T40 P7, LK7, LK8; A478). The page is apps/android/editor/graph.html on the same penmossNative listener as the editor page. Checked by apps/android/editor/test/graph.test.ts and the Kotlin GraphProtocolTest; invalidToGraph holds messages the page refuses, invalidFromGraph messages the app refuses. The graph carries titles, top-level folders, links, unresolved link names and attachment paths only (PEN-379): no note content.",
   "toGraph": [
     {
       "v": 1,
@@ -9,7 +9,14 @@
           "id": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
           "title": "Garden",
           "group": "01JD2Z7Q8R4T6Y8W0E2R4T6YF1",
-          "links": ["01JD2Z7Q8R4T6Y8W0E2R4T6YB2"]
+          "links": ["01JD2Z7Q8R4T6Y8W0E2R4T6YB2"],
+          "unresolved": ["Compost bins"],
+          "attachments": [
+            {
+              "path": "attachments/abababababababababababababababababababababababababababababababab.png",
+              "name": "Beds in May"
+            }
+          ]
         },
         {
           "id": "01JD2Z7Q8R4T6Y8W0E2R4T6YB2",
@@ -63,6 +70,35 @@
     },
     {
       "v": 1,
+      "type": "view",
+      "view": {
+        "ids": ["01JD2Z7Q8R4T6Y8W0E2R4T6YB1", "01JD2Z7Q8R4T6Y8W0E2R4T6YB2"],
+        "unresolved": true,
+        "attachments": true,
+        "colourGroups": [
+          {
+            "colour": 0,
+            "ids": ["01JD2Z7Q8R4T6Y8W0E2R4T6YB1"]
+          },
+          {
+            "colour": 7,
+            "ids": []
+          }
+        ]
+      }
+    },
+    {
+      "v": 1,
+      "type": "view",
+      "view": {
+        "ids": null,
+        "unresolved": false,
+        "attachments": false,
+        "colourGroups": []
+      }
+    },
+    {
+      "v": 1,
       "type": "theme",
       "theme": {
         "id": "penmoss"
@@ -99,6 +135,10 @@
     "{\"v\":1,\"type\":\"graph\",\"notes\":[],\"groups\":[{\"id\":\"f1\"}]}",
     "{\"v\":1,\"type\":\"focus\",\"noteId\":\"<b>\"}",
     "{\"v\":1,\"type\":\"theme\",\"theme\":{\"id\":\"penmoss\"},\"variant\":\"sepia\"}",
+    "{\"v\":1,\"type\":\"view\",\"view\":{\"ids\":null,\"unresolved\":false,\"attachments\":false,\"colourGroups\":[{\"colour\":8,\"ids\":[]}]}}",
+    "{\"v\":1,\"type\":\"view\",\"view\":{\"ids\":[\"../x\"],\"unresolved\":false,\"attachments\":false,\"colourGroups\":[]}}",
+    "{\"v\":1,\"type\":\"view\",\"view\":{\"ids\":null,\"unresolved\":\"yes\",\"attachments\":false,\"colourGroups\":[]}}",
+    "{\"v\":1,\"type\":\"graph\",\"notes\":[{\"id\":\"n1\",\"title\":\"A\",\"group\":null,\"links\":[],\"attachments\":[{\"path\":\"../secret\",\"name\":\"\"}]}],\"groups\":[]}",
     "{\"v\":1,\"type\":\"open\",\"noteId\":\"n1\"}"
   ],
   "invalidFromGraph": [
