@@ -360,6 +360,20 @@ export type FromEditor =
    */
   | { readonly v: 1; readonly type: 'watchNote'; readonly noteId: string; readonly on: boolean }
   /**
+   * A base in the open note (PEN-375): `![[Name.base#View]]` (`target`, `view`) or a ```base
+   * block (`yaml`). The app asks the engine, which works it out as the Mac's page does with `this`
+   * the open note, and answers `baseEmbed` with the same `request`.
+   */
+  | {
+      readonly v: 1;
+      readonly type: 'baseEmbed';
+      readonly noteId: string;
+      readonly request: number;
+      readonly target?: string;
+      readonly yaml?: string;
+      readonly view?: string;
+    }
+  /**
    * The open note's details for the Info sheet (T40 P7, NT23, A475), read from its own
    * document when it opens and at most every 300 ms while it changes, never per keystroke:
    * when it was made, its kind and period, its frontmatter as the web's Info panel shows it,

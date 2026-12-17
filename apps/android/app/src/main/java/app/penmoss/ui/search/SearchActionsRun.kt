@@ -58,6 +58,8 @@ internal fun runSearchAction(id: String, to: ActionTargets): Boolean {
         "app.graph" -> to.open(graphRoute(null))
         // The notebook's tags, as Home's Tags opens them (A1677).
         "app.tags" -> to.open(app.penmoss.ui.keys.CommandRoutes.TAGS)
+        // Every property, as the Mac's Properties page (PEN-377).
+        "app.properties" -> to.open(app.penmoss.ui.keys.CommandRoutes.PROPERTIES)
         "note.new" -> to.newNote()
         "app.capture" -> to.capture()
         "app.trash" -> to.open(TrashRoutes.TRASH)

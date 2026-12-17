@@ -148,6 +148,18 @@ sealed interface FromEditor {
     data class WatchNote(val noteId: String, val on: Boolean) : FromEditor
 
     /**
+     * A base in the open note [noteId] (PEN-375): `![[Name.base#View]]` ([target], [view]) or a
+     * ```base block ([yaml]). The app asks the engine and answers [ToEditor.BaseEmbed] with [request].
+     */
+    data class BaseEmbed(
+        val noteId: String,
+        val request: Long,
+        val target: String? = null,
+        val yaml: String? = null,
+        val view: String? = null,
+    ) : FromEditor
+
+    /**
      * The open note's details for the Info sheet (T40 P7, NT23, A475), read by the page from its
      * own document, and the notes it links to or embeds ([links], distinct, sorted, A473).
      */

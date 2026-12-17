@@ -14,3 +14,6 @@ export * from './layouts';
 export * from './export';
 export * from './guided';
 export * from './stats';
+export * from './plugin-views';
+export * from './embed';
+export * from './rename';

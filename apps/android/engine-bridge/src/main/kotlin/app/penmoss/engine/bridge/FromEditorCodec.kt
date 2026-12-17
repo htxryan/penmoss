@@ -133,6 +133,13 @@ internal fun BridgeProtocol.encodeFromEditor(message: FromEditor): String = buil
             putJsonArray("tags") { message.tags.forEach { add(it) } }
         }
         is FromEditor.NoteContent -> type("noteContent", message.noteId)
+        is FromEditor.BaseEmbed -> {
+            type("baseEmbed", message.noteId)
+            put("request", message.request)
+            message.target?.let { put("target", it) }
+            message.yaml?.let { put("yaml", it) }
+            message.view?.let { put("view", it) }
+        }
         is FromEditor.WatchNote -> {
             type("watchNote", message.noteId)
             put("on", message.on)
@@ -339,6 +346,15 @@ internal fun BridgeProtocol.decodeFromEditorMessage(raw: String): FromEditor? {
         }
         "tags" -> FromEditor.Tags(noteId, value.strings("tags") ?: return null)
         "noteContent" -> FromEditor.NoteContent(noteId)
+        "baseEmbed" -> {
+            val request = (value["request"] as? JsonPrimitive)?.takeIf { !it.isString }?.longOrNull?.takeIf { it >= 0 } ?: return null
+            val target = value.string("target")
+            val yaml = value.string("yaml")
+            // One of the two: a file embed names its base, a block holds its YAML.
+            if ((target == null) == (yaml == null)) return null
+            if ((target?.length ?: 0) > MAX_BASE_TARGET_CHARS || (yaml?.length ?: 0) > MAX_BASE_YAML_CHARS) return null
+            FromEditor.BaseEmbed(noteId, request, target, yaml, value.string("view")?.takeIf { it.length <= MAX_BASE_TARGET_CHARS })
+        }
         "watchNote" -> FromEditor.WatchNote(noteId, value.boolean("on") ?: return null)
         "noteInfo" -> FromEditor.NoteInfo(
             noteId,
@@ -436,3 +452,9 @@ private fun infoProperty(entry: JsonElement): InfoProperty? {
         lossy = item.strings("lossy")?.filter { it in PropertiesCore.TYPES } ?: return null,
     )
 }
+
+/** The longest base name or view an embed names (PEN-375). */
+internal const val MAX_BASE_TARGET_CHARS = 1000
+
+/** The longest ```base block the page asks about (PEN-375). */
+internal const val MAX_BASE_YAML_CHARS = 100_000

@@ -33,8 +33,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import app.penmoss.analytics.rememberTrackedDialog
+import app.penmoss.analytics.tracked
 import app.penmoss.analytics.trackedClick
 import app.penmoss.analytics.trackedToggle
 import app.penmoss.analytics.typedLength
@@ -49,8 +51,12 @@ import app.penmoss.ui.common.TipIconButton
 import app.penmoss.ui.common.Toggle
 import app.penmoss.ui.common.roles
 import kotlinx.coroutines.delay
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.buildJsonObject
 
 /**
@@ -260,6 +266,36 @@ internal fun ViewSettingsSheet(state: BaseScreenState, reply: BaseScreenReply, v
                         ) { setting("penmossNoneLane", if (it) null else false) }
                     }
                 }
+                "list" -> {
+                    SheetLabel("Markers")
+                    Segments(listOf("bullet" to "Bullets", "number" to "Numbers", "none" to "None"), listMarkersOf(view), "base.view.markers", "baseMarkers") {
+                        setting("markers", if (it == "bullet") null else it)
+                    }
+                    Toggle(
+                        label = "Indent Properties",
+                        supporting = null,
+                        on = indentsProperties(view),
+                        enabled = true,
+                        tag = "baseIndentProperties",
+                        event = "base.view.indent",
+                    ) { setting("indentProperties", if (it) true else null) }
+                    if (!indentsProperties(view)) {
+                        SheetLabel("Separator")
+                        var separator by remember(view.id) { mutableStateOf(listSeparatorOf(view)) }
+                        // Saved 0.4 s after the last change, as the filter's text is.
+                        LaunchedEffect(separator) {
+                            if (separator == listSeparatorOf(view)) return@LaunchedEffect
+                            delay(400)
+                            setting("separator", if (separator == DEFAULT_LIST_SEPARATOR) null else separator)
+                        }
+                        OutlinedTextField(
+                            value = separator,
+                            onValueChange = { separator = it.replace("\n", "").take(8) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag("baseSeparator").tracked("base.view.separator"),
+                        )
+                    }
+                }
                 "cards" -> {
                     val source = pictureSourceOf(view)
                     SheetLabel("Picture")
@@ -290,7 +326,99 @@ internal fun ViewSettingsSheet(state: BaseScreenState, reply: BaseScreenReply, v
                         setting("cardSize", when (it) { "small" -> 160; "large" -> 260; else -> null })
                     }
                 }
+                // A plugin's layout (PEN-376): its options, each drawn with the app's own controls.
+                else -> state.layouts[view.type]?.let { choice -> LayoutOptions(choice.layout.options, view, reply, setting) }
             }
         }
     }
 }
+
+/**
+ * A plugin layout's View Settings (PEN-376): each option its manifest names, in the view's own
+ * key: a property picker, a number, a text, a switch or a choice, as the Mac's rows are.
+ */
+@Composable
+private fun LayoutOptions(options: List<JsonObject>, view: BaseViewSpec, reply: BaseScreenReply, setting: (String, Any?) -> Unit) {
+    if (options.isEmpty()) {
+        SheetHelp("This layout has no settings.")
+        return
+    }
+    for (option in options) {
+        val key = option.text("key") ?: continue
+        val label = option.text("label") ?: key
+        val tag = "baseLayoutOption-$key"
+        when (option.text("type")) {
+            "property" -> {
+                SheetLabel(label)
+                val chosen = view.setting(key)
+                SheetAction("None", "$tag-none", "base.view.layout-option", { setting(key, null) }, checked = chosen == null)
+                for (property in reply.properties.filter { it.id != "file.name" }) {
+                    SheetAction(property.label, "$tag-${property.id}", "base.view.layout-option", { setting(key, property.id) }, checked = chosen == property.id)
+                }
+            }
+            "number" -> {
+                SheetLabel(label)
+                val min = option.number("min") ?: 0.0
+                val max = option.number("max") ?: 100.0
+                val default = option.number("default")
+                var text by remember(view.id, key) { mutableStateOf(numberText(view.number(key) ?: default ?: min)) }
+                // Saved 0.4 s after the last change, as the separator is.
+                LaunchedEffect(text) {
+                    val value = text.toDoubleOrNull()?.coerceIn(min, max) ?: return@LaunchedEffect
+                    if (value == (view.number(key) ?: default ?: min)) return@LaunchedEffect
+                    delay(400)
+                    setting(key, if (value == default) null else if (value % 1.0 == 0.0) value.toLong() else value)
+                }
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it.filter { c -> c.isDigit() || c == '.' || c == '-' }.take(12) },
+                    singleLine = true,
+                    supportingText = { Text("${numberText(min)} to ${numberText(max)}") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag(tag).tracked("base.view.layout-option"),
+                )
+            }
+            "text" -> {
+                SheetLabel(label)
+                var text by remember(view.id, key) { mutableStateOf(view.setting(key).orEmpty()) }
+                LaunchedEffect(text) {
+                    if (text == view.setting(key).orEmpty()) return@LaunchedEffect
+                    delay(400)
+                    setting(key, text.ifEmpty { null })
+                }
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it.replace("\n", "").take(200) },
+                    singleLine = true,
+                    placeholder = option.text("placeholder")?.let { hint -> { Text(hint) } },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag(tag).tracked("base.view.layout-option"),
+                )
+            }
+            "toggle" -> {
+                val default = (option["default"] as? JsonPrimitive)?.booleanOrNull ?: false
+                val on = (view.settings[key] as? JsonPrimitive)?.booleanOrNull ?: default
+                Toggle(label = label, supporting = null, on = on, enabled = true, tag = tag, event = "base.view.layout-option") {
+                    setting(key, if (it == default) null else it)
+                }
+            }
+            "choice" -> {
+                val choices = (option["choices"] as? JsonArray).orEmpty().mapNotNull { each ->
+                    val item = each as? JsonObject ?: return@mapNotNull null
+                    (item.text("value") ?: return@mapNotNull null) to (item.text("label") ?: return@mapNotNull null)
+                }
+                if (choices.isEmpty()) continue
+                val default = option.text("default") ?: choices.first().first
+                val shown = view.setting(key)?.takeIf { value -> choices.any { it.first == value } } ?: default
+                SheetLabel(label)
+                Segments(choices, shown, "base.view.layout-option", tag) { setting(key, if (it == default) null else it) }
+            }
+        }
+    }
+}
+
+private fun JsonObject.text(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
+
+private fun JsonObject.number(key: String): Double? = (this[key] as? JsonPrimitive)?.takeIf { !it.isString }?.doubleOrNull
+
+/** A number as a field shows it: no `.0` on a whole one. */
+private fun numberText(value: Double): String = if (value % 1.0 == 0.0) value.toLong().toString() else value.toString()

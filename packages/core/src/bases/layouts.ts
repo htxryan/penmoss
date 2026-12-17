@@ -156,3 +156,37 @@ export function pictureOf(row: QueryRow, source: PictureSource): Picture | null 
   }
   return { kind: 'image', src: text };
 }
+
+/**
+ * A List's markers (PEN-376), as Obsidian 1.10's List view offers them: bullets, numbers or none.
+ * Written as `markers`; absent is bullets.
+ */
+export const LIST_MARKERS = ['bullet', 'number', 'none'] as const;
+export type ListMarkers = (typeof LIST_MARKERS)[number];
+
+export function listMarkersOf(view: BaseView): ListMarkers {
+  const value = view.settings?.['markers'];
+  return value === 'number' || value === 'none' ? value : 'bullet';
+}
+
+/** Whether a List shows the properties after the first as indented lines (`indentProperties`). */
+export function indentsProperties(view: BaseView): boolean {
+  return view.settings?.['indentProperties'] === true;
+}
+
+/** What joins a List item's properties on its line when they aren't indented; a comma by default. */
+export const DEFAULT_LIST_SEPARATOR = ', ';
+
+export function listSeparatorOf(view: BaseView): string {
+  const value = view.settings?.['separator'];
+  return typeof value === 'string' && value.length <= 8 ? value : DEFAULT_LIST_SEPARATOR;
+}
+
+/**
+ * A List item's parts: its line is the view's first property (the note's name unless the order
+ * puts another first), and the rest follow it, on the line or indented.
+ */
+export function listFields(view: BaseView): { readonly first: string; readonly rest: string[] } {
+  const order = view.order?.length ? view.order : ['file.name'];
+  return { first: order[0]!, rest: order.slice(1) };
+}

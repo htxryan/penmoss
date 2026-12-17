@@ -47,6 +47,7 @@ A plugin is a folder: a `penmoss-plugin.json` and the web files it shows.
 | `network`     | The only hosts its frames can load from or send to.                                                          |
 | `blocks`      | Kinds of block in notes ([below](#blocks)).                                                                  |
 | `tools`       | Tools agents get over MCP ([below](#agent-tools)).                                                           |
+| `baseViews`   | Layouts for bases, such as a map ([below](#base-layouts)). Needs the `bases` permission.                     |
 
 ## Its frames
 
@@ -117,6 +118,36 @@ A block is a picture in a note, linked to its source file; choosing it opens the
 The editor calls `block.open` for `{ source, title, dark, render }` (`source` is null for a new block), then `block.done` with `{ source, picture, alt }` as bytes, or `block.cancel`. It listens for `block.finish`, the app's **Done**.
 
 When an agent makes or changes a block, the apps open the editor hidden, with `render: true`, to draw its picture: call `block.done` as soon as it's drawn.
+
+## Base layouts
+
+A base layout draws, in its frame, each view of a [base](/docs/bases/) whose `type` is its own.
+
+```json
+"baseViews": [
+  {
+    "type": "timeline",
+    "name": "Timeline",
+    "icon": "calendar",
+    "entry": "timeline.html",
+    "options": [
+      { "key": "start", "label": "Start", "type": "property" },
+      { "key": "zoom", "label": "Zoom", "type": "number", "min": 1, "max": 10, "default": 3 }
+    ]
+  }
+]
+```
+
+Each option is a row of **View Settings**, kept in the view under its `key`: `property`, `number` (`min`, `max`, `step`, `default`), `text` (`placeholder`), `toggle` (`default`) or `choice` (`choices` of `value` and `label`, `default`).
+
+| Call or event          | What it does                                                                                                                                  |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `baseView.get`         | The view (`id`, `name`, `type`, `settings`), its `rows` (`id`, `title`, `values` by column), `groups`, `total`, and `embedded` and `readOnly` |
+| `baseView.changed`     | An event with the same, when the notes or the view change                                                                                     |
+| `baseView.openNote`    | Opens one of the view's notes: `{ id }`                                                                                                       |
+| `baseView.setSettings` | Writes its own options' keys: `{ settings }`, `null` clearing one; refused in a note, where `readOnly` is true                                |
+
+A `property` option's values are in each row's `values`, under the property's id, such as `note.place`.
 
 ## Agent tools
 

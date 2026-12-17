@@ -1,7 +1,7 @@
 /**
  * View Settings… (PEN-269, PEN-270): the shown view's layout settings, kept in the base's file:
  * a Table's row height and summary row; a Board's lanes, their width and the None lane; Cards'
- * picture, its fit and shape, and the card size.
+ * picture, its fit and shape, and the card size; a List's markers, indenting and separator.
  */
 import {
   type BaseProperty,
@@ -9,14 +9,19 @@ import {
   type JsonValue,
   type CardSize,
   type LaneWidth,
+  type ListMarkers,
   type PictureFit,
   type PictureShape,
   type RowHeight,
   CARD_SIZES,
   cardSizeOf,
   cleanView,
+  DEFAULT_LIST_SEPARATOR,
   findProperty,
+  indentsProperties,
   laneWidthOf,
+  listMarkersOf,
+  listSeparatorOf,
   PICTURE_SHAPES,
   pictureFitOf,
   pictureShapeOf,
@@ -26,6 +31,7 @@ import {
   showsSummaries,
   withSetting,
 } from '@penmoss/core/bases';
+import type { BaseViewManifest, BaseViewOption } from '@penmoss/plugins';
 import { Select } from '@penmoss/ui/controls/Select';
 import type * as Y from '@y/y';
 import { useId } from 'react';
@@ -38,11 +44,14 @@ export function ViewSettings({
   doc,
   view,
   properties,
+  layout,
   onClose,
 }: {
   readonly doc: Y.Doc;
   readonly view: BaseView;
   readonly properties: readonly BaseProperty[];
+  /** A plugin's layout (PEN-376): its options are this view's settings. */
+  readonly layout?: BaseViewManifest | undefined;
   readonly onClose: () => void;
 }) {
   const id = useId();
@@ -164,6 +173,61 @@ export function ViewSettings({
             ) : null}
           </>
         ) : null}
+        {view.type === 'list' ? (
+          <>
+            <PopRow label="Markers" labelId={`${id}-mk`}>
+              <Segmented<ListMarkers>
+                name={`${id}-markers`}
+                labelledBy={`${id}-mk`}
+                value={listMarkersOf(view)}
+                event="base.view.markers"
+                options={[
+                  { value: 'bullet', label: 'Bullets' },
+                  { value: 'number', label: 'Numbers' },
+                  { value: 'none', label: 'None' },
+                ]}
+                onChange={(value) => set('markers', value === 'bullet' ? undefined : value)}
+              />
+            </PopRow>
+            <PopRow label="Indent Properties" labelFor={`${id}-indent`}>
+              <Switch
+                id={`${id}-indent`}
+                data-event="base.view.indent"
+                checked={indentsProperties(view)}
+                onChange={(event) =>
+                  set('indentProperties', event.target.checked ? true : undefined)
+                }
+              />
+            </PopRow>
+            {indentsProperties(view) ? null : (
+              <PopRow label="Separator" labelFor={`${id}-sep`}>
+                <input
+                  id={`${id}-sep`}
+                  className="input bx-sepinput"
+                  data-event="base.view.separator"
+                  maxLength={8}
+                  value={listSeparatorOf(view)}
+                  onChange={(event) =>
+                    set(
+                      'separator',
+                      event.target.value === DEFAULT_LIST_SEPARATOR
+                        ? undefined
+                        : event.target.value,
+                    )
+                  }
+                />
+              </PopRow>
+            )}
+          </>
+        ) : null}
+        {layout ? (
+          <LayoutOptions
+            options={layout.options}
+            view={view}
+            properties={properties}
+            onSet={(key, value) => set(key, value)}
+          />
+        ) : null}
         {view.type === 'cards' ? (
           <>
             <PopRow
@@ -252,5 +316,128 @@ export function ViewSettings({
         ) : null}
       </div>
     </BasePopover>
+  );
+}
+
+/**
+ * A plugin layout's options (PEN-376), drawn with the app's own controls: a property, a number,
+ * a text, a switch or a choice, each written to the view under its key.
+ */
+function LayoutOptions({
+  options,
+  view,
+  properties,
+  onSet,
+}: {
+  readonly options: readonly BaseViewOption[];
+  readonly view: BaseView;
+  readonly properties: readonly BaseProperty[];
+  readonly onSet: (key: string, value: JsonValue | undefined) => void;
+}) {
+  const id = useId();
+  if (options.length === 0) {
+    return <p className="t-help">This layout has no settings.</p>;
+  }
+  return (
+    <>
+      {options.map((option, index) => {
+        const field = `${id}-o${index}`;
+        const value = view.settings?.[option.key];
+        switch (option.type) {
+          case 'property':
+            return (
+              <PopRow key={option.key} label={option.label} labelFor={field}>
+                <Select
+                  id={field}
+                  size="small"
+                  data-event="base.view.layout-option"
+                  value={typeof value === 'string' ? value : ''}
+                  onChange={(event) => onSet(option.key, event.target.value || undefined)}
+                >
+                  <option value="">None</option>
+                  {properties.map((each) => (
+                    <option key={each.id} value={each.id}>
+                      {each.label}
+                    </option>
+                  ))}
+                </Select>
+              </PopRow>
+            );
+          case 'number': {
+            const shown = typeof value === 'number' ? value : (option.default ?? option.min);
+            return (
+              <PopRow key={option.key} label={option.label} labelFor={field}>
+                <input
+                  id={field}
+                  className="input bx-numinput"
+                  type="number"
+                  data-event="base.view.layout-option"
+                  min={option.min}
+                  max={option.max}
+                  step={option.step ?? 1}
+                  value={shown}
+                  onChange={(event) => {
+                    const next = event.target.valueAsNumber;
+                    if (!Number.isFinite(next)) return;
+                    const clamped = Math.min(option.max, Math.max(option.min, next));
+                    onSet(option.key, clamped === option.default ? undefined : clamped);
+                  }}
+                />
+              </PopRow>
+            );
+          }
+          case 'text':
+            return (
+              <PopRow key={option.key} label={option.label} labelFor={field}>
+                <input
+                  id={field}
+                  className="input bx-textinput"
+                  data-event="base.view.layout-option"
+                  maxLength={200}
+                  placeholder={option.placeholder}
+                  value={typeof value === 'string' ? value : ''}
+                  onChange={(event) => onSet(option.key, event.target.value || undefined)}
+                />
+              </PopRow>
+            );
+          case 'toggle':
+            return (
+              <PopRow key={option.key} label={option.label} labelFor={field}>
+                <Switch
+                  id={field}
+                  data-event="base.view.layout-option"
+                  checked={typeof value === 'boolean' ? value : (option.default ?? false)}
+                  onChange={(event) =>
+                    onSet(
+                      option.key,
+                      event.target.checked === (option.default ?? false)
+                        ? undefined
+                        : event.target.checked,
+                    )
+                  }
+                />
+              </PopRow>
+            );
+          case 'choice': {
+            const shown =
+              typeof value === 'string' && option.choices.some((each) => each.value === value)
+                ? value
+                : (option.default ?? option.choices[0]!.value);
+            return (
+              <PopRow key={option.key} label={option.label} labelId={field}>
+                <Segmented<string>
+                  name={`${field}-choice`}
+                  labelledBy={field}
+                  value={shown}
+                  event="base.view.layout-option"
+                  options={option.choices.map((each) => ({ value: each.value, label: each.label }))}
+                  onChange={(next) => onSet(option.key, next === option.default ? undefined : next)}
+                />
+              </PopRow>
+            );
+          }
+        }
+      })}
+    </>
   );
 }

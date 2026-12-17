@@ -12,9 +12,15 @@ import app.penmoss.engine.api.BaseQueryReply
 import app.penmoss.engine.api.BaseScreenReply
 import app.penmoss.engine.api.AiNoteStatus
 import app.penmoss.engine.api.AiNowAnswer
+import app.penmoss.engine.api.PropertyDeleted
 import app.penmoss.engine.api.PropertyName
 import app.penmoss.engine.api.PropertyNameList
+import app.penmoss.engine.api.PropertyNote
+import app.penmoss.engine.api.PropertyNoteList
 import app.penmoss.engine.api.PropertyOption
+import app.penmoss.engine.api.PropertyRenamed
+import app.penmoss.engine.api.PropertyRow
+import app.penmoss.engine.api.PropertyRowList
 import app.penmoss.engine.api.PropertySchemaList
 import app.penmoss.engine.api.PropertySchemaSet
 import app.penmoss.engine.api.SchemaProperty
@@ -153,6 +159,21 @@ class GitNotebookApi(
 
     override suspend fun propertyNames(): List<PropertyName> =
         read("propertyNames", PropertyNameList.serializer()).properties
+
+    override suspend fun listProperties(): List<PropertyRow> =
+        read("listProperties", PropertyRowList.serializer()).properties
+
+    override suspend fun propertyNotes(name: String): List<PropertyNote> =
+        read("propertyNotes", PropertyNoteList.serializer()) { put("name", name) }.notes
+
+    override suspend fun renameProperty(from: String, to: String): PropertyRenamed =
+        read("renameProperty", PropertyRenamed.serializer()) {
+            put("from", from)
+            put("to", to)
+        }
+
+    override suspend fun deleteProperty(name: String): PropertyDeleted =
+        read("deleteProperty", PropertyDeleted.serializer()) { put("name", name) }
 
     override suspend fun renameTag(from: String, to: String, noteIds: List<String>): TagRenameReply =
         read("renameTag", TagRenameReply.serializer()) {
@@ -319,6 +340,21 @@ class GitNotebookApi(
             view?.let { put("view", it) }
             put("offset", offset)
             limit?.let { put("limit", it) }
+        }
+
+    override suspend fun baseLayout(baseId: String, view: String, options: List<JsonObject>): JsonObject =
+        read("baseLayout", JsonObject.serializer()) {
+            put("id", baseId)
+            put("view", view)
+            put("options", JsonArray(options))
+        }
+
+    override suspend fun baseEmbed(target: String?, yaml: String?, view: String?, thisId: String): JsonObject =
+        read("baseEmbed", JsonObject.serializer()) {
+            target?.let { put("target", it) }
+            yaml?.let { put("yaml", it) }
+            view?.let { put("view", it) }
+            put("thisId", thisId)
         }
 
     override suspend fun changeBase(baseId: String, change: JsonObject): BaseChanged =

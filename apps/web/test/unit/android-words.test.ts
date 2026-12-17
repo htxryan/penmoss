@@ -25,6 +25,24 @@ const WORDS: Readonly<Record<string, readonly string[]>> = {
     'Remove “{}”?',
     'Its value, “{}”, goes with it.',
   ],
+  // The Properties page and screen (PEN-377): every property, its type, notes, rename and delete.
+  'All Properties': [
+    'No properties in this notebook yet.',
+    '{} is {} in every note.',
+    'Renamed {} to {} in {}',
+    '{} already had {}, and kept both.',
+    'Deleted {} from {}.',
+    'Delete {}?',
+    'Removes {} and its value from {}, Trash included. The notes stay.',
+    'Delete Property',
+    'Notes With {}',
+    '{} exists already: rename it first, or delete it.',
+  ],
+  // A plugin's base layout (PEN-376): turning it on, and its View Settings.
+  'Base layouts': [
+    'Turn on {} in Settings → Plugins to show this view.',
+    'This layout has no settings.',
+  ],
   'First run': [
     'Welcome to Penmoss',
     'Get Started',

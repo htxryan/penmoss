@@ -44,6 +44,7 @@ import app.penmoss.ui.journal.journalRoutes
 import app.penmoss.ui.keys.RootCommands
 import app.penmoss.ui.keys.rootActions
 import app.penmoss.ui.note.noteRoutes
+import app.penmoss.ui.properties.propertyRoutes
 import app.penmoss.ui.search.ActionTargets
 import app.penmoss.ui.search.searchRoutes
 import app.penmoss.ui.settings.feedbackRoutes
@@ -149,6 +150,7 @@ private fun Screens(graph: NotebookGraph, deepLinks: DeepLinkInbox) {
                 folderRoutes(root)
                 searchRoutes(root, targets)
                 tagRoutes(root)
+                propertyRoutes(root)
                 trashRoutes(root)
                 noteRoutes(root)
                 graphRoutes(root)

@@ -29,4 +29,11 @@ export const SETTINGS_HANDLERS: Readonly<Record<string, Handler>> = {
     }),
   }),
   delete_tag: (notebook, args) => ({ data: notebook.deleteTag({ tag: args['tag'] as string }) }),
+  list_properties: (notebook) => ({ data: notebook.listProperties() }),
+  rename_property: (notebook, args) => ({
+    data: notebook.renameProperty({ from: args['from'], to: args['to'] }),
+  }),
+  delete_property: (notebook, args) => ({
+    data: notebook.deleteProperty({ name: args['name'] }),
+  }),
 };

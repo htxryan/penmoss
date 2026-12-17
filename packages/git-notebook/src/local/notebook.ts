@@ -56,7 +56,9 @@ import {
   emptyBase,
   folderFilter,
   guidedBase,
+  renameInBase,
 } from '@penmoss/core/bases';
+import { readBase, writeBase } from '@penmoss/model/base';
 import type { BaseChange } from '@penmoss/model/base-edit';
 import { type BaseScreen, LocalBases, checkedBaseYaml } from './bases';
 import {
@@ -73,7 +75,12 @@ import { bodyDelta, versionMarkdown } from '@penmoss/model/markdown';
 import type { CommentChange, StatusFilter } from '@penmoss/model/comment-delivery';
 import { setBody } from '@penmoss/model/history';
 import { setFrontmatterTag, type TagChange } from '@penmoss/model/tags';
-import { remapPropertyOptions, replaceProperties } from '@penmoss/model/properties';
+import {
+  remapPropertyOptions,
+  removeProperty as removeModelProperty,
+  renameProperty as renameModelProperty,
+  replaceProperties,
+} from '@penmoss/model/properties';
 import {
   cleanOptionValue,
   findOption,
@@ -83,8 +90,10 @@ import {
   PROPERTY_OPTION_LIMITS,
   PROPERTY_TYPES,
   propertyNameProblem,
+  propertyRows,
   withOptions,
   type PropertyOption,
+  type PropertyRow,
   type PropertyOptionColour,
   type PropertySchemaEntry,
   type PropertyType,
@@ -1016,6 +1025,99 @@ export class LocalNotebook {
   }
 
   /**
+   * `list_properties` (PEN-377): every custom property the live notes have, and each one the
+   * schema names, with its type, how many notes have it and a choice's options.
+   */
+  listProperties(): { properties: PropertyRow[] } {
+    return {
+      properties: propertyRows(
+        this.notes.live().map((note) => note.properties),
+        readPropertySchema(this.workspace),
+      ),
+    };
+  }
+
+  /**
+   * The notes that have property [name] (PEN-377), by title, for the phone's Properties screen,
+   * whose store doesn't hold the notes' properties.
+   */
+  propertyNotes(input: { readonly name: unknown }): { notes: { id: string; title: string }[] } {
+    const name = typeof input.name === 'string' ? input.name : '';
+    const notes = this.notes
+      .live()
+      .filter((note) => note.kind !== 'base' && Object.hasOwn(note.properties, name))
+      .map((note) => ({ id: note.id, title: note.title }));
+    notes.sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }));
+    return { notes };
+  }
+
+  /**
+   * `rename_property` (PEN-377): renames a property in every note that has it, Trash included so
+   * a restore never brings the old name back, with its type and options, and in every base that
+   * names it (columns, sorts, groups, filters, formulas). A note that has both names keeps both:
+   * it is left out and returned in `skipped`.
+   */
+  renameProperty(input: { readonly from: unknown; readonly to: unknown }): {
+    from: string;
+    to: string;
+    notes: string[];
+    bases: string[];
+    skipped: string[];
+  } {
+    const from = typeof input.from === 'string' ? input.from.trim() : '';
+    const to = typeof input.to === 'string' ? input.to.trim() : '';
+    if (!from) throw new LocalError(422, 'invalid_name', 'from is the property’s name now');
+    if (propertyNameProblem(to) !== null)
+      throw new LocalError(422, 'invalid_name', `“${to}” can’t be a property’s name`);
+    if (from === to)
+      throw new LocalError(400, 'invalid_request', 'The property already has that name');
+    const notes: string[] = [];
+    const skipped: string[] = [];
+    for (const note of this.notes.all({ items: true })) {
+      if (note.properties[from] === undefined) continue;
+      const { doc } = this.notes.require(note.id);
+      if (renameModelProperty(doc, from, to)) notes.push(note.id);
+      else skipped.push(note.id);
+    }
+    const workspace = this.workspace;
+    const schema = readPropertySchema(workspace);
+    const entry = schema[from];
+    if (entry) {
+      if (!schema[to]) setPropertySchemaEntry(workspace, to, entry);
+      setPropertySchemaEntry(workspace, from, null);
+    }
+    const bases: string[] = [];
+    for (const info of this.notes.all({ bases: true })) {
+      if (info.kind !== 'base') continue;
+      const { doc } = this.notes.require(info.id);
+      const next = renameInBase(readBase(doc), from, to);
+      if (!next) continue;
+      writeBase(doc, next);
+      bases.push(info.id);
+    }
+    return { from, to, notes, bases, skipped };
+  }
+
+  /**
+   * `delete_property` (PEN-377): removes a property from every note that has it, Trash included,
+   * and its type and options. The notes stay; a base that names it shows it empty.
+   */
+  deleteProperty(input: { readonly name: unknown }): { name: string; notes: string[] } {
+    const name = typeof input.name === 'string' ? input.name.trim() : '';
+    if (!name) throw new LocalError(422, 'invalid_name', 'name is the property’s name');
+    const notes: string[] = [];
+    for (const note of this.notes.all({ items: true })) {
+      if (note.properties[name] === undefined) continue;
+      removeModelProperty(this.notes.require(note.id).doc, name);
+      notes.push(note.id);
+    }
+    if (readPropertySchema(this.workspace)[name]) {
+      setPropertySchemaEntry(this.workspace, name, null);
+    }
+    return { name, notes };
+  }
+
+  /**
    * `describe_tags` (PEN-68): each tag with what it means, its note count (with nested tags) and
    * its parents' descriptions; every tag, or `wanted` and the tags nested under each.
    */
@@ -1095,6 +1197,16 @@ export class LocalNotebook {
     readonly limit?: number;
   }): BaseScreen {
     return this.bases.screen(input);
+  }
+
+  /** A plugin's layout of a base's view (PEN-376): its rows, for the phone's plugin frame. */
+  baseLayout(input: Parameters<LocalBases['layout']>[0]) {
+    return this.bases.layout(input);
+  }
+
+  /** A base in a note (PEN-375): what an embed or a ```base block shows. */
+  baseEmbed(input: Parameters<LocalBases['embed']>[0]) {
+    return this.bases.embed(input);
   }
 
   /** One change to a base (PEN-271, B13): a view's tools, the view tabs, Base Settings. */

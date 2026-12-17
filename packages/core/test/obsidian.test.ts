@@ -238,7 +238,7 @@ describe('planObsidianImport', () => {
       folder: 'obsidian:',
       title: 'Seeds',
       created: MADE,
-      notShown: ['Plot'],
+      notShown: [],
     });
     const base = seeds!.definition;
     expect(base.filters).toEqual({
