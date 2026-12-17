@@ -27,6 +27,8 @@ export interface NoteCandidate {
   readonly key?: string;
   /** Shown after the title, such as the note's folder. */
   readonly detail?: string;
+  /** The alias the query matched (PEN-365): the link shows it, `[[Title|Alias]]`. */
+  readonly alias?: string;
 }
 
 /** A note resolved from a bare sequential key (e.g. `PEN-342`) in prose. */

@@ -5,6 +5,7 @@
  * completion work offline. A note that is not listed (deleted, or not on this
  * device yet) has no title, and its links show as broken until it returns.
  */
+import { aliasesOf, aliasHit } from '@penmoss/core/aliases';
 import { FuzzyMatcher } from '@penmoss/core/fuzzy';
 import { parseNoteKey } from '@penmoss/core/keys';
 import { headingsOf, type DocJson } from '@penmoss/core/links';
@@ -83,7 +84,7 @@ export class NoteDirectory implements LinkServices {
       (entry) => entry.id !== this.source && entry.kind !== 'base',
     );
     const trimmed = query.trim().toUpperCase();
-    const toCandidate = (entry: NoteListEntry): NoteCandidate => {
+    const toCandidate = (entry: NoteListEntry, alias?: string): NoteCandidate => {
       const folder = this.options.folderOf(entry.id);
       const name = folder ? this.options.folderName(folder) : null;
       return {
@@ -91,20 +92,36 @@ export class NoteDirectory implements LinkServices {
         title: displayTitle(entry.title),
         ...(entry.key ? { key: entry.key } : {}),
         ...(name ? { detail: name } : {}),
+        ...(alias ? { alias } : {}),
       };
     };
     const keyMatches = trimmed
       ? others.filter((entry) => entry.key && entry.key.startsWith(trimmed)).slice(0, limit)
       : [];
     const seen = new Set(keyMatches.map((entry) => entry.id));
+    // A note's other names (PEN-365): a typed alias offers its note, showing the alias.
+    const aliasMatches: { entry: NoteListEntry; alias: string }[] = [];
+    if (query.trim()) {
+      for (const entry of others) {
+        if (seen.has(entry.id) || aliasMatches.length + keyMatches.length >= limit) continue;
+        const aliases = aliasesOf(entry.properties);
+        const alias = aliases.length > 0 ? aliasHit(aliases, query) : null;
+        if (alias) aliasMatches.push({ entry, alias });
+      }
+    }
+    for (const { entry } of aliasMatches) seen.add(entry.id);
     const titleMatches = this.matcher.filter(
       others.filter((entry) => !seen.has(entry.id)),
       query,
       (entry) =>
         entry.key ? `${entry.key} ${displayTitle(entry.title)}` : displayTitle(entry.title),
-      Math.max(0, limit - keyMatches.length),
+      Math.max(0, limit - keyMatches.length - aliasMatches.length),
     );
-    return [...keyMatches, ...titleMatches].map(toCandidate);
+    return [
+      ...keyMatches.map((entry) => toCandidate(entry)),
+      ...aliasMatches.map(({ entry, alias }) => toCandidate(entry, alias)),
+      ...titleMatches.map((entry) => toCandidate(entry)),
+    ];
   }
 
   hasKeys(): boolean {

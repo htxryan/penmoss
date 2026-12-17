@@ -57,8 +57,13 @@ import { panelTabPref } from './panel-tabs';
 import { useNotePanelInTab } from './panel-in-tab';
 import { useDefaultPanelMode, usePaneWidth } from './panel-mode';
 import { usePaneSize } from '../shell/pane-widths';
-import { useQuickAccess } from './quick-access';
-import { MAX_QUICK_ACCESS } from '@penmoss/core/quick-access';
+import { useBookmarks, useQuickAccess } from './quick-access';
+import {
+  MAX_BOOKMARKS,
+  findBookmark,
+  newBookmarkId,
+  type Bookmark,
+} from '@penmoss/core/quick-access';
 import { useNoteFolders } from '../workspace/tree';
 import { useSource, useSourcesState } from '../sources/hooks';
 import { PhoneFormatBar } from './PhoneFormatBar';
@@ -167,6 +172,7 @@ export function NoteView({
   const symbols = useMemo(() => symbolSource(workspace), [workspace]);
   /** Quick Access (T51, A946): whether this note is pinned, and the ⋯ menu's Pin or Unpin. */
   const quickAccess = useQuickAccess();
+  const bookmarks = useBookmarks();
   const pinned = quickAccess.pinned(id);
   const sourceKeys = useKeys('note.toggleSource');
   const [fullWidth] = useFullWidth();
@@ -595,11 +601,46 @@ export function NoteView({
     () => {
       if (!quickAccess.toggle(id)) {
         setNotice(
-          `Quick Access is full: it holds ${MAX_QUICK_ACCESS} notes. Unpin one to pin this note.`,
+          `Quick Access is full: it holds ${MAX_BOOKMARKS} bookmarks. Remove one to pin this note.`,
         );
       }
     },
     () => quickAccess.canChange,
+  );
+  // PEN-370: the heading the caret is under, as a Quick Access bookmark that opens the note there.
+  useCommand(
+    'note.bookmarkHeading',
+    () => {
+      const editor = editorRef.current?.editor;
+      if (!editor) return;
+      const { doc, selection } = editor.state;
+      let heading: string | null = null;
+      doc.forEach((node, offset) => {
+        if (offset <= selection.from && node.type.name === 'heading') {
+          heading = node.textContent.trim() || heading;
+        }
+      });
+      if (heading === null) {
+        setNotice('Put the cursor under a heading to add it to Quick Access.');
+        return;
+      }
+      const item: Bookmark = {
+        kind: 'heading',
+        id: newBookmarkId('heading'),
+        noteId: id,
+        heading,
+      };
+      if (findBookmark(bookmarks.list, item)) {
+        setNotice(`“${heading as string}” is in Quick Access.`);
+      } else if (bookmarks.add(item)) {
+        setNotice(`Added “${heading as string}” to Quick Access.`);
+      } else {
+        setNotice(
+          `Quick Access is full: it holds ${MAX_BOOKMARKS} bookmarks. Remove one to add this heading.`,
+        );
+      }
+    },
+    () => bookmarks.canChange && replica !== null,
   );
   // T45 (A710): always a new window, so several can show this note.
   useCommand('note.openInNewWindow', () => openNoteWindow(id));

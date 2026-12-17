@@ -8,6 +8,7 @@ import { usePickerList } from '../shell/picker-list';
 import { useMemo, useState, useSyncExternalStore } from 'react';
 import { displayTitle, type NoteListEntry } from '../notes/list';
 import type { CommandDefinition } from './definitions';
+import { aliasesOf } from '@penmoss/core/aliases';
 import { fuzzyMatch, highlightRuns, type FuzzyMatch } from '@penmoss/core/fuzzy';
 import { useCommands, useCommandsVersion } from './hooks';
 import { Kbd } from './Kbd';
@@ -45,6 +46,8 @@ type Item =
       readonly kind: 'note';
       readonly key: string;
       readonly note: NoteListEntry;
+      /** The alias it matched by (PEN-365), shown with the title beside it. */
+      readonly alias?: string;
       readonly match: FuzzyMatch;
       readonly group: string;
     };
@@ -201,7 +204,24 @@ export function Palette({ mode, notes, onRunCommand, onOpenNote, onClose }: Pale
         keyMatch && (!titleMatch || keyMatch.score >= titleMatch.score)
           ? { score: keyMatch.score + 50, indices: titleMatch?.indices ?? [] }
           : titleMatch;
-      if (match) found.push({ kind: 'note', key: `note:${note.id}`, note, match, group: 'Notes' });
+      // A note's other names (PEN-365): the best alias, when it beats the title.
+      let alias: { name: string; match: FuzzyMatch } | null = null;
+      for (const name of aliasesOf(note.properties)) {
+        const each = fuzzyMatch(q, name, { scattered: false });
+        if (each && (!alias || each.score > alias.match.score)) alias = { name, match: each };
+      }
+      if (alias && (!match || alias.match.score > match.score)) {
+        found.push({
+          kind: 'note',
+          key: `note:${note.id}`,
+          note,
+          alias: alias.name,
+          match: alias.match,
+          group: 'Notes',
+        });
+      } else if (match) {
+        found.push({ kind: 'note', key: `note:${note.id}`, note, match, group: 'Notes' });
+      }
     }
     return found.sort((a, b) => b.match.score - a.match.score).slice(0, MAX_RESULTS);
   }, [commands, version, framesVersion, registry, mode, notes, query]);
@@ -288,7 +308,7 @@ export function Palette({ mode, notes, onRunCommand, onOpenNote, onClose }: Pale
                 ? item.command.title
                 : item.kind === 'plugin'
                   ? item.title
-                  : displayTitle(item.note.title);
+                  : (item.alias ?? displayTitle(item.note.title));
             return [
               header,
               <div
@@ -326,7 +346,11 @@ export function Palette({ mode, notes, onRunCommand, onOpenNote, onClose }: Pale
                   {highlightRuns(title, item.match.indices).map((run, i) =>
                     run.match ? <b key={i}>{run.text}</b> : <span key={i}>{run.text}</span>,
                   )}
-                  {item.kind === 'command' && query.trim() ? (
+                  {item.kind === 'note' && item.alias ? (
+                    <span className="p" data-user-text="">
+                      {displayTitle(item.note.title)}
+                    </span>
+                  ) : item.kind === 'command' && query.trim() ? (
                     <span className="p">{item.command.area}</span>
                   ) : item.kind === 'plugin' && query.trim() ? (
                     <span className="p" data-user-text="">

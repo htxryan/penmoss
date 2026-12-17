@@ -163,6 +163,12 @@ export function NoteActions({
         testId={bar ? 'pin-quick-access' : undefined}
       />
       <Item
+        command="note.bookmarkHeading"
+        icon="heading"
+        label="Add Heading to Quick Access"
+        testId={bar ? 'bookmark-heading' : undefined}
+      />
+      <Item
         command="note.openInNewWindow"
         icon="windowNew"
         label="Open in New Window"
