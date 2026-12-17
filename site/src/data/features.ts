@@ -382,6 +382,7 @@ export const EVERY_FEATURE: readonly {
       },
       { title: 'Command Palette', href: '/docs/shortcuts/' },
       { title: 'Tabs', href: '/docs/shortcuts/#tabs' },
+      { title: 'Split Panes and Workspaces', href: '/docs/shortcuts/#split-panes' },
     ],
   },
   {

@@ -248,7 +248,13 @@ describe('the note’s ⋯ menu (T51, A937)', () => {
     expect(menuGroups(container)).toEqual([
       ['Full Width', 'Markdown Source'],
       ['Copy Note as Markdown', 'Copy Note as Rich Text', 'Copy Agent Reference'],
-      ['Pin to Quick Access', 'Open in New Window', 'Move to Folder…', 'Move to Trash'],
+      [
+        'Pin to Quick Access',
+        'Set as Homepage',
+        'Open in New Window',
+        'Move to Folder…',
+        'Move to Trash',
+      ],
     ]);
     expect($('pin-quick-access')).not.toBeNull();
   });

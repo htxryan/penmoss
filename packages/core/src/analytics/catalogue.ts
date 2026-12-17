@@ -910,6 +910,8 @@ export const CLICK_NAMES: readonly string[] = [
   'settings.note.on-launch',
   'settings.note.homepage-choose',
   'settings.note.homepage-clear',
+  // Set as Homepage in Android's ⋮ menus of a note, a base and a page.
+  'note.menu.set-homepage',
   'tabs.sheet.close',
   'tabs.sheet.close-tab',
   'tabs.sheet.open',

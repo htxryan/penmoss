@@ -363,6 +363,7 @@ function StackedColumn({
       <button
         type="button"
         className="tab-stack-spine"
+        data-ui="item"
         data-event="panes.stack.spine"
         data-testid="tab-stack-spine"
         aria-pressed={active}

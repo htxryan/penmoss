@@ -309,6 +309,9 @@ internal class NoteScreenState(
      * in the Journal notebook (no account, A1014), as on the Mac where a pin is any note's id.
      */
     fun pin() = controller.notify(toggleQuickAccess(graph, noteId))
+
+    /** Set as Homepage (PEN-372): this note is what On Launch's Homepage opens, on this phone. */
+    fun setHomepage() = controller.notify(app.penmoss.git.setAsHomepage(context, graph.localId, noteId))
 }
 
 /**

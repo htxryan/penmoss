@@ -179,6 +179,18 @@ const WORDS: Readonly<Record<string, readonly string[]>> = {
     'Line ⇄ numbered item',
   ],
   Dialogs: ['Close Send Feedback'],
+  // On Launch and the Homepage (PEN-372): Settings → Note → Launch, and Set as Homepage.
+  'On Launch': [
+    'Last Session',
+    'Today’s Note',
+    'New Note',
+    'On Launch',
+    'Set as Homepage',
+    'This is your Homepage now: Penmoss opens it at launch.',
+    'This is your Homepage now. Settings → Note → On Launch can open it at launch.',
+    'Last Session, Today’s Note, Homepage or New Note',
+    'The note On Launch and Go to Homepage open',
+  ],
   'Page Data': [
     'Page Data',
     'Page Data…',

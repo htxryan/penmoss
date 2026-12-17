@@ -112,7 +112,7 @@ export function HomepageCommands({
         text:
           onLaunchPref.read() === 'homepage'
             ? 'This is your Homepage now: Penmoss opens it at launch.'
-            : 'This is your Homepage now: Go to Homepage opens it.',
+            : 'This is your Homepage now. Settings → Note → On Launch can open it at launch.',
         tone: 'done',
         testId: 'homepage-set',
       });
