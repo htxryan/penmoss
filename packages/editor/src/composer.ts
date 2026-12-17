@@ -7,6 +7,7 @@
 import type { Editor } from '@tiptap/core';
 import { Fragment, Slice, type Node as PMNode, type Schema } from '@tiptap/pm/model';
 import { TextSelection, type EditorState, type Transaction } from '@tiptap/pm/state';
+import { isBaseEmbedTarget } from './extensions/base-embed';
 
 /** Where a template's caret goes (Templater's `{{cursor}}`); `@penmoss/model/templates`' too. */
 export const CURSOR_MARK = '';
@@ -277,4 +278,113 @@ export function linkMentions(editor: Editor, target: MentionTarget): number {
   }
   editor.view.dispatch(tr);
   return found.length;
+}
+
+/** A note this one links to or embeds (PEN-373): unresolved links have no `noteId`. */
+export interface OutgoingLink {
+  readonly noteId: string | null;
+  readonly target: string;
+  readonly count: number;
+}
+
+/** Another note this one names without linking to it, and how many times. */
+export interface OutgoingMention {
+  readonly id: string;
+  readonly title: string;
+  readonly count: number;
+}
+
+export interface Outgoing {
+  readonly links: readonly OutgoingLink[];
+  readonly mentions: readonly OutgoingMention[];
+}
+
+/**
+ * A matcher for every note's names at once (PEN-373): built once per state of the note list,
+ * so finding the mentions in a note is one pass over its text, not one per note.
+ */
+export interface MentionMatcher {
+  readonly pattern: RegExp | null;
+  readonly byName: ReadonlyMap<string, readonly MentionTarget[]>;
+}
+
+export function mentionMatcher(targets: readonly MentionTarget[]): MentionMatcher {
+  const byName = new Map<string, MentionTarget[]>();
+  for (const target of targets) {
+    const names = new Set(
+      [target.title, ...target.names]
+        .map((name) => name.trim())
+        .filter((name) => LETTER.test(name))
+        .map((name) => name.toLocaleLowerCase()),
+    );
+    for (const name of names) {
+      const list = byName.get(name) ?? [];
+      list.push(target);
+      byName.set(name, list);
+    }
+  }
+  if (byName.size === 0) return { pattern: null, byName };
+  const escaped = [...byName.keys()]
+    .sort((a, b) => b.length - a.length)
+    .map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  const pattern = new RegExp(`(?<![\\p{L}\\p{N}])(?:${escaped.join('|')})(?![\\p{L}\\p{N}])`, 'giu');
+  return { pattern, byName };
+}
+
+/**
+ * The Links panel's Outgoing Links (PEN-373): the notes `doc` links to or embeds, in the order
+ * they first appear, then the other notes it names without a link (titles and aliases, whole
+ * words, ignoring case; not in code), most mentioned first. The note itself and notes it
+ * already links to are left out of the mentions.
+ */
+export function outgoingOf(doc: PMNode, selfId: string, matcher: MentionMatcher): Outgoing {
+  const links = new Map<string, { noteId: string | null; target: string; count: number }>();
+  const counts = new Map<string, { target: MentionTarget; count: number }>();
+  doc.descendants((node, pos) => {
+    if (node.type.name === 'wikilink' || node.type.name === 'embed') {
+      const noteId = (node.attrs['noteId'] as string | null) ?? null;
+      const target = String(node.attrs['target'] ?? '');
+      if (node.type.name === 'embed' && isBaseEmbedTarget(target)) return false;
+      const key = noteId ?? `?${target.toLocaleLowerCase()}`;
+      const entry = links.get(key);
+      if (entry) entry.count++;
+      else links.set(key, { noteId, target, count: 1 });
+      return false;
+    }
+    if (!node.isText || !matcher.pattern) return true;
+    if (!linkable(doc, pos, node)) return false;
+    for (const match of (node.text ?? '').matchAll(matcher.pattern)) {
+      for (const target of matcher.byName.get(match[0].toLocaleLowerCase()) ?? []) {
+        const entry = counts.get(target.id);
+        if (entry) entry.count++;
+        else counts.set(target.id, { target, count: 1 });
+      }
+    }
+    return false;
+  });
+  const linked = new Set([...links.values()].map((link) => link.noteId));
+  const mentions = [...counts.values()]
+    .filter(({ target }) => target.id !== selfId && !linked.has(target.id))
+    .map(({ target, count }) => ({ id: target.id, title: target.title, count }))
+    .sort((a, b) => b.count - a.count || a.title.localeCompare(b.title));
+  return { links: [...links.values()].filter((link) => link.noteId !== selfId), mentions };
+}
+
+/**
+ * Outgoing Links' Create (PEN-373): points every unresolved link or embed of `target` (ignoring
+ * case) at the note just made for it, in one step. Returns how many it pointed.
+ */
+export function pointLinks(editor: Editor, target: string, noteId: string): number {
+  const wanted = target.trim().toLocaleLowerCase();
+  const tr = editor.state.tr;
+  editor.state.doc.descendants((node, pos) => {
+    if (node.type.name !== 'wikilink' && node.type.name !== 'embed') return true;
+    if (node.attrs['noteId']) return false;
+    if (String(node.attrs['target'] ?? '').trim().toLocaleLowerCase() !== wanted) return false;
+    tr.setNodeMarkup(pos, undefined, { ...node.attrs, noteId });
+    return false;
+  });
+  if (!tr.docChanged) return 0;
+  editor.view.dispatch(tr);
+  return tr.steps.length;
 }

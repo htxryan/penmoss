@@ -27,6 +27,28 @@ interface MentionNote {
   readonly snippet: readonly { readonly text: string; readonly match: boolean }[];
 }
 
+interface OutgoingLinkEntry {
+  /** Null while the target is not a note yet (Not Created). */
+  readonly noteId: string | null;
+  readonly title: string;
+}
+
+interface OutgoingMentionEntry {
+  readonly id: string;
+  readonly title: string;
+  readonly count: number;
+}
+
+/** Outgoing Links (PEN-373): what the open note links to, and the notes it names without a link. */
+export interface OutgoingProps {
+  readonly links: readonly OutgoingLinkEntry[];
+  readonly mentions: readonly OutgoingMentionEntry[];
+  /** Makes the note a link names (Not Created). */
+  readonly onCreate: (title: string) => void;
+  /** Links every mention of the note in the open note; null where it cannot be edited. */
+  readonly onLink: ((noteId: string) => void) | null;
+}
+
 export interface BacklinksProps {
   /** The open note. */
   readonly noteId: string;
@@ -44,6 +66,8 @@ export interface BacklinksProps {
   readonly onOpen: (noteId: string, event: MouseEvent<HTMLAnchorElement>) => void;
   /** In a panel of its own, which names it (PEN-311 item 14): no heading of its own. */
   readonly headless?: boolean;
+  /** The Links panel's second half (PEN-373); left out, only backlinks show. */
+  readonly outgoing?: OutgoingProps;
 }
 
 const shownTitle = displayTitle;
@@ -71,14 +95,15 @@ function Context({
 }
 
 export function Backlinks(props: BacklinksProps) {
-  const { noteId, linked, unlinked, loading, note, titleOf, hrefOf, onOpen, headless } = props;
+  const { noteId, linked, unlinked, loading, note, titleOf, hrefOf, onOpen, headless, outgoing } =
+    props;
   const lookingForMentions = loading === true || props.unlinkedLoading === true;
   const count = linked.length;
   return (
     <section
       className={headless ? 'backlinks bl-headless' : 'backlinks'}
       aria-labelledby={headless ? undefined : 'backlinks-heading'}
-      aria-label={headless ? 'Backlinks' : undefined}
+      aria-label={headless ? (outgoing ? 'Links' : 'Backlinks') : undefined}
       data-testid="backlinks"
     >
       {headless ? null : (
@@ -87,6 +112,11 @@ export function Backlinks(props: BacklinksProps) {
         </h2>
       )}
       {note ? <p className="bl-note">{note}</p> : null}
+      {headless && outgoing ? (
+        <h2 className="bl-heading bl-section">
+          Backlinks <span className="bl-count">{loading ? '…' : count}</span>
+        </h2>
+      ) : null}
       <h3 className="bl-group">
         Linked Mentions <span className="bl-count">{count}</span>
       </h3>
@@ -151,6 +181,94 @@ export function Backlinks(props: BacklinksProps) {
           ))}
         </ul>
       )}
+      {outgoing ? (
+        <Outgoing {...outgoing} hrefOf={hrefOf} onOpen={onOpen} />
+      ) : null}
     </section>
+  );
+}
+
+function Outgoing({
+  links,
+  mentions,
+  onCreate,
+  onLink,
+  hrefOf,
+  onOpen,
+}: OutgoingProps & Pick<BacklinksProps, 'hrefOf' | 'onOpen'>) {
+  return (
+    <div className="bl-outgoing" data-testid="outgoing-links">
+      <h2 className="bl-heading bl-section">
+        Outgoing Links <span className="bl-count">{links.length}</span>
+      </h2>
+      {links.length === 0 ? (
+        <p className="bl-empty">This note links to no other notes yet.</p>
+      ) : (
+        <ul className="bl-list" data-testid="outgoing-linked">
+          {links.map((link) => (
+            <li key={link.noteId ?? `?${link.title}`} className="bl-item bl-row">
+              {link.noteId ? (
+                <a
+                  className="bl-title"
+                  data-event="note.links.outgoing"
+                  href={hrefOf(link.noteId)}
+                  onClick={(event) => onOpen(link.noteId!, event)}
+                >
+                  {shownTitle(link.title)}
+                </a>
+              ) : (
+                <>
+                  <span className="bl-title bl-missing">
+                    {link.title}
+                    <span className="bl-kind"> · Not Created</span>
+                  </span>
+                  <button
+                    type="button"
+                    className="btn quiet"
+                    data-event="note.links.create"
+                    onClick={() => onCreate(link.title)}
+                  >
+                    Create
+                  </button>
+                </>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      <h3 className="bl-group">
+        Unlinked Mentions <span className="bl-count">{mentions.length}</span>
+      </h3>
+      {mentions.length === 0 ? (
+        <p className="bl-empty">This note names no other notes without linking them.</p>
+      ) : (
+        <ul className="bl-list" data-testid="outgoing-unlinked">
+          {mentions.map((mention) => (
+            <li key={mention.id} className="bl-item bl-row">
+              <a
+                className="bl-title"
+                data-event="note.links.mentioned"
+                href={hrefOf(mention.id)}
+                onClick={(event) => onOpen(mention.id, event)}
+              >
+                {shownTitle(mention.title)}
+                {mention.count > 1 ? <span className="bl-kind"> · {mention.count}</span> : null}
+              </a>
+              {onLink ? (
+                <button
+                  type="button"
+                  className="btn quiet"
+                  data-event="note.links.link"
+                  aria-label={`Link ${shownTitle(mention.title)}`}
+                  onClick={() => onLink(mention.id)}
+                >
+                  Link
+                </button>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }

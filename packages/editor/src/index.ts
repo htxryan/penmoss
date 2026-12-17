@@ -82,9 +82,16 @@ export {
   extractTarget,
   insertTemplate,
   linkMentions,
+  mentionMatcher,
+  outgoingOf,
+  pointLinks,
   replaceExtracted,
   type ExtractTarget,
   type LeaveBehind,
+  type MentionMatcher,
   type MentionTarget,
+  type Outgoing,
+  type OutgoingLink,
+  type OutgoingMention,
 } from './composer';
 export { EXTRACT_EVENT } from './extensions/templates';

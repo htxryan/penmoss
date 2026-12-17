@@ -987,6 +987,7 @@ export function NoteView({
         </div>
         <NoteSidePanel
           id={id}
+          editor={ready ? (editorRef.current?.editor ?? null) : null}
           tab={panelTab}
           open={showPanel}
           over={panelOver}

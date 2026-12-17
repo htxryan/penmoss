@@ -14,6 +14,8 @@ import {
   extractTarget,
   insertTemplate,
   linkMentions,
+  mentionMatcher,
+  outgoingOf,
   replaceExtracted,
 } from '../src/composer';
 import { markdownOf as clipboardMarkdown } from './support/clipboard';
@@ -161,5 +163,54 @@ describe('Outgoing Links: Link (PEN-373)', () => {
     expect(countMentions(collab.editor.state.doc, sync)).toBe(0);
     collab.undo();
     expect(countMentions(collab.editor.state.doc, sync)).toBe(3);
+  });
+});
+
+describe('Outgoing Links (PEN-373)', () => {
+  const notes = [
+    { id: 'self', title: 'Weekly Review', names: [] },
+    { id: 'sync', title: 'Sync Design', names: ['Sync Plan'] },
+    { id: 'road', title: 'Roadmap', names: [] },
+    { id: 'cap', title: 'Quick Capture', names: [] },
+  ];
+
+  it('lists links in order, unresolved ones too, then mentions most named first', () => {
+    const collab = open(
+      'See [[Roadmap]] and [[Release Checklist]], then [[Roadmap]] again.\n\n' +
+        'Quick capture, quick capture, the sync plan, Weekly Review and `Quick Capture`.',
+    );
+    const out = outgoingOf(collab.editor.state.doc, 'self', mentionMatcher(notes));
+    expect(out.links.map((link) => [link.target, link.count])).toEqual([
+      ['Roadmap', 2],
+      ['Release Checklist', 1],
+    ]);
+    expect(out.mentions).toEqual([
+      { id: 'cap', title: 'Quick Capture', count: 2 },
+      { id: 'sync', title: 'Sync Design', count: 1 },
+    ]);
+  });
+
+  it('leaves out notes it already links to', () => {
+    const collab = open('Roadmap and Sync Design.');
+    const doc = collab.editor.state.doc;
+    let at = -1;
+    doc.descendants((node, pos) => {
+      if (at === -1 && node.isText) at = pos;
+    });
+    collab.editor.view.dispatch(
+      collab.editor.state.tr.replaceWith(
+        at,
+        at + 'Roadmap'.length,
+        collab.editor.schema.nodes['wikilink']!.create({
+          noteId: 'road',
+          target: 'Roadmap',
+          heading: null,
+          alias: null,
+        }),
+      ),
+    );
+    const out = outgoingOf(collab.editor.state.doc, 'self', mentionMatcher(notes));
+    expect(out.links).toEqual([{ noteId: 'road', target: 'Roadmap', count: 1 }]);
+    expect(out.mentions.map((mention) => mention.id)).toEqual(['sync']);
   });
 });
