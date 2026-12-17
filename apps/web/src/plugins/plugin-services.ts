@@ -177,3 +177,22 @@ export async function runEditorAction(
   }
   if (!editor.isDestroyed) editor.view.focus();
 }
+
+/**
+ * Asks a plugin's service frame something by name (Templates, PEN-363: `template:fill` and
+ * `template:folder`), with the clock and its settings, as the editor's requests are told them.
+ */
+export function askPluginService(
+  source: GitSource,
+  plugin: RegisteredPlugin,
+  name: string,
+  data: Readonly<Record<string, unknown>>,
+  timeoutMs?: number,
+): Promise<unknown> {
+  return servicePool(source).request(
+    plugin,
+    name,
+    { ...data, ...clockOf(source), settings: pluginSettings.valuesOf(plugin) },
+    timeoutMs,
+  );
+}

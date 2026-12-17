@@ -1,6 +1,8 @@
 import type { KindManifest } from '@penmoss/plugins';
 import { NewItemMenuItems } from '../plugins/NewItemMenuItems';
 import { MenuItem } from '../shell/Menu';
+import { useSource } from '../sources/hooks';
+import { templateRequest } from '../templates/template-request';
 
 /**
  * The "New" menu's items (Note, Base, every creatable plugin kind such as Page, and Folder),
@@ -14,6 +16,7 @@ export function NewMenuItems({
   onNewBase,
   onNewItem,
   onNewFolder,
+  folderId,
 }: {
   readonly scope: 'folder' | 'notebook';
   readonly testId: string;
@@ -22,8 +25,11 @@ export function NewMenuItems({
   readonly onNewBase: () => void;
   readonly onNewItem: (pluginId: string, kind: KindManifest) => void;
   readonly onNewFolder: () => void;
+  /** The folder a Note from Template… goes in (PEN-363); null for the top level. */
+  readonly folderId: string | null;
 }) {
   const folder = scope === 'folder';
+  const source = useSource();
   return (
     <>
       <MenuItem
@@ -33,6 +39,14 @@ export function NewMenuItems({
         onClick={onNewNote}
       >
         Note
+      </MenuItem>
+      <MenuItem
+        icon="file"
+        data-testid={`${testId}-from-template`}
+        data-event={folder ? 'tree.folder-menu.new-from-template' : 'tree.new-from-template'}
+        onClick={() => templateRequest.set({ mode: 'new', source, folderId })}
+      >
+        Note from Template…
       </MenuItem>
       {folder ? (
         <MenuItem

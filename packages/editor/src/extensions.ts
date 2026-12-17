@@ -14,6 +14,7 @@
  * attachments) and now has every core node (A157: raw markdown too).
  * `schema.test.ts` checks every node and mark against core.
  */
+import { Templates } from './extensions/templates';
 import { markSpecs, nodeSpecs, type MarkName, type NodeName } from '@penmoss/core/schema';
 import type { AnyExtension, Attributes, Mark, Node } from '@tiptap/core';
 import { Bold } from '@tiptap/extension-bold';
@@ -238,6 +239,8 @@ export interface NoteExtensionsOptions {
    * Without it, a base embed shows as its reference and a base block as code.
    */
   readonly bases?: BaseEmbedServices;
+  /** Opens the app's template picker (PEN-363): the slash menu's Template…. None without. */
+  readonly pickTemplate?: () => void;
 }
 
 /**
@@ -420,5 +423,6 @@ export function noteExtensions(options: NoteExtensionsOptions = {}): AnyExtensio
     }),
     PluginSuggest.configure({ services: options.plugins, links: options.links }),
     ListZoom,
+    Templates.configure({ pick: options.pickTemplate }),
   ];
 }

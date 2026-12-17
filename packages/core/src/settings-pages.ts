@@ -113,6 +113,15 @@ export const SETTINGS_PAGE_SPECS: readonly SettingsPageSpec[] = [
     on: BOTH,
     phone: { id: 'daily' },
   },
+  // PEN-363: each notebook's Templates folder.
+  {
+    id: 'templates',
+    label: 'Templates',
+    group: 'writing',
+    icon: 'file',
+    command: 'app.templates',
+    on: BOTH,
+  },
   {
     id: 'quick-capture',
     label: 'Quick Capture',

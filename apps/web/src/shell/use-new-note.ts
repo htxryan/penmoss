@@ -10,6 +10,9 @@ import type { Source } from '../sources/registry';
 import { PAGES_ID } from '@penmoss/plugins';
 import { newItemRequest } from '../plugins/new-item-request';
 import { usePluginRegistry } from '../plugins/use-plugins';
+import { randomNoteOf } from '../composer/random-note';
+import { templateRequest } from '../templates/template-request';
+import { showToast } from '../toasts/toasts';
 
 /**
  * New Note (`note.new`: ⌘⌥N on a Mac, Alt+N elsewhere, by default; T20 registry, A90): a note in
@@ -53,6 +56,17 @@ export function useNewNote(source: Source, folder: string | null) {
   );
   useCommand('note.new', (context) => {
     if (!isKeyRepeat(context)) createNote(context.newTab);
+  });
+  // New Note from Template… (PEN-363): the picker, then the note in the same folder.
+  useCommand('note.newFromTemplate', (context) => {
+    if (!isKeyRepeat(context)) templateRequest.set({ mode: 'new', source, folderId: folder });
+  });
+  // Open Random Note (PEN-373): any note of the notebook but the one open.
+  useCommand('note.random', () => {
+    const open = parseRoute(appPath());
+    const id = randomNoteOf(source, { except: open.name === 'note' ? open.id : null });
+    if (id) navigate(notePath(id));
+    else showToast({ text: 'No other note to open.', tone: 'error', testId: 'random-none' });
   });
   // New Base (PEN-27): in the same folder, filtered to it; Guided New Base's steps first (PEN-274).
   useCommand('base.new', (context) => {
