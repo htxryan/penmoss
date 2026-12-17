@@ -182,6 +182,15 @@ internal fun BridgeProtocol.encodeFromEditor(message: FromEditor): String = buil
                     }
                 }
             }
+            putJsonArray("footnotes") {
+                message.footnotes.forEach { footnote ->
+                    addJsonObject {
+                        put("number", footnote.number?.let(::JsonPrimitive) ?: JsonNull)
+                        put("label", footnote.label?.let(::JsonPrimitive) ?: JsonNull)
+                        put("text", footnote.text?.let(::JsonPrimitive) ?: JsonNull)
+                    }
+                }
+            }
         }
         is FromEditor.Text -> {
             type("text", message.noteId)
@@ -391,6 +400,13 @@ internal fun BridgeProtocol.decodeFromEditorMessage(raw: String): FromEditor? {
             ai = value.string("ai")?.takeIf { it in AI_SETTINGS } ?: "inherit",
             descriptionAsks = value.boolean("descriptionAsks") == true,
             properties = (value["properties"] as? JsonArray)?.mapNotNull(::infoProperty).orEmpty(),
+            // A list the app can't read whole shows none: an index into it would go astray.
+            footnotes = (value["footnotes"] as? JsonArray)
+                ?.takeIf { it.size <= MAX_REPORTED_FOOTNOTES }
+                ?.map(::infoFootnote)
+                ?.takeIf { list -> null !in list }
+                ?.filterNotNull()
+                .orEmpty(),
         )
         "text" -> FromEditor.Text(
             noteId,
@@ -476,6 +492,21 @@ private fun navDataOf(element: JsonElement?): FromEditor.PeriodicNavData? {
             ?.map { navTargetOf(it) ?: return null }
             ?.takeIf { it.isNotEmpty() },
     )
+}
+
+/** A footnote of `noteInfo` (PEN-362), or null when it isn't one the page writes. */
+private fun infoFootnote(entry: JsonElement): InfoFootnote? {
+    val item = entry as? JsonObject ?: return null
+    val number = (item["number"] ?: return null).let { value ->
+        if (value is JsonNull) null else (value as? JsonPrimitive)?.takeIf { !it.isString }?.intOrNull?.takeIf { it >= 1 } ?: return null
+    }
+    val label = (nullableString(item, "label") ?: return null).value
+        ?.takeIf { it.isNotEmpty() && it.length <= BridgeProtocol.MAX_FOOTNOTE_LABEL }
+    if (label == null && item["label"] !is JsonNull) return null
+    val text = (nullableString(item, "text") ?: return null).value
+        ?.takeIf { it.length <= BridgeProtocol.MAX_FOOTNOTE_TEXT }
+    if (text == null && item["text"] !is JsonNull) return null
+    return InfoFootnote(number, label, text)
 }
 
 /** A property of `noteInfo` (PEN-208 T3); one the app can't read is left out, never guessed. */

@@ -209,12 +209,18 @@ const FORMATTING: readonly EditorCommand[] = [
         : chain(editor).toggleCodeBlock().run(),
   },
   {
-    // PEN-366: `%%…%%`. No default keys: Obsidian's ⌘/ is Keyboard Shortcuts here.
+    // PEN-366: `%%…%%`. Obsidian's ⌘/ is Keyboard Shortcuts here, so ⌘⌥/ (⌘⇧/ is the Mac's
+    // Help); elsewhere Ctrl+Alt is AltGr (A90), so Ctrl+Shift+/. With a selection ⌘K is Link and
+    // the palette can't be reached, so the key is a browser's way to it.
     id: 'editor.hiddenComment',
     title: 'Toggle Hidden Comment',
-    keys: [],
+    keys: [isApplePlatform() ? 'Mod+Alt+/' : 'Mod+Shift+/'],
     area: 'Editor',
-    run: ({ editor }) => toggleHiddenComment(editor),
+    run: ({ editor, source }) => {
+      // A key is read before the browser says where the caret went (T44): read it now.
+      if (source === 'key') readDOMSelection(editor.view);
+      return toggleHiddenComment(editor);
+    },
   },
   {
     // PEN-362: the next number at the caret, its definition at the end of the note.

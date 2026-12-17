@@ -179,6 +179,8 @@ sealed interface FromEditor {
         val descriptionAsks: Boolean = false,
         /** Its properties (PEN-208 T3), in order. */
         val properties: List<InfoProperty> = emptyList(),
+        /** Its footnotes (PEN-362), in number order, then definitions nothing references. */
+        val footnotes: List<InfoFootnote> = emptyList(),
     ) : FromEditor
 
     /**

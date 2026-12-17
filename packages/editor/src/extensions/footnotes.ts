@@ -46,7 +46,7 @@ import {
 import { Suggestion, type SuggestionMatch, type SuggestionProps } from '@tiptap/suggestion';
 import { isBindingTransaction } from '../collab/binding';
 import { revealPosition } from './fold';
-import { InlineTextView, editInlineTextAt, editSelectedInlineText } from './inline-text-atom';
+import { InlineTextView, editSelectedInlineText } from './inline-text-atom';
 import { MENU_FLOATING_UI } from './slash-menu';
 import { SuggestionListbox } from './suggestion-listbox';
 
@@ -57,7 +57,7 @@ interface FootnoteState {
   readonly decorations: DecorationSet;
 }
 
-export const footnoteIndexKey = new PluginKey<FootnoteState>('penmossFootnotes');
+const footnoteIndexKey = new PluginKey<FootnoteState>('penmossFootnotes');
 
 /** The spec a footnote node's decoration carries: its number, or null for an unused definition. */
 interface NumberSpec {
@@ -832,9 +832,4 @@ function footnoteMenuPlugin(editor: Editor): Plugin {
       onExit: () => menu?.close(),
     }),
   });
-}
-
-/** Opens the field of the inline footnote at `pos` (after inserting one). */
-export function editInlineFootnoteAt(view: EditorView, pos: number): void {
-  editInlineTextAt(view, pos);
 }

@@ -20,7 +20,7 @@ export function footnoteKey(label: string): string {
 }
 
 /** One footnote of a note, in number order. */
-export interface FootnoteEntry {
+interface FootnoteEntry {
   /** Its number, 1 up; null for a definition no reference uses. */
   readonly number: number | null;
   /** The label as written (`1`, `source`), or null for an inline footnote. */

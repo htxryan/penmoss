@@ -243,6 +243,13 @@
       "keys": []
     },
     {
+      "id": "note.footnotesPanel",
+      "title": "Show or Hide the Note’s Footnotes",
+      "area": "Navigation",
+      "scope": "global",
+      "keys": []
+    },
+    {
       "id": "note.comments",
       "title": "Show or Hide Comments",
       "area": "Note",
@@ -935,6 +942,20 @@
       "keys": ["Alt+C"]
     },
     {
+      "id": "editor.hiddenComment",
+      "title": "Toggle Hidden Comment",
+      "area": "Editor",
+      "scope": "editor",
+      "keys": ["Mod+Shift+/"]
+    },
+    {
+      "id": "editor.footnote",
+      "title": "Insert Footnote",
+      "area": "Insert",
+      "scope": "editor",
+      "keys": []
+    },
+    {
       "id": "editor.undo",
       "title": "Undo",
       "area": "Editor",
@@ -1352,6 +1373,20 @@
     {
       "id": "editor.insert.inlineMath",
       "title": "Insert: Inline Math",
+      "area": "Insert",
+      "scope": "editor",
+      "keys": []
+    },
+    {
+      "id": "editor.insert.footnote",
+      "title": "Insert: Footnote",
+      "area": "Insert",
+      "scope": "editor",
+      "keys": []
+    },
+    {
+      "id": "editor.insert.hiddenComment",
+      "title": "Insert: Hidden Comment",
       "area": "Insert",
       "scope": "editor",
       "keys": []

@@ -43,6 +43,13 @@ object BridgeProtocol {
     /** The notes a page may report as the open note's links (T40 P7, A473). */
     const val MAX_REPORTED_LINKS = 1000
 
+    /** The footnotes a page may report in `noteInfo`, and the most of each one's text (PEN-362). */
+    const val MAX_REPORTED_FOOTNOTES = 1000
+    const val MAX_FOOTNOTE_TEXT = 500
+
+    /** The longest footnote label markdown reads (GFM's 999 characters). */
+    const val MAX_FOOTNOTE_LABEL = 999
+
     /**
      * The most of another note the app hands the page in one `noteContent` (T40 P7, A470): its
      * stored updates as base64, about 3 MB of Yjs. Past it the page is told `tooLarge`, so a huge

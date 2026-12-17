@@ -17,7 +17,7 @@ import { readyCodec } from '../clipboard/markdown';
 import { InlineTextView, editInlineTextAt, editSelectedInlineText } from './inline-text-atom';
 
 /** A comment's text as it can be stored: no `%%` inside, no `%` at its ends (core writes it). */
-export function cleanCommentText(value: string): string {
+function cleanCommentText(value: string): string {
   let text = value.replace(/\r\n?/g, '\n');
   while (text.includes('%%')) text = text.replace('%%', '%');
   return text.replace(/^%+|%+$/g, '');

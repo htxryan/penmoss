@@ -80,6 +80,11 @@ export abstract class HostEditing extends HostServices {
     }
     const editor = open ? this.editableEditor(open.noteId) : null;
     if (!editor) return;
+    // The selection menu's Hidden Comment (PEN-366): on what was selected as the menu showed.
+    if (command === 'hiddenComment') {
+      const captured = open ? this.take(open.noteId) : null;
+      if (captured?.kind === 'body') this.restore(editor, captured.bookmark);
+    }
     const shared = SHARED_COMMANDS[command];
     if (shared) {
       EDITOR_COMMANDS.find((each) => each.id === shared)?.run({ editor });

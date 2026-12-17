@@ -661,6 +661,11 @@ class NoteEditorController(
     }
 
     /** Rename from a list (T40 P4, NT10): the caret goes in the note's title. */
+    /** The Footnotes tab's row [index] (PEN-362): the page puts the caret on that footnote. */
+    fun showFootnote(index: Int) {
+        if (opened) send(BridgeProtocol.encode(ToEditor.ShowFootnote(noteId, index)))
+    }
+
     fun focusTitle() {
         if (opened) send(BridgeProtocol.encode(ToEditor.FocusTitle(noteId)))
     }

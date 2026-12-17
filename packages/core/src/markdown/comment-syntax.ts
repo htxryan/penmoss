@@ -29,7 +29,7 @@ import { fromTableCell, toTableCell } from './table-pipes';
 const PERCENT = 37;
 
 /** The same characters as the text, as written between `%%` markers in running text. */
-export const INLINE_COMMENT_MARKER = '%%';
+const INLINE_COMMENT_MARKER = '%%';
 
 /**
  * The lines of a comment's or inline footnote's text that would start a block of their own after
@@ -52,7 +52,7 @@ export function keepInParagraph(text: string): string {
  * `%` at either end (which would join a marker). Breaks the run with a space; the editor never
  * makes such text, so this only guards content from elsewhere.
  */
-export function writableCommentText(text: string): string {
+function writableCommentText(text: string): string {
   let value = text;
   while (value.includes('%%')) value = value.replace('%%', '% %');
   if (value.startsWith('%')) value = ` ${value}`;
@@ -365,7 +365,7 @@ function handleHiddenComment(...[node, , state]: Parameters<ToMarkdownHandle>): 
 handleHiddenComment.peek = (): string => '%';
 
 /** A block comment's text as it can be written: no line of its own `%%`, which would close it. */
-export function writableBlockComment(text: string): string {
+function writableBlockComment(text: string): string {
   return text
     .split('\n')
     .map((line) => (/^[ \t]*%%[ \t]*$/.test(line) ? `${line}%` : line))

@@ -199,6 +199,9 @@ sealed interface ToEditor {
     /** Scroll the open note to [heading], as a `[[Note#Heading]]` link does (T40 P7, LK3). */
     data class ShowHeading(val noteId: String, val heading: String) : ToEditor
 
+    /** Go to footnote [index] of the note's `noteInfo` list (PEN-362): its definition, else its reference. */
+    data class ShowFootnote(val noteId: String, val index: Int) : ToEditor
+
     /**
      * The person's line symbols (T44, A747): the synced `symbols.list`, or the defaults. Every
      * open note redraws its margin; no note changes (A741).
@@ -211,6 +214,13 @@ sealed interface ToEditor {
 
 /** One frontmatter field as the web's Info panel shows it (T40 P7, NT23). */
 data class InfoField(val key: String, val value: String)
+
+/**
+ * One of the note's footnotes as the Footnotes tab lists it (PEN-362): its [number] (null for a
+ * definition nothing references), its [label] (null for an inline footnote) and its [text] (null
+ * with no definition). [ToEditor.ShowFootnote] names one by its place in the list.
+ */
+data class InfoFootnote(val number: Int?, val label: String?, val text: String?)
 
 /**
  * One of the note's properties as the Metadata sheet shows it (PEN-208 T3): its name, its type

@@ -12,7 +12,7 @@ import { NodeSelection, TextSelection } from '@tiptap/pm/state';
 import type { Decoration, EditorView, NodeView } from '@tiptap/pm/view';
 
 /** The DOM event that opens an atom's field (Enter on it, or a command that made it). */
-export const INLINE_EDIT_EVENT = 'pm-inline-text-edit';
+const INLINE_EDIT_EVENT = 'pm-inline-text-edit';
 
 export interface InlineTextOptions {
   /** The attribute holding the text. */

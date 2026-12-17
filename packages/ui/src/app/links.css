@@ -552,6 +552,64 @@ button.pm-key-chip:focus-visible {
   font-style: italic;
 }
 
+/* The Footnotes tab (PEN-362): Backlinks' rows, each a button with its number before its text. */
+.fn-row {
+  display: flex;
+  gap: 0.6rem;
+  width: 100%;
+  font: inherit;
+  color: var(--pm-fg);
+  text-align: left;
+  cursor: pointer;
+}
+
+.fn-row:hover:not(:disabled) {
+  border-color: var(--pm-link-line);
+}
+
+.fn-row:disabled {
+  cursor: default;
+}
+
+.fn-number {
+  flex: none;
+  min-width: 1.2rem;
+  color: var(--pm-link);
+  font-weight: var(--pm-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.fn-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.fn-text {
+  line-height: var(--pm-leading-snug);
+  overflow-wrap: anywhere;
+}
+
+.fn-missing,
+.fn-meta {
+  color: var(--pm-muted);
+}
+
+.fn-missing {
+  font-style: italic;
+}
+
+.fn-meta {
+  display: flex;
+  gap: 0.5rem;
+  font-size: var(--pm-text-meta);
+}
+
+.fn-flag {
+  font-style: italic;
+}
+
 /* Note embeds (T13): the source's section, read-only, set off from the note's own text. */
 .note-body .pm-embed {
   margin: 0.75rem 0;

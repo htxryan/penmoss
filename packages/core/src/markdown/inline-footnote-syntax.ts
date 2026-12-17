@@ -128,7 +128,7 @@ export function inlineFootnoteFromMarkdown(): FromMarkdownExtension {
  * An inline footnote's markdown as it can be written between `^[` and `]`: every bracket that
  * would close it early, or leave it open, is escaped. Text from the parser is balanced already.
  */
-export function balancedFootnoteText(markdown: string): string {
+function balancedFootnoteText(markdown: string): string {
   const chars = [...markdown];
   const open: number[] = [];
   const unmatched = new Set<number>();

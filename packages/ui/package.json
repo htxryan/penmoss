@@ -8,6 +8,7 @@
   "exports": {
     "./analytics/clicks": "./src/analytics/clicks.ts",
     "./panels/Backlinks": "./src/panels/Backlinks.tsx",
+    "./panels/Footnotes": "./src/panels/Footnotes.tsx",
     "./controls/Select": "./src/controls/Select.tsx",
     "./graph/GraphView": "./src/graph/GraphView.tsx",
     "./graph/GraphCanvas": "./src/graph/GraphCanvas.tsx",

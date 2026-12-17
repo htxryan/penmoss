@@ -55,6 +55,8 @@ export const FORMAT_COMMANDS = [
   // PEN-361: the note's ⋮ menu's Fold All and Unfold All.
   'foldAll',
   'unfoldAll',
+  // PEN-366: the selection menu's Hidden Comment.
+  'hiddenComment',
 ] as const;
 
 export type FormatCommand = (typeof FORMAT_COMMANDS)[number];
