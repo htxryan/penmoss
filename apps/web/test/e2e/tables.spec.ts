@@ -118,3 +118,30 @@ test('PEN-364: a column dragged wider stays so after a reload, and a double-clic
   await expect.poll(async () => (await header.boundingBox())!.width).toBeLessThan(widened - 40);
   expect(errors).toEqual([]);
 });
+
+test('PEN-364: on a phone the table toolbar wraps, so every button stays on screen', async ({
+  page,
+}) => {
+  const errors = collectErrors(page);
+  await page.goto('/');
+  await newNote(page, `Phone ${TAG}`, 'Plan');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('| Task | Owner |');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Water');
+  // Made at the usual size (New Note is in the sidebar), then seen at a phone's width.
+  await page.setViewportSize({ width: 375, height: 800 });
+  await body(page).locator('td').first().click();
+  const toolbar = body(page).locator('.pm-table-toolbar');
+  await expect(toolbar).toBeVisible();
+  const buttons = toolbar.getByRole('button');
+  await expect(buttons).toHaveCount(14);
+  for (const button of await buttons.all()) {
+    const box = (await button.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(375);
+  }
+  await expect(toolbar.getByRole('button', { name: 'Delete Table' })).toBeInViewport();
+  await holdForProof(page, 600);
+  expect(errors).toEqual([]);
+});

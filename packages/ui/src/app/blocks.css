@@ -215,10 +215,12 @@
   z-index: 3;
   display: none;
   align-items: center;
+  /* On a phone the buttons wrap to a second row rather than hide past the edge. */
+  flex-wrap: wrap;
   gap: 0.15rem;
+  box-sizing: border-box;
   max-width: 100%;
   padding: 0.15rem;
-  overflow-x: auto;
   border: 1px solid var(--pm-border);
   border-radius: 0;
   background: var(--pm-raised);
