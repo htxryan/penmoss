@@ -102,8 +102,17 @@ export const nodeSpecs = {
   tableCell: { content: 'inline*', isolating: true, attrs: cellAttrs, tableRole: 'cell' },
   /** `![[Title#Heading]]` on its own line: a read-only, live embed of another note. */
   embed: { group: 'block', atom: true, attrs: noteRefAttrs },
-  /** Markdown the codec does not model (HTML, footnotes, reference definitions, …), kept verbatim. */
+  /** Markdown the codec does not model (HTML, reference definitions, …), kept verbatim. */
   rawMarkdown: { content: 'text*', marks: '', group: 'block', code: true },
+  /** `[^label]: …`: a footnote's text (PEN-362). Its number is drawn from the references. */
+  footnoteDefinition: {
+    content: 'paragraph block*',
+    group: 'block',
+    defining: true,
+    attrs: { label: { validate: 'string' } },
+  },
+  /** A `%%` … `%%` hidden comment block (PEN-366): its lines, kept as written. */
+  commentBlock: { content: 'text*', marks: '', group: 'block', code: true, defining: true },
   text: { group: 'inline' },
   hardBreak: { inline: true, group: 'inline', selectable: false },
   image: {
@@ -135,12 +144,33 @@ export const nodeSpecs = {
     atom: true,
     attrs: { href: { validate: 'string' }, name: { default: '', validate: 'string' } },
   },
-  /** Inline markdown the codec does not model (inline HTML, footnote references, …), kept verbatim. */
+  /** Inline markdown the codec does not model (inline HTML, reference links, …), kept verbatim. */
   rawInline: {
     inline: true,
     group: 'inline',
     atom: true,
     attrs: { markdown: { validate: 'string' } },
+  },
+  /** `[^label]`: a reference to the footnote of that label (PEN-362). */
+  footnoteReference: {
+    inline: true,
+    group: 'inline',
+    atom: true,
+    attrs: { label: { validate: 'string' } },
+  },
+  /** `^[text]`: an inline footnote (PEN-362), its markdown as written. */
+  inlineFootnote: {
+    inline: true,
+    group: 'inline',
+    atom: true,
+    attrs: { markdown: { default: '', validate: 'string' } },
+  },
+  /** `%%text%%`: a hidden comment in running text (PEN-366), its text as written. */
+  hiddenComment: {
+    inline: true,
+    group: 'inline',
+    atom: true,
+    attrs: { text: { default: '', validate: 'string' } },
   },
 } satisfies Record<string, NodeSpec>;
 
