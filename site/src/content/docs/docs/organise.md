@@ -43,4 +43,6 @@ A **Select** or **Multi-select** property picks from options shared by every not
 
 ## Quick Access
 
-**Pin to Quick Access** keeps up to 20 notes at the top of the sidebar, on every device.
+**Pin to Quick Access** keeps a note at the top of the sidebar, on every device. **Add to Quick Access** in a folder's menu adds the folder, **Add Heading to Quick Access** in a note's ⋯ menu the heading above the cursor, and Search's **Save Search** a search. Quick Access holds up to 100.
+
+Right-click one for **Move to New Group**, then drag others into the group.

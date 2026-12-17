@@ -45,7 +45,7 @@ export interface Layout {
 }
 
 const radiusOf = (node: GraphNode) =>
-  node.kind === 'tag' ? 3.5 : 4 + Math.min(10, Math.sqrt(node.degree) * 2.2);
+  node.kind !== 'note' ? 3.5 : 4 + Math.min(10, Math.sqrt(node.degree) * 2.2);
 
 /** Each node's start and the links between them, as a layout begins. */
 export interface LayoutStart {

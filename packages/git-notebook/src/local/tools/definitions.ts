@@ -272,6 +272,7 @@ export function describeRefusal(error: {
 const MEANING_SEARCH_TAIL =
   'by their words and their meaning: "hybrid" (the default) finds notes that use your words and notes about what you mean in other words, ' +
   '"semantic" by meaning alone, and "full-text" by words exactly ("a phrase", prefix*, -excluded, title:word). ' +
+  'Operators narrow it (PEN-378): path:, file:, tag:, line:(…), block:(…), section:(…), task:, task-todo:, task-done:, [property] or [property:value], /regex/, -operator to exclude; a query of operators alone lists the notes they pass. matchCase: true matches words and operator terms as cased. ' +
   'Filter by folderId (with its subfolders), tag (with nested tags) and updated time. ' +
   'A query that is a note id, short id (3K4S-YQ8NGC5M, or its last 8 characters), or sequential key (PEN-342) finds that note first. ' +
   'Results give each note id, title, a snippet with matches in **bold**, the heading of the passage that matched, tags, its description when it has one, when it was last updated, its baseVersion and foundBy; ' +
@@ -281,6 +282,7 @@ const MEANING_SEARCH_TAIL =
 const WORD_SEARCH_TAIL =
   'by their words: "full-text" matches words exactly ("a phrase", prefix*, -excluded, title:word); ' +
   '"hybrid" (the default) is the same here, since a git notebook has no meaning search, and "semantic" is refused. ' +
+  'Operators narrow it (PEN-378): path:, file:, tag:, line:(…), block:(…), section:(…), task:, task-todo:, task-done:, [property] or [property:value], /regex/, -operator to exclude; a query of operators alone lists the notes they pass. matchCase: true matches words and operator terms as cased. ' +
   'Filter by folderId (with its subfolders), tag (with nested tags) and updated time. ' +
   'A query that is a note id, short id (3K4S-YQ8NGC5M, or its last 8 characters), or sequential key (PEN-342) finds that note first. ' +
   'Results give each note id, title, a snippet with matches in **bold**, tags, its description when it has one, when it was last updated and its baseVersion; call read_note for the full text.';
@@ -303,6 +305,10 @@ export function toolDefinitions(meaning = false): readonly ToolDefinition[] {
           },
           folderId: { type: 'string', maxLength: 80, description: 'Only notes in this folder.' },
           tag: { type: 'string', maxLength: 200, description: 'Only notes with this tag.' },
+          matchCase: {
+            type: 'boolean',
+            description: 'Match words and operator terms as cased (false).',
+          },
           updatedAfter: {
             type: 'string',
             description: 'Only notes edited after this ISO 8601 date or time, e.g. 2026-10-01.',

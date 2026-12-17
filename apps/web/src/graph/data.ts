@@ -1,7 +1,7 @@
 /**
  * The graph's input from the app (T17): every listed note with the notes it
- * links to, from this device's link index (the replica, A7), and its
- * top-level folder for colour. No server call: the graph works offline and
+ * links to, from this device's link index (the replica, A7), its top-level
+ * folder for colour, and its tags, unresolved links and attachments (PEN-379). No server call: the graph works offline and
  * costs the Worker nothing (D20).
  */
 import {
@@ -45,15 +45,29 @@ export function graphInput(
 ): { notes: GraphNoteInput[]; groups: GraphGroup[] } {
   const top = topLevelOf(source.folders);
   const folderOf = new Map(source.registry.map((entry) => [entry.id, entry.folderId]));
-  const notes = local.map((note) => {
+  const known = new Set(local.map((note) => note.id));
+  const notes = local.map((note): GraphNoteInput => {
     const folder = folderOf.get(note.id) ?? null;
+    // A link to a note that is not here (never made, or deleted): an unresolved link (PEN-379).
+    const unresolved = [
+      ...new Set(
+        note.links.flatMap((link) =>
+          link.noteId && known.has(link.noteId)
+            ? []
+            : link.target.trim()
+              ? [link.target.trim()]
+              : [],
+        ),
+      ),
+    ];
     return {
       id: note.id,
       title: displayTitle(note.title),
       group: (folder !== null ? top.get(folder) : null) ?? null,
-      // Tags arrive with T18; the graph's tag filter and tag nodes appear once notes have them.
-      tags: [],
+      tags: note.tags ?? [],
       links: [...new Set(note.links.flatMap((link) => (link.noteId ? [link.noteId] : [])))],
+      ...(unresolved.length > 0 ? { unresolved } : {}),
+      ...(note.attachments?.length ? { attachments: note.attachments } : {}),
     };
   });
   // Folders in sidebar order, then the top level.
@@ -78,7 +92,15 @@ export class GraphInputCache {
   get(local: readonly LocalLinks[], source: GraphSource): ReturnType<typeof graphInput> {
     const fresh = graphInput(local, source);
     const key = JSON.stringify([
-      fresh.notes.map((note) => [note.id, note.title, note.group, note.tags, note.links]),
+      fresh.notes.map((note) => [
+        note.id,
+        note.title,
+        note.group,
+        note.tags,
+        note.links,
+        note.unresolved ?? [],
+        note.attachments?.map((file) => file.path) ?? [],
+      ]),
       fresh.groups,
     ]);
     if (this.value && key === this.key) return this.value;

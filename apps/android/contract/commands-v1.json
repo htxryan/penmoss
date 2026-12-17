@@ -327,6 +327,15 @@
       }
     },
     {
+      "id": "note.bookmarkHeading",
+      "title": "Add Heading to Quick Access",
+      "area": "Note",
+      "scope": "global",
+      "android": {
+        "elsewhere": "A note's ⋮ menu: Add Heading to Quick Access, for the heading above the caret (PEN-370)"
+      }
+    },
+    {
       "id": "window.back",
       "title": "Back",
       "area": "Navigation",

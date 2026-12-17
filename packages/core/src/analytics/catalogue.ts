@@ -213,6 +213,8 @@ export const COMMAND_NAMES: readonly string[] = [
   'editor.insert.symbol',
   // PEN-137: Settings → Privacy.
   'app.privacy',
+  // Add Heading to Quick Access (PEN-370).
+  'note.bookmarkHeading',
 ];
 
 /**
@@ -1714,6 +1716,33 @@ export const CLICK_NAMES: readonly string[] = [
   'note.info.key-clear',
   'note.info.key-cancel',
   // (end of Android's PEN-175 ids)
+  // Search's Match Case, Save Search and saved searches (PEN-378), on the Mac and Android.
+  'search.match-case',
+  'search.save',
+  'search.saved',
+  // Quick Access's bookmarks (PEN-370): each kind, groups, and a folder's Add to Quick Access.
+  'sidebar.quick-access.heading',
+  'sidebar.quick-access.folder',
+  'sidebar.quick-access.search',
+  'sidebar.quick-access.group.toggle',
+  'sidebar.quick-access.rename',
+  'sidebar.quick-access.move-to-group',
+  'sidebar.quick-access.move-out',
+  'sidebar.quick-access.new-group',
+  'sidebar.quick-access.remove-group',
+  'tree.folder-menu.quick-access.pin',
+  'tree.folder-menu.quick-access.unpin',
+  // The graph's Filter field, its extra nodes and colour groups (PEN-379).
+  'graph.filter',
+  'graph.unresolved',
+  'graph.attachments',
+  'graph.colour-groups',
+  'graph.colour-group.new',
+  'graph.colour-group.query',
+  'graph.colour-group.colour',
+  'graph.colour-group.up',
+  'graph.colour-group.down',
+  'graph.colour-group.remove',
 ];
 
 /** What app lifecycle events are called. */

@@ -15,6 +15,10 @@ Type `[[` and part of a note's title, then pick it.
 | `![[Garden plan]]`       | The note [embedded](/docs/editor/#embedded-notes)                |
 | `PEN-12`                 | Auto-link to the note with that [key](/docs/organise/#note-keys) |
 
+### Aliases
+
+Give a note other names in an `aliases` [property](/docs/organise/#properties), a list such as `PM, Penmoss Plan`. `[[`, Quick Open, Search and Unlinked Mentions find the note by any of them; picking one writes `[[Title|Alias]]`.
+
 ## Backlinks
 
 A note's **Backlinks** tab lists the notes that link to it.
@@ -22,3 +26,5 @@ A note's **Backlinks** tab lists the notes that link to it.
 ## The graph
 
 **Graph** (⌘⇧G) draws your notes and the links between them.
+
+**Filter** takes a [search](/docs/search/), operators and all: `tag:garden -path:Archive` shows only those notes. **Colour Groups** colours the notes each search finds; a note takes the first group that finds it. Each device keeps its own filters and groups for each notebook.

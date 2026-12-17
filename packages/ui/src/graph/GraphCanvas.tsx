@@ -241,11 +241,18 @@ export function GraphCanvas({ data, groups, centre, groupName, onOpen, label }: 
       return;
     }
     const links = counted(node.node.degree, 'link');
+    const kind = node.node.kind;
     const group =
-      node.node.kind === 'tag' ? 'tag' : (latest.current.groupName?.(node.node.group) ?? null);
+      kind === 'tag'
+        ? 'tag'
+        : kind === 'unresolved'
+          ? 'no such note'
+          : kind === 'attachment'
+            ? 'file'
+            : (latest.current.groupName?.(node.node.group) ?? null);
     setAnnouncement(
       `${node.node.label}, ${links}${group ? `, ${group}` : ''}. Enter opens${
-        node.node.kind === 'tag' ? ' nothing' : ''
+        kind !== 'note' ? ' nothing' : ''
       }.`,
     );
   }

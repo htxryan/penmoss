@@ -679,7 +679,8 @@
       "editor.insert.image",
       "editor.insert.file",
       "editor.insert.symbol",
-      "app.privacy"
+      "app.privacy",
+      "note.bookmarkHeading"
     ],
     "screen": [
       "home",
@@ -1968,7 +1969,31 @@
       "note.info.key-edit",
       "note.info.key-save",
       "note.info.key-clear",
-      "note.info.key-cancel"
+      "note.info.key-cancel",
+      "search.match-case",
+      "search.save",
+      "search.saved",
+      "sidebar.quick-access.heading",
+      "sidebar.quick-access.folder",
+      "sidebar.quick-access.search",
+      "sidebar.quick-access.group.toggle",
+      "sidebar.quick-access.rename",
+      "sidebar.quick-access.move-to-group",
+      "sidebar.quick-access.move-out",
+      "sidebar.quick-access.new-group",
+      "sidebar.quick-access.remove-group",
+      "tree.folder-menu.quick-access.pin",
+      "tree.folder-menu.quick-access.unpin",
+      "graph.filter",
+      "graph.unresolved",
+      "graph.attachments",
+      "graph.colour-groups",
+      "graph.colour-group.new",
+      "graph.colour-group.query",
+      "graph.colour-group.colour",
+      "graph.colour-group.up",
+      "graph.colour-group.down",
+      "graph.colour-group.remove"
     ],
     "menu": [
       "about",
