@@ -35,7 +35,7 @@ const WORDS: Readonly<Record<string, readonly string[]>> = {
     'Delete {}?',
     'Removes {} and its value from {}, Trash included. The notes stay.',
     'Delete Property',
-    'Notes With {}',
+    'Notes with {}',
     '{} exists already: rename it first, or delete it.',
   ],
   // A plugin's base layout (PEN-376): turning it on, and its View Settings.
