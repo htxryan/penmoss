@@ -346,6 +346,11 @@ export const EVERY_FEATURE: readonly {
           { title: 'Journal Templates', href: '/docs/journal/#templates' },
         ],
       },
+      {
+        title: 'Templates',
+        href: '/docs/templates/',
+        features: [{ title: 'Templater', href: '/docs/templates/#templater' }],
+      },
       { title: 'Version History', href: '/docs/history/#version-history' },
     ],
   },
@@ -376,7 +381,7 @@ export const EVERY_FEATURE: readonly {
         title: 'Links',
         href: '/docs/links/#link-to-a-note',
         features: [
-          { title: 'Backlinks', href: '/docs/links/#backlinks' },
+          { title: 'Backlinks and Outgoing Links', href: '/docs/links/#backlinks' },
           { title: 'Graph Linked Notes', href: '/docs/links/#the-graph' },
         ],
       },
