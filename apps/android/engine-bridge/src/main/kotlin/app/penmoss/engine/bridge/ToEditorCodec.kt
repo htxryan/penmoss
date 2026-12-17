@@ -2,6 +2,7 @@ package app.penmoss.engine.bridge
 
 import app.penmoss.engine.api.string
 import app.penmoss.engine.api.stringOrNull
+import app.penmoss.engine.search.SearchNavCore
 import app.penmoss.engine.settings.FontSettings
 import app.penmoss.engine.settings.LineSymbols
 import app.penmoss.engine.settings.SettingKeys
@@ -101,6 +102,7 @@ internal fun BridgeProtocol.encodeToEditor(message: ToEditor): String = buildJso
                         put("title", entry.title)
                         entry.folder?.let { put("folder", it) }
                         entry.key?.let { put("key", it) }
+                        if (entry.aliases.isNotEmpty()) putJsonArray("aliases") { entry.aliases.forEach { add(it) } }
                     }
                 }
             }
@@ -249,11 +251,17 @@ internal fun BridgeProtocol.decodeToEditorMessage(raw: String): ToEditor? {
                 val item = entry as? JsonObject ?: return null
                 val folder = item["folder"]
                 val key = item["key"]
+                val aliases = item["aliases"]
                 DirectoryEntry(
                     item.string("id")?.takeIf(NOTE_ID::matches) ?: return null,
                     item.string("title") ?: return null,
                     if (folder == null) null else item.string("folder") ?: return null,
                     if (key == null) null else item.string("key")?.takeIf { it.length <= 32 } ?: return null,
+                    if (aliases == null) {
+                        emptyList()
+                    } else {
+                        item.strings("aliases")?.takeIf { it.size <= SearchNavCore.MAX_ALIASES } ?: return null
+                    },
                 )
             } ?: return null
             return ToEditor.Directory(notes)

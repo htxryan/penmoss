@@ -294,6 +294,21 @@ describe('EditorHost', () => {
     expect(selection.from).toBeLessThan(middle + doc.child(1).nodeSize);
   });
 
+  it('offers a note by its alias and links to its title, showing the alias (PEN-365)', () => {
+    const { host, editor } = threeLines();
+    host.handle({
+      v: 1,
+      type: 'directory',
+      notes: [{ id: 'n2', title: 'Garden plan', aliases: ['Veg patch'] }],
+    });
+    typeInto(editor, '[[veg');
+    tapOption('Veg patch');
+    const link = JSON.stringify(editor.state.doc.child(1).toJSON());
+    expect(link).toContain('"noteId":"n2"');
+    expect(link).toContain('"target":"Garden plan"');
+    expect(link).toContain('"alias":"Veg patch"');
+  });
+
   it('leaves a read-only note alone when tapped below its text', () => {
     const { host } = page();
     host.handle(open([toBase64(serverNote('Read', 'Only').encodeStateAsUpdate())], [], false));

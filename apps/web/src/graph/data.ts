@@ -46,17 +46,25 @@ export function graphInput(
   const top = topLevelOf(source.folders);
   const folderOf = new Map(source.registry.map((entry) => [entry.id, entry.folderId]));
   const known = new Set(local.map((note) => note.id));
+  // A link written without an id resolves by its title, as the editor shows it (A303).
+  const byTitle = new Map<string, string>();
+  for (const note of local) {
+    const title = note.title.trim().toLowerCase();
+    if (title && !byTitle.has(title)) byTitle.set(title, note.id);
+  }
+  const targetOf = (link: LocalLinks['links'][number]): string | null =>
+    link.noteId && known.has(link.noteId)
+      ? link.noteId
+      : link.noteId
+        ? null
+        : (byTitle.get(link.target.trim().toLowerCase()) ?? null);
   const notes = local.map((note): GraphNoteInput => {
     const folder = folderOf.get(note.id) ?? null;
     // A link to a note that is not here (never made, or deleted): an unresolved link (PEN-379).
     const unresolved = [
       ...new Set(
         note.links.flatMap((link) =>
-          link.noteId && known.has(link.noteId)
-            ? []
-            : link.target.trim()
-              ? [link.target.trim()]
-              : [],
+          targetOf(link) !== null ? [] : link.target.trim() ? [link.target.trim()] : [],
         ),
       ),
     ];
@@ -65,7 +73,14 @@ export function graphInput(
       title: displayTitle(note.title),
       group: (folder !== null ? top.get(folder) : null) ?? null,
       tags: note.tags ?? [],
-      links: [...new Set(note.links.flatMap((link) => (link.noteId ? [link.noteId] : [])))],
+      links: [
+        ...new Set(
+          note.links.flatMap((link) => {
+            const target = targetOf(link);
+            return target ? [target] : link.noteId ? [link.noteId] : [];
+          }),
+        ),
+      ],
       ...(unresolved.length > 0 ? { unresolved } : {}),
       ...(note.attachments?.length ? { attachments: note.attachments } : {}),
     };

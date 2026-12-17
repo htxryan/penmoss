@@ -20,7 +20,14 @@ import {
   storedSymbolList,
   symbolsOf,
 } from '@penmoss/core/line-symbols';
-import { QUICK_ACCESS_SETTING, quickAccessOf } from '@penmoss/core/quick-access';
+import {
+  BOOKMARKS_SETTING,
+  bookmarksOf,
+  bookmarksProblem,
+  QUICK_ACCESS_SETTING,
+  quickAccessOf,
+  quickAccessProblem,
+} from '@penmoss/core/quick-access';
 import {
   CAPTURE_DESTINATION_SETTING,
   CAPTURE_PAGE_TEXT_SETTING,
@@ -59,6 +66,9 @@ interface Contract {
   readonly keys: readonly string[];
   readonly defaults: Readonly<Record<string, unknown>>;
   readonly templateMaxChars: number;
+  readonly values: Readonly<
+    Record<string, { readonly valid: readonly unknown[]; readonly invalid: readonly unknown[] }>
+  >;
 }
 
 const contract = JSON.parse(readFileSync(FILE, 'utf8')) as Contract;
@@ -88,6 +98,7 @@ const READERS: ReadonlyArray<readonly [string, () => unknown]> = [
   [CAPTURE_PAGE_TEXT_SETTING, () => capturePageTextOf(unset)],
   [CAPTURE_SCREENSHOT_SETTING, () => captureScreenshotOf(unset)],
   [GUIDED_NEW_BASE_SETTING, () => guidedNewBaseOf(unset)],
+  [BOOKMARKS_SETTING, () => bookmarksOf(unset)],
 ];
 
 describe('apps/android/contract/settings-v1.json (A1014)', () => {
@@ -101,5 +112,17 @@ describe('apps/android/contract/settings-v1.json (A1014)', () => {
       expect(contract.defaults[key], key).toEqual(read());
     }
     expect(contract.defaults[SYMBOLS_SETTING]).toEqual(storedSymbolList(DEFAULT_SYMBOLS));
+  });
+
+  it('gives Quick Access values core takes and refuses as Kotlin is checked against (PEN-370)', () => {
+    for (const [key, problem] of [
+      [QUICK_ACCESS_SETTING, quickAccessProblem],
+      [BOOKMARKS_SETTING, bookmarksProblem],
+    ] as const) {
+      for (const valid of contract.values[key]!.valid) expect(problem(valid), key).toBeNull();
+      for (const invalid of contract.values[key]!.invalid) {
+        expect(problem(invalid), JSON.stringify(invalid).slice(0, 80)).not.toBeNull();
+      }
+    }
   });
 });

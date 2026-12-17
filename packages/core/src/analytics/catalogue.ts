@@ -411,6 +411,11 @@ export const DIALOG_NAMES: readonly string[] = [
   'tagsGenerate',
   'aiProvider',
   'wordCount',
+  // Android's Add Heading to Quick Access… (PEN-370).
+  'headingBookmark',
+  'quickAccessRename',
+  // Android's graph Filters sheet (PEN-379).
+  'graphFilters',
 ];
 
 /** The Mac's native menu roles, and the tray's and the menu bar's own items. */
@@ -1743,6 +1748,11 @@ export const CLICK_NAMES: readonly string[] = [
   'graph.colour-group.up',
   'graph.colour-group.down',
   'graph.colour-group.remove',
+  // Android's Add Heading to Quick Access… in a note's ⋮, and its heading picked (PEN-370).
+  'note.menu.quick-access.heading',
+  'note.menu.quick-access.heading.pick',
+  'sidebar.quick-access.rename.save',
+  'sidebar.quick-access.rename.cancel',
 ];
 
 /** What app lifecycle events are called. */

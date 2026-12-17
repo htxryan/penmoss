@@ -254,6 +254,7 @@ fun NoteRoute(
                             onCount = { note.counting = true },
                             pinned = note.pinned,
                             onPin = note::pin,
+                            onBookmarkHeading = note::startHeadingBookmark,
                             // A new note can be moved once it is made (until then it is nowhere).
                             canMove = state.phase != EditorUiState.Phase.GONE && (create == null || ready),
                             onMove = note::startMove,
@@ -490,6 +491,9 @@ private fun NoteDialogs(note: NoteScreenState, onSyncStorage: () -> Unit) {
     val controller = note.controller
     val tools = note.tools
     if (note.counting) WordCountDialog(note.counts, onDismiss = { note.counting = false })
+    note.headingChoices?.let { headings ->
+        HeadingBookmarkSheet(headings, onPick = note::addHeadingBookmark, onDismiss = { note.headingChoices = null })
+    }
     note.sheet?.let { purpose ->
         BlockSheet(
             purpose,

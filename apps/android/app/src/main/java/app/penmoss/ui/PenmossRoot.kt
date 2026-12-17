@@ -261,8 +261,11 @@ fun noteRouteAt(id: String, heading: String?): String =
  * null for today in the synced time zone. The page makes the note; the screen is transient
  * and the note itself opens once made. The `day` is an explicit calendar day, or null.
  */
-/** Search (T32; T40 P6): `search?actions=true` lists every action first, as Ctrl+K opens it (FD6). */
-internal const val SEARCH_ROUTE = "search?actions={actions}"
+/**
+ * Search (T32; T40 P6): `search?actions=true` lists every action first, as Ctrl+K opens it (FD6);
+ * `search?saved=<id>` runs a saved search of Quick Access (PEN-370).
+ */
+internal const val SEARCH_ROUTE = "search?actions={actions}&saved={saved}"
 
 internal const val PERIODIC_ROUTE = "periodic?kind={kind}&day={day}"
 

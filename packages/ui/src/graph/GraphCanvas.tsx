@@ -44,6 +44,8 @@ interface GraphInspector {
   /** Milliseconds of work (layout step plus drawing) for recent frames. */
   frameTimes(): number[];
   readonly nodeCount: number;
+  /** A shown node's colour group's colour (PEN-379): null when no group finds it, undefined without groups. */
+  colourOf(id: string): number | null | undefined;
   /** Whether the layout runs in a worker (a big graph) rather than on the page. */
   readonly inWorker: boolean;
 }
@@ -171,6 +173,8 @@ export function GraphCanvas({ data, groups, centre, groupName, onOpen, label }: 
       get nodeCount() {
         return state.layout?.nodes.length ?? 0;
       },
+      colourOf: (id) =>
+        state.layout?.nodes.find((candidate) => candidate.node.id === id)?.node.colour,
       get inWorker() {
         return state.layout?.inWorker ?? false;
       },

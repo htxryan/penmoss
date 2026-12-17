@@ -36,7 +36,10 @@ import app.penmoss.engine.api.PluginPreview
 import app.penmoss.engine.api.PluginsSummary
 import app.penmoss.engine.api.NewBaseChoice
 import app.penmoss.engine.api.NewBaseGuide
+import app.penmoss.engine.api.GraphExtrasReply
+import app.penmoss.engine.api.GraphMatchesReply
 import app.penmoss.engine.api.NewBaseSource
+import app.penmoss.engine.api.NoteSearchReply
 import app.penmoss.engine.api.DuplicatedNote
 import app.penmoss.engine.api.FiledNote
 import app.penmoss.engine.api.FolderPatch
@@ -553,6 +556,30 @@ class GitNotebookApi(
 
     override suspend fun backlinks(noteId: String, title: String): BacklinksReply =
         read("backlinks", BacklinksReply.serializer()) { put("id", noteId) }
+
+    override suspend fun searchNotes(
+        query: String,
+        matchCase: Boolean,
+        folderId: String?,
+        tag: String?,
+        after: Long?,
+        limit: Int,
+    ): NoteSearchReply =
+        read("searchNotes", NoteSearchReply.serializer()) {
+            put("q", query)
+            if (matchCase) put("matchCase", true)
+            if (folderId != null) put("folderId", folderId)
+            if (tag != null) put("tag", tag)
+            if (after != null) put("after", after)
+            put("limit", limit)
+        }
+
+    override suspend fun graphExtras(): GraphExtrasReply = read("graphExtras", GraphExtrasReply.serializer())
+
+    override suspend fun graphMatches(queries: List<String>): GraphMatchesReply =
+        read("graphMatches", GraphMatchesReply.serializer()) {
+            put("queries", JsonArray(queries.map(::JsonPrimitive)))
+        }
 
     override suspend fun versionDetail(noteId: String, version: Long): VersionDetail =
         read("versionDetail", VersionDetail.serializer(), version(noteId, version))

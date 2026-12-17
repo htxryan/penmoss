@@ -10,7 +10,7 @@ import { foldText } from './search/operators';
 export const ALIASES_PROPERTY = 'aliases';
 
 /** The most aliases read from one note. */
-const MAX_ALIASES = 20;
+export const MAX_ALIASES = 20;
 
 /** A note's aliases from its properties: a list, or one text; trimmed, each once. */
 export function aliasesOf(properties: Readonly<Record<string, unknown>> | undefined): string[] {

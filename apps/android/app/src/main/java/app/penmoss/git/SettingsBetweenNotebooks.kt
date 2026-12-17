@@ -31,7 +31,7 @@ data class NotebookSettings(val device: JsonObject, val own: JsonObject)
 object SettingsCopy {
     /** Not copied: Quick Access’s pins and the badge, each notebook’s own, and the look, each device’s (A1626). */
     fun notCopied(key: String): Boolean =
-        key == SettingKeys.QUICK_ACCESS || key.startsWith("badge.") || app.penmoss.engine.settings.LocalSettings.isLocal(key)
+        key == SettingKeys.QUICK_ACCESS || key == SettingKeys.BOOKMARKS || key.startsWith("badge.") || app.penmoss.engine.settings.LocalSettings.isLocal(key)
 
     /** The notebook's own keys (core's `isNotebookSetting`): its time zone, templates and badge. */
     fun isOwn(key: String): Boolean = key == SettingKeys.TIME_ZONE || key.startsWith("template.") || key.startsWith("badge.")

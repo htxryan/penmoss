@@ -271,7 +271,6 @@ export function QuickAccessSection({
       );
     const common = {
       className: isGroup ? 'sb-item sb-quick-group' : 'sb-item',
-      'data-ui': 'item',
       'data-bookmark-id': bookmark.id,
       'data-kind': bookmark.kind,
       draggable: canChange && renaming !== bookmark.id,
@@ -295,6 +294,7 @@ export function QuickAccessSection({
       row.path !== null ? (
         <a
           {...common}
+          data-ui="item"
           data-event={KIND_EVENT[bookmark.kind]}
           href={addressOf(row.path)}
           aria-current={noteId === activeId && bookmark.kind === 'note' ? 'page' : undefined}
@@ -310,6 +310,7 @@ export function QuickAccessSection({
         <button
           {...common}
           type="button"
+          data-ui="item"
           data-event={KIND_EVENT[bookmark.kind]}
           data-testid={isGroup ? 'quick-access-group' : 'quick-access-bookmark'}
           aria-expanded={isGroup ? !closed : undefined}

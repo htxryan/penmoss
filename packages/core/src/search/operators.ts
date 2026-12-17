@@ -271,7 +271,7 @@ function regexProblem(source: string, flags = ''): string | null {
  * same rule (generated into Kotlin, `SearchOperatorsCore.kt`) to send such a query to the engine
  * page, whose search reads it with `parseSearch`.
  */
-const OPERATOR_SHAPE =
+export const OPERATOR_SHAPE =
   '(^|\\s)-?((path|file|tag|match-case|ignore-case|line|block|section|task-todo|task-done|task):|\\[[^\\]\\s][^\\]]*\\]|/[^/\\s](?:[^/\\\\]|\\\\.)*/[imsu]*(?=\\s|$))';
 
 const SHAPE = new RegExp(OPERATOR_SHAPE, 'i');

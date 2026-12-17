@@ -131,6 +131,9 @@ fun FolderSheet(
     /** Configure key counter or migrate legacy title keys on this folder. */
     onKeyCounter: (() -> Unit)? = null,
     onMigrateKeys: (() -> Unit)? = null,
+    /** Whether the folder is in Quick Access (PEN-370), and adding or removing it; none offered when null. */
+    bookmarked: Boolean? = null,
+    onBookmark: () -> Unit = {},
 ) {
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val tracked = rememberTrackedDialog("folderMenu")
@@ -154,6 +157,14 @@ fun FolderSheet(
                     SheetIconAction(app.penmoss.ui.settings.SettingsIcons.FolderPlus, "Folder", "folderAction-subfolder", event = "tree.folder-menu.new-folder", tracked.done(onNewSubfolder))
                 }
                 SheetAction("Rename", "folderAction-rename", event = "tree.folder-menu.rename", tracked.done(onRename))
+                if (bookmarked != null) {
+                    SheetAction(
+                        if (bookmarked) "Remove from Quick Access" else "Add to Quick Access",
+                        "folderAction-quickAccess",
+                        event = if (bookmarked) "tree.folder-menu.quick-access.unpin" else "tree.folder-menu.quick-access.pin",
+                        tracked.done(onBookmark),
+                    )
+                }
                 SheetAction("Move To…", "folderAction-move", event = "tree.folder-menu.move", tracked.done(onMove))
                 onTransfer?.let { transfer ->
                     SheetAction(TransferWords.menu(move = true), "folderAction-moveToNotebook", event = "tree.transfer.move", tracked.done { transfer(true) })

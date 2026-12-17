@@ -252,7 +252,8 @@
         {
           "id": "01JD2Z7Q8R4T6Y8W0E2R4T6YB2",
           "title": "Garden plan",
-          "folder": "Home"
+          "folder": "Home",
+          "aliases": ["Allotment", "Veg patch"]
         },
         {
           "id": "01JD2Z7Q8R4T6Y8W0E2R4T6YB3",
@@ -1787,6 +1788,7 @@
     "{\"v\":1,\"type\":\"theme\",\"theme\":{\"id\":\"nord\"},\"variant\":\"sepia\"}",
     "{\"v\":1,\"type\":\"theme\",\"theme\":\"nord\",\"variant\":\"dark\"}",
     "{\"v\":1,\"type\":\"directory\",\"notes\":[{\"id\":\"../x\",\"title\":\"x\"}]}",
+    "{\"v\":1,\"type\":\"directory\",\"notes\":[{\"id\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB2\",\"title\":\"x\",\"aliases\":\"Allotment\"}]}",
     "{\"v\":1,\"type\":\"copyConflicts\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"base\":[],\"edits\":[{\"id\":\"1\",\"update\":\"AAA=\"}],\"into\":{\"noteId\":\"../x\",\"updates\":[]}}",
     "{\"v\":1,\"type\":\"copyConflicts\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"base\":[],\"edits\":[{\"id\":\"1\",\"update\":\"AAA=\"}],\"into\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB3\"}",
     "{\"v\":1,\"type\":\"attachmentStored\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"path\":\"https://evil.test/a.png\",\"ok\":true}",

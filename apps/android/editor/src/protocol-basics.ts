@@ -72,6 +72,8 @@ export interface DirectoryEntry {
   readonly key?: string;
   /** The name of the folder it is filed in, shown beside it in completion. */
   readonly folder?: string;
+  /** Its other names, its `aliases` property, offered by `[[` completion (PEN-365). */
+  readonly aliases?: readonly string[];
 }
 
 /** Copy as Markdown or as rich text (T15; T40 P8, ED9). */

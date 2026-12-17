@@ -760,6 +760,46 @@ data class AgentActivityList(val entries: List<AgentActivityEntry> = emptyList()
 data class ActivityUndone(val id: Long = 0, val undone: Boolean = true, val alreadyUndone: Boolean = false, val notice: String? = null)
 
 /**
+ * A search read by the engine page (PEN-378): what its operators, Match Case and aliases found,
+ * best first, matched words marked with U+0002…U+0003, and a notice for a query it could not
+ * read (an unreadable regular expression).
+ */
+@Serializable
+data class NoteSearchReply(
+    val results: List<Hit> = emptyList(),
+    val notice: String? = null,
+) {
+    @Serializable
+    data class Hit(
+        val id: String,
+        val title: String = "",
+        val titleHighlighted: String = "",
+        val snippet: String = "",
+        val tags: List<String> = emptyList(),
+        val updatedAt: Long = 0,
+    )
+}
+
+/** The engine page's `graphExtras` (PEN-379): what the graph draws that Room does not keep. */
+@Serializable
+data class GraphExtrasReply(val notes: List<Note> = emptyList()) {
+    @Serializable
+    data class Note(
+        val id: String,
+        /** Its links to notes that do not exist, by the name written. */
+        val unresolved: List<String> = emptyList(),
+        val attachments: List<Attachment> = emptyList(),
+    )
+
+    @Serializable
+    data class Attachment(val path: String, val name: String = "")
+}
+
+/** The engine page's `graphMatches` (PEN-379): every note each search found, in order. */
+@Serializable
+data class GraphMatchesReply(val ids: List<List<String>> = emptyList())
+
+/**
  * `GET /api/notes/:id/backlinks` (T16; T40 P7, LK5, LK6): the notes linking to a note, each link
  * with the text around it, and the notes mentioning its title without a link.
  */

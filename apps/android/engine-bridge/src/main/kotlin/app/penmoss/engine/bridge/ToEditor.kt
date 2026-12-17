@@ -7,7 +7,14 @@ import kotlinx.serialization.json.JsonObject
 
 // The messages the app sends the editor page (the bridge, BridgeProtocol.kt).
 /** One note of the phone's list, for wikilink titles, bare-key auto-links, and `[[` completion (A303). */
-data class DirectoryEntry(val id: String, val title: String, val folder: String? = null, val key: String? = null)
+data class DirectoryEntry(
+    val id: String,
+    val title: String,
+    val folder: String? = null,
+    val key: String? = null,
+    /** Its other names, offered by `[[` completion (PEN-365). */
+    val aliases: List<String> = emptyList(),
+)
 
 /** A whole note the page made: a wikilink's new note, or a conflict copy (A303, A306). */
 data class PageNote(val id: String, val title: String, val update: String)

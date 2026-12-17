@@ -73,7 +73,7 @@ export const BOOKMARKS_SETTING = 'quickAccess.bookmarks';
 export const MAX_BOOKMARKS = 100;
 
 /** How long a group's or a saved search's name, and a saved query, may be. */
-const MAX_BOOKMARK_NAME = 200;
+export const MAX_BOOKMARK_NAME = 200;
 
 /** What a saved search keeps besides its words (Search's filters, A1127). */
 export interface SavedSearchFilters {

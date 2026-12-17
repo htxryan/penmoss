@@ -15,6 +15,7 @@ import {
   sniffImageType,
 } from '@penmoss/core/attachments';
 import { ulid } from '@penmoss/core/ids';
+import { aliasHit } from '@penmoss/core/aliases';
 import { parseNoteKey } from '@penmoss/core/keys';
 import {
   createCollabEditor,
@@ -441,19 +442,35 @@ export abstract class HostServices extends HostBase {
           ? others.filter((entry) => entry.key && entry.key.startsWith(qUpper)).slice(0, limit)
           : [];
         const seen = new Set(keyMatches.map((entry) => entry.id));
+        // A note's other names (PEN-365), as the web's `[[` offers them.
+        const aliasMatches: { entry: DirectoryEntry; alias: string }[] = [];
+        if (query.trim()) {
+          for (const entry of others) {
+            if (seen.has(entry.id) || aliasMatches.length + keyMatches.length >= limit) continue;
+            const alias = entry.aliases ? aliasHit(entry.aliases, query) : null;
+            if (alias) aliasMatches.push({ entry, alias });
+          }
+        }
+        for (const { entry } of aliasMatches) seen.add(entry.id);
         const titleMatches = this.matcher.filter(
           others.filter((entry) => !seen.has(entry.id)),
           query,
           (entry) =>
             entry.key ? `${entry.key} ${displayTitle(entry.title)}` : displayTitle(entry.title),
-          Math.max(0, limit - keyMatches.length),
+          Math.max(0, limit - keyMatches.length - aliasMatches.length),
         );
-        return [...keyMatches, ...titleMatches].map((entry) => ({
+        const candidate = (entry: DirectoryEntry, alias?: string): NoteCandidate => ({
           id: entry.id,
           title: displayTitle(entry.title),
           ...(entry.key ? { key: entry.key } : {}),
           ...(entry.folder ? { detail: entry.folder } : {}),
-        }));
+          ...(alias ? { alias } : {}),
+        });
+        return [
+          ...keyMatches.map((entry) => candidate(entry)),
+          ...aliasMatches.map(({ entry, alias }) => candidate(entry, alias)),
+          ...titleMatches.map((entry) => candidate(entry)),
+        ];
       },
       hasKeys: () => this.notes.some((entry) => !!entry.key),
       resolveKey: (rawKey) => {

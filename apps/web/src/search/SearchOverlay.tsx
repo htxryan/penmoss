@@ -363,6 +363,7 @@ export function SearchOverlay({
         <button
           type="button"
           className="search-bar-button search-match-case"
+          data-ui="option"
           aria-pressed={matchCase}
           aria-label="Match Case"
           data-tip="Match Case"
@@ -376,6 +377,7 @@ export function SearchOverlay({
           <button
             type="button"
             className="search-bar-button search-save"
+            data-ui="option"
             aria-pressed={savedAs !== null}
             data-event="search.save"
             data-testid="search-save"
@@ -589,6 +591,7 @@ export function SearchOverlay({
               key={item.id}
               type="button"
               className="opt search-saved-item"
+              data-ui="item"
               data-event="search.saved"
               data-testid="search-saved-item"
               onClick={() => {

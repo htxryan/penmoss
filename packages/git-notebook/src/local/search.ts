@@ -73,7 +73,12 @@ export interface LocalSearchInput {
   readonly before?: number | null;
   /** Words and operator terms match as cased (PEN-378). */
   readonly matchCase?: boolean;
+  /** Every match, not a page of them: the graph's Filter and colour groups (PEN-379). */
+  readonly every?: boolean;
 }
+
+/** The most matches `every` gives: more notes than any notebook Penmoss is built for. */
+const EVERY_LIMIT = 20_000;
 
 /** One note linking to another, by heading and embed, as `backlinks` lists it. */
 interface LocalBacklink {
@@ -210,7 +215,7 @@ export class LocalSearch {
       (input.after == null || updatedAt > input.after) &&
       (input.before == null || updatedAt < input.before) &&
       operatorsPass(id);
-    const limit = Math.min(Math.max(input.limit ?? 10, 1), 50);
+    const limit = input.every ? EVERY_LIMIT : Math.min(Math.max(input.limit ?? 10, 1), 50);
     const shownLine = (id: string): { snippet: string } | Record<string, never> => {
       if (parsed.operators.length === 0) return {};
       const note = this.notes.cached(id);
@@ -349,6 +354,37 @@ export class LocalSearch {
       ...(coverage.indexed < coverage.total ? { notice: coverageNotice(coverage) } : {}),
       ...problem,
     };
+  }
+
+  /**
+   * What the graph draws beside its notes and links (PEN-379): each live note's links to notes
+   * that do not exist, by the name written, and the notebook's pictures and files it shows.
+   * Notes with neither are left out.
+   */
+  graphExtras(): {
+    notes: { id: string; unresolved: string[]; attachments: { path: string; name: string }[] }[];
+  } {
+    const notes = [];
+    const live = this.notes.live();
+    // A link written without an id resolves by its title, as the editor shows it (A303).
+    const titles = new Set(live.map((note) => note.title.trim().toLowerCase()));
+    for (const note of live) {
+      const unresolved = [
+        ...new Set(
+          note.links
+            .filter((link) => link.noteId === null)
+            .map((link) => link.target.trim())
+            .filter((target) => !titles.has(target.toLowerCase())),
+        ),
+      ].filter(Boolean);
+      if (unresolved.length === 0 && note.attachments.length === 0) continue;
+      notes.push({
+        id: note.id,
+        unresolved,
+        attachments: note.attachments.map(({ path, name }) => ({ path, name })),
+      });
+    }
+    return { notes };
   }
 
   backlinks(id: string) {

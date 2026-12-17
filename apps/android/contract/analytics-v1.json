@@ -844,7 +844,10 @@
       "tagDescription",
       "tagsGenerate",
       "aiProvider",
-      "wordCount"
+      "wordCount",
+      "headingBookmark",
+      "quickAccessRename",
+      "graphFilters"
     ],
     "click": [
       "privacy.share.on",
@@ -1993,7 +1996,11 @@
       "graph.colour-group.colour",
       "graph.colour-group.up",
       "graph.colour-group.down",
-      "graph.colour-group.remove"
+      "graph.colour-group.remove",
+      "note.menu.quick-access.heading",
+      "note.menu.quick-access.heading.pick",
+      "sidebar.quick-access.rename.save",
+      "sidebar.quick-access.rename.cancel"
     ],
     "menu": [
       "about",
@@ -2334,6 +2341,9 @@
       "tagsGenerate",
       "aiProvider",
       "wordCount",
+      "headingBookmark",
+      "quickAccessRename",
+      "graphFilters",
       "settingsSearch"
     ],
     "tree": ["expand", "collapse", "open"]
