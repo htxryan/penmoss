@@ -88,6 +88,12 @@ export function FindBar({
   const step = (dir: 1 | -1) => target.step(dir);
   const replace = () => target.replace(replacement);
   const replaceAll = () => target.replaceAll(replacement);
+  // From a button: focus goes back to the replacement, as the button may now be disabled (no
+  // matches left), and a disabled button drops focus out of the bar, where Esc can't close it.
+  const fromButton = (action: () => void) => () => {
+    action();
+    replaceField.current?.focus();
+  };
   const close = () => {
     target.close();
     target.focus();
@@ -254,7 +260,7 @@ export function FindBar({
             data-ui="submit"
             data-testid="find-replace"
             disabled={!canReplace}
-            onClick={replace}
+            onClick={fromButton(replace)}
           >
             Replace
           </button>
@@ -266,7 +272,7 @@ export function FindBar({
             data-ui="submit"
             data-testid="find-replace-all"
             disabled={!canReplace}
-            onClick={replaceAll}
+            onClick={fromButton(replaceAll)}
           >
             Replace All
           </button>

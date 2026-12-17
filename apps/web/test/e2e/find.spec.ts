@@ -83,6 +83,8 @@ test('PEN-360: replace and replace all change the note, in one undo step', async
   await expect(page.getByTestId('find-count')).toHaveText(/of 3$/);
   await page.getByTestId('find-replace-all').click();
   await expect(page.getByTestId('find-count')).toHaveText('No Matches');
+  // The buttons are now disabled; focus is back in the replacement, inside the bar.
+  await expect(replacement).toBeFocused();
   await expect(editor).toContainText('Plant the pepper in May.');
   await expect(editor).toContainText('pepper likes sun; pepper soup later.');
   await expect(editor).toContainText('bold pepperes');
