@@ -166,6 +166,7 @@ fun FolderSheet(
                         event = if (bookmarked) "tree.folder-menu.quick-access.unpin" else "tree.folder-menu.quick-access.pin",
                         tracked.done(onBookmark),
                     )
+                }
                 folderId?.let { id ->
                     app.penmoss.ui.common.ItemIconSheetActions("folder", id, name, "folderAction", done = { tracked.done(it) })
                 }
