@@ -37,6 +37,7 @@
     "./properties": "./src/properties.ts",
     "./bases": "./src/bases/index.ts",
     "./periodic": "./src/periodic.ts",
+    "./templates": "./src/templates.ts",
     "./diff": "./src/diff.ts",
     "./frontmatter-fence": "./src/frontmatter-fence.ts",
     "./repo-names": "./src/repo-names.ts",
