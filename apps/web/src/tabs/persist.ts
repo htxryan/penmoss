@@ -3,6 +3,9 @@
  * too, under `penmoss.tabs.main` in this device's storage. A saved value is read as data from an
  * older or newer Penmoss, or a damaged one: anything off is left out, and nothing usable reads as
  * no saved tabs (the window then opens as before, on the last note opened).
+ *
+ * Version 2 (PEN-368) keeps the panes: the split tree, each pane's tabs as version 1 kept the
+ * window's, the focused pane and the stacked ones. A version 1 value reads as one pane.
  */
 import type { KeyValueStore } from '../shell/key-value';
 import {
@@ -16,6 +19,14 @@ import {
   type TabsState,
 } from './state';
 import { isRecord } from '@penmoss/core/guards';
+import {
+  groupOrder,
+  MAX_GROUPS,
+  settleLayout,
+  singleLayout,
+  type LayoutNode,
+  type LayoutState,
+} from './layout';
 
 /** The key of the main window's tabs; a second main window would need its own (A1496). */
 export const TABS_KEY = 'penmoss.tabs.main';
@@ -131,14 +142,139 @@ export function parse(raw: string | null): TabsState | null {
   return { tabs: ordered, active, closed };
 }
 
-export function load(storage: KeyValueStore | null): TabsState | null {
+/** One pane's saved tabs (version 1's value, without its `v`). */
+function groupValue(state: TabsState): unknown {
+  const { v: _v, ...rest } = JSON.parse(serialise(state)) as Record<string, unknown>;
+  return rest;
+}
+
+const LAYOUT_VERSION = 2;
+/** How deep a saved tree may nest: MAX_GROUPS panes need at most MAX_GROUPS - 1 splits. */
+const MAX_DEPTH = MAX_GROUPS;
+
+const isId = (value: unknown): value is string =>
+  typeof value === 'string' && value.length > 0 && value.length <= 64;
+
+function saveNode(node: LayoutNode): unknown {
+  if (node.kind === 'group') return { kind: 'group', id: node.id };
+  return {
+    kind: 'split',
+    id: node.id,
+    direction: node.direction,
+    ratio: Math.round(node.ratio * 1000) / 1000,
+    first: saveNode(node.first),
+    second: saveNode(node.second),
+  };
+}
+
+function readNode(value: unknown, depth = 0): LayoutNode | null {
+  if (!isRecord(value) || depth > MAX_DEPTH) return null;
+  if (value['kind'] === 'group') return isId(value['id']) ? { kind: 'group', id: value['id'] } : null;
+  if (value['kind'] !== 'split' || !isId(value['id'])) return null;
+  const direction = value['direction'];
+  if (direction !== 'row' && direction !== 'column') return null;
+  const ratio = typeof value['ratio'] === 'number' && Number.isFinite(value['ratio']) ? value['ratio'] : 0.5;
+  const first = readNode(value['first'], depth + 1);
+  const second = readNode(value['second'], depth + 1);
+  // A broken half: the other half stands for the split.
+  if (!first || !second) return first ?? second;
+  return {
+    kind: 'split',
+    id: value['id'],
+    direction,
+    ratio: Math.min(0.85, Math.max(0.15, ratio)),
+    first,
+    second,
+  };
+}
+
+/**
+ * The panes as saved (version 2). `withClosed: false` leaves the closed tabs out (a saved
+ * workspace, PEN-374, keeps only what is open).
+ */
+export function layoutValue(
+  layout: LayoutState,
+  options: { readonly withClosed?: boolean } = {},
+): Record<string, unknown> {
+  const order = groupOrder(layout.tree);
+  const groups: Record<string, unknown> = {};
+  for (const id of order) {
+    const tabs = layout.groups[id];
+    if (!tabs) continue;
+    groups[id] = groupValue(options.withClosed === false ? { ...tabs, closed: [] } : tabs);
+  }
+  return {
+    v: LAYOUT_VERSION,
+    focused: layout.focused,
+    tree: saveNode(layout.tree),
+    groups,
+    stacked: layout.stacked.filter((id) => order.includes(id)),
+  };
+}
+
+export function serialiseLayout(layout: LayoutState): string {
+  return JSON.stringify(layoutValue(layout));
+}
+
+/** A saved layout read back, version 1 or 2; null when nothing usable is there. */
+export function readLayoutValue(value: unknown): LayoutState | null {
+  if (!isRecord(value)) return null;
+  if (value['v'] === VERSION) {
+    const tabs = parse(JSON.stringify(value));
+    return tabs ? singleLayout(tabs) : null;
+  }
+  if (value['v'] !== LAYOUT_VERSION || !isRecord(value['groups'])) return null;
+  const tree = readNode(value['tree']);
+  if (!tree) return null;
+  const groups: Record<string, TabsState> = {};
+  for (const id of groupOrder(tree)) {
+    const group = value['groups'][id];
+    if (!isRecord(group)) continue;
+    const tabs = parse(JSON.stringify({ ...group, v: VERSION }));
+    if (tabs) groups[id] = tabs;
+  }
+  const present = Object.keys(groups);
+  if (present.length === 0) return null;
+  const focused = isId(value['focused']) && groups[value['focused']] ? value['focused'] : present[0]!;
+  const stacked = Array.isArray(value['stacked'])
+    ? value['stacked'].filter((id): id is string => isId(id) && groups[id] !== undefined)
+    : [];
+  return settleLayout({ tree, groups, focused, stacked });
+}
+
+/** The saved layout, or null when there is none worth showing. */
+export function parseLayout(raw: string | null): LayoutState | null {
+  if (raw === null) return null;
   try {
-    return parse(storage?.getItem(TABS_KEY) ?? null);
+    return readLayoutValue(JSON.parse(raw));
   } catch {
     return null;
   }
 }
 
+export function loadLayout(storage: KeyValueStore | null): LayoutState | null {
+  try {
+    return parseLayout(storage?.getItem(TABS_KEY) ?? null);
+  } catch {
+    return null;
+  }
+}
+
+export function saveLayout(storage: KeyValueStore | null, layout: LayoutState): void {
+  try {
+    storage?.setItem(TABS_KEY, serialiseLayout(layout));
+  } catch {
+    // Full or private: the tabs are this session's only.
+  }
+}
+
+/** The focused pane's saved tabs (as version 1 read them). */
+export function load(storage: KeyValueStore | null): TabsState | null {
+  const layout = loadLayout(storage);
+  return layout ? (layout.groups[layout.focused] ?? null) : null;
+}
+
+/** Saves one pane's tabs as the window's (version 1). */
 export function save(storage: KeyValueStore | null, state: TabsState): void {
   try {
     storage?.setItem(TABS_KEY, serialise(state));

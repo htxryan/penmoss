@@ -7,7 +7,9 @@ import { ContextMenu } from '../shell/ContextMenu';
 import { MenuItem } from '../shell/Menu';
 import { revealNote } from '../shell/reveal-notebooks';
 import { openNoteWindow } from '../window/open';
-import { useTabs, useTabsState } from './hooks';
+import { useLayoutState, useTabs, useTabsState, useWindowTabs } from './hooks';
+import { useNarrowWindow } from '../shell/media';
+import { groupCount, groupOfTab, isStacked, MAX_GROUPS } from './layout';
 import { currentEntry, noteIdOfPath } from './state';
 
 /**
@@ -29,6 +31,9 @@ export function TabMenu({
 }) {
   const tabs = useTabs();
   const state = useTabsState();
+  const windowTabs = useWindowTabs();
+  const layout = useLayoutState();
+  const narrow = useNarrowWindow();
   const quickAccess = useQuickAccess();
   const closeKeys = useKeys('tab.close');
   const tab = state?.tabs.find((item) => item.id === id);
@@ -38,6 +43,10 @@ export function TabMenu({
   const others = state.tabs.some((item) => item.id !== id && !item.pinned);
   const right = state.tabs.slice(at + 1).some((item) => !item.pinned);
   const pinnedQuick = note !== null && quickAccess.pinned(note);
+  // The panes (PEN-368): not in a narrow window, which shows one.
+  const panes = layout && !narrow ? groupCount(layout) : 0;
+  const group = layout ? groupOfTab(layout, id) : null;
+  const stacked = layout !== null && group !== null && isStacked(layout, group);
 
   const rule = (key: string) => <div key={key} className="menu-sep" role="separator" />;
 
@@ -104,6 +113,61 @@ export function TabMenu({
         disabled={note === null}
         onClose={onClose}
       />
+      {panes > 0 ? (
+        <>
+          {rule('panes')}
+          <Item
+            data-event="tabs.menu.split-right"
+            testId="tab-menu-split-right"
+            label="Split Right"
+            icon="splitRight"
+            run={() => {
+              tabs.split('row', id);
+              focusPaneTab();
+            }}
+            disabled={panes >= MAX_GROUPS}
+            focusMoves
+            onClose={onClose}
+          />
+          <Item
+            data-event="tabs.menu.split-down"
+            testId="tab-menu-split-down"
+            label="Split Down"
+            icon="splitDown"
+            run={() => {
+              tabs.split('column', id);
+              focusPaneTab();
+            }}
+            disabled={panes >= MAX_GROUPS}
+            focusMoves
+            onClose={onClose}
+          />
+          {panes > 1 ? (
+            <Item
+              data-event="tabs.menu.move-to-pane"
+              testId="tab-menu-move-pane"
+              label="Move to Next Pane"
+              icon="arrowR"
+              run={() => {
+                windowTabs?.moveToNextPane(id);
+                focusPaneTab();
+              }}
+              focusMoves
+              onClose={onClose}
+            />
+          ) : null}
+          <Item
+            data-event={stacked ? 'tabs.menu.unstack' : 'tabs.menu.stack'}
+            testId="tab-menu-stack"
+            label={stacked ? 'Unstack Tabs' : 'Stack Tabs'}
+            icon="columns"
+            run={() => {
+              if (group !== null) windowTabs?.setStacked(!stacked, group);
+            }}
+            onClose={onClose}
+          />
+        </>
+      ) : null}
       {rule('b')}
       <Item
         data-event={pinnedQuick ? 'tabs.menu.quick-access.unpin' : 'tabs.menu.quick-access.pin'}
@@ -132,6 +196,18 @@ export function TabMenu({
         onClose={onClose}
       />
     </ContextMenu>
+  );
+}
+
+/**
+ * Focus to the focused pane's active tab, once it has drawn (a split or a move made that pane):
+ * where the keys now go (PEN-368).
+ */
+function focusPaneTab(): void {
+  requestAnimationFrame(() =>
+    document
+      .querySelector<HTMLElement>('.note-pane[data-focused] .tab-strip [role="tab"][aria-selected="true"]')
+      ?.focus(),
   );
 }
 

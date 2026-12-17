@@ -19,7 +19,7 @@ import { followKeyboard } from './shell/keyboard-inset';
 import { installClickTracking } from './analytics/track';
 import { installTypedTracking } from './analytics/typed';
 import { installMainTabs } from './tabs/controller';
-import { shownNotes } from './tabs/state';
+import { shownLayoutNotes } from './tabs/layout';
 import { setTabNotes } from './notes/kept-editors';
 import '@penmoss/ui/app/theme/defaults.css';
 import '@penmoss/ui/app/styles.css';
@@ -232,7 +232,7 @@ const tabs =
         location: appLocation(),
       });
 // The kept editors favour the notes in tabs (A1500).
-if (tabs) setTabNotes(() => shownNotes(tabs.getState()));
+if (tabs) setTabNotes(() => shownLayoutNotes(tabs.getLayout()));
 const extensionPage = onExtension(bridge)
   ? (await import('./extension/start')).extensionPageKind()
   : null;

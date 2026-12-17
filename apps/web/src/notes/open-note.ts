@@ -9,6 +9,12 @@ import { createYjs14Replica, type Yjs14Replica } from '@penmoss/model/yjs14';
 import type { Notes } from './service';
 import { type LocalNotes } from './service-types';
 
+/**
+ * The origin of a change one open copy of a note passes to another copy of it in this window
+ * (PEN-368: a note in two panes): the copy that receives it passes it on to no one.
+ */
+export const LINK_ORIGIN = Symbol('penmoss-open-link');
+
 /** How long after a change an open note's tags are read again (T18). */
 const TAGS_DELAY_MS = 400;
 
@@ -22,6 +28,8 @@ export class OpenNote {
   /** The replica holds the note's local copy (so its state may stand for the note). */
   private loaded = false;
   private offUpdate: (() => void) | null = null;
+  /** The live links to the other copies of this note open in this window, by copy. */
+  private readonly links = new Map<OpenNote, () => void>();
 
   constructor(
     readonly id: string,
@@ -126,9 +134,38 @@ export class OpenNote {
     this.keeper.saveOnUnload();
   }
 
+  /**
+   * Keeps this copy and `other`, the same note open again in this window (two panes, PEN-368),
+   * as one: each takes what the other has now, and every change after, at once. Each editor's
+   * undo stays its own, since a change passed over is not the person's own in that copy.
+   */
+  link(other: OpenNote): void {
+    if (other === this || other.id !== this.id || this.closed || other.isClosed) return;
+    if (this.links.has(other)) return;
+    const forward = (from: OpenNote, to: OpenNote) =>
+      from.replica.onUpdate((update, origin) => {
+        if (origin === LINK_ORIGIN || to.isClosed) return;
+        to.replica.applyUpdate(update, LINK_ORIGIN);
+      });
+    const offThis = forward(this, other);
+    const offOther = forward(other, this);
+    const off = () => {
+      offThis();
+      offOther();
+      this.links.delete(other);
+      other.links.delete(this);
+    };
+    this.links.set(other, off);
+    other.links.set(this, off);
+    // What each has that the other lacks (one may still be loading: the rest follows as it does).
+    this.replica.applyUpdate(other.replica.encodeStateAsUpdate(), LINK_ORIGIN);
+    other.replica.applyUpdate(this.replica.encodeStateAsUpdate(), LINK_ORIGIN);
+  }
+
   close(): void {
     if (this.closed) return;
     this.closed = true;
+    for (const off of [...this.links.values()]) off();
     this.offUpdate?.();
     // Closed before loading finished (React StrictMode does this): nothing to stand for the note.
     const snapshot: ReplicaSnapshot | null = this.loaded

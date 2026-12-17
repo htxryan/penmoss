@@ -237,6 +237,18 @@ const APP_COMMANDS: readonly CommandDefinition[] = [
   global('tab.duplicate', 'Duplicate Tab', 'Tabs'),
   global('tab.moveToWindow', 'Move Tab to New Window', 'Tabs'),
   global('tab.all', 'Show All Tabs', 'Tabs'),
+  // PEN-368: panes in the main window, each with its own tabs. No default keys (⌘\\, VS Code's
+  // split, is Collapse the Sidebar); the View menu, a tab's menu and the palette have them.
+  global('pane.splitRight', 'Split Right', 'Tabs'),
+  global('pane.splitDown', 'Split Down', 'Tabs'),
+  global('pane.focusNext', 'Focus Next Pane', 'Tabs'),
+  global('pane.focusPrevious', 'Focus Previous Pane', 'Tabs'),
+  global('pane.moveTab', 'Move Tab to Next Pane', 'Tabs'),
+  global('pane.stack', 'Stack or Unstack Tabs', 'Tabs'),
+  global('pane.close', 'Close Pane', 'Tabs'),
+  // PEN-374: named layouts of panes and tabs, kept on this device.
+  global('workspace.open', 'Workspaces…', 'Tabs'),
+  global('workspace.save', 'Save Workspace…', 'Tabs'),
   global('note.fullWidth', 'Toggle Full-Width Notes', 'Note', [
     applePlatformOr('Mod+Alt+Shift+W', 'Alt+Shift+W'),
   ]),

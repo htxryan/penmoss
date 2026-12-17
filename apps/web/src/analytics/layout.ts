@@ -37,6 +37,9 @@ export interface LayoutParts {
   readonly themeMode: ThemeModeName;
   /** How many tabs the strip shows; null where there are no tabs (a note window). */
   readonly tabs: number | null;
+  /** How many panes the main window shows (PEN-368), and how many stack their tabs. */
+  readonly panes?: number | null;
+  readonly stacked?: number | null;
 }
 
 /** What a part is while nothing gives it, in a window that has none (a note window). */
@@ -66,6 +69,10 @@ export function layoutProps(parts: LayoutParts): Props {
     fullWidth: parts.fullWidth,
     themeMode: parts.themeMode,
     ...(parts.tabs !== null ? { tabs: countBucket(parts.tabs) } : {}),
+    ...(parts.panes !== undefined && parts.panes !== null ? { panes: countBucket(parts.panes) } : {}),
+    ...(parts.stacked !== undefined && parts.stacked !== null
+      ? { stacked: countBucket(parts.stacked) }
+      : {}),
   };
 }
 

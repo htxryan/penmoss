@@ -13,7 +13,8 @@ import { NoteSourceScope, NoteSourceScopeOr } from './sources/NoteSourceScope';
 import { ToastStack } from './toasts/ToastStack';
 import { NoteWindow } from './window/NoteWindow';
 import { mainTabs } from './tabs/controller';
-import { useTabsState } from './tabs/hooks';
+import { useLayoutState, useTabsState } from './tabs/hooks';
+import { groupCount } from './tabs/layout';
 import { TabsCommands } from './tabs/TabsCommands';
 import { TabsWatcher } from './tabs/TabsWatcher';
 import { useScreenTracking } from './analytics/screen';
@@ -77,6 +78,10 @@ function LayoutTracking({ noteWindow }: { noteWindow: boolean }) {
   useLayoutPart('fullWidth', fullWidth);
   useLayoutPart('themeMode', mode);
   useLayoutPart('tabs', tabsState && !noteWindow ? shownTabCount(tabsState) : undefined);
+  // The panes (PEN-368): how many, and how many stack their tabs.
+  const layout = useLayoutState();
+  useLayoutPart('panes', layout && !noteWindow ? groupCount(layout) : undefined);
+  useLayoutPart('stacked', layout && !noteWindow ? layout.stacked.length : undefined);
   return null;
 }
 
