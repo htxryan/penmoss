@@ -98,9 +98,6 @@ export function FindBar({
     if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
       event.preventDefault();
       step(event.shiftKey ? -1 : 1);
-    } else if (event.key === 'Escape') {
-      event.preventDefault();
-      close();
     }
   };
   const onReplaceKey = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -108,7 +105,11 @@ export function FindBar({
       event.preventDefault();
       if (event.metaKey || event.ctrlKey) replaceAll();
       else replace();
-    } else if (event.key === 'Escape') {
+    }
+  };
+  // Esc closes the bar from any of its controls; an open Find Options menu takes it first.
+  const onBarKey = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'Escape' && !event.defaultPrevented) {
       event.preventDefault();
       close();
     }
@@ -120,7 +121,13 @@ export function FindBar({
   const canReplace = target.editable && summary.count > 0;
 
   return (
-    <div className="find-bar" role="search" aria-label="Find in Note" data-testid="find-bar">
+    <div
+      className="find-bar"
+      role="search"
+      aria-label="Find in Note"
+      data-testid="find-bar"
+      onKeyDown={onBarKey}
+    >
       <div className="find-row">
         <button
           type="button"

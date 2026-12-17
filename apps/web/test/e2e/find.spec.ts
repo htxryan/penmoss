@@ -95,8 +95,9 @@ test('PEN-360: replace and replace all change the note, in one undo step', async
   await replacement.press('ControlOrMeta+Enter');
   await expect(editor).toContainText('Plant the papper in May.');
 
-  // Esc closes the bar and clears the marks; the editor has the caret again.
-  await field.press('Escape');
+  // Esc closes the bar from any of its controls and clears the marks; the editor has the caret.
+  await page.getByTestId('find-options').focus();
+  await page.keyboard.press('Escape');
   await expect(page.getByTestId('find-bar')).toBeHidden();
   await expect(editor.locator('.pm-find-match')).toHaveCount(0);
   await expect(editor).toBeFocused();

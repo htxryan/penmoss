@@ -3,6 +3,7 @@
  * find (each paragraph, heading or cell on its own) and the Markdown source's (the body's text).
  * Plain text by default, or a regular expression; Match Case and Whole Word as options.
  */
+import { asWholeWord, escapeRegExp } from './whole-word';
 
 export interface FindOptions {
   /** Upper and lower case differ. */
@@ -37,8 +38,6 @@ export const MAX_FIND_QUERY = 1000;
 /** Matches found in one note at most; a count past it reads as "1,000+" (`findCountLabel`). */
 export const MAX_FIND_MATCHES = 1000;
 
-const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
 /** The pattern for `query` with `options`, or why there is none. */
 export function findPattern(
   query: string,
@@ -47,7 +46,7 @@ export function findPattern(
   if (query.length === 0) return { kind: 'empty' };
   if (query.length > MAX_FIND_QUERY) return { kind: 'invalid' };
   let source = options.regex ? query : escapeRegExp(query);
-  if (options.wholeWord) source = `(?<![\\p{L}\\p{N}_])(?:${source})(?![\\p{L}\\p{N}_])`;
+  if (options.wholeWord) source = asWholeWord(source);
   try {
     return { kind: 'pattern', pattern: new RegExp(source, `gmu${options.matchCase ? '' : 'i'}`) };
   } catch {

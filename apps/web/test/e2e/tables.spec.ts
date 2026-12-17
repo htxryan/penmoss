@@ -66,8 +66,9 @@ test('PEN-364: Enter fills a column, grips drag rows and columns, and alignment 
   );
   await expect(table.locator('tr').nth(1).locator('td').first()).toHaveCSS('text-align', 'right');
   // Move Row Down from the toolbar, then the markdown.
+  // Bed is now the second column; Pots goes below North.
   await table.getByRole('button', { name: 'Move Row Down' }).click();
-  await expect(firstColumn).toHaveText(['', 'Pots', 'South', '']);
+  await expect(table.locator('tr td:nth-child(2)')).toHaveText(['North', 'Pots', 'South', '']);
   await holdForProof(page, 600);
   await page.keyboard.press('ControlOrMeta+Shift+KeyM');
   const markdown = page.getByTestId('note-markdown');

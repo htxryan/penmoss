@@ -372,14 +372,9 @@ class TableView implements NodeView {
 
   private placeGrips(used: Set<string>): void {
     if (!this.at || !this.editor.isEditable) return;
-    const grip = (
-      kind: 'row' | 'column' | 'resize',
-      index: number,
-      label: string,
-      event: string,
-    ) => {
+    const grip = (kind: 'row' | 'column' | 'resize', index: number, label: string) => {
       used.add(`${kind}:${index}`);
-      return this.grip(kind, index, label, event);
+      return this.grip(kind, index, label);
     };
     const box = this.dom.getBoundingClientRect();
     const view = this.scroll.getBoundingClientRect();
@@ -387,7 +382,7 @@ class TableView implements NodeView {
     rowsShown.forEach((row, index) => {
       if (index === 0) return;
       const rect = row.getBoundingClientRect();
-      const handle = grip('row', index, `Move Row ${index}`, 'editor.table.row-grip');
+      const handle = grip('row', index, `Move Row ${index}`);
       handle.style.top = `${rect.top - box.top}px`;
       handle.style.height = `${rect.height}px`;
     });
@@ -398,23 +393,13 @@ class TableView implements NodeView {
       const left = Math.max(rect.left, view.left);
       const right = Math.min(rect.right, view.right);
       if (right - left > 8) {
-        const handle = grip(
-          'column',
-          column,
-          `Move Column ${column + 1}`,
-          'editor.table.column-grip',
-        );
+        const handle = grip('column', column, `Move Column ${column + 1}`);
         handle.style.left = `${left - box.left}px`;
         handle.style.width = `${right - left}px`;
         handle.style.top = `${view.top - box.top}px`;
       }
       if (rect.right > view.left && rect.right <= view.right + 1 && headerRect) {
-        const handle = grip(
-          'resize',
-          column,
-          `Resize Column ${column + 1}`,
-          'editor.table.resize-column',
-        );
+        const handle = grip('resize', column, `Resize Column ${column + 1}`);
         handle.style.left = `${rect.right - box.left}px`;
         handle.style.top = `${view.top - box.top}px`;
         handle.style.height = `${headerRect.bottom - view.top}px`;
@@ -423,7 +408,7 @@ class TableView implements NodeView {
   }
 
   /** The grip or handle `kind` `index`, made with its pointer behaviour the first time. */
-  private grip(kind: 'row' | 'column' | 'resize', index: number, label: string, event: string) {
+  private grip(kind: 'row' | 'column' | 'resize', index: number, label: string) {
     const name = `${kind}:${index}`;
     const kept = this.gripElements.get(name);
     if (kept) return kept;
@@ -434,7 +419,12 @@ class TableView implements NodeView {
     grip.tabIndex = -1;
     grip.setAttribute('aria-label', label);
     grip.dataset.tip = kind === 'resize' ? 'Drag to Resize, Double-Click to Reset' : label;
-    grip.dataset['event'] = event;
+    grip.dataset['event'] =
+      kind === 'row'
+        ? 'editor.table.row-grip'
+        : kind === 'column'
+          ? 'editor.table.column-grip'
+          : 'editor.table.resize-column';
     grip.addEventListener('mousedown', (down) => down.preventDefault());
     grip.addEventListener('pointerdown', (down) => this.press(down, grip, kind, index));
     if (kind === 'resize') grip.addEventListener('dblclick', () => this.resetWidth(index));
