@@ -129,9 +129,9 @@ test('PEN-364: on a phone the table toolbar wraps, so every button stays on scre
   await page.keyboard.type('| Task | Owner |');
   await page.keyboard.press('Enter');
   await page.keyboard.type('Water');
-  // Made at the usual size (New Note is in the sidebar), then seen at a phone's width.
+  // Made at the usual size (New Note is in the sidebar), then seen at a phone's width, the caret
+  // still in the cell.
   await page.setViewportSize({ width: 375, height: 800 });
-  await body(page).locator('td').first().click();
   const toolbar = body(page).locator('.pm-table-toolbar');
   await expect(toolbar).toBeVisible();
   const buttons = toolbar.getByRole('button');
