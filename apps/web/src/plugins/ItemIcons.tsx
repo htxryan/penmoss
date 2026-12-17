@@ -112,8 +112,9 @@ export function ItemIconPicker() {
 }
 
 /**
- * Set Icon… and Remove Icon in a note's, folder's or tag's menu, after a separator; nothing while
- * no plugin that adds icons is on in its notebook.
+ * Set Icon… and Remove Icon in a note's, folder's or tag's menu, after a separator unless they
+ * join the group above (Rename's, in the tree); nothing while no plugin that adds icons is on in
+ * its notebook.
  */
 export function IconMenuItems({
   target,
@@ -121,11 +122,14 @@ export function IconMenuItems({
   source,
   testIdPrefix,
   onDone,
+  separated = true,
 }: {
   readonly target: IconTarget;
   readonly id: string;
   readonly source?: Source | null;
   readonly testIdPrefix: string;
+  /** False when they belong to the group above, as beside Rename. */
+  readonly separated?: boolean;
   /** Closes the menu. */
   readonly onDone: () => void;
 }) {
@@ -136,7 +140,7 @@ export function IconMenuItems({
   if (!can || !notebook) return null;
   return (
     <>
-      <div className="menu-sep" role="separator" />
+      {separated ? <div className="menu-sep" role="separator" /> : null}
       <MenuItem
         icon="star"
         data-testid={`${testIdPrefix}-set-icon`}

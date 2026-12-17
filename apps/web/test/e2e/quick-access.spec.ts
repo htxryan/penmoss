@@ -51,6 +51,9 @@ test('Quick Access removes from its menu, reorders, and names the notebook when 
       'quick-access-open-window',
       '—',
       'quick-access-remove',
+      // Icons, on by default (PEN-371).
+      '—',
+      'quick-access-set-icon',
     ]);
     await page.getByTestId('quick-access-remove').click();
     await expect(page.locator(`[data-testid="quick-access"] [data-note-id="${id}"]`)).toHaveCount(

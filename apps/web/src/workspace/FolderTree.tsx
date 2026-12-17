@@ -1503,7 +1503,13 @@ function NoteMenuItems({
           >
             Duplicate
           </MenuItem>
-          <IconMenuItems target="note" id={only} testIdPrefix="note-menu" onDone={onClose} />
+          <IconMenuItems
+            target="note"
+            id={only}
+            testIdPrefix="note-menu"
+            separated={false}
+            onDone={onClose}
+          />
         </>
       ) : null}
       <MenuItem icon="folder" data-event="tree.note-menu.move" onClick={() => onMove(ids)}>
@@ -1661,7 +1667,13 @@ function FolderMenuItems({
       <MenuItem icon="pencil" data-event="tree.folder-menu.rename" onClick={() => onRename(id)}>
         Rename
       </MenuItem>
-      <IconMenuItems target="folder" id={id} testIdPrefix="folder-menu" onDone={onClose} />
+      <IconMenuItems
+        target="folder"
+        id={id}
+        testIdPrefix="folder-menu"
+        separated={false}
+        onDone={onClose}
+      />
       <div className="menu-sep" role="separator" />
       <MenuItem
         icon="hash"

@@ -192,7 +192,17 @@ fun SelectionBar(
                             modifier = Modifier.testTag("selectionRename"),
                         )
                     }
-                    // Set Icon… and Remove Icon while the Icons plugin is on (PEN-371), as the Mac's note menu.
+                    if (one && onDuplicate != null) {
+                        DropdownMenuItem(
+                            text = { Text(TransferWords.DUPLICATE) },
+                            onClick = trackedClick("tree.note-menu.duplicate") {
+                                more = false
+                                onDuplicate()
+                            },
+                            modifier = Modifier.testTag("selectionDuplicate"),
+                        )
+                    }
+                    // Set Icon… and Remove Icon while the Icons plugin is on (PEN-371), after Duplicate as on the Mac.
                     val icons = LocalItemIcons.current
                     if (one && "note" in icons.targets) {
                         val note = picked.first()
@@ -215,16 +225,6 @@ fun SelectionBar(
                                 modifier = Modifier.testTag("selectionRemoveIcon"),
                             )
                         }
-                    }
-                    if (one && onDuplicate != null) {
-                        DropdownMenuItem(
-                            text = { Text(TransferWords.DUPLICATE) },
-                            onClick = trackedClick("tree.note-menu.duplicate") {
-                                more = false
-                                onDuplicate()
-                            },
-                            modifier = Modifier.testTag("selectionDuplicate"),
-                        )
                     }
                     // Move to Notebook… and Copy to Notebook…, after Move to Folder… as on the Mac (PEN-217).
                     if (onTransfer != null) {
