@@ -161,7 +161,7 @@ export function pictureOf(row: QueryRow, source: PictureSource): Picture | null 
  * A List's markers (PEN-376), as Obsidian 1.10's List view offers them: bullets, numbers or none.
  * Written as `markers`; absent is bullets.
  */
-export const LIST_MARKERS = ['bullet', 'number', 'none'] as const;
+const LIST_MARKERS = ['bullet', 'number', 'none'] as const;
 export type ListMarkers = (typeof LIST_MARKERS)[number];
 
 export function listMarkersOf(view: BaseView): ListMarkers {

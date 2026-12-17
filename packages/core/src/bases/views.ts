@@ -247,7 +247,7 @@ export function layoutIcon(type: string): (typeof LAYOUTS)[number]['icon'] | 'pl
  * What a plugin's layout may be called (PEN-376): lower case letters, digits and dashes, not one
  * of Penmoss's own. A `.base` file names it as `type`, as Obsidian names a plugin's view.
  */
-export const PLUGIN_LAYOUT = /^[a-z][a-z0-9-]{1,39}$/;
+const PLUGIN_LAYOUT = /^[a-z][a-z0-9-]{1,39}$/;
 
 /** Whether a view of this type can be added: one of Penmoss's layouts, or a plugin's. */
 export function isLayoutType(type: string): boolean {

@@ -24,22 +24,7 @@ import { isShownLayout, noteProperty } from './views';
 import { parseBaseYaml } from './yaml';
 
 /** How many rows an embed shows before “Showing 50 of 312 · Open Base”. */
-export const EMBED_ROWS = 50;
-
-/** What an embed asks for: a base by its name (a file embed) or a definition (a block). */
-export type BaseEmbedRequest =
-  | {
-      readonly target: string;
-      /** The view, by name: `#View` in the embed; the base's first when absent. */
-      readonly view?: string | null;
-      /** The note the embed is in: `this`. */
-      readonly thisId?: string | null;
-    }
-  | {
-      readonly yaml: string;
-      readonly view?: string | null;
-      readonly thisId?: string | null;
-    };
+const EMBED_ROWS = 50;
 
 /** One row as an embed draws it: its note, its title and each column's text. */
 export interface BaseEmbedRow {

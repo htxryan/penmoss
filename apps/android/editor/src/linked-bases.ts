@@ -11,7 +11,7 @@ import { NOTEBOOK_BADGE_COLOURS } from '@penmoss/ui/theme/builtins';
 import { BRIDGE_VERSION, type FromEditor, type ToEditor } from './protocol';
 
 /** How long an embed waits for the app's answer before it says the base couldn't be read. */
-export const BASE_EMBED_TIMEOUT_MS = 15_000;
+const BASE_EMBED_TIMEOUT_MS = 15_000;
 
 export class LinkedBases {
   private next = 1;

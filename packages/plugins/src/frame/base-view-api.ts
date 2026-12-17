@@ -6,7 +6,7 @@
  * declare (a Map's centre and zoom). Every platform's host runs this same code.
  */
 import { FrameError, type Handler, type StartedFrame } from '@penmoss/plugin-runner/host';
-import type { JsonValue, LayoutRow, LayoutState } from '@penmoss/core/bases';
+import type { JsonValue, LayoutState } from '@penmoss/core/bases';
 import type { BaseViewManifest } from '../manifest';
 import { uiHandlers, type UiActions } from './item-api';
 
@@ -15,7 +15,6 @@ type Json = JsonValue;
 
 /** What the frame draws: the base, the view and its settings, and the view's rows. */
 export type BaseViewState = LayoutState;
-export type BaseViewRow = LayoutRow;
 
 /** What the app does for a base layout's frame. */
 export interface BaseViewActions {

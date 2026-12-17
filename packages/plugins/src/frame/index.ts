@@ -6,6 +6,6 @@ export {
   type PageChatStatus,
 } from './page-frames';
 export { startBaseViewFrame, startBlockFrame, startPluginFrame } from './start';
-export { type BaseViewActions, type BaseViewRow, type BaseViewState } from './base-view-api';
+export { type BaseViewState } from './base-view-api';
 export { followTheme, frameTheme } from './theme';
 export { renderBlockInPage } from './render-in-page';

@@ -166,7 +166,7 @@ const MERMAID = 'mermaid';
 const BASE = 'base';
 
 /** Whether a code block is a base (PEN-375): ```` ```base ```` holds a base's YAML. */
-export const isBaseBlock = (language: unknown): boolean =>
+const isBaseBlock = (language: unknown): boolean =>
   typeof language === 'string' && language.trim().toLowerCase() === BASE;
 
 function languageOptions(select: HTMLSelectElement) {

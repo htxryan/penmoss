@@ -59,7 +59,6 @@ export {
 // PEN-177: session detail, a note's shape and typing by block position and length.
 export { attachNoteUsage, NoteUsage } from './usage';
 export {
-  isBaseEmbedTarget,
   type BaseEmbedAsk,
   type BaseEmbedServices,
   type BaseLayoutMount,

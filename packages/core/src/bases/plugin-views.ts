@@ -8,7 +8,7 @@ import type { JsonValue, BaseView } from './definition';
 import type { QueryJson } from './query';
 
 /** One row as a layout's frame gets it: its note, its title, and each column's value. */
-export interface LayoutRow {
+interface LayoutRow {
   readonly id: string;
   readonly title: string;
   readonly key?: string;
