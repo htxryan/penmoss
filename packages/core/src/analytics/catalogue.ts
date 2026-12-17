@@ -209,6 +209,7 @@ export const COMMAND_NAMES: readonly string[] = [
   'editor.insert.inlineMath',
   'editor.insert.wikilink',
   'editor.insert.embed',
+  'editor.insert.base',
   'editor.insert.image',
   'editor.insert.file',
   'editor.insert.symbol',

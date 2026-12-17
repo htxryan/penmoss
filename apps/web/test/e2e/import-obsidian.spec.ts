@@ -41,7 +41,9 @@ test('import obsidian vault: found, imported, left out listed, shown, and only n
   notebook,
 }) => {
   test.setTimeout(120_000);
-  const errors = collectErrors(page);
+  // Plot is a map: its tiles stay offline here.
+  await page.route('https://tiles.openfreemap.org/**', (route) => route.abort());
+  const errors = collectErrors(page, /tiles\.openfreemap\.org|net::ERR_FAILED|WebGL/);
   const { remote } = seeded(notebook);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
@@ -101,7 +103,7 @@ test('import obsidian vault: found, imported, left out listed, shown, and only n
   await expect(page.getByTestId('base-row').first()).toContainText('The Overstory');
   await holdForProof(page, 1500);
   await page.getByTestId('base-view-tab').nth(2).click();
-  await expect(page.getByTestId('base-not-shown')).toBeVisible();
+  await expect(page.getByTestId('base-layout-frame')).toBeVisible();
 
   // In git: the vault's folder, its notes, and the files they show.
   await syncNow(page);

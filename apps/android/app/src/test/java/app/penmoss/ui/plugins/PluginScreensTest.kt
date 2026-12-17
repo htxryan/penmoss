@@ -199,7 +199,7 @@ class PluginScreensTest {
     @Test
     fun theEnginePagesAnswerDecodesAndEachKindHasAnIcon() {
         assertEquals(listOf("app.penmoss.pages", "app.penmoss.excalidraw", "app.penmoss.maps", "com.example.timeline"), contract.plugins.map { it.id })
-        assertEquals(listOf("on", "on", "paused"), contract.plugins.map { it.status })
+        assertEquals(listOf("on", "on", "on", "paused"), contract.plugins.map { it.status })
         assertEquals(listOf("odd"), contract.broken.map { it.folder })
         assertEquals("New Page…", contract.plugins[0].kinds.single().newTitle)
         // Every kind's icon is one the phone draws, never the fallback by accident.

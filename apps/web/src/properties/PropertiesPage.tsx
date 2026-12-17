@@ -269,6 +269,7 @@ function NotebookProperties({ name, query }: { readonly name: string; readonly q
                   type="button"
                   className="tags-count"
                   data-event="properties.notes"
+                  data-ui="item"
                   data-testid="property-notes"
                   aria-label={`Show ${notesText(row.notes)} with ${row.name}`}
                   disabled={row.notes === 0}
@@ -385,7 +386,7 @@ function NotebookProperties({ name, query }: { readonly name: string; readonly q
       ) : null}
       {showing ? (
         <ConfirmDialog
-          title={`Notes With ${showing.name}`}
+          title={`Notes with ${showing.name}`}
           testId="properties-notes-dialog"
           onCancel={() => setShowing(null)}
           onSubmit={() => setShowing(null)}
@@ -398,6 +399,7 @@ function NotebookProperties({ name, query }: { readonly name: string; readonly q
                   <a
                     href={notePath(entry.id)}
                     data-event="properties.notes.open"
+                    data-ui="item"
                     onClick={(event) => {
                       setShowing(null);
                       linkHandler(notePath(entry.id))(event);
@@ -485,6 +487,7 @@ function RenameField({
         type="button"
         className="icon-btn"
         data-event="properties.rename.cancel"
+        data-ui="dismiss"
         aria-label="Cancel"
         onMouseDown={(event) => event.preventDefault()}
         onClick={onCancel}

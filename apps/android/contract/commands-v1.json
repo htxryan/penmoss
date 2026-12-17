@@ -309,6 +309,15 @@
       }
     },
     {
+      "id": "app.properties",
+      "title": "Properties",
+      "area": "Navigation",
+      "scope": "global",
+      "android": {
+        "search": true
+      }
+    },
+    {
       "id": "note.openInNewWindow",
       "title": "Open in New Window",
       "area": "Note",
@@ -1512,6 +1521,15 @@
       "scope": "editor",
       "android": {
         "elsewhere": "A note's slash menu (ED3)"
+      }
+    },
+    {
+      "id": "editor.insert.base",
+      "title": "Insert: Base",
+      "area": "Insert",
+      "scope": "editor",
+      "android": {
+        "elsewhere": "A note's slash menu: Base; its embedded bases render on the phone too (A1926)"
       }
     },
     {

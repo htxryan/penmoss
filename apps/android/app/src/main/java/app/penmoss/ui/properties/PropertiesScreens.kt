@@ -169,7 +169,7 @@ internal fun PropertyNotesSheet(row: PropertyRow, notes: List<PropertyNote>?, on
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val tracked = rememberTrackedDialog("propertiesNotes")
     ModalBottomSheet(onDismissRequest = trackedClick("properties.notes.close", onDismiss), sheetState = sheet) {
-        SheetTitle("Notes With ${row.name}")
+        SheetTitle("Notes with ${row.name}")
         LazyColumn(Modifier.fillMaxWidth().padding(bottom = 24.dp).testTag("propertyNotes")) {
             items(notes.orEmpty(), key = { it.id }) { note ->
                 SheetAction(note.title.ifBlank { app.penmoss.ui.common.Items.UNTITLED }, "propertyNote-${note.id}", "properties.notes.open", tracked.done { onOpen(note.id) })
