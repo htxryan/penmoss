@@ -10,6 +10,7 @@ import icons from '@penmoss/plugin-icons/manifest' with { type: 'json' };
 import tables from '@penmoss/plugin-tables/manifest' with { type: 'json' };
 import outliner from '@penmoss/plugin-outliner/manifest' with { type: 'json' };
 import maps from '@penmoss/plugin-maps/manifest' with { type: 'json' };
+import templater from '@penmoss/plugin-templater/manifest' with { type: 'json' };
 import { PAGE_TEMPLATES } from '@penmoss/plugin-pages/templates';
 import { parseManifest, describeProblems, type Manifest } from './manifest';
 
@@ -30,6 +31,8 @@ export const SHIPPED: readonly Manifest[] = [
   shipped(icons),
   shipped(tables),
   shipped(outliner),
+  // Templater's extras for templates (PEN-363).
+  shipped(templater),
 ];
 
 /** Pages' id (PEN-297). */
@@ -50,6 +53,7 @@ export const SHIPPED_FOLDERS: Readonly<Record<string, string>> = {
   'app.penmoss.tables': 'tables',
   'app.penmoss.outliner': 'outliner',
   [MAPS_ID]: 'maps',
+  'app.penmoss.templater': 'templater',
 };
 
 /** A start for a new item of a shipped kind: its name and first files. */

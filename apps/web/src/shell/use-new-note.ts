@@ -12,6 +12,8 @@ import { newItemRequest } from '../plugins/new-item-request';
 import { usePluginRegistry } from '../plugins/use-plugins';
 import { randomNoteOf } from '../composer/random-note';
 import { templateRequest } from '../templates/template-request';
+import { folderTemplateFor } from '../templates/templates';
+import { choosesFolderTemplates } from '../templates/plugin-templates';
 import { showToast } from '../toasts/toasts';
 
 /**
@@ -54,8 +56,22 @@ export function useNewNote(source: Source, folder: string | null) {
     },
     [notes, sourcesRegistry, source, folder, commands],
   );
+  // A folder's template (PEN-363, Templater): asked of the plugin first, so the note starts from it.
+  const choosing = useRef(false);
   useCommand('note.new', (context) => {
-    if (!isKeyRepeat(context)) createNote(context.newTab);
+    if (isKeyRepeat(context) || choosing.current) return;
+    if (!choosesFolderTemplates(source)) {
+      createNote(context.newTab);
+      return;
+    }
+    choosing.current = true;
+    folderTemplateFor(source, folder)
+      .catch(() => null)
+      .then((templateId) => {
+        choosing.current = false;
+        if (templateId) templateRequest.set({ mode: 'new', source, folderId: folder, templateId });
+        else createNote(context.newTab);
+      });
   });
   // New Note from Template… (PEN-363): the picker, then the note in the same folder.
   useCommand('note.newFromTemplate', (context) => {

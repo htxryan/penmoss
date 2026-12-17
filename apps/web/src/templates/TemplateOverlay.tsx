@@ -1,7 +1,7 @@
 import type { TemplateEntry } from '@penmoss/core/templates';
 import { insertTemplate } from '@penmoss/editor';
 import type { AskQuestions, TemplateQuestion } from '@penmoss/plugins';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useCommands } from '../commands/hooks';
 import { navigate, notePath, settingsPath } from '../router';
 import { useSource } from '../sources/hooks';
@@ -47,6 +47,15 @@ export function TemplateOverlay({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the snapshot is when the folders change.
     [source, snapshot],
   );
+  const known = ask.mode === 'new' ? ask.templateId : undefined;
+  const started = useRef(false);
+  useEffect(() => {
+    if (!known || started.current || !source) return;
+    started.current = true;
+    const template = templates.find((each) => each.id === known);
+    if (template) choose(template);
+    else onClose();
+  });
   if (!source) return null;
 
   const askQuestions: AskQuestions = (plugin, questions) =>
@@ -108,7 +117,7 @@ export function TemplateOverlay({
       />
     );
   }
-  if (busy) return null;
+  if (busy || known) return null;
   return (
     <TemplatePicker
       mode={ask.mode}

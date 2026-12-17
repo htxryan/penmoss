@@ -12,6 +12,8 @@ export type TemplateAsk =
       readonly source: Source | null;
       /** The folder it goes in; null for the top level. */
       readonly folderId: string | null;
+      /** The template, when it is known (a folder's template): no picker shows. */
+      readonly templateId?: string;
     }
   | { readonly mode: 'insert'; readonly noteId: string };
 

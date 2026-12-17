@@ -18,7 +18,12 @@ import type { TemplateContent } from '@penmoss/model/templates';
 import { createYjs14Replica } from '@penmoss/model/yjs14';
 import type { AskQuestions } from '@penmoss/plugins';
 import type { Source } from '../sources/registry';
-import { fillWithPlugins, type FilledTemplate } from './plugin-templates';
+import {
+  choosesFolderTemplates,
+  fillWithPlugins,
+  folderTemplate,
+  type FilledTemplate,
+} from './plugin-templates';
 
 export type { TemplateEntry };
 
@@ -158,4 +163,30 @@ export async function templateToInsert(
     mergeTemplateMeta(doc, content);
   });
   return { body: templateBody(filled.markdown, linkResolverOf(source))?.toJSON() ?? null };
+}
+
+/**
+ * The template a new note in `folderId` starts from, as a plugin that chooses folder templates
+ * (Templater) answers; null when no plugin on does, there are no templates, or none is that
+ * folder's (PEN-363).
+ */
+export async function folderTemplateFor(
+  source: Source,
+  folderId: string | null,
+): Promise<string | null> {
+  if (!choosesFolderTemplates(source)) return null;
+  const templates = listTemplates(source);
+  if (templates.length === 0) return null;
+  const { folders } = source.workspace.getState().snapshot;
+  const path = folderId ? (folderPathOf(folderId, folders) ?? '') : '';
+  const properties = new Map(source.notes.list().map((entry) => [entry.id, entry.properties]));
+  return folderTemplate(
+    source,
+    path,
+    templates.map((template) => ({
+      id: template.id,
+      title: template.title,
+      properties: (properties.get(template.id) ?? {}) as Readonly<Record<string, unknown>>,
+    })),
+  );
 }

@@ -103,7 +103,7 @@ describe('the note’s panel as vertical tabs (T51, A936; T53 item 9)', () => {
     const tabs = [...tablist.querySelectorAll<HTMLElement>('[role="tab"]')];
     expect(tabs.map((tab) => tab.getAttribute('aria-label'))).toEqual([
       'Metadata',
-      'Backlinks',
+      'Links',
       'Comments',
       'History',
       'Local Graph',
