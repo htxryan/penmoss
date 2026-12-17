@@ -87,3 +87,4 @@ export {
   type LeaveBehind,
   type MentionTarget,
 } from './composer';
+export { EXTRACT_EVENT } from './extensions/templates';

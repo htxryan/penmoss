@@ -21,7 +21,7 @@ import { NewBaseDialog } from '../bases/NewBaseDialog';
 import { type NewBaseAsk, newBaseRequest } from '../bases/new-base-request';
 import { type NewItemAsk, newItemRequest } from '../plugins/new-item-request';
 import { NewItemDialog } from '../plugins/NewItemDialog';
-import { extractTarget } from '@penmoss/editor';
+import { EXTRACT_EVENT, extractTarget } from '@penmoss/editor';
 import { ExtractDialog } from '../composer/ExtractDialog';
 import { MergeOverlay } from '../composer/MergeOverlay';
 import { templateRequest, type TemplateAsk } from '../templates/template-request';
@@ -478,6 +478,12 @@ export function CommandOverlays({ currentNoteId }: { currentNoteId: string | nul
     },
     editing,
   );
+  // The selection toolbar's Extract to New Note… asks from the editor (PEN-373).
+  useEffect(() => {
+    const extract = () => commands.run('note.extract', { source: 'button' });
+    document.addEventListener(EXTRACT_EVENT, extract);
+    return () => document.removeEventListener(EXTRACT_EVENT, extract);
+  }, [commands]);
   useCommand(
     'note.merge',
     () => {

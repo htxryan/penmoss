@@ -241,6 +241,8 @@ export interface NoteExtensionsOptions {
   readonly bases?: BaseEmbedServices;
   /** Opens the app's template picker (PEN-363): the slash menu's Template…. None without. */
   readonly pickTemplate?: () => void;
+  /** The selection toolbar's Extract to New Note (PEN-373), sent as `EXTRACT_EVENT`. Off without. */
+  readonly extract?: boolean;
 }
 
 /**
@@ -423,6 +425,6 @@ export function noteExtensions(options: NoteExtensionsOptions = {}): AnyExtensio
     }),
     PluginSuggest.configure({ services: options.plugins, links: options.links }),
     ListZoom,
-    Templates.configure({ pick: options.pickTemplate }),
+    Templates.configure({ pick: options.pickTemplate, extract: options.extract === true }),
   ];
 }

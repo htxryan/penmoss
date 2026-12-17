@@ -327,6 +327,8 @@ export function useNoteEditor({
               onEditSymbols: () => commands.run('app.symbols', { source: 'menu' }),
               // The slash menu's Template… (PEN-363): the picker, then the template at the caret.
               pickTemplate: () => templateRequest.set({ mode: 'insert', noteId: id }),
+              // The selection toolbar's Extract to New Note (PEN-373): the command's dialog.
+              extract: true,
               symbolShortcut: symbolShortcutOf((id) => commands.keysOf(id)),
               // Copy as Markdown of a whole note carries its frontmatter, like the source view (T15).
               clipboard: {
