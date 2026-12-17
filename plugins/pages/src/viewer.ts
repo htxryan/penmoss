@@ -123,6 +123,9 @@ async function show(): Promise<void> {
   drawProblems();
   const frame = el('iframe', {
     sandbox: 'allow-scripts allow-forms',
+    // Fullscreen is delegated (PEN-359): a video's button, or requestFullscreen() after a click.
+    allow: 'fullscreen',
+    allowfullscreen: '',
     title: penmoss.context.item?.title ?? 'Page',
     class: 'page-frame',
     'data-testid': 'page-frame',

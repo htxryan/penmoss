@@ -2,6 +2,7 @@ package app.penmoss.editor
 
 import android.content.Context
 import android.net.Uri
+import android.view.View
 import android.view.ViewGroup
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.ValueCallback
@@ -226,7 +227,13 @@ object PluginPage {
             openExternally = { EditorWebView.openExternally(view.context, it) },
             onRendererGone = onRendererGone,
         )
+        val fullscreen = FullscreenViews(context)
         view.webChromeClient = object : WebChromeClient() {
+            override fun onShowCustomView(shown: View, callback: CustomViewCallback) =
+                fullscreen.show(shown, callback)
+
+            override fun onHideCustomView() = fullscreen.hide()
+
             override fun onShowFileChooser(
                 view: WebView,
                 callback: ValueCallback<Array<Uri>>,
