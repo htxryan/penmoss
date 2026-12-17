@@ -292,7 +292,7 @@ internal fun ViewSettingsSheet(state: BaseScreenState, reply: BaseScreenReply, v
                             value = separator,
                             onValueChange = { separator = it.replace("\n", "").take(8) },
                             singleLine = true,
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag("baseSeparator").tracked("base.view.separator"),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag("baseSeparator").tracked("base.view.separator").typedLength("baseViewSettings", "separator", separator),
                         )
                     }
                 }
@@ -375,7 +375,7 @@ private fun LayoutOptions(options: List<JsonObject>, view: BaseViewSpec, reply: 
                     singleLine = true,
                     supportingText = { Text("${numberText(min)} to ${numberText(max)}") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag(tag).tracked("base.view.layout-option"),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag(tag).tracked("base.view.layout-option").typedLength("baseViewSettings", key, text),
                 )
             }
             "text" -> {
@@ -391,7 +391,7 @@ private fun LayoutOptions(options: List<JsonObject>, view: BaseViewSpec, reply: 
                     onValueChange = { text = it.replace("\n", "").take(200) },
                     singleLine = true,
                     placeholder = option.text("placeholder")?.let { hint -> { Text(hint) } },
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag(tag).tracked("base.view.layout-option"),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag(tag).tracked("base.view.layout-option").typedLength("baseViewSettings", key, text),
                 )
             }
             "toggle" -> {

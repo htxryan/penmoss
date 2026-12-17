@@ -198,7 +198,7 @@ class PluginScreensTest {
 
     @Test
     fun theEnginePagesAnswerDecodesAndEachKindHasAnIcon() {
-        assertEquals(listOf("app.penmoss.pages", "app.penmoss.excalidraw", "com.example.timeline"), contract.plugins.map { it.id })
+        assertEquals(listOf("app.penmoss.pages", "app.penmoss.excalidraw", "app.penmoss.maps", "com.example.timeline"), contract.plugins.map { it.id })
         assertEquals(listOf("on", "on", "paused"), contract.plugins.map { it.status })
         assertEquals(listOf("odd"), contract.broken.map { it.folder })
         assertEquals("New Page…", contract.plugins[0].kinds.single().newTitle)
