@@ -1922,6 +1922,7 @@ export const CLI_FLAGS: readonly string[] = [
   'json',
   'key',
   'limit',
+  'match-case',
   'merge',
   'mode',
   'name',

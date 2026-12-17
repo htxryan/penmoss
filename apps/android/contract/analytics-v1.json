@@ -36,6 +36,7 @@
     "json",
     "key",
     "limit",
+    "match-case",
     "merge",
     "mode",
     "name",
