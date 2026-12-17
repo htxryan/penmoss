@@ -27,4 +27,4 @@ A note's **Backlinks** tab lists the notes that link to it.
 
 **Graph** (⌘⇧G) draws your notes and the links between them.
 
-**Filter** takes a [search](/docs/search/), operators and all: `tag:garden -path:Archive` shows only those notes. **Colour Groups** colours the notes each search finds; a note takes the first group that finds it. Each device keeps its own filters and groups for each notebook. On Android they're under the graph's **Filters** button.
+**Filter** takes a [search](/docs/search/), operators and all: `tag:garden -path:Archive` shows only those notes. **Colour Groups** colours the notes each search finds; a note takes the first group that finds it. The notebook keeps its filters and groups, so every device shows its graph the same way. On Android they're under the graph's **Filters** button.

@@ -12,6 +12,7 @@ import { describe, expect, it } from 'vitest';
 import { ALIASES_PROPERTY, MAX_ALIASES } from '../src/aliases';
 import { generated, kotlinFile, kotlinString } from '../src/node/kotlin-source';
 import { BOOKMARKS_SETTING, MAX_BOOKMARK_NAME, MAX_BOOKMARKS } from '../src/quick-access';
+import { GRAPH_VIEW_MAX_CHARS, GRAPH_VIEW_SETTING } from '../src/settings';
 import { looksLikeOperators, OPERATOR_SHAPE } from '../src/search/operators';
 
 const FILE = resolve(
@@ -25,8 +26,8 @@ function kotlin(): string {
     pkg: 'app.penmoss.engine.search',
     writer: { package: '@penmoss/core', test: 'test/search-nav-kotlin.test.ts' },
     about: [
-      'Search’s operators, aliases and Quick Access’s bookmarks, from core',
-      '(`packages/core/src/search/operators.ts`, `aliases.ts`, `quick-access.ts`; PEN-378, PEN-365, PEN-370).',
+      'Search’s operators, aliases, Quick Access’s bookmarks and the graph’s view, from core',
+      '(`packages/core/src/search/operators.ts`, `aliases.ts`, `quick-access.ts`, `settings.ts`; PEN-378, PEN-365, PEN-370, PEN-379).',
     ],
     declarations: [
       [
@@ -48,6 +49,12 @@ function kotlin(): string {
         '',
         `${INDENT}/** How long a group's or a saved search's name may be. */`,
         `${INDENT}const val MAX_BOOKMARK_NAME: Int = ${MAX_BOOKMARK_NAME}`,
+        '',
+        `${INDENT}/** The graph's Filter and colour groups, the notebook's own setting (JSON text; PEN-379). */`,
+        `${INDENT}const val GRAPH_VIEW_SETTING: String = ${kotlinString(GRAPH_VIEW_SETTING)}`,
+        '',
+        `${INDENT}/** The longest graph view a notebook keeps, in characters. */`,
+        `${INDENT}const val GRAPH_VIEW_MAX_CHARS: Int = ${GRAPH_VIEW_MAX_CHARS}`,
         '}',
       ].join('\n'),
     ],

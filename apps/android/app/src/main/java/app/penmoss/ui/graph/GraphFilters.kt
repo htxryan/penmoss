@@ -1,6 +1,5 @@
 package app.penmoss.ui.graph
 
-import android.content.SharedPreferences
 import androidx.compose.runtime.Immutable
 import app.penmoss.engine.api.GraphExtrasReply
 import app.penmoss.engine.bridge.GraphAttachment
@@ -8,7 +7,10 @@ import app.penmoss.engine.bridge.GraphColour
 import app.penmoss.engine.bridge.GraphProtocol
 import app.penmoss.engine.bridge.GraphViewFilters
 import app.penmoss.engine.bridge.ToGraph
+import app.penmoss.engine.search.SearchNavCore
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.addJsonObject
@@ -25,10 +27,11 @@ import kotlinx.serialization.json.putJsonArray
 data class GraphColourGroup(val query: String, val colour: Int)
 
 /**
- * The graph's filters and colour groups as this phone keeps them for a notebook (PEN-379), the
- * web's `GraphSettings` fields Android's graph has: the Filter field (a search, with operators),
- * Unresolved Links, Attachments, and the colour groups in order (the first that finds a note
- * colours it).
+ * The graph's filters and colour groups of a notebook (PEN-379), the web's `GraphSettings` fields
+ * Android's graph has: the Filter field (a search, with operators), Unresolved Links,
+ * Attachments, and the colour groups in order (the first that finds a note colours it). The
+ * notebook keeps them (`graph.view`, Ryan's "sync per notebook"), so every Mac and phone shows
+ * its graph alike.
  */
 @Immutable
 data class GraphFilters(
@@ -53,6 +56,27 @@ data class GraphFilters(
             }
         }
     }.toString()
+
+    /**
+     * The notebook's `graph.view` with these filters written into [kept] (the view as stored, null
+     * for none): the web's fields this phone has no control for (a folder, a tag, orphans, tags as
+     * nodes) stay as they were. Null when what is left is the default, which keeps nothing; one
+     * too long to keep leaves [kept] as it is.
+     */
+    fun toSetting(kept: String?): JsonElement? {
+        val base = kept?.let { runCatching { Json.parseToJsonElement(it) as? JsonObject }.getOrNull() }
+        val mine = Json.parseToJsonElement(toJson()) as JsonObject
+        val merged = JsonObject((base ?: JsonObject(emptyMap())) + mine)
+        // The rest at the web's defaults (a folder never is): nothing to keep.
+        val restDefault = (merged - mine.keys).all { (key, value) -> WEB_DEFAULTS[key] == value }
+        if (this == GraphFilters() && restDefault) return null
+        val text = merged.toString()
+        return when {
+            text.length <= SearchNavCore.GRAPH_VIEW_MAX_CHARS -> JsonPrimitive(text)
+            kept != null -> JsonPrimitive(kept)
+            else -> null
+        }
+    }
 
     /** A new colour group at the end, in the first colour no group has (the web's `nextColour`). */
     fun withNewGroup(): GraphFilters {
@@ -80,6 +104,20 @@ data class GraphFilters(
         const val MAX_QUERY = 500
 
         /** Kept filters, tolerating anything malformed as the web's `graphSettingsOf` does. */
+        /** The web's defaults for the fields this phone keeps as they are (`DEFAULT_GRAPH_SETTINGS`). */
+        private val WEB_DEFAULTS: Map<String, JsonElement> = mapOf(
+            "tag" to JsonNull,
+            "orphans" to JsonPrimitive(true),
+            "tagNodes" to JsonPrimitive(false),
+        )
+
+        /** The notebook's graph filters from its settings (`graph.view`), or none. */
+        fun of(settings: JsonObject): GraphFilters = of(kept(settings))
+
+        /** The notebook's `graph.view` text, or null. */
+        fun kept(settings: JsonObject): String? =
+            (settings[SearchNavCore.GRAPH_VIEW_SETTING] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
+
         fun of(json: String?): GraphFilters {
             val value = json?.let { runCatching { Json.parseToJsonElement(it) as? JsonObject }.getOrNull() } ?: return GraphFilters()
             fun text(raw: Any?) = ((raw as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull)?.take(MAX_QUERY)
@@ -125,19 +163,6 @@ data class GraphFilters(
                 },
             )
         }
-    }
-}
-
-/** Each notebook's graph filters on this phone (PEN-379, plan decision 11): device-only, as the web's. */
-class GraphFilterStore(private val prefs: SharedPreferences) {
-    fun read(notebookId: String): GraphFilters = GraphFilters.of(prefs.getString(notebookId, null))
-
-    fun write(notebookId: String, filters: GraphFilters) {
-        prefs.edit().putString(notebookId, filters.toJson()).apply()
-    }
-
-    companion object {
-        const val PREFS = "penmoss.graph"
     }
 }
 

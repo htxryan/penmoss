@@ -34,12 +34,12 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -63,6 +63,7 @@ import app.penmoss.engine.bridge.GraphProtocol
 import app.penmoss.engine.bridge.GraphScope
 import app.penmoss.engine.bridge.GraphViewFilters
 import app.penmoss.engine.bridge.ToGraph
+import app.penmoss.engine.search.SearchNavCore
 import app.penmoss.ui.RootUi
 import app.penmoss.ui.bases.FilterIcon
 import app.penmoss.ui.common.BackButton
@@ -179,10 +180,27 @@ fun GraphRoute(graph: NotebookGraph, note: String?, onBack: () -> Unit, onOpen: 
     }.collectAsStateWithLifecycle(null)
     val appearance by graph.device.appearance.collectAsStateWithLifecycle()
     val dark = appearance.isDark(isSystemInDarkTheme())
-    // The filters and colour groups (PEN-379): this phone's, for this notebook.
-    val context = LocalContext.current
-    val store = remember { GraphFilterStore(context.getSharedPreferences(GraphFilterStore.PREFS, Context.MODE_PRIVATE)) }
-    var filters by remember(graph.notebookId) { mutableStateOf(store.read(graph.notebookId)) }
+    // The filters and colour groups (PEN-379): the notebook's own (`graph.view`), as every Mac
+    // and phone shows them. A change shows at once and is kept a moment later, so typing writes once.
+    val settings by graph.settings.collectAsStateWithLifecycle()
+    val kept = GraphFilters.kept(settings.settings.values)
+    var pending by remember(graph.notebookId) { mutableStateOf<GraphFilters?>(null) }
+    val filters = pending ?: GraphFilters.of(kept)
+    val keep by rememberUpdatedState { changed: GraphFilters ->
+        val value = changed.toSetting(GraphFilters.kept(graph.settings.value.settings.values))
+        if (value != graph.settings.value.settings.values[SearchNavCore.GRAPH_VIEW_SETTING]) {
+            graph.changeSetting(SearchNavCore.GRAPH_VIEW_SETTING, value)
+        }
+    }
+    LaunchedEffect(pending) {
+        val changed = pending ?: return@LaunchedEffect
+        delay(GRAPH_WRITE_MS)
+        keep(changed)
+    }
+    // Shown from the notebook again once it holds the change, so a field never steps back.
+    LaunchedEffect(kept) { if (pending != null && pending == GraphFilters.of(kept)) pending = null }
+    // Leaving the graph keeps what was typed.
+    DisposableEffect(graph.notebookId) { onDispose { pending?.let { keep(it) } } }
     // Each search's notes, from the engine page's search (operators and all), as notes change.
     var matches by remember { mutableStateOf<GraphMatchesReply?>(null) }
     val queries = filters.queries
@@ -210,10 +228,7 @@ fun GraphRoute(graph: NotebookGraph, note: String?, onBack: () -> Unit, onOpen: 
         onBack,
         onOpen,
         filters = filters,
-        onFilters = {
-            filters = it
-            store.write(graph.notebookId, it)
-        },
+        onFilters = { pending = it },
         view = GraphFilters.view(filters, matches?.ids),
         swatches = graphSwatches(appearance.colours(dark), dark),
         ungrouped = graphUngrouped(appearance.colours(dark), dark),
@@ -222,6 +237,9 @@ fun GraphRoute(graph: NotebookGraph, note: String?, onBack: () -> Unit, onOpen: 
 
 /** How long typing in a Filter or colour group search waits before it runs (the web's 250 ms). */
 internal const val GRAPH_SEARCH_MS = 250L
+
+/** How long a change to the filters waits before the notebook keeps it (the web's 600 ms). */
+internal const val GRAPH_WRITE_MS = 600L
 
 /**
  * The graph page (T40 P7, LK7, LK8; A478, A479): the web's graph under touch in a WebView,

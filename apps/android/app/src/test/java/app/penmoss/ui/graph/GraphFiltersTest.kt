@@ -6,7 +6,13 @@ import app.penmoss.engine.bridge.GraphColour
 import app.penmoss.engine.bridge.GraphNote
 import app.penmoss.engine.bridge.ToGraph
 import org.junit.Assert.assertEquals
+import app.penmoss.git.SettingsCopy
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonPrimitive
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** The graph's filters and colour groups on the phone (PEN-379). */
@@ -19,6 +25,27 @@ class GraphFiltersTest {
         // The web's own settings, with fields the phone has no control for: those are left.
         val web = """{"query":"x","folder":null,"tag":"t","orphans":false,"colourGroups":[{"query":"a","colour":9},{"colour":"red"}]}"""
         assertEquals(GraphFilters("x", colourGroups = listOf(GraphColourGroup("a", 1))), GraphFilters.of(web))
+    }
+
+    @Test
+    fun theNotebookKeepsThemForEveryDevice() {
+        // Ryan's "sync per notebook" (PEN-379): `graph.view`, the notebook's own, never copied.
+        assertTrue(SettingsCopy.isOwn("graph.view"))
+        assertTrue(SettingsCopy.notCopied("graph.view"))
+        val filters = GraphFilters("path:Garden", attachments = true, colourGroups = listOf(GraphColourGroup("tag:veg", 0)))
+        val stored = filters.toSetting(null)!!.jsonPrimitive.content
+        assertEquals(filters, GraphFilters.of(JsonObject(mapOf("graph.view" to JsonPrimitive(stored)))))
+        assertEquals(GraphFilters(), GraphFilters.of(JsonObject(emptyMap())))
+        // The default keeps nothing.
+        assertNull(GraphFilters().toSetting(null))
+        // The web's fields this phone has no control for stay as they were.
+        val web = """{"query":"x","folder":"f1","tag":"t","orphans":false,"tagNodes":true,"colourGroups":[]}"""
+        val merged = GraphFilters("y").toSetting(web)!!.jsonPrimitive.content
+        for (part in listOf("\"folder\":\"f1\"", "\"tag\":\"t\"", "\"orphans\":false", "\"tagNodes\":true", "\"query\":\"y\"")) {
+            assertTrue(part, part in merged)
+        }
+        // Cleared here, the web's folder still keeps the view.
+        assertFalse(GraphFilters().toSetting(web) == null)
     }
 
     @Test
