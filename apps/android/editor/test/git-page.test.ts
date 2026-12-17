@@ -1150,6 +1150,10 @@ describe('plugins and their items (PEN-296)', () => {
     expect(off.plugins.map((p) => [p.id, p.status])).toEqual([
       ['app.penmoss.pages', 'on'],
       ['app.penmoss.excalidraw', 'on'],
+      ['app.penmoss.dates', 'on'],
+      ['app.penmoss.icons', 'on'],
+      ['app.penmoss.tables', 'on'],
+      ['app.penmoss.outliner', 'on'],
       ['com.example.timeline', 'off'],
     ]);
     expect(off.broken.map((b) => b.folder)).toEqual(['odd']);
@@ -1241,7 +1245,14 @@ describe('plugins and their items (PEN-296)', () => {
     const after = (await phone.call('plugins', { states: '{}' })).json as {
       plugins: Array<{ id: string }>;
     };
-    expect(after.plugins.map((p) => p.id)).toEqual(['app.penmoss.pages', 'app.penmoss.excalidraw']);
+    expect(after.plugins.map((p) => p.id)).toEqual([
+      'app.penmoss.pages',
+      'app.penmoss.excalidraw',
+      'app.penmoss.dates',
+      'app.penmoss.icons',
+      'app.penmoss.tables',
+      'app.penmoss.outliner',
+    ]);
     const message = remote.commits.get(remote.branches.get('main')!)!.message;
     expect(message).toMatch(/^Penmoss: remove plugin timeline \[skip ci\]/);
   });

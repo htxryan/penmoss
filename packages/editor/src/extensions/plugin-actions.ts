@@ -10,7 +10,8 @@
  * transaction: one undo step.
  */
 import { Fragment, Slice, type Node as PMNode, type Schema } from '@tiptap/pm/model';
-import { TextSelection, type EditorState, type Transaction } from '@tiptap/pm/state';
+import { Selection, TextSelection, type EditorState, type Transaction } from '@tiptap/pm/state';
+import type { EditorView } from '@tiptap/pm/view';
 import {
   loadCodec,
   markdownToSlice,
@@ -18,6 +19,7 @@ import {
   sliceToMarkdown,
   type Codec,
 } from '../clipboard/markdown';
+import { asOwnUndoStep } from './block-move';
 import { BLOCK_MOVE_META, type BlockMoveMeta } from './comments';
 
 type ActionScope = 'table' | 'list' | 'selection';
@@ -92,7 +94,9 @@ function listAt(state: EditorState): { pos: number; node: PMNode } | null {
 export function actionApplies(state: EditorState, scope: ActionScope): boolean {
   if (scope === 'table') return tableAt(state) !== null;
   if (scope === 'list') return listAt(state) !== null;
-  return !state.selection.empty && state.selection.$from.sameParent(state.selection.$to);
+  // The selected words, or the caret, in one line of text (not code): an action may insert.
+  const { $from, $to } = state.selection;
+  return $from.sameParent($to) && $from.parent.isTextblock && !$from.parent.type.spec.code;
 }
 
 // ---------------------------------------------------------------------------
@@ -137,6 +141,13 @@ export async function actionSnapshot(
   if (!actionApplies(state, 'selection')) return null;
   const { from, to } = state.selection;
   return { scope, selection: { text: state.doc.textBetween(from, to, '\n') } };
+}
+
+/** A snapshot without its caret, to tell whether the note changed under an action. */
+function contentOf(snapshot: ActionSnapshot): string {
+  if (snapshot.scope === 'table') return JSON.stringify({ ...snapshot.table, cursor: null });
+  if (snapshot.scope === 'list') return JSON.stringify({ ...snapshot.list, cursor: null });
+  return JSON.stringify(snapshot.selection);
 }
 
 const FORMULA = /^<!--\s*TBLFM:/;
@@ -273,9 +284,12 @@ export async function applyActionAnswer(
       return { problem: 'It answered with something Penmoss can’t use.' };
     effects.focus = record['focus'];
   }
+  // The caret may have moved meanwhile (a palette closing gives the note its focus back): what
+  // must be as it was is the table, the list or the selected words the plugin answered for.
   const now = await actionSnapshot(state, asked.scope);
-  if (!now || JSON.stringify(now) !== JSON.stringify(asked))
+  if (!now || contentOf(now) !== contentOf(asked)) {
     return { problem: 'The note changed while it worked. Try again.' };
+  }
   if (asked.scope === 'table' && record['table'] !== undefined) {
     return tableAnswer(state, codec, record['table'], effects);
   }
@@ -525,8 +539,55 @@ function listAnswer(
 }
 
 /** Where a list item of the snapshot is now (its position), for Zoom In; null when gone. */
-export function listItemPos(state: EditorState, id: string): number | null {
+function listItemPos(state: EditorState, id: string): number | null {
   const found = listAt(state);
   if (!found) return null;
   return flatten(found.node, found.pos).find((item) => item.id === id)?.pos ?? null;
+}
+
+/**
+ * Runs a plugin's action on the note at the caret, as the Mac and the phone both do: its scope's
+ * snapshot, the plugin's answer (`ask`), checked and applied as one undo step, then its zoom.
+ * Resolves with what went wrong, in words, or null when it ran (or had nothing to act on).
+ */
+export async function runPluginAction(
+  editor: {
+    readonly state: EditorState;
+    readonly view: EditorView;
+    readonly isDestroyed: boolean;
+    readonly commands: { zoomOut(): boolean; zoomIntoItem(pos?: number): boolean };
+  },
+  scope: ActionScope,
+  ask: (snapshot: ActionSnapshot) => Promise<unknown>,
+): Promise<string | null> {
+  const askedState = editor.state;
+  const asked = await actionSnapshot(askedState, scope);
+  if (!asked) return null;
+  let answer: unknown;
+  try {
+    answer = await ask(asked);
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+  if (editor.isDestroyed) return null;
+  // A palette closing, or a click while it worked, can move the caret out of what the plugin
+  // answered for. When the note itself is as it was, the caret goes back to where it was asked.
+  const { state } = editor;
+  if (state.doc.eq(askedState.doc) && !state.selection.eq(askedState.selection)) {
+    editor.view.dispatch(
+      state.tr.setSelection(Selection.fromJSON(state.doc, askedState.selection.toJSON())),
+    );
+  }
+  const result = await applyActionAnswer(editor.state, asked, answer);
+  if ('problem' in result) return result.problem;
+  const tr = result.tr;
+  if (tr) asOwnUndoStep(editor.view, () => editor.view.dispatch(tr.scrollIntoView()));
+  const focus = result.effects.focus;
+  if (focus === null) editor.commands.zoomOut();
+  else if (focus !== undefined) {
+    // The item is found in the note as it is now, after the answer's change.
+    const pos = listItemPos(editor.state, focus);
+    if (pos !== null) editor.commands.zoomIntoItem(pos);
+  }
+  return null;
 }

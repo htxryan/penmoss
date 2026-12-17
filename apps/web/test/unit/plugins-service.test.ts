@@ -76,6 +76,13 @@ describe('the plugin service', () => {
     expect(kindIcon('base', registry)).toBe('base');
     expect(kindIcon(undefined, registry)).toBe('file');
     expect(kindIcon('com.gone/thing', registry)).toBe('file');
-    expect(SHIPPED.map((m) => m.id)).toEqual([PAGES_ID, 'app.penmoss.excalidraw']);
+    expect(SHIPPED.map((m) => m.id)).toEqual([
+      PAGES_ID,
+      'app.penmoss.excalidraw',
+      'app.penmoss.dates',
+      'app.penmoss.icons',
+      'app.penmoss.tables',
+      'app.penmoss.outliner',
+    ]);
   });
 });

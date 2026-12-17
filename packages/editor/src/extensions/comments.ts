@@ -203,7 +203,11 @@ function apply(tr: Transaction, previous: CommentsState, state: EditorState): Co
       );
       if (!move) continue;
       const shift = (pos: number) => pos - move.from + move.at;
-      carried.push({ id: each.id, from: shift(each.from), to: each.to === null ? null : shift(each.to) });
+      carried.push({
+        id: each.id,
+        from: shift(each.from),
+        to: each.to === null ? null : shift(each.to),
+      });
     }
     const ids = new Set(carried.map((each) => each.id));
     const rest = placedOf(decorations.map(tr.mapping, tr.doc)).filter((each) => !ids.has(each.id));

@@ -3,7 +3,7 @@
  * Mac and Android (Android's screens read `describeRegistry` from the engine page).
  */
 import { networkWords, permissionWords } from './state';
-import type { Permission } from './manifest';
+import type { Permission, SettingManifest } from './manifest';
 import { blockTypes, DRAWING_ITEM } from './blocks';
 import { originVersion, type PluginOrigin } from './origin';
 import type { PluginRegistry, RegisteredPlugin } from './registry';
@@ -20,8 +20,10 @@ export function pluginAdds(plugin: RegisteredPlugin): string {
   if (m.tools.length) parts.push(count(m.tools.length, 'agent tool', 'agent tools'));
   for (const suggester of m.suggesters) parts.push(`${suggester.title} suggestions`);
   if (m.actions.length) parts.push(count(m.actions.length, 'editor action', 'editor actions'));
-  if (m.decorations) parts.push('icons');
-  return parts.join(', ');
+  if (m.decorations)
+    parts.push(`icons on ${listWords(m.decorations.icons.on.map((target) => `${target}s`))}`);
+  const text = parts.join(', ');
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 /** Each thing a plugin may reach, as Turn On… lists it. */
@@ -234,6 +236,14 @@ interface PluginSummary {
   /** Its block types' ids (PEN-296 T10): the note's page asks for its files when it has any. */
   readonly blocks: readonly string[];
   /**
+   * API 2 (PEN-367, PEN-371): whether it has a service frame (the note's page starts it for its
+   * suggesters and actions), its settings as Settings → Plugins shows them, and what it lets have
+   * an icon.
+   */
+  readonly service: boolean;
+  readonly settings: readonly SettingManifest[];
+  readonly icons: readonly string[];
+  /**
    * Its block types as the palette offers them (PEN-296 T5; Android's Search actions): the
    * `Insert: …` title and the slash item that inserts one. Excalidraw's has a command of its own.
    */
@@ -279,6 +289,9 @@ export function describeRegistry(registry: PluginRegistry): RegistrySummary {
         describable: kind.agentGuide !== undefined,
       })),
       blocks: plugin.manifest.blocks.map((block) => block.id),
+      service: plugin.manifest.service !== undefined,
+      settings: plugin.manifest.settings,
+      icons: plugin.manifest.decorations?.icons.on ?? [],
       inserts: blockTypes(registry)
         .filter((type) => type.plugin.id === plugin.id && type.item !== DRAWING_ITEM)
         .map((type) => ({ title: `Insert: ${type.insert.title}`, item: type.item })),

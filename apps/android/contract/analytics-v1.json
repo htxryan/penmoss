@@ -1815,6 +1815,8 @@
       "editor.lightbox.reset",
       "editor.lightbox.full-screen",
       "editor.lightbox.close",
+      "editor.plugin-suggest.pick",
+      "editor.zoom.out",
       "editor.lightbox.previous",
       "editor.lightbox.next",
       "editor.math.edit",

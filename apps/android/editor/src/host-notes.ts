@@ -405,6 +405,8 @@ export abstract class HostNotes extends HostEditing {
           files,
           // Drawings (PEN-189): Excalidraw over the note, under the note screen's drawing bar.
           drawings: this.pluginBlocks.services,
+          // Plugin API 2 (PEN-367): plugins' suggesters, from their service frames.
+          plugins: this.editorPlugins.services,
           // Toggles open as this phone left them (T40 P8, ED8), kept by the app per note.
           foldState: this.foldState(noteId),
           // Line symbols (T44, A747): the synced list, the picker's Edit symbols… opening

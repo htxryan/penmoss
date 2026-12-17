@@ -57,6 +57,8 @@ export type FrameUiAction =
 export interface BlockPluginEntry {
   readonly pluginId: string;
   readonly files: readonly (readonly [string, string])[] | null;
+  /** Its settings on this phone (API 2, A1810), each by id; none for a plugin without any. */
+  readonly settings?: Readonly<Record<string, string | boolean>>;
 }
 
 /** One thing a page asks (PEN-297 T7), as the prompt and Page Permissions… list it. */
@@ -96,13 +98,16 @@ export type ToPlugin =
   /** The app serves the frame now: its iframe may load. */
   | { readonly v: 1; readonly type: 'frameReady'; readonly id: string }
   /**
-   * The plugins with blocks that are on here (PEN-296 T10), for the note's editor page: a
-   * notebook plugin's files as the engine page read them, null for a shipped one's (the APK's).
+   * The plugins with blocks or a service frame that are on here (PEN-296 T10; API 2, PEN-367),
+   * for the note's editor page: a notebook plugin's files as the engine page read them, null for
+   * a shipped one's (the APK's), and each one's settings; and the notebook's time zone, in which
+   * a plugin is told today.
    */
   | {
       readonly v: 1;
       readonly type: 'blockPlugins';
       readonly plugins: readonly BlockPluginEntry[];
+      readonly timeZone?: string;
     }
   /** Show one of the kind's panels under the viewer, or none. */
   | {
@@ -242,6 +247,21 @@ const strings = (value: unknown, max: number, each: (text: string) => boolean): 
     ? (value as string[])
     : null;
 
+/** A plugin's settings as the app sends them: undefined for none, null when malformed. */
+function settingsOf(raw: unknown): Readonly<Record<string, string | boolean>> | undefined | null {
+  if (raw === undefined) return undefined;
+  if (!isRecord(raw)) return null;
+  const entries = Object.entries(raw);
+  if (entries.length > 50) return null;
+  const out: Record<string, string | boolean> = {};
+  for (const [key, value] of entries) {
+    if (key.length > 64 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(key)) return null;
+    if (typeof value === 'boolean' || (isString(value) && value.length <= 200)) out[key] = value;
+    else return null;
+  }
+  return out;
+}
+
 function filesOf(value: unknown): (readonly [string, string])[] | null {
   if (!Array.isArray(value) || value.length > MAX_FILES) return null;
   let size = 0;
@@ -301,9 +321,13 @@ export function parseToPlugin(raw: string): ToPlugin | null {
         if (files === null && entry['files'] !== null) return null;
         size += (files ?? []).reduce((sum, [, data]) => sum + data.length, 0);
         if (size > MAX_BUNDLE_CHARS) return null;
-        plugins.push({ pluginId, files });
+        const settings = settingsOf(entry['settings']);
+        if (settings === null) return null;
+        plugins.push({ pluginId, files, ...(settings ? { settings } : {}) });
       }
-      return { v: 1, type: 'blockPlugins', plugins };
+      const timeZone = value['timeZone'];
+      if (timeZone !== undefined && (!isString(timeZone) || timeZone.length > 64)) return null;
+      return { v: 1, type: 'blockPlugins', plugins, ...(timeZone ? { timeZone } : {}) };
     }
     case 'frameReady':
       return isString(value['id']) && FRAME_ID.test(value['id'])

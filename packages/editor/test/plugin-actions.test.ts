@@ -10,6 +10,7 @@ import {
   actionApplies,
   actionSnapshot,
   applyActionAnswer,
+  runPluginAction,
   type ActionSnapshot,
 } from '../src/extensions/plugin-actions';
 import { loadCodec } from '../src/clipboard/markdown';
@@ -33,7 +34,7 @@ function caretIn(collab: ReturnType<typeof open>, text: string) {
 
 const markdownOf = (collab: ReturnType<typeof open>) => clipboardMarkdown(collab);
 /** Markdown as Penmoss writes it. */
-const canon = (markdown: string) => serializeMarkdown(parseMarkdown(markdown) as never);
+const canon = (markdown: string) => serializeMarkdown(parseMarkdown(markdown));
 
 async function run(collab: ReturnType<typeof open>, asked: ActionSnapshot, answer: unknown) {
   const result = await applyActionAnswer(collab.editor.state, asked, answer);
@@ -93,15 +94,21 @@ describe('table actions', () => {
       /doesn’t fit/,
     );
     expect(
-      await run(collab, asked, { table: { rows: [{ id: 'r9', cells: ['a', 'b'] }, ...asked.table.rows.slice(1)] } }),
+      await run(collab, asked, {
+        table: { rows: [{ id: 'r9', cells: ['a', 'b'] }, ...asked.table.rows.slice(1)] },
+      }),
     ).toMatch(/doesn’t fit/);
-    expect(await run(collab, asked, { table: { formula: 'not a formula' } })).toMatch(/doesn’t fit/);
+    expect(await run(collab, asked, { table: { formula: 'not a formula' } })).toMatch(
+      /doesn’t fit/,
+    );
     const rows = asked.table.rows.map((row) =>
       row.id === 'r3' ? { ...row, cells: ['Figs', '*31*'] } : row,
     );
     await run(collab, asked, { table: { rows, formula: '<!-- TBLFM: $2=$2+1 -->' } });
     expect(markdownOf(collab)).toBe(
-      canon('| Item | Qty |\n| --- | ---: |\n| Pears | 3 |\n| **Apples** | 12 |\n| Figs | *31* |\n\n<!-- TBLFM: $2=$2+1 -->\n'),
+      canon(
+        '| Item | Qty |\n| --- | ---: |\n| Pears | 3 |\n| **Apples** | 12 |\n| Figs | *31* |\n\n<!-- TBLFM: $2=$2+1 -->\n',
+      ),
     );
   });
 
@@ -113,9 +120,38 @@ describe('table actions', () => {
     collab.editor.view.dispatch(collab.editor.state.tr.insertText('!'));
     expect(await run(collab, asked, { table: {} })).toMatch(/changed while it worked/);
   });
+
+  it('applies an answer when only the caret moved meanwhile (a palette closing)', async () => {
+    await loadCodec();
+    const collab = open(TABLE);
+    caretIn(collab, 'Pears');
+    const asked = (await actionSnapshot(collab.editor.state, 'table'))!;
+    caretIn(collab, 'Figs');
+    const rows = asked.scope === 'table' ? [...asked.table.rows].reverse() : [];
+    expect(await run(collab, asked, { table: { rows } })).toEqual({});
+    expect(markdownOf(collab)).toContain('| Figs');
+    expect(markdownOf(collab).indexOf('Figs')).toBeLessThan(markdownOf(collab).indexOf('Pears'));
+  });
 });
 
-const LIST = '- Groceries\n  - Apples\n  - Figs\n- Garden\n  - Prune roses\n  - [ ] Order seeds\n- Reading\n';
+describe('running an action', () => {
+  it('puts the caret back when it left the table while the plugin worked', async () => {
+    await loadCodec();
+    const collab = open(`Before\n\n${TABLE}`);
+    caretIn(collab, 'Pears');
+    const problem = await runPluginAction(collab.editor, 'table', (asked) => {
+      // The palette closes and the note's focus lands outside the table.
+      caretIn(collab, 'Before');
+      const rows = asked.scope === 'table' ? [...asked.table.rows].reverse() : [];
+      return Promise.resolve({ table: { rows } });
+    });
+    expect(problem).toBeNull();
+    expect(markdownOf(collab).indexOf('Figs')).toBeLessThan(markdownOf(collab).indexOf('Pears'));
+  });
+});
+
+const LIST =
+  '- Groceries\n  - Apples\n  - Figs\n- Garden\n  - Prune roses\n  - [ ] Order seeds\n- Reading\n';
 
 describe('list actions', () => {
   it('shows the whole outline with depths, ticks and the caret’s item', async () => {
@@ -153,7 +189,9 @@ describe('list actions', () => {
     });
     await run(collab, asked, { list: { items } });
     expect(markdownOf(collab)).toBe(
-      canon('- Garden\n  - Prune roses\n  - [ ] Order seeds\n- Groceries\n  - Apples\n  - Figs\n- Reading\n'),
+      canon(
+        '- Garden\n  - Prune roses\n  - [ ] Order seeds\n- Groceries\n  - Apples\n  - Figs\n- Reading\n',
+      ),
     );
     expect(collab.editor.state.selection.$from.parent.textContent).toBe('Garden');
   });
@@ -196,5 +234,17 @@ describe('selection actions', () => {
     expect(asked).toEqual({ scope: 'selection', selection: { text: 'next friday' } });
     await run(collab, asked, { selection: { text: '**25 Dec**' } });
     expect(markdownOf(collab)).toBe(canon('Due **25 Dec** please\n'));
+  });
+
+  it('inserts the answer at a bare caret, as Insert Today’s Date does', async () => {
+    await loadCodec();
+    const collab = open('Due  please\n');
+    const { state } = collab.editor.view;
+    collab.editor.view.dispatch(state.tr.setSelection(TextSelection.create(state.doc, 5)));
+    expect(actionApplies(collab.editor.state, 'selection')).toBe(true);
+    const asked = (await actionSnapshot(collab.editor.state, 'selection'))!;
+    expect(asked).toEqual({ scope: 'selection', selection: { text: '' } });
+    await run(collab, asked, { selection: { text: '2026-12-17' } });
+    expect(markdownOf(collab)).toBe(canon('Due 2026-12-17 please\n'));
   });
 });

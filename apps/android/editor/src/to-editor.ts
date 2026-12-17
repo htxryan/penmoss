@@ -295,6 +295,14 @@ export type ToEditor =
       readonly noteId: string;
       readonly action: BlockAction;
     }
+  /** A plugin's editor action from the Block menu (PEN-367): its plugin's id and its own id. */
+  | {
+      readonly v: 1;
+      readonly type: 'pluginAction';
+      readonly noteId: string;
+      readonly plugin: string;
+      readonly action: string;
+    }
   /**
    * The note's toggles as this phone last left them (T40 P8, ED8), by
    * `calloutKey`: sent before `open`, so toggles open as they were left.

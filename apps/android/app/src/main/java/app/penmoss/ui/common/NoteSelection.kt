@@ -192,6 +192,30 @@ fun SelectionBar(
                             modifier = Modifier.testTag("selectionRename"),
                         )
                     }
+                    // Set Icon… and Remove Icon while the Icons plugin is on (PEN-371), as the Mac's note menu.
+                    val icons = LocalItemIcons.current
+                    if (one && "note" in icons.targets) {
+                        val note = picked.first()
+                        val has = icons.of("note", note.id) != null
+                        DropdownMenuItem(
+                            text = { Text(if (has) "Change Icon…" else "Set Icon…") },
+                            onClick = trackedClick("item-icon.set") {
+                                more = false
+                                ItemIconRequests.ask("note", note.id, note.title)
+                            },
+                            modifier = Modifier.testTag("selectionSetIcon"),
+                        )
+                        if (has) {
+                            DropdownMenuItem(
+                                text = { Text("Remove Icon") },
+                                onClick = trackedClick("item-icon.remove") {
+                                    more = false
+                                    icons.set("note", note.id, null)
+                                },
+                                modifier = Modifier.testTag("selectionRemoveIcon"),
+                            )
+                        }
+                    }
                     if (one && onDuplicate != null) {
                         DropdownMenuItem(
                             text = { Text(TransferWords.DUPLICATE) },

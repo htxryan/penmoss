@@ -48,6 +48,22 @@
     },
     {
       "v": 1,
+      "type": "blockPlugins",
+      "plugins": [
+        {
+          "pluginId": "app.penmoss.dates",
+          "files": null,
+          "settings": { "format": "iso" }
+        },
+        {
+          "pluginId": "app.penmoss.tables",
+          "files": null
+        }
+      ],
+      "timeZone": "America/Chicago"
+    },
+    {
+      "v": 1,
       "type": "panel",
       "noteId": "01JC0000000000000000000001",
       "panel": "outline"
@@ -301,6 +317,9 @@
     "{\"v\":1,\"type\":\"open\",\"noteId\":\"01JC0000000000000000000001\"}",
     "{\"v\":1,\"type\":\"blockPlugins\",\"plugins\":[{\"pluginId\":\"Bad Id\",\"files\":null}]}",
     "{\"v\":1,\"type\":\"blockPlugins\",\"plugins\":[{\"pluginId\":\"com.example.stamps\",\"files\":\"x\"}]}",
+    "{\"v\":1,\"type\":\"blockPlugins\",\"plugins\":[{\"pluginId\":\"app.penmoss.dates\",\"files\":null,\"settings\":{\"format\":3}}]}",
+    "{\"v\":1,\"type\":\"blockPlugins\",\"plugins\":[{\"pluginId\":\"app.penmoss.dates\",\"files\":null,\"settings\":{\"Format\":\"iso\"}}]}",
+    "{\"v\":1,\"type\":\"blockPlugins\",\"plugins\":[],\"timeZone\":5}",
     "{\"v\": 1, \"type\": \"accessAnswer\", \"noteId\": \"01JC0000000000000000000001\", \"allow\": \"yes\"}",
     "{\"v\": 1, \"type\": \"dataReply\", \"id\": 1.5, \"result\": null, \"error\": null}",
     "{\"v\": 1, \"type\": \"pageGrant\", \"noteId\": \"01JC0000000000000000000001\", \"grant\": 7}"

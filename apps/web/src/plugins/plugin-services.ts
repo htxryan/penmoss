@@ -3,22 +3,20 @@
  * plugins' service frames, their settings on this device, what the editor's suggesters ask them,
  * and running an editor action on the note being edited.
  */
-import type { CollabEditor, EditorSuggester, PluginEditorServices } from '@penmoss/editor';
-import { actionSnapshot, applyActionAnswer, asOwnUndoStep, listItemPos } from '@penmoss/editor';
-import { todayIn } from '@penmoss/core/periodic';
+import type { CollabEditor, PluginEditorServices } from '@penmoss/editor';
+import { runPluginAction } from '@penmoss/editor';
 import { timeZoneOf } from '@penmoss/core/settings';
 import {
-  checkSuggestions,
-  editorContributions,
   parsePluginSettings,
+  pluginClock,
+  serviceSuggesters,
   ServicePool,
   settingValues,
   type ActionManifest,
   type PluginSettings,
   type RegisteredPlugin,
-  type SuggestRequest,
 } from '@penmoss/plugins';
-import { FRAME_ALLOW, FRAME_SANDBOX, startServiceFrame } from '@penmoss/plugins/frame';
+import { mountServiceFrame, startServiceFrame } from '@penmoss/plugins/frame';
 import type { GitSource } from '../sources/git-source';
 import { deviceStorage } from '../shell/device-pref';
 import { showToast } from '../toasts/toasts';
@@ -90,32 +88,6 @@ export const pluginSettings = new PluginSettingsStore();
 
 const pools = new Map<string, ServicePool>();
 
-/** Shows a service's runner, unseen: no one reads or focuses it. */
-function mountHidden(url: string, pluginId: string): () => void {
-  const frame = document.createElement('iframe');
-  frame.className = 'plugin-service-frame';
-  frame.setAttribute('sandbox', FRAME_SANDBOX);
-  frame.setAttribute('allow', FRAME_ALLOW);
-  frame.setAttribute('aria-hidden', 'true');
-  frame.tabIndex = -1;
-  frame.title = 'Plugin service';
-  frame.dataset['testid'] = 'plugin-service-frame';
-  frame.dataset['plugin'] = pluginId;
-  Object.assign(frame.style, {
-    position: 'fixed',
-    width: '1px',
-    height: '1px',
-    left: '-10px',
-    top: '-10px',
-    border: '0',
-    opacity: '0',
-    pointerEvents: 'none',
-  });
-  frame.src = url;
-  document.body.append(frame);
-  return () => frame.remove();
-}
-
 /** The notebook's pool of service frames; plugins turned off stop. */
 function servicePool(source: GitSource): ServicePool {
   let pool = pools.get(source.id);
@@ -139,7 +111,7 @@ function servicePool(source: GitSource): ServicePool {
           settings: () => pluginSettings.valuesOf(plugin),
         });
       },
-      mount: (url, plugin) => mountHidden(url, plugin.manifest.id),
+      mount: (url, plugin) => mountServiceFrame(document, url, plugin.manifest.id),
     });
     plugins.subscribe(() => {
       made.keepOnly(
@@ -158,44 +130,20 @@ function servicePool(source: GitSource): ServicePool {
 }
 
 /** Today and now in the notebook's time zone, as a plugin is told them. */
-function when(source: GitSource): { today: string; now: string; timeZone: string } {
-  const timeZone = timeZoneOf(source.workspace.settings());
-  const now = new Date();
-  const clock = new Intl.DateTimeFormat('en-GB', {
-    timeZone,
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).format(now);
-  return { today: todayIn(timeZone, now).toString(), now: clock, timeZone };
-}
+const clockOf = (source: GitSource) => pluginClock(timeZoneOf(source.workspace.settings()));
 
 /** What the note editor asks: the suggesters of the notebook's plugins that are on. */
 export function editorPluginServices(source: GitSource): PluginEditorServices {
   return {
-    suggesters(): EditorSuggester[] {
+    suggesters: () => {
       const on = plugins.registryFor(source.id).on();
-      return editorContributions(on).suggesters.map(({ plugin, suggester }) => ({
-        key: `${plugin.manifest.id}/${suggester.id}`,
-        title: suggester.title,
-        trigger: suggester.trigger,
-        async suggest(query: string) {
-          const registered = on.find((p) => p.id === plugin.manifest.id)!;
-          const asked: SuggestRequest = {
-            query,
-            ...when(source),
-            settings: pluginSettings.valuesOf(registered),
-          };
-          const answer = await servicePool(source).request(
-            plugin,
-            `suggest:${suggester.id}`,
-            asked,
-          );
-          const checked = checkSuggestions(answer);
-          if (!checked) throw new Error(`${plugin.manifest.name} answered with something wrong`);
-          return checked;
-        },
-      }));
+      return serviceSuggesters(on, {
+        request: (plugin, name, data) => servicePool(source).request(plugin, name, data),
+        asked: (plugin) => ({
+          ...clockOf(source),
+          settings: pluginSettings.valuesOf(on.find((each) => each.id === plugin.manifest.id)!),
+        }),
+      });
     },
     subscribe: plugins.subscribe,
   };
@@ -212,38 +160,20 @@ export async function runEditorAction(
   action: ActionManifest,
   editor: CollabEditor['editor'],
 ): Promise<void> {
-  const name = plugin.manifest.name;
-  const asked = await actionSnapshot(editor.state, action.scope);
-  if (!asked) return;
-  let answer: unknown;
-  try {
-    answer = await servicePool(source).request(plugin, `action:${action.id}`, {
+  const problem = await runPluginAction(editor, action.scope, (asked) =>
+    servicePool(source).request(plugin, `action:${action.id}`, {
       ...asked,
-      ...when(source),
+      ...clockOf(source),
       settings: pluginSettings.valuesOf(plugin),
-    });
-  } catch (error) {
+    }),
+  );
+  if (problem !== null) {
     showToast({
-      text: `${name} couldn’t ${action.title}: ${error instanceof Error ? error.message : String(error)}`,
+      text: `${plugin.manifest.name} couldn’t ${action.title}: ${problem}`,
       tone: 'error',
       testId: 'plugin-action-error',
     });
     return;
   }
-  if (editor.isDestroyed) return;
-  const result = await applyActionAnswer(editor.state, asked, answer);
-  if ('problem' in result) {
-    showToast({ text: `${name}: ${result.problem}`, tone: 'error', testId: 'plugin-action-error' });
-    return;
-  }
-  const tr = result.tr;
-  if (tr) asOwnUndoStep(editor.view, () => editor.view.dispatch(tr.scrollIntoView()));
-  const focus = result.effects.focus;
-  if (focus === null) editor.commands.zoomOut();
-  else if (focus !== undefined) {
-    // The item is found in the note as it is now, after the answer's change.
-    const pos = listItemPos(editor.state, focus);
-    if (pos !== null) editor.commands.zoomIntoItem(pos);
-  }
-  editor.view.focus();
+  if (!editor.isDestroyed) editor.view.focus();
 }

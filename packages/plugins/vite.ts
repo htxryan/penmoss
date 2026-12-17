@@ -46,14 +46,19 @@ function sourceHash(dir: string): string {
   return hash.digest('hex');
 }
 
-/** Builds a plugin that has a build, unless its `app/` is from these sources. */
-function ensureBuilt(dir: string): void {
+/** Whether the plugin has a build (a `build` script). */
+function hasBuild(dir: string): boolean {
   const scripts = (
     JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as {
       scripts?: Record<string, string>;
     }
   ).scripts;
-  if (!scripts?.['build']) return;
+  return Boolean(scripts?.['build']);
+}
+
+/** Builds a plugin that has a build, unless its `app/` is from these sources. */
+function ensureBuilt(dir: string): void {
+  if (!hasBuild(dir)) return;
   const hash = sourceHash(dir);
   const stamp = join(dir, 'app', STAMP);
   if (existsSync(stamp) && readFileSync(stamp, 'utf8') === hash) return;
@@ -69,6 +74,8 @@ function shippedPluginFiles(root = ROOT): Map<string, string> {
     if (!existsSync(join(dir, 'penmoss-plugin.json'))) continue;
     ensureBuilt(dir);
     const app = join(dir, 'app');
+    // A plugin of declarations alone (Icons, PEN-371) has no frame files to ship.
+    if (!existsSync(app) && !hasBuild(dir)) continue;
     if (!existsSync(app)) {
       throw new Error(
         `The ${folder} plugin hasn't been built: run \`pnpm --filter "./plugins/${folder}" build\`.`,

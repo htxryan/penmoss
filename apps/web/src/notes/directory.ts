@@ -27,6 +27,8 @@ export interface DirectoryOptions {
   readonly navigate: (path: string) => void;
   readonly openTab?: (path: string) => void;
   readonly openWindow?: (noteId: string, heading: string | null) => void;
+  /** Opens a day's journal note, made from the template if need be (PEN-367). */
+  readonly openDay?: (date: string, where: OpenWhere) => void;
 }
 
 /** The app path of a note, at a heading when given. */
@@ -150,6 +152,12 @@ export class NoteDirectory implements LinkServices {
     const id = this.options.notes.create(new Date(), { title: clean, focus: false, folderId });
     this.options.register(id, folderId);
     return id;
+  }
+
+  openDay(date: string, where: OpenWhere): boolean {
+    if (!this.options.openDay) return false;
+    this.options.openDay(date, where);
+    return true;
   }
 
   open(noteId: string, heading: string | null, where: OpenWhere = 'here'): void {

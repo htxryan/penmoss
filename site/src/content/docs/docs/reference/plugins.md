@@ -47,6 +47,7 @@ A plugin is a folder: a `penmoss-plugin.json` and the web files it shows.
 | `network`     | The only hosts its frames can load from or send to.                                                          |
 | `blocks`      | Kinds of block in notes ([below](#blocks)).                                                                  |
 | `tools`       | Tools agents get over MCP ([below](#agent-tools)).                                                           |
+| `service`     | With `"api": 2`, a page run unseen that answers the editor ([below](#editor-suggestions-and-actions)).       |
 
 ## Its frames
 
@@ -117,6 +118,47 @@ A block is a picture in a note, linked to its source file; choosing it opens the
 The editor calls `block.open` for `{ source, title, dark, render }` (`source` is null for a new block), then `block.done` with `{ source, picture, alt }` as bytes, or `block.cancel`. It listens for `block.finish`, the app's **Done**.
 
 When an agent makes or changes a block, the apps open the editor hidden, with `render: true`, to draw its picture: call `block.done` as soon as it's drawn.
+
+## Editor suggestions and actions
+
+With `"api": 2`, a plugin's `service` page answers the note editor. It sees only what it is asked about, never the note.
+
+```json
+"service": "service.html",
+"suggesters": [{ "id": "dates", "title": "Dates", "trigger": "@" }],
+"actions": [{ "id": "sort", "title": "Sort Column Ascending", "scope": "table", "key": "Mod-Shift-S" }],
+"settings": [
+  {
+    "id": "format",
+    "title": "Insert Dates As",
+    "type": "select",
+    "options": [{ "id": "iso", "title": "ISO Date" }, { "id": "long", "title": "Long Date" }],
+    "default": "iso"
+  }
+],
+"decorations": { "icons": { "on": ["note", "folder", "tag"] } }
+```
+
+| Field         | What it does                                                                                                                |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `suggesters`  | Typing `trigger` (`@`, `!`, `;`, `~` or `:`) after a space opens a list of what the plugin suggests for the words after it. |
+| `actions`     | Commands while the cursor is in a `table`, a `list` or text (`selection`); `key` is a default shortcut.                     |
+| `settings`    | Shown under the plugin in **Settings → Plugins**, chosen on each device: `select` or `toggle`.                              |
+| `decorations` | Lets people give an icon to notes, folders or tags. The app draws it; the plugin needs no `service`.                        |
+
+In the service page:
+
+| Call                               | What it does                                                                                                                                                           |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `penmoss.editor.onSuggest(id, fn)` | `fn` gets `{ query, today, now, timeZone, settings }` and returns up to 12 `{ title, detail?, insert }`; `insert` is Markdown.                                         |
+| `penmoss.editor.onAction(id, fn)`  | `fn` gets `{ today, now, timeZone, settings }` and the `table`, `list` or `selection` at the cursor, and returns a changed one. Throwing an `Error` shows its message. |
+| `penmoss.settings.get()`           | The plugin's settings on this device.                                                                                                                                  |
+
+| Scope       | It gets                                                                      | It may return                                                                                          |
+| ----------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `table`     | `{ header, align, rows: [{ id, cells }], cursor: { row, column }, formula }` | `{ table }` with rows reordered or cells, `align` and `formula` (the `<!-- TBLFM: … -->` line) changed |
+| `list`      | `{ items: [{ id, depth, text, checked }], cursor }`                          | `{ list: { items } }` reordered or re-nested, and `focus`: an item's id to zoom to, or `null`          |
+| `selection` | `{ text }`, the words selected (empty at a bare cursor)                      | `{ selection: { text } }`, Markdown put in their place                                                 |
 
 ## Agent tools
 

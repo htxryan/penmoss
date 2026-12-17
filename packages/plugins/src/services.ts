@@ -13,6 +13,7 @@ import type {
   SettingManifest,
   SuggesterManifest,
 } from './manifest';
+import { todayIn } from '@penmoss/core/periodic';
 import type { StartedService } from './frame/service';
 
 // ---------------------------------------------------------------------------
@@ -211,4 +212,56 @@ export function iconTargets(
   for (const plugin of on)
     for (const target of plugin.manifest.decorations?.icons.on ?? []) targets.add(target);
   return targets;
+}
+
+// ---------------------------------------------------------------------------
+// What every request tells a plugin, and the editor's suggesters.
+
+/** Today and now in the notebook's time zone, as every request tells a plugin. */
+export function pluginClock(
+  timeZone: string,
+  now: Date = new Date(),
+): { readonly today: string; readonly now: string; readonly timeZone: string } {
+  const time = new Intl.DateTimeFormat('en-GB', {
+    timeZone,
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(now);
+  return { today: todayIn(timeZone, now).toString(), now: time, timeZone };
+}
+
+/** A suggester as the note's editor takes it (`@penmoss/editor`'s `EditorSuggester`). */
+export interface ServiceSuggester {
+  readonly key: string;
+  readonly title: string;
+  readonly trigger: string;
+  suggest(query: string): Promise<readonly PluginSuggestion[]>;
+}
+
+/**
+ * The suggesters of the plugins on now, each asking its plugin's service frame with what was
+ * typed and what the app tells every request (`asked`); a wrong answer rejects, so the editor's
+ * list shows nothing from it.
+ */
+export function serviceSuggesters<Plugin extends ServicePlugin>(
+  on: readonly Plugin[],
+  ask: {
+    request(plugin: Plugin, name: string, data: unknown): Promise<unknown>;
+    asked(plugin: Plugin): Omit<SuggestRequest, 'query'>;
+  },
+): ServiceSuggester[] {
+  return editorContributions(on).suggesters.map(({ plugin, suggester }) => ({
+    key: `${plugin.manifest.id}/${suggester.id}`,
+    title: suggester.title,
+    trigger: suggester.trigger,
+    async suggest(query: string) {
+      const request: SuggestRequest = { ...ask.asked(plugin as Plugin), query };
+      const answer = await ask.request(plugin as Plugin, `suggest:${suggester.id}`, request);
+      const checked = checkSuggestions(answer);
+      if (!checked)
+        throw new Error(`${plugin.manifest.name} answered in a shape Penmoss can’t use`);
+      return checked;
+    },
+  }));
 }

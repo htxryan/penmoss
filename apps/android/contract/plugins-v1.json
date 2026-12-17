@@ -56,6 +56,9 @@
         }
       ],
       "blocks": [],
+      "service": false,
+      "settings": [],
+      "icons": [],
       "inserts": []
     },
     {
@@ -82,6 +85,187 @@
       "network": [],
       "kinds": [],
       "blocks": ["excalidraw"],
+      "service": false,
+      "settings": [],
+      "icons": [],
+      "inserts": []
+    },
+    {
+      "id": "app.penmoss.dates",
+      "name": "Natural Language Dates",
+      "version": "1.0.0",
+      "author": "Penmoss",
+      "description": "Type @ and a day, like @tomorrow or @next fri, to put that date in a note.",
+      "shipped": true,
+      "folder": null,
+      "origin": null,
+      "status": "on",
+      "adds": "Dates suggestions, 3 editor actions",
+      "asks": [],
+      "addRows": [
+        {
+          "icon": "pencil",
+          "name": "Dates Suggestions",
+          "detail": "In a note, as you type @"
+        },
+        {
+          "icon": "command",
+          "name": "Convert Selection to Date",
+          "detail": "In the command palette, with text selected"
+        },
+        {
+          "icon": "command",
+          "name": "Insert Today’s Date",
+          "detail": "In the command palette, with text selected"
+        },
+        {
+          "icon": "command",
+          "name": "Insert Current Time",
+          "detail": "In the command palette, with text selected"
+        }
+      ],
+      "askRows": [],
+      "permissions": [],
+      "network": [],
+      "kinds": [],
+      "blocks": [],
+      "service": true,
+      "settings": [
+        {
+          "id": "format",
+          "title": "Insert Dates As",
+          "help": "What a date puts in the note.",
+          "type": "select",
+          "options": [
+            {
+              "id": "link",
+              "title": "Link to Journal"
+            },
+            {
+              "id": "iso",
+              "title": "ISO Date"
+            },
+            {
+              "id": "long",
+              "title": "Long Date"
+            }
+          ],
+          "default": "link"
+        }
+      ],
+      "icons": [],
+      "inserts": []
+    },
+    {
+      "id": "app.penmoss.icons",
+      "name": "Icons",
+      "version": "1.0.0",
+      "author": "Penmoss",
+      "description": "Give notes, folders and tags an icon of their own, shown wherever they’re named.",
+      "shipped": true,
+      "folder": null,
+      "origin": null,
+      "status": "on",
+      "adds": "Icons on notes, folders and tags",
+      "asks": [],
+      "addRows": [
+        {
+          "icon": "star",
+          "name": "Icons",
+          "detail": "Set Icon… on notes, folders and tags"
+        }
+      ],
+      "askRows": [],
+      "permissions": [],
+      "network": [],
+      "kinds": [],
+      "blocks": [],
+      "service": false,
+      "settings": [],
+      "icons": ["note", "folder", "tag"],
+      "inserts": []
+    },
+    {
+      "id": "app.penmoss.tables",
+      "name": "Advanced Tables",
+      "version": "1.0.0",
+      "author": "Penmoss",
+      "description": "Sort a table by a column, and fill its cells from formulas written as Advanced Tables writes them.",
+      "shipped": true,
+      "folder": null,
+      "origin": null,
+      "status": "on",
+      "adds": "3 editor actions",
+      "asks": [],
+      "addRows": [
+        {
+          "icon": "columns",
+          "name": "Sort Column Ascending",
+          "detail": "In the command palette, in a table"
+        },
+        {
+          "icon": "columns",
+          "name": "Sort Column Descending",
+          "detail": "In the command palette, in a table"
+        },
+        {
+          "icon": "columns",
+          "name": "Evaluate Formulas",
+          "detail": "In the command palette, in a table"
+        }
+      ],
+      "askRows": [],
+      "permissions": [],
+      "network": [],
+      "kinds": [],
+      "blocks": [],
+      "service": true,
+      "settings": [],
+      "icons": [],
+      "inserts": []
+    },
+    {
+      "id": "app.penmoss.outliner",
+      "name": "Outliner",
+      "version": "1.0.0",
+      "author": "Penmoss",
+      "description": "Move a list item with the items under it, and zoom into one item to work on it alone.",
+      "shipped": true,
+      "folder": null,
+      "origin": null,
+      "status": "on",
+      "adds": "4 editor actions",
+      "asks": [],
+      "addRows": [
+        {
+          "icon": "list",
+          "name": "Move Item Up",
+          "detail": "In the command palette, in a list"
+        },
+        {
+          "icon": "list",
+          "name": "Move Item Down",
+          "detail": "In the command palette, in a list"
+        },
+        {
+          "icon": "list",
+          "name": "Zoom In to Item",
+          "detail": "In the command palette, in a list"
+        },
+        {
+          "icon": "list",
+          "name": "Zoom Out to Whole Note",
+          "detail": "In the command palette, in a list"
+        }
+      ],
+      "askRows": [],
+      "permissions": [],
+      "network": [],
+      "kinds": [],
+      "blocks": [],
+      "service": true,
+      "settings": [],
+      "icons": [],
       "inserts": []
     },
     {
@@ -130,6 +314,9 @@
         }
       ],
       "blocks": [],
+      "service": false,
+      "settings": [],
+      "icons": [],
       "inserts": []
     }
   ],
@@ -140,7 +327,7 @@
         "id: must be a non-empty string",
         "name: must be a non-empty string",
         "version: must be a non-empty string",
-        "api: must be the plugin API version, 1",
+        "api: must be the plugin API version, 1 to 2",
         "description: must be a non-empty string",
         "author: must be a non-empty string"
       ]

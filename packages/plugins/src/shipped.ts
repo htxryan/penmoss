@@ -5,6 +5,10 @@
  */
 import pages from '@penmoss/plugin-pages/manifest' with { type: 'json' };
 import excalidraw from '@penmoss/plugin-excalidraw/manifest' with { type: 'json' };
+import dates from '@penmoss/plugin-dates/manifest' with { type: 'json' };
+import icons from '@penmoss/plugin-icons/manifest' with { type: 'json' };
+import tables from '@penmoss/plugin-tables/manifest' with { type: 'json' };
+import outliner from '@penmoss/plugin-outliner/manifest' with { type: 'json' };
 import { PAGE_TEMPLATES } from '@penmoss/plugin-pages/templates';
 import { parseManifest, describeProblems, type Manifest } from './manifest';
 
@@ -16,7 +20,15 @@ function shipped(json: unknown): Manifest {
 }
 
 /** Every shipped plugin, in the order Settings lists them. */
-export const SHIPPED: readonly Manifest[] = [shipped(pages), shipped(excalidraw)];
+export const SHIPPED: readonly Manifest[] = [
+  shipped(pages),
+  shipped(excalidraw),
+  // Features Obsidian gets from community plugins (PEN-367, PEN-371, PEN-364, PEN-361).
+  shipped(dates),
+  shipped(icons),
+  shipped(tables),
+  shipped(outliner),
+];
 
 /** Pages' id (PEN-297). */
 export const PAGES_ID = 'app.penmoss.pages';
@@ -28,6 +40,10 @@ export const EXCALIDRAW_ID = 'app.penmoss.excalidraw';
 export const SHIPPED_FOLDERS: Readonly<Record<string, string>> = {
   [PAGES_ID]: 'pages',
   [EXCALIDRAW_ID]: 'excalidraw',
+  'app.penmoss.dates': 'dates',
+  'app.penmoss.icons': 'icons',
+  'app.penmoss.tables': 'tables',
+  'app.penmoss.outliner': 'outliner',
 };
 
 /** A start for a new item of a shipped kind: its name and first files. */

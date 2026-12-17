@@ -347,6 +347,7 @@ internal fun rememberNoteScreenState(
     onPeriodicMade: (String) -> Unit,
     heading: String?,
     onOpenNoteAt: (String, String?) -> Unit,
+    onOpenDay: (String) -> Unit = {},
 ): NoteScreenState {
     val channel = remember(noteId) { EditorWebView.Channel() }
     // The controller, the page's services and its files work on the notebook's process scope: the
@@ -374,6 +375,7 @@ internal fun rememberNoteScreenState(
             files = graph.attachments,
             webPictures = graph.device.webPictures::mode,
             onOpenAt = onOpenNoteAt,
+            onOpenDay = onOpenDay,
             heading = heading,
             // Send to… (T60, A1078): the notebook syncs at once, no push delay.
             onCommentSent = graph::syncNotebookNow,

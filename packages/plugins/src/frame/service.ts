@@ -7,6 +7,7 @@
 import type { StartedFrame } from '@penmoss/plugin-runner/host';
 import { FrameError } from '@penmoss/plugin-runner/host';
 import type { PluginGrant } from '../state';
+import { FRAME_ALLOW, FRAME_SANDBOX } from './attributes';
 import type { FramePlatform } from './page-frames';
 
 /** Where a frame's files come from: a notebook plugin's bundle, or a shipped plugin's folder. */
@@ -135,4 +136,33 @@ export async function startServiceFrame(
       undo();
     },
   };
+}
+
+/**
+ * Shows a service's runner in `document`, unseen: a 1px frame off screen that no one reads or
+ * focuses, sandboxed as every plugin frame is. Returns how to take it away.
+ */
+export function mountServiceFrame(document: Document, url: string, pluginId: string): () => void {
+  const frame = document.createElement('iframe');
+  frame.className = 'plugin-service-frame';
+  frame.setAttribute('sandbox', FRAME_SANDBOX);
+  frame.setAttribute('allow', FRAME_ALLOW);
+  frame.setAttribute('aria-hidden', 'true');
+  frame.tabIndex = -1;
+  frame.title = 'Plugin service';
+  frame.dataset['testid'] = 'plugin-service-frame';
+  frame.dataset['plugin'] = pluginId;
+  Object.assign(frame.style, {
+    position: 'fixed',
+    width: '1px',
+    height: '1px',
+    left: '-10px',
+    top: '-10px',
+    border: '0',
+    opacity: '0',
+    pointerEvents: 'none',
+  });
+  frame.src = url;
+  document.body.append(frame);
+  return () => frame.remove();
 }

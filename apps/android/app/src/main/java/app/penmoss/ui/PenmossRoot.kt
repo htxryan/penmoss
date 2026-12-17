@@ -77,7 +77,10 @@ fun PenmossRoot(graph: NotebookGraph, deepLinks: DeepLinkInbox = DeepLinkInbox()
             LocalNoteSelection provides selection,
             app.penmoss.ui.common.LocalKeyConflicts provides conflictingKeys.toSet(),
             app.penmoss.ui.bases.LocalGuidedNewBase provides settings.settings.guidedNewBase,
-        ) { Screens(graph, deepLinks) }
+        ) {
+            // Icons on notes, folders and tags while the Icons plugin is on (PEN-371).
+            app.penmoss.ui.common.ItemIconsHost(graph) { Screens(graph, deepLinks) }
+        }
     }
 }
 

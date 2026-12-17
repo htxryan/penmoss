@@ -95,6 +95,9 @@ function fileEntries(value: unknown): FileEntry[] | null {
 }
 
 /** A request's tag (T40 P9): the app's own short id. */
+/** A plugin's id and an action's, as their manifest allows them (packages/plugins). */
+const PLUGIN_ID = /^[a-z0-9][a-z0-9.-]{0,99}$/;
+const ACTION_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const REQUEST_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 /** More commands than the registry will ever have: a `keys` message past it is refused. */
@@ -409,6 +412,12 @@ export function parseToEditor(raw: string): ToEditor | null {
       const { action } = value;
       if (!BLOCK_ACTIONS.includes(action as BlockAction)) return null;
       return { v: 1, type: 'block', noteId, action: action as BlockAction };
+    }
+    case 'pluginAction': {
+      const { plugin, action } = value;
+      if (!isString(plugin) || !PLUGIN_ID.test(plugin)) return null;
+      if (!isString(action) || !ACTION_ID.test(action)) return null;
+      return { v: 1, type: 'pluginAction', noteId, plugin, action };
     }
     case 'folds': {
       const folds = foldsOf(value['folds']);

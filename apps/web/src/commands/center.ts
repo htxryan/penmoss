@@ -305,6 +305,11 @@ export class CommandCenter {
   available(id: string): boolean {
     const definition = this.definitions.get(id);
     if (!definition || definition.pending) return false;
+    if (definition.scope === 'editor' && !this.editorCommands.has(id)) {
+      // A plugin's action (PEN-364, PEN-361): the editor's, run by its own handler.
+      const handler = this.handlerOf(id);
+      return this.active !== null && handler !== undefined && (handler.enabled?.() ?? true);
+    }
     if (definition.scope === 'editor') {
       const command = this.editorCommands.get(id);
       if (!command || !this.active) return false;
@@ -355,7 +360,7 @@ export class CommandCenter {
 
   private execute(id: string, context: RunContext): boolean {
     const definition = this.definitions.get(id)!;
-    if (definition.scope === 'editor') {
+    if (definition.scope === 'editor' && this.editorCommands.has(id)) {
       const command = this.editorCommands.get(id)!;
       const active = this.active!;
       return command.run({

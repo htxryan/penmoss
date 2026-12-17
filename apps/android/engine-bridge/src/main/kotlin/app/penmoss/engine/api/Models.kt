@@ -441,7 +441,30 @@ data class PluginSummary(
     /** Turn On…'s rows (PEN-331): what it adds, and what it may reach. */
     val addRows: List<TurnOnRow> = emptyList(),
     val askRows: List<TurnOnRow> = emptyList(),
+    /** Its suggesters and editor actions run in a frame of its own (API 2, PEN-367). */
+    val service: Boolean = false,
+    /** Its own settings (API 2), chosen on each device and never in the notebook (A1810). */
+    val settings: List<PluginSettingSummary> = emptyList(),
+    /** What it lets you give an icon (PEN-371): `note`, `folder` or `tag`. */
+    val icons: List<String> = emptyList(),
 )
+
+/** One of a plugin's settings (API 2): a choice of options, or a toggle, with its default. */
+@Serializable
+data class PluginSettingSummary(
+    val id: String,
+    val title: String,
+    val help: String? = null,
+    /** `select` or `toggle`. */
+    val type: String,
+    val options: List<PluginSettingOption> = emptyList(),
+    /** An option's id for a select, true or false for a toggle. */
+    val default: JsonPrimitive,
+)
+
+/** One option of a plugin's select setting. */
+@Serializable
+data class PluginSettingOption(val id: String, val title: String)
 
 /** One row of Turn On… (PEN-331): an icon's name, what it is, and where it shows or what it reaches. */
 @Serializable

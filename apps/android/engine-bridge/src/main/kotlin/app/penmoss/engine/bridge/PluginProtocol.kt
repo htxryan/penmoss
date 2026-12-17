@@ -39,10 +39,12 @@ sealed interface ToPlugin {
     data class View(val noteId: String, val view: String) : ToPlugin
 
     /**
-     * The plugins with blocks that are on here (PEN-296 T10), for the note's editor page: a
-     * notebook plugin's files as the engine page read them, null for a shipped one's.
+     * The plugins with blocks or a service frame that are on here (PEN-296 T10; API 2, PEN-367),
+     * for the note's editor page: a notebook plugin's files as the engine page read them, null
+     * for a shipped one's, and each one's settings; and the notebook's time zone, in which a
+     * plugin is told today.
      */
-    data class BlockPlugins(val plugins: List<BlockPlugin>) : ToPlugin
+    data class BlockPlugins(val plugins: List<BlockPlugin>, val timeZone: String? = null) : ToPlugin
 
     /**
      * A page's grant on this phone (PEN-297 T7), sent before [Plugin]: the JSON the page wrote
@@ -81,8 +83,11 @@ sealed interface ToPlugin {
 /** One thing a page asks (PEN-297 T7): a permission, or `host:<name>` for a site; on or off here. */
 data class PageAccessEntry(val id: String, val label: String, val host: Boolean, val on: Boolean)
 
-/** A plugin whose blocks the note's editor page offers, and a notebook plugin's files. */
-data class BlockPlugin(val pluginId: String, val files: JsonArray?)
+/**
+ * A plugin whose blocks or editor services the note's page offers, a notebook plugin's files,
+ * and its settings on this phone (API 2), each a string or a boolean by id.
+ */
+data class BlockPlugin(val pluginId: String, val files: JsonArray?, val settings: Map<String, JsonPrimitive> = emptyMap())
 
 /** A plugin's panel for its kind, as the page lists it. */
 data class PluginPanel(val id: String, val title: String)
@@ -229,9 +234,11 @@ object PluginProtocol {
                         addJsonObject {
                             put("pluginId", plugin.pluginId)
                             put("files", plugin.files ?: JsonNull)
+                            if (plugin.settings.isNotEmpty()) put("settings", JsonObject(plugin.settings))
                         }
                     }
                 }
+                message.timeZone?.let { put("timeZone", it) }
             }
         }
     }.toString()
@@ -450,7 +457,16 @@ object PluginProtocol {
                                 is JsonArray -> raw.takeIf { files(it) } ?: return null
                                 else -> return null
                             },
+                            when (val raw = item["settings"]) {
+                                null -> emptyMap()
+                                is JsonObject -> pluginSettings(raw) ?: return null
+                                else -> return null
+                            },
                         )
+                    },
+                    when (val zone = value["timeZone"]) {
+                        null -> null
+                        else -> (zone as? JsonPrimitive)?.takeIf { it.isString && it.content.length <= 64 }?.content ?: return null
                     },
                 )
             }
@@ -517,6 +533,23 @@ object PluginProtocol {
     }
 
     /** A bundle as the engine page wrote it: each a path and its bytes as base64, within the limits. */
+    /** A plugin's settings as the page reads them (API 2): at most 50, each a string or a boolean. */
+    private fun pluginSettings(value: JsonObject): Map<String, JsonPrimitive>? {
+        if (value.size > 50) return null
+        return value.mapValues { (key, raw) ->
+            if (key.length > 64 || !SETTING_ID.matches(key)) return null
+            val primitive = raw as? JsonPrimitive ?: return null
+            when {
+                primitive is JsonNull -> return null
+                primitive.isString -> primitive.takeIf { it.content.length <= 200 } ?: return null
+                primitive.booleanOrNull != null -> primitive
+                else -> return null
+            }
+        }
+    }
+
+    private val SETTING_ID = Regex("^[a-z0-9]+(?:-[a-z0-9]+)*$")
+
     fun files(value: JsonArray): Boolean {
         if (value.size > MAX_FILES) return false
         var size = 0L

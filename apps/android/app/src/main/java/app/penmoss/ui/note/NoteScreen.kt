@@ -136,7 +136,7 @@ fun NoteRoute(
      */
     onLocalGraph: () -> Unit = {},
 ) {
-    val note = rememberNoteScreenState(graph, noteId, onOpenNote, onOpenTag, create, onMade, focusTitle, periodic, onPeriodicMade, heading, onOpenNoteAt)
+    val note = rememberNoteScreenState(graph, noteId, onOpenNote, onOpenTag, create, onMade, focusTitle, periodic, onPeriodicMade, heading, onOpenNoteAt, onOpenDay = { day -> onOpenPeriodic(PeriodKind.DAILY, day) })
     // Its panel open or closed, in the layout usage analytics records (PEN-174).
     app.penmoss.analytics.TrackNotePanel(note.panel != null)
     val controller = note.controller
@@ -466,6 +466,7 @@ fun NoteRoute(
                     onAttach = note.pickFiles,
                     onInsert = { note.sheet = BlockPurpose.INSERT },
                     onBlock = tools::block,
+                    onPluginAction = tools::pluginAction,
                     onTurnInto = { note.sheet = BlockPurpose.TURN_INTO },
                     symbols = note.symbols,
                     onSymbol = controller::toggleSymbol,

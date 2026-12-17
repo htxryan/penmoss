@@ -251,6 +251,9 @@ export class EditorHost extends HostNoteActions {
       case 'block':
         this.blockAction(message.noteId, message.action);
         return;
+      case 'pluginAction':
+        this.pluginAction(message.noteId, message.plugin, message.action);
+        return;
       case 'folds':
         this.folds = { noteId: message.noteId, folds: { ...message.folds } };
         return;
