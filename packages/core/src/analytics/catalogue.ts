@@ -1550,6 +1550,8 @@ export const CLICK_NAMES: readonly string[] = [
   'editor.lightbox.close',
   // A plugin's @ suggestion picked (PEN-367), and the zoomed item's Whole Note crumb (PEN-361).
   'editor.plugin-suggest.pick',
+  // A plugin's action from Android's Block menu (PEN-364, PEN-361).
+  'editor.block.plugin-action',
   'editor.zoom.out',
   'editor.lightbox.previous',
   'editor.lightbox.next',

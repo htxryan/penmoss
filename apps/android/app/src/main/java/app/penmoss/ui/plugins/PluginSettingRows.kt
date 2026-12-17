@@ -124,7 +124,7 @@ internal fun PluginSettingRows(plugin: PluginSummary) {
                         DropdownMenuItem(
                             text = { Text(option.title) },
                             leadingIcon = { RadioButton(selected = option.id == current?.id, onClick = null) },
-                            onClick = {
+                            onClick = trackedClick("settings.plugins.setting") {
                                 open = false
                                 DevicePluginSettings.set(context, plugin.id, setting.id, JsonPrimitive(option.id))
                             },

@@ -339,7 +339,7 @@ internal fun BlockMenuButton(
             BlockMenuItem("Delete Block", "blockDelete", true, close, event = "editor.block.delete") { onAction(BlockAction.DELETE) }
             if (state.actions.isNotEmpty()) HorizontalDivider()
             for (offer in state.actions) {
-                BlockMenuItem(offer.title, "pluginAction-${offer.plugin}-${offer.id}", true, close, event = "plugin.command") { onPluginAction(offer) }
+                BlockMenuItem(offer.title, "pluginAction-${offer.plugin}-${offer.id}", true, close, event = "editor.block.plugin-action") { onPluginAction(offer) }
             }
         }
     }

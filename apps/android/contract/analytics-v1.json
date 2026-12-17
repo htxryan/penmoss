@@ -1816,6 +1816,7 @@
       "editor.lightbox.full-screen",
       "editor.lightbox.close",
       "editor.plugin-suggest.pick",
+      "editor.block.plugin-action",
       "editor.zoom.out",
       "editor.lightbox.previous",
       "editor.lightbox.next",
