@@ -63,6 +63,8 @@ import { keyLinkExtension } from './extensions/key-link';
 import { AgentHighlight } from './extensions/agent-highlight';
 import { Comments } from './extensions/comments';
 import { RawInline, RawMarkdown } from './extensions/raw-markdown';
+import { FootnoteDefinition, FootnoteReference, InlineFootnote } from './extensions/footnotes';
+import { CommentBlock, HiddenComment } from './extensions/hidden-comment';
 import { FocusSelection } from './extensions/focus-selection';
 import { fixedSymbols, LineSymbols, type SymbolSource } from './extensions/line-symbols';
 import { PluginSuggest, type PluginEditorServices } from './extensions/plugin-suggest';
@@ -115,6 +117,11 @@ export const NOTE_NODES = [
   'attachment',
   'rawMarkdown',
   'rawInline',
+  'footnoteReference',
+  'footnoteDefinition',
+  'inlineFootnote',
+  'hiddenComment',
+  'commentBlock',
 ] as const satisfies readonly NodeName[];
 
 export const NOTE_MARKS = [
@@ -393,6 +400,12 @@ export function noteExtensions(options: NoteExtensionsOptions = {}): AnyExtensio
     // Markdown kept as written (A157): agents, imports and old versions can hold it.
     alignNode(RawMarkdown, 'rawMarkdown'),
     alignNode(RawInline, 'rawInline'),
+    // PEN-362: footnotes, numbered as they are drawn. PEN-366: hidden comments.
+    alignNode(FootnoteReference, 'footnoteReference'),
+    alignNode(InlineFootnote, 'inlineFootnote'),
+    alignNode(FootnoteDefinition, 'footnoteDefinition'),
+    alignNode(HiddenComment, 'hiddenComment'),
+    alignNode(CommentBlock, 'commentBlock'),
     LinkShortcut,
     BlockMove,
     SlashMenuExtension.configure({

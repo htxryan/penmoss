@@ -235,6 +235,11 @@ export const COMMAND_NAMES: readonly string[] = [
   'editor.insert.image',
   'editor.insert.file',
   'editor.insert.symbol',
+  // PEN-362, PEN-366: footnotes and hidden comments.
+  'editor.insert.footnote',
+  'editor.insert.hiddenComment',
+  'editor.hiddenComment',
+  'editor.footnote',
   // PEN-137: Settings → Privacy.
   'app.privacy',
   // Add Heading to Quick Access (PEN-370).
@@ -1662,6 +1667,12 @@ export const CLICK_NAMES: readonly string[] = [
   'editor.math.edit',
   'editor.math.use-mine',
   'editor.math.keep-theirs',
+  // PEN-362, PEN-366: a footnote followed, its way back, inline ones and comments edited.
+  'editor.footnote.open',
+  'editor.footnote.back',
+  'editor.footnote.edit',
+  'editor.footnote-menu.pick',
+  'editor.hidden-comment.edit',
   'editor.mermaid.edit',
   'editor.mermaid.toggle',
   'editor.drawing.edit',

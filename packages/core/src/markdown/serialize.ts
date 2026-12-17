@@ -540,7 +540,7 @@ function holdsComment(children: readonly PhrasingContent[]): boolean {
   return children.some(
     (child) =>
       child.type === 'hiddenComment' ||
-      ('children' in child && holdsComment(child.children as PhrasingContent[])),
+      ('children' in child && holdsComment(child.children)),
   );
 }
 
@@ -549,14 +549,14 @@ function flagPercent(children: readonly PhrasingContent[]): void {
     if (child.type === 'text' && child.value.includes('%')) {
       child.data = { ...child.data, [ESCAPE_PERCENT]: true };
     } else if ('children' in child) {
-      flagPercent(child.children as PhrasingContent[]);
+      flagPercent(child.children);
     }
   }
 }
 
 function escapeCaretBeforeLinks(children: PhrasingContent[]): void {
   children.forEach((child, index) => {
-    if ('children' in child) escapeCaretBeforeLinks(child.children as PhrasingContent[]);
+    if ('children' in child) escapeCaretBeforeLinks(child.children);
     const next = children[index + 1];
     if (child.type === 'text' && next && OPENS_WITH_BRACKET.has(next.type)) {
       if (child.value.endsWith('^')) child.data = { ...child.data, [ESCAPE_CARET]: true };

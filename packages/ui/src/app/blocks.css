@@ -1641,3 +1641,159 @@
   padding: 0.5rem;
   color: var(--pm-muted);
 }
+
+/*
+ * Hidden comments (PEN-366): `%%…%%`, muted between faint markers while editing, never shown
+ * in an embed or a link's preview. A block comment edits like code under its label.
+ */
+.pm-hidden-comment-face {
+  color: var(--pm-muted);
+  font-style: italic;
+  cursor: text;
+  white-space: pre-wrap;
+}
+
+.pm-hidden-comment-face::before,
+.pm-hidden-comment-face::after {
+  content: '%%';
+  padding: 0 0.1em;
+  font-family: var(--pm-mono);
+  font-size: 0.8em;
+  font-style: normal;
+  opacity: 0.6;
+}
+
+.pm-hidden-comment.ProseMirror-selectednode .pm-hidden-comment-face,
+.pm-hidden-comment-face:hover {
+  background: var(--pm-hover);
+}
+
+.pm-hidden-comment.ProseMirror-selectednode {
+  outline: 2px solid var(--pm-focus);
+}
+
+.note-body pre.pm-comment-block {
+  border-left: 2px solid var(--pm-border);
+  background: transparent;
+  color: var(--pm-muted);
+  white-space: pre-wrap;
+}
+
+.note-body pre.pm-comment-block::before {
+  content: 'Hidden Comment';
+  display: block;
+  margin-bottom: 0.3rem;
+  font-family: var(--pm-font);
+  font-size: var(--pm-text-meta);
+  user-select: none;
+}
+
+.pm-embed-content [data-hidden-comment],
+.pm-embed-content [data-comment-block] {
+  display: none;
+}
+
+/* A field that edits an inline atom's text in place: a hidden comment, an inline footnote. */
+.pm-inline-text-field {
+  padding: 0.1rem 0.35rem;
+  border: 1px solid var(--pm-border);
+  border-radius: 0;
+  background: var(--pm-raised);
+  color: var(--pm-fg);
+  font: inherit;
+  font-size: var(--pm-text-code);
+  font-style: normal;
+  line-height: normal;
+}
+
+/*
+ * Footnotes (PEN-362): references are numbers, raised, in the link colour; one with no
+ * definition shows as written, dashed. Definitions carry their number and ↩ in a gutter.
+ */
+.pm-footnote-ref,
+.pm-inline-footnote-face {
+  padding: 0 0.1em;
+  color: var(--pm-link);
+  font-size: 0.75em;
+  font-weight: var(--pm-weight-medium);
+  line-height: 0;
+  vertical-align: super;
+  cursor: pointer;
+}
+
+.pm-inline-footnote {
+  vertical-align: baseline;
+}
+
+.pm-footnote-ref:hover,
+.pm-inline-footnote-face:hover,
+.pm-inline-footnote.ProseMirror-selectednode .pm-inline-footnote-face,
+.ProseMirror-selectednode.pm-footnote-ref {
+  background: var(--pm-hover);
+}
+
+.pm-footnote-ref[data-state='missing'] {
+  border-bottom: 1px dashed var(--pm-muted);
+  color: var(--pm-muted);
+}
+
+.note-body .pm-footnote-target {
+  animation: pm-heading-target 2s ease-out;
+}
+
+.note-body .pm-footnote-def {
+  display: flex;
+  gap: 0.5rem;
+  align-items: baseline;
+  font-size: 0.9em;
+}
+
+.note-body .pm-footnote-def + .pm-footnote-def {
+  margin-top: 0;
+}
+
+.pm-footnote-gutter {
+  display: inline-flex;
+  flex: none;
+  gap: 0.15rem;
+  align-items: baseline;
+  min-width: 2rem;
+  color: var(--pm-muted);
+  user-select: none;
+}
+
+.pm-footnote-def[data-state='unused'] .pm-footnote-number {
+  font-family: var(--pm-mono);
+  font-size: var(--pm-text-meta);
+}
+
+.pm-footnote-back {
+  padding: 0 0.2rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--pm-link);
+  font: inherit;
+  cursor: pointer;
+}
+
+.pm-footnote-back:hover {
+  background: var(--pm-hover);
+}
+
+.pm-footnote-back:focus-visible {
+  outline: 2px solid var(--pm-focus);
+}
+
+.pm-footnote-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.pm-footnote-text > :first-child {
+  margin-top: 0;
+}
+
+.pm-footnote-text > :last-child {
+  margin-bottom: 0;
+}

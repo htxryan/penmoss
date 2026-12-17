@@ -92,17 +92,64 @@
       "high-contrast",
       "custom"
     ],
-    "theme.mode": ["light", "dark", "system"],
-    "font.interface": ["theme", "system", "serif", "rounded", "humanist", "mono", "custom"],
-    "font.note": ["theme", "system", "serif", "rounded", "humanist", "mono", "custom"],
-    "tooltip.delay": ["never"],
-    "capture.destination": ["daily", "inbox"],
-    "ai.description": ["on", "off"],
-    "ai.description.when": ["pause", "sync"],
-    "ai.description.model": ["claude-haiku-5-5", "claude-sonnet-5-5", "haiku", "sonnet"],
-    "ai.provider": ["none", "anthropic", "claude-code"],
-    "updates.channel": ["stable", "alpha"],
-    "pictures.fromWeb": ["on", "wifi", "off"]
+    "theme.mode": [
+      "light",
+      "dark",
+      "system"
+    ],
+    "font.interface": [
+      "theme",
+      "system",
+      "serif",
+      "rounded",
+      "humanist",
+      "mono",
+      "custom"
+    ],
+    "font.note": [
+      "theme",
+      "system",
+      "serif",
+      "rounded",
+      "humanist",
+      "mono",
+      "custom"
+    ],
+    "tooltip.delay": [
+      "never"
+    ],
+    "capture.destination": [
+      "daily",
+      "inbox"
+    ],
+    "ai.description": [
+      "on",
+      "off"
+    ],
+    "ai.description.when": [
+      "pause",
+      "sync"
+    ],
+    "ai.description.model": [
+      "claude-haiku-5-5",
+      "claude-sonnet-5-5",
+      "haiku",
+      "sonnet"
+    ],
+    "ai.provider": [
+      "none",
+      "anthropic",
+      "claude-code"
+    ],
+    "updates.channel": [
+      "stable",
+      "alpha"
+    ],
+    "pictures.fromWeb": [
+      "on",
+      "wifi",
+      "off"
+    ]
   },
   "props": {
     "app": {
@@ -136,7 +183,16 @@
     "command": {
       "source": {
         "type": "enum",
-        "values": ["key", "palette", "button", "menu", "tray", "hotkey", "editor", "other"]
+        "values": [
+          "key",
+          "palette",
+          "button",
+          "menu",
+          "tray",
+          "hotkey",
+          "editor",
+          "other"
+        ]
       },
       "keys": {
         "type": "keys"
@@ -156,7 +212,11 @@
     "dialog": {
       "action": {
         "type": "enum",
-        "values": ["open", "done", "cancel"]
+        "values": [
+          "open",
+          "done",
+          "cancel"
+        ]
       },
       "open": {
         "type": "duration"
@@ -165,13 +225,20 @@
     "click": {
       "state": {
         "type": "enum",
-        "values": ["on", "off"]
+        "values": [
+          "on",
+          "off"
+        ]
       }
     },
     "menu": {
       "source": {
         "type": "enum",
-        "values": ["menubar", "tray", "context"]
+        "values": [
+          "menubar",
+          "tray",
+          "context"
+        ]
       }
     },
     "setting": {
@@ -180,27 +247,49 @@
       },
       "changed": {
         "type": "enum",
-        "values": [true]
+        "values": [
+          true
+        ]
       }
     },
     "firstrun": {
       "result": {
         "type": "enum",
-        "values": ["done", "back", "failed"]
+        "values": [
+          "done",
+          "back",
+          "failed"
+        ]
       },
       "error": {
         "type": "enum",
-        "values": ["offline", "auth", "notFound", "conflict", "gitMissing", "refused", "other"]
+        "values": [
+          "offline",
+          "auth",
+          "notFound",
+          "conflict",
+          "gitMissing",
+          "refused",
+          "other"
+        ]
       }
     },
     "feedback": {
       "type": {
         "type": "enum",
-        "values": ["bug", "feature"]
+        "values": [
+          "bug",
+          "feature"
+        ]
       },
       "priority": {
         "type": "enum",
-        "values": [1, 2, 3, 4]
+        "values": [
+          1,
+          2,
+          3,
+          4
+        ]
       },
       "screenshots": {
         "type": "count"
@@ -215,7 +304,12 @@
     "sync": {
       "result": {
         "type": "enum",
-        "values": ["ok", "conflict", "offline", "failed"]
+        "values": [
+          "ok",
+          "conflict",
+          "offline",
+          "failed"
+        ]
       },
       "took": {
         "type": "duration"
@@ -230,7 +324,16 @@
       },
       "exit": {
         "type": "enum",
-        "values": ["OK", "ERROR", "USAGE", "AUTH", "NOT_FOUND", "CONFLICT", "AMBIGUOUS", "REFUSED"]
+        "values": [
+          "OK",
+          "ERROR",
+          "USAGE",
+          "AUTH",
+          "NOT_FOUND",
+          "CONFLICT",
+          "AMBIGUOUS",
+          "REFUSED"
+        ]
       },
       "took": {
         "type": "duration"
@@ -260,7 +363,13 @@
       },
       "result": {
         "type": "enum",
-        "values": ["ok", "invalid", "notFound", "conflict", "failed"]
+        "values": [
+          "ok",
+          "invalid",
+          "notFound",
+          "conflict",
+          "failed"
+        ]
       },
       "took": {
         "type": "duration"
@@ -275,7 +384,14 @@
     "input": {
       "field": {
         "type": "enum",
-        "values": ["query", "name", "title", "body", "url", "other"]
+        "values": [
+          "query",
+          "name",
+          "title",
+          "body",
+          "url",
+          "other"
+        ]
       },
       "chars": {
         "type": "chars"
@@ -287,7 +403,11 @@
     "app.clip": {
       "result": {
         "type": "enum",
-        "values": ["saved", "link-only", "failed"]
+        "values": [
+          "saved",
+          "link-only",
+          "failed"
+        ]
       },
       "reason": {
         "type": "enum",
@@ -307,7 +427,10 @@
       },
       "backend": {
         "type": "enum",
-        "values": ["mac", "relay"]
+        "values": [
+          "mac",
+          "relay"
+        ]
       },
       "text": {
         "type": "bool"
@@ -325,7 +448,11 @@
     "app.window": {
       "window": {
         "type": "enum",
-        "values": ["main", "note", "capture"]
+        "values": [
+          "main",
+          "note",
+          "capture"
+        ]
       },
       "width": {
         "type": "length"
@@ -343,25 +470,40 @@
     "app.layout": {
       "window": {
         "type": "enum",
-        "values": ["main", "note"]
+        "values": [
+          "main",
+          "note"
+        ]
       },
       "sidebar": {
         "type": "enum",
-        "values": ["shown", "rail", "hidden"]
+        "values": [
+          "shown",
+          "rail",
+          "hidden"
+        ]
       },
       "sidebarWidth": {
         "type": "length"
       },
       "panel": {
         "type": "enum",
-        "values": ["open", "closed", "none"]
+        "values": [
+          "open",
+          "closed",
+          "none"
+        ]
       },
       "fullWidth": {
         "type": "bool"
       },
       "themeMode": {
         "type": "enum",
-        "values": ["light", "dark", "system"]
+        "values": [
+          "light",
+          "dark",
+          "system"
+        ]
       },
       "tabs": {
         "type": "count"
@@ -382,7 +524,11 @@
       },
       "how": {
         "type": "enum",
-        "values": ["open", "switch", "resync"]
+        "values": [
+          "open",
+          "switch",
+          "resync"
+        ]
       },
       "titleChars": {
         "type": "chars"
@@ -392,7 +538,9 @@
       },
       "more": {
         "type": "enum",
-        "values": [true]
+        "values": [
+          true
+        ]
       }
     },
     "note.typing": {
@@ -404,7 +552,9 @@
       },
       "title": {
         "type": "enum",
-        "values": [true]
+        "values": [
+          true
+        ]
       },
       "typed": {
         "type": "chars"
@@ -414,7 +564,9 @@
       },
       "remote": {
         "type": "enum",
-        "values": [true]
+        "values": [
+          true
+        ]
       }
     },
     "note.blocks": {
@@ -432,7 +584,9 @@
       },
       "remote": {
         "type": "enum",
-        "values": [true]
+        "values": [
+          true
+        ]
       }
     },
     "note.cursor": {
@@ -444,7 +598,9 @@
       },
       "title": {
         "type": "enum",
-        "values": [true]
+        "values": [
+          true
+        ]
       }
     },
     "note.select": {
@@ -470,7 +626,11 @@
       },
       "source": {
         "type": "enum",
-        "values": ["click", "key", "reveal"]
+        "values": [
+          "click",
+          "key",
+          "reveal"
+        ]
       }
     },
     "tree.collapse": {
@@ -482,7 +642,11 @@
       },
       "source": {
         "type": "enum",
-        "values": ["click", "key", "reveal"]
+        "values": [
+          "click",
+          "key",
+          "reveal"
+        ]
       }
     },
     "tree.open": {
@@ -497,18 +661,49 @@
       },
       "source": {
         "type": "enum",
-        "values": ["click", "key"]
+        "values": [
+          "click",
+          "key"
+        ]
       }
     }
   },
   "kindClients": {
-    "scroll": ["mac", "android", "browser", "extension"],
-    "note": ["mac", "android", "browser", "extension"],
-    "input": ["mac", "android", "browser", "extension"],
-    "tree": ["mac", "android", "browser", "extension"]
+    "scroll": [
+      "mac",
+      "android",
+      "browser",
+      "extension"
+    ],
+    "note": [
+      "mac",
+      "android",
+      "browser",
+      "extension"
+    ],
+    "input": [
+      "mac",
+      "android",
+      "browser",
+      "extension"
+    ],
+    "tree": [
+      "mac",
+      "android",
+      "browser",
+      "extension"
+    ]
   },
   "catalogue": {
-    "app": ["launch", "quit", "foreground", "background", "window", "layout", "clip"],
+    "app": [
+      "launch",
+      "quit",
+      "foreground",
+      "background",
+      "window",
+      "layout",
+      "clip"
+    ],
     "command": [
       "app.palette",
       "app.quickOpen",
@@ -707,6 +902,10 @@
       "editor.insert.image",
       "editor.insert.file",
       "editor.insert.symbol",
+      "editor.insert.footnote",
+      "editor.insert.hiddenComment",
+      "editor.hiddenComment",
+      "editor.footnote",
       "app.privacy",
       "note.bookmarkHeading"
     ],
@@ -1919,6 +2118,11 @@
       "editor.math.edit",
       "editor.math.use-mine",
       "editor.math.keep-theirs",
+      "editor.footnote.open",
+      "editor.footnote.back",
+      "editor.footnote.edit",
+      "editor.footnote-menu.pick",
+      "editor.hidden-comment.edit",
       "editor.mermaid.edit",
       "editor.mermaid.toggle",
       "editor.drawing.edit",
@@ -2236,8 +2440,12 @@
       "ai-provider",
       "consent"
     ],
-    "feedback": ["sent"],
-    "sync": ["pass"],
+    "feedback": [
+      "sent"
+    ],
+    "sync": [
+      "pass"
+    ],
     "cli": [
       "search",
       "cat",
@@ -2360,7 +2568,13 @@
       "settings",
       "settings.nav"
     ],
-    "note": ["open", "typing", "blocks", "cursor", "select"],
+    "note": [
+      "open",
+      "typing",
+      "blocks",
+      "cursor",
+      "select"
+    ],
     "input": [
       "palette",
       "quickOpen",
@@ -2473,7 +2687,11 @@
       "graphFilters",
       "settingsSearch"
     ],
-    "tree": ["expand", "collapse", "open"]
+    "tree": [
+      "expand",
+      "collapse",
+      "open"
+    ]
   },
   "retiredClickNames": [
     "menu.item",
@@ -2542,22 +2760,86 @@
     }
   ],
   "clamp": [
-    ["chars", 0, 0],
-    ["chars", 182, 182],
-    ["chars", 1000000, 1000000],
-    ["chars", 2000000, 1000000],
-    ["chars", -3, 0],
-    ["chars", 12.7, 12],
-    ["index", 4999, 4999],
-    ["index", 5000, 5000],
-    ["index", 6000, 5000],
-    ["side", 0, 1],
-    ["side", 4, 4],
-    ["side", 999, 999],
-    ["side", 1200, 999],
-    ["depth", 1, 1],
-    ["depth", 9, 9],
-    ["depth", 12, 9]
+    [
+      "chars",
+      0,
+      0
+    ],
+    [
+      "chars",
+      182,
+      182
+    ],
+    [
+      "chars",
+      1000000,
+      1000000
+    ],
+    [
+      "chars",
+      2000000,
+      1000000
+    ],
+    [
+      "chars",
+      -3,
+      0
+    ],
+    [
+      "chars",
+      12.7,
+      12
+    ],
+    [
+      "index",
+      4999,
+      4999
+    ],
+    [
+      "index",
+      5000,
+      5000
+    ],
+    [
+      "index",
+      6000,
+      5000
+    ],
+    [
+      "side",
+      0,
+      1
+    ],
+    [
+      "side",
+      4,
+      4
+    ],
+    [
+      "side",
+      999,
+      999
+    ],
+    [
+      "side",
+      1200,
+      999
+    ],
+    [
+      "depth",
+      1,
+      1
+    ],
+    [
+      "depth",
+      9,
+      9
+    ],
+    [
+      "depth",
+      12,
+      9
+    ]
   ],
   "propsLine": [
     {
@@ -2581,7 +2863,10 @@
     },
     {
       "props": {
-        "flags": ["json", "notebook"]
+        "flags": [
+          "json",
+          "notebook"
+        ]
       },
       "line": "flags: json notebook"
     },
@@ -3203,7 +3488,10 @@
           "note": "0123456789abcdef",
           "block": 2,
           "removed": 1,
-          "inserted": ["p:4", "h2:9"],
+          "inserted": [
+            "p:4",
+            "h2:9"
+          ],
           "remote": true
         }
       },
@@ -3582,7 +3870,10 @@
           "note": "0123456789abcdef",
           "block": 2,
           "removed": 1,
-          "inserted": ["p:4", "h2:9"],
+          "inserted": [
+            "p:4",
+            "h2:9"
+          ],
           "remote": true
         }
       },
@@ -4609,7 +4900,9 @@
           "folder": "fedcba9876543210",
           "how": "open",
           "titleChars": 24,
-          "shape": ["p:1a"],
+          "shape": [
+            "p:1a"
+          ],
           "more": true
         }
       },
@@ -4634,7 +4927,9 @@
           "folder": "fedcba9876543210",
           "how": "open",
           "titleChars": 24,
-          "shape": ["p"],
+          "shape": [
+            "p"
+          ],
           "more": true
         }
       },
@@ -4659,7 +4954,9 @@
           "folder": "fedcba9876543210",
           "how": "open",
           "titleChars": 24,
-          "shape": ["hr:3"],
+          "shape": [
+            "hr:3"
+          ],
           "more": true
         }
       },
@@ -4684,7 +4981,9 @@
           "folder": "fedcba9876543210",
           "how": "open",
           "titleChars": 24,
-          "shape": ["h7:3"],
+          "shape": [
+            "h7:3"
+          ],
           "more": true
         }
       },
@@ -4709,7 +5008,9 @@
           "folder": "fedcba9876543210",
           "how": "open",
           "titleChars": 24,
-          "shape": ["li.x.1:3"],
+          "shape": [
+            "li.x.1:3"
+          ],
           "more": true
         }
       },
@@ -4734,7 +5035,9 @@
           "folder": "fedcba9876543210",
           "how": "open",
           "titleChars": 24,
-          "shape": ["li.b.0:3"],
+          "shape": [
+            "li.b.0:3"
+          ],
           "more": true
         }
       },
@@ -4759,7 +5062,9 @@
           "folder": "fedcba9876543210",
           "how": "open",
           "titleChars": 24,
-          "shape": ["li.b.10:3"],
+          "shape": [
+            "li.b.10:3"
+          ],
           "more": true
         }
       },
@@ -4784,7 +5089,9 @@
           "folder": "fedcba9876543210",
           "how": "open",
           "titleChars": 24,
-          "shape": ["table.1000x1:3"],
+          "shape": [
+            "table.1000x1:3"
+          ],
           "more": true
         }
       },
@@ -4809,7 +5116,9 @@
           "folder": "fedcba9876543210",
           "how": "open",
           "titleChars": 24,
-          "shape": ["p:12345678"],
+          "shape": [
+            "p:12345678"
+          ],
           "more": true
         }
       },
@@ -4834,7 +5143,9 @@
           "folder": "fedcba9876543210",
           "how": "open",
           "titleChars": 24,
-          "shape": ["p:1000001"],
+          "shape": [
+            "p:1000001"
+          ],
           "more": true
         }
       },
@@ -4859,7 +5170,9 @@
           "folder": "fedcba9876543210",
           "how": "open",
           "titleChars": 24,
-          "shape": ["Plans for the week"],
+          "shape": [
+            "Plans for the week"
+          ],
           "more": true
         }
       },
@@ -4884,7 +5197,9 @@
           "folder": "fedcba9876543210",
           "how": "open",
           "titleChars": 24,
-          "shape": ["paragraph:3"],
+          "shape": [
+            "paragraph:3"
+          ],
           "more": true
         }
       },
@@ -4909,7 +5224,9 @@
           "folder": "fedcba9876543210",
           "how": "open",
           "titleChars": 24,
-          "shape": [3],
+          "shape": [
+            3
+          ],
           "more": true
         }
       },
@@ -13433,7 +13750,10 @@
           "note": "0123456789ABCDEF",
           "block": 2,
           "removed": 1,
-          "inserted": ["p:4", "h2:9"],
+          "inserted": [
+            "p:4",
+            "h2:9"
+          ],
           "remote": true
         }
       },
@@ -13457,7 +13777,10 @@
           "note": "0123456789abcde",
           "block": 2,
           "removed": 1,
-          "inserted": ["p:4", "h2:9"],
+          "inserted": [
+            "p:4",
+            "h2:9"
+          ],
           "remote": true
         }
       },
@@ -13481,7 +13804,10 @@
           "note": "0123456789abcdef0",
           "block": 2,
           "removed": 1,
-          "inserted": ["p:4", "h2:9"],
+          "inserted": [
+            "p:4",
+            "h2:9"
+          ],
           "remote": true
         }
       },
@@ -13505,7 +13831,10 @@
           "note": "zebracanary12345",
           "block": 2,
           "removed": 1,
-          "inserted": ["p:4", "h2:9"],
+          "inserted": [
+            "p:4",
+            "h2:9"
+          ],
           "remote": true
         }
       },
@@ -13529,7 +13858,10 @@
           "note": 42,
           "block": 2,
           "removed": 1,
-          "inserted": ["p:4", "h2:9"],
+          "inserted": [
+            "p:4",
+            "h2:9"
+          ],
           "remote": true
         }
       },
@@ -13553,7 +13885,10 @@
           "note": "0123456789abcdef",
           "block": -1,
           "removed": 1,
-          "inserted": ["p:4", "h2:9"],
+          "inserted": [
+            "p:4",
+            "h2:9"
+          ],
           "remote": true
         }
       },
@@ -13577,7 +13912,10 @@
           "note": "0123456789abcdef",
           "block": 5001,
           "removed": 1,
-          "inserted": ["p:4", "h2:9"],
+          "inserted": [
+            "p:4",
+            "h2:9"
+          ],
           "remote": true
         }
       },
@@ -13601,7 +13939,10 @@
           "note": "0123456789abcdef",
           "block": 1.5,
           "removed": 1,
-          "inserted": ["p:4", "h2:9"],
+          "inserted": [
+            "p:4",
+            "h2:9"
+          ],
           "remote": true
         }
       },
@@ -13625,7 +13966,10 @@
           "note": "0123456789abcdef",
           "block": "3",
           "removed": 1,
-          "inserted": ["p:4", "h2:9"],
+          "inserted": [
+            "p:4",
+            "h2:9"
+          ],
           "remote": true
         }
       },
@@ -13649,7 +13993,10 @@
           "note": "0123456789abcdef",
           "block": true,
           "removed": 1,
-          "inserted": ["p:4", "h2:9"],
+          "inserted": [
+            "p:4",
+            "h2:9"
+          ],
           "remote": true
         }
       },
@@ -13673,7 +14020,10 @@
           "note": "0123456789abcdef",
           "block": null,
           "removed": 1,
-          "inserted": ["p:4", "h2:9"],
+          "inserted": [
+            "p:4",
+            "h2:9"
+          ],
           "remote": true
         }
       },
@@ -13697,7 +14047,10 @@
           "note": "0123456789abcdef",
           "block": 2,
           "removed": -1,
-          "inserted": ["p:4", "h2:9"],
+          "inserted": [
+            "p:4",
+            "h2:9"
+          ],
           "remote": true
         }
       },
@@ -13721,7 +14074,10 @@
           "note": "0123456789abcdef",
           "block": 2,
           "removed": 5001,
-          "inserted": ["p:4", "h2:9"],
+          "inserted": [
+            "p:4",
+            "h2:9"
+          ],
           "remote": true
         }
       },
@@ -13745,7 +14101,10 @@
           "note": "0123456789abcdef",
           "block": 2,
           "removed": 1.5,
-          "inserted": ["p:4", "h2:9"],
+          "inserted": [
+            "p:4",
+            "h2:9"
+          ],
           "remote": true
         }
       },
@@ -13769,7 +14128,10 @@
           "note": "0123456789abcdef",
           "block": 2,
           "removed": "3",
-          "inserted": ["p:4", "h2:9"],
+          "inserted": [
+            "p:4",
+            "h2:9"
+          ],
           "remote": true
         }
       },
@@ -13793,7 +14155,10 @@
           "note": "0123456789abcdef",
           "block": 2,
           "removed": true,
-          "inserted": ["p:4", "h2:9"],
+          "inserted": [
+            "p:4",
+            "h2:9"
+          ],
           "remote": true
         }
       },
@@ -13817,7 +14182,10 @@
           "note": "0123456789abcdef",
           "block": 2,
           "removed": null,
-          "inserted": ["p:4", "h2:9"],
+          "inserted": [
+            "p:4",
+            "h2:9"
+          ],
           "remote": true
         }
       },
@@ -13841,7 +14209,9 @@
           "note": "0123456789abcdef",
           "block": 2,
           "removed": 1,
-          "inserted": ["p:1a"],
+          "inserted": [
+            "p:1a"
+          ],
           "remote": true
         }
       },
@@ -13865,7 +14235,9 @@
           "note": "0123456789abcdef",
           "block": 2,
           "removed": 1,
-          "inserted": ["p"],
+          "inserted": [
+            "p"
+          ],
           "remote": true
         }
       },
@@ -13889,7 +14261,9 @@
           "note": "0123456789abcdef",
           "block": 2,
           "removed": 1,
-          "inserted": ["hr:3"],
+          "inserted": [
+            "hr:3"
+          ],
           "remote": true
         }
       },
@@ -13913,7 +14287,9 @@
           "note": "0123456789abcdef",
           "block": 2,
           "removed": 1,
-          "inserted": ["h7:3"],
+          "inserted": [
+            "h7:3"
+          ],
           "remote": true
         }
       },
@@ -13937,7 +14313,9 @@
           "note": "0123456789abcdef",
           "block": 2,
           "removed": 1,
-          "inserted": ["li.x.1:3"],
+          "inserted": [
+            "li.x.1:3"
+          ],
           "remote": true
         }
       },
@@ -13961,7 +14339,9 @@
           "note": "0123456789abcdef",
           "block": 2,
           "removed": 1,
-          "inserted": ["li.b.0:3"],
+          "inserted": [
+            "li.b.0:3"
+          ],
           "remote": true
         }
       },
@@ -13985,7 +14365,9 @@
           "note": "0123456789abcdef",
           "block": 2,
           "removed": 1,
-          "inserted": ["li.b.10:3"],
+          "inserted": [
+            "li.b.10:3"
+          ],
           "remote": true
         }
       },
@@ -14009,7 +14391,9 @@
           "note": "0123456789abcdef",
           "block": 2,
           "removed": 1,
-          "inserted": ["table.1000x1:3"],
+          "inserted": [
+            "table.1000x1:3"
+          ],
           "remote": true
         }
       },
@@ -14033,7 +14417,9 @@
           "note": "0123456789abcdef",
           "block": 2,
           "removed": 1,
-          "inserted": ["p:12345678"],
+          "inserted": [
+            "p:12345678"
+          ],
           "remote": true
         }
       },
@@ -14057,7 +14443,9 @@
           "note": "0123456789abcdef",
           "block": 2,
           "removed": 1,
-          "inserted": ["p:1000001"],
+          "inserted": [
+            "p:1000001"
+          ],
           "remote": true
         }
       },
@@ -14081,7 +14469,9 @@
           "note": "0123456789abcdef",
           "block": 2,
           "removed": 1,
-          "inserted": ["Plans for the week"],
+          "inserted": [
+            "Plans for the week"
+          ],
           "remote": true
         }
       },
@@ -14105,7 +14495,9 @@
           "note": "0123456789abcdef",
           "block": 2,
           "removed": 1,
-          "inserted": ["paragraph:3"],
+          "inserted": [
+            "paragraph:3"
+          ],
           "remote": true
         }
       },
@@ -14129,7 +14521,9 @@
           "note": "0123456789abcdef",
           "block": 2,
           "removed": 1,
-          "inserted": [3],
+          "inserted": [
+            3
+          ],
           "remote": true
         }
       },
@@ -21960,7 +22354,10 @@
           "note": "0123456789abcdef",
           "block": 2,
           "removed": 1,
-          "inserted": ["p:4", "h2:9"],
+          "inserted": [
+            "p:4",
+            "h2:9"
+          ],
           "remote": false
         }
       },
@@ -21984,7 +22381,10 @@
           "note": "0123456789abcdef",
           "block": 2,
           "removed": 1,
-          "inserted": ["p:4", "h2:9"],
+          "inserted": [
+            "p:4",
+            "h2:9"
+          ],
           "remote": 1
         }
       },
@@ -24601,7 +25001,9 @@
           "note": "0123456789abcdef",
           "how": "resync",
           "titleChars": 0,
-          "shape": ["p:1a"]
+          "shape": [
+            "p:1a"
+          ]
         }
       },
       "problem": "prop shape value"
@@ -24624,7 +25026,9 @@
           "note": "0123456789abcdef",
           "how": "resync",
           "titleChars": 0,
-          "shape": ["p"]
+          "shape": [
+            "p"
+          ]
         }
       },
       "problem": "prop shape value"
@@ -24647,7 +25051,9 @@
           "note": "0123456789abcdef",
           "how": "resync",
           "titleChars": 0,
-          "shape": ["hr:3"]
+          "shape": [
+            "hr:3"
+          ]
         }
       },
       "problem": "prop shape value"
@@ -24670,7 +25076,9 @@
           "note": "0123456789abcdef",
           "how": "resync",
           "titleChars": 0,
-          "shape": ["h7:3"]
+          "shape": [
+            "h7:3"
+          ]
         }
       },
       "problem": "prop shape value"
@@ -24693,7 +25101,9 @@
           "note": "0123456789abcdef",
           "how": "resync",
           "titleChars": 0,
-          "shape": ["li.x.1:3"]
+          "shape": [
+            "li.x.1:3"
+          ]
         }
       },
       "problem": "prop shape value"
@@ -24716,7 +25126,9 @@
           "note": "0123456789abcdef",
           "how": "resync",
           "titleChars": 0,
-          "shape": ["li.b.0:3"]
+          "shape": [
+            "li.b.0:3"
+          ]
         }
       },
       "problem": "prop shape value"
@@ -24739,7 +25151,9 @@
           "note": "0123456789abcdef",
           "how": "resync",
           "titleChars": 0,
-          "shape": ["li.b.10:3"]
+          "shape": [
+            "li.b.10:3"
+          ]
         }
       },
       "problem": "prop shape value"
@@ -24762,7 +25176,9 @@
           "note": "0123456789abcdef",
           "how": "resync",
           "titleChars": 0,
-          "shape": ["table.1000x1:3"]
+          "shape": [
+            "table.1000x1:3"
+          ]
         }
       },
       "problem": "prop shape value"
@@ -24785,7 +25201,9 @@
           "note": "0123456789abcdef",
           "how": "resync",
           "titleChars": 0,
-          "shape": ["p:12345678"]
+          "shape": [
+            "p:12345678"
+          ]
         }
       },
       "problem": "prop shape value"
@@ -24808,7 +25226,9 @@
           "note": "0123456789abcdef",
           "how": "resync",
           "titleChars": 0,
-          "shape": ["p:1000001"]
+          "shape": [
+            "p:1000001"
+          ]
         }
       },
       "problem": "prop shape value"
@@ -24831,7 +25251,9 @@
           "note": "0123456789abcdef",
           "how": "resync",
           "titleChars": 0,
-          "shape": ["Plans for the week"]
+          "shape": [
+            "Plans for the week"
+          ]
         }
       },
       "problem": "prop shape value"
@@ -24854,7 +25276,9 @@
           "note": "0123456789abcdef",
           "how": "resync",
           "titleChars": 0,
-          "shape": ["paragraph:3"]
+          "shape": [
+            "paragraph:3"
+          ]
         }
       },
       "problem": "prop shape value"
@@ -24877,7 +25301,9 @@
           "note": "0123456789abcdef",
           "how": "resync",
           "titleChars": 0,
-          "shape": [3]
+          "shape": [
+            3
+          ]
         }
       },
       "problem": "prop shape value"
@@ -33901,7 +34327,9 @@
         "props": {
           "note": "0123456789abcdef",
           "block": 1,
-          "shape": ["p:1"]
+          "shape": [
+            "p:1"
+          ]
         }
       },
       "problem": "prop shape"

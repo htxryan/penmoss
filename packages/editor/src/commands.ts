@@ -10,6 +10,8 @@
 import type { Editor } from '@tiptap/core';
 import { redoCommand, undoCommand } from '@y/prosemirror';
 import { asOwnChange } from './collab/binding';
+import { insertFootnote } from './extensions/footnotes';
+import { toggleHiddenComment } from './extensions/hidden-comment';
 import { blockTypeKey, codeBlockKey } from './block-keys';
 import { indentCode } from './extensions/code-block';
 import { openBlockMenu } from './extensions/slash-menu';
@@ -205,6 +207,22 @@ const FORMATTING: readonly EditorCommand[] = [
             )
             .run()
         : chain(editor).toggleCodeBlock().run(),
+  },
+  {
+    // PEN-366: `%%…%%`. No default keys: Obsidian's ⌘/ is Keyboard Shortcuts here.
+    id: 'editor.hiddenComment',
+    title: 'Toggle Hidden Comment',
+    keys: [],
+    area: 'Editor',
+    run: ({ editor }) => toggleHiddenComment(editor),
+  },
+  {
+    // PEN-362: the next number at the caret, its definition at the end of the note.
+    id: 'editor.footnote',
+    title: 'Insert Footnote',
+    keys: [],
+    area: 'Insert',
+    run: ({ editor }) => insertFootnote(editor),
   },
   {
     id: 'editor.undo',

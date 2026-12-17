@@ -90,12 +90,19 @@ export function legacySyntaxUpgrades(doc: PMNode): BlockUpgrade[] {
   if (!candidate) return [];
   const markdown = serializeMarkdown({ frontmatter: null, doc });
   const parsed = parseMarkdown(markdown).doc;
-  // A block that splits or joins (a comment over a blank line) is left as it is.
-  if (parsed.childCount !== doc.childCount) return [];
+  // Empty paragraphs write nothing, so they have no block in the parse: the rest pair up in order.
+  const written: number[] = [];
+  doc.forEach((block, _offset, index) => {
+    const empty = block.type.name === 'paragraph' && block.childCount === 0;
+    if (!empty) written.push(index);
+  });
+  // A block that splits or joins (a comment over a blank line) leaves everything as it is.
+  if (parsed.childCount !== written.length) return [];
   if (serializeMarkdown({ frontmatter: null, doc: parsed }) !== markdown) return [];
   const upgrades: BlockUpgrade[] = [];
-  doc.forEach((block, _offset, index) => {
-    const next = parsed.child(index);
+  written.forEach((index, at) => {
+    const block = doc.child(index);
+    const next = parsed.child(at);
     if (block.eq(next) || !holdsModelled(next)) return;
     const ids = linkIds(block);
     if (linkIds(next).length !== ids.length) return;

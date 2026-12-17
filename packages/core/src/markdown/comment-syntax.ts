@@ -156,7 +156,8 @@ const inlineComment: Construct = { name: 'hiddenComment', tokenize: tokenizeInli
 const nonLazyContinuation: Construct = {
   partial: true,
   tokenize(this: TokenizeContext, effects, ok, nok) {
-    const self = this;
+    const { parser } = this;
+    const line = () => this.now().line;
     return start;
     function start(code: Code): State | undefined {
       if (code === null) return nok(code);
@@ -166,7 +167,7 @@ const nonLazyContinuation: Construct = {
       return after;
     }
     function after(code: Code): State | undefined {
-      return self.parser.lazy[self.now().line] ? nok(code) : ok(code);
+      return parser.lazy[line()] ? nok(code) : ok(code);
     }
   },
 };
@@ -193,13 +194,13 @@ function spaces(
 }
 
 const tokenizeBlock: Tokenizer = function (this: TokenizeContext, effects, ok, nok) {
-  const self = this;
+  const { interrupt } = this;
   const closeFence: Construct = { partial: true, tokenize: tokenizeCloseFence };
   return start;
 
   function start(code: Code): State | undefined {
     // Like a fence, a comment never interrupts a paragraph: `%%` inside one is inline.
-    if (self.interrupt) return nok(code);
+    if (interrupt) return nok(code);
     effects.enter('commentBlock');
     effects.enter('commentBlockFence');
     effects.enter('commentBlockFenceSequence');
