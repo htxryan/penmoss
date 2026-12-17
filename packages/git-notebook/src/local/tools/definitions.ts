@@ -155,7 +155,7 @@ const ADVICE: Readonly<Record<string, string>> = {
   tag_exists:
     'Check with list_tags that merging the two tags is what the user wants, then call rename_tag again with merge: true.',
   setting_not_allowed:
-    'A git notebook keeps only its time zone, its daily and weekly templates, its badge, its AI Descriptions value and the icons on its notes, folders and tags (timeZone, template.daily, template.weekly, badge.*, ai.description, icon.note.<id>, icon.folder.<id>, icon.tag.<name>).',
+    "A git notebook keeps only its time zone, its daily and weekly templates, its badge, its AI Descriptions value, the icons on its notes, folders and tags, and its graph's view (timeZone, template.daily, template.weekly, badge.*, ai.description, icon.note.<id>, icon.folder.<id>, icon.tag.<name>, graph.view).",
   // The base tools' (PEN-272).
   is_base: 'That is a base: read it with read_base or query_base, change it with update_base.',
   is_item: "That is a plugin's item, such as a page: read and change it with its own tools.",
