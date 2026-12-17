@@ -65,6 +65,8 @@ export interface BindingStore {
 
 export interface ActiveEditor {
   readonly editor: CollabEditor['editor'];
+  /** The notebook the note is in: its plugins' editor actions apply (Plugin API 2). */
+  readonly notebookId?: string;
   readonly images?: EditorCommandContext['images'];
   readonly files?: EditorCommandContext['files'];
 }
@@ -110,6 +112,9 @@ export class CommandCenter {
   /** The commands as defined, before any title the person's settings give them. */
   private readonly defined: ReadonlyMap<string, CommandDefinition>;
   private titled: ReadonlyMap<string, CommandDefinition>;
+  /** Commands that come and go with plugins (Plugin API 2's editor actions, PEN-364). */
+  private extra: ReadonlyMap<string, CommandDefinition> = new Map();
+  private merged: ReadonlyMap<string, CommandDefinition> | null = null;
   private readonly editorCommands = new Map(
     EDITOR_COMMANDS.map((command) => [command.id, command]),
   );
@@ -200,9 +205,27 @@ export class CommandCenter {
     return this.active;
   }
 
-  /** Every command, with the titles `setTitles` gives some of them. */
+  /** Every command, with the titles `setTitles` gives some of them, and plugins' commands. */
   get definitions(): ReadonlyMap<string, CommandDefinition> {
-    return this.titled;
+    this.merged ??= this.extra.size > 0 ? new Map([...this.titled, ...this.extra]) : this.titled;
+    return this.merged;
+  }
+
+  /**
+   * The commands plugins add now (their editor actions): defined until the next call, so the
+   * palette, Shortcuts and the dispatcher know them while their plugin is on.
+   */
+  setExtra(definitions: readonly CommandDefinition[]): void {
+    const next = new Map(
+      definitions
+        .filter((definition) => !this.defined.has(definition.id))
+        .map((definition) => [definition.id, definition]),
+    );
+    if (JSON.stringify([...next.values()]) === JSON.stringify([...this.extra.values()])) return;
+    this.extra = next;
+    this.merged = null;
+    this.bindings = this.readStore();
+    this.changed();
   }
 
   /**
@@ -220,6 +243,7 @@ export class CommandCenter {
     }
     if (!changed) return;
     this.titled = next;
+    this.merged = null;
     this.changed();
   }
 
@@ -320,7 +344,8 @@ export class CommandCenter {
   /** Records a run; for a key, its combination and whether it is the person's own binding. */
   private recordRun(id: string, context: RunContext, ran: boolean, combo?: string): void {
     recordCommand({
-      id,
+      // A plugin's action is counted as a plugin's command (P9): its id is the plugin's own.
+      id: this.extra.has(id) ? 'plugin.command' : id,
       source: context.source,
       ran,
       combo,

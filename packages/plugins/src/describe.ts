@@ -143,7 +143,7 @@ export function pluginAddRows(plugin: RegisteredPlugin): TurnOnRow[] {
 }
 
 const ACTION_WHERE: Readonly<Record<'table' | 'list' | 'selection', string>> = {
-  table: 'In the command palette and a table’s menu, in a table',
+  table: 'In the command palette, in a table',
   list: 'In the command palette, in a list',
   selection: 'In the command palette, with text selected',
 };

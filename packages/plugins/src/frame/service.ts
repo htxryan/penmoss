@@ -11,15 +11,14 @@ import type { FramePlatform } from './page-frames';
 
 /** Where a frame's files come from: a notebook plugin's bundle, or a shipped plugin's folder. */
 type ServiceFiles =
-  | { readonly files: ReadonlyMap<string, Uint8Array> }
-  | { readonly assets: string };
+  { readonly files: ReadonlyMap<string, Uint8Array> } | { readonly assets: string };
 
 /** How long one request may take before the app gives up on it. */
-export const SERVICE_REQUEST_MS = 4_000;
+const SERVICE_REQUEST_MS = 4_000;
 /** How long a service frame may take to start before its requests fail. */
 const SERVICE_START_MS = 15_000;
 /** The most an answer may hold, as JSON: a table's or a list's worth. */
-export const MAX_ANSWER_JSON = 512 * 1024;
+const MAX_ANSWER_JSON = 512 * 1024;
 
 export interface StartedService {
   /** The runner URL to show in a frame no one sees; null where frames can't run. */
@@ -91,7 +90,7 @@ export async function startServiceFrame(
           entry.reject(new Error(p.error.slice(0, 500)));
           return null;
         }
-        let size = 0;
+        let size: number;
         try {
           size = JSON.stringify(p.result ?? null).length;
         } catch {

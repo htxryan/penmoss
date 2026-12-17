@@ -29,12 +29,21 @@ data class NotebookSettings(val device: JsonObject, val own: JsonObject)
  * notebook it belongs to, A1504).
  */
 object SettingsCopy {
-    /** Not copied: Quick Access’s pins and the badge, each notebook’s own, and the look, each device’s (A1626). */
+    /**
+     * Not copied: Quick Access’s pins, the badge and the icons on notes, folders and tags
+     * (PEN-371), each notebook’s own, and the look, each device’s (A1626).
+     */
     fun notCopied(key: String): Boolean =
-        key == SettingKeys.QUICK_ACCESS || key.startsWith("badge.") || app.penmoss.engine.settings.LocalSettings.isLocal(key)
+        key == SettingKeys.QUICK_ACCESS || key.startsWith("badge.") || key.startsWith(ICON_PREFIX) ||
+            app.penmoss.engine.settings.LocalSettings.isLocal(key)
 
-    /** The notebook's own keys (core's `isNotebookSetting`): its time zone, templates and badge. */
-    fun isOwn(key: String): Boolean = key == SettingKeys.TIME_ZONE || key.startsWith("template.") || key.startsWith("badge.")
+    /** The notebook's own keys (core's `isNotebookSetting`): its time zone, templates, badge and icons. */
+    fun isOwn(key: String): Boolean =
+        key == SettingKeys.TIME_ZONE || key.startsWith("template.") || key.startsWith("badge.") ||
+            key.startsWith(ICON_PREFIX)
+
+    /** An icon on a note, folder or tag (core's `ICON_SETTING_PREFIX`, PEN-371). */
+    const val ICON_PREFIX = "icon."
 
     /** What writing one notebook's settings into another changes: a null removes a setting. */
     data class Changes(val device: Map<String, JsonElement?>, val own: Map<String, JsonElement?>) {

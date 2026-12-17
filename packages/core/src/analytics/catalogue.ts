@@ -1168,6 +1168,10 @@ export const CLICK_NAMES: readonly string[] = [
   'settings.plugins.install-from-github',
   'settings.plugins.check-for-updates',
   'settings.plugins.update',
+  // A plugin's own settings (PEN-367), and Set Icon… and Remove Icon on any menu (PEN-371).
+  'settings.plugins.setting',
+  'item-icon.set',
+  'item-icon.remove',
   'settings.appearance.font.cancel',
   'settings.appearance.font.custom',
   'settings.appearance.font.preset',

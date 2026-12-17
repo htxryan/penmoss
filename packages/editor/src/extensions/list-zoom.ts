@@ -17,7 +17,7 @@ interface ZoomState {
   readonly pos: number | null;
 }
 
-export const listZoomKey = new PluginKey<ZoomState>('penmossListZoom');
+const listZoomKey = new PluginKey<ZoomState>('penmossListZoom');
 
 /** Whether the editor is zoomed into an item. */
 export function zoomedItem(state: EditorState): number | null {
@@ -99,7 +99,9 @@ function decorations(state: EditorState, pos: number, zoomOut: () => void): Deco
     }
     return bar;
   };
-  out.push(Decoration.widget(0, crumb, { side: -1, key: `zoom:${crumbs.join('/')}:${lineOf(target)}` }));
+  out.push(
+    Decoration.widget(0, crumb, { side: -1, key: `zoom:${crumbs.join('/')}:${lineOf(target)}` }),
+  );
   return DecorationSet.create(doc, out);
 }
 
@@ -159,9 +161,7 @@ export const ListZoom = Extension.create({
         props: {
           decorations(state) {
             const pos = zoomedItem(state);
-            return pos === null
-              ? null
-              : decorations(state, pos, () => editor.commands.zoomOut());
+            return pos === null ? null : decorations(state, pos, () => editor.commands.zoomOut());
           },
           attributes(state): Record<string, string> {
             return zoomedItem(state) === null ? {} : { 'data-zoomed': 'true' };

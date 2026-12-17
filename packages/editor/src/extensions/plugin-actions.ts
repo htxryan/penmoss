@@ -11,13 +11,19 @@
  */
 import { Fragment, Slice, type Node as PMNode, type Schema } from '@tiptap/pm/model';
 import { TextSelection, type EditorState, type Transaction } from '@tiptap/pm/state';
-import { loadCodec, markdownToSlice, readyCodec, sliceToMarkdown, type Codec } from '../clipboard/markdown';
+import {
+  loadCodec,
+  markdownToSlice,
+  readyCodec,
+  sliceToMarkdown,
+  type Codec,
+} from '../clipboard/markdown';
 import { BLOCK_MOVE_META, type BlockMoveMeta } from './comments';
 
-export type ActionScope = 'table' | 'list' | 'selection';
-export type Align = 'left' | 'center' | 'right';
+type ActionScope = 'table' | 'list' | 'selection';
+type Align = 'left' | 'center' | 'right';
 
-export interface TableSnapshot {
+interface TableSnapshot {
   readonly header: readonly string[];
   readonly align: readonly (Align | null)[];
   readonly rows: readonly { readonly id: string; readonly cells: readonly string[] }[];
@@ -27,7 +33,7 @@ export interface TableSnapshot {
   readonly formula: string | null;
 }
 
-export interface ListItemSnapshot {
+interface ListItemSnapshot {
   readonly id: string;
   readonly depth: number;
   /** The item's first line, as inline markdown. */
@@ -36,13 +42,13 @@ export interface ListItemSnapshot {
   readonly checked: boolean | null;
 }
 
-export interface ListSnapshot {
+interface ListSnapshot {
   readonly items: readonly ListItemSnapshot[];
   /** The caret's item. */
   readonly cursor: string;
 }
 
-export interface SelectionSnapshot {
+interface SelectionSnapshot {
   readonly text: string;
 }
 
@@ -265,7 +271,7 @@ export async function applyActionAnswer(
   if (Object.hasOwn(record, 'focus')) {
     if (record['focus'] !== null && !isString(record['focus']))
       return { problem: 'It answered with something Penmoss can’t use.' };
-    effects.focus = record['focus'] as string | null;
+    effects.focus = record['focus'];
   }
   const now = await actionSnapshot(state, asked.scope);
   if (!now || JSON.stringify(now) !== JSON.stringify(asked))
@@ -324,8 +330,7 @@ function tableAnswer(
     if (!r || !isString(r['id']) || !byId.has(r['id']) || seen.has(r['id'])) return wrong;
     if (!Array.isArray(r['cells']) || r['cells'].length !== columns || !r['cells'].every(isString))
       return wrong;
-    if ((r['cells'] as string[]).some((cell) => cell.length > 10_000 || cell.includes('\n')))
-      return wrong;
+    if (r['cells'].some((cell) => cell.length > 10_000 || cell.includes('\n'))) return wrong;
     seen.add(r['id']);
   }
 
@@ -346,13 +351,19 @@ function tableAnswer(
   };
   const rowPos: number[] = [];
   table.forEach((_row, offset) => rowPos.push(found.pos + 1 + offset));
-  const build = (rowNode: PMNode, oldPos: number, texts: readonly string[], olds: readonly string[]) => {
+  const build = (
+    rowNode: PMNode,
+    oldPos: number,
+    texts: readonly string[],
+    olds: readonly string[],
+  ) => {
     const cells: PMNode[] = [];
     let cellAt = at + 1;
     let cellOld = oldPos + 1;
     rowNode.forEach((cell, _o, column) => {
       const made = cellOf(cell, texts[column]!, column, olds[column]!);
-      if (texts[column] === olds[column]) moves.push({ from: cellOld, end: cellOld + cell.nodeSize, at: cellAt });
+      if (texts[column] === olds[column])
+        moves.push({ from: cellOld, end: cellOld + cell.nodeSize, at: cellAt });
       cells.push(made);
       cellAt += made.nodeSize;
       cellOld += cell.nodeSize;
@@ -362,7 +373,7 @@ function tableAnswer(
     at += made.nodeSize;
     newRows.push(made);
   };
-  if (hasHeader) build(table.child(0), rowPos[0]!, header as string[], before.header);
+  if (hasHeader) build(table.child(0), rowPos[0]!, header, before.header);
   for (const row of rows as { id: string; cells: string[] }[]) {
     const { row: old, index } = byId.get(row.id)!;
     const childIndex = index + (hasHeader ? 1 : 0);
@@ -378,9 +389,10 @@ function tableAnswer(
     const raw = schema.nodes['rawMarkdown'];
     if (before.formula !== null && after) {
       if (formula === null) tr.delete(end, end + after.nodeSize);
-      else if (raw) tr.replaceWith(end, end + after.nodeSize, raw.create(null, schema.text(formula as string)));
+      else if (raw)
+        tr.replaceWith(end, end + after.nodeSize, raw.create(null, schema.text(formula)));
     } else if (formula !== null && raw) {
-      tr.insert(end, raw.create(null, schema.text(formula as string)));
+      tr.insert(end, raw.create(null, schema.text(formula)));
     }
   }
   if (!newTable.eq(table)) {
@@ -389,7 +401,10 @@ function tableAnswer(
     // The caret stays in the same column of the row it was in, wherever that row went.
     const caretRow = before.cursor.row;
     const wanted =
-      caretRow === -1 ? 0 : (rows as { id: string }[]).findIndex((r) => r.id === before.rows[caretRow]?.id) + (hasHeader ? 1 : 0);
+      caretRow === -1
+        ? 0
+        : (rows as { id: string }[]).findIndex((r) => r.id === before.rows[caretRow]?.id) +
+          (hasHeader ? 1 : 0);
     let pos = found.pos + 1;
     for (let i = 0; i < Math.max(0, wanted); i++) pos += newTable.child(i).nodeSize;
     const rowNode = newTable.child(Math.max(0, wanted));
@@ -455,12 +470,18 @@ function listAnswer(
       const { flat } = order[index]!;
       index += 1;
       const children = index < order.length && order[index]!.depth > depth ? level(depth + 1) : [];
-      const item = flat.node.type.create(flat.node.attrs, [...own(flat.node), ...children], flat.node.marks);
+      const item = flat.node.type.create(
+        flat.node.attrs,
+        [...own(flat.node), ...children],
+        flat.node.marks,
+      );
       const last = groups[groups.length - 1];
       if (last && last.list.type === flat.list.type) last.items.push(item);
       else groups.push({ list: flat.list, items: [item] });
     }
-    return groups.map((group) => group.list.type.create(group.list.attrs, group.items, group.list.marks));
+    return groups.map((group) =>
+      group.list.type.create(group.list.attrs, group.items, group.list.marks),
+    );
   };
   const lists = level(0);
   const tr = state.tr.replaceWith(found.pos, found.pos + found.node.nodeSize, lists);
@@ -495,8 +516,12 @@ function listAnswer(
     }
   }
   tr.setMeta(BLOCK_MOVE_META, moves);
-  if (caret !== null) tr.setSelection(TextSelection.near(tr.doc.resolve(Math.min(caret, tr.doc.content.size))));
-  return { tr, effects };
+  if (caret !== null)
+    tr.setSelection(TextSelection.near(tr.doc.resolve(Math.min(caret, tr.doc.content.size))));
+  // A focus names an item of the snapshot; in the new list it is where the answer put it.
+  if (typeof effects.focus !== 'string') return { tr, effects };
+  const at = order.findIndex((each) => each.flat.id === effects.focus);
+  return { tr, effects: at < 0 ? {} : { focus: `i${at}` } };
 }
 
 /** Where a list item of the snapshot is now (its position), for Zoom In; null when gone. */

@@ -14,15 +14,18 @@ function services(suggesters: EditorSuggester[]): PluginEditorServices {
   return { suggesters: () => suggesters, subscribe: () => () => undefined };
 }
 
-const dates: EditorSuggester = {
-  key: 'app.penmoss.dates/dates',
-  title: 'Dates',
-  trigger: '@',
-  suggest: vi.fn(async (query: string) =>
+const datesSuggest = vi.fn((query: string) =>
+  Promise.resolve(
     'tomorrow'.startsWith(query.toLowerCase())
       ? [{ title: 'Tomorrow', detail: 'Fri 18 Dec 2026', insert: '[[2026-12-18]]' }]
       : [],
   ),
+);
+const dates: EditorSuggester = {
+  key: 'app.penmoss.dates/dates',
+  title: 'Dates',
+  trigger: '@',
+  suggest: datesSuggest,
 };
 
 const menu = (view: { dom: HTMLElement }) =>
@@ -46,15 +49,18 @@ describe('plugin suggesters', () => {
     view.dispatch(view.state.tr.setSelection(TextSelection.atEnd(view.state.doc)));
     type(view, '@tom');
     await vi.waitFor(() => expect(menu(view)?.textContent).toContain('Tomorrow'));
-    expect(dates.suggest).toHaveBeenLastCalledWith('tom');
+    expect(datesSuggest).toHaveBeenLastCalledWith('tom');
     view.dom.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     await vi.waitFor(() => expect(markdownOf(collab)).toBe('Call [[2026-12-18]]\n'));
-    const link = collab.editor.getJSON().content?.[0]?.content?.find((n) => n.type === 'wikilink');
-    expect(link?.attrs?.['noteId']).toBe('DAILY');
+    let noteId: unknown = null;
+    collab.editor.state.doc.descendants((node) => {
+      if (node.type.name === 'wikilink') noteId = node.attrs['noteId'];
+    });
+    expect(noteId).toBe('DAILY');
   });
 
   it('never opens inside a word, so an email address stays text', async () => {
-    const suggest = vi.fn(async () => [{ title: 'Today', insert: 'x' }]);
+    const suggest = vi.fn(() => Promise.resolve([{ title: 'Today', insert: 'x' }]));
     const collab = openEditor([paragraph('')], {
       plugins: services([{ ...dates, suggest }]),
     });
@@ -65,7 +71,7 @@ describe('plugin suggesters', () => {
   });
 
   it('does nothing for a trigger no plugin that is on uses', async () => {
-    const suggest = vi.fn(async () => [{ title: 'Today', insert: 'x' }]);
+    const suggest = vi.fn(() => Promise.resolve([{ title: 'Today', insert: 'x' }]));
     const collab = openEditor([paragraph('')], { plugins: services([]) });
     type(collab.editor.view, '@to');
     await new Promise((resolve) => setTimeout(resolve, 20));
@@ -75,7 +81,9 @@ describe('plugin suggesters', () => {
 
 describe('list zoom', () => {
   it('shows only the zoomed item and its children, and Zoom Out shows it all', () => {
-    const parsed = parseMarkdown('Intro\n\n- Groceries\n  - Apples\n- Garden\n  - Roses\n') as unknown as {
+    const parsed = parseMarkdown(
+      'Intro\n\n- Groceries\n  - Apples\n- Garden\n  - Roses\n',
+    ) as unknown as {
       doc: { toJSON(): { content: [] } };
     };
     const collab = openEditor(parsed.doc.toJSON().content);

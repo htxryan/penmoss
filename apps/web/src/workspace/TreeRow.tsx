@@ -9,6 +9,7 @@ import { notePath } from '../router';
 import { SORT_LABELS, type DropZone, type FolderRow, type NoteRow, type Row } from './model';
 import { addressOf } from '../address';
 import { plugins } from '../plugins/service';
+import { ItemIcon } from '../plugins/ItemIcons';
 import { kindIcon, usePluginRegistry } from '../plugins/use-plugins';
 
 const depth = (level: number) => ({ '--depth': level - 1 }) as CSSProperties;
@@ -139,6 +140,7 @@ export const FolderTreeRow = memo(function FolderTreeRow({
       <span className="twisty" data-open={row.expanded} aria-hidden="true">
         <ChevronIcon />
       </span>
+      <ItemIcon target="folder" id={row.id} size={14} className="tree-icon" />
       {renaming ? (
         <NameInput
           label={`Rename folder ${row.name}`}
@@ -357,11 +359,17 @@ function NameInput({
   );
 }
 
-/** A note's, a base's or a plugin kind's icon (PEN-296). */
+/** A note's, a base's or a plugin kind's icon (PEN-296), or the one set on it (PEN-371). */
 function RowIcon({ row }: { readonly row: NoteRow }) {
   const registry = usePluginRegistry();
   return (
-    <Icon name={kindIcon(row.base ? 'base' : row.item, registry)} size={14} className="tree-icon" />
+    <ItemIcon
+      target="note"
+      id={row.id}
+      size={14}
+      className="tree-icon"
+      fallback={kindIcon(row.base ? 'base' : row.item, registry)}
+    />
   );
 }
 

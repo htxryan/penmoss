@@ -6,6 +6,7 @@
  * Everything a person reads (names, titles) is Title Case, as the app's own words are. A plugin
  * can't restyle the app (D14): a kind's icon is one of the app's icons, by name.
  */
+import { ICON_TARGETS, type IconTarget } from '@penmoss/core/item-icons';
 import { titleCaseProblem } from '@penmoss/core/title-case';
 import { KIND_ID, PLUGIN_ID, validItemExt, validItemPath } from '@penmoss/model/item';
 import { validNetworkHost } from '@penmoss/plugin-runner/hosts';
@@ -22,16 +23,16 @@ export const MANIFEST_FILE = 'penmoss-plugin.json';
 export const API_VERSION = 2;
 
 /** The characters a suggester may start on; `/`, `[` and `#` stay the app's own. */
-export const SUGGEST_TRIGGERS = ['@', '!', ';', '~', ':'] as const;
-export type SuggestTrigger = (typeof SUGGEST_TRIGGERS)[number];
+const SUGGEST_TRIGGERS = ['@', '!', ';', '~', ':'] as const;
+type SuggestTrigger = (typeof SUGGEST_TRIGGERS)[number];
 
 /** What an editor action works on: the table, the list or the selected text at the caret. */
-export const ACTION_SCOPES = ['table', 'list', 'selection'] as const;
-export type ActionScope = (typeof ACTION_SCOPES)[number];
+const ACTION_SCOPES = ['table', 'list', 'selection'] as const;
+type ActionScope = (typeof ACTION_SCOPES)[number];
 
-/** What a plugin may decorate with an icon of the app's set (PEN-371). */
-export const DECORATION_TARGETS = ['note', 'folder', 'tag'] as const;
-export type DecorationTarget = (typeof DECORATION_TARGETS)[number];
+/** What a plugin's icons go on: core's ICON_TARGETS (PEN-371). */
+const DECORATION_TARGETS = ICON_TARGETS;
+export type DecorationTarget = IconTarget;
 
 /** The app's icons a kind may show (each is in `packages/ui`'s Icon and Android's `KindIcons`). */
 export const KIND_ICONS = [
@@ -199,7 +200,7 @@ export interface ActionManifest {
   readonly key?: string;
 }
 
-/** A plugin's setting (API 2), shown under it in Settings → Plug-Ins, kept per device. */
+/** A plugin's setting (API 2), shown under it in Settings → Plugins, kept per device. */
 export type SettingManifest =
   | {
       readonly id: string;
@@ -221,7 +222,7 @@ export type SettingManifest =
  * Decorations (API 2): the app offers Set Icon… and Remove Icon on these, keeps the choice in
  * the notebook and draws the icon, from its own set, while the plugin is on (PEN-371).
  */
-export interface DecorationsManifest {
+interface DecorationsManifest {
   readonly icons: { readonly on: readonly DecorationTarget[] };
 }
 
@@ -990,7 +991,8 @@ function parseApi2(
     }
     const options: { id: string; title: string }[] = [];
     const list = check.array(record, 'options');
-    if (list.length < 2 || list.length > 12) check.fail(`${field}.options`, 'must hold 2 to 12 options');
+    if (list.length < 2 || list.length > 12)
+      check.fail(`${field}.options`, 'must hold 2 to 12 options');
     list.forEach((each, o) => {
       const at = `${field}.options[${o}]`;
       const option = check.object(each, at);

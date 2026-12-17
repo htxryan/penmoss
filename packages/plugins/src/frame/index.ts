@@ -9,4 +9,4 @@ export { startBlockFrame, startPluginFrame } from './start';
 export { followTheme, frameTheme } from './theme';
 export { renderBlockInPage } from './render-in-page';
 export { FRAME_ALLOW, FRAME_SANDBOX } from './attributes';
-export { startServiceFrame, SERVICE_REQUEST_MS, type StartedService } from './service';
+export { startServiceFrame } from './service';

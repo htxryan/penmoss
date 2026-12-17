@@ -13,7 +13,6 @@ import type {
   SettingManifest,
   SuggesterManifest,
 } from './manifest';
-import { DECORATION_TARGETS } from './manifest';
 import type { StartedService } from './frame/service';
 
 // ---------------------------------------------------------------------------
@@ -70,7 +69,7 @@ export interface PluginSuggestion {
 }
 
 /** The most options one suggester shows. */
-export const MAX_SUGGESTIONS = 12;
+const MAX_SUGGESTIONS = 12;
 
 /** A suggester's answer, checked: at most twelve options of short text; null when wrong. */
 export function checkSuggestions(answer: unknown): PluginSuggestion[] | null {
@@ -201,109 +200,15 @@ export const actionCommandId = (pluginId: string, actionId: string) =>
   `plugin.${pluginId}.${actionId}`;
 
 // ---------------------------------------------------------------------------
-// Decorations (icons on notes, folders and tags), kept in the notebook.
+// Icons on notes, folders and tags (PEN-371): the notebook keeps them (`@penmoss/core/item-icons`);
+// a plugin that is on and declares `decorations.icons` lets the app show and set them.
 
-/** The synced workspace setting that holds every plugin's decorations. */
-export const DECORATIONS_SETTING = 'plugins.decorations';
-
-/** One icon: one of the app's Lucide icons, by name, in one of the badge colours. */
-export interface Decoration {
-  readonly icon: string;
-  readonly colour?: string;
+/** What the plugins that are on let a person give an icon to: none while no such plugin is on. */
+export function iconTargets(
+  on: readonly { readonly manifest: Pick<Manifest, 'decorations'> }[],
+): ReadonlySet<DecorationTarget> {
+  const targets = new Set<DecorationTarget>();
+  for (const plugin of on)
+    for (const target of plugin.manifest.decorations?.icons.on ?? []) targets.add(target);
+  return targets;
 }
-
-/** `note:<id>`, `folder:<id>` or `tag:<name>`. */
-export type DecorationKey = `${DecorationTarget}:${string}`;
-
-/** Plugin id → target → icon. */
-export type Decorations = Readonly<Record<string, Readonly<Record<string, Decoration>>>>;
-
-/** At most this many decorated targets per plugin, so the setting stays small. */
-export const MAX_DECORATIONS = 2_000;
-
-const ICON_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const COLOUR_NAME = /^[a-z]+$/;
-const TARGET = /^(note|folder|tag):[^\s]{1,200}$/;
-
-export const decorationKey = (target: DecorationTarget, id: string): DecorationKey =>
-  `${target}:${id}`;
-
-/** Why `value` can't be stored as the decorations setting, or null when it can. */
-export function decorationsProblem(value: unknown): string | null {
-  if (value === null || value === undefined) return null;
-  if (typeof value !== 'object' || Array.isArray(value))
-    return `${DECORATIONS_SETTING} must be an object`;
-  for (const [plugin, entries] of Object.entries(value as Record<string, unknown>)) {
-    if (!/^[a-z0-9]+(?:[.-][a-z0-9]+)+$/.test(plugin))
-      return `${DECORATIONS_SETTING} has a key that isn’t a plugin id`;
-    if (!entries || typeof entries !== 'object' || Array.isArray(entries))
-      return `${DECORATIONS_SETTING}.${plugin} must be an object`;
-    const keys = Object.keys(entries);
-    if (keys.length > MAX_DECORATIONS)
-      return `${DECORATIONS_SETTING}.${plugin} holds more than ${MAX_DECORATIONS}`;
-    for (const key of keys) {
-      if (!TARGET.test(key)) return `${DECORATIONS_SETTING}.${plugin} has a wrong target ${key}`;
-      const each = (entries as Record<string, unknown>)[key] as Record<string, unknown> | null;
-      if (!each || typeof each !== 'object') return `${key} must be an object`;
-      if (typeof each['icon'] !== 'string' || !ICON_NAME.test(each['icon']))
-        return `${key}.icon must be an icon name`;
-      if (
-        each['colour'] !== undefined &&
-        (typeof each['colour'] !== 'string' || !COLOUR_NAME.test(each['colour']))
-      )
-        return `${key}.colour must be a colour name`;
-    }
-  }
-  return null;
-}
-
-/** The stored decorations, or none while unset or unreadable. */
-export function decorationsOf(settings: Readonly<Record<string, unknown>>): Decorations {
-  const value = settings[DECORATIONS_SETTING];
-  return value && decorationsProblem(value) === null ? (value as Decorations) : {};
-}
-
-/** The decorations with one target's icon set, or removed when `decoration` is null. */
-export function withDecoration(
-  all: Decorations,
-  pluginId: string,
-  key: DecorationKey,
-  decoration: Decoration | null,
-): Decorations {
-  const mine: Record<string, Decoration> = { ...(all[pluginId] ?? {}) };
-  if (decoration) mine[key] = { icon: decoration.icon, ...(decoration.colour ? { colour: decoration.colour } : {}) };
-  else delete mine[key];
-  const out: Record<string, Readonly<Record<string, Decoration>>> = { ...all };
-  if (Object.keys(mine).length > 0) out[pluginId] = mine;
-  else delete out[pluginId];
-  return out;
-}
-
-/**
- * A target's icon as the app draws it: from the first plugin that is on and decorates that kind
- * of target, in the order given (shipped first). Null when none.
- */
-export function decorationFor(
-  all: Decorations,
-  on: readonly Pick<Manifest, 'id' | 'decorations'>[],
-  target: DecorationTarget,
-  id: string,
-): Decoration | null {
-  const key = decorationKey(target, id);
-  for (const manifest of on) {
-    if (!manifest.decorations?.icons.on.includes(target)) continue;
-    const found = all[manifest.id]?.[key];
-    if (found) return found;
-  }
-  return null;
-}
-
-/** The plugins that are on and decorate `target`, first first: who Set Icon… writes for. */
-export function decoratorsOf<T extends Pick<Manifest, 'id' | 'decorations'>>(
-  on: readonly T[],
-  target: DecorationTarget,
-): T[] {
-  return on.filter((manifest) => manifest.decorations?.icons.on.includes(target));
-}
-
-export { DECORATION_TARGETS };

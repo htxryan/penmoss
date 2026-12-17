@@ -9,7 +9,12 @@ export { openLightbox, openLightboxNow, setLightboxHooks } from './lightbox';
 export { type FoldState } from './extensions/callout';
 export { LINK_REFUSED, normaliseHref } from './extensions/bubble-toolbar';
 export { copyText } from './clipboard/copy';
-export { hasPendingUpdates, latestUndoStep, selectedTopLevelBlock } from './extensions/block-move';
+export {
+  asOwnUndoStep,
+  hasPendingUpdates,
+  latestUndoStep,
+  selectedTopLevelBlock,
+} from './extensions/block-move';
 export {
   availableBlockItems,
   canTurnInto,
@@ -58,21 +63,10 @@ export {
 // PEN-177: session detail, a note's shape and typing by block position and length.
 export { attachNoteUsage, NoteUsage } from './usage';
 // Plugin API 2 (PEN-367, PEN-364, PEN-361): suggesters, editor actions and list zoom.
-export {
-  insertMarkdown,
-  type EditorSuggester,
-  type EditorSuggestion,
-  type PluginEditorServices,
-} from './extensions/plugin-suggest';
+export { type EditorSuggester, type PluginEditorServices } from './extensions/plugin-suggest';
 export {
   actionApplies,
   actionSnapshot,
   applyActionAnswer,
   listItemPos,
-  type ActionEffects,
-  type ActionScope,
-  type ActionSnapshot,
-  type ListSnapshot,
-  type TableSnapshot,
 } from './extensions/plugin-actions';
-export { caretItem, zoomedItem } from './extensions/list-zoom';

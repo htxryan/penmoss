@@ -19,7 +19,7 @@ import { SuggestionListbox } from './suggestion-listbox';
 import type { LinkServices } from './wikilink';
 
 /** One option a plugin offers: its words, a detail, and the markdown it puts in the note. */
-export interface EditorSuggestion {
+interface EditorSuggestion {
   readonly title: string;
   readonly detail?: string;
   readonly insert: string;
@@ -102,7 +102,8 @@ class PluginSuggestMenu {
       const options: Option[] = [];
       answers.forEach((answer, i) => {
         if (answer.status !== 'fulfilled') return;
-        for (const suggestion of answer.value) options.push({ suggester: suggesters[i]!, suggestion });
+        for (const suggestion of answer.value)
+          options.push({ suggester: suggesters[i]!, suggestion });
       });
       // Nothing for a query that has words in it: it was typing, not a suggestion. Close quietly.
       if (options.length === 0 && /\s/.test(query)) {
@@ -169,7 +170,7 @@ class PluginSuggestMenu {
  * Replaces `range` with inline markdown (a plugin's suggestion or answer): parsed by the codec
  * when it has loaded, its wikilinks pointed at the notes their titles name; plain text otherwise.
  */
-export function insertMarkdown(
+function insertMarkdown(
   editor: Editor,
   range: Range,
   markdown: string,
@@ -251,7 +252,8 @@ export const PluginSuggest = Extension.create<PluginSuggestOptions>({
           !inCode(state) &&
           range.to - range.from <= MAX_QUERY + 1 &&
           services.suggesters().some((s) => s.trigger === trigger),
-        shouldShow: ({ transaction }) => menu?.isOpen === true || !isBindingTransaction(transaction),
+        shouldShow: ({ transaction }) =>
+          menu?.isOpen === true || !isBindingTransaction(transaction),
         command: () => undefined,
         render: () => ({
           onStart: (props) => {
