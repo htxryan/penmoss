@@ -51,18 +51,27 @@ export const noteBarSetting = (button: string): string => `noteBar.${button}`;
 export const DAD_JOKES_SETTING = 'home.dadJokes';
 /** New Base opens the guided steps (PEN-274): `false` for a blank base straight away. */
 export const GUIDED_NEW_BASE_SETTING = 'bases.guided';
+/**
+ * The graph's Filter, its toggles and its colour groups (PEN-379; Ryan chose "sync per notebook",
+ * 17 Dec 2026): the notebook's own, as JSON text, so every Mac and phone shows its graph alike.
+ * `@penmoss/ui/graph/model`'s `graphSettingsOf` reads it; anything unreadable is the default.
+ */
+export const GRAPH_VIEW_SETTING = 'graph.view';
+/** The longest graph view a notebook keeps, in characters (17 searches of 500, escaped, and the rest). */
+export const GRAPH_VIEW_MAX_CHARS = 20_000;
 
 /**
  * A git notebook's own settings (A827): the same in every client of the notebook, kept in its
  * notebook map. Its badge (PEN-140, A1504: `badge.color`, `badge.glyph`) is one: it names the
- * notebook on every Mac. So is its AI Descriptions value (PEN-161, `ai.description`), and the
- * icons on its notes, folders and tags (PEN-371, `icon.<target>.<id>`). Every other key is a
- * device's.
+ * notebook on every Mac. So is its AI Descriptions value (PEN-161, `ai.description`), the
+ * icons on its notes, folders and tags (PEN-371, `icon.<target>.<id>`), and its graph's view
+ * (PEN-379, `graph.view`). Every other key is a device's.
  */
 export function isNotebookSetting(key: string): boolean {
   return (
     key === TIME_ZONE_SETTING ||
     key === AI_DESCRIPTION_NOTEBOOK_SETTING ||
+    key === GRAPH_VIEW_SETTING ||
     key.startsWith('template.') ||
     key.startsWith('badge.') ||
     key.startsWith(ICON_SETTING_PREFIX)

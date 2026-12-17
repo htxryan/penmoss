@@ -30,17 +30,20 @@ data class NotebookSettings(val device: JsonObject, val own: JsonObject)
  */
 object SettingsCopy {
     /**
-     * Not copied: Quick Access’s pins, the badge and the icons on notes, folders and tags
-     * (PEN-371), each notebook’s own, and the look, each device’s (A1626).
+     * Not copied: Quick Access’s pins, the badge, the icons on notes, folders and tags (PEN-371)
+     * and the graph’s view (PEN-379), each notebook’s own, and the look, each device’s (A1626).
      */
     fun notCopied(key: String): Boolean =
         key == SettingKeys.QUICK_ACCESS || key == SettingKeys.BOOKMARKS || key.startsWith("badge.") || key.startsWith(ICON_PREFIX) ||
-            app.penmoss.engine.settings.LocalSettings.isLocal(key)
+            key == GRAPH_VIEW || app.penmoss.engine.settings.LocalSettings.isLocal(key)
 
-    /** The notebook's own keys (core's `isNotebookSetting`): its time zone, templates, badge and icons. */
+    /** The notebook's own keys (core's `isNotebookSetting`): its time zone, templates, badge, icons and graph view. */
     fun isOwn(key: String): Boolean =
         key == SettingKeys.TIME_ZONE || key.startsWith("template.") || key.startsWith("badge.") ||
-            key.startsWith(ICON_PREFIX)
+            key.startsWith(ICON_PREFIX) || key == GRAPH_VIEW
+
+    /** The graph's Filter and colour groups (core's `GRAPH_VIEW_SETTING`, PEN-379). */
+    private const val GRAPH_VIEW = app.penmoss.engine.search.SearchNavCore.GRAPH_VIEW_SETTING
 
     /** An icon on a note, folder or tag (core's `ICON_SETTING_PREFIX`, PEN-371). */
     const val ICON_PREFIX = "icon."
