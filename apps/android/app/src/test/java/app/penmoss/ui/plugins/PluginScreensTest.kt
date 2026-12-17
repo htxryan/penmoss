@@ -310,7 +310,7 @@ class PluginScreensTest {
         showSettings()
         await("pluginPaused")
         compose.onNodeWithTag("pluginRow-com.example.timeline").assertIsOff()
-        compose.onNodeWithTag("pluginRow-com.example.timeline").performClick()
+        compose.onNodeWithTag("pluginRow-com.example.timeline").performScrollTo().performClick()
         await("pluginTurnOn")
         compose.onNodeWithText("Turn On Timeline?").assertExists()
         compose.onNodeWithTag("pluginTurnOnConfirm").performClick()
