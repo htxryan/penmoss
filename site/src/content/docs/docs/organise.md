@@ -11,7 +11,7 @@ Search covers every notebook. Links, embeds, tags and the graph stay inside one.
 
 ### Obsidian Vaults
 
-**File → Import Obsidian Vault…** (or `penmoss import obsidian <vault>`) brings a vault's notes, folders, pictures, tags, properties and [bases](/docs/bases/) into a new folder named after it, and gives each property the type Obsidian gave it. A base's List and Map views come along for Obsidian, but Penmoss doesn't show them. Running it again on the same vault adds only the notes and bases added since.
+**File → Import Obsidian Vault…** (or `penmoss import obsidian <vault>`) brings a vault's notes, folders, pictures, tags, properties and [bases](/docs/bases/) into a new folder named after it, and gives each property the type Obsidian gave it. Running it again on the same vault adds only the notes and bases added since.
 
 ### The Primary Notebook
 
@@ -39,8 +39,12 @@ A tag is a word after `#`, such as `#ideas`. Tags nest with `/`: `#work/plans` i
 
 Properties are a note's own fields, such as `status: reading`, kept at the top of its file as Obsidian keeps them. **Add Property…** in the note's **Metadata** adds one; click or tap a property's name to rename it, change its type or remove it.
 
+To rename or delete a property in every note, or change its type, choose **Properties** in the command palette. A rename changes your bases too.
+
 A **Select** or **Multi-select** property picks from options shared by every note in the notebook. **Edit Options…** renames, recolours, reorders and deletes options; renaming or deleting one changes every note with it. In the file, a Select is text and a Multi-select a list.
 
 ## Quick Access
 
-**Pin to Quick Access** keeps up to 20 notes at the top of the sidebar, on every device.
+**Pin to Quick Access** keeps a note at the top of the sidebar, on every device. **Add to Quick Access** in a folder's menu adds the folder, **Add Heading to Quick Access** in a note's ⋯ menu the heading above the cursor (on Android, the heading you pick), and Search's **Save Search** a search. Quick Access holds up to 100.
+
+Right-click one (long-press on Android) for **Move to New Group**; others join it by dragging or **Move to “Group”**.

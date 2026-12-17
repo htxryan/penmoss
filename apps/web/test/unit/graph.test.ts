@@ -64,10 +64,23 @@ describe('graph input', () => {
       { id: null, name: 'Top level' },
     ]);
     expect(notes).toEqual([
-      { id: 'n1', title: 'n1', group: 'b', tags: [], links: ['n2', 'n3'] },
+      // A link to no note shows as unresolved (PEN-379).
+      { id: 'n1', title: 'n1', group: 'b', tags: [], links: ['n2', 'n3'], unresolved: ['x'] },
       { id: 'n2', title: 'Untitled', group: 'd', tags: [], links: [] },
       { id: 'n3', title: 'n3', group: null, tags: [], links: [] },
     ]);
+  });
+
+  it('resolves a link without an id by its title, and lists the rest as unresolved (PEN-379)', () => {
+    const named = (target: string) => ({ ...link(null), target });
+    const { notes } = graphInput(
+      [
+        local('n1', [named('Garden Plan'), named('Greenhouse'), link('gone')]),
+        local('n2', [], 'Garden plan'),
+      ],
+      { folders: [], registry: [], rootSortMode: 'manual' },
+    );
+    expect(notes[0]).toMatchObject({ links: ['n2', 'gone'], unresolved: ['Greenhouse', 'x'] });
   });
 
   it('keeps the same input through edits that change no note, title, link or group (no new layout)', () => {

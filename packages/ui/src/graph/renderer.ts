@@ -66,13 +66,22 @@ export type Context2D = Pick<
 const LABEL_FONT = '500 11.5px system-ui, -apple-system, "Segoe UI", sans-serif';
 const MAX_LABEL = 30;
 
-/** Colour of a node: its group's, by the group's index in `groups` (stable order). */
+/**
+ * Colour of a node: its colour group's (PEN-379), else its folder's, by the folder's index in
+ * `groups` (stable order). A link to a missing note is as faint as a link; a tag or a file, muted.
+ */
 export function colourOf(
   node: LayoutNode,
   groups: readonly (string | null)[],
   colors: ThemeColors,
 ): string {
-  if (node.node.kind === 'tag') return colors.tag;
+  if (node.node.kind === 'tag' || node.node.kind === 'attachment') return colors.tag;
+  if (node.node.kind === 'unresolved') return colors.edge;
+  if (node.node.colour !== undefined) {
+    return node.node.colour === null
+      ? colors.ungrouped
+      : (colors.groups[node.node.colour % colors.groups.length] ?? colors.ungrouped);
+  }
   if (node.node.group === null) return colors.ungrouped;
   const index = groups.indexOf(node.node.group);
   return colors.groups[index % colors.groups.length] ?? colors.ungrouped;
@@ -146,7 +155,7 @@ export function drawGraph(
         }
         const lit = !near || near.has(node.node.id);
         if ((pass === 'dim' && lit) || (pass === 'lit' && !lit)) continue;
-        if (node.node.kind === 'tag') {
+        if (node.node.kind === 'tag' || node.node.kind === 'attachment') {
           ctx.moveTo(node.x + node.radius, node.y);
           ctx.rect(node.x - node.radius, node.y - node.radius, node.radius * 2, node.radius * 2);
         } else {

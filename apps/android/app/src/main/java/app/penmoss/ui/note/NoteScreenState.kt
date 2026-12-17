@@ -44,6 +44,7 @@ import app.penmoss.editor.EditorUiState
 import app.penmoss.editor.EditorWebView
 import app.penmoss.editor.FindState
 import app.penmoss.editor.FormatState
+import app.penmoss.editor.LinkedBases
 import app.penmoss.editor.LinkedNotes
 import app.penmoss.editor.NewNoteRequest
 import app.penmoss.editor.NoteClipboard
@@ -61,7 +62,6 @@ import app.penmoss.engine.bridge.ToEditor
 import app.penmoss.engine.settings.LineSymbol
 import app.penmoss.engine.settings.LineSymbols
 import app.penmoss.engine.settings.QuickAccess
-import app.penmoss.engine.settings.SettingKeys
 import app.penmoss.sync.SyncStatus
 import app.penmoss.ui.common.FolderItem
 import app.penmoss.ui.common.Items
@@ -107,6 +107,7 @@ internal class NoteScreenState(
     val controller: NoteEditorController,
     val services: EditorPageServices,
     val linked: LinkedNotes,
+    val linkedBases: LinkedBases,
     /** The notes linking here, offline from Room and then the index (LK5): the Info tab's list. */
     val backlinks: BacklinksModel,
     /** The note's WebView, once made. */
@@ -231,6 +232,23 @@ internal class NoteScreenState(
     var counting by counting
     var sheet by mutableStateOf<BlockPurpose?>(null)
 
+    /** Add Heading to Quick Access…'s choices (PEN-370), while its sheet is open. */
+    var headingChoices by mutableStateOf<List<String>?>(null)
+
+    /** Opens Add Heading to Quick Access…: the note's headings, as this phone last indexed them. */
+    fun startHeadingBookmark() {
+        graph.device.scope.launch {
+            val text = graph.database.search().text(noteId)
+            headingChoices = text?.headings?.lines()?.map { it.trim() }?.filter { it.isNotEmpty() }?.distinct().orEmpty()
+        }
+    }
+
+    /** Adds [heading] to Quick Access, saying so. */
+    fun addHeadingBookmark(heading: String) {
+        headingChoices = null
+        controller.notify(bookmarkHeading(graph, noteId, heading))
+    }
+
     /** The page's renderer died (A312): that WebView can't be used again, so it leaves the screen. */
     var rendererGone by mutableStateOf(false)
 
@@ -328,6 +346,9 @@ internal class NoteScreenState(
      * in the Journal notebook (no account, A1014), as on the Mac where a pin is any note's id.
      */
     fun pin() = controller.notify(toggleQuickAccess(graph, noteId))
+
+    /** Set as Homepage (PEN-372): this note is what On Launch's Homepage opens, on this phone. */
+    fun setHomepage() = controller.notify(app.penmoss.git.setAsHomepage(context, graph.localId, noteId))
 }
 
 /**
@@ -335,15 +356,31 @@ internal class NoteScreenState(
  */
 internal fun toggleQuickAccess(graph: NotebookGraph, noteId: String): String {
     val now = graph.device.settings.value
-    val next = QuickAccess.toggled(now.settings.quickAccess, noteId)
+    // Among Quick Access's bookmarks (PEN-370): unpinning removes the note's, pinning adds one.
+    val next = app.penmoss.engine.settings.Bookmarks.toggledNote(now.settings.bookmarks, noteId)
     return when {
         !now.known -> "Quick Access can be changed once the phone has synced with Penmoss."
-        next == null -> "Quick Access holds up to ${QuickAccess.MAX} notes. Unpin one to pin this one."
+        next == null -> "Quick Access is full: it holds ${QuickAccess.MAX} bookmarks. Remove one to pin this note."
         else -> {
-            graph.device.changeSetting(SettingKeys.QUICK_ACCESS, QuickAccess.toJson(next))
-            if (noteId in next) "Pinned to Quick Access." else "Unpinned from Quick Access."
+            graph.device.changeSettings(app.penmoss.engine.settings.Bookmarks.settings(next))
+            if (noteId in app.penmoss.engine.settings.Bookmarks.notes(next)) "Pinned to Quick Access." else "Unpinned from Quick Access."
         }
     }
+}
+
+/**
+ * Adds the heading above the caret to Quick Access (PEN-370), [heading] as the note shows it;
+ * what to say.
+ */
+internal fun bookmarkHeading(graph: NotebookGraph, noteId: String, heading: String?): String {
+    val now = graph.device.settings.value
+    if (!now.known) return "Quick Access can be changed once the phone has synced with Penmoss."
+    val text = heading?.trim().orEmpty()
+    if (text.isEmpty()) return "Put the cursor under a heading to add it to Quick Access."
+    val item = app.penmoss.engine.settings.Bookmark.Heading(app.penmoss.engine.settings.Bookmarks.newId("heading"), noteId, text.take(app.penmoss.engine.search.SearchNavCore.MAX_BOOKMARK_NAME))
+    if (app.penmoss.engine.settings.Bookmarks.find(now.settings.bookmarks, item) != null) return "“$text” is already in Quick Access."
+    val ok = graph.device.changeBookmarks { app.penmoss.engine.settings.Bookmarks.added(it, item) }
+    return if (ok) "Added “$text” to Quick Access." else "Quick Access is full: it holds ${QuickAccess.MAX} bookmarks. Remove one to add this heading."
 }
 
 /**
@@ -366,6 +403,7 @@ internal fun rememberNoteScreenState(
     onPeriodicMade: (String) -> Unit,
     heading: String?,
     onOpenNoteAt: (String, String?) -> Unit,
+    onOpenDay: (String) -> Unit = {},
 ): NoteScreenState {
     val channel = remember(noteId) { EditorWebView.Channel() }
     // The controller, the page's services and its files work on the notebook's process scope: the
@@ -393,6 +431,7 @@ internal fun rememberNoteScreenState(
             files = graph.attachments,
             webPictures = graph.device.webPictures::mode,
             onOpenAt = onOpenNoteAt,
+            onOpenDay = onOpenDay,
             heading = heading,
             // Send to… (T60, A1078): the notebook syncs at once, no push delay.
             onCommentSent = graph::syncNotebookNow,
@@ -400,6 +439,8 @@ internal fun rememberNoteScreenState(
     }
     /** Other notes for the page's `[[Title#` headings and live embeds (T40 P7, LK2, LK4). */
     val linked = remember(noteId) { LinkedNotes(graph.store, graph.sync, graph.device.scope, channel::send) }
+    /** The bases the note shows: `![[Name.base]]` and ```base blocks (PEN-375). */
+    val linkedBases = remember(noteId) { LinkedBases(graph.store, { graph.api }, graph.device.scope, noteId, channel::send) }
     val copies = remember(noteId) { MutableSharedFlow<Pair<PageNote, Boolean>>(extraBufferCapacity = 4) }
     val ownCopy = remember(noteId) { mutableStateOf<PageNote?>(null) }
     val services = remember(noteId) {
@@ -432,6 +473,7 @@ internal fun rememberNoteScreenState(
             lifecycle.removeObserver(observer)
             services.stop()
             linked.stop()
+            linkedBases.stop()
             // The page's last edits are stored before the WebView goes (NoteEditorController.close):
             // outlives the screen, which is going.
             graph.device.launchReporting(Dispatchers.Main.immediate) {
@@ -605,6 +647,7 @@ internal fun rememberNoteScreenState(
             controller = controller,
             services = services,
             linked = linked,
+            linkedBases = linkedBases,
             backlinks = backlinks,
             holder = holder,
             snackbar = snackbar,

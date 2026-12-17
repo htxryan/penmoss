@@ -5,12 +5,16 @@
  */
 import { type LinkResolver } from '@penmoss/core';
 import {
-  extractKeyRefs,
-  extractLinks,
-  firstPicture,
   type DocJson,
   type KeyRef,
+  type NoteAttachment,
   type NoteLink,
+  type NoteTaskItem,
+  extractAttachments,
+  extractKeyRefs,
+  extractLinks,
+  extractTasks,
+  firstPicture,
 } from '@penmoss/core/links';
 import { type NoteSection } from '@penmoss/core/search';
 import { type FolderRecord } from '@penmoss/core/workspace';
@@ -84,6 +88,10 @@ export interface NoteInfo {
   readonly links: NoteLink[];
   /** Bare key mentions in prose, resolved live against the notebook's keys. */
   readonly keyRefs: KeyRef[];
+  /** Its tasks, for search's task operators (PEN-378). */
+  readonly tasks: NoteTaskItem[];
+  /** The notebook's pictures and files it shows, for the graph (PEN-379). */
+  readonly attachments: NoteAttachment[];
   /** Its properties' names and types (PEN-208), for the names other notes use. */
   readonly propertyTypes: Readonly<Record<string, PropertyType>>;
   /** Its properties' values by name, in order (B5): what bases query. */
@@ -151,6 +159,8 @@ export class NoteCatalog {
       deleted: isDeleted(doc),
       links: extractLinks(body),
       keyRefs: extractKeyRefs(body),
+      tasks: extractTasks(body),
+      attachments: extractAttachments(body),
       propertyTypes: propertyTypesOf(doc),
       properties: propertyValuesOf(doc),
       ...(picture ? { picture } : {}),

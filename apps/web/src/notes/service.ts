@@ -51,6 +51,11 @@ import { type TagChange } from '@penmoss/model/tags';
 import { bodyJson, createYjs14Replica } from '@penmoss/model/yjs14';
 import { applyLive, mergeNotes, sameListing, type LiveNote, type NoteListEntry } from './list';
 import { changeOptions } from './option-changes';
+import {
+  deletePropertyEverywhere,
+  renamePropertyEverywhere,
+  type PropertyRenamed,
+} from './property-changes';
 import { TagChanges } from './tag-changes';
 import {
   type AppSyncState,
@@ -587,6 +592,10 @@ export class Notes {
   /** Opens a note for editing; call `close()` when done. */
   openNote(id: string): OpenNote {
     const note = new OpenNote(id, this, this.localStore(), this.inMemory.get(id));
+    // The same note open already in this window (another pane, an embed): kept as one (PEN-368).
+    for (const other of this.open) {
+      if (other.id === id && !other.isClosed) note.link(other);
+    }
     this.open.add(note);
     this.syncChanged();
     return note;
@@ -846,6 +855,8 @@ export class Notes {
         unsynced: meta.unsynced,
         // An open note's own, read as it changes, before its stored record catches up.
         links: dynamic.length > 0 ? [...explicit, ...dynamic] : explicit,
+        tags: live?.tags ?? meta.tags ?? [],
+        attachments: meta.attachments ?? [],
       });
     }
     return out;
@@ -1133,6 +1144,30 @@ export class Notes {
       renames,
       deleted,
     );
+  }
+
+  /**
+   * Rename… on the Properties page (PEN-377): `from` renamed `to` in every note of this notebook
+   * that has it and every base that names it. Resolves with what changed.
+   */
+  renameProperty(from: string, to: string): Promise<PropertyRenamed> {
+    return renamePropertyEverywhere(this.propertyHost(), from, to);
+  }
+
+  /** Delete… on the Properties page (PEN-377): `name` gone from every note that has it. */
+  deleteProperty(name: string): Promise<string[]> {
+    return deletePropertyEverywhere(this.propertyHost(), name);
+  }
+
+  private propertyHost() {
+    return {
+      localStore: () => this.localStore(),
+      refreshLocal: () => this.refreshLocal(),
+      listed: () => this.entries,
+      openDoc: (id: string) =>
+        [...this.open].find((note) => note.id === id && note.isLoaded)?.replica.doc ?? null,
+      isReserved: (id: string) => isReserved(id),
+    };
   }
 
   /** Resolves once no tag rename is running (tests). */

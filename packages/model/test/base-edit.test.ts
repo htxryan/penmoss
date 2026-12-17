@@ -58,7 +58,8 @@ describe('a base’s changes, one at a time (PEN-271)', () => {
     expect(
       error(() => applyBaseChange(doc, { op: 'addView', name: 'table', layout: 'table' })),
     ).toBe('invalid_change');
-    expect(error(() => applyBaseChange(doc, { op: 'addView', name: 'Map', layout: 'map' }))).toBe(
+    // A plugin's layout is named as its manifest names it (PEN-376); anything else is refused.
+    expect(error(() => applyBaseChange(doc, { op: 'addView', name: 'Map', layout: 'Map!' }))).toBe(
       'invalid_change',
     );
     const copy = applyBaseChange(doc, { op: 'duplicateView', view: 'Table' });

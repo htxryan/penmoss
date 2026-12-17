@@ -1,5 +1,5 @@
 import type { KeyRef, NoteLink } from '@penmoss/core/links';
-import type { EngineName } from './record';
+import type { BodyExtras, EngineName } from './record';
 
 /**
  * Name of the shared root type that holds a note's ProseMirror document.
@@ -39,5 +39,7 @@ export interface Replica {
   keyRefs?(): KeyRef[];
   /** The first picture in the note's body, its `src` (PEN-270). */
   picture?(): string | undefined;
+  /** The note's tasks and the notebook's pictures and files it shows (LINKS_VERSION 4). */
+  extras?(): BodyExtras;
   destroy(): void;
 }

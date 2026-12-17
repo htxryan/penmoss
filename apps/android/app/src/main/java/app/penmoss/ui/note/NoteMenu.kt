@@ -1,6 +1,7 @@
 package app.penmoss.ui.note
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.MoreVert
@@ -19,6 +20,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import app.penmoss.analytics.trackedClick
 import app.penmoss.engine.bridge.CopyFormat
 import app.penmoss.ui.common.TipIconButton
@@ -28,7 +30,7 @@ import app.penmoss.ui.open
 /**
  * The note's ⋮ menu (T51, A937), in the web's groups with the phone's own tools: the panel's
  * tabs and Markdown source; the copies (with Copy Agent Reference, T52 item 4); Find in Note, Find and Replace, Fold All, Unfold All and Word Count; then Pin to Quick Access,
- * Move to Folder… and Move to Trash, last as on the web (T39 pass 3, A890). Tags are in the
+ * Set as Homepage (PEN-372), Move to Folder… and Move to Trash, last as on the web (T39 pass 3, A890). Tags are in the
  * Metadata tab and Send Feedback in Home's ⋮ and Settings → About.
  */
 @Composable
@@ -50,6 +52,8 @@ internal fun NoteMenu(
     /** Whether the note is in Quick Access (T51, A946); none offered when null (a git notebook's note). */
     pinned: Boolean? = null,
     onPin: () -> Unit = {},
+    /** Add Heading to Quick Access… (PEN-370): pick one of the note's headings; none when null. */
+    onBookmarkHeading: (() -> Unit)? = null,
     canMove: Boolean = true,
     onMove: () -> Unit = {},
     onTrash: () -> Unit = {},
@@ -57,6 +61,8 @@ internal fun NoteMenu(
     openComments: Int? = null,
     /** Copy Agent Reference (T52 item 4), in the copies; none offered when null (no note yet). */
     onCopyAgentReference: (() -> Unit)? = null,
+    /** Set as Homepage (PEN-372); none offered when null. */
+    onSetHomepage: (() -> Unit)? = null,
 ) {
     Box {
         TipIconButton(Icons.Default.MoreVert, "Note Actions", onClick = trackedClick("note.actions.open") { onOpen(true) }, modifier = Modifier.testTag("noteMore"))
@@ -111,6 +117,12 @@ internal fun NoteMenu(
                     action = onPin,
                 )
             }
+            if (onBookmarkHeading != null) {
+                NoteMenuItem("Add Heading to Quick Access…", "noteBookmarkHeading", ready, close, event = "note.menu.quick-access.heading", action = onBookmarkHeading)
+            }
+            if (onSetHomepage != null) {
+                NoteMenuItem("Set as Homepage", "noteSetHomepage", true, close, event = "note.menu.set-homepage", action = onSetHomepage)
+            }
             NoteMenuItem("Move to Folder…", "noteMove", canMove, close, event = "note.menu.move", action = onMove)
             NoteMenuItem("Move to Trash", "noteTrash", ready, close, event = "note.menu.trash", action = onTrash)
         }
@@ -129,4 +141,33 @@ internal fun NoteMenuItem(label: String, tag: String, enabled: Boolean, close: (
         },
         modifier = Modifier.testTag(tag),
     )
+}
+
+/**
+ * Add Heading to Quick Access… (PEN-370): the note's headings, one to pick; the Mac adds the
+ * heading above the caret, which a phone's keyboard-less reading rarely has.
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+internal fun HeadingBookmarkSheet(headings: List<String>, onPick: (String) -> Unit, onDismiss: () -> Unit) {
+    val tracked = app.penmoss.analytics.rememberTrackedDialog("headingBookmark")
+    androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss) {
+        app.penmoss.ui.common.SheetTitle("Add Heading to Quick Access")
+        if (headings.isEmpty()) {
+            Text(
+                "This note has no headings yet.",
+                Modifier.padding(horizontal = 16.dp, vertical = 12.dp).testTag("headingBookmarkNone"),
+            )
+        }
+        androidx.compose.foundation.lazy.LazyColumn(Modifier.testTag("headingBookmarkChoices")) {
+            items(headings.size) { index ->
+                val heading = headings[index]
+                DropdownMenuItem(
+                    text = { Text(heading, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
+                    onClick = trackedClick("note.menu.quick-access.heading.pick", tracked.done { onPick(heading) }),
+                    modifier = Modifier.testTag("headingBookmark-$index"),
+                )
+            }
+        }
+    }
 }

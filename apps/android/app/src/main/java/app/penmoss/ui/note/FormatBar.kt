@@ -117,6 +117,8 @@ fun FormatBar(
     onInsert: (() -> Unit)? = null,
     /** The Block menu's actions and its Turn into… (T40 P8, ED5). */
     onBlock: ((app.penmoss.engine.bridge.BlockAction) -> Unit)? = null,
+    /** A plugin's editor action from the Block menu (PEN-367). */
+    onPluginAction: (app.penmoss.engine.bridge.PluginActionOffer) -> Unit = {},
     onTurnInto: () -> Unit = {},
     /** Attach a file: the document picker (T40 P8, ED12). */
     onAttach: (() -> Unit)? = null,
@@ -144,7 +146,7 @@ fun FormatBar(
                 }
                 BarIcon("Link", EditorIcons.Link, active = FormatCommand.LINK in state.active, event = "editor.format.link", onClick = onLink)
                 StyleButton(state, onCommand)
-                if (onBlock != null) BlockMenuButton(state, onBlock, onTurnInto)
+                if (onBlock != null) BlockMenuButton(state, onBlock, onTurnInto, onPluginAction)
                 for (button in LISTS) {
                     BarIcon(button.label, button.icon, active = button.command in state.active, event = "editor.format.list") { onCommand(button.command) }
                 }

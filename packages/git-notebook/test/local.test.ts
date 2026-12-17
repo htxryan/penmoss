@@ -353,6 +353,30 @@ describe('the notes API, locally', () => {
     expect(stale.status).toBe(409);
   });
 
+  it('gives the graph every match and its unresolved links and attachments (PEN-379)', async () => {
+    const { notebook } = await setup();
+    for (let i = 0; i < 60; i++) notebook.create(note(`Bed ${i}`, 'Raised bed'));
+    const plan = notebook.create(
+      note(
+        'Plan',
+        `See [[Bed 1]] and [[Greenhouse]].\n\n![Beds](attachments/${'ab'.repeat(32)}.png)\n`,
+      ),
+    );
+    const words = async (every: boolean) =>
+      (await notebook.search({ q: 'raised', mode: 'full-text', every })).results.length;
+    // A page of results for agents; every match for the graph.
+    expect(await words(false)).toBe(10);
+    expect(await words(true)).toBe(60);
+    const extras = notebook.graphExtras().notes;
+    expect(extras).toEqual([
+      {
+        id: plan.reply.id,
+        unresolved: ['Greenhouse'],
+        attachments: [{ path: `attachments/${'ab'.repeat(32)}.png`, name: 'Beds' }],
+      },
+    ]);
+  });
+
   it('searches words only: hybrid falls back with a notice, semantic is refused (A101)', async () => {
     const { notebook } = await setup();
     notebook.create(note('Proxmox upgrade', 'Upgrade the cluster to 9.1', ['homelab']));
@@ -573,7 +597,8 @@ describe('the local MCP server', () => {
     // PEN-68: describe_tags. PEN-216: delete_tag. PEN-217: duplicate_note, copy_note, copy_folder.
     // PEN-267: get_property_schema, set_property_schema. PEN-280: read_attachment.
     // Keys: list_key_conflicts, set_note_key, set_folder_keys, migrate_folder_keys.
-    expect(localTools().length).toBe(51);
+    // PEN-377: list_properties, rename_property, delete_property.
+    expect(localTools().length).toBe(54);
     expect((await rpc('nope/nope')).error!.code).toBe(-32601);
     for (const name of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) {
       const reply = await rpc('tools/call', { name, arguments: {} });

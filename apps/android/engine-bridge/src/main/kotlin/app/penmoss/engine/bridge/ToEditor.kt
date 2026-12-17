@@ -7,7 +7,14 @@ import kotlinx.serialization.json.JsonObject
 
 // The messages the app sends the editor page (the bridge, BridgeProtocol.kt).
 /** One note of the phone's list, for wikilink titles, bare-key auto-links, and `[[` completion (A303). */
-data class DirectoryEntry(val id: String, val title: String, val folder: String? = null, val key: String? = null)
+data class DirectoryEntry(
+    val id: String,
+    val title: String,
+    val folder: String? = null,
+    val key: String? = null,
+    /** Its other names, offered by `[[` completion (PEN-365). */
+    val aliases: List<String> = emptyList(),
+)
 
 /** A whole note the page made: a wikilink's new note, or a conflict copy (A303, A306). */
 data class PageNote(val id: String, val title: String, val update: String)
@@ -182,6 +189,12 @@ sealed interface ToEditor {
 
     /** A note the page watches changed on the phone: the page reads it again (T40 P7, A471). */
     data class NoteChanged(val noteId: String) : ToEditor
+
+    /** The answer to [FromEditor.BaseEmbed] (PEN-375): the engine's `baseEmbed` answer, passed on. */
+    data class BaseEmbed(val noteId: String, val request: Long, val embed: JsonObject) : ToEditor
+
+    /** The phone's notes or bases changed (PEN-375): the page's base embeds ask again. */
+    data class BasesChanged(val noteId: String) : ToEditor
 
     /** Scroll the open note to [heading], as a `[[Note#Heading]]` link does (T40 P7, LK3). */
     data class ShowHeading(val noteId: String, val heading: String) : ToEditor

@@ -6,7 +6,7 @@
  * tab never pays for them. A click on a note opens it.
  */
 import { GraphCanvas } from '@penmoss/ui/graph/GraphCanvas';
-import { buildGraph } from '@penmoss/ui/graph/model';
+import { buildGraph, DEFAULT_FILTERS, type ColourGroup } from '@penmoss/ui/graph/model';
 import { Select } from '@penmoss/ui/controls/Select';
 import { Icon } from '@penmoss/ui/icons';
 import { useId, useMemo, useState } from 'react';
@@ -15,7 +15,9 @@ import { displayTitle } from '../notes/list';
 import { navigate, notePath } from '../router';
 import { devicePref, useDevicePref } from '../shell/device-pref';
 import { useWorkspaceState } from '../workspace/hooks';
+import { useSource } from '../sources/hooks';
 import { GraphInputCache } from './data';
+import { useGraphMatches, useGraphSettings } from './settings';
 import { graphPath } from './path';
 import '@penmoss/ui/app/graph/graph.css';
 import { counted } from '@penmoss/core/words';
@@ -52,9 +54,26 @@ export function NoteGraph({ noteId }: { readonly noteId: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [notes, list, snapshot, cache],
   );
+  // The notebook's colour groups colour its neighbourhood as they do the full graph (PEN-379).
+  const sourceId = useSource()?.id ?? '';
+  const [settings] = useGraphSettings(sourceId);
+  const matches = useGraphMatches(
+    useMemo(() => ({ ...settings, query: '' }), [settings]),
+    sourceId,
+    list,
+  );
+  const colourGroups = useMemo(
+    () =>
+      settings.colourGroups.flatMap((group, index): ColourGroup[] => {
+        const ids = matches.colours[index] ?? null;
+        return group.query.trim() && ids ? [{ ids, colour: group.colour }] : [];
+      }),
+    [settings, matches],
+  );
   const data = useMemo(
-    () => buildGraph(input.notes, { kind: 'local', id: noteId, depth }),
-    [input, noteId, depth],
+    () =>
+      buildGraph(input.notes, { kind: 'local', id: noteId, depth }, DEFAULT_FILTERS, colourGroups),
+    [input, noteId, depth, colourGroups],
   );
   const colourOrder = useMemo(() => input.groups.map((group) => group.id), [input]);
   const names = useMemo(

@@ -20,6 +20,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.CircularProgressIndicator
@@ -63,6 +64,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -101,6 +103,7 @@ import app.penmoss.ui.common.SheetTitle
 import app.penmoss.ui.common.counted
 import app.penmoss.ui.common.mark
 import app.penmoss.ui.common.roles
+import app.penmoss.ui.common.say
 import app.penmoss.ui.folders.FolderPickerSheet
 import app.penmoss.ui.leave
 import kotlinx.coroutines.Dispatchers
@@ -109,6 +112,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 /** The Updated filter's choices, in the web's words (T40 P6, FD3): a label and its days back. */
 internal val DATE_RANGES: List<Pair<String, Int?>> = listOf(
@@ -159,6 +164,8 @@ data class SearchView(
     val searching: Boolean = false,
     /** An answer has come for something typed (none yet: the status says it is searching). */
     val answered: Boolean = false,
+    /** Why the query found nothing: one it could not read, such as a regular expression (PEN-378). */
+    val notice: String? = null,
 )
 
 /** The status line under the filters, as the web's (`search-status`). */
@@ -166,6 +173,7 @@ internal fun searchStatus(query: String, view: SearchView): String {
     if (query.isBlank()) return "Type to search every note."
     if (!view.answered) return if (view.searching) "Searching…" else ""
     val count = view.results.size
+    view.notice?.takeIf { count == 0 }?.let { return it }
     return if (count == 0) "No results" else counted(count, "result")
 }
 
@@ -215,12 +223,29 @@ fun SearchScreen(
     /** The Actions section above the notes (T40 P6, FD6): the commands the query finds. */
     actions: List<SearchAction> = emptyList(),
     onAction: (SearchAction) -> Unit = {},
+    /** Match Case (PEN-378): words and operator terms match as cased. */
+    matchCase: Boolean = false,
+    onMatchCase: ((Boolean) -> Unit)? = null,
+    /** Whether this search is saved in Quick Access (PEN-378, PEN-370); null hides Save Search. */
+    saved: Boolean? = null,
+    onSave: () -> Unit = {},
+    /** The saved searches, listed while nothing is typed. */
+    savedSearches: List<app.penmoss.engine.settings.Bookmark.Search> = emptyList(),
+    onSavedSearch: (app.penmoss.engine.settings.Bookmark.Search) -> Unit = {},
+    /** Where what Save Search did is said. */
+    snackbar: androidx.compose.material3.SnackbarHostState? = null,
 ) {
     val focus = remember { FocusRequester() }
+    val lucide = app.penmoss.ui.common.rememberLucideIcons()
     val keyboard = LocalSoftwareKeyboardController.current
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     var picking by remember { mutableStateOf<String?>(null) }
     Scaffold(
+        snackbarHost = {
+            if (snackbar != null) {
+                androidx.compose.material3.SnackbarHost(snackbar) { app.penmoss.ui.common.PenmossSnackbar(it) }
+            }
+        },
         topBar = {
             TopAppBar(
                 navigationIcon = { BackButton(onBack) },
@@ -230,7 +255,7 @@ fun SearchScreen(
                         value = query,
                         onValueChange = onQuery,
                         modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag("searchField").typedLength("search", "query", query),
-                        placeholder = { Text("Search notes") },
+                        placeholder = { Text("Search notes  path:  tag:  [property]") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                         // Enter only puts the keyboard away: the answer is already there (A1466).
@@ -250,6 +275,40 @@ fun SearchScreen(
                             unfocusedIndicatorColor = Color.Transparent,
                         ),
                     )
+                },
+                actions = {
+                    if (onMatchCase != null) {
+                        IconButton(
+                            onClick = trackedClick("search.match-case") { onMatchCase(!matchCase) },
+                            modifier = Modifier.testTag("searchMatchCase").semantics {
+                                toggleableState = androidx.compose.ui.state.ToggleableState(matchCase)
+                            },
+                            colors = if (matchCase) {
+                                androidx.compose.material3.IconButtonDefaults.filledTonalIconButtonColors()
+                            } else {
+                                androidx.compose.material3.IconButtonDefaults.iconButtonColors()
+                            },
+                        ) {
+                            val glyph = lucide?.icon("case-sensitive")
+                            if (glyph != null) {
+                                Icon(app.penmoss.ui.common.LucideAssets.vector(glyph), contentDescription = "Match Case")
+                            } else {
+                                Text("Aa", fontWeight = if (matchCase) FontWeight.Bold else null)
+                            }
+                        }
+                    }
+                    if (saved != null) {
+                        IconButton(
+                            onClick = trackedClick("search.save", onSave),
+                            enabled = query.isNotBlank(),
+                            modifier = Modifier.testTag("searchSave"),
+                        ) {
+                            val glyph = lucide?.icon(if (saved) "bookmark-check" else "bookmark-plus")
+                            val label = if (saved) "Remove Saved Search" else "Save Search"
+                            if (glyph != null) Icon(app.penmoss.ui.common.LucideAssets.vector(glyph), contentDescription = label)
+                            else Icon(Icons.Default.Add, contentDescription = label)
+                        }
+                    }
                 },
             )
         },
@@ -308,10 +367,27 @@ fun SearchScreen(
                 }
             }
             if (query.isNotBlank() && view.answered && !view.searching && view.results.isEmpty() && actions.isEmpty()) {
-                EmptyMessage("No notes match “${query.trim()}”")
+                EmptyMessage(view.notice ?: "No notes match “${query.trim()}”")
             }
             // The last results fade while the answer to what was typed is on its way.
             LazyColumn(Modifier.alpha(if (view.searching && query.isNotBlank()) 0.55f else 1f).testTag("searchResults")) {
+                // Nothing typed: the saved searches (PEN-378), as the Mac lists them.
+                if (query.isBlank() && savedSearches.isNotEmpty()) {
+                    item(key = "saved", contentType = "heading") { SearchHeading("Saved Searches") }
+                    items(savedSearches, key = { "saved:${it.id}" }, contentType = { "saved" }) { search ->
+                        Column(
+                            Modifier.fillMaxWidth()
+                                .clickable(role = Role.Button, onClickLabel = "Search", onClick = trackedClick("search.saved") { onSavedSearch(search) })
+                                .padding(horizontal = 16.dp, vertical = 10.dp)
+                                .testTag("savedSearch-${search.id}"),
+                        ) {
+                            Text(search.name, style = MaterialTheme.roles.rowLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (search.name != search.query) {
+                                Text(search.query, style = MaterialTheme.roles.meta, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
                 if (actions.isNotEmpty()) {
                     item(key = "actions", contentType = "heading") { SearchHeading("Actions") }
                     items(actions, key = { "action:${it.id}" }, contentType = { "action" }) { action ->
@@ -498,9 +574,20 @@ internal fun SearchRoute(
     overNote: String? = null,
     /** Opens a note of another notebook, by its local id, in that notebook (PEN-218). */
     onOpenElsewhere: (localId: String, noteId: String) -> Unit = { _, id -> onOpen(id) },
+    /** A saved search to run, by its bookmark's id (Quick Access, PEN-370). */
+    saved: String? = null,
 ) {
-    var query by rememberSaveable { mutableStateOf("") }
-    var filters by rememberSaveable(stateSaver = SearchFilterUi.Saver) { mutableStateOf(SearchFilterUi()) }
+    val bookmarks by remember(graph) { graph.device.settings.map { it.settings.bookmarks }.distinctUntilChanged() }
+        .collectAsStateWithLifecycle(graph.device.settings.value.settings.bookmarks)
+    val start = remember(saved) {
+        saved?.let { id -> app.penmoss.engine.settings.Bookmarks.flat(graph.device.settings.value.settings.bookmarks).firstOrNull { it.id == id } }
+            as? app.penmoss.engine.settings.Bookmark.Search
+    }
+    var query by rememberSaveable { mutableStateOf(start?.query.orEmpty()) }
+    var filters by rememberSaveable(stateSaver = SearchFilterUi.Saver) {
+        mutableStateOf(SearchFilterUi(folderId = start?.filters?.folderId, tag = start?.filters?.tag))
+    }
+    var matchCase by rememberSaveable { mutableStateOf(start?.filters?.matchCase == true) }
     val hub = remember(graph) { runCatching { graph.device.git }.getOrNull() }
     val views by remember(hub) { hub?.list ?: kotlinx.coroutines.flow.MutableStateFlow(emptyList()) }.collectAsStateWithLifecycle()
     // Every notebook on the phone, in Settings' order; this one alone until the list is read.
@@ -534,12 +621,12 @@ internal fun SearchRoute(
     val searches = remember(graphs, listed) {
         listed.mapNotNull { (id, name) ->
             graphs[id]?.let { each ->
-                val service = SearchService(each.offlineSearch)
-                NotebookSearch(id, name) { service.search(it) }
+                val service = SearchService(each.offlineSearch, each.api)
+                NotebookSearch(id, name) { service.answer(it) }
             }
         }
     }
-    val key = Triple(query, filters, searches)
+    val key = listOf(query, filters, searches, matchCase)
     val view by produceState(SearchView(), key) {
         if (query.isBlank()) {
             value = SearchView()
@@ -547,9 +634,22 @@ internal fun SearchRoute(
         }
         value = value.copy(searching = true)
         delay(SearchService.TYPING_MS)
-        val results = searchNotebooks(searches, SearchRequest(query, filters.filters()), filters.notebookId)
-        value = SearchView(results, searching = false, answered = true)
+        val answer = runCatching {
+            searchNotebooks(searches, SearchRequest(query, filters.filters(), matchCase = matchCase), filters.notebookId)
+        }.getOrElse { if (it is kotlinx.coroutines.CancellationException) throw it else app.penmoss.search.SearchAnswer(emptyList(), it.message) }
+        value = SearchView(answer.results, searching = false, answered = true, notice = answer.notice)
     }
+    // Save Search (PEN-378): this search, its filters and Match Case, as a Quick Access bookmark.
+    val savedFilters = app.penmoss.engine.settings.SavedSearchFilters(folderId = filters.folderId, tag = filters.tag, matchCase = matchCase)
+    val candidate = app.penmoss.engine.settings.Bookmark.Search(
+        app.penmoss.engine.settings.Bookmarks.newId("search"),
+        query.trim().take(app.penmoss.engine.search.SearchNavCore.MAX_BOOKMARK_NAME),
+        query.trim(),
+        savedFilters,
+    )
+    val existing = if (query.isBlank()) null else app.penmoss.engine.settings.Bookmarks.find(bookmarks, candidate)
+    val snackbar = remember { androidx.compose.material3.SnackbarHostState() }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     val dates = remember { DateLabels(System.currentTimeMillis(), java.time.ZoneId.systemDefault()) }
     val here = { result: SearchResult -> result.notebookId == null || result.notebookId == graph.localId }
     SearchScreen(
@@ -571,6 +671,29 @@ internal fun SearchRoute(
         dateOf = { if (it > 0) dates.label(it) else "" },
         actions = searchActionsFor(query, actionsFirst, rememberBlockActions(graph, overNote)),
         onAction = onAction,
+        matchCase = matchCase,
+        onMatchCase = { matchCase = it },
+        saved = existing != null,
+        onSave = {
+            val removed = existing
+            val ok = graph.device.changeBookmarks { list ->
+                if (removed != null) app.penmoss.engine.settings.Bookmarks.removed(list, removed.id) else app.penmoss.engine.settings.Bookmarks.added(list, candidate)
+            }
+            val said = when {
+                !ok -> "Quick Access is full: it holds ${app.penmoss.engine.search.SearchNavCore.MAX_BOOKMARKS} bookmarks. Remove one to save this search." to
+                    app.penmoss.ui.common.SnackbarTone.Error
+                removed != null -> "Removed from Quick Access." to app.penmoss.ui.common.SnackbarTone.Done
+                else -> "Saved to Quick Access." to app.penmoss.ui.common.SnackbarTone.Done
+            }
+            scope.launch { snackbar.say(said.first, said.second) }
+        },
+        snackbar = snackbar,
+        savedSearches = remember(bookmarks) { app.penmoss.engine.settings.Bookmarks.flat(bookmarks).filterIsInstance<app.penmoss.engine.settings.Bookmark.Search>() },
+        onSavedSearch = { search ->
+            query = search.query
+            filters = SearchFilterUi(folderId = search.filters.folderId, tag = search.filters.tag)
+            matchCase = search.filters.matchCase
+        },
     )
 }
 
@@ -607,7 +730,17 @@ internal fun rememberBlockActions(graph: NotebookGraph, noteId: String?): List<S
 
 /** Search (T32; T40 P6), its results' long press, and its actions ([targets], FD6). */
 internal fun NavGraphBuilder.searchRoutes(root: RootUi, targets: ActionTargets) {
-    composable(SEARCH_ROUTE, arguments = listOf(navArgument("actions") { type = NavType.BoolType; defaultValue = false })) { entry ->
+    composable(
+        SEARCH_ROUTE,
+        arguments = listOf(
+            navArgument("actions") { type = NavType.BoolType; defaultValue = false },
+            navArgument("saved") {
+                type = NavType.StringType
+                nullable = true
+                defaultValue = null
+            },
+        ),
+    ) { entry ->
         SearchRoute(
             root.graph,
             onBack = { root.nav.leave(entry) },
@@ -621,6 +754,7 @@ internal fun NavGraphBuilder.searchRoutes(root: RootUi, targets: ActionTargets) 
                     ?.arguments?.getString("id")
             },
             onOpenElsewhere = { localId, id -> app.penmoss.ui.MainActivity.openNotebook(root.context, localId, note = id) },
+            saved = entry.arguments?.getString("saved"),
         )
     }
 }

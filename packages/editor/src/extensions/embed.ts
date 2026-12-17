@@ -22,6 +22,7 @@ import { DOMSerializer, type Node as PMNode, type Schema } from '@tiptap/pm/mode
 import { NodeSelection } from '@tiptap/pm/state';
 import type { EditorView, NodeView } from '@tiptap/pm/view';
 import { openFile, type FileServices } from './attachment';
+import { BaseEmbedPanel, isBaseEmbedTarget, type BaseEmbedServices } from './base-embed';
 import type { ImageServices } from './image';
 import { notePath, openWhere, referenceText, type LinkServices, type OpenWhere } from './wikilink';
 
@@ -85,6 +86,7 @@ export function embedExtension(
   services?: LinkServices,
   images?: ImageServices,
   files?: FileServices,
+  bases?: BaseEmbedServices,
 ) {
   return Node.create({
     name: 'embed',
@@ -102,7 +104,9 @@ export function embedExtension(
     addNodeView:
       () =>
       ({ node, view }) =>
-        new EmbedView(node, view, services, images, files),
+        bases && isBaseEmbedTarget(node.attrs['target'] as string | null)
+          ? new BaseFileEmbedView(node, view, bases, images)
+          : new EmbedView(node, view, services, images, files),
     addInputRules() {
       return [
         new InputRule({
@@ -143,6 +147,58 @@ export function embedExtension(
       };
     },
   });
+}
+
+/**
+ * `![[Name.base]]` or `![[Name.base#View]]` (PEN-375): the base's view, read-only, drawn by
+ * `BaseEmbedPanel`. A base isn't a note, so the embed keeps its target (its id stays null).
+ */
+class BaseFileEmbedView implements NodeView {
+  readonly dom: HTMLElement;
+  private readonly panel: BaseEmbedPanel;
+
+  constructor(
+    private node: PMNode,
+    view: EditorView,
+    services: BaseEmbedServices,
+    images: ImageServices | undefined,
+  ) {
+    this.panel = new BaseEmbedPanel(view.dom.ownerDocument, services, this.ask(node), images);
+    this.dom = this.panel.element;
+    this.dom.classList.add('pm-embed');
+  }
+
+  private ask(node: PMNode) {
+    return {
+      target: String(node.attrs['target'] ?? ''),
+      view: (node.attrs['heading'] as string | null) ?? null,
+    };
+  }
+
+  update(node: PMNode): boolean {
+    if (node.type !== this.node.type || !isBaseEmbedTarget(node.attrs['target'] as string | null)) {
+      return false;
+    }
+    this.node = node;
+    this.panel.setAsk(this.ask(node));
+    return true;
+  }
+
+  /** Its tabs and links are its own, not the editor's. */
+  stopEvent(event: Event): boolean {
+    return event.type === 'click' || event.type === 'mousedown'
+      ? event.target instanceof globalThis.Node &&
+          !!(event.target as Element).closest?.('a, button')
+      : false;
+  }
+
+  ignoreMutation(): boolean {
+    return true;
+  }
+
+  destroy(): void {
+    this.panel.destroy();
+  }
 }
 
 /** How long to wait after a change before rendering again (typing in the source). */
@@ -230,6 +286,7 @@ class EmbedView implements NodeView {
 
   update(node: PMNode): boolean {
     if (node.type !== this.node.type) return false;
+    if (isBaseEmbedTarget(node.attrs['target'] as string | null)) return false;
     const changed =
       node.attrs['noteId'] !== this.node.attrs['noteId'] ||
       node.attrs['heading'] !== this.node.attrs['heading'] ||

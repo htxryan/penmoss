@@ -40,6 +40,7 @@ import {
   stemTerm,
   tokenize,
   withCompletions,
+  type NoteTask,
   type QueryClause,
   type SearchQuery,
 } from '@penmoss/core/search';
@@ -54,6 +55,8 @@ export interface LocalSearchDocument {
   readonly tags: readonly string[];
   /** One heading per line. */
   readonly headings: string;
+  /** Its tasks, for search's task operators (PEN-378); not indexed as words. Absent: none. */
+  readonly tasks?: readonly NoteTask[];
   readonly updatedAt: number;
 }
 
@@ -101,8 +104,8 @@ export interface LocalIndexSnapshot {
   readonly words: ReadonlyArray<readonly [string, number]>;
 }
 
-/** 2: the words as written, for completions (A680). */
-const LOCAL_INDEX_FORMAT = 2;
+/** 2: the words as written, for completions (A680). 3: each note's tasks (PEN-378). */
+const LOCAL_INDEX_FORMAT = 3;
 /** The shortest term matched inside longer words (A1126): shorter ones match too much. */
 const MIN_INFIX_LENGTH = 3;
 /** How many words holding a term inside them it matches, the most common first (A1126). */

@@ -485,6 +485,8 @@ export const NAME_PROP_WORDS: Readonly<Record<string, Readonly<Record<string, Pr
     fullWidth: { label: 'Full Width', values: YES_NO },
     themeMode: { label: 'Theme Mode', values: { light: 'Light', dark: 'Dark', system: 'System' } },
     tabs: { label: 'Tabs' },
+    panes: { label: 'Panes' },
+    stacked: { label: 'Stacked Panes' },
   },
   // Session detail (PEN-177): refs, block positions and exact lengths, shown as recorded.
   'note.open': {

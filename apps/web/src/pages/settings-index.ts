@@ -103,6 +103,7 @@ const sections = at('sidebar', 'Sections');
 const layout = at('note', 'Layout');
 const noteBar = at('note');
 const bases = at('note', 'Bases');
+const launch = at('note', 'Launch');
 const saves = at('quick-capture', 'Saves To');
 const captureMac = at('quick-capture', 'This Mac');
 const links = at('quick-capture', 'Links');
@@ -162,6 +163,14 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   layout('Note Panel', {
     help: 'Backlinks, outline and metadata beside the note',
     aliases: ['backlinks', 'outline', 'info panel'],
+  }),
+  launch('On Launch', {
+    help: 'Last Session, Today’s Note, Homepage or New Note',
+    aliases: ['startup', 'start', 'open at launch', 'restore', 'session', 'default note'],
+  }),
+  launch('Homepage', {
+    help: 'The note On Launch and Go to Homepage open',
+    aliases: ['home page', 'start page', 'default note', 'startup note'],
   }),
   noteBar('Title Bar Buttons', {
     aliases: ['markdown source', 'copy', 'pin', 'new window', 'move to trash'],
@@ -267,6 +276,23 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   at('plugins')('Pages', {
     help: 'Small web apps in your notebook, made with your agents',
     aliases: ['plugins', 'plug-ins', 'extensions', 'web app', 'artifact', 'page', 'turn off'],
+  }),
+  // The plugins that come with Penmoss (PEN-367, PEN-371, PEN-364, PEN-361), with their settings.
+  at('plugins')('Natural Language Dates', {
+    help: 'Type @ and a day to put that date in a note',
+    aliases: ['dates', 'today', 'tomorrow', 'insert dates as', 'date format', 'iso date'],
+  }),
+  at('plugins')('Icons', {
+    help: 'An icon of their own for notes, folders and tags',
+    aliases: ['icon', 'emoji', 'set icon'],
+  }),
+  at('plugins')('Advanced Tables', {
+    help: 'Sort a table by a column, and fill cells from formulas',
+    aliases: ['tables', 'sort', 'formulas', 'tblfm'],
+  }),
+  at('plugins')('Outliner', {
+    help: 'Move a list item with its children, and zoom into one',
+    aliases: ['outline', 'list', 'move item', 'zoom', 'hoist'],
   }),
   // Same Plugins in Every Notebook (PEN-338): this Mac's, shown with more than one notebook.
   at('plugins')('Same Plugins in Every Notebook', {

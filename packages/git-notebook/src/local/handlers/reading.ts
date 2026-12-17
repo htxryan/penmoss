@@ -40,6 +40,7 @@ export const READING_HANDLERS: Readonly<Record<string, Handler>> = {
       folderId: (args['folderId'] as string | undefined) ?? null,
       after: after ?? null,
       before: before ?? null,
+      ...(args['matchCase'] === true ? { matchCase: true } : {}),
     });
     // A query that is a note's id or short reference finds that note first (PEN-284).
     const byId = notebook.noteNamedBy(query);

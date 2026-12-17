@@ -122,6 +122,15 @@ export interface EditorState {
   readonly symbols: readonly number[];
   /** A line in the selection may carry a symbol (not code, a table or a callout). */
   readonly canSymbol: boolean;
+  /** The plugins' editor actions that apply at the caret, which the Block menu lists (PEN-367). */
+  readonly actions: readonly PluginActionOffer[];
+}
+
+/** A plugin's editor action the Block menu offers: its plugin's id, its own id and its title. */
+export interface PluginActionOffer {
+  readonly plugin: string;
+  readonly id: string;
+  readonly title: string;
 }
 
 /** Messages from the editor to the app. */
@@ -374,6 +383,20 @@ export type FromEditor =
    */
   | { readonly v: 1; readonly type: 'watchNote'; readonly noteId: string; readonly on: boolean }
   /**
+   * A base in the open note (PEN-375): `![[Name.base#View]]` (`target`, `view`) or a ```base
+   * block (`yaml`). The app asks the engine, which works it out as the Mac's page does with `this`
+   * the open note, and answers `baseEmbed` with the same `request`.
+   */
+  | {
+      readonly v: 1;
+      readonly type: 'baseEmbed';
+      readonly noteId: string;
+      readonly request: number;
+      readonly target?: string;
+      readonly yaml?: string;
+      readonly view?: string;
+    }
+  /**
    * The open note's details for the Info sheet (T40 P7, NT23, A475), read from its own
    * document when it opens and at most every 300 ms while it changes, never per keystroke:
    * when it was made, its kind and period, its frontmatter as the web's Info panel shows it,
@@ -417,6 +440,8 @@ export type FromEditor =
    * its notes. `tag` is canonical, the decoration's `data-tag`.
    */
   | { readonly v: 1; readonly type: 'openTag'; readonly noteId: string; readonly tag: string }
+  /** A link to a day no note has yet was followed (PEN-367): the app opens that day's note. */
+  | { readonly v: 1; readonly type: 'openDay'; readonly noteId: string; readonly day: string }
   /**
    * A key the page's dispatcher took for one of the app's commands (T40 P9, PL9, A493): one of
    * `keys.app`, the note open or null.

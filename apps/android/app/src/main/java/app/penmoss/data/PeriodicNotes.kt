@@ -3,6 +3,7 @@ package app.penmoss.data
 import androidx.room.withTransaction
 import app.penmoss.engine.bridge.DirectoryEntry
 import app.penmoss.engine.bridge.PageNote
+import app.penmoss.engine.search.NoteAliases
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 
@@ -20,11 +21,24 @@ class PeriodicNotes(
 
     // --- wikilinks (A303) ---
 
-    /** The phone's notes, newest first, each with its folder's name. */
+    /** The phone's notes, newest first, each with its folder's name and its aliases (PEN-365). */
     fun observeDirectory(): Flow<List<DirectoryEntry>> =
-        combine(notes.observeDirectory(), db.folders().observeAll()) { rows, folders ->
+        combine(
+            notes.observeDirectory(),
+            db.folders().observeAll(),
+            db.search().observeAliasRows(),
+        ) { rows, folders, aliasRows ->
             val names = folders.associate { it.id to it.name }
-            rows.map { DirectoryEntry(it.id, it.title, it.folderId?.let(names::get), it.noteKey) }
+            val aliases = aliasRows.associate { it.noteId to NoteAliases.of(it.value) }
+            rows.map {
+                DirectoryEntry(
+                    it.id,
+                    it.title,
+                    it.folderId?.let(names::get),
+                    it.noteKey,
+                    aliases[it.id].orEmpty(),
+                )
+            }
         }
 
     /**

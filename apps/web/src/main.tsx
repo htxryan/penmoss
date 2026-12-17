@@ -5,6 +5,7 @@ import { CaptureWindow } from './capture/CaptureWindow';
 import { desktop, onExtension, onRelay } from './desktop/bridge';
 import { startTitleBar } from './desktop/mac-window';
 import { NoteDirectory } from './notes/directory';
+import { openPeriodic } from './journal/journal';
 import type { Notes } from './notes/service';
 import { FirstRunGate } from './sources/FirstRun';
 import { JournalScope } from './sources/JournalScope';
@@ -19,7 +20,7 @@ import { followKeyboard } from './shell/keyboard-inset';
 import { installClickTracking } from './analytics/track';
 import { installTypedTracking } from './analytics/typed';
 import { installMainTabs } from './tabs/controller';
-import { shownNotes } from './tabs/state';
+import { shownLayoutNotes } from './tabs/layout';
 import { setTabNotes } from './notes/kept-editors';
 import '@penmoss/ui/app/theme/defaults.css';
 import '@penmoss/ui/app/styles.css';
@@ -128,6 +129,15 @@ const makeDirectory = (notes: Notes, workspace: Workspace) =>
     },
     // ⌥-click (T45, A710).
     openWindow: (id, heading) => openNoteWindow(id, heading),
+    // A link to a day no note has yet opens the journal's daily note (PEN-367).
+    openDay: (date, where) =>
+      void openPeriodic(
+        notes,
+        workspace,
+        'daily',
+        date,
+        where === 'tab' ? { newTab: 'background' } : {},
+      ),
   });
 
 // Each git notebook on this Mac, side by side (T50, A862); the only kind (D48, A1030). The
@@ -232,7 +242,7 @@ const tabs =
         location: appLocation(),
       });
 // The kept editors favour the notes in tabs (A1500).
-if (tabs) setTabNotes(() => shownNotes(tabs.getState()));
+if (tabs) setTabNotes(() => shownLayoutNotes(tabs.getLayout()));
 const extensionPage = onExtension(bridge)
   ? (await import('./extension/start')).extensionPageKind()
   : null;

@@ -6,7 +6,6 @@
 import {
   type BaseDefinition,
   type BaseView,
-  type LayoutType,
   duplicateView,
   isShownLayout,
   layoutIcon,
@@ -26,6 +25,7 @@ import { Segmented } from '../shell/Segmented';
 import { showToast } from '../toasts/toasts';
 import { useWindowMenu } from './model';
 import { BasePopover } from './Popover';
+import { usePluginRegistry } from '../plugins/use-plugins';
 
 export function ViewTabs({
   doc,
@@ -46,6 +46,8 @@ export function ViewTabs({
 }) {
   const [renaming, setRenaming] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  // Plugins' layouts by type (PEN-376): a Map's tab shows its plugin's icon.
+  const plugged = usePluginRegistry().baseViews();
   const [deleting, setDeleting] = useState<BaseView | null>(null);
   // A view's tab dragged along the strip (PEN-311 item 12), and where it would go.
   const [dragging, setDragging] = useState<string | null>(null);
@@ -174,9 +176,11 @@ export function ViewTabs({
                 onDoubleClick={() => setRenaming(view.id)}
                 onKeyDown={(event) => onTabKeyDown(event, index)}
               >
-                <Icon name={layoutIcon(view.type)} size={14} />
+                <Icon name={plugged.get(view.type)?.view.icon ?? layoutIcon(view.type)} size={14} />
                 <span data-user-text="">{view.name}</span>
-                {isShownLayout(view.type) ? null : <span className="t-meta">Not Shown</span>}
+                {isShownLayout(view.type) || plugged.get(view.type)?.on ? null : (
+                  <span className="t-meta">Not Shown</span>
+                )}
               </button>
               {selected ? (
                 <div ref={menu.anchor} className="bx-winmenu" style={menu.style}>
@@ -394,11 +398,19 @@ function NewViewPopover({
   readonly base: BaseDefinition;
   readonly opener: RefObject<HTMLElement | null>;
   readonly onClose: () => void;
-  readonly onAdd: (name: string, type: LayoutType) => void;
+  readonly onAdd: (name: string, type: string) => void;
 }) {
   const id = useId();
   const [name, setName] = useState('');
-  const [type, setType] = useState<LayoutType>('table');
+  const [type, setType] = useState<string>('table');
+  // Penmoss's layouts, then each that a plugin that's on adds (PEN-376): Map, ….
+  const registry = usePluginRegistry();
+  const layouts = [
+    ...LAYOUTS.map((layout) => ({ value: layout.type, label: layout.label, icon: layout.icon })),
+    ...[...registry.baseViews().values()]
+      .filter((each) => each.on)
+      .map((each) => ({ value: each.view.type, label: each.view.name, icon: each.view.icon })),
+  ];
   const problem = name.trim() === '' ? null : viewNameProblem(base.views, name);
   const bad = name.trim() === '' || problem !== null;
   const add = () => {
@@ -437,16 +449,12 @@ function NewViewPopover({
       <span className="t-list-head bx-nvlabel" id={`${id}-layout`}>
         Layout
       </span>
-      <Segmented<LayoutType>
+      <Segmented<string>
         name={`${id}-type`}
         labelledBy={`${id}-layout`}
         value={type}
         event="base.view.new-layout"
-        options={LAYOUTS.map((layout) => ({
-          value: layout.type,
-          label: layout.label,
-          icon: layout.icon,
-        }))}
+        options={layouts}
         onChange={setType}
       />
       <p className={problem ? 't-help bx-err' : 't-help'} role="status">

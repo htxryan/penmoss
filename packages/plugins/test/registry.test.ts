@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PluginRegistry } from '../src/registry';
-import { SHIPPED, PAGES_ID, EXCALIDRAW_ID } from '../src/shipped';
+import { SHIPPED, PAGES_ID, EXCALIDRAW_ID, MAPS_ID } from '../src/shipped';
 import {
   forget,
   frameGrant,
@@ -112,7 +112,7 @@ describe('the plugin registry', () => {
       ],
       {},
     );
-    expect(registry.plugins.map((p) => p.id)).toEqual([PAGES_ID, EXCALIDRAW_ID]);
+    expect(registry.plugins.map((p) => p.id)).toEqual(SHIPPED.map((m) => m.id));
     expect(registry.broken.map((b) => [b.folder, b.problems[0]!.field])).toEqual([
       ['bad-json', 'penmoss-plugin.json'],
       ['bad-version', 'version'],
@@ -149,6 +149,13 @@ describe('describeRegistry', () => {
       ],
       // Drawings, shipped and on, asking for nothing (PEN-296 T11).
       [EXCALIDRAW_ID, 'on', 'Excalidraw Diagram blocks', []],
+      // Maps (PEN-376): a layout for bases, reading the view's rows and OpenFreeMap's tiles.
+      [MAPS_ID, 'on', 'Map layout for bases', ['Read Your Bases', 'Reach tiles.openfreemap.org']],
+      // The features Obsidian gets from community plugins (PEN-367, PEN-371, PEN-364, PEN-361).
+      ['app.penmoss.dates', 'on', 'Dates suggestions, 3 editor actions', []],
+      ['app.penmoss.icons', 'on', 'Icons on notes, folders and tags', []],
+      ['app.penmoss.tables', 'on', '3 editor actions', []],
+      ['app.penmoss.outliner', 'on', '4 editor actions', []],
       [
         'com.example.timeline',
         'off',

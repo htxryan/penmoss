@@ -43,6 +43,7 @@ object CommandRoutes {
     const val APPEARANCE = "settings/appearance"
     const val DAILY = "settings/daily"
     const val DISPLAY = "settings/display"
+    const val NOTE = "settings/note"
     const val SYMBOLS = "settings/symbols"
 
     /** Settings → Git notebooks (T50 G7, A856). */
@@ -57,6 +58,9 @@ object CommandRoutes {
 
     /** Tags (T40 P6; A1677): the notebook's tags and what each means. */
     const val TAGS = "tags"
+
+    /** Properties (PEN-377): every property, its type and notes; rename, retype or delete one. */
+    const val PROPERTIES = "properties"
 }
 
 /**
@@ -85,6 +89,13 @@ fun RootCommands(actions: RootActions, inbox: DeepLinkInbox) {
     RegisterCommand("journal.calendar") { actions.open(CommandRoutes.JOURNAL) }
     RegisterCommand("app.trash") { actions.open(CommandRoutes.TRASH) }
     RegisterCommand("app.home") { actions.home() }
+    // Go to Homepage (PEN-372): the note Set as Homepage chose on this phone, in its notebook.
+    val context = androidx.compose.ui.platform.LocalContext.current
+    // With none chosen yet, Settings → Note, where Launch says how to choose one.
+    RegisterCommand("app.homepage") {
+        val home = app.penmoss.git.LaunchPrefs.homepage(context)
+        if (home == null) actions.open(CommandRoutes.NOTE) else app.penmoss.ui.MainActivity.openNotebook(context, home.localId, note = home.noteId)
+    }
     RegisterCommand("journal.today") { actions.today() }
     RegisterCommand("journal.thisWeek") { actions.thisWeek() }
     RegisterCommand("note.new") { actions.newNote() }
@@ -99,6 +110,7 @@ fun RootCommands(actions: RootActions, inbox: DeepLinkInbox) {
     RegisterCommand("note.fullWidth") { actions.toggleFullWidth() }
     RegisterCommand("app.graph") { actions.graph() }
     RegisterCommand("app.tags") { actions.open(CommandRoutes.TAGS) }
+    RegisterCommand("app.properties") { actions.open(CommandRoutes.PROPERTIES) }
 
     val launched by inbox.action.collectAsStateWithLifecycle()
     LaunchedEffect(launched) {

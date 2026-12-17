@@ -72,6 +72,15 @@ internal fun BridgeProtocol.encodeFromEditor(message: FromEditor): String = buil
             put("inTitle", message.inTitle)
             putJsonArray("symbols") { message.symbols.forEach { add(it) } }
             put("canSymbol", message.canSymbol)
+            putJsonArray("actions") {
+                message.actions.forEach { action ->
+                    addJsonObject {
+                        put("plugin", action.plugin)
+                        put("id", action.id)
+                        put("title", action.title)
+                    }
+                }
+            }
         }
         is FromEditor.Attachment -> {
             type("attachment", message.noteId)
@@ -133,6 +142,13 @@ internal fun BridgeProtocol.encodeFromEditor(message: FromEditor): String = buil
             putJsonArray("tags") { message.tags.forEach { add(it) } }
         }
         is FromEditor.NoteContent -> type("noteContent", message.noteId)
+        is FromEditor.BaseEmbed -> {
+            type("baseEmbed", message.noteId)
+            put("request", message.request)
+            message.target?.let { put("target", it) }
+            message.yaml?.let { put("yaml", it) }
+            message.view?.let { put("view", it) }
+        }
         is FromEditor.WatchNote -> {
             type("watchNote", message.noteId)
             put("on", message.on)
@@ -176,6 +192,10 @@ internal fun BridgeProtocol.encodeFromEditor(message: FromEditor): String = buil
         is FromEditor.OpenTag -> {
             type("openTag", message.noteId)
             put("tag", message.tag)
+        }
+        is FromEditor.OpenDay -> {
+            type("openDay", message.noteId)
+            put("day", message.day)
         }
         is FromEditor.Scroll -> {
             type("scroll", message.noteId)
@@ -309,6 +329,11 @@ internal fun BridgeProtocol.decodeFromEditorMessage(raw: String): FromEditor? {
                 } ?: return null
             },
             canSymbol = value.boolean("canSymbol") ?: false,
+            // Absent from a page before PEN-367: no plugin actions.
+            actions = when (val actions = value["actions"]) {
+                null -> emptyList()
+                else -> (actions as? JsonArray)?.map { pluginActionOffer(it) ?: return null } ?: return null
+            },
         )
         "attachment" -> FromEditor.Attachment(
             noteId,
@@ -339,6 +364,15 @@ internal fun BridgeProtocol.decodeFromEditorMessage(raw: String): FromEditor? {
         }
         "tags" -> FromEditor.Tags(noteId, value.strings("tags") ?: return null)
         "noteContent" -> FromEditor.NoteContent(noteId)
+        "baseEmbed" -> {
+            val request = (value["request"] as? JsonPrimitive)?.takeIf { !it.isString }?.longOrNull?.takeIf { it >= 0 } ?: return null
+            val target = value.string("target")
+            val yaml = value.string("yaml")
+            // One of the two: a file embed names its base, a block holds its YAML.
+            if ((target == null) == (yaml == null)) return null
+            if ((target?.length ?: 0) > MAX_BASE_TARGET_CHARS || (yaml?.length ?: 0) > MAX_BASE_YAML_CHARS) return null
+            FromEditor.BaseEmbed(noteId, request, target, yaml, value.string("view")?.takeIf { it.length <= MAX_BASE_TARGET_CHARS })
+        }
         "watchNote" -> FromEditor.WatchNote(noteId, value.boolean("on") ?: return null)
         "noteInfo" -> FromEditor.NoteInfo(
             noteId,
@@ -370,6 +404,11 @@ internal fun BridgeProtocol.decodeFromEditorMessage(raw: String): FromEditor? {
             noteId,
             value.string("tag")?.takeIf { it.length <= MAX_TAG_CHARS && app.penmoss.engine.notes.Tags.normalise(it) == it } ?: return null,
         )
+        // A real calendar day, `2026-12-18` (PEN-367).
+        "openDay" -> FromEditor.OpenDay(
+            noteId,
+            value.string("day")?.takeIf { DAY.matches(it) && runCatching { java.time.LocalDate.parse(it) }.isSuccess } ?: return null,
+        )
         // One of NoteUsage's names, with an object of props that names no note or folder.
         "usage" -> FromEditor.Usage(
             noteId,
@@ -396,6 +435,21 @@ private fun nullableString(value: JsonObject, key: String): Field<String?>? =
         is JsonNull -> Field(null)
         else -> (raw as? JsonPrimitive)?.takeIf { it.isString }?.let { Field(it.content) }
     }
+
+/** A plugin action the page offers: ids as a manifest allows them, a title the menu can show. */
+private fun pluginActionOffer(element: JsonElement): PluginActionOffer? {
+    val value = element as? JsonObject ?: return null
+    return PluginActionOffer(
+        value.string("plugin")?.takeIf(PLUGIN_ID::matches) ?: return null,
+        value.string("id")?.takeIf(ACTION_ID::matches) ?: return null,
+        value.string("title")?.takeIf { it.isNotBlank() && it.length <= MAX_ACTION_TITLE } ?: return null,
+    )
+}
+
+private val DAY = Regex("^\\d{4}-\\d{2}-\\d{2}$")
+private val PLUGIN_ID = Regex("^[a-z0-9][a-z0-9.-]{0,99}$")
+private val ACTION_ID = Regex("^[a-z0-9]+(?:-[a-z0-9]+)*$")
+private const val MAX_ACTION_TITLE = 200
 
 private fun navTargetOf(element: JsonElement?): FromEditor.NavTarget? {
     val item = element as? JsonObject ?: return null
@@ -436,3 +490,9 @@ private fun infoProperty(entry: JsonElement): InfoProperty? {
         lossy = item.strings("lossy")?.filter { it in PropertiesCore.TYPES } ?: return null,
     )
 }
+
+/** The longest base name or view an embed names (PEN-375). */
+internal const val MAX_BASE_TARGET_CHARS = 1000
+
+/** The longest ```base block the page asks about (PEN-375). */
+internal const val MAX_BASE_YAML_CHARS = 100_000

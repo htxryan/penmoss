@@ -20,6 +20,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -36,6 +38,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -52,12 +56,17 @@ import androidx.navigation.navArgument
 import app.penmoss.NotebookGraph
 import app.penmoss.analytics.trackedClick
 import app.penmoss.editor.EditorWebView
+import app.penmoss.engine.api.GraphExtrasReply
+import app.penmoss.engine.api.GraphMatchesReply
 import app.penmoss.engine.bridge.FromGraph
 import app.penmoss.engine.bridge.GraphProtocol
 import app.penmoss.engine.bridge.GraphScope
+import app.penmoss.engine.bridge.GraphViewFilters
 import app.penmoss.engine.bridge.ToGraph
 import app.penmoss.ui.RootUi
+import app.penmoss.ui.bases.FilterIcon
 import app.penmoss.ui.common.BackButton
+import app.penmoss.ui.common.IconButton
 import app.penmoss.ui.common.OutlinedTextField
 import app.penmoss.ui.common.TextButton
 import app.penmoss.ui.common.counted
@@ -116,15 +125,17 @@ val GRAPH_PAGE = GraphViews { context, onMessage, onGone ->
 class GraphFeed(private val send: (String) -> Unit) {
     private var theme: ToGraph.Theme? = null
     private var graph: ToGraph.Graph? = null
+    private var view: GraphViewFilters? = null
     private var scope: GraphScope? = null
 
     fun reset() {
         theme = null
         graph = null
+        view = null
         scope = null
     }
 
-    fun update(theme: ToGraph.Theme?, graph: ToGraph.Graph?, scope: GraphScope?) {
+    fun update(theme: ToGraph.Theme?, graph: ToGraph.Graph?, scope: GraphScope?, view: GraphViewFilters? = null) {
         if (theme != null && theme != this.theme) {
             send(GraphProtocol.encode(theme))
             this.theme = theme
@@ -133,6 +144,11 @@ class GraphFeed(private val send: (String) -> Unit) {
         if (graph != this.graph) {
             send(GraphProtocol.encode(graph))
             this.graph = graph
+        }
+        // The filters and colour groups (PEN-379), before what to show lays it out.
+        if (view != null && view != this.view) {
+            send(GraphProtocol.encode(ToGraph.View(view)))
+            this.view = view
         }
         if (scope != null && scope != this.scope) {
             send(GraphProtocol.encode(ToGraph.Scope(scope)))
@@ -163,8 +179,49 @@ fun GraphRoute(graph: NotebookGraph, note: String?, onBack: () -> Unit, onOpen: 
     }.collectAsStateWithLifecycle(null)
     val appearance by graph.device.appearance.collectAsStateWithLifecycle()
     val dark = appearance.isDark(isSystemInDarkTheme())
-    GraphScreen(model, appearance.theme, dark, note, onBack, onOpen)
+    // The filters and colour groups (PEN-379): this phone's, for this notebook.
+    val context = LocalContext.current
+    val store = remember { GraphFilterStore(context.getSharedPreferences(GraphFilterStore.PREFS, Context.MODE_PRIVATE)) }
+    var filters by remember(graph.notebookId) { mutableStateOf(store.read(graph.notebookId)) }
+    // Each search's notes, from the engine page's search (operators and all), as notes change.
+    var matches by remember { mutableStateOf<GraphMatchesReply?>(null) }
+    val queries = filters.queries
+    LaunchedEffect(queries, model) {
+        if (queries.all { it.isBlank() }) {
+            matches = null
+            return@LaunchedEffect
+        }
+        delay(GRAPH_SEARCH_MS)
+        matches = runCatching { graph.api.graphMatches(queries) }.getOrNull()?.takeIf { it.ids.size == queries.size }
+    }
+    var extras by remember { mutableStateOf<GraphExtrasReply?>(null) }
+    val wantExtras = filters.unresolved || filters.attachments
+    LaunchedEffect(wantExtras, model) {
+        if (wantExtras) extras = runCatching { graph.api.graphExtras() }.getOrNull() ?: extras
+    }
+    val sent = remember(model, filters.unresolved, filters.attachments, extras) {
+        model?.let { it.copy(message = GraphFilters.withExtras(it.message, filters, extras)) }
+    }
+    GraphScreen(
+        sent,
+        appearance.theme,
+        dark,
+        note,
+        onBack,
+        onOpen,
+        filters = filters,
+        onFilters = {
+            filters = it
+            store.write(graph.notebookId, it)
+        },
+        view = GraphFilters.view(filters, matches?.ids),
+        swatches = graphSwatches(appearance.colours(dark), dark),
+        ungrouped = graphUngrouped(appearance.colours(dark), dark),
+    )
 }
+
+/** How long typing in a Filter or colour group search waits before it runs (the web's 250 ms). */
+internal const val GRAPH_SEARCH_MS = 250L
 
 /**
  * The graph page (T40 P7, LK7, LK8; A478, A479): the web's graph under touch in a WebView,
@@ -184,6 +241,11 @@ fun GraphScreen(
     onBack: () -> Unit,
     onOpen: (String) -> Unit,
     views: GraphViews = GRAPH_PAGE,
+    filters: GraphFilters = GraphFilters(),
+    onFilters: (GraphFilters) -> Unit = {},
+    view: GraphViewFilters? = null,
+    swatches: List<Color> = graphSwatches(emptyMap(), dark),
+    ungrouped: Color = graphUngrouped(emptyMap(), dark),
 ) {
     // Where it opens is decided once the notes are read; saved, so a rotation keeps it.
     var decided by rememberSaveable { mutableStateOf(false) }
@@ -206,6 +268,7 @@ fun GraphScreen(
     }
     var shown by remember { mutableStateOf<FromGraph.Shown?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
+    var filtering by rememberSaveable { mutableStateOf(false) }
     val focus = LocalFocusManager.current
 
     Scaffold(
@@ -226,6 +289,19 @@ fun GraphScreen(
                 },
                 navigationIcon = {
                     BackButton(onBack)
+                },
+                actions = {
+                    val active = filters.query.isNotBlank() || filters.unresolved || filters.attachments || filters.colourGroups.isNotEmpty()
+                    IconButton(
+                        onClick = trackedClick("graph.filter") { filtering = true },
+                        modifier = Modifier.testTag("graphFilters"),
+                    ) {
+                        Icon(
+                            FilterIcon,
+                            contentDescription = if (active) "Filters, On" else "Filters",
+                            tint = if (active) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+                        )
+                    }
                 },
             )
         },
@@ -331,6 +407,15 @@ fun GraphScreen(
                     ) { Text("Show Everything") }
                 }
             }
+            if (filters.colourGroups.isNotEmpty()) GraphLegend(filters.colourGroups, swatches, ungrouped)
+            if (filters.query.isNotBlank() && shown?.notes == 0) {
+                Text(
+                    "No notes match the filter “${filters.query.trim()}”",
+                    Modifier.padding(horizontal = 16.dp, vertical = 8.dp).testTag("graphFilteredOut"),
+                    style = MaterialTheme.roles.help,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             HorizontalDivider(Modifier.padding(top = 8.dp))
             GraphView(
                 Modifier.weight(1f).fillMaxWidth(),
@@ -350,9 +435,11 @@ fun GraphScreen(
                 theme = theme?.let { ToGraph.Theme(it, if (dark) "dark" else "light") },
                 graph = model?.message,
                 scope = scope,
+                view = view,
             )
         }
     }
+    if (filtering) GraphFiltersSheet(filters, onFilters, swatches, onDismiss = { filtering = false })
 }
 
 /** The page itself: made once no other WebView is alive, fed through a [GraphFeed]. */
@@ -365,6 +452,7 @@ private fun GraphView(
     theme: ToGraph.Theme?,
     graph: ToGraph.Graph?,
     scope: GraphScope?,
+    view: GraphViewFilters?,
 ) {
     val live by EditorWebView.live.collectAsStateWithLifecycle()
     // An editor's page kept warm for the next note goes, so this one is made (PEN-294, A418).
@@ -441,7 +529,7 @@ private fun GraphView(
     }
     LaunchedEffect(feed) { onFeed(feed) }
     LaunchedEffect(feed, ready) { feed?.reset() }
-    LaunchedEffect(feed, ready, theme, graph, scope) { if (ready > 0) feed?.update(theme, graph, scope) }
+    LaunchedEffect(feed, ready, theme, graph, scope, view) { if (ready > 0) feed?.update(theme, graph, scope, view) }
 }
 
 /** The graph (T40 P7, LK7, LK8): from Room, offline too; a note's local graph. */

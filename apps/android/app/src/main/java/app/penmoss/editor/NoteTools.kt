@@ -10,6 +10,7 @@ import app.penmoss.engine.bridge.CopyScope
 import app.penmoss.engine.bridge.FindPattern
 import app.penmoss.engine.bridge.ParityFromEditor
 import app.penmoss.engine.bridge.ParityToEditor
+import app.penmoss.engine.bridge.PluginActionOffer
 import app.penmoss.engine.bridge.TextCounts
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.BufferOverflow
@@ -238,6 +239,11 @@ class NoteTools(
     /** One of the Block menu's actions (ED5). */
     fun block(action: BlockAction) {
         if (showing()) send(BridgeProtocol.encode(ParityToEditor.Block(noteId, action)))
+    }
+
+    /** A plugin's editor action from the Block menu (PEN-367). */
+    fun pluginAction(offer: PluginActionOffer) {
+        if (showing()) send(BridgeProtocol.encode(ParityToEditor.PluginAction(noteId, offer.plugin, offer.id)))
     }
 
     companion object {

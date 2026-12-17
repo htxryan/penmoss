@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import app.penmoss.ui.common.IconButton
@@ -75,6 +76,7 @@ import app.penmoss.engine.bridge.FindPattern
 import app.penmoss.ui.bases.SlidersIcon
 import app.penmoss.editor.NoteCounts
 import app.penmoss.engine.bridge.BlockAction
+import app.penmoss.engine.bridge.PluginActionOffer
 import app.penmoss.engine.bridge.BlockEntry
 import app.penmoss.engine.bridge.BlockPurpose
 import app.penmoss.ui.common.DialogButton
@@ -408,10 +410,16 @@ private fun BlockRow(entry: BlockEntry, onClick: () -> Unit) {
 
 /**
  * The format bar's Block button (ED5, _adapted_ from the drag handle): Move up, Move down,
- * Turn into…, Duplicate block and Delete block, in a menu that leaves the keyboard open.
+ * Turn into…, Duplicate block and Delete block, in a menu that leaves the keyboard open; below
+ * them, the plugins' editor actions that apply at the caret (PEN-367), as the Mac's commands.
  */
 @Composable
-internal fun BlockMenuButton(state: FormatState, onAction: (BlockAction) -> Unit, onTurnInto: () -> Unit) {
+internal fun BlockMenuButton(
+    state: FormatState,
+    onAction: (BlockAction) -> Unit,
+    onTurnInto: () -> Unit,
+    onPluginAction: (PluginActionOffer) -> Unit = {},
+) {
     var open by remember { mutableStateOf(false) }
     Box {
         BarTool("Block Actions", EditorIcons.Block, tag = "blockMenu", event = "editor.format.block") { open = true }
@@ -426,6 +434,10 @@ internal fun BlockMenuButton(state: FormatState, onAction: (BlockAction) -> Unit
             BlockMenuItem("Turn Into…", "blockTurnInto", state.canTurnInto, close, event = "editor.block.turn-into", action = onTurnInto)
             BlockMenuItem("Duplicate Block", "blockDuplicate", true, close, event = "editor.block.duplicate") { onAction(BlockAction.DUPLICATE) }
             BlockMenuItem("Delete Block", "blockDelete", true, close, event = "editor.block.delete") { onAction(BlockAction.DELETE) }
+            if (state.actions.isNotEmpty()) HorizontalDivider()
+            for (offer in state.actions) {
+                BlockMenuItem(offer.title, "pluginAction-${offer.plugin}-${offer.id}", true, close, event = "editor.block.plugin-action") { onPluginAction(offer) }
+            }
         }
     }
 }

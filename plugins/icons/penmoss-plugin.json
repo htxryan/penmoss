@@ -1,0 +1,10 @@
+{
+  "id": "app.penmoss.icons",
+  "name": "Icons",
+  "version": "1.0.0",
+  "api": 2,
+  "description": "Give notes, folders and tags an icon of their own, shown wherever they’re named.",
+  "author": "Penmoss",
+  "homepage": "https://penmoss.app/docs/plugins/icons/",
+  "decorations": { "icons": { "on": ["note", "folder", "tag"] } }
+}

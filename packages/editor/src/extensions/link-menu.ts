@@ -22,6 +22,7 @@ const linkMenuKey = new PluginKey('penmossLinkMenu');
 
 const MAX_QUERY = 120;
 const MAX_NOTES = 8;
+const MAX_BASES = 3;
 /** Stands for an atom (another link, an image) in the text before the caret. */
 const LEAF = String.fromCharCode(0xfffc);
 
@@ -32,8 +33,16 @@ export type LinkOption =
       readonly title: string;
       readonly key?: string;
       readonly detail?: string;
+      /** The alias the query matched (PEN-365). */
+      readonly alias?: string;
     }
   | { readonly kind: 'create'; readonly title: string }
+  | {
+      readonly kind: 'base';
+      readonly target: string;
+      readonly title: string;
+      readonly detail?: string;
+    }
   | {
       readonly kind: 'heading';
       readonly id: string;
@@ -116,9 +125,21 @@ function linkOptions(
     title: note.title,
     ...(note.key ? { key: note.key } : {}),
     ...(note.detail ? { detail: note.detail } : {}),
+    ...(note.alias ? { alias: note.alias } : {}),
   }));
+  // `![[` embeds a base too (PEN-375): first when the query names one (`Books.base`).
+  if (query.embed && services.searchBases) {
+    const bases: LinkOption[] = services
+      .searchBases(target.replace(/\.base$/i, ''), MAX_BASES)
+      .map((base) => ({ kind: 'base', ...base }));
+    if (/\.base$/i.test(target)) options.unshift(...bases);
+    else options.push(...bases);
+  }
   const exact = options.some(
-    (option) => option.kind === 'note' && option.title.toLowerCase() === target.toLowerCase(),
+    (option) =>
+      (option.kind === 'note' || option.kind === 'base') &&
+      (option.title.toLowerCase() === target.toLowerCase() ||
+        (option.kind === 'note' && option.alias?.toLowerCase() === target.toLowerCase())),
   );
   if (target && !exact && !query.embed) options.push({ kind: 'create', title: target });
   return options;
@@ -242,23 +263,29 @@ export class LinkMenu {
       noteId = this.services.create(option.title);
       title = option.title;
       if (!noteId) return;
+    } else if (option.kind === 'base') {
+      // A base isn't a note: the embed keeps its name (PEN-375).
+      noteId = null;
+      title = option.target;
     } else {
       noteId = option.id;
       title = option.title;
       if (option.kind === 'heading') heading = option.heading;
     }
+    // Picked by an alias (PEN-365): the link targets the title and shows the alias.
+    const alias = query.alias ?? (option.kind === 'note' && !query.embed ? option.alias : null);
     insertLink(this.editor, range, {
       noteId,
       target: title,
       heading,
-      alias: query.alias,
+      alias: alias ?? null,
       embed: query.embed,
     });
   }
 
   private render(query: LinkQuery, options: readonly LinkOption[], index: number): void {
     this.listbox.heading.textContent = query.embed
-      ? 'Embed note'
+      ? 'Embed Note or Base'
       : query.heading !== null
         ? 'Link to heading'
         : 'Link to note';
@@ -287,8 +314,14 @@ export class LinkMenu {
               chip.textContent = option.key;
               element.insertBefore(chip, label);
             }
-            label.textContent = option.title;
+            label.textContent = option.alias ?? option.title;
+            if (option.alias) element.append(hint(doc, option.title));
             if (option.detail) element.append(hint(doc, option.detail));
+            break;
+          case 'base':
+            icon.textContent = '▦';
+            label.textContent = option.title;
+            element.append(hint(doc, option.detail ? `Base · ${option.detail}` : 'Base'));
             break;
           case 'create':
             icon.textContent = '+';

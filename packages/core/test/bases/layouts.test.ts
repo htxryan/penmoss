@@ -10,9 +10,18 @@ import {
   type Value,
   boardLanes,
   cardSizeOf,
+  indentsProperties,
+  isLayoutType,
+  isShownLayout,
   laneKind,
   laneValue,
   laneWidthOf,
+  layoutIcon,
+  listFields,
+  listMarkersOf,
+  listSeparatorOf,
+  parseBaseYaml,
+  baseYaml,
   pictureOf,
   pictureShapeOf,
   pictureSourceOf,
@@ -126,5 +135,69 @@ describe('a card’s picture', () => {
     expect(withCover('![[covers/dune.jpg]]')).toEqual({ kind: 'image', src: 'covers/dune.jpg' });
     expect(withCover('#b8862b')).toEqual({ kind: 'colour', colour: '#b8862b' });
     expect(withCover('')).toBeNull();
+  });
+});
+
+describe('List (PEN-376)', () => {
+  const list = (settings: Record<string, unknown> = {}, order?: string[]): BaseView =>
+    ({ id: 'v', type: 'list', name: 'List', ...(order ? { order } : {}), settings }) as BaseView;
+
+  it('is one of Penmoss’s own layouts, with the list icon', () => {
+    expect(isShownLayout('list')).toBe(true);
+    expect(layoutIcon('list')).toBe('list');
+  });
+
+  it('reads markers, indenting and the separator as the file keeps them', () => {
+    expect(listMarkersOf(list())).toBe('bullet');
+    expect(listMarkersOf(list({ markers: 'number' }))).toBe('number');
+    expect(listMarkersOf(list({ markers: 'none' }))).toBe('none');
+    expect(listMarkersOf(list({ markers: 'roman' }))).toBe('bullet');
+    expect(indentsProperties(list())).toBe(false);
+    expect(indentsProperties(list({ indentProperties: true }))).toBe(true);
+    expect(listSeparatorOf(list())).toBe(', ');
+    expect(listSeparatorOf(list({ separator: ' · ' }))).toBe(' · ');
+    expect(listSeparatorOf(list({ separator: 'far too long a separator' }))).toBe(', ');
+  });
+
+  it('puts the first property on the line and the rest after it', () => {
+    expect(listFields(list())).toEqual({ first: 'file.name', rest: [] });
+    expect(listFields(list({}, ['author', 'file.name', 'status']))).toEqual({
+      first: 'author',
+      rest: ['file.name', 'status'],
+    });
+  });
+
+  it('keeps its keys through the base’s YAML', () => {
+    const yaml = [
+      'views:',
+      '  - type: list',
+      '    name: Reading',
+      '    order:',
+      '      - file.name',
+      '      - author',
+      '    markers: number',
+      '    indentProperties: true',
+      '    separator: " | "',
+      '',
+    ].join('\n');
+    const parsed = parseBaseYaml(yaml, () => 'v1');
+    expect(parsed.problems).toEqual([]);
+    const view = parsed.definition.views[0]!;
+    expect(listMarkersOf(view)).toBe('number');
+    expect(indentsProperties(view)).toBe(true);
+    expect(listSeparatorOf(view)).toBe(' | ');
+    expect(baseYaml(parsed.definition)).toContain('markers: number');
+  });
+});
+
+describe('Plugin layouts (PEN-376)', () => {
+  it('take a lower-case name that isn’t one of Penmoss’s', () => {
+    expect(isLayoutType('map')).toBe(true);
+    expect(isLayoutType('table')).toBe(true);
+    expect(isLayoutType('Map')).toBe(false);
+    expect(isLayoutType('m')).toBe(false);
+    expect(isLayoutType('a b')).toBe(false);
+    expect(isShownLayout('map')).toBe(false);
+    expect(layoutIcon('map')).toBe('plugin');
   });
 });

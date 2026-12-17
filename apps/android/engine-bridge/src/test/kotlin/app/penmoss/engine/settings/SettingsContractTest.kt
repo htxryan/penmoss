@@ -182,6 +182,36 @@ class SettingsContractTest {
         assertEquals(full - "n3", QuickAccess.toggled(full, "n3"))
     }
 
+    /** Quick Access's bookmarks (PEN-370), by core `quick-access.ts`'s rules. */
+    @Test
+    fun readsAndChecksBookmarksAsTheWebDoes() {
+        val values = settings.getValue("values").jsonObject.getValue(SettingKeys.BOOKMARKS).jsonObject
+        for (valid in values.getValue("valid").jsonArray) {
+            assertNull("$valid", Bookmarks.problem(valid))
+            if (valid is JsonNull) continue
+            val pinned = Bookmarks.notes(Bookmarks.stored(valid)!!)
+            val read = Settings(JsonObject(mapOf(SettingKeys.BOOKMARKS to valid, SettingKeys.QUICK_ACCESS to QuickAccess.toJson(pinned)))).bookmarks
+            assertEquals(valid, Bookmarks.toJson(read))
+        }
+        for (invalid in values.getValue("invalid").jsonArray) {
+            assertTrue("$invalid", Bookmarks.problem(invalid) != null)
+        }
+        // A note unpinned elsewhere drops out; one pinned elsewhere joins at the end.
+        val stored = Bookmarks.toJson(listOf(Bookmark.Note("a"), Bookmark.Group("g", "G", listOf(Bookmark.Note("b"))), Bookmark.Folder("f", "folder1")))
+        assertEquals(
+            listOf(Bookmark.Group("g", "G", listOf(Bookmark.Note("b"))), Bookmark.Folder("f", "folder1"), Bookmark.Note("c")),
+            Bookmarks.of(stored, listOf("b", "c")),
+        )
+        // Groups keep their bookmarks when removed, and nothing goes into a group but bookmarks.
+        val list = listOf(Bookmark.Group("g", "G", listOf(Bookmark.Note("b"))), Bookmark.Note("a"))
+        assertEquals(listOf(Bookmark.Note("b"), Bookmark.Note("a")), Bookmarks.removed(list, "g"))
+        assertEquals(listOf(Bookmark.Group("g", "G", listOf(Bookmark.Note("a"), Bookmark.Note("b")))), Bookmarks.moved(list, "a", "g", 0))
+        assertEquals(list, Bookmarks.moved(list, "g", "g", 0))
+        assertEquals("H", (Bookmarks.renamed(list, "g", " H ")[0] as Bookmark.Group).name)
+        assertEquals(listOf("b", "a"), Bookmarks.notes(list))
+        assertNull(Bookmarks.added((0 until QuickAccess.MAX).map { Bookmark.Note("n$it") }, Bookmark.Folder("f", "x")))
+    }
+
     @Test
     fun offersOnlyTheValuesTheServerTakes() {
         val values = settings.getValue("values").jsonObject

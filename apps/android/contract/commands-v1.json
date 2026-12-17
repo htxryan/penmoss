@@ -129,6 +129,15 @@
       }
     },
     {
+      "id": "app.homepage",
+      "title": "Go to Homepage",
+      "area": "Navigation",
+      "scope": "global",
+      "android": {
+        "elsewhere": "Settings → Note → Launch: On Launch’s Homepage opens it at a cold start (PEN-372)"
+      }
+    },
+    {
       "id": "app.toggleSidebar",
       "title": "Collapse or Expand the Sidebar",
       "area": "Navigation",
@@ -345,6 +354,15 @@
       }
     },
     {
+      "id": "app.properties",
+      "title": "Properties",
+      "area": "Navigation",
+      "scope": "global",
+      "android": {
+        "search": true
+      }
+    },
+    {
       "id": "note.openInNewWindow",
       "title": "Open in New Window",
       "area": "Note",
@@ -360,6 +378,24 @@
       "scope": "global",
       "android": {
         "elsewhere": "A note's ⋮ menu: Pin to Quick Access or Unpin from Quick Access, its pins on Home (T51, A946, A950)"
+      }
+    },
+    {
+      "id": "note.bookmarkHeading",
+      "title": "Add Heading to Quick Access",
+      "area": "Note",
+      "scope": "global",
+      "android": {
+        "elsewhere": "A note's ⋮ menu: Add Heading to Quick Access, for the heading above the caret (PEN-370)"
+      }
+    },
+    {
+      "id": "note.setHomepage",
+      "title": "Set as Homepage",
+      "area": "Note",
+      "scope": "global",
+      "android": {
+        "elsewhere": "A note’s, a base’s or a page’s ⋮ menu: Set as Homepage (PEN-372)"
       }
     },
     {
@@ -882,6 +918,87 @@
       "scope": "global",
       "android": {
         "na": "The Mac app’s main window has tabs (PEN-140); the phone shows one note at a time with its system Back."
+      }
+    },
+    {
+      "id": "pane.splitRight",
+      "title": "Split Right",
+      "area": "Tabs",
+      "scope": "global",
+      "android": {
+        "na": "The Mac app’s and the web’s main window splits into panes and keeps workspaces (PEN-368, PEN-374); the phone shows one note at a time with its system Back."
+      }
+    },
+    {
+      "id": "pane.splitDown",
+      "title": "Split Down",
+      "area": "Tabs",
+      "scope": "global",
+      "android": {
+        "na": "The Mac app’s and the web’s main window splits into panes and keeps workspaces (PEN-368, PEN-374); the phone shows one note at a time with its system Back."
+      }
+    },
+    {
+      "id": "pane.focusNext",
+      "title": "Focus Next Pane",
+      "area": "Tabs",
+      "scope": "global",
+      "android": {
+        "na": "The Mac app’s and the web’s main window splits into panes and keeps workspaces (PEN-368, PEN-374); the phone shows one note at a time with its system Back."
+      }
+    },
+    {
+      "id": "pane.focusPrevious",
+      "title": "Focus Previous Pane",
+      "area": "Tabs",
+      "scope": "global",
+      "android": {
+        "na": "The Mac app’s and the web’s main window splits into panes and keeps workspaces (PEN-368, PEN-374); the phone shows one note at a time with its system Back."
+      }
+    },
+    {
+      "id": "pane.moveTab",
+      "title": "Move Tab to Next Pane",
+      "area": "Tabs",
+      "scope": "global",
+      "android": {
+        "na": "The Mac app’s and the web’s main window splits into panes and keeps workspaces (PEN-368, PEN-374); the phone shows one note at a time with its system Back."
+      }
+    },
+    {
+      "id": "pane.stack",
+      "title": "Stack or Unstack Tabs",
+      "area": "Tabs",
+      "scope": "global",
+      "android": {
+        "na": "The Mac app’s and the web’s main window splits into panes and keeps workspaces (PEN-368, PEN-374); the phone shows one note at a time with its system Back."
+      }
+    },
+    {
+      "id": "pane.close",
+      "title": "Close Pane",
+      "area": "Tabs",
+      "scope": "global",
+      "android": {
+        "na": "The Mac app’s and the web’s main window splits into panes and keeps workspaces (PEN-368, PEN-374); the phone shows one note at a time with its system Back."
+      }
+    },
+    {
+      "id": "workspace.open",
+      "title": "Workspaces…",
+      "area": "Tabs",
+      "scope": "global",
+      "android": {
+        "na": "The Mac app’s and the web’s main window splits into panes and keeps workspaces (PEN-368, PEN-374); the phone shows one note at a time with its system Back."
+      }
+    },
+    {
+      "id": "workspace.save",
+      "title": "Save Workspace…",
+      "area": "Tabs",
+      "scope": "global",
+      "android": {
+        "na": "The Mac app’s and the web’s main window splits into panes and keeps workspaces (PEN-368, PEN-374); the phone shows one note at a time with its system Back."
       }
     },
     {
@@ -1580,6 +1697,15 @@
       "scope": "editor",
       "android": {
         "elsewhere": "A note's slash menu (ED3)"
+      }
+    },
+    {
+      "id": "editor.insert.base",
+      "title": "Insert: Base",
+      "area": "Insert",
+      "scope": "editor",
+      "android": {
+        "elsewhere": "A note's slash menu: Base; its embedded bases render on the phone too (A1926)"
       }
     },
     {

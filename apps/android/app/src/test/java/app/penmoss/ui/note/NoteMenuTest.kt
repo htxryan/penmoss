@@ -77,6 +77,20 @@ class NoteMenuTest {
         assertEquals(true, closed)
     }
 
+    /** Set as Homepage (PEN-372) is after Quick Access, before Move to Folder…, and does its action. */
+    @Test
+    fun setAsHomepageIsWithWhatHappensToTheNote() {
+        var set = 0
+        compose.setContent {
+            PenmossTheme { NoteMenu(open = true, onOpen = {}, ready = true, onPanel = {}, pinned = false, onSetHomepage = { set++ }) }
+        }
+        val shown = items()
+        assertEquals(shown.indexOf("Pin to Quick Access") + 1, shown.indexOf("Set as Homepage"))
+        assertEquals(shown.indexOf("Move to Folder…") - 1, shown.indexOf("Set as Homepage"))
+        compose.onNodeWithTag("noteSetHomepage").performScrollTo().performClick()
+        assertEquals(1, set)
+    }
+
     /** A git notebook's note is not offered Quick Access (its pins are the personal notes'). */
     @Test
     fun aNoteWithoutQuickAccessIsNotOfferedIt() {

@@ -4,7 +4,7 @@
  * plugin's viewer. While its plugin is off here, or isn't in this notebook, it says so and
  * offers to turn it on (T1).
  */
-import { MAX_QUICK_ACCESS } from '@penmoss/core/quick-access';
+import { MAX_BOOKMARKS } from '@penmoss/core/quick-access';
 import { displayTitle } from '@penmoss/core/titles';
 import { readTitle, setTitle } from '@penmoss/model/note';
 import {
@@ -310,7 +310,7 @@ function ItemPage({
     () => {
       if (!quickAccess.toggle(id)) {
         showToast({
-          text: `Quick Access is full: it holds ${MAX_QUICK_ACCESS} notes. Unpin one to pin this ${info.name.toLowerCase()}.`,
+          text: `Quick Access is full: it holds ${MAX_BOOKMARKS} bookmarks. Remove one to pin this ${info.name.toLowerCase()}.`,
           tone: 'error',
         });
       }
@@ -379,6 +379,13 @@ function ItemPage({
           onClick={() => run('note.pinQuickAccess')}
         >
           {pinned ? 'Unpin from Quick Access' : 'Pin to Quick Access'}
+        </MenuItem>
+        <MenuItem
+          icon="home"
+          data-command="note.setHomepage"
+          onClick={() => run('note.setHomepage')}
+        >
+          Set as Homepage
         </MenuItem>
         <MenuItem
           icon="windowNew"

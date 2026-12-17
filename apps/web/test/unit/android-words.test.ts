@@ -25,6 +25,24 @@ const WORDS: Readonly<Record<string, readonly string[]>> = {
     'Remove “{}”?',
     'Its value, “{}”, goes with it.',
   ],
+  // The Properties page and screen (PEN-377): every property, its type, notes, rename and delete.
+  'All Properties': [
+    'No properties in this notebook yet.',
+    '{} is {} in every note.',
+    'Renamed {} to {} in {}',
+    '{} already had {}, and kept both.',
+    'Deleted {} from {}.',
+    'Delete {}?',
+    'Removes {} and its value from {}, Trash included. The notes stay.',
+    'Delete Property',
+    'Notes with {}',
+    '{} exists already: rename it first, or delete it.',
+  ],
+  // A plugin's base layout (PEN-376): turning it on, and its View Settings.
+  'Base layouts': [
+    'Turn on {} in Settings → Plugins to show this view.',
+    'This layout has no settings.',
+  ],
   'First run': [
     'Welcome to Penmoss',
     'Get Started',
@@ -179,6 +197,18 @@ const WORDS: Readonly<Record<string, readonly string[]>> = {
     'Line ⇄ numbered item',
   ],
   Dialogs: ['Close Send Feedback'],
+  // On Launch and the Homepage (PEN-372): Settings → Note → Launch, and Set as Homepage.
+  'On Launch': [
+    'Last Session',
+    'Today’s Note',
+    'New Note',
+    'On Launch',
+    'Set as Homepage',
+    'This is your Homepage now: Penmoss opens it at launch.',
+    'This is your Homepage now. Settings → Note → On Launch can open it at launch.',
+    'Last Session, Today’s Note, Homepage or New Note',
+    'The note On Launch and Go to Homepage open',
+  ],
   'Page Data': [
     'Page Data',
     'Page Data…',

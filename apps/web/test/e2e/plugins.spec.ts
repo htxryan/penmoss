@@ -110,6 +110,7 @@ test('a page shows in the sidebar with its icon, is found by search, and opens w
     'Page Permissions…',
     'Page Data…',
     'Pin to Quick Access',
+    'Set as Homepage',
     'Open in New Window',
     'Move to Folder…',
     'Move to Trash',

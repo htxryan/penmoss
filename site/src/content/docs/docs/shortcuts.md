@@ -40,6 +40,15 @@ With a hardware keyboard on Android, or in a [browser](/docs/browser/) on Window
 | Move the Focused Tab       | ⌥← / ⌥→       |
 | Close Window               | ⌘⇧W           |
 
+### Split Panes
+
+| Action       | Mac                                                  |
+| ------------ | ---------------------------------------------------- |
+| Split a pane | Drag a tab to the pane's edge                        |
+| Resize panes | Focus the divider, then the arrow keys, Home and End |
+
+Saved workspaces (**Window → Workspaces…**) are kept on this device only.
+
 ### Notes
 
 | Action                           | Mac  | Android, Windows, Linux |

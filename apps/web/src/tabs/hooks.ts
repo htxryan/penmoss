@@ -1,5 +1,7 @@
 import { createContext, useContext, useSyncExternalStore } from 'react';
+import type { TabsApi } from './api';
 import { mainTabs, type TabsController } from './controller';
+import type { LayoutState } from './layout';
 import type { TabsState } from './state';
 
 const NONE = () => () => undefined;
@@ -15,12 +17,30 @@ export function useTabsState(): TabsState | null {
   );
 }
 
-/** The main window's tabs controller, through context (tests give their own). */
-const TabsContext = createContext<TabsController | null>(null);
+/**
+ * A pane's own tabs (PEN-368): its strip, its tab menu and its page reach its group through this;
+ * outside a pane, the window's controller answers for the focused pane.
+ */
+export const TabsContext = createContext<TabsApi | null>(null);
 
-/** The controller in context, else the main window's own. */
-export function useTabs(): TabsController | null {
+/** The pane's tabs in context, else the main window's own (its focused pane). */
+export function useTabs(): TabsApi | null {
   return useContext(TabsContext) ?? mainTabs();
+}
+
+/** The window's own controller (its commands, its watcher): every pane, not one. */
+export function useWindowTabs(): TabsController | null {
+  return mainTabs();
+}
+
+/** The main window's panes as they are now; null where there are none. */
+export function useLayoutState(): LayoutState | null {
+  const tabs = mainTabs();
+  return useSyncExternalStore(
+    tabs ? tabs.subscribe : NONE,
+    tabs ? tabs.getLayout : NULL,
+    tabs ? tabs.getLayout : NULL,
+  );
 }
 
 /**

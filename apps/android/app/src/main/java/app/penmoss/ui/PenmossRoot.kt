@@ -44,6 +44,7 @@ import app.penmoss.ui.journal.journalRoutes
 import app.penmoss.ui.keys.RootCommands
 import app.penmoss.ui.keys.rootActions
 import app.penmoss.ui.note.noteRoutes
+import app.penmoss.ui.properties.propertyRoutes
 import app.penmoss.ui.search.ActionTargets
 import app.penmoss.ui.search.searchRoutes
 import app.penmoss.ui.settings.feedbackRoutes
@@ -77,7 +78,10 @@ fun PenmossRoot(graph: NotebookGraph, deepLinks: DeepLinkInbox = DeepLinkInbox()
             LocalNoteSelection provides selection,
             app.penmoss.ui.common.LocalKeyConflicts provides conflictingKeys.toSet(),
             app.penmoss.ui.bases.LocalGuidedNewBase provides settings.settings.guidedNewBase,
-        ) { Screens(graph, deepLinks) }
+        ) {
+            // Icons on notes, folders and tags while the Icons plugin is on (PEN-371).
+            app.penmoss.ui.common.ItemIconsHost(graph) { Screens(graph, deepLinks) }
+        }
     }
 }
 
@@ -149,6 +153,7 @@ private fun Screens(graph: NotebookGraph, deepLinks: DeepLinkInbox) {
                 folderRoutes(root)
                 searchRoutes(root, targets)
                 tagRoutes(root)
+                propertyRoutes(root)
                 trashRoutes(root)
                 noteRoutes(root)
                 graphRoutes(root)
@@ -261,8 +266,11 @@ fun noteRouteAt(id: String, heading: String?): String =
  * null for today in the synced time zone. The page makes the note; the screen is transient
  * and the note itself opens once made. The `day` is an explicit calendar day, or null.
  */
-/** Search (T32; T40 P6): `search?actions=true` lists every action first, as Ctrl+K opens it (FD6). */
-internal const val SEARCH_ROUTE = "search?actions={actions}"
+/**
+ * Search (T32; T40 P6): `search?actions=true` lists every action first, as Ctrl+K opens it (FD6);
+ * `search?saved=<id>` runs a saved search of Quick Access (PEN-370).
+ */
+internal const val SEARCH_ROUTE = "search?actions={actions}&saved={saved}"
 
 internal const val PERIODIC_ROUTE = "periodic?kind={kind}&day={day}"
 

@@ -3,7 +3,7 @@
  * and its note panel, open or closed and on which of its tabs. A note view reads them once, as it
  * mounts in the tab, and tells the tab as they change.
  */
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type RefObject } from 'react';
 import { useTabs } from './hooks';
 import { activeTab, currentEntry, type Entry, type PanelState } from './state';
 
@@ -14,12 +14,21 @@ export interface TabPage {
   readonly entry: Entry;
 }
 
+/**
+ * The tab a page shows when it is not its pane's active tab (a stacked column, PEN-368): its id.
+ * Elsewhere a page is its pane's active tab's.
+ */
+export const PageTab = createContext<string | null>(null);
+
 /** The active tab's page now, once, as the calling view mounts; null without tabs. */
 export function useTabPage(): TabPage | null {
   const tabs = useTabs();
+  const own = useContext(PageTab);
   const [page] = useState<TabPage | null>(() => {
     if (!tabs) return null;
-    const tab = activeTab(tabs.getState());
+    const state = tabs.getState();
+    const tab =
+      (own !== null ? state.tabs.find((item) => item.id === own) : null) ?? activeTab(state);
     const entry = currentEntry(tab);
     return { tabId: tab.id, path: entry.path, entry };
   });

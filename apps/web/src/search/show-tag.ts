@@ -8,9 +8,13 @@ import { useCallback } from 'react';
 import { useSource, useSourcesState } from '../sources/hooks';
 
 export interface TagSearch {
-  readonly tag: string;
+  readonly tag: string | null;
   /** The notebook the tag was chosen in, which Search starts on; null: All Notebooks. */
   readonly notebookId: string | null;
+  /** A saved search's words and operators (PEN-378), its folder and Match Case. */
+  readonly query?: string;
+  readonly folderId?: string | null;
+  readonly matchCase?: boolean;
 }
 
 class TagSearchRequest {
@@ -42,4 +46,23 @@ export function useShowTag(): (tag: string) => void {
   const several = useSourcesState().all.length > 1;
   const notebookId = several ? (source?.id ?? null) : null;
   return useCallback((tag: string) => tagSearch.set({ tag, notebookId }), [notebookId]);
+}
+
+/** Runs a saved search (PEN-378): Search opens with its words, operators and filters. */
+export function showSavedSearch(search: {
+  readonly query: string;
+  readonly filters?: {
+    readonly notebookId?: string;
+    readonly folderId?: string;
+    readonly tag?: string;
+    readonly matchCase?: boolean;
+  };
+}): void {
+  tagSearch.set({
+    tag: search.filters?.tag ?? null,
+    notebookId: search.filters?.notebookId ?? null,
+    query: search.query,
+    folderId: search.filters?.folderId ?? null,
+    matchCase: search.filters?.matchCase === true,
+  });
 }

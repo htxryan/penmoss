@@ -8,6 +8,7 @@ import { usePickerList } from '../shell/picker-list';
 import { useMemo, useState, useSyncExternalStore } from 'react';
 import { displayTitle, type NoteListEntry } from '../notes/list';
 import type { CommandDefinition } from './definitions';
+import { aliasesOf } from '@penmoss/core/aliases';
 import { fuzzyMatch, highlightRuns, type FuzzyMatch } from '@penmoss/core/fuzzy';
 import { useCommands, useCommandsVersion } from './hooks';
 import { Kbd } from './Kbd';
@@ -15,8 +16,51 @@ import { useTrackedDialog } from '../analytics/dialog';
 import { recordCommand } from '../analytics/track';
 import { openFrames } from '../plugins/frame/open-frames';
 
-/** The palette (⌘K), Quick Open (⌘P), or New Tab's picker (⌘T, A1594): notes, New Note first. */
-export type PaletteMode = 'all' | 'notes' | 'newTab';
+/**
+ * The palette (⌘K), Quick Open (⌘P), New Tab's picker (⌘T, A1594): notes, New Note first; or
+ * Choose Homepage (PEN-372), Quick Open's list for Settings → Note → On Launch.
+ */
+export type PaletteMode = 'all' | 'notes' | 'newTab' | 'homepage';
+
+const NAMES: Record<
+  PaletteMode,
+  {
+    readonly label: string;
+    readonly testId: string;
+    readonly dialog: string;
+    readonly placeholder: string;
+    readonly close: string;
+  }
+> = {
+  all: {
+    label: 'Command Palette',
+    testId: 'palette',
+    dialog: 'palette',
+    placeholder: 'Type a command or a note…',
+    close: 'Close Command Palette',
+  },
+  notes: {
+    label: 'Quick Open',
+    testId: 'quick-open',
+    dialog: 'quickOpen',
+    placeholder: 'Open a note by title…',
+    close: 'Close Quick Open',
+  },
+  newTab: {
+    label: 'New Tab',
+    testId: 'new-tab-picker',
+    dialog: 'newTab',
+    placeholder: 'Open a note in a new tab…',
+    close: 'Cancel New Tab',
+  },
+  homepage: {
+    label: 'Choose Homepage',
+    testId: 'homepage-picker',
+    dialog: 'homepage',
+    placeholder: 'Choose a note by title…',
+    close: 'Cancel Choose Homepage',
+  },
+};
 
 type Item =
   | {
@@ -45,6 +89,8 @@ type Item =
       readonly kind: 'note';
       readonly key: string;
       readonly note: NoteListEntry;
+      /** The alias it matched by (PEN-365), shown with the title beside it. */
+      readonly alias?: string;
       readonly match: FuzzyMatch;
       readonly group: string;
     };
@@ -79,9 +125,8 @@ export function Palette({ mode, notes, onRunCommand, onOpenNote, onClose }: Pale
   );
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
-  const tracked = useTrackedDialog(
-    mode === 'all' ? 'palette' : mode === 'newTab' ? 'newTab' : 'quickOpen',
-  );
+  const names = NAMES[mode];
+  const tracked = useTrackedDialog(names.dialog);
 
   const items = useMemo((): Item[] => {
     void version;
@@ -201,7 +246,24 @@ export function Palette({ mode, notes, onRunCommand, onOpenNote, onClose }: Pale
         keyMatch && (!titleMatch || keyMatch.score >= titleMatch.score)
           ? { score: keyMatch.score + 50, indices: titleMatch?.indices ?? [] }
           : titleMatch;
-      if (match) found.push({ kind: 'note', key: `note:${note.id}`, note, match, group: 'Notes' });
+      // A note's other names (PEN-365): the best alias, when it beats the title.
+      let alias: { name: string; match: FuzzyMatch } | null = null;
+      for (const name of aliasesOf(note.properties)) {
+        const each = fuzzyMatch(q, name, { scattered: false });
+        if (each && (!alias || each.score > alias.match.score)) alias = { name, match: each };
+      }
+      if (alias && (!match || alias.match.score > match.score)) {
+        found.push({
+          kind: 'note',
+          key: `note:${note.id}`,
+          note,
+          alias: alias.name,
+          match: alias.match,
+          group: 'Notes',
+        });
+      } else if (match) {
+        found.push({ kind: 'note', key: `note:${note.id}`, note, match, group: 'Notes' });
+      }
     }
     return found.sort((a, b) => b.match.score - a.match.score).slice(0, MAX_RESULTS);
   }, [commands, version, framesVersion, registry, mode, notes, query]);
@@ -218,7 +280,7 @@ export function Palette({ mode, notes, onRunCommand, onOpenNote, onClose }: Pale
       // Counted as plugin.command, never by its own id (P9).
       const ran = openFrames.run(item.pluginId, item.commandId, item.kinds);
       recordCommand({ id: 'plugin.command', source: 'palette', ran });
-    } else if (where) onOpenNote(item.note.id, where);
+    } else if (where && mode !== 'homepage') onOpenNote(item.note.id, where);
     // New Tab's picker opens a new tab in front unless ⌘↩ asks for one behind (A1594).
     else if (mode === 'newTab') onOpenNote(item.note.id, 'foreground');
     else onOpenNote(item.note.id);
@@ -231,43 +293,23 @@ export function Palette({ mode, notes, onRunCommand, onOpenNote, onClose }: Pale
     onClose,
   });
 
-  const label = mode === 'all' ? 'Command Palette' : mode === 'newTab' ? 'New Tab' : 'Quick Open';
+  const label = names.label;
   let lastGroup: string | null = null;
   return (
-    <ModalOverlay
-      testId={mode === 'all' ? 'palette' : mode === 'newTab' ? 'new-tab-picker' : 'quick-open'}
-      className="palette"
-      label={label}
-      onClose={onClose}
-    >
+    <ModalOverlay testId={names.testId} className="palette" label={label} onClose={onClose}>
       <div className="dlg-search">
         <PickerField
           picker={picker}
-          dialog={mode === 'all' ? 'palette' : mode === 'newTab' ? 'newTab' : 'quickOpen'}
+          dialog={names.dialog}
           aria-label={label}
-          placeholder={
-            mode === 'all'
-              ? 'Type a command or a note…'
-              : mode === 'newTab'
-                ? 'Open a note in a new tab…'
-                : 'Open a note by title…'
-          }
+          placeholder={names.placeholder}
           value={query}
           onChange={(event) => {
             setQuery(event.target.value);
             setActive(0);
           }}
         />
-        <DialogClose
-          label={
-            mode === 'all'
-              ? 'Close Command Palette'
-              : mode === 'newTab'
-                ? 'Cancel New Tab'
-                : 'Close Quick Open'
-          }
-          onClose={onClose}
-        />
+        <DialogClose label={names.close} onClose={onClose} />
       </div>
       <PickerListbox picker={picker} label={`${label} results`}>
         {items.length === 0 ? (
@@ -288,7 +330,7 @@ export function Palette({ mode, notes, onRunCommand, onOpenNote, onClose }: Pale
                 ? item.command.title
                 : item.kind === 'plugin'
                   ? item.title
-                  : displayTitle(item.note.title);
+                  : (item.alias ?? displayTitle(item.note.title));
             return [
               header,
               <div
@@ -326,7 +368,11 @@ export function Palette({ mode, notes, onRunCommand, onOpenNote, onClose }: Pale
                   {highlightRuns(title, item.match.indices).map((run, i) =>
                     run.match ? <b key={i}>{run.text}</b> : <span key={i}>{run.text}</span>,
                   )}
-                  {item.kind === 'command' && query.trim() ? (
+                  {item.kind === 'note' && item.alias ? (
+                    <span className="p" data-user-text="">
+                      {displayTitle(item.note.title)}
+                    </span>
+                  ) : item.kind === 'command' && query.trim() ? (
                     <span className="p">{item.command.area}</span>
                   ) : item.kind === 'plugin' && query.trim() ? (
                     <span className="p" data-user-text="">
@@ -355,7 +401,7 @@ export function Palette({ mode, notes, onRunCommand, onOpenNote, onClose }: Pale
         <span className="keys">
           <kbd>↵</kbd>
         </span>
-        {mode === 'all' ? 'Run' : 'Open'}
+        {mode === 'all' ? 'Run' : mode === 'homepage' ? 'Choose' : 'Open'}
         <span className="grow" />
         <span className="keys">
           <kbd>Esc</kbd>

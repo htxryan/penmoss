@@ -160,6 +160,19 @@ interface PenmossApi {
      */
     suspend fun propertySchema(): List<SchemaProperty> = emptyList()
 
+    /** The Properties screen's rows (PEN-377): every property, its type, notes and options. */
+    suspend fun listProperties(): List<PropertyRow> = emptyList()
+
+    /** The notes that have property [name] (PEN-377), by title. */
+    suspend fun propertyNotes(name: String): List<PropertyNote> = emptyList()
+
+    /** Rename… (PEN-377): in every note that has it (Trash too) and every base that names it. */
+    suspend fun renameProperty(from: String, to: String): PropertyRenamed =
+        throw UnsupportedOperationException("renameProperty")
+
+    /** Delete… (PEN-377): from every note that has it, Trash too. */
+    suspend fun deleteProperty(name: String): PropertyDeleted = throw UnsupportedOperationException("deleteProperty")
+
     /**
      * A base's view (PEN-268, `/bases/:id/rows`): its rows, groups and summaries as the engine
      * page's query engine works them out, [limit] rows from [offset]. [view] is its name or id
@@ -180,6 +193,20 @@ interface PenmossApi {
      * a Board's lanes and Cards' pictures, worked out by the engine page as the Mac's page does.
      */
     suspend fun baseScreen(baseId: String, view: String? = null, offset: Int = 0, limit: Int? = null): BaseScreenReply =
+        throw UnsupportedOperationException("Bases need a git notebook's engine page")
+
+    /**
+     * A base in a note (PEN-375): `![[Name.base#View]]` ([target], [view]) or a ```base block
+     * ([yaml]) in the note [thisId], as core's `BaseEmbed`, passed to the editor page as it is.
+     */
+    suspend fun baseEmbed(target: String?, yaml: String?, view: String?, thisId: String): JsonObject =
+        throw UnsupportedOperationException("Bases need a git notebook's engine page")
+
+    /**
+     * A plugin's layout of base [baseId]'s view [view] (PEN-376): core's `LayoutState`, the
+     * view's rows with the properties the layout's [options] name, passed to its frame as it is.
+     */
+    suspend fun baseLayout(baseId: String, view: String, options: List<JsonObject>): JsonObject =
         throw UnsupportedOperationException("Bases need a git notebook's engine page")
 
     /** One change to a base ([BaseChanges]); the id of the view it made or changed. */
@@ -411,6 +438,25 @@ interface PenmossApi {
      * has it, which can be newer than the index. Read scope.
      */
     suspend fun backlinks(noteId: String, title: String): BacklinksReply
+
+    /**
+     * Searches with operators, Match Case and aliases (PEN-378, PEN-365), read by the engine
+     * page's search as every client reads them; a notebook without one finds nothing. Read scope.
+     */
+    suspend fun searchNotes(
+        query: String,
+        matchCase: Boolean = false,
+        folderId: String? = null,
+        tag: String? = null,
+        after: Long? = null,
+        limit: Int = 50,
+    ): NoteSearchReply = NoteSearchReply()
+
+    /** Unresolved links and attachments for the graph (PEN-379); none without an engine page. Read scope. */
+    suspend fun graphExtras(): GraphExtrasReply = GraphExtrasReply()
+
+    /** Every note each of [queries] finds, for the graph's Filter and colour groups (PEN-379). Read scope. */
+    suspend fun graphMatches(queries: List<String>): GraphMatchesReply = GraphMatchesReply()
 
     /**
      * Brings a version's content back as a new change (`POST …/versions/:version/restore`, NT18;

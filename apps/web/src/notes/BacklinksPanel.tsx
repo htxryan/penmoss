@@ -1,3 +1,4 @@
+import { aliasesOf } from '@penmoss/core/aliases';
 import { Backlinks } from '@penmoss/ui/panels/Backlinks';
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import {
@@ -41,6 +42,9 @@ export function BacklinksPanel({ noteId }: { noteId: string }) {
 
   const own = list.find((entry) => entry.id === noteId);
   const title = own ? displayTitle(own.title) : '';
+  // Its other names (PEN-365): a mention of any is an unlinked mention.
+  const aliases = aliasesOf(own?.properties);
+  const aliasKey = aliases.join('\u0000');
   // Other notes' titles and edit times (this note's typing changes neither).
   const others = useMemo(() => othersKey(list, noteId), [list, noteId]);
   // Linked mentions need no read of the store: at once, and as other notes change.
@@ -66,7 +70,7 @@ export function BacklinksPanel({ noteId }: { noteId: string }) {
     const first = looked.current !== noteId;
     looked.current = noteId;
     const look = () =>
-      loadBacklinks(notes, noteId, title, listKey(list)).then(
+      loadBacklinks(notes, noteId, title, listKey(list), aliases).then(
         (found) => {
           if (current) setLoaded({ id: noteId, data: found });
         },
@@ -79,7 +83,7 @@ export function BacklinksPanel({ noteId }: { noteId: string }) {
       if (timer) clearTimeout(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `others` stands for the list.
-  }, [notes, noteId, title, others, tick]);
+  }, [notes, noteId, title, aliasKey, others, tick]);
 
   const onOpen = (id: string, event: MouseEvent<HTMLAnchorElement>) => {
     if (isWindowClick(event)) {

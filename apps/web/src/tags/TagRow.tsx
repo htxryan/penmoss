@@ -1,10 +1,14 @@
 /** One tag's row on the Tags page (TagsPage.tsx), and the checkbox its rows and head share. */
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { IconMenuItems, ItemIcon } from '../plugins/ItemIcons';
 import { Menu, MenuItem } from '../shell/Menu';
 import type { Workspace } from '../workspace/service';
 import { type TagRow } from './manage';
 import { DescriptionField } from './TagDescriptionField';
 import { RenameRow } from './TagRenameRow';
+
+/** The Tags page's More Actions menu closes itself after a choice. */
+const NO_OP = () => undefined;
 
 export function Checkbox({
   label,
@@ -159,6 +163,7 @@ export function TagRowView({
               Clear Description
             </MenuItem>
           ) : null}
+          <IconMenuItems target="tag" id={row.tag} testIdPrefix="tag-menu" onDone={NO_OP} />
           <div className="menu-sep" role="separator" />
           <MenuItem icon="trash" danger data-event="tags.row.delete" onClick={onDelete}>
             Delete…
@@ -191,6 +196,7 @@ export function TagRowView({
       data-tip={`Show Notes Tagged #${row.tag}`}
       onClick={onShow}
     >
+      <ItemIcon target="tag" id={row.tag} size={14} className="tags-name-icon" />
       <span className="tags-name-parent">#{marked(row.parent, 0, at, filter)}</span>
       {marked(row.name, row.parent.length, at, filter)}
     </button>,
