@@ -7,8 +7,8 @@ import type { PanelState, TabsState } from './state';
 
 export interface TabsApi {
   /** The tabs, a stable value until they change (a `useSyncExternalStore` snapshot). */
-  getState(): TabsState;
-  subscribe(listener: () => void): () => void;
+  readonly getState: () => TabsState;
+  readonly subscribe: (listener: () => void) => () => void;
   activate(id: string): void;
   close(id?: string, options?: { readonly fromKey?: boolean }): void;
   closeOthers(id?: string): void;

@@ -35,7 +35,7 @@ import app.penmoss.git.LaunchPrefs
 import app.penmoss.git.OnLaunch
 import app.penmoss.git.listedNote
 import androidx.compose.foundation.layout.Row
-import androidx.compose.material3.TextButton
+import app.penmoss.ui.common.TextButton
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment

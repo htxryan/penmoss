@@ -91,6 +91,29 @@ test('split panes: split, focus, one note in two panes, move, resize, stack, clo
   const [left, right] = [await pane(page, 0).boundingBox(), await pane(page, 1).boundingBox()];
   expect(right!.x).toBeGreaterThan(left!.x + left!.width - 2);
   expect(Math.abs(left!.width - right!.width)).toBeLessThan(4);
+  // A pane half the window is too narrow for the note's panel beside the text: it lies over it,
+  // as in a narrow window, and the text keeps its width. The left note's panel, open before the
+  // split, stays open over its text (T53: a pane narrowing moves the panel, never closes it), so
+  // it is closed here to reach the text below.
+  const leftColumns = pane(page, 0).locator('.note-columns');
+  if ((await leftColumns.getAttribute('data-panel')) === 'open') {
+    await expect(leftColumns).toHaveAttribute('data-over', '');
+    await pane(page, 0).getByTestId('note-tab-info').click();
+    await expect(leftColumns).toHaveAttribute('data-panel', 'closed');
+  }
+  const info = pane(page, 1).getByTestId('note-tab-info');
+  const rightColumns = pane(page, 1).locator('.note-columns');
+  if ((await rightColumns.getAttribute('data-panel')) === 'open') await info.click();
+  await expect(rightColumns).toHaveAttribute('data-panel', 'closed');
+  const textWidth = (await pane(page, 1).getByTestId('note-title').boundingBox())!.width;
+  await info.click();
+  await expect(rightColumns).toHaveAttribute('data-panel', 'open');
+  await expect(rightColumns).toHaveAttribute('data-over', '');
+  expect((await pane(page, 1).getByTestId('note-title').boundingBox())!.width).toBeGreaterThan(
+    textWidth * 0.9,
+  );
+  await info.click();
+  await expect(rightColumns).toHaveAttribute('data-panel', 'closed');
 
   // The same note in both panes is one note: typing in one shows in the other at once.
   const leftBody = pane(page, 0).getByTestId('note-body').locator('.ProseMirror');

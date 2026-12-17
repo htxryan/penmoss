@@ -859,3 +859,15 @@
   margin: 0;
   font-size: var(--pm-text-help);
 }
+
+/* Its two answers side by side are equal (docs/ux-conventions.md), at the end of the row. */
+.ws-confirm .confirm-actions {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  justify-content: end;
+}
+
+.ws-confirm .confirm-actions > .btn {
+  justify-content: center;
+}

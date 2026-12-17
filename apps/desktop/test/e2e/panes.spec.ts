@@ -41,18 +41,25 @@ const menuItems = (app: ElectronApplication, label: string) =>
     label,
   );
 
-/** `-webkit-app-region` at a point of the page. */
+/**
+ * The window's region at a point, as Electron takes it: of the visible elements there that set
+ * `-webkit-app-region`, the last in the DOM wins (mac-window.spec.ts's regionAt).
+ */
 const regionAt = (page: Page, x: number, y: number) =>
   page.evaluate(
     ([px, py]) => {
-      for (let element = document.elementFromPoint(px!, py!); element;) {
-        const value = getComputedStyle(element).getPropertyValue('-webkit-app-region');
-        if (value === 'drag' || value === 'no-drag') return value;
-        element = element.parentElement;
+      let won = 'none';
+      for (const element of document.querySelectorAll<HTMLElement>('body *')) {
+        const style = getComputedStyle(element);
+        const value = style.getPropertyValue('-webkit-app-region');
+        if (value !== 'drag' && value !== 'no-drag') continue;
+        if (style.visibility !== 'visible') continue;
+        const box = element.getBoundingClientRect();
+        if (px >= box.left && px < box.right && py >= box.top && py < box.bottom) won = value;
       }
-      return 'none';
+      return won;
     },
-    [x, y],
+    [x, y] as const,
   );
 
 const panes = (page: Page) => page.getByTestId('note-pane');
@@ -66,7 +73,12 @@ test('panes, workspaces and the Homepage in the Mac app, and a relaunch', async 
   const a = `Pane A ${RUN}`;
   const b = `Pane B ${RUN}`;
   await newNote(page, a, 'The left pane.');
-  await newNote(page, b, 'The right pane.');
+  // B in a tab of its own: New Tab's first choice is New Note.
+  await page.getByTestId('tab-new').first().click();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('tab-strip').getByRole('tab')).toHaveCount(2);
+  await expect(page.getByTestId('note-title')).toBeFocused();
+  await page.keyboard.type(b);
 
   // The View menu has the panes' items, the Window menu the workspaces', File Set as Homepage
   // and Go Go to Homepage.
@@ -91,7 +103,12 @@ test('panes, workspaces and the Homepage in the Mac app, and a relaunch', async 
     expect(strip.height).toBe(TITLE_BAR_ROW + 1);
   }
   const right = (await panes(page).nth(1).getByTestId('tab-strip').boundingBox())!;
-  const lastTab = (await panes(page).nth(1).getByRole('tab').last().boundingBox())!;
+  const lastTab = (await panes(page)
+    .nth(1)
+    .getByTestId('tab-strip')
+    .getByRole('tab')
+    .last()
+    .boundingBox())!;
   expect(
     await regionAt(page, (lastTab.x + lastTab.width + right.x + right.width) / 2, right.y + 20),
   ).toBe('drag');
@@ -141,8 +158,9 @@ test('panes, workspaces and the Homepage in the Mac app, and a relaunch', async 
   await expect(focused.getByTestId('note-title')).toHaveValue(b, { timeout: 30_000 });
   await again.page.screenshot({ path: testInfo.outputPath('mac-relaunch-homepage.png') });
   // Go to Homepage from the other note goes back to it.
-  await focused.getByRole('tab', { name: new RegExp(a) }).click();
-  await expect(focused.getByTestId('note-title')).toHaveValue(a);
+  const left = panes(again.page).nth(0);
+  await left.getByRole('tab', { name: new RegExp(a) }).click();
+  await expect(left.getByTestId('note-title')).toHaveValue(a);
   await chooseMenu(again.app, 'app.homepage');
   await expect(
     again.page.locator('[data-testid="note-pane"][data-focused]').getByTestId('note-title'),
