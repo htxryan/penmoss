@@ -167,7 +167,7 @@ export function askPluginService(
   return servicePool(source).request(
     plugin,
     name,
-    { ...data, ...clockOf(source), settings: pluginSettings.valuesOf(plugin) },
+    { ...data, ...clockOf(source), settings: pluginValues(source, plugin) },
     timeoutMs,
   );
 }
