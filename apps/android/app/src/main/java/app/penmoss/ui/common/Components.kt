@@ -135,10 +135,10 @@ fun KindIcon(kind: String, modifier: Modifier = Modifier) {
     Icon(KindIcons.of(look.icon), contentDescription = look.name, modifier.testTag("kindIcon"), tint = MaterialTheme.colorScheme.primary)
 }
 
-/** Conflicting sequential note keys across the open notebook, observed from Room. */
 /** Whether the notebook's Note Keys plugin is on (PEN-389): off hides every key chip and key menu. */
 val LocalNoteKeys = androidx.compose.runtime.compositionLocalOf { true }
 
+/** Conflicting sequential note keys across the open notebook, observed from Room. */
 val LocalKeyConflicts = androidx.compose.runtime.staticCompositionLocalOf<Set<String>> { emptySet() }
 
 /**
