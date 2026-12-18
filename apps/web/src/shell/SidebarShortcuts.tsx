@@ -66,9 +66,9 @@ export function SidebarShortcuts({
                 ? tagsOpen
                 : shortcut.command === 'app.properties'
                   ? propertiesOpen
-                : shortcut.command === 'app.tasks'
-                  ? tasksOpen
-                  : shownNote !== null && current[shortcut.command] === shownNote
+                  : shortcut.command === 'app.tasks'
+                    ? tasksOpen
+                    : shownNote !== null && current[shortcut.command] === shownNote
             }
           />
         ),

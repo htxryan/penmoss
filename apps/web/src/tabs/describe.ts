@@ -14,15 +14,7 @@ import { featureOnIn } from '../plugins/features';
 import { plugins } from '../plugins/service';
 
 type PageKind =
-  | 'note'
-  | 'home'
-  | 'graph'
-  | 'trash'
-  | 'tags'
-  | 'properties'
-  | 'tasks'
-  | 'settings'
-  | 'other';
+  'note' | 'home' | 'graph' | 'trash' | 'tags' | 'properties' | 'tasks' | 'settings' | 'other';
 
 export interface TabFace {
   readonly id: string;
