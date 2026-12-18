@@ -89,7 +89,7 @@ export const CAPABILITIES: readonly Capability[] = [
       {
         title: 'Quick Capture',
         href: '/docs/quick-capture/',
-        body: 'Jot a thought from any app: a shortcut on the Mac; Share, a tile or a widget on Android.',
+        body: 'Jot a thought from any app: a shortcut on the Mac; Share, a tile or a widget on Android; or the browser extension.',
       },
       {
         title: 'Web Clipping',
@@ -441,6 +441,7 @@ export const EVERY_FEATURE: readonly {
       { title: 'Mac App', href: '/docs/install/mac/' },
       { title: 'Android App', href: '/docs/install/android/' },
       { title: 'Browser App', href: '/docs/browser/' },
+      { title: 'Browser Extension', href: '/docs/extension/' },
       { title: 'Sync, Offline and Merging', href: '/docs/help/sync/' },
       { title: 'Manage Your Relay', href: '/docs/relay/manage/' },
     ],

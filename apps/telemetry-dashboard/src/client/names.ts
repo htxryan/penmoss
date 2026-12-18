@@ -97,6 +97,10 @@ const SCREENS: Record<string, string> = {
   capture: 'Quick Capture',
   feedback: 'Send Feedback',
   notebook: 'Notebook Home',
+  'extension-panel': 'Extension Panel',
+  'extension-popup': 'Extension Popup',
+  'extension-options': 'Extension Options',
+  'extension-newtab': 'Extension New Tab',
 };
 
 /** Dialogs (DIALOG_NAMES) the app names otherwise than their id. */
@@ -216,6 +220,8 @@ export const CLIENT_LABELS: Record<string, string> = {
   android: 'Android',
   cli: 'CLI',
   mcp: 'MCP',
+  browser: 'Browser',
+  extension: 'Extension',
 };
 export const ACTOR_LABELS: Record<string, string> = {
   person: 'Person',
@@ -458,6 +464,7 @@ export const NAME_PROP_WORDS: Readonly<Record<string, Readonly<Record<string, Pr
         busy: 'Hourly Limit',
       },
     },
+    backend: { label: 'Backend', values: { mac: 'Mac', relay: 'Relay' } },
     text: { label: 'Page Text', values: YES_NO },
     screenshot: { label: 'Screenshot', values: YES_NO },
     pictures: { label: 'Pictures' },

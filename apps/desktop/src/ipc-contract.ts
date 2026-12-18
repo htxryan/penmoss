@@ -24,6 +24,7 @@ import type {
   DesktopAiStatus,
   DesktopAnalyticsStatus,
   DesktopFeedbackAnswer,
+  ExtensionHostStatus,
   DesktopGitHubTokenStatus,
   DesktopMenu,
   DesktopMeaningHit,
@@ -256,6 +257,9 @@ interface Invokes {
   cliStatus: Call<[], CliInfo | null>;
   cliInstall: Call<[], GitAnswer<CliInfo> | null>;
   cliRemove: Call<[], GitAnswer<CliInfo> | null>;
+  extensionHostStatus: Call<[], ExtensionHostStatus | null>;
+  extensionHostConnect: Call<[], ExtensionHostStatus | null>;
+  extensionHostDisconnect: Call<[], ExtensionHostStatus | null>;
   captureHotkey: Call<[], CaptureHotkey | null>;
   captureSetHotkey: Call<
     [accelerator: string],
@@ -454,6 +458,17 @@ export const INVOKE = {
     gesture: { refused: NEEDS_A_PERSON },
   },
   cliRemove: { channel: 'penmoss:cli:remove', from: 'main', gesture: { refused: NEEDS_A_PERSON } },
+  extensionHostStatus: { channel: 'penmoss:extension-host:status', from: 'main' },
+  extensionHostConnect: {
+    channel: 'penmoss:extension-host:connect',
+    from: 'main',
+    gesture: { refused: null },
+  },
+  extensionHostDisconnect: {
+    channel: 'penmoss:extension-host:disconnect',
+    from: 'main',
+    gesture: { refused: null },
+  },
   // The capture hotkey (T30): read by any page; changed only from Settings → Quick Capture
   // in a main or note window, after a key press or click (HotkeyChangeGate decides).
   captureHotkey: { channel: 'penmoss:capture:hotkey', from: 'app' },

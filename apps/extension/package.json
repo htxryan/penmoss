@@ -1,0 +1,26 @@
+{
+  "name": "@penmoss/extension",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "description": "Penmoss browser extension for Chrome/Chromium and Firefox (Manifest V3)",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit -p .",
+    "test": "vitest run",
+    "e2e": "playwright test --config test/e2e/playwright.config.ts"
+  },
+  "dependencies": {
+    "@penmoss/core": "workspace:*",
+    "@penmoss/git-notebook": "workspace:*",
+    "@penmoss/model": "workspace:*"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.64.1",
+    "@types/node": "24.19.2",
+    "@y/y": "14.0.0-rc.29",
+    "esbuild": "0.28.2",
+    "vitest": "5.0.5"
+  }
+}

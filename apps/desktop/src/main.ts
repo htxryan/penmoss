@@ -76,6 +76,7 @@ import {
   localAgents,
   loginPath,
   meaning,
+  nativeHostInstaller,
   startAnalytics,
   updates,
 } from './services';
@@ -231,6 +232,8 @@ if (!app.requestSingleInstanceLock()) {
     setTimeout(() => void localAgents.ensureAll(), 3_000).unref();
     // The app's `penmoss` script, written before the CLI bundle, runs it from now on (PEN-121).
     void localAgents.refreshCli();
+    // Rewrite stale browser extension native messaging manifests whenever the app moved or updated (PEN-256).
+    void nativeHostInstaller.refresh();
     watchGitProcesses(gitProcesses);
     registerIpc();
     // Usage analytics (PEN-137): the record's worker, the send timer and the consent watcher.

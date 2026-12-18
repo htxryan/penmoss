@@ -34,3 +34,27 @@ export function contentSecurityPolicy(runnerOrigin?: string): string {
     "form-action 'self'",
   ].join('; ');
 }
+
+/**
+ * Manifest V3 `content_security_policy.extension_pages` (PEN-254, A1900).
+ *
+ * MV3 requires `script-src` and `object-src` to stay `'self'` (no remote scripts, no inline
+ * scripts, no eval). Styles allow `'unsafe-inline'` for KaTeX/Mermaid; images allow `https:` for
+ * remote links inside notes; `connect-src` allows `https:` so the relay backend (T2) can reach
+ * whichever relay origin the owner configures.
+ */
+export function extensionContentSecurityPolicy(): string {
+  return [
+    "default-src 'self'",
+    "script-src 'self'",
+    "object-src 'self'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob: https:",
+    "font-src 'self' data:",
+    "connect-src 'self' blob: https: http://127.0.0.1:* http://localhost:*",
+    "worker-src 'self'",
+    "frame-src 'self' blob:",
+    "base-uri 'none'",
+    "form-action 'self'",
+  ].join('; ');
+}

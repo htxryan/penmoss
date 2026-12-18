@@ -14,14 +14,15 @@ Cloudflare deploys it in a minute or two, with the matching Penmoss app for `/ap
 
 ## Change its settings
 
-| Setting                  | What it does                                                      | Where to change it                                                         |
-| ------------------------ | ----------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| `OWNER_GITHUB_LOGIN`     | The one GitHub account that can set up, sign in and connect       | The Worker in Cloudflare's dashboard: **Settings → Variables and Secrets** |
-| `AGENT_LABEL`            | The name Claude's edits carry in History; `claude.ai`             | `vars` in `wrangler.jsonc`, in your copy on GitHub                         |
-| `ALLOWED_REDIRECT_HOSTS` | The sites a sign-in may return to; `claude.ai,claude.com`         | `vars` in `wrangler.jsonc`, in your copy on GitHub                         |
-| `RELAY_ORIGIN`           | Optional: the address the relay calls itself, if not the one used | `vars` in `wrangler.jsonc`, in your copy on GitHub                         |
-| `APPLE_TEAM_ID`          | Optional: Apple Team ID to open relay links in the Mac app        | `vars` in `wrangler.jsonc`, in your copy on GitHub                         |
-| `ANDROID_CERT_SHA256`    | Optional: signing SHA-256 fingerprint(s) for Android App Links    | `vars` in `wrangler.jsonc`, in your copy on GitHub                         |
+| Setting                  | What it does                                                                                    | Where to change it                                                         |
+| ------------------------ | ----------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `OWNER_GITHUB_LOGIN`     | The one GitHub account that can set up, sign in and connect                                     | The Worker in Cloudflare's dashboard: **Settings → Variables and Secrets** |
+| `AGENT_LABEL`            | The name Claude's edits carry in History; `claude.ai`                                           | `vars` in `wrangler.jsonc`, in your copy on GitHub                         |
+| `ALLOWED_REDIRECT_HOSTS` | The sites a sign-in may return to; `claude.ai,claude.com`                                       | `vars` in `wrangler.jsonc`, in your copy on GitHub                         |
+| `ALLOWED_EXTENSION_IDS`  | Browser extensions allowed to sign in; defaults to the Chrome and Firefox Penmoss extension IDs | `vars` in `wrangler.jsonc`, in your copy on GitHub                         |
+| `RELAY_ORIGIN`           | Optional: the address the relay calls itself, if not the one used                               | `vars` in `wrangler.jsonc`, in your copy on GitHub                         |
+| `APPLE_TEAM_ID`          | Optional: Apple Team ID to open relay links in the Mac app                                      | `vars` in `wrangler.jsonc`, in your copy on GitHub                         |
+| `ANDROID_CERT_SHA256`    | Optional: signing SHA-256 fingerprint(s) for Android App Links                                  | `vars` in `wrangler.jsonc`, in your copy on GitHub                         |
 
 - A change to `wrangler.jsonc` deploys itself. A variable changed only in the dashboard is replaced at the next deploy.
 - **Fix the owner before setup.** The GitHub App is made on the owner's account, so after setup a different owner needs a new relay.
@@ -53,6 +54,7 @@ A drawing Claude makes or changes shows a placeholder picture until an app redra
 
 - **Only the owner** signs in, with GitHub.
 - **Claude** reaches every notebook on the Notebooks page. To stop it, remove the connector in Claude (**Settings → Connectors**). To cut off every connection at once, delete the relay.
+- **Browser extensions** listed in `ALLOWED_EXTENSION_IDS` can sign in as the owner with a token that lasts 30 days from last use. To revoke one, open `/app`, go to **Settings → This Browser**, and choose **Sign Out…** beside it.
 
 ## Delete your relay
 
@@ -79,6 +81,7 @@ A drawing Claude makes or changes shows a placeholder picture until an app redra
 | **This Relay Is Set Up**                               | It has an App already. Delete the extra App you just made on GitHub.                                                                       |
 | **This Relay Isn't Yours**                             | You're signed in to GitHub as another account. Sign out of GitHub, then sign in as the owner.                                              |
 | **This App Can't Connect**                             | The client's sign-in returns to a site not in `ALLOWED_REDIRECT_HOSTS`.                                                                    |
+| **This Extension Can't Connect**                       | The extension's ID is not in `ALLOWED_EXTENSION_IDS`. Add it in `wrangler.jsonc` if you built your own extension.                          |
 | **This Sign-In Expired**                               | Sign in again.                                                                                                                             |
 | A notebook can't reach its repository                  | Install the App on that repository, or give the notebook a token with **Replace Token…**.                                                  |
 | **GitHub's limit on this relay's requests is used up** | Wait the minutes it names, then try again (**Retry** in Add Notebook).                                                                     |

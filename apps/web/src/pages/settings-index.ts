@@ -109,6 +109,8 @@ const links = at('quick-capture', 'Links');
 const between = at('git-notebooks', 'Between Notebooks');
 const privacy = at('privacy');
 const advanced = at('privacy', 'Advanced');
+const browserExtension = at('browser-extension', 'This Mac');
+const browserExtensionGet = at('browser-extension', 'Get the Extension');
 
 /** Privacy's words, as the page says them (core's analytics copy, PEN-137). */
 const said = (key: Parameters<typeof analyticsCopy>[0], vars?: Record<string, number>) =>
@@ -432,6 +434,27 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
     id: 'report-at-most-kb',
     help: `${said('limits.report.title')}: KB`,
     aliases: REPORTS,
+  }),
+  browserExtension('Connect Browsers', {
+    help: 'Register Penmoss as a native messaging host for installed Chromium and Firefox browsers on this Mac.',
+    aliases: [
+      'extension',
+      'chrome',
+      'firefox',
+      'edge',
+      'brave',
+      'arc',
+      'native messaging',
+      'clipper',
+    ],
+  }),
+  browserExtensionGet('Chrome and Chromium Browsers', {
+    help: 'Works in Chrome, Edge, Brave, Arc, Vivaldi, Opera and Chromium.',
+    aliases: ['extension', 'chrome web store'],
+  }),
+  browserExtensionGet('Firefox and Gecko Browsers', {
+    help: 'Works in Firefox, Zen and LibreWolf.',
+    aliases: ['extension', 'firefox add-ons', 'amo'],
   }),
 ];
 

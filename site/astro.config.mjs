@@ -58,6 +58,7 @@ export default defineConfig({
             { label: 'Introduction', link: '/docs/' },
             { label: 'The Mac App', slug: 'docs/install/mac' },
             { label: 'The Android App', slug: 'docs/install/android' },
+            { label: 'Browser Extension', slug: 'docs/extension' },
             { label: 'Your First Notebook', slug: 'docs/first-notebook' },
             { label: 'More Devices', slug: 'docs/more-devices' },
           ],

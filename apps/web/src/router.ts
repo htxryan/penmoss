@@ -61,6 +61,7 @@ export const SETTINGS_SECTIONS = [
   // (T64 item 2, A1196) and Privacy, usage analytics and the logs (PEN-137). In a browser at a
   // relay's /app, This Browser (PEN-202) heads the group.
   'this-browser',
+  'browser-extension',
   'meaning',
   'github',
   'updates',
@@ -110,6 +111,11 @@ export function parseRoute(pathname: string): Route {
   switch (pathname) {
     case '/':
     case '':
+    case '/panel.html':
+    case '/popup.html':
+    case '/options.html':
+    case '/newtab.html':
+    case '/note.html':
       return { name: 'home' };
     case '/trash':
       return { name: 'trash' };

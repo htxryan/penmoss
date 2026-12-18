@@ -18,11 +18,14 @@ import { ClipGuard, Collected, type Resolve } from '@penmoss/core/clip-guard';
 import { appJson, appRefusal } from './answers';
 import { sameLogin, type RelayBasics } from './config';
 import { clipRender, type Launch } from './clip-render';
-import { callIsOwn, readSession, type Session } from './session';
+import { readExtensionAuth } from './extension-auth';
+import { callIsOwn, readSession } from './session';
 import type { LoginEnv } from './store';
 
 /** Pages one session may clip in an hour. */
 export const CLIPS_AN_HOUR = 60;
+/** Pictures an extension bearer token may fetch in an hour without calling `/app/clip/page`. */
+const EXTENSION_PICTURES_AN_HOUR = CLIPS_AN_HOUR * 20;
 /** Pictures larger than this are refused, as on the Mac. */
 const PICTURE_BYTES = 20 * 1024 * 1024;
 /** A browser's user agent: some sites turn away anything else. */
@@ -131,23 +134,28 @@ async function readAtMost(response: Response, limit: number): Promise<Uint8Array
   }
 }
 
-/** Counts a page against the session's hour; false when the hour's clips are used up. */
-async function counted(kv: KVNamespace, session: Session, url: string): Promise<boolean> {
-  const key = `clips:${session.id}`;
+/** Counts a page against the caller's hour; false when the hour's clips are used up. */
+async function counted(
+  kv: KVNamespace,
+  subjectId: string,
+  url: string,
+  limit = CLIPS_AN_HOUR,
+): Promise<boolean> {
+  const key = `clips:${subjectId}`;
   const hour = Math.floor(Date.now() / 3_600_000);
   const stored = await kv.get<{ hour: number; pages: string[] }>(key, 'json');
   const pages = stored?.hour === hour ? stored.pages : [];
   // A digest of the address: what was clipped isn't kept, only that it was.
   const id = await digest(url);
   if (pages.includes(id)) return true;
-  if (pages.length >= CLIPS_AN_HOUR) return false;
+  if (pages.length >= limit) return false;
   await kv.put(key, JSON.stringify({ hour, pages: [...pages, id] }), { expirationTtl: 7200 });
   return true;
 }
 
 /** Whether the session has clipped a page this hour: its pictures may be fetched. */
-async function clipping(kv: KVNamespace, session: Session): Promise<boolean> {
-  const stored = await kv.get<{ hour: number; pages: string[] }>(`clips:${session.id}`, 'json');
+async function clipping(kv: KVNamespace, subjectId: string): Promise<boolean> {
+  const stored = await kv.get<{ hour: number; pages: string[] }>(`clips:${subjectId}`, 'json');
   return stored?.hour === Math.floor(Date.now() / 3_600_000) && stored.pages.length > 0;
 }
 
@@ -158,7 +166,8 @@ async function digest(text: string): Promise<string> {
     .join('');
 }
 
-const refusalAnswer = (refusal: ClipRefusal) => appJson(200, refusal);
+const refusalAnswer = (refusal: ClipRefusal, headers: Record<string, string> = {}) =>
+  appJson(200, refusal, headers);
 
 const bytesAnswer = (bytes: Uint8Array, headers: Record<string, string> = {}) =>
   new Response(bytes, {
@@ -178,23 +187,43 @@ export async function clipRoute(
   basics: RelayBasics,
   launch: Launch | null = env.BROWSER ? browserRendering(env.BROWSER) : null,
 ): Promise<Response> {
-  const session = await readSession(env.OAUTH_KV, request);
-  if (!session || !sameLogin(session.login, basics.owner)) {
-    return appRefusal(401, 'signed_out', 'Sign in again.');
+  let subjectId: string;
+  let isExtension = false;
+  let cors: Record<string, string> = {};
+
+  const extAuth = await readExtensionAuth(env.OAUTH_KV, request, basics);
+  if (extAuth.kind === 'invalid') {
+    return appRefusal(extAuth.status, extAuth.code, extAuth.message, extAuth.corsHeaders);
   }
-  if (!callIsOwn(request, session)) return appRefusal(403, 'not_own', 'Not from this page.');
+  if (extAuth.kind === 'extension') {
+    subjectId = `ext:${extAuth.record.id}`;
+    isExtension = true;
+    cors = extAuth.corsHeaders;
+  } else {
+    const session = await readSession(env.OAUTH_KV, request);
+    if (!session || !sameLogin(session.login, basics.owner)) {
+      return appRefusal(401, 'signed_out', 'Sign in again.');
+    }
+    if (!callIsOwn(request, session)) return appRefusal(403, 'not_own', 'Not from this page.');
+    subjectId = session.id;
+  }
+
   const body = (await request.json().catch(() => null)) as {
     url?: unknown;
     html?: unknown;
     screenshot?: unknown;
   } | null;
   const address = typeof body?.url === 'string' ? body.url : '';
-  if (!address || address.length > CLIP_LIMITS.address) return refusalAnswer(refused('scheme'));
+  if (!address || address.length > CLIP_LIMITS.address) {
+    return refusalAnswer(refused('scheme'), cors);
+  }
   const guard = guardFor(env, url);
 
   switch (url.pathname) {
     case '/app/clip/page': {
-      if (!(await counted(env.OAUTH_KV, session, address))) return refusalAnswer(refused('busy'));
+      if (!(await counted(env.OAUTH_KV, subjectId, address))) {
+        return refusalAnswer(refused('busy'), cors);
+      }
       const got = await guardedGet(
         guard,
         address,
@@ -202,38 +231,50 @@ export async function clipRoute(
         CLIP_LIMITS.pageBytes,
         CLIP_LIMITS.pageMs,
       );
-      if (!got.ok) return refusalAnswer(got);
-      if (!isPageType(got.contentType)) return refusalAnswer(refused('type'));
-      if (!got.bytes) return refusalAnswer(refused('size'));
+      if (!got.ok) return refusalAnswer(got, cors);
+      if (!isPageType(got.contentType)) return refusalAnswer(refused('type'), cors);
+      if (!got.bytes) return refusalAnswer(refused('size'), cors);
       return bytesAnswer(got.bytes, {
+        ...cors,
         [CLIP_URL_HEADER]: encodeURIComponent(got.url),
         [CLIP_TYPE_HEADER]: encodeURIComponent(got.contentType ?? ''),
       });
     }
     case '/app/clip/picture': {
-      if (!(await clipping(env.OAUTH_KV, session))) return refusalAnswer(refused('busy'));
+      // Extensions read the rendered tab directly instead of calling `/app/clip/page`, so they
+      // have their own hourly picture quota; cookie sessions still require a clipped page first.
+      const allowed = isExtension
+        ? await counted(env.OAUTH_KV, `${subjectId}:pic`, address, EXTENSION_PICTURES_AN_HOUR)
+        : await clipping(env.OAUTH_KV, subjectId);
+      if (!allowed) return refusalAnswer(refused('busy'), cors);
       const got = await guardedGet(guard, address, 'image/*', PICTURE_BYTES, CLIP_LIMITS.pictureMs);
-      if (!got.ok) return refusalAnswer(got);
-      if (!got.bytes) return refusalAnswer(refused('size'));
-      return bytesAnswer(got.bytes);
+      if (!got.ok) return refusalAnswer(got, cors);
+      if (!got.bytes) return refusalAnswer(refused('size'), cors);
+      return bytesAnswer(got.bytes, cors);
     }
     case '/app/clip/render': {
-      if (!launch) return refusalAnswer(refused('screenshot'));
-      if (!(await counted(env.OAUTH_KV, session, address))) return refusalAnswer(refused('busy'));
+      if (!launch) return refusalAnswer(refused('screenshot'), cors);
+      if (!(await counted(env.OAUTH_KV, subjectId, address))) {
+        return refusalAnswer(refused('busy'), cors);
+      }
       const drawn = await clipRender(launch, guard, address, {
         html: body?.html === true,
         screenshot: body?.screenshot === true,
       });
-      if (!drawn.ok) return refusalAnswer(drawn);
-      return appJson(200, {
-        ok: true,
-        url: drawn.url,
-        html: drawn.html,
-        shot: drawn.shot ? { jpeg: toBase64(drawn.shot.bytes), cut: drawn.shot.cut } : null,
-      });
+      if (!drawn.ok) return refusalAnswer(drawn, cors);
+      return appJson(
+        200,
+        {
+          ok: true,
+          url: drawn.url,
+          html: drawn.html,
+          shot: drawn.shot ? { jpeg: toBase64(drawn.shot.bytes), cut: drawn.shot.cut } : null,
+        },
+        cors,
+      );
     }
     default:
-      return appRefusal(404, 'not_found', 'No such call.');
+      return appRefusal(404, 'not_found', 'No such call.', cors);
   }
 }
 

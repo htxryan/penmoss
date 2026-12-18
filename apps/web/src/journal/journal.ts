@@ -34,12 +34,17 @@ export async function openPeriodic(
   options: {
     readonly inTab?: boolean;
     readonly newTab?: 'background' | 'foreground' | undefined;
+    /** False when the caller renders the note directly (e.g. the browser extension panel). */
+    readonly navigate?: boolean;
   } = {},
 ): Promise<string> {
   const settings = workspace.settings();
   // Filed first: once the note is listed, notes the registry does not know go to the top level.
   workspace.fileJournalNote(notes.periodicId(kind, period), kind, period);
   const id = await notes.ensurePeriodic(kind, period, templateOf(settings, kind));
+  if (options.navigate === false) {
+    return id;
+  }
   if (options.newTab) {
     if (options.newTab === 'foreground') notes.requestBodyFocus(id);
     openPath(notePath(id), options.newTab, REVEAL);

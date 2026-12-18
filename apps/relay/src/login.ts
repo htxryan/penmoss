@@ -14,7 +14,15 @@
  */
 import { githubInit } from '@penmoss/core/github-rest';
 import type { AuthRequest } from '@cloudflare/workers-oauth-provider';
+import { isBrowserId } from './browser-writers';
 import { readBasics, redirectAllowed, sameLogin, type RelayBasics } from './config';
+import {
+  canonicalExtensionOrigin,
+  extensionIdAllowed,
+  extensionRedirectAllowed,
+  issueExtensionToken,
+  sanitizeExtensionLabel,
+} from './extension-auth';
 import { notebooksRoute } from './notebooks';
 import { buttonForm, escape, linkButton, notSetUp, page, para } from './pages';
 import {
@@ -42,11 +50,22 @@ const PENDING_TTL_S = 600;
 const STATE_COOKIE = 'penmoss_relay_state';
 const ID = /^[0-9a-f]{48}$/;
 
-/** Where a sign-in started: claude.ai's grant, or the owner's pages. */
+/** Pending browser extension sign-in stored in KV while the owner confirms and visits GitHub. */
+interface PendingExtensionAuth {
+  readonly extensionId: string;
+  readonly origin: string;
+  readonly redirectUri: string;
+  readonly state: string;
+  readonly label: string;
+  readonly browser: string | null;
+}
+
+/** Where a sign-in started: claude.ai's grant, the owner's pages, or the browser extension. */
 type Started =
   | { readonly kind: 'grant'; readonly auth: AuthRequest }
   /** `next`: a place in the app to come back to (PEN-200), else the Notebooks page. */
-  | { readonly kind: 'pages'; readonly next?: string };
+  | { readonly kind: 'pages'; readonly next?: string }
+  | ({ readonly kind: 'extension' } & PendingExtensionAuth);
 
 const notTheOwner = (basics: RelayBasics, login: string | undefined) =>
   page(
@@ -173,6 +192,97 @@ export const loginHandler = {
       });
     }
 
+    if (url.pathname === '/app/extension/authorize' && request.method === 'GET') {
+      const signIn = await store.signIn();
+      if (!signIn) return notSetUp();
+      const extensionId = (url.searchParams.get('extension_id') ?? '').trim();
+      const redirectUri = (url.searchParams.get('redirect_uri') ?? '').trim();
+      const state = (url.searchParams.get('state') ?? '').trim();
+      const givenOrigin = url.searchParams.get('origin');
+      const label = sanitizeExtensionLabel(url.searchParams.get('label'));
+      const rawBrowser = url.searchParams.get('browser');
+      const browser = isBrowserId(rawBrowser) ? rawBrowser : null;
+
+      if (!extensionId || !redirectUri || state.length < 8 || state.length > 128) {
+        return page(
+          400,
+          'Not a Sign-In Request',
+          para('Start sign-in again from the Penmoss browser extension.'),
+        );
+      }
+      if (!extensionIdAllowed(extensionId, basics.allowedExtensionIds)) {
+        return page(
+          403,
+          'This Extension Can’t Connect',
+          para(
+            `This relay allows only extensions listed in <code>ALLOWED_EXTENSION_IDS</code>. Extension <code>${escape(extensionId)}</code> is not allowed.`,
+          ),
+        );
+      }
+      const origin = canonicalExtensionOrigin(extensionId, givenOrigin);
+      if (!origin || !(await extensionRedirectAllowed(extensionId, redirectUri))) {
+        return page(
+          403,
+          'This Extension Can’t Connect',
+          para(
+            `The redirect address <code>${escape(redirectUri)}</code> does not match extension <code>${escape(extensionId)}</code>.`,
+          ),
+        );
+      }
+      const id = randomId();
+      const pending: PendingExtensionAuth = {
+        extensionId: extensionId.toLowerCase(),
+        origin,
+        redirectUri,
+        state,
+        label,
+        browser,
+      };
+      await env.OAUTH_KV.put(`pending_ext:${id}`, JSON.stringify(pending), {
+        expirationTtl: PENDING_TTL_S,
+      });
+      const repositories = await store.repositories();
+      const where = repositories.length
+        ? repositories.map((repository) => `<code>${escape(repository)}</code>`).join(', ')
+        : 'the notebooks this relay serves';
+      return page(
+        200,
+        'Connect Penmoss Browser Extension to Your Notes?',
+        para(
+          `<b>${escape(label)}</b> will be able to read, edit and clip into ${where} when your Mac isn’t around. You can sign it out any time from Settings → This Browser.`,
+        ) +
+          buttonForm(
+            '/app/extension/authorize',
+            'Continue with GitHub',
+            { pending: id },
+            { primary: true },
+          ),
+        { formAction: [basics.web, new URL(redirectUri).origin] },
+      );
+    }
+
+    if (url.pathname === '/app/extension/authorize' && request.method === 'POST') {
+      const signIn = await store.signIn();
+      if (!signIn) return notSetUp();
+      const form = await request.formData();
+      const given = form.get('pending');
+      const pending = typeof given === 'string' ? given : '';
+      const stored = ID.test(pending) ? await env.OAUTH_KV.get(`pending_ext:${pending}`) : null;
+      if (!stored) {
+        return page(
+          400,
+          'This Sign-In Expired',
+          para('Start again from the Penmoss browser extension.'),
+        );
+      }
+      await env.OAUTH_KV.delete(`pending_ext:${pending}`);
+      const auth = JSON.parse(stored) as PendingExtensionAuth;
+      return toGitHub(env, basics, url.origin, signIn.clientId, {
+        kind: 'extension',
+        ...auth,
+      });
+    }
+
     if (url.pathname === '/sign-in' && request.method === 'GET') {
       const signIn = await store.signIn();
       if (!signIn) return notSetUp();
@@ -227,6 +337,28 @@ export const loginHandler = {
         headers.append('set-cookie', clearState);
         headers.append('set-cookie', sessionCookie(session));
         return new Response(null, { status: 302, headers });
+      }
+      if (started.kind === 'extension') {
+        const { token, record } = await issueExtensionToken(env.OAUTH_KV, {
+          extensionId: started.extensionId,
+          origin: started.origin,
+          login: login!,
+          label: started.label,
+          browser: started.browser,
+        });
+        const fragment = new URLSearchParams({
+          token,
+          state: started.state,
+          login: login!,
+          id: record.id,
+        }).toString();
+        return new Response(null, {
+          status: 302,
+          headers: {
+            location: `${started.redirectUri}#${fragment}`,
+            'set-cookie': clearState,
+          },
+        });
       }
       const { redirectTo } = await env.OAUTH_PROVIDER.completeAuthorization({
         request: started.auth,

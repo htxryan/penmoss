@@ -78,6 +78,8 @@ test('edits a note in a git notebook, opens it again with the network blocked, a
       // Web clips (PEN-213): main fetches a captured link's page, its pictures and a screenshot.
       'clip',
       'clipboard',
+      // Browser extension native messaging host installer (PEN-256, A1910).
+      'extensionHost',
       'feedback',
       // Plugin frames (PEN-296): main signs each frame's grant and serves its runner.
       'frames',

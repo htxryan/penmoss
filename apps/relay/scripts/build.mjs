@@ -122,6 +122,10 @@ const BINDINGS = {
     description:
       'Where a sign-in may be sent, comma-separated. Leave it as `claude.ai,claude.com` for Claude.',
   },
+  ALLOWED_EXTENSION_IDS: {
+    description:
+      'Browser extensions allowed to sign in, comma-separated. Leave the defaults for the Chrome and Firefox Penmoss extensions.',
+  },
 };
 
 function readme(v) {

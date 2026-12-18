@@ -69,7 +69,8 @@
     "./public-address": "./src/public-address.ts",
     "./penmoss-links": "./src/penmoss-links.ts",
     "./tasks": "./src/tasks.ts",
-    "./block-picture": "./src/block-picture.ts"
+    "./block-picture": "./src/block-picture.ts",
+    "./extension": "./src/extension.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p .",

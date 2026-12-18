@@ -22,6 +22,8 @@ export function sectionAvailable(id: SettingsSection): boolean {
       return !onRelay(bridge);
     case 'this-browser':
       return onRelay(bridge);
+    case 'browser-extension':
+      return Boolean(bridge?.extensionHost);
     case 'updates':
       return Boolean(bridge?.updates);
     case 'meaning':

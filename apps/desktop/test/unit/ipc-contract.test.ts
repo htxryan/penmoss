@@ -72,6 +72,9 @@ const POLICY: Record<keyof typeof INVOKE, [Caller, 'none' | 'handler' | { refuse
   cliStatus: ['main', 'none'],
   cliInstall: ['main', { refused: NEEDS_A_PERSON }],
   cliRemove: ['main', { refused: NEEDS_A_PERSON }],
+  extensionHostStatus: ['main', 'none'],
+  extensionHostConnect: ['main', { refused: null }],
+  extensionHostDisconnect: ['main', { refused: null }],
   captureHotkey: ['app', 'none'],
   captureSetHotkey: ['window', 'handler'],
   // Usage analytics (PEN-137): the answer and the switch need a gesture only to turn sharing on.

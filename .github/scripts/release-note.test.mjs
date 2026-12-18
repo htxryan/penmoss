@@ -48,7 +48,9 @@ describe('parseReleaseNote', () => {
 
   it('reads a platform', () => {
     const result = parseReleaseNote(
-      body('Fixed (Mac): The window keeps its size.\nNew (Android): A What’s new screen.'),
+      body(
+        'Fixed (Mac): The window keeps its size.\nNew (Android): A What’s new screen.\nNew (Extension): Clip active pages from Chrome and Firefox.',
+      ),
     );
     assert.equal(result.ok, true);
     assert.deepEqual(
@@ -56,7 +58,12 @@ describe('parseReleaseNote', () => {
       [
         ['fixed', 'mac'],
         ['new', 'android'],
+        ['new', 'extension'],
       ],
+    );
+    assert.match(
+      summary(result),
+      /- New \(Extension\): Clip active pages from Chrome and Firefox\./,
     );
   });
 
@@ -161,7 +168,7 @@ describe('parseReleaseNote', () => {
   it('fails an unknown platform', () => {
     const result = parseReleaseNote(body('Fixed (Windows): A thing.'));
     assert.equal(result.ok, false);
-    assert.match(result.errors[0], /\(Mac\) or \(Android\)/);
+    assert.match(result.errors[0], /\(Mac\), \(Android\) or \(Extension\)/);
   });
 
   it('fails a note without a full stop', () => {

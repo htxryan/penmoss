@@ -99,6 +99,7 @@ internal object AnalyticsCore {
         "cli",
         "mcp",
         "browser",
+        "extension",
     )
 
     /** Who acted. */

@@ -31,6 +31,7 @@ describe('the app icon lists', () => {
       updates: 'refresh',
       privacy: 'shield',
       'this-browser': 'globe',
+      'browser-extension': 'panelR',
     });
     expect(PRIVACY_DATA_ICON).toBe('checklist');
   });

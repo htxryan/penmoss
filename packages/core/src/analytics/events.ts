@@ -16,8 +16,8 @@
 /** The batch format's version. */
 export const BATCH_VERSION = 1;
 
-/** `browser`: the whole app in a browser, at a relay's `/app` (PEN-203, A1713). */
-export const CLIENTS = ['mac', 'android', 'cli', 'mcp', 'browser'] as const;
+/** `browser`: the app at a relay's `/app` (PEN-203); `extension`: the browser extension (PEN-254). */
+export const CLIENTS = ['mac', 'android', 'cli', 'mcp', 'browser', 'extension'] as const;
 export type AnalyticsClient = (typeof CLIENTS)[number];
 
 /** Who did it: a person at the app or a terminal, an agent (MCP, or the CLI under one), or a script. */

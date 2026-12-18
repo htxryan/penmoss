@@ -1,0 +1,44 @@
+/* Options page layout for the browser extension (PEN-254 T1, PEN-255 T2). Tokens only. */
+.ext-options {
+  min-height: 100vh;
+  background: var(--pm-bg);
+  color: var(--pm-fg);
+  padding: 2rem 1.5rem 4rem;
+}
+
+.ext-options .settings-section {
+  max-width: 44rem;
+  margin: 0 auto;
+}
+
+.ext-relay-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.ext-relay-input {
+  min-width: 14rem;
+}
+
+.ext-error {
+  display: block;
+  margin-top: 0.35rem;
+  font-size: var(--pm-text-help);
+  line-height: var(--pm-leading-help);
+  color: var(--pm-danger);
+}
+
+.ext-kbd {
+  font-family: var(--pm-mono);
+  font-size: var(--pm-text-badge);
+  font-weight: var(--pm-weight-badge);
+  line-height: var(--pm-leading-badge);
+  color: var(--pm-muted);
+  background: var(--pm-sidebar);
+  border: 1px solid var(--pm-border);
+  border-radius: 4px;
+  padding: 0.15rem 0.45rem;
+}

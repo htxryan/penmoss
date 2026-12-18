@@ -484,6 +484,8 @@ export interface PenmossDesktop {
     set(theme: DesktopTheme): void;
   };
   readonly macWindow?: MacWindow;
+  /** Browser extension native messaging host installer on this Mac (PEN-256, A1910). */
+  readonly extensionHost?: DesktopExtensionHost;
   readonly menuBar?: MenuBar;
   /**
    * Git notebooks (T50). The capture window has `list` and `onChange` only: it files captures in
@@ -855,9 +857,13 @@ export function desktop(): PenmossDesktop | null {
 export const onRelay = (bridge: PenmossDesktop | null = desktop()): boolean =>
   bridge?.platform === 'relay';
 
-/** The Mac app: a bridge, and not a relay's. Mac-only words and rows ask this, never `desktop()`. */
+/** The browser extension host (PEN-254, A1899). */
+export const onExtension = (bridge: PenmossDesktop | null = desktop()): boolean =>
+  bridge?.platform === 'extension';
+
+/** The Mac app: a bridge, and neither a relay's nor an extension's. Mac-only rows ask this. */
 export const onMac = (bridge: PenmossDesktop | null = desktop()): boolean =>
-  bridge !== null && bridge.platform !== 'relay';
+  bridge !== null && bridge.platform !== 'relay' && bridge.platform !== 'extension';
 
 /**
  * The note and folder a session detail event names (PEN-177), by their real ids: main swaps them
@@ -949,4 +955,27 @@ export type PageFolderApp = 'finder' | 'vscode' | 'textedit';
 export interface PageFolderApps {
   readonly vscode: boolean;
   readonly terminals: ReadonlyArray<{ readonly id: string; readonly name: string }>;
+}
+
+/** One macOS browser's native messaging host connection state (PEN-256, A1910). */
+interface BrowserExtensionConnection {
+  readonly id: string;
+  readonly name: string;
+  readonly kind: 'chromium' | 'firefox';
+  readonly installed: boolean;
+  readonly connected: boolean;
+  readonly stale: boolean;
+  readonly manifestPath: string;
+}
+
+export interface ExtensionHostStatus {
+  readonly wrapperPath: string;
+  readonly wrapperState: 'installed' | 'stale' | 'missing';
+  readonly browsers: readonly BrowserExtensionConnection[];
+}
+
+interface DesktopExtensionHost {
+  status(): Promise<ExtensionHostStatus | null>;
+  connect(): Promise<ExtensionHostStatus | null>;
+  disconnect(): Promise<ExtensionHostStatus | null>;
 }

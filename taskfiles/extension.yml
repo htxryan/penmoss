@@ -1,0 +1,21 @@
+# The browser extension (PEN-254): Chrome/Chromium and Firefox Manifest V3 builds and headless e2e.
+# Included by Taskfile.yml, flattened: the task names are the same as if they were there.
+version: '3'
+
+tasks:
+  extension:build:
+    desc: 'Build Chrome/Chromium and Firefox Manifest V3 extension bundles and zips in apps/extension/dist'
+    dir: apps/extension
+    cmds:
+      - node scripts/build.mjs
+
+  extension:e2e:
+    desc: 'Browser extension headless Chromium suite (PEN-254, W10-safe). Waits for a free heavy-job slot'
+    cmds:
+      - sh scripts/heavy.sh extension-e2e {{.TASK_EXE}} extension:e2e:run -- {{.CLI_ARGS}}
+
+  extension:e2e:run:
+    dir: apps/extension
+    cmds:
+      - node scripts/build.mjs
+      - pnpm exec playwright test --config test/e2e/playwright.config.ts {{.CLI_ARGS}}

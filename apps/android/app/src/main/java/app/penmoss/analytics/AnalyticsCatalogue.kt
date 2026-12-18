@@ -167,10 +167,10 @@ class AnalyticsCatalogue(
 
         /** Core's KIND_CLIENTS: the clients that may send a kind; a kind not listed comes from any. */
         val KIND_CLIENTS: Map<String, Set<String>> = mapOf(
-            "scroll" to setOf("mac", "android", "browser"),
-            "note" to setOf("mac", "android", "browser"),
-            "input" to setOf("mac", "android", "browser"),
-            "tree" to setOf("mac", "android", "browser"),
+            "scroll" to setOf("mac", "android", "browser", "extension"),
+            "note" to setOf("mac", "android", "browser", "extension"),
+            "input" to setOf("mac", "android", "browser", "extension"),
+            "tree" to setOf("mac", "android", "browser", "extension"),
         )
 
         val WINDOWS = listOf("main", "note", "capture")
@@ -183,10 +183,11 @@ class AnalyticsCatalogue(
 
         /** Core's NAME_PROP_SPECS: `app window` and `app layout` take only their own props. */
         private val NAME_PROPS: Map<String, Map<String, (JsonElement) -> Boolean>> = mapOf(
-            // A web clip from Quick Capture (PEN-213): how it went, never the address.
+            // A web clip from Quick Capture or the extension (PEN-213, PEN-258): how it went, never the address.
             "app.clip" to mapOf(
                 "result" to oneOf(listOf("saved", "link-only", "failed")),
                 "reason" to oneOf(CLIP_REASONS),
+                "backend" to oneOf(listOf("mac", "relay")),
                 "text" to BOOL,
                 "screenshot" to BOOL,
                 "pictures" to COUNT,

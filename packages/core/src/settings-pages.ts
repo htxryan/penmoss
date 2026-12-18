@@ -149,6 +149,8 @@ export const SETTINGS_PAGE_SPECS: readonly SettingsPageSpec[] = [
   { id: 'agent-activity', label: 'Agent Activity', group: 'agents', icon: 'history', on: BOTH },
   // The browser at a relay's /app (PEN-202, A1712): its storage and its sign-in.
   { id: 'this-browser', label: 'This Browser', group: 'device', icon: 'globe', on: MAC },
+  // The browser extension's native messaging host on this Mac (PEN-256, A1910).
+  { id: 'browser-extension', label: 'Browser Extension', group: 'device', icon: 'panelR', on: MAC },
   // Search by meaning on this Mac (T78, A1158): the Mac app's.
   { id: 'meaning', label: 'Semantic Search', group: 'device', icon: 'search', on: MAC },
   // What the phone's notebooks take on it (T40 P2).

@@ -84,3 +84,13 @@ With a hardware keyboard on Android, or in a [browser](/docs/browser/) on Window
 ### In the sidebar
 
 With a folder focused, F2 renames it, Delete deletes it, and ⌥↑ and ⌥↓ (Alt+↑ and Alt+↓) move it.
+
+### Browser extension
+
+| Action              | Mac | Windows, Linux |
+| ------------------- | --- | -------------- |
+| Open the Side Panel | ⌥⇧P | Alt+Shift+P    |
+| Quick Capture       | ⌥⇧N | Alt+Shift+N    |
+| Clip Current Page   | ⌥⇧S | Alt+Shift+S    |
+
+Change these in your browser's extension settings (`chrome://extensions/shortcuts` or `about:addons`).
