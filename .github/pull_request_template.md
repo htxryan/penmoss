@@ -10,7 +10,7 @@ Fixed (Android): The keyboard no longer hides the last line. -->
 
 ## How it was checked
 
-<!-- Tests that fail without the change, and what you tried in the running app (Mac, Android, CLI, an agent). Screenshots in light and dark for anything visible. -->
+<!-- Tests that fail without the change, and what you tried in the running app (Mac, Android, CLI, an agent). Screenshots in light and dark for anything visible, also on the pull request's whiteboard (W15). -->
 
 ## Checklist
 
