@@ -124,6 +124,11 @@ class GitNotebookHub(
         guard = guard,
         identity = ::identity,
         signingKeys = signingKeys,
+        // A notebook on GitHub commits as its account's no-reply address (PEN-399).
+        githubAccount = { remote, token ->
+            if (token == null || app.penmoss.engine.git.GitRemotes.hostOf(remote)?.lowercase() != "github.com") null
+            else main().githubBrowse.account(token)
+        },
     )
 
     private val listed = MutableStateFlow<List<GitNotebookView>>(emptyList())

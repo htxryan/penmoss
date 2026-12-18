@@ -33,7 +33,7 @@ For the command line, see [Notebooks and credentials](/docs/reference/cli/#noteb
 
 ## Your name and email on commits
 
-A notebook on GitHub commits as your GitHub account's no-reply address (`…@users.noreply.github.com`), so your email stays private. Other notebooks commit as git's `user.name` and `user.email` on the Mac, and as **Commit Identity** (**Settings → All Notebooks**) on Android.
+A notebook on GitHub commits as your GitHub account's no-reply address (`…@users.noreply.github.com`). Other notebooks commit as git's `user.name` and `user.email` on the Mac, and as **Commit Identity** (**Settings → All Notebooks**) on Android.
 
 To commit as someone else, set **Commit Name** and **Commit Email** on the notebook's **Git** tab. If GitHub refuses the push with **GH007**, set **Commit Email** to the no-reply address in GitHub's **Settings → Emails**.
 

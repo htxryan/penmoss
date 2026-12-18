@@ -162,6 +162,17 @@ class GitHubBrowse(private val http: BrowseHttp, api: String = GITHUB_API) {
         return BrowseResult.Ok(RepoFolders(empty = false, truncated = (body?.get("truncated") as? JsonPrimitive)?.booleanOrNull == true, folders = folders))
     }
 
+    /** The account [token] belongs to (`GET /user`): what its commits' no-reply address is made from (PEN-399). */
+    suspend fun account(token: String): app.penmoss.engine.git.GitHubAccount? {
+        val me = call("$api/user", token) as? Call.Ok ?: return null
+        val user = parse(me.response.body) as? JsonObject ?: return null
+        return app.penmoss.engine.git.GitHubAccount.of(
+            (user["id"] as? JsonPrimitive)?.longOrNull,
+            user.string("login"),
+            user.string("name"),
+        )
+    }
+
     /** The owners a new repository can go under: the account, then its organisations. */
     suspend fun owners(token: String): BrowseResult<List<GitHubOwner>> {
         val me = call("$api/user", token)
