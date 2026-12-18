@@ -91,6 +91,9 @@ test('Mermaid Diagrams: drawn while on; off, the block is its code and Diagram: 
   await body(page).locator('p').last().click();
   await page.keyboard.type('/mermaid');
   await expect(page.getByRole('option', { name: /Diagram: Mermaid/ })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(await paletteFor(page, 'Diagram: Mermaid')).toHaveCount(0);
+  await closePalette(page);
   expect(errors).toEqual([]);
 });
 
@@ -105,7 +108,7 @@ test('Token Count and Footnotes Tab: in the note’s panel while on, gone while 
   if (!(await page.getByTestId('note-info').isVisible())) {
     await page.getByTestId('note-tab-info').click();
   }
-  await expect(page.getByTestId('info-tokens')).toHaveText('2');
+  await expect(page.getByTestId('info-tokens')).toHaveText('2 tokens');
   await expect(page.getByTestId('note-tab-footnotes')).toBeVisible();
 
   await setPlugin(page, 'app.penmoss.token-count', false);

@@ -12,7 +12,8 @@ import {
 import { useContext, useEffect, useSyncExternalStore } from 'react';
 import { useCommands } from '../commands/hooks';
 import { SourcesContext } from '../sources/hooks';
-import { featureOfCommand } from './feature-commands';
+import { codeBlockPlugins } from '@penmoss/plugins';
+import { codeBlockOfCommand, featureOfCommand } from './feature-commands';
 import { featureOnIn } from './features';
 import { plugins } from './service';
 
@@ -32,8 +33,9 @@ export function FeatureCommands() {
   // A string of what is on in each place, so this runs again only when it changes.
   const on = useSyncExternalStore(
     plugins.subscribe,
-    () => onIn(journal) + '|' + onIn(noteNotebook || journal),
-    () => '|',
+    () =>
+      onIn(journal) + '|' + onIn(noteNotebook || journal) + '|' + drawnIn(noteNotebook || journal),
+    () => '||',
   );
   // Once the Primary Notebook's settings are read: Dad Jokes stays off where jokes were off.
   useEffect(() => {
@@ -47,13 +49,15 @@ export function FeatureCommands() {
     return workspace.subscribe(check);
   }, [sources, journal]);
   useEffect(() => {
-    const [app = '', note = ''] = on.split('|');
+    const [app = '', note = '', drawn = ''] = on.split('|');
     const isOn = (feature: PluginFeature) =>
       (PLUGIN_FEATURES[feature].scope === 'app' ? app : note).split(',').includes(feature);
     const off: string[] = [];
     for (const definition of commands.all.values()) {
       const feature = featureOfCommand(definition);
       if (feature && !isOn(feature)) off.push(definition.id);
+      const language = codeBlockOfCommand(definition.id);
+      if (language && !drawn.split(',').includes(language)) off.push(definition.id);
     }
     commands.setOff(off);
   }, [commands, on]);
@@ -64,6 +68,11 @@ function onIn(notebookId: string): string {
   return PLUGIN_FEATURE_NAMES.filter((feature) => featureOnIn(feature, notebookId || null)).join(
     ',',
   );
+}
+
+/** The code block languages the plugins on in the notebook draw, such as `mermaid`. */
+function drawnIn(notebookId: string): string {
+  return [...codeBlockPlugins(plugins.registryFor(notebookId || null).on()).keys()].join(',');
 }
 
 const nothing = () => () => undefined;

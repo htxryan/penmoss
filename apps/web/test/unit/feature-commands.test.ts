@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { COMMANDS } from '../../src/commands/definitions';
-import { featureOfCommand } from '../../src/plugins/feature-commands';
+import { codeBlockOfCommand, featureOfCommand } from '../../src/plugins/feature-commands';
 
 // PEN-389: the commands each built-in plugin's feature brings.
 describe('featureOfCommand', () => {
@@ -9,6 +9,7 @@ describe('featureOfCommand', () => {
     expect(of('app.symbols')).toBe('lineSymbols');
     expect(of('editor.symbol1')).toBe('lineSymbols');
     expect(of('editor.symbolPicker')).toBe('lineSymbols');
+    expect(of('editor.insert.symbol')).toBe('lineSymbols');
     expect(of('note.footnotesPanel')).toBe('footnotesTab');
     expect(of('app.homepage')).toBe('homepage');
     expect(of('note.setHomepage')).toBe('homepage');
@@ -16,5 +17,10 @@ describe('featureOfCommand', () => {
     expect(of('workspace.save')).toBe('workspaces');
     expect(of('note.new')).toBeNull();
     expect(of('note.backlinksPanel')).toBeNull();
+  });
+
+  it('names the code block an insert command adds, while a plugin draws it', () => {
+    expect(codeBlockOfCommand('editor.insert.mermaid')).toBe('mermaid');
+    expect(codeBlockOfCommand('editor.insert.table')).toBeNull();
   });
 });

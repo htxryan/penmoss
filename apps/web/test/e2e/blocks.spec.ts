@@ -225,7 +225,13 @@ const rendererLoads = async (page: Page) => {
     names: performance
       .getEntriesByType('resource')
       .map((entry) => entry.name)
-      .filter((name) => /katex|mermaid/i.test(name) && !name.includes('/packages/editor/src/')),
+      .filter(
+        (name) =>
+          /katex|mermaid/i.test(name) &&
+          !name.includes('/packages/editor/src/') &&
+          // The plugin's manifest, read with the app's own plugins, isn't Mermaid itself.
+          !name.includes('penmoss-plugin.json'),
+      ),
   }));
   expect(full, 'the Resource Timing buffer filled up, so loads went unrecorded').toBe(false);
   return names;

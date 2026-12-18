@@ -220,6 +220,18 @@ describe('mermaid blocks', () => {
     await vi.waitFor(() => expect(block().querySelector('.pm-diagram')).toBeNull());
     expect(markdownOf(collab)).toBe('```mermaid\ngraph TD\n  A --> B\n```\n');
   });
+
+  it('keeps the source showing when its plugin comes on with the caret in it', async () => {
+    const plugins = fakeDiagrams();
+    plugins.on = false;
+    const collab = withDiagrams([codeBlock('graph TD\n  A --> B', 'mermaid')], plugins);
+    const { editor } = collab;
+    editor.commands.setTextSelection(editor.state.doc.firstChild!.nodeSize - 1);
+    plugins.set(true);
+    const block = () => editor.view.dom.querySelector<HTMLElement>('.pm-code-block')!;
+    await vi.waitFor(() => expect(block().dataset['diagram']).toBe('rendered'));
+    expect(block().dataset['mode']).toBe('edit');
+  });
 });
 
 describe('the formula field with peers', () => {

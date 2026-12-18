@@ -270,6 +270,8 @@ internal fun SettingsHomeRoute(host: SettingsHost, onBack: () -> Unit) {
     val privacy = rememberPrivacySummary(device)
     val symbols by remember(device) { device.appFeatureOn(app.penmoss.engine.settings.PluginFeatures.LINE_SYMBOLS) }
         .collectAsStateWithLifecycle(false)
+    val homepage by remember(device) { device.appFeatureOn(app.penmoss.engine.settings.PluginFeatures.HOMEPAGE) }
+        .collectAsStateWithLifecycle(false)
     SettingsHome(
         settingsGroups(
             state.settings,
@@ -286,6 +288,14 @@ internal fun SettingsHomeRoute(host: SettingsHost, onBack: () -> Unit) {
         onBack = onBack,
         refusal = daily?.refused?.let(::refusalText),
         onDismissRefusal = { primary?.dismissSettingsRefusal() },
+        // Search finds a built-in plugin's settings only while it's on (PEN-389).
+        index = remember(symbols, homepage) {
+            val on = setOfNotNull(
+                app.penmoss.engine.settings.PluginFeatures.LINE_SYMBOLS.takeIf { symbols },
+                app.penmoss.engine.settings.PluginFeatures.HOMEPAGE.takeIf { homepage },
+            )
+            settingsIndexFor({ it in on })
+        },
     )
 }
 

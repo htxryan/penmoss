@@ -138,6 +138,18 @@ class SettingsScreensTest {
     }
 
     @Test
+    fun searchFindsABuiltInPluginsSettingsOnlyWhileItIsOn() {
+        // PEN-389: Symbols and On Launch belong to Line Symbols and Homepage, as on the Mac.
+        val off = settingsIndexFor({ false })
+        assertTrue(searchSettings(off, "symbols").none { it.route == SettingsRoutes.SYMBOLS })
+        assertTrue(searchSettings(off, "on launch").none { it.id == "on-launch" })
+        assertTrue(searchSettings(off, "zone").any { it.id == "time-zone" })
+        val on = settingsIndexFor({ true })
+        assertTrue(searchSettings(on, "symbols").any { it.route == SettingsRoutes.SYMBOLS })
+        assertTrue(searchSettings(on, "on launch").any { it.id == "on-launch" })
+    }
+
+    @Test
     fun theSearchMatchesEveryWordAndPutsLabelsFirst() {
         assertEquals("time-zone", searchSettings(SETTINGS_INDEX, "zone").first().id)
         assertTrue(searchSettings(SETTINGS_INDEX, "personal access token").any { it.id == "github-token" })

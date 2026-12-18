@@ -294,12 +294,24 @@ class CodeBlockView implements NodeView {
       delete this.dom.dataset['diagram'];
     }
     if (drawn && this.renderers) {
-      this.diagram = new CodePreview(this.dom, drawn, this.renderers, this.node.textContent, () =>
-        this.focusCode(),
+      this.diagram = new CodePreview(
+        this.dom,
+        drawn,
+        this.renderers,
+        this.node.textContent,
+        () => this.focusCode(),
+        this.caretInside(),
       );
       this.actions.prepend(this.diagram.toggle);
       this.dom.append(this.diagram.element);
     }
+  }
+
+  /** Whether the caret is in this block: a picture that arrives then leaves its source showing. */
+  private caretInside(): boolean {
+    // By the node itself, not getPos: a view built mid-update has no position yet.
+    const { $from, $to } = this.view.state.selection;
+    return $from.parent === this.node && $to.parent === this.node;
   }
 
   /** A plugin was turned on or off: the language list and the picture follow. */

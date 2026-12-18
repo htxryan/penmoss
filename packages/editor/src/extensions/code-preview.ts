@@ -122,6 +122,8 @@ export class CodePreview {
     private readonly renderers: CodeBlockRenderers,
     source: string,
     private readonly onEdit: () => void,
+    /** Start with the source showing: the caret is in it (the plugin came on while typing). */
+    editing = false,
   ) {
     this.source = source;
     const doc = host.ownerDocument;
@@ -156,7 +158,7 @@ export class CodePreview {
       if (!editing) this.onEdit();
     });
 
-    this.setMode(source.trim() ? 'preview' : 'edit');
+    this.setMode(source.trim() && !editing ? 'preview' : 'edit');
     const win = doc.defaultView;
     this.scheme =
       win && typeof win.matchMedia === 'function'

@@ -843,7 +843,7 @@ test.describe('in Quanta, with a folder and two notes', () => {
     }
     const details = page.getByTestId('note-details');
     await expect(details.locator('dt', { hasText: 'Token Count' })).toHaveCount(1);
-    await expect(page.getByTestId('info-tokens')).toHaveText('2');
+    await expect(page.getByTestId('info-tokens')).toHaveText('2 tokens');
     // Not in the status bar until pinned there.
     await expect(page.getByTestId('note-counts')).not.toContainText('tokens');
 
