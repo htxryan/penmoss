@@ -553,6 +553,10 @@ button.pm-key-chip:focus-visible {
 }
 
 /* The Footnotes tab (PEN-362): Backlinks' rows, each a button with its number before its text. */
+.footnotes {
+  font-size: var(--pm-text-item);
+}
+
 .fn-row {
   display: flex;
   gap: 0.6rem;
