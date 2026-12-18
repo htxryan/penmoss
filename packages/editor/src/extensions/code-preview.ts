@@ -62,7 +62,7 @@ function luminance(rgb: string): number {
 }
 
 /** The theme in effect at `element`: the colours a picture is drawn in, and the font. */
-export function codeBlockTheme(element: Element): CodeBlockTheme {
+function codeBlockTheme(element: Element): CodeBlockTheme {
   const doc = element.ownerDocument;
   const probe = doc.createElement('span');
   probe.hidden = true;
@@ -131,7 +131,9 @@ export class CodePreview {
     this.output = doc.createElement('div');
     this.output.className = 'pm-diagram-output';
     this.output.title = 'Edit Diagram';
-    this.output.dataset['event'] = `editor.${block.language}.edit`;
+    // Mermaid's ids as before it was a plugin (PEN-389); another plugin's blocks share one pair.
+    const mermaid = block.language === 'mermaid';
+    this.output.dataset['event'] = mermaid ? 'editor.mermaid.edit' : 'editor.code-preview.edit';
     this.output.addEventListener('click', (event) => {
       event.preventDefault();
       if (this.host.dataset['mode'] === 'preview') this.setMode('edit');
@@ -146,7 +148,7 @@ export class CodePreview {
     this.toggle.type = 'button';
     this.toggle.className = 'pm-diagram-toggle';
     // Edit, or Preview while the source shows: one control either way.
-    this.toggle.dataset['event'] = `editor.${block.language}.toggle`;
+    this.toggle.dataset['event'] = mermaid ? 'editor.mermaid.toggle' : 'editor.code-preview.toggle';
     this.toggle.addEventListener('mousedown', (event) => event.preventDefault());
     this.toggle.addEventListener('click', () => {
       const editing = this.host.dataset['mode'] === 'edit';

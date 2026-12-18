@@ -70,12 +70,6 @@ export {
 export { attachNoteUsage, NoteUsage } from './usage';
 // Plugin API 2 (PEN-367, PEN-364, PEN-361): suggesters, editor actions and list zoom.
 export { type PluginEditorServices } from './extensions/plugin-suggest';
-export {
-  codeBlockTheme,
-  type CodeBlockPicture,
-  type CodeBlockTheme,
-  type EditorCodeBlock,
-} from './extensions/code-preview';
 export { actionApplies, runPluginAction } from './extensions/plugin-actions';
 export {
   type BaseEmbedAsk,

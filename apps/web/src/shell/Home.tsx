@@ -1,21 +1,23 @@
-import { useState } from 'react';
+import { useMemo } from 'react';
 import { DAD_JOKES } from '@penmoss/core/dad-jokes';
-import { useDadJokes } from './dad-jokes-state';
+import { useFeatureOn } from '../plugins/features';
 import { deviceStorage } from './device-pref';
 import { drawJoke } from './joke-deck';
 import { formatCombo } from '@penmoss/editor/keys';
 import { useKeys } from '../commands/hooks';
 
 /**
- * With no note open, at every width and on every client: a dad joke (or, with Dad Jokes off,
- * Welcome to Penmoss) and two lines on where to start (A1576, A1719).
+ * With no note open, at every width and on every client: a dad joke (or, with the Dad Jokes
+ * plugin off, Welcome to Penmoss) and two lines on where to start (A1576, A1719).
  */
 export function Home() {
   const newNoteKeys = useKeys('note.new');
   const paletteKeys = useKeys('app.palette');
-  // Dealt once as the empty state appears, not on each render.
-  const [joke] = useState(() => drawJoke(DAD_JOKES, deviceStorage()));
-  const jokes = useDadJokes();
+  // Dad Jokes, a built-in plugin, in the Primary Notebook (PEN-389).
+  const jokes = useFeatureOn('dadJokes');
+  // Dealt once as the empty state appears while jokes are on, not on each render, and never
+  // while they're off, so none is used up.
+  const joke = useMemo(() => (jokes ? drawJoke(DAD_JOKES, deviceStorage()) : null), [jokes]);
   return (
     <div className="home">
       <div className="empty-state" data-testid="empty-state">
@@ -25,9 +27,9 @@ export function Home() {
           <path d="M14 60c6-8 12-10 22-10s14 4 22 10" className="art-moss" />
         </svg>
         {/* A dad joke where "No note open" was, a new one each time this shows (A1576); with
-            Dad Jokes off, a welcome. */}
+            the Dad Jokes plugin off, a welcome. */}
         <h2 className="empty-joke" data-testid="empty-joke">
-          {jokes.on ? joke : 'Welcome to Penmoss'}
+          {joke ?? 'Welcome to Penmoss'}
         </h2>
         <p data-testid="empty-hint">
           Open a note or create one with <strong>New Note</strong>

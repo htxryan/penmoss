@@ -24,6 +24,7 @@ import {
 } from '@penmoss/ui/link-preview-events';
 import { createPortal } from 'react-dom';
 import { useTrackedDialog } from '../../analytics/dialog';
+import { useFeatureOn } from '../../plugins/features';
 import { useDevicePref } from '../../shell/device-pref';
 import { SourcesContext } from '../../sources/hooks';
 import type { Source, Sources } from '../../sources/registry';
@@ -39,7 +40,9 @@ const inPreview = (node: EventTarget | null) =>
   node instanceof Element && node.closest(PREVIEW_SELECTOR) !== null;
 
 export function LinkPreviewLayer() {
-  const [on] = useDevicePref(linkPreviewPref);
+  const [pref] = useDevicePref(linkPreviewPref);
+  // Hover Previews, a built-in plugin, in the Primary Notebook (PEN-389).
+  const on = useFeatureOn('linkPreviews') && pref;
   const sources = useContext(SourcesContext);
   const [shown, setShown] = useState<PreviewTarget | null>(null);
   const intentRef = useRef<HoverIntent<PreviewTarget> | null>(null);

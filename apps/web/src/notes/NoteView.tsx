@@ -79,11 +79,12 @@ import { trashedNote } from '../trash/trashed';
 import { useTabScroll } from '../tabs/page';
 import { closeTabsOfTrashed } from '../tabs/trash';
 import { openNoteWindow } from '../window/open';
-import { symbolSource } from './symbols';
+import { noteSymbolSource, symbolSource } from './symbols';
 import { useWorkspace } from '../workspace/hooks';
 import { useLayoutPart } from '../analytics/layout';
 import { useScrollArea } from '../analytics/scroll';
 import { displayTitle } from '@penmoss/core/titles';
+import { useFeatureOn } from '../plugins/features';
 
 /** "Copied as Markdown" after an explicit copy (T15), in the window's toast stack (PEN-63). */
 function showCopied(text: string, ok: boolean): void {
@@ -180,8 +181,6 @@ export function NoteView({
   const [noteDraft, setNoteDraft] = useState(false);
   const copyAgentReference = useCopyAgentReference();
   const showTag = useShowTag();
-  // The person's line symbols (T44), one live source for every editor of this workspace.
-  const symbols = useMemo(() => symbolSource(workspace), [workspace]);
   /** Quick Access (T51, A946): whether this note is pinned, and the ⋯ menu's Pin or Unpin. */
   const quickAccess = useQuickAccess();
   const bookmarks = useBookmarks();
@@ -200,7 +199,9 @@ export function NoteView({
   const noteList = useNoteList();
   const entry = noteList.find((item) => item.id === id);
   const title = entry?.title ?? '';
-  const noteKey = entry?.key ?? null;
+  // The key's chip and conflict banner while Note Keys is on in its notebook (PEN-389).
+  const keysOn = useFeatureOn('noteKeys');
+  const noteKey = keysOn ? (entry?.key ?? null) : null;
   const collidingNotes = useMemo(
     () => (noteKey ? noteList.filter((other) => other.id !== id && other.key === noteKey) : []),
     [noteKey, noteList, id],
@@ -209,6 +210,12 @@ export function NoteView({
   const trail = useNoteFolders(id);
   // A note at the top level: the phone's app bar names its notebook (T52).
   const noteSource = useSource();
+  // The person's line symbols (T44), live, while Line Symbols is on in the note's notebook (PEN-389).
+  const noteNotebookId = noteSource?.id ?? null;
+  const symbols = useMemo(
+    () => noteSymbolSource(symbolSource(workspace), noteNotebookId),
+    [workspace, noteNotebookId],
+  );
   const topNotebook = noteSource?.name;
   // With two notebooks or more open, the breadcrumb starts with the note's (T64 item 5).
   const openSources = useSourcesState();

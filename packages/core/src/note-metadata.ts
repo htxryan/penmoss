@@ -32,7 +32,7 @@ export type OwnMetadataField = (typeof METADATA_FIELDS)[number];
 export type MetadataField = string;
 
 /** Whether `id` is one of the app's own fields, which a plugin's note field may not take. */
-export const isOwnMetadataField = (id: string): id is OwnMetadataField =>
+const isOwnMetadataField = (id: string): id is OwnMetadataField =>
   (METADATA_FIELDS as readonly string[]).includes(id);
 
 /** Each field's name, as the Metadata tab and Settings say it. */

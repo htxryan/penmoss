@@ -1,0 +1,20 @@
+import { describe, expect, it } from 'vitest';
+import { COMMANDS } from '../../src/commands/definitions';
+import { featureOfCommand } from '../../src/plugins/feature-commands';
+
+// PEN-389: the commands each built-in plugin's feature brings.
+describe('featureOfCommand', () => {
+  it('gives each feature its commands, and the rest none', () => {
+    const of = (id: string) => featureOfCommand(COMMANDS.find((each) => each.id === id)!);
+    expect(of('app.symbols')).toBe('lineSymbols');
+    expect(of('editor.symbol1')).toBe('lineSymbols');
+    expect(of('editor.symbolPicker')).toBe('lineSymbols');
+    expect(of('note.footnotesPanel')).toBe('footnotesTab');
+    expect(of('app.homepage')).toBe('homepage');
+    expect(of('note.setHomepage')).toBe('homepage');
+    expect(of('workspace.open')).toBe('workspaces');
+    expect(of('workspace.save')).toBe('workspaces');
+    expect(of('note.new')).toBeNull();
+    expect(of('note.backlinksPanel')).toBeNull();
+  });
+});

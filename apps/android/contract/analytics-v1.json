@@ -1976,6 +1976,8 @@
       "editor.hidden-comment.edit",
       "editor.mermaid.edit",
       "editor.mermaid.toggle",
+      "editor.code-preview.edit",
+      "editor.code-preview.toggle",
       "editor.drawing.edit",
       "editor.drawing.delete",
       "editor.table.add-row-above",
@@ -2570,7 +2572,8 @@
     "time-machine.week.this",
     "tree.more.time-machine",
     "time-machine.notebook",
-    "time-machine.scrub"
+    "time-machine.scrub",
+    "settings.dad-jokes"
   ],
   "refVectors": [
     {

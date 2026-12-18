@@ -23,6 +23,8 @@ function Item({
 }) {
   const commands = useCommands();
   const keys = useKeys(command);
+  // A feature whose plugin is off has no item (Set as Homepage, PEN-389).
+  if (!commands.definitions.has(command)) return null;
   return (
     <button
       type="button"

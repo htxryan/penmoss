@@ -167,9 +167,12 @@ export class Notes {
   /** The salt of this source's derived ids (A820). */
   readonly periodicSalt: string;
   private readonly isPurged: (id: string) => boolean;
+  /** Whether bare keys link (the Note Keys plugin, PEN-389). */
+  private readonly bareKeys: () => boolean;
 
   constructor(options: NotesOptions) {
     this.backend = options.backend;
+    this.bareKeys = options.bareKeys ?? (() => true);
     this.periodicSalt = options.periodicSalt;
     this.isPurged = options.isPurged ?? (() => false);
     this.openStore = options.openStore;
@@ -833,7 +836,7 @@ export class Notes {
       const explicit = live?.links ?? meta.links ?? [];
       const keyRefs = live?.keyRefs ?? meta.keyRefs ?? [];
       const dynamic: NoteLink[] = [];
-      if (keyOwners.size > 0 && keyRefs.length > 0) {
+      if (keyOwners.size > 0 && keyRefs.length > 0 && this.bareKeys()) {
         for (const ref of keyRefs) {
           const targets = keyOwners.get(ref.key);
           if (!targets) continue;

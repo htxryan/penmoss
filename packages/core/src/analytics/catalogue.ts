@@ -1729,6 +1729,9 @@ export const CLICK_NAMES: readonly string[] = [
   'editor.hidden-comment.edit',
   'editor.mermaid.edit',
   'editor.mermaid.toggle',
+  // PEN-389: another plugin's drawn code block, its picture clicked and its Edit or Preview.
+  'editor.code-preview.edit',
+  'editor.code-preview.toggle',
   'editor.drawing.edit',
   'editor.drawing.delete',
   'editor.table.add-row-above',
@@ -2013,6 +2016,8 @@ export const RETIRED_CLICK_NAMES: readonly string[] = [
   'tree.more.time-machine',
   'time-machine.notebook',
   'time-machine.scrub',
+  // Settings → Appearance → Dad Jokes, replaced by the Dad Jokes plugin's switch (PEN-389).
+  'settings.dad-jokes',
 ];
 const SYNC_NAMES: readonly string[] = ['pass'];
 

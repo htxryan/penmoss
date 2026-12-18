@@ -12,6 +12,7 @@ import {
   settingsPagesOn,
   type SettingsGroupId,
 } from '@penmoss/core/settings-pages';
+import type { PluginFeature } from '@penmoss/core/plugin-features';
 import type { IconName } from '@penmoss/ui/icons';
 import type { SettingsSection } from '../router';
 
@@ -66,6 +67,8 @@ export interface SettingEntry {
   readonly help?: string;
   /** Other names people use for it ("typeface", "text size"). */
   readonly aliases?: readonly string[];
+  /** The feature whose built-in plugin shows it (PEN-389): absent while that plugin is off. */
+  readonly feature?: PluginFeature;
 }
 
 /**
@@ -137,10 +140,6 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   text('Note Font', { aliases: ['typeface', 'editor font'] }),
   text('Note Font Size', { aliases: ['text size', 'font size', 'zoom', 'bigger', 'smaller'] }),
   text('Show Tooltips After', { aliases: ['tooltip', 'hover', 'delay'] }),
-  text('Dad Jokes', {
-    help: 'A joke in place of the heading when no note is open',
-    aliases: ['joke', 'jokes', 'welcome', 'empty window'],
-  }),
   macWindow('Compact Title Bar', {
     help: 'Reopens the windows; your notes are saved first',
     aliases: ['toolbar', 'window'],
@@ -168,10 +167,12 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   launch('On Launch', {
     help: 'Last Session, Today’s Note, Homepage or New Note',
     aliases: ['startup', 'start', 'open at launch', 'restore', 'session', 'default note'],
+    feature: 'homepage',
   }),
   launch('Homepage', {
     help: 'The note On Launch and Go to Homepage open',
     aliases: ['home page', 'start page', 'default note', 'startup note'],
+    feature: 'homepage',
   }),
   noteBar('Title Bar Buttons', {
     aliases: ['markdown source', 'copy', 'pin', 'new window', 'move to trash'],
@@ -185,6 +186,7 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   noteLinks('Preview Links on Hover', {
     help: 'Rest on a link to see its note, or hold ⌘ or Ctrl',
     aliases: ['hover', 'page preview', 'link preview', 'popover', 'peek'],
+    feature: 'linkPreviews',
   }),
   bases('Guided New Base', {
     help: 'New Base asks for its notes, properties and layout',
@@ -508,6 +510,7 @@ export function searchSettings(
     (page) => page.id,
   ),
   index: readonly SettingEntry[] = SETTINGS_INDEX,
+  featureOn: (feature: PluginFeature) => boolean = () => true,
 ): SettingMatch[] {
   const q = fold(query.trim().replace(/\s+/g, ' '));
   if (!q) return [];
@@ -516,6 +519,7 @@ export function searchSettings(
   const found: Array<{ match: SettingMatch; rank: number; order: number }> = [];
   index.forEach((entry, order) => {
     if (!shown.has(entry.section)) return;
+    if (entry.feature && !featureOn(entry.feature)) return;
     const page = pageLabel(entry.section);
     const label = fold(entry.label);
     const haystack = [label, entry.help, ...(entry.aliases ?? []), page, entry.group]

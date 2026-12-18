@@ -2,12 +2,16 @@
 import { isApplePlatform } from '@penmoss/editor/keys';
 import { useId } from 'react';
 import { GroupHead, SettingRow, Switch } from '../../pages/settings-rows';
+import { useFeatureOn } from '../../plugins/features';
 import { useDevicePref } from '../../shell/device-pref';
 import { linkPreviewPref } from './preference';
 
 export function LinkPreviewSettings({ id }: { readonly id: string }) {
   const [on, setOn] = useDevicePref(linkPreviewPref);
   const rowId = useId();
+  // The Hover Previews plugin's own setting (PEN-389): gone while it is off.
+  const shown = useFeatureOn('linkPreviews');
+  if (!shown) return null;
   return (
     <>
       <GroupHead id={`${id}-links`} scope>

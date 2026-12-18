@@ -7,6 +7,7 @@
 import { addDays, todayIn } from '@penmoss/core/periodic';
 import { expect, test, type Locator, type Page } from './fixtures';
 import { body, collectErrors, newNote } from './support/app';
+import { setPlugin } from './support/plugins';
 
 const TABLE = [
   '| Item | Qty |',
@@ -76,17 +77,6 @@ async function openNote(page: Page, title: string): Promise<void> {
   await page.goto('/');
   await page.getByRole('treeitem', { name: title }).click();
   await expect(page.getByTestId('note-view')).toHaveAttribute('data-ready', 'true');
-}
-
-async function setPlugin(page: Page, id: string, on: boolean) {
-  await page.goto('/settings/plugins');
-  const toggle = page.getByTestId(`plugin-row-${id}`).getByTestId('plugin-switch');
-  if ((await toggle.isChecked()) !== on) {
-    await toggle.click();
-    if (on) await page.getByRole('dialog').getByRole('button', { name: 'Turn On' }).click();
-  }
-  if (on) await expect(toggle).toBeChecked();
-  else await expect(toggle).not.toBeChecked();
 }
 
 const column = (table: Locator, index: number) =>

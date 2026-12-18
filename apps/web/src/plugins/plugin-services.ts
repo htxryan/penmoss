@@ -8,6 +8,7 @@ import { runPluginAction } from '@penmoss/editor';
 import { timeZoneOf } from '@penmoss/core/settings';
 import {
   checkCodeBlockAnswer,
+  type CodeBlockRequest,
   checkNoteFieldAnswer,
   codeBlockPlugins,
   noteFieldPlugins,
@@ -154,7 +155,7 @@ export function editorPluginServices(source: GitSource): PluginEditorServices {
           colours: theme.colours,
           dark: theme.dark,
           settings: pluginSettings.valuesOf(found.plugin),
-        },
+        } satisfies CodeBlockRequest,
         CODE_BLOCK_TIMEOUT_MS,
       );
       return checkCodeBlockAnswer(answer) ?? { error: 'Its plugin gave no picture' };

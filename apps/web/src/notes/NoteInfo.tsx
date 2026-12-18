@@ -39,6 +39,7 @@ import { DescriptionSection } from './DescriptionSection';
 import { PropertiesSection } from './PropertiesSection';
 import { addressOf } from '../address';
 import { StatusFields } from './StatusFields';
+import { useFeatureOn } from '../plugins/features';
 
 function SaveStatusLabel({ status }: { status: SaveStatus | null }) {
   const source = useSource();
@@ -329,6 +330,8 @@ export function InfoPanel({
   const noteList = useNoteList();
   const entry = noteList.find((item) => item.id === noteId);
   const currentKey = entry?.key ?? null;
+  // The Key row while Note Keys is on in the note's notebook (PEN-389).
+  const keysOn = useFeatureOn('noteKeys');
   const [keyEdit, setKeyEdit] = useState<{
     readonly noteId: string;
     readonly draft: string;
@@ -398,7 +401,7 @@ export function InfoPanel({
             <dd data-testid="info-notebook">{notebookName}</dd>
           </>
         ) : null}
-        {shown === 'base' ? null : (
+        {shown === 'base' || !keysOn ? null : (
           <>
             <dt>Key</dt>
             <dd data-testid="info-key">

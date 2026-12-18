@@ -36,6 +36,12 @@ export interface DirectoryOptions {
   readonly openWindow?: (noteId: string, heading: string | null) => void;
   /** Opens a day's journal note, made from the template if need be (PEN-367). */
   readonly openDay?: (date: string, where: OpenWhere) => void;
+  /**
+   * Whether a bare key such as PEN-12 links (the Note Keys plugin, PEN-389), and what tells of a
+   * change; absent: always. A typed `[[PEN-12]]` resolves by its key either way.
+   */
+  readonly keysOn?: () => boolean;
+  readonly subscribeKeys?: (listener: () => void) => () => void;
 }
 
 /** The app path of a note, at a heading when given. */
@@ -157,6 +163,7 @@ export class NoteDirectory implements LinkServices {
   }
 
   hasKeys(): boolean {
+    if (this.options.keysOn && !this.options.keysOn()) return false;
     this.list();
     return this.byKey.size > 0;
   }
@@ -164,6 +171,7 @@ export class NoteDirectory implements LinkServices {
   resolveKey(key: string): KeyMatch | null {
     const parsed = parseNoteKey(key);
     if (!parsed) return null;
+    if (this.options.keysOn && !this.options.keysOn()) return null;
     this.list();
     const matches = this.byKey.get(parsed.key);
     if (!matches || matches.length === 0) return null;
@@ -257,7 +265,13 @@ export class NoteDirectory implements LinkServices {
   }
 
   subscribe(listener: () => void): () => void {
-    return this.options.notes.subscribe(listener);
+    const offNotes = this.options.notes.subscribe(listener);
+    const offKeys = this.options.subscribeKeys?.(listener);
+    if (!offKeys) return offNotes;
+    return () => {
+      offNotes();
+      offKeys();
+    };
   }
 
   /** The note list by id, rebuilt only when the list changed. */

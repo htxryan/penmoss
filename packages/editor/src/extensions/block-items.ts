@@ -11,7 +11,7 @@ import { CALLOUT_TYPES } from './callout';
 import { codeBlockInListItem, inListItemLine } from './code-block';
 import { IMAGE_TYPES, insertImageFiles, type ImageServices } from './image';
 import { blockTypesOf, drawingServicesOf, insertDrawing, type BlockType } from './drawing';
-import { canHaveSymbols, openSymbolPicker } from './line-symbols';
+import { canHaveSymbols, lineSymbolsOf, openSymbolPicker } from './line-symbols';
 import { editFormulaAt } from './math';
 import { insertFootnote } from './footnotes';
 import { tableFromHeaders } from './table';
@@ -654,7 +654,9 @@ function itemsWithBlocks(editor: Editor): readonly BlockItem[] {
   const own = new Set(BLOCK_ITEMS.flatMap((item) => (item.codeBlock ? [item.codeBlock] : [])));
   const blocks = [
     ...drawnBlocks(editor).flatMap((block) =>
-      block.insert && !own.has(block.language) ? [codeBlockItem({ ...block, insert: block.insert })] : [],
+      block.insert && !own.has(block.language)
+        ? [codeBlockItem({ ...block, insert: block.insert })]
+        : [],
     ),
     ...blockTypesOf(editor).map(blockItem),
   ];
@@ -679,9 +681,12 @@ export function availableBlockItems(
   )?.options as { readonly bases?: unknown } | undefined;
   const bases = codeOptions?.bases !== undefined;
   const drawn = drawnLanguages(editor);
+  // No Symbol while there are no line symbols (Line Symbols off, PEN-389).
+  const symbols = lineSymbolsOf(editor.state).length > 0;
   return itemsWithBlocks(editor).filter(
     (item) =>
       (!item.codeBlock || drawn.has(item.codeBlock)) &&
+      (item.id !== 'symbol' || symbols) &&
       (!item.needsImages || images !== undefined) &&
       (!item.needsBases || bases) &&
       (!item.needsLinks || links !== undefined) &&

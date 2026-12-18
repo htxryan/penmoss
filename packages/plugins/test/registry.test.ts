@@ -158,6 +158,16 @@ describe('describeRegistry', () => {
       ['app.penmoss.outliner', 'on', '4 editor actions', []],
       // Templater (PEN-363): template fields and folder templates.
       ['app.penmoss.templater', 'on', 'Template fields and folder templates', []],
+      // The app's own features a person may turn off (PEN-389).
+      ['app.penmoss.mermaid', 'on', 'Mermaid Diagrams', []],
+      ['app.penmoss.token-count', 'on', 'Token Count in a note’s facts', []],
+      ['app.penmoss.line-symbols', 'on', 'Line Symbols', []],
+      ['app.penmoss.dad-jokes', 'on', 'Dad Jokes', []],
+      ['app.penmoss.hover-previews', 'on', 'Hover Previews', []],
+      ['app.penmoss.workspaces', 'on', 'Saved Workspaces', []],
+      ['app.penmoss.homepage', 'on', 'Homepage', []],
+      ['app.penmoss.footnotes-tab', 'on', 'Footnotes Tab', []],
+      ['app.penmoss.note-keys', 'on', 'Note Keys', []],
       [
         'com.example.timeline',
         'off',

@@ -14,6 +14,7 @@ import type {
 import { blockTypes, DRAWING_ITEM } from './blocks';
 import { originVersion, type PluginOrigin } from './origin';
 import type { PluginRegistry, RegisteredPlugin } from './registry';
+import { appWide, notOnAndroid } from '@penmoss/core/plugin-features';
 
 /** What a plugin adds, in a few words: “Page items, 1 command”. */
 export function pluginAdds(plugin: RegisteredPlugin): string {
@@ -303,6 +304,12 @@ interface PluginSummary {
   readonly codeBlocks: readonly CodeBlockManifest[];
   readonly noteFields: readonly NoteFieldManifest[];
   readonly features: readonly string[];
+  /**
+   * Whether its features are all the whole app's (Settings → Plugins lists it under the Primary
+   * Notebook only), and whether Android has none of them (Android doesn't list it).
+   */
+  readonly appWide: boolean;
+  readonly notOnAndroid: boolean;
 }
 
 export interface RegistrySummary {
@@ -354,6 +361,8 @@ export function describeRegistry(registry: PluginRegistry): RegistrySummary {
       codeBlocks: plugin.manifest.codeBlocks,
       noteFields: plugin.manifest.noteFields,
       features: plugin.manifest.features,
+      appWide: appWide(plugin.manifest.features),
+      notOnAndroid: notOnAndroid(plugin.manifest.features),
     })),
     broken: registry.broken.map((broken) => ({
       folder: broken.folder,

@@ -85,6 +85,16 @@ describe('the plugin service', () => {
       'app.penmoss.tables',
       'app.penmoss.outliner',
       'app.penmoss.templater',
+      // The app's own features a person may turn off (PEN-389).
+      'app.penmoss.mermaid',
+      'app.penmoss.token-count',
+      'app.penmoss.line-symbols',
+      'app.penmoss.dad-jokes',
+      'app.penmoss.hover-previews',
+      'app.penmoss.workspaces',
+      'app.penmoss.homepage',
+      'app.penmoss.footnotes-tab',
+      'app.penmoss.note-keys',
     ]);
   });
 });
