@@ -263,10 +263,10 @@ class Copy {
       if (!engine.info) return { kinds: [], blocks: [] };
       const sources = await engine.notebookPlugins();
       let states: PluginStates = {};
-      if (this.place.plugins) {
-        for (const plugin of new PluginRegistry(SHIPPED, sources, {}).plugins) {
-          if (!plugin.shipped) states = turnOn(states, plugin.manifest);
-        }
+      for (const plugin of new PluginRegistry(SHIPPED, sources, {}).plugins) {
+        // Penmoss's own are on here: the relay has no switch for them, so A1953's "off until
+        // turned on" is the apps' (and the CLI's); the notebook's own when its owner said so.
+        if (plugin.shipped || this.place.plugins) states = turnOn(states, plugin.manifest);
       }
       const registry = new PluginRegistry(SHIPPED, sources, states);
       const shippedFile = this.relay.shippedFile;
