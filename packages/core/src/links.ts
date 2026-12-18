@@ -388,3 +388,33 @@ export function extractAttachments(doc: DocJson): NoteAttachment[] {
   walk(doc);
   return [...out.values()];
 }
+
+/** A base as a host lists it for `![[` (PEN-375): its title, its folder's name, and its path. */
+export interface ListedBase {
+  readonly title: string;
+  /** The name of the folder it is filed in, shown beside it. */
+  readonly folder?: string | null;
+  /** Its path from the notebook's top, title included, without `.base`. */
+  readonly path?: string | null;
+}
+
+/**
+ * `![[`'s base candidates (PEN-375), the same on every client: each named `Title.base`, or by its
+ * path where two of `all` share its title, as an embed finds a base.
+ */
+export function baseCandidates(
+  all: readonly ListedBase[],
+  matched: readonly ListedBase[],
+): { target: string; title: string; detail?: string }[] {
+  const counts = new Map<string, number>();
+  for (const base of all) {
+    const name = base.title.toLowerCase();
+    counts.set(name, (counts.get(name) ?? 0) + 1);
+  }
+  return matched.map((base) => {
+    const shared = (counts.get(base.title.toLowerCase()) ?? 0) > 1;
+    const target =
+      shared && base.path ? `${base.path.replace(/\.base$/i, '')}.base` : `${base.title}.base`;
+    return { target, title: base.title, ...(base.folder ? { detail: base.folder } : {}) };
+  });
+}

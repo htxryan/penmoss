@@ -148,7 +148,7 @@ class DisplayAndSyncStopTest {
         // Under the large top app bar (A1560), below the screen's fold.
         compose.onNodeWithTag("display-${DisplayKeys.COMMANDS}").performScrollTo().performClick()
         assertEquals(listOf(DisplayKeys.TODAY to false, DisplayKeys.TODAY to true, DisplayKeys.COMMANDS to false), changes)
-        assertEquals(listOf("Tags", "Today", "This Week", "Journal", "Graph", "Commands", "Capture"), displayChoices(Settings()).map { it.label })
+        assertEquals(listOf("Tags", "Properties", "Today", "This Week", "Journal", "Graph", "Commands", "Capture"), displayChoices(Settings()).map { it.label })
         // The phone's own stay on this phone (A1613, A1626), as the rest of Home's layout does.
         assertTrue(DisplayKeys.PHONE.all(app.penmoss.engine.settings.LocalSettings::isLocal))
         // Android's Home has only what Home has (PEN-146): no "on the web and the Mac" words or rows.

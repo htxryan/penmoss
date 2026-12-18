@@ -1,6 +1,7 @@
 package app.penmoss.data
 
 import androidx.room.withTransaction
+import app.penmoss.engine.bridge.BaseDirectoryEntry
 import app.penmoss.engine.bridge.DirectoryEntry
 import app.penmoss.engine.bridge.PageNote
 import app.penmoss.engine.search.NoteAliases
@@ -39,6 +40,13 @@ class PeriodicNotes(
                     aliases[it.id].orEmpty(),
                 )
             }
+        }
+
+    /** The phone's bases for `![[` (PEN-375 B7), each with its folders' path, as an embed names it. */
+    fun observeBaseDirectory(): Flow<List<BaseDirectoryEntry>> =
+        combine(notes.observeBaseDirectory(), db.folders().observeAll()) { rows, folders ->
+            val byId = folders.associateBy { it.id }
+            rows.map { BaseDirectoryEntry(it.id, it.title, folderPath(byId, it.folderId)) }
         }
 
     /**
@@ -103,4 +111,18 @@ class PeriodicNotes(
         placement.placeAtEnd(note.id, fileIn?.takeIf { placement.folderExists(it) })
         true
     }
+}
+
+/** A folder's path as the engine names it (its folders' names from the top, by `/`); null at the top level. */
+internal fun folderPath(byId: Map<String, FolderEntity>, folderId: String?): String? {
+    folderId ?: return null
+    val names = mutableListOf<String>()
+    val seen = HashSet<String>()
+    var current: String? = folderId
+    while (current != null && seen.add(current)) {
+        val folder = byId[current] ?: break
+        names += folder.name
+        current = folder.parentId
+    }
+    return names.asReversed().joinToString("/").ifEmpty { null }
 }

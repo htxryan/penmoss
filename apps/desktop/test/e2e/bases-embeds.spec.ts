@@ -134,7 +134,7 @@ test('a List and a Map, a base in a note, and Properties renaming one everywhere
   await row('status').getByRole('button', { name: 'Rename status…' }).click();
   await page.getByTestId('property-rename').fill('stage');
   await page.getByTestId('property-rename').press('Enter');
-  await expect(page.getByTestId('properties-done')).toContainText('Renamed status to stage');
+  await expect(page.getByTestId('property-done-toast')).toContainText('Renamed status to stage');
   await expect(row('stage').getByTestId('property-notes')).toHaveText('2');
   await page.screenshot({ path: test.info().outputPath('properties.png') });
   await holdForProof(page);

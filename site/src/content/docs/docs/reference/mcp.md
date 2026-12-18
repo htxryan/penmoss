@@ -121,15 +121,15 @@ Meaning needs the model on this Mac, and **Settings → Semantic Search** on whe
 
 ## Settings
 
-| Tool                  | What it does                                                                                                                                                                              | Arguments                                |
-| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
-| `get_settings`        | The notebook's `timeZone`, `template.daily` and `template.weekly`                                                                                                                         |                                          |
-| `set_settings`        | Changes them                                                                                                                                                                              | `set`\*, `base`                          |
-| `get_property_schema` | Each property's type for the whole notebook, and each Select's and Multi-select's options with how many notes have each                                                                   |                                          |
-| `list_properties`     | Every property, with its type, how many notes have it and a Select's options                                                                                                              |                                          |
-| `rename_property`     | Renames a property in every note, Trash too, and in every base that uses it; a note that has both names keeps both (`skipped`)                                                            | `from`\*, `to`\*                         |
-| `delete_property`     | Removes a property and its value from every note, Trash too                                                                                                                               | `name`\*                                 |
-| `set_property_schema` | Sets a property's type (`null` for none). `options` replaces a Select's or Multi-select's options; one left out is cleared from its notes, and `renames` (old to new) renames one in them | `name`\*, `type`\*, `options`, `renames` |
+| Tool                  | What it does                                                                                                                                                                               | Arguments                                |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------- |
+| `get_settings`        | The notebook's `timeZone`, `template.daily` and `template.weekly`                                                                                                                          |                                          |
+| `set_settings`        | Changes them                                                                                                                                                                               | `set`\*, `base`                          |
+| `get_property_schema` | Each property's type for the whole notebook, and each Select's and Multi-select's options with how many notes have each                                                                    |                                          |
+| `list_properties`     | Every property, with its type, how many notes have it and a Select's options                                                                                                               |                                          |
+| `rename_property`     | Renames a property in every note, Trash too, and in every base that uses it; where a note has both names, equal values and lists merge and a different value keeps the new name's (`kept`) | `from`\*, `to`\*                         |
+| `delete_property`     | Removes a property and its value from every note, Trash too                                                                                                                                | `name`\*                                 |
+| `set_property_schema` | Sets a property's type (`null` for none). `options` replaces a Select's or Multi-select's options; one left out is cleared from its notes, and `renames` (old to new) renames one in them  | `name`\*, `type`\*, `options`, `renames` |
 
 ## Bases
 

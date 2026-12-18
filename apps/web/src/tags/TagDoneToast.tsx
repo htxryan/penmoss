@@ -5,7 +5,7 @@ import { ActionToast } from '../toasts/ActionToast';
 import { ToastSlot } from '../toasts/ToastSlot';
 import { counted } from '@penmoss/core/words';
 
-/** What a rename, merge or delete did (the Tags page, the sidebar's Tags), with its Undo. */
+/** What a rename, merge or delete did (the Tags page, the sidebar's Tags, Properties), with its Undo. */
 export interface TagDone {
   /** `Renamed #a to #b in 3 notes.` */
   readonly text: string;
@@ -27,10 +27,21 @@ const TAG_DONE_MS = 8000;
 export function TagDoneToast({
   done,
   onClose,
+  kind = 'tag',
 }: {
   readonly done: TagDone | null;
   readonly onClose: () => void;
+  /** Whose change: a tag's, or a property's on the Properties page (B3), with its own ids. */
+  readonly kind?: 'tag' | 'property';
 }) {
+  const ids =
+    kind === 'tag'
+      ? { toast: 'tag-done-toast', dismiss: 'toast.tag-done.dismiss', undo: 'tags.toast.undo' }
+      : {
+          toast: 'property-done-toast',
+          dismiss: 'toast.property-done.dismiss',
+          undo: 'properties.toast.undo',
+        };
   const [busy, setBusy] = useState(false);
 
   const setHeld = useHeldTimeout(done, TAG_DONE_MS, onClose);
@@ -43,7 +54,7 @@ export function TagDoneToast({
       showToast({
         text: done.undone ?? `Undone: ${counted(notes, 'note is', 'notes are')} as they were.`,
         tone: 'done',
-        testId: 'tag-undone-toast',
+        testId: `${kind}-undone-toast`,
       });
     } catch (caught) {
       showToast({
@@ -62,18 +73,18 @@ export function TagDoneToast({
       {done ? (
         <ActionToast
           tone="done"
-          testId="tag-done-toast"
-          data-event="toast.tag-done.dismiss"
+          testId={ids.toast}
+          data-event={ids.dismiss}
           icon={<Icon name="check" className="toast-glyph" />}
           actions={
             <button
               type="button"
               className="toast-action"
               data-ui="submit"
-              data-event="tags.toast.undo"
+              data-event={ids.undo}
               disabled={busy}
               onClick={() => void undo()}
-              data-testid="tag-undo"
+              data-testid={`${kind}-undo`}
             >
               Undo
             </button>

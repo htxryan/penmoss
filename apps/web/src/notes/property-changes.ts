@@ -2,15 +2,23 @@
  * Rename… and Delete… on the Properties page (PEN-377): a property renamed or removed in every
  * note of a notebook that has it, Trash included so a restore never brings it back, and a rename
  * in every base that names it (its columns, sorts, groups, filters and formulas), a ```base block
- * in a note included (PEN-375). Open notes
- * change in their editor's replica, the rest in the local store, as tag changes do. The engine
- * does the same for agents and Android (`rename_property`, `delete_property`).
+ * in a note included (PEN-375), each with its Undo. Open notes change in their editor's replica,
+ * the rest in the local store, as tag changes do. The engine does the same for agents and Android
+ * (`rename_property`, `delete_property`).
  */
-import { baseYaml, parseBaseYaml, renameInBase } from '@penmoss/core/bases';
 import type { PropertyValue } from '@penmoss/core/properties';
-import { readBase, writeBase } from '@penmoss/model/base';
-import { rewriteCodeBlocks } from '@penmoss/model/code-blocks';
-import { readProperty, removeProperty, renameProperty } from '@penmoss/model/properties';
+import {
+  removePropertyLogged,
+  renameMergingProperty,
+  revertPropertyEdit,
+  type PropertyEditLog,
+} from '@penmoss/model/properties';
+import {
+  renamePropertyInBaseBlocks,
+  renamePropertyInBaseNote,
+  revertBaseEdit,
+  type BaseEditLog,
+} from '@penmoss/model/property-bases';
 import type * as Y from '@y/y';
 import type { LocalNotes } from './service-types';
 import { editNoteDoc, type TagChangesHost } from './tag-changes';
@@ -24,11 +32,21 @@ export interface PropertyChangesHost extends Omit<TagChangesHost, 'listed'> {
   }>;
 }
 
-/** What a rename changed: notes and bases, and the notes that had both names (left as they are). */
+/**
+ * What a rename changed: the notes and bases, the notes that already had a different value under
+ * the new name and kept it (B4), and its Undo, which resolves with the notes it put back.
+ */
 export interface PropertyRenamed {
   readonly notes: readonly string[];
   readonly bases: readonly string[];
-  readonly skipped: readonly string[];
+  readonly kept: readonly string[];
+  readonly undo: () => Promise<number>;
+}
+
+/** What a delete changed, and its Undo. */
+export interface PropertyDeleted {
+  readonly notes: readonly string[];
+  readonly undo: () => Promise<number>;
 }
 
 /** The ids of the notes (stored or open) that have property `name`, and of every base. */
@@ -51,7 +69,11 @@ async function holders(
   return { notes, bases };
 }
 
-/** Renames property `from` to `to` in every note that has it and every base that names it. */
+/**
+ * Renames property `from` to `to` in every note that has it, merging into a note's own `to` by
+ * Rename…'s rule (`renameMergingProperty`), and in every base that names it, a ```base block in a
+ * note too.
+ */
 export async function renamePropertyEverywhere(
   host: PropertyChangesHost,
   from: string,
@@ -59,27 +81,29 @@ export async function renamePropertyEverywhere(
 ): Promise<PropertyRenamed> {
   const store = await host.localStore();
   const found = await holders(host, store, from);
-  const notes: string[] = [];
-  const skipped: string[] = [];
+  const notes = new Map<string, PropertyEditLog>();
+  const kept: string[] = [];
   for (const id of found.notes) {
-    let had = false;
-    const did = await editNoteDoc(host, store, id, (doc) => {
-      had = true;
-      return renameProperty(doc, from, to);
-    });
-    if (did) notes.push(id);
-    else if (had) skipped.push(id);
-  }
-  const bases: string[] = [];
-  for (const id of found.bases) {
-    const did = await editNoteDoc(host, store, id, (doc) => {
-      const next = renameInBase(readBase(doc), from, to);
-      if (!next) return false;
-      writeBase(doc, next);
+    let log: PropertyEditLog | null = null;
+    await editNoteDoc(host, store, id, (doc) => {
+      const done = renameMergingProperty(doc, from, to);
+      if (!done) return false;
+      log = done.log;
+      if (done.outcome === 'kept') kept.push(id);
       return true;
     });
-    if (did) bases.push(id);
+    if (log) notes.set(id, log);
   }
+  const bases = new Map<string, BaseEditLog>();
+  const keep = async (id: string, edit: (doc: Y.Doc) => BaseEditLog | null) => {
+    let log: BaseEditLog | null = null;
+    await editNoteDoc(host, store, id, (doc) => {
+      log = edit(doc);
+      return log !== null;
+    });
+    if (log) bases.set(id, log);
+  };
+  for (const id of found.bases) await keep(id, (doc) => renamePropertyInBaseNote(doc, from, to));
   // A base written in a note: only notes whose text names the property are opened.
   const named = new Set<string>();
   const texts = await store.listTexts?.();
@@ -91,38 +115,51 @@ export async function renamePropertyEverywhere(
   for (const entry of host.listed()) if (host.openDoc(entry.id)) named.add(entry.id);
   for (const id of named) {
     if (found.bases.has(id) || host.isReserved(id)) continue;
-    const did = await editNoteDoc(host, store, id, (doc) => renameInBaseBlocks(doc, from, to) > 0);
-    if (did && !bases.includes(id)) bases.push(id);
+    await keep(id, (doc) => renamePropertyInBaseBlocks(doc, from, to));
   }
   await host.refreshLocal();
-  return { notes, bases, skipped };
+  return {
+    notes: [...notes.keys()],
+    bases: [...bases.keys()],
+    kept,
+    undo: async () => {
+      let undone = 0;
+      for (const [id, log] of notes) {
+        if (await editNoteDoc(host, store, id, (doc) => revertPropertyEdit(doc, log))) undone++;
+      }
+      for (const [id, log] of bases)
+        await editNoteDoc(host, store, id, (doc) => revertBaseEdit(doc, log));
+      await host.refreshLocal();
+      return undone;
+    },
+  };
 }
 
-/** Renames the property in each ```base block of a note; a block it can't read stays as it is. */
-function renameInBaseBlocks(doc: Y.Doc, from: string, to: string): number {
-  return rewriteCodeBlocks(doc, 'base', (yaml) => {
-    const parsed = parseBaseYaml(yaml, () => 'view');
-    if (parsed.problems.length) return null;
-    const next = renameInBase(parsed.definition, from, to);
-    return next ? baseYaml(next) : null;
-  });
-}
-
-/** Removes property `name` from every note that has it. Returns the notes changed. */
+/** Removes property `name` from every note that has it, with its Undo. */
 export async function deletePropertyEverywhere(
   host: PropertyChangesHost,
   name: string,
-): Promise<string[]> {
+): Promise<PropertyDeleted> {
   const store = await host.localStore();
-  const changed: string[] = [];
+  const notes = new Map<string, PropertyEditLog>();
   for (const id of (await holders(host, store, name)).notes) {
-    const did = await editNoteDoc(host, store, id, (doc) => {
-      if (readProperty(doc, name) === undefined) return false;
-      removeProperty(doc, name);
-      return true;
+    let log: PropertyEditLog | null = null;
+    await editNoteDoc(host, store, id, (doc) => {
+      log = removePropertyLogged(doc, name);
+      return log !== null;
     });
-    if (did) changed.push(id);
+    if (log) notes.set(id, log);
   }
   await host.refreshLocal();
-  return changed;
+  return {
+    notes: [...notes.keys()],
+    undo: async () => {
+      let undone = 0;
+      for (const [id, log] of notes) {
+        if (await editNoteDoc(host, store, id, (doc) => revertPropertyEdit(doc, log))) undone++;
+      }
+      await host.refreshLocal();
+      return undone;
+    },
+  };
 }

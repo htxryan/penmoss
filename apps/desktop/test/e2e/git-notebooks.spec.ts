@@ -312,7 +312,7 @@ test('a notebook made on the Mac, notes and the Journal in it, synced on quit, n
   // reads (#172, A920; PEN-146: one list across notebooks, no longer on the notebook's page).
   w.cli(['notebook', 'add', `file://${w.remote}`, '--name', 'agent', '--agent', 'Claude Code']);
   const agentFolder = `Agent folder ${RUN}`;
-  w.cli(['mkdir', agentFolder, '--notebook', 'agent']);
+  w.cli(['folder', 'new', agentFolder, '--notebook', 'agent']);
   await syncNow(page, name);
   await go(page, '/settings/agent-activity');
   const activity = page.getByTestId('agent-activity-settings');
@@ -379,7 +379,7 @@ test('a notebook made on the Mac, notes and the Journal in it, synced on quit, n
   // A git notebook is one notebook (T39 pass 3 review, A912): its folders offer no Turn into
   // notebook, and its section no Open or Close Notebooks (on the sidebar's top row since T53
   // item 5).
-  w.cli(['mkdir', `Ideas ${RUN}`, '--notebook', 'nb']);
+  w.cli(['folder', 'new', `Ideas ${RUN}`, '--notebook', 'nb']);
   await syncNow(page, name);
   await chooseMenu(app, 'app.home');
   await section(page, name)

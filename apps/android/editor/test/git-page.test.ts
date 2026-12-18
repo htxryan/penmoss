@@ -1168,6 +1168,12 @@ describe('properties, embedded bases and plugin layouts on the phone (PEN-375–
 
     const deleted = await phone.call('deleteProperty', { name: 'place' });
     expect(deleted.json!['notes']).toEqual([NOTE]);
+    // The snackbar's Undo (B3): the value back, while this page is open.
+    const undone = await phone.call('undoPropertyChange', { undo: deleted.json!['undo'] });
+    expect(undone.json!['notes']).toEqual([NOTE]);
+    expect((await phone.call('undoPropertyChange', { undo: deleted.json!['undo'] })).status).toBe(
+      404,
+    );
   });
 });
 

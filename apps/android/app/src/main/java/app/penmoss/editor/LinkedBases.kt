@@ -30,6 +30,8 @@ class LinkedBases(
     private val noteId: String,
     /** Posts one JSON message to the page. */
     private val send: (String) -> Unit,
+    /** The plugin layouts on here, with their options (PEN-375 B6): a view of one comes with its rows. */
+    private val layouts: suspend () -> Map<String, List<JsonObject>> = { emptyMap() },
 ) {
     private var stopped = false
     private var asked = false
@@ -45,7 +47,7 @@ class LinkedBases(
         }
         scope.launch {
             val embed = runCatching {
-                api().baseEmbed(message.target, message.yaml, message.view, message.noteId.ifEmpty { noteId })
+                api().baseEmbed(message.target, message.yaml, message.view, message.noteId.ifEmpty { noteId }, layouts())
             }.getOrElse { problem ->
                 JsonObject(
                     mapOf(
