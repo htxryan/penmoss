@@ -133,7 +133,7 @@ internal fun NoteFootnotesTab(note: NoteScreenState) {
     val footnotes = note.info?.footnotes.orEmpty()
     if (footnotes.isEmpty()) {
         Text(
-            "No footnotes yet. Type [^ in the note, or add one from Insert (+).",
+            "No footnotes yet. Type [^ in the note to add one.",
             Modifier.padding(horizontal = 24.dp, vertical = 12.dp).testTag("noFootnotes"),
             style = MaterialTheme.roles.help,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

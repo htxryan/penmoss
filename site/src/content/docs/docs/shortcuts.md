@@ -20,6 +20,7 @@ With a hardware keyboard on Android, or in a [browser](/docs/browser/) on Window
 | Today's Note                   | ⌘D      | Ctrl+D                  |
 | This Week's Note               | ⌘⌥W     | Alt+W, Ctrl+Shift+W     |
 | Graph                          | ⌘⇧G     | Ctrl+Shift+G            |
+| Preview a Link (point at it)   | Hold ⌘  | Hold Ctrl               |
 | Back / Forward                 | ⌘[ / ⌘] | Alt+← / Alt+→           |
 | Collapse or Expand the Sidebar | ⌘\\     | Ctrl+\\                 |
 | Keyboard Shortcuts             | ⌘/      | Ctrl+/                  |
@@ -78,6 +79,7 @@ Saved workspaces (**Window → Workspaces…**) are kept on this device only.
 | Highlight                    | ⌘⇧H                     | Ctrl+Shift+H                 |
 | Link Selected Text           | ⌘K (with text selected) | Ctrl+K (with text selected)  |
 | Comment                      | ⌘⌥⇧M                    | Alt+Shift+M                  |
+| Toggle Hidden Comment        | ⌘⌥/                     | Ctrl+Shift+/                 |
 | Turn into Text               | ⌘⌥0                     | Ctrl+Shift+0                 |
 | Heading 1 to 6               | ⌘⌥1 to ⌘⌥6              | Ctrl+Shift+1 to Ctrl+Shift+6 |
 | Bulleted / Numbered List     | ⌘⇧8 / ⌘⇧7               | Ctrl+Shift+8 / Ctrl+Shift+7  |

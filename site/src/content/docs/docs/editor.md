@@ -20,6 +20,8 @@ Type `/` for the slash menu of every block.
 | `[text](https://…)`, `![alt](https://…)`                            | A link; a picture                                             |
 | `[[`, `![[`                                                         | A [link to a note](/docs/links/); an [embed](#embedded-notes) |
 | `$x^2$`; `$$` on its own line                                       | Inline math; a math block (LaTeX)                             |
+| `[^1]` and a line `[^1]: text`; `^[text]`                           | A footnote; one written in place                              |
+| `%%text%%`; `%%` on its own line, then Enter                        | A [hidden comment](#hidden-comments); a block of them         |
 
 ## Blocks
 
@@ -33,6 +35,10 @@ Shift+Enter starts a new line in a cell. Double-click a column's edge to reset i
 ## Find and Replace
 
 With **Regular Expression** on in **Find Options**, `$1` in the replacement is the first group.
+
+## Hidden comments
+
+Text between `%%` shows only while you edit, but stays in the note's markdown, where agents and anyone with the notebook can read it.
 
 ## Pictures and files
 

@@ -183,7 +183,7 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
     aliases: ['word count', 'words', 'characters', 'reading time', 'token count'],
   }),
   noteLinks('Preview Links on Hover', {
-    help: 'Rest on a link to see its note; ⌘ shows it at once',
+    help: 'Rest on a link to see its note, or hold ⌘ or Ctrl',
     aliases: ['hover', 'page preview', 'link preview', 'popover', 'peek'],
   }),
   bases('Guided New Base', {

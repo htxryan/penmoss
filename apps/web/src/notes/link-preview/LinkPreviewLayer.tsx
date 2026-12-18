@@ -238,6 +238,7 @@ function LinkPreview({
             type="button"
             className="btn"
             data-event="link.preview.open"
+            data-ui="submit"
             data-testid="link-preview-open"
             onClick={open}
           >

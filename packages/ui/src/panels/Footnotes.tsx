@@ -33,7 +33,7 @@ export function Footnotes({ footnotes, onGo }: FootnotesProps) {
     <section className="footnotes bl-headless" aria-label="Footnotes" data-testid="footnotes">
       {footnotes.length === 0 ? (
         <p className="bl-empty">
-          No footnotes yet. Type <kbd>[^</kbd> in the note, or choose Insert Footnote.
+          No footnotes yet. Type <kbd>[^</kbd> in the note to add one.
         </p>
       ) : (
         <ol className="bl-list fn-list" data-testid="footnote-list">
