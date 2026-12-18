@@ -187,7 +187,9 @@ internal fun RenamePropertyDialog(row: PropertyRow, taken: Set<String>, onRename
     val scope = rememberCoroutineScope()
     val tracked = rememberTrackedDialog("propertiesRename")
     val clean = value.trim()
-    val problem = PropertyNames.problem(clean) ?: "$clean exists already: rename it first, or delete it.".takeIf { clean != row.name && clean in taken }
+    val problem = PropertyNames.problem(clean)
+    // Renaming into a property that exists merges the two (B4); Undo puts them back.
+    val merges = problem == null && clean != row.name && clean in taken
     val submit: () -> Unit = {
         when {
             clean == row.name -> onDismiss()
@@ -221,6 +223,9 @@ internal fun RenamePropertyDialog(row: PropertyRow, taken: Set<String>, onRename
                     modifier = Modifier.fillMaxWidth().testTag("propertyRenameField").typedLength("propertiesRename", "name", value),
                 )
                 error?.let { Text(it, Modifier.padding(top = 8.dp).testTag("propertyRenameError"), style = MaterialTheme.roles.body, color = MaterialTheme.colorScheme.error) }
+                if (error == null && merges) {
+                    Text("$clean exists already: renaming merges the two.", Modifier.padding(top = 8.dp).testTag("propertyRenameMerges"), style = MaterialTheme.roles.body)
+                }
             }
         },
         confirm = { DialogButton("Rename", event = "properties.rename.save", onClick = submit, enabled = !busy && clean.isNotEmpty(), modifier = Modifier.testTag("propertyRenameSave")) },

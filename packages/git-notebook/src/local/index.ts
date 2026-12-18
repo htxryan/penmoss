@@ -18,3 +18,4 @@ export {
   type ItemPreviewInput,
 } from './tools';
 export * from './transfer';
+export { withoutUndo } from './property-changes';

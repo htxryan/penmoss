@@ -108,6 +108,7 @@ internal class NoteScreenState(
     val services: EditorPageServices,
     val linked: LinkedNotes,
     val linkedBases: LinkedBases,
+    internal val baseLayouts: app.penmoss.ui.bases.NoteBaseLayouts,
     /** The notes linking here, offline from Room and then the index (LK5): the Info tab's list. */
     val backlinks: BacklinksModel,
     /** The note's WebView, once made. */
@@ -384,7 +385,14 @@ internal fun rememberNoteScreenState(
     /** Other notes for the page's `[[Title#` headings and live embeds (T40 P7, LK2, LK4). */
     val linked = remember(noteId) { LinkedNotes(graph.store, graph.sync, graph.device.scope, channel::send) }
     /** The bases the note shows: `![[Name.base]]` and ```base blocks (PEN-375). */
-    val linkedBases = remember(noteId) { LinkedBases(graph.store, { graph.api }, graph.device.scope, noteId, channel::send) }
+    val holder = remember(noteId) { arrayOfNulls<View>(1) }
+    /** A plugin's layout of a base the note shows, such as a Map, laid over its embed (PEN-375 B6). */
+    val baseLayouts = remember(noteId) {
+        app.penmoss.ui.bases.NoteBaseLayouts(graph, noteId, graph.device.scope, { holder[0] }, channel::send, onOpenNote, controller::notify)
+    }
+    val linkedBases = remember(noteId) {
+        LinkedBases(graph.store, { graph.api }, graph.device.scope, noteId, channel::send, layouts = baseLayouts::layouts)
+    }
     val copies = remember(noteId) { MutableSharedFlow<Pair<PageNote, Boolean>>(extraBufferCapacity = 4) }
     val ownCopy = remember(noteId) { mutableStateOf<PageNote?>(null) }
     val services = remember(noteId) {
@@ -399,7 +407,6 @@ internal fun rememberNoteScreenState(
             openEditors = graph.openEditors,
         )
     }
-    val holder = remember(noteId) { arrayOfNulls<View>(1) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(noteId, lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
@@ -418,6 +425,7 @@ internal fun rememberNoteScreenState(
             services.stop()
             linked.stop()
             linkedBases.stop()
+            baseLayouts.stop()
             // The page's last edits are stored before the WebView goes (NoteEditorController.close):
             // outlives the screen, which is going.
             graph.device.launchReporting(Dispatchers.Main.immediate) {
@@ -591,6 +599,7 @@ internal fun rememberNoteScreenState(
             services = services,
             linked = linked,
             linkedBases = linkedBases,
+            baseLayouts = baseLayouts,
             backlinks = backlinks,
             holder = holder,
             snackbar = snackbar,

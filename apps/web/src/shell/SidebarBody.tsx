@@ -22,6 +22,8 @@ export interface SidebarPlace {
   readonly openNote: string | null;
   readonly graphOpen: boolean;
   readonly tagsOpen: boolean;
+  /** The Properties page is the page showing (PEN-377). */
+  readonly propertiesOpen?: boolean;
 }
 
 /** The notebooks' sections: which notebook leads, and the folder new notes go to. */
@@ -67,6 +69,7 @@ export function SidebarBody({
           openNote={place.openNote}
           graphOpen={place.graphOpen}
           tagsOpen={place.tagsOpen}
+          propertiesOpen={place.propertiesOpen ?? false}
           shownNote={activeId}
           rail={rail}
         />

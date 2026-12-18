@@ -160,6 +160,23 @@ sealed interface FromEditor {
     ) : FromEditor
 
     /**
+     * A plugin's layout of a base the open note shows, such as a Map (PEN-375 B6): the app lays the
+     * plugin's own page over [box] (CSS pixels from the page's top left) and gives it [state]
+     * (core's `LayoutState`). Sent again with whichever changed.
+     */
+    data class BaseLayout(
+        val noteId: String,
+        val id: Long,
+        val viewType: String,
+        val baseId: String? = null,
+        val state: JsonObject? = null,
+        val box: LayoutBox? = null,
+    ) : FromEditor
+
+    /** Layout [id]'s embed went (PEN-375 B6): its page goes too. */
+    data class BaseLayoutGone(val noteId: String, val id: Long) : FromEditor
+
+    /**
      * The open note's details for the Info sheet (T40 P7, NT23, A475), read by the page from its
      * own document, and the notes it links to or embeds ([links], distinct, sorted, A473).
      */
@@ -225,3 +242,6 @@ sealed interface FromEditor {
     /** [request] is the [ToEditor.CreatePeriodic] this error answers, when it answers one (T40 P9, N7). */
     data class Error(val noteId: String?, val message: String, val request: String? = null) : FromEditor
 }
+
+/** Where an embed's layout sits in the note's page (PEN-375 B6), in CSS pixels from its top left. */
+data class LayoutBox(val x: Int, val y: Int, val width: Int, val height: Int)

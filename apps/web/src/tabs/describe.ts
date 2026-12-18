@@ -11,7 +11,7 @@ import type { Source } from '../sources/registry';
 import { currentEntry, isBareHome, noteIdOfPath, type TabsState } from './state';
 import { displayTitle } from '@penmoss/core/titles';
 
-type PageKind = 'note' | 'home' | 'graph' | 'trash' | 'tags' | 'settings' | 'other';
+type PageKind = 'note' | 'home' | 'graph' | 'trash' | 'tags' | 'properties' | 'settings' | 'other';
 
 export interface TabFace {
   readonly id: string;
@@ -35,6 +35,7 @@ const PAGE_TITLES: Readonly<Record<Exclude<PageKind, 'note'>, string>> = {
   graph: 'Graph',
   trash: 'Trash',
   tags: 'Tags',
+  properties: 'Properties',
   settings: 'Settings',
   other: 'Not Found',
 };
@@ -53,6 +54,8 @@ function kindOf(path: string): PageKind {
       return 'trash';
     case 'tags':
       return 'tags';
+    case 'properties':
+      return 'properties';
     case 'settings':
       return 'settings';
     default:
