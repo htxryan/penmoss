@@ -1,6 +1,14 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { TITLE_BAR_ROW } from '../../src/mac-window';
-import { gitNotebook, launch, type Launched, mainBounds, newNote, removeDataDirs } from './support';
+import {
+  gitNotebook,
+  launch,
+  type Launched,
+  mainBounds,
+  newNote,
+  removeDataDirs,
+  turnOnPlugins,
+} from './support';
 
 // PEN-368, PEN-374 and PEN-372 in the Mac app: View → Split Right and Split Down, Close Pane;
 // each pane's strip in the compact title bar, its empty part dragging the window; Window →
@@ -70,6 +78,8 @@ test('panes, workspaces and the Homepage in the Mac app, and a relaunch', async 
   const first = await start();
   const { app, page } = first;
   await gitNotebook(first);
+  // Saved Workspaces and Homepage are built-in plugins, off in a new notebook (PEN-389).
+  await turnOnPlugins(page, ['app.penmoss.workspaces', 'app.penmoss.homepage']);
   const a = `Pane A ${RUN}`;
   const b = `Pane B ${RUN}`;
   await newNote(page, a, 'The left pane.');

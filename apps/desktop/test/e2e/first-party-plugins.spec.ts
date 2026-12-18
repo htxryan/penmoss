@@ -127,3 +127,48 @@ test('the shipped plugins answer the editor from main’s runner: dates, tables,
   await holdForProof(page);
   expect(errors).toEqual([]);
 });
+
+test('the app’s own features as built-in plugins: off in a new notebook, then Mermaid, Token Count and Saved Workspaces once on (PEN-389)', async () => {
+  test.setTimeout(300_000);
+  const launched = await launch();
+  opened.push(launched);
+  const { app, page, errors } = launched;
+  await mainBounds(app, { x: 0, y: 0, width: 1440, height: 900 });
+  await gitNotebook(launched, 'Personal');
+
+  // Off in a notebook that's new (A1953): no diagram, no Token Count, no Save Workspace….
+  await newNote(page, 'Garden', '');
+  await page.keyboard.type('```mermaid');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('graph TD\n  A[Seed] --> B[Sprout]');
+  const diagram = body(page).locator('.pm-code-block[data-language="mermaid"]');
+  await expect(diagram.locator('pre')).toContainText('A[Seed] --> B[Sprout]');
+  await expect(diagram.locator('.pm-diagram')).toHaveCount(0);
+  await page.keyboard.press('ControlOrMeta+KeyK');
+  const palette = page.getByRole('dialog', { name: 'Command Palette' });
+  await palette.getByRole('combobox', { name: 'Command Palette' }).fill('Save Workspace');
+  await expect(palette.getByRole('option')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+
+  await turnOnPlugins(page, [
+    'app.penmoss.mermaid',
+    'app.penmoss.token-count',
+    'app.penmoss.workspaces',
+  ]);
+  await page.getByRole('treeitem', { name: 'Garden' }).click();
+  // Mermaid draws in its frame from main's runner; the note shows the picture.
+  await expect(diagram.locator('img.pm-diagram-picture')).toBeVisible({ timeout: 30_000 });
+  await expect(
+    page.locator('[data-testid="plugin-service-frame"][data-plugin="app.penmoss.mermaid"]'),
+  ).toHaveAttribute('src', /^penmoss-frame:\/\/runner\/frame\?g=/);
+  if (!(await page.getByTestId('note-info').isVisible())) {
+    await page.getByTestId('note-tab-info').click();
+  }
+  await expect(page.getByTestId('info-tokens')).toContainText('tokens', { timeout: 30_000 });
+  await page.keyboard.press('ControlOrMeta+KeyK');
+  await palette.getByRole('combobox', { name: 'Command Palette' }).fill('Save Workspace');
+  await expect(palette.getByRole('option').first()).toContainText('Save Workspace');
+  await page.keyboard.press('Escape');
+  await holdForProof(page);
+  expect(errors).toEqual([]);
+});
