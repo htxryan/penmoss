@@ -101,8 +101,9 @@ const APP_COMMANDS: readonly CommandDefinition[] = [
   global('app.homepage', 'Go to Homepage', 'Navigation'),
   // T41 (A508): the sidebar down to an icon rail. Mod+\\, as Notion's sidebar key.
   global('app.toggleSidebar', 'Collapse or Expand the Sidebar', 'Navigation', ['Mod+\\']),
-  // T17. Around the open note when there is one.
-  global('app.graph', 'Graph', 'Navigation', ['Mod+Shift+G']),
+  // T17. Around the open note when there is one. ⌥⌘G on Apple platforms since PEN-360 gave ⇧⌘G
+  // to Find Previous, as every Mac app has it; Ctrl+Shift+G elsewhere.
+  global('app.graph', 'Graph', 'Navigation', [applePlatformOr('Mod+Alt+G', 'Mod+Shift+G')]),
   // ⌘⌥ on Apple platforms; elsewhere Ctrl+Alt is AltGr, which types on many layouts (Polish ń
   // is AltGr+N), so those defaults drop Ctrl: Alt+N, Alt+Shift+N, Alt+Shift+H, Alt+W (A90).
   global('note.new', 'New Note', 'Note', [applePlatformOr('Mod+Alt+N', 'Alt+N')]),
@@ -118,12 +119,14 @@ const APP_COMMANDS: readonly CommandDefinition[] = [
   global('note.toggleSource', 'Toggle Markdown Source', 'Note', ['Mod+Shift+M']),
   // PEN-360: Find and Replace in the open note. ⌘F is a command's own default, so A90 lets it
   // be one; outside a note nothing answers it and the browser's find runs. ⌘⌥F as in Obsidian,
-  // Ctrl+H elsewhere; ⌘G as every Mac app (F3 elsewhere). Find Previous is ⌘⌥G, since ⇧⌘G
-  // has long been Graph's (T17); Shift+F3 elsewhere. Shift+Enter in the bar steps back too.
+  // Ctrl+H elsewhere; ⌘G as every Mac app (F3 elsewhere). Find Previous is ⇧⌘G, as every Mac
+  // app (Graph moved to ⌥⌘G); Shift+F3 elsewhere. Shift+Enter in the bar steps back too.
   global('note.find', 'Find in Note', 'Note', ['Mod+F']),
   global('note.findReplace', 'Find and Replace', 'Note', [applePlatformOr('Mod+Alt+F', 'Mod+H')]),
   global('note.findNext', 'Find Next', 'Note', [applePlatformOr('Mod+G', 'F3')]),
-  global('note.findPrevious', 'Find Previous', 'Note', [applePlatformOr('Mod+Alt+G', 'Shift+F3')]),
+  global('note.findPrevious', 'Find Previous', 'Note', [
+    applePlatformOr('Mod+Shift+G', 'Shift+F3'),
+  ]),
   global('note.delete', 'Move to Trash', 'Note'),
   // T39. A note into another folder without dragging it (keyboard, phone); no default key.
   global('note.move', 'Move to Folder…', 'Note'),

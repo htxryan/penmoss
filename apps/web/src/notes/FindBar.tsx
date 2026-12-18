@@ -7,8 +7,16 @@
 import { DEFAULT_FIND_OPTIONS, findCountLabel, type FindOptions } from '@penmoss/core/find';
 import { withKeys } from '@penmoss/editor/keys';
 import { Icon } from '@penmoss/ui/icons';
-import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type KeyboardEvent,
+} from 'react';
 import { useKeys } from '../commands/hooks';
+import { ConfirmDialog } from '../shell/ConfirmDialog';
 import { Menu } from '../shell/Menu';
 import type { FindTarget } from '@penmoss/editor';
 
@@ -47,6 +55,8 @@ export function FindBar({
   const [replacement, setReplacement] = useState('');
   const [options, setOptions] = useState<FindOptions>(last.options);
   const [showReplace, setShowReplace] = useState(request.replace);
+  // Replace All asks first (PEN-360): how many matches, and what they become.
+  const [confirming, setConfirming] = useState(false);
   const summary = useSyncExternalStore(target.subscribe, target.summary);
   const findField = useRef<HTMLInputElement>(null);
   const replaceField = useRef<HTMLInputElement>(null);
@@ -87,13 +97,25 @@ export function FindBar({
 
   const step = (dir: 1 | -1) => target.step(dir);
   const replace = () => target.replace(replacement);
-  const replaceAll = () => target.replaceAll(replacement);
-  // From a button: focus goes back to the replacement, as the button may now be disabled (no
+  const replaceAll = () => {
+    if (summary.count > 0 && target.editable) setConfirming(true);
+  };
+  // Back to the replacement after a button or the confirm: the buttons may now be disabled (no
   // matches left), and a disabled button drops focus out of the bar, where Esc can't close it.
   const fromButton = (action: () => void) => () => {
     action();
     replaceField.current?.focus();
   };
+  const endConfirm = (replace: boolean) => {
+    setConfirming(false);
+    if (replace) target.replaceAll(replacement);
+  };
+  // Once the confirm has gone (its own focus return lands on a button that may be disabled now).
+  const wasConfirming = useRef(false);
+  useLayoutEffect(() => {
+    if (wasConfirming.current && !confirming) replaceField.current?.focus();
+    wasConfirming.current = confirming;
+  }, [confirming]);
   const close = () => {
     target.close();
     target.focus();
@@ -127,157 +149,190 @@ export function FindBar({
   const canReplace = target.editable && summary.count > 0;
 
   return (
-    <div
-      className="find-bar"
-      role="search"
-      aria-label="Find in Note"
-      data-testid="find-bar"
-      onKeyDown={onBarKey}
-    >
-      <div className="find-row">
-        <button
-          type="button"
-          className="icon-btn find-toggle"
-          aria-label={showReplace ? 'Hide Replace' : 'Show Replace'}
-          data-tip={showReplace ? 'Hide Replace' : 'Show Replace'}
-          aria-expanded={showReplace}
-          data-event="editor.find.toggle-replace"
-          data-ui="item"
-          data-testid="find-toggle-replace"
-          hidden={!target.editable}
-          onClick={() => setShowReplace(!showReplace)}
-        >
-          <Icon name={showReplace ? 'chevD' : 'chevR'} size={16} />
-        </button>
-        <input
-          ref={findField}
-          className="find-field"
-          type="search"
-          aria-label="Find in Note"
-          placeholder="Find in Note"
-          spellCheck={false}
-          autoComplete="off"
-          value={query}
-          aria-invalid={summary.pattern === 'invalid'}
-          data-testid="find-query"
-          onChange={(event) => setQuery(event.target.value)}
-          onKeyDown={onFindKey}
-        />
-        <span
-          className="find-count"
-          role="status"
-          aria-live="polite"
-          data-invalid={summary.pattern === 'invalid' ? '' : undefined}
-          data-testid="find-count"
-        >
-          {label}
-        </span>
-        <button
-          type="button"
-          className="icon-btn"
-          aria-label="Previous Match"
-          data-tip={withKeys('Previous Match', previousKeys)}
-          data-event="editor.find.previous"
-          data-ui="item"
-          data-testid="find-previous"
-          disabled={!canStep}
-          onClick={() => step(-1)}
-        >
-          <Icon name="chevU" size={16} />
-        </button>
-        <button
-          type="button"
-          className="icon-btn"
-          aria-label="Next Match"
-          data-tip={withKeys('Next Match', nextKeys)}
-          data-event="editor.find.next"
-          data-ui="item"
-          data-testid="find-next"
-          disabled={!canStep}
-          onClick={() => step(1)}
-        >
-          <Icon name="chevD" size={16} />
-        </button>
-        <Menu
-          label="Find Options"
-          icon="sliders"
-          className={anyOption ? 'icon-btn find-options-on' : 'icon-btn'}
-          testId="find-options"
-          data-event="editor.find.options"
-        >
-          {OPTION_ITEMS.map((item) => (
-            <button
-              key={item.key}
-              type="button"
-              role="menuitemcheckbox"
-              aria-checked={options[item.key]}
-              tabIndex={-1}
-              className="menu-item"
-              data-ui="item"
-              data-event={item.event}
-              data-testid={`find-option-${item.key}`}
-              onClick={() => setOptions({ ...options, [item.key]: !options[item.key] })}
-            >
-              {/* controls.css writes On at a checked item's end, as in the app's other menus. */}
-              <span className="menu-label">{item.label}</span>
-            </button>
-          ))}
-        </Menu>
-        <button
-          type="button"
-          className="icon-btn"
-          aria-label="Close Find"
-          data-tip="Close Find (Esc)"
-          data-event="editor.find.close"
-          data-ui="dismiss"
-          data-testid="find-close"
-          onClick={close}
-        >
-          <Icon name="close" size={16} />
-        </button>
-      </div>
-      {showReplace && target.editable ? (
-        <div className="find-row find-replace-row">
+    <>
+      <div
+        className="find-bar"
+        role="search"
+        aria-label="Find in Note"
+        data-testid="find-bar"
+        onKeyDown={onBarKey}
+      >
+        <div className="find-row">
+          <button
+            type="button"
+            className="icon-btn find-toggle"
+            aria-label={showReplace ? 'Hide Replace' : 'Show Replace'}
+            data-tip={showReplace ? 'Hide Replace' : 'Show Replace'}
+            aria-expanded={showReplace}
+            data-event="editor.find.toggle-replace"
+            data-ui="item"
+            data-testid="find-toggle-replace"
+            hidden={!target.editable}
+            onClick={() => setShowReplace(!showReplace)}
+          >
+            <Icon name={showReplace ? 'chevD' : 'chevR'} size={16} />
+          </button>
           <input
-            ref={replaceField}
+            ref={findField}
             className="find-field"
-            type="text"
-            aria-label="Replace With"
-            placeholder="Replace With"
+            type="search"
+            aria-label="Find in Note"
+            placeholder="Find in Note"
             spellCheck={false}
             autoComplete="off"
-            value={replacement}
-            data-testid="find-replacement"
-            aria-keyshortcuts="Enter"
-            onChange={(event) => setReplacement(event.target.value)}
-            onKeyDown={onReplaceKey}
+            value={query}
+            aria-invalid={summary.pattern === 'invalid'}
+            data-testid="find-query"
+            onChange={(event) => setQuery(event.target.value)}
+            onKeyDown={onFindKey}
           />
+          <span
+            className="find-count"
+            role="status"
+            aria-live="polite"
+            data-invalid={summary.pattern === 'invalid' ? '' : undefined}
+            data-testid="find-count"
+          >
+            {label}
+          </span>
           <button
             type="button"
-            className="find-action"
-            data-tip="Replace (Enter)"
-            data-event="editor.find.replace"
-            data-ui="submit"
-            data-testid="find-replace"
-            disabled={!canReplace}
-            onClick={fromButton(replace)}
+            className="icon-btn"
+            aria-label="Previous Match"
+            data-tip={withKeys('Previous Match', previousKeys)}
+            data-event="editor.find.previous"
+            data-ui="item"
+            data-testid="find-previous"
+            disabled={!canStep}
+            onClick={() => step(-1)}
           >
-            Replace
+            <Icon name="chevU" size={16} />
           </button>
           <button
             type="button"
-            className="find-action"
-            data-tip={withKeys('Replace All', ['Mod+Enter'])}
-            data-event="editor.find.replace-all"
-            data-ui="submit"
-            data-testid="find-replace-all"
-            disabled={!canReplace}
-            onClick={fromButton(replaceAll)}
+            className="icon-btn"
+            aria-label="Next Match"
+            data-tip={withKeys('Next Match', nextKeys)}
+            data-event="editor.find.next"
+            data-ui="item"
+            data-testid="find-next"
+            disabled={!canStep}
+            onClick={() => step(1)}
           >
-            Replace All
+            <Icon name="chevD" size={16} />
+          </button>
+          <Menu
+            label="Find Options"
+            icon="sliders"
+            className={anyOption ? 'icon-btn find-options-on' : 'icon-btn'}
+            testId="find-options"
+            data-event="editor.find.options"
+          >
+            {OPTION_ITEMS.map((item) => (
+              <button
+                key={item.key}
+                type="button"
+                role="menuitemcheckbox"
+                aria-checked={options[item.key]}
+                tabIndex={-1}
+                className="menu-item"
+                data-ui="item"
+                data-event={item.event}
+                data-testid={`find-option-${item.key}`}
+                onClick={() => setOptions({ ...options, [item.key]: !options[item.key] })}
+              >
+                {/* controls.css writes On at a checked item's end, as in the app's other menus. */}
+                <span className="menu-label">{item.label}</span>
+              </button>
+            ))}
+          </Menu>
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label="Close Find"
+            data-tip="Close Find (Esc)"
+            data-event="editor.find.close"
+            data-ui="dismiss"
+            data-testid="find-close"
+            onClick={close}
+          >
+            <Icon name="close" size={16} />
           </button>
         </div>
+        {showReplace && target.editable ? (
+          <div className="find-row find-replace-row">
+            <input
+              ref={replaceField}
+              className="find-field"
+              type="text"
+              aria-label="Replace With"
+              placeholder="Replace With"
+              spellCheck={false}
+              autoComplete="off"
+              value={replacement}
+              data-testid="find-replacement"
+              aria-keyshortcuts="Enter"
+              onChange={(event) => setReplacement(event.target.value)}
+              onKeyDown={onReplaceKey}
+            />
+            <button
+              type="button"
+              className="find-action"
+              data-tip="Replace (Enter)"
+              data-event="editor.find.replace"
+              data-ui="submit"
+              data-testid="find-replace"
+              disabled={!canReplace}
+              onClick={fromButton(replace)}
+            >
+              Replace
+            </button>
+            <button
+              type="button"
+              className="find-action"
+              data-tip={withKeys('Replace All…', ['Mod+Enter'])}
+              data-event="editor.find.replace-all"
+              data-ui="submit"
+              data-testid="find-replace-all"
+              disabled={!canReplace}
+              onClick={replaceAll}
+            >
+              Replace All…
+            </button>
+          </div>
+        ) : null}
+      </div>
+      {confirming ? (
+        <ConfirmDialog
+          title={summary.count === 1 ? 'Replace 1 Match?' : `Replace All ${summary.count} Matches?`}
+          dialog="findReplaceAll"
+          testId="find-replace-all-confirm"
+          onCancel={() => endConfirm(false)}
+          onSubmit={() => endConfirm(true)}
+        >
+          <p>Each becomes “{replacement}”. Undo takes them all back.</p>
+          <div className="confirm-actions">
+            <button
+              data-ui="dismiss"
+              type="button"
+              className="btn"
+              data-event="editor.find.replace-all-cancel"
+              onClick={() => endConfirm(false)}
+            >
+              Cancel
+            </button>
+            <button
+              data-ui="submit"
+              type="submit"
+              className="btn primary"
+              data-autofocus
+              data-event="editor.find.replace-all-confirm"
+            >
+              Replace All
+            </button>
+          </div>
+        </ConfirmDialog>
       ) : null}
-    </div>
+    </>
   );
 }

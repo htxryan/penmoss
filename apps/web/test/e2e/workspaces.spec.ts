@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from './fixtures';
 
 // PEN-374: saved workspaces. Save Workspace… keeps the window's panes and tabs under a name;
 // Workspaces… lists them and opens one in place of the window's, with Undo; a name kept already
-// is replaced; Rename in place; Delete asks first.
+// asks first, then is replaced; Rename in place; Delete asks first.
 
 const RUN = `${Date.now().toString(36)}${100 + Math.floor(Math.random() * 900)}`;
 const ALPHA = `Alpha ${RUN}`;
@@ -96,12 +96,20 @@ test('workspaces: save, open with Undo, replace, rename, delete', async ({ page 
   await expect(panes(page)).toHaveCount(1);
   await shows(focused(page), GAMMA);
 
-  // A name already kept is replaced, and says so.
+  // A name already kept asks first, in a dialog of its own: Cancel keeps it, Replace replaces it.
   await palette(page, 'Save Workspace');
   await page.keyboard.type('two up');
-  await expect(dialog(page).getByTestId('workspace-save')).toHaveText('Replace Workspace');
-  await expect(dialog(page).getByTestId('workspace-replace-note')).toContainText('Two Up');
+  await expect(dialog(page).getByTestId('workspace-save')).toHaveText('Save Workspace');
   await page.keyboard.press('Enter');
+  const replaceAsk = page.getByTestId('workspace-replace-ask');
+  await expect(replaceAsk.getByRole('heading')).toHaveText('Replace “Two Up”?');
+  await page.keyboard.press('Escape');
+  await expect(replaceAsk).toBeHidden();
+  await expect(dialog(page)).toBeVisible();
+  await expect(rows.first()).toContainText('2 panes');
+  await dialog(page).getByTestId('workspace-save').click();
+  await replaceAsk.getByTestId('workspace-replace-confirm').click();
+  await expect(replaceAsk).toBeHidden();
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText('two up');
   await expect(rows.first()).toContainText('1 pane · 1 tab');

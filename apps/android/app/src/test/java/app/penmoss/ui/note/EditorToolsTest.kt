@@ -120,7 +120,13 @@ class EditorToolsTest {
         compose.onNodeWithTag("findReplacement").performTextInput("plot")
         compose.onNodeWithTag("findReplace").performClick()
         compose.onNodeWithTag("findCount").assertTextEquals("1 of 11")
+        // Replace All… asks first, naming how many; Cancel changes nothing.
         compose.onNodeWithTag("findReplaceAll").performClick()
+        compose.onNodeWithText("Replace All 11 Matches?").assertExists()
+        compose.onNodeWithText("Cancel").performClick()
+        assertEquals(listOf("plot" to false), find.replaced)
+        compose.onNodeWithTag("findReplaceAll").performClick()
+        compose.onNodeWithTag("findReplaceAllConfirm").performClick()
         assertEquals(listOf("plot" to false, "plot" to true), find.replaced)
         compose.onNodeWithTag("findCount").assertTextEquals("No Matches")
         compose.onNodeWithTag("findReplace").assertIsNotEnabled()
