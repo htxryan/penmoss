@@ -84,7 +84,16 @@
             "colour": 7,
             "ids": []
           }
-        ]
+        ],
+        "tuning": {
+          "textFade": 0.5,
+          "nodeSize": 1.5,
+          "linkThickness": 2.5,
+          "centreForce": 0.5,
+          "repelForce": 1.5,
+          "linkForce": 0.5,
+          "linkDistance": 1.25
+        }
       }
     },
     {
@@ -138,6 +147,7 @@
     "{\"v\":1,\"type\":\"view\",\"view\":{\"ids\":null,\"unresolved\":false,\"attachments\":false,\"colourGroups\":[{\"colour\":8,\"ids\":[]}]}}",
     "{\"v\":1,\"type\":\"view\",\"view\":{\"ids\":[\"../x\"],\"unresolved\":false,\"attachments\":false,\"colourGroups\":[]}}",
     "{\"v\":1,\"type\":\"view\",\"view\":{\"ids\":null,\"unresolved\":\"yes\",\"attachments\":false,\"colourGroups\":[]}}",
+    "{\"v\":1,\"type\":\"view\",\"view\":{\"ids\":null,\"unresolved\":false,\"attachments\":false,\"colourGroups\":[],\"tuning\":\"fast\"}}",
     "{\"v\":1,\"type\":\"graph\",\"notes\":[{\"id\":\"n1\",\"title\":\"A\",\"group\":null,\"links\":[],\"attachments\":[{\"path\":\"../secret\",\"name\":\"\"}]}],\"groups\":[]}",
     "{\"v\":1,\"type\":\"open\",\"noteId\":\"n1\"}"
   ],

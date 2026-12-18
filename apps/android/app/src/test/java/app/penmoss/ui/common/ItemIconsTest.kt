@@ -45,6 +45,12 @@ class ItemIconsTest {
         assertTrue(ItemIcons.valid("👩‍💻"))
         assertFalse(ItemIcons.valid("two words"))
         assertFalse(ItemIcons.valid("x".repeat(65)))
+        // A colour after a space, as core's iconValue writes it: a badge preset or #rrggbb.
+        assertTrue(ItemIcons.valid("lucide:rocket red"))
+        assertTrue(ItemIcons.valid("📚 #12ab9f"))
+        assertFalse(ItemIcons.valid("lucide:rocket mauve"))
+        assertEquals("lucide:rocket" to "red", ItemIcons.parts("lucide:rocket red"))
+        assertEquals("lucide:rocket red", ItemIcons.valueOf("lucide:rocket", "Red"))
     }
 
     @Test

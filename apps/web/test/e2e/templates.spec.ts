@@ -1,6 +1,6 @@
 import { expect, type Page, test } from './fixtures';
 import { NEW_FOLDER } from './keys';
-import { body, collectErrors, ULID } from './support/app';
+import { body, collectErrors, setPlugin, ULID } from './support/app';
 
 // PEN-363 and PEN-373: a notebook's Templates folder, New Note from Template… and Insert
 // Template… with Templater's cursor and questions, Extract to New Note…, Merge into Note…,
@@ -62,6 +62,7 @@ test('templates: a Templates folder, New Note from Template and Insert Template 
 }) => {
   test.setTimeout(120_000);
   const errors = collectErrors(page);
+  await setPlugin(page, 'app.penmoss.templater', true);
   await page.goto('/');
   await expect(treeOf(page)).toBeVisible();
   await page.getByTestId('tree-root-drop').click();

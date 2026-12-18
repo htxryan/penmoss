@@ -31,7 +31,7 @@ Formats use `YYYY`, `MM`, `MMMM`, `D`, `Do`, `dddd`, `ddd`, `HH`, `h`, `mm`, `A`
 
 ## Templater
 
-The **Templater** plugin (on until you turn it off in **Settings → Plugins**) adds:
+The **Templater** plugin (turn it on in **Settings → Plugins**) adds:
 
 | Placeholder                         | Becomes                                             |
 | ----------------------------------- | --------------------------------------------------- |

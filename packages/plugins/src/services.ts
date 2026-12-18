@@ -14,12 +14,13 @@ import type {
   SuggesterManifest,
 } from './manifest';
 import { todayIn } from '@penmoss/core/periodic';
+import { pluginSettingKey } from '@penmoss/core/settings';
 import type { StartedService } from './frame/service';
 
 // ---------------------------------------------------------------------------
-// Settings (kept per device, never in the notebook: A1810).
+// Settings (the notebook's own, `plugin.<id>`, so they follow it and sync; A1810 amended).
 
-/** Each setting of a plugin on this device, by id: what was chosen, else its default. */
+/** Each setting of a plugin, by id: what was chosen, else its default. */
 export function settingValues(
   settings: readonly SettingManifest[],
   stored: Readonly<Record<string, unknown>> | undefined,
@@ -39,10 +40,10 @@ export function settingValues(
   return out;
 }
 
-/** Every plugin's settings on this device, as the apps keep them: plugin id → setting id → value. */
+/** Plugins' chosen settings: plugin id → setting id → value. */
 export type PluginSettings = Readonly<Record<string, Readonly<Record<string, unknown>>>>;
 
-/** Reads the apps' stored JSON; anything unreadable is no settings. */
+/** Reads stored JSON of plugins' settings; anything unreadable is no settings. */
 export function parsePluginSettings(json: string | null): PluginSettings {
   if (!json) return {};
   try {
@@ -57,6 +58,36 @@ export function parsePluginSettings(json: string | null): PluginSettings {
   } catch {
     return {};
   }
+}
+
+/**
+ * One plugin's chosen values from a notebook's settings (`plugin.<id>`, JSON text; Ryan's answer,
+ * 18 Dec 2026: they follow the notebook and sync); anything unreadable is none chosen.
+ */
+export function notebookPluginValues(
+  settings: Readonly<Record<string, unknown>>,
+  pluginId: string,
+): Readonly<Record<string, unknown>> {
+  const text = settings[pluginSettingKey(pluginId)];
+  return typeof text === 'string' ? (parsePluginSettings(`{"_":${text}}`)['_'] ?? {}) : {};
+}
+
+/**
+ * The notebook setting's text with one value chosen: only what differs from the default is kept,
+ * and nothing (undefined) when all are defaults.
+ */
+export function withPluginValue(
+  manifest: Pick<Manifest, 'settings'>,
+  chosen: Readonly<Record<string, unknown>>,
+  settingId: string,
+  value: string | boolean,
+): string | undefined {
+  const next: Record<string, string | boolean> = {};
+  const values = settingValues(manifest.settings, { ...chosen, [settingId]: value });
+  for (const setting of manifest.settings) {
+    if (values[setting.id] !== setting.default) next[setting.id] = values[setting.id]!;
+  }
+  return Object.keys(next).length > 0 ? JSON.stringify(next) : undefined;
 }
 
 // ---------------------------------------------------------------------------

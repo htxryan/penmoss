@@ -49,6 +49,6 @@ A **Select** or **Multi-select** property picks from options shared by every not
 
 ## Quick Access
 
-**Pin to Quick Access** keeps a note at the top of the sidebar, on every device. **Add to Quick Access** in a folder's menu adds the folder, **Add Heading to Quick Access** in a note's ⋯ menu the heading above the cursor (on Android, the heading you pick), and Search's **Save Search** a search. Quick Access holds up to 100.
+**Pin to Quick Access** keeps a note at the top of the sidebar, on every device. **Add to Quick Access** in a folder's menu adds the folder, **Add Heading to Quick Access** in a note's ⋯ menu the heading above the cursor (on Android, the heading you pick), and Search's **Save Search…** a search. Quick Access holds up to 100.
 
 Right-click one (long-press on Android) for **Move to New Group**; others join it by dragging or **Move to “Group”**.

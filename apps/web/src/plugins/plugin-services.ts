@@ -1,87 +1,59 @@
 /**
  * Plugin API 2 in the web app and the Mac app (PEN-367, PEN-364, PEN-361): each notebook's
- * plugins' service frames, their settings on this device, what the editor's suggesters ask them,
+ * plugins' service frames, their settings in the notebook, what the editor's suggesters ask them,
  * and running an editor action on the note being edited.
  */
 import type { CollabEditor, PluginEditorServices } from '@penmoss/editor';
 import { runPluginAction } from '@penmoss/editor';
-import { timeZoneOf } from '@penmoss/core/settings';
+import { pluginSettingKey, timeZoneOf } from '@penmoss/core/settings';
 import {
-  parsePluginSettings,
+  notebookPluginValues,
   pluginClock,
   serviceSuggesters,
   ServicePool,
   settingValues,
+  withPluginValue,
   type ActionManifest,
-  type PluginSettings,
   type RegisteredPlugin,
 } from '@penmoss/plugins';
 import { mountServiceFrame, startServiceFrame } from '@penmoss/plugins/frame';
 import type { GitSource } from '../sources/git-source';
-import { deviceStorage } from '../shell/device-pref';
 import { showToast } from '../toasts/toasts';
 import { frameHost, frameTheme, signFrame } from './frame/frames';
 import { pluginFiles } from './frame/bundle';
 import { plugins } from './service';
 
 // ---------------------------------------------------------------------------
-// Settings on this device (A1810: never in the notebook).
+// Settings: the notebook's own (`plugin.<id>`), so they follow it to every device and sync.
 
-const SETTINGS_KEY = 'penmoss.pluginSettings';
-
-class PluginSettingsStore {
-  private cached: PluginSettings | null = null;
-  private readonly listeners = new Set<() => void>();
-
-  constructor() {
-    if (typeof window !== 'undefined') {
-      window.addEventListener('storage', (event) => {
-        if (event.key === null || event.key === SETTINGS_KEY) this.changed();
-      });
-    }
-  }
-
-  all = (): PluginSettings => {
-    if (this.cached) return this.cached;
-    let text: string | null;
-    try {
-      text = deviceStorage()?.getItem(SETTINGS_KEY) ?? null;
-    } catch {
-      text = null;
-    }
-    this.cached = parsePluginSettings(text);
-    return this.cached;
-  };
-
-  /** The plugin's settings, each with its value here or its default. */
-  valuesOf(plugin: RegisteredPlugin): Record<string, string | boolean> {
-    return settingValues(plugin.manifest.settings, this.all()[plugin.id]);
-  }
-
-  set(pluginId: string, settingId: string, value: string | boolean): void {
-    const all = this.all();
-    const next = { ...all, [pluginId]: { ...(all[pluginId] ?? {}), [settingId]: value } };
-    try {
-      deviceStorage()?.setItem(SETTINGS_KEY, JSON.stringify(next));
-      this.cached = null;
-    } catch {
-      this.cached = next;
-    }
-    this.changed();
-  }
-
-  subscribe = (listener: () => void): (() => void) => {
-    this.listeners.add(listener);
-    return () => this.listeners.delete(listener);
-  };
-
-  private changed(): void {
-    this.cached = null;
-    for (const listener of this.listeners) listener();
-  }
+/** A plugin's settings in its notebook, each with its chosen value or its default. */
+export function pluginValues(
+  source: GitSource,
+  plugin: RegisteredPlugin,
+): Record<string, string | boolean> {
+  return settingValues(
+    plugin.manifest.settings,
+    notebookPluginValues(source.workspace.settings(), plugin.id),
+  );
 }
 
-export const pluginSettings = new PluginSettingsStore();
+/** Chooses one of a plugin's settings in its notebook; the plugin reads it when it next answers. */
+export function setPluginValue(
+  source: GitSource,
+  plugin: RegisteredPlugin,
+  settingId: string,
+  value: string | boolean,
+): void {
+  const key = pluginSettingKey(plugin.id);
+  const settings = source.workspace.settings();
+  const text = withPluginValue(
+    plugin.manifest,
+    notebookPluginValues(settings, plugin.id),
+    settingId,
+    value,
+  );
+  if (settings[key] !== text) source.workspace.setSetting(key, text);
+}
 
 // ---------------------------------------------------------------------------
 // Service frames, one pool per notebook.
@@ -108,7 +80,7 @@ function servicePool(source: GitSource): ServicePool {
           plugin: { id: plugin.id, name: plugin.manifest.name },
           grant,
           entry: manifest.service,
-          settings: () => pluginSettings.valuesOf(plugin),
+          settings: () => pluginValues(source, plugin),
         });
       },
       mount: (url, plugin) => mountServiceFrame(document, url, plugin.manifest.id),
@@ -141,7 +113,10 @@ export function editorPluginServices(source: GitSource): PluginEditorServices {
         request: (plugin, name, data) => servicePool(source).request(plugin, name, data),
         asked: (plugin) => ({
           ...clockOf(source),
-          settings: pluginSettings.valuesOf(on.find((each) => each.id === plugin.manifest.id)!),
+          settings: pluginValues(
+            source,
+            on.find((each) => each.id === plugin.manifest.id)!,
+          ),
         }),
       });
     },
@@ -164,7 +139,7 @@ export async function runEditorAction(
     servicePool(source).request(plugin, `action:${action.id}`, {
       ...asked,
       ...clockOf(source),
-      settings: pluginSettings.valuesOf(plugin),
+      settings: pluginValues(source, plugin),
     }),
   );
   if (problem !== null) {
@@ -192,7 +167,7 @@ export function askPluginService(
   return servicePool(source).request(
     plugin,
     name,
-    { ...data, ...clockOf(source), settings: pluginSettings.valuesOf(plugin) },
+    { ...data, ...clockOf(source), settings: pluginValues(source, plugin) },
     timeoutMs,
   );
 }

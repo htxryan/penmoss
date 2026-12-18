@@ -33,7 +33,7 @@ Operators narrow a search. They work with words or alone: `path:Projects task-to
 | `[status]` or `[status:draft]` | With that property, or that value                      |
 | `/\d{4}-\d{2}/`                | Whose text matches the regular expression              |
 
-**Save Search** keeps the search and its filters in [Quick Access](/docs/organise/#quick-access); choose it again to remove it. With nothing typed, Search lists the saved searches.
+**Save Search…** keeps the search and its filters in [Quick Access](/docs/organise/#quick-access) under a name; leave the name empty to use the search. Choose it again to remove it. With nothing typed, Search lists the saved searches.
 
 ## Semantic search
 
