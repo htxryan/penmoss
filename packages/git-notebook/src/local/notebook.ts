@@ -55,12 +55,8 @@ import {
   type QueryJson,
   emptyBase,
   folderFilter,
-  baseYaml,
   guidedBase,
-  parseBaseYaml,
-  renameInBase,
 } from '@penmoss/core/bases';
-import { readBase, writeBase } from '@penmoss/model/base';
 import type { BaseChange } from '@penmoss/model/base-edit';
 import { type BaseScreen, LocalBases, checkedBaseYaml } from './bases';
 import {
@@ -75,15 +71,9 @@ import {
 } from '@penmoss/model/edit-engine';
 import { bodyDelta, versionMarkdown } from '@penmoss/model/markdown';
 import type { CommentChange, StatusFilter } from '@penmoss/model/comment-delivery';
-import { rewriteCodeBlocks } from '@penmoss/model/code-blocks';
 import { setBody } from '@penmoss/model/history';
 import { setFrontmatterTag, type TagChange } from '@penmoss/model/tags';
-import {
-  remapPropertyOptions,
-  removeProperty as removeModelProperty,
-  renameProperty as renameModelProperty,
-  replaceProperties,
-} from '@penmoss/model/properties';
+import { remapPropertyOptions, replaceProperties } from '@penmoss/model/properties';
 import {
   cleanOptionValue,
   findOption,
@@ -131,6 +121,7 @@ import {
   type LocalSearchAnswer,
   type LocalSearchInput,
 } from './search';
+import { LocalPropertyChanges, type PropertyRenamed } from './property-changes';
 import { LocalTags } from './tags';
 import {
   LocalTransfer,
@@ -193,6 +184,7 @@ export class LocalNotebook {
   private readonly notes: NoteCatalog;
   private readonly searcher: LocalSearch;
   private readonly tagger: LocalTags;
+  private readonly properties: LocalPropertyChanges;
   private readonly folderer: LocalFolders;
   private readonly versioner: LocalVersions;
   private readonly comments: LocalComments;
@@ -223,6 +215,7 @@ export class LocalNotebook {
     this.notes = new NoteCatalog(ops);
     this.searcher = new LocalSearch(this.notes);
     this.tagger = new LocalTags(this.notes, (id, op) => this.edit(id, op, null));
+    this.properties = new LocalPropertyChanges(this.notes);
     this.folderer = new LocalFolders(this.notes);
     this.versioner = new LocalVersions(this.notes, clock, commitNow, served);
     this.comments = new LocalComments(this.notes, clock);
@@ -1055,80 +1048,25 @@ export class LocalNotebook {
   }
 
   /**
-   * `rename_property` (PEN-377): renames a property in every note that has it, Trash included so
-   * a restore never brings the old name back, with its type and options, and in every base that
-   * names it (columns, sorts, groups, filters, formulas). A note that has both names keeps both:
-   * it is left out and returned in `skipped`.
+   * `rename_property` (PEN-377): renames a property in every note that has it and every base that
+   * names it, merging into a note's own `to` (see `LocalPropertyChanges`), with an undo id.
    */
-  renameProperty(input: { readonly from: unknown; readonly to: unknown }): {
-    from: string;
-    to: string;
-    notes: string[];
-    bases: string[];
-    skipped: string[];
-  } {
-    const from = typeof input.from === 'string' ? input.from.trim() : '';
-    const to = typeof input.to === 'string' ? input.to.trim() : '';
-    if (!from) throw new LocalError(422, 'invalid_name', 'from is the property’s name now');
-    if (propertyNameProblem(to) !== null)
-      throw new LocalError(422, 'invalid_name', `“${to}” can’t be a property’s name`);
-    if (from === to)
-      throw new LocalError(400, 'invalid_request', 'The property already has that name');
-    const notes: string[] = [];
-    const skipped: string[] = [];
-    for (const note of this.notes.all({ items: true })) {
-      if (note.properties[from] === undefined) continue;
-      const { doc } = this.notes.require(note.id);
-      if (renameModelProperty(doc, from, to)) notes.push(note.id);
-      else skipped.push(note.id);
-    }
-    const workspace = this.workspace;
-    const schema = readPropertySchema(workspace);
-    const entry = schema[from];
-    if (entry) {
-      if (!schema[to]) setPropertySchemaEntry(workspace, to, entry);
-      setPropertySchemaEntry(workspace, from, null);
-    }
-    const bases: string[] = [];
-    for (const info of this.notes.all({ bases: true })) {
-      if (info.kind !== 'base') continue;
-      const { doc } = this.notes.require(info.id);
-      const next = renameInBase(readBase(doc), from, to);
-      if (!next) continue;
-      writeBase(doc, next);
-      bases.push(info.id);
-    }
-    // A base written in a note (a ```base block, PEN-375) is renamed too; one it can't read stays.
-    for (const note of this.notes.all({ items: true })) {
-      if (!note.text.includes(from)) continue;
-      const renamed = rewriteCodeBlocks(this.notes.require(note.id).doc, 'base', (yaml) => {
-        const parsed = parseBaseYaml(yaml, () => 'view');
-        if (parsed.problems.length) return null;
-        const next = renameInBase(parsed.definition, from, to);
-        return next ? baseYaml(next) : null;
-      });
-      if (renamed && !bases.includes(note.id)) bases.push(note.id);
-    }
-    return { from, to, notes, bases, skipped };
+  renameProperty(input: { readonly from: unknown; readonly to: unknown }): PropertyRenamed {
+    return this.properties.renameProperty(input);
   }
 
-  /**
-   * `delete_property` (PEN-377): removes a property from every note that has it, Trash included,
-   * and its type and options. The notes stay; a base that names it shows it empty.
-   */
-  deleteProperty(input: { readonly name: unknown }): { name: string; notes: string[] } {
-    const name = typeof input.name === 'string' ? input.name.trim() : '';
-    if (!name) throw new LocalError(422, 'invalid_name', 'name is the property’s name');
-    const notes: string[] = [];
-    for (const note of this.notes.all({ items: true })) {
-      if (note.properties[name] === undefined) continue;
-      removeModelProperty(this.notes.require(note.id).doc, name);
-      notes.push(note.id);
-    }
-    if (readPropertySchema(this.workspace)[name]) {
-      setPropertySchemaEntry(this.workspace, name, null);
-    }
-    return { name, notes };
+  /** `delete_property` (PEN-377): removes a property from every note that has it, with an undo id. */
+  deleteProperty(input: { readonly name: unknown }): {
+    name: string;
+    notes: string[];
+    undo: string;
+  } {
+    return this.properties.deleteProperty(input);
+  }
+
+  /** Undo for the app's Rename… or Delete… of a property, while this notebook is open. */
+  undoPropertyChange(undo: string): { notes: string[]; bases: string[] } {
+    return this.properties.undoPropertyChange(undo);
   }
 
   /**

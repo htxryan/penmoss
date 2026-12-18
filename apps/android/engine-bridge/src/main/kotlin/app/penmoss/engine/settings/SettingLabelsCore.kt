@@ -33,6 +33,7 @@ internal object SettingLabelsCore {
         "quickAccess.showNotebook" to "Show Notebook Names in Quick Access",
         "quickAccess.inDrawer" to "Quick Access Notes in the Sidebar",
         "sidebar.tags" to "Tags",
+        "sidebar.properties" to "Properties",
         "sidebar.today" to "Today",
         "sidebar.thisWeek" to "This Week",
         "sidebar.graph" to "Graph",

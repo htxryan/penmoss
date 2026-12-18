@@ -87,4 +87,34 @@ describe('importing an Obsidian vault', () => {
       [...nb.rendered().keys()].filter((path) => path.startsWith('Garden Vault')),
     ).toHaveLength(8);
   });
+
+  it('brings in List views as Obsidian 1.15 writes them, with their markers, indent and separator (B8)', async () => {
+    const nb = testNotebook();
+    const clone = await nb.open('Agent', { create: true, kind: 'agent' });
+    const notebook = new LocalNotebook(clone.ops, nb.clock);
+    // The file Obsidian 1.15.1 wrote in a vault made in the test VM.
+    const written = readFileSync(join(ROOT, '..', 'bases', 'list.base'), 'utf8');
+    await notebook.importObsidian(vault({ 'Reading.base': written }));
+    await clone.engine.sync();
+    const reading = nb.rendered().get('Garden Vault/Reading.base')!;
+    expect(reading).toContain(
+      '  - type: list\n    name: Reading List\n    markers: number\n    indentProperties: false\n    separator: " · "\n',
+    );
+    expect(reading).toContain(
+      '  - type: list\n    name: Plain\n    markers: none\n    indentProperties: true\n',
+    );
+    const base = notebook.listBases().find((each) => each.title === 'Reading')!;
+    const views = notebook.readBaseFile(base.id).definition.views;
+    expect(views.map((view) => [view.type, view.name])).toEqual([
+      ['table', 'View'],
+      ['list', 'Reading List'],
+      ['kanban', 'View 2'],
+      ['list', 'Plain'],
+    ]);
+    expect(views[1]!.settings).toEqual({
+      markers: 'number',
+      indentProperties: false,
+      separator: ' · ',
+    });
+  });
 });

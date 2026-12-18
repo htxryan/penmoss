@@ -578,7 +578,8 @@ class NoteEditorController(
             // The note screen keeps the drawing bar's state itself (PEN-189); a scene is a file's.
             is DrawingFromEditor.Shown -> Unit
             is DrawingFromEditor.SceneWanted -> files.scene(message)
-            is FromEditor.NoteContent, is FromEditor.WatchNote, is FromEditor.BaseEmbed -> Unit
+            is FromEditor.NoteContent, is FromEditor.WatchNote, is FromEditor.BaseEmbed,
+            is FromEditor.BaseLayout, is FromEditor.BaseLayoutGone -> Unit
             is FromEditor.Error -> {
                 app.penmoss.log.PenmossLog.warn(TAG, "Editor page: ${message.message}")
                 onPageError(message.message)

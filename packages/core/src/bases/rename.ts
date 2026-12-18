@@ -103,14 +103,32 @@ function renameId(id: string, from: string, to: string): string {
   return id;
 }
 
+/** A column's property, however it is written (`status`, `note.status`). */
+const bare = (id: string) => (id.startsWith('note.') ? id.slice(5) : id);
+
+/** Ids in order, the second naming the same property gone (a rename into one there, B4). */
+function distinct<T>(items: readonly T[], id: (item: T) => string): T[] {
+  const seen = new Set<string>();
+  return items.filter((item) => {
+    const key = bare(id(item));
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 function renameKeys<V>(
   record: Readonly<Record<string, V>>,
   from: string,
   to: string,
 ): Record<string, V> {
   const out: Record<string, V> = {};
+  const named = new Set(Object.keys(record).map(bare));
   for (const [key, value] of Object.entries(record)) {
-    Object.defineProperty(out, renameId(key, from, to), {
+    const renamed = renameId(key, from, to);
+    // Renamed into a property the base already sets: the one it had keeps its settings (B4).
+    if (renamed !== key && named.has(bare(renamed))) continue;
+    Object.defineProperty(out, renamed, {
       value,
       enumerable: true,
       writable: true,
@@ -138,8 +156,22 @@ function renameView(view: BaseView, from: string, to: string): BaseView {
   return {
     ...view,
     ...(view.filters !== undefined ? { filters: renameFilter(view.filters, from, to) } : {}),
-    ...(view.order ? { order: view.order.map((id) => renameId(id, from, to)) } : {}),
-    ...(view.sort ? { sort: view.sort.map((sort) => renameSort(sort, from, to)) } : {}),
+    ...(view.order
+      ? {
+          order: distinct(
+            view.order.map((id) => renameId(id, from, to)),
+            (id) => id,
+          ),
+        }
+      : {}),
+    ...(view.sort
+      ? {
+          sort: distinct(
+            view.sort.map((sort) => renameSort(sort, from, to)),
+            (sort) => sort.property,
+          ),
+        }
+      : {}),
     ...(view.groupBy ? { groupBy: renameSort(view.groupBy, from, to) } : {}),
     ...(view.summaries ? { summaries: renameKeys(view.summaries, from, to) } : {}),
     ...(settings ? { settings } : {}),

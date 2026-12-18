@@ -106,6 +106,17 @@ internal fun BridgeProtocol.encodeToEditor(message: ToEditor): String = buildJso
                     }
                 }
             }
+            if (message.bases.isNotEmpty()) {
+                putJsonArray("bases") {
+                    for (base in message.bases) {
+                        addJsonObject {
+                            put("id", base.id)
+                            put("title", base.title)
+                            base.path?.let { put("path", it) }
+                        }
+                    }
+                }
+            }
         }
         is ToEditor.Create -> {
             type("create", message.noteId)
@@ -177,6 +188,11 @@ internal fun BridgeProtocol.encodeToEditor(message: ToEditor): String = buildJso
             put("embed", message.embed)
         }
         is ToEditor.BasesChanged -> type("basesChanged", message.noteId)
+        is ToEditor.BaseLayoutFailed -> {
+            type("baseLayoutFailed", message.noteId)
+            put("id", message.id)
+            put("why", message.why)
+        }
         is ToEditor.ShowHeading -> {
             type("showHeading", message.noteId)
             put("heading", message.heading)
@@ -274,7 +290,19 @@ internal fun BridgeProtocol.decodeToEditorMessage(raw: String): ToEditor? {
                     },
                 )
             } ?: return null
-            return ToEditor.Directory(notes)
+            val bases = when (val raw = value["bases"]) {
+                null -> emptyList()
+                else -> (raw as? JsonArray)?.map { entry ->
+                    val item = entry as? JsonObject ?: return null
+                    val path = item["path"]
+                    BaseDirectoryEntry(
+                        item.string("id")?.takeIf(NOTE_ID::matches) ?: return null,
+                        item.string("title") ?: return null,
+                        if (path == null) null else item.string("path") ?: return null,
+                    )
+                } ?: return null
+            }
+            return ToEditor.Directory(notes, bases)
         }
     }
     val noteId = value.string("noteId")?.takeIf(NOTE_ID::matches) ?: return null
@@ -370,6 +398,11 @@ internal fun BridgeProtocol.decodeToEditorMessage(raw: String): ToEditor? {
             ToEditor.BaseEmbed(noteId, request, embed)
         }
         "basesChanged" -> ToEditor.BasesChanged(noteId)
+        "baseLayoutFailed" -> ToEditor.BaseLayoutFailed(
+            noteId,
+            (value["id"] as? JsonPrimitive)?.takeIf { !it.isString }?.longOrNull?.takeIf { it >= 0 } ?: return null,
+            value.string("why")?.takeIf { it.length <= MAX_HEADING_CHARS } ?: return null,
+        )
         "showHeading" -> ToEditor.ShowHeading(
             noteId,
             value.string("heading")?.takeIf { it.isNotBlank() && it.length <= MAX_HEADING_CHARS } ?: return null,

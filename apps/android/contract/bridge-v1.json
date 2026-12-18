@@ -263,6 +263,27 @@
     },
     {
       "v": 1,
+      "type": "directory",
+      "notes": [
+        {
+          "id": "01JD2Z7Q8R4T6Y8W0E2R4T6YB2",
+          "title": "Garden plan"
+        }
+      ],
+      "bases": [
+        {
+          "id": "01JD2Z7Q8R4T6Y8W0E2R4T6YB4",
+          "title": "Books"
+        },
+        {
+          "id": "01JD2Z7Q8R4T6Y8W0E2R4T6YB5",
+          "title": "Reading",
+          "path": "Home/Shelf"
+        }
+      ]
+    },
+    {
+      "v": 1,
       "type": "create",
       "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB4"
     },
@@ -661,12 +682,22 @@
       "type": "baseEmbed",
       "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
       "request": 3,
-      "embed": { "kind": "missing", "target": "Books.base" }
+      "embed": {
+        "kind": "missing",
+        "target": "Books.base"
+      }
     },
     {
       "v": 1,
       "type": "basesChanged",
       "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1"
+    },
+    {
+      "v": 1,
+      "type": "baseLayoutFailed",
+      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
+      "id": 1,
+      "why": "This layout shows in the base. Open Base to see it."
     },
     {
       "v": 1,
@@ -1374,6 +1405,42 @@
     },
     {
       "v": 1,
+      "type": "baseLayout",
+      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
+      "id": 1,
+      "viewType": "map",
+      "baseId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB4",
+      "state": {
+        "rows": []
+      },
+      "box": {
+        "x": 16,
+        "y": 420,
+        "width": 360,
+        "height": 400
+      }
+    },
+    {
+      "v": 1,
+      "type": "baseLayout",
+      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
+      "id": 1,
+      "viewType": "map",
+      "box": {
+        "x": 16,
+        "y": 460,
+        "width": 360,
+        "height": 400
+      }
+    },
+    {
+      "v": 1,
+      "type": "baseLayoutGone",
+      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
+      "id": 1
+    },
+    {
+      "v": 1,
       "type": "baseEmbed",
       "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
       "request": 4,
@@ -1948,6 +2015,7 @@
     "{\"v\":1,\"type\":\"theme\",\"theme\":\"nord\",\"variant\":\"dark\"}",
     "{\"v\":1,\"type\":\"directory\",\"notes\":[{\"id\":\"../x\",\"title\":\"x\"}]}",
     "{\"v\":1,\"type\":\"directory\",\"notes\":[{\"id\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB2\",\"title\":\"x\",\"aliases\":\"Allotment\"}]}",
+    "{\"v\":1,\"type\":\"directory\",\"notes\":[],\"bases\":[{\"id\":\"../x\",\"title\":\"x\"}]}",
     "{\"v\":1,\"type\":\"copyConflicts\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"base\":[],\"edits\":[{\"id\":\"1\",\"update\":\"AAA=\"}],\"into\":{\"noteId\":\"../x\",\"updates\":[]}}",
     "{\"v\":1,\"type\":\"copyConflicts\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"base\":[],\"edits\":[{\"id\":\"1\",\"update\":\"AAA=\"}],\"into\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB3\"}",
     "{\"v\":1,\"type\":\"attachmentStored\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"path\":\"https://evil.test/a.png\",\"ok\":true}",
@@ -2054,7 +2122,8 @@
     "{\"v\":1,\"type\":\"findReplace\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"replacement\":\"pepper\"}",
     "{\"v\":1,\"type\":\"findReplace\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"replacement\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"all\":false}",
     "{\"v\":1,\"type\":\"pluginAction\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"plugin\":\"App Tables\",\"action\":\"sort-asc\"}",
-    "{\"v\":1,\"type\":\"pluginAction\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"plugin\":\"app.penmoss.tables\",\"action\":\"Sort\"}"
+    "{\"v\":1,\"type\":\"pluginAction\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"plugin\":\"app.penmoss.tables\",\"action\":\"Sort\"}",
+    "{\"v\":1,\"type\":\"baseLayoutFailed\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"id\":-1,\"why\":\"x\"}"
   ],
   "invalidFromEditor": [
     "{\"v\":1,\"type\":\"drawing\",\"title\":\"New Excalidraw Diagram\"}",
@@ -2139,6 +2208,7 @@
     "{\"v\":1,\"type\":\"found\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"pattern\":\"pattern\",\"count\":3,\"current\":-2,\"editable\":true}",
     "{\"v\":1,\"type\":\"found\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"pattern\":\"pattern\",\"count\":1001,\"current\":0,\"editable\":true}",
     "{\"v\":1,\"type\":\"found\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"pattern\":\"pattern\",\"count\":3,\"current\":0}",
-    "{\"v\":1,\"type\":\"state\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"active\":[],\"canUndo\":false,\"canRedo\":false,\"canIndent\":false,\"canOutdent\":false,\"href\":null,\"menu\":false,\"inTable\":false,\"inCode\":false,\"canMoveUp\":false,\"canMoveDown\":false,\"canTurnInto\":false,\"inTitle\":false,\"symbols\":[],\"canSymbol\":false,\"actions\":[{\"plugin\":\"app.penmoss.tables\"}]}"
+    "{\"v\":1,\"type\":\"state\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"active\":[],\"canUndo\":false,\"canRedo\":false,\"canIndent\":false,\"canOutdent\":false,\"href\":null,\"menu\":false,\"inTable\":false,\"inCode\":false,\"canMoveUp\":false,\"canMoveDown\":false,\"canTurnInto\":false,\"inTitle\":false,\"symbols\":[],\"canSymbol\":false,\"actions\":[{\"plugin\":\"app.penmoss.tables\"}]}",
+    "{\"v\":1,\"type\":\"baseLayout\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"id\":1,\"viewType\":\"map\",\"box\":{\"x\":0,\"y\":0,\"width\":-5,\"height\":10}}"
   ]
 }

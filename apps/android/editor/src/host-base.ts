@@ -20,6 +20,7 @@ import {
   BRIDGE_VERSION,
   clickMessage,
   parseToEditor,
+  type BaseDirectoryEntry,
   type DirectoryEntry,
   type FromEditor,
   type ToEditor,
@@ -57,6 +58,8 @@ export abstract class HostBase {
   /** The phone's notes, newest first (A303), and who wants to hear when titles change. */
   protected notes: readonly DirectoryEntry[] = [];
   protected notesById = new Map<string, DirectoryEntry>();
+  /** The phone's bases, for `![[` (PEN-375 B7). */
+  protected baseDirectory: readonly BaseDirectoryEntry[] = [];
   protected readonly matcher = new FuzzyMatcher();
   protected readonly linkListeners = new Set<() => void>();
 
