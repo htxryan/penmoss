@@ -41,7 +41,7 @@ export function NewMenuItems({
         Note
       </MenuItem>
       <MenuItem
-        icon="file"
+        icon="copy"
         data-testid={`${testId}-from-template`}
         data-event={folder ? 'tree.folder-menu.new-from-template' : 'tree.new-from-template'}
         onClick={() => templateRequest.set({ mode: 'new', source, folderId })}
