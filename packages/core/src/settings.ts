@@ -53,11 +53,21 @@ export const DAD_JOKES_SETTING = 'home.dadJokes';
 export const GUIDED_NEW_BASE_SETTING = 'bases.guided';
 
 /**
+ * A plugin's own settings in a notebook (Plugin API 2; Ryan's answer, 18 Dec 2026: they follow
+ * the notebook and sync): `plugin.<plugin id>`, its chosen values as JSON text (`{"format":"iso"}`).
+ * A value it no longer offers reads as the default.
+ */
+export const PLUGIN_SETTING_PREFIX = 'plugin.';
+export const pluginSettingKey = (pluginId: string): string => `${PLUGIN_SETTING_PREFIX}${pluginId}`;
+/** The longest a plugin's settings may be in a notebook, in characters. */
+export const PLUGIN_SETTINGS_MAX_CHARS = 4_000;
+
+/**
  * A git notebook's own settings (A827): the same in every client of the notebook, kept in its
  * notebook map. Its badge (PEN-140, A1504: `badge.color`, `badge.glyph`) is one: it names the
- * notebook on every Mac. So is its AI Descriptions value (PEN-161, `ai.description`), and the
- * icons on its notes, folders and tags (PEN-371, `icon.<target>.<id>`). Every other key is a
- * device's.
+ * notebook on every Mac. So is its AI Descriptions value (PEN-161, `ai.description`), the
+ * icons on its notes, folders and tags (PEN-371, `icon.<target>.<id>`), and its plugins'
+ * settings (`plugin.<id>`). Every other key is a device's.
  */
 export function isNotebookSetting(key: string): boolean {
   return (
@@ -65,7 +75,8 @@ export function isNotebookSetting(key: string): boolean {
     key === AI_DESCRIPTION_NOTEBOOK_SETTING ||
     key.startsWith('template.') ||
     key.startsWith('badge.') ||
-    key.startsWith(ICON_SETTING_PREFIX)
+    key.startsWith(ICON_SETTING_PREFIX) ||
+    key.startsWith(PLUGIN_SETTING_PREFIX)
   );
 }
 

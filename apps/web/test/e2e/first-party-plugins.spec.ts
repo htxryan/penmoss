@@ -6,7 +6,7 @@
  */
 import { addDays, todayIn } from '@penmoss/core/periodic';
 import { expect, test, type Locator, type Page } from './fixtures';
-import { body, collectErrors, newNote } from './support/app';
+import { body, collectErrors, newNote, setPlugin } from './support/app';
 
 const TABLE = [
   '| Item | Qty |',
@@ -78,17 +78,6 @@ async function openNote(page: Page, title: string): Promise<void> {
   await expect(page.getByTestId('note-view')).toHaveAttribute('data-ready', 'true');
 }
 
-async function setPlugin(page: Page, id: string, on: boolean) {
-  await page.goto('/settings/plugins');
-  const toggle = page.getByTestId(`plugin-row-${id}`).getByTestId('plugin-switch');
-  if ((await toggle.isChecked()) !== on) {
-    await toggle.click();
-    if (on) await page.getByRole('dialog').getByRole('button', { name: 'Turn On' }).click();
-  }
-  if (on) await expect(toggle).toBeChecked();
-  else await expect(toggle).not.toBeChecked();
-}
-
 const column = (table: Locator, index: number) =>
   table.locator('tr').locator(`td:nth-child(${index}), th:nth-child(${index})`);
 
@@ -97,6 +86,8 @@ test('Natural Language Dates: @ suggests days, inserts the setting’s form, and
 }) => {
   test.setTimeout(120_000);
   const errors = collectErrors(page, /WebSocket|net::/);
+  // Off until turned on, as every plugin.
+  await setPlugin(page, 'app.penmoss.dates', true);
   await page.goto('/');
   await newNote(page, 'Errands', 'Call the dentist @tom');
   const menu = page.getByTestId('plugin-suggest-menu');
@@ -118,7 +109,7 @@ test('Natural Language Dates: @ suggests days, inserts the setting’s form, and
   await page.keyboard.press('Enter');
   await expect(body(page)).toContainText(/\d{4}-\d{2}-\d{2}\s*$/);
 
-  // Insert Dates As: ISO Date, on this device.
+  // Insert Dates As: ISO Date, the notebook's own setting.
   await page.goto('/settings/plugins');
   const setting = page.getByTestId('plugin-setting-app.penmoss.dates-format');
   await expect(setting).toBeVisible();
@@ -145,6 +136,7 @@ test('Advanced Tables: sort by the caret’s column, and fill formulas from the 
 }) => {
   test.setTimeout(120_000);
   const errors = collectErrors(page, /WebSocket|net::/);
+  await setPlugin(page, 'app.penmoss.tables', true);
   await openNote(page, 'Harvest');
   const table = body(page).locator('table');
   await table.getByText('12', { exact: true }).click();
@@ -171,6 +163,7 @@ test('Outliner: Move Item Up takes its children, and Zoom In shows one item alon
 }) => {
   test.setTimeout(120_000);
   const errors = collectErrors(page, /WebSocket|net::/);
+  await setPlugin(page, 'app.penmoss.outliner', true);
   await openNote(page, 'Outline');
   const items = body(page).locator('li > p');
   await caretIn(page, 'Beta');
@@ -198,6 +191,7 @@ test('Icons: Set Icon… on a note and a folder shows them in the tree and the t
 }) => {
   test.setTimeout(120_000);
   const errors = collectErrors(page, /WebSocket|net::/);
+  await setPlugin(page, 'app.penmoss.icons', true);
   await page.goto('/');
   const folder = page.getByRole('treeitem', { name: 'Plans' });
   await folder.click();
@@ -210,6 +204,27 @@ test('Icons: Set Icon… on a note and a folder shows them in the tree and the t
   await picker.locator('[data-value="lucide:rocket"]').click();
   await expect(picker).toHaveCount(0);
   await expect(note.locator('svg[data-lucide="rocket"]')).toBeVisible();
+
+  // Its Colour: Change Icon…'s colour picker, applied at once to the icon it has.
+  await note.click({ button: 'right' });
+  await page.getByTestId('note-menu-set-icon').click();
+  await picker.getByTestId('item-icon-colour-picker').click();
+  await page
+    .getByTestId('item-icon-colour-picker-picker')
+    .getByRole('radio', { name: 'Red' })
+    .click();
+  await expect(note.locator('[data-item-icon="lucide:rocket red"]')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await expect(picker).toHaveCount(0);
+  const red = await note
+    .locator('[data-item-icon="lucide:rocket red"]')
+    .evaluate((icon) => getComputedStyle(icon).color);
+  expect(red).not.toBe(
+    await page
+      .getByRole('treeitem', { name: 'Plans' })
+      .evaluate((row) => getComputedStyle(row).color),
+  );
 
   await folder.click({ button: 'right' });
   await page.getByTestId('folder-menu-set-icon').click();

@@ -6,7 +6,13 @@
 import { isRecord } from '@penmoss/core/guards';
 import { isTimeZone } from '@penmoss/core/periodic';
 import { ICON_SETTING_PREFIX, iconValueProblem } from '@penmoss/core/item-icons';
-import { isNotebookSetting, TEMPLATE_MAX_CHARS, templateSetting } from '@penmoss/core/settings';
+import {
+  isNotebookSetting,
+  PLUGIN_SETTING_PREFIX,
+  PLUGIN_SETTINGS_MAX_CHARS,
+  TEMPLATE_MAX_CHARS,
+  templateSetting,
+} from '@penmoss/core/settings';
 import type { NotebookOps } from '../ops';
 import { LocalError } from './catalog';
 
@@ -16,9 +22,26 @@ const TEMPLATE_KEYS: readonly string[] = [templateSetting('daily'), templateSett
 /** The longest badge or AI Descriptions value: a colour, one glyph or an icon's name. */
 const SHORT_SETTING_MAX_CHARS = 64;
 
-/** Whether the notebook keeps `key`: its time zone, templates, badge, AI Descriptions value and icons. */
+/** Whether the notebook keeps `key`: its time zone, templates, badge, AI Descriptions value, icons and plugins' settings. */
 function keeps(key: string): boolean {
   return isNotebookSetting(key) && (!key.startsWith('template.') || TEMPLATE_KEYS.includes(key));
+}
+
+/** What is wrong with a plugin's settings value, or null: JSON text of an object of plain values. */
+function pluginSettingsProblem(value: unknown): string | null {
+  if (typeof value !== 'string' || value.length > PLUGIN_SETTINGS_MAX_CHARS)
+    return `must be JSON text of at most ${PLUGIN_SETTINGS_MAX_CHARS} characters`;
+  let json: unknown;
+  try {
+    json = JSON.parse(value);
+  } catch {
+    return 'must be JSON text';
+  }
+  if (!isRecord(json)) return 'must be a JSON object of the setting ids and their values';
+  const plain = Object.values(json).every(
+    (each) => typeof each === 'string' || typeof each === 'boolean' || typeof each === 'number',
+  );
+  return plain ? null : 'each value must be text, true or false, or a number';
 }
 
 /** The notebook's settings, for `LocalNotebook`. */
@@ -52,7 +75,7 @@ export class LocalSettings {
         throw new LocalError(
           403,
           'setting_not_allowed',
-          `A git notebook keeps only its time zone, templates, badge, AI Descriptions value and icons; ${key} is a setting of the apps`,
+          `A git notebook keeps only its time zone, templates, badge, AI Descriptions value, icons and plugins' settings; ${key} is a setting of the apps`,
         );
       }
       if (!(key in base))
@@ -72,6 +95,11 @@ export class LocalSettings {
       }
       if (key.startsWith(ICON_SETTING_PREFIX)) {
         const problem = iconValueProblem(value);
+        if (problem) throw new LocalError(400, 'invalid_setting', `${key}: ${problem}`, { key });
+        continue;
+      }
+      if (key.startsWith(PLUGIN_SETTING_PREFIX)) {
+        const problem = pluginSettingsProblem(value);
         if (problem) throw new LocalError(400, 'invalid_setting', `${key}: ${problem}`, { key });
         continue;
       }

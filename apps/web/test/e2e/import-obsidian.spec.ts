@@ -7,7 +7,7 @@
  */
 import { join } from 'node:path';
 import { expect, type Page, seeded, test } from './fixtures';
-import { collectErrors, holdForProof } from './support/app';
+import { collectErrors, holdForProof, setPlugin } from './support/app';
 import { remoteFiles, remoteMarkdown } from './support/remote';
 import { syncNow } from './support/sync';
 
@@ -46,6 +46,8 @@ test('import obsidian vault: found, imported, left out listed, shown, and only n
   const errors = collectErrors(page, /tiles\.openfreemap\.org|net::ERR_FAILED|WebGL/);
   const { remote } = seeded(notebook);
   await page.setViewportSize({ width: 1440, height: 900 });
+  // Plot is drawn by Maps, off until it's turned on (A1953).
+  await setPlugin(page, 'app.penmoss.maps', true);
   await page.goto('/');
 
   const dialog = await chooseVault(page);
